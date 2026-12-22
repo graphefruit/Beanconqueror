@@ -1193,7 +1193,8 @@ while it is open over a running shot. So nobody writes back a preparation read
 earlier: `PreparationCommands.saveConnectedDevice` changes the connection as it
 is stored then, and the rules in `src/stores/preparations/machine-rules.ts` set
 one setting of it (`withParams`, `withLearnedLag`). What a shot teaches is
-decided in `src/brew-session/rules/lag-lesson.ts`.
+decided in `src/brew-session/rules/lag-lesson.ts`. The lag the webhook learns is
+one field of the settings, written through `SettingsCommands`.
 
 ### Limits in the browser
 

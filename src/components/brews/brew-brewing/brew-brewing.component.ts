@@ -211,6 +211,7 @@ import {
   differentRoles,
   readSetups,
 } from '../../../stores/settings/scale-role-rules';
+import { SettingsCommands } from '../../../stores/settings/settings-commands';
 import {
   webhookLag,
   webhookLearns,
@@ -316,6 +317,7 @@ let noPreparation: Preparation | undefined;
 export class BrewBrewingComponent implements OnInit, AfterViewInit {
   private readonly platform = inject(Platform);
   private readonly uiSettingsStorage = inject(UISettingsStorage);
+  private readonly settingsCommands = inject(SettingsCommands);
   private readonly uiPreparationStorage = inject(UIPreparationStorage);
   private readonly translate = inject(TranslateService);
   private readonly modalController = inject(ModalController);
@@ -1881,8 +1883,9 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
         this.uiLog.log(
           `[Webhook BBW] Auto-adjusting lag from ${currentLag}s to ${newLag}s`,
         );
-        webhookCfg.learnedLagTime = newLag;
-        await this.uiSettingsStorage.saveSettings(this.settings);
+        await this.settingsCommands.change({
+          brew_by_weight_webhook: { learnedLagTime: newLag },
+        });
       }
     } catch (error) {
       this.uiLog.error('Webhook lag could not be learned', error);

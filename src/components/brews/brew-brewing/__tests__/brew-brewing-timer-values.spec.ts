@@ -1,4 +1,5 @@
 import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
 
 import { BrewBeverageQuantityCalculatorComponent } from '../../../../app/brew/brew-beverage-quantity-calculator/brew-beverage-quantity-calculator.component';
 import { Brew } from '../../../../classes/brew/brew';
@@ -7,8 +8,11 @@ import { PreparationDeviceType } from '../../../../classes/preparationDevice';
 import { Settings } from '../../../../classes/settings/settings';
 import { Vessel } from '../../../../classes/vessel/vessel';
 import { AppEventType } from '../../../../enums/appEvent/appEvent';
+import { ISettings } from '../../../../interfaces/settings/iSettings';
 import { UIHelper } from '../../../../services/uiHelper';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
+import { SettingsCommands } from '../../../../stores/settings/settings-commands';
+import { MemoryDatabase } from '../../../../test-utils/memory-database';
 import { BrewBrewingComponent } from '../brew-brewing.component';
 
 /** A stand-in for a timer field of the form, as the timer component reports. */
@@ -629,84 +633,125 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
   });
 
   describe('learning the lag time of the brew by weight webhook', () => {
-    let saveSettings: jasmine.Spy;
-    const flow = () => graph.flow_profile_raw;
+    let db: MemoryDatabase;
+    const storedLag = () =>
+      db.entry<ISettings>('SETTINGS').brew_by_weight_webhook.learnedLagTime;
 
-    beforeEach(() => {
-      saveSettings = jasmine
-        .createSpy('saveSettings')
-        .and.returnValue(Promise.resolve());
-      settings.brew_save_automatic_active = false;
-      settings.brew_by_weight_webhook.active = true;
-      settings.brew_by_weight_webhook.predictiveMode = true;
-      settings.brew_by_weight_webhook.learnedLagTime = 0.5;
-      // The webhook writes frames only until it fires; the cup is weighed
-      // by the scale after the drip.
+    /**
+     * A shot the webhook stopped 1 g before 36 g, and that weighed 37 g. It
+     * writes frames only until it fires; the cup is weighed by the scale
+     * after the drip.
+     */
+    function shot(lag = 0.5): BrewFlow {
       const flow = new BrewFlow();
+      const frame = { average_flow_rate: 2, target_weight: 36 };
       flow.brewbyweight = [
         {
+          ...frame,
           calc_exceeds_weight: false,
-          average_flow_rate: 2,
-          target_weight: 36,
           actual_scale_weight: 33.8,
+          residual_lag_time: lag,
         },
         {
+          ...frame,
           calc_exceeds_weight: true,
-          average_flow_rate: 2,
-          target_weight: 36,
           actual_scale_weight: 35,
+          residual_lag_time: lag,
         },
-      ] as never;
+      ] as BrewFlow['brewbyweight'];
       flow.weight = [
         { actual_weight: 35 },
         { actual_weight: 36.6 },
         { actual_weight: 37 },
       ] as never;
-      graph.flow_profile_raw = flow;
+      return flow;
+    }
+
+    beforeEach(async () => {
+      settings.brew_save_automatic_active = false;
+      settings.brew_by_weight_webhook.active = true;
+      settings.brew_by_weight_webhook.predictiveMode = true;
+      settings.brew_by_weight_webhook.learnedLagTime = 0.5;
+      db = new MemoryDatabase();
+      db.values.set('SETTINGS', [JSON.parse(JSON.stringify(settings))]);
+      TestBed.configureTestingModule({ providers: db.providers() });
+      const storage = TestBed.inject(UISettingsStorage);
+      await storage.initializeStorage();
+      await storage.storageReady();
+      settings = storage.getSettings();
+      graph.flow_profile_raw = shot();
       // A new brew the webhook stopped: no machine the app stops itself.
       Object.assign(component, {
+        settings,
         baristamode: false,
-        uiSettingsStorage: { saveSettings },
+        settingsCommands: TestBed.inject(SettingsCommands),
         brewBrewingPreparationDeviceEl: {
           preparationDeviceConnected: () => false,
         },
       });
     });
 
-    it('learns like the machine and saves it in the settings', async () => {
+    it('learns like the machine, stores it and stops the next shot with it', async () => {
       await component.timerPaused(undefined);
 
+      expect(storedLag()).toBe(0.75);
       expect(settings.brew_by_weight_webhook.learnedLagTime).toBe(0.75);
-      expect(saveSettings).toHaveBeenCalledWith(settings);
+    });
+
+    it('stores the lag alone, so settings that were read anew since the form opened stay', async () => {
+      const before = db.entry<ISettings>('SETTINGS');
+      db.values.set('SETTINGS', [
+        {
+          ...before,
+          wake_lock: true,
+          brew_by_weight_webhook: {
+            ...before.brew_by_weight_webhook,
+            url: 'http://moved.test',
+          },
+        },
+      ]);
+      // As after an import.
+      await TestBed.inject(UISettingsStorage).reinitializeStorage();
+
+      await component.timerPaused(undefined);
+
+      const stored = db.entry<ISettings>('SETTINGS');
+      expect(stored.wake_lock).toBeTrue();
+      expect(stored.brew_by_weight_webhook.url).toBe('http://moved.test');
+      expect(storedLag()).toBe(0.75);
     });
 
     it('learns from what the scale weighed, not from the frame it fired at', async () => {
       // On target in the cup: the lag stays, it must not shrink by itself.
-      flow().weight = [{ actual_weight: 35 }, { actual_weight: 36 }] as never;
+      graph.flow_profile_raw.weight = [
+        { actual_weight: 35 },
+        { actual_weight: 36 },
+      ] as never;
 
       await component.timerPaused(undefined);
 
-      expect(settings.brew_by_weight_webhook.learnedLagTime).toBe(0.5);
-      expect(saveSettings).not.toHaveBeenCalled();
+      expect(storedLag()).toBe(0.5);
+      expect(db.writes('SETTINGS')).toBe(0);
     });
 
     it('learns nothing without a weight of the scale', async () => {
-      flow().weight = [];
+      graph.flow_profile_raw.weight = [];
 
       await component.timerPaused(undefined);
 
-      expect(settings.brew_by_weight_webhook.learnedLagTime).toBe(0.5);
+      expect(storedLag()).toBe(0.5);
     });
 
     it('keeps a stored lag of 0 seconds as it was', async () => {
       // A new installation stores 0; the stop always used it as 0 s.
       settings.brew_by_weight_webhook.learnedLagTime = 0;
-      flow().weight = [{ actual_weight: 36 }] as never;
+      graph.flow_profile_raw = shot(0);
+      graph.flow_profile_raw.weight = [{ actual_weight: 36 }] as never;
 
       await component.timerPaused(undefined);
 
       // From 0 s on target the learning only moves up to its minimum.
-      expect(settings.brew_by_weight_webhook.learnedLagTime).toBe(0.1);
+      expect(storedLag()).toBe(0.1);
     });
 
     it('starts learning from half a second when nothing was learned yet', async () => {
@@ -714,7 +759,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
 
       await component.timerPaused(undefined);
 
-      expect(settings.brew_by_weight_webhook.learnedLagTime).toBe(0.75);
+      expect(storedLag()).toBe(0.75);
     });
 
     it('learns nothing in the barista mode, which does not use the webhook', async () => {
@@ -734,8 +779,8 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
 
       await component.timerPaused(undefined);
 
-      expect(settings.brew_by_weight_webhook.learnedLagTime).toBe(0.5);
-      expect(saveSettings).not.toHaveBeenCalled();
+      expect(storedLag()).toBe(0.5);
+      expect(db.writes('SETTINGS')).toBe(0);
     });
 
     it('learns nothing when the app stopped a machine itself', async () => {
@@ -747,7 +792,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
 
       await component.timerPaused(undefined);
 
-      expect(settings.brew_by_weight_webhook.learnedLagTime).toBe(0.5);
+      expect(storedLag()).toBe(0.5);
     });
 
     it('learns nothing without the predictive mode', async () => {
@@ -755,8 +800,8 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
 
       await component.timerPaused(undefined);
 
-      expect(settings.brew_by_weight_webhook.learnedLagTime).toBe(0.5);
-      expect(saveSettings).not.toHaveBeenCalled();
+      expect(storedLag()).toBe(0.5);
+      expect(db.writes('SETTINGS')).toBe(0);
     });
   });
 });
