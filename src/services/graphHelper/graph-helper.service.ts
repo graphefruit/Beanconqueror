@@ -12,7 +12,7 @@ import {
   seriesDefsFor,
 } from '../../components/brews/graph/series-def';
 import { UplotRenderer } from '../../components/brews/graph/uplot-renderer';
-import { UIFileHelper } from '../uiFileHelper';
+import { FlowFiles } from '../../stores/brews/flow-files';
 import { UISettingsStorage } from '../uiSettingsStorage';
 import { readableLine } from './line-contrast';
 
@@ -24,7 +24,7 @@ export class GraphHelperService {
   private readonly translate = inject(TranslateService);
   private readonly uiSettingsStorage = inject(UISettingsStorage);
   private readonly platform = inject(Platform);
-  private readonly uiFileHelper = inject(UIFileHelper);
+  private readonly flowFiles = inject(FlowFiles);
 
   /**
    * The graph of a brew as a PNG data URL, drawn off screen at a fixed size
@@ -98,6 +98,6 @@ export class GraphHelperService {
       return (await import('../../assets/BeanconquerorFlowTestDataFourth.json'))
         .default as unknown as BrewFlow;
     }
-    return (await this.uiFileHelper.readInternalJSONFile(path)) as BrewFlow;
+    return this.flowFiles.read(path);
   }
 }

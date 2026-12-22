@@ -29,12 +29,14 @@ describe('BrewBrewingComponent brew time speech', () => {
         measured: new Set(),
         recordings: new BrewRecordings(),
         timerSeconds: signal(0),
+        brewStartedAt: signal<number | undefined>(undefined),
         timeTicked: new Subject<void>(),
         translate: { instant: (key: string) => key } as TranslateService,
         timer: {
           isTimerRunning: () => timer.running,
           getSeconds: () => timer.seconds,
           getMilliseconds: () => timer.milliseconds,
+          beganAt: (): number | undefined => undefined,
         },
       },
     ) as BrewBrewingComponent;

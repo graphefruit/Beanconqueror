@@ -434,6 +434,7 @@ export class BrewSurroundings {
     return {
       showLoadingSpinner: wait,
       showLoadingMessage: wait,
+      isLoadingSpinnerShown: () => this.busy,
       setLoadingSpinnerMessage: (message: string) => {
         this.waits.push(message);
       },

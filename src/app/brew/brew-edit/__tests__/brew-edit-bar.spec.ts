@@ -1,25 +1,9 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
-import { AlertController, ModalController, Platform } from '@ionic/angular';
-
-import { Settings } from '../../../../classes/settings/settings';
 import type { BrewBarPhase } from '../../../../interfaces/brew/brew-bar';
-import { BrewTrackingService } from '../../../../services/brewTracking/brew-tracking.service';
-import { CoffeeBluetoothDevicesService } from '../../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
-import { UIAlert } from '../../../../services/uiAlert';
-import { UIAnalytics } from '../../../../services/uiAnalytics';
-import { UIBrewHelper } from '../../../../services/uiBrewHelper';
-import { UIBrewStorage } from '../../../../services/uiBrewStorage';
-import { UIFileHelper } from '../../../../services/uiFileHelper';
-import { UIHelper } from '../../../../services/uiHelper';
-import { UIImage } from '../../../../services/uiImage';
-import { UILog } from '../../../../services/uiLog';
-import { UIPreparationHelper } from '../../../../services/uiPreparationHelper';
-import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
-import { UIToast } from '../../../../services/uiToast';
-import { VisualizerService } from '../../../../services/visualizerService/visualizer-service.service';
 import { BrewEditComponent } from '../brew-edit.component';
+import { brewEditStubs } from './brew-edit-stubs';
 
 interface BarView {
   headSave: () => boolean;
@@ -37,33 +21,7 @@ describe('BrewEditComponent bar', () => {
   let view: BarView;
 
   beforeEach(() => {
-    const stub = (token: unknown, value: unknown = {}) => ({
-      provide: token,
-      useValue: value,
-    });
-    TestBed.configureTestingModule({
-      providers: [
-        stub(UISettingsStorage, { getSettings: () => new Settings() }),
-        ...[
-          ModalController,
-          AlertController,
-          Platform,
-          UIBrewStorage,
-          UIToast,
-          UIBrewHelper,
-          UIPreparationHelper,
-          BrewTrackingService,
-          UIAnalytics,
-          CoffeeBluetoothDevicesService,
-          UIAlert,
-          VisualizerService,
-          UIFileHelper,
-          UIImage,
-          UILog,
-        ].map((token) => stub(token)),
-        stub(UIHelper),
-      ],
-    });
+    TestBed.configureTestingModule({ providers: brewEditStubs() });
     component = TestBed.runInInjectionContext(() => new BrewEditComponent());
     view = component as unknown as BarView;
   });

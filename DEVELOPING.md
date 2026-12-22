@@ -992,12 +992,13 @@ change that rebuilds one of them, in addition to the rules above.
 **R17. What happens after saving a brew lives in the runner.**
 
 - Rule: Follow-up steps of saving a brew (open date of the bean, machine sync, upload, statistics)
-  run in one place in the brew runner, the same for adding, repeating and quick repeat. A failure
-  before the save keeps the form open and saves nothing.
-- Why: These steps live in `brew-add` and `brew-edit` today, and quick repeat has already drifted: it
-  skips the open date and the machine sync. Both forms run each step after the save through
-  `afterSaving`, so one that fails neither stops the others nor keeps the form open.
-- Enforced by: a spec per way of saving.
+  run in one place, listed per way of saving in `FOLLOW_UPS` (`brew-follow-ups.ts`), the same for
+  adding, repeating and quick repeat. A step that fails neither stops the others nor keeps the form
+  open. A failure before the save keeps the form open and saves nothing (`BrewSaveRunner`).
+- Why: These steps lived in both brew forms and in the card, and drifted apart: quick repeat had
+  lost the open date and the machine sync.
+- Enforced by: a spec per way of saving, through the real forms (`brew-add-save-*.spec.ts`,
+  `brew-edit-save.spec.ts`, `brew-quick-repeat-save.spec.ts`).
 
 **R18. Write fields, not cached objects.**
 
@@ -1080,6 +1081,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | The average and the highest flow of a brew, the average while it runs  | `averageFlow()`, `peakFlow()`, `averageScaleFlow()`                    | `src/stores/brews/flow-stats-rules.ts`                        |
 | What a reading of the scale means: weight, flow, amount, stop, drip    | `filterWeight()`, `flowOfReading()`, `predictStop()` …                 | `src/brew-session/rules/`                                     |
 | Count the time of a brew or one of its steps (start, pause, resume)    | `SessionClock`: `status()`, `seconds()`, `ticks$`, `now()`/`elapsed()` | `src/brew-session/session-clock.ts`                           |
+| When a brew was started                                                | `SessionClock.beganAt()`, kept over a new timer with `brewStart()`     | `src/brew-session/`                                           |
 | The time of a timer as shown, milliseconds as the settings say         | `timerText()`                                                          | `src/brew-session/rules/timer-status.ts`                      |
 | What a machine can do; who starts a brew on it                         | `MACHINE_CAPABILITIES`, `shotStart()`, `startTriggers()`               | `src/brew-session/rules/`                                     |
 | Rating, heart (a toggle), snowflake and flame in the head of a card    | `app-card-rating`, `app-card-heart`, `app-card-sign`, `beanSigns()`    | `src/components/ui/card-marks/`, `bean-card-rules.ts`         |
@@ -1102,7 +1104,8 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Copy JSON data so nothing is shared                                    | `jsonCopy()`                                                           | `src/stores/core/read-only.ts`                                |
 | Writes one after the other, held while an import reloads               | `writesInTurn()`                                                       | `src/stores/core/store-hub.ts`                                |
 | Save and report a failure to the user                                  | `storedOrReported()`                                                   | `src/classes/storedOrReported.ts`                             |
-| A step after a brew was saved; one that fails is only logged           | `afterSaving()`                                                        | `src/stores/brews/brew-save-runner.ts`                        |
+| Save the brew of a form, and what follows each way of saving a brew    | `BrewSaveRunner`, `BrewFollowUps`                                      | `src/stores/brews/`                                           |
+| Read or write the file of a graph, replace one with its entry's save   | `FlowFiles`: `read()`, `write()`, `replace()`                          | `src/stores/brews/flow-files.ts`                              |
 | Read a stored entry into its model (legacy null, numbers)              | `storedFields()`                                                       | `src/classes/storedFields.ts`                                 |
 | The newest brew, also with a method, bean or machine; grind settings   | `BrewPrefillStore`, `newestWith()`, `grindChain()`                     | `brew-prefill.store.ts`, `prefill-rules.ts`                   |
 | What a brew takes over from an earlier one, and which value from where | `draftFrom()`, `writeValues()`, `BrewDraft`                            | `src/stores/brews/brew-draft-rules.ts`                        |

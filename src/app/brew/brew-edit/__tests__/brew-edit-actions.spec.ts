@@ -1,7 +1,7 @@
 import { ProviderToken } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
-import { AlertController, ModalController, Platform } from '@ionic/angular';
+import { ModalController, Platform } from '@ionic/angular';
 
 import { Brew } from '../../../../classes/brew/brew';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
@@ -11,7 +11,6 @@ import { BrewTrackingService } from '../../../../services/brewTracking/brew-trac
 import { CoffeeBluetoothDevicesService } from '../../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { UIAlert } from '../../../../services/uiAlert';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
-import { UIBrewHelper } from '../../../../services/uiBrewHelper';
 import { UIBrewStorage } from '../../../../services/uiBrewStorage';
 import { UIFileHelper } from '../../../../services/uiFileHelper';
 import { UIHelper } from '../../../../services/uiHelper';
@@ -21,8 +20,11 @@ import { UIPreparationHelper } from '../../../../services/uiPreparationHelper';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
 import { UIToast } from '../../../../services/uiToast';
 import { VisualizerService } from '../../../../services/visualizerService/visualizer-service.service';
+import { SettingsStore } from '../../../../stores/settings/settings.store';
 import { SettingsPopoverBluetoothActionsComponent } from '../../../settings/settings-popover-bluetooth-actions/settings-popover-bluetooth-actions.component';
+import { stub } from '../../brew-add/__tests__/brew-add-stubs';
 import { BrewEditComponent } from '../brew-edit.component';
+import { brewEditStubs } from './brew-edit-stubs';
 
 /** What the edit form does around saving: bar, keyboard, screen, scale, leaving. */
 describe('BrewEditComponent around saving', () => {
@@ -32,6 +34,8 @@ describe('BrewEditComponent around saving', () => {
     showConfirm: jasmine.Spy;
     showMessage: jasmine.Spy;
     showMessageWithDetails: jasmine.Spy;
+    hideLoadingSpinner: jasmine.Spy;
+    isLoadingSpinnerShown: jasmine.Spy;
   };
   let uiHelper: {
     deviceKeepAwake: jasmine.Spy;
@@ -59,6 +63,8 @@ describe('BrewEditComponent around saving', () => {
       'showConfirm',
       'showMessage',
       'showMessageWithDetails',
+      'hideLoadingSpinner',
+      'isLoadingSpinnerShown',
     ]);
     uiHelper = jasmine.createSpyObj('UIHelper', [
       'deviceKeepAwake',
@@ -68,19 +74,18 @@ describe('BrewEditComponent around saving', () => {
       deleteAddedPhotos: Promise.resolve(),
       deleteRemovedPhotos: Promise.resolve(),
     });
-    const stub = (token: unknown, value: unknown = {}) => ({
-      provide: token,
-      useValue: value,
-    });
     TestBed.configureTestingModule({
       providers: [
+        ...brewEditStubs(),
         stub(UISettingsStorage, { getSettings: () => settings }),
+        stub(SettingsStore, { settings: () => settings }),
         stub(ModalController, modalController),
         stub(UIAlert, uiAlert),
         stub(UIHelper, uiHelper),
         stub(UIImage, uiImage),
         stub(CoffeeBluetoothDevicesService, { getScale: () => scale }),
         stub(UIBrewStorage, {
+          getByUUID: (): undefined => undefined,
           update: jasmine.createSpy('update').and.resolveTo(true),
         }),
         stub(UIFileHelper, { deleteInternalFile: () => Promise.resolve() }),
@@ -102,13 +107,12 @@ describe('BrewEditComponent around saving', () => {
         ),
         stub(UIToast, jasmine.createSpyObj('UIToast', ['showInfoToast'])),
         stub(UIAnalytics, jasmine.createSpyObj('UIAnalytics', ['trackEvent'])),
-        stub(UILog, jasmine.createSpyObj('UILog', ['error'])),
+        stub(UILog, jasmine.createSpyObj('UILog', ['log', 'error'])),
         stub(Platform, {
           backButton: {
             subscribeWithPriority: () => ({ unsubscribe: () => undefined }),
           },
         }),
-        ...[AlertController, UIBrewHelper].map((token) => stub(token)),
       ],
     });
     component = TestBed.runInInjectionContext(() => new BrewEditComponent());
@@ -120,7 +124,6 @@ describe('BrewEditComponent around saving', () => {
       customCreationDate: new Date(1700000000 * 1000).toISOString(),
       brewBrewingGraphEl: { flow_profile_raw: new BrewFlow() },
       timer: { isTimerRunning: () => timerRunning, pauseTimer },
-      saveFlowProfile: () => Promise.resolve(''),
     };
     component.brewBrewing = brewBrewing as never;
     component.data = new Brew();
@@ -149,7 +152,8 @@ describe('BrewEditComponent around saving', () => {
 
     press('save');
     await new Promise((_resolve) => setTimeout(_resolve));
-    expect(storage.update).toHaveBeenCalledOnceWith(component.data);
+    expect(storage.update).toHaveBeenCalledTimes(1);
+    expect(storage.update.calls.mostRecent().args[0]).toBe(component.data);
     expect(brewBrewing.barPressed).toHaveBeenCalledTimes(1);
   });
 

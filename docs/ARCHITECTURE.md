@@ -330,13 +330,28 @@ writes:
   the one of the collection, or `STORAGE_SAVE_FAILED` from the form when it
   stayed silent. A brew form keeps the uuid of its brew for the next try, so
   the flow profile files are written again under the same names.
-- A brew form stays open for an error before the brew is stored as well, and
-  reports it with its technical cause (`BREW_NOT_SAVED`). A graph that could
-  not be written never keeps the brew from being stored; the user is told
-  once it is (`BREW_GRAPH_NOT_SAVED`). What follows the stored brew (photos,
-  machine, upload, opening date, statistics) runs step by step through
-  `afterSaving()` (`src/stores/brews/brew-save-runner.ts`): a step that fails
-  is logged, the others run and the form closes.
+- Both brew forms save through `BrewSaveRunner`
+  (`src/stores/brews/brew-save-runner.ts`); a form only hands over what it
+  holds and how it closes. When its save fails, the user is told to free
+  storage and to save again before closing the app: the form hands that text
+  to the collection (`failedMessage`), as the general one asks to close the
+  app, which would lose the brew. The form stays open for an error before the
+  brew is stored as well, which is reported with its technical cause
+  (`BREW_NOT_SAVED`). A new brew is stored from a copy, so a failed try leaves
+  nothing of itself in the form. It is stored once: the log of a machine that
+  keeps one is read before, for five seconds at most, and goes into the note;
+  the steps that follow get the note without it. Its time is the one that was
+  chosen or imported, else the start of its timer, and without a timer the time
+  of saving (`savedBrewUnix()`); its caffeine and the packages it opens get the
+  same. A graph that could not be written never keeps the brew from being
+  stored, and an edited one keeps its former graph; the user is told once it is
+  stored (`BREW_GRAPH_NOT_SAVED`). What follows
+  the stored brew (photos, machine, upload, opening date, statistics) is listed
+  for each way of saving in `src/stores/brews/brew-follow-ups.ts`, the quick
+  repeat of the card included: a step that fails is logged, the others run and
+  the form closes. The upload of a new brew then goes on without its form. An
+  edited brew replaces the stored one as a whole, but for the id that upload got
+  from Visualizer meanwhile (`BrewCommands.update()`).
 - `applyChanges({ update, remove, add })` is the one way to write several
   entries of a collection with a single save: it replaces, removes and adds,
   in this order, and stores all of it or nothing. `updateMany(entries)`,
@@ -603,9 +618,10 @@ new code ◀─signal── CollectionStore      entries
   The brew card, the rating dialog, the cut in the brew details and the
   Visualizer upload write through `BrewCommands`
   (`src/stores/brews/brew-commands.ts`: repeat, favourite, best brew,
-  rating, Visualizer id, cut flow profile). Each command changes a copy of
-  the brew as it is stored when it runs, never the brew on the screen, and
-  resolves whether it was saved; the callers show their toast only then.
+  rating, Visualizer id, cut flow profile with its file). Each command changes
+  a copy of the brew as it is stored when it runs, never the brew on the
+  screen, and resolves whether it was saved; the callers show their toast only
+  then.
   The list and the Home tab follow the change through the storage event, not
   through `brewAction`; so do the brews of a bean, method, grinder, water or
   vessel (`associated-brews`), which show the same cards as the list
@@ -805,10 +821,9 @@ new code ◀─signal── CollectionStore      entries
   (`Graph.getGraphPath()`), because brews that use it as reference and the
   import read it there. Adding stores the graph, writes the file under its
   new uuid and saves the path; a failure takes the graph back. Editing
-  replaces the file in place and keeps the one from before beside it until
-  the graph is saved, and moves it back when that save fails. Deleting
-  removes the entry first, then its file. The browser build has no file system and stores no
-  profile file.
+  replaces the file with the save ([files](#files-on-the-file-system)). Deleting
+  removes the entry first, then its file. The browser build has no file system
+  and stores no profile file.
 - The tasting dialog of a brew or bean (`brew-cupping`) hands its cupping and
   aromas to `cupping-radar`, `cupping-flavors` and the aroma picker as inputs
   and takes changes back from their outputs. Score, radar axes, the aroma
@@ -831,15 +846,29 @@ Android, `src/services/uiFileHelper.ts`). The database only stores the path.
   (`UIImage.deleteRemovedPhotos()`); when the save fails the file stays and
   the entry in memory is the one from before.
 - Flow profiles (scale, pressure and temperature readings of a brew):
-  `brews/<uuid>_flow_profile.json`, written by
-  `src/components/brews/brew-brewing/brew-brewing.component.ts`; imported
-  reference graphs live under `importedGraph/` (`Brew.getGraphPath()` in
-  `src/classes/brew/brew.ts`). The file is written before the brew is stored.
-  Where the brew already has one, the new one is written beside it as
-  `brews/<uuid>_flow_profile.new.json`: it takes its place once the brew is
-  stored and is deleted when that fails, so a failed save leaves brew and
-  graph as they were. When only the move fails, the brew still names the
-  former file, and the next save writes the new one again.
+  `brews/<uuid>_flow_profile.json`, written through `FlowFiles`
+  (`src/stores/brews/flow-files.ts`); imported reference graphs live under
+  `importedGraph/` (`Brew.getGraphPath()` in `src/classes/brew/brew.ts`). The
+  file is written before the brew is stored.
+- A stored graph is replaced in one way, `FlowFiles.replace()`: when a brew is
+  edited, when its graph is cut and in the graph library. The new file is
+  written beside the former one (`<uuid>_flow_profile.new.json`), then the
+  entry is stored, and only then the new file takes the place of the former;
+  so a failed save leaves entry and graph as they were. The file plugin deletes
+  the file at the target before it moves one there. That is why the former
+  graph steps aside first (`<uuid>_flow_profile.former.json`): it comes back
+  where the new one does not arrive, and is deleted last. An edited brew is
+  stored all the same then, and the user is told (`BREW_GRAPH_NOT_SAVED`); a
+  cut, and an edit in the graph library, is taken back: its command
+  (`BrewCommands.cutFlow()`, `GraphCommands.edit()`) keeps the values that it
+  replaces in the stored entry. Where that fails too, the log says so.
+- When the app ends between those two moves, or the former graph cannot come
+  back, no file is left at the path. `FlowFiles.read()`, through which the app
+  reads every graph, and the next `replace()` move one there first: the new
+  graph after the app ended, since its entry is stored by then, else the former
+  one. That is why a new graph that is given up is deleted at once. `read()`
+  waits while a graph is replaced, because a card reads its graph again as soon
+  as the entry is stored.
 
 `AttachmentManifestService`
 (`src/services/attachmentManifest/attachment-manifest.service.ts`) keeps a

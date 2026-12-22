@@ -57,6 +57,7 @@ import { UiVersionStorage } from '../../services/uiVersionStorage';
 import { UIVesselStorage } from '../../services/uiVesselStorage';
 import { UIWaterStorage } from '../../services/uiWaterStorage';
 import { flatBrewOrderStored } from '../brews/brew-field-order-rules';
+import { FlowFiles } from '../brews/flow-files';
 import { StoreHub } from '../core/store-hub';
 import { SanremoProfileStorage } from '../sanremo/sanremo-profile-storage';
 import {
@@ -180,6 +181,7 @@ export class BackupCommands {
   private readonly uiUpdate = inject(UIUpdate);
   private readonly uiLog = inject(UILog);
   private readonly uiFileHelper = inject(UIFileHelper);
+  private readonly flowFiles = inject(FlowFiles);
   private readonly uiExportImportHelper = inject(UIExportImportHelper);
   private readonly uiExcel = inject(UIExcel);
   private readonly brewReferences = inject(BrewReferencesService);
@@ -635,9 +637,9 @@ export class BackupCommands {
       this.uiBrewStorage.getAllEntries(),
     )) {
       try {
-        const flow = (await this.uiFileHelper.readInternalJSONFile(
+        const flow = await this.flowFiles.read(
           `brews/${brew.config.uuid}_flow_profile.json`,
-        )) as BrewFlow;
+        );
         if (flow) {
           rows.push({ BREW: brew, FLOW: flow });
         }

@@ -32,6 +32,7 @@ export class SessionClock {
   private startedAt = 0;
   /** The exact milliseconds a standing clock resumes from. */
   private held = 0;
+  private firstRunAt: number | undefined;
   /** As the pace said at the last start. */
   private withMilliseconds = false;
   private nextTick: ReturnType<typeof setTimeout> | undefined;
@@ -70,6 +71,11 @@ export class SessionClock {
     return this.running() ? Date.now() - this.startedAt : this.held;
   }
 
+  /** When it was first started since its last reset, in milliseconds since 1970. */
+  public beganAt(): number | undefined {
+    return this.firstRunAt;
+  }
+
   /** Counts on from the time it shows, or from the given one. */
   public start(from: ClockTime = this.now()): void {
     this.set(from);
@@ -101,6 +107,7 @@ export class SessionClock {
 
   public reset(): void {
     this.stop();
+    this.firstRunAt = undefined;
     this.started.set(false);
     this.set({ seconds: 0, milliseconds: 0 });
   }
@@ -137,6 +144,7 @@ export class SessionClock {
     }
     const { tickMs, withMilliseconds } = this.pace();
     this.withMilliseconds = withMilliseconds;
+    this.firstRunAt ??= Date.now();
     this.started.set(true);
     this.running.set(true);
     this.scheduleTick(tickMs);

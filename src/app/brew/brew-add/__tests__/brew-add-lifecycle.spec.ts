@@ -1,4 +1,3 @@
-import { Brew } from '../../../../classes/brew/brew';
 import { SCALE_TIMER_COMMAND } from '../../../../classes/devices';
 import { SettingsPopoverBluetoothActionsComponent } from '../../../settings/settings-popover-bluetooth-actions/settings-popover-bluetooth-actions.component';
 import { BrewAddComponent } from '../brew-add.component';
@@ -9,7 +8,6 @@ describe('BrewAddComponent around the brew', () => {
   let brewing: { barPressed: jasmine.Spy; endAutomaticSave: jasmine.Spy };
   let modalController: { dismiss: jasmine.Spy; create: jasmine.Spy };
   let uiHelper: { deviceAllowSleepAgain: jasmine.Spy };
-  let visualizerService: { uploadToVisualizer: jasmine.Spy };
   let scale: { setTimer: jasmine.Spy } | null;
   let settings: Record<string, unknown>;
 
@@ -25,14 +23,10 @@ describe('BrewAddComponent around the brew', () => {
       'create',
     ]);
     uiHelper = jasmine.createSpyObj('UIHelper', ['deviceAllowSleepAgain']);
-    visualizerService = {
-      uploadToVisualizer: jasmine.createSpy('uploadToVisualizer'),
-    };
     component = Object.assign(Object.create(BrewAddComponent.prototype), {
       brewBrewing: brewing,
       modalController,
       uiHelper,
-      visualizerService,
       settings,
       bleManager: { getScale: () => scale },
       uiLog: jasmine.createSpyObj('UILog', ['log']),
@@ -119,47 +113,5 @@ describe('BrewAddComponent around the brew', () => {
       }),
     );
     expect(popover.present).toHaveBeenCalledBefore(popover.onWillDismiss);
-  });
-
-  describe('automatic visualizer upload', () => {
-    function upload(_brew: Brew): void {
-      (
-        component as unknown as {
-          manageUploadToVisualizer: (_b: Brew) => void;
-        }
-      ).manageUploadToVisualizer(_brew);
-    }
-
-    beforeEach(() => {
-      settings.visualizer_active = true;
-      settings.visualizer_upload_automatic = true;
-    });
-
-    it('uploads a brew with a graph', () => {
-      const brew = new Brew();
-      brew.flow_profile = 'brews/b_flow_profile.json';
-
-      upload(brew);
-
-      expect(visualizerService.uploadToVisualizer).toHaveBeenCalledOnceWith(
-        brew,
-      );
-    });
-
-    it('uploads nothing for a brew without a graph', () => {
-      upload(new Brew());
-
-      expect(visualizerService.uploadToVisualizer).not.toHaveBeenCalled();
-    });
-
-    it('uploads nothing while automatic upload is off', () => {
-      settings.visualizer_upload_automatic = false;
-      const brew = new Brew();
-      brew.flow_profile = 'brews/b_flow_profile.json';
-
-      upload(brew);
-
-      expect(visualizerService.uploadToVisualizer).not.toHaveBeenCalled();
-    });
   });
 });

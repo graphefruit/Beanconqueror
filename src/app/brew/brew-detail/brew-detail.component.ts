@@ -78,7 +78,6 @@ import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIBeanHelper } from '../../../services/uiBeanHelper';
 import { UIBrewHelper } from '../../../services/uiBrewHelper';
 import { UIExcel } from '../../../services/uiExcel';
-import { UIFileHelper } from '../../../services/uiFileHelper';
 import { UIGraphHelper } from '../../../services/uiGraphHelper';
 import { UIHelper } from '../../../services/uiHelper';
 import { UILog } from '../../../services/uiLog';
@@ -94,9 +93,9 @@ import { BrewListStore } from '../../../stores/brews/brew-list.store';
 import { toLegacyBrew } from '../../../stores/brews/brew-overview.store';
 import {
   applyFlowCut,
-  beforeCutPathOf,
   FlowCutSave,
 } from '../../../stores/brews/flow-cut-rules';
+import { FlowFiles } from '../../../stores/brews/flow-files';
 import { averageFlow, peakFlow } from '../../../stores/brews/flow-stats-rules';
 import { sanremoMachineValues } from '../../../stores/brews/sanremo-brew-rules';
 import { numberText } from '../../../stores/core/number-text';
@@ -230,12 +229,12 @@ export class BrewDetailComponent {
   private readonly uiPreparationHelper = inject(UIPreparationHelper);
   private readonly uiMillHelper = inject(UIMillHelper);
   private readonly translate = inject(TranslateService);
-  private readonly uiFileHelper = inject(UIFileHelper);
   private readonly uiAlert = inject(UIAlert);
   private readonly platform = inject(Platform);
   private readonly uiLog = inject(UILog);
   private readonly shareService = inject(ShareService);
   private readonly brewCommands = inject(BrewCommands);
+  private readonly flowFiles = inject(FlowFiles);
   private readonly flowProfileReader = inject(FlowProfileReader);
   private readonly uiGraphHelper = inject(UIGraphHelper);
   private readonly visualizer = inject(VisualizerService);
@@ -988,9 +987,7 @@ export class BrewDetailComponent {
 
   public async downloadJSONProfile() {
     if (this.data().flow_profile !== '') {
-      const jsonParsed = await this.uiFileHelper.readInternalJSONFile(
-        this.data().flow_profile,
-      );
+      const jsonParsed = await this.flowFiles.read(this.data().flow_profile);
       const filename: string =
         'Beanconqueror_Flowprofile_JSON_' +
         moment().format('HH_mm_ss_DD_MM_YYYY').toString() +
@@ -1040,9 +1037,7 @@ export class BrewDetailComponent {
       if (!this.platform.is('capacitor')) {
         flowProfile = await this.readDummyFlowProfile();
       } else {
-        flowProfile = await this.uiFileHelper.readInternalJSONFile(
-          this.data().flow_profile,
-        );
+        flowProfile = await this.flowFiles.read(this.data().flow_profile);
       }
     } catch (ex) {
       this.uiLog.error('Cant read flow profile for cutting ' + ex.message);
@@ -1072,50 +1067,21 @@ export class BrewDetailComponent {
     }
   }
 
-  /**
-   * Writes the cut flow profile and then the brew, so that file and brew
-   * never disagree: when one of them fails, both stay as they were. The
-   * profile from before is kept beside it; it is no attachment of the brew,
-   * so export, sync and the attachment manifest leave it out.
-   */
   private async saveFlowCut(cut: FlowCutSave): Promise<void> {
-    const path = this.data().flow_profile;
-    const beforeCutPath = beforeCutPathOf(path);
-    // The browser shows a sample profile and has no file to write.
-    const writesFile = this.platform.is('capacitor');
-    if (writesFile) {
-      try {
-        await this.uiFileHelper.replaceInternalFileKeepingCopy(
-          JSON.stringify(cut.flowProfile),
-          path,
-          beforeCutPath,
-        );
-      } catch (ex) {
-        this.uiLog.error('Failed to write cut flow profile: ' + ex?.message);
-        await this.showFlowCutFailed();
-        return;
-      }
-    }
-
-    const updatedData = new Brew();
-    updatedData.initializeByObject(this.data());
-    applyFlowCut(updatedData, cut);
-    if (!(await this.brewCommands.cutFlow(updatedData.config.uuid, cut))) {
-      if (writesFile) {
-        try {
-          // A move, not a copy: it needs no space on a full disk, where
-          // saving the brew most likely failed.
-          await this.uiFileHelper.renameInternalFile(beforeCutPath, path);
-        } catch (ex) {
-          this.uiLog.error(
-            'Failed to restore cut flow profile: ' + ex?.message,
-          );
-        }
-      }
+    const brew = this.data();
+    const saved = await this.brewCommands.cutFlow(
+      brew.config.uuid,
+      brew.flow_profile,
+      cut,
+    );
+    if (!saved) {
       await this.showFlowCutFailed();
       return;
     }
-    this.data.set(updatedData);
+    const cutBrew = new Brew();
+    cutBrew.initializeByObject(brew);
+    applyFlowCut(cutBrew, cut);
+    this.data.set(cutBrew);
     this.flow.set(cut.flowProfile);
   }
 

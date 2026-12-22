@@ -288,6 +288,7 @@ function buildService(): GraphHelperService {
         provide: UIFileHelper,
         useValue: jasmine.createSpyObj('UIFileHelper', [
           'readInternalJSONFile',
+          'statInternalFile',
         ]),
       },
     ],
