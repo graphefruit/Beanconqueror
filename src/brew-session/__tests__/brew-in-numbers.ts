@@ -1,12 +1,6 @@
 import { BrewFlow } from '../../classes/brew/brewFlow';
 import type { Recording } from './brew-session-driver';
 
-/**
- * Stands in for a number that is wrong today. An itKnownWrong() says what is
- * right, and it alone turns red once the number is.
- */
-export const WRONG_TODAY = jasmine.any(Number);
-
 export const rounded = (value: number) => Number(value.toFixed(3));
 export const least = (values: readonly number[]) => Math.min(...values);
 

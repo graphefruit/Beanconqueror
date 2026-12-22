@@ -4,14 +4,8 @@ import { SanremoYOUMode } from '../../enums/preparationDevice/sanremo/sanremoYOU
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { IKnownBluetoothDevice } from '../../interfaces/settings/iKnownBluetoothDevice';
 import { ISettings } from '../../interfaces/settings/iSettings';
-import { itKnownWrong } from '../../test-utils/known-wrong';
-import {
-  inNumbers,
-  least,
-  rounded,
-  weighed,
-  WRONG_TODAY,
-} from './brew-in-numbers';
+import { itKnownWrong, wrongToday } from '../../test-utils/known-wrong';
+import { inNumbers, least, rounded, weighed } from './brew-in-numbers';
 import {
   BrewSessionDriver,
   brewSessionDriver,
@@ -124,7 +118,18 @@ describe('Brew session', () => {
       );
       // Four pours, each from the first second to the one after it. Less than
       // half a gram in a second is a drop, and no pour.
-      expect(changes).toEqual([WRONG_TODAY, 13, 32, 43, 52, 86, 99, 109]);
+      expect(changes).toEqual([
+        wrongToday(
+          'has no endless flow when the weight changes between the first two readings',
+        ),
+        13,
+        32,
+        43,
+        52,
+        86,
+        99,
+        109,
+      ]);
     });
 
     it('runs the timer of the scale along and opens the live view', async () => {
@@ -384,7 +389,7 @@ describe('Brew session', () => {
         await driver.wait(2000);
 
         expect(driver.result().toMachine).toEqual([
-          [jasmine.any(Number), START_P1],
+          [0, START_P1],
           [at, STOP_P1],
         ]);
         expect(prediction()).toEqual(stop);
@@ -503,6 +508,9 @@ describe('Brew session', () => {
           ]),
         );
       const timestamp = jasmine.stringMatching(/^08:00:3\d\.\d{3}$/);
+      const timeOfWater = wrongToday(
+        'dates its water as its pressure of the same moment',
+      );
       expect({
         weight: sampleOf(flow.weight),
         realtimeFlow: sampleOf(flow.realtimeFlow),
@@ -544,13 +552,13 @@ describe('Brew session', () => {
         },
         waterDispensed: {
           timestamp,
-          brew_time: jasmine.any(String),
+          brew_time: timeOfWater,
           actual: 69.5,
           old: 69.5,
         },
         waterDispensedFlowSecond: {
           timestamp,
-          brew_time: jasmine.any(String),
+          brew_time: timeOfWater,
           actual: 2.5,
           old: 2.5,
         },
@@ -605,18 +613,19 @@ describe('Brew session', () => {
       expect(brew.brew_time).toBe(30);
       expect(brew.brew_beverage_quantity).toBe(36);
       expect(brew.coffee_first_drip_time).toBe(8);
-      // The flow per second is missing, which is wrong today as well.
-      expect(inNumbers(flow)).toEqual(
-        jasmine.objectContaining({
-          readAt: [300, 4485000],
-          weight: [300, 4058],
-          weightBefore: [300, 4022],
-          smoothed: [300, 3970],
-          raw: [300, WRONG_TODAY],
-          flow: [300, WRONG_TODAY],
-          pressure: [300, 1940],
-        }),
-      );
+      // Without a series for the flow per second (see 'has a flow per second').
+      expect(inNumbers(flow)).toEqual({
+        readAt: [300, 4485000],
+        weight: [300, 4058],
+        weightBefore: [300, 4022],
+        smoothed: [300, 3970],
+        raw: [300, wrongToday('keeps what it weighed as the raw reading too')],
+        flow: [
+          300,
+          wrongToday('has no flow while the coffee stops in between'),
+        ],
+        pressure: [300, 1940],
+      });
       expect(waits).toEqual([
         'PREPARATION_DEVICE.TYPE_METICULOUS.PROFILE_LOADED_SHOT_STARTING',
       ]);
@@ -818,9 +827,12 @@ describe('Brew session', () => {
         readAt: [331, 5747906],
         weight: [331, 5031.1],
         weightBefore: [331, 5015.5],
-        smoothed: [331, WRONG_TODAY],
+        smoothed: [
+          331,
+          wrongToday('leaves the smoothed weight above zero as well'),
+        ],
         raw: [331, -2856.4],
-        flow: [331, WRONG_TODAY],
+        flow: [331, wrongToday('has no flow below zero')],
         flowPerSecond: [323, 314.453],
       });
     });
@@ -899,14 +911,18 @@ describe('Brew session', () => {
       expect(phase()).toBe('done');
       expect(brew.brew_time).toBe(37);
       expect(brew.brew_beverage_quantity).toBe(35.9);
+      // What the scale has forgotten in the gap begins with 0 g again.
+      const begunAgain = wrongToday(
+        'has no flow below zero when the scale comes back',
+      );
       expect(inNumbers(flow)).toEqual({
         readAt: [349, 6490227],
         weight: [349, 4918.9],
-        weightBefore: [349, WRONG_TODAY],
-        smoothed: [349, WRONG_TODAY],
+        weightBefore: [349, begunAgain],
+        smoothed: [349, begunAgain],
         raw: [349, 4918.9],
-        flow: [349, WRONG_TODAY],
-        flowPerSecond: [348, WRONG_TODAY],
+        flow: [349, begunAgain],
+        flowPerSecond: [348, begunAgain],
         pressure: [371, 2887.5],
         temperature: [371, 34503],
         water: [371, 14963],
@@ -1030,14 +1046,15 @@ describe('Brew session', () => {
     it('is no coffee for an espresso, which takes no jump of more than ten grams', async () => {
       expect(new Set(await play(ESPRESSO))).toEqual(new Set([11.3]));
       expect(driver.result().brew.brew_beverage_quantity).toBe(51.7);
+      const withTheLoad = wrongToday('is no flow for an espresso either');
       expect(inNumbers(driver.result().flow)).toEqual({
         readAt: [279, 4178593],
         weight: [279, 7169.8],
         weightBefore: [279, 7134.4],
-        smoothed: [279, WRONG_TODAY],
+        smoothed: [279, withTheLoad],
         raw: [279, 7711.5],
-        flow: [279, WRONG_TODAY],
-        flowPerSecond: [277, WRONG_TODAY],
+        flow: [279, withTheLoad],
+        flowPerSecond: [277, withTheLoad],
       });
     });
 
@@ -1269,7 +1286,9 @@ describe('Brew session', () => {
         smoothed: [290, 4061.7],
         raw: [290, 4146.2],
         flow: [290, 317.322],
-        flowPerSecond: [WRONG_TODAY, 316.418],
+        flowPerSecond: wrongToday(
+          'leaves nothing of the brew before in the next one',
+        ),
       });
     });
 

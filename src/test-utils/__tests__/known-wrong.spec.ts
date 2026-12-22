@@ -1,4 +1,4 @@
-import { itKnownWrong } from '../known-wrong';
+import { itKnownWrong, wrongToday } from '../known-wrong';
 
 describe('itKnownWrong', () => {
   /** The name and body of the spec that `register` declares. */
@@ -94,5 +94,23 @@ describe('itKnownWrong', () => {
     ).body();
 
     expect(spec.addExpectationResult).toBe(record);
+  });
+
+  describe('with a placeholder for a value that is wrong today', () => {
+    it('takes any value as long as a case says what is right', () => {
+      declared(() => itKnownWrong('weighs', 'guesses', () => undefined));
+
+      expect([18, Infinity]).toEqual([18, wrongToday('weighs')]);
+      expect(wrongToday('weighs').jasmineToString?.(String)).toBe(
+        '<wrong today: "weighs">',
+      );
+    });
+
+    it('takes none once no case says so, and asks for the right value', () => {
+      expect([18, 36]).not.toEqual([18, wrongToday('grinds')]);
+      expect(wrongToday('grinds').jasmineToString?.(String)).toBe(
+        '<the right value: no itKnownWrong() says "grinds">',
+      );
+    });
   });
 });

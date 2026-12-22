@@ -1,6 +1,6 @@
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
-import { itKnownWrong } from '../../test-utils/known-wrong';
-import { inNumbers, least, weighed, WRONG_TODAY } from './brew-in-numbers';
+import { itKnownWrong, wrongToday } from '../../test-utils/known-wrong';
+import { inNumbers, least, weighed } from './brew-in-numbers';
 import {
   BrewSessionDriver,
   brewSessionDriver,
@@ -107,6 +107,9 @@ describe('Brew session', () => {
           stopped_by_weight: true,
         }),
       ]);
+      const ofTheShotBefore = wrongToday(
+        'leaves nothing of the shot before in the next one',
+      );
       expect(shots.map(({ flow }) => inNumbers(flow))).toEqual([
         {
           readAt: [376, 7021026],
@@ -127,8 +130,8 @@ describe('Brew session', () => {
           weightBefore: [108, 2103.9],
           smoothed: [108, 2056],
           raw: [108, 2139.6],
-          flow: [108, WRONG_TODAY],
-          flowPerSecond: [WRONG_TODAY, 328.394],
+          flow: [108, ofTheShotBefore],
+          flowPerSecond: ofTheShotBefore,
           pressure: [107, 703.5],
           temperature: [107, 9951],
           water: [107, 868.6],
@@ -228,6 +231,28 @@ describe('Brew session', () => {
           .shots.map(({ brew }) => [brew.pressure_profile, brew.brew_time]),
       ).toEqual([['P1', 8]]);
     });
+
+    /** The graph of the second of two shots in a row. */
+    const nextShot = async () => {
+      const machine = new SanremoStub({ stored: { stopAtWeightP1: 36 } });
+      await open({ machine });
+      for (let shot = 0; shot < 2; shot++) {
+        scale.put({ brew: 0 });
+        machine.pressProgram(1);
+        await driver.play(fastShot);
+        await driver.wait(3000);
+      }
+      return driver.result().shots[1].flow;
+    };
+
+    itKnownWrong(
+      'leaves nothing of the shot before in the next one',
+      'its graph begins with the flow of the last second before',
+      async () => {
+        const { waterFlow } = await nextShot();
+        expect(waterFlow[0].brew_time).toBe('0');
+      },
+    );
 
     itKnownWrong(
       'has no flow below zero when the scale takes a moment to tare the cup',

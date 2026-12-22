@@ -772,10 +772,11 @@ description. Lint suppressions follow [Running tests](#running-tests).
   - When a domain rule moves into a `*-rules.ts`, the old method delegates to it in the same commit
     or is deleted.
   - Known wrong behaviour gets a spec with one mechanism: `itKnownWrong(expectation, today, …)`
-    from `src/test-utils/known-wrong.ts` in a unit test. It fails as soon as the bug is fixed, and
-    on every exception. Playwright gets no pattern of its own and no `test.fail()`, which stays green
-    on any other failure too; end-to-end tests only check what is right. Ticket numbers do not belong
-    in the code.
+    from `src/test-utils/known-wrong.ts` in a unit test. It makes one claim, and fails as soon as
+    the bug is fixed and on every exception. A value that the same bug spoils in another test of the
+    file is `wrongToday(expectation)`, which asks for the right one once the bug is fixed.
+    Playwright gets no pattern of its own and no `test.fail()`, which stays green on any other
+    failure too; end-to-end tests only check what is right. Ticket numbers do not belong in the code.
 - Why: The overall unit test coverage is 60.6 %. The protection logic of the scale (outlier filter,
   barista mode, tare) sits in methods of 152 and 283 lines.
 - Enforced by: review; the failing run is part of the change's description.
