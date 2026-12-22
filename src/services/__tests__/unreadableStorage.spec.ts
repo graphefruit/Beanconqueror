@@ -6,6 +6,7 @@ import { Storage } from '@ionic/storage';
 import { StorageClass } from '../../classes/storageClass';
 import { SettingsChooseAutomaticBackupToImportComponent } from '../../popover/settings-choose-automatic-backup-to-import/settings-choose-automatic-backup-to-import.component';
 import { createLegacyData } from '../../test-utils/legacy-data-fixture';
+import { withoutRetryDelay } from '../../test-utils/without-retry-delay';
 import { EventQueueService } from '../queueService/queue-service.service';
 import { UIAlert } from '../uiAlert';
 import { UIBrewStorage } from '../uiBrewStorage';
@@ -50,27 +51,6 @@ function createDeviceDatabase(
       return Promise.resolve();
     },
   };
-}
-
-/**
- * UIStorage waits 100 ms before it reads again, up to 20 times; the tests
- * do not wait.
- */
-function withoutRetryDelay() {
-  const original = window.setTimeout.bind(window) as (
-    _handler: () => void,
-    _ms?: number,
-  ) => number;
-  spyOn(window, 'setTimeout').and.callFake(((
-    _handler: () => void,
-    _ms?: number,
-  ) => {
-    if (_ms === 100) {
-      _handler();
-      return 0;
-    }
-    return original(_handler, _ms);
-  }) as typeof window.setTimeout);
 }
 
 /** Waits until `_condition` holds, as the start runs on by itself. */
