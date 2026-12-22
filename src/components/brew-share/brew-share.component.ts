@@ -12,7 +12,7 @@ import {
   viewChild,
 } from '@angular/core';
 
-import { IonItem, IonList, IonToggle, ModalController } from '@ionic/angular';
+import { ModalController } from '@ionic/angular';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
@@ -36,7 +36,11 @@ import { numberText } from '../../stores/core/number-text';
 import { shownBurrName } from '../../stores/mills/burr-rules';
 import { ratingAsStars } from '../../stores/settings/settings-view-rules';
 import { SettingsStore } from '../../stores/settings/settings.store';
-import { ShareSheetComponent } from '../share-sheet/share-sheet.component';
+import {
+  ShareSheetComponent,
+  ShareSwitch,
+} from '../share-sheet/share-sheet.component';
+import { ShareStarsComponent } from '../share-sheet/share-stars.component';
 import { openSheet } from '../ui/sheet/open-sheet';
 import {
   GRAPH_GROUND,
@@ -73,7 +77,7 @@ function text(read: () => string | number | undefined): string {
   templateUrl: './brew-share.component.html',
   styleUrls: ['./brew-share.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, IonList, IonItem, IonToggle, ShareSheetComponent],
+  imports: [TranslatePipe, ShareSheetComponent, ShareStarsComponent],
 })
 export class BrewShareComponent implements OnInit {
   private readonly translate = inject(TranslateService);
@@ -132,6 +136,23 @@ export class BrewShareComponent implements OnInit {
     return wideLoneCells(rows);
   });
   protected readonly fewRows = computed(() => this.rows().length <= 4);
+  protected readonly switches = computed<ShareSwitch[]>(() => [
+    ...(this.graphOffered()
+      ? [
+          {
+            key: 'graph',
+            labelKey: 'SHARE_CARD.SHOW_GRAPH',
+            on: this.showGraph(),
+          },
+        ]
+      : []),
+    ...(this.card().note
+      ? [{ key: 'note', labelKey: 'SHARE_CARD.SHOW_NOTE', on: this.showNote() }]
+      : []),
+  ]);
+  protected readonly notice = computed(() =>
+    this.graphFailed() ? 'SHARE_CARD.GRAPH_FAILED' : undefined,
+  );
   protected readonly description = computed(() =>
     describeBrewShareCard(
       this.card(),
@@ -196,6 +217,10 @@ export class BrewShareComponent implements OnInit {
   public ngOnInit(): void {
     this.showNote.set(this.card().noteShown);
     this.hasGraph.set(!!this.brew().flow_profile);
+  }
+
+  protected switched({ key, on }: { key: string; on: boolean }): void {
+    (key === 'graph' ? this.showGraph : this.showNote).set(on);
   }
 
   private async loadGraph(

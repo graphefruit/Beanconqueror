@@ -3,7 +3,31 @@
   @let colours = palette();
   <div class="share-layout" [class.share-layout-wide]="wide()">
     <div class="share-controls">
-      <ng-content select="[share-top]" />
+      @if (notice() || switches().length > 0) {
+        <div class="share-top">
+          @if (notice(); as notice) {
+            <p class="share-message" role="status">
+              <ion-icon name="information-circle-outline" aria-hidden="true" />
+              <span>{{ notice | translate }}</span>
+            </p>
+          }
+          @if (switches().length > 0) {
+            <ion-list class="bq-rows share-switches">
+              @for (one of switches(); track one.key) {
+                <ion-item>
+                  <ion-toggle
+                    justify="space-between"
+                    [checked]="one.on"
+                    (ionChange)="switched.emit({ key: one.key, on: $event.detail.checked })"
+                  >
+                    {{ one.labelKey | translate }}
+                  </ion-toggle>
+                </ion-item>
+              }
+            </ion-list>
+          }
+        </div>
+      }
       <div
         class="share-colours"
         role="radiogroup"
@@ -83,7 +107,10 @@
 </ion-content>
 <ion-footer class="ion-no-border share-foot">
   @if (failed()) {
-    <p class="share-failed" role="alert">{{ 'SHARE_CARD.FAILED' | translate }}</p>
+    <p class="share-message share-failed" role="alert">
+      <ion-icon name="warning-outline" aria-hidden="true" />
+      <span>{{ 'SHARE_CARD.FAILED' | translate }}</span>
+    </p>
   }
   <ion-button
     class="bq-primary share-go"
@@ -94,7 +121,7 @@
     [attr.aria-busy]="busy()"
     (click)="share($event)"
   >
-    <ion-icon slot="start" name="share-outline" aria-hidden="true" />
+    <ion-icon slot="start" [name]="shareIcon" aria-hidden="true" />
     {{ 'SHARE' | translate }}
   </ion-button>
 </ion-footer>

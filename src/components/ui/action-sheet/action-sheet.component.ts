@@ -68,7 +68,12 @@ export interface ActionSheetOptions {
   readonly groups: Signal<readonly SheetGroup[]>;
   /** A tablet shows the sheet as a dialog in the middle. */
   readonly tablet: boolean;
+  /** A level of another sheet: "Back" closes it with `SHEET_BACK`. */
+  readonly back?: boolean;
 }
+
+/** The role of a sheet closed by "Back". */
+export const SHEET_BACK = 'back';
 
 const MOVES: Record<string, (index: number, count: number) => number> = {
   ArrowDown: (index, count) => (index + 1) % count,
@@ -106,7 +111,12 @@ export function moveInMenu(event: KeyboardEvent): void {
   imports: [TranslatePipe, IonIcon, SheetHeadComponent],
   styleUrl: './action-sheet.component.scss',
   template: `
-    <app-sheet-head [title]="title()" (closed)="close($event, 'cancel')">
+    <app-sheet-head
+      [title]="title()"
+      [back]="back()"
+      (closed)="close($event, 'cancel')"
+      (backed)="close($event, backRole)"
+    >
       @if (subtitle().length > 0) {
         <p class="subtitle">
           <span aria-hidden="true">
@@ -181,6 +191,9 @@ export class ActionSheetComponent {
   public readonly subtitleSaid = input('');
   /** A signal, so a state that arrives while the sheet is open shows. */
   public readonly groups = input.required<Signal<readonly SheetGroup[]>>();
+  public readonly back = input(false);
+
+  protected readonly backRole = SHEET_BACK;
 
   protected readonly shown = computed(() => this.groups()());
   protected readonly move = moveInMenu;
@@ -200,6 +213,7 @@ export class ActionSheetComponent {
       componentProps: {
         title: options.title,
         groups: options.groups,
+        ...(options.back ? { back: true } : {}),
         ...(described
           ? { subtitle: options.subtitle, subtitleSaid: options.subtitleSaid }
           : {}),
@@ -220,9 +234,12 @@ export class ActionSheetComponent {
     }
     modal.querySelector<HTMLElement>('h1')?.focus();
     const { role } = await modal.onWillDismiss();
-    const roles = options
-      .groups()
-      .flatMap((group) => group.actions.map((entry) => entry.role));
+    const roles = [
+      ...options
+        .groups()
+        .flatMap((group) => group.actions.map((entry) => entry.role)),
+      ...(options.back ? [SHEET_BACK] : []),
+    ];
     return role !== undefined && roles.includes(role) ? role : undefined;
   }
 

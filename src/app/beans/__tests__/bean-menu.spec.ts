@@ -12,6 +12,7 @@ import { BeanShareComponent } from '../../../components/bean-share/bean-share.co
 import {
   ActionSheetComponent,
   ActionSheetOptions,
+  SHEET_BACK,
 } from '../../../components/ui/action-sheet/action-sheet.component';
 import { DeleteSheetComponent } from '../../../components/ui/delete-sheet/delete-sheet.component';
 import BEAN_TRACKING from '../../../data/tracking/beanTracking';
@@ -447,6 +448,31 @@ describe('BeanMenu', () => {
         ],
       ]);
       expect(uiHelper.copyToClipboard).toHaveBeenCalledWith('F1');
+    });
+
+    it('return from the choice to the sheet with "Back", which opens it again as it was', async () => {
+      const sheets: ActionSheetOptions[] = [];
+      const picks = ['SHARE_CHOICE', SHEET_BACK, A.SHARE_IMAGE];
+      (ActionSheetComponent.pick as jasmine.Spy).and.callFake(
+        (_modals: unknown, options: ActionSheetOptions) => {
+          sheets.push(options);
+          return Promise.resolve(picks.shift());
+        },
+      );
+
+      expect(await beanMenu.pick(alpha, { inDetail: true })).toBe(
+        A.SHARE_IMAGE,
+      );
+
+      expect(sheets.map((sheet) => [sheet.id, sheet.back])).toEqual([
+        ['bean-actions', undefined],
+        ['bean-share', true],
+        ['bean-actions', undefined],
+      ]);
+      // The details edit in their head, also once the sheet is back.
+      expect(
+        sheets[2].groups().flatMap((group) => group.actions.map((e) => e.role)),
+      ).not.toContain(A.EDIT);
     });
 
     it('share nothing when the choice is closed', async () => {

@@ -479,9 +479,9 @@ test('the sheet of a bean shows Delete without scrolling at 390 and shares from 
   await expect(choice).toBeVisible();
   await expect(choice).toHaveAccessibleDescription(BEANS.alpha);
   expect(await sheetEntryNames(page)).toEqual([
-    'Share as URL',
+    'Share as link',
     'Share as image',
-    'Generate share code / nfc',
+    'QR code and NFC',
   ]);
   await page.keyboard.press('Escape');
   await dialogsClosed(page);

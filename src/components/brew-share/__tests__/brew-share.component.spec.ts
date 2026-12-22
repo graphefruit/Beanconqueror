@@ -27,6 +27,7 @@ import { UIMillStorage } from '../../../services/uiMillStorage';
 import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { ShareSheetComponent } from '../../share-sheet/share-sheet.component';
+import { ShareStarsComponent } from '../../share-sheet/share-stars.component';
 import { BrewShareComponent } from '../brew-share.component';
 import { GRAPH_INK } from '../share-palettes';
 
@@ -72,7 +73,7 @@ describe('BrewShareComponent', () => {
 
     TestBed.overrideComponent(BrewShareComponent, {
       set: {
-        imports: [TranslatePipe, ShareSheetComponent],
+        imports: [TranslatePipe, ShareSheetComponent, ShareStarsComponent],
         schemas: [NO_ERRORS_SCHEMA],
       },
     });
@@ -154,7 +155,7 @@ describe('BrewShareComponent', () => {
   afterEach(() => fixture?.destroy());
 
   const picture = (host: HTMLElement) =>
-    host.querySelector<HTMLElement>('[role="img"]');
+    host.querySelector<HTMLElement>('.share-frame[role="img"]');
   const swatches = (host: HTMLElement) =>
     host.querySelectorAll<HTMLButtonElement>('[role="radio"]');
   const sheet = () =>
@@ -194,7 +195,7 @@ describe('BrewShareComponent', () => {
     );
     // The icon as it is, not a silhouette: some are photos of the device.
     const icon =
-      picture(host).querySelector<HTMLImageElement>('img.share-icon');
+      picture(host).querySelector<HTMLImageElement>('.share-tile img');
     expect(icon.getAttribute('src')).toBe(
       'assets/custom-ion-icons/beanconqueror-preparation-v60.svg',
     );
@@ -205,6 +206,41 @@ describe('BrewShareComponent', () => {
       'none',
       'normal',
     ]);
+  });
+
+  it('puts the method on a sand tile, the rating beside a short name and below a long one, a line above the values', async () => {
+    const brew = makeBrew();
+    brew.rating = 4.5;
+    brew.getBean().name = 'Kiambu';
+    let host = await show(brew);
+    await settle();
+    const head = () => picture(host).querySelector('.share-head');
+
+    expect(head().classList).not.toContain('share-head-below');
+    expect(head().querySelectorAll('.share-rating [data-star]').length).toBe(5);
+    expect(
+      getComputedStyle(picture(host).querySelector('.share-tile'))
+        .backgroundColor,
+    ).toBe('rgb(243, 233, 220)');
+    expect(getComputedStyle(head()).borderBottomStyle).toBe('none');
+    expect(
+      getComputedStyle(picture(host).querySelector('.share-rows'))
+        .borderTopStyle,
+    ).toBe('solid');
+
+    brew.getBean().name = 'Ethiopia Gesha Village Lot 74 Washed Anaerobic';
+    host = await show(brew);
+    await settle();
+    expect(head().classList).toContain('share-head-below');
+    const name = picture(host).querySelector('.share-bean');
+    const rating = picture(host).querySelector('.share-rating');
+    expect(rating.getBoundingClientRect().top).toBeGreaterThan(
+      name.getBoundingClientRect().bottom - 1,
+    );
+    expect(rating.getBoundingClientRect().left).toBeCloseTo(
+      name.getBoundingClientRect().left,
+      0,
+    );
   });
 
   it('starts in the colours of the app, light or dark as it is, and changes with the choice', async () => {

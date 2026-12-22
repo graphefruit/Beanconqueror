@@ -37,8 +37,8 @@ export function setSheetDismissible(
 
 /**
  * The head of every sheet (V5 T2): the title on the start side as a heading
- * of level 1, which wraps and is never cut off, "✕" at the end. A sheet opened
- * from another one has "‹" before the title, named after where it goes.
+ * of level 1, which wraps and is never cut off, "✕" at the end. A sheet that
+ * leads on from another has "‹" before the title, named after where it goes.
  * `closed` and `back` pass the button, from which the sheet finds its modal.
  */
 @Component({
@@ -79,7 +79,7 @@ export class SheetHeadComponent {
   /** False while the sheet must not close, e.g. while it sends to a machine. */
   public readonly closable = input(true);
   public readonly closed = output<EventTarget | null>();
-  /** Name of "‹", e.g. "Back to View"; without it the head has none. */
+  /** Name of "‹", "Back" or e.g. "Back to View"; without it the head has none. */
   public readonly backName = input<string>();
   public readonly back = output<EventTarget | null>();
 

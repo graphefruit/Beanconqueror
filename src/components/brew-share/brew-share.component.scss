@@ -1,25 +1,63 @@
+@use '../../theme/bq-mode-colours' as mode;
+
 // The content of the card of a shared picture; frame and brand are drawn by
 // the share sheet. Sized in cqw of the picture, never in rem or px. Without
 // graph or photo the sheet sets --share-k, a step larger.
+// The head: the tile, the name with its lines, the column beside it (rating,
+// frozen id), which the sheet moves below the name when the name needs the
+// room (share-head-below).
 .share-head {
-  display: flex;
-  gap: 3cqw;
-  align-items: center;
-  padding-bottom: 3.5cqw;
-  border-bottom: 0.3cqw solid
-    color-mix(in srgb, var(--share-muted) 35%, transparent);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  column-gap: 3cqw;
+  align-items: start;
 }
 
-.share-icon {
-  flex: none;
+.share-head-below {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+// The sand tile of the lists, the same in every colour.
+.share-tile {
+  @include mode.illustration-light;
+
+  display: grid;
+  grid-row: span 2;
+  place-items: center;
   width: calc(11cqw * var(--share-k, 1));
   height: calc(11cqw * var(--share-k, 1));
-  object-fit: contain;
+  border-radius: 2.5cqw;
+  background: var(--il-kachel);
+
+  img {
+    width: 85%;
+    height: 85%;
+    object-fit: contain;
+  }
 }
 
 .share-title {
-  flex: 1;
   min-width: 0;
+}
+
+.share-side {
+  display: flex;
+  flex-direction: column;
+  gap: 1cqw;
+  align-items: flex-end;
+  padding-top: 0.6cqw;
+
+  &:empty {
+    display: none;
+  }
+}
+
+.share-head-below .share-side {
+  grid-column: 2;
+  flex-direction: row;
+  gap: 3cqw;
+  align-items: center;
+  padding-top: 1.2cqw;
 }
 
 .share-date {
@@ -50,35 +88,21 @@
 }
 
 .share-roaster {
-  display: block;
+  margin-top: 0.4cqw;
   color: var(--share-muted);
   font-size: calc(3.6cqw * var(--share-k, 1));
-  font-weight: 400;
 }
 
+// Stars, or a rating of its own scale as a number.
 .share-rating {
-  flex: none;
-  align-self: flex-start;
+  display: flex;
   color: var(--share-accent);
   font-size: calc(4.6cqw * var(--share-k, 1));
   font-weight: 700;
-  letter-spacing: 0.3cqw;
 }
 
 .share-star-empty {
-  opacity: 0.3;
-}
-
-/* The left half in full colour, the right half as faint as an empty star. */
-.share-star-half {
-  background: linear-gradient(
-    90deg,
-    var(--share-accent) 50%,
-    color-mix(in srgb, var(--share-accent) 30%, transparent) 50%
-  );
-  background-clip: text;
-  -webkit-background-clip: text;
-  color: transparent;
+  opacity: 0.35;
 }
 
 .share-imported {
@@ -87,10 +111,19 @@
   overflow-wrap: break-word;
 }
 
+// A line above the values sets them off from what stands above: the head,
+// the import, the photo.
 .share-rows {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 3cqw 4cqw;
+  padding-top: 3.5cqw;
+  border-top: 0.3cqw solid
+    color-mix(in srgb, var(--share-muted) 35%, transparent);
+
+  &:empty {
+    display: none;
+  }
 }
 
 // Up to four values without graph or photo: one column, a step larger.
@@ -190,13 +223,4 @@
   height: 0.5cqw;
   border-radius: 0.25cqw;
   transform: translateY(-0.4em);
-}
-
-.share-hint {
-  margin: 0;
-  font-size: var(--bq-type-caption);
-}
-
-.share-switches {
-  margin: 0;
 }

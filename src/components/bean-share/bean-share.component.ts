@@ -8,7 +8,7 @@ import {
   signal,
 } from '@angular/core';
 
-import { IonItem, IonList, IonToggle, ModalController } from '@ionic/angular';
+import { ModalController } from '@ionic/angular';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
@@ -34,7 +34,11 @@ import {
   initialSharePalette,
   SharePalette,
 } from '../brew-share/share-palettes';
-import { ShareSheetComponent } from '../share-sheet/share-sheet.component';
+import {
+  ShareSheetComponent,
+  ShareSwitch,
+} from '../share-sheet/share-sheet.component';
+import { ShareStarsComponent } from '../share-sheet/share-stars.component';
 import { openSheet } from '../ui/sheet/open-sheet';
 
 /**
@@ -50,7 +54,7 @@ import { openSheet } from '../ui/sheet/open-sheet';
     './bean-share.component.scss',
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, IonList, IonItem, IonToggle, ShareSheetComponent],
+  imports: [TranslatePipe, ShareSheetComponent, ShareStarsComponent],
 })
 export class BeanShareComponent implements OnInit {
   private readonly translate = inject(TranslateService);
@@ -104,6 +108,23 @@ export class BeanShareComponent implements OnInit {
     wideLoneCells(shownBeanShareRows(this.card(), this.showNote())),
   );
   protected readonly fewRows = computed(() => this.rows().length <= 4);
+  protected readonly switches = computed<ShareSwitch[]>(() => [
+    ...(this.photoSrc()
+      ? [
+          {
+            key: 'photo',
+            labelKey: 'SHARE_CARD.SHOW_PHOTO',
+            on: this.showPhoto(),
+          },
+        ]
+      : []),
+    ...(this.card().hasNote
+      ? [{ key: 'note', labelKey: 'SHARE_CARD.SHOW_NOTE', on: this.showNote() }]
+      : []),
+  ]);
+  protected readonly notice = computed(() =>
+    this.photoFailed() ? 'SHARE_CARD.PHOTO_FAILED' : undefined,
+  );
   protected readonly description = computed(() =>
     describeBeanShareCard(
       this.card(),
@@ -130,6 +151,10 @@ export class BeanShareComponent implements OnInit {
   public ngOnInit(): void {
     this.showNote.set(this.card().noteShown);
     void this.loadPhoto();
+  }
+
+  protected switched({ key, on }: { key: string; on: boolean }): void {
+    (key === 'photo' ? this.showPhoto : this.showNote).set(on);
   }
 
   /**

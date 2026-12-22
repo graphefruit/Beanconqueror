@@ -8,7 +8,6 @@ import {
   downloadOutline,
   listOutline,
   pencilOutline,
-  shareSocialOutline,
   trashOutline,
   trophy,
   trophyOutline,
@@ -23,6 +22,7 @@ import {
   ActionSheetComponent,
   sheetGroupsOf,
 } from '../../components/ui/action-sheet/action-sheet.component';
+import { addShareIcon } from '../../components/ui/share-icon';
 import { BREW_ACTION } from '../../enums/brews/brewAction';
 import { BrewBeanNames } from '../../services/brewBeanNames/brew-bean-names';
 import { TabletLayoutService } from '../../services/tabletLayout/tablet-layout.service';
@@ -49,13 +49,13 @@ export class BrewMenu {
 
   public constructor() {
     // The icons of the sheet not drawn by the app's own set (brew-action-rules).
+    addShareIcon();
     addIcons({
       analyticsOutline,
       cutOutline,
       downloadOutline,
       listOutline,
       pencilOutline,
-      shareSocialOutline,
       trashOutline,
       trophy,
       trophyOutline,

@@ -137,11 +137,11 @@ test('the photo of the bean goes on the picture only when it is switched on', as
 
   const toggle = page.getByRole('switch', { name: 'Show photo' });
   await expect(toggle).not.toBeChecked();
-  await expect(picture(page).locator('img')).toHaveCount(0);
+  await expect(picture(page).locator('img.share-photo')).toHaveCount(0);
   await expect(picture(page)).not.toHaveAccessibleName(/Photo of the bean/);
 
   await toggle.click();
-  await expect(picture(page).locator('img')).toBeVisible();
+  await expect(picture(page).locator('img.share-photo')).toBeVisible();
   await expect(picture(page)).toHaveAccessibleName(/\. Photo of the bean\. /);
   const drawn = page.waitForEvent('console', (message) =>
     message.text().startsWith('Share - image drawn in'),
@@ -155,7 +155,7 @@ test('the photo of the bean goes on the picture only when it is switched on', as
   ).toBeVisible();
 
   await toggle.click();
-  await expect(picture(page).locator('img')).toHaveCount(0);
+  await expect(picture(page).locator('img.share-photo')).toHaveCount(0);
   await page.getByRole('button', { name: 'Close', exact: true }).click();
 
   // A bean without a photo offers no switch.

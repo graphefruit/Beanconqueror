@@ -1326,7 +1326,7 @@
     "PRESSURE_DEVICE_JUST_VISIBLE_ON_ESPRESSO": "Druckgerät ist nur verwendbar bei Zubereitungen der Zubereitungsart 'Espresso'",
     "SMART_SCALE_ACAIA_HEARTBEAT_TIMER": "Heartbeat timer - Nur Acaia Waagen!",
     "SMART_SCALE_ACAIA_HEARTBEAT_TIMER_TOOLTIP": "Wird nur für Acaia Waagen verwendet!!! Alte Acaia Wagen benötigen ein Heartbeat timer, falls du Probleme mit der Waage hast, versuch die Zeit zu minimieren",
-    "SHARE_BEAN_URL": "Teilen als URL",
+    "SHARE_BEAN_URL": "Als Link teilen",
     "SMART_SCALE_ESPRESSO_STOP_ON_NO_WEIGHT_CHANGE": "Espresso - Stoppe die Brühung automatisch",
     "SMART_SCALE_ESPRESSO_STOP_ON_NO_WEIGHT_CHANGE_DESCRIPTION": "Diese Einstellung wird nur für Zubereitungen mit 'Espresso' verwendet. Die Brühung wird automatisch gestoppt, sobald keine Flussveränderung mehr erkannt wird.",
     "BREW_DATA_BREW_QUANTITY_TOOLTIP_BREW_RATIO": "Das Brühverhältnis wird für alle Zubereitungen außer 'Espresso' hiermit berechnet",
@@ -1705,7 +1705,7 @@
         "FORGOTTEN_PROMOTED": "{{name}} vergessen. {{other}} verwendet jetzt: Alles"
     },
     "BLUETOOTH_SWITCH_DEVICE": "Gerät wechseln",
-    "POPOVER_BEAN_OPTION_GENERATE_INTERNAL_SHARE_CODE": "Generiere QR-Code \/ NFC",
+    "POPOVER_BEAN_OPTION_GENERATE_INTERNAL_SHARE_CODE": "QR-Code und NFC",
     "BEAN_CODE_ACTION": {
         "TITLE": "Bohne QR\/NFC-Code-Aktion",
         "START_BREW": "Brühung starten",

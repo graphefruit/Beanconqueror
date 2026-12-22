@@ -161,7 +161,11 @@ export function brewShareCard(source: BrewShareSource): BrewShareCard {
   add(
     'BREW_DATA_TDS_EY',
     brew.tds > 0 && brew.brew_beverage_quantity > 0,
-    `${brew.tds}, %${texts.extractionYield}`,
+    // Empty when the brew cannot work out its yield.
+    [brew.tds, Number(texts.extractionYield || NaN)]
+      .filter(Number.isFinite)
+      .map((value) => `${source.formatNumber(value)}\u00a0%`)
+      .join('\u00a0· '),
   );
   add(
     'BREW_DATA_BREW_TEMPERATURE',

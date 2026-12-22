@@ -7,6 +7,7 @@ import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import {
   ActionSheetComponent,
+  SHEET_BACK,
   SheetGroup,
   sheetGroupsOf,
 } from '../action-sheet.component';
@@ -63,6 +64,7 @@ describe('ActionSheetComponent', () => {
       ARCHIVE: 'Archivieren',
       DELETE: 'Löschen',
       CLOSE: 'Schließen',
+      BACK: 'Zurück',
       MACHINE_CHECKING: 'Maschine wird gefragt …',
       MACHINE_ON: 'Maschine ist an',
     });
@@ -184,6 +186,27 @@ describe('ActionSheetComponent', () => {
     await fixture.whenStable();
     expect(dismiss).toHaveBeenCalledWith(undefined, 'cancel');
   });
+
+  it('offers "Back" before the title only on a level of another sheet, which it closes as such', async () => {
+    const named = (name: string) =>
+      [...element.querySelectorAll('app-sheet-head button')].filter(
+        (button) => button.getAttribute('aria-label') === name,
+      );
+    expect(named('Zurück')).toEqual([]);
+
+    fixture.componentRef.setInput('back', true);
+    fixture.detectChanges();
+    const modal = document.createElement('ion-modal');
+    const dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
+    (modal as unknown as { dismiss: typeof dismiss }).dismiss = dismiss;
+    modal.appendChild(element);
+
+    const [back] = named('Zurück');
+    expect(back.nextElementSibling.querySelector('h1')).not.toBeNull();
+    (back as HTMLElement).click();
+    await fixture.whenStable();
+    expect(dismiss).toHaveBeenCalledOnceWith(undefined, SHEET_BACK);
+  });
 });
 
 describe('ActionSheetComponent.pick', () => {
@@ -245,6 +268,30 @@ describe('ActionSheetComponent.pick', () => {
       title: 'Niche Zero',
       groups: jasmine.anything(),
     });
+  });
+
+  it('tells "Back" only from a sheet that offers it', async () => {
+    const pick = async (back: boolean) => {
+      const modals = jasmine.createSpyObj<ModalController>('ModalController', {
+        create: Promise.resolve(
+          fakeModal(SHEET_BACK) as unknown as HTMLIonModalElement,
+        ),
+      });
+      const role = await ActionSheetComponent.pick(modals, {
+        id: 'bean-share',
+        title: 'Teilen',
+        groups: signal(GROUPS),
+        tablet: false,
+        back,
+      });
+      return [role, modals.create.calls.mostRecent().args[0].componentProps];
+    };
+
+    expect(await pick(true)).toEqual([
+      SHEET_BACK,
+      jasmine.objectContaining({ back: true }),
+    ]);
+    expect((await pick(false))[0]).toBeUndefined();
   });
 
   it('names the dialog by its title and describes it by the line below', async () => {

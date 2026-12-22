@@ -10,6 +10,7 @@ import {
 import { ShareService } from '../../../services/shareService/share-service.service';
 import { SHARE_PALETTES } from '../../brew-share/share-palettes';
 import {
+  fitShareHead,
   SHARE_IMAGE_WIDTH,
   ShareSheetComponent,
 } from '../share-sheet.component';
@@ -43,6 +44,9 @@ describe('ShareSheetComponent', () => {
         COLOUR_APP_DARK: 'App dark',
         COLOUR_SAGE: 'Sage',
         FAILED: 'The image could not be shared. Please try again.',
+        SHOW_GRAPH: 'Show graph',
+        SHOW_NOTE: 'Show notes',
+        GRAPH_FAILED: 'The graph could not be added to the image.',
       },
     });
     translate.use('en');
@@ -69,7 +73,8 @@ describe('ShareSheetComponent', () => {
   const radios = () =>
     host().querySelectorAll<HTMLButtonElement>('[role="radio"]');
   const button = () => host().querySelector<HTMLElement>('.share-go');
-  const picture = () => host().querySelector<HTMLElement>('[role="img"]');
+  const picture = () =>
+    host().querySelector<HTMLElement>('.share-frame[role="img"]');
 
   const inModal = () => modal.appendChild(host());
 
@@ -206,6 +211,45 @@ describe('ShareSheetComponent', () => {
     await fixture.whenStable();
   });
 
+  it('puts on top a sentence of a part left out and the switches of what goes in, then the colour', async () => {
+    await rendered();
+    const colours = () => host().querySelector<HTMLElement>('.share-colours');
+    expect(host().querySelector('.share-top')).toBeNull();
+
+    const switched = jasmine.createSpy('switched');
+    fixture.componentInstance.switched.subscribe(switched);
+    fixture.componentRef.setInput('notice', 'SHARE_CARD.GRAPH_FAILED');
+    fixture.componentRef.setInput('switches', [
+      { key: 'graph', labelKey: 'SHARE_CARD.SHOW_GRAPH', on: true },
+      { key: 'note', labelKey: 'SHARE_CARD.SHOW_NOTE', on: false },
+    ]);
+    fixture.detectChanges();
+    await rendered();
+
+    const top = host().querySelector('.share-top');
+    const status = top.querySelector('[role="status"]');
+    expect(status.textContent.trim()).toBe(
+      'The graph could not be added to the image.',
+    );
+    expect(status.querySelector('ion-icon').getAttribute('aria-hidden')).toBe(
+      'true',
+    );
+    const toggles = [...top.querySelectorAll<HTMLElement>('ion-toggle')];
+    expect(toggles.map((toggle) => toggle.textContent.trim())).toEqual([
+      'Show graph',
+      'Show notes',
+    ]);
+    expect(
+      toggles.map((toggle) => (toggle as HTMLInputElement).checked),
+    ).toEqual([true, false]);
+    expect(top.nextElementSibling).toBe(colours());
+
+    toggles[1].dispatchEvent(
+      new CustomEvent('ionChange', { detail: { checked: true } }),
+    );
+    expect(switched).toHaveBeenCalledOnceWith({ key: 'note', on: true });
+  });
+
   it('closes from the button of its head', () => {
     inModal();
     // The head passes the button it was closed with.
@@ -215,5 +259,54 @@ describe('ShareSheetComponent', () => {
       }
     ).close(button());
     expect(modal.dismiss).toHaveBeenCalledOnceWith(undefined, 'cancel');
+  });
+});
+
+describe('fitShareHead', () => {
+  let head: HTMLElement;
+  const style = document.createElement('style');
+  // The head of the pictures, cut down: name and side beside each other,
+  // or the side below the name.
+  style.textContent = `
+    .fit-test { display: grid; grid-template-columns: minmax(0, 1fr) auto; width: 200px; font: 20px/1.25 sans-serif; }
+    .fit-test.share-head-below { grid-template-columns: minmax(0, 1fr); }
+    .fit-test .share-side { width: 100px; }
+    .fit-test .share-bean { overflow-wrap: normal; }
+  `;
+
+  function make(name: string, side = true): HTMLElement {
+    head = document.createElement('div');
+    head.className = 'fit-test share-head';
+    head.innerHTML =
+      `<div><div class="share-bean">${name}</div></div>` +
+      (side ? '<div class="share-side">★★★★★</div>' : '');
+    document.body.append(style, head);
+    return head;
+  }
+
+  afterEach(() => {
+    head.remove();
+    style.remove();
+  });
+
+  it('keeps the side beside a name that fits beside it', () => {
+    fitShareHead(make('Kiambu'));
+    expect(head.classList).not.toContain('share-head-below');
+  });
+
+  it('moves the side below a name that takes fewer lines there', () => {
+    fitShareHead(make('Ethiopia Gesha Village Lot 74 Washed Anaerobic'));
+    expect(head.classList).toContain('share-head-below');
+  });
+
+  it('moves the side below a name that runs over beside it', () => {
+    fitShareHead(make('Sehrlangerbohnenname'));
+    expect(head.classList).toContain('share-head-below');
+  });
+
+  it('does nothing without a side or a head', () => {
+    fitShareHead(make('Ethiopia Gesha Village Lot 74 Washed Anaerobic', false));
+    expect(head.classList).not.toContain('share-head-below');
+    expect(() => fitShareHead(null)).not.toThrow();
   });
 });

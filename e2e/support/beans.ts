@@ -343,7 +343,7 @@ export async function beanAction(
 export async function beanShareAction(
   page: Page,
   name: string,
-  way: 'Share as URL' | 'Share as image' | 'Copy frozen id',
+  way: 'Share as link' | 'Share as image' | 'Copy frozen id',
 ): Promise<void> {
   await beanAction(page, name, 'Share …');
   await expect(page.getByRole('dialog', { name: 'Share' })).toBeVisible();

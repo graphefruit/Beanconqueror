@@ -18,12 +18,7 @@ import {
   Platform,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import {
-  cutOutline,
-  downloadOutline,
-  shareSocialOutline,
-  trophy,
-} from 'ionicons/icons';
+import { cutOutline, downloadOutline, trophy } from 'ionicons/icons';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import moment from 'moment';
@@ -476,7 +471,6 @@ export class BrewDetailComponent {
     addIcons({
       cutOutline,
       downloadOutline,
-      shareSocialOutline,
       trophy,
     });
     closeWhenGone(this.stored, () => this.dismiss());

@@ -1,3 +1,4 @@
+import { SHARE_ICON } from '../../components/ui/share-icon';
 import { BREW_ACTION } from '../../enums/brews/brewAction';
 import { IBrew } from '../../interfaces/brew/iBrew';
 import { ISettings } from '../../interfaces/settings/iSettings';
@@ -121,7 +122,7 @@ export function brewActions(
       context.ratingVisible,
     ],
     [A.CUPPING, 'POPOVER_BREWS_OPTION_CUPPING', 'beanconqueror-cupping'],
-    [A.SHARE, 'SHARE_CARD.MENU', 'share-social-outline'],
+    [A.SHARE, 'SHARE_CARD.MENU', SHARE_ICON],
     [
       A.SHOW_MAP_COORDINATES,
       'POPOVER_BREWS_OPTION_MAP_COORDINATES',
@@ -221,12 +222,12 @@ const BREW_SHEET: SheetOrder<BREW_ACTION> = {
     A.RATING,
     A.TOGGLE_BEST_BREW,
     A.CUPPING,
+    A.SHARE,
     A.SHOW_GRAPH,
     A.CUT_GRAPH,
     A.EXPORT_GRAPH,
     A.PHOTO_GALLERY,
     A.SHOW_MAP_COORDINATES,
-    A.SHARE,
     A.VISUALIZER,
     A.SHOW_VISUALIZER,
   ],
