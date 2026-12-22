@@ -240,7 +240,7 @@ export const SOURCE_AREAS: Readonly<Record<string, readonly Area[]>> = {
   'src/components/bean-information/': ['@bean'],
   'src/components/beans/': ['@bean'],
   'src/components/brew-information/': ['@brew'],
-  'src/components/brew-timer/': ['@brew'],
+  'src/components/brew-timer/': ['@barista', '@brew'],
   'src/components/brews/': ['@barista', '@brew'],
   'src/components/cloud-model-picker/': ['@overlay', '@settings'],
   'src/app/cupping/': ['@brew', '@bean'],
@@ -292,7 +292,7 @@ export const SOURCE_AREAS: Readonly<Record<string, readonly Area[]>> = {
   'src/stores/delete-commands.ts': ['@data'],
   'src/stores/photo-rules.ts': ['@bean', '@mill'],
   'src/stores/preparations/': ['@preparation'],
-  'src/stores/sanremo/': ['@preparation'],
+  'src/stores/sanremo/': ['@barista', '@brew', '@preparation'],
   'src/stores/statistics/': ['@app', '@statistic'],
 };
 
