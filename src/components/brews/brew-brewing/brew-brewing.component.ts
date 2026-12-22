@@ -81,6 +81,7 @@ import {
   GraphDeviceState,
   graphDeviceStep,
 } from '../../../brew-session/rules/graphDeviceStep';
+import { NEW_TIMER_STATUS } from '../../../brew-session/rules/timer-status';
 import { AppEvent } from '../../../classes/appEvent/appEvent';
 import { Bean } from '../../../classes/bean/bean';
 import { Brew } from '../../../classes/brew/brew';
@@ -229,7 +230,6 @@ import { VesselStore } from '../../../stores/vessels/vessel.store';
 import { BrewTimerComponent } from '../../brew-timer/brew-timer.component';
 import { PhotoAddComponent } from '../../photo-add/photo-add.component';
 import { SuggestionListComponent } from '../../suggestion-list/suggestion-list.component';
-import { NEW_TIMER_STATUS } from '../../timer/timer-status';
 import { TimerComponent } from '../../timer/timer.component';
 import type { BrewBarAction } from '../../ui/brew-bar/brew-bar.component';
 import {

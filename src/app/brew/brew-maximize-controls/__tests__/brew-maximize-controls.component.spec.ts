@@ -6,11 +6,11 @@ import { ModalController, Platform } from '@ionic/angular';
 import { provideTranslateService, TranslatePipe } from '@ngx-translate/core';
 import { Subscription } from 'rxjs';
 
+import { NEW_TIMER_STATUS } from '../../../../brew-session/rules/timer-status';
 import { Brew } from '../../../../classes/brew/brew';
 import { Settings } from '../../../../classes/settings/settings';
 import { BrewTimerComponent } from '../../../../components/brew-timer/brew-timer.component';
 import { BrewBrewingComponent } from '../../../../components/brews/brew-brewing/brew-brewing.component';
-import { NEW_TIMER_STATUS } from '../../../../components/timer/timer-status';
 import { UIHelper } from '../../../../services/uiHelper';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
 import { BrewMaximizeControlsComponent } from '../brew-maximize-controls.component';

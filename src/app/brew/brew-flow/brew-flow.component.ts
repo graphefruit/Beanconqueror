@@ -36,6 +36,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { UIHelper } from 'src/services/uiHelper';
 import { UILog } from 'src/services/uiLog';
 import { UIToast } from 'src/services/uiToast';
+import { timerDisplayFormat } from '../../../brew-session/rules/timer-status';
 import { Brew } from '../../../classes/brew/brew';
 import { sleep } from '../../../classes/devices';
 import { PressureDevice } from '../../../classes/devices/pressureBluetoothDevice';
@@ -50,7 +51,6 @@ import type { Box } from '../../../components/brews/graph/brew-chart-port';
 import { GraphMarkButtonComponent } from '../../../components/brews/graph/graph-mark-button/graph-mark-button.component';
 import { HeaderButtonComponent } from '../../../components/header/header-button.component';
 import { HeaderComponent } from '../../../components/header/header.component';
-import { timerDisplayFormat } from '../../../components/timer/timer-status';
 import {
   BrewBarAction,
   BrewBarComponent,
