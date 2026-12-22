@@ -121,7 +121,7 @@
     [attr.aria-busy]="busy()"
     (click)="share($event)"
   >
-    <ion-icon slot="start" name="share-outline" aria-hidden="true" />
+    <ion-icon slot="start" [name]="shareIcon" aria-hidden="true" />
     {{ 'SHARE' | translate }}
   </ion-button>
 </ion-footer>

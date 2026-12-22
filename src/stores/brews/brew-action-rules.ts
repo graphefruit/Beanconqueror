@@ -1,3 +1,4 @@
+import { SHARE_ICON } from '../../components/ui/share-icon';
 import { BREW_ACTION } from '../../enums/brews/brewAction';
 import { IBrew } from '../../interfaces/brew/iBrew';
 import { ISettings } from '../../interfaces/settings/iSettings';
@@ -121,7 +122,7 @@ export function brewActions(
       context.ratingVisible,
     ],
     [A.CUPPING, 'POPOVER_BREWS_OPTION_CUPPING', 'beanconqueror-cupping'],
-    [A.SHARE, 'SHARE_CARD.MENU', 'share-outline'],
+    [A.SHARE, 'SHARE_CARD.MENU', SHARE_ICON],
     [
       A.SHOW_MAP_COORDINATES,
       'POPOVER_BREWS_OPTION_MAP_COORDINATES',

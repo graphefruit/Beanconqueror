@@ -1068,6 +1068,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Equipment form in a modal or beside the list                           | `injectEquipmentForm()`, `openFormModal()`                             | `src/app/equipment/equipment-form.ts`                         |
 | Sheet title and hiding the drag handle from screen readers             | `app-sheet-head`, `hideSheetHandle()`                                  | `src/components/ui/sheet-head/`                               |
 | Open a sheet (phone height, tablet dialog) and close it                | `openSheet()`, `closeSheet()`                                          | `src/components/ui/sheet/open-sheet.ts`                       |
+| The symbol of "Share" in a head or a sheet of actions                  | `SHARE_ICON`, `addShareIcon()`                                         | `src/components/ui/share-icon.ts`                             |
 | Order of a sheet "More actions": head, main action and by use, end     | `sheetGroups()`, `SheetOrder`                                          | `src/stores/core/sheet-order.ts`                              |
 | Full-width Save in a form footer, off while it saves                   | `app-save-line`                                                        | `src/components/ui/save-line/`                                |
 | Choose one or several values in a sheet                                | `choice-sheet`, `choice-multi-sheet`                                   | `src/components/ui/`                                          |

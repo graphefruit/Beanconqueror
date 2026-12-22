@@ -25,17 +25,14 @@ import {
   IonToggle,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import {
-  informationCircleOutline,
-  shareOutline,
-  warningOutline,
-} from 'ionicons/icons';
+import { informationCircleOutline, warningOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { ShareService } from '../../services/shareService/share-service.service';
 import { SHARE_PALETTES, SharePalette } from '../brew-share/share-palettes';
 import { chooseByKey } from '../ui/radio-keys/radio-keys';
+import { addShareIcon, SHARE_ICON } from '../ui/share-icon';
 import { SheetHeadComponent } from '../ui/sheet-head/sheet-head.component';
 import { closeSheet } from '../ui/sheet/open-sheet';
 
@@ -125,6 +122,7 @@ export class ShareSheetComponent {
   public readonly switched = output<{ key: string; on: boolean }>();
 
   protected readonly palettes = SHARE_PALETTES;
+  protected readonly shareIcon = SHARE_ICON;
   protected readonly sharing = signal(false);
   protected readonly failed = signal(false);
   protected readonly busy = computed(() => this.sharing() || !this.ready());
@@ -142,7 +140,8 @@ export class ShareSheetComponent {
   protected readonly boxHeight = signal<number | undefined>(undefined);
 
   public constructor() {
-    addIcons({ informationCircleOutline, shareOutline, warningOutline });
+    addIcons({ informationCircleOutline, warningOutline });
+    addShareIcon();
     const fit = new ResizeObserver(() => this.fit());
     inject(DestroyRef).onDestroy(() => fit.disconnect());
     afterNextRender(() => {
@@ -167,6 +166,11 @@ export class ShareSheetComponent {
   /** Scales the picture to the width of the preview, which takes its height. */
   private fit(): void {
     const scale = this.box().nativeElement.clientWidth / STAGE_WIDTH;
+    if (scale > 0 && this.scale() !== scale) {
+      // Laid out only once the sheet is shown; measured after this frame,
+      // as a change of the head inside it would be seen too late.
+      requestAnimationFrame(() => this.fitHead());
+    }
     if (scale > 0) {
       this.scale.set(scale);
       this.boxHeight.set(this.stage().nativeElement.offsetHeight * scale);

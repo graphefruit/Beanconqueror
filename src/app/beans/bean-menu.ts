@@ -18,7 +18,6 @@ import {
   refreshOutline,
   reorderThreeOutline,
   repeatOutline,
-  shareOutline,
   snowOutline,
   thermometerOutline,
   trashOutline,
@@ -37,6 +36,7 @@ import {
   sheetGroupsOf,
 } from '../../components/ui/action-sheet/action-sheet.component';
 import { DeleteSheetComponent } from '../../components/ui/delete-sheet/delete-sheet.component';
+import { addShareIcon } from '../../components/ui/share-icon';
 import BEAN_TRACKING from '../../data/tracking/beanTracking';
 import QR_TRACKING from '../../data/tracking/qrTracking';
 import { BEAN_ACTION } from '../../enums/beans/beanAction';
@@ -106,6 +106,7 @@ export class BeanMenu {
 
   public constructor() {
     // The icons of the sheet (bean-action-rules).
+    addShareIcon();
     addIcons({
       archiveOutline,
       arrowUndoOutline,
@@ -122,7 +123,6 @@ export class BeanMenu {
       refreshOutline,
       reorderThreeOutline,
       repeatOutline,
-      shareOutline,
       snowOutline,
       thermometerOutline,
       trashOutline,
