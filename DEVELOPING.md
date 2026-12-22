@@ -717,13 +717,12 @@ description. Lint suppressions follow [Running tests](#running-tests).
   - Every timer, plugin listener and subscription ends through `DestroyRef` (app-wide singletons
     excepted). Values from callbacks go into signals or straight into the DOM, never into plain
     fields, because the app runs zoneless.
-- Why: At least five channels run side by side: `EventQueueService` (9 event types in 10 production
+- Why: At least five channels run side by side: `EventQueueService` (2 event types in 5 production
   files), `attachOnEvent` (25 listening files plus 8 subscriptions of the collection stores) and
   `attachOnRemove` per collection, `StoreHub.reloads`, the Bluetooth `eventSubject` next to
   `DeviceState`, and `EventEmitter` used as a bus. Every save is reported twice, and a delete in
   `applyChanges` does not report the deleted uuids. One change of a brew can start up to 11 full
-  passes over all brews (derived from the code, not measured), a risk at 30,000 brews. 4 event types
-  have no listener at all.
+  passes over all brews (derived from the code, not measured), a risk at 30,000 brews.
 - Enforced by: today `takeUntilDestroyed`, review and, in the redesigned folders, ESLint against the
   queue service, `AppEvent` and `new EventEmitter` (see R2). Planned: the same for `src/stores/**`;
   `no-restricted-syntax` for `attachOnEvent`/`attachOnRemove` outside `src/stores/core/**` and
@@ -959,8 +958,9 @@ change that rebuilds one of them, in addition to the rules above.
 - Rule: Follow-up steps of saving a brew (open date of the bean, machine sync, upload, statistics)
   run in one place in the brew runner, the same for adding, repeating and quick repeat. A failure
   before the save keeps the form open and saves nothing.
-- Why: These steps live in `brew-add` today and have already drifted: quick repeat skips the open
-  date and the machine sync, and a catch-all closes the form without saving or a message.
+- Why: These steps live in `brew-add` and `brew-edit` today, and quick repeat has already drifted: it
+  skips the open date and the machine sync. Both forms run each step after the save through
+  `afterSaving`, so one that fails neither stops the others nor keeps the form open.
 - Enforced by: a spec per way of saving.
 
 **R18. Write fields, not cached objects.**

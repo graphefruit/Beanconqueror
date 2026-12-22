@@ -328,6 +328,13 @@ writes:
   the one of the collection, or `STORAGE_SAVE_FAILED` from the form when it
   stayed silent. A brew form keeps the uuid of its brew for the next try, so
   the flow profile files are written again under the same names.
+- A brew form stays open for an error before the brew is stored as well, and
+  reports it with its technical cause (`BREW_NOT_SAVED`). A graph that could
+  not be written never keeps the brew from being stored; the user is told
+  once it is (`BREW_GRAPH_NOT_SAVED`). What follows the stored brew (photos,
+  machine, upload, opening date, statistics) runs step by step through
+  `afterSaving()` (`src/stores/brews/brew-save-runner.ts`): a step that fails
+  is logged, the others run and the form closes.
 - `applyChanges({ update, remove, add })` is the one way to write several
   entries of a collection with a single save: it replaces, removes and adds,
   in this order, and stores all of it or nothing. `updateMany(entries)`,
@@ -807,7 +814,12 @@ Android, `src/services/uiFileHelper.ts`). The database only stores the path.
   `brews/<uuid>_flow_profile.json`, written by
   `src/components/brews/brew-brewing/brew-brewing.component.ts`; imported
   reference graphs live under `importedGraph/` (`Brew.getGraphPath()` in
-  `src/classes/brew/brew.ts`).
+  `src/classes/brew/brew.ts`). The file is written before the brew is stored.
+  Where the brew already has one, the new one is written beside it as
+  `brews/<uuid>_flow_profile.new.json`: it takes its place once the brew is
+  stored and is deleted when that fails, so a failed save leaves brew and
+  graph as they were. When only the move fails, the brew still names the
+  former file, and the next save writes the new one again.
 
 `AttachmentManifestService`
 (`src/services/attachmentManifest/attachment-manifest.service.ts`) keeps a
@@ -1411,26 +1423,26 @@ template. Only a signal, `markForCheck`, a view being added or removed, a
 template event or a navigation schedules change detection; a callback that only logs,
 stores, toggles a class on the document or talks to a device needs none of them.
 
-| Source                                                                                        | What runs                                                                                                         | Template fields it sets                                                                                     |
-| --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `QuickAction` `quickAction` (`AppComponent`, iOS)                                             | `QuickActionService.open`: opens a form as a modal and navigates                                                  | none; the new modal view and the navigation schedule change detection                                       |
-| `App` `pause` (`AppComponent`)                                                                | app state off, disconnects devices, clears the `BrewInstanceHelper` cache                                         | none; the app state is read only by `CoffeeBluetoothDevicesService`                                         |
-| `App` `resume` (`AppComponent`)                                                               | app state on, reconnects devices, wakes IndexedDB on iOS                                                          | none here; device events: see the brew form below                                                           |
-| `platform.backButton`, priority 0 (`AppComponent`)                                            | pops the outlet, goes one level up or minimizes the app                                                           | none; navigates only                                                                                        |
-| `platform.backButton`, priority 101 (`DiscardGuard.ask`)                                      | answers "no" to the open discard question: dismisses the top alert                                                | none; closes the alert only, the form keeps its values                                                      |
-| `platform.backButton`, priority 9999 (six popovers, below)                                    | empty; keeps back from closing the popover                                                                        | none; released by the popover's own buttons, not when it is destroyed                                       |
-| `platform.backButton` in the brew form (`BrewFlowComponent`, `BrewMaximizeControlsComponent`) | dismisses the full-screen view                                                                                    | moved with the brew form                                                                                    |
-| `setTimeout` 3 s after the start (`AppComponent`)                                             | enables Bluetooth on iOS, connects the saved devices                                                              | none here; as `resume`                                                                                      |
-| `setTimeout` 5 s (`AppComponent.initialDataTrackings`)                                        | sends counts to analytics                                                                                         | none                                                                                                        |
-| `LLM` `textFromAi`, `aiFinished`, time limit (`sendLLMPrompt`)                                | resolve the returned promise                                                                                      | none; the callers set the spinner message (queue below) and open the bean form                              |
-| `App` `pause`, `appStateChange` (`AutomaticBackupService`, `WidgetSnapshotService`, `UILog`)  | write a waiting backup, widget snapshot or log file                                                               | none                                                                                                        |
-| `window` `resize` (`TabletLayoutService`)                                                     | toggles `bq-tablet` on the document element; CSS does the rest                                                    | none                                                                                                        |
-| `colorScheme` `change` (`ThemeService`)                                                       | applies the theme                                                                                                 | signal `dark`                                                                                               |
-| `stateChange`, `Platform.resume` (`ScreenReaderState`)                                        | reads whether a screen reader is on                                                                               | signal `on`                                                                                                 |
-| `CameraPreview` `barcodeScanned`, `barcodeScanError` (`BeanScanComponent`)                    | closes "Scan pack" with the code; counts read errors                                                              | signals `cannotRead`, `noCode`; the page closes                                                             |
-| `CapacitorNfc` `nfcEvent`, `nfcSessionEnd`, `nfcStateChange` (`CapacitorNfcAdapter`)          | hands tags and the end of a reading to the reading that runs; NFC on or off to its listeners                      | "Scan pack": signals `nfcEvent`, `nfcState`; "Code for the tin": `written`                                  |
-| `Platform.resume` (`BeanScanComponent`)                                                       | starts the camera once it is allowed in the settings                                                              | signal `camera`                                                                                             |
-| `Subject` in `EventQueueService` (`eventQueue.on(…)`)                                         | storage changed (backup, widget), spinner message                                                                 | loading popover: signal (`shownMessage`)                                                                    |
+| Source                                                                                        | What runs                                                                                    | Template fields it sets                                                        |
+| --------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `QuickAction` `quickAction` (`AppComponent`, iOS)                                             | `QuickActionService.open`: opens a form as a modal and navigates                             | none; the new modal view and the navigation schedule change detection          |
+| `App` `pause` (`AppComponent`)                                                                | app state off, disconnects devices, clears the `BrewInstanceHelper` cache                    | none; the app state is read only by `CoffeeBluetoothDevicesService`            |
+| `App` `resume` (`AppComponent`)                                                               | app state on, reconnects devices, wakes IndexedDB on iOS                                     | none here; device events: see the brew form below                              |
+| `platform.backButton`, priority 0 (`AppComponent`)                                            | pops the outlet, goes one level up or minimizes the app                                      | none; navigates only                                                           |
+| `platform.backButton`, priority 101 (`DiscardGuard.ask`)                                      | answers "no" to the open discard question: dismisses the top alert                           | none; closes the alert only, the form keeps its values                         |
+| `platform.backButton`, priority 9999 (six popovers, below)                                    | empty; keeps back from closing the popover                                                   | none; released by the popover's own buttons, not when it is destroyed          |
+| `platform.backButton` in the brew form (`BrewFlowComponent`, `BrewMaximizeControlsComponent`) | dismisses the full-screen view                                                               | moved with the brew form                                                       |
+| `setTimeout` 3 s after the start (`AppComponent`)                                             | enables Bluetooth on iOS, connects the saved devices                                         | none here; as `resume`                                                         |
+| `setTimeout` 5 s (`AppComponent.initialDataTrackings`)                                        | sends counts to analytics                                                                    | none                                                                           |
+| `LLM` `textFromAi`, `aiFinished`, time limit (`sendLLMPrompt`)                                | resolve the returned promise                                                                 | none; the callers set the spinner message (queue below) and open the bean form |
+| `App` `pause`, `appStateChange` (`AutomaticBackupService`, `WidgetSnapshotService`, `UILog`)  | write a waiting backup, widget snapshot or log file                                          | none                                                                           |
+| `window` `resize` (`TabletLayoutService`)                                                     | toggles `bq-tablet` on the document element; CSS does the rest                               | none                                                                           |
+| `colorScheme` `change` (`ThemeService`)                                                       | applies the theme                                                                            | signal `dark`                                                                  |
+| `stateChange`, `Platform.resume` (`ScreenReaderState`)                                        | reads whether a screen reader is on                                                          | signal `on`                                                                    |
+| `CameraPreview` `barcodeScanned`, `barcodeScanError` (`BeanScanComponent`)                    | closes "Scan pack" with the code; counts read errors                                         | signals `cannotRead`, `noCode`; the page closes                                |
+| `CapacitorNfc` `nfcEvent`, `nfcSessionEnd`, `nfcStateChange` (`CapacitorNfcAdapter`)          | hands tags and the end of a reading to the reading that runs; NFC on or off to its listeners | "Scan pack": signals `nfcEvent`, `nfcState`; "Code for the tin": `written`     |
+| `Platform.resume` (`BeanScanComponent`)                                                       | starts the camera once it is allowed in the settings                                         | signal `camera`                                                                |
+| `Subject` in `EventQueueService` (`eventQueue.on(…)`)                                         | storage changed (backup, widget), spinner message                                            | loading popover: signal (`shownMessage`)                                       |
 
 The five popovers with an empty back handler are data corruption found, analytics,
 please activate analytics, QR code scanner and welcome.
