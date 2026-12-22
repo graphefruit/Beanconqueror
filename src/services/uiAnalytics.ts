@@ -19,6 +19,9 @@ import { UISettingsStorage } from './uiSettingsStorage';
 
 declare var Matomo;
 
+/** The id of an entry in the name of its page; a title has spaces for the hyphens. */
+const ENTRY_ID = /[\da-f]{8}(?:[- ][\da-f]{4}){3}[- ][\da-f]{12}/gi;
+
 interface IEventPayload {
   category: string;
   action: string;
@@ -108,11 +111,14 @@ export class UIAnalytics {
   }
 
   public trackPage(_pageName: string) {
+    // The id would tell which entries the user has, and make each one a page
+    // of its own in the reports.
+    const pageName = _pageName.replace(ENTRY_ID, ':uuid');
     if (this.canTrack && this.matomoTracker) {
-      this.__trackPageFB(_pageName);
+      this.__trackPageFB(pageName);
     } else {
       this.uiLog.info(
-        `ANALYTICS - DISABLED or tracker not init - But we would track page: Page:${_pageName}`,
+        `ANALYTICS - DISABLED or tracker not init - But we would track page: Page:${pageName}`,
       );
     }
   }
