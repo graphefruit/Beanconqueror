@@ -1,0 +1,30 @@
+@for (item of items(); track item.version) {
+  <section class="version">
+    <h2 class="head">
+      <button type="button" class="toggle" [attr.aria-expanded]="item.open" [attr.aria-controls]="item.open ? item.id : null" (click)="toggle(item.version)">
+        <span class="name">{{ 'WHATS_NEW.VERSION' | translate: { version: item.label } }}</span>
+        @if (!item.open) {
+          <!-- The comma parts name and count when read out. -->
+          <span class="visually-hidden">, </span><span class="count">{{ item.countKey | translate: { count: item.topics.length } }}</span>
+        }
+        <ion-icon class="turn" [class.on]="item.open" name="chevron-down-outline" aria-hidden="true" />
+      </button>
+    </h2>
+    @if (item.open) {
+      <div class="body" [id]="item.id">
+        @for (topic of item.topics; track $index) {
+          @if (topic.heading) {
+            <h3 class="topic" [innerHTML]="topic.heading"></h3>
+          }
+          <ul>
+            @for (point of topic.points; track $index) {
+              <li [innerHTML]="point"></li>
+            }
+          </ul>
+        }
+      </div>
+    }
+  </section>
+}
+<!-- prettier-ignore -->
+<a class="bq-textlink all" [href]="url" (click)="openAll($event)">{{ 'WHATS_NEW.ALL_VERSIONS' | translate }}<span class="visually-hidden"> ({{ 'WHATS_NEW.OPENS_WEBSITE' | translate }})</span><span aria-hidden="true">&#8288;</span><ion-icon name="open-outline" aria-hidden="true" /></a>

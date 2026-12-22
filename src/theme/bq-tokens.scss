@@ -69,6 +69,8 @@ $bq-on-action-primary: #ffffff;
 
   // A warning that is no error, e.g. a machine that does not answer (V4).
   --bq-warn: #8a4b00;
+  // Something that worked, e.g. the tick after an import: 4.54:1 on the page.
+  --bq-text-ok: #2f6b55;
 
   // Lines of a profile preview (Sanremo YOU): pressure dashed, flow solid,
   // each at least 3:1 on its card.
@@ -162,6 +164,8 @@ $bq-on-action-primary: #ffffff;
   --bq-shadow-segment: 0 1px 3px rgba(33, 25, 20, 0.15);
   // Minimum touch target for controls that stand on their own.
   --bq-touch-target: 44px;
+  // Height of a button with words: main, outline and text buttons.
+  --bq-button-height: 48px;
   // The five fields of the roast degree, light to dark, the same in both
   // modes; the tick on the two light ones is ink (5.1:1 at the second), on
   // the dark ones white (5.9:1 at the third).
@@ -453,6 +457,8 @@ brew-timer,
   // 9.38:1 on the page, 7.89:1 on the tab bar.
   --bq-nav-inactive: #c4b5a6;
   --bq-warn: #{mode.$warn-dark};
+  // 10.7:1 on the page.
+  --bq-text-ok: #7fd4bc;
   --bq-graph-pressure: #7fb8d6;
   --bq-graph-flow: #d9a27a;
   // 7.06:1 on the card, 5.82:1 on the track.

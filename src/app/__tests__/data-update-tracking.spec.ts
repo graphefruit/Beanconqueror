@@ -8,14 +8,14 @@ import { AppComponent } from '../app.component';
 /** Runs the end of the start with every page and device step stubbed. */
 async function initApp(
   _dataUpdate: DataUpdateSignal | undefined,
-  _pages: Record<string, jasmine.Spy> = {},
+  _pages: Record<string, unknown> = {},
 ) {
   const trackEvent = jasmine.createSpy('trackEvent');
   const stub = () => jasmine.createSpy().and.resolveTo();
   const component = Object.assign(Object.create(AppComponent.prototype), {
     uiAnalytics: { initializeTracking: stub(), trackEvent },
     themeService: { initialize: stub() },
-    uiUpdate: { checkUpdateScreen: stub() },
+    whatsNewStart: { show: stub() },
     uiSettingsStorage: { getSettings: () => new Settings() },
     deviceState: new DeviceState(),
     __registerBack: stub(),
@@ -68,5 +68,29 @@ describe('AppComponent data update tracking at the start', () => {
     });
 
     expect(question).toHaveBeenCalledBefore(welcome);
+  });
+
+  it("shows what's new after the welcome, with the backup of the updates", async () => {
+    const welcome = jasmine.createSpy('welcome').and.resolveTo(false);
+    const show = jasmine.createSpy('show').and.resolveTo();
+
+    await initApp('done', {
+      __checkWelcomePage: welcome,
+      whatsNewStart: { show },
+    });
+
+    expect(welcome).toHaveBeenCalledBefore(show);
+    expect(show).toHaveBeenCalledOnceWith(false, true);
+  });
+
+  it("counts a new installation for what's new once it was welcomed", async () => {
+    const show = jasmine.createSpy('show').and.resolveTo();
+
+    await initApp(undefined, {
+      __checkWelcomePage: jasmine.createSpy('welcome').and.resolveTo(true),
+      whatsNewStart: { show },
+    });
+
+    expect(show).toHaveBeenCalledOnceWith(true, false);
   });
 });

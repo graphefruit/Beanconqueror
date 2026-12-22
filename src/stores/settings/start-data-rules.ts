@@ -1,0 +1,168 @@
+import { ImportStep } from './import-sheet-rules';
+
+/** The collections the pages of the start count, in the order they list them. */
+export const START_COUNTED = [
+  { collection: 'BEANS', labelKey: 'NAV_BEANS' },
+  { collection: 'BREWS', labelKey: 'NAV_BREWS' },
+  { collection: 'PREPARATION', labelKey: 'NAV_PREPARATION' },
+  { collection: 'MILL', labelKey: 'NAV_MILL' },
+] as const;
+
+export type StartCollection = (typeof START_COUNTED)[number]['collection'];
+export type EntryCounts = Readonly<Record<StartCollection, number>>;
+
+/** A row of the comparison of device and backup. */
+export interface LossRow {
+  readonly labelKey: string;
+  /** Undefined when the device could not be counted. */
+  readonly device: number | undefined;
+  readonly backup: number;
+  /** The backup holds more, or the device is not known: its number is bold. */
+  readonly more: boolean;
+}
+
+/** The comparison of the device and the internal backup that holds more. */
+export function lossRows(
+  device: Partial<EntryCounts> | undefined,
+  backup: Partial<EntryCounts>,
+): LossRow[] {
+  return START_COUNTED.map(({ collection, labelKey }) => {
+    const held = device?.[collection];
+    const inBackup = backup[collection] ?? 0;
+    return {
+      labelKey,
+      device: held,
+      backup: inBackup,
+      more: held === undefined || inBackup > held,
+    };
+  });
+}
+
+/** When the backup was written, and whether its entries are older. */
+export type BackupDate =
+  | { readonly kind: 'known'; readonly time: number; readonly older: boolean }
+  | { readonly kind: 'unknown' };
+
+/**
+ * The time of the backup file, in milliseconds; unknown without a usable one.
+ * It is older than the device when its newest change is older than the newest
+ * one on the device; when either is not known, it is not called older.
+ */
+export function backupDate(
+  fileTime: number | undefined,
+  fileNewest: number | undefined,
+  deviceNewest: number | undefined,
+): BackupDate {
+  if (fileTime === undefined || !Number.isFinite(fileTime) || fileTime <= 0) {
+    return { kind: 'unknown' };
+  }
+  return {
+    kind: 'known',
+    time: fileTime,
+    older:
+      fileNewest !== undefined &&
+      deviceNewest !== undefined &&
+      fileNewest < deviceNewest,
+  };
+}
+
+/** How an import at the start ended. */
+export type StartImportOutcome =
+  | { readonly kind: 'imported'; readonly backupWritten: boolean }
+  /** The data is as before; `messageKey` says why. */
+  | {
+      readonly kind: 'nothingChanged';
+      readonly messageKey: string;
+      readonly cause?: unknown;
+    }
+  /** Not rolled back: the data can be a mix of both. */
+  | {
+      readonly kind: 'notRolledBack';
+      readonly backupWritten: boolean;
+      readonly cause?: unknown;
+    }
+  /** Failed for another reason; whether data changed is not known. */
+  | { readonly kind: 'failed'; readonly cause?: unknown };
+
+/** What a page of the start shows. */
+export type StartView =
+  | {
+      readonly kind: 'loss';
+      readonly rows: readonly LossRow[];
+      readonly date: BackupDate;
+    }
+  | { readonly kind: 'unreadable' }
+  | {
+      readonly kind: 'running';
+      readonly steps: readonly ImportStep[];
+      readonly current: ImportStep;
+    }
+  | {
+      readonly kind: 'done';
+      readonly titleKey: string;
+      /** The newest change of the data now on the device. */
+      readonly asOf: number | undefined;
+      readonly counts: EntryCounts;
+      /** A backup was written before: the way back to it is offered. */
+      readonly backedUp: boolean;
+    }
+  | {
+      readonly kind: 'failed';
+      readonly messageKey: string;
+      /** The backup written before can be restored. */
+      readonly previous: boolean;
+    };
+
+/** The answers a page of the start gives; the rest it handles itself. */
+export type StartAnswer = 'import' | 'keep' | 'choose' | 'previous' | 'next';
+
+/**
+ * The steps of an import at the start: saving the current data when it is
+ * saved, then replacing it. Photos and graphs stay where they are.
+ */
+export function startSteps(savesBackup: boolean): ImportStep[] {
+  return savesBackup ? ['backup', 'replace'] : ['replace'];
+}
+
+/** What the imported file holds. */
+export interface StartFile {
+  readonly counts: EntryCounts;
+  readonly newest: number | undefined;
+}
+
+/**
+ * The page after an import at the start ended; undefined when nothing
+ * changed, after which the page from before is shown again.
+ */
+export function viewAfterImport(
+  outcome: StartImportOutcome,
+  file: StartFile,
+  titleKey: string,
+): StartView | undefined {
+  switch (outcome.kind) {
+    case 'imported':
+      return {
+        kind: 'done',
+        titleKey,
+        asOf: file.newest,
+        counts: file.counts,
+        backedUp: outcome.backupWritten,
+      };
+    case 'nothingChanged':
+      return undefined;
+    case 'notRolledBack':
+      return {
+        kind: 'failed',
+        messageKey: outcome.backupWritten
+          ? 'START_DATA.NOT_ROLLED_BACK'
+          : 'START_DATA.NOT_ROLLED_BACK_NO_BACKUP',
+        previous: outcome.backupWritten,
+      };
+    case 'failed':
+      return {
+        kind: 'failed',
+        messageKey: 'IMPORT_UNSUCCESSFULLY',
+        previous: false,
+      };
+  }
+}

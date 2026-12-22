@@ -9,6 +9,7 @@ import { LogViewComponent } from './log/log-view/log-view.component';
 import { LogComponent } from './log/log.component';
 import { PrivacyComponent } from './privacy/privacy.component';
 import { TermsComponent } from './terms/terms.component';
+import { WhatsNewPageComponent } from './whats-new/whats-new.page';
 
 export const routes: Routes = [
   // The links are the group Info & help of the settings.
@@ -18,6 +19,7 @@ export const routes: Routes = [
     path: 'about',
     component: AboutComponent,
   },
+  { path: 'whats-new', component: WhatsNewPageComponent },
   {
     path: 'licences',
     component: LicencesComponent,

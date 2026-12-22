@@ -386,8 +386,8 @@ export const APPLIED_DATA_VERSIONS = Array.from(
 );
 
 /**
- * Update screens already seen (`Version.getUpdatedVersions()`). The unit test checks that the
- * web build (`UIUpdate.checkUpdateScreen()`) shows none at start.
+ * Update screens seen before `user.whats_new_seen` was stored; the highest counts as seen. The
+ * unit test checks that the web build shows no "What's new" at start and writes nothing for it.
  */
 export const DISPLAYED_UPDATE_SCREENS = ['8.8.0'];
 

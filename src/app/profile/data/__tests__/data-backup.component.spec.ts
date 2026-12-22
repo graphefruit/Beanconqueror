@@ -35,6 +35,7 @@ import { UILog } from '../../../../services/uiLog';
 import { UIMillStorage } from '../../../../services/uiMillStorage';
 import { UIPreparationStorage } from '../../../../services/uiPreparationStorage';
 import { UIRoastingMachineStorage } from '../../../../services/uiRoastingMachineStorage';
+import { ImportNotRolledBackError } from '../../../../services/uiStorage';
 import { UIVesselStorage } from '../../../../services/uiVesselStorage';
 import { UIWaterStorage } from '../../../../services/uiWaterStorage';
 import { StoreHub } from '../../../../stores/core/store-hub';
@@ -2469,6 +2470,21 @@ describe('DataBackupComponent files of an export and an import', () => {
       expect(imported).toHaveBeenCalledTimes(1);
     });
 
+    it('reports an import that failed and could not be put back, as the data may be in part replaced', async () => {
+      await open(['capacitor', 'ios']);
+      const imported = (page as unknown as { imported: { emit: jasmine.Spy } })
+        .imported.emit;
+      importBackup.and.rejectWith(new ImportNotRolledBackError(true));
+
+      await page.importReading(
+        commands.prepare(parsed()),
+        IMPORT_DIR,
+        'Beanconqueror.zip',
+      );
+
+      expect(imported).toHaveBeenCalledTimes(1);
+    });
+
     it('leaves tracking off when the settings say no', async () => {
       await open(['capacitor', 'ios']);
       const enableTracking = jasmine.createSpy('enableTracking');
@@ -3655,6 +3671,7 @@ describe('DataBackupComponent opening the import sheet', () => {
       uiLog: { log: () => undefined, error: () => undefined },
       translate: { instant: (_key: string) => _key },
       lastBackup,
+      imported: { emit: jasmine.createSpy('emit') },
     });
     const run = (_content: unknown = { SETTINGS: [{}], BREWS: [{}, {}] }) =>
       component.importReading(

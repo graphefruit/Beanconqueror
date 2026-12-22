@@ -15,7 +15,6 @@ import {
   Platform,
 } from '@ionic/angular';
 
-import { AppLauncher } from '@capacitor/app-launcher';
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { HeaderComponent } from '../../../components/header/header.component';
@@ -26,7 +25,11 @@ import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIHelper } from '../../../services/uiHelper';
 import { UILog } from '../../../services/uiLog';
 import { SectionTitleComponent } from '../../settings/group/section-title.component';
-import { readAppVersion, supportMailUrl } from '../app-version';
+import {
+  openSupportMail,
+  readAppVersion,
+  supportMailUrl,
+} from '../app-version';
 
 /**
  * Support & contact: the ways to the support, each an action that leaves the
@@ -66,23 +69,13 @@ export class ContactComponent {
 
   /** Opens the mail app; without one, says where to write instead. */
   public async mailSupport(): Promise<void> {
-    const url = supportMailUrl(
-      this.version.hasValue() ? this.version.value() : undefined,
+    await openSupportMail(
+      supportMailUrl(
+        this.version.hasValue() ? this.version.value() : undefined,
+      ),
+      this.uiLog,
+      this.uiAlert,
     );
-    try {
-      const { completed } = await AppLauncher.openUrl({ url });
-      if (completed === false) {
-        throw new Error('No app opened the mail');
-      }
-    } catch (error) {
-      this.uiLog.error('Support: opening the mail failed', error);
-      await this.uiAlert.showMessage(
-        'INFO_HELP.EMAIL_SUPPORT_FAILED',
-        undefined,
-        undefined,
-        true,
-      );
-    }
   }
 
   public openDiscord() {

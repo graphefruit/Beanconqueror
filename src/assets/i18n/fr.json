@@ -1400,7 +1400,6 @@
     "FIND_AUTOMATIC_BACKUP_FILES_DESCRIPTION": "Rechercher des fichiers de sauvegarde automatique dans le stockage interne de votre appareil, sélectionner en un et l'importer",
     "NO_AUTOMATIC_BACKUPS_FOUND": "Aucun fichier de sauvegarde trouvé",
     "NO_AUTOMATIC_BACKUPS_FOUND_DESCRIPTION": "Si vous avez subi une perte de données et qu'aucune donnée est présente ici, veuillez utiliser les canaux d'assistances officielles",
-    "IMPORT_AUTOMATIC_BACKUP_FILE": "Importer un fichier de sauvegarde automatique",
     "CLIPBOARD": "Presse-papiers",
     "NO_IMAGE_IN_CLIPBOARD": "Aucune image dans le presse-papiers",
     "PAGE_SETTINGS_THEME_MODE_LIGHT": "Mode clair",

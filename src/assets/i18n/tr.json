@@ -1400,7 +1400,6 @@
     "FIND_AUTOMATIC_BACKUP_FILES_DESCRIPTION": "Otomatik yedekleme dosyaları için dahili cihaz depolama alanında arama yapın, birini seçin ve içe aktarın",
     "NO_AUTOMATIC_BACKUPS_FOUND": "Otomatik yedekleme bulunamadı",
     "NO_AUTOMATIC_BACKUPS_FOUND_DESCRIPTION": "Bir veri kaybı yaşadıysanız ve burada herhangi bir veri bulamadıysanız, lütfen resmi destek yollarını kullanın",
-    "IMPORT_AUTOMATIC_BACKUP_FILE": "Otomatik yedekleme dosyasını içe aktar",
     "CLIPBOARD": "Pano",
     "NO_IMAGE_IN_CLIPBOARD": "Panoda resim yok",
     "PAGE_SETTINGS_THEME_MODE_LIGHT": "Işık modu",

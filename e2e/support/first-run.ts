@@ -6,7 +6,7 @@ import { seedDatabase } from './seed';
 
 /**
  * Completes the first-run dialogs of a fresh install without adding data:
- * declines analytics, skips bean/method/grinder setup and dismisses "What's new".
+ * declines analytics and skips bean/method/grinder setup; a new install shows no "What's new".
  */
 export async function completeFirstRun(page: Page): Promise<void> {
   await page.getByRole('button', { name: "Don't activate" }).click();
@@ -19,7 +19,6 @@ export async function completeFirstRun(page: Page): Promise<void> {
     await page.getByRole('button', { name: 'Skip' }).click();
   }
 
-  await page.getByRole('button', { name: 'Understood' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 }
 

@@ -183,6 +183,7 @@ describe('AnalyticsPopoverComponent', () => {
       const host = page();
       host.style.cssText = [
         '--bq-space-2: 8px',
+        '--bq-space-4: 16px',
         '--bq-space-6: 24px',
         '--bq-space-8: 32px',
         '--bq-gutter: 16px',
@@ -212,7 +213,7 @@ describe('AnalyticsPopoverComponent', () => {
         page().classList.add('ion-page');
         expect(getComputedStyle(page()).paddingBottom).toBe('0px');
         expect(getComputedStyle(column).paddingTop).toBe('8px');
-        expect(getComputedStyle(column).paddingBottom).toBe('32px');
+        expect(getComputedStyle(column).paddingBottom).toBe('24px');
       } finally {
         appRule.remove();
       }
@@ -228,8 +229,11 @@ describe('AnalyticsPopoverComponent', () => {
     it('centres a narrower column on a tablet, the answers below the text', () => {
       document.documentElement.classList.add('bq-tablet');
       const { column, answers } = shown();
+      // The wider page edge of a tablet would narrow the words to 552.
+      page().style.setProperty('--bq-gutter', '24px');
       expect(getComputedStyle(column).justifyContent).toBe('center');
       expect(getComputedStyle(column).maxWidth).toBe('600px');
+      expect(getComputedStyle(column).paddingInlineStart).toBe('16px');
       expect(getComputedStyle(answers).marginTop).toBe('0px');
       expect(getComputedStyle(answers).paddingTop).toBe('32px');
     });

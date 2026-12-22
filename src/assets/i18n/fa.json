@@ -1514,7 +1514,6 @@
     "FIND_AUTOMATIC_BACKUP_FILES_DESCRIPTION": "در حافظه داخلی دستگاه به دنبال فایل‌های پشتیبان خودکار بگردید، یکی را انتخاب و درون‌ریزی کنید",
     "NO_AUTOMATIC_BACKUPS_FOUND": "نسخه پشتیبان خودکاری یافت نشد",
     "NO_AUTOMATIC_BACKUPS_FOUND_DESCRIPTION": "اگر داده‌هایتان را از دست داده‌اید و در اینجا داده‌ای پیدا نکردید، لطفاً از مسیرهای رسمی پشتیبانی استفاده کنید",
-    "IMPORT_AUTOMATIC_BACKUP_FILE": "درون‌ریزی فایل پشتیبان خودکار",
     "CLIPBOARD": "کلیپ‌بورد",
     "NO_IMAGE_IN_CLIPBOARD": "تصویری در کلیپ‌بورد وجود ندارد",
     "PAGE_SETTINGS_THEME_MODE_LIGHT": "حالت روشن",

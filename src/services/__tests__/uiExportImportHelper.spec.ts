@@ -10,6 +10,8 @@ import {
   DELETION_JOURNAL_STORAGE_KEY,
   DEVICE_STORAGE_KEY,
 } from '../../classes/changeTracking/localStorageKeys';
+import { StartPage } from '../../popover/start-data/start-page';
+import { answering, FakeStartPage } from '../../test-utils/fake-start-page';
 import { UIAlert } from '../uiAlert';
 import { UIBrewStorage } from '../uiBrewStorage';
 import { UIExportImportHelper } from '../uiExportImportHelper';
@@ -17,7 +19,7 @@ import { UIFileHelper } from '../uiFileHelper';
 import { UIHelper } from '../uiHelper';
 import { UILog } from '../uiLog';
 import { UISettingsStorage } from '../uiSettingsStorage';
-import { UIStorage } from '../uiStorage';
+import { ImportNotRolledBackError, UIStorage } from '../uiStorage';
 
 function entries(prefix: string, count: number) {
   return Array.from({ length: count }, (_, i) => ({
@@ -172,10 +174,11 @@ describe('UIExportImportHelper internal backup at start-up', () => {
   let uiAlert: jasmine.SpyObj<UIAlert>;
   let uiLog: jasmine.SpyObj<UILog>;
   let uiFileHelper: jasmine.SpyObj<UIFileHelper>;
+  let startPage: FakeStartPage;
 
   /** The private steps of the start-up check these tests call. */
   interface StartUpSteps {
-    importBackupJSON(_parsedJSON: unknown): Promise<unknown>;
+    __restoreSilently(_backup: unknown): Promise<unknown>;
     readBackupZIPFile(): Promise<unknown>;
     checkBackupAndSeeIfDataAreCorrupted(): Promise<void>;
     __readInternalBackupSummary(): Promise<unknown>;
@@ -195,6 +198,7 @@ describe('UIExportImportHelper internal backup at start-up', () => {
       'error',
       'debug',
     ]);
+    startPage = new FakeStartPage(() => 'next');
     uiFileHelper = jasmine.createSpyObj<UIFileHelper>('UIFileHelper', [
       'readInternalFileAsUint8Array',
       'readInternalJSONFile',
@@ -214,6 +218,11 @@ describe('UIExportImportHelper internal backup at start-up', () => {
         { provide: UIAlert, useValue: uiAlert },
         { provide: UIBrewStorage, useValue: {} },
         { provide: ModalController, useValue: {} },
+        { provide: StartPage, useValue: startPage },
+        {
+          provide: TranslateService,
+          useValue: { getCurrentLang: () => 'en', use: () => of({}) },
+        },
       ],
     });
     helper = TestBed.inject(UIExportImportHelper);
@@ -243,7 +252,7 @@ describe('UIExportImportHelper internal backup at start-up', () => {
       BACKUP: false,
     });
 
-    const result = await settled(steps().importBackupJSON({ BREWS: [] }));
+    const result = await settled(steps().__restoreSilently({ BREWS: [] }));
 
     expect(result).toBe('settled');
     expect(importBackup).toHaveBeenCalled();
@@ -253,16 +262,59 @@ describe('UIExportImportHelper internal backup at start-up', () => {
   it('finds no backup to check when the internal backup holds no brews', async () => {
     spyOn(steps(), '__readInternalBackupSummary').and.resolveTo(null);
     spyOn(steps(), 'readBackupZIPFile').and.resolveTo({ SETTINGS: [] });
-    const importBackupJSON = spyOn(steps(), 'importBackupJSON');
+    const restore = spyOn(steps(), '__restoreSilently');
 
     await steps().checkBackupAndSeeIfDataAreCorrupted();
 
     const logged = uiLog.log.calls.allArgs().map(([message]) => message);
-    expect(importBackupJSON).not.toHaveBeenCalled();
+    expect(restore).not.toHaveBeenCalled();
     expect(logged).toContain(
       jasmine.stringMatching(/didn't find any json backup data/),
     );
     expect(logged).not.toContain(jasmine.stringMatching(/Result exception/));
+  });
+
+  it('shows what came back after restoring it without asking, until "Next"', async () => {
+    spyOn(helper, 'importBackup').and.resolveTo({ BACKUP: false });
+
+    await steps().__restoreSilently({
+      BEANS: [{}, {}],
+      BREWS: [{ config: { unix_timestamp: 100, updated_at: 900_000 } }],
+      MILL: [{}],
+    });
+
+    expect(startPage.shown).toEqual([
+      {
+        kind: 'done',
+        titleKey: 'START_DATA.BACK_TITLE',
+        asOf: 900_000,
+        counts: { BREWS: 1, BEANS: 2, PREPARATION: 0, MILL: 1 },
+        backedUp: false,
+      },
+    ]);
+    expect(startPage.closed).toBe(1);
+    expect(uiAlert.showMessageWithDetails.calls.count()).toBe(0);
+  });
+
+  it('tells no time of the data that came back when no entry tells one', async () => {
+    spyOn(helper, 'importBackup').and.resolveTo({ BACKUP: false });
+
+    await steps().__restoreSilently({ BREWS: [{}], SETTINGS: [{}] });
+
+    expect(startPage.views('done')[0].asOf).toBeUndefined();
+  });
+
+  it('says that the restore failed and shows no result when it was rolled back', async () => {
+    const cause = new Error('full');
+    spyOn(helper, 'importBackup').and.resolveTo({ BACKUP: true, cause });
+
+    await steps().__restoreSilently({ BREWS: [{}] });
+
+    expect(startPage.shown).toEqual([]);
+    expect(uiAlert.showMessageWithDetails.calls.allArgs()).toEqual([
+      ['IMPORT_UNSUCCESSFULLY_DATA_NOT_CHANGED', cause],
+    ]);
+    expect(helper.restoreAtStartFailed()).toBeTrue();
   });
 
   it('logs why the internal backup ZIP file could not be read', async () => {
@@ -282,8 +334,8 @@ describe('UIExportImportHelper internal backup at start-up', () => {
   });
 });
 
-describe('UIExportImportHelper data corruption dialog', () => {
-  it('is shown in the stored language, which is not in use yet at the start', async () => {
+describe('UIExportImportHelper backup with more entries at start-up', () => {
+  function setUp(_answer: 'import' | 'keep') {
     const used: string[] = [];
     const translate = {
       getCurrentLang: () => 'en',
@@ -292,12 +344,25 @@ describe('UIExportImportHelper data corruption dialog', () => {
         return of({});
       },
     };
-    const create = jasmine.createSpy('create').and.callFake(() => {
+    const startPage = new FakeStartPage(answering(_answer));
+    // The list of backups, where the user takes the one chosen already.
+    const create = jasmine
+      .createSpy('create')
+      .and.callFake((_options: { componentProps: { chosen?: string } }) =>
+        Promise.resolve({
+          present: () => Promise.resolve(),
+          onWillDismiss: () =>
+            Promise.resolve({
+              data: {
+                choosenURI: `file:///data/pre-import/${_options.componentProps.chosen}`,
+              },
+            }),
+        }),
+      );
+    const show = startPage.show.bind(startPage);
+    spyOn(startPage, 'show').and.callFake((_view) => {
       expect(used).toEqual(['de']);
-      return Promise.resolve({
-        present: () => Promise.resolve(),
-        onWillDismiss: () => Promise.resolve({ data: { import: false } }),
-      });
+      return show(_view);
     });
     TestBed.configureTestingModule({
       providers: [
@@ -305,27 +370,171 @@ describe('UIExportImportHelper data corruption dialog', () => {
         {
           provide: UIStorage,
           useValue: {
+            getDataState: () => Promise.resolve('data'),
             get: (key: string) =>
-              Promise.resolve(key === 'SETTINGS' ? [{ language: 'de' }] : null),
+              Promise.resolve(
+                key === 'SETTINGS'
+                  ? [{ language: 'de' }]
+                  : key === 'BREWS'
+                    ? [{ config: { updated_at: 5_000 } }]
+                    : null,
+              ),
           },
         },
         { provide: TranslateService, useValue: translate },
         { provide: UIHelper, useValue: {} },
         { provide: Platform, useValue: { is: () => false } },
-        { provide: UILog, useValue: { log: () => undefined } },
+        {
+          provide: UILog,
+          useValue: {
+            log: () => undefined,
+            info: () => undefined,
+            error: () => undefined,
+          },
+        },
         { provide: UISettingsStorage, useValue: {} },
-        { provide: UIFileHelper, useValue: {} },
-        { provide: UIAlert, useValue: {} },
+        {
+          provide: UIFileHelper,
+          useValue: {
+            statInternalFile: () => Promise.resolve({ mtime: 9_000 }),
+            readFileAsUint8Array: () => Promise.resolve(new Uint8Array()),
+          },
+        },
+        {
+          provide: UIAlert,
+          useValue: {
+            showLoadingSpinner: () => Promise.resolve(),
+            hideLoadingSpinner: () => Promise.resolve(),
+          },
+        },
         { provide: UIBrewStorage, useValue: {} },
         { provide: ModalController, useValue: { create } },
+        { provide: StartPage, useValue: startPage },
       ],
     });
+    return { helper: TestBed.inject(UIExportImportHelper), startPage, create };
+  }
 
-    const imported = await TestBed.inject(
-      UIExportImportHelper,
-    ).showDataCorruptionPopover(undefined, {});
+  it('is asked in the stored language, which is not in use yet at the start, with the date of the backup', async () => {
+    const { helper, startPage } = setUp('keep');
 
-    expect(imported).toBeFalse();
-    expect(create).toHaveBeenCalled();
+    await helper.askAboutDataLoss(
+      { BEANS: 1, BREWS: 1, PREPARATION: 1, MILL: 1 },
+      { BEANS: [{}, {}], BREWS: [{ config: { updated_at: 1_000 } }, {}] },
+    );
+
+    expect(startPage.shown).toEqual([
+      {
+        kind: 'loss',
+        rows: [
+          { labelKey: 'NAV_BEANS', device: 1, backup: 2, more: true },
+          { labelKey: 'NAV_BREWS', device: 1, backup: 2, more: true },
+          { labelKey: 'NAV_PREPARATION', device: 1, backup: 0, more: false },
+          { labelKey: 'NAV_MILL', device: 1, backup: 0, more: false },
+        ],
+        // Its newest brew is older than the one on the device.
+        date: { kind: 'known', time: 9_000, older: true },
+      },
+    ]);
+    expect(startPage.closed).toBe(1);
+  });
+
+  it('imports it once chosen and shows what the device holds then', async () => {
+    const { helper, startPage } = setUp('import');
+    const importBackup = spyOn(helper, 'importBackup').and.callFake(
+      (_data, _source, _file, _unreadable, _replacing) => {
+        _replacing?.('pre-import/Beanconqueror_pre_import_x.zip');
+        return Promise.resolve({ BACKUP: false });
+      },
+    );
+
+    await helper.askAboutDataLoss(undefined, { BREWS: [{}, {}, {}] });
+
+    expect(importBackup.calls.mostRecent().args.slice(0, 4)).toEqual([
+      { BREWS: [{}, {}, {}] },
+      'internal_backup',
+      undefined,
+      false,
+    ]);
+    expect(startPage.shown.slice(1)).toEqual([
+      { kind: 'running', steps: ['replace'], current: 'replace' },
+      { kind: 'running', steps: ['replace'], current: 'replace' },
+      {
+        kind: 'done',
+        titleKey: 'DATA_BACKUP.DONE_TITLE',
+        asOf: undefined,
+        counts: { BREWS: 3, BEANS: 0, PREPARATION: 0, MILL: 0 },
+        backedUp: true,
+      },
+    ]);
+    expect(helper.restoreAtStartFailed()).toBeFalse();
+  });
+
+  it('offers the data from before an import that could not be rolled back, with its backup chosen already', async () => {
+    const { helper, startPage, create } = setUp('import');
+    const written = 'pre-import/Beanconqueror_pre_import_x.zip';
+    const before = { BREWS: [{}], BEANS: [{}], PREPARATION: [{}], MILL: [{}] };
+    spyOn(helper, 'getJSONFromZIPArrayBufferContent').and.resolveTo(before);
+    const importBackup = spyOn(helper, 'importBackup').and.callFake(
+      (_data, _source, _file, _unreadable, _replacing) => {
+        if (_source === 'internal_backup') {
+          _replacing?.(written);
+          return Promise.reject(new ImportNotRolledBackError(true));
+        }
+        return Promise.resolve({ BACKUP: false });
+      },
+    );
+    startPage.answers = (_view) =>
+      _view.kind === 'loss'
+        ? 'import'
+        : _view.kind === 'failed'
+          ? 'previous'
+          : 'next';
+
+    await helper.askAboutDataLoss(undefined, { BREWS: [{}, {}, {}] });
+
+    expect(startPage.views('failed')).toEqual([
+      {
+        kind: 'failed',
+        messageKey: 'START_DATA.NOT_ROLLED_BACK',
+        previous: true,
+      },
+    ]);
+    expect(create).toHaveBeenCalledOnceWith(
+      jasmine.objectContaining({
+        componentProps: {
+          chosen: 'Beanconqueror_pre_import_x.zip',
+          hintKey: 'START_DATA.IMPORT_HINT',
+        },
+      }),
+    );
+    expect(importBackup.calls.mostRecent().args.slice(0, 4)).toEqual([
+      before,
+      'import',
+      'Beanconqueror_pre_import_x.zip',
+      false,
+    ]);
+    expect(startPage.views('done')).toEqual([
+      jasmine.objectContaining({
+        counts: { BREWS: 1, BEANS: 1, PREPARATION: 1, MILL: 1 },
+        backedUp: false,
+      }),
+    ]);
+    // Beanconqueror.zip still holds the entries the device lacks.
+    expect(helper.restoreAtStartFailed()).toBeTrue();
+  });
+
+  it('goes on with the start after a failed import when the user does not go back', async () => {
+    const { helper, startPage, create } = setUp('import');
+    spyOn(helper, 'importBackup').and.rejectWith(new Error('broken'));
+
+    await helper.askAboutDataLoss(undefined, { BREWS: [{}] });
+
+    expect(startPage.views('failed')).toEqual([
+      { kind: 'failed', messageKey: 'IMPORT_UNSUCCESSFULLY', previous: false },
+    ]);
+    expect(create).not.toHaveBeenCalled();
+    expect(startPage.closed).toBe(1);
+    expect(helper.restoreAtStartFailed()).toBeTrue();
   });
 });

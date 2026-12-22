@@ -389,7 +389,7 @@ export const FIRST_BREW_DATA = {
       user: {
         experience_mode: 'beginner',
         nickname: '',
-        whats_new_seen: '',
+        whats_new_seen: '8.8.0',
         mode_hint_pending: false,
       },
       manage_parameters: {
@@ -1066,7 +1066,7 @@ export const FIRST_BREW_DATA = {
   ],
   VERSION: [
     {
-      alreadyDisplayedVersions: ['8.8.0'],
+      alreadyDisplayedVersions: [],
       updatedDataVersions: [
         'UPDATE_1',
         'UPDATE_2',

@@ -1385,7 +1385,6 @@
     "FIND_AUTOMATIC_BACKUP_FILES_DESCRIPTION": "내부 저장소에서 자동 백업 파일을 검색하고 가져오기",
     "NO_AUTOMATIC_BACKUPS_FOUND": "생성된 자동 백업이 없음",
     "NO_AUTOMATIC_BACKUPS_FOUND_DESCRIPTION": "데이터가 유실되었으나 이곳에서 찾을 수 없는 경우, 공식 고객 지원을 통해 문의해 주세요.",
-    "IMPORT_AUTOMATIC_BACKUP_FILE": "자동 백업 파일 가져오기",
     "CLIPBOARD": "클립보드",
     "NO_IMAGE_IN_CLIPBOARD": "클립보드에 복사된 이미지 없음",
     "PAGE_SETTINGS_THEME_MODE_LIGHT": "라이트 모드",

@@ -2,7 +2,11 @@ import { TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
 
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
+
 import { LogTextComponent } from '../../../app/info/log/log-text/log-text.component';
+import de from '../../../assets/i18n/de.json';
+import en from '../../../assets/i18n/en.json';
 import { FilesystemErrorPopoverComponent } from '../filesystem-error-popover.component';
 
 describe('FilesystemErrorPopoverComponent', () => {
@@ -14,7 +18,10 @@ describe('FilesystemErrorPopoverComponent', () => {
     };
     const create = jasmine.createSpy('create').and.resolveTo(modal);
     TestBed.configureTestingModule({
-      providers: [{ provide: ModalController, useValue: { create } }],
+      providers: [
+        provideTranslateService(),
+        { provide: ModalController, useValue: { create } },
+      ],
     });
     const fixture = TestBed.createComponent(FilesystemErrorPopoverComponent);
     await fixture.whenStable();
@@ -33,14 +40,39 @@ describe('FilesystemErrorPopoverComponent', () => {
     expect(closed).toBeTrue();
   });
 
-  it('names the dialog by its heading', async () => {
-    TestBed.configureTestingModule({
-      providers: [{ provide: ModalController, useValue: {} }],
+  for (const language of ['en', 'de'] as const) {
+    it(`names the causes and the way to the support in ${language}`, async () => {
+      TestBed.configureTestingModule({
+        providers: [
+          provideTranslateService(),
+          { provide: ModalController, useValue: {} },
+        ],
+      });
+      const translate = TestBed.inject(TranslateService);
+      translate.setTranslation(language, { en, de }[language]);
+      translate.use(language);
+      const t = (key: string) => translate.instant(key) as string;
+      const fixture = TestBed.createComponent(FilesystemErrorPopoverComponent);
+      await fixture.whenStable();
+      const element = fixture.nativeElement as HTMLElement;
+
+      expect(element.querySelector('h1')?.textContent?.trim()).toBe(
+        t('START_ERROR.TITLE'),
+      );
+      expect(
+        [...element.querySelectorAll('li')].map((item) =>
+          item.textContent?.trim(),
+        ),
+      ).toEqual([
+        t('START_ERROR.CAUSE_DELETED'),
+        t('START_ERROR.CAUSE_STORAGE'),
+        t('START_ERROR.CAUSE_HICCUP'),
+        t('START_ERROR.CAUSE_DAMAGED'),
+      ]);
+      expect(element.textContent).not.toContain('START_ERROR.');
+      expect(element.querySelector('ion-button')?.textContent?.trim()).toBe(
+        t('START_ERROR.COPY_LOGS'),
+      );
     });
-    const fixture = TestBed.createComponent(FilesystemErrorPopoverComponent);
-    await fixture.whenStable();
-    expect(
-      (fixture.nativeElement as HTMLElement).querySelector('h1')?.textContent,
-    ).toContain('ERROR');
-  });
+  }
 });

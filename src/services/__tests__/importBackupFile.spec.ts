@@ -24,8 +24,10 @@ import {
   IRestoreNote,
   RESTORE_SOURCE,
 } from '../../interfaces/changeTracking/iRestoreNote';
+import { StartPage } from '../../popover/start-data/start-page';
 import { createMockTranslateService } from '../../test-utils';
 import { failBlobReads } from '../../test-utils/fail-blob-reads';
+import { answering, FakeStartPage } from '../../test-utils/fake-start-page';
 import {
   createLegacyBackup,
   LEGACY_OLD_FORMS_BEAN_UUID,
@@ -285,6 +287,7 @@ async function startDevice(
       .createSpy('replaceFileFromBlob')
       .and.resolveTo(),
   };
+  const startPage = new FakeStartPage();
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({
     providers: [
@@ -325,6 +328,7 @@ async function startDevice(
         useValue: { getRawEntries: () => device.data.get('BREWS') ?? [] },
       },
       { provide: ModalController, useValue: {} },
+      { provide: StartPage, useValue: startPage },
       ...(_options.providers ?? []),
     ],
   });
@@ -337,6 +341,7 @@ async function startDevice(
     uiLog,
     uiAlert,
     fileHelper,
+    startPage,
     helper: TestBed.inject(UIExportImportHelper),
   };
 }
@@ -1196,7 +1201,7 @@ describe('Restoring the internal backup at start-up', () => {
     const internalBackup = await internalBackupWithMoreBrews();
     const device = await startDevice(completeData('own'), { internalBackup });
     device.directory.failing.write = true;
-    spyOn(device.helper, 'showDataCorruptionPopover').and.resolveTo(true);
+    device.startPage.answers = answering('import');
     await device.helper.checkBackup();
 
     // Written after every change, for the rest of the session.
@@ -1242,14 +1247,9 @@ describe('Restoring the internal backup at start-up', () => {
     const stored = completeData('own');
     delete stored.VERSION;
     const device = await startDevice(stored, { internalBackup });
-    const popover = spyOn(
-      device.helper,
-      'showDataCorruptionPopover',
-    ).and.resolveTo(false);
-
     await device.helper.checkBackup();
 
-    expect(popover).toHaveBeenCalledTimes(1);
+    expect(device.startPage.views('loss').length).toBe(1);
     expect(device.data.get('BREWS')).toEqual(stored.BREWS);
   });
 
@@ -1258,7 +1258,7 @@ describe('Restoring the internal backup at start-up', () => {
     const before = completeData('own');
     const device = await startDevice(before, { internalBackup });
     device.failingWrites.add('BREWS');
-    spyOn(device.helper, 'showDataCorruptionPopover').and.resolveTo(true);
+    device.startPage.answers = answering('import');
     await device.helper.checkBackup();
     expect(device.data.get('BREWS')).toEqual(before.BREWS);
 
@@ -1273,7 +1273,7 @@ describe('Restoring the internal backup at start-up', () => {
     const internalBackup = await internalBackupWithMoreBrews();
     const device = await startDevice(completeData('own'), { internalBackup });
     device.failingWrites.add('BREWS');
-    spyOn(device.helper, 'showDataCorruptionPopover').and.resolveTo(true);
+    device.startPage.answers = answering('import');
     await device.helper.checkBackup();
 
     device.helper.allCollectionsRead();
@@ -1291,7 +1291,7 @@ describe('Restoring the internal backup at start-up', () => {
     // Every write of the brews fails, also the one of the rollback, so
     // Beanconqueror.zip can be the only complete copy left.
     device.brokenWrites.add('BREWS');
-    spyOn(device.helper, 'showDataCorruptionPopover').and.resolveTo(true);
+    device.startPage.answers = answering('import');
     await device.helper.checkBackup();
 
     await writeAutomaticBackups(device);
@@ -1335,7 +1335,7 @@ describe('Restoring the internal backup at start-up', () => {
         internalBackup,
       });
       prepare?.(device);
-      spyOn(device.helper, 'showDataCorruptionPopover').and.resolveTo(choose);
+      device.startPage.answers = answering(choose ? 'import' : 'keep');
       expect(device.helper.restoreAtStartFailed()).toBeFalse();
 
       await device.helper.checkBackup();
@@ -1346,39 +1346,45 @@ describe('Restoring the internal backup at start-up', () => {
     });
   }
 
-  const FAILURES = [
-    {
-      failure: 'was rolled back',
-      breakImport: (_device: Device) => _device.failingWrites.add('BREWS'),
-      message: 'IMPORT_UNSUCCESSFULLY_DATA_NOT_CHANGED',
-    },
-    {
-      failure: 'could not be rolled back',
-      breakImport: (_device: Device) => _device.brokenWrites.add('BREWS'),
-      message: 'IMPORT_NOT_ROLLED_BACK',
-    },
-  ];
+  it('says that nothing changed and asks again when the import was rolled back', async () => {
+    const internalBackup = await internalBackupWithMoreBrews();
+    const device = await startDevice(completeData('own'), { internalBackup });
+    device.failingWrites.add('BREWS');
+    device.startPage.answers = answering('import');
 
-  for (const { failure, breakImport, message } of FAILURES) {
-    it(`says that it was not restored when the import ${failure}`, async () => {
-      const internalBackup = await internalBackupWithMoreBrews();
-      const device = await startDevice(completeData('own'), {
-        internalBackup,
-      });
-      breakImport(device);
-      spyOn(device.helper, 'showDataCorruptionPopover').and.resolveTo(true);
+    await device.helper.checkBackup();
 
-      await device.helper.checkBackup();
+    expect(device.uiAlert.showMessageWithDetails).toHaveBeenCalledOnceWith(
+      'IMPORT_UNSUCCESSFULLY_DATA_NOT_CHANGED',
+      jasmine.anything(),
+      'DATA_BACKUP.NOTHING_CHANGED_TITLE',
+    );
+    expect(device.startPage.shown.map((_view) => _view.kind)).toEqual([
+      'loss',
+      'running',
+      'running',
+      'loss',
+    ]);
+  });
 
-      expect(device.uiAlert.showMessageWithDetails).toHaveBeenCalledOnceWith(
-        message,
-        jasmine.anything(),
-      );
-      expect(device.uiAlert.hideLoadingSpinner).toHaveBeenCalledBefore(
-        device.uiAlert.showMessageWithDetails,
-      );
-    });
-  }
+  it('says on the page that the data may be incomplete when the import could not be rolled back, and offers the data from before', async () => {
+    const internalBackup = await internalBackupWithMoreBrews();
+    const device = await startDevice(completeData('own'), { internalBackup });
+    device.brokenWrites.add('BREWS');
+    device.startPage.answers = answering('import');
+
+    await device.helper.checkBackup();
+
+    expect(device.uiAlert.showMessageWithDetails).not.toHaveBeenCalled();
+    expect(device.startPage.views('failed')).toEqual([
+      {
+        kind: 'failed',
+        messageKey: 'START_DATA.NOT_ROLLED_BACK',
+        previous: true,
+      },
+    ]);
+    expect(device.startPage.closed).toBe(1);
+  });
 
   it('keeps the backup of the data from before when the restore offered at every start cannot be rolled back', async () => {
     const internalBackup = await internalBackupWithMoreBrews();
@@ -1387,10 +1393,7 @@ describe('Restoring the internal backup at start-up', () => {
       internalBackup,
       files: OLDER_BACKUPS,
     });
-    const offered = spyOn(
-      device.helper,
-      'showDataCorruptionPopover',
-    ).and.resolveTo(true);
+    device.startPage.answers = answering('import');
 
     for (let start = 0; start < 5; start++) {
       device.brokenWrites.add('BREWS');
@@ -1399,7 +1402,7 @@ describe('Restoring the internal backup at start-up', () => {
       await new Promise((_resolve) => setTimeout(_resolve, 2));
     }
 
-    expect(offered).toHaveBeenCalledTimes(5);
+    expect(device.startPage.views('loss').length).toBe(5);
     // Those of the later starts hold the mix the first one left.
     const kept = writtenBackups(device).sort();
     expect(kept.length).toBe(OLDER_BACKUPS.length + 5);
@@ -1415,7 +1418,7 @@ describe('Restoring the internal backup at start-up', () => {
       internalBackup,
       files: OLDER_BACKUPS,
     });
-    spyOn(device.helper, 'showDataCorruptionPopover').and.resolveTo(true);
+    device.startPage.answers = answering('import');
 
     for (let start = 0; start < 3; start++) {
       device.failingWrites.add('BREWS');
@@ -1423,9 +1426,12 @@ describe('Restoring the internal backup at start-up', () => {
       await new Promise((_resolve) => setTimeout(_resolve, 2));
     }
 
-    // The backup was written before anything was replaced.
+    // The backup was written before anything was replaced; after it the
+    // data was kept, which keeps a copy of the internal backup.
     expect(
-      device.writes.filter((_write) => _write.startsWith('file ')).length,
+      device.writes.filter(
+        (_write) => _write.startsWith('file ') && _write.includes('pre_import'),
+      ).length,
     ).toBe(3);
     expect(writtenBackups(device).sort()).toEqual(OLDER_BACKUPS);
     expect(Object.fromEntries(device.data)).toEqual(before);
@@ -1439,7 +1445,7 @@ describe('Restoring the internal backup at start-up', () => {
       files: OLDER_BACKUPS,
     });
     device.brokenWrites.add('BREWS');
-    spyOn(device.helper, 'showDataCorruptionPopover').and.resolveTo(true);
+    device.startPage.answers = answering('import');
 
     await device.helper.checkBackup();
 
@@ -1516,7 +1522,7 @@ describe('Restoring the internal backup at start-up', () => {
       { ...completeData('own'), BREWS: [] },
       { internalBackup },
     );
-    spyOn(device.helper, 'showDataCorruptionPopover').and.resolveTo(true);
+    device.startPage.answers = answering('import');
     await device.helper.checkBackup();
 
     await writeAutomaticBackups(device);
@@ -1530,7 +1536,7 @@ describe('Restoring the internal backup at start-up', () => {
     const internalBackup = await internalBackupWithMoreBrews();
     const before = completeData('own');
     const device = await startDevice(before, { internalBackup });
-    spyOn(device.helper, 'showDataCorruptionPopover').and.resolveTo(false);
+    device.startPage.answers = answering('keep');
     await device.helper.checkBackup();
 
     await writeAutomaticBackups(device);
@@ -1542,7 +1548,7 @@ describe('Restoring the internal backup at start-up', () => {
     const internalBackup = await internalBackupWithMoreBrews();
     const before = storedData('own');
     const device = await startDevice(before, { internalBackup });
-    spyOn(device.helper, 'showDataCorruptionPopover').and.resolveTo(true);
+    device.startPage.answers = answering('import');
 
     await device.helper.checkBackup();
 
@@ -1557,20 +1563,27 @@ describe('Restoring the internal backup at start-up', () => {
     );
   });
 
-  it('starts with the stored data when it cannot be saved first', async () => {
+  it('imports nothing when it cannot be saved first, says so and asks again', async () => {
     const internalBackup = await internalBackupWithMoreBrews();
     const before = storedData('own');
     const device = await startDevice(before, { internalBackup });
     device.directory.failing.write = true;
-    spyOn(device.helper, 'showDataCorruptionPopover').and.resolveTo(true);
+    device.startPage.answers = answering('import');
 
     await device.helper.checkBackup();
 
     expect(device.uiAlert.showMessageWithDetails).toHaveBeenCalledOnceWith(
       'PRE_IMPORT_BACKUP_FAILED',
       jasmine.anything(),
+      'DATA_BACKUP.NOTHING_CHANGED_TITLE',
     );
+    expect(device.startPage.shown.map((_view) => _view.kind)).toEqual([
+      'loss',
+      'running',
+      'loss',
+    ]);
     expect(Object.fromEntries(device.data)).toEqual(before);
+    expect(device.helper.restoreAtStartFailed()).toBeTrue();
   });
 
   it('writes no backup file when the device lost all its data', async () => {
@@ -1962,7 +1975,7 @@ describe('The collections counted by the check at start-up', () => {
     const device = await startDevice(completeData('own'), {
       internalBackup: await backupFileOf(backup),
     });
-    spyOn(device.helper, 'showDataCorruptionPopover').and.resolveTo(true);
+    device.startPage.answers = answering('import');
     await device.helper.checkBackup();
 
     expect(await TestBed.inject(UIStorage).getOrFail('BREWS')).toEqual(
@@ -2107,12 +2120,10 @@ describe('The check of the internal backup at start-up', () => {
       fileReadBeforeCounting = readFile.calls.count() === 1;
       return forEach(_callback);
     });
-    const popover = spyOn(device.helper, 'showDataCorruptionPopover');
-
     await device.helper.checkBackup();
 
     expect(fileReadBeforeCounting).toBeTrue();
-    expect(popover).not.toHaveBeenCalled();
+    expect(device.startPage.shown).toEqual([]);
   });
 });
 

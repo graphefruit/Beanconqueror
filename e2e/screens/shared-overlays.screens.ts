@@ -13,7 +13,9 @@ import {
   openSettingsWithOpenAi,
   openTimeDialog,
   photoGallery,
-  showDataCorruption,
+  showDatabaseNotRead,
+  showDataLoss,
+  showRestored,
   showStartError,
   startWithBeanPhotos,
   timeInput,
@@ -71,14 +73,41 @@ test('start error', async ({ page }) => {
   await shot(page, 'start-error');
 });
 
-test('data corruption question', async ({ page }) => {
-  await fixClock(page);
-  await startWithFirstBrew(page, BREW_TEST_START);
-  const { answer } = await showDataCorruption(page);
-  await shot(page, 'data-corruption');
-  // A test must not end while the page still waits for the answer.
-  await page.getByRole('button', { name: "Don't import backup" }).click();
-  expect(await answer).toBe(false);
+test.describe('pages of the start about the data', () => {
+  test.use({
+    allowedConsoleErrors: [
+      /^The database could not be read, the internal backup is not imported/,
+    ],
+  });
+
+  test('backup with more entries', async ({ page }) => {
+    await fixClock(page);
+    await startWithFirstBrew(page, BREW_TEST_START);
+    const { answer } = await showDataLoss(page);
+    await shot(page, 'start-data-loss');
+    // A test must not end while the page still waits for the answer.
+    await page.getByRole('button', { name: 'Keep current data' }).click();
+    await answer;
+  });
+
+  test('database not read', async ({ page }) => {
+    await fixClock(page);
+    await startWithFirstBrew(page, BREW_TEST_START);
+    await showDatabaseNotRead(page);
+    await shot(page, 'start-database-not-read');
+  });
+
+  test('data restored', async ({ page }) => {
+    await fixClock(page);
+    await startWithFirstBrew(page, BREW_TEST_START);
+    const { answer } = await showRestored(page, {
+      counts: { BEANS: 312, BREWS: 4210, PREPARATION: 6, MILL: 3 },
+      newest: BREW_TEST_START.getTime(),
+    });
+    await shot(page, 'start-data-restored');
+    await page.getByRole('button', { name: 'Next' }).click();
+    await answer;
+  });
 });
 
 test.describe('automatic backups', () => {

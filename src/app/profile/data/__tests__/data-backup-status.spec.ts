@@ -14,6 +14,7 @@ describe('DataBackupComponent date of the automatic backup', () => {
   const WRITTEN = new Date(2026, 11, 3, 23, 0).getTime();
   let harness: SectionHarness<DataBackupComponent>;
   let lastAutomaticBackup: jasmine.Spy;
+  let found: boolean;
   let brews: number;
   let now: jasmine.Spy;
 
@@ -22,6 +23,7 @@ describe('DataBackupComponent date of the automatic backup', () => {
   }
 
   beforeEach(async () => {
+    found = true;
     now = spyOn(Date, 'now').and.returnValue(
       new Date(2026, 11, 3, 23, 30).getTime(),
     );
@@ -34,6 +36,7 @@ describe('DataBackupComponent date of the automatic backup', () => {
         provide: BackupCommands,
         useValue: {
           lastAutomaticBackup,
+          hasBackupToRestore: () => Promise.resolve(found),
           deviceSummary: () => ({
             counts: { BREWS: brews, BEANS: 12, PREPARATION: 2, MILL: 1 },
             newest: undefined,
@@ -135,5 +138,15 @@ describe('DataBackupComponent date of the automatic backup', () => {
     ).toEqual(['data.import', 'data.findBackups']);
     expect(harness.element.querySelector('app-section-title')).toBeNull();
     expect(harness.element.querySelector('.status')).toBeNull();
+  });
+
+  it('leaves out the automatic backups in the welcome when there is none', async () => {
+    found = false;
+    harness.fixture.componentRef.setInput('restoreOnly', true);
+    await harness.settle();
+
+    expect(
+      [...harness.element.querySelectorAll('ion-item')].map((item) => item.id),
+    ).toEqual(['data.import']);
   });
 });

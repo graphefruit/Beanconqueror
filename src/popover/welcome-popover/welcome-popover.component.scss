@@ -1,51 +1,19 @@
-// The welcome and the steps of "Set up" as one column in the reading
-// measure: the words on top, the buttons at its end; the whole page
-// scrolls. It follows the theme of the app.
-//
+// The welcome and the steps of "Set up" as a page of the start.
+@use '../../theme/start-page';
+
 // The home indicator is kept clear by .ion-page and by Ionic in the
 // scrolling content of a full-screen modal; here it would count twice.
 :host {
   padding-bottom: 0;
 }
 
-.column {
-  display: flex;
-  flex-direction: column;
-  box-sizing: border-box;
-  min-height: 100%;
-  margin-inline: auto;
-  padding: var(--bq-space-2) var(--bq-gutter) var(--bq-space-6);
-}
-
-// On a tablet the column is narrower and in the middle of the screen, the
-// buttons right below the words.
-:host-context(.bq-tablet) {
-  .column {
-    justify-content: center;
-    max-width: var(--bq-pane-max-width);
-  }
-
-  .answers {
-    margin-block-start: 0;
-    padding-block-start: var(--bq-space-8);
-  }
-}
-
+// A cup drawn in lines, quiet beside the title.
 .hero {
   align-self: center;
   width: 88px;
   height: 88px;
-  margin-block-start: var(--bq-space-8);
+  margin-block-start: calc(var(--bq-space-8) + var(--bq-space-2));
   color: var(--bq-text-secondary);
-}
-
-.title {
-  margin: var(--bq-space-4) 0 var(--bq-space-3);
-  font-size: var(--bq-type-screen-title);
-  font-weight: 700;
-  line-height: var(--bq-leading-display);
-  color: var(--bq-text-primary);
-  overflow-wrap: anywhere;
 }
 
 .centred,
@@ -53,21 +21,15 @@
   text-align: center;
 }
 
-.lead,
-.text {
+.lead {
   margin: 0 0 var(--bq-space-2);
-  font-size: var(--bq-type-body);
-  line-height: var(--bq-leading-body);
-}
-
-.lead,
-.position,
-.hint {
   color: var(--bq-text-secondary);
+  line-height: 1.45;
 }
 
 .position {
   margin: var(--bq-space-1) 0 var(--bq-space-2);
+  color: var(--bq-text-secondary);
   font-size: var(--bq-type-caption);
   font-weight: 600;
 }
@@ -89,43 +51,28 @@
   i.on {
     height: 4px;
     border-radius: 2px;
-    background: var(--bq-action-primary);
+    background: var(--bq-text-accent);
   }
 }
 
-// The buttons below each other at the end of the column; in a step side by
-// side, below each other at large text sizes.
-.answers {
-  display: flex;
-  flex-direction: column;
-  gap: var(--bq-space-3);
-  margin-block-start: auto;
-  padding-block-start: var(--bq-space-6);
-
-  ion-button {
-    width: 100%;
-    white-space: normal;
-  }
+.hint {
+  text-align: center;
 }
 
+// In a step "Skip" and the main button side by side, each as wide as its
+// words need ("Add a bean" stays on one line); below each other once both do
+// not fit.
 .answers.side {
   flex-direction: row;
   flex-wrap: wrap;
 
   ion-button {
-    flex: 1 1 8rem;
+    flex: 1 1 auto;
     width: auto;
   }
 }
 
-.hint {
-  margin-block-start: calc(-1 * var(--bq-space-2));
-  font-size: var(--bq-type-caption);
-  line-height: var(--bq-leading-caption);
-  text-align: center;
-}
-
-// A narrow screen or a large text keeps the words in view.
+// A narrow screen keeps the words in view.
 @media (max-width: 359px) {
   .hero {
     width: 64px;

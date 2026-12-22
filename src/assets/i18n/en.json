@@ -2140,21 +2140,53 @@
     "FIND_AUTOMATIC_BACKUP_FILES_DESCRIPTION": "You pick a backup from the list.",
     "NO_AUTOMATIC_BACKUPS_FOUND": "No automatic backups found",
     "NO_AUTOMATIC_BACKUPS_FOUND_DESCRIPTION": "If you suffered a data loss, and you didn't find any data here, please use the official support ways",
-    "IMPORT_AUTOMATIC_BACKUP_FILE": "Import automatic backup file",
     "PRE_IMPORT_BACKUP_HINT": "Your current data is saved first in the app folder \"pre-import\" and can be imported again via \"Restore automatic backup\".",
     "PRE_IMPORT_BACKUP_HINT_BROWSER": "In the browser, no backup of your current data is saved first.",
     "DATA_CORRUPTION_FOUND": {
-        "TITLE": "Data corruption found",
-        "DESCRIPTION": "Your current data seems to be damaged: the internal backup holds more entries than this device. The table shows how many entries each of them holds. You can import the backup or keep your current data.",
-        "KEEP_HINT": "If you don't import it, the backup is kept and can be imported later via \"Restore automatic backup\".",
         "CONTACT": "If you are unsure, take a screenshot of this screen, write to info@beanconqueror.com and close the app completely. Nothing is changed until you choose.",
         "COLUMN_ENTRIES": "Entries",
         "COLUMN_DEVICE": "This device",
         "COLUMN_BACKUP": "Backup",
-        "DONT_IMPORT": "Don't import backup",
         "IMPORT": "Import backup"
     },
-    "INTERNAL_BACKUP_RESTORED": "The internal backup was restored.",
+    "START_DATA": {
+        "LOSS_TITLE": "Backup with more entries found",
+        "BACKUP_FROM": "Backup from {{date}}",
+        "OLDER": "older than this device",
+        "DATE_UNKNOWN": "Date of the backup unknown",
+        "COMPARISON": "Comparison: this device and backup",
+        "MORE": "more",
+        "IMPORT_HINT": "Replaces the data on this device; it is backed up first.",
+        "IMPORT_LABEL": "Import:",
+        "KEEP": "Keep current data",
+        "KEEP_HINT": "The backup is kept and can be imported later.",
+        "KEEP_LABEL": "Keep:",
+        "UNSURE": "Unsure? Write to us",
+        "UNSURE_TITLE": "Unsure?",
+        "KEEP_OPEN": "Keep the app open until everything is in.",
+        "BACK_TITLE": "Your data is back",
+        "AS_OF": "As of {{date}}",
+        "ON_DEVICE": "On the device",
+        "BACKED_UP_BEFORE": "Backed up before",
+        "NOT_ROLLED_BACK": "Your previous data could not be fully restored and may be incomplete.",
+        "NOT_ROLLED_BACK_NO_BACKUP": "Your previous data could not be fully restored and may be incomplete. No backup was made before.",
+        "UNREADABLE_TITLE": "Your data could not be read",
+        "UNREADABLE_TEXT": "Closing the app completely and opening it again usually helps.",
+        "UNREADABLE_HINT": "Replaces the data without a backup first.",
+        "LIST_HINT_UNREADABLE": "The current data cannot be read and so cannot be backed up first.",
+        "DECLINED_HINT": "Had more entries than the device at start-up",
+        "BEFORE_IMPORT": "Before the import"
+    },
+    "START_ERROR": {
+        "TITLE": "The app could not start",
+        "TEXT": "BeanConqueror could not start correctly. Possible causes:",
+        "CAUSE_DELETED": "The app data was deleted.",
+        "CAUSE_STORAGE": "The device was low on storage, and the system cleaned up app data.",
+        "CAUSE_HICCUP": "The app ran into a passing problem.",
+        "CAUSE_DAMAGED": "In the worst case, the app data is damaged.",
+        "RETRY": "Close the app completely and open it again. If the error stays, copy the log and write to us:",
+        "COPY_LOGS": "Copy log"
+    },
     "PRE_IMPORT_BACKUP_FAILED": "Nothing was imported: your current data could not be saved as a backup first. Please check the free storage and try again.",
     "MIGRATION_BACKUP_FAILED": "An update of your data was not made: your current data could not be saved as a backup first. Please check the free storage. The update is tried again at the next start.",
     "BACKUP_BEFORE_DATA_UPDATE": "Data before the update to 9.0",
@@ -2168,7 +2200,6 @@
     "IMPORT_NOT_ROLLED_BACK_NO_BACKUP": "Import unsuccessful, and your previous data could not be restored completely: your data may be incomplete. No backup of it was saved before the import.",
     "IMPORT_STORED_RELOAD_FAILED": "Import saved, but the app could not load the data again. Please close the app completely and start it again.",
     "IMPORT_STORED_NOT_FINISHED": "Import saved, but the app could not finish adjusting the imported data. Your data is stored. Please close the app completely, start it again and check the filters of your lists.",
-    "DATABASE_NOT_READ_DESCRIPTION": "Your data could not be read. Please close the app completely and start it again, that usually helps. If it does not, you can choose a backup to import. Beanconqueror.zip at the top normally holds the newest data. The current data cannot be read and therefore cannot be backed up first.",
     "CHOOSE_BACKUP": "Choose backup",
     "STORAGE_NOT_READ_NOTHING_SAVED": "Your change was not saved because your data could not be loaded. Please close the app completely and start it again.",
     "STORAGE_SAVE_FAILED": "Saving failed. Your last change was not saved. Please close the app completely, start it again and check the free storage.",
@@ -3191,9 +3222,27 @@
     "NAV_BARISTAMODE_BREWS": "Brews",
     "BREW_DATA_WATER_VOLUME_INTAKE": "Water volume intake",
     "BREW_DATA_DESIRED_BEVERAGE_QUANTITY": "Desired beverage quantity",
+    "WHATS_NEW": {
+        "TITLE": "What's new",
+        "VERSION": "Version {{version}}",
+        "AFTER": "After version {{version}}",
+        "TOPICS_ONE": "{{count}} topic",
+        "TOPICS_TWO": "{{count}} topics",
+        "TOPICS_FEW": "{{count}} topics",
+        "TOPICS_MANY": "{{count}} topics",
+        "TOPICS_OTHER": "{{count}} topics",
+        "BACKED_UP": "Backed up before the update",
+        "ALL_VERSIONS": "All versions",
+        "OPENS_WEBSITE": "opens the website"
+    },
     "UPDATE_TEXT_TITLE_TITLE": {
+        "9.0.0": {
+            "DESCRIPTION": [
+                "<b>PLACEHOLDER: replace with the release notes of 9.0<\/b>",
+                "Shown only once the app is version 9.0 or later."
+            ]
+        },
         "8.7.0": {
-            "TITLE": "Version 8.7.0: What's new",
             "DESCRIPTION": [
                 "<b>Sanremo YOU<\/b>",
                 "Added shot tracking support and basic analytics in Baristamode",
@@ -3234,7 +3283,6 @@
             ]
         },
         "8.8.0": {
-            "TITLE": "Version 8.8.0: What's new",
             "DESCRIPTION": [
                 "<b>Profitec Move 2.0<\/b>",
                 "Added support for the Profitec Move 2.0 machine, including brew by weight",
@@ -4076,6 +4124,7 @@
         "STEPPER_UNSET": "not set"
     },
     "DATA_BACKUP": {
+        "SETTINGS_BACKED_UP_FIRST": "Your settings are backed up first.",
         "SECTION_STATUS": "Status",
         "SECTION_BACK_UP": "Back up",
         "SECTION_RESTORE": "Restore",

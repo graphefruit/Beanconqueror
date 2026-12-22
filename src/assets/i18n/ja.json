@@ -1400,7 +1400,6 @@
     "FIND_AUTOMATIC_BACKUP_FILES_DESCRIPTION": "端末のストレージから自動バックアップファイルを検索し、選択してインポートします",
     "NO_AUTOMATIC_BACKUPS_FOUND": "自動バックアップが見つかりません",
     "NO_AUTOMATIC_BACKUPS_FOUND_DESCRIPTION": "データを失ったにもかかわらずここにデータが見つからない場合は、公式サポートをご利用ください",
-    "IMPORT_AUTOMATIC_BACKUP_FILE": "自動バックアップファイルをインポート",
     "CLIPBOARD": "クリップボード",
     "NO_IMAGE_IN_CLIPBOARD": "クリップボードに画像がありません",
     "PAGE_SETTINGS_THEME_MODE_LIGHT": "ライトモード",

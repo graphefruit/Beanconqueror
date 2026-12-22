@@ -10,7 +10,9 @@ import {
   openModelChooser,
   openSettingsWithOpenAi,
   openTimeDialog,
-  showDataCorruption,
+  showDatabaseNotRead,
+  showDataLoss,
+  showRestored,
   showStartError,
   timeField,
   timeInput,
@@ -19,8 +21,8 @@ import { readStoredValue } from './support/stored-values';
 
 /**
  * Characterization of the shared dialogs that several areas open: the time
- * dialog, the cloud model chooser, the start error and the data corruption
- * question, before they move to signals. The photo
+ * dialog, the cloud model chooser, the start error and the pages of the start
+ * about the data, before they move to signals. The photo
  * gallery is covered in bean-photo.spec.ts, the chooser of the automatic
  * backups in import-backup.spec.ts.
  */
@@ -285,46 +287,129 @@ test.describe('dialogs of a damaged installation', () => {
   }) => {
     await showStartError(page);
     await expect(
-      page.getByText('App could not start correctly.'),
+      page.getByText('BeanConqueror could not start correctly.'),
     ).toBeVisible();
     await expect(
       page
         .getByRole('list')
-        .filter({ hasText: 'Your app data was deleted' })
+        .filter({ hasText: 'The app data was deleted.' })
         .getByRole('listitem'),
     ).toHaveCount(4);
     await expect(
       page.getByRole('link', { name: 'info@beanconqueror.com' }),
     ).toHaveAttribute('href', 'mailto:info@beanconqueror.com');
 
-    await page.getByRole('button', { name: 'Copy logfiles' }).click();
+    await page.getByRole('button', { name: 'Copy log' }).click();
     await expect(page.locator('log-text')).toBeVisible();
   });
 
-  for (const choice of ['Import backup', "Don't import backup"] as const) {
-    test(`the data corruption question compares the counts and answers "${choice}"`, async ({
+  test.describe('the pages of the start about the data', () => {
+    test.use({
+      // Logged by the start as it shows the page.
+      allowedConsoleErrors: [
+        /^The database could not be read, the internal backup is not imported/,
+      ],
+    });
+
+    test('a backup with more entries compares the counts, says how to ask and keeps the data', async ({
       page,
     }) => {
-      const { answer } = await showDataCorruption(page);
-      await expect(
-        page.getByRole('heading', { name: 'Data corruption found' }),
-      ).toBeVisible();
-      await expect(page.getByText(/"pre-import"/)).toBeVisible();
-      await expect(page.getByRole('row')).toHaveText([
+      const { answer } = await showDataLoss(page);
+      await expect(page.getByText('Date of the backup unknown')).toBeVisible();
+      const table = page.getByRole('table', {
+        name: 'Comparison: this device and backup',
+      });
+      await expect(table.getByRole('row')).toHaveText([
         /Entries\s*This device\s*Backup/,
-        /Beans\s*1\s*2/,
-        /Brews\s*0\s*3/,
+        /Beans\s*1\s*2, more/,
+        /Brews\s*0\s*3, more/,
         /Preparations\s*1\s*1/,
         /Grinders\s*1\s*1/,
       ]);
       await expect(
-        page.getByRole('rowheader', { name: 'Brews', exact: true }),
+        table.getByRole('rowheader', { name: 'Brews', exact: true }),
       ).toBeVisible();
-      await expect(page.getByText(/the backup is kept/)).toBeVisible();
+      // Each way says what follows (the button carries it as its description).
+      await expect(
+        page.getByRole('button', { name: 'Import backup' }),
+      ).toBeVisible();
+      await expect(
+        page.getByText(
+          'Replaces the data on this device; it is backed up first.',
+        ),
+      ).toBeVisible();
 
-      await page.getByRole('button', { name: choice, exact: true }).click();
-      expect(await answer).toBe(choice === 'Import backup');
+      await page.getByRole('button', { name: 'Unsure? Write to us' }).click();
+      const contact = page.getByRole('alertdialog', { name: 'Unsure?' });
+      await expect(contact).toContainText('info@beanconqueror.com');
+      await contact.getByRole('button', { name: 'Close' }).click();
+      await expect(contact).toBeHidden();
+
+      await expect(
+        page.getByText('The backup is kept and can be imported later.'),
+      ).toBeVisible();
+      await page.getByRole('button', { name: 'Keep current data' }).click();
+      await answer;
       await dialogsClosed(page);
     });
-  }
+
+    test('a database that cannot be read offers to reload or to choose a backup', async ({
+      page,
+    }) => {
+      await showDatabaseNotRead(page);
+      await expect(
+        page.getByText(
+          'Closing the app completely and opening it again usually helps.',
+        ),
+      ).toBeVisible();
+      await expect(
+        page.getByRole('button', { name: 'Reload view' }),
+      ).toBeVisible();
+      await expect(
+        page.getByText('Replaces the data without a backup first.'),
+      ).toBeVisible();
+
+      await page.getByRole('button', { name: 'Choose backup' }).click();
+      const list = page.getByRole('dialog', {
+        name: 'Choose backup',
+      });
+      await expect(list).toBeVisible();
+      await expect(
+        page.getByText(
+          'The current data cannot be read and so cannot be backed up first.',
+        ),
+      ).toBeVisible();
+      // Ionic slots the content of the list outside its dialog role.
+      await page.getByRole('button', { name: 'Back', exact: true }).click();
+      // Without a backup chosen it asks again.
+      await expect(list).toBeHidden();
+      await expect(
+        page.getByRole('heading', { name: 'Your data could not be read' }),
+      ).toBeVisible();
+    });
+
+    test('data restored without asking is shown with its numbers until "Next"', async ({
+      page,
+    }) => {
+      const { answer } = await showRestored(page, {
+        counts: { BEANS: 2, BREWS: 5, PREPARATION: 1, MILL: 1 },
+      });
+      await expect(page.getByText('As of unknown')).toBeVisible();
+      await expect(
+        page.getByRole('list', { name: 'On the device' }).getByRole('listitem'),
+      ).toHaveText([
+        /Beans\s*2/,
+        /Brews\s*5/,
+        /Preparations\s*1/,
+        /Grinders\s*1/,
+      ]);
+      await expect(
+        page.getByRole('button', { name: 'Backed up before' }),
+      ).toHaveCount(0);
+
+      await page.getByRole('button', { name: 'Next' }).click();
+      await answer;
+      await dialogsClosed(page);
+    });
+  });
 });

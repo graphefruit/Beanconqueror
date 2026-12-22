@@ -5,6 +5,8 @@ import { Storage } from '@ionic/storage';
 
 import { StorageClass } from '../../classes/storageClass';
 import { SettingsChooseAutomaticBackupToImportComponent } from '../../popover/settings-choose-automatic-backup-to-import/settings-choose-automatic-backup-to-import.component';
+import { StartPage } from '../../popover/start-data/start-page';
+import { FakeStartPage } from '../../test-utils/fake-start-page';
 import { createLegacyData } from '../../test-utils/legacy-data-fixture';
 import { EventQueueService } from '../queueService/queue-service.service';
 import { UIAlert } from '../uiAlert';
@@ -116,13 +118,14 @@ describe('Checking the internal backup at start-up with a database that cannot b
     const readFileAsUint8Array = jasmine
       .createSpy('readFileAsUint8Array')
       .and.callFake(() => Promise.resolve(_backupFile));
-    const showIOSIndexedDBIssues = jasmine
-      .createSpy('showIOSIndexedDBIssues')
-      .and.callFake(() =>
-        chosenFiles.length > 0
-          ? Promise.resolve()
-          : new Promise<void>(() => undefined),
-      );
+    // Once no file is left to choose, the user closes the app instead.
+    const startPage = new FakeStartPage((_view) =>
+      _view.kind === 'unreadable'
+        ? chosenFiles.length > 0
+          ? 'choose'
+          : undefined
+        : 'next',
+    );
     const showMessageWithDetails = jasmine
       .createSpy('showMessageWithDetails')
       .and.resolveTo();
@@ -185,9 +188,9 @@ describe('Checking the internal backup at start-up with a database that cannot b
             hideLoadingSpinner: () => Promise.resolve(),
             showMessage: () => Promise.resolve(),
             showMessageWithDetails,
-            showIOSIndexedDBIssues,
           },
         },
+        { provide: StartPage, useValue: startPage },
         {
           provide: UIBrewStorage,
           useValue: { getRawEntries: () => [{}] },
@@ -197,9 +200,7 @@ describe('Checking the internal backup at start-up with a database that cannot b
     });
     await TestBed.inject(UIStorage).init();
     const helper = TestBed.inject(UIExportImportHelper);
-    const popover = spyOn(helper, 'showDataCorruptionPopover').and.resolveTo(
-      false,
-    );
+    const popover = spyOn(helper, 'askAboutDataLoss').and.resolveTo();
     const importBackup = spyOn(helper, 'importBackup').and.resolveTo({
       BACKUP: false,
     });
@@ -211,7 +212,7 @@ describe('Checking the internal backup at start-up with a database that cannot b
       replaceInternalFileFromBlob,
       replaceFileFromBlob,
       readFileAsUint8Array,
-      showIOSIndexedDBIssues,
+      startPage,
       showMessageWithDetails,
       createModal,
     };
@@ -235,20 +236,18 @@ describe('Checking the internal backup at start-up with a database that cannot b
   it('does not go on with the start, but asks to start the app again or to choose a backup', async () => {
     const data = createLegacyData({ brews: 20, beans: 4 });
     const backupFile = await writeBackupFile(data);
-    const { helper, importBackup, popover, showIOSIndexedDBIssues } =
-      await startApp(data, { readable: false }, backupFile);
+    const { helper, importBackup, popover, startPage } = await startApp(
+      data,
+      { readable: false },
+      backupFile,
+    );
 
     let started = false;
     void helper.checkBackup().then(() => (started = true));
-    await waitUntil(() => showIOSIndexedDBIssues.calls.count() > 0);
+    await waitUntil(() => startPage.shown.length > 0);
     await new Promise((_resolve) => setTimeout(_resolve, 20));
 
-    expect(showIOSIndexedDBIssues).toHaveBeenCalledOnceWith(
-      'DATABASE_NOT_READ_DESCRIPTION',
-      'IOS_DATABASE_ISSUE_TITLE',
-      true,
-      'CHOOSE_BACKUP',
-    );
+    expect(startPage.shown).toEqual([{ kind: 'unreadable' }]);
     expect(started).toBeFalse();
     // Nothing is imported by itself.
     expect(importBackup).not.toHaveBeenCalled();
@@ -258,7 +257,7 @@ describe('Checking the internal backup at start-up with a database that cannot b
   it('offers the backups right after the database was opened, before anything else reads it', async () => {
     const data = createLegacyData({ brews: 20, beans: 4 });
     const backupFile = await writeBackupFile(data);
-    const { helper, importBackup, showIOSIndexedDBIssues } = await startApp(
+    const { helper, importBackup, startPage } = await startApp(
       data,
       { readable: false },
       backupFile,
@@ -267,13 +266,19 @@ describe('Checking the internal backup at start-up with a database that cannot b
 
     await helper.checkDatabaseReadable();
 
-    expect(showIOSIndexedDBIssues).toHaveBeenCalledOnceWith(
-      'DATABASE_NOT_READ_DESCRIPTION',
-      'IOS_DATABASE_ISSUE_TITLE',
-      true,
-      'CHOOSE_BACKUP',
-    );
+    expect(startPage.views('unreadable').length).toBe(1);
     expect(importBackup).toHaveBeenCalledTimes(1);
+    // Nothing is saved first, as the data cannot be read.
+    expect(startPage.views('running')).toEqual([
+      { kind: 'running', steps: ['replace'], current: 'replace' },
+    ]);
+    expect(startPage.views('done')).toEqual([
+      jasmine.objectContaining({
+        titleKey: 'DATA_BACKUP.DONE_TITLE',
+        backedUp: false,
+      }),
+    ]);
+    expect(startPage.closed).toBe(1);
   });
 
   it('does not check the internal backup again once a backup was chosen at start-up', async () => {
@@ -301,17 +306,17 @@ describe('Checking the internal backup at start-up with a database that cannot b
     const data = createLegacyData({ brews: 20, beans: 4 });
     const backupFile = await writeBackupFile(data);
     const state = { readable: false };
-    const { helper, importBackup, showIOSIndexedDBIssues } = await startApp(
+    const { helper, importBackup, startPage } = await startApp(
       data,
       state,
       backupFile,
       [INTERNAL_BACKUP_URI],
     );
-    // Only connecting anew after the dialog helps.
+    // Only connecting anew after the page helps.
     const storage = TestBed.inject(Storage);
     const connect: () => Promise<Storage> = storage.create.bind(storage);
     spyOn(storage, 'create').and.callFake(() => {
-      state.readable = showIOSIndexedDBIssues.calls.count() > 0;
+      state.readable = startPage.shown.length > 0;
       return connect();
     });
 
@@ -369,7 +374,7 @@ describe('Checking the internal backup at start-up with a database that cannot b
   it('asks again when the list of backups was closed without one', async () => {
     const data = createLegacyData({ brews: 20, beans: 4 });
     const backupFile = await writeBackupFile(data);
-    const { helper, importBackup, showIOSIndexedDBIssues } = await startApp(
+    const { helper, importBackup, startPage } = await startApp(
       data,
       { readable: false },
       backupFile,
@@ -378,44 +383,97 @@ describe('Checking the internal backup at start-up with a database that cannot b
 
     await helper.checkBackup();
 
-    expect(showIOSIndexedDBIssues).toHaveBeenCalledTimes(2);
+    expect(startPage.views('unreadable').length).toBe(2);
     expect(importBackup).toHaveBeenCalledTimes(1);
   });
 
-  for (const [failure, message] of [
-    ['was rolled back', 'IMPORT_UNSUCCESSFULLY_DATA_NOT_CHANGED'],
-    ['failed for another reason', 'IMPORT_UNSUCCESSFULLY'],
-    ['failed and could not be rolled back', 'IMPORT_NOT_ROLLED_BACK_NO_BACKUP'],
-  ]) {
-    it(`says so with the error of the import and asks again when the import ${failure}`, async () => {
-      const data = createLegacyData({ brews: 20, beans: 4 });
-      const backupFile = await writeBackupFile(data);
-      const {
-        helper,
-        importBackup,
-        showIOSIndexedDBIssues,
-        showMessageWithDetails,
-      } = await startApp(data, { readable: false }, backupFile, [
+  it('says that nothing changed and asks again when the import was rolled back', async () => {
+    const data = createLegacyData({ brews: 20, beans: 4 });
+    const backupFile = await writeBackupFile(data);
+    const { helper, importBackup, startPage, showMessageWithDetails } =
+      await startApp(data, { readable: false }, backupFile, [
         INTERNAL_BACKUP_URI,
         INTERNAL_BACKUP_URI,
       ]);
+    const cause = new Error('file not readable');
+    importBackup.and.returnValues(
+      Promise.resolve({ BACKUP: true, cause }),
+      Promise.resolve({ BACKUP: false }),
+    );
+
+    await helper.checkBackup();
+
+    expect(showMessageWithDetails).toHaveBeenCalledOnceWith(
+      'IMPORT_UNSUCCESSFULLY_DATA_NOT_CHANGED',
+      cause,
+      'DATA_BACKUP.NOTHING_CHANGED_TITLE',
+    );
+    expect(startPage.views('unreadable').length).toBe(2);
+    expect(importBackup).toHaveBeenCalledTimes(2);
+  });
+
+  for (const [failure, message] of [
+    ['failed for another reason', 'IMPORT_UNSUCCESSFULLY'],
+    [
+      'failed and could not be rolled back',
+      'START_DATA.NOT_ROLLED_BACK_NO_BACKUP',
+    ],
+  ]) {
+    it(`says so on the page and leads back to it when the import ${failure}`, async () => {
+      const data = createLegacyData({ brews: 20, beans: 4 });
+      const backupFile = await writeBackupFile(data);
+      const { helper, importBackup, startPage, showMessageWithDetails } =
+        await startApp(data, { readable: false }, backupFile, [
+          INTERNAL_BACKUP_URI,
+          INTERNAL_BACKUP_URI,
+        ]);
       const cause = new Error('file not readable');
       const failed =
         message === 'IMPORT_UNSUCCESSFULLY'
           ? Promise.reject(cause)
-          : message === 'IMPORT_NOT_ROLLED_BACK_NO_BACKUP'
-            ? Promise.reject(new ImportNotRolledBackError(false, cause))
-            : Promise.resolve({ BACKUP: true, cause });
+          : Promise.reject(new ImportNotRolledBackError(false, cause));
       failed.catch(() => undefined);
       importBackup.and.returnValues(failed, Promise.resolve({ BACKUP: false }));
 
       await helper.checkBackup();
 
-      expect(showMessageWithDetails).toHaveBeenCalledOnceWith(message, cause);
-      expect(showIOSIndexedDBIssues).toHaveBeenCalledTimes(2);
+      expect(showMessageWithDetails).not.toHaveBeenCalled();
+      // Without a backup written before, there is no data to go back to.
+      expect(startPage.views('failed')).toEqual([
+        { kind: 'failed', messageKey: message, previous: false },
+      ]);
+      expect(startPage.views('unreadable').length).toBe(2);
       expect(importBackup).toHaveBeenCalledTimes(2);
     });
   }
+
+  it('says why a chosen backup that cannot be read is not imported, and asks again', async () => {
+    const data = createLegacyData({ brews: 20, beans: 4 });
+    const backupFile = await writeBackupFile(data);
+    const {
+      helper,
+      importBackup,
+      startPage,
+      showMessageWithDetails,
+      readFileAsUint8Array,
+    } = await startApp(data, { readable: false }, backupFile, [
+      'file:///data/broken.zip',
+      INTERNAL_BACKUP_URI,
+    ]);
+    readFileAsUint8Array.and.returnValues(
+      Promise.resolve(new Uint8Array([1, 2, 3])),
+      Promise.resolve(backupFile),
+    );
+
+    await helper.checkBackup();
+
+    expect(showMessageWithDetails).toHaveBeenCalledOnceWith(
+      'ERROR_ON_FILE_READING',
+      jasmine.any(Error),
+    );
+    expect(startPage.views('unreadable').length).toBe(2);
+    expect(importBackup).toHaveBeenCalledTimes(1);
+  });
 
   it('keeps the internal backup file until every collection was read', async () => {
     const data = createLegacyData({ brews: 20, beans: 4 });
@@ -442,8 +500,11 @@ describe('Checking the internal backup at start-up with a database that cannot b
   it('still imports the internal backup without asking when the database is empty', async () => {
     const data = createLegacyData({ brews: 20, beans: 4 });
     const backupFile = await writeBackupFile(data);
-    const { helper, importBackup, popover, showIOSIndexedDBIssues } =
-      await startApp({}, { readable: true }, backupFile);
+    const { helper, importBackup, popover, startPage } = await startApp(
+      {},
+      { readable: true },
+      backupFile,
+    );
 
     await helper.checkBackup();
 
@@ -451,20 +512,23 @@ describe('Checking the internal backup at start-up with a database that cannot b
     expect(importBackup.calls.mostRecent().args[1]).toBe('internal_backup');
     expect(importBackup.calls.mostRecent().args[3]).toBeUndefined();
     expect(popover).not.toHaveBeenCalled();
-    expect(showIOSIndexedDBIssues).not.toHaveBeenCalled();
+    expect(startPage.views('unreadable')).toEqual([]);
   });
 
   it('still starts with the stored data without asking when it can be read', async () => {
     const data = createLegacyData({ brews: 20, beans: 4 });
     const backupFile = await writeBackupFile(data);
-    const { helper, importBackup, popover, showIOSIndexedDBIssues } =
-      await startApp(data, { readable: true }, backupFile);
+    const { helper, importBackup, popover, startPage } = await startApp(
+      data,
+      { readable: true },
+      backupFile,
+    );
 
     await helper.checkBackup();
 
     expect(importBackup).not.toHaveBeenCalled();
     expect(popover).not.toHaveBeenCalled();
-    expect(showIOSIndexedDBIssues).not.toHaveBeenCalled();
+    expect(startPage.shown).toEqual([]);
   });
 
   it('writes no automatic backup while the database cannot be read', async () => {

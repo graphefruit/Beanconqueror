@@ -3,6 +3,8 @@ import { TestBed } from '@angular/core/testing';
 import { ModalController, Platform } from '@ionic/angular';
 import { Storage } from '@ionic/storage';
 
+import { StartPage } from '../../popover/start-data/start-page';
+import { answering, FakeStartPage } from '../../test-utils/fake-start-page';
 import { PRE_IMPORT_BACKUP_FILES } from '../preImportBackup/pre-import-backup-files';
 import { EventQueueService } from '../queueService/queue-service.service';
 import { UIAlert } from '../uiAlert';
@@ -89,6 +91,11 @@ async function startApp(
   const errors: unknown[] = [];
   /** The files in the data directory each time the list was opened. */
   const filesWhenBackupsOffered: string[][] = [];
+  // Keeps the data; on a database that cannot be read it chooses a backup.
+  const keep = answering('keep');
+  const startPage = new FakeStartPage((_view, _first) =>
+    _view.kind === 'unreadable' ? 'choose' : keep(_view, _first),
+  );
   const renameInternalFile = jasmine
     .createSpy('renameInternalFile')
     .and.callFake((_from: string, _to: string) => {
@@ -221,10 +228,10 @@ async function startApp(
         useValue: {
           showLoadingSpinner: () => Promise.resolve(),
           hideLoadingSpinner: () => Promise.resolve(),
-          showIOSIndexedDBIssues: () => Promise.resolve(),
           showMessageWithDetails,
         },
       },
+      { provide: StartPage, useValue: startPage },
       { provide: UIBrewStorage, useValue: {} },
       {
         provide: ModalController,
@@ -239,9 +246,7 @@ async function startApp(
   });
   await TestBed.inject(UIStorage).init();
   const helper = TestBed.inject(UIExportImportHelper);
-  const popover = spyOn(helper, 'showDataCorruptionPopover').and.resolveTo(
-    false,
-  );
+  const popover = spyOn(helper, 'askAboutDataLoss').and.callThrough();
   const importBackup = spyOn(helper, 'importBackup').and.resolveTo({
     BACKUP: false,
   });
@@ -263,6 +268,7 @@ async function startApp(
     showMessageWithDetails,
     helper,
     popover,
+    startPage,
     importBackup,
     filesWhenBackupsOffered,
   };
@@ -537,23 +543,22 @@ describe('An internal backup offered at start-up', () => {
     expect(errors.length).toBe(1);
   });
 
-  it('is not copied when it is imported, and says it was restored', async () => {
+  it('is not copied when it is imported, and shows that it was', async () => {
     const {
       start,
-      popover,
+      startPage,
       importBackup,
       writeBackupBeforeImport,
       showMessageWithDetails,
     } = await offered();
-    popover.and.resolveTo(true);
+    startPage.answers = answering('import');
 
     await start();
 
     expect(importBackup).toHaveBeenCalledTimes(1);
     expect(writeBackupBeforeImport).not.toHaveBeenCalled();
-    expect(showMessageWithDetails.calls.allArgs()).toEqual([
-      ['INTERNAL_BACKUP_RESTORED', undefined],
-    ]);
+    expect(showMessageWithDetails).not.toHaveBeenCalled();
+    expect(startPage.views('done').length).toBe(1);
   });
 });
 

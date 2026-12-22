@@ -31,7 +31,10 @@ import {
 } from '../../services/backup-format-rules';
 import { BrewReferencesService } from '../../services/brewReferences/brew-references.service';
 import { ExcelImportIssue } from '../../services/excel-import-rules';
-import { PreImportBackupError } from '../../services/preImportBackup/pre-import-backup.service';
+import {
+  PreImportBackupError,
+  PreImportBackupService,
+} from '../../services/preImportBackup/pre-import-backup.service';
 import { UIBaristamodeBrewStorage } from '../../services/uiBaristamodeBrewStorage';
 import { UIBeanStorage } from '../../services/uiBeanStorage';
 import { UIBrewStorage } from '../../services/uiBrewStorage';
@@ -180,6 +183,7 @@ export class BackupCommands {
   private readonly uiUpdate = inject(UIUpdate);
   private readonly uiLog = inject(UILog);
   private readonly uiFileHelper = inject(UIFileHelper);
+  private readonly preImportBackup = inject(PreImportBackupService);
   private readonly uiExportImportHelper = inject(UIExportImportHelper);
   private readonly uiExcel = inject(UIExcel);
   private readonly brewReferences = inject(BrewReferencesService);
@@ -240,6 +244,25 @@ export class BackupCommands {
   public async lastAutomaticBackup(): Promise<number | undefined> {
     return (await this.uiFileHelper.statInternalFile(INTERNAL_BACKUP_FILE))
       ?.mtime;
+  }
+
+  /**
+   * Whether a backup to restore lies on this device: the internal one, one
+   * written before an import or an automatic one, as the list of "Restore
+   * automatic backup" shows them. Automatic backups that cannot be listed
+   * count as none there as well (the file helper logs why). Never rejects.
+   */
+  public async hasBackupToRestore(): Promise<boolean> {
+    return (
+      (await this.uiFileHelper.statInternalFile(INTERNAL_BACKUP_FILE)) !==
+        undefined ||
+      (await this.preImportBackup.list()).length > 0 ||
+      (
+        await this.uiFileHelper
+          .listAutomaticBackupFiles()
+          .catch((): unknown[] => [])
+      ).length > 0
+    );
   }
 
   /**

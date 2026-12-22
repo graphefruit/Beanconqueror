@@ -1400,7 +1400,6 @@
     "FIND_AUTOMATIC_BACKUP_FILES_DESCRIPTION": "在設備內部存儲中搜索自動備份檔案，選擇一個並導入它。",
     "NO_AUTOMATIC_BACKUPS_FOUND": "沒有找到自動備份檔案",
     "NO_AUTOMATIC_BACKUPS_FOUND_DESCRIPTION": "如果您遭遇了資料丟失，且在此未找到相關資料，請通過官方支援管道進行處理。",
-    "IMPORT_AUTOMATIC_BACKUP_FILE": "導入自動備份檔案",
     "CLIPBOARD": "剪切板",
     "NO_IMAGE_IN_CLIPBOARD": "剪貼板中沒有圖像",
     "PAGE_SETTINGS_THEME_MODE_LIGHT": "白天模式",

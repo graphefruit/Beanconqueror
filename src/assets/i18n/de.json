@@ -2140,21 +2140,53 @@
     "FIND_AUTOMATIC_BACKUP_FILES_DESCRIPTION": "Du wählst eine Sicherung aus der Liste.",
     "NO_AUTOMATIC_BACKUPS_FOUND": "Keine automatischen Backups gefunden",
     "NO_AUTOMATIC_BACKUPS_FOUND_DESCRIPTION": "Wenn du einen Datenverlust erlitten hast und hier keine Daten gefunden hast, nutze bitte die offiziellen Support-Wege",
-    "IMPORT_AUTOMATIC_BACKUP_FILE": "Automatische Sicherungsdatei importieren",
     "PRE_IMPORT_BACKUP_HINT": "Deine aktuellen Daten werden vorher im App-Ordner „pre-import“ gesichert und lassen sich über „Automatische Sicherung wiederherstellen“ wieder importieren.",
     "PRE_IMPORT_BACKUP_HINT_BROWSER": "Im Browser wird vorher keine Sicherung deiner aktuellen Daten angelegt.",
     "DATA_CORRUPTION_FOUND": {
-        "TITLE": "Beschädigte Daten gefunden",
-        "DESCRIPTION": "Deine aktuellen Daten scheinen beschädigt zu sein: Die interne Sicherung enthält mehr Einträge als dieses Gerät. Die Tabelle zeigt, wie viele Einträge jeweils vorhanden sind. Du kannst die Sicherung importieren oder deine aktuellen Daten behalten.",
-        "KEEP_HINT": "Importierst du sie nicht, bleibt die Sicherung erhalten und lässt sich später über „Automatische Sicherung wiederherstellen“ importieren.",
         "CONTACT": "Wenn du unsicher bist, mache ein Bildschirmfoto dieser Ansicht, schreibe an info@beanconqueror.com und beende die App vollständig. Bis zu deiner Wahl wird nichts verändert.",
         "COLUMN_ENTRIES": "Einträge",
         "COLUMN_DEVICE": "Dieses Gerät",
         "COLUMN_BACKUP": "Sicherung",
-        "DONT_IMPORT": "Sicherung nicht importieren",
         "IMPORT": "Sicherung importieren"
     },
-    "INTERNAL_BACKUP_RESTORED": "Die interne Sicherung wurde wiederhergestellt.",
+    "START_DATA": {
+        "LOSS_TITLE": "Sicherung mit mehr Einträgen gefunden",
+        "BACKUP_FROM": "Sicherung vom {{date}}",
+        "OLDER": "älter als dieses Gerät",
+        "DATE_UNKNOWN": "Datum der Sicherung unbekannt",
+        "COMPARISON": "Vergleich: Dieses Gerät und Sicherung",
+        "MORE": "mehr",
+        "IMPORT_HINT": "Ersetzt die Daten dieses Geräts; sie werden vorher gesichert.",
+        "IMPORT_LABEL": "Importieren:",
+        "KEEP": "Aktuelle Daten behalten",
+        "KEEP_HINT": "Die Sicherung bleibt erhalten und lässt sich später importieren.",
+        "KEEP_LABEL": "Behalten:",
+        "UNSURE": "Unsicher? Schreib uns",
+        "UNSURE_TITLE": "Unsicher?",
+        "KEEP_OPEN": "Lass die App geöffnet, bis alles übernommen ist.",
+        "BACK_TITLE": "Deine Daten sind zurück",
+        "AS_OF": "Stand {{date}}",
+        "ON_DEVICE": "Auf dem Gerät",
+        "BACKED_UP_BEFORE": "Vorher gesichert",
+        "NOT_ROLLED_BACK": "Deine vorherigen Daten konnten nicht vollständig wiederhergestellt werden und können unvollständig sein.",
+        "NOT_ROLLED_BACK_NO_BACKUP": "Deine vorherigen Daten konnten nicht vollständig wiederhergestellt werden und können unvollständig sein. Vorher wurde keine Sicherung angelegt.",
+        "UNREADABLE_TITLE": "Deine Daten konnten nicht gelesen werden",
+        "UNREADABLE_TEXT": "Meist hilft es, die App ganz zu beenden und neu zu öffnen.",
+        "UNREADABLE_HINT": "Ersetzt die Daten ohne vorherige Sicherung.",
+        "LIST_HINT_UNREADABLE": "Die aktuellen Daten können nicht gelesen und deshalb nicht vorher gesichert werden.",
+        "DECLINED_HINT": "Hatte beim Start mehr Einträge als das Gerät",
+        "BEFORE_IMPORT": "Vor dem Import"
+    },
+    "START_ERROR": {
+        "TITLE": "Die App konnte nicht starten",
+        "TEXT": "BeanConqueror konnte nicht richtig starten. Mögliche Ursachen:",
+        "CAUSE_DELETED": "Die App-Daten wurden gelöscht.",
+        "CAUSE_STORAGE": "Der Speicher des Geräts war knapp, und das System hat App-Daten aufgeräumt.",
+        "CAUSE_HICCUP": "Die App hatte ein vorübergehendes Problem.",
+        "CAUSE_DAMAGED": "Im schlimmsten Fall sind die App-Daten beschädigt.",
+        "RETRY": "Beende die App ganz und öffne sie erneut. Bleibt der Fehler, kopiere das Log und schreib uns:",
+        "COPY_LOGS": "Log kopieren"
+    },
     "PRE_IMPORT_BACKUP_FAILED": "Es wurde nichts importiert: Deine aktuellen Daten konnten vorher nicht gesichert werden. Bitte prüfe den freien Speicherplatz und versuche es erneut.",
     "MIGRATION_BACKUP_FAILED": "Eine Aktualisierung deiner Daten wurde nicht ausgeführt: Deine aktuellen Daten konnten vorher nicht gesichert werden. Bitte prüfe den freien Speicherplatz. Die Aktualisierung wird beim nächsten Start erneut versucht.",
     "BACKUP_BEFORE_DATA_UPDATE": "Stand vor dem Datenupdate auf 9.0",
@@ -2168,7 +2200,6 @@
     "IMPORT_NOT_ROLLED_BACK_NO_BACKUP": "Import nicht erfolgreich, und deine vorherigen Daten konnten nicht vollständig wiederhergestellt werden: Deine Daten können unvollständig sein. Vor dem Import wurde keine Sicherung davon angelegt.",
     "IMPORT_STORED_RELOAD_FAILED": "Import gespeichert, aber die App konnte die Daten nicht neu laden. Bitte beende die App vollständig und starte sie neu.",
     "IMPORT_STORED_NOT_FINISHED": "Import gespeichert, aber die App konnte die importierten Daten nicht fertig anpassen. Deine Daten sind gespeichert. Bitte beende die App vollständig, starte sie neu und prüfe die Filter deiner Listen.",
-    "DATABASE_NOT_READ_DESCRIPTION": "Deine Daten konnten nicht gelesen werden. Bitte beende die App vollständig und starte sie neu, das hilft meistens. Hilft das nicht, kannst du eine Sicherung zum Importieren auswählen. Die oberste, Beanconqueror.zip, enthält normalerweise den neuesten Stand. Die aktuellen Daten können nicht gelesen und deshalb nicht vorher gesichert werden.",
     "CHOOSE_BACKUP": "Sicherung auswählen",
     "STORAGE_NOT_READ_NOTHING_SAVED": "Deine Änderung wurde nicht gespeichert, weil deine Daten nicht geladen werden konnten. Bitte beende die App vollständig und starte sie neu.",
     "STORAGE_SAVE_FAILED": "Speichern fehlgeschlagen. Deine letzte Änderung wurde nicht gespeichert. Bitte beende die App vollständig, starte sie neu und prüfe den freien Speicher.",
@@ -3191,9 +3222,27 @@
     "NAV_BARISTAMODE_BREWS": "Brühungen",
     "BREW_DATA_WATER_VOLUME_INTAKE": "Wasservolumen Einnahme",
     "BREW_DATA_DESIRED_BEVERAGE_QUANTITY": "Gewünschte Getränkemenge",
+    "WHATS_NEW": {
+        "TITLE": "Was ist neu",
+        "VERSION": "Version {{version}}",
+        "AFTER": "Nach Version {{version}}",
+        "TOPICS_ONE": "{{count}} Thema",
+        "TOPICS_TWO": "{{count}} Themen",
+        "TOPICS_FEW": "{{count}} Themen",
+        "TOPICS_MANY": "{{count}} Themen",
+        "TOPICS_OTHER": "{{count}} Themen",
+        "BACKED_UP": "Vor dem Update gesichert",
+        "ALL_VERSIONS": "Alle Versionen",
+        "OPENS_WEBSITE": "öffnet die Website"
+    },
     "UPDATE_TEXT_TITLE_TITLE": {
+        "9.0.0": {
+            "DESCRIPTION": [
+                "<b>PLATZHALTER: durch die Release Notes von 9.0 ersetzen<\/b>",
+                "Erscheint erst, wenn die App Version 9.0 oder neuer ist."
+            ]
+        },
         "8.7.0": {
-            "TITLE": "Version 8.7.0: Das ist neu",
             "DESCRIPTION": [
                 "<b>Sanremo YOU<\/b>",
                 "Unterstützung für Shot-Tracking und grundlegende Analysen im Barista-Modus hinzugefügt.",
@@ -3234,7 +3283,6 @@
             ]
         },
         "8.8.0": {
-            "TITLE": "Version 8.8.0: Was ist neu?",
             "DESCRIPTION": [
                 "<b>Profitec Move 2.0<\/b>",
                 "Unterstützung für die Profitec Move 2.0 Maschine hinzugefügt, inklusive Brühvorgang nach Gewicht",
@@ -4076,6 +4124,7 @@
         "STEPPER_UNSET": "nicht gesetzt"
     },
     "DATA_BACKUP": {
+        "SETTINGS_BACKED_UP_FIRST": "Deine Einstellungen werden vorher gesichert.",
         "SECTION_STATUS": "Stand",
         "SECTION_BACK_UP": "Sichern",
         "SECTION_RESTORE": "Wiederherstellen",

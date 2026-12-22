@@ -176,14 +176,17 @@ export class UIAlert {
   /**
    * Shows `_message`, a key, with the technical cause of the error below it,
    * set apart under "Technical details:", for users to pass on to support.
-   * Without details (undefined) only the message is shown.
+   * Without details (undefined) only the message is shown; `_title`, a key,
+   * goes above it.
    * Resolves after the alert was dismissed.
    */
   public async showMessageWithDetails(
     _message: string,
     _details: unknown,
+    _title?: string,
   ): Promise<void> {
     const alert = await this.alertController.create({
+      ...(_title ? { header: this.translate.instant(_title) } : {}),
       message: this.translate.instant(_message),
       buttons: [{ text: this.translate.instant('OK') }],
     });
@@ -244,18 +247,13 @@ export class UIAlert {
   }
 
   /**
-   * Shows a an alert modal for iOS IndexedDB failures. The modal will reload
-   * the page when its button is pressed.
-   *
-   * Will never resolve as the page will be reloaded when pressing the button
-   * in the modal, unless `_chooseBackup` names a second button: the modal
-   * closes and this resolves when that one is pressed.
+   * Shows an alert modal for iOS IndexedDB failures. The modal will reload
+   * the page when its button is pressed, so it never resolves.
    */
   public async showIOSIndexedDBIssues(
     _message: string,
     _title?: string,
     _translate?: boolean,
-    _chooseBackup?: string,
   ): Promise<void> {
     if (_translate === true) {
       _message = this.translate.instant(_message);
@@ -278,14 +276,9 @@ export class UIAlert {
             return false;
           },
         },
-        ...(_chooseBackup
-          ? [{ text: this.translate.instant(_chooseBackup) }]
-          : []),
       ],
     });
     await alert.present();
-    // Only resolves for the button to choose a backup, as the app reloads
-    // when clicking the other one
     await alert.onDidDismiss();
   }
 

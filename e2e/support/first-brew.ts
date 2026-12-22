@@ -30,7 +30,6 @@ export async function completeFirstRunWithBrew(page: Page): Promise<void> {
   await page.getByRole('textbox', { name: /^Name/ }).fill('Comandante C40');
   await page.getByRole('button', { name: 'Save' }).click();
 
-  await page.getByRole('button', { name: 'Understood' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
   // Without a brew Home offers "New brew" twice: the floating one, first in the page, and the one

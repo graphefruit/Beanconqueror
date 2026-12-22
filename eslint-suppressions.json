@@ -490,9 +490,6 @@
     },
     "no-empty": {
       "count": 7
-    },
-    "no-var": {
-      "count": 1
     }
   },
   "src/app/baristamode/barista/barista.page.ts": {
@@ -2840,9 +2837,6 @@
     }
   },
   "src/services/uiUpdate.ts": {
-    "@typescript-eslint/consistent-generic-constructors": {
-      "count": 1
-    },
     "@typescript-eslint/no-explicit-any": {
       "count": 12
     },

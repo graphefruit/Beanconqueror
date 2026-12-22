@@ -108,6 +108,13 @@ export function dataUpdateSignal(
   return _firstOpen === undefined ? 'done' : `open:${_firstOpen}`;
 }
 
+/** Whether the data was backed up before the data updates of a start. */
+export function backedUpForUpdate(
+  _signal: DataUpdateSignal | undefined,
+): boolean {
+  return _signal !== undefined && _signal !== 'backup_failed';
+}
+
 /**
  * The highest position in a brew order, `undefined` without one. Positions
  * that are null, undefined or NaN are skipped.

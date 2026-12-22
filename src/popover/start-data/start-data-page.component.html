@@ -1,0 +1,134 @@
+@if (view(); as view) {
+  <ion-content>
+    <div class="column bq-measure">
+      @switch (view.kind) {
+        @case ('loss') {
+          <h1 class="title" tabindex="-1">{{ 'START_DATA.LOSS_TITLE' | translate }}</h1>
+          <p class="sub">
+            @if (backupDate(); as known) {
+              {{ 'START_DATA.BACKUP_FROM' | translate: { date: known.date } }}
+              @if (known.older) {
+                · {{ 'START_DATA.OLDER' | translate }}
+              }
+            } @else {
+              {{ 'START_DATA.DATE_UNKNOWN' | translate }}
+            }
+          </p>
+          <div class="card compare-card">
+          <table class="compare">
+            <caption class="visually-hidden">{{ 'START_DATA.COMPARISON' | translate }}</caption>
+            <thead>
+              <tr>
+                <th scope="col">{{ 'DATA_CORRUPTION_FOUND.COLUMN_ENTRIES' | translate }}</th>
+                <th scope="col" class="number">{{ 'DATA_CORRUPTION_FOUND.COLUMN_DEVICE' | translate }}</th>
+                <th scope="col" class="number">{{ 'DATA_CORRUPTION_FOUND.COLUMN_BACKUP' | translate }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of view.rows; track row.labelKey) {
+                <tr>
+                  <th scope="row">{{ row.labelKey | translate }}</th>
+                  <td class="number">
+                    @if (row.device === undefined) {
+                      <span aria-hidden="true">–</span><span class="visually-hidden">{{ 'DATA_BACKUP.COMPARE_DATE_UNKNOWN' | translate }}</span>
+                    } @else {
+                      {{ row.device | appNumber }}
+                    }
+                  </td>
+                  <!-- No space before the comma: it is read as "312, more". -->
+                  <td class="number" [class.more]="row.more">{{ row.backup | appNumber }}@if (row.more && row.device !== undefined) {<span class="visually-hidden">, {{ 'START_DATA.MORE' | translate }}</span>}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+          </div>
+          <!-- On a narrow screen or at large text the sentences stand here, so the foot stays small. -->
+          @if (hintsAbove()) {
+            <div class="follow" aria-hidden="true">
+              <p class="hint"><b>{{ 'START_DATA.IMPORT_LABEL' | translate }}</b> {{ 'START_DATA.IMPORT_HINT' | translate }}</p>
+              <p class="hint"><b>{{ 'START_DATA.KEEP_LABEL' | translate }}</b> {{ 'START_DATA.KEEP_HINT' | translate }}</p>
+            </div>
+          }
+          <!-- From 200 % both ways follow what they decide about. -->
+          @if (footFlows()) {
+            <div #foot class="foot flow">
+              <ng-container [ngTemplateOutlet]="choice" />
+            </div>
+          }
+          <div class="answers">
+            <ion-button class="contact bq-text" fill="clear" (click)="contact()">{{ 'START_DATA.UNSURE' | translate }}</ion-button>
+          </div>
+        }
+        @case ('unreadable') {
+          <h1 class="title" tabindex="-1">{{ 'START_DATA.UNREADABLE_TITLE' | translate }}</h1>
+          <p class="text">{{ 'START_DATA.UNREADABLE_TEXT' | translate }}</p>
+          <div class="answers">
+            <ion-button class="bq-primary" color="accent" (click)="reload()">{{ 'IOS_DATABASE_ISSUE_RELOAD_VIEW_BUTTON' | translate }}</ion-button>
+            <ion-button id="start-choose" class="bq-secondary" fill="outline" (click)="give('choose')">{{ 'CHOOSE_BACKUP' | translate }}</ion-button>
+            <app-button-hint class="hint" button="start-choose" [text]="'START_DATA.UNREADABLE_HINT' | translate" />
+          </div>
+        }
+        @case ('running') {
+          <h1 class="title" tabindex="-1">{{ 'DATA_BACKUP.RUNNING_TITLE' | translate }}</h1>
+          <app-step-list class="steps" [steps]="steps()" />
+          <p class="hint">{{ 'START_DATA.KEEP_OPEN' | translate }}</p>
+        }
+        @case ('done') {
+          <ion-icon class="done" name="checkmark-circle-outline" aria-hidden="true" />
+          <h1 class="title centred" tabindex="-1">{{ view.titleKey | translate }}</h1>
+          @if (result(); as result) {
+            <p class="sub centred">
+              {{ 'START_DATA.AS_OF' | translate: { date: result.asOf ?? ('DATA_BACKUP.COMPARE_DATE_UNKNOWN' | translate) } }}
+            </p>
+            <ul class="card counts" [attr.aria-label]="'START_DATA.ON_DEVICE' | translate">
+              @for (row of result.counts; track row.labelKey) {
+                <li><span>{{ row.labelKey | translate }}</span><span class="number">{{ row.count | appNumber }}</span></li>
+              }
+            </ul>
+          }
+          @if (view.backedUp) {
+            <ion-list class="bq-rows before" inset lines="none">
+              <ion-item button detail (click)="give('previous')">
+                <ion-icon class="tick" slot="start" name="checkmark-outline" aria-hidden="true" />
+                <ion-label>{{ 'START_DATA.BACKED_UP_BEFORE' | translate }}</ion-label>
+              </ion-item>
+            </ion-list>
+          }
+          <div class="answers">
+            <ion-button class="bq-primary" color="accent" (click)="give('next')">{{ 'NEXT' | translate }}</ion-button>
+          </div>
+        }
+        @case ('failed') {
+          <h1 class="title" tabindex="-1">{{ 'DATA_BACKUP.FAILED_TITLE' | translate }}</h1>
+          <p class="text">{{ view.messageKey | translate }}</p>
+          <div class="answers">
+            @if (view.previous) {
+              <ion-button class="bq-primary" color="accent" (click)="give('previous')">{{ 'DATA_BACKUP.RESTORE_PREVIOUS' | translate }}</ion-button>
+              <ion-button class="bq-secondary" fill="outline" (click)="give('next')">{{ 'NEXT' | translate }}</ion-button>
+            } @else {
+              <ion-button class="bq-primary" color="accent" (click)="give('next')">{{ 'NEXT' | translate }}</ion-button>
+            }
+          </div>
+        }
+      }
+    </div>
+  </ion-content>
+  @if (view.kind === 'loss' && !footFlows()) {
+    <ion-footer class="ion-no-border">
+      <div #foot class="foot">
+        <ng-container [ngTemplateOutlet]="choice" />
+      </div>
+    </ion-footer>
+  }
+}
+<!-- Each button says what follows; the sentence shown is hidden from screen readers so it is not read twice. -->
+<ng-template #choice>
+  <ion-button class="bq-primary" color="accent" [attr.aria-description]="'START_DATA.IMPORT_HINT' | translate" (click)="give('import')">{{ 'DATA_CORRUPTION_FOUND.IMPORT' | translate }}</ion-button>
+  @if (!hintsAbove()) {
+    <p class="hint" aria-hidden="true">{{ 'START_DATA.IMPORT_HINT' | translate }}</p>
+  }
+  <ion-button class="bq-secondary" fill="outline" [attr.aria-description]="'START_DATA.KEEP_HINT' | translate" (click)="give('keep')">{{ 'START_DATA.KEEP' | translate }}</ion-button>
+  @if (!hintsAbove()) {
+    <p class="hint" aria-hidden="true">{{ 'START_DATA.KEEP_HINT' | translate }}</p>
+  }
+</ng-template>

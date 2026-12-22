@@ -189,6 +189,7 @@ export const SPEC_AREAS: Readonly<Record<string, readonly Area[]>> = {
   'e2e/water-list.spec.ts': ['@water', '@profile', '@date'],
   'e2e/water-select.spec.ts': ['@water', '@brew'],
   'e2e/webview-unsupported.spec.ts': ['@app'],
+  'e2e/whats-new.spec.ts': ['@app', '@info'],
 };
 
 /** The specs of one area, e.g. `@date`. */
@@ -268,7 +269,6 @@ export const SOURCE_AREAS: Readonly<Record<string, readonly Area[]>> = {
   'src/pipes/mill/': ['@mill'],
   'src/pipes/preparation/': ['@preparation'],
   // The dialogs that the start, the welcome and the devices open are left to the full suite.
-  'src/popover/data-corruption-found/': ['@overlay'],
   'src/popover/datetime-popover/': ['@overlay', '@brew'],
   'src/popover/filesystem-error-popover/': ['@overlay'],
   'src/popover/photo-popover/': ['@overlay', '@bean', '@mill'],
@@ -276,6 +276,7 @@ export const SOURCE_AREAS: Readonly<Record<string, readonly Area[]>> = {
     '@overlay',
     '@import',
   ],
+  'src/popover/start-data/': ['@overlay'],
   'src/services/a11y/': ['@a11y'],
   'src/services/changeTracking/': ['@data'],
   'src/services/deletionJournal/': ['@data'],

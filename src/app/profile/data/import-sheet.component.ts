@@ -39,6 +39,7 @@ import {
 import {
   BackupDay,
   backupDay,
+  backupHintKey,
   DataSummary,
   ImportStep,
   importSteps,
@@ -66,7 +67,7 @@ export interface ImportSheetResult {
   readonly restore?: boolean;
 }
 
-const STEP_KEYS: Readonly<Record<ImportStep, string>> = {
+export const STEP_KEYS: Readonly<Record<ImportStep, string>> = {
   folder: 'DATA_BACKUP.STEP_FOLDER',
   backup: 'DATA_BACKUP.STEP_BACKUP',
   replace: 'DATA_BACKUP.STEP_REPLACE',
@@ -160,6 +161,9 @@ export class ImportSheetComponent {
   }));
   protected readonly warning = computed(() =>
     olderFileWarning(this.file(), this.device()),
+  );
+  protected readonly backupHintKey = computed(() =>
+    backupHintKey(this.device(), this.savesBackup()),
   );
 
   private readonly stepIds = computed(() =>

@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   inject,
+  OnInit,
   ViewChild,
 } from '@angular/core';
 import { NavigationEnd, Router } from '@angular/router';
@@ -54,6 +55,7 @@ import {
   WELCOME_POPOVER_ID,
   WelcomePopoverComponent,
 } from '../popover/welcome-popover/welcome-popover.component';
+import { WhatsNewStart } from '../popover/whats-new/whats-new-start';
 import { IonicLabelsService } from '../services/a11y/ionic-labels.service';
 import { OverlayStackA11yService } from '../services/a11y/overlay-stack-a11y.service';
 import { PageFocusService } from '../services/a11y/page-focus.service';
@@ -62,7 +64,10 @@ import { AndroidPlatformService } from '../services/androidPlatform/android-plat
 import { AttachmentManifestService } from '../services/attachmentManifest/attachment-manifest.service';
 import { BrewReferencesService } from '../services/brewReferences/brew-references.service';
 import { CoffeeBluetoothDevicesService } from '../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
-import { DataUpdateSignal } from '../services/dataUpdates/data-update-rules';
+import {
+  backedUpForUpdate,
+  DataUpdateSignal,
+} from '../services/dataUpdates/data-update-rules';
 import { DeletionJournalService } from '../services/deletionJournal/deletion-journal.service';
 import { DeviceIdentityService } from '../services/deviceIdentity/device-identity.service';
 import { DocumentLanguageService } from '../services/documentLanguage/document-language.service';
@@ -120,7 +125,7 @@ import {
 import { SettingsStore } from '../stores/settings/settings.store';
 import { preparationMachineLink } from './preparation/preparation-detail-page/preparation-detail-link';
 
-declare var window;
+declare let window;
 
 /** After this a start view that is still loading counts as failed. */
 const STARTUP_VIEW_TIMEOUT_MS = 15000;
@@ -131,7 +136,7 @@ const STARTUP_VIEW_TIMEOUT_MS = 15000;
   changeDetection: ChangeDetectionStrategy.Eager,
   imports: [IonApp, IonRouterOutlet],
 })
-export class AppComponent implements AfterViewInit {
+export class AppComponent implements AfterViewInit, OnInit {
   private readonly router = inject(Router);
   platform = inject(Platform);
   private readonly uiLog = inject(UILog);
@@ -155,6 +160,7 @@ export class AppComponent implements AfterViewInit {
   private readonly uiAnalytics = inject(UIAnalytics);
   private readonly navCtrl = inject(NavController);
   private readonly uiUpdate = inject(UIUpdate);
+  private readonly whatsNewStart = inject(WhatsNewStart);
   private readonly brewReferences = inject(BrewReferencesService);
   private readonly uiVersionStorage = inject(UiVersionStorage);
   private readonly uiGreenBeanStorage = inject(UIGreenBeanStorage);
@@ -551,8 +557,11 @@ export class AppComponent implements AfterViewInit {
     await this.themeService.initialize();
     // The question is a page of its own, before the welcome.
     await this.__checkAnalyticsInformationPage();
-    await this.__checkWelcomePage();
-    await this.uiUpdate.checkUpdateScreen();
+    const welcomed = await this.__checkWelcomePage();
+    await this.whatsNewStart.show(
+      welcomed === true,
+      backedUpForUpdate(_dataUpdate),
+    );
 
     await this.__checkPleaseActivateAnalyticsPage();
 
@@ -632,13 +641,13 @@ export class AppComponent implements AfterViewInit {
     const pressure_id: string = settings.pressure_id;
     const temperature_id: string = settings.temperature_id;
 
-    const searchIds: Array<any> = [];
+    const searchIds: any[] = [];
 
     const scale_id: string = this.__startScale().id;
 
     const refractometer_id: string = settings.refractometer_id;
 
-    let isAndroidAndPressureDevice: boolean = false;
+    let isAndroidAndPressureDevice = false;
     if (this.platform.is('android') && pressure_id) {
       isAndroidAndPressureDevice = true;
       // Try to find the pressure device firstly, and then we scall for the rest.
@@ -944,7 +953,8 @@ export class AppComponent implements AfterViewInit {
     }
   }
 
-  private async __checkWelcomePage() {
+  /** Resolves whether the welcome of a new installation was shown. */
+  private async __checkWelcomePage(): Promise<boolean> {
     const settings = this.uiSettingsStorage.getSettings();
     const welcomePagedShowed: boolean = settings.welcome_page_showed;
 
@@ -956,6 +966,7 @@ export class AppComponent implements AfterViewInit {
       await modal.present();
       await modal.onWillDismiss();
     }
+    return !welcomePagedShowed;
   }
 
   private async __checkPleaseActivateAnalyticsPage() {
@@ -1031,11 +1042,11 @@ export class AppComponent implements AfterViewInit {
 
   public async initialDataTrackings() {
     const settings = this.uiSettingsStorage.getSettings();
-    const impressionsToTrack: Array<{
+    const impressionsToTrack: {
       contentName: string;
       contentPiece: string;
       contentTarget?: string;
-    }> = [];
+    }[] = [];
     if (
       settings.matomo_analytics === true &&
       settings.matomo_initial_data_tracked === false
@@ -1044,11 +1055,11 @@ export class AppComponent implements AfterViewInit {
       try {
         await this.uiAlert.showLoadingSpinner();
 
-        const beans: Array<Bean> = this.uiBeanStorage.getAllEntries();
-        const mills: Array<Mill> = this.uiMillStorage.getAllEntries();
-        const preparations: Array<Preparation> =
+        const beans: Bean[] = this.uiBeanStorage.getAllEntries();
+        const mills: Mill[] = this.uiMillStorage.getAllEntries();
+        const preparations: Preparation[] =
           this.uiPreparationStorage.getAllEntries();
-        const waters: Array<Water> = this.uiWaterStorage.getAllEntries();
+        const waters: Water[] = this.uiWaterStorage.getAllEntries();
         const brewsCount = this.uiBrewStorage.getRawEntries().length;
         const beansCountFromStorage = this.uiBeanStorage.getRawEntries().length;
 

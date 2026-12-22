@@ -157,7 +157,7 @@ test.describe('the search for automatic backups in the browser', () => {
       .click();
 
     const dialog = page.getByRole('dialog', {
-      name: 'Import automatic backup file',
+      name: 'Choose backup',
     });
     await expect(dialog).toBeVisible();
     // Only the dialog on top is in the accessibility tree, so its controls are found on the page.
@@ -169,7 +169,7 @@ test.describe('the search for automatic backups in the browser', () => {
       page.getByRole('button', { name: 'Import', exact: true }),
     ).toBeDisabled();
 
-    await page.getByRole('button', { name: 'Close' }).click();
+    await page.getByRole('button', { name: 'Back', exact: true }).click();
     await dialogsClosed(page);
     expect(await readStoredValue(page, 'LAST_RESTORE')).toBeNull();
   });

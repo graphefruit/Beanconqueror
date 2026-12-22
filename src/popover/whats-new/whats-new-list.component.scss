@@ -1,0 +1,104 @@
+:host {
+  display: flex;
+  flex-direction: column;
+}
+
+.version {
+  border-block-start: 1px solid var(--bq-border-subtle);
+
+  &:last-of-type {
+    border-block-end: 1px solid var(--bq-border-subtle);
+  }
+}
+
+.head {
+  margin: 0;
+  font-size: var(--bq-type-lead);
+  font-weight: 700;
+}
+
+.toggle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--bq-space-3);
+  width: 100%;
+  min-height: 52px;
+  padding: var(--bq-space-2) 0;
+  border: 0;
+  background: none;
+  color: var(--bq-text-primary);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+// The count wraps below the name once both do not fit, so "Version 8.8" stays whole.
+.name {
+  flex: 1 1 auto;
+}
+
+.count {
+  color: var(--bq-text-secondary);
+  font-size: 0.8889em;
+  font-weight: 400;
+}
+
+.turn {
+  flex: none;
+  color: var(--bq-text-secondary);
+  transition: transform 0.15s;
+
+  &.on {
+    transform: rotate(180deg);
+  }
+}
+
+// The points read as running text: whole words, the lines close together.
+.body {
+  padding-block-end: var(--bq-space-3);
+  font-size: var(--bq-type-body);
+  line-height: 1.45;
+  hyphens: manual;
+}
+
+.topic {
+  margin: var(--bq-space-2) 0 var(--bq-space-1);
+  font-size: var(--bq-type-body);
+  font-weight: 600;
+  line-height: var(--bq-leading-caption);
+}
+
+ul {
+  margin: 0;
+  padding-inline-start: calc(var(--bq-space-4) + var(--bq-space-1));
+
+  li {
+    margin-block: calc(var(--bq-space-1) / 2);
+    overflow-wrap: break-word;
+  }
+}
+
+// :host wins over the touch target and padding of bq-textlink.
+:host .all {
+  box-sizing: border-box;
+  align-self: flex-start;
+  min-height: var(--bq-button-height);
+  margin-block-start: var(--bq-space-2);
+  padding-block: var(--bq-space-3);
+  overflow-wrap: anywhere;
+
+  ion-icon {
+    width: 1em;
+    height: 1em;
+    margin-inline-start: var(--bq-space-1);
+    color: inherit;
+    vertical-align: -0.125em;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .turn {
+    transition: none;
+  }
+}

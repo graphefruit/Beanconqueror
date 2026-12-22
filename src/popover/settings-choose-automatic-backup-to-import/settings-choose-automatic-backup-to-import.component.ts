@@ -2,7 +2,10 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  ElementRef,
   inject,
+  Injector,
+  input,
   resource,
   signal,
 } from '@angular/core';
@@ -10,32 +13,32 @@ import { FormsModule } from '@angular/forms';
 
 import {
   IonButton,
-  IonCard,
-  IonCardContent,
-  IonCol,
+  IonButtons,
   IonContent,
-  IonFooter,
   IonHeader,
   IonIcon,
   IonItem,
   IonLabel,
+  IonList,
   IonRadio,
   IonRadioGroup,
-  IonRow,
+  IonToolbar,
   ModalController,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { shareSocialOutline } from 'ionicons/icons';
+import { chevronBackOutline, shareSocialOutline } from 'ionicons/icons';
 
 import { FileInfo } from '@capacitor/filesystem';
 import { TranslatePipe } from '@ngx-translate/core';
 import moment from 'moment';
 
 import { Settings } from '../../classes/settings/settings';
-import { HeaderComponent } from '../../components/header/header.component';
+import { ButtonHintComponent } from '../../components/ui/button-hint/button-hint.component';
+import { focusAfterRender } from '../../services/a11y/focus-when-shown';
 import {
   isChangeBackup,
   isDeclinedBackup,
+  isImportBackup,
   isMigrationBackup,
   PreImportBackupService,
 } from '../../services/preImportBackup/pre-import-backup.service';
@@ -60,6 +63,8 @@ export interface BackupListEntry {
    * written before the data updates or of a restore declined at start-up.
    */
   titleKey: string | undefined;
+  /** Translation key of a line that says what sets the backup apart. */
+  hintKey: string | undefined;
   /** The internal backup, replaced after every change. */
   latest: boolean;
   size: string;
@@ -80,7 +85,12 @@ export function backupListEntry(
         ? 'BACKUP_DECLINED_AT_START'
         : isChangeBackup(_file.name)
           ? 'BACKUP_BEFORE_CHANGE'
-          : undefined,
+          : isImportBackup(_file.name)
+            ? 'START_DATA.BEFORE_IMPORT'
+            : undefined,
+    hintKey: isDeclinedBackup(_file.name)
+      ? 'START_DATA.DECLINED_HINT'
+      : undefined,
     latest: _latest,
     size: fileSize(_file.size),
     date: moment(_file.mtime).format(`${_dateFormat} HH:mm`),
@@ -90,22 +100,22 @@ export function backupListEntry(
 @Component({
   selector: 'app-settings-choose-automatic-backup-to-import',
   templateUrl: './settings-choose-automatic-backup-to-import.component.html',
+  styleUrl: './settings-choose-automatic-backup-to-import.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'bq-page' },
   imports: [
     FormsModule,
     TranslatePipe,
+    ButtonHintComponent,
     IonHeader,
+    IonToolbar,
+    IonButtons,
     IonContent,
-    HeaderComponent,
-    IonCard,
-    IonCardContent,
+    IonList,
     IonRadioGroup,
     IonItem,
     IonRadio,
     IonLabel,
-    IonFooter,
-    IonRow,
-    IonCol,
     IonButton,
     IonIcon,
   ],
@@ -120,6 +130,12 @@ export class SettingsChooseAutomaticBackupToImportComponent {
 
   public static POPOVER_ID = 'choose-automatic-backup-to-import-popover';
 
+  // Set through the componentProps of the modal.
+  /** The name of the backup chosen when the list opens. */
+  public readonly chosen = input<string>();
+  /** Translation key of what the import does to the current data. */
+  public readonly hintKey = input<string>();
+
   public readonly importChoosenURI = signal('');
 
   private readonly settings: Settings = this.uiSettingsStorage.getSettings();
@@ -132,7 +148,12 @@ export class SettingsChooseAutomaticBackupToImportComponent {
   );
 
   constructor() {
-    addIcons({ shareSocialOutline });
+    addIcons({ chevronBackOutline, shareSocialOutline });
+    // The reader starts at the title, as on the other pages of the start.
+    const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+    focusAfterRender(inject(Injector), () =>
+      host.querySelector<HTMLElement>('h1'),
+    );
   }
 
   private async listBackupFiles(): Promise<BackupListEntry[]> {
@@ -150,13 +171,19 @@ export class SettingsChooseAutomaticBackupToImportComponent {
     ].sort((a: FileInfo, b: FileInfo) => {
       return b.mtime - a.mtime;
     });
-    return (internalBackup ? [internalBackup, ...files] : files).map((_file) =>
-      backupListEntry(
-        _file,
-        _file === internalBackup,
-        this.settings?.date_format,
-      ),
+    const entries = (internalBackup ? [internalBackup, ...files] : files).map(
+      (_file) =>
+        backupListEntry(
+          _file,
+          _file === internalBackup,
+          this.settings?.date_format,
+        ),
     );
+    const chosen = entries.find((_entry) => _entry.file.name === this.chosen());
+    if (chosen && this.importChoosenURI() === '') {
+      this.importChoosenURI.set(chosen.file.uri);
+    }
+    return entries;
   }
 
   /** Lets the user keep the backup at `_uri` outside the app, for example in a cloud. */
@@ -171,6 +198,7 @@ export class SettingsChooseAutomaticBackupToImportComponent {
     }
   }
 
+  /** Back without a choice. */
   public async close() {
     void this.modalController.dismiss(
       {

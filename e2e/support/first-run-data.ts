@@ -28,7 +28,7 @@ export interface FirstRunData {
   settings?: Partial<
     Record<keyof SyntheticSettings | keyof StoredAnalyticsSettings, unknown>
   >;
-  /** The update screens already seen; the app shows the others. */
+  /** The update screens seen before `whats_new_seen` was stored; the highest counts as seen. */
   displayedUpdateScreens?: string[];
 }
 
@@ -73,10 +73,16 @@ export async function storedAnalytics(
   return settings;
 }
 
-export async function storedDisplayedUpdates(page: Page): Promise<string[]> {
-  const [version] =
-    (await readStoredValue<SyntheticDataSet['VERSION']>(page, 'VERSION')) ?? [];
-  return version?.alreadyDisplayedVersions ?? [];
+/** `user.whats_new_seen`: the version "What's new" was last shown for. */
+export async function storedWhatsNewSeen(
+  page: Page,
+): Promise<string | undefined> {
+  const [settings] =
+    (await readStoredValue<{ user?: { whats_new_seen?: string } }[]>(
+      page,
+      'SETTINGS',
+    )) ?? [];
+  return settings?.user?.whats_new_seen;
 }
 
 /**
