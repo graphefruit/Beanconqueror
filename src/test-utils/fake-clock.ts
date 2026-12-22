@@ -175,6 +175,18 @@ export async function advance(ms = 0): Promise<void> {
   await drainMicrotasks();
 }
 
+/**
+ * Lets `ms` go by in which no timer runs, as while the system holds the app in
+ * the background. It is later then, and each timer still has as long to wait
+ * as before.
+ */
+export function suspendFor(ms: number): void {
+  jasmine.clock().mockDate(new Date(Date.now() + ms));
+  for (const [id, at] of due) {
+    due.set(id, at + ms);
+  }
+}
+
 /** Runs timers until none is left, also those the timers start. */
 export async function flushTimers(): Promise<void> {
   await drainMicrotasks();
