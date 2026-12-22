@@ -56,15 +56,6 @@ export class CoffeeSensorPressure extends PressureDevice {
     // CoffeeSensor does not support hardware zero — no-op
   }
 
-  public enableValueTransmission(): void {
-    // not needed for this device
-  }
-
-  public disableValueTransmission(): Promise<void> {
-    // not needed for this device
-    return null;
-  }
-
   private attachNotification() {
     ble.startNotification(
       this.device_id,

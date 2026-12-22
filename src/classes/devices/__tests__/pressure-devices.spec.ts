@@ -1,3 +1,4 @@
+import { makePressureDevice, PressureType } from '..';
 import { FakeBle, settle } from '../../../test-utils/fake-ble';
 import { BookooPressure } from '../bookooPressure';
 import { PopsiclePressure } from '../popsiclePressure';
@@ -201,6 +202,14 @@ describe('Pressure sensors', () => {
       'The device listens to no notification',
     );
   });
+
+  for (const type of Object.values(PressureType)) {
+    it(`resolve when told to stop sending (${type})`, async () => {
+      const sensor = await connected(makePressureDevice(type, peripheral));
+
+      await expectAsync(sensor.disableValueTransmission()).toBeResolved();
+    });
+  }
 
   describe('when the sensor refuses a write', () => {
     beforeEach(() => {

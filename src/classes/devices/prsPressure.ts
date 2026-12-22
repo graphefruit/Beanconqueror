@@ -101,6 +101,6 @@ export class PrsPressure extends PressureDevice {
   }
   public disableValueTransmission(): Promise<void> {
     this.deattachNotification();
-    return null;
+    return Promise.resolve();
   }
 }
