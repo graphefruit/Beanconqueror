@@ -1,0 +1,113 @@
+// The pages of the start (consent, welcome, set up, the data found at
+// start-up, the list of backups, what's new): one column in the reading
+// measure (bq-measure), the words on top, the buttons at its end; the whole
+// page scrolls. On a tablet the column stands in the middle of the screen with
+// the buttons right below the words. They follow the theme of the app.
+
+.column {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  min-height: 100%;
+  margin-inline: auto;
+  padding: var(--bq-space-2) var(--bq-space-4) var(--bq-space-6);
+}
+
+// Short German words ("Einträgen") stay whole; only a word wider than the
+// line at a large text size is hyphenated.
+.title {
+  margin: var(--bq-space-4) 0 var(--bq-space-3);
+  font-size: var(--bq-type-screen-title);
+  font-weight: 700;
+  line-height: var(--bq-leading-display);
+  color: var(--bq-text-primary);
+  overflow-wrap: break-word;
+  hyphens: auto;
+  hyphenate-limit-chars: 16 6 6;
+  -webkit-hyphenate-limit-before: 6;
+  -webkit-hyphenate-limit-after: 6;
+}
+
+.text {
+  margin: 0 0 var(--bq-space-3);
+  font-size: var(--bq-type-body);
+  line-height: var(--bq-leading-body);
+  hyphens: manual;
+}
+
+.sub {
+  margin: calc(-1 * var(--bq-space-1)) 0 var(--bq-space-4);
+  color: var(--bq-text-secondary);
+  font-size: 0.9375rem;
+  line-height: var(--bq-leading-caption);
+  hyphens: manual;
+}
+
+// A sentence said with the button above it.
+.hint {
+  margin: calc(-1 * var(--bq-space-1)) 0 var(--bq-space-1);
+  color: var(--bq-text-secondary);
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  hyphens: manual;
+}
+
+.answers {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bq-space-3);
+  margin-block-start: auto;
+  padding-block-start: var(--bq-space-6);
+
+  ion-button {
+    width: 100%;
+    white-space: normal;
+  }
+}
+
+// The fixed foot of a page: its buttons apart from the words by a hairline.
+.foot {
+  padding: var(--bq-space-3) var(--bq-space-4) var(--bq-space-4);
+  border-block-start: 1px solid var(--bq-border-subtle);
+  background: var(--ion-background-color);
+
+  > * {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: calc(var(--bq-pane-max-width) - 2 * var(--bq-space-4));
+    margin-inline: auto;
+  }
+
+  ion-button {
+    display: block;
+    white-space: normal;
+  }
+}
+
+:host-context(.bq-tablet) {
+  .column {
+    justify-content: center;
+    max-width: var(--bq-pane-max-width);
+  }
+
+  .answers {
+    margin-block-start: 0;
+    padding-block-start: var(--bq-space-8);
+  }
+}
+
+// A narrow screen keeps more of the words in view.
+@media (max-width: 359px) {
+  .title {
+    margin-block-start: var(--bq-space-2);
+  }
+
+  .sub {
+    margin-block-end: var(--bq-space-3);
+    font-size: var(--bq-type-caption);
+  }
+
+  .answers {
+    padding-block-start: var(--bq-space-4);
+  }
+}

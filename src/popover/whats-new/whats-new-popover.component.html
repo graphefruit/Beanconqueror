@@ -16,7 +16,7 @@
     @if (backedUp()) {
       <ion-list class="bq-rows backup" inset lines="none">
         <ion-item button detail (click)="openBackups()">
-          <ion-icon class="done" slot="start" name="checkmark-circle-outline" aria-hidden="true" />
+          <ion-icon class="done" slot="start" name="checkmark-outline" aria-hidden="true" />
           <ion-label>{{ 'WHATS_NEW.BACKED_UP' | translate }}</ion-label>
         </ion-item>
       </ion-list>
@@ -26,7 +26,7 @@
 </ion-content>
 <!-- Always in view, also at 320 pt, so closing needs no scrolling. -->
 <ion-footer class="ion-no-border">
-  <div class="foot bq-measure">
-    <ion-button class="bq-primary" color="accent" expand="block" (click)="close()">{{ 'UNDERSTOOD' | translate }}</ion-button>
+  <div class="foot">
+    <ion-button class="bq-primary" color="accent" (click)="close()">{{ 'UNDERSTOOD' | translate }}</ion-button>
   </div>
 </ion-footer>

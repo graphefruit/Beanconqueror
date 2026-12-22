@@ -25,7 +25,11 @@
         <ion-button class="bq-primary" color="accent" [disabled]="busy()" (click)="add()">{{ current.add | translate }}</ion-button>
       </div>
     } @else {
-      <ion-icon class="hero" name="beanconqueror-cup" aria-hidden="true" />
+      <svg class="hero" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true" focusable="false">
+        <path d="M12 24h34v14a14 14 0 0 1-14 14h-6a14 14 0 0 1-14-14z" />
+        <path d="M46 28h4a6 6 0 0 1 0 12h-5" />
+        <path d="M22 10c-2 3 2 5 0 8M30 10c-2 3 2 5 0 8M38 10c-2 3 2 5 0 8" />
+      </svg>
       <h1 class="title centred" tabindex="-1">{{ 'WELCOME_PAGE_TITLE' | translate }}</h1>
       <p class="lead">{{ 'WELCOME.LEAD' | translate }}</p>
       <div class="answers">

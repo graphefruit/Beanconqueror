@@ -23,7 +23,7 @@
   align-items: center;
   column-gap: var(--bq-space-3);
   width: 100%;
-  min-height: var(--bq-touch-target);
+  min-height: 52px;
   padding: var(--bq-space-2) 0;
   border: 0;
   background: none;
@@ -40,7 +40,7 @@
 
 .count {
   color: var(--bq-text-secondary);
-  font-size: var(--bq-type-caption);
+  font-size: 0.8889em;
   font-weight: 400;
 }
 
@@ -54,30 +54,36 @@
   }
 }
 
+// The points read as running text: whole words, the lines close together.
 .body {
   padding-block-end: var(--bq-space-3);
   font-size: var(--bq-type-body);
-  line-height: var(--bq-leading-body);
+  line-height: 1.45;
+  hyphens: manual;
 }
 
 .topic {
   margin: var(--bq-space-2) 0 var(--bq-space-1);
   font-size: var(--bq-type-body);
   font-weight: 600;
+  line-height: var(--bq-leading-caption);
 }
 
 ul {
   margin: 0;
-  padding-inline-start: var(--bq-space-6);
+  padding-inline-start: calc(var(--bq-space-4) + var(--bq-space-1));
 
   li {
-    margin-block: var(--bq-space-1);
-    overflow-wrap: anywhere;
+    margin-block: calc(var(--bq-space-1) / 2);
+    overflow-wrap: break-word;
   }
 }
 
-.all {
+// :host wins over the touch target and padding of bq-textlink.
+:host .all {
+  box-sizing: border-box;
   align-self: flex-start;
+  min-height: var(--bq-button-height);
   margin-block-start: var(--bq-space-2);
   padding-block: var(--bq-space-3);
   overflow-wrap: anywhere;

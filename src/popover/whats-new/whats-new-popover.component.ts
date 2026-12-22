@@ -26,7 +26,7 @@ import {
   Platform,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { checkmarkCircleOutline, closeOutline } from 'ionicons/icons';
+import { checkmarkOutline, closeOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
@@ -102,7 +102,7 @@ export class WhatsNewPopoverComponent {
   );
 
   public constructor() {
-    addIcons({ closeOutline, checkmarkCircleOutline });
+    addIcons({ closeOutline, checkmarkOutline });
     // The reader starts at the title once Ionic has shown the dialog; a focus
     // before would be lost.
     afterNextRender(
