@@ -5,6 +5,7 @@ import {
   fittingGrind,
   followingGrind,
   MillSources,
+  onOtherBurrs,
   takenMill,
 } from '../brew-draft-mill-rules';
 import { prefillIndex } from '../brew-prefill-index';
@@ -72,6 +73,40 @@ describe('takenMill', () => {
     for (const entry of ['new', 'repeat'] as const) {
       expect(takenMill(ON_BASE, entry, sources(undefined))).toBeUndefined();
     }
+  });
+});
+
+describe('onOtherBurrs', () => {
+  const other = (
+    brew: { mill?: string; mill_burr?: string },
+    earlier: { mill?: string; mill_burr?: string } = {},
+    mill = df64(),
+  ) =>
+    onOtherBurrs(
+      { mill: 'df64', ...brew },
+      { mill: 'df64', ...earlier },
+      sources(mill, brewOn('ssp', 400)),
+    );
+
+  it('compares the burrs named, those without a name being the original ones', () => {
+    expect(other({ mill_burr: 'df64' })).toBeFalse();
+    expect(other({ mill_burr: 'ssp' }, { mill_burr: 'ssp' })).toBeFalse();
+    expect(other({ mill_burr: 'ssp' })).toBeTrue();
+    expect(other({ mill_burr: 'df64' }, { mill_burr: 'ssp' })).toBeTrue();
+  });
+
+  it('takes those in the grinder for a brew that names none', () => {
+    expect(other({}, { mill_burr: 'ssp' })).toBeFalse();
+    expect(other({})).toBeTrue();
+  });
+
+  it('is true for another grinder, but not for a brew without one', () => {
+    const plain = { config: { uuid: 'df64', unix_timestamp: 1 } };
+
+    expect(other({}, {}, plain)).toBeFalse();
+    expect(other({ mill: 'niche' }, {}, plain)).toBeTrue();
+    expect(other({}, { mill: '' }, plain)).toBeTrue();
+    expect(other({ mill: '' }, {}, plain)).toBeFalse();
   });
 });
 

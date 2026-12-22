@@ -1,4 +1,4 @@
-import { BurrMill, takenBurr } from '../mills/burr-rules';
+import { burrIdOfBrew, BurrMill, takenBurr } from '../mills/burr-rules';
 import { BrewDraft, DraftValues, FoundValue } from './brew-draft';
 import { beanAsGroup, GrindField, PrefillIndex } from './brew-prefill-index';
 import { burrInMill, grindChain } from './prefill-rules';
@@ -66,6 +66,27 @@ export function takenMill(
           ? burrInMill(open, index)
           : takenBurr(open, { mill_burr }),
     }
+  );
+}
+
+/**
+ * Whether a brew has another grinder or other burrs than an earlier one, so
+ * that the grind size of that one means nothing for it. Without a grinder there
+ * is none it would be wrong for.
+ */
+export function onOtherBurrs(
+  brew: MillValues,
+  earlier: MillValues,
+  sources: MillSources,
+): boolean {
+  if (brew.mill !== earlier.mill) {
+    return brew.mill !== '';
+  }
+  const mill = sources.openMill(brew.mill);
+  return (
+    !!mill &&
+    burrIdOfBrew(mill, { mill_burr: burrOf(brew, sources) }) !==
+      burrIdOfBrew(mill, earlier)
   );
 }
 

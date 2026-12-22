@@ -1,6 +1,7 @@
 import { BREW_QUANTITY_TYPES_ENUM } from '../../../enums/brews/brewQuantityTypes';
 import { BurrMill } from '../../mills/burr-rules';
 import {
+  BrewDraft,
   DRAFT_FIELDS,
   DraftField,
   DraftValues,
@@ -515,6 +516,107 @@ describe('draftFrom', () => {
       mill_burr: 'niche',
       grind_size: '14',
       bean_parts: undefined,
+    });
+  });
+
+  describe('from a brew on another grinder', () => {
+    const NICHE = {
+      ...LAST,
+      mill_speed: 900,
+      mill_timer: 12,
+      mill_timer_milliseconds: 500,
+    };
+    /** Older, but on the grinder the new brew has. */
+    const COMANDANTE = {
+      ...LAST,
+      config: { uuid: 'older', unix_timestamp: 1_600_000_000 },
+      mill: 'comandante',
+      grind_size: '22',
+      mill_timer: 20,
+      mill_timer_milliseconds: 100,
+    };
+    const ARCHIVED: Partial<DraftStart> = {
+      openMill: (uuid) => (uuid === 'niche' ? undefined : grinder(uuid)),
+    };
+    const from = (fields: Partial<DraftStart>, ...older: object[]) =>
+      draftFrom(
+        NICHE,
+        start({ index: () => prefillIndex([NICHE, ...older]), ...fields }),
+      );
+    const grindOf = ({ values }: BrewDraft) => [
+      values.grind_size,
+      values.mill_speed,
+      values.mill_timer,
+      values.mill_timer_milliseconds,
+    ];
+
+    it('takes the grind settings along with the grinder', () => {
+      expect(grindOf(from({}, COMANDANTE))).toEqual(['14', 900, 12, 500]);
+    });
+
+    it('takes those last used with the grinder it has when that one is archived', () => {
+      const { values, origins } = from(ARCHIVED, COMANDANTE);
+
+      expect(grindOf({ entry: 'new', values, origins })).toEqual([
+        '22',
+        0,
+        20,
+        100,
+      ]);
+      expect(origins.grind_size).toEqual({
+        kind: 'prefilled',
+        rule: 'group-mill-preparation',
+        brew: 'older',
+        at: 1_600_000_000,
+      });
+      expect(origins.mill_speed).toBeUndefined();
+    });
+
+    it('takes none when that grinder has none yet', () => {
+      const draft = from(ARCHIVED);
+
+      expect(grindOf(draft)).toEqual(['', 0, 0, 0]);
+      expect(draft.origins.grind_size).toBeUndefined();
+    });
+
+    it('keeps them all without a grinder', () => {
+      const values = { ...FIRST, mill: '' };
+
+      expect(grindOf(from({ ...ARCHIVED, values }, COMANDANTE))).toEqual([
+        '14',
+        900,
+        12,
+        500,
+      ]);
+    });
+
+    it('keeps speed and timer of the brew it repeats, but not the grind size', () => {
+      const repeated: Partial<DraftStart> = { ...ARCHIVED, entry: 'repeat' };
+
+      expect(grindOf(from(repeated, COMANDANTE))).toEqual(['22', 900, 12, 500]);
+      expect(grindOf(from(repeated))).toEqual(['', 900, 12, 500]);
+    });
+
+    it('goes by the grinder also when that is not to come along', () => {
+      const settings = switches({ prefill: { ...EVERYTHING, mill: false } });
+      const kept = (mill: string) =>
+        from({ settings, values: { ...FIRST, mill } }, COMANDANTE).values;
+
+      expect(kept('niche').grind_size).toBe('14');
+      expect(kept('comandante').grind_size).toBe('22');
+    });
+
+    it('leaves the milliseconds of the other timer where the app shows none', () => {
+      const draft = from({ ...ARCHIVED, milliseconds: false }, COMANDANTE);
+
+      expect(grindOf(draft)).toEqual(['22', 0, 20, 0]);
+    });
+
+    it('asks no stored brew for a repeated one that keeps its burrs', () => {
+      const index = jasmine.createSpy('index');
+
+      expect(from({ entry: 'repeat', index }).values.grind_size).toBe('14');
+      expect(index).not.toHaveBeenCalled();
     });
   });
 

@@ -17,8 +17,14 @@ import {
   FoundValue,
   Origin,
 } from './brew-draft';
-import { MillSources, takenMill } from './brew-draft-mill-rules';
-import { brewRef, PrefillIndex } from './brew-prefill-index';
+import {
+  fittingGrind,
+  followingGrind,
+  MillSources,
+  onOtherBurrs,
+  takenMill,
+} from './brew-draft-mill-rules';
+import { brewRef, GrindField, PrefillIndex } from './brew-prefill-index';
 import { managedBrewParameters, takenFromBrew } from './brew-visibility-rules';
 import { BrewRule, FoundBrew, newestWith } from './prefill-rules';
 
@@ -249,8 +255,9 @@ export function draftFrom(brew: object, start: DraftStart): BrewDraft {
 
   const values = pick(start.values, ALL_KEYS) as DraftValues;
   const origins: Partial<Record<DraftField, Origin>> = {};
+  // Bean, preparation and grinder come first: the grind size depends on them.
   for (const field of DRAFT_FIELDS.filter(takes)) {
-    const taken = takenValue(field, from, start);
+    const taken = takenValue(field, from, start, values);
     Object.assign(values, taken?.values);
     if (taken && !isEmpty(field, taken.values)) {
       origins[field] = { kind: 'prefilled', ...taken.source };
@@ -309,13 +316,15 @@ interface Earlier {
 
 /**
  * What `field` takes over and from where; undefined when the brew keeps what it
- * has.
+ * has. `brew` is what it got so far.
  */
 function takenValue(
   field: DraftField,
-  { values, source, method, tools }: Earlier,
+  from: Earlier,
   start: DraftStart,
+  brew: Readonly<DraftValues>,
 ): FoundValue | undefined {
+  const { values, source, method, tools } = from;
   const ofBrew = (taken: Partial<DraftValues>) => ({ values: taken, source });
   switch (field) {
     case 'bean_type':
@@ -326,6 +335,10 @@ function takenValue(
       const mill = takenMill(values, start.entry, start);
       return mill && ofBrew(mill);
     }
+    case 'grind_size':
+    case 'mill_speed':
+    case 'mill_timer':
+      return takenGrind(field, from, start, brew);
     case 'vessel':
       return start.entry === 'repeat'
         ? ofBrew({ vessel: values.vessel })
@@ -346,10 +359,32 @@ function takenValue(
   }
 }
 
+/**
+ * A grind setting of the earlier brew. Where the brew gets another grinder or
+ * other burrs, it is the last one used with these instead, or none.
+ */
+function takenGrind(
+  field: GrindField,
+  { values, source }: Earlier,
+  start: DraftStart,
+  brew: Readonly<DraftValues>,
+): FoundValue {
+  const follows =
+    followingGrind(start.entry).includes(field) &&
+    onOtherBurrs(brew, values, start);
+  const found = follows ? fittingGrind(brew, start)(field) : { values, source };
+  return {
+    values: found
+      ? copiedValues(field, found.values, start.milliseconds)
+      : emptied(field),
+    source: found?.source ?? source,
+  };
+}
+
 /** A field as `values` hold it; without `milliseconds` in full seconds. */
 export function copiedValues(
   field: DraftField,
-  values: Readonly<DraftValues>,
+  values: Readonly<Partial<DraftValues>>,
   milliseconds: boolean,
 ): Partial<DraftValues> {
   return pick(

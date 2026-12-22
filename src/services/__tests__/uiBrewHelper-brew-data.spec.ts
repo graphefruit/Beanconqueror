@@ -724,24 +724,43 @@ describe('UIBrewHelper brew data', () => {
       });
     });
 
-    it('takes over the burrs of the mill, but no archived ones', () => {
-      const burrs = ['mill-1', 'ssp'].map((uuid) => ({
-        config: { uuid, unix_timestamp: 1 },
-        name: uuid,
-        archived: false,
-      }));
-      mill.burrs = burrs;
-      const brew = link(recordedBrew());
+    describe('made with one of several burrs of the mill', () => {
+      /** The copy of a brew with these burrs, some of the mill being archived. */
+      function copyWith(
+        mill_burr: string | undefined,
+        archived?: string,
+      ): Brew {
+        mill.burrs = ['mill-1', 'ssp'].map((uuid) => ({
+          config: { uuid, unix_timestamp: 1 },
+          name: uuid,
+          archived: uuid === archived,
+        }));
+        const brew = link(recordedBrew());
+        if (mill_burr) {
+          brew.mill_burr = mill_burr;
+        }
+        return helper.copyBrewToRepeat(brew);
+      }
 
-      brew.mill_burr = 'ssp';
-      expect(helper.copyBrewToRepeat(brew).mill_burr).toBe('ssp');
+      it('takes over the burrs and their grind size', () => {
+        const onSsp = copyWith('ssp');
+        expect([onSsp.mill_burr, onSsp.grind_size]).toEqual(['ssp', '12']);
 
-      delete brew.mill_burr;
-      expect(helper.copyBrewToRepeat(brew).mill_burr).toBe('mill-1');
+        const onOriginal = copyWith(undefined);
+        expect(onOriginal.mill_burr).toBe('mill-1');
+        expect(onOriginal.grind_size).toBe('12');
+      });
 
-      brew.mill_burr = 'ssp';
-      burrs[1].archived = true;
-      expect('mill_burr' in helper.copyBrewToRepeat(brew)).toBeFalse();
+      it('leaves out archived burrs and their grind size', () => {
+        for (const repeat of [
+          copyWith('ssp', 'ssp'),
+          copyWith(undefined, 'mill-1'),
+        ]) {
+          expect('mill_burr' in repeat).toBeFalse();
+          expect(repeat.grind_size).toBe('');
+          expect(repeat.mill_speed).toBe(900);
+        }
+      });
     });
 
     it('leaves out an archived mill but keeps its grind time and speed', () => {

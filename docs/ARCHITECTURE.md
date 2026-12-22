@@ -698,7 +698,12 @@ new code ◀─signal── CollectionStore      entries
   `brew-draft-mill-rules.ts`) gets it with burrs: a new brew with those that
   are in it now, the ones used, added or installed last (`burrInMill`), a
   repeated one with those of the brew it repeats, unless they are archived.
-  Without burrs it gets the installed ones when it is saved.
+  Without burrs it gets the installed ones when it is saved. Grind size, speed
+  and timer only count for the grinder and the burrs they were used with: a
+  brew that gets others takes the last ones used with these (`fittingGrind`),
+  else none, and a repeated brew keeps its speed and timer. The repeat without
+  the form leaves the grind size empty then, as nobody would see that of
+  another brew before it is saved.
   No UI file but the app start imports `UIMillStorage` (ESLint).
 - `RoastingMachineStore` (`src/stores/roasting-machines/roasting-machine.store.ts`)
   holds the roasting machines; their page, cards, details, edit form and the
