@@ -107,6 +107,20 @@ describe('live view rules', () => {
         ),
       ).toEqual({ main: 'weight', side: ['flow'] });
     });
+
+    it('leaves out the pressure of a machine at a filter preparation', () => {
+      expect(
+        liveMeasureRow(
+          {
+            ...NONE,
+            scale: true,
+            machine: PreparationDeviceType.SANREMO_YOU,
+            espresso: false,
+          },
+          false,
+        ),
+      ).toEqual({ main: 'weight', side: ['flow', 'temperature'] });
+    });
   });
 
   describe('liveSources', () => {
