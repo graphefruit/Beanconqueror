@@ -1244,6 +1244,21 @@ describe('Brew session', () => {
       await driver.press('start');
       return scale;
     };
+    /** A shot whose scale is away between the two seconds, while the coffee flows on. */
+    const interrupted = async (
+      from: number,
+      to: number,
+      settings: Partial<ISettings> = {},
+    ) => {
+      const scale = await start(settings);
+      await driver.play(stopAtWeight, { to: from * 1000 });
+      await driver.disconnectScale();
+      await driver.wait((to - from) * 1000);
+      await driver.connectScale(scale.connectedAgain());
+      await driver.play(stopAtWeight, { from: to * 1000 });
+    };
+    /** What the machine got after its start. */
+    const stops = () => driver.result().toMachine.slice(1);
 
     it('goes on with the recording untared, and the machine is stopped once', async () => {
       const scale = await start({});
@@ -1269,17 +1284,47 @@ describe('Brew session', () => {
       expect(inNumbers(flow)).toEqual({
         readAt: [349, 6490227],
         weight: [349, 4918.9],
-        weightBefore: [349, 4870.7],
-        smoothed: [349, 4807.7],
+        weightBefore: [349, WRONG_TODAY],
+        smoothed: [349, WRONG_TODAY],
         raw: [349, 4918.9],
-        flow: [349, 339.219],
-        flowPerSecond: [348, 322.589],
+        flow: [349, WRONG_TODAY],
+        flowPerSecond: [348, WRONG_TODAY],
         pressure: [371, 2887.5],
         temperature: [371, 34503],
         water: [371, 14963],
         predictedFlow: [348, 365.14],
       });
     });
+
+    itKnownWrong(
+      'still stops the machine with more than the dose in the cup',
+      'smoothed from 0 g again, the coffee flows below zero: the shot counts as ended, and the machine runs on',
+      async () => {
+        await interrupted(28, 29);
+        expect(least(flows())).toBe(0);
+        expect(stops()).toEqual([[33060, STOP_P1]]);
+      },
+    );
+
+    itKnownWrong(
+      'stops the machine no earlier than without the gap',
+      'what came in the gap counts as the flow of one reading, so the stop comes two seconds early',
+      async () => {
+        await interrupted(28, 31, {
+          bluetooth_scale_espresso_stop_on_no_weight_change: false,
+        });
+        expect(stops()).toEqual([[33060, STOP_P1]]);
+      },
+    );
+
+    itKnownWrong(
+      'still stops the machine when more than ten grams came in the gap',
+      'every weight after it is refused as a jump, so the machine is never stopped',
+      async () => {
+        await interrupted(22, 31);
+        expect(stops().length).toBe(1);
+      },
+    );
 
     it('stops the machine no second time when it comes back after the stop', async () => {
       const scale = await start({});
