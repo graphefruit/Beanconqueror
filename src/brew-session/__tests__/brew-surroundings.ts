@@ -27,14 +27,13 @@ import { StorageClass } from '../../classes/storageClass';
 import { UplotRenderer } from '../../components/brews/graph/uplot-renderer';
 import { PREPARATION_TYPES } from '../../enums/preparations/preparationTypes';
 import { beanconquerorIcons } from '../../generated/icon-registry';
+import { IBaristamodeBrew } from '../../interfaces/brew/iBaristamodeBrew';
 import { Announcer } from '../../services/a11y/announcer.service';
 import { BrewTrackingService } from '../../services/brewTracking/brew-tracking.service';
 import {
   CoffeeBluetoothDevicesService,
   CoffeeBluetoothServiceEvent,
 } from '../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
-import { HapticService } from '../../services/hapticService/haptic.service';
-import { TextToSpeechService } from '../../services/textToSpeech/text-to-speech.service';
 import { ThemeService } from '../../services/theme/theme.service';
 import { UIAlert } from '../../services/uiAlert';
 import { UIAnalytics } from '../../services/uiAnalytics';
@@ -61,6 +60,7 @@ import {
   uninstallFakeClock,
 } from '../../test-utils/fake-clock';
 import { MemoryDatabase } from '../../test-utils/memory-database';
+import { BrewPhone } from './brew-phone';
 import type { BrewSetup } from './brew-session-driver';
 
 /** Every brew starts on the same morning, so none runs over midnight. */
@@ -118,16 +118,6 @@ export function storedData(setup: BrewSetup): Record<string, unknown[]> {
 const WITHOUT_A_PART: readonly Provider[] = [
   { provide: HttpClient, useValue: {} },
   { provide: NavController, useValue: {} },
-  { provide: HapticService, useValue: { vibrate: done } },
-  {
-    provide: TextToSpeechService,
-    useValue: {
-      speak: nothing,
-      speakInFull: nothing,
-      speakTime: nothing,
-      end: nothing,
-    },
-  },
   { provide: ThemeService, useValue: { dark: signal(false) } },
   {
     provide: UIAnalytics,
@@ -136,7 +126,6 @@ const WITHOUT_A_PART: readonly Provider[] = [
   { provide: BrewTrackingService, useValue: { trackBrew: nothing } },
   { provide: UIHealthKit, useValue: {} },
   { provide: UIImage, useValue: { deleteAddedPhotos: nothing } },
-  { provide: VisualizerService, useValue: {} },
 ];
 
 /** The events of a device that someone listens to. */
@@ -225,10 +214,19 @@ export class BrewSurroundings {
   public readonly closed: string[] = [];
   /** What was logged as an error. */
   public readonly errors: string[] = [];
+  /** The ids of the scales the app looked for by itself. */
+  public readonly scalesLookedFor: string[] = [];
+  /** The uuids of the shots sent to Visualizer. */
+  public readonly uploads: string[] = [];
   public readonly files = new Map<string, string>();
   public readonly db = new MemoryDatabase();
+  public readonly phone = new BrewPhone();
   /** A message to wait is shown. */
   public busy = false;
+  /** How the user answers a question of the app. */
+  public answer: 'YES' | 'NO' = 'YES';
+  /** The phone has no room for another file. */
+  public filesFail = false;
 
   private readonly bluetooth = new Subject<CoffeeBluetoothServiceEvent>();
   /** Every device the app was connected to. */
@@ -364,12 +362,14 @@ export class BrewSurroundings {
       { provide: ModalController, useValue: this.modals() },
       { provide: UIFileHelper, useValue: this.fileHelper() },
       { provide: Announcer, useValue: this.announcer() },
-      ...this.phone(),
+      { provide: VisualizerService, useValue: this.visualizer() },
+      ...this.phone.providers(),
+      ...this.platform(),
       ...WITHOUT_A_PART,
     ];
   }
 
-  private phone(): Provider[] {
+  private platform(): Provider[] {
     const names = this.inBrowser ? ['mobileweb'] : ['capacitor', 'android'];
     return [
       {
@@ -389,6 +389,15 @@ export class BrewSurroundings {
     ];
   }
 
+  private visualizer() {
+    return {
+      uploadBaristamodeBrewToVisualizer: ({ config }: IBaristamodeBrew) => {
+        this.uploads.push(config.uuid);
+        return Promise.resolve();
+      },
+    };
+  }
+
   private announcer() {
     return {
       announce: (text: string) => this.said.push(text) > 0,
@@ -404,7 +413,10 @@ export class BrewSurroundings {
       getTemperatureDevice: () => state.temperatureDevice() ?? undefined,
       getRefractometerDevice: () => undefined,
       scaleTarget: () => '',
-      connectScale: () => Promise.resolve('connected'),
+      connectScale: (id: string) => {
+        this.scalesLookedFor.push(id);
+        return Promise.resolve('connected');
+      },
     };
   }
 
@@ -441,7 +453,9 @@ export class BrewSurroundings {
         return Promise.resolve();
       },
       showMessage: tell,
-      showConfirm: (message: string) => tell(message).then(() => 'YES'),
+      showConfirm: (message: string) => tell(message).then(() => this.answer),
+      showConfirmWithYesNoTranslation: (message: string) =>
+        tell(message).then(() => this.answer),
     };
   }
 
@@ -487,6 +501,9 @@ export class BrewSurroundings {
   private fileHelper() {
     return {
       replaceInternalFileFromText: (text: string, path: string) => {
+        if (this.filesFail) {
+          return Promise.reject(new Error('no space left'));
+        }
         this.files.set(path, text);
         return Promise.resolve();
       },

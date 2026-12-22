@@ -3,13 +3,23 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { BaristaPage } from '../../app/baristamode/barista/barista.page';
 import { BrewAddComponent } from '../../app/brew/brew-add/brew-add.component';
 import { BrewFlowComponent } from '../../app/brew/brew-flow/brew-flow.component';
+import { MachineWrites } from '../../app/preparation/machine/machine-writes';
+import { MachinePage } from '../../app/preparation/machine/machine.page';
 import { BrewFlow } from '../../classes/brew/brewFlow';
 import { BrewBrewingGraphComponent } from '../../components/brews/brew-brewing-graph/brew-brewing-graph.component';
 import { BrewBarAction, BrewBarButtons } from '../../interfaces/brew/brew-bar';
 import { IBaristamodeBrew } from '../../interfaces/brew/iBaristamodeBrew';
 import { IBrew } from '../../interfaces/brew/iBrew';
 import { IPreparation } from '../../interfaces/preparation/iPreparation';
+import {
+  stopEntries,
+  StopValues,
+} from '../../stores/preparations/machine-rules';
+import { PreparationStore } from '../../stores/preparations/preparation.store';
+import { StopProgram } from '../../stores/preparations/stop-weight-rules';
 import { advance } from '../../test-utils/fake-clock';
+import { typeInto } from '../../test-utils/type-into';
+import type { BaristaScreen } from './barista-screen';
 import type {
   BrewResult,
   BrewSessionDriver,
@@ -18,8 +28,10 @@ import type {
   SavedBrew,
 } from './brew-session-driver';
 import { BrewSurroundings, METHOD, storedData } from './brew-surroundings';
+import { findElement } from './find-element';
 import { MachineStub } from './machine-stubs';
 import { RecordedPressure, RecordedScale } from './recorded-devices';
+import { RenderedBaristaScreen } from './rendered-barista-screen';
 
 /** Scales and sensors report about ten times a second. */
 const REPORT_EVERY_MS = 100;
@@ -29,6 +41,8 @@ const FRAMES_TO_BUILD = 60;
 const OPENING_MS = 2000;
 /** Taring, the start delay, resetting and saving take less. */
 const LONGEST_WAIT_MS = 10_000;
+/** Loading a part of the app takes less, and a test has five seconds in all. */
+const LONGEST_LOAD_MS = 3000;
 /** What the app does only once after a brew was left is over by then. */
 const AFTERWARDS_MS = 6000;
 
@@ -43,6 +57,10 @@ export class RenderedBrewDriver implements BrewSessionDriver {
   private pressure: RecordedPressure | undefined;
   private scaleConnected = false;
   private playedFrom = 0;
+
+  public get barista(): BaristaScreen {
+    return new RenderedBaristaScreen(this.element, this.around, this);
+  }
 
   public async open(setup: BrewSetup): Promise<void> {
     this.around = new BrewSurroundings(setup.inBrowser);
@@ -80,7 +98,12 @@ export class RenderedBrewDriver implements BrewSessionDriver {
     }
     this.graph = this.page.brewBrewing.brewBrewingGraphEl;
     if (setup.dose !== undefined) {
-      await this.type('BREW_DATA_GRIND_WEIGHT', setup.dose);
+      await typeInto(
+        this.element,
+        'BREW_DATA_GRIND_WEIGHT',
+        String(setup.dose),
+      );
+      await advance();
     }
     this.playedFrom = Date.now();
   }
@@ -163,6 +186,13 @@ export class RenderedBrewDriver implements BrewSessionDriver {
     await advance();
   }
 
+  public async waitForMessage(message: string): Promise<void> {
+    await this.untilLoaded(
+      () => this.around.messages.includes(message),
+      `message "${message}"`,
+    );
+  }
+
   public async connectScale(scale: RecordedScale): Promise<void> {
     this.scale = scale;
     this.scaleConnected = true;
@@ -179,6 +209,56 @@ export class RenderedBrewDriver implements BrewSessionDriver {
   public async answerSaveCountdown(role: 'cancel' | 'save'): Promise<void> {
     this.around.answerSaveCountdown(role);
     await this.wait(1000);
+  }
+
+  public answerQuestions(answer: 'yes' | 'no'): void {
+    this.around.answer = answer === 'yes' ? 'YES' : 'NO';
+  }
+
+  public async openMachinePage(): Promise<void> {
+    this.find(
+      '[role=button][aria-label^=PREPARATION_DEVICE_CONNECTION]',
+      'button of the machine',
+    ).click();
+    await this.untilLoaded(
+      () => this.around.opened.at(-1) === MachinePage.COMPONENT_ID,
+      'page of the machine',
+    );
+  }
+
+  public async closeMachinePage(): Promise<void> {
+    this.around.closeDialog(MachinePage.COMPONENT_ID);
+    await advance();
+  }
+
+  public async setProgram(
+    program: StopProgram,
+    values: Partial<StopValues>,
+  ): Promise<void> {
+    const [method] = TestBed.inject(PreparationStore).entries();
+    const stop = stopEntries(
+      method.connectedPreparationDevice,
+      [],
+      METHOD,
+    ).find((entry) => entry.mode === 'barista' && entry.program === program);
+    await TestBed.inject(MachineWrites).stop(method, stop, {
+      weight: stop.weight,
+      lag: stop.lag.seconds,
+      ...values,
+    });
+    await advance();
+  }
+
+  public failStoring(what: 'shots' | 'graphs'): void {
+    if (what === 'shots') {
+      this.around.db.failingWrites.add('BARISTAMODE_BREWS');
+    } else {
+      this.around.filesFail = true;
+    }
+  }
+
+  public storeSlowly(ms: number): void {
+    this.around.db.writesTake = ms;
   }
 
   public async leave(): Promise<void> {
@@ -219,6 +299,7 @@ export class RenderedBrewDriver implements BrewSessionDriver {
       machine: around.db.entry<IPreparation>('PREPARATION', METHOD)
         .connectedPreparationDevice.customParams as Record<string, unknown>,
       toScale: this.scale?.commands ?? [],
+      scalesLookedFor: around.scalesLookedFor,
       toSensor: this.pressure?.commands ?? [],
       toMachine: (this.machine?.received ?? []).map(
         ({ at, command }) => [at - this.playedFrom, command] as const,
@@ -226,6 +307,10 @@ export class RenderedBrewDriver implements BrewSessionDriver {
       messages: around.messages,
       waits: around.waits,
       said: around.said,
+      spoken: around.phone.spoken,
+      vibrations: around.phone.vibrations,
+      screenStaysOn: around.phone.screenStaysOn,
+      uploads: around.uploads,
       dialogs: around.opened,
       closed: around.closed.includes(BrewAddComponent.COMPONENT_ID),
     });
@@ -249,21 +334,6 @@ export class RenderedBrewDriver implements BrewSessionDriver {
     return this.fixture.nativeElement as HTMLElement;
   }
 
-  /** Types a number into a field of the form and leaves it. */
-  private async type(label: string, value: number): Promise<void> {
-    const field = [...this.element.querySelectorAll('ion-input')].find(
-      (input) => input.label === label,
-    );
-    if (!field) {
-      throw new Error(`The form has no field "${label}"`);
-    }
-    const input = await field.getInputElement();
-    input.value = String(value);
-    input.dispatchEvent(new Event('input'));
-    input.dispatchEvent(new Event('blur'));
-    await advance();
-  }
-
   private reportWeight(): void {
     if (this.scaleConnected) {
       this.scale.report();
@@ -277,12 +347,19 @@ export class RenderedBrewDriver implements BrewSessionDriver {
     );
   }
 
-  private find(selector: string, what: string): HTMLElement {
-    const found = this.element.querySelector<HTMLElement>(selector);
-    if (!found) {
-      throw new Error(`There is no ${what}`);
+  /** The clock does not hold back what the app loads only when it needs it. */
+  private async untilLoaded(there: () => boolean, what: string): Promise<void> {
+    const asked = performance.now();
+    while (!there()) {
+      if (performance.now() - asked > LONGEST_LOAD_MS) {
+        throw new Error(`There came no ${what}`);
+      }
+      await advance();
     }
-    return found;
+  }
+
+  private find(selector: string, what: string): HTMLElement {
+    return findElement(this.element, selector, what);
   }
 
   private withFlow<T extends { flow_profile: string }>(brew: T): SavedBrew<T> {

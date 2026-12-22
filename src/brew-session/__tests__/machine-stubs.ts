@@ -30,9 +30,11 @@ export interface MachineStub {
   install(): void;
 }
 
-/** What the app sends a Sanremo YOU to start its first program and to stop it. */
+/** What the app sends a Sanremo YOU to start its first program, and to stop a program. */
 export const START_P1 = 'GET /api/action/p1/start';
-export const STOP_P1 = '{"key":220,"id":1,"value":0}';
+export const stopOf = (program: number) =>
+  `{"key":220,"id":${program},"value":0}`;
+export const STOP_P1 = stopOf(1);
 /** What the app says about its shot. */
 export const SHOT_STARTED = 'PREPARATION_DEVICE.TYPE_SANREMO_YOU.SHOT_STARTED';
 export const SHOT_ENDED = 'PREPARATION_DEVICE.TYPE_SANREMO_YOU.SHOT_ENDED';
@@ -43,6 +45,8 @@ const SANREMO_FRAME_MS = 300;
 /** A start and a stop show in the reports this long after the command. */
 const SANREMO_START_MS = 500;
 const SANREMO_STOP_MS = 900;
+
+type Socket = Partial<WebSocket> & { readyState: number };
 
 interface SanremoShot {
   readonly program: number;
@@ -61,10 +65,15 @@ export class SanremoStub implements MachineStub {
   public readonly received: Command[] = [];
   /** Brews on after a stop, as a machine that did not take it. */
   public ignoresStops = false;
+  /** Nobody answers its address over HTTP. */
+  public unreachable = false;
+  /** How well it hears the network, in dBm; older versions do not tell. */
+  public wifiSignal: number | undefined;
 
+  private takesSockets = true;
   private shot: SanremoShot | undefined;
   private volume = 0;
-  private socket: Partial<WebSocket> | undefined;
+  private socket: Socket | undefined;
 
   public constructor({
     mode = SanremoYOUMode.PROFILE_P1_CONTROLLING,
@@ -108,7 +117,26 @@ export class SanremoStub implements MachineStub {
     this.end(0);
   }
 
+  /** The socket breaks, and no other opens until it takes them again. */
+  public dropSocket(): void {
+    this.takesSockets = false;
+    if (this.socket) {
+      this.breakSocket(this.socket);
+    }
+  }
+
+  public takeSockets(): void {
+    this.takesSockets = true;
+  }
+
+  public get connected(): boolean {
+    return this.socket?.readyState === 1;
+  }
+
   private answer(url: string): Promise<Response> {
+    if (this.unreachable) {
+      return Promise.reject(new TypeError('Failed to fetch'));
+    }
     const path = url.slice(SANREMO_URL.length);
     const [, button, action] = /^\/api\/action\/(\w+)\/(\w+)$/.exec(path) ?? [];
     if (action) {
@@ -131,7 +159,7 @@ export class SanremoStub implements MachineStub {
   }
 
   private openSocket(): WebSocket {
-    const socket: Partial<WebSocket> & { readyState: number } = {
+    const socket: Socket = {
       readyState: 0,
       send: (data) => this.take(data as string),
       close: () => {
@@ -143,13 +171,23 @@ export class SanremoStub implements MachineStub {
     };
     this.socket = socket;
     setTimeout(() => {
-      if (this.socket === socket) {
+      if (this.socket !== socket) {
+        return;
+      }
+      if (this.takesSockets) {
         socket.readyState = 1;
         socket.onopen?.call(socket as WebSocket, new Event('open'));
         this.report(socket);
+      } else {
+        this.breakSocket(socket);
       }
     }, 20);
     return socket as WebSocket;
+  }
+
+  private breakSocket(socket: Socket): void {
+    socket.readyState = 3;
+    socket.onclose?.call(socket as WebSocket, new CloseEvent('close'));
   }
 
   /** What the app sends over the socket; an empty object only keeps it open. */
@@ -206,6 +244,7 @@ export class SanremoStub implements MachineStub {
       socket as WebSocket,
       new MessageEvent('message', {
         data: JSON.stringify({
+          wifiSignal: this.wifiSignal,
           status: 1,
           groupStatus: shot?.program ?? 0,
           statusPhase: shot ? 1 : 0,

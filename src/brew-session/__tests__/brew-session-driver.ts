@@ -4,6 +4,9 @@ import { BrewBarAction, BrewBarButtons } from '../../interfaces/brew/brew-bar';
 import { IBaristamodeBrew } from '../../interfaces/brew/iBaristamodeBrew';
 import { IBrew } from '../../interfaces/brew/iBrew';
 import { ISettings } from '../../interfaces/settings/iSettings';
+import { StopValues } from '../../stores/preparations/machine-rules';
+import { StopProgram } from '../../stores/preparations/stop-weight-rules';
+import { BaristaScreen } from './barista-screen';
 import { MachineStub } from './machine-stubs';
 import { RecordedPressure, RecordedScale } from './recorded-devices';
 import { RenderedBrewDriver } from './rendered-brew-driver';
@@ -50,12 +53,22 @@ export interface BrewResult {
   /** The stored settings of the machine, with the lags it learned. */
   readonly machine: Readonly<Record<string, unknown>>;
   readonly toScale: readonly string[];
+  /** The ids of the scales the app looked for by itself. */
+  readonly scalesLookedFor: readonly string[];
   readonly toSensor: readonly string[];
   /** Commands with the time since the recording played last began. */
   readonly toMachine: readonly (readonly [ms: number, command: string])[];
   readonly messages: readonly string[];
   readonly waits: readonly string[];
   readonly said: readonly string[];
+  /** What the phone said aloud. */
+  readonly spoken: readonly string[];
+  /** How often the phone has vibrated. */
+  readonly vibrations: number;
+  /** The app keeps the screen on. */
+  readonly screenStaysOn: boolean;
+  /** The uuids of the shots sent to Visualizer. */
+  readonly uploads: readonly string[];
   /** Ids of the dialogs that were opened. */
   readonly dialogs: readonly string[];
   /** The form closed itself. */
@@ -69,6 +82,8 @@ export interface BrewResult {
  * the parts that run the brew are built anew; only the driver changes.
  */
 export interface BrewSessionDriver {
+  /** The page of the barista mode, where that is open. */
+  readonly barista: BaristaScreen;
   open(setup: BrewSetup): Promise<void>;
   /** What the bar at the foot of the form offers. */
   buttons(): BrewBarButtons;
@@ -80,9 +95,22 @@ export interface BrewSessionDriver {
   ): Promise<void>;
   /** Lets time pass; connected devices go on reporting what they last had. */
   wait(ms: number): Promise<void>;
+  /** Waits for one of the messages that the app has to load before it can show them. */
+  waitForMessage(message: string): Promise<void>;
   connectScale(scale: RecordedScale): Promise<void>;
   disconnectScale(): Promise<void>;
   answerSaveCountdown(role: 'cancel' | 'save'): Promise<void>;
+  /** How the user answers what the app asks from now on; "yes" before that. */
+  answerQuestions(answer: 'yes' | 'no'): void;
+  /** Opens the page of the machine over the barista mode, also over a running shot. */
+  openMachinePage(): Promise<void>;
+  /** Sets a program on that page. */
+  setProgram(program: StopProgram, values: Partial<StopValues>): Promise<void>;
+  closeMachinePage(): Promise<void>;
+  /** The phone has no room left for the shots, or for the files with their graphs. */
+  failStoring(what: 'shots' | 'graphs'): void;
+  /** The phone is that slow to store something from now on. */
+  storeSlowly(ms: number): void;
   /**
    * Goes back, also in the middle of a brew; a question about it is answered
    * with yes. The clock and the devices go on, and so does result().
