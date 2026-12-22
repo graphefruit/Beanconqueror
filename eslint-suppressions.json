@@ -734,9 +734,6 @@
     "@typescript-eslint/no-floating-promises": {
       "count": 4
     },
-    "complexity": {
-      "count": 1
-    },
     "max-lines-per-function": {
       "count": 1
     },

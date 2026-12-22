@@ -1,5 +1,8 @@
+import { signal } from '@angular/core';
+
 import { Brew } from '../../../../classes/brew/brew';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
+import { BrewBrewingComponent } from '../../../../components/brews/brew-brewing/brew-brewing.component';
 import { UIAlert } from '../../../../services/uiAlert';
 import { BrewEditComponent } from '../brew-edit.component';
 
@@ -44,7 +47,7 @@ describe('BrewEditComponent flow profile file', () => {
     brewBrewing.customCreationDate = new Date(1700000000 * 1000).toISOString();
     brewBrewing.saveFlowProfile.and.callFake((_uuid: string) => {
       calls.push('write');
-      return Promise.resolve('brews/' + _uuid + '_flow_profile.json');
+      return Promise.resolve('brews/' + _uuid + '_flow_profile.new.json');
     });
     modalController = jasmine.createSpyObj('ModalController', ['dismiss']);
     uiAlert = jasmine.createSpyObj('UIAlert', {
@@ -87,11 +90,20 @@ describe('BrewEditComponent flow profile file', () => {
   beforeEach(() => {
     calls = [];
     storedFlowProfile = undefined;
-    uiFileHelper = jasmine.createSpyObj('UIFileHelper', ['deleteInternalFile']);
+    uiFileHelper = jasmine.createSpyObj('UIFileHelper', [
+      'deleteInternalFile',
+      'renameInternalFile',
+    ]);
     uiFileHelper.deleteInternalFile.and.callFake((_path: string) => {
       calls.push('delete ' + _path);
       return Promise.resolve();
     });
+    uiFileHelper.renameInternalFile.and.callFake(
+      (_from: string, _to: string) => {
+        calls.push(`move ${_from} to ${_to}`);
+        return Promise.resolve();
+      },
+    );
     uiImage = jasmine.createSpyObj('UIImage', {
       deleteRemovedPhotos: Promise.resolve(),
     });
@@ -119,9 +131,16 @@ describe('BrewEditComponent flow profile file', () => {
 
     await component.updateBrew();
 
-    expect(brewBrewing.saveFlowProfile).toHaveBeenCalledOnceWith('brew-1');
+    expect(brewBrewing.saveFlowProfile).toHaveBeenCalledOnceWith(
+      'brew-1',
+      true,
+    );
     expect(storedFlowProfile).toBe(STORED_PATH);
-    expect(calls).toEqual(['write', 'store']);
+    expect(calls).toEqual([
+      'write',
+      'store',
+      `move brews/brew-1_flow_profile.new.json to ${STORED_PATH}`,
+    ]);
   });
 
   it('removes the file when the new graph could not be written, and says so', async () => {
@@ -184,6 +203,128 @@ describe('BrewEditComponent flow profile file', () => {
     expect(brewBrewing.saveFlowProfile).not.toHaveBeenCalled();
     expect(storedFlowProfile).toBe(STORED_PATH);
     expect(uiFileHelper.deleteInternalFile).not.toHaveBeenCalled();
+  });
+
+  describe('on the disk', () => {
+    let files: Map<string, string>;
+    const newGraph = () => JSON.stringify(graph.flow_profile_raw);
+
+    beforeEach(() => {
+      files = new Map([[STORED_PATH, 'stored graph']]);
+      uiFileHelper = jasmine.createSpyObj('UIFileHelper', [
+        'replaceInternalFileFromText',
+        'renameInternalFile',
+        'deleteInternalFile',
+      ]);
+      uiFileHelper.replaceInternalFileFromText.and.callFake(
+        (_text: string, _path: string) => {
+          files.set(_path, _text);
+          return Promise.resolve();
+        },
+      );
+      uiFileHelper.renameInternalFile.and.callFake(
+        (_from: string, _to: string) => {
+          files.set(_to, files.get(_from));
+          files.delete(_from);
+          return Promise.resolve();
+        },
+      );
+      uiFileHelper.deleteInternalFile.and.callFake((_path: string) => {
+        files.delete(_path);
+        return Promise.resolve();
+      });
+      onDisk(STORED_PATH);
+    });
+
+    /** The edit form with the graph files of the real brew form. */
+    function onDisk(_storedPath: string): void {
+      createComponent(_storedPath);
+      component.brewBrewing = Object.assign(
+        Object.create(BrewBrewingComponent.prototype),
+        {
+          platform: { is: () => true },
+          uiFileHelper,
+          brewBrewingGraphEl: graph,
+          creationDate: signal(brewBrewing.customCreationDate),
+        },
+      ) as BrewBrewingComponent;
+    }
+
+    it('keeps brew and graph as they were when the brew could not be stored', async () => {
+      resetGraph();
+      graph.flow_profile_raw = recordedFlow();
+      brewCommands.update.and.resolveTo(false);
+
+      await component.updateBrew();
+
+      expect([...files]).toEqual([[STORED_PATH, 'stored graph']]);
+    });
+
+    it('replaces the stored graph only once the brew is stored', async () => {
+      let whileStoring: string | undefined;
+      brewCommands.update.and.callFake((_brew: Brew) => {
+        whileStoring = files.get(STORED_PATH);
+        storedFlowProfile = _brew.flow_profile;
+        return Promise.resolve(true);
+      });
+
+      await component.updateBrew();
+
+      expect(whileStoring).toBe('stored graph');
+      expect(storedFlowProfile).toBe(STORED_PATH);
+      expect([...files]).toEqual([[STORED_PATH, newGraph()]]);
+      expect(uiAlert.showMessage).not.toHaveBeenCalled();
+    });
+
+    it('stores the first graph of a brew under its name', async () => {
+      files.clear();
+      onDisk('');
+      graph.flow_profile_raw = recordedFlow();
+
+      await component.updateBrew();
+
+      expect(storedFlowProfile).toBe(STORED_PATH);
+      expect([...files]).toEqual([[STORED_PATH, newGraph()]]);
+    });
+
+    it('refers to no first graph when the save after a failed one has none', async () => {
+      files.clear();
+      onDisk('');
+      graph.flow_profile_raw = recordedFlow();
+      brewCommands.update.and.resolveTo(false);
+      await component.updateBrew();
+      graph.flow_profile_raw = new BrewFlow();
+      brewCommands.update.and.callFake((_brew: Brew) => {
+        storedFlowProfile = _brew.flow_profile;
+        return Promise.resolve(true);
+      });
+
+      await component.updateBrew();
+
+      expect(storedFlowProfile).toBe('');
+      expect([...files]).toEqual([]);
+    });
+
+    it('says so when the new graph cannot take the place of the stored one, and uploads no other', async () => {
+      uiFileHelper.renameInternalFile.and.rejectWith(new Error('disk full'));
+      component.settings.visualizer_active = true;
+      component.settings.visualizer_upload_automatic = true;
+      const { visualizerService } = component as unknown as {
+        visualizerService: { uploadToVisualizer: jasmine.Spy };
+      };
+
+      await component.updateBrew();
+
+      expect(visualizerService.uploadToVisualizer).not.toHaveBeenCalled();
+
+      expect(uiAlert.showMessage).toHaveBeenCalledOnceWith(
+        'BREW_GRAPH_NOT_SAVED',
+        'CARE',
+        undefined,
+        true,
+      );
+      expect(modalController.dismiss).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('still finishes saving when the file cannot be removed', async () => {

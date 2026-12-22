@@ -64,6 +64,7 @@ import {
   brewFormChanged,
   BrewFormState,
   brewFormState,
+  flowPoints,
 } from '../../../stores/brews/brew-form-rules';
 import { SettingsPopoverBluetoothActionsComponent } from '../../settings/settings-popover-bluetooth-actions/settings-popover-bluetooth-actions.component';
 
@@ -226,36 +227,22 @@ export class BrewEditComponent implements OnInit {
     // Editing empties nothing: a value stays when its field is off by now.
     writeBeansToSave(this.data);
 
-    let graphLost = false;
-    if (
-      this.brewBrewing?.brewBrewingGraphEl?.flow_profile_raw.weight.length >
-        0 ||
-      this.brewBrewing?.brewBrewingGraphEl?.flow_profile_raw.pressureFlow
-        .length > 0 ||
-      this.brewBrewing?.brewBrewingGraphEl?.flow_profile_raw.temperatureFlow
-        .length > 0
-    ) {
-      try {
-        const savedPath: string = await this.brewBrewing.saveFlowProfile(
-          this.data.config.uuid,
-        );
-        if (savedPath !== '') {
-          this.data.flow_profile = savedPath;
-        }
-      } catch (error) {
-        this.uiLog.error('Brew edit - Flow profile could not be saved', error);
-        graphLost = true;
-      }
+    const newGraph = await this.writeNewGraph();
+    const flowProfile = this.data.flow_profile;
+    if (newGraph) {
+      this.data.flow_profile = this.data.getGraphPath();
     }
-
     if (
       !(await storedOrReported(this.uiAlert, () =>
         this.brewCommands.update(this.data),
       ))
     ) {
       // The form stays open with what was entered.
+      this.data.flow_profile = flowProfile;
+      await this.dropNewGraph(newGraph);
       return;
     }
+    const graphSaved = await this.takeNewGraph(newGraph);
     await this.deleteUnreferencedFlowProfile();
     await this.uiImage.deleteRemovedPhotos(this.data);
 
@@ -265,7 +252,7 @@ export class BrewEditComponent implements OnInit {
       this.settings.visualizer_active &&
       this.settings.visualizer_upload_automatic
     ) {
-      if (this.data.flow_profile) {
+      if (this.data.flow_profile && graphSaved) {
         this.visualizerService.uploadToVisualizer(this.data);
       }
     }
@@ -287,7 +274,7 @@ export class BrewEditComponent implements OnInit {
       BREW_TRACKING.ACTIONS.EDIT_FINISH_PREPARATION_STYLE,
       this.data.getPreparation().style_type,
     );
-    if (graphLost) {
+    if (!graphSaved) {
       await this.uiAlert.showMessage(
         'BREW_GRAPH_NOT_SAVED',
         'CARE',
@@ -297,6 +284,54 @@ export class BrewEditComponent implements OnInit {
     }
     this.dismiss();
   }
+
+  /**
+   * Writes the graph of the form beside the one of the stored brew, which
+   * stays until this brew is stored: a save that fails leaves both as they
+   * were. Resolves the path, empty when there is nothing to write, undefined
+   * when it could not be written.
+   */
+  private async writeNewGraph(): Promise<string | undefined> {
+    const flow = this.brewBrewing?.brewBrewingGraphEl?.flow_profile_raw;
+    if (flowPoints(flow) === 0) {
+      return '';
+    }
+    try {
+      return await this.brewBrewing.saveFlowProfile(
+        this.data.config.uuid,
+        true,
+      );
+    } catch (error) {
+      this.uiLog.error('Brew edit - The graph could not be written', error);
+      return undefined;
+    }
+  }
+
+  /** The brew is stored, so its new graph replaces the former one. */
+  private async takeNewGraph(path: string | undefined): Promise<boolean> {
+    if (!path) {
+      return path === '';
+    }
+    try {
+      await this.uiFileHelper.renameInternalFile(path, this.data.flow_profile);
+      return true;
+    } catch (error) {
+      this.uiLog.error('Brew edit - The graph could not be replaced', error);
+      return false;
+    }
+  }
+
+  private async dropNewGraph(path: string | undefined): Promise<void> {
+    if (!path) {
+      return;
+    }
+    try {
+      await this.uiFileHelper.deleteInternalFile(path);
+    } catch {
+      // The next save writes it again; a file that is left over does no harm.
+    }
+  }
+
   /**
    * Removes the graph file the brew had when editing started, once the
    * stored brew no longer refers to it. Runs only after the brew was stored,

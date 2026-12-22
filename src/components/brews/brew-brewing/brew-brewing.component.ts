@@ -2011,10 +2011,11 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
    * Writes the graph of the brew and resolves its path; fails when the file
    * cannot be written. The browser has no files and gives no path. Called by
    * the add and edit form, as only they know the uuid that names the file.
+   * `_beside` leaves the file of a stored brew alone and writes next to it.
    */
-  public saveFlowProfile(_uuid: string): Promise<string> {
+  public saveFlowProfile(_uuid: string, _beside = false): Promise<string> {
     return this.writeGraphFile(
-      'brews/' + _uuid + '_flow_profile.json',
+      'brews/' + _uuid + `_flow_profile${_beside ? '.new' : ''}.json`,
       this.brewBrewingGraphEl.flow_profile_raw,
     );
   }

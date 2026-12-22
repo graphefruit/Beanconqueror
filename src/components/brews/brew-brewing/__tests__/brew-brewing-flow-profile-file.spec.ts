@@ -45,6 +45,16 @@ describe('Saving the flow profile of a brew', () => {
     ]);
   });
 
+  it('leaves the file of a stored brew alone and writes beside it', async () => {
+    expect(await brewing().saveFlowProfile('a', true)).toBe(
+      'brews/a_flow_profile.new.json',
+    );
+    expect(fileHelper.replaceInternalFileFromText).toHaveBeenCalledOnceWith(
+      JSON.stringify(new BrewFlow()),
+      'brews/a_flow_profile.new.json',
+    );
+  });
+
   it('fails when the file cannot be written, so the form can tell', async () => {
     fileHelper.replaceInternalFileFromText.and.rejectWith(
       new Error('disk full'),
