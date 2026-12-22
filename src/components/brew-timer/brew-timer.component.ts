@@ -18,6 +18,12 @@ import { IonInput, IonItem, ModalController, Platform } from '@ionic/angular';
 import { Device } from '@capacitor/device';
 import moment from 'moment';
 
+import {
+  NEW_TIMER_STATUS,
+  sameTimerStatus,
+  timerDisplayFormat,
+  timerStatus,
+} from '../../brew-session/rules/timer-status';
 import { BluetoothScale } from '../../classes/devices';
 import { Settings } from '../../classes/settings/settings';
 import { PickerFieldDirective } from '../../directive/picker-field.directive';
@@ -25,12 +31,6 @@ import { ITimer } from '../../interfaces/timer/iTimer';
 import { DatetimePopoverComponent } from '../../popover/datetime-popover/datetime-popover.component';
 import { CoffeeBluetoothDevicesService } from '../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { UISettingsStorage } from '../../services/uiSettingsStorage';
-import {
-  NEW_TIMER_STATUS,
-  sameTimerStatus,
-  timerDisplayFormat,
-  timerStatus,
-} from '../timer/timer-status';
 
 @Component({
   selector: 'brew-timer',

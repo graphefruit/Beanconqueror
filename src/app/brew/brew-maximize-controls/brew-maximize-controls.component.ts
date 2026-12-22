@@ -30,10 +30,10 @@ import { closeOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
+import { timerDisplayFormat } from '../../../brew-session/rules/timer-status';
 import { Brew } from '../../../classes/brew/brew';
 import { Settings } from '../../../classes/settings/settings';
 import { BrewBrewingComponent } from '../../../components/brews/brew-brewing/brew-brewing.component';
-import { timerDisplayFormat } from '../../../components/timer/timer-status';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import { dismissOnHardwareBack } from '../../../services/discardGuard/dismiss-on-hardware-back';
 import { UIHelper } from '../../../services/uiHelper';

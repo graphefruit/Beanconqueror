@@ -24,18 +24,18 @@ import { Device } from '@capacitor/device';
 import { TranslatePipe } from '@ngx-translate/core';
 import moment from 'moment';
 
+import {
+  NEW_TIMER_STATUS,
+  sameTimerStatus,
+  timerDisplayFormat,
+  timerStatus,
+} from '../../brew-session/rules/timer-status';
 import { Settings } from '../../classes/settings/settings';
 import { PickerFieldDirective } from '../../directive/picker-field.directive';
 import { TransformDateDirective } from '../../directive/transform-date';
 import { ITimer } from '../../interfaces/timer/iTimer';
 import { DatetimePopoverComponent } from '../../popover/datetime-popover/datetime-popover.component';
 import { UISettingsStorage } from '../../services/uiSettingsStorage';
-import {
-  NEW_TIMER_STATUS,
-  sameTimerStatus,
-  timerDisplayFormat,
-  timerStatus,
-} from './timer-status';
 
 @Component({
   selector: 'timer',
