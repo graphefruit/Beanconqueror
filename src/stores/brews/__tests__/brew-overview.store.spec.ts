@@ -205,16 +205,6 @@ describe('BrewOverviewStore', () => {
     expect(uuids(store.overview().recent)).toEqual(['gone', 'oldBean']);
   });
 
-  it('builds the overview once while other settings change', async () => {
-    const store = TestBed.inject(BrewOverviewStore);
-    await brews.load(stored);
-    const first = store.overview();
-
-    settings.set({ show_archived_brews_on_dashboard: true, brew_rating: 10 });
-
-    expect(store.overview()).toBe(first);
-  });
-
   it('leaves out a brew whose bean has a damaged archive mark, as the brew list does', async () => {
     const store = TestBed.inject(BrewOverviewStore);
     await brews.load([

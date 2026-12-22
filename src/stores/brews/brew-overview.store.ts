@@ -3,11 +3,13 @@ import { computed, inject, Service, Signal } from '@angular/core';
 import { Brew } from '../../classes/brew/brew';
 import { IBrew } from '../../interfaces/brew/iBrew';
 import { UIBrewStorage } from '../../services/uiBrewStorage';
+import { BeanStore } from '../beans/bean.store';
 import { collectionVersion, readSettled, StoreHub } from '../core/store-hub';
+import { MillStore } from '../mills/mill.store';
+import { PreparationStore } from '../preparations/preparation.store';
 import { SettingsStore } from '../settings/settings.store';
 import { beanUuidsOfBrew, hasBeanParts } from './brew-bean-rules';
-import { BrewReferences, segmentOf } from './brew-list-rules';
-import { BrewListStore } from './brew-list.store';
+import { BrewReferences, brewReferences, segmentOf } from './brew-list-rules';
 import { brewTime, recentBrews, StoredBrew } from './brew-overview-rules';
 
 /** What the Home tab shows of the brews. */
@@ -82,7 +84,9 @@ function isCurrentBrew(brew: StoredBrew, references: BrewReferences): boolean {
 export class BrewOverviewStore {
   private readonly brews = inject(UIBrewStorage);
   private readonly settings = inject(SettingsStore);
-  private readonly references = inject(BrewListStore).references;
+  private readonly beans = inject(BeanStore);
+  private readonly mills = inject(MillStore);
+  private readonly preparations = inject(PreparationStore);
   private readonly version = collectionVersion(this.brews);
 
   // A new object after each change, so that the overview is built anew.
@@ -94,20 +98,19 @@ export class BrewOverviewStore {
     { entries: [] as readonly unknown[] },
   );
 
-  // Not the whole settings, so another setting builds no overview anew.
-  private readonly showArchived = computed(
-    () => this.settings.settings().show_archived_brews_on_dashboard !== false,
-  );
-
   public readonly overview: Signal<BrewOverview> = computed(() => {
     const { entries } = this.stored();
     if (entries.length === 0) {
       return EMPTY;
     }
-    if (this.showArchived()) {
+    if (this.settings.settings().show_archived_brews_on_dashboard !== false) {
       return buildBrewOverview(entries, () => true);
     }
-    const references = this.references();
+    const references = brewReferences(
+      this.beans.entries(),
+      this.mills.entries(),
+      this.preparations.entries(),
+    );
     return buildBrewOverview(entries, (brew) =>
       isCurrentBrew(brew, references),
     );

@@ -1174,32 +1174,6 @@ describe('BackupCommands importing a backup of an older version', () => {
   });
 });
 
-describe('BackupCommands summary of the device', () => {
-  it('counts the stored entries without building an object of each', () => {
-    const stored = (_entries: unknown[]) => ({
-      getRawEntries: () => _entries,
-      getAllEntries: () => {
-        throw new Error('builds every entry');
-      },
-    });
-    const commands = Object.create(BackupCommands.prototype) as BackupCommands;
-    Object.assign(commands, {
-      uiBrewStorage: stored([
-        { config: { unix_timestamp: 100 } },
-        { config: { updated_at: 300_000 } },
-      ]),
-      uiBeanStorage: stored([{ config: {} }]),
-      uiPreparationStorage: stored([]),
-      uiMillStorage: stored([{}]),
-    });
-
-    expect(commands.deviceSummary()).toEqual({
-      counts: { BREWS: 2, BEANS: 1, PREPARATION: 0, MILL: 1 },
-      newest: 300_000,
-    });
-  });
-});
-
 describe('BackupCommands avoiding legacy class-instance caches during import', () => {
   it('reads raw entries instead of getAllEntries in deviceSummary and importFiles', async () => {
     const makeStorage = (path: string, entries: unknown[]) => ({
