@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { Platform } from '@ionic/angular';
 
-import { BrewFlow } from '../../../classes/brew/brewFlow';
+import { BrewFlow, IBrewWeightFlow } from '../../../classes/brew/brewFlow';
 import { UIFileHelper } from '../../../services/uiFileHelper';
 import { UILog } from '../../../services/uiLog';
 import { createMockUILog } from '../../../test-utils';
@@ -10,6 +10,13 @@ import { FakeDisk } from '../../../test-utils/fake-disk';
 import { FlowFiles } from '../flow-files';
 
 const PATH = 'brews/a_flow_profile.json';
+
+/** A graph as it is on the disk. */
+function graphOf(grams: number): string {
+  const flow = new BrewFlow();
+  flow.weight.push({ actual_weight: grams } as IBrewWeightFlow);
+  return JSON.stringify(flow);
+}
 
 describe('FlowFiles', () => {
   const flow = new BrewFlow();
@@ -31,11 +38,13 @@ describe('FlowFiles', () => {
     files = TestBed.inject(FlowFiles);
   });
 
+  const read = async () => JSON.stringify(await files.read(PATH));
+
   describe('reading a graph', () => {
     it('gives what was written', async () => {
       await files.write(PATH, flow);
 
-      expect(JSON.stringify(await files.read(PATH))).toBe(graph);
+      expect(await read()).toBe(graph);
     });
 
     it('fails where there is none, or a broken one, so the caller can tell', async () => {
@@ -112,6 +121,8 @@ describe('FlowFiles', () => {
 
         expect(['notStored', 'failed']).toContain(result);
         expect([...disk.files]).toEqual([[PATH, 'former']]);
+        // The next one does not wait for it in vain.
+        expect(await files.replace(PATH, flow, store)).toBe('replaced');
       });
 
       it(`leaves no first graph behind when the entry ${name}`, async () => {
@@ -164,13 +175,94 @@ describe('FlowFiles', () => {
       expect([...disk.files]).toEqual([[PATH, graph]]);
     });
 
-    it('drops neither graph where no file can be moved to the path any more', async () => {
-      disk.files.set(PATH, 'former');
-      disk.refuses = (action, path) => action === 'move' && path === PATH;
+    it('gives the new graph to who reads it while it takes its place', async () => {
+      disk.files.set(PATH, graphOf(30));
+      let shown: Promise<string> | undefined;
+      // The views of an entry read its graph again as soon as it is stored.
+      store.and.callFake(() => {
+        shown = read();
+        return Promise.resolve(true);
+      });
 
-      expect(await files.replace(PATH, flow, store)).toBe('notReplaced');
+      expect(await files.replace(PATH, flow, store)).toBe('replaced');
 
-      expect([...disk.files.values()].sort()).toEqual(['former', graph].sort());
+      expect(await shown).toBe(graph);
+      expect([...disk.files]).toEqual([[PATH, graph]]);
+    });
+
+    describe('while no file can be moved to the path any more', () => {
+      const former = graphOf(30);
+
+      beforeEach(async () => {
+        disk.files.set(PATH, former);
+        disk.refuses = (action, path) => action === 'move' && path === PATH;
+
+        expect(await files.replace(PATH, flow, store)).toBe('notReplaced');
+      });
+
+      it('keeps the former graph, which can be read once a file can be moved again', async () => {
+        await expectAsync(read()).toBeRejected();
+        expect([...disk.files.values()]).toEqual([former]);
+
+        disk.refuses = () => false;
+
+        expect(await read()).toBe(former);
+        expect([...disk.files]).toEqual([[PATH, former]]);
+      });
+
+      it('keeps the former graph when the next try is not stored', async () => {
+        disk.refuses = () => false;
+        store.and.resolveTo(false);
+
+        expect(await files.replace(PATH, flow, store)).toBe('notStored');
+
+        expect([...disk.files]).toEqual([[PATH, former]]);
+      });
+
+      it('replaces the former graph with the next try', async () => {
+        disk.refuses = () => false;
+
+        expect(await files.replace(PATH, flow, store)).toBe('replaced');
+
+        expect(onDiskWhileStoring).toContain([PATH, former]);
+        expect([...disk.files]).toEqual([[PATH, graph]]);
+      });
+    });
+
+    // The entry is stored by then, so the new graph belongs to it.
+    describe('after the app ended between the two moves', () => {
+      beforeEach(async () => {
+        disk.files.set(PATH, graphOf(30));
+        const move = disk.renameInternalFile.bind(disk);
+        const moves = spyOn(disk, 'renameInternalFile').and.callFake(
+          (from, to) =>
+            to === PATH ? new Promise(() => undefined) : move(from, to),
+        );
+        const recorded = JSON.parse(graphOf(36)) as BrewFlow;
+        void files.replace(PATH, recorded, store);
+        await new Promise((resolve) => setTimeout(resolve));
+        expect(store).toHaveBeenCalledTimes(1);
+        expect(disk.files.has(PATH)).toBeFalse();
+
+        // The app starts anew on the disk as it is.
+        moves.and.callThrough();
+        files = TestBed.runInInjectionContext(() => new FlowFiles());
+      });
+
+      it('reads the new graph, however many ask for it at once', async () => {
+        expect(await Promise.all([read(), read()])).toEqual([
+          graphOf(36),
+          graphOf(36),
+        ]);
+        expect([...disk.files]).toEqual([[PATH, graphOf(36)]]);
+      });
+
+      it('replaces the new graph like any other', async () => {
+        expect(await files.replace(PATH, flow, store)).toBe('replaced');
+
+        expect(onDiskWhileStoring).toContain([PATH, graphOf(36)]);
+        expect([...disk.files]).toEqual([[PATH, graph]]);
+      });
     });
 
     it('stores the entry without a path in the browser', async () => {

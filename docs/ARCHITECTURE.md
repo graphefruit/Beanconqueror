@@ -844,6 +844,13 @@ Android, `src/services/uiFileHelper.ts`). The database only stores the path.
   cut, and an edit in the graph library, is taken back: its command
   (`BrewCommands.cutFlow()`, `GraphCommands.edit()`) keeps the values that it
   replaces in the stored entry. Where that fails too, the log says so.
+- When the app ends between those two moves, or the former graph cannot come
+  back, no file is left at the path. `FlowFiles.read()`, through which the app
+  reads every graph, and the next `replace()` move one there first: the new
+  graph after the app ended, since its entry is stored by then, else the former
+  one. That is why a new graph that is given up is deleted at once. `read()`
+  waits while a graph is replaced, because a card reads its graph again as soon
+  as the entry is stored.
 
 `AttachmentManifestService`
 (`src/services/attachmentManifest/attachment-manifest.service.ts`) keeps a

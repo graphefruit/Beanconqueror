@@ -23,10 +23,24 @@ export class FlowFiles {
   private readonly files = inject(UIFileHelper);
   private readonly platform = inject(Platform);
   private readonly uiLog = inject(UILog);
+  /** Ends once no graph is moved any more; never rejects. */
+  private moving: Promise<unknown> = Promise.resolve();
 
-  /** Rejects when there is no file at `path`, or a broken one. */
+  /**
+   * Rejects when there is no graph at `path`, or a broken one. It waits for a
+   * running replacement: the views of an entry read its graph again as soon as
+   * the entry is stored, before the new one has taken its place.
+   */
   public async read(path: string): Promise<BrewFlow> {
-    return (await this.files.readInternalJSONFile(path)) as BrewFlow;
+    await this.moving;
+    try {
+      return await this.readFile(path);
+    } catch (error) {
+      if (!(await this.inTurn(() => this.settle(path)))) {
+        throw error;
+      }
+      return this.readFile(path);
+    }
   }
 
   /**
@@ -49,7 +63,29 @@ export class FlowFiles {
    * out, the entry keeps the new ones. A first graph gets its name at once, so
    * nothing can go wrong with it once the entry is stored.
    */
-  public async replace(
+  public replace(
+    path: string,
+    flow: BrewFlow,
+    store: (path: string) => Promise<boolean>,
+    takeBack?: () => Promise<boolean>,
+  ): Promise<GraphReplacement> {
+    return this.inTurn(() => this.replaceNow(path, flow, store, takeBack));
+  }
+
+  /** Never rejects: a file that is left over does no harm. */
+  public async delete(path: string | undefined): Promise<void> {
+    if (!path) {
+      return;
+    }
+    try {
+      await this.files.deleteInternalFile(path);
+    } catch (error) {
+      // After an import an entry can name a file that was never there.
+      this.uiLog.warn('Graph - file not deleted', error);
+    }
+  }
+
+  private async replaceNow(
     path: string,
     flow: BrewFlow,
     store: (path: string) => Promise<boolean>,
@@ -58,7 +94,7 @@ export class FlowFiles {
     if (!this.hasFiles()) {
       return (await store('')) ? 'replaced' : 'notStored';
     }
-    const former = await this.isThere(path);
+    const former = await this.settle(path);
     const written = former ? besideOf(path, 'new') : path;
     try {
       await this.write(written, flow);
@@ -86,25 +122,51 @@ export class FlowFiles {
     return 'notReplaced';
   }
 
-  /** Never rejects: a file that is left over does no harm. */
-  public async delete(path: string | undefined): Promise<void> {
-    if (!path) {
-      return;
-    }
-    try {
-      await this.files.deleteInternalFile(path);
-    } catch (error) {
-      // After an import an entry can name a file that was never there.
-      this.uiLog.warn('Graph - file not deleted', error);
-    }
-  }
-
   private hasFiles(): boolean {
     return this.platform.is('capacitor');
   }
 
   private async isThere(path: string): Promise<boolean> {
     return (await this.files.statInternalFile(path)) !== undefined;
+  }
+
+  private async readFile(path: string): Promise<BrewFlow> {
+    return (await this.files.readInternalJSONFile(path)) as BrewFlow;
+  }
+
+  /** One after the other: each finds the files where the one before put them. */
+  private inTurn<R>(move: () => Promise<R>): Promise<R> {
+    const result = this.moving.then(move);
+    this.moving = result.catch(() => undefined);
+    return result;
+  }
+
+  /**
+   * Resolves whether there is a graph at `path`. A replacement can leave none
+   * there: the app ended between its moves, or the former graph could not come
+   * back. Then the graph that its entry was stored with is moved there first:
+   * the new one, or the former one where the new one was given up.
+   */
+  private async settle(path: string): Promise<boolean> {
+    if (await this.isThere(path)) {
+      return true;
+    }
+    const former = besideOf(path, 'former');
+    if (!(await this.isThere(former))) {
+      return false;
+    }
+    const written = besideOf(path, 'new');
+    const hasNew = await this.isThere(written);
+    try {
+      await this.files.renameInternalFile(hasNew ? written : former, path);
+    } catch (error) {
+      this.uiLog.error('Graph - could not be moved to its path', error);
+      return false;
+    }
+    if (hasNew) {
+      await this.delete(former);
+    }
+    return true;
   }
 
   /**
@@ -124,9 +186,8 @@ export class FlowFiles {
       }
     } catch (error) {
       this.uiLog.error('Graph - the new one could not take its place', error);
-      if (await this.isThere(path)) {
-        await this.delete(written);
-      }
+      // Given up: settle() would take it for the graph of the entry.
+      await this.delete(written);
       return false;
     }
     await this.delete(aside);
