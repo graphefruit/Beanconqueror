@@ -9,6 +9,13 @@
     </ul>
   }
 </div>
+@if (legend().length > 0) {
+  <ul class="legend" aria-hidden="true" [style.--graph-font]="fontSize()">
+    @for (curve of legend(); track curve.key) {
+      <li [style.--line]="curve.color">{{ curve.name }}</li>
+    }
+  </ul>
+}
 @if (table(); as table) {
   <table class="visually-hidden">
     <caption>{{ table.caption | translate }}</caption>

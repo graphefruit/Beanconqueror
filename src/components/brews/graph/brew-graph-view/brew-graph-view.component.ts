@@ -37,6 +37,7 @@ import {
   cursorClock,
   cursorStep,
   lineEndNames,
+  namesBeside,
   readoutAt,
   steppedCursor,
   valueTable,
@@ -206,20 +207,43 @@ export class BrewGraphViewComponent {
   private readonly nameHeights = signal<ReadonlyMap<SeriesId, number>>(
     new Map(),
   );
+  /** The shown lines of the large graph with their colours, without values. */
+  private readonly named = computed(() =>
+    this.interactive() && !this.values()
+      ? this.curves().filter((curve) => curve.visible)
+      : [],
+  );
+  private readonly nameLine = computed(() =>
+    Math.ceil(this.fontPx() * NAME_LINE),
+  );
+  private readonly beside = computed(() =>
+    namesBeside(
+      this.textScale(),
+      this.named().map(
+        (c) => this.nameHeights().get(c.key as SeriesId) ?? this.nameLine(),
+      ),
+      this.size().height,
+    ),
+  );
+  /** The names at the line ends, beside the plot. */
   protected readonly names = computed(() => {
-    if (!this.interactive() || this.values()) {
+    const curves = this.named();
+    if (curves.length === 0 || !this.beside()) {
       return [];
     }
-    const curves = this.curves().filter((curve) => curve.visible);
     const colours = new Map(curves.map((c) => [c.key, c.color]));
     return lineEndNames(
       curves.map((c) => ({ id: c.key as SeriesId, label: c.name })),
       this.ends(),
       this.size().height,
-      Math.ceil(this.fontPx() * NAME_LINE),
+      this.nameLine(),
       this.nameHeights(),
     ).map((name) => ({ ...name, colour: colours.get(name.id) }));
   });
+  /** The names as a legend below the plot, where they do not fit beside it. */
+  protected readonly legend = computed(() =>
+    this.beside() ? [] : this.named(),
+  );
   protected readonly description = computed(() => {
     const live = this.live();
     const title = String(this.translate.instant('A11Y.FLOW_PROFILE_GRAPH'));

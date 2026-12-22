@@ -1,3 +1,4 @@
+import { isLargeText } from '../../../classes/angular/text-scale';
 import { clockText } from '../../../stores/core/clock-text';
 import { numberText } from '../../../stores/core/number-text';
 import type { FlowSeriesBuffer } from './flow-series-buffer';
@@ -143,31 +144,50 @@ export function valueTable(
 
 /**
  * Tops of boxes `heights` high (same order as `targets`), each centred on its
- * target where it does not overlap another, all inside a plot `room` high;
- * squeezed evenly where the room is too small for all of them.
+ * target where it does not overlap another, all inside a plot `room` high
+ * where they fit; where they do not, they stack from its top and run past its
+ * bottom, so no box ever covers another.
  */
 export function stackBoxes(
   targets: readonly number[],
   heights: readonly number[],
   room: number,
 ): number[] {
-  const total = heights.reduce((sum, h) => sum + h, 0);
-  const squeeze = total > room ? room / total : 1;
   const order = targets
     .map((_, i) => i)
     .sort((a, b) => targets[a] - targets[b]);
-  const hs = order.map((i) => heights[i] * squeeze);
+  const hs = order.map((i) => heights[i]);
   const tops = order.map((i, k) => targets[i] - hs[k] / 2);
   const n = tops.length;
+  const below = (k: number): number => (k > 0 ? tops[k - 1] + hs[k - 1] : 0);
   for (let k = 0; k < n; k++) {
-    tops[k] = Math.max(tops[k], k > 0 ? tops[k - 1] + hs[k - 1] : 0);
+    tops[k] = Math.max(tops[k], below(k));
   }
   for (let k = n - 1; k >= 0; k--) {
     tops[k] = Math.min(tops[k], (k < n - 1 ? tops[k + 1] : room) - hs[k]);
   }
+  for (let k = 0; k < n; k++) {
+    tops[k] = Math.max(tops[k], below(k));
+  }
   const result = new Array<number>(n);
   order.forEach((original, k) => (result[original] = tops[k]));
   return result;
+}
+
+/**
+ * Whether the names of the lines stand at their ends beside the plot, as high
+ * as `heights` measured them there: not with large text, where the narrow
+ * column breaks them into syllables and squeezes the plot, and not where they
+ * are higher together than the plot `room`. Otherwise they go below it.
+ */
+export function namesBeside(
+  textScale: number,
+  heights: readonly number[],
+  room: number,
+): boolean {
+  return (
+    !isLargeText(textScale) && heights.reduce((sum, h) => sum + h, 0) <= room
+  );
 }
 
 /** A name of a line, at the height where the line ends. */

@@ -3,6 +3,7 @@ import {
   cursorClock,
   cursorStep,
   lineEndNames,
+  namesBeside,
   readoutAt,
   stackBoxes,
   steppedCursor,
@@ -163,8 +164,17 @@ describe('graph readout', () => {
       expect(stackBoxes([390, 395], [20, 20], 380)).toEqual([340, 360]);
     });
 
-    it('squeezes the boxes evenly when the plot is too small for them', () => {
-      expect(stackBoxes([10, 10, 10], [20, 20, 20], 30)).toEqual([0, 10, 20]);
+    it('never lets boxes overlap, even where the plot is too small', () => {
+      expect(stackBoxes([10, 10, 10], [20, 20, 20], 30)).toEqual([0, 20, 40]);
+      const heights = [36, 72, 36, 108, 36];
+      const tops = stackBoxes([5, 300, 8, 6, 290], heights, 200);
+      const boxes = tops
+        .map((top, i) => ({ top, bottom: top + heights[i] }))
+        .sort((a, b) => a.top - b.top);
+      expect(boxes[0].top).toBeGreaterThanOrEqual(0);
+      boxes.slice(1).forEach((box, k) => {
+        expect(box.top).toBeGreaterThanOrEqual(boxes[k].bottom);
+      });
     });
 
     it('handles no boxes', () => {
@@ -197,6 +207,21 @@ describe('graph readout', () => {
         { id: 'weight', label: 'Weight', top: 10 },
         { id: 'pressure', label: 'Pressure', top: 50 },
       ]);
+    });
+  });
+
+  describe('namesBeside', () => {
+    it('sets the names beside the plot while they fit there', () => {
+      expect(namesBeside(1, [20, 40], 60)).toBeTrue();
+    });
+
+    it('moves them below the plot where they are higher than it', () => {
+      expect(namesBeside(1, [20, 41], 60)).toBeFalse();
+    });
+
+    it('moves them below the plot with large text, from the measured 130 %', () => {
+      expect(namesBeside(1.2998, [20], 400)).toBeFalse();
+      expect(namesBeside(1.25, [20], 400)).toBeTrue();
     });
   });
 

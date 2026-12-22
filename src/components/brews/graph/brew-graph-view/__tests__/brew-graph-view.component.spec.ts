@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { provideTranslateService } from '@ngx-translate/core';
 
+import { refreshTextScale } from '../../../../../classes/angular/text-scale';
 import { BrewFlow } from '../../../../../classes/brew/brewFlow';
 import { Settings } from '../../../../../classes/settings/settings';
 import { ThemeService } from '../../../../../services/theme/theme.service';
@@ -395,6 +396,32 @@ describe('BrewGraphViewComponent', () => {
     host.values.set(true);
     await settle();
     expect(element().querySelector('.names')).toBeNull();
+  });
+
+  it('sets the names below the plot in whole words with large text', async () => {
+    document.documentElement.style.fontSize = '130%';
+    refreshTextScale(document);
+    try {
+      create((h) => h.values.set(false));
+      await until(() => texts('.legend li').length > 0);
+
+      expect(texts('.legend li')).toEqual(['BREW_FLOW_WEIGHT', 'pH']);
+      expect(element().querySelector('.names')).toBeNull();
+      expect(
+        element().querySelector('.legend').getAttribute('aria-hidden'),
+      ).toBe('true');
+      const plot = element().querySelector('.plot').getBoundingClientRect();
+      const legend = element().querySelector('.legend').getBoundingClientRect();
+      expect(legend.top).toBeGreaterThanOrEqual(plot.bottom);
+
+      host.values.set(true);
+      await settle();
+      expect(element().querySelector('.legend')).toBeNull();
+    } finally {
+      document.documentElement.style.fontSize = '';
+      // The text size is measured once for the app: other specs read it after.
+      refreshTextScale(document);
+    }
   });
 
   it('follows the theme with the graph and the curve colours', async () => {

@@ -52,7 +52,29 @@
   }
 }
 
+// With large text, or where the names are higher than the plot, they stand
+// as a legend below it in whole words, line by line, so the plot keeps its
+// width and no name covers another.
+.legend {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: calc(var(--bq-space-1) / 2) var(--bq-space-3);
+  margin: 0;
+  padding: var(--bq-space-1) 0 0;
+  list-style: none;
+  color: var(--bq-text-primary);
+  font-size: var(--graph-font);
+  font-weight: 500;
+  line-height: 1.35;
+
+  li {
+    overflow-wrap: anywhere;
+  }
+}
+
 // A short line in the colour of the series before its name or value.
+.legend li::before,
 .names li::before,
 .list li::before,
 .reference::before {
