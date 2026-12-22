@@ -69,18 +69,25 @@ $bq-page: ':where(.bq-page):is(html *)';
 
     // The one main action (bq-primary, coral) and a second one (bq-secondary,
     // outline) are pills as wide as their text, in the letters of the rows.
-    ion-button:is(.bq-primary, .bq-secondary) {
-      --border-radius: var(--bq-radius-pill);
+    // Both, and a text button beside them, are 48 high.
+    ion-button:is(.bq-primary, .bq-secondary, .bq-text) {
       --padding-start: calc(var(--bq-space-4) + var(--bq-space-1));
       --padding-end: calc(var(--bq-space-4) + var(--bq-space-1));
+      min-height: var(--bq-button-height);
+    }
+
+    ion-button:is(.bq-primary, .bq-secondary) {
+      --border-radius: var(--bq-radius-pill);
       margin: 0;
       font-size: var(--bq-type-body);
       font-weight: 600;
       letter-spacing: normal;
     }
 
-    ion-button.bq-secondary {
-      font-weight: 500;
+    // The quiet edge of the outline, not the ink of its words.
+    ion-button.bq-secondary:not([color]) {
+      --border-color: var(--bq-border-strong);
+      --border-width: 1.5px;
     }
 
     // A text button beside them, e.g. Cancel, in coral.
