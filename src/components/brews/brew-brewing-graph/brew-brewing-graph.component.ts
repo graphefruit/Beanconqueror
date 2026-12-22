@@ -55,6 +55,13 @@ import {
   deviceSilenceHint,
   SilentDevice,
 } from '../../../brew-session/rules/deviceSilenceHint';
+import type { ScaleReading } from '../../../brew-session/rules/scale-reading';
+import {
+  filterWeight,
+  MAX_RISE,
+  MAX_RISE_BARISTA,
+  scaleHasSettled,
+} from '../../../brew-session/rules/weight-filter';
 import { Brew } from '../../../classes/brew/brew';
 import {
   BrewFlow,
@@ -2979,156 +2986,33 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     }
   }
 
+  /** What the brew takes over of a reading; the scale goes on from there. */
   private mutateWeightAndSeeAnomalys(
-    _scaleChange: any,
+    _scaleChange: ScaleReading,
     _scale: BluetoothScale,
     _styleType: PREPARATION_STYLE_TYPE,
-  ) {
-    let weight: number = this.uiHelper.toFixedIfNecessary(
-      _scaleChange.actual,
-      1,
+  ): ScaleReading {
+    const { reading, effect } = filterWeight(
+      _scaleChange,
+      this.flowProfileTempAll,
+      {
+        style: _styleType,
+        scaleType: this.bleManager.getScale()?.getScaleType(),
+        maxRise: this.baristamode ? MAX_RISE_BARISTA : MAX_RISE,
+        settled: this.scaleHasSettled(),
+      },
     );
-    let oldWeight: number = this.uiHelper.toFixedIfNecessary(
-      _scaleChange.old,
-      1,
-    );
-    let smoothedWeight: number = this.uiHelper.toFixedIfNecessary(
-      _scaleChange.smoothed,
-      1,
-    );
-    let oldSmoothedWeight: number = this.uiHelper.toFixedIfNecessary(
-      _scaleChange.oldSmoothed,
-      1,
-    );
-    const notMutatedWeight: number = this.uiHelper.toFixedIfNecessary(
-      _scaleChange.notMutatedWeight,
-      1,
-    );
-
-    if (this.baristamode && this.brewComponent.getTime() <= 6) {
-      /**Maybe the barista put on a new cup, which means the weight was before -XXX grams, and it may jump to like 5 grams then
-       * this means we would regarding the rising factor never work correctly, so we ignore the first 6 seconds in barista mode and then we start**/
-
-      return {
-        actual: weight,
-        old: oldWeight,
-        smoothed: smoothedWeight,
-        oldSmoothed: oldSmoothedWeight,
-        notMutatedWeight: notMutatedWeight,
-      };
+    if (effect.oldWeight !== undefined) {
+      _scale.setOldWeight(effect.oldWeight);
     }
-    const isEspresso = _styleType === PREPARATION_STYLE_TYPE.ESPRESSO;
-    const scaleType = this.bleManager.getScale()?.getScaleType();
-    //Yeay yeay yeay, sometimes the lunar scale is reporting wrongly cause of closed api, therefore try to tackle this issues down with the lunar
-    if (scaleType === ScaleType.LUNAR) {
-      if (weight > 5000) {
-        // Wrong scale values reported. - Fix it back
-        if (this.flowProfileTempAll.length > 0) {
-          const lastEntry = this.flowProfileTempAll.slice(-1);
-          weight = lastEntry[0].weight;
-        } else {
-          weight = oldWeight;
-        }
-      }
-    } else if (isEspresso) {
-      /** We have an reported issue on a decent scale, that when a weight drops to less then zero, it sticks to like -25.9,
-       * but the not mutated weight is bigger or same like 0, we set the
-       * We make this for all scales available.
-       */
-      if (weight < 0 && notMutatedWeight >= 0) {
-        weight = notMutatedWeight;
-      }
-    }
-    /**
-     * 11.05.25 - we've changed from weight<=0 to weight<0, to check the decrease.
-     * Some scales need longer for a tare, so if you put something on, and you have a tare on new brew, it wouldn't trigger rightly here.
-     * This was specialy on a varia scale, because the taring process takes like 1 sec actually, when you put like 60grams on the scale, the tared weight was zero, but the weight was <=0, and the decrease mechanismn thought that there is an issue
-     */
-    if (weight < 0 && isEspresso) {
-      if (this.flowProfileTempAll.length >= 3) {
-        let weAreDecreasing = false;
-        for (
-          let i = this.flowProfileTempAll.length - 1;
-          i >= this.flowProfileTempAll.length - 2;
-          i--
-        ) {
-          if (
-            this.flowProfileTempAll[i].weight <
-            this.flowProfileTempAll[i - 1].weight
-          ) {
-            weAreDecreasing = true;
-          } else {
-            // We are decreasing, break directly, that the value is not overwritten again.
-            weAreDecreasing = false;
-            break;
-          }
-        }
-        // We checked that we're not going to decrease
-        if (weAreDecreasing === false) {
-          const entryBefore =
-            this.flowProfileTempAll[this.flowProfileTempAll.length - 1];
-          // I don't know if old_weight could just be bigger then 0
-          weight = entryBefore.weight;
-          if (_scale) {
-            _scale.setOldWeight(weight);
-            oldWeight = weight;
-          }
-        }
-      }
-    } else {
-      if (isEspresso) {
-        //Check if the weight before this actual weight is less then factor X
-        //like we got jumps weight 25.8 grams, next was 259 grams.
-        if (this.flowProfileTempAll.length >= 2) {
-          const entryBefore =
-            this.flowProfileTempAll[this.flowProfileTempAll.length - 1];
-          const entryBeforeVal = entryBefore.weight;
-
-          /**
-           * We try to match also turbo-shots which are like 7-8 grams.
-           * Scales with just 3 values per second would be like 7 / 3 values per second = 2.33g increase each tick.
-           * So we won't get jump from like 1 to 10 gram, then to like 40 grams
-           * Update 26.08.24 - We change from 5 to 10, because we had one shot where the value jumped from 0 to 5,5 and we didn't track anymore
-           */
-          let plausibleEspressoWeightIncreaseBound = 10;
-          if (this.baristamode) {
-            /**
-             * When we're in barista mode with the sanremo you, we don't support turbo shots actually, so having an increase of 3grams is plausible for each step
-             * specially when using high precisioning scales and no poor scales
-             */
-            plausibleEspressoWeightIncreaseBound = 5;
-          }
-          const risingFactorOK =
-            entryBeforeVal + plausibleEspressoWeightIncreaseBound >= weight;
-
-          if (risingFactorOK) {
-            //All good factor is matched
-          } else {
-            //Nothing good, somehow we got spikes.
-            weight = entryBeforeVal;
-            //Reset old weight.
-            if (_scale) {
-              _scale.setOldWeight(weight);
-              oldWeight = weight;
-            }
-          }
-        }
-      }
-    }
-
-    if (isEspresso && _scale && weight <= 0) {
+    if (effect.resetSmoothing) {
       _scale.resetSmoothedValue();
-      smoothedWeight = 0;
-      oldSmoothedWeight = 0;
     }
+    return reading;
+  }
 
-    return {
-      actual: weight,
-      old: oldWeight,
-      smoothed: smoothedWeight,
-      oldSmoothed: oldSmoothedWeight,
-      notMutatedWeight: notMutatedWeight,
-    };
+  private scaleHasSettled(): boolean {
+    return scaleHasSettled(this.baristamode, this.brewComponent.getTime());
   }
 
   private calculateBrewByWeight(
@@ -3138,8 +3022,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     _brewByWeightActive: boolean,
     _scale: BluetoothScale,
   ) {
-    if (this.baristamode && this.brewComponent.getTime() <= 6) {
-      // We don't want to calculcate the brew by weight in the first 6 seconds, because the scale can still reset
+    if (!this.scaleHasSettled()) {
       return false;
     }
     let weight: number = this.uiHelper.toFixedIfNecessary(

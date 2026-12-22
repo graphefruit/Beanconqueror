@@ -28,6 +28,7 @@ import { KeepAwake } from '@capacitor-community/keep-awake';
 import { AppLauncher } from '@capacitor/app-launcher';
 
 import { StorageClass } from '../classes/storageClass';
+import { roundedNumber } from '../stores/core/rounded-number';
 import { UIAlert } from './uiAlert';
 import { UIFileHelper } from './uiFileHelper';
 import { UILog } from './uiLog';
@@ -180,11 +181,7 @@ export class UIHelper {
   }
 
   public toFixedIfNecessary(value, dp) {
-    const parsedFloat = parseFloat(value);
-    if (isNaN(parsedFloat)) {
-      return 0;
-    }
-    return +parsedFloat.toFixed(dp);
+    return roundedNumber(value, dp);
   }
 
   public encode(arrayBuffer) {

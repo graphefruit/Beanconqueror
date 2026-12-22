@@ -8,7 +8,9 @@ export const least = (values: readonly number[]) => Math.min(...values);
  * A series in two numbers: how many samples it has, and the sum of each value
  * times its place. A sample with another value or at another place changes it.
  */
-function counted(values: readonly number[]): [count: number, sum: number] {
+export function counted(
+  values: readonly number[],
+): [count: number, sum: number] {
   return [
     values.length,
     rounded(values.reduce((sum, value, i) => sum + value * (i + 1), 0)),
