@@ -680,11 +680,16 @@ function withKnownThermometers(settings: StoredSettings): void {
 }
 
 /**
- * Waits until the dialog has opened: at the end of its animation the focus
- * moves to its title, so a key sent before would be lost.
+ * Waits until the sheet named `name` has opened: at the end of its animation
+ * the focus moves to its title, so a key sent before would be lost. The title
+ * is looked up on the page: Ionic slots the content into the dialog, so it is
+ * no descendant of the element with the dialog role.
  */
-async function opened(dialog: Locator): Promise<void> {
-  await expect(dialog.getByRole('heading', { level: 1 })).toBeFocused();
+async function opened(page: Page, name: string): Promise<void> {
+  await expect(page.getByRole('dialog', { name })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 1, name, exact: true }),
+  ).toBeFocused();
 }
 
 async function knownIds(page: Page): Promise<unknown[]> {
@@ -714,8 +719,7 @@ test('the known thermometers are renamed and forgotten in their sheet with the k
 
   // Renaming with the keyboard: the row opens its sheet, which has a named field.
   await page.getByRole('button', { name: 'MEATER 1, EE11' }).press('Enter');
-  const sheet = page.getByRole('dialog', { name: 'MEATER 1' });
-  await opened(sheet);
+  await opened(page, 'MEATER 1');
   await page.getByRole('menuitem', { name: 'Rename' }).press('Enter');
   const field = page.getByRole('textbox', { name: 'Name' });
   await expect(field).toBeFocused();
@@ -732,7 +736,7 @@ test('the known thermometers are renamed and forgotten in their sheet with the k
 
   // Forgetting a device that is not connected asks nothing; Undo is offered.
   await page.getByRole('button', { name: 'Kitchen, EE12' }).press('Enter');
-  await opened(page.getByRole('dialog', { name: 'Kitchen' }));
+  await opened(page, 'Kitchen');
   await page
     .getByRole('menuitem', { name: 'Forget Brews stay' })
     .press('Enter');
@@ -745,7 +749,7 @@ test('the known thermometers are renamed and forgotten in their sheet with the k
   // The thermometer in use is offline: forgotten at once as well, and
   // forgetting still stops its connecting by its id.
   await page.getByRole('button', { name: 'Grill, EE11' }).press('Enter');
-  await opened(page.getByRole('dialog', { name: 'Grill' }));
+  await opened(page, 'Grill');
   await page
     .getByRole('menuitem', { name: 'Forget Brews stay' })
     .press('Enter');
