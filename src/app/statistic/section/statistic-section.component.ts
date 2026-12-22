@@ -60,7 +60,7 @@ const BY_DATE: Readonly<Record<STATISTIC_BEAN_DATE_FIELD_ENUM, string>> = {
 };
 
 /**
- * The content of one statistics page (V5 T11): on the page Beans the choice
+ * The content of one statistics page: on the page Beans the choice
  * "Which beans", the period (or the stock of the available beans), the cards
  * the user shows in their order, and "… customize" as the last row. Only the
  * cards shown are worked out. In the preview of "… customize" it shows only

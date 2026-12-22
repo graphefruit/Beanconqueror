@@ -4,7 +4,7 @@ export interface TypePicture {
   readonly image?: string;
 }
 
-/** The tile of an entry in a list (V5 T10), as `app-thumb` takes it. */
+/** The tile of an entry in a list, as `app-thumb` takes it. */
 export interface ListPicture extends TypePicture {
   readonly photo?: string;
 }

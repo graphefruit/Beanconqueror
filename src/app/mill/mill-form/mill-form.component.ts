@@ -370,8 +370,7 @@ export class MillFormComponent implements OnInit {
 
   /**
    * The brews whose grind size does not fit the scale being set, over the
-   * form, which stays with its changes; they are changed one by one there
-   * (V4 K10 §4).
+   * form, which stays with its changes; they are changed one by one there.
    */
   protected async showUnfit(): Promise<void> {
     const mill = this.mill();

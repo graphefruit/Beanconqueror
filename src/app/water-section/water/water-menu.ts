@@ -145,7 +145,7 @@ export class WaterMenu {
 
   /**
    * Takes or chooses a photo and stores it at once as the cover photo of
-   * `water`, without its form (V5-12); whether it was stored. The files of
+   * `water`, without its form; whether it was stored. The files of
    * photos that could not be stored are deleted again, unless another stored
    * entry refers to them.
    */
@@ -166,7 +166,7 @@ export class WaterMenu {
     return false;
   }
 
-  /** "Delete “Tap”?" (V4 B2): its N brews keep their values without it. */
+  /** "Delete “Tap”?": its N brews keep their values without it. */
   private askDelete(
     water: DeepReadonly<IWater>,
     brews: number,

@@ -2,6 +2,7 @@ import { EventEmitter, signal } from '@angular/core';
 
 import { PeripheralData } from './ble.types';
 import { Logger } from './common/logger';
+import { batteryPercent } from './common/util';
 import { ScaleType } from './types';
 
 declare var ble: any;
@@ -34,11 +35,14 @@ export interface TimerEvent {
 }
 export type TareEvent = undefined;
 
+const BATTERY_REQUEST_MS = 60_000;
+
 export class BluetoothScale {
   public device_id: string;
   public device_name: string;
   public batteryLevel: number;
   private readonly batterySource = signal<number | undefined>(undefined);
+  private batteryRequestedAt = -Infinity;
   /** The charge in percent once the scale reported it; only scales whose value is known to be right report it. */
   public readonly battery = this.batterySource.asReadonly();
   public weightChange: EventEmitter<WeightChangeEvent> = new EventEmitter();
@@ -104,12 +108,23 @@ export class BluetoothScale {
   }
 
   protected setBattery(percent: unknown): void {
-    if (typeof percent !== 'number' || Number.isNaN(percent)) {
-      return;
+    const level = batteryPercent(percent);
+    if (level !== undefined) {
+      this.batteryLevel = level;
+      this.batterySource.set(level);
     }
-    const level = Math.max(0, Math.min(percent, 100));
-    this.batteryLevel = level;
-    this.batterySource.set(level);
+  }
+
+  /**
+   * For a scale that tells its battery only when asked: called with each weight, so it asks only
+   * while the scale is connected and needs no timer to clean up.
+   */
+  protected requestBatteryWhenDue(request: () => unknown): void {
+    const now = Date.now();
+    if (now - this.batteryRequestedAt >= BATTERY_REQUEST_MS) {
+      this.batteryRequestedAt = now;
+      request();
+    }
   }
 
   /**

@@ -1,5 +1,5 @@
 // Rows of the Sanremo YOU parts of the machine page and the wizard
-// (concept K9, bqFirmwareRows, measured at 390): the radio at the start at
+// (measured at 390): the radio at the start at
 // 20, the text from 60; a state row with its symbol in the same column.
 @use '../machine' as *;
 
@@ -14,7 +14,7 @@
   padding-block: var(--bq-space-1);
   cursor: pointer;
 
-  // Drawn as the radio of V4: a ring of 2 in the control colour, the chosen
+  // Drawn as the redesigned radio: a ring of 2 in the control colour, the chosen
   // one filled in ink around a dot; the browser's ring was a light grey.
   input {
     flex: none;
@@ -85,7 +85,7 @@
   font-weight: 400;
 }
 
-// On the page ground, without a card (k9-sr-nichts, k9-sr-weg): its text in
+// On the page ground, without a card (nothing found, machine gone): its text in
 // the column of the rows of a card.
 .m-state.bare {
   margin: var(--bq-space-2) var(--bq-gutter) 0;

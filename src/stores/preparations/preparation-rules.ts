@@ -1,4 +1,4 @@
-import { PreparationDeviceType } from '../../classes/preparationDevice';
+import { PreparationDeviceType } from '../../enums/preparationDevice/preparationDeviceType';
 import { PREPARATION_SEGMENT } from '../../enums/preparations/preparationSegment';
 import { PREPARATION_SORT_AFTER } from '../../enums/preparations/preparationSortAfter';
 import { PREPARATION_SORT_ORDER } from '../../enums/preparations/preparationSortOrder';

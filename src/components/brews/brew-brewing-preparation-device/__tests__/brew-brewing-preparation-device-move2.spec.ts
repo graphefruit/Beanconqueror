@@ -26,6 +26,8 @@ import { UIPreparationHelper } from '../../../../services/uiPreparationHelper';
 import { UIPreparationStorage } from '../../../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
 import { UIToast } from '../../../../services/uiToast';
+import { prefillIndex } from '../../../../stores/brews/brew-prefill-index';
+import { BrewPrefillStore } from '../../../../stores/brews/brew-prefill.store';
 import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
 import { FakeBle } from '../../../../test-utils/fake-ble';
 import {
@@ -106,6 +108,7 @@ describe('BrewBrewingPreparationDeviceComponent - Move 2 out of reach', () => {
               : null,
         }),
         stub(UIBrewStorage, { getAllEntries: () => [] }),
+        stub(BrewPrefillStore, { index: () => prefillIndex([]) }),
         stub(BrewUsageStore, { storedBrewsOf: () => [] }),
         stub(UISettingsStorage, { getSettings: () => ({}) }),
         stub(UIToast, { showInfoToast }),

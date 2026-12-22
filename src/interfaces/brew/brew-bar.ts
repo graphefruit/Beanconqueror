@@ -15,10 +15,12 @@ export interface BrewBarButtons {
   readonly phase: BrewBarPhase;
   readonly side: readonly BrewBarSide[];
   readonly main: BrewBarMain;
+  /** What the main button says instead of its plain word. */
+  readonly mainLabel?: BrewBarLabel;
 }
 
 /** The start of a machine that names what it starts ("Start P1"). */
-export interface BrewBarStartLabel {
+export interface BrewBarLabel {
   readonly key: string;
   readonly spokenKey: string;
   readonly params: Readonly<Record<string, unknown>>;

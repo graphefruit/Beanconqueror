@@ -70,7 +70,7 @@ const MODES: readonly STATISTIC_RANGE_MODE[] = [
 ];
 
 /**
- * The sheet "Period" (V5 T11): the five periods with their app words and what
+ * The sheet "Period": the five periods with their app words and what
  * they mean today. A tap, Space or Enter takes a period and closes the sheet;
  * the arrow keys only go through them. "Custom" stays open with "From" and
  * "To" below, the focus on "From"; it closes once "To" is chosen, or with ×.

@@ -46,7 +46,7 @@ import {
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import moment from 'moment/moment';
-import { filter, Subscription } from 'rxjs';
+import { filter, Subject, Subscription } from 'rxjs';
 
 import { BrewChooseGraphReferenceComponent } from '../../../app/brew/brew-choose-graph-reference/brew-choose-graph-reference.component';
 import {
@@ -70,6 +70,7 @@ import {
   inTenths,
   type ScaleReading,
 } from '../../../brew-session/rules/scale-reading';
+import { shotStart } from '../../../brew-session/rules/start-rules';
 import {
   filterWeight,
   MAX_RISE,
@@ -141,7 +142,10 @@ import {
   hasPreparationDevice,
 } from '../../../stores/brews/brew-visibility-rules';
 import { averageScaleFlow } from '../../../stores/brews/flow-stats-rules';
-import { liveViewOnStart } from '../../../stores/brews/live-view-rules';
+import {
+  LiveReading,
+  liveViewOnStart,
+} from '../../../stores/brews/live-view-rules';
 import {
   sanremoProgramTarget,
   sanremoShotLabel,
@@ -302,7 +306,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   @Input() public brewComponent: BrewBrewingComponent;
   /**
    * The app tared the scale in this brew while it showed more than 0 g, so a
-   * vessel on it no longer weighs in (V5 T13).
+   * vessel on it no longer weighs in.
    */
   public scaleTaredWithLoad = false;
 
@@ -377,6 +381,9 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   private maximizedRenderer: UplotRenderer | null = null;
   /** The value tiles of the form, which the maximized view covers. */
   private readonly formText = new CoveredText();
+  private readonly readings = new Subject<LiveReading>();
+  /** What the tiles show, as it comes, for the maximized view. */
+  public readonly readings$ = this.readings.asObservable();
   private readonly seriesDefs = signal<readonly SeriesDef[]>([]);
   private readonly hiddenSeries = signal<ReadonlySet<SeriesId>>(new Set());
   /** Chip state of the live series; read this instead of the drawing internals. */
@@ -1149,6 +1156,10 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       return;
     }
     const renderer = this.newRenderer();
+    if (this.maximizedRenderer) {
+      // The live view was opened before the form had found its devices.
+      renderer.setPaused(true);
+    }
     this.renderer = renderer;
     const mounted = await this.mountLive(
       renderer,
@@ -1419,12 +1430,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   public setActualTemperatureInformation(_temperature) {
-    if (this.brewComponent.maximizeFlowGraphIsShown === true) {
-      this.brewComponent.brewTemperatureGraphSubject.next({
-        temperature: _temperature,
-      });
-    }
-
+    this.readings.next({ temperature: _temperature });
     this.formText.write(
       this.temperatureEl?.nativeElement,
       _temperature + ' °C',
@@ -1432,12 +1438,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   public setActualPressureInformation(_pressure) {
-    if (this.brewComponent.maximizeFlowGraphIsShown === true) {
-      this.brewComponent.brewPressureGraphSubject.next({
-        pressure: _pressure,
-      });
-    }
-
+    this.readings.next({ pressure: _pressure });
     this.formText.write(this.pressureEl?.nativeElement, _pressure + ' bar');
   }
 
@@ -1476,14 +1477,10 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     const actualSmoothedWeightPerSecond =
       this.getActualSmoothedWeightPerSecond();
     const avgFlow = this.uiHelper.toFixedIfNecessary(this.getAvgFlow(), 2);
-    if (this.brewComponent.maximizeFlowGraphIsShown === true) {
-      this.brewComponent.brewFlowGraphSubject.next({
-        scaleWeight: actualScaleWeight,
-        smoothedWeight: actualSmoothedWeightPerSecond,
-        avgFlow: avgFlow,
-      });
-    }
-
+    this.readings.next({
+      weight: actualScaleWeight,
+      flow: actualSmoothedWeightPerSecond,
+    });
     this.formText.write(
       this.smartScaleWeightEl?.nativeElement,
       actualScaleWeight + ' g',
@@ -2507,7 +2504,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       this.brewComponent?.brewBrewingPreparationDeviceEl?.getPreparationDeviceType() ===
         PreparationDeviceType.XENIA
     ) {
-      if (this.data.preparationDeviceBrew.params.scriptStartId > 0) {
+      if (this.startsShotOf(PreparationDeviceType.XENIA)) {
         this.uiLog.log(`Xenia Script - Script start -  Trigger script`);
         const prepDeviceCall: XeniaDevice = this.brewComponent
           .brewBrewingPreparationDeviceEl.preparationDevice as XeniaDevice;
@@ -2577,7 +2574,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       const prepDeviceCall: MeticulousDevice = this.brewComponent
         .brewBrewingPreparationDeviceEl.preparationDevice as MeticulousDevice;
 
-      if (this.data.preparationDeviceBrew.params.chosenProfileId !== '') {
+      if (this.startsShotOf(PreparationDeviceType.METICULOUS)) {
         this.uiLog.log(
           `A Meticulous profile was choosen, execute it - ${this.data.preparationDeviceBrew.params.chosenProfileId}`,
         );
@@ -3112,20 +3109,22 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     }
   }
 
+  /** The brew starts this machine; the bar offers "Start" by the same rule. */
+  private startsShotOf(type: PreparationDeviceType): boolean {
+    const choice = this.data.preparationDeviceBrew?.params ?? {};
+    return shotStart({ type, choice }) === 'app';
+  }
+
   /** Starts the chosen program or place; listening modes leave the start to the machine. */
   private startShotOnSanremoYOU(prepDeviceCall: SanremoYOUDevice): void {
-    const params = this.data.preparationDeviceBrew?.params;
-    const mode = params?.selectedMode;
-    if (
-      mode === SanremoYOUMode.LISTENING ||
-      mode === SanremoYOUMode.LISTENING_AND_CONTROLLING
-    ) {
+    if (!this.startsShotOf(PreparationDeviceType.SANREMO_YOU)) {
       return;
     }
+    const { selectedMode, slot } = this.data.preparationDeviceBrew.params;
     const start =
-      mode === SanremoYOUMode.SLOT_CONTROLLING
-        ? prepDeviceCall.startSlot(params.slot)
-        : prepDeviceCall.startShot(mode);
+      selectedMode === SanremoYOUMode.SLOT_CONTROLLING
+        ? prepDeviceCall.startSlot(slot)
+        : prepDeviceCall.startShot(selectedMode);
     start.catch((_msg) => {
       this.uiLog.log('We could not start shot on sanremo: ' + _msg);
       this.uiToast.showInfoToast('PREPARATION_DEVICE.SHOT_START_FAILED');

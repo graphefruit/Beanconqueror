@@ -20,7 +20,7 @@ export type NfcPlatform = 'android' | 'ios';
 /** What the reader saw last on the page "Scan pack". */
 export type NfcReaderEvent = 'idle' | 'reading' | 'foreign' | 'notRead';
 
-/** The fixed NFC row at the foot of the page "Scan pack" (K12). */
+/** The fixed NFC row at the foot of the page "Scan pack". */
 export interface NfcRow {
   /** Translation key of the line. */
   readonly text: string;
@@ -129,7 +129,7 @@ const QUICK_ACTION_LINKS: readonly (readonly [string, QuickActionType])[] = [
 ];
 
 /** Whether `url` is the app link of `intent`, e.g. beanconqueror://ADD_BREW/?… */
-export function matchesIntent(url: string, intent: string): boolean {
+function matchesIntent(url: string, intent: string): boolean {
   return (
     url.split('?')[0].replace(/\/$/, '').toLowerCase() ===
     `beanconqueror://${intent}`.toLowerCase()
@@ -196,6 +196,16 @@ function ownPageCode(url: string, params: URLSearchParams): AppCode {
     return { kind: 'beanCode', link: beanCodeLink(url) };
   }
   return { kind: 'unknown' };
+}
+
+/**
+ * What tracking and the app log keep of a code: the link of the code of a
+ * roaster, which is public; of any other one only its kind, as it can hold a
+ * whole bean, a brew or the name of a person.
+ */
+export function reportedCode(link: string): string {
+  const { kind } = classifyCode(link);
+  return kind === 'roasterBean' ? link : kind;
 }
 
 /**

@@ -20,7 +20,7 @@ import { readStoredValue } from './support/stored-values';
 import { toast } from './support/toast';
 
 /**
- * Adding a preparation method (V4 K07, K08): the types as a grid of pictures in their groups,
+ * Adding a preparation method: the types as a grid of pictures in their groups,
  * then the one form of a method, which asks once what the method records. A new method is
  * stored at the end, so it comes last on the unsorted page.
  */

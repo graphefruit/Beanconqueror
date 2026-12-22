@@ -16,7 +16,6 @@ import { Brew } from '../classes/brew/brew';
 import { BrewFlow } from '../classes/brew/brewFlow';
 import { BluetoothScale } from '../classes/devices';
 import { PressureDevice } from '../classes/devices/pressureBluetoothDevice';
-import { Mill } from '../classes/mill/mill';
 import { Preparation } from '../classes/preparation/preparation';
 import { PreparationDeviceType } from '../classes/preparationDevice';
 import { Settings } from '../classes/settings/settings';
@@ -29,17 +28,17 @@ import { IPreparation } from '../interfaces/preparation/iPreparation';
 import { buildBeanUsage } from '../stores/beans/bean-usage.store';
 import { BeanStore } from '../stores/beans/bean.store';
 import { writeBeansToSave } from '../stores/brews/brew-bean-form-rules';
+import { repeatBeansState } from '../stores/brews/brew-bean-rules';
+import { DRAFT_FIELDS } from '../stores/brews/brew-draft';
 import {
-  beansFromPreviousBrew,
-  hasBeanParts,
-  normalizeBeanParts,
-  repeatBeansState,
-} from '../stores/brews/brew-bean-rules';
+  draftFrom,
+  emptiedOnSave,
+  writeValues,
+} from '../stores/brews/brew-draft-rules';
 import { BrewNarrowing } from '../stores/brews/brew-list-rules';
 import { BrewRecordings } from '../stores/brews/brew-recordings';
 import {
   brewFieldVisible,
-  clearsHiddenValue,
   managedBrewParameters,
   MeasuredBrewField,
 } from '../stores/brews/brew-visibility-rules';
@@ -261,69 +260,21 @@ export class UIBrewHelper {
     }
 
     const repeatBrew: Brew = new Brew();
-    const beans = beansFromPreviousBrew(
-      _brewToCopy,
-      { bean_type: true, grind_weight: true, bean_weight_in: true },
-      () => true,
-    );
-    repeatBrew.bean = beans?.bean ?? '';
-    repeatBrew.grind_size = _brewToCopy.grind_size;
-
-    repeatBrew.grind_weight = _brewToCopy.grind_weight;
-
-    if (!brewPreparation.finished) {
-      repeatBrew.method_of_preparation = brewPreparation.config.uuid;
-    }
-
-    if (!brewMill.finished) {
-      repeatBrew.mill = brewMill.config.uuid;
-    }
-    repeatBrew.mill_timer = _brewToCopy.mill_timer;
-    repeatBrew.mill_timer_milliseconds = _brewToCopy.mill_timer_milliseconds;
-    repeatBrew.mill_speed = _brewToCopy.mill_speed;
-    repeatBrew.pressure_profile = _brewToCopy.pressure_profile;
-    repeatBrew.brew_temperature = _brewToCopy.brew_temperature;
-    repeatBrew.brew_temperature_time = _brewToCopy.brew_temperature_time;
-    repeatBrew.brew_temperature_time_milliseconds =
-      _brewToCopy.brew_temperature_time_milliseconds;
-    repeatBrew.brew_time = _brewToCopy.brew_time;
-    repeatBrew.brew_time_milliseconds = _brewToCopy.brew_time_milliseconds;
-    repeatBrew.brew_quantity = _brewToCopy.brew_quantity;
-    repeatBrew.brew_quantity_type = _brewToCopy.brew_quantity_type;
-    repeatBrew.coffee_type = _brewToCopy.coffee_type;
-    repeatBrew.coffee_concentration = _brewToCopy.coffee_concentration;
-    repeatBrew.coffee_first_drip_time = _brewToCopy.coffee_first_drip_time;
-    repeatBrew.coffee_first_drip_time_milliseconds =
-      _brewToCopy.coffee_first_drip_time_milliseconds;
-    repeatBrew.coffee_blooming_time = _brewToCopy.coffee_blooming_time;
-    repeatBrew.coffee_blooming_time_milliseconds =
-      _brewToCopy.coffee_blooming_time_milliseconds;
-    repeatBrew.rating = _brewToCopy.rating;
-    repeatBrew.note = _brewToCopy.note;
-
-    repeatBrew.method_of_preparation_tools = [];
-    const repeatTools = _brewToCopy.method_of_preparation_tools;
-    for (const id of repeatTools) {
-      const tool = _brewToCopy
-        .getPreparation()
-        .tools.find((e) => e.config.uuid === id);
-      // Tools stored before the archive existed carry no flag
-      if (tool && !tool.archived) {
-        repeatBrew.method_of_preparation_tools.push(tool.config.uuid);
-      }
-    }
-    repeatBrew.tds = _brewToCopy.tds;
-    repeatBrew.brew_beverage_quantity = _brewToCopy.brew_beverage_quantity;
-    repeatBrew.brew_beverage_quantity_type =
-      _brewToCopy.brew_beverage_quantity_type;
-    repeatBrew.water = _brewToCopy.water;
-    repeatBrew.bean_weight_in = _brewToCopy.bean_weight_in;
-    repeatBrew.vessel = _brewToCopy.vessel;
-    repeatBrew.flow_profile = '';
-
-    if (beans?.parts) {
-      Object.assign(repeatBrew, normalizeBeanParts(beans.parts));
-    }
+    const preparation = _brewToCopy.getPreparation();
+    const { values } = draftFrom(_brewToCopy, {
+      entry: 'repeat',
+      values: repeatBrew,
+      preparation,
+      settings: this.uiSettingsStorage.getSettings(),
+      always: new Set(DRAFT_FIELDS),
+      milliseconds: true,
+      openBean: () => true,
+      openPreparation: () =>
+        brewPreparation.finished ? undefined : preparation,
+      openMill: () => (brewMill.finished ? undefined : brewMill),
+    });
+    writeValues(repeatBrew, values);
+    writeBeansToSave(repeatBrew);
 
     if (
       _brewToCopy.preparationDeviceBrew &&
@@ -395,7 +346,7 @@ export class UIBrewHelper {
 
   /**
    * Empties the values of fields that are switched off, except the times and
-   * quantities in `kept` (see `clearsHiddenValue`).
+   * quantities in `kept` (see `emptiedOnSave`).
    */
   public cleanInvisibleBrewData(
     brew: Brew,
@@ -405,85 +356,10 @@ export class UIBrewHelper {
       brew.getPreparation(),
       this.uiSettingsStorage.getSettings(),
     );
-    const clears = (key: MeasuredBrewField) =>
-      clearsHiddenValue(parameters, key, kept);
-
-    const mill: Mill = brew.getMill();
-    // The parts of several beans hold their weights also when a weight is
-    // hidden; the totals follow from them.
-    const severalBeans = hasBeanParts(brew);
-
-    if (!parameters.grind_size) {
-      brew.grind_size = '';
-    }
-    if (!parameters.grind_weight && !severalBeans) {
-      brew.grind_weight = 0;
-    }
-
-    if (!mill.has_timer || !parameters.mill_timer) {
-      brew.mill_timer = 0;
-      brew.mill_timer_milliseconds = 0;
-    }
-    if (!mill.has_adjustable_speed || !parameters.mill_speed) {
-      brew.mill_speed = 0;
-    }
-    if (!parameters.pressure_profile) {
-      brew.pressure_profile = '';
-    }
-    if (!parameters.brew_temperature) {
-      brew.brew_temperature = 0;
-    }
-    if (clears('brew_temperature_time')) {
-      brew.brew_temperature_time = 0;
-      brew.brew_temperature_time_milliseconds = 0;
-    }
-    if (clears('brew_time')) {
-      brew.brew_time = 0;
-      brew.brew_time_milliseconds = 0;
-    }
-
-    if (clears('brew_quantity')) {
-      brew.brew_quantity = 0;
-    }
-    if (!parameters.coffee_type) {
-      brew.coffee_type = '';
-    }
-    if (!parameters.coffee_concentration) {
-      brew.coffee_concentration = '';
-    }
-    if (clears('coffee_first_drip_time')) {
-      brew.coffee_first_drip_time = 0;
-      brew.coffee_first_drip_time_milliseconds = 0;
-    }
-    if (clears('coffee_blooming_time')) {
-      brew.coffee_blooming_time = 0;
-      brew.coffee_blooming_time_milliseconds = 0;
-    }
-
-    if (!parameters.rating) {
-      brew.rating = 0;
-    }
-    if (!parameters.note) {
-      brew.note = '';
-    }
-    if (!parameters.tds) {
-      brew.tds = 0;
-    }
-    if (clears('brew_beverage_quantity')) {
-      brew.brew_beverage_quantity = 0;
-    }
-    if (!parameters.method_of_preparation_tool) {
-      brew.method_of_preparation_tools = [];
-    }
-    if (!parameters.water) {
-      brew.water = '';
-    }
-    if (!parameters.bean_weight_in && !severalBeans) {
-      brew.bean_weight_in = 0;
-    }
-    if (!parameters.vessel) {
-      brew.vessel = '';
-    }
+    writeValues(
+      brew,
+      emptiedOnSave(brew, { parameters, mill: brew.getMill(), measured: kept }),
+    );
     writeBeansToSave(brew);
   }
 

@@ -28,7 +28,7 @@ import { seedDatabase } from './support/seed';
 import { isUncovered, scrollToEnd, VIRTUAL_LIST } from './support/virtual-list';
 
 /**
- * The bean list of V5 (T1–T3): the beans in stock by name, frozen and
+ * The bean list: the beans in stock by name, frozen and
  * archived beans by the boxes under "Show" and favourites under "Filter" in
  * the sheet "Sort and filter", each state under its head while several
  * show, one line while filters are set, a search over all states, and

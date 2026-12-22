@@ -93,7 +93,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       uiLog: jasmine.createSpyObj('UILog', ['log', 'error']),
       platform: { is: () => isCapacitor },
       timer: timerField(0, 0),
-      brewTimerTickedSubject: { next: () => undefined },
+      timeTicked: { next: () => undefined },
       scaleRecording: signal(false),
       graph: () => graph,
       beverageNote: signal(''),

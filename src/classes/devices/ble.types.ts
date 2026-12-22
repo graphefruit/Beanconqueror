@@ -23,7 +23,7 @@ export interface PeripheralData extends LimitedPeripheralData {
 export interface Characteristic {
   service: UUID;
   characteristic: UUID;
-  propertis: Property[];
+  properties: Property[];
   descriptors?: Descriptor[];
 }
 

@@ -46,7 +46,7 @@ describe('AddButtonComponent', () => {
     expect(fixture.componentInstance.pressed).toBe(1);
   });
 
-  it('floats round, 56 wide, in the bottom end corner (V5 T4)', () => {
+  it('floats round, 56 wide, in the bottom end corner', () => {
     const button = host().querySelector('button');
     const style = getComputedStyle(button);
     expect(style.width).toBe('56px');

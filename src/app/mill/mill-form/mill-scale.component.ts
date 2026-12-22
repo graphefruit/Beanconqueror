@@ -265,7 +265,7 @@ export class MillScaleComponent {
       },
     ) as string;
   });
-  /** "20 fit · 10 do not fit" and "e.g. “24 fein” 9× · …" (V4 K10 frame 8). */
+  /** "20 fit · 10 do not fit" and "e.g. “24 fein” 9× · …". */
   protected readonly fitLines = computed(() => {
     const fit = this.fit();
     if (!fit || this.scale().kind === 'text') {

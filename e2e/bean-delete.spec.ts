@@ -115,7 +115,7 @@ test('deleting a bean removes it and its brews after the delete sheet', async ({
     .poll(() => readStoredValue(page, 'DELETION_JOURNAL'))
     .toEqual(notes);
 
-  // Deleting from the sheet keeps the stored filters (V5 T3).
+  // Deleting from the sheet keeps the stored filters.
   await expect
     .poll(async () => (await storedBeanFilters(page))?.ARCHIVED)
     .toMatchObject({ favourite: true });

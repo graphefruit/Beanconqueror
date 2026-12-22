@@ -16,7 +16,7 @@ import { WordsPipe } from '../../../pipes/words';
 import { CardView } from '../statistic-view';
 
 /**
- * A chart of the statistics as text first (V5 T11): its title, a sentence
+ * A chart of the statistics as text first: its title, a sentence
  * that says the whole and is its text alternative, the picture hidden from
  * screen readers, and "As a table" that opens every value in a real table.
  * Bars say their value in words; columns are one colour, with values on the

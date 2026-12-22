@@ -273,6 +273,35 @@ describe('Pressure sensors', () => {
       ]);
     });
 
+    it('is read from a Pressensor once connected and after a brew; a failed read keeps it', async () => {
+      const read = readEnds((ok) => ok(new Uint8Array([87]).buffer));
+      const prs = new PrsPressure(peripheral);
+      expect(prs.battery()).toBeUndefined();
+      await settle();
+      expect(prs.battery()).toBe(87);
+
+      await prs.enableValueTransmission();
+      expect(read).toHaveBeenCalledTimes(1);
+      readEnds((ok) => ok(new Uint8Array([80]).buffer));
+      await prs.disableValueTransmission();
+      await settle(50);
+      expect(prs.battery()).toBe(80);
+
+      readEnds((_ok, fail) => fail('gone'));
+      await prs.disableValueTransmission();
+      await settle(50);
+      expect(prs.battery()).toBe(80);
+    });
+
+    it('comes with each pressure of a Bookoo', async () => {
+      const bookoo = await connected(new BookooPressure(peripheral));
+
+      send([0x02, 0x1b, 0, 0, 0x03, 0x84, 64, 0, 0, 0]);
+
+      expect(pressures).toEqual([9]);
+      expect(bookoo.battery()).toBe(64);
+    });
+
     it('passes on why it could not be read, always as an error', async () => {
       const prs = await connected(new PrsPressure(peripheral));
 

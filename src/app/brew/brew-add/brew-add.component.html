@@ -22,6 +22,6 @@
 @if(barShown() && showFooter() && brewForm(); as form) {
 <ion-footer class="ion-no-border">
   <app-brew-bar [buttons]="form.barButtons()" [clock]="form.barClock()" [ignored]="form.barIgnored()"
-                [startLabel]="form.preparationDeviceSection()?.sanremoStart()" (pressed)="barPressed($event)" />
+                (pressed)="barPressed($event)" />
 </ion-footer>
 }

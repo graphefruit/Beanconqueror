@@ -129,7 +129,7 @@ describe('MillFormComponent', () => {
     expect(element().querySelector('[role="heading"]')?.textContent).toBe(
       'New grinder',
     );
-    // Model and name are fields: the name above a framed box (V4 12.8).
+    // Model and name are fields: the name above a framed box.
     const model = element().querySelector('#mill-form-model');
     expect(model?.textContent).toContain('Other grinder');
     expect(model?.getAttribute('aria-haspopup')).toBe('dialog');

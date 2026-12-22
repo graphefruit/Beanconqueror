@@ -76,6 +76,19 @@ describe('brew bar rules', () => {
       ).toBe('start');
     });
 
+    it('hands on what "Start" is called, and only for "Start"', () => {
+      const startLabel = {
+        key: 'START_PLACE',
+        spokenKey: 'START_PLACE_SPOKEN',
+        params: { place: 12 },
+      };
+      const input = { ...NEW_BREW, machine: true, startLabel };
+      expect(brewBarButtons(input).mainLabel).toBe(startLabel);
+      expect(
+        brewBarButtons({ ...input, ...RUNNING }).mainLabel,
+      ).toBeUndefined();
+    });
+
     it('offers to reset a time the timer holds already', () => {
       expect(brewBarButtons({ ...NEW_BREW, hasTime: true }).side).toEqual([
         'reset',

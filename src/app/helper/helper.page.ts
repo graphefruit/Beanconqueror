@@ -15,7 +15,7 @@ import { HeaderComponent } from '../../components/header/header.component';
 import { RowLinkDirective } from '../../directive/row-link.directive';
 
 /**
- * The calculations of the profile (V5 T14): a row for each calculator, which
+ * The calculations of the profile: a row for each calculator, which
  * opens it as a page of its own. They stay available while the water section
  * is off, to check a bought water without adding it.
  */

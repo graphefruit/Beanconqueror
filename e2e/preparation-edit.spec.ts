@@ -26,7 +26,7 @@ import { readStoredValue } from './support/stored-values';
 import { toast } from './support/toast';
 
 /**
- * Editing and duplicating a preparation method in the one form (V4 K08, K09): what "Save"
+ * Editing and duplicating a preparation method in the one form: what "Save"
  * stores, that closing with changes asks first, changing the type on the grid and the page of
  * accessories. The detail has a spec of its own (preparation-detail.spec.ts).
  */

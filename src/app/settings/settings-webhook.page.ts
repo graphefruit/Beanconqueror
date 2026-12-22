@@ -19,7 +19,7 @@ import { saveInputOnPause } from './group/save-input-on-pause';
 import { SettingsWebhookComponent } from './sections/settings-webhook.component';
 
 /**
- * The brew by weight webhook (V5 T7 point 8), below Privacy & connections.
+ * The brew by weight webhook, below Privacy & connections.
  * With `?focus=<setting id>` that control takes focus once the page is in.
  */
 @Component({

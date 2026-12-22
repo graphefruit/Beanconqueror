@@ -71,7 +71,7 @@ describe('waterAmount', () => {
 });
 
 describe('waterSubline', () => {
-  it('names a unit shared by hardness and alkalinity once, at the end (V5 3.2)', () => {
+  it('names a unit shared by hardness and alkalinity once, at the end', () => {
     const stored = water({
       general_hardness: 150,
       general_hardness_type: 'PPM' as WATER_UNIT,
