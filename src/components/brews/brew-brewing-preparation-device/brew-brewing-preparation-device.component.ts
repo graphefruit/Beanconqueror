@@ -127,12 +127,8 @@ import {
 } from '../../../stores/brews/shot-import-rules';
 import { typedDecimal } from '../../../stores/core/number-text';
 import {
-  brewStopProgram,
   ChosenStop,
-  fixedStop,
-  keepsFormStop,
-  startStop,
-  stopStart,
+  newBrewStop,
   stopWeight,
 } from '../../../stores/preparations/stop-weight-rules';
 import { loadSanremoLibrary } from '../../../stores/sanremo/profile-library';
@@ -877,39 +873,28 @@ export class BrewBrewingPreparationDeviceComponent
    * stop (listening, a place).
    */
   private startStop(): void {
-    const deviceBrew = this.data.preparationDeviceBrew;
-    const program = brewStopProgram(
-      deviceBrew?.type,
-      deviceBrew?.params?.selectedMode,
-    );
-    if (!this.startsStop || !program || !deviceBrew.params) {
+    if (!this.startsStop) {
       return;
     }
     const preparation = this.data.getPreparation();
-    const uuid = preparation?.config?.uuid;
-    if (!uuid) {
-      return;
-    }
-    const params = (preparation.connectedPreparationDevice?.customParams ??
-      {}) as Record<string, unknown>;
-    const start = startStop(
-      this.injector
-        .get(BrewUsageStore)
-        .storedBrewsOf('method_of_preparation', uuid),
+    const stop = newBrewStop(
       {
-        start: stopStart(params),
         bean: this.data.bean ?? '',
-        preparation: uuid,
-        type: deviceBrew.type,
-        program,
+        preparation: preparation?.config?.uuid,
+        machine: this.data.preparationDeviceBrew,
+        customParams:
+          preparation?.connectedPreparationDevice?.customParams ?? {},
       },
-      fixedStop(params, deviceBrew.type, program),
+      (uuid) =>
+        this.injector
+          .get(BrewUsageStore)
+          .storedBrewsOf('method_of_preparation', uuid),
     );
-    if (start.from === 'fixed' && keepsFormStop(params, program)) {
+    if (stop === 'form') {
       this.startedWeight = this.formWeight();
-      return;
+    } else if (stop) {
+      this.setStop(stop);
     }
-    this.setStop(start);
   }
 
   /** Writes `stop` into the brew's machine settings. */
