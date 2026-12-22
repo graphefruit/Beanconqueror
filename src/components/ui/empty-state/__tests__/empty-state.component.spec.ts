@@ -86,4 +86,21 @@ describe('EmptyStateComponent', () => {
   it('has no sentence about the archive unless given', () => {
     expect(element().querySelector('p.note')).toBeNull();
   });
+  it('puts the hint below the button, which it describes', async () => {
+    fixture.componentRef.setInput('text', '');
+    fixture.componentRef.setInput('action', 'Einrichten');
+    fixture.componentRef.setInput('hint', 'Fehlt noch: Mühle');
+    await settle();
+
+    const button = element().querySelector('button.outline');
+    const hint = element().querySelector('p.hint');
+    expect(button.nextElementSibling).toBe(hint);
+    expect(hint.textContent.trim()).toBe('Fehlt noch: Mühle');
+    expect(button.getAttribute('aria-describedby')).toBe(hint.id);
+
+    fixture.componentRef.setInput('hint', '');
+    await settle();
+    expect(element().querySelector('p.hint')).toBeNull();
+    expect(button.getAttribute('aria-describedby')).toBeNull();
+  });
 });
