@@ -108,7 +108,10 @@ import {
   START_STATES,
   withoutBeanFilterValue,
 } from '../../stores/beans/bean-list-rules';
-import { scanButtonLabel } from '../../stores/beans/bean-scan-rules';
+import {
+  reportedCode,
+  scanButtonLabel,
+} from '../../stores/beans/bean-scan-rules';
 import {
   extendedBeanSorts,
   filterRoasters,
@@ -971,7 +974,7 @@ export class BeansPage {
         this.uiAnalytics.trackEvent(
           QR_TRACKING.TITLE,
           QR_TRACKING.ACTIONS.SCANNED_LINK.CATEGORY,
-          result.link,
+          reportedCode(result.link),
         );
         break;
     }
