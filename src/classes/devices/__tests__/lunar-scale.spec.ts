@@ -1,5 +1,6 @@
 import { FakeScale } from '../../../stores/devices/__tests__/fake-devices';
 import { FakeBle, settle } from '../../../test-utils/fake-ble';
+import { hex } from '../../../test-utils/hex';
 import { Characteristic, PeripheralData } from '../ble.types';
 import { LunarScale } from '../lunarScale';
 import { ScaleType } from '../types';
@@ -22,10 +23,6 @@ function frame(type: number, payload: number[]): number[] {
   );
   return [0xef, 0xdd, type, ...payload, even, odd];
 }
-const hex = (data: Uint8Array) =>
-  Array.from(data, (b) => b.toString(16).toUpperCase().padStart(2, '0')).join(
-    ' ',
-  );
 const OPEN_IDENTIFY =
   'EF DD 0B 30 31 32 33 34 35 36 37 38 39 30 31 32 33 34 9A 6D';
 
