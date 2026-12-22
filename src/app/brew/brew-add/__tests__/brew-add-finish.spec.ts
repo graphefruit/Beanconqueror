@@ -498,14 +498,21 @@ describe('BrewAddComponent finish', () => {
   });
 
   describe('a step that fails after the brew was stored', () => {
-    const steps: { name: string; fails: () => jasmine.Spy }[] = [
+    /** `later`: the step is asynchronous, so it rejects. */
+    const steps: {
+      name: string;
+      fails: () => jasmine.Spy;
+      later?: boolean;
+    }[] = [
       {
         name: 'the note to the machine',
         fails: () => service('uiPreparationHelper').doMachineSpecificSyncs,
+        later: true,
       },
       {
         name: 'the upload to Visualizer',
         fails: () => service('visualizerService').uploadToVisualizer,
+        later: true,
       },
       {
         name: 'the caffeine for Apple Health',
@@ -514,6 +521,7 @@ describe('BrewAddComponent finish', () => {
       {
         name: 'the opening date of the bean',
         fails: () => service('beanCommands').setOpenDate,
+        later: true,
       },
       {
         name: 'the brew of a scanned bean',
@@ -530,10 +538,11 @@ describe('BrewAddComponent finish', () => {
       {
         name: 'the statistics of the brew',
         fails: () => service('uiAnalytics').trackBulkEvents,
+        later: true,
       },
     ];
 
-    for (const { name, fails } of steps) {
+    for (const { name, fails, later } of steps) {
       it(`leaves the brew saved and the form closed: ${name}`, async () => {
         spyOn(Brew.prototype, 'getBeans').and.returnValue([
           { config: { uuid: 'unopened' }, openDate: '' } as Bean,
@@ -552,9 +561,16 @@ describe('BrewAddComponent finish', () => {
         });
         component.settings.bean_manage_parameters.openDate = true;
         const failing = fails();
-        failing.and.throwError('no connection');
+        const failure = new Error('no connection');
+        if (later) {
+          failing.and.rejectWith(failure);
+        } else {
+          failing.and.throwError(failure);
+        }
 
         await component.finish();
+        // A step nobody waits for reports a moment later.
+        await new Promise((resolve) => setTimeout(resolve));
 
         expect(failing).toHaveBeenCalled();
         expect(brewStorage.getAllEntries().length).toBe(1);
@@ -570,9 +586,31 @@ describe('BrewAddComponent finish', () => {
         for (const step of steps) {
           expect(step.fails()).withContext(step.name).toHaveBeenCalled();
         }
-        expect(service('uiLog').error).toHaveBeenCalledTimes(1);
+        expect(service('uiLog').error).toHaveBeenCalledOnceWith(
+          jasmine.any(String),
+          failure,
+        );
       });
     }
+
+    it('closes the form without waiting for the upload', async () => {
+      const upload = jasmine
+        .createSpy('uploadToVisualizer')
+        .and.returnValue(new Promise(() => undefined));
+      component = createComponent(true);
+      Object.assign(component, {
+        visualizerService: { uploadToVisualizer: upload },
+      });
+      Object.assign(component.settings, {
+        visualizer_active: true,
+        visualizer_upload_automatic: true,
+      });
+
+      await component.finish();
+
+      expect(upload).toHaveBeenCalledTimes(1);
+      expect(dismiss).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe('brew time picked by hand', () => {

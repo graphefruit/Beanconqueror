@@ -88,6 +88,7 @@ import {
   brewFormState,
   flowPoints,
 } from '../../../stores/brews/brew-form-rules';
+import { afterSaving } from '../../../stores/brews/brew-save-runner';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import {
   magicTapAction,
@@ -509,25 +510,21 @@ export class BrewAddComponent implements OnDestroy {
 
   /** What follows the stored brew, each step whether or not another failed. */
   private async followUp(added: Brew, _automaticSave: boolean): Promise<void> {
-    await this.afterSaving(
-      'telling the machine',
-      () => void this.uiPreparationHelper.doMachineSpecificSyncs(added),
+    const step = (name: string, run: () => unknown) =>
+      afterSaving(this.uiLog, name, run);
+    // What goes over the network is not awaited, else the form stays open for it.
+    void step('telling the machine', () =>
+      this.uiPreparationHelper.doMachineSpecificSyncs(added),
     );
-    await this.afterSaving('uploading to Visualizer', () =>
+    void step('uploading to Visualizer', () =>
       this.manageUploadToVisualizer(added),
     );
-    await this.afterSaving('tracking the caffeine', () =>
-      this.manageCaffeineConsumption(),
-    );
-    await this.afterSaving('setting the opening date', () =>
-      this.manageOpenDateForBean(),
-    );
+    await step('tracking the caffeine', () => this.manageCaffeineConsumption());
+    await step('setting the opening date', () => this.manageOpenDateForBean());
     if (!this.hide_toast_message) {
       this.uiToast.showInfoToast('TOAST_BREW_ADDED_SUCCESSFULLY');
     }
-    await this.afterSaving('tracking the brew', () =>
-      this.brewTracking.trackBrew(added),
-    );
+    await step('tracking the brew', () => this.brewTracking.trackBrew(added));
     await this.uiAlert.hideLoadingSpinner();
     await sleep(100);
 
@@ -540,31 +537,17 @@ export class BrewAddComponent implements OnDestroy {
       );
     }
     if (_automaticSave === false) {
-      await this.afterSaving('asking about empty packages', () =>
+      await step('asking about empty packages', () =>
         this.askAboutEmptyPackages(),
       );
     }
-    await this.afterSaving('the statistics of the fields', () =>
+    await step('the statistics of the fields', () =>
       this.uiBrewHelper.logUsedBrewParameters(this.data),
     );
-    await this.afterSaving('the statistics of the brew', () =>
-      this.trackAddedBrew(added),
-    );
-    await this.afterSaving('keeping the log of the machine', () =>
+    void step('the statistics of the brew', () => this.trackAddedBrew(added));
+    await step('keeping the log of the machine', () =>
       this.keepXeniaLog(added),
     );
-  }
-
-  /**
-   * A step after the brew was stored. One that fails is only logged: the brew
-   * is saved, and the form closes.
-   */
-  private async afterSaving(_step: string, _run: () => unknown): Promise<void> {
-    try {
-      await _run();
-    } catch (error) {
-      this.uiLog.error(`Brew add - Saved, but ${_step} failed`, error);
-    }
   }
 
   /**
@@ -618,7 +601,7 @@ export class BrewAddComponent implements OnDestroy {
     }
   }
 
-  private trackAddedBrew(addedBrewObj: Brew): void {
+  private trackAddedBrew(addedBrewObj: Brew): Promise<void> {
     const eventsToTrack: IEventPayload[] = [];
     // Add subsequent events to the same eventsToTrack array
     eventsToTrack.push({
@@ -713,10 +696,7 @@ export class BrewAddComponent implements OnDestroy {
       }
     }
 
-    // Single call to trackBulkEvents after all events are collected
-    if (eventsToTrack.length > 0) {
-      this.uiAnalytics.trackBulkEvents(eventsToTrack);
-    }
+    return this.uiAnalytics.trackBulkEvents(eventsToTrack);
   }
 
   /** The log of a Xenia goes into the note of the brew, with a second save. */
@@ -771,14 +751,14 @@ export class BrewAddComponent implements OnDestroy {
     }
   }
 
-  private manageUploadToVisualizer(addedBrewObj: Brew): void {
+  private async manageUploadToVisualizer(addedBrewObj: Brew): Promise<void> {
     if (
       this.settings.visualizer_active &&
       this.settings.visualizer_upload_automatic
     ) {
       if (addedBrewObj.flow_profile) {
         this.uiLog.log('Upload shot to visualizer');
-        this.visualizerService.uploadToVisualizer(addedBrewObj);
+        await this.visualizerService.uploadToVisualizer(addedBrewObj);
       } else {
         this.uiLog.log('No flow profile given, dont upload');
       }

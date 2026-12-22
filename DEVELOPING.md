@@ -1059,6 +1059,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Copy JSON data so nothing is shared                                    | `jsonCopy()`                                                           | `src/stores/core/read-only.ts`                                |
 | Writes one after the other, held while an import reloads               | `writesInTurn()`                                                       | `src/stores/core/store-hub.ts`                                |
 | Save and report a failure to the user                                  | `storedOrReported()`                                                   | `src/classes/storedOrReported.ts`                             |
+| A step after a brew was saved; one that fails is only logged           | `afterSaving()`                                                        | `src/stores/brews/brew-save-runner.ts`                        |
 | Read a stored entry into its model (legacy null, numbers)              | `storedFields()`                                                       | `src/classes/storedFields.ts`                                 |
 | Equipment list page (grinders, water, vessels)                         | `EquipmentListPage`                                                    | `src/app/equipment/equipment-list-page.ts`                    |
 | Archive, delete, undo for equipment                                    | `EquipmentActionRunner`                                                | `src/stores/equipment-action-runner.ts`                       |
