@@ -88,7 +88,7 @@ import {
   brewFormState,
   flowPoints,
 } from '../../../stores/brews/brew-form-rules';
-import { afterSaving } from '../../../stores/brews/brew-save-runner';
+import { afterSaving, SavedBrew } from '../../../stores/brews/brew-save-runner';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import {
   magicTapAction,
@@ -192,8 +192,6 @@ export class BrewAddComponent implements OnDestroy {
   private brewUuid: string | undefined;
   /** From the save on, until it failed: the brew is neither saved twice nor given up. */
   private saving = false;
-  /** A graph of the brew could not be written; said once the brew is saved. */
-  private graphLost = false;
 
   /** The keyboard covers the footer, so it goes while the keyboard is shown. */
   public readonly showFooter = signal(true);
@@ -482,25 +480,25 @@ export class BrewAddComponent implements OnDestroy {
     }
     this.saving = true;
     this.brewBrewing?.endAutomaticSave();
-    let added: Brew | undefined;
+    let saved: SavedBrew | undefined;
     try {
       await this.uiAlert.showLoadingMessage(undefined, undefined, true);
       await sleep(50);
-      added = await this.storeBrew();
+      saved = await this.storeBrew();
     } catch (error) {
       this.uiLog.error('Brew add - The brew could not be saved', error);
       // Before the message, which would wait behind the spinner.
       await this.uiAlert.hideLoadingSpinner();
       await this.uiAlert.showMessageWithDetails('BREW_NOT_SAVED', error);
     } finally {
-      this.saving = added !== undefined;
+      this.saving = saved !== undefined;
     }
-    if (!added) {
+    if (!saved) {
       // The form stays open with what was entered.
       return;
     }
     try {
-      await this.followUp(added, _automaticSave);
+      await this.followUp(saved, _automaticSave);
       await this.uiAlert.hideLoadingSpinner();
       await sleep(100);
     } finally {
@@ -509,26 +507,29 @@ export class BrewAddComponent implements OnDestroy {
   }
 
   /** What follows the stored brew, each step whether or not another failed. */
-  private async followUp(added: Brew, _automaticSave: boolean): Promise<void> {
+  private async followUp(
+    { brew, flowProfileLost }: SavedBrew,
+    _automaticSave: boolean,
+  ): Promise<void> {
     const step = (name: string, run: () => unknown) =>
       afterSaving(this.uiLog, name, run);
     // What goes over the network is not awaited, else the form stays open for it.
     void step('telling the machine', () =>
-      this.uiPreparationHelper.doMachineSpecificSyncs(added),
+      this.uiPreparationHelper.doMachineSpecificSyncs(brew),
     );
     void step('uploading to Visualizer', () =>
-      this.manageUploadToVisualizer(added),
+      this.manageUploadToVisualizer(brew),
     );
     await step('tracking the caffeine', () => this.manageCaffeineConsumption());
     await step('setting the opening date', () => this.manageOpenDateForBean());
     if (!this.hide_toast_message) {
       this.uiToast.showInfoToast('TOAST_BREW_ADDED_SUCCESSFULLY');
     }
-    await step('tracking the brew', () => this.brewTracking.trackBrew(added));
+    await step('tracking the brew', () => this.brewTracking.trackBrew(brew));
     await this.uiAlert.hideLoadingSpinner();
     await sleep(100);
 
-    if (this.graphLost) {
+    if (flowProfileLost) {
       await this.uiAlert.showMessage(
         'BREW_GRAPH_NOT_SAVED',
         'CARE',
@@ -544,17 +545,15 @@ export class BrewAddComponent implements OnDestroy {
     await step('the statistics of the fields', () =>
       this.uiBrewHelper.logUsedBrewParameters(this.data),
     );
-    void step('the statistics of the brew', () => this.trackAddedBrew(added));
-    await step('keeping the log of the machine', () =>
-      this.keepXeniaLog(added),
-    );
+    void step('the statistics of the brew', () => this.trackAddedBrew(brew));
+    await step('keeping the log of the machine', () => this.keepXeniaLog(brew));
   }
 
   /**
    * Stores the brew of the form. Resolves undefined when it could not be
    * stored, which has been reported then.
    */
-  private async storeBrew(): Promise<Brew | undefined> {
+  private async storeBrew(): Promise<SavedBrew | undefined> {
     this.uiLog.log('Brew add - Step 1');
     await this.manageBrewBrewingTimer();
 
@@ -571,23 +570,23 @@ export class BrewAddComponent implements OnDestroy {
     this.brewUuid ??= crypto.randomUUID();
     const uuid = this.brewUuid;
     this.uiLog.log('Brew add - Step 3');
-    await this.manageFlowProfile(uuid);
+    const flowProfileLost = await this.manageFlowProfile(uuid);
 
     this.uiLog.log('Brew add - Step 4');
-    let addedBrewObj: Brew;
+    let brew: Brew;
     const stored = await storedOrReported(this.uiAlert, async () => {
       const added = await this.brewCommands.add(this.data, {
         uuid,
         unix_timestamp: this.getCustomBrewTime(),
       });
-      addedBrewObj = added.entry;
+      brew = added.entry;
       if (!added.saved) {
         // Before the message, which would wait behind the spinner.
         await this.uiAlert.hideLoadingSpinner();
       }
       return added.saved;
     });
-    return stored ? addedBrewObj : undefined;
+    return stored ? { brew, flowProfileLost } : undefined;
   }
 
   /** Each bean of the brew can have emptied its package. */
@@ -795,22 +794,24 @@ export class BrewAddComponent implements OnDestroy {
   /**
    * Writes the flow profile files of the brew to be stored under `_uuid` and
    * sets their paths on it. A failure here never keeps the brew from being
-   * stored; the user is told once it is.
+   * stored: it resolves whether the graph of the brew was lost.
    */
-  private async manageFlowProfile(_uuid: string) {
-    this.graphLost = false;
+  private async manageFlowProfile(_uuid: string): Promise<boolean> {
     // A try before that failed can have set it for a graph reset since.
     this.data.flow_profile = '';
-    try {
-      if (this.hasAnyFlowProfileRequisites()) {
-        this.uiLog.log('Brew add - Step 5');
-        this.data.flow_profile = await this.brewBrewing.saveFlowProfile(_uuid);
-        await this.keepImportedReference(_uuid);
-      }
-    } catch (ex) {
-      this.uiLog.error('Brew add - Flow profile could not be saved', ex);
-      this.graphLost = true;
+    const graph = this.brewBrewing.brewBrewingGraphEl;
+    if (flowPoints(graph?.flow_profile_raw) === 0) {
+      return false;
     }
+    this.uiLog.log('Brew add - Step 5');
+    try {
+      this.data.flow_profile = await this.brewBrewing.saveFlowProfile(_uuid);
+    } catch (error) {
+      this.uiLog.error('Brew add - Flow profile could not be saved', error);
+      return true;
+    }
+    await this.keepImportedReference(_uuid);
+    return false;
   }
 
   /**
@@ -836,16 +837,6 @@ export class BrewAddComponent implements OnDestroy {
     this.data.reference_flow_profile = new ReferenceGraph();
     this.data.reference_flow_profile.type = REFERENCE_GRAPH_TYPE.IMPORTED_GRAPH;
     this.data.reference_flow_profile.uuid = _uuid;
-  }
-
-  private hasAnyFlowProfileRequisites() {
-    return (
-      this.brewBrewing.brewBrewingGraphEl?.flow_profile_raw.weight.length > 0 ||
-      this.brewBrewing.brewBrewingGraphEl?.flow_profile_raw.pressureFlow
-        .length > 0 ||
-      this.brewBrewing.brewBrewingGraphEl?.flow_profile_raw.temperatureFlow
-        .length > 0
-    );
   }
 
   private async manageBrewBrewingTimer() {
