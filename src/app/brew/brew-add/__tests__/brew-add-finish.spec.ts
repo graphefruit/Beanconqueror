@@ -342,8 +342,9 @@ describe('BrewAddComponent finish', () => {
     ]);
   });
 
-  it('refers to no reference graph that could not be written, and says so', async () => {
-    brewing.saveReferenceFlowProfile.and.rejectWith(new Error('disk full'));
+  it('refers to no reference graph that could not be written, and only logs it: the graph of the brew is saved', async () => {
+    const failure = new Error('disk full');
+    brewing.saveReferenceFlowProfile.and.rejectWith(failure);
     component = createComponent(true);
 
     await component.finish();
@@ -353,11 +354,10 @@ describe('BrewAddComponent finish', () => {
       `brews/${stored.config.uuid}_flow_profile.json`,
     );
     expect(stored.reference_flow_profile.type).toBe(REFERENCE_GRAPH_TYPE.NONE);
-    expect(service('uiAlert').showMessage).toHaveBeenCalledOnceWith(
-      'BREW_GRAPH_NOT_SAVED',
-      'CARE',
-      undefined,
-      true,
+    expect(service('uiAlert').showMessage).not.toHaveBeenCalled();
+    expect(service('uiLog').error).toHaveBeenCalledOnceWith(
+      jasmine.any(String),
+      failure,
     );
   });
 

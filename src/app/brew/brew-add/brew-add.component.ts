@@ -805,31 +805,37 @@ export class BrewAddComponent implements OnDestroy {
       if (this.hasAnyFlowProfileRequisites()) {
         this.uiLog.log('Brew add - Step 5');
         this.data.flow_profile = await this.brewBrewing.saveFlowProfile(_uuid);
-
-        /**
-         * if this is true, it means we have a brew flow preset, aswell as having a loaded reference profile, but the choosen reference profile is empty, that means it wasn't stored anywhere **/
-        if (
-          this.brew_flow_preset &&
-          (this.brewBrewing.brewBrewingGraphEl.reference_profile_raw?.weight
-            ?.length > 0 ||
-            this.brewBrewing.brewBrewingGraphEl.reference_profile_raw
-              ?.pressureFlow?.length > 0 ||
-            this.brewBrewing.brewBrewingGraphEl.reference_profile_raw
-              ?.temperatureFlow?.length > 0) &&
-          this.data.reference_flow_profile.type === REFERENCE_GRAPH_TYPE.NONE
-        ) {
-          await this.brewBrewing.saveReferenceFlowProfile(_uuid);
-
-          this.data.reference_flow_profile = new ReferenceGraph();
-          this.data.reference_flow_profile.type =
-            REFERENCE_GRAPH_TYPE.IMPORTED_GRAPH;
-          this.data.reference_flow_profile.uuid = _uuid;
-        }
+        await this.keepImportedReference(_uuid);
       }
     } catch (ex) {
       this.uiLog.error('Brew add - Flow profile could not be saved', ex);
       this.graphLost = true;
     }
+  }
+
+  /**
+   * A brew made against a shot from Visualizer keeps it as its reference,
+   * since that shot is stored nowhere yet. One that cannot be written is only
+   * logged: the graph of the brew itself is saved.
+   */
+  private async keepImportedReference(_uuid: string): Promise<void> {
+    if (
+      !this.brew_flow_preset ||
+      flowPoints(this.brewBrewing.brewBrewingGraphEl.reference_profile_raw) ===
+        0 ||
+      this.data.reference_flow_profile.type !== REFERENCE_GRAPH_TYPE.NONE
+    ) {
+      return;
+    }
+    try {
+      await this.brewBrewing.saveReferenceFlowProfile(_uuid);
+    } catch (error) {
+      this.uiLog.error('Brew add - Reference graph could not be saved', error);
+      return;
+    }
+    this.data.reference_flow_profile = new ReferenceGraph();
+    this.data.reference_flow_profile.type = REFERENCE_GRAPH_TYPE.IMPORTED_GRAPH;
+    this.data.reference_flow_profile.uuid = _uuid;
   }
 
   private hasAnyFlowProfileRequisites() {
