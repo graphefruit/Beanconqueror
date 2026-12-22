@@ -97,6 +97,7 @@ export interface BrewSessionDriver {
   wait(ms: number): Promise<void>;
   /** Waits for one of the messages that the app has to load before it can show them. */
   waitForMessage(message: string): Promise<void>;
+  /** A search for a scale that the app has opened closes with it. */
   connectScale(scale: RecordedScale): Promise<void>;
   disconnectScale(): Promise<void>;
   answerSaveCountdown(role: 'cancel' | 'save'): Promise<void>;

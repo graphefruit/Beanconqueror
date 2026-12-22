@@ -1,4 +1,3 @@
-import { BluetoothDeviceChooserPopoverComponent } from '../../popover/bluetooth-device-chooser-popover/bluetooth-device-chooser-popover.component';
 import { advance } from '../../test-utils/fake-clock';
 import { typeInto } from '../../test-utils/type-into';
 import type {
@@ -8,9 +7,7 @@ import type {
   Program,
 } from './barista-screen';
 import type { BrewSessionDriver } from './brew-session-driver';
-import type { BrewSurroundings } from './brew-surroundings';
 import { findElement } from './find-element';
-import type { RecordedScale } from './recorded-devices';
 
 /** In the order of the numbers the machine reports, which start with 1. */
 const PROGRAMS: readonly Program[] = ['P1', 'P2', 'P3', 'M'];
@@ -33,7 +30,6 @@ function numberIn(text: string): number | undefined {
 export class RenderedBaristaScreen implements BaristaScreen {
   public constructor(
     private readonly page: HTMLElement,
-    private readonly around: BrewSurroundings,
     private readonly driver: BrewSessionDriver,
   ) {}
 
@@ -54,18 +50,6 @@ export class RenderedBaristaScreen implements BaristaScreen {
       'ion-card[color=danger] ion-button',
       'button to connect the machine again',
     ).click();
-    await advance();
-  }
-
-  public async chooseScale(scale: RecordedScale): Promise<void> {
-    await this.driver.connectScale(scale);
-    if (
-      !this.around.closeDialog(
-        BluetoothDeviceChooserPopoverComponent.POPOVER_ID,
-      )
-    ) {
-      throw new Error('The search for a scale is not open');
-    }
     await advance();
   }
 

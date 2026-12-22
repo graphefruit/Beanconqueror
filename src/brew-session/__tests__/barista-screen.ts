@@ -1,5 +1,4 @@
 import type { StopProgram } from '../../stores/preparations/stop-weight-rules';
-import type { RecordedScale } from './recorded-devices';
 
 /** The programs of a Sanremo YOU; M is the one by hand. */
 export type Program = Exclude<StopProgram, 'single'>;
@@ -33,8 +32,6 @@ export interface BaristaScreen {
   connections(): { readonly machine: boolean; readonly scale: boolean };
   /** Taps the button that connects the machine again. */
   connectMachineAgain(): Promise<void>;
-  /** Connects a scale in the search the page has opened, which then closes. */
-  chooseScale(scale: RecordedScale): Promise<void>;
   /** Opens the menu to connect and disconnect Bluetooth devices. */
   openDeviceMenu(): Promise<void>;
   /** Tells that only one of the two cups of a shot is on the scale. */

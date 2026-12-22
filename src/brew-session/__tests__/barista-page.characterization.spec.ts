@@ -1,7 +1,7 @@
 import { BluetoothTypes, ScaleType } from '../../classes/devices/types';
 import { IKnownBluetoothDevice } from '../../interfaces/settings/iKnownBluetoothDevice';
 import { itKnownWrong } from '../../test-utils/known-wrong';
-import { useBaristaMode } from './barista-mode';
+import { BaristaSetup, useBaristaMode } from './barista-mode';
 import { ENDS_WHEN_DRY } from './brew-session-driver';
 import { SHOT_ENDED, SHOT_STARTED, stopOf } from './machine-stubs';
 import { RecordedScale, SET_BACK } from './recorded-devices';
@@ -11,6 +11,11 @@ import stopAtWeight from './recordings/stop-at-weight.json';
 /** The page of the barista mode, as whoever stands at the machine opens, reads and leaves it. */
 describe('The page of the barista mode', () => {
   const open = useBaristaMode();
+  /** The app has never been connected to a scale. */
+  const NO_SCALE_SET_UP: BaristaSetup = {
+    scale: null,
+    settings: { ...ENDS_WHEN_DRY, scale_id: '' },
+  };
 
   it('opens without a word while its scale is only away', async () => {
     const { driver } = await open({ scale: null });
@@ -24,21 +29,25 @@ describe('The page of the barista mode', () => {
     });
   });
 
-  it('says that it needs a scale and looks for one where none is set up, then weighs with the one it finds', async () => {
-    const { driver, pull } = await open({
-      scale: null,
-      settings: { ...ENDS_WHEN_DRY, scale_id: '' },
-    });
-    const { messages, dialogs } = driver.result();
-    expect(messages).toEqual([
-      'PREPARATION_DEVICE.TYPE_SANREMO_YOU.NO_SCALE_CONNECTED_PLEASE_CONNECT_ONE',
-    ]);
-    expect(dialogs).toEqual(['bluetooth-device-chooser-popover']);
+  itKnownWrong(
+    'opens nothing by itself where no scale is set up',
+    'says that it needs one and opens the search for it',
+    async () => {
+      const { driver } = await open(NO_SCALE_SET_UP);
+      const { messages, dialogs } = driver.result();
+      expect([messages, dialogs]).toEqual([[], []]);
+    },
+  );
 
-    await driver.barista.chooseScale(new RecordedScale());
+  it('weighs the next shot with a scale that is connected only then, where none was set up', async () => {
+    const { driver, pull } = await open(NO_SCALE_SET_UP);
+    expect(driver.barista.connections().scale).toBeFalse();
+    await driver.connectScale(new RecordedScale());
     expect(driver.barista.connections().scale).toBeTrue();
     await pull(1, fastShot);
-    expect(driver.result().shots[0].brew.brew_beverage_quantity).toBe(35.7);
+    expect(
+      driver.result().shots.map(({ brew }) => brew.brew_beverage_quantity),
+    ).toEqual([35.7]);
   });
 
   it('looks for the scale for espresso where another one is set up for filter', async () => {

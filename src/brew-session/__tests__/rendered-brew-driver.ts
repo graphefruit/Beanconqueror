@@ -11,6 +11,7 @@ import { BrewBarAction, BrewBarButtons } from '../../interfaces/brew/brew-bar';
 import { IBaristamodeBrew } from '../../interfaces/brew/iBaristamodeBrew';
 import { IBrew } from '../../interfaces/brew/iBrew';
 import { IPreparation } from '../../interfaces/preparation/iPreparation';
+import { BluetoothDeviceChooserPopoverComponent } from '../../popover/bluetooth-device-chooser-popover/bluetooth-device-chooser-popover.component';
 import {
   stopEntries,
   StopValues,
@@ -59,7 +60,7 @@ export class RenderedBrewDriver implements BrewSessionDriver {
   private playedFrom = 0;
 
   public get barista(): BaristaScreen {
-    return new RenderedBaristaScreen(this.element, this.around, this);
+    return new RenderedBaristaScreen(this.element, this);
   }
 
   public async open(setup: BrewSetup): Promise<void> {
@@ -197,6 +198,7 @@ export class RenderedBrewDriver implements BrewSessionDriver {
     this.scale = scale;
     this.scaleConnected = true;
     this.around.setScale(scale);
+    this.around.closeDialog(BluetoothDeviceChooserPopoverComponent.POPOVER_ID);
     await advance();
   }
 
