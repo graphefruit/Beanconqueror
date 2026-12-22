@@ -1,4 +1,4 @@
-import { Brew } from '../../classes/brew/brew';
+import type { IBrew } from '../../interfaces/brew/iBrew';
 
 /** The free text fields of a brew that suggest what earlier brews hold. */
 export type SuggestedBrewField = 'pressure_profile' | 'coffee_type';
@@ -8,7 +8,7 @@ export type SuggestedBrewField = 'pressure_profile' | 'coffee_type';
  * order of the brews. Older or imported brews can lack the field.
  */
 export function storedBrewTexts(
-  brews: readonly Partial<Pick<Brew, SuggestedBrewField>>[],
+  brews: readonly Partial<Pick<IBrew, SuggestedBrewField>>[],
   field: SuggestedBrewField,
 ): string[] {
   const texts: string[] = [];

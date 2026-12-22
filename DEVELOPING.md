@@ -724,8 +724,9 @@ description. Lint suppressions follow [Running tests](#running-tests).
   `applyChanges` does not report the deleted uuids. One change of a brew can start up to 11 full
   passes over all brews (derived from the code, not measured), a risk at 30,000 brews. 4 event types
   have no listener at all.
-- Enforced by: today `takeUntilDestroyed`, review and, in the redesigned folders, ESLint against the
-  queue service, `AppEvent` and `new EventEmitter` (see R2). Planned: the same for `src/stores/**`;
+- Enforced by: today `takeUntilDestroyed`, review and, in the redesigned folders and in
+  `src/brew-session/**`, ESLint against the queue service, `AppEvent` and `new EventEmitter`
+  (see R2). Planned: the same for `src/stores/**`;
   `no-restricted-syntax` for `attachOnEvent`/`attachOnRemove` outside `src/stores/core/**` and
   `src/classes/storageClass.ts`; the `@Output` decorator in the redesigned folders; the existing uses
   frozen in `eslint-suppressions.json`; a store core spec that one save raises the brew `version`
@@ -751,8 +752,9 @@ description. Lint suppressions follow [Running tests](#running-tests).
   in tests and an undefined base class; 34 spec files patch `instance` or `getInstance`. A storage
   error is reported through `UIAlert.getInstance()?.` and is lost silently while `UIAlert` does not
   exist yet (`src/classes/storageClass.ts`, `src/services/uiStorage.ts`).
-- Enforced by: planned, without a new package: `no-restricted-imports` with `patterns` per `files`
-  block, `no-restricted-syntax` for `getInstance` and `static instance`, and
+- Enforced by: ESLint for `src/brew-session/**` (`eslint.config.mjs`). Planned for the other layers,
+  without a new package: `no-restricted-imports` with `patterns` per `files` block,
+  `no-restricted-syntax` for `getInstance` and `static instance`, and
   `@typescript-eslint/consistent-type-imports`, so edges made of types alone disappear; the existing
   uses frozen as suppressions. A ratchet on the number of cycles in `pnpm lint` (madge, 113 today,
   may only fall).
@@ -977,7 +979,8 @@ change that rebuilds one of them, in addition to the rules above.
   `new Bean()`. Rules import neither stores nor classes from `src/classes`.
 - Why: Building a legacy instance pulls storages and UI services into the rules and closes import
   cycles.
-- Enforced by: review. Planned: a lint block for `src/stores/**/*-rules.ts`.
+- Enforced by: ESLint for `src/brew-session/rules/**`, otherwise review. Planned: a lint block for
+  `src/stores/**/*-rules.ts`.
 
 **R20. Settings and texts follow their signals.**
 

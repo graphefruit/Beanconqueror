@@ -76,6 +76,27 @@ const REDESIGN_SYNTAX = [
   },
 ];
 
+/** Imports the brew session, a layer below the screens, does without (DEVELOPING.md, R4). */
+const SESSION_IMPORTS = [
+  ...REDESIGN_IMPORTS,
+  {
+    group: ['**/app/**', '**/components/**', '**/popover/**'],
+    message:
+      'Screens and components read the brew session; it knows none (R4).',
+  },
+  {
+    regex: '^@(ionic|capacitor)',
+    message: 'The brew session runs without Ionic and native plugins.',
+  },
+  {
+    regex: '^@angular/',
+    allowImportNames: ['computed', 'signal', 'untracked'],
+    allowTypeImports: true,
+    message:
+      'Of Angular the brew session uses signals only; import a type with "import type".',
+  },
+];
+
 export default defineConfig(
   {
     // A disable comment that no longer disables anything fails, so it cannot outlive its reason.
@@ -247,6 +268,50 @@ export default defineConfig(
             'MethodDefinition[kind="constructor"] > FunctionExpression[params.length>0]',
           message:
             'A building block injects nothing; it gets its data through input().',
+        },
+      ],
+    },
+  },
+  {
+    // Runs a brew without a screen: every view reads the same brew, and it is tested without a DOM.
+    files: ['src/brew-session/**/*.ts'],
+    ignores: ['**/*.spec.ts', '**/__tests__/**'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: SESSION_IMPORTS }],
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: 'NewExpression[callee.name="EventEmitter"]',
+          message: 'The brew session reports through an Observable (R3).',
+        },
+      ],
+    },
+  },
+  {
+    // Rules calculate with plain data (R4, R19).
+    files: ['src/brew-session/rules/**/*.ts'],
+    ignores: ['**/*.spec.ts', '**/__tests__/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            ...SESSION_IMPORTS,
+            {
+              group: ['**/services/**'],
+              message: 'What a rule needs comes in as a parameter (R4).',
+            },
+            {
+              regex: '/stores/(?!core/|.*-rules$)',
+              message: 'Of the stores a rule imports other rules only (R19).',
+            },
+            {
+              regex: '/classes/(?!devices/types$)',
+              allowTypeImports: true,
+              message:
+                'A rule builds no class; import its type with "import type" (R19).',
+            },
+          ],
         },
       ],
     },
