@@ -149,6 +149,37 @@ describe('ReferenceChoiceSheetComponent', () => {
     ).toBeNull();
   });
 
+  it('keeps headings, search and "Filter" out of the groups, their rows in no list of their own', async () => {
+    open({
+      for: { uuid: 'now', beans: ['kiambu'], methodId: 'sanremo' },
+      current: 'graph:g1',
+    });
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    const cards = [
+      ...element.querySelectorAll<
+        HTMLElement & { componentOnReady?(): Promise<unknown> }
+      >('ion-radio-group ion-list'),
+    ];
+    await Promise.all(cards.map((card) => card.componentOnReady?.()));
+
+    const groups = [...element.querySelectorAll('ion-radio-group')];
+    expect(groups.map((group) => group.getAttribute('aria-label'))).toEqual([
+      'CHOOSE_REFERENCE_GRAPH',
+      'GRAPH_SUGGESTIONS',
+      'GRAPH_ALL',
+    ]);
+    for (const group of groups) {
+      expect(
+        group.querySelector('h2, ion-searchbar, app-header-button'),
+      ).toBeNull();
+    }
+    expect(cards.length).toBeGreaterThan(0);
+    expect(cards.map((card) => card.getAttribute('role'))).toEqual(
+      cards.map(() => 'none'),
+    );
+  });
+
   it('rounds the group of "All" off at its first and last row', () => {
     const sheet = open();
 
@@ -269,9 +300,13 @@ describe('ReferenceChoiceSheetComponent', () => {
       data: { key: 'graph:g1', name: 'Turbo' },
       role: 'choose',
     };
+    const title = document.createElement('h1');
+    title.tabIndex = -1;
+    document.body.appendChild(title);
     const create = jasmine.createSpy('create').and.callFake(() =>
       Promise.resolve({
         present: () => Promise.resolve(),
+        querySelector: (selector: string) => (selector === 'h1' ? title : null),
         onWillDismiss: () => Promise.resolve(answer),
       }),
     );
@@ -282,6 +317,9 @@ describe('ReferenceChoiceSheetComponent', () => {
         viewOnly: true,
       }),
     ).toEqual({ role: 'chosen', key: 'graph:g1', name: 'Turbo' });
+    // Opened, a screen reader starts at its title, not on the dialog.
+    expect(document.activeElement).toBe(title);
+    title.remove();
     expect(create.calls.mostRecent().args[0].cssClass).toContain(
       'bq-sheet--tall',
     );

@@ -25,6 +25,7 @@ import { cloudUploadOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
+import { PlainListDirective } from '../../../directive/plain-list.directive';
 import { SearchbarNameDirective } from '../../../directive/searchbar-name.directive';
 import { listStatusAnnouncer } from '../../../services/a11y/list-status';
 import { appLanguage, appText } from '../../../services/i18n/app-language';
@@ -131,6 +132,7 @@ const FILTER_ARCHIVE = 'archive';
     IonRadio,
     IonRadioGroup,
     IonSearchbar,
+    PlainListDirective,
     SearchbarNameDirective,
     SheetHeadComponent,
     HeaderButtonComponent,
@@ -154,107 +156,17 @@ const FILTER_ARCHIVE = 'archive';
       }
     </app-sheet-head>
     <ion-content>
-      <ion-radio-group
-        [value]="current()"
-        [attr.aria-label]="'CHOOSE_REFERENCE_GRAPH' | translate"
-        (ionChange)="choose($event)"
-        (keydown)="chooseByKey($event)"
-      >
-        <app-virtual-list
-          [items]="all()"
-          [itemKey]="rowKey"
-          [estimateSize]="64"
-          [clearOfAddButton]="false"
+      <!-- Each group holds its radios only; headings, search and "Filter"
+           stand between the groups. -->
+      @if (!narrowed()) {
+        <ion-radio-group
+          [value]="current()"
+          [attr.aria-label]="'CHOOSE_REFERENCE_GRAPH' | translate"
+          (ionChange)="choose($event)"
+          (keydown)="chooseByKey($event)"
         >
-          @if (!narrowed()) {
-            <ion-list class="bq-rows bq-choice" inset>
-              @for (row of top(); track row.key) {
-                <ion-item lines="full">
-                  <ion-radio
-                    [value]="row.key"
-                    justify="start"
-                    labelPlacement="end"
-                  >
-                    <span class="visually-hidden">{{ row.said }}</span>
-                    <span class="name" aria-hidden="true">{{ row.name }}</span>
-                    @if (row.sub) {
-                      <span class="hint" aria-hidden="true">{{ row.sub }}</span>
-                    }
-                  </ion-radio>
-                </ion-item>
-              }
-            </ion-list>
-            @if (suggestions().length > 0) {
-              <h2 class="bq-section-title" id="reference-suggestions">
-                {{ 'GRAPH_SUGGESTIONS' | translate }}
-              </h2>
-              <ion-list class="bq-rows bq-choice" inset>
-                @for (row of suggestions(); track row.key) {
-                  <ion-item lines="full">
-                    <ion-radio
-                      [value]="row.key"
-                      justify="start"
-                      labelPlacement="end"
-                    >
-                      <span class="visually-hidden">{{ row.said }}</span>
-                      <span class="name" aria-hidden="true">{{
-                        row.name
-                      }}</span>
-                      <span class="hint" aria-hidden="true">{{ row.sub }}</span>
-                    </ion-radio>
-                  </ion-item>
-                }
-              </ion-list>
-            }
-          }
-          @if (any()) {
-            <h2 class="bq-section-title">{{ 'GRAPH_ALL' | translate }}</h2>
-            <div class="search-row">
-              <ion-searchbar
-                class="bq-search bq-search-pick"
-                [value]="query()"
-                [searchName]="'GRAPH_SEARCH_CURVES' | translate"
-                namePlaceholder
-                [debounce]="0"
-                (ionInput)="query.set($event.detail.value ?? '')"
-              />
-              <app-header-button
-                icon="options-outline"
-                buttonClass="filter"
-                hasPopup="dialog"
-                [count]="filters()"
-                [ariaLabel]="filterSay()"
-                (clicked)="openFilter()"
-              />
-            </div>
-            <app-active-chips
-              [chips]="chips()"
-              [status]="narrowed() ? hits() : ''"
-              (removed)="removeChip($event)"
-              (cleared)="resetFilters()"
-            />
-            @if (all().length === 0) {
-              <app-empty-state
-                icon="search-outline"
-                [text]="'GRAPH_CHOICE_NONE' | translate: { query: query() }"
-                [live]="true"
-              />
-            }
-          } @else {
-            <app-empty-state
-              icon="analytics-outline"
-              [text]="'GRAPH_CHOICE_EMPTY' | translate"
-              [action]="'GRAPH_ADD_ELLIPSIS' | translate"
-              (acted)="leave(addRole)"
-            />
-          }
-          <ng-template [appVirtualRow]="all()" let-row>
-            <ion-list
-              class="bq-rows bq-choice all"
-              inset
-              [class.first]="row.key === ends().first"
-              [class.last]="row.key === ends().last"
-            >
+          <ion-list class="bq-rows bq-choice" inset plainList>
+            @for (row of top(); track row.key) {
               <ion-item lines="full">
                 <ion-radio
                   [value]="row.key"
@@ -263,13 +175,120 @@ const FILTER_ARCHIVE = 'archive';
                 >
                   <span class="visually-hidden">{{ row.said }}</span>
                   <span class="name" aria-hidden="true">{{ row.name }}</span>
-                  <span class="hint" aria-hidden="true">{{ row.sub }}</span>
+                  @if (row.sub) {
+                    <span class="hint" aria-hidden="true">{{ row.sub }}</span>
+                  }
                 </ion-radio>
               </ion-item>
+            }
+          </ion-list>
+        </ion-radio-group>
+        @if (suggestions().length > 0) {
+          <h2 class="bq-section-title">
+            {{ 'GRAPH_SUGGESTIONS' | translate }}
+          </h2>
+          <ion-radio-group
+            [value]="current()"
+            [attr.aria-label]="'GRAPH_SUGGESTIONS' | translate"
+            (ionChange)="choose($event)"
+            (keydown)="chooseByKey($event)"
+          >
+            <ion-list class="bq-rows bq-choice" inset plainList>
+              @for (row of suggestions(); track row.key) {
+                <ion-item lines="full">
+                  <ion-radio
+                    [value]="row.key"
+                    justify="start"
+                    labelPlacement="end"
+                  >
+                    <span class="visually-hidden">{{ row.said }}</span>
+                    <span class="name" aria-hidden="true">{{ row.name }}</span>
+                    <span class="hint" aria-hidden="true">{{ row.sub }}</span>
+                  </ion-radio>
+                </ion-item>
+              }
             </ion-list>
-          </ng-template>
-        </app-virtual-list>
-      </ion-radio-group>
+          </ion-radio-group>
+        }
+      }
+      @if (any()) {
+        <h2 class="bq-section-title">{{ 'GRAPH_ALL' | translate }}</h2>
+        <div class="search-row">
+          <ion-searchbar
+            class="bq-search bq-search-pick"
+            [value]="query()"
+            [searchName]="'GRAPH_SEARCH_CURVES' | translate"
+            namePlaceholder
+            [debounce]="0"
+            (ionInput)="query.set($event.detail.value ?? '')"
+          />
+          <app-header-button
+            icon="options-outline"
+            buttonClass="filter"
+            hasPopup="dialog"
+            [count]="filters()"
+            [ariaLabel]="filterSay()"
+            (clicked)="openFilter()"
+          />
+        </div>
+        <app-active-chips
+          [chips]="chips()"
+          [status]="narrowed() ? hits() : ''"
+          (removed)="removeChip($event)"
+          (cleared)="resetFilters()"
+        />
+        @if (all().length === 0) {
+          <app-empty-state
+            icon="search-outline"
+            [text]="'GRAPH_CHOICE_NONE' | translate: { query: query() }"
+            [live]="true"
+          />
+        }
+        <!-- The rows of "All" are the one list, each row a card of its own
+             that only draws its part of the frame. -->
+        <ion-radio-group
+          [value]="current()"
+          [attr.aria-label]="'GRAPH_ALL' | translate"
+          (ionChange)="choose($event)"
+          (keydown)="chooseByKey($event)"
+        >
+          <app-virtual-list
+            [items]="all()"
+            [itemKey]="rowKey"
+            [estimateSize]="64"
+            [clearOfAddButton]="false"
+          >
+            <ng-template [appVirtualRow]="all()" let-row>
+              <ion-list
+                class="bq-rows bq-choice all"
+                inset
+                plainList
+                [class.first]="row.key === ends().first"
+                [class.last]="row.key === ends().last"
+              >
+                <ion-item lines="full">
+                  <ion-radio
+                    [value]="row.key"
+                    justify="start"
+                    labelPlacement="end"
+                  >
+                    <span class="visually-hidden">{{ row.said }}</span>
+                    <span class="name" aria-hidden="true">{{ row.name }}</span>
+                    <span class="hint" aria-hidden="true">{{ row.sub }}</span>
+                  </ion-radio>
+                </ion-item>
+              </ion-list>
+            </ng-template>
+          </app-virtual-list>
+        </ion-radio-group>
+      } @else {
+        <app-empty-state
+          icon="analytics-outline"
+          [text]="'GRAPH_CHOICE_EMPTY' | translate"
+          [action]="'GRAPH_ADD_ELLIPSIS' | translate"
+          (acted)="leave(addRole)"
+        />
+      }
       @if (any()) {
         <ion-list class="bq-rows ways" inset>
           <ion-item
@@ -442,6 +461,7 @@ export class ReferenceChoiceSheetComponent {
       props: { context },
       tablet,
       tall: true,
+      focus: 'title',
     });
     if (role === CHOSEN_ROLE && data !== undefined) {
       return { role: 'chosen', ...data };

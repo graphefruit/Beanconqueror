@@ -323,6 +323,7 @@ export class BeanArchiveSheetComponent {
       component: BeanArchiveSheetComponent,
       props: { ...props },
       tablet,
+      focus: 'title',
       // The title in the head is a heading, not the dialog's name.
       label: translate.instant('BEAN_ARCHIVE_SHEET_TITLE', {
         name: props.name,

@@ -155,6 +155,26 @@ describe('openSheet', () => {
     }
   });
 
+  it('focuses the title of the sheet when asked', async () => {
+    const modals = fakeModals({});
+    const title = document.createElement('h1');
+    title.tabIndex = -1;
+    modals.shown.appendChild(title);
+    document.body.appendChild(modals.shown);
+
+    try {
+      await openSheet(modals.controller, {
+        component: TestSheetComponent,
+        props: {},
+        tablet: false,
+        focus: 'title',
+      });
+      expect(document.activeElement).toBe(title);
+    } finally {
+      modals.shown.remove();
+    }
+  });
+
   it('opens without focus when nothing is marked', async () => {
     const modals = fakeModals({ role: 'cancel' });
 
