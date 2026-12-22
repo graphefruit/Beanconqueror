@@ -1197,12 +1197,29 @@ describe('Brew session', () => {
         readAt: [331, 5747906],
         weight: [331, 5031.1],
         weightBefore: [331, 5015.5],
-        smoothed: [331, -2464.2],
+        smoothed: [331, WRONG_TODAY],
         raw: [331, -2856.4],
-        flow: [331, -1625.487],
+        flow: [331, WRONG_TODAY],
         flowPerSecond: [323, 314.453],
       });
     });
+
+    itKnownWrong(
+      'leaves the smoothed weight above zero as well',
+      'it follows the scale down to -260 g',
+      () => {
+        const { weight } = driver.result().flow;
+        expect(
+          least(weight.map((sample) => sample.actual_smoothed_weight)),
+        ).toBe(0);
+      },
+    );
+
+    itKnownWrong(
+      'has no flow below zero',
+      'up to 334 g a second flow out of the cup',
+      () => expect(least(flows())).toBe(0),
+    );
 
     itKnownWrong(
       'leaves the amount as it was in the cup',
@@ -1346,17 +1363,35 @@ describe('Brew session', () => {
         readAt: [279, 4178593],
         weight: [279, 7169.8],
         weightBefore: [279, 7134.4],
+        smoothed: [279, WRONG_TODAY],
+        raw: [279, 7711.5],
+        flow: [279, WRONG_TODAY],
+        flowPerSecond: [277, WRONG_TODAY],
+      });
+    });
+
+    itKnownWrong(
+      'is no flow for an espresso either',
+      'it is in the smoothed weight, so 45 g a second flow in and 26 g out again',
+      async () => {
+        await play(ESPRESSO);
+        // The recorded weight rises by eleven grams a second at the most.
+        expect(Math.max(...flows())).toBeLessThan(15);
+      },
+    );
+
+    it('is water for a pour-over', async () => {
+      expect(Math.max(...(await play(POUR_OVER)))).toBe(44.6);
+      expect(driver.result().brew.brew_quantity).toBe(51.7);
+      expect(inNumbers(driver.result().flow)).toEqual({
+        readAt: [279, 4178593],
+        weight: [279, 7711.5],
+        weightBefore: [279, 7659.6],
         smoothed: [279, 7590],
         raw: [279, 7711.5],
         flow: [279, 486.611],
         flowPerSecond: [277, 410.526],
       });
-    });
-
-    it('is water for a pour-over', async () => {
-      expect(Math.max(...(await play(POUR_OVER)))).toBe(44.6);
-      expect(driver.result().brew.brew_quantity).toBe(51.7);
-      expect(inNumbers(driver.result().flow).weight).toEqual([279, 7711.5]);
     });
   });
 
