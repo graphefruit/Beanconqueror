@@ -41,6 +41,7 @@ import {
   throttleCpu,
   waitUntilSettled,
   watchSpinner,
+  type TapTiming,
 } from './perf';
 import { dataSet, END_DATE, startWithData, tabBar } from './start';
 
@@ -201,6 +202,37 @@ function greenCoffeeStock(data: SyntheticDataSet) {
       ROASTING_MACHINES: machines,
     },
   };
+}
+
+/** The chooser of a field of the brew form; the one for grinders takes a row at once. */
+const CHOOSER = {
+  Preparation: 'preparation-modal-select',
+  Grinder: 'mill-modal-select',
+} as const;
+
+/**
+ * Changes a field of the open brew form and measures from the tap that chooses `option` until the
+ * chooser has left the page and the form has settled.
+ */
+async function changeInForm(
+  page: Page,
+  field: keyof typeof CHOOSER,
+  option: string,
+): Promise<TapTiming> {
+  const select = page.getByRole('button', { name: new RegExp(`^${field}, `) });
+  await expect(select).not.toHaveAccessibleName(`${field}, ${option}`);
+  // Ionic layers the shown text over the button, so a tap by coordinates would miss it.
+  await select.dispatchEvent('click');
+  let choose = page.getByRole('radio', { name: new RegExp(`^${option}\\b`) });
+  if (field === 'Preparation') {
+    await choose.click();
+    choose = page.getByRole('button', { name: 'Choose', exact: true });
+  }
+  const changed = await measureTap(page, () => choose.click(), {
+    selector: `body:not(:has(${CHOOSER[field]})) brew-add brew-brewing ion-input`,
+  });
+  await expect(select).toHaveAccessibleName(`${field}, ${option}`);
+  return changed;
 }
 
 /** `sleep(50)` in `BrewAddComponent` after the spinner shows, before the brew is stored. */
@@ -412,6 +444,25 @@ for (const tier of TIERS) {
           testInfo,
         );
       }
+    });
+
+    // Both choices have thousands of brews, which the form may look through for values to take
+    // over. No budgets yet (budgets.ts).
+    test('changing preparation and grinder in the open brew form', async ({
+      page,
+    }, testInfo) => {
+      await startWithData(page, tier, testInfo);
+      await tapAddBrew(page);
+      await waitUntilSettled(
+        page,
+        { selector: 'brew-add brew-brewing ion-input' },
+        'input',
+      );
+      const preparation = await changeInForm(page, 'Preparation', 'V60');
+      const grinder = await changeInForm(page, 'Grinder', 'Flat burr grinder');
+      await measureMachineLoad(testInfo, 'after');
+      report(testInfo, tier, 'preparation change', { ...preparation });
+      report(testInfo, tier, 'grinder change', { ...grinder });
     });
 
     // Saving writes the brew collection, and adding checks whether the bean's package is used
