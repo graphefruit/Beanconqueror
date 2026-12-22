@@ -745,8 +745,8 @@ describe('Brew session', () => {
           weightBefore: [108, 2103.9],
           smoothed: [108, 2056],
           raw: [108, 2139.6],
-          flow: [108, 356.861],
-          flowPerSecond: [106, 328.394],
+          flow: [108, WRONG_TODAY],
+          flowPerSecond: [WRONG_TODAY, 328.394],
           pressure: [107, 703.5],
           temperature: [107, 9951],
           water: [107, 868.6],
@@ -1519,6 +1519,8 @@ describe('Brew session', () => {
   });
 
   describe('a reset', () => {
+    let before: ReturnType<typeof inNumbers>;
+
     beforeEach(async () => {
       const scale = new RecordedScale();
       await driver.open({
@@ -1531,6 +1533,7 @@ describe('Brew session', () => {
       await driver.press('start');
       await driver.play(fastShot);
       expect(phase()).toBe('done');
+      before = inNumbers(driver.result().flow);
       scale.put({ brew: 0 });
       await driver.press('reset');
     });
@@ -1553,9 +1556,19 @@ describe('Brew session', () => {
         smoothed: [290, 4061.7],
         raw: [290, 4146.2],
         flow: [290, 317.322],
-        flowPerSecond: [293, 316.418],
+        flowPerSecond: [WRONG_TODAY, 316.418],
       });
     });
+
+    itKnownWrong(
+      'leaves nothing of the brew before in the next one',
+      'its graph begins with the flows of the last second before the reset',
+      async () => {
+        await driver.press('start');
+        await driver.play(fastShot);
+        expect(inNumbers(driver.result().flow)).toEqual(before);
+      },
+    );
 
     itKnownWrong(
       'starts the next brew with the first second',
