@@ -1392,12 +1392,17 @@ flowchart LR
   therefore change together.
 - The brew details show a recorded graph without the form
   (`BrewGraphViewComponent`, `src/components/brews/graph/`).
-- The behaviour is pinned by browser tests
+- The behaviour is pinned before it is restructured. Whole brews are pinned by
+  unit tests in `src/brew-session/__tests__/`: recorded readings of the devices
+  and taps go in, and the brew, its graph, the commands to scale and machine and
+  the messages come out. The tests know only the contract in
+  `brew-session-driver.ts`, not what runs the brew behind it. The fields of the
+  form and how it is operated are pinned by browser tests
   (`e2e/brew-journey.spec.ts`, `e2e/brew-timer.spec.ts`,
   `e2e/brew-values.spec.ts`, `e2e/brew-parameters.spec.ts`,
   `e2e/brew-form-methods.spec.ts`, `e2e/brew-form-graph.spec.ts`,
   `e2e/brew-quick-action.spec.ts`, `e2e/reading-order.spec.ts`,
-  `e2e/baristamode.spec.ts`) before it is restructured.
+  `e2e/baristamode.spec.ts`).
 - What runs a brew moves out of these components into the
   [brew session](#layers), rules first. Which fields the brew form and the brew
   details show is computed by `brewFieldLayout()`
