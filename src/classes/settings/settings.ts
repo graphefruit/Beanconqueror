@@ -945,17 +945,4 @@ export class Settings implements ISettings {
       sort_order: BEAN_SORT_ORDER.UNKOWN,
     } as IBeanPageSort;
   }
-
-  public resetPreparationSort() {
-    this.preparation_sort = {
-      OPEN: {
-        sort_after: PREPARATION_SORT_AFTER.UNKNOWN,
-        sort_order: PREPARATION_SORT_ORDER.UNKNOWN,
-      },
-      ARCHIVED: {
-        sort_after: PREPARATION_SORT_AFTER.UNKNOWN,
-        sort_order: PREPARATION_SORT_ORDER.UNKNOWN,
-      },
-    };
-  }
 }

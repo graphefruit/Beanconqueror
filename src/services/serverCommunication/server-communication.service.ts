@@ -1,4 +1,4 @@
-import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { inject, Service } from '@angular/core';
 
 import { firstValueFrom, of } from 'rxjs';
@@ -23,39 +23,6 @@ export class ServerCommunicationService {
   private http = inject(HttpClient);
   private readonly uiLog = inject(UILog);
 
-  public uploadShot() {
-    const promise = new Promise<any>((resolve, reject) => {
-      const httpOptions = {
-        headers: new HttpHeaders({
-          'Content-Type': 'application/json',
-          Authorization: 'Basic ' + btoa('123:1234'),
-        }),
-      };
-      this.http
-        .post('https://visualizer.coffee/api/shots/upload', {}, httpOptions)
-        .pipe(
-          timeout(10000),
-          catchError((e) => {
-            return of(null);
-          }),
-        )
-        .toPromise()
-        .then(
-          (data: any) => {
-            //console.log(data);
-          },
-          (error) => {
-            //console.log(error);
-            reject();
-          },
-        )
-        .catch((error) => {
-          //console.log(error);
-          reject();
-        });
-    });
-    return promise;
-  }
   /** The bean of a roaster's code, or why it did not load. */
   public async getBeanInformation(qrCodeId: string | null): Promise<BeanLoad> {
     try {

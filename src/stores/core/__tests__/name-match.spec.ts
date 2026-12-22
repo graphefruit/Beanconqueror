@@ -4,7 +4,6 @@ import {
   matchPlace,
   MatchQuality,
   nameMatches,
-  sameSpelling,
   searchKey,
 } from '../name-match';
 
@@ -155,10 +154,10 @@ describe('name match', () => {
     });
   });
 
-  describe('sameSpelling', () => {
+  describe('searchKey', () => {
     it('should ignore case, accents and spaces around', () => {
-      expect(sameSpelling(' Catuai', 'CATUAÍ ')).toBeTrue();
-      expect(sameSpelling('Kenia', 'Kenya')).toBeFalse();
+      expect(searchKey('CATUAÍ ')).toBe('catuai');
+      expect(searchKey(' Catuai')).toBe('catuai');
     });
   });
 });
