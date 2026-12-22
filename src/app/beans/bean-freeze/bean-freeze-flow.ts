@@ -13,7 +13,7 @@ import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIBeanHelper } from '../../../services/uiBeanHelper';
 import { UILog } from '../../../services/uiLog';
-import { UIToast } from '../../../services/uiToast';
+import { ToastAction, UIToast } from '../../../services/uiToast';
 import { BeanFreezeCommands } from '../../../stores/beans/bean-freeze-commands';
 import { FreezeDone, spelledId } from '../../../stores/beans/bean-freeze-rules';
 import { BeanStore, toLegacyBean } from '../../../stores/beans/bean.store';
@@ -56,8 +56,16 @@ export class BeanFreezeFlow {
   private readonly language = appLanguage();
   private readonly text = appText();
 
-  /** Resolves the uuid of the card to show afterwards; none when nothing was frozen. */
-  public async freeze(bean: DeepReadonly<IBean>): Promise<string | undefined> {
+  /**
+   * Resolves the uuid of the card to show afterwards; none when nothing was
+   * frozen. `show` brings that card into view before the message; where the
+   * list hides it by what it shows, it returns how to show it, offered in
+   * the message as "Show".
+   */
+  public async freeze(
+    bean: DeepReadonly<IBean>,
+    show: (uuid: string) => (() => void) | undefined = () => undefined,
+  ): Promise<string | undefined> {
     const { data, role } = await openSheet<FreezeAnswer>(this.modalController, {
       component: BeanFreezeSheetComponent,
       props: { bean },
@@ -79,8 +87,9 @@ export class BeanFreezeFlow {
     if (data.frozen.end === 'archive') {
       done = await this.archive(done);
     }
-    void this.offerUndo(bean.name, data, done);
-    return done.portions[0] ?? bean.config.uuid;
+    const shown = done.portions[0] ?? bean.config.uuid;
+    void this.offerUndo(bean.name, data, done, show(shown));
+    return shown;
   }
 
   /** A used up bag with brews: rated and archived, never silently. */
@@ -103,6 +112,7 @@ export class BeanFreezeFlow {
     name: string,
     answer: FreezeAnswer,
     done: FreezeDone,
+    showHidden: (() => void) | undefined,
   ): Promise<void> {
     const ids = answer.frozen.ids;
     const archived = !!done.after?.finished && !done.before.finished;
@@ -125,14 +135,17 @@ export class BeanFreezeFlow {
           ...params,
           ids: shown.map(spelledId).join(', ') + more,
         }),
-        also: {
-          text: this.text(
-            pluralKey('BEAN_FREEZE_COPY_IDS', ids.length, this.language()),
-          ),
-          done: this.text('BEAN_FREEZE_COPIED'),
-          said: this.text('COPIED_TO_CLIPBOARD_SUCCESSFULLY'),
-          run: () => this.copy(ids),
-        },
+        also: [
+          {
+            text: this.text(
+              pluralKey('BEAN_FREEZE_COPY_IDS', ids.length, this.language()),
+            ),
+            done: this.text('BEAN_FREEZE_COPIED'),
+            said: this.text('COPIED_TO_CLIPBOARD_SUCCESSFULLY'),
+            run: () => this.copy(ids),
+          },
+          ...(showHidden ? [this.showAction(showHidden)] : []),
+        ],
       },
     );
     if (!undo) {
@@ -149,6 +162,19 @@ export class BeanFreezeFlow {
       undefined,
       true,
     );
+  }
+
+  /** "Show": the list adds the frozen beans; "Undo" stays at hand. */
+  private showAction(show: () => void): ToastAction {
+    return {
+      text: this.text('BEAN_FREEZE_SHOW'),
+      done: this.text('BEAN_FREEZE_SHOWN'),
+      said: this.text('BEAN_FREEZE_SHOWN_A11Y'),
+      run: () => {
+        show();
+        return Promise.resolve(true);
+      },
+    };
   }
 
   private async copy(ids: readonly string[]): Promise<boolean> {

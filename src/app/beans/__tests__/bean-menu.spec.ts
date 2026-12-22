@@ -565,16 +565,12 @@ describe('BeanMenu', () => {
       });
     }
 
-    it('show the card of what was frozen, and nothing when nothing was', async () => {
+    it('hand the freezing the way to show its card', async () => {
       const show = jasmine.createSpy('show');
       choose(BEAN_ACTION.FREEZE);
       await beanMenu.run(alpha, BEAN_ACTION.FREEZE, gone, show);
-      expect(show).not.toHaveBeenCalled();
 
-      freezeFlow.freeze.and.resolveTo('portion');
-      await beanMenu.run(alpha, BEAN_ACTION.FREEZE, gone, show);
-
-      expect(show).toHaveBeenCalledOnceWith('portion');
+      expect(freezeFlow.freeze.calls.mostRecent().args[1]).toBe(show);
       expect(gone).not.toHaveBeenCalled();
     });
 

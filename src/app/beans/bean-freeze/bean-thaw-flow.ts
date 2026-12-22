@@ -129,13 +129,15 @@ export class BeanThawFlow {
       { name, grams: gramsText(thawed.grams, this.language()) },
       empty
         ? {
-            also: {
-              text: this.text('BEANS_CONSUMED'),
-              done: '',
-              said: '',
-              closes: true,
-              run: () => this.archive(bean.config.uuid),
-            },
+            also: [
+              {
+                text: this.text('BEANS_CONSUMED'),
+                done: '',
+                said: '',
+                closes: true,
+                run: () => this.archive(bean.config.uuid),
+              },
+            ],
           }
         : {},
     );

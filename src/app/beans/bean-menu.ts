@@ -183,13 +183,14 @@ export class BeanMenu {
   /**
    * Carries out `role` on the stored state of `bean`. `gone` is called once
    * the bean may have left the list it was in: archived, taken back, thawed
-   * or deleted; `show` with the bean the list is to show next, once frozen.
+   * or deleted; `show` with the bean the list is to show next, once frozen,
+   * which returns how to show it where the list hides it.
    */
   public async run(
     bean: BeanEntry,
     role: BeanRole | undefined,
     gone: () => void = () => undefined,
-    show: (uuid: string) => void = () => undefined,
+    show: (uuid: string) => (() => void) | undefined = () => undefined,
   ): Promise<void> {
     const action = role === undefined ? undefined : this.actions[role];
     await action?.(toLegacyBean(this.stored(bean)), gone, show);
@@ -201,7 +202,7 @@ export class BeanMenu {
       (
         bean: Bean,
         gone: () => void,
-        show: (uuid: string) => void,
+        show: (uuid: string) => (() => void) | undefined,
       ) => Promise<void>
     >
   > = {
@@ -250,10 +251,7 @@ export class BeanMenu {
       }
     },
     [BEAN_ACTION.FREEZE]: async (bean, _gone, show) => {
-      const frozen = await this.freezeFlow.freeze(this.stored(bean));
-      if (frozen) {
-        show(frozen);
-      }
+      await this.freezeFlow.freeze(this.stored(bean), show);
     },
     [BEAN_ACTION.UNFREEZE]: async (bean, _gone, show) => {
       const thawed = await this.thawFlow.thaw(this.stored(bean));

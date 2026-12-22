@@ -124,8 +124,12 @@ describe('BeanThawFlow', () => {
   }> {
     await new Promise((resolve) => setTimeout(resolve));
     const [key, params, options] = toast.showUndoToast.calls.mostRecent()
-      .args as [string, Record<string, string>, { also?: ToastAction }];
-    return { key, params, also: options.also };
+      .args as [
+      string,
+      Record<string, string>,
+      { also?: readonly ToastAction[] },
+    ];
+    return { key, params, also: options.also?.[0] };
   }
 
   it('thaws nothing when the sheet is closed', async () => {

@@ -251,8 +251,8 @@ export class UIToast {
       above?: HTMLElement;
       /** What a screen reader hears instead of the message. */
       said?: string;
-      /** A button before "Undo" that leaves the toast open. */
-      also?: ToastAction;
+      /** Buttons before "Undo", e.g. "Copy IDs". */
+      also?: readonly ToastAction[];
     } = {},
   ): Promise<boolean> {
     const message = this.translate.instant(_message, params) as string;
@@ -265,7 +265,9 @@ export class UIToast {
       positionAnchor: above ?? shownAddButton(document),
       animated: false,
       buttons: [
-        ...(also ? [this.actionButton(() => shown.toast, also)] : []),
+        ...(also ?? []).map((action) =>
+          this.actionButton(() => shown.toast, action),
+        ),
         { text: undo, role: 'undo' },
         this.closeButton(),
       ],

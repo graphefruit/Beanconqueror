@@ -101,6 +101,14 @@ test('freezing a bag in portions creates frozen beans and reduces the bag', asyn
   for (const frozen of portions) {
     await expect(toast(page, frozen.frozenId)).toBeVisible();
   }
+  // The list shows the beans in stock: it offers to show the new bag, which
+  // then takes the focus.
+  await toastButton(page, '4 portions frozen: ', 'Show').click();
+  await expect(
+    page.getByRole('button', {
+      name: new RegExp(`^${BEANS.alpha} ?, Frozen, since .+, 4 portions, `),
+    }),
+  ).toBeFocused();
 
   // Four frozen beans more, stored as such after a reload too.
   await expect.poll(() => beanStateCount(page, 'Available')).toBe(7);

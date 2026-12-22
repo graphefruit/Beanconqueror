@@ -361,7 +361,7 @@ describe('UIToast', () => {
       { name: 'Scale' },
       {
         said: 'Reset, S c a l e',
-        also: { text: 'Copy IDs', done: '✓ Copied', said: 'Copied', run },
+        also: [{ text: 'Copy IDs', done: '✓ Copied', said: 'Copied', run }],
       },
     );
     await drainMicrotasks();
@@ -386,7 +386,7 @@ describe('UIToast', () => {
     const run = jasmine.createSpy('run').and.resolveTo(true);
 
     void uiToast.showUndoToast('RESET_DONE', undefined, {
-      also: { text: 'Archive', done: '', said: '', closes: true, run },
+      also: [{ text: 'Archive', done: '', said: '', closes: true, run }],
     });
     await drainMicrotasks();
     const closes = await (
@@ -456,12 +456,14 @@ describe('UIToast', () => {
     const uiToast = createService();
 
     void uiToast.showUndoToast('RESET_DONE', undefined, {
-      also: {
-        text: 'Copy IDs',
-        done: '✓ Copied',
-        said: 'Copied',
-        run: () => Promise.resolve(false),
-      },
+      also: [
+        {
+          text: 'Copy IDs',
+          done: '✓ Copied',
+          said: 'Copied',
+          run: () => Promise.resolve(false),
+        },
+      ],
     });
     await drainMicrotasks();
     const [toast] = toasts;
