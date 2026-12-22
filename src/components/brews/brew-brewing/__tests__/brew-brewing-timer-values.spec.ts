@@ -19,6 +19,7 @@ function timerField(seconds: number, milliseconds: number) {
     getMilliseconds: () => milliseconds,
     setTime: jasmine.createSpy('setTime'),
     isTimerRunning: () => false,
+    beganAt: (): number | undefined => undefined,
     startTimer: jasmine.createSpy('startTimer'),
   };
 }
@@ -84,6 +85,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       measured: new Set(),
       recordings,
       timerSeconds: signal(0),
+      brewStartedAt: signal<number | undefined>(undefined),
       settings,
       touchedGrind: new Set(),
       baristamode: false,

@@ -31,8 +31,6 @@ export interface NewBrew {
   readonly reference?: BrewFlow;
   /** Reads the log of the machine, where the user wants it in the note. */
   readonly readMachineLog?: () => Promise<unknown>;
-  /** When it was made, for its caffeine and the packages it opened. */
-  readonly brewedAt?: Date;
 }
 
 /** An edited brew that is to be stored in its place. */
@@ -104,7 +102,7 @@ export class BrewSaveRunner {
    * `toAdd` is as before, for another try.
    */
   public async add(toAdd: NewBrew): Promise<SavedBrew | undefined> {
-    const { uuid, unixTimestamp, brewedAt } = toAdd;
+    const { uuid, unixTimestamp } = toAdd;
     const brew = StorageClass.cloneData(toAdd.brew);
     brew.config.uuid = uuid;
     const flowProfileLost = !(await this.keepGraphs(brew, toAdd));
@@ -118,7 +116,7 @@ export class BrewSaveRunner {
     }
     // The log is for the user alone: what follows gets the note as entered.
     stored.note = toAdd.brew.note;
-    return { brew: stored, flowProfileLost, machineLogLost, brewedAt };
+    return { brew: stored, flowProfileLost, machineLogLost };
   }
 
   /** Saves the copy of a brew that is repeated without its form. */

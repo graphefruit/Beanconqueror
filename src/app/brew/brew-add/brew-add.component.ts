@@ -24,7 +24,6 @@ import {
 
 import { Capacitor } from '@capacitor/core';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import moment from 'moment';
 
 import { Bean } from '../../../classes/bean/bean';
 import { Brew } from '../../../classes/brew/brew';
@@ -474,14 +473,8 @@ export class BrewAddComponent implements OnDestroy {
       unixTimestamp: this.getCustomBrewTime(),
       flow: graph?.flow_profile_raw,
       reference: this.brew_flow_preset && graph?.reference_profile_raw,
-      brewedAt: this.brewedAt(),
       readMachineLog: this.machineLogReader(),
     });
-  }
-
-  private brewedAt(): Date | undefined {
-    const { customCreationDate } = this.brewBrewing;
-    return customCreationDate ? moment(customCreationDate).toDate() : undefined;
   }
 
   /** Reads the log of a connected Xenia, where the user wants it in the note. */
@@ -498,16 +491,14 @@ export class BrewAddComponent implements OnDestroy {
       : undefined;
   }
 
-  /**
-   * Undefined stores the brew with the time it is saved. An imported shot
-   * keeps its own time, also when the field "Time of the brew" is off.
-   */
+  /** Undefined stores the brew with the time it is saved. */
   private getCustomBrewTime(): number | undefined {
     const checkData = this.getSettingsOrPreparation();
     return savedBrewUnix({
       fieldShown: checkData.manage_parameters.set_custom_brew_time === true,
       imported: !!this.brewBrewing.shotImport(),
       custom: this.brewBrewing.customCreationDate,
+      startedAt: this.brewBrewing.startedAt(),
     });
   }
 

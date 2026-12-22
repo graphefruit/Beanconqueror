@@ -321,6 +321,10 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
   public getMilliseconds(): number {
     return this.clock.now().milliseconds;
   }
+  /** When it was first started since its last reset. */
+  public beganAt(): number | undefined {
+    return this.clock.beganAt();
+  }
 
   public reset(_resetButtons: boolean = true, _event = null) {
     this.__preventEventClickOnIos(_event);

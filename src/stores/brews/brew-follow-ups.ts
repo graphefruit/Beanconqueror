@@ -22,8 +22,6 @@ export interface SavedBrew {
   readonly brew: Brew;
   /** The brew had a graph, and it could not be kept with the brew. */
   readonly flowProfileLost: boolean;
-  /** When a new brew was made, for its caffeine and the packages it opened. */
-  readonly brewedAt?: Date;
   /** The user wants the log of the machine in the note, and it could not be read. */
   readonly machineLogLost?: boolean;
 }
@@ -112,6 +110,11 @@ export async function afterSaving(
   } catch (error) {
     log.error(`Brew saved, but ${step} failed`, error);
   }
+}
+
+/** The time a brew is stored with counts for its caffeine and its packages too. */
+function brewedAt(brew: Brew): Date {
+  return new Date(brew.config.unix_timestamp * 1000);
 }
 
 /**
@@ -210,21 +213,21 @@ export class BrewFollowUps {
     }
   }
 
-  private trackCaffeine({ brew, brewedAt }: SavedBrew): void {
+  private trackCaffeine({ brew }: SavedBrew): void {
     if (!this.settings().track_caffeine_consumption) {
       return;
     }
     const grams = brew.getCaffeinatedAmount();
     if (grams > 0) {
-      this.uiHealthKit.trackCaffeineConsumption(grams, brewedAt ?? new Date());
+      this.uiHealthKit.trackCaffeineConsumption(grams, brewedAt(brew));
     }
   }
 
-  private async openPackages({ brew, brewedAt }: SavedBrew): Promise<void> {
+  private async openPackages({ brew }: SavedBrew): Promise<void> {
     if (this.settings().bean_manage_parameters.openDate !== true) {
       return;
     }
-    const openDate = (brewedAt ?? new Date()).toISOString();
+    const openDate = brewedAt(brew).toISOString();
     for (const bean of brew.getBeans()) {
       if (bean && !bean.openDate) {
         await this.beanCommands.setOpenDate(bean.config.uuid, openDate);

@@ -1,4 +1,6 @@
-import { itKnownWrong } from '../../../../test-utils';
+import { TestBed } from '@angular/core/testing';
+
+import { AppClock } from '../../../../stores/core/app-clock';
 import {
   BrewSaveHarness,
   recordedFlow,
@@ -100,29 +102,49 @@ describe('A new brew saved by hand', () => {
 
     const storedAt = () => world.brews()[1].config.unix_timestamp * 1000;
 
-    itKnownWrong(
-      'when its timer was started',
-      'when its form was opened',
-      async () => {
-        now = openedAt + 5 * minutes;
-        await world.startTimer();
-        now = openedAt + 9 * minutes;
-        await world.save();
+    it('when its timer was started', async () => {
+      now = openedAt + 5 * minutes;
+      await world.startTimer();
+      now = openedAt + 9 * minutes;
+      await world.save();
 
-        expect(storedAt()).toBe(openedAt + 5 * minutes);
-      },
-    );
+      expect(storedAt()).toBe(openedAt + 5 * minutes);
+    });
 
-    itKnownWrong(
-      'when it was saved, where no timer ran',
-      'when its form was opened',
-      async () => {
-        now = openedAt + 9 * minutes;
-        await world.save();
+    it('when it was saved, where no timer ran', async () => {
+      now = openedAt + 9 * minutes;
+      await world.save();
 
-        expect(storedAt()).toBe(openedAt + 9 * minutes);
-      },
-    );
+      expect(storedAt()).toBe(openedAt + 9 * minutes);
+    });
+
+    it('the same as its caffeine and the packages it opened', async () => {
+      now = openedAt + 5 * minutes;
+      await world.startTimer();
+      now = openedAt + 9 * minutes;
+      await world.save();
+
+      const startedAt = new Date(openedAt + 5 * minutes);
+      expect(world.caffeineAt).toEqual([startedAt]);
+      expect(world.beans().map(({ openDate }) => openDate)).toEqual([
+        startedAt.toISOString(),
+        startedAt.toISOString(),
+      ]);
+    });
+
+    it('what its field shows: now, and the start once the timer runs', async () => {
+      const later = async (minute: number) => {
+        now = openedAt + minute * minutes;
+        TestBed.inject(AppClock).tick();
+        return Date.parse(await world.shownTime()) - openedAt;
+      };
+      expect(await later(3)).toBe(3 * minutes);
+
+      now = openedAt + 5 * minutes;
+      await world.startTimer();
+
+      expect(await later(7)).toBe(5 * minutes);
+    });
   });
 
   describe('with a Xenia that keeps a log', () => {

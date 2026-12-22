@@ -372,6 +372,21 @@ describe('SessionClock', () => {
     expect(ticks.slice(2)).toEqual([[3000, 13, 0]]);
   });
 
+  it('knows when it was first started, whatever pauses follow, until it is reset', async () => {
+    const madeAt = Date.now();
+    expect(clock.beganAt()).toBeUndefined();
+    await advance(1000);
+    clock.start();
+    await advance(2000);
+    clock.pause();
+    await advance(5000);
+    clock.resume();
+    expect(clock.beganAt()).toBe(madeAt + 1000);
+
+    clock.reset();
+    expect(clock.beganAt()).toBeUndefined();
+  });
+
   it('counts from zero when it is resumed after a reset', async () => {
     clock.start();
     await advance(5400);

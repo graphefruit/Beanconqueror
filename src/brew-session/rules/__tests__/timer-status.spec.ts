@@ -1,6 +1,7 @@
 import moment from 'moment';
 
 import {
+  brewStart,
   ClockState,
   clockTimeOf,
   NEW_TIMER_STATUS,
@@ -98,6 +99,24 @@ describe('timerDisplayFormat', () => {
     expect(timerDisplayFormat(false, withMilliseconds(3))).toBe('m:ss.SSS');
     expect(timerDisplayFormat(false, withMilliseconds(2))).toBe('m:ss.SS');
     expect(timerDisplayFormat(true, withMilliseconds(1))).toBe('H:mm:ss.S');
+  });
+});
+
+describe('the start of a brew', () => {
+  it('is the one of its timer, also when that goes on from a time it was given', () => {
+    expect(brewStart(undefined, { seconds: 0, beganAt: 100 })).toBe(100);
+    expect(brewStart(undefined, { seconds: 30, beganAt: 100 })).toBe(100);
+  });
+
+  it('stays while the timer counts, and when it is rendered anew and goes on', () => {
+    expect(brewStart(100, { seconds: 30, beganAt: 100 })).toBe(100);
+    expect(brewStart(100, { seconds: 30, beganAt: undefined })).toBe(100);
+    expect(brewStart(100, { seconds: 31, beganAt: 500 })).toBe(100);
+  });
+
+  it('is gone once the timer is reset, and new when a machine starts it over', () => {
+    expect(brewStart(100, { seconds: 0, beganAt: undefined })).toBeUndefined();
+    expect(brewStart(100, { seconds: 0, beganAt: 500 })).toBe(500);
   });
 });
 

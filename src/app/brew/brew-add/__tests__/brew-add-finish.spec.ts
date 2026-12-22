@@ -169,6 +169,7 @@ describe('BrewAddComponent finish', () => {
       timer: { isTimerRunning: () => false },
       shotImport: () => undefined,
       customCreationDate: CUSTOM_DATE,
+      startedAt: () => undefined,
       brewBrewingGraphEl: {
         flow_profile_raw: {
           weight: [1],
@@ -689,6 +690,24 @@ describe('BrewAddComponent finish', () => {
       expect(stored.config.unix_timestamp).toBeGreaterThanOrEqual(savedAfter);
     });
 
+    for (const [shown, expected] of [
+      [true, 'wins over the start of the timer'],
+      [false, 'gives way to the start of the timer while its field is hidden'],
+    ] as const) {
+      it(expected, async () => {
+        const startedAt = Date.parse(CUSTOM_DATE) + 60_000;
+        brewing.startedAt = () => startedAt;
+        component = createComponent(shown);
+
+        await component.finish();
+
+        const [stored] = brewStorage.getAllEntries();
+        expect(stored.config.unix_timestamp * 1000).toBe(
+          shown ? Date.parse(CUSTOM_DATE) : startedAt,
+        );
+      });
+    }
+
     it('keeps the time of an imported shot, also while the field is hidden', async () => {
       component = createComponent(true);
       preparation = preparationWithOwnParameters(false);
@@ -714,7 +733,7 @@ describe('BrewAddComponent finish', () => {
     });
 
     function withOpenDateField(shown: boolean, customDate = CUSTOM_DATE) {
-      component = createComponent(false);
+      component = createComponent(true);
       brewing.customCreationDate = customDate;
       component.settings.bean_manage_parameters.openDate = shown;
     }
@@ -754,7 +773,7 @@ describe('BrewAddComponent finish', () => {
     let trackCaffeineConsumption: jasmine.Spy;
 
     function withTracking(active: boolean): void {
-      component = createComponent(false);
+      component = createComponent(true);
       component.settings.track_caffeine_consumption = active;
       trackCaffeineConsumption = service(UIHealthKit).trackCaffeineConsumption;
     }

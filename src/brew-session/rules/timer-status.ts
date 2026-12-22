@@ -51,6 +51,18 @@ export function sameTimerStatus(a: TimerStatus, b: TimerStatus): boolean {
   );
 }
 
+/**
+ * When a brew was started, after a tick of its timer. A timer that is rendered
+ * anew in the middle of a brew knows only of its own starts, so the earlier
+ * one stays until a timer stands at zero again.
+ */
+export function brewStart(
+  before: number | undefined,
+  timer: { readonly seconds: number; readonly beganAt: number | undefined },
+): number | undefined {
+  return timer.seconds === 0 ? timer.beganAt : (before ?? timer.beganAt);
+}
+
 export interface TimerFormatSettings {
   readonly brew_milliseconds: boolean;
   readonly brew_milliseconds_leading_digits: number;

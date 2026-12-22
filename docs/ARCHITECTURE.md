@@ -337,12 +337,15 @@ writes:
   (`BREW_NOT_SAVED`). A new brew is stored from a copy, so a failed try leaves
   nothing of itself in the form. It is stored once: the log of a machine that
   keeps one is read before, for five seconds at most, and goes into the note;
-  the steps that follow get the note without it. A graph that could not be
-  written never keeps the brew from being stored; the user is told once it is
-  (`BREW_GRAPH_NOT_SAVED`). What follows the stored brew (photos, machine,
-  upload, opening date, statistics) is listed for each way of saving in
-  `src/stores/brews/brew-follow-ups.ts`, the quick repeat of the card
-  included: a step that fails is logged, the others run and the form closes.
+  the steps that follow get the note without it. Its time is the one that was
+  chosen or imported, else the start of its timer, and without a timer the time
+  of saving (`savedBrewUnix()`); its caffeine and the packages it opens get the
+  same. A graph that could not be written never keeps the brew from being
+  stored; the user is told once it is (`BREW_GRAPH_NOT_SAVED`). What follows
+  the stored brew (photos, machine, upload, opening date, statistics) is listed
+  for each way of saving in `src/stores/brews/brew-follow-ups.ts`, the quick
+  repeat of the card included: a step that fails is logged, the others run and
+  the form closes.
 - `applyChanges({ update, remove, add })` is the one way to write several
   entries of a collection with a single save: it replaces, removes and adds,
   in this order, and stores all of it or nothing. `updateMany(entries)`,

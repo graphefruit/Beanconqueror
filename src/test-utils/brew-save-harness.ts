@@ -7,6 +7,7 @@ import {
   Type,
 } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 
 import { AlertController, ModalController, Platform } from '@ionic/angular';
 
@@ -24,6 +25,7 @@ import { PreparationDeviceType } from '../classes/preparationDevice';
 import { ServerBrew } from '../classes/server/brew/brew';
 import { Settings } from '../classes/settings/settings';
 import { StorageClass } from '../classes/storageClass';
+import { TransformDateDirective } from '../directive/transform-date';
 import { BREW_ACTION } from '../enums/brews/brewAction';
 import { PREPARATION_STYLE_TYPE } from '../enums/preparations/preparationStyleTypes';
 import { PREPARATION_TYPES } from '../enums/preparations/preparationTypes';
@@ -235,6 +237,15 @@ export class BrewSaveHarness {
   public record(flow = recordedFlow()): void {
     const { brewBrewing } = this.fixture.componentInstance;
     brewBrewing.brewBrewingGraphEl.flow_profile_raw = flow;
+  }
+
+  /** The time in the field "Creation Date", ISO. */
+  public async shownTime(): Promise<string> {
+    await this.fixture.whenStable();
+    return this.fixture.debugElement
+      .queryAll(By.directive(TransformDateDirective))
+      .map((field) => field.injector.get(TransformDateDirective))
+      .find(({ transformDate }) => transformDate !== 'timer').data;
   }
 
   /** The user taps "Save"; resolves once all that follows is done. */
