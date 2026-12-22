@@ -17,6 +17,7 @@ import {
   secondsText,
   stopEntries,
   withLag,
+  withLearnedLag,
   withParams,
   withStop,
   wizardSteps,
@@ -646,6 +647,43 @@ describe('withLag', () => {
         withLag(device(type), 'residualLagTime', 1.1, 1700).customParams,
       ).toEqual({ residualLagTime: 1.1 });
     }
+  });
+});
+
+describe('withLearnedLag', () => {
+  const sanremo = (params: Record<string, unknown>) =>
+    device(PreparationDeviceType.SANREMO_YOU, params);
+  const learned = (params: Record<string, unknown>, program = 2) =>
+    withLearnedLag(sanremo(params), program, 0.9, 1.1).customParams as Record<
+      string,
+      unknown
+    >;
+
+  it('sets the lag of the program alone, and not when', () => {
+    const params = {
+      stopAtWeightP2: 40,
+      residualLagTimeP1: 0.7,
+      residualLagTimeP2: 0.9,
+      residualLagTimeP2SetAt: 1700,
+    };
+
+    expect(learned(params)).toEqual({ ...params, residualLagTimeP2: 1.1 });
+  });
+
+  it('starts from the lag of the machine for a program that has none yet', () => {
+    expect(learned({})).toEqual({ residualLagTimeP2: 1.1 });
+  });
+
+  it('leaves a lag that is no longer the one the shot ran with', () => {
+    const params = { residualLagTimeP2: 0.95 };
+
+    expect(learned(params)).toEqual(params);
+  });
+
+  it('changes nothing for a shot of no program', () => {
+    expect(learned({ residualLagTimeP1: 0.9 }, 0)).toEqual({
+      residualLagTimeP1: 0.9,
+    });
   });
 });
 

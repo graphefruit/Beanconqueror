@@ -156,6 +156,44 @@ describe('Brew session', () => {
       ]);
     });
 
+    it('keeps what the page of the machine stores while it runs, and teaches its lag', async () => {
+      const stored = { stopAtWeightP1: 36, stopAtWeightP2: 40 };
+      const machine = new SanremoStub({ stored });
+      await open({ machine });
+      machine.pressProgram(1);
+      await driver.play(fastShot, { to: 5000 });
+      await driver.openMachinePage();
+      await driver.setProgram('P2', { weight: 45, lag: 1.2 });
+      await driver.play(fastShot, { from: 5000 });
+      await driver.wait(3000);
+
+      expect(driver.result().machine).toEqual({
+        stopAtWeightP1: 36,
+        residualLagTimeP1: 0.85,
+        stopAtWeightP2: 45,
+        residualLagTimeP2: 1.2,
+        residualLagTimeP2SetAt: jasmine.any(Number),
+      });
+    });
+
+    it('teaches nothing when its lag was set while it ran with another one', async () => {
+      const stored = { stopAtWeightP1: 36, residualLagTimeP1: 1.5 };
+      const machine = new SanremoStub({ stored });
+      await open({ machine });
+      machine.pressProgram(1);
+      await driver.play(fastShot, { to: 5000 });
+      await driver.openMachinePage();
+      await driver.setProgram('P1', { lag: 0.9 });
+      await driver.play(fastShot, { from: 5000 });
+      await driver.wait(3000);
+
+      expect(driver.result().machine).toEqual({
+        stopAtWeightP1: 36,
+        residualLagTimeP1: 0.9,
+        residualLagTimeP1SetAt: jasmine.any(Number),
+      });
+    });
+
     it('is stopped by no weight in its first six seconds', async () => {
       const machine = new SanremoStub({ stored: { stopAtWeightP1: 36 } });
       await open({ machine });

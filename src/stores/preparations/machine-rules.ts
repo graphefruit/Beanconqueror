@@ -2,6 +2,7 @@ import { PreparationDeviceType } from '../../classes/preparationDevice';
 import {
   SANREMO_LAG,
   SANREMO_PROGRAMS,
+  sanremoProgramLag,
 } from '../../classes/preparationDevice/sanremo/sanremo-programs';
 import { IConnectedPreparationDevice } from '../../interfaces/preparationDevices/iConnectedPreparationDevice';
 import { ISettings } from '../../interfaces/settings/iSettings';
@@ -426,6 +427,27 @@ export function withLag(
       [setAtParam(param)]: setAt,
     }),
   });
+}
+
+/**
+ * The connection with the lag a shot taught a program, given by the number
+ * the machine reports. `used` is the lag the shot ran with: one stored since,
+ * as by "Reset" on the machine page, stays, as the shot tells nothing about
+ * it. When it was learned is not noted, for the shots before still count.
+ */
+export function withLearnedLag(
+  device: Connection,
+  programNumber: number,
+  used: number,
+  learned: number,
+): IConnectedPreparationDevice {
+  const program = SANREMO_PROGRAMS.find(
+    (each) => each.number === programNumber,
+  );
+  const isUsed = sanremoProgramLag(device.customParams, programNumber) === used;
+  return program && isUsed
+    ? withParams(device, { [program.lagParam]: learned })
+    : jsonCopy(device as IConnectedPreparationDevice);
 }
 
 /** One program of a machine in one mode: where it stops, with its lag. */

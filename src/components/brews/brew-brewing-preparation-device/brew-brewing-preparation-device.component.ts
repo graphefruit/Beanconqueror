@@ -127,13 +127,23 @@ import {
 } from '../../../stores/brews/shot-import-rules';
 import { typedDecimal } from '../../../stores/core/number-text';
 import {
+  withLearnedLag,
+  withParams,
+} from '../../../stores/preparations/machine-rules';
+import {
+  DeviceChange,
+  PreparationCommands,
+} from '../../../stores/preparations/preparation-commands';
+import {
   brewStopProgram,
   ChosenStop,
   fixedStop,
   keepsFormStop,
   startStop,
+  StopProgram,
   stopStart,
   stopWeight,
+  stopWeightParam,
 } from '../../../stores/preparations/stop-weight-rules';
 import { loadSanremoLibrary } from '../../../stores/sanremo/profile-library';
 import { SanremoMachines } from '../../../stores/sanremo/sanremo-machines.service';
@@ -428,51 +438,24 @@ export class BrewBrewingPreparationDeviceComponent
     addIcons({ downloadOutline, informationCircleOutline });
   }
 
-  public async baristaModeWeightChanged(_type: string) {
-    if (_type === 'P1') {
-      this.preparation.connectedPreparationDevice.customParams.stopAtWeightP1 =
-        this.data.preparationDeviceBrew?.params.stopAtWeightP1;
-    }
-    if (_type === 'P2') {
-      this.preparation.connectedPreparationDevice.customParams.stopAtWeightP2 =
-        this.data.preparationDeviceBrew?.params.stopAtWeightP2;
-    }
-    if (_type === 'P3') {
-      this.preparation.connectedPreparationDevice.customParams.stopAtWeightP3 =
-        this.data.preparationDeviceBrew?.params.stopAtWeightP3;
-    }
-    if (_type === 'M') {
-      this.preparation.connectedPreparationDevice.customParams.stopAtWeightM =
-        this.data.preparationDeviceBrew?.params.stopAtWeightM;
-    }
-    await this.savePreparation();
+  /** Keeps the weight typed for a program in the barista mode, once its field is left. */
+  public async baristaModeWeightChanged(program: StopProgram): Promise<void> {
+    const param = stopWeightParam('barista', program);
+    const weight: unknown = this.data.preparationDeviceBrew?.params?.[param];
+    await this.changeStoredMachine((device) =>
+      withParams(device, { [param]: weight }),
+    );
   }
 
-  /**
-   * Just used for baristamode on the sanremo you.
-   * @param program
-   * @param value
-   */
-  public async setResidualLagTimeByProgram(program: number, value: number) {
-    switch (program) {
-      case 1:
-        this.preparation.connectedPreparationDevice.customParams.residualLagTimeP1 =
-          value;
-        break;
-      case 2:
-        this.preparation.connectedPreparationDevice.customParams.residualLagTimeP2 =
-          value;
-        break;
-      case 3:
-        this.preparation.connectedPreparationDevice.customParams.residualLagTimeP3 =
-          value;
-        break;
-      case 4:
-        this.preparation.connectedPreparationDevice.customParams.residualLagTimeM =
-          value;
-        break;
-    }
-    await this.savePreparation();
+  /** Keeps the lag a barista shot taught its program; `used` is the one it ran with. */
+  public async setResidualLagTimeByProgram(
+    program: number,
+    learned: number,
+    used: number,
+  ): Promise<void> {
+    await this.changeStoredMachine((device) =>
+      withLearnedLag(device, program, used, learned),
+    );
   }
 
   /**
@@ -486,10 +469,7 @@ export class BrewBrewingPreparationDeviceComponent
     if (!this.baristamode || !params) {
       return;
     }
-    // The page stored a new preparation; a later save here must not undo it,
-    // and the machine learns its lags on from what the page set (Reset).
-    this.preparation = this.data.getPreparation() ?? this.preparation;
-    this.device()?.usePreparation(this.preparation);
+    this.takeStoredPreparation();
     const stored = (this.preparation?.connectedPreparationDevice
       ?.customParams ?? {}) as Record<string, unknown>;
     params.stopAtWeightP1 = stopWeight(stored, 'barista', 'P1');
@@ -499,10 +479,22 @@ export class BrewBrewingPreparationDeviceComponent
     this.publishTargets();
   }
 
-  private async savePreparation(): Promise<void> {
+  /**
+   * Changes the machine as it is stored then, not as it was read: its page can
+   * be open over the barista mode, and what that stored must stay.
+   */
+  private async changeStoredMachine(change: DeviceChange): Promise<void> {
+    const { uuid } = this.preparation.config;
     await storedOrReported(this.uiAlert, () =>
-      this.uiPreparationStorage.update(this.preparation),
+      this.injector.get(PreparationCommands).saveConnectedDevice(uuid, change),
     );
+    this.takeStoredPreparation();
+  }
+
+  /** The next shot is stopped with the lag stored now, also by the machine page. */
+  private takeStoredPreparation(): void {
+    this.preparation = this.data.getPreparation() ?? this.preparation;
+    this.device()?.usePreparation(this.preparation);
   }
 
   private publishTargets(): void {

@@ -3,6 +3,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { BaristaPage } from '../../app/baristamode/barista/barista.page';
 import { BrewAddComponent } from '../../app/brew/brew-add/brew-add.component';
 import { BrewFlowComponent } from '../../app/brew/brew-flow/brew-flow.component';
+import { MachineWrites } from '../../app/preparation/machine/machine-writes';
+import { MachinePage } from '../../app/preparation/machine/machine.page';
 import { BrewFlow } from '../../classes/brew/brewFlow';
 import { BrewBrewingGraphComponent } from '../../components/brews/brew-brewing-graph/brew-brewing-graph.component';
 import { BrewBarAction, BrewBarButtons } from '../../interfaces/brew/brew-bar';
@@ -10,6 +12,12 @@ import { IBaristamodeBrew } from '../../interfaces/brew/iBaristamodeBrew';
 import { IBrew } from '../../interfaces/brew/iBrew';
 import { IPreparation } from '../../interfaces/preparation/iPreparation';
 import { ISettings } from '../../interfaces/settings/iSettings';
+import {
+  stopEntries,
+  StopValues,
+} from '../../stores/preparations/machine-rules';
+import { PreparationStore } from '../../stores/preparations/preparation.store';
+import { StopProgram } from '../../stores/preparations/stop-weight-rules';
 import { advance } from '../../test-utils/fake-clock';
 import { typeInto } from '../../test-utils/type-into';
 import type {
@@ -186,6 +194,45 @@ export class RenderedBrewDriver implements BrewSessionDriver {
   public async answerSaveCountdown(role: 'cancel' | 'save'): Promise<void> {
     this.around.answerSaveCountdown(role);
     await this.wait(1000);
+  }
+
+  public async openMachinePage(): Promise<void> {
+    this.find(
+      '[role=button][aria-label^=PREPARATION_DEVICE_CONNECTION]',
+      'button of the machine',
+    ).click();
+    const { opened } = this.around;
+    // The app loads the page when it opens it, which the clock does not hold back.
+    const asked = performance.now();
+    while (opened.at(-1) !== MachinePage.COMPONENT_ID) {
+      if (performance.now() - asked > LONGEST_WAIT_MS) {
+        throw new Error('The page of the machine does not open');
+      }
+      await advance();
+    }
+  }
+
+  public async closeMachinePage(): Promise<void> {
+    this.around.closeDialog(MachinePage.COMPONENT_ID);
+    await advance();
+  }
+
+  public async setProgram(
+    program: StopProgram,
+    values: Partial<StopValues>,
+  ): Promise<void> {
+    const [method] = TestBed.inject(PreparationStore).entries();
+    const stop = stopEntries(
+      method.connectedPreparationDevice,
+      [],
+      METHOD,
+    ).find((entry) => entry.mode === 'barista' && entry.program === program);
+    await TestBed.inject(MachineWrites).stop(method, stop, {
+      weight: stop.weight,
+      lag: stop.lag.seconds,
+      ...values,
+    });
+    await advance();
   }
 
   public async leave(): Promise<void> {

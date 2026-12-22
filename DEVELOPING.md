@@ -975,7 +975,7 @@ change that rebuilds one of them, in addition to the rules above.
 
 - Rule: A screen writes the fields it changed through a command. It never writes back a whole
   entity it read earlier.
-- Why: The brew form writes the whole cached preparation back and can undo a change the machine page
+- Why: The brew form wrote the whole cached preparation back and undid a change the machine page had
   made in between.
 - Enforced by: a spec with a change from a second place between reading and writing.
 
@@ -1070,6 +1070,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Writes one after the other, held while an import reloads               | `writesInTurn()`                                                       | `src/stores/core/store-hub.ts`                                |
 | Save and report a failure to the user                                  | `storedOrReported()`                                                   | `src/classes/storedOrReported.ts`                             |
 | Read a stored entry into its model (legacy null, numbers)              | `storedFields()`                                                       | `src/classes/storedFields.ts`                                 |
+| Change a setting of a machine, not the rest of its stored connection   | `withParams()` in `PreparationCommands.saveConnectedDevice()`          | `machine-rules.ts`, `preparation-commands.ts`                 |
 | Equipment list page (grinders, water, vessels)                         | `EquipmentListPage`                                                    | `src/app/equipment/equipment-list-page.ts`                    |
 | Archive, delete, undo for equipment                                    | `EquipmentActionRunner`                                                | `src/stores/equipment-action-runner.ts`                       |
 | Shared actions of an equipment menu; can it merge                      | `runCommonAction()`, `canMerge()`                                      | `common-action.ts`, `archive-rules.ts`                        |

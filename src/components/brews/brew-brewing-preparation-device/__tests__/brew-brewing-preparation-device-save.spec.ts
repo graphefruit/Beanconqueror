@@ -23,6 +23,11 @@ import { UIPreparationHelper } from '../../../../services/uiPreparationHelper';
 import { UIPreparationStorage } from '../../../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
 import { UIToast } from '../../../../services/uiToast';
+import {
+  withLag,
+  withParams,
+} from '../../../../stores/preparations/machine-rules';
+import { PreparationCommands } from '../../../../stores/preparations/preparation-commands';
 import { SanremoMachines } from '../../../../stores/sanremo/sanremo-machines.service';
 import { MemoryDatabase } from '../../../../test-utils/memory-database';
 import { until } from '../../../../test-utils/settings-section-harness';
@@ -169,7 +174,11 @@ describe('BrewBrewingPreparationDeviceComponent - storing the machine settings',
     });
 
     it(`stores the lag a shot taught ${program}, and the machine stops the next shot with it`, async () => {
-      await component.setResidualLagTimeByProgram(i + 1, 1.4);
+      await component.setResidualLagTimeByProgram(
+        i + 1,
+        1.4,
+        device.getResidualLagTimeByProgram(i + 1),
+      );
 
       expect(settings()).toEqual({
         ...STORED,
@@ -186,11 +195,61 @@ describe('BrewBrewingPreparationDeviceComponent - storing the machine settings',
     expect(settings().stopAtWeightP2).toBe(0);
   });
 
+  for (const { name, change, changed } of [
+    {
+      name: 'the weight',
+      change: () => type('P1', '38'),
+      changed: { stopAtWeightP1: 38 },
+    },
+    {
+      name: 'the learned lag',
+      change: () => component.setResidualLagTimeByProgram(1, 0.85, 0.8),
+      changed: { residualLagTimeP1: 0.85 },
+    },
+  ]) {
+    it(`stores only ${name}, so what the page of the machine stored since the start stays`, async () => {
+      await TestBed.inject(PreparationCommands).saveConnectedDevice(
+        'method',
+        (connection) =>
+          withParams(
+            { ...connection, url: 'http://moved.test' },
+            { stopAtWeightP2: 45 },
+          ),
+      );
+
+      await change();
+
+      expect(method().connectedPreparationDevice).toEqual(
+        jasmine.objectContaining({
+          url: 'http://moved.test',
+          customParams: { ...STORED, stopAtWeightP2: 45, ...changed },
+        }),
+      );
+    });
+  }
+
+  it('keeps a lag set on the page of the machine while the shot ran with another one, and goes on with it', async () => {
+    await TestBed.inject(PreparationCommands).saveConnectedDevice(
+      'method',
+      (connection) =>
+        withLag(connection, 'residualLagTimeP1', 0.9, 1_700_000_000),
+    );
+
+    await component.setResidualLagTimeByProgram(1, 0.85, 0.8);
+
+    expect(settings()).toEqual({
+      ...STORED,
+      residualLagTimeP1: 0.9,
+      residualLagTimeP1SetAt: 1_700_000_000,
+    });
+    expect(device.getResidualLagTimeByProgram(1)).toBe(0.9);
+  });
+
   for (const { name, change } of [
     { name: 'a weight', change: () => type('P1', '38') },
     {
       name: 'a learned lag',
-      change: () => component.setResidualLagTimeByProgram(2, 1.4),
+      change: () => component.setResidualLagTimeByProgram(2, 1.4, 0.9),
     },
   ]) {
     it(`tells once that ${name} could not be stored`, async () => {

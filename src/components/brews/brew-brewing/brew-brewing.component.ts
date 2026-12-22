@@ -1760,6 +1760,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
             await this.brewBrewingPreparationDeviceEl.setResidualLagTimeByProgram(
               lastRunnedProgramm,
               newLagTime,
+              oldResidualLagTime,
             );
           }
         }
