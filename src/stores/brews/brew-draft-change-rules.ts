@@ -12,6 +12,7 @@ import {
   Origins,
   Suggestion,
 } from './brew-draft';
+import { burrOf, MillSources } from './brew-draft-mill-rules';
 import {
   copiedValues,
   DraftStart,
@@ -23,7 +24,7 @@ import {
   takenMill,
   valuesOfBrew,
 } from './brew-draft-rules';
-import { beanAsGroup, GrindField, PrefillIndex } from './brew-prefill-index';
+import { beanAsGroup, GrindField } from './brew-prefill-index';
 import { grindChain, newestWith } from './prefill-rules';
 
 /**
@@ -35,19 +36,16 @@ import { grindChain, newestWith } from './prefill-rules';
  * follows.
  */
 
-export interface ChangeSources {
-  readonly index: PrefillIndex;
+export interface ChangeSources extends MillSources {
   /** Whether the form shows a field once the change is made. */
   readonly shows: (field: DraftField) => boolean;
   /** Whether the change may fill a field, see `filledFields`. */
   readonly fills: (field: DraftField) => boolean;
-  /** The burrs that are in a grinder, for a brew that names none. */
-  readonly installedBurr: (mill: string) => string | undefined;
 }
 
 /** What a change of the preparation asks besides. */
 export type PreparationSources = ChangeSources &
-  Pick<DraftStart, 'milliseconds' | 'openMill' | 'vesselOf'>;
+  Pick<DraftStart, 'milliseconds' | 'vesselOf'>;
 
 /** What the choice means for a field; without a value found it is emptied. */
 interface Offer {
@@ -175,19 +173,20 @@ function grindOffers(
   draft: BrewDraft,
   chosen: Partial<DraftValues>,
   fields: readonly GrindField[],
-  { index, fills, installedBurr }: ChangeSources,
+  sources: ChangeSources,
 ): Offer[] {
   const values = { ...draft.values, ...chosen };
-  const chain = grindChain(index, {
+  const chain = grindChain(sources.index(), {
     group: beanAsGroup({ bean: values.bean }),
     mill: values.mill,
-    burr: values.mill_burr || installedBurr(values.mill),
+    burr: burrOf(values, sources),
     preparation: values.method_of_preparation,
   });
   return fields.map((field) => {
     const { value, source } = chain[field];
     // An own value gets its suggestion also while nothing is filled.
-    return value === undefined || !(fills(field) || isEntered(draft, field))
+    return value === undefined ||
+      !(sources.fills(field) || isEntered(draft, field))
       ? { field }
       : {
           field,
@@ -205,7 +204,7 @@ function recipeOffers(
   sources: PreparationSources,
 ): Offer[] {
   const { index, fills, milliseconds } = sources;
-  const newest = newestWith(index, {
+  const newest = newestWith(index(), {
     group: beanAsGroup({ bean: draft.values.bean }),
     preparation: uuid,
   });
@@ -237,14 +236,14 @@ function otherMill(
   draft: BrewDraft,
   earlier: DraftValues,
   at: number | undefined,
-  { fills, openMill, installedBurr }: PreparationSources,
+  sources: PreparationSources,
 ): Partial<DraftValues> | undefined {
-  if (!fills('mill') || isEntered(draft, 'mill')) {
+  if (!sources.fills('mill') || isEntered(draft, 'mill')) {
     return undefined;
   }
-  const { mill, mill_burr } = draft.values;
-  const burr = mill_burr || installedBurr(mill);
-  const taken = takenMill(earlier, openMill, at);
+  const { mill } = draft.values;
+  const burr = burrOf(draft.values, sources);
+  const taken = takenMill(earlier, sources.openMill, at);
   return taken && (taken.mill !== mill || (taken.mill_burr ?? burr) !== burr)
     ? taken
     : undefined;

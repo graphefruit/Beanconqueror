@@ -91,7 +91,7 @@ const BREWS = {
 };
 const INDEX = prefillIndex(Object.values(BREWS));
 
-/** Only the DF64 has a second set of burrs. */
+/** Only the DF64 has a second set of burrs, which was used last. */
 function grinder(uuid: string): BurrMill {
   const burrs = uuid === 'df64' ? ['df64', 'ssp'] : [];
   return {
@@ -108,12 +108,11 @@ function sources(
   changes: Partial<PreparationSources> = {},
 ): PreparationSources {
   return {
-    index: INDEX,
+    index: () => INDEX,
+    openMill: (uuid) => (uuid ? grinder(uuid) : undefined),
     shows: () => true,
     fills: () => true,
-    installedBurr: (mill) => (mill === 'df64' ? 'ssp' : undefined),
     milliseconds: true,
-    openMill: (uuid) => (uuid ? grinder(uuid) : undefined),
     vesselOf: (preparation) => (preparation === 'v60' ? 'server' : ''),
     ...changes,
   };
@@ -586,19 +585,22 @@ describe('grinder, vessel and accessories after another preparation', () => {
   });
 
   it('bring the burrs of that brew, but none when the grinder has them anyway', () => {
+    const onSspBurrs = { mill: 'df64', mill_burr: 'ssp' };
     const from = (mill: Partial<DraftValues>, brewed = 'df64') =>
       changePreparation(
         espresso(TAKEN, mill),
         'v60',
         sources({
-          index: prefillIndex([
-            stored('v60-df64', 50, {
-              ...V60,
-              mill: 'df64',
-              mill_burr: brewed,
-              grind_size: '60',
-            }),
-          ]),
+          index: () =>
+            prefillIndex([
+              stored('v60-df64', 50, {
+                ...V60,
+                mill: 'df64',
+                mill_burr: brewed,
+                grind_size: '60',
+              }),
+              stored('df64-ssp', 60, { ...ESPRESSO, ...onSspBurrs }),
+            ]),
         }),
       );
 

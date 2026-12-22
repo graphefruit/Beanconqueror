@@ -111,7 +111,6 @@ import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationS
 import type { BrewBarAction } from '../../../interfaces/brew/brew-bar';
 import { IBrewBeanPart } from '../../../interfaces/brew/iBrewBeanPart';
 import { IPreparationDeviceBrew } from '../../../interfaces/brew/iPreparationDeviceBrew';
-import { IMill } from '../../../interfaces/mill/iMill';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
 import { ISettings } from '../../../interfaces/settings/iSettings';
 import { BrewFunction } from '../../../pipes/brew/brewFunction';
@@ -189,20 +188,18 @@ import {
   MeasuredBrewField,
 } from '../../../stores/brews/brew-visibility-rules';
 import { liveRecordingRow } from '../../../stores/brews/live-view-rules';
-import { BrewRule, FoundBrew } from '../../../stores/brews/prefill-rules';
+import {
+  BrewRule,
+  burrInMill,
+  FoundBrew,
+} from '../../../stores/brews/prefill-rules';
 import {
   FormShotImport,
   withShotTime,
 } from '../../../stores/brews/shot-import-rules';
 import { rangePin } from '../../../stores/core/number-text';
 import { DeepReadonly } from '../../../stores/core/read-only';
-import {
-  activeBurrs,
-  BurrUse,
-  burrUses,
-  installedBurr,
-  showsBurrChoice,
-} from '../../../stores/mills/burr-rules';
+import { activeBurrs, showsBurrChoice } from '../../../stores/mills/burr-rules';
 import { MillStore } from '../../../stores/mills/mill.store';
 import { nextResidualLag } from '../../../stores/preparations/machine-rules';
 import { styleOf } from '../../../stores/preparations/preparation-type-rules';
@@ -2314,7 +2311,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       return;
     }
     const shown = managedBrewParameters(this.getPreparation(), this.settings);
-    const burr = this.data.mill_burr || this.installedBurrOf(mill);
+    const burr = this.data.mill_burr || burrInMill(mill, this.prefill.index);
     const { origins, change } = changeMill(
       {
         entry: this.brewTemplate ? 'repeat' : 'new',
@@ -2325,11 +2322,11 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       },
       { mill: mill.config.uuid, mill_burr: burr },
       {
-        index: this.prefill.index(),
+        index: this.prefill.index,
+        openMill: () => mill,
         shows: (field) => shown[field] === true,
         // Here they follow the grinder also while new brews start empty.
         fills: () => true,
-        installedBurr: () => undefined,
       },
     );
     this.writeGrind(change.fields);
@@ -2342,14 +2339,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
         origins.grind_size,
       );
     }
-  }
-
-  /** The burrs a new brew gets; only a choice of burrs asks its brews. */
-  private installedBurrOf(mill: DeepReadonly<IMill>): string | undefined {
-    const uses = showsBurrChoice(mill)
-      ? burrUses(this.brewUsage.storedBrewsOf('mill', mill.config.uuid), mill)
-      : new Map<string, BurrUse>();
-    return installedBurr(mill, uses)?.config.uuid;
   }
 
   private writeGrind(fields: readonly FieldChange[]): void {

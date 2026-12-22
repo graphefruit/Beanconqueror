@@ -641,10 +641,11 @@ new code ◀─signal── CollectionStore      entries
   method wait for a form that shows what changed.
   These rules look earlier brews up in the index of `BrewPrefillStore`
   (`brew-prefill-index.ts`): the newest brew of all, per method, per bean and
-  method and per kind of machine, and the newest grind settings per grinder,
-  burrs and method, with and without the bean. It is built in one pass after
-  each change of the brews; a form that opens and every other choice only look
-  values up in it. The stop a new brew starts with is `newBrewStop`
+  method and per kind of machine, the newest grind settings per grinder, burrs
+  and method, with and without the bean, and when the burrs of each grinder
+  were used last. It is built in one pass after each change of the brews; a
+  form that opens and every other choice only look values up in it. The stop a
+  new brew starts with is `newBrewStop`
   (`src/stores/preparations/stop-weight-rules.ts`).
 - The statistics (`src/stores/statistics/statistic.store.ts`) have one
   `computed` per number and per chart, keyed by the fixed card ids of

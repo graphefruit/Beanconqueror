@@ -1,6 +1,7 @@
 import { estimateCreatedAt } from '../../classes/changeTracking/changeTracking';
 import type { PreparationDeviceType } from '../../enums/preparationDevice/preparationDeviceType';
 import { field, isStoredObject, textField } from '../core/stored-entry-fields';
+import type { BurrUse } from '../mills/burr-rules';
 import type { StoredBrew } from './brew-overview-rules';
 
 /**
@@ -62,6 +63,14 @@ export interface PrefillIndex {
   readonly byMillPreparation: ReadonlyMap<string, GrindValues>;
   /** The same per group, grinder, burrs and preparation. */
   readonly byGroupMillPreparation: ReadonlyMap<string, GrindValues>;
+  /**
+   * When each grinder was used last with each of its burrs, as `burrUses`
+   * tells it for one grinder: the base burrs under the uuid of the grinder.
+   */
+  readonly burrUsesByMill: ReadonlyMap<
+    string,
+    ReadonlyMap<string, Pick<BurrUse, 'lastAt'>>
+  >;
 }
 
 /** An index while the pass over the brews fills it. */
@@ -72,6 +81,7 @@ interface Filling extends PrefillIndex {
   readonly byMachine: Map<PreparationDeviceType, DatedBrew>;
   readonly byMillPreparation: Map<string, GrindValues>;
   readonly byGroupMillPreparation: Map<string, GrindValues>;
+  readonly burrUsesByMill: Map<string, Map<string, { lastAt: number }>>;
 }
 
 function textOf(value: unknown): string {
@@ -131,14 +141,19 @@ function keepNewer(
   }
 }
 
-function valuesIn(map: Map<string, GrindValues>, at: string): GrindValues {
-  let values = map.get(at);
-  if (!values) {
-    values = {};
-    map.set(at, values);
+/** What `map` has under `key`; an empty one is put there when it has none. */
+function entryIn<V>(map: Map<string, V>, key: string, empty: () => V): V {
+  let entry = map.get(key);
+  if (entry === undefined) {
+    entry = empty();
+    map.set(key, entry);
   }
-  return values;
+  return entry;
 }
+
+const noValues = (): GrindValues => ({});
+const neverUsed = () => ({ lastAt: 0 });
+const noUses = () => new Map<string, { lastAt: number }>();
 
 /**
  * The uuid and the time of a stored brew. Older versions stored the time in
@@ -160,12 +175,14 @@ interface ReadBrew {
   readonly made: BrewRef;
   readonly preparation: string;
   readonly group: string;
+  readonly mill: string;
+  readonly burr: string;
 }
 
 /** A brew without a grind setting has nothing to offer to the grind chain. */
 function addGrind(
   index: Filling,
-  { brew, made, preparation, group }: ReadBrew,
+  { brew, made, preparation, group, mill, burr }: ReadBrew,
 ): void {
   const grind = grindOf(brew);
   const speed = positive(brew, 'mill_speed') || undefined;
@@ -173,15 +190,11 @@ function addGrind(
   if (grind === undefined && speed === undefined && timer === undefined) {
     return;
   }
-  const millPreparation = millKey(
-    textOf(field(brew, 'mill', '')),
-    textOf(field(brew, 'mill_burr', '')),
-    preparation,
-  );
-  const targets = [valuesIn(index.byMillPreparation, millPreparation)];
+  const key = millKey(mill, burr, preparation);
+  const targets = [entryIn(index.byMillPreparation, key, noValues)];
   if (group !== '') {
     targets.push(
-      valuesIn(index.byGroupMillPreparation, groupKey(group, millPreparation)),
+      entryIn(index.byGroupMillPreparation, groupKey(group, key), noValues),
     );
   }
   for (const values of targets) {
@@ -189,6 +202,15 @@ function addGrind(
     keepNewer(values, 'mill_speed', speed, made);
     keepNewer(values, 'mill_timer', timer, made);
   }
+}
+
+function addBurrUse(
+  { burrUsesByMill }: Filling,
+  { made, mill, burr }: ReadBrew,
+): void {
+  const uses = entryIn(burrUsesByMill, mill, noUses);
+  const use = entryIn(uses, burr || mill, neverUsed);
+  use.lastAt = Math.max(use.lastAt, made.at);
 }
 
 function setNewer<K>(map: Map<K, DatedBrew>, key: K, dated: DatedBrew): void {
@@ -241,6 +263,7 @@ export function prefillIndex(
     byMachine: new Map(),
     byMillPreparation: new Map(),
     byGroupMillPreparation: new Map(),
+    burrUsesByMill: new Map(),
   };
   for (const brew of storedBrews) {
     if (!isStoredObject(brew)) {
@@ -251,8 +274,11 @@ export function prefillIndex(
       made: brewRef(brew),
       preparation: textOf(field(brew, 'method_of_preparation', '')),
       group: groupOf(brew),
+      mill: textOf(field(brew, 'mill', '')),
+      burr: textOf(field(brew, 'mill_burr', '')),
     };
     addBrew(index, read);
+    addBurrUse(index, read);
     addGrind(index, read);
   }
   return index;

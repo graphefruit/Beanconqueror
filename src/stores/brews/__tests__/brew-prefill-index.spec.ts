@@ -134,6 +134,28 @@ describe('prefillIndex', () => {
     expect(index.byGroupPreparation.size).toBe(0);
   });
 
+  it('knows when each grinder was used last with each of its burrs', () => {
+    const on = (mill: string, mill_burr?: string) => ({ mill, mill_burr });
+
+    const { burrUsesByMill } = prefillIndex([
+      brew('ssp', 5, on('df64', 'ssp')),
+      brew('base', 6, on('df64')),
+      brew('base by its uuid', 7, on('df64', 'df64')),
+      brew('ssp before', 3, on('df64', 'ssp')),
+      brew('another grinder', 9, on('niche')),
+    ]);
+
+    expect(burrUsesByMill.get('df64')).toEqual(
+      new Map([
+        ['ssp', { lastAt: 5 }],
+        ['df64', { lastAt: 7 }],
+      ]),
+    );
+    expect(burrUsesByMill.get('niche')).toEqual(
+      new Map([['niche', { lastAt: 9 }]]),
+    );
+  });
+
   describe('of the machines', () => {
     const on = (type: PreparationDeviceType) => ({
       preparationDeviceBrew: { type, params: {} },
