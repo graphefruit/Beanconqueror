@@ -28,6 +28,8 @@ interface SideButton {
   readonly word: string;
   /** The name, a translation key; it contains the word (voice control). */
   readonly name: string;
+  /** It goes away with its tap, as its time is taken or the brew goes on. */
+  readonly once?: true;
 }
 
 const SIDE: Readonly<Record<BrewBarSide, SideButton>> = {
@@ -45,21 +47,25 @@ const SIDE: Readonly<Record<BrewBarSide, SideButton>> = {
     icon: 'beanconqueror-blooming',
     word: 'A11Y.SET_BLOOM_TIME',
     name: 'A11Y.SET_BLOOM_TIME',
+    once: true,
   },
   drip: {
     icon: 'beanconqueror-water-drop',
     word: 'A11Y.SET_FIRST_DRIP_TIME',
     name: 'A11Y.SET_FIRST_DRIP_TIME',
+    once: true,
   },
   reset: {
     icon: 'beanconqueror-full-reset',
     word: 'BREW_BAR.RESET',
     name: 'A11Y.RESET_TIMER',
+    once: true,
   },
   resume: {
     icon: 'beanconqueror-play',
     word: 'BREW_BAR.RESUME',
     name: 'A11Y.RESUME_TIMER',
+    once: true,
   },
   rate: {
     icon: 'star-outline',
@@ -70,11 +76,13 @@ const SIDE: Readonly<Record<BrewBarSide, SideButton>> = {
     icon: 'beanconqueror-play',
     word: 'A11Y.START_TIMER',
     name: 'A11Y.START_TIMER',
+    once: true,
   },
   waitForScale: {
     icon: 'beanconqueror-listening-start',
     word: 'A11Y.START_LISTENING_TO_SCALE',
     name: 'A11Y.START_LISTENING_TO_SCALE',
+    once: true,
   },
 };
 
@@ -123,8 +131,8 @@ const MAIN: Readonly<Record<BrewBarMain, MainButton>> = {
  * a long word of the main button gives way to its short one.
  * Which buttons it shows comes from `brewBarButtons`.
  *
- * A button that took a time (bloom, first drip) goes away after the tap, so
- * the focus moves on to the main button instead of the page start.
+ * Most buttons beside it go away with their tap, so the focus moves on to the
+ * main button instead of the page start.
  */
 @Component({
   selector: 'app-brew-bar',
@@ -147,7 +155,7 @@ const MAIN: Readonly<Record<BrewBarMain, MainButton>> = {
           [attr.data-action]="side"
           [attr.aria-label]="button.name | translate"
           [attr.aria-pressed]="side === 'ignore' ? ignored() : null"
-          (click)="press(side)"
+          (click)="pressSide(side)"
         >
           <ion-icon aria-hidden="true" [name]="button.icon" />
           <span class="word" aria-hidden="true">{{
@@ -167,7 +175,7 @@ const MAIN: Readonly<Record<BrewBarMain, MainButton>> = {
           shown.name ? (shown.name | translate: shown.params) : null
         "
         [attr.aria-haspopup]="action === 'import' ? 'dialog' : null"
-        (click)="press(action)"
+        (click)="pressed.emit(action)"
       >
         @if (shown.icon) {
           <ion-icon aria-hidden="true" [name]="shown.icon" />
@@ -230,9 +238,9 @@ export class BrewBarComponent {
     });
   }
 
-  protected press(action: BrewBarAction): void {
-    this.pressed.emit(action);
-    if (action === 'bloom' || action === 'drip') {
+  protected pressSide(side: BrewBarSide): void {
+    this.pressed.emit(side);
+    if (SIDE[side].once) {
       this.main().nativeElement.focus();
     }
   }

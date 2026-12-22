@@ -230,6 +230,35 @@ describe('BrewBarComponent', () => {
     expect(host().pressed).toEqual(['bloom', 'finish']);
   });
 
+  for (const side of [
+    'drip',
+    'reset',
+    'resume',
+    'timer',
+    'waitForScale',
+  ] as const) {
+    it(`moves the focus to the main button after "${side}", which goes away with its tap`, async () => {
+      host().buttons.set({ phase: 'done', side: [side], main: 'save' });
+      await settle();
+      const [button, main] = buttons();
+      button.focus();
+      button.click();
+      expect(host().pressed).toEqual([side]);
+      expect(document.activeElement).toBe(main);
+    });
+  }
+
+  it('leaves the focus on a button that stays, and to the rating it leads to', async () => {
+    for (const side of ['tare', 'ignore', 'rate'] as const) {
+      host().buttons.set({ phase: 'done', side: [side], main: 'save' });
+      await settle();
+      const [button] = buttons();
+      button.focus();
+      button.click();
+      expect(document.activeElement).withContext(side).toBe(button);
+    }
+  });
+
   it('keeps the focus on the main button when it does something else', async () => {
     buttons()[0].focus();
     for (const main of ['finish', 'save', 'start'] as const) {
