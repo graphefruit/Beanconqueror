@@ -1927,7 +1927,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
             if (this.baristamode) {
               if (this.smartScaleConnected()) {
                 const scale: BluetoothScale = this.bleManager.getScale();
-                if (scale.getWeight() !== 0) {
+                if (scale && scale.getWeight() !== 0) {
                   //Just tare if the scale is not zero yet.
                   this.appTares(scale);
                 }
