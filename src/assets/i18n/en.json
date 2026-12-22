@@ -4489,6 +4489,10 @@
         "PLACE_OWN": "own place, starts only from the app",
         "PLACE_SENT": "loaded from BeanConqueror",
         "PLACE_UNKNOWN": "not known, loading did not finish",
+        "START_PROGRAM": "Start {{program}}",
+        "START_PROGRAM_SPOKEN": "Start, {{program}}",
+        "START_MANUAL": "Start manual",
+        "START_MANUAL_SPOKEN": "Start, manual",
         "START_PLACE": "Start place {{place}}",
         "START_PLACE_SPOKEN": "Start, place {{place}}",
         "START_PLACE_NAMED_SPOKEN": "Start, place {{place}}, {{name}}"

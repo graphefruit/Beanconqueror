@@ -1,3 +1,4 @@
+import { SanremoYOUDevice } from '../../classes/preparationDevice/sanremo/sanremoYOUDevice';
 import { SanremoYOUMode } from '../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { BrewBarMain } from '../../interfaces/brew/brew-bar';
@@ -189,6 +190,14 @@ describe('Starting a brew', () => {
     expect(main()).toBe('start');
     await choose(0);
     expect(main()).toBe('waitForScale');
+  });
+
+  it('names no program of a Sanremo YOU that is out of reach', async () => {
+    spyOn(SanremoYOUDevice.prototype, 'deviceConnected').and.rejectWith('away');
+    await open({ machine: sanremo(PROFILE_P1_CONTROLLING) });
+
+    expect(main()).toBe('start');
+    expect(mainName()).toBe('A11Y.START_TIMER');
   });
 
   it('begins a shot started at a Meticulous with its report', async () => {

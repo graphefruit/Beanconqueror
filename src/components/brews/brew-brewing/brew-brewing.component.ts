@@ -627,8 +627,10 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   private readonly offeredStart = computed(() => {
     const graph = this.graph();
     const section = this.preparationDeviceSection();
+    const machine = section?.brewMachine();
+    const shot = shotStart(machine);
     const triggers = startTriggers({
-      shot: shotStart(section?.brewMachine()),
+      shot,
       barista: this.baristamode,
       espresso: this.espresso(),
       devices: {
@@ -640,7 +642,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     });
     return {
       waitsForScale: triggers.weight,
-      startLabel: section?.sanremoStart(),
+      startLabel: shot === 'app' ? section.sanremoStart() : undefined,
     };
   });
   /** The buttons of the bar "Brewing" of the add and edit form. */

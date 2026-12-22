@@ -201,13 +201,35 @@ describe('sanremoStartLabel', () => {
     ).toBe('SANREMO_BREW.START_PLACE_SPOKEN');
   });
 
-  it('keeps the plain start for a key, and for a place not chosen yet', () => {
+  it('starts a key by its name, and the manual program in words', () => {
     expect(
       sanremoStartLabel(SanremoYOUMode.PROFILE_P1_CONTROLLING, 12, 'x'),
-    ).toBeUndefined();
+    ).toEqual({
+      key: 'SANREMO_BREW.START_PROGRAM',
+      spokenKey: 'SANREMO_BREW.START_PROGRAM_SPOKEN',
+      params: { program: 'P1' },
+    });
     expect(
-      sanremoStartLabel(SanremoYOUMode.SLOT_CONTROLLING, undefined, undefined),
-    ).toBeUndefined();
+      sanremoStartLabel(
+        SanremoYOUMode.MANUAL_CONTROLLING,
+        undefined,
+        undefined,
+      ),
+    ).toEqual({
+      key: 'SANREMO_BREW.START_MANUAL',
+      spokenKey: 'SANREMO_BREW.START_MANUAL_SPOKEN',
+      params: {},
+    });
+  });
+
+  it('keeps the plain start for a place not chosen yet and where the app starts nothing', () => {
+    for (const mode of [
+      SanremoYOUMode.SLOT_CONTROLLING,
+      SanremoYOUMode.LISTENING,
+      undefined,
+    ]) {
+      expect(sanremoStartLabel(mode, undefined, undefined)).toBeUndefined();
+    }
   });
 });
 

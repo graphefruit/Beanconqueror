@@ -383,7 +383,7 @@ export class BrewBrewingPreparationDeviceComponent
       placeDetailKey: sanremoPlaceDetailKey(place ?? 0, this.sanremoSlots()),
     };
   });
-  /** "Start Platz 12" for the timer of the form; none for a key or another machine. */
+  /** What the bar calls the start of a Sanremo YOU; none for another machine. */
   public readonly sanremoStart = computed(() => {
     const group = this.sanremoGroup();
     return sanremoStartLabel(
