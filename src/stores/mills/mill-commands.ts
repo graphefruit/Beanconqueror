@@ -5,7 +5,7 @@ import { IMill } from '../../interfaces/mill/iMill';
 import { UIBrewStorage } from '../../services/uiBrewStorage';
 import { UIMillStorage } from '../../services/uiMillStorage';
 import { finishedAs } from '../core/collection-store';
-import { DeepReadonly, toPlainData } from '../core/read-only';
+import { DeepReadonly, jsonCopy, toPlainData } from '../core/read-only';
 import { StoreHub } from '../core/store-hub';
 import { keptBurrs } from './burr-rules';
 import { mergeChanges, splitChanges } from './merge-rules';
@@ -41,15 +41,17 @@ export class MillCommands {
   }
 
   /**
-   * Stores what the form changed. The change info stays the stored one and
-   * is counted up by the storage. Stored burrs the form left out stay.
+   * Writes the fields the form changed onto the grinder as it is stored now,
+   * so a change made elsewhere since the form opened stays. The change info
+   * stays the stored one and is counted up by the storage. Stored burrs the
+   * form left out stay.
    */
-  public edit(mill: IMill): Promise<boolean> {
-    const fields: Partial<IMill> = JSON.parse(JSON.stringify(mill)) as IMill;
-    delete fields.config;
-    return this.mills.update(mill.config.uuid, (stored) => {
-      const burrs = keptBurrs(stored.burrs, fields.burrs);
-      Object.assign(stored, fields);
+  public edit(uuid: string, fields: Partial<IMill>): Promise<boolean> {
+    const changed = jsonCopy(fields);
+    delete changed.config;
+    return this.mills.update(uuid, (stored) => {
+      const burrs = keptBurrs(stored.burrs, changed.burrs);
+      Object.assign(stored, changed);
       if (burrs) {
         stored.burrs = burrs;
       }

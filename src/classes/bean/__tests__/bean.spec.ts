@@ -13,6 +13,7 @@ import { BeanSortFilterHelperService } from '../../../services/beanSortFilterHel
 import { UIBeanHelper } from '../../../services/uiBeanHelper';
 import { UIBeanStorage } from '../../../services/uiBeanStorage';
 import { UIHelper } from '../../../services/uiHelper';
+import { beanCardValue } from '../../../stores/beans/bean-card-rules';
 import { beansByName } from '../../../stores/beans/bean-list-rules';
 import { filterRoasters } from '../../../stores/beans/bean-sheet-rules';
 import { BeanUsageStore } from '../../../stores/beans/bean-usage.store';
@@ -182,6 +183,14 @@ describe('Bean stored by older versions with null or numbers for text', () => {
     const bean = ingestBean(legacyBean('f', { bean_information: [{}] }));
 
     expect(JSON.parse(JSON.stringify(bean)).bean_information).toEqual([{}]);
+  });
+
+  it('reads an origin stored as null as one without fields, so the card of the bean can show', () => {
+    // 8.x left it when the mix of a bean without origins was touched.
+    const bean = ingestBean(legacyBean('g', { bean_information: [null] }));
+
+    expect(bean.bean_information as object[]).toEqual([{}]);
+    expect(beanCardValue(bean, 'country')).toBeUndefined();
   });
 
   it('keeps the other stored values as they are', () => {

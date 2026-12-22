@@ -12,6 +12,7 @@ describe('SanremoLibraryStore', () => {
     });
     const library = TestBed.inject(SanremoLibraryStore);
     expect(library.profiles()).toBeUndefined();
+    expect(library.find('any')).toBeUndefined();
 
     // The data chunk loads in its own time: a busy CI runner takes longer
     // than any fixed wait.
@@ -22,5 +23,8 @@ describe('SanremoLibraryStore', () => {
     expect(library.profiles().length).toBe(56);
     expect(library.builtinNames()[0]).toBe('Damian LRv3');
     expect(library.builtinNames().length).toBe(11);
+    const [first] = library.profiles();
+    expect(library.find(first.id)).toBe(first);
+    expect(library.find('unknown')).toBeUndefined();
   });
 });

@@ -284,7 +284,6 @@ describe('UIExcel', () => {
       spyOn(brew, 'getBrewRatio').and.returnValue('');
       spyOn(brew, 'getCalculatedBeanAge').and.returnValue(0);
       brewStorage.entries = [brew];
-      (excel as unknown as { settings: Settings }).settings = settings;
       const workbook = XLSX.utils.book_new();
       (
         excel as unknown as { exportBrews(wb: XLSX.WorkBook): void }
@@ -361,7 +360,6 @@ describe('UIExcel', () => {
         },
       ];
       millStorage.entries = [plain, withBurrs];
-      (excel as unknown as { settings: Settings }).settings = settings;
       const workbook = XLSX.utils.book_new();
       (
         excel as unknown as { exportGrinders(wb: XLSX.WorkBook): void }
@@ -713,6 +711,23 @@ describe('UIExcel', () => {
         await importBeans([{ Name: 'Single', '1. Country': 'Ethiopia' }]);
 
         expect(saveSettings).not.toHaveBeenCalled();
+      });
+
+      it('switches them on in the settings of a backup imported since, and does not store the ones from before', async () => {
+        // Importing a backup puts another settings instance in place.
+        const before = settings;
+        settings = new Settings();
+        settings.bean_manage_parameters.bean_information = false;
+
+        await importBeans([
+          { Name: 'Single', '1. Country': 'Ethiopia', 'Frozen Date': 44594 },
+        ]);
+
+        const saved = (saveSettings.calls.allArgs() as Settings[][]).flat();
+        expect(saved.length).toBe(2);
+        expect(saved.every((one) => one === settings)).toBeTrue();
+        expect(settings.bean_manage_parameters.bean_information).toBeTrue();
+        expect(before.bean_manage_parameters.bean_information).toBeFalse();
       });
 
       it('stores exactly one empty entry and leaves the settings alone without a variety', async () => {

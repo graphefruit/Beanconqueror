@@ -137,16 +137,16 @@ describe('UIUpdate on the beans of old versions', () => {
     expect(bean.weight).toBe(250);
   });
 
-  it('UPDATE_15 turns the crack times from minutes into seconds', async () => {
-    const roast = (first: number, second: number) => ({
-      ...(JSON.parse(
-        JSON.stringify(new Bean().bean_roast_information),
-      ) as object),
-      bean_uuid: 'green',
-      first_crack_minute: first,
-      second_crack_minute: second,
-    });
+  const roast = (first: number, second: number) => ({
+    ...(JSON.parse(
+      JSON.stringify(new Bean().bean_roast_information),
+    ) as object),
+    bean_uuid: 'green',
+    first_crack_minute: first,
+    second_crack_minute: second,
+  });
 
+  it('UPDATE_15 turns the crack times from minutes into seconds', async () => {
     const stored = await update('UPDATE_15', [
       oldBean('roasted', { bean_roast_information: roast(9.5, 11.25) }),
       oldBean('rounded', { bean_roast_information: roast(8.333, 0) }),
@@ -156,5 +156,36 @@ describe('UIUpdate on the beans of old versions', () => {
     expect(stored[0].bean_roast_information.second_crack_minute).toBe(675);
     expect(stored[1].bean_roast_information.first_crack_minute).toBe(500);
     expect(stored[1].bean_roast_information.second_crack_minute).toBe(0);
+  });
+
+  it('UPDATE_15 run again converts only the beans it has not converted yet', async () => {
+    // The app was closed after the first bean, before the update was recorded.
+    const stored = await update('UPDATE_15', [
+      oldBean('converted', { bean_roast_information: roast(570, 675) }),
+      oldBean('open', { bean_roast_information: roast(1, 59.5) }),
+    ]);
+
+    expect(stored[0].bean_roast_information.first_crack_minute).toBe(570);
+    expect(stored[0].bean_roast_information.second_crack_minute).toBe(675);
+    expect(stored[1].bean_roast_information.first_crack_minute).toBe(60);
+    expect(stored[1].bean_roast_information.second_crack_minute).toBe(3570);
+    // With the list of the done updates lost, it runs on all of them.
+    expect(await update('UPDATE_15', stored)).toEqual(stored);
+  });
+
+  it('UPDATE_15 stays open when a bean was not stored and converts it at the next start', async () => {
+    database.values.set('BEANS', [
+      oldBean('roasted', { bean_roast_information: roast(8.5, 10) }),
+    ]);
+    await beans.initializeStorage();
+    database.failingWrites.add('BEANS');
+
+    expect(await runUpdate(uiUpdate, 'UPDATE_15')).toBeFalse();
+
+    database.failingWrites.clear();
+    const [bean] = await update('UPDATE_15', database.entries('BEANS'));
+
+    expect(bean.bean_roast_information.first_crack_minute).toBe(510);
+    expect(bean.bean_roast_information.second_crack_minute).toBe(600);
   });
 });

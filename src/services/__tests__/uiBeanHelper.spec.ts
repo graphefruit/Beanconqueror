@@ -1115,6 +1115,10 @@ describe('UIBeanHelper', () => {
         'Error downloading attachments',
         'Error downloading attachments',
       ]);
+      // The address of a picture is part of what someone shared.
+      expect(JSON.stringify(log.error.calls.allArgs())).not.toContain(
+        'pics.example',
+      );
       expect(showMessage).not.toHaveBeenCalled();
     });
 

@@ -6,6 +6,11 @@ export interface ClockTime {
   readonly milliseconds: number;
 }
 
+/** An old brew can lack a part of its times. */
+export function inMilliseconds({ seconds, milliseconds }: ClockTime): number {
+  return (seconds || 0) * 1000 + (milliseconds || 0);
+}
+
 /** What the status of a clock follows from. */
 export interface ClockState {
   readonly seconds: number;
@@ -72,6 +77,18 @@ export function timerDisplayFormat(
     }
   }
   return (hours ? 'H:mm:ss' : 'm:ss') + fraction;
+}
+
+/** The time of a timer as it is shown: "0:25", "1:00:05", with milliseconds if the settings say so. */
+export function timerText(
+  time: ClockTime,
+  settings: TimerFormatSettings | undefined,
+): string {
+  // In UTC no day has an hour more or less. Rounded, as a time chosen in the
+  // dialog has its milliseconds as a fraction of the seconds.
+  return moment
+    .utc(Math.round(inMilliseconds(time)))
+    .format(timerDisplayFormat(time.seconds >= 3600, settings));
 }
 
 /**

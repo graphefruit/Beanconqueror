@@ -1,5 +1,6 @@
-import { EventEmitter, signal } from '@angular/core';
+import { signal } from '@angular/core';
 
+import { FakeLiveBrew } from '../../../../test-utils/fake-live-brew';
 import { BrewFlowComponent } from '../brew-flow.component';
 
 describe('BrewFlowComponent', () => {
@@ -37,9 +38,7 @@ describe('BrewFlowComponent', () => {
     let content: HTMLDivElement;
     let tiles: HTMLDivElement;
     let container: HTMLDivElement;
-    let showMaximized: jasmine.Spy;
-    let resizeMaximized: jasmine.Spy;
-    let closeMaximized: jasmine.Spy;
+    let brew: FakeLiveBrew;
     let component: BrewFlowComponent;
 
     /** Waits until the ResizeObserver has reported the current sizes. */
@@ -58,30 +57,18 @@ describe('BrewFlowComponent', () => {
       container.style.width = '300px';
       content.append(tiles, container);
       document.body.append(content);
-      showMaximized = jasmine.createSpy('showMaximized').and.resolveTo();
-      resizeMaximized = jasmine.createSpy('resizeMaximized');
-      closeMaximized = jasmine.createSpy('closeMaximized');
-      const graph = { showMaximized, resizeMaximized, closeMaximized };
+      brew = new FakeLiveBrew();
       const ref = <T extends HTMLElement>(nativeElement: T) => ({
         nativeElement,
       });
       component = Object.assign(Object.create(BrewFlowComponent.prototype), {
-        brewComponent: {
-          brewBrewingGraphEl: graph,
-          barButtons: () => ({ phase: 'before', side: [], main: 'start' }),
-        },
+        brew: () => brew,
         dripTaken: signal(false),
-        brew: { brew_time: 0 },
+        language: () => 'en',
         settings: { brew_milliseconds: false },
         brewFlowContent: ref(content),
         informationContainer: ref(tiles),
         brewFlowContainer: ref(container),
-        brewFlowGraphEvent: new EventEmitter(),
-        brewPressureGraphEvent: new EventEmitter(),
-        brewTemperatureGraphEvent: new EventEmitter(),
-        brewTimerTickedEvent: new EventEmitter(),
-        bleManager: { getScale: () => undefined },
-        uiHelper: { formatSeconds: () => '00:00' },
         modalController: jasmine.createSpyObj('modal', ['dismiss']),
         releaseBack: () => undefined,
         destroyRef: { onDestroy: () => () => undefined },
@@ -97,59 +84,55 @@ describe('BrewFlowComponent', () => {
     it('draws below the tiles, at the width of its column', async () => {
       await component.ionViewDidEnter();
 
-      expect(showMaximized).toHaveBeenCalledOnceWith(container, 300, 500);
+      expect(brew.graph.show).toHaveBeenCalledOnceWith(container, 300, 500);
     });
 
     it('follows the size of the view, e.g. when the tiles are hidden', async () => {
       await component.ionViewDidEnter();
       await observed();
-      resizeMaximized.calls.reset();
+      brew.graph.resize.calls.reset();
 
       tiles.style.height = '0px';
       container.style.width = '175px';
       await observed();
 
-      expect(resizeMaximized).toHaveBeenCalledWith(175, 600);
+      expect(brew.graph.resize).toHaveBeenCalledWith(175, 600);
     });
 
     it('writes the readings and the time into their tiles', async () => {
-      const scale = spyOn(component, 'setActualScaleInformation');
-      const pressure = spyOn(component, 'setActualPressureInformation');
-      const temperature = spyOn(component, 'setActualTemperatureInformation');
+      const place = (name: string) => {
+        const element = document.createElement('span');
+        element.dataset['value'] = name;
+        tiles.append(element);
+        return element;
+      };
+      const [pressure, temperature, drip] = [
+        place('pressure'),
+        place('temperature'),
+        place('dripTime'),
+      ];
       await component.ionViewDidEnter();
 
-      const events = component as unknown as Record<
-        string,
-        EventEmitter<unknown>
-      >;
-      events['brewFlowGraphEvent'].emit({ scaleWeight: 1 });
-      events['brewPressureGraphEvent'].emit({ pressure: 2 });
-      events['brewTemperatureGraphEvent'].emit({ temperature: 3 });
-      events['brewTimerTickedEvent'].emit();
+      brew.readings$.next({ pressure: 2 });
+      brew.readings$.next({ temperature: 93 });
+      expect(pressure.textContent).toBe('2.0');
+      expect(temperature.textContent).toBe('93');
 
-      expect(scale).toHaveBeenCalledOnceWith({ scaleWeight: 1 });
-      expect(pressure).toHaveBeenCalledOnceWith({ pressure: 2 });
-      expect(temperature).toHaveBeenCalledOnceWith({ temperature: 3 });
+      brew.firstDripAt = 8;
+      brew.tick(20);
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      expect(drip.textContent).toBe('0:12');
     });
 
     it('shows the hours of a brew that runs past an hour', async () => {
       const time = document.createElement('span');
-      Object.assign(component, {
-        timerElement: { nativeElement: time },
-        // Shows the format the time is written in.
-        uiHelper: {
-          formatSeconds: (_seconds: number, format: string) => format,
-        },
-      });
+      Object.assign(component, { timerElement: { nativeElement: time } });
       await component.ionViewDidEnter();
 
-      component.brew.brew_time = 3661;
-      (component as unknown as Record<string, EventEmitter<unknown>>)[
-        'brewTimerTickedEvent'
-      ].emit();
+      brew.tick(3661);
       await new Promise((resolve) => requestAnimationFrame(resolve));
 
-      expect(time.textContent).toBe('H:mm:ss');
+      expect(time.textContent).toBe('1:01:01');
     });
 
     it('lets go of its graph when closed and sizes nothing after', async () => {
@@ -157,12 +140,12 @@ describe('BrewFlowComponent', () => {
       await observed();
 
       component.dismiss();
-      resizeMaximized.calls.reset();
+      brew.graph.resize.calls.reset();
       container.style.width = '200px';
       await observed();
 
-      expect(closeMaximized).toHaveBeenCalled();
-      expect(resizeMaximized).not.toHaveBeenCalled();
+      expect(brew.graph.close).toHaveBeenCalled();
+      expect(brew.graph.resize).not.toHaveBeenCalled();
     });
   });
 });

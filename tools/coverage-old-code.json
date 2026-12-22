@@ -37,7 +37,6 @@
   "src/classes/devices/inkbirdInt11IBThermometer.ts",
   "src/classes/devices/inkbirdInt11PBThermometer.ts",
   "src/classes/devices/inkbirdTnt11BThermometer.ts",
-  "src/classes/devices/jimmyScale.ts",
   "src/classes/devices/lunarScale.ts",
   "src/classes/devices/meaterThermometer.ts",
   "src/classes/devices/skale.ts",

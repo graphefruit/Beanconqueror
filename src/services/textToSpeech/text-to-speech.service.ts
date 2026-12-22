@@ -88,8 +88,6 @@ export class TextToSpeechService {
   private readonly announcer = inject(Announcer);
   private readonly nativeSpeech = inject(NATIVE_SPEECH);
   private readonly uiLog = inject(UILog);
-  private readonly settings: Settings =
-    UISettingsStorage.getInstance().getSettings();
   private readonly ios = this.platform.is('ios');
 
   /** Whether the app offers spoken brew values on this platform. */
@@ -108,6 +106,11 @@ export class TextToSpeechService {
   private lastKey: string | undefined;
   /** The text said last of each key, so an unchanged value is not repeated. */
   private lastSaid = new Map<string, string>();
+
+  /** Read anew each time: importing a backup replaces the instance. */
+  private get settings(): Settings {
+    return UISettingsStorage.getInstance().getSettings();
+  }
 
   /**
    * Says a value that changes (the weight). An unchanged value is not said

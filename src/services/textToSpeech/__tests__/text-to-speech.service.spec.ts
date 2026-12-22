@@ -390,6 +390,26 @@ describe('TextToSpeechService', () => {
       expect(announcer.announce.calls.count()).toBe(0);
     });
 
+    it('speaks as the settings of a backup imported since say', async () => {
+      const service = await create({ platform: 'android' });
+      // Importing a backup puts another settings instance in place.
+      settings = new Settings();
+      settings.language = 'it';
+      settings.text_to_speech_rate = 0.8;
+      settings.text_to_speech_pitch = 0.9;
+
+      service.speak('18.5');
+      await drainMicrotasks();
+
+      expect(native.speak).toHaveBeenCalledOnceWith({
+        text: '18.5',
+        lang: 'it',
+        rate: 0.8,
+        pitch: 0.9,
+        queueStrategy: QueueStrategy.Flush,
+      });
+    });
+
     it('asks for the voice of the app language once it is there', async () => {
       const service = await create();
 

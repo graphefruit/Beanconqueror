@@ -4,7 +4,12 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const { checkCoverage, MIN_COVERAGE } = require('../tools/coverage-check.cjs');
+const {
+  checkCoverage,
+  FLOOR,
+  lowerFloors,
+  MIN_COVERAGE,
+} = require('../tools/coverage-check.cjs');
 
 const REPOSITORY = path.join(__dirname, '..');
 const COVERAGE_DIR = path.join(REPOSITORY, 'coverage');
@@ -12,10 +17,11 @@ const COVERAGE_SUMMARY = path.join(COVERAGE_DIR, 'coverage-summary.json');
 /**
  * Old code below the threshold, frozen. Every other TypeScript file under src/
  * needs MIN_COVERAGE percent of its statements and of its lines covered
- * (see "Coverage" in docs/ARCHITECTURE.md). Regenerate it with
- * `WRITE_OLD_CODE=1 pnpm test:coverage`; it may only shrink.
+ * (see "Coverage" in docs/ARCHITECTURE.md). Regenerate it and the floors of
+ * its files with `WRITE_OLD_CODE=1 pnpm test:coverage`; both may only shrink.
  */
 const OLD_CODE_FILE = path.join(REPOSITORY, 'tools/coverage-old-code.json');
+const FLOOR_FILE = path.join(REPOSITORY, FLOOR);
 
 /**
  * Whether istanbul counts statements in the file. A file with only types or
@@ -50,18 +56,26 @@ function checkCode() {
   }
   const summary = JSON.parse(fs.readFileSync(COVERAGE_SUMMARY, 'utf8'));
   const oldCode = JSON.parse(fs.readFileSync(OLD_CODE_FILE, 'utf8'));
+  const floor = JSON.parse(fs.readFileSync(FLOOR_FILE, 'utf8'));
   const files = fs
     .globSync('src/**/*.ts', { cwd: REPOSITORY })
     .map((file) => file.split(path.sep).join('/'))
     .sort();
-  const { checked, failing, problems } = checkCoverage({
+  const { checked, failing, untested, problems } = checkCoverage({
     files,
     coverage: (file) => summary[path.join(REPOSITORY, file)],
     hasStatements,
+    sourceLines: (file) =>
+      fs.readFileSync(path.join(REPOSITORY, file), 'utf8').split('\n').length,
     oldCode,
+    floor,
   });
   if (process.env.WRITE_OLD_CODE) {
     fs.writeFileSync(OLD_CODE_FILE, `${JSON.stringify(failing, null, 2)}\n`);
+    fs.writeFileSync(
+      FLOOR_FILE,
+      `${JSON.stringify(lowerFloors(floor, untested), null, 2)}\n`,
+    );
     console.log(`Wrote ${failing.length} files to ${OLD_CODE_FILE}.`);
     return [];
   }
