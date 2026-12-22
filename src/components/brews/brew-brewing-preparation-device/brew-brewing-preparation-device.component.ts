@@ -6,6 +6,7 @@ import {
   EventEmitter,
   inject,
   Injector,
+  input,
   Input,
   OnDestroy,
   OnInit,
@@ -316,6 +317,8 @@ export class BrewBrewingPreparationDeviceComponent
   @Input() public brewComponent: BrewBrewingComponent;
 
   @Input() public baristamode = false;
+  /** The brew of the form runs. */
+  public readonly brewRunning = input(false);
 
   private readonly device = signal<ConnectedMachine | undefined>(undefined);
   /** Gives the Sanremo YOU lent to the profile screens back. */
@@ -459,7 +462,7 @@ export class BrewBrewingPreparationDeviceComponent
   protected readonly canConnectAgain = computed(
     () =>
       this.shownMachine().type === PreparationDeviceType.MOVE2 &&
-      this.brewComponent?.barButtons?.().phase !== 'running',
+      !this.brewRunning(),
   );
   protected readonly connectingAgain = signal(false);
   private readonly awayGroup = viewChild<ElementRef<HTMLElement>>('awayGroup');

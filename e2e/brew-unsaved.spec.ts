@@ -221,6 +221,9 @@ test.describe('a Move 2 that is switched off after the shot', () => {
 
     await startTimer(page);
     await expect(toast(page, 'The shot could not be started.')).toBeVisible();
+    // The driver goes on by itself while the brew runs.
+    await expect(group(page)).toContainText('Not reachable');
+    await expect(again).toHaveCount(0);
 
     await switchMove2(page, true);
     await page.clock.runFor(15_000);

@@ -1,6 +1,7 @@
 <!-- Without a device or a curve the graph hides itself; the timer then offers the maximized controls. -->
 @let graphHidden = graph()?.shallFlowProfileBeHidden() !== false;
 @let blocksHead = !graphHidden || flowProfileDownloadable();
+@let running = barButtons().phase === 'running';
 @if(recordingRow()) {
   <!-- The brew goes on in the live view; there is no second live picture here. -->
   <button type="button" class="recording-row" (click)="maximizeFlowGraph()"
@@ -23,7 +24,7 @@
   @for(group of groups().before; track $index) {
     <ng-container [ngTemplateOutlet]="fieldCard" [ngTemplateOutletContext]="{group: group}" />
   }
-  <brew-brewing-preparation-device #brewBrewingPreparationDeviceEl [isEdit]='isEdit' [brewComponent]='this' [(data)]='data' />
+  <brew-brewing-preparation-device #brewBrewingPreparationDeviceEl [isEdit]='isEdit' [brewRunning]="running" [brewComponent]='this' [(data)]='data' />
   <!-- Named without a heading: the form has no heading but its title. Named around the card: Ionic moves the
        aria-label of an ion-card into its shadow root, where it names nothing. Hidden, not removed, while it shows
        nothing: the graph keeps the devices. -->
@@ -66,7 +67,7 @@
   }
 }
 @if(choosenPreparation && baristamode === true) {
-  <brew-brewing-preparation-device #brewBrewingPreparationDeviceEl [isEdit]='isEdit' [baristamode]="baristamode" [brewComponent]='this' [(data)]='data' />
+  <brew-brewing-preparation-device #brewBrewingPreparationDeviceEl [isEdit]='isEdit' [baristamode]="baristamode" [brewRunning]="running" [brewComponent]='this' [(data)]='data' />
   <!-- The scale for espresso: "not found" shows here too. -->
   @if(!isEdit) {
     <brew-scale-row [started]="scaleRecording()" />

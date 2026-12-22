@@ -1,4 +1,4 @@
-import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { provideZonelessChangeDetection } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ModalController } from '@ionic/angular';
@@ -34,8 +34,6 @@ import {
   installFakeClock,
   uninstallFakeClock,
 } from '../../../../test-utils/fake-clock';
-import type { BrewBarPhase } from '../../../ui/brew-bar/brew-bar.component';
-import { BrewBrewingComponent } from '../../brew-brewing/brew-brewing.component';
 import { BrewBrewingPreparationDeviceComponent } from '../brew-brewing-preparation-device.component';
 
 /** Within this time the driver tries at least once more. */
@@ -56,7 +54,6 @@ describe('BrewBrewingPreparationDeviceComponent - Move 2 out of reach', () => {
   let ble: FakeBle;
   /** The search before a first try; without one it ends at once. */
   let search: Promise<boolean> | undefined;
-  let phase: ReturnType<typeof signal<BrewBarPhase>>;
   let params: Move2Params;
   let preparation: Preparation;
   let alert: Record<string, jasmine.Spy>;
@@ -76,7 +73,6 @@ describe('BrewBrewingPreparationDeviceComponent - Move 2 out of reach', () => {
 
   beforeEach(async () => {
     machines++;
-    phase = signal<BrewBarPhase>('before');
     alert = jasmine.createSpyObj('UIAlert', {
       showLoadingSpinner: Promise.resolve(),
       hideLoadingSpinner: Promise.resolve(),
@@ -126,9 +122,6 @@ describe('BrewBrewingPreparationDeviceComponent - Move 2 out of reach', () => {
 
     fixture = TestBed.createComponent(BrewBrewingPreparationDeviceComponent);
     component = fixture.componentInstance;
-    component.brewComponent = {
-      barButtons: () => ({ phase: phase(), side: [], main: 'start' }),
-    } as unknown as BrewBrewingComponent;
     preparation = method('espresso', PreparationDeviceType.MOVE2);
     const deviceBrew = new PreparationDeviceBrew();
     deviceBrew.type = PreparationDeviceType.MOVE2;
@@ -348,14 +341,14 @@ describe('BrewBrewingPreparationDeviceComponent - Move 2 out of reach', () => {
 
   it('leaves the machine of a running brew to the driver', async () => {
     await connect();
-    phase.set('running');
+    fixture.componentRef.setInput('brewRunning', true);
     await lose();
 
     expect(awayGroup()?.textContent).toContain('SANREMO_MACHINE_AWAY_TITLE');
     // A new connection would drop the machine the stop is sent to.
     expect(again()).toBeNull();
 
-    phase.set('done');
+    fixture.componentRef.setInput('brewRunning', false);
     await pass();
     expect(again()).not.toBeNull();
   });
