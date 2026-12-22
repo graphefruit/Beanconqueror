@@ -22,7 +22,6 @@ import {
 import { DetailGroupComponent } from '../../components/ui/detail/detail-group.component';
 import { DetailHeadComponent } from '../../components/ui/detail/detail-head.component';
 import { ThumbComponent } from '../../components/ui/thumb/thumb.component';
-import { IBeanInformation } from '../../interfaces/bean/iBeanInformation';
 import { IGreenBean } from '../../interfaces/green-bean/iGreenBean';
 import { appLanguage, appText } from '../../services/i18n/app-language';
 import { UIHelper } from '../../services/uiHelper';
@@ -37,7 +36,6 @@ import {
   beanFieldLabel,
 } from '../../stores/beans/bean-field-rows-rules';
 import { hasPhotos } from '../../stores/beans/bean-rules';
-import { numberText } from '../../stores/core/number-text';
 import { pluralKey } from '../../stores/core/plural-key';
 import { DeepReadonly } from '../../stores/core/read-only';
 import {
@@ -45,7 +43,6 @@ import {
   costValue,
   ratingText,
   settingsDay,
-  ValueText,
 } from '../../stores/core/value-text';
 import {
   greenBeanHead,
@@ -59,6 +56,12 @@ import {
 import { RoastIndexStore } from '../../stores/roasts/roast-index.store';
 import { SettingsStore } from '../../stores/settings/settings.store';
 import { BeanRestComponent } from '../beans/bean-card/bean-rest.component';
+import {
+  detailCell,
+  DetailText,
+  originLines,
+  originText,
+} from '../beans/beans-detail/bean-detail-texts';
 import { greenBeanRestLine } from './green-bean-texts';
 
 type GreenBeanEntry = DeepReadonly<IGreenBean>;
@@ -76,29 +79,6 @@ const HEADINGS: Readonly<Record<GroupId, string>> = {
   note: 'DETAIL_GROUP_NOTE',
   photos: 'DETAIL_GROUP_PHOTOS',
 };
-
-/** The values of an origin, in the order of the form. */
-const VARIETY: readonly (keyof IBeanInformation & BeanDetailKey)[] = [
-  'country',
-  'region',
-  'farm',
-  'farmer',
-  'elevation',
-  'variety',
-  'processing',
-  'harvest_time',
-  'certification',
-  'purchasing_price',
-  'fob_price',
-];
-
-/** Prices are named in the line of an origin of several: two amounts alike are told apart. */
-const PRICES: readonly (keyof IBeanInformation)[] = [
-  'purchasing_price',
-  'fob_price',
-];
-
-const WIDE: readonly BeanDetailKey[] = ['aromatics', 'url', 'certification'];
 
 interface ShownGroup {
   readonly id: GroupId;
@@ -205,6 +185,11 @@ export class GreenBeanDetailComponent {
   public readonly allRoasts = output<void>();
 
   private readonly currency = computed(() => this.settings().currency);
+  private readonly words = computed(() => ({
+    t: this.t,
+    language: this.language(),
+    currency: this.currency(),
+  }));
   private readonly dateFormat = computed(() => this.settings().date_format);
   private readonly ratingScale = computed(() => ({
     max: this.settings().bean_rating,
@@ -323,92 +308,25 @@ export class GreenBeanDetailComponent {
       case 'cupping_points':
         return this.cell(key, { shown: text(greenBean[key]) });
       case 'varieties':
-        return this.originLines();
+        return originLines(greenBean.bean_information ?? [], this.words());
+      case 'percentage':
+        // Its one origin is always all of it.
+        return [];
       default:
-        return this.originValue(key);
+        return this.cell(
+          key,
+          originText(greenBean.bean_information?.[0], key, this.words()),
+        );
     }
-  }
-
-  /** A value of the one origin, as stored. */
-  private originValue(key: BeanDetailKey): CardValue[] {
-    const origin = this.greenBean().bean_information?.[0];
-    if (!origin || !VARIETY.includes(key as (typeof VARIETY)[number])) {
-      return [];
-    }
-    return this.cell(
-      key,
-      this.originText(origin, key as keyof IBeanInformation),
-    );
-  }
-
-  private originText(
-    origin: DeepReadonly<IBeanInformation>,
-    key: keyof IBeanInformation,
-  ): ValueText | undefined {
-    const value = String(origin[key] ?? '').trim();
-    if (value === '' || value === '0') {
-      return undefined;
-    }
-    if (key === 'elevation' && /^\d+$/.test(value)) {
-      return amountValue(Number(value), 'm', this.language(), 0);
-    }
-    if (PRICES.includes(key) && Number(value) > 0) {
-      return costValue(Number(value), this.language(), this.currency());
-    }
-    return { shown: value, spoken: value };
-  }
-
-  /** One line per origin of several: its share, then what is known of it, prices named. */
-  private originLines(): CardValue[] {
-    return (this.greenBean().bean_information ?? []).flatMap(
-      (origin, index) => {
-        const parts = VARIETY.map((key) => {
-          const shown = origin ? this.originText(origin, key)?.shown : '';
-          return shown && PRICES.includes(key)
-            ? `${this.t(beanFieldLabel(key))} ${shown}`
-            : shown;
-        }).filter((part): part is string => !!part);
-        const share = Number(origin?.percentage);
-        const number = { number: index + 1 };
-        const label =
-          share > 0
-            ? this.t('BEAN_DETAIL_VARIETY_SHARE', {
-                ...number,
-                share: numberText(share, this.language(), { max: 1 }),
-              })
-            : this.t('BEAN_DETAIL_VARIETY', number);
-        return parts.length > 0
-          ? [
-              {
-                key: `variety-${index}`,
-                label,
-                shown: parts.join(' · '),
-                wide: true,
-              },
-            ]
-          : [];
-      },
-    );
   }
 
   private cell(
     key: BeanDetailKey,
-    text: (Partial<ValueText> & { readonly shown: string }) | undefined,
+    text: DetailText | undefined,
     link = false,
   ): CardValue[] {
-    return text?.shown
-      ? [
-          {
-            key,
-            label: this.t(beanFieldLabel(key as BeanFieldKey)),
-            shown: text.shown,
-            spoken: text.spoken,
-            figure: text.figure,
-            wide: WIDE.includes(key) || undefined,
-            link: link || undefined,
-          },
-        ]
-      : [];
+    const label = beanFieldLabel(key as BeanFieldKey);
+    return detailCell(key, this.t(label), text, link);
   }
 
   private part(part: Part): string {
