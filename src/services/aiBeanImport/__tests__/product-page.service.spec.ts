@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 
+import { KAFFEESURIUM_PAGE } from '../../../stores/beans/__tests__/product-pages.fixture';
 import { UILog } from '../../uiLog';
 import { ProductPageService } from '../product-page.service';
 
@@ -40,6 +41,13 @@ describe('ProductPageService', () => {
     service = TestBed.inject(ProductPageService);
   });
 
+  /** What the log says went wrong. */
+  function problems(): unknown[] {
+    return log.calls
+      .allArgs()
+      .filter(([line]) => String(line).includes('not readable'));
+  }
+
   afterEach(() => {
     // The address may hold tokens of the user.
     expect(JSON.stringify(log.calls.allArgs())).not.toMatch(/roaster|secret/);
@@ -50,7 +58,22 @@ describe('ProductPageService', () => {
 
     expect(await service.read(URL)).toBe(STORY);
     expect(get.calls.mostRecent().args[0]).toBe(URL);
-    expect(log).not.toHaveBeenCalled();
+    expect(log.calls.allArgs()).toEqual([
+      ['[Product page] reading'],
+      [`[Product page] read: ${STORY.length} characters`],
+    ]);
+  });
+
+  it('reads the origin of a shop page', async () => {
+    get.and.resolveTo(response(KAFFEESURIUM_PAGE));
+
+    const text = await service.read(URL);
+
+    expect(text).toContain('Varietät: Castillo, Colombia');
+    expect(text).not.toContain('Tzintelaj');
+    expect(log).toHaveBeenCalledWith(
+      `[Product page] read: ${text?.length} characters`,
+    );
   });
 
   it('reads a page in the character set of its header', async () => {
@@ -113,16 +136,14 @@ describe('ProductPageService', () => {
     get.and.resolveTo(response('<body></body>'));
     expect(await service.read(URL)).toBeUndefined();
 
-    expect(log).toHaveBeenCalledTimes(3);
+    expect(problems().length).toBe(3);
   });
 
   it('gives nothing without a network and says so in the log', async () => {
     get.and.rejectWith(new TypeError(`Failed to fetch ${URL}`));
 
     expect(await service.read(URL)).toBeUndefined();
-    expect(log).toHaveBeenCalledOnceWith(
-      '[Product page] not readable: TypeError',
-    );
+    expect(problems()).toEqual([['[Product page] not readable: TypeError']]);
   });
 
   describe('that does not answer', () => {
@@ -138,7 +159,7 @@ describe('ProductPageService', () => {
       jasmine.clock().tick(10_000);
 
       expect(await read).toBeUndefined();
-      expect(log).toHaveBeenCalledTimes(1);
+      expect(problems().length).toBe(1);
     });
 
     it('is given up at once when the user cancels, without a log', async () => {
@@ -148,7 +169,7 @@ describe('ProductPageService', () => {
 
       expect(await read).toBeUndefined();
       expect(await service.read(URL, cancel.signal)).toBeUndefined();
-      expect(log).not.toHaveBeenCalled();
+      expect(problems()).toEqual([]);
     });
   });
 });

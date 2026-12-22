@@ -3,6 +3,12 @@ import {
   productPageText,
   productPageUrl,
 } from '../product-page-rules';
+import {
+  ELBGOLD_PAGE,
+  KAFFEESURIUM_PAGE,
+  LA_CABRA_PAGE,
+  THE_BARN_PAGE,
+} from './product-pages.fixture';
 
 describe('product page rules', () => {
   describe('productPageUrl', () => {
@@ -153,6 +159,71 @@ describe('product page rules', () => {
           '<title>Shop</title><body><div id="root"></div><noscript>Please enable JavaScript</noscript></body>',
         ),
       ).toBeUndefined();
+    });
+
+    it('leaves out the text for search engines where the product has a description', () => {
+      const shown = `${story} Washed.`;
+      const data = JSON.stringify({ '@type': 'Product', description: shown });
+      const stale =
+        '<meta name="description" content="Guatemala, Bourbon"><meta property="og:description" content="Guatemala, Bourbon">';
+      const pages = [
+        `<head>${stale}</head><body><div itemprop="description"><p>${shown}</p></div></body>`,
+        `<head>${stale}<script type="application/ld+json">${data}</script></head><body><p>${shown}</p></body>`,
+      ];
+
+      for (const page of pages) {
+        expect(productPageText(page)).toBe(shown);
+      }
+    });
+
+    describe('of roasters', () => {
+      function rows(text: string | undefined, first: string, count: number) {
+        const lines = text?.split('\n') ?? [];
+        const at = lines.indexOf(first);
+        return at < 0 ? [] : lines.slice(at, at + count);
+      }
+
+      it('reads the origin the page shows, not the one left for search engines', () => {
+        const text = productPageText(KAFFEESURIUM_PAGE);
+
+        expect(rows(text, 'Prozess: washed', 4)).toEqual([
+          'Prozess: washed',
+          'Varietät: Castillo, Colombia',
+          'Farm: CORPCAES, Sol de Atardecer, 1700 - 1900 m',
+          'Region:Tolima',
+        ]);
+        expect(text).toContain('Milchschokolade // Krokant // Früchte-Tee');
+        expect(text).not.toMatch(/Guatemala|Tzintelaj|Catuai|Huehuetenango/);
+      });
+
+      it('reads the technical details of The Barn, with its text for search engines', () => {
+        const text = productPageText(THE_BARN_PAGE);
+
+        expect(rows(text, 'Varietal:', 4)).toEqual([
+          'Varietal:',
+          'Castillo',
+          'Process:',
+          'Cherry Co-Ferment',
+        ]);
+        // No product data and no description of the product to say it is stale.
+        expect(text).toContain('Flavour: Cherry Candy. Cola. Vanilla.');
+      });
+
+      it('reads the technical details of La Cabra', () => {
+        expect(
+          rows(productPageText(LA_CABRA_PAGE), 'Varietal SL28', 2),
+        ).toEqual(['Varietal SL28', 'Process Honey']);
+      });
+
+      it('reads the technical details of Elbgold, without its text for search engines', () => {
+        const text = productPageText(ELBGOLD_PAGE);
+
+        expect(rows(text, 'Varietät: Sudan Rume', 2)).toEqual([
+          'Varietät: Sudan Rume',
+          'Aufbereitung: Yeast Inoculated Fermentation',
+        ]);
+        expect(text).not.toContain('Direkt gehandelt | elbgold');
+      });
     });
 
     it('takes no more than its share of the prompt', () => {

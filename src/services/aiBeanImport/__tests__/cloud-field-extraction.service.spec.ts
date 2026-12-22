@@ -2,6 +2,8 @@ import { TestBed } from '@angular/core/testing';
 
 import { Settings } from '../../../classes/settings/settings';
 import { AI_PROVIDER_ENUM } from '../../../enums/settings/aiProvider';
+import { KAFFEESURIUM_PAGE } from '../../../stores/beans/__tests__/product-pages.fixture';
+import { productPageText } from '../../../stores/beans/product-page-rules';
 import { UIAnalytics } from '../../uiAnalytics';
 import { UILog } from '../../uiLog';
 import { UISettingsStorage } from '../../uiSettingsStorage';
@@ -732,6 +734,44 @@ describe('CloudFieldExtractionService', () => {
       expect(bean.roastingDate).toBe('2026-12-01');
       expect(bean.aromatics).toBe('Plum');
       expect(bean.bean_information[0].country).toBe('Kenya');
+    });
+
+    it('sends the origin a shop page shows and takes it into the bean', async () => {
+      mockFetchWithBeanJson({
+        label: { ...label, origins: [{ country: 'Kolumbien' }] },
+        website: {
+          origins: [
+            {
+              country: 'Kolumbien',
+              region: 'Tolima',
+              variety: 'Castillo',
+              processing: 'washed',
+              farm: 'CORPCAES, Sol de Atardecer',
+              elevation: '1700 - 1900 MASL',
+            },
+          ],
+        },
+        same_coffee: true,
+      });
+
+      const { bean, page } = await service.extractFromLabelAndPage(
+        'KOLUMBIEN',
+        productPageText(KAFFEESURIUM_PAGE) ?? '',
+      );
+
+      const prompt = String(fetchSpy.calls.mostRecent().args[1]?.body);
+      expect(prompt).toContain('Varietät: Castillo, Colombia');
+      expect(prompt).not.toContain('Tzintelaj');
+      expect(page).toBe('read');
+      expect(bean.bean_information).toEqual([
+        jasmine.objectContaining({
+          country: 'Kolumbien',
+          region: 'Tolima',
+          variety: 'Castillo',
+          processing: 'washed',
+          farm: 'CORPCAES, Sol de Atardecer',
+        }),
+      ]);
     });
 
     it('counts the label alone when the page is about another coffee', async () => {

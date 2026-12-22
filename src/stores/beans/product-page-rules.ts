@@ -39,12 +39,21 @@ const BLOCKS =
 export function productPageText(html: string): string | undefined {
   // A parsed document runs no script and loads no picture.
   const page = new DOMParser().parseFromString(html, 'text/html');
-  const data = productData(page).flatMap(linesOf);
+  const product = productData(page);
+  const data = product.texts.flatMap(linesOf);
+  // Shops leave the text for search engines of another coffee there, with
+  // its origin, so it counts only where the product has no description.
+  const described =
+    product.described || !!page.querySelector('[itemprop="description"]');
   const head = [
     page.title,
     metaContent(page, 'og:title'),
-    metaContent(page, 'description'),
-    metaContent(page, 'og:description'),
+    ...(described
+      ? []
+      : [
+          metaContent(page, 'description'),
+          metaContent(page, 'og:description'),
+        ]),
   ].flatMap(linesOf);
   // Repeated lines stay: each coffee of a blend has its own "Washed".
   const content = linesOf(contentText(page));
@@ -79,31 +88,36 @@ function metaContent(page: Document, name: string): string {
   );
 }
 
+interface ProductData {
+  readonly texts: string[];
+  described: boolean;
+}
+
 /** Name, brand and description of the schema.org products of the page. */
-function productData(page: Document): string[] {
-  const texts: string[] = [];
+function productData(page: Document): ProductData {
+  const data: ProductData = { texts: [], described: false };
   for (const script of Array.from(
     page.querySelectorAll('script[type="application/ld+json"]'),
   )) {
     try {
-      collectProducts(JSON.parse(script.textContent ?? ''), texts);
+      collectProducts(JSON.parse(script.textContent ?? ''), data);
     } catch {
       // Broken data of the shop: the text of the page is still there.
     }
   }
-  return texts;
+  return data;
 }
 
-function collectProducts(data: unknown, texts: string[]): void {
+function collectProducts(data: unknown, product: ProductData): void {
   if (Array.isArray(data)) {
-    data.forEach((entry) => collectProducts(entry, texts));
+    data.forEach((entry) => collectProducts(entry, product));
     return;
   }
   if (data === null || typeof data !== 'object') {
     return;
   }
   const entry = data as Record<string, unknown>;
-  collectProducts(entry['@graph'], texts);
+  collectProducts(entry['@graph'], product);
   const type = entry['@type'];
   if (type !== 'Product' && type !== 'ProductGroup') {
     return;
@@ -111,9 +125,11 @@ function collectProducts(data: unknown, texts: string[]): void {
   const brand = entry.brand as { name?: unknown } | null | undefined;
   for (const text of [entry.name, brand?.name, entry.description]) {
     if (typeof text === 'string') {
-      texts.push(plainText(text));
+      product.texts.push(plainText(text));
     }
   }
+  product.described ||=
+    typeof entry.description === 'string' && entry.description.trim() !== '';
 }
 
 /** A description may hold markup. */

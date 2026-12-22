@@ -40,6 +40,7 @@ export class ProductPageService {
       stop();
     }
     try {
+      this.uiLog.log('[Product page] reading');
       const response = await Promise.race([stopped, load(url)]);
       const type = header(response, 'content-type');
       if (response.status !== 200 || !/html/i.test(type)) {
@@ -49,9 +50,11 @@ export class ProductPageService {
         return undefined;
       }
       const text = productPageText(decoded(String(response.data), type));
-      if (text === undefined) {
-        this.uiLog.log('[Product page] not readable: hardly any text');
-      }
+      this.uiLog.log(
+        text === undefined
+          ? '[Product page] not readable: hardly any text'
+          : `[Product page] read: ${text.length} characters`,
+      );
       return text;
     } catch (error) {
       if (!signal?.aborted) {
