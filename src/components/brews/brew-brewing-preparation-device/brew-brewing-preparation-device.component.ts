@@ -547,12 +547,14 @@ export class BrewBrewingPreparationDeviceComponent
   }
 
   public sanremoSelectedModeChange() {
-    const selectedMode: SanremoYOUMode =
-      this.data.preparationDeviceBrew?.params.selectedMode;
-    if (selectedMode === SanremoYOUMode.LISTENING) {
-      (
-        this.data.preparationDeviceBrew?.params as SanremoYOUParams
-      ).stopAtWeight = 0;
+    const params = this.data.preparationDeviceBrew?.params as
+      SanremoYOUParams | undefined;
+    if (params?.selectedMode === SanremoYOUMode.LISTENING) {
+      if (params.stopAtWeight !== 0) {
+        // Off, but not by the user: the next program starts with its own weight.
+        params.stopAtWeight = 0;
+        this.startedWeight = 0;
+      }
       this.publishTargets();
     }
     this.sanremoYOUModeSelected();
@@ -689,6 +691,10 @@ export class BrewBrewingPreparationDeviceComponent
         await this.uiAlert.hideLoadingSpinner();
         this.reportNotConnected();
       }
+    }
+    if (this.formWeight() === 0) {
+      // Off, but not by the user: as in a brew that starts with "record only".
+      this.startedWeight ??= 0;
     }
     this.setUIParams();
   }
@@ -932,11 +938,10 @@ export class BrewBrewingPreparationDeviceComponent
 
   /**
    * Another program or bean follows with its own start, unless the user
-   * changed the weight.
+   * changed the weight. 0 g counts as well: it means no stop.
    */
   private restartStop(): void {
-    const weight = this.formWeight();
-    if (weight === this.startedWeight || weight === 0) {
+    if (this.formWeight() === this.startedWeight) {
       this.startStop();
     }
   }

@@ -308,4 +308,33 @@ describe('BrewBrewingPreparationDeviceComponent - stop weight of the user', () =
       expect(weight()).toBe(38);
     });
   }
+
+  it('is stopped at no weight once the user typed 0 g, whatever program or bean follows', async () => {
+    await open(PreparationDeviceType.SANREMO_YOU);
+
+    await type('0');
+    await chooseProgram(SanremoYOUMode.PROFILE_P2_CONTROLLING);
+    expect(weight()).withContext('another program').toBe(0);
+    await chooseBean('brazil');
+    expect(weight()).withContext('another bean').toBe(0);
+    await control(false);
+    await control(true);
+    expect(weight()).withContext('only recorded in between').toBe(0);
+  });
+
+  for (const machine of [
+    PreparationDeviceType.MOVE2,
+    PreparationDeviceType.XENIA,
+  ] as const) {
+    // Left empty, the field reads 0 g.
+    it(`is stopped at no weight on a ${machine} once the user emptied the field, also with another bean`, async () => {
+      await open(machine);
+      expect(weight()).toBe(36);
+
+      await type('');
+      await chooseBean('brazil');
+
+      expect(weight()).toBe(0);
+    });
+  }
 });
