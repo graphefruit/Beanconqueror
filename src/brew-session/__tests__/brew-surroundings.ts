@@ -422,11 +422,16 @@ export class BrewSurroundings {
         this.messages.push(message);
         return Promise.resolve();
       },
-      showAutomaticSaveTimer: (seconds: number) => {
+      showAutomaticSaveTimer: (seconds: number, end?: AbortSignal) => {
         this.messages.push('SAVING_BREW_COUNTDOWN');
         return new Promise<string>((resolve) => {
-          this.answerCountdown = resolve;
-          setTimeout(() => resolve('timeout'), seconds * 1000);
+          const timeout = setTimeout(() => answer('timeout'), seconds * 1000);
+          const answer = (role: string) => {
+            clearTimeout(timeout);
+            resolve(role);
+          };
+          this.answerCountdown = answer;
+          end?.addEventListener('abort', () => answer('cancel'));
         });
       },
     };

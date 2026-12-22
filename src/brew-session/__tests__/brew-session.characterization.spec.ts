@@ -1134,6 +1134,19 @@ describe('Brew session', () => {
       expect(inNumbers(flow).weight).toEqual([290, 4146.2]);
     });
 
+    itKnownWrong(
+      'stays unsaved when it goes on before the countdown is over',
+      'the countdown goes on as well and saves the running brew',
+      async () => {
+        await driver.press('resume');
+        // The coffee flows on, or the brew would end anew. Saved in the
+        // middle it starts one more countdown, which is over by the end.
+        const more = weighed(10, (second) => 37 + 2 * second);
+        await rejectedWhile(() => driver.play(more));
+        expect(driver.result().brews).toEqual([]);
+      },
+    );
+
     it('stays open and unsaved when the countdown is cancelled', async () => {
       await driver.answerSaveCountdown('cancel');
       await driver.wait(6000);
