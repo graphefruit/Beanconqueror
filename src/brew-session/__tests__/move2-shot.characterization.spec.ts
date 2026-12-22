@@ -205,7 +205,9 @@ describe('Brew session', () => {
       await startEspresso({ machine, scale });
       await driver.play(stopAtWeight);
       const first = inNumbers(driver.result().flow);
+      expect(new Set(temperatures())).toEqual(new Set([93]));
       scale.put({ brew: 0 });
+      machine.celsius = 90;
       await driver.press('reset');
       expect(inNumbers(driver.result().flow)).toEqual({});
 
@@ -223,9 +225,13 @@ describe('Brew session', () => {
       ]);
       expect(machine.connects).toBe(1);
       const { weight, temperature, pressure } = inNumbers(second.flow);
-      expect([weight, temperature]).toEqual([first.weight, first.temperature]);
+      expect(weight).toEqual(first.weight);
       // It reports at other moments of this shot than of the first one.
-      expect(pressure[0]).toBe(first.pressure[0]);
+      expect([temperature[0], pressure[0]]).toEqual([
+        first.temperature[0],
+        first.pressure[0],
+      ]);
+      expect(new Set(temperatures())).toEqual(new Set([90]));
     });
 
     describe('that is lost during the brew', () => {

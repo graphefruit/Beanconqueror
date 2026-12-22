@@ -23,8 +23,7 @@ export const MOVE2 = {
 const PRESSURE = Move2Device.PRESSURE_CHAR_UUID;
 const TEMPERATURE = Move2Device.TEMPERATURE_CHAR_UUID;
 const REPORT_MS = 200;
-/** The boiler before a shot, and what the water of the shot cools it down to. */
-const CELSIUS = 93;
+/** What the water of a shot cools the boiler down to. */
 const COOLED_CELSIUS = 80;
 
 /** The driver remembers a machine it has seen, so each test has its own. */
@@ -40,6 +39,8 @@ export class Move2Stub implements MachineStub {
   public readonly connection: MachineStub['connection'];
   public readonly brewParams: MachineStub['brewParams'];
   public readonly received: Command[] = [];
+  /** The temperature of its boiler before a shot. */
+  public celsius = 93;
 
   private readonly ble = new FakeBle();
   private readonly phone: 'android' | 'ios';
@@ -158,8 +159,8 @@ export class Move2Stub implements MachineStub {
       seconds === undefined ? 0 : Math.min(9000, Math.round(seconds * 3000));
     const celsius =
       seconds === undefined
-        ? CELSIUS
-        : Math.max(COOLED_CELSIUS, CELSIUS - Math.floor(seconds));
+        ? this.celsius
+        : Math.max(COOLED_CELSIUS, this.celsius - Math.floor(seconds));
     this.ble.notify(inBytes(millibar), PRESSURE);
     this.ble.notify(
       [...inBytes(12), ...Array<number>(8).fill(0), ...inBytes(celsius)],
