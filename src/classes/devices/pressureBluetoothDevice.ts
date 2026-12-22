@@ -48,10 +48,11 @@ export abstract class PressureDevice {
 
   /**
    * Turns the sending of values on and off. Most sensors send as long as they
-   * are connected; one that can be told to stop overrides both.
+   * are connected; one that can be told to stop overrides both. A refused
+   * write rejects.
    */
-  public enableValueTransmission(): void {
-    // Nothing to turn on.
+  public enableValueTransmission(): Promise<void> {
+    return Promise.resolve();
   }
   public disableValueTransmission(): Promise<void> {
     return Promise.resolve();

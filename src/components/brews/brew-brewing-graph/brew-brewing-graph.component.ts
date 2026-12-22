@@ -1207,7 +1207,9 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       if (_firstStart) {
         pressureDevice.updateZero();
       }
-      pressureDevice.enableValueTransmission();
+      pressureDevice.enableValueTransmission().catch((ex) => {
+        this.uiLog.error('Pressure device - enable transmission failed', ex);
+      });
       if (
         this.brewComponent?.timer?.isTimerRunning() === true &&
         _firstStart === false

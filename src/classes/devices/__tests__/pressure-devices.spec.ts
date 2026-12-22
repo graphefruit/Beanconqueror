@@ -204,9 +204,10 @@ describe('Pressure sensors', () => {
   });
 
   for (const type of Object.values(PressureType)) {
-    it(`resolve when told to stop sending (${type})`, async () => {
+    it(`resolve when told to send and to stop sending (${type})`, async () => {
       const sensor = await connected(makePressureDevice(type, peripheral));
 
+      await expectAsync(sensor.enableValueTransmission()).toBeResolved();
       await expectAsync(sensor.disableValueTransmission()).toBeResolved();
     });
   }
@@ -230,6 +231,14 @@ describe('Pressure sensors', () => {
         expect(sensor.getPressure()).toBe(0);
       });
     }
+
+    it('tells that a Bookoo took neither the start nor the stop', async () => {
+      bleApi().write = (...args: unknown[]) => (args[5] as () => void)();
+      const bookoo = await connected(new BookooPressure(peripheral));
+
+      await expectAsync(bookoo.enableValueTransmission()).toBeRejected();
+      await expectAsync(bookoo.disableValueTransmission()).toBeRejected();
+    });
   });
 
   describe('battery', () => {

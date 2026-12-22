@@ -16,7 +16,7 @@ describe('BrewBrewingGraphComponent pressure device on preparation change', () =
   function pressureDevice(): jasmine.SpyObj<any> {
     return jasmine.createSpyObj('PressureDevice', {
       disableValueTransmission: Promise.resolve(),
-      enableValueTransmission: undefined,
+      enableValueTransmission: Promise.resolve(),
       updateZero: undefined,
     });
   }
@@ -81,6 +81,18 @@ describe('BrewBrewingGraphComponent pressure device on preparation change', () =
     await expectAsync(component.preparationChanged()).toBeResolved();
 
     expect(setUIParams).toHaveBeenCalled();
+  });
+
+  it('switches although the device rejects starting the transmission', async () => {
+    const device = pressureDevice();
+    device.enableValueTransmission.and.rejectWith(new Error('write failed'));
+    bleManager.getPressureDevice.and.returnValue(device);
+
+    await expectAsync(component.preparationChanged()).toBeResolved();
+    await Promise.resolve();
+
+    expect(setUIParams).toHaveBeenCalled();
+    expect(logError).toHaveBeenCalled();
   });
 
   it('attaches for the pressure start when switching from filter to espresso', async () => {
