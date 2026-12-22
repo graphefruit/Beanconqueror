@@ -1,3 +1,4 @@
+import { ProviderToken } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { TranslateService } from '@ngx-translate/core';
@@ -5,15 +6,27 @@ import moment from 'moment';
 
 import { Bean } from '../../../../classes/bean/bean';
 import { Brew } from '../../../../classes/brew/brew';
+import { BrewFlow } from '../../../../classes/brew/brewFlow';
 import { Mill } from '../../../../classes/mill/mill';
+import { Settings } from '../../../../classes/settings/settings';
 import { Water } from '../../../../classes/water/water';
 import { STOP_TO_SAVE } from '../../../../components/brews/brew-brewing/brew-brewing.component';
 import { REFERENCE_GRAPH_TYPE } from '../../../../enums/brews/referenceGraphType';
+import { BrewTrackingService } from '../../../../services/brewTracking/brew-tracking.service';
 import { DeviceIdentityService } from '../../../../services/deviceIdentity/device-identity.service';
 import { UIAlert } from '../../../../services/uiAlert';
+import { UIAnalytics } from '../../../../services/uiAnalytics';
+import { UIBrewHelper } from '../../../../services/uiBrewHelper';
 import { UIBrewStorage } from '../../../../services/uiBrewStorage';
+import { UIHealthKit } from '../../../../services/uiHealthKit';
 import { UILog } from '../../../../services/uiLog';
+import { UIPreparationHelper } from '../../../../services/uiPreparationHelper';
+import { UIPreparationStorage } from '../../../../services/uiPreparationStorage';
+import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
 import { UIStorage } from '../../../../services/uiStorage';
+import { UIToast } from '../../../../services/uiToast';
+import { VisualizerService } from '../../../../services/visualizerService/visualizer-service.service';
+import { BeanCommands } from '../../../../stores/beans/bean-commands';
 import { BrewCommands } from '../../../../stores/brews/brew-commands';
 import {
   createMockTranslateService,
@@ -21,79 +34,48 @@ import {
   createMockUILog,
 } from '../../../../test-utils';
 import { BrewAddComponent } from '../brew-add.component';
+import { brewAddStubs, stub } from './brew-add-stubs';
 
 describe('BrewAddComponent finish', () => {
   const CUSTOM_DATE = '2024-01-02T03:04:05.000Z';
   let mockUIStorage: jasmine.SpyObj<UIStorage>;
   let brewStorage: UIBrewStorage;
   let events: { type: string }[];
+  let settings: Settings;
+  /** What says which fields the method of the brew shows. */
+  let preparation: {
+    use_custom_parameters: boolean;
+    manage_parameters?: { set_custom_brew_time: boolean };
+  };
   let brewing: any;
   let component: BrewAddComponent;
   let dismiss: jasmine.Spy;
 
-  const spies = (
-    name: string,
-    methods: string[],
-  ): Record<string, jasmine.Spy> => {
-    const obj: Record<string, jasmine.Spy> = jasmine.createSpyObj(
-      name,
-      methods,
+  /** A service whose methods answer with a promise. */
+  const spies = (token: { name: string }, methods: string[]) =>
+    stub(
+      token,
+      jasmine.createSpyObj(
+        token.name,
+        Object.fromEntries(
+          methods.map((method) => [method, Promise.resolve()]),
+        ),
+      ),
     );
-    for (const method of methods) {
-      obj[method].and.returnValue(Promise.resolve());
-    }
-    return obj;
-  };
-
-  let uiToast: jasmine.SpyObj<{ showInfoToast: (_text: string) => void }>;
-  let brewTracking: jasmine.SpyObj<{ trackBrew: (_brew: Brew) => void }>;
 
   const createComponent = (setCustomBrewTime: boolean): BrewAddComponent => {
-    const data = new Brew();
-    data.grind_weight = 18;
-    data.brew_quantity = 36;
-    data.note = 'Sweet';
-    const uiBrewHelper = jasmine.createSpyObj('UIBrewHelper', [
-      'cleanInvisibleBrewData',
-      'logUsedBrewParameters',
-      'checkIfBeanPackageIsConsumed',
-      'checkIfBeanPackageIsConsumedTriggerMessageAndArchive',
-    ]);
-    uiBrewHelper.checkIfBeanPackageIsConsumed.and.returnValue(false);
-    dismiss = jasmine.createSpy('dismiss');
-    uiToast = jasmine.createSpyObj('UIToast', ['showInfoToast']);
-    brewTracking = jasmine.createSpyObj('BrewTracking', ['trackBrew']);
-    return Object.assign(Object.create(BrewAddComponent.prototype), {
-      data,
-      brewBrewing: brewing,
-      brew_flow_preset: {},
-      hide_toast_message: true,
-      settings: {
-        manage_parameters: { set_custom_brew_time: setCustomBrewTime },
-        bean_manage_parameters: { openDate: false },
-        visualizer_active: false,
-        track_caffeine_consumption: false,
-      },
-      brewCommands: TestBed.inject(BrewCommands),
-      uiBrewHelper,
-      uiPreparationStorage: {
-        getByUUID: () => ({ use_custom_parameters: false }),
-      },
-      uiPreparationHelper: spies('UIPreparationHelper', [
-        'doMachineSpecificSyncs',
-      ]),
-      uiAlert: spies('UIAlert', [
-        'showLoadingMessage',
-        'hideLoadingSpinner',
-        'showMessage',
-        'showMessageWithDetails',
-      ]),
-      uiLog: createMockUILog(),
-      uiToast,
-      brewTracking,
-      uiAnalytics: jasmine.createSpyObj('UIAnalytics', ['trackBulkEvents']),
-      dismiss,
-    }) as BrewAddComponent;
+    settings.manage_parameters.set_custom_brew_time = setCustomBrewTime;
+    const form = TestBed.runInInjectionContext(() => new BrewAddComponent());
+    form.data = Object.assign(new Brew(), {
+      grind_weight: 18,
+      brew_quantity: 36,
+      note: 'Sweet',
+    });
+    form.brewBrewing = brewing;
+    form.brew_flow_preset = {} as BrewFlow;
+    Object.assign(form, { hide_toast_message: true });
+    dismiss = spyOn(form, 'dismiss').and.resolveTo();
+    return form;
   };
 
   beforeEach(async () => {
@@ -104,15 +86,44 @@ describe('BrewAddComponent finish', () => {
     ]);
     mockUIStorage.getOrFail.and.resolveTo(null);
     mockUIStorage.set.and.resolveTo(true);
+    settings = new Settings();
+    settings.bean_manage_parameters.openDate = false;
+    preparation = { use_custom_parameters: false };
     TestBed.configureTestingModule({
       providers: [
-        { provide: UIStorage, useValue: mockUIStorage },
-        { provide: UILog, useValue: createMockUILog() },
-        { provide: TranslateService, useValue: createMockTranslateService() },
-        {
-          provide: DeviceIdentityService,
-          useValue: { getDeviceId: () => 'device-a' },
-        },
+        ...brewAddStubs(),
+        stub(UIStorage, mockUIStorage),
+        stub(UILog, createMockUILog()),
+        stub(TranslateService, createMockTranslateService()),
+        stub(DeviceIdentityService, { getDeviceId: () => 'device-a' }),
+        stub(UISettingsStorage, { getSettings: () => settings }),
+        stub(UIPreparationStorage, {
+          getAllEntries: (): unknown[] => [],
+          getByUUID: () => preparation,
+        }),
+        { provide: BrewCommands, useClass: BrewCommands },
+        spies(UIAlert, [
+          'showLoadingMessage',
+          'hideLoadingSpinner',
+          'showMessage',
+          'showMessageWithDetails',
+        ]),
+        stub(
+          UIBrewHelper,
+          jasmine.createSpyObj('UIBrewHelper', {
+            cleanInvisibleBrewData: undefined,
+            logUsedBrewParameters: undefined,
+            checkIfBeanPackageIsConsumed: false,
+            checkIfBeanPackageIsConsumedTriggerMessageAndArchive: undefined,
+          }),
+        ),
+        spies(UIPreparationHelper, ['doMachineSpecificSyncs']),
+        spies(VisualizerService, ['uploadToVisualizer']),
+        spies(UIHealthKit, ['trackCaffeineConsumption']),
+        spies(BeanCommands, ['setOpenDate']),
+        spies(BrewTrackingService, ['trackBrew']),
+        spies(UIAnalytics, ['trackBulkEvents']),
+        spies(UIToast, ['showInfoToast']),
       ],
     });
     spyOn(UIAlert, 'getInstance').and.returnValue(createMockUIAlert());
@@ -121,8 +132,8 @@ describe('BrewAddComponent finish', () => {
     events = [];
     brewStorage.attachOnEvent().subscribe((event) => events.push(event));
 
-    const preparation = { type: 'ESPRESSO', style_type: 'ESPRESSO' };
-    spyOn(Brew.prototype, 'getPreparation').and.returnValue(preparation as any);
+    const method = { type: 'ESPRESSO', style_type: 'ESPRESSO' };
+    spyOn(Brew.prototype, 'getPreparation').and.returnValue(method as any);
     spyOn(Brew.prototype, 'getBean').and.returnValue({
       roaster: '',
       openDate: '2024-01-01',
@@ -154,11 +165,9 @@ describe('BrewAddComponent finish', () => {
     };
   });
 
-  /** The services of the form that a test reads or lets fail. */
-  function service(_name: string): Record<string, jasmine.Spy> {
-    return (
-      component as unknown as Record<string, Record<string, jasmine.Spy>>
-    )[_name];
+  /** A service of the form that a test reads or lets fail. */
+  function service(token: ProviderToken<unknown>): Record<string, jasmine.Spy> {
+    return TestBed.inject(token) as Record<string, jasmine.Spy>;
   }
 
   it('stores a new brew with flow profile and custom time with one write and one event', async () => {
@@ -191,10 +200,7 @@ describe('BrewAddComponent finish', () => {
 
   it('uploads the stored brew with its graph to the Visualizer when set to upload on its own', async () => {
     component = createComponent(false);
-    const upload = jasmine.createSpy('uploadToVisualizer');
-    Object.assign(component, {
-      visualizerService: { uploadToVisualizer: upload },
-    });
+    const upload = service(VisualizerService).uploadToVisualizer;
     component.settings.visualizer_active = true;
     component.settings.visualizer_upload_automatic = true;
 
@@ -209,10 +215,7 @@ describe('BrewAddComponent finish', () => {
   it('uploads nothing to the Visualizer for a brew without a graph', async () => {
     brewing.brewBrewingGraphEl.flow_profile_raw.weight = [];
     component = createComponent(false);
-    const upload = jasmine.createSpy('uploadToVisualizer');
-    Object.assign(component, {
-      visualizerService: { uploadToVisualizer: upload },
-    });
+    const upload = service(VisualizerService).uploadToVisualizer;
     component.settings.visualizer_active = true;
     component.settings.visualizer_upload_automatic = true;
 
@@ -242,7 +245,7 @@ describe('BrewAddComponent finish', () => {
     const brazil = { name: 'Brazil' };
     spyOn(Brew.prototype, 'getBeans').and.returnValue([kenya, brazil] as any);
     component = createComponent(false);
-    const helper = (component as any).uiBrewHelper;
+    const helper = service(UIBrewHelper);
     helper.checkIfBeanPackageIsConsumed.and.callFake(
       (_bean: unknown) => _bean === brazil,
     );
@@ -261,7 +264,7 @@ describe('BrewAddComponent finish', () => {
 
   describe('what is tracked', () => {
     const tracked = () =>
-      service('uiAnalytics').trackBulkEvents.calls.mostRecent()
+      service(UIAnalytics).trackBulkEvents.calls.mostRecent()
         .args[0] as unknown[];
     const method = [
       { category: 'BREW', action: 'ADD_FINISH' },
@@ -370,14 +373,14 @@ describe('BrewAddComponent finish', () => {
     expect(mockUIStorage.set.calls.count()).toBe(1);
     const [stored] = brewStorage.getAllEntries();
     expect(stored.flow_profile).toBe('');
-    expect(service('uiAlert').showMessage).not.toHaveBeenCalled();
+    expect(service(UIAlert).showMessage).not.toHaveBeenCalled();
   });
 
   it('still stores the brew when its flow profile cannot be written, and says so', async () => {
     brewing.saveFlowProfile.and.rejectWith(new Error('disk full'));
     component = createComponent(true);
     const order: string[] = [];
-    const { showMessage, hideLoadingSpinner } = service('uiAlert');
+    const { showMessage, hideLoadingSpinner } = service(UIAlert);
     hideLoadingSpinner.and.callFake(() => order.push('spinner gone'));
     showMessage.and.callFake(() => order.push('message'));
     dismiss.and.callFake(() => order.push('closed'));
@@ -410,8 +413,8 @@ describe('BrewAddComponent finish', () => {
       `brews/${stored.config.uuid}_flow_profile.json`,
     );
     expect(stored.reference_flow_profile.type).toBe(REFERENCE_GRAPH_TYPE.NONE);
-    expect(service('uiAlert').showMessage).not.toHaveBeenCalled();
-    expect(service('uiLog').error).toHaveBeenCalledOnceWith(
+    expect(service(UIAlert).showMessage).not.toHaveBeenCalled();
+    expect(service(UILog).error).toHaveBeenCalledOnceWith(
       jasmine.any(String),
       failure,
     );
@@ -438,15 +441,12 @@ describe('BrewAddComponent finish', () => {
 
     expect(brewStorage.getAllEntries()).toEqual([]);
     expect(dismiss).not.toHaveBeenCalled();
-    expect(uiToast.showInfoToast).not.toHaveBeenCalled();
-    expect(brewTracking.trackBrew).not.toHaveBeenCalled();
+    expect(service(UIToast).showInfoToast).not.toHaveBeenCalled();
+    expect(service(BrewTrackingService).trackBrew).not.toHaveBeenCalled();
     expect(component.data.note).toBe('Sweet');
-    const { uiAlert } = component as unknown as {
-      uiAlert: Record<string, jasmine.Spy>;
-    };
-    expect(uiAlert.hideLoadingSpinner).toHaveBeenCalledTimes(1);
+    expect(service(UIAlert).hideLoadingSpinner).toHaveBeenCalledTimes(1);
     // The collection has reported the failed save itself.
-    expect(uiAlert.showMessage).not.toHaveBeenCalled();
+    expect(service(UIAlert).showMessage).not.toHaveBeenCalled();
 
     mockUIStorage.set.and.resolveTo(true);
     await component.finish();
@@ -462,7 +462,7 @@ describe('BrewAddComponent finish', () => {
     expect(brewing.saveReferenceFlowProfile).toHaveBeenCalledOnceWith(
       stored.config.uuid,
     );
-    expect(uiToast.showInfoToast).toHaveBeenCalledOnceWith(
+    expect(service(UIToast).showInfoToast).toHaveBeenCalledOnceWith(
       'TOAST_BREW_ADDED_SUCCESSFULLY',
     );
     expect(dismiss).toHaveBeenCalledTimes(1);
@@ -497,7 +497,7 @@ describe('BrewAddComponent finish', () => {
 
   it('closes after the save whatever happens', async () => {
     component = createComponent(false);
-    service('uiAlert').hideLoadingSpinner.and.rejectWith(new Error('gone'));
+    service(UIAlert).hideLoadingSpinner.and.rejectWith(new Error('gone'));
 
     await expectAsync(component.finish()).toBeRejectedWithError('gone');
 
@@ -511,15 +511,14 @@ describe('BrewAddComponent finish', () => {
     beforeEach(() => {
       component = createComponent(true);
       Object.assign(component, { hide_toast_message: false });
-      service('uiBrewHelper').cleanInvisibleBrewData.and.throwError(error);
+      service(UIBrewHelper).cleanInvisibleBrewData.and.throwError(error);
     });
 
     for (const automatic of [false, true]) {
       it(`is reported, keeps the form open and stores nothing (${automatic ? 'saved automatically' : 'saved by hand'})`, async () => {
         await component.finish(automatic);
 
-        const { showMessageWithDetails, hideLoadingSpinner } =
-          service('uiAlert');
+        const { showMessageWithDetails, hideLoadingSpinner } = service(UIAlert);
         expect(showMessageWithDetails).toHaveBeenCalledOnceWith(
           'BREW_NOT_SAVED',
           error,
@@ -531,14 +530,14 @@ describe('BrewAddComponent finish', () => {
         expect(brewStorage.getAllEntries()).toEqual([]);
         expect(mockUIStorage.set.calls.count()).toBe(0);
         expect(dismiss).not.toHaveBeenCalled();
-        expect(uiToast.showInfoToast).not.toHaveBeenCalled();
+        expect(service(UIToast).showInfoToast).not.toHaveBeenCalled();
         expect(component.data.note).toBe('Sweet');
       });
     }
 
     it('does not keep the brew from being stored on the next try', async () => {
       await component.finish();
-      service('uiBrewHelper').cleanInvisibleBrewData.and.stub();
+      service(UIBrewHelper).cleanInvisibleBrewData.and.stub();
       await component.finish();
 
       expect(brewStorage.getAllEntries().length).toBe(1);
@@ -556,38 +555,38 @@ describe('BrewAddComponent finish', () => {
     }[] = [
       {
         name: 'the note to the machine',
-        fails: () => service('uiPreparationHelper').doMachineSpecificSyncs,
+        fails: () => service(UIPreparationHelper).doMachineSpecificSyncs,
         later: true,
       },
       {
         name: 'the upload to Visualizer',
-        fails: () => service('visualizerService').uploadToVisualizer,
+        fails: () => service(VisualizerService).uploadToVisualizer,
         later: true,
       },
       {
         name: 'the caffeine for Apple Health',
-        fails: () => service('uiHealthKit').trackCaffeineConsumption,
+        fails: () => service(UIHealthKit).trackCaffeineConsumption,
       },
       {
         name: 'the opening date of the bean',
-        fails: () => service('beanCommands').setOpenDate,
+        fails: () => service(BeanCommands).setOpenDate,
         later: true,
       },
       {
         name: 'the brew of a scanned bean',
-        fails: () => service('brewTracking').trackBrew,
+        fails: () => service(BrewTrackingService).trackBrew,
       },
       {
         name: 'the question about the empty package',
-        fails: () => service('uiBrewHelper').checkIfBeanPackageIsConsumed,
+        fails: () => service(UIBrewHelper).checkIfBeanPackageIsConsumed,
       },
       {
         name: 'the statistics of the fields used',
-        fails: () => service('uiBrewHelper').logUsedBrewParameters,
+        fails: () => service(UIBrewHelper).logUsedBrewParameters,
       },
       {
         name: 'the statistics of the brew',
-        fails: () => service('uiAnalytics').trackBulkEvents,
+        fails: () => service(UIAnalytics).trackBulkEvents,
         later: true,
       },
     ];
@@ -598,12 +597,7 @@ describe('BrewAddComponent finish', () => {
           { config: { uuid: 'unopened' }, openDate: '' } as Bean,
         ]);
         component = createComponent(true);
-        Object.assign(component, {
-          hide_toast_message: false,
-          visualizerService: spies('VisualizerService', ['uploadToVisualizer']),
-          uiHealthKit: spies('UIHealthKit', ['trackCaffeineConsumption']),
-          beanCommands: spies('BeanCommands', ['setOpenDate']),
-        });
+        Object.assign(component, { hide_toast_message: false });
         Object.assign(component.settings, {
           visualizer_active: true,
           visualizer_upload_automatic: true,
@@ -624,19 +618,17 @@ describe('BrewAddComponent finish', () => {
 
         expect(failing).toHaveBeenCalled();
         expect(brewStorage.getAllEntries().length).toBe(1);
-        expect(uiToast.showInfoToast).toHaveBeenCalledOnceWith(
+        expect(service(UIToast).showInfoToast).toHaveBeenCalledOnceWith(
           'TOAST_BREW_ADDED_SUCCESSFULLY',
         );
-        expect(service('uiAlert').showMessage).not.toHaveBeenCalled();
-        expect(
-          service('uiAlert').showMessageWithDetails,
-        ).not.toHaveBeenCalled();
+        expect(service(UIAlert).showMessage).not.toHaveBeenCalled();
+        expect(service(UIAlert).showMessageWithDetails).not.toHaveBeenCalled();
         expect(dismiss).toHaveBeenCalledTimes(1);
         // The steps after it still run, and the log tells what failed.
         for (const step of steps) {
           expect(step.fails()).withContext(step.name).toHaveBeenCalled();
         }
-        expect(service('uiLog').error).toHaveBeenCalledOnceWith(
+        expect(service(UILog).error).toHaveBeenCalledOnceWith(
           jasmine.any(String),
           failure,
         );
@@ -644,13 +636,9 @@ describe('BrewAddComponent finish', () => {
     }
 
     it('closes the form without waiting for the upload', async () => {
-      const upload = jasmine
-        .createSpy('uploadToVisualizer')
-        .and.returnValue(new Promise(() => undefined));
+      const upload = service(VisualizerService).uploadToVisualizer;
+      upload.and.returnValue(new Promise(() => undefined));
       component = createComponent(true);
-      Object.assign(component, {
-        visualizerService: { uploadToVisualizer: upload },
-      });
       Object.assign(component.settings, {
         visualizer_active: true,
         visualizer_upload_automatic: true,
@@ -665,17 +653,13 @@ describe('BrewAddComponent finish', () => {
 
   describe('brew time picked by hand', () => {
     const preparationWithOwnParameters = (setCustomBrewTime: boolean) => ({
-      getByUUID: () => ({
-        use_custom_parameters: true,
-        manage_parameters: { set_custom_brew_time: setCustomBrewTime },
-      }),
+      use_custom_parameters: true,
+      manage_parameters: { set_custom_brew_time: setCustomBrewTime },
     });
 
     it('is stored when the preparation with its own parameters shows it, whatever the settings say', async () => {
       component = createComponent(false);
-      Object.assign(component, {
-        uiPreparationStorage: preparationWithOwnParameters(true),
-      });
+      preparation = preparationWithOwnParameters(true);
 
       await component.finish();
 
@@ -685,9 +669,7 @@ describe('BrewAddComponent finish', () => {
 
     it('gives way to the save time when the preparation with its own parameters hides it', async () => {
       component = createComponent(true);
-      Object.assign(component, {
-        uiPreparationStorage: preparationWithOwnParameters(false),
-      });
+      preparation = preparationWithOwnParameters(false);
       const savedAfter = Math.floor(Date.now() / 1000);
 
       await component.finish();
@@ -698,9 +680,7 @@ describe('BrewAddComponent finish', () => {
 
     it('keeps the time of an imported shot, also while the field is hidden', async () => {
       component = createComponent(true);
-      Object.assign(component, {
-        uiPreparationStorage: preparationWithOwnParameters(false),
-      });
+      preparation = preparationWithOwnParameters(false);
       brewing.shotImport = () => ({ machine: 'GaggiMate', time: '', rows: [] });
 
       await component.finish();
@@ -718,14 +698,14 @@ describe('BrewAddComponent finish', () => {
         { config: { uuid: 'unopened' }, openDate: '' },
         { config: { uuid: 'opened' }, openDate: '2023-12-24T10:00:00.000Z' },
       ] as any);
-      setOpenDate = jasmine.createSpy('setOpenDate').and.resolveTo(true);
+      setOpenDate = service(BeanCommands).setOpenDate;
+      setOpenDate.and.resolveTo(true);
     });
 
     function withOpenDateField(shown: boolean, customDate = CUSTOM_DATE) {
       component = createComponent(false);
       brewing.customCreationDate = customDate;
       component.settings.bean_manage_parameters.openDate = shown;
-      Object.assign(component, { beanCommands: { setOpenDate } });
     }
 
     it('is set to the brew date for a bean not opened yet', async () => {
@@ -765,8 +745,7 @@ describe('BrewAddComponent finish', () => {
     function withTracking(active: boolean): void {
       component = createComponent(false);
       component.settings.track_caffeine_consumption = active;
-      trackCaffeineConsumption = jasmine.createSpy('trackCaffeineConsumption');
-      Object.assign(component, { uiHealthKit: { trackCaffeineConsumption } });
+      trackCaffeineConsumption = service(UIHealthKit).trackCaffeineConsumption;
     }
 
     it('hands over 0.8 % of the dose at the brew date while tracking is on', async () => {
@@ -835,8 +814,7 @@ describe('BrewAddComponent finish', () => {
       component = createComponent(true);
       component.settings.visualizer_active = true;
       component.settings.visualizer_upload_automatic = true;
-      uploadToVisualizer = jasmine.createSpy('uploadToVisualizer');
-      Object.assign(component, { visualizerService: { uploadToVisualizer } });
+      uploadToVisualizer = service(VisualizerService).uploadToVisualizer;
     };
 
     it('uploads the stored brew with its graph', async () => {

@@ -1,7 +1,7 @@
 import { ProviderToken } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
-import { AlertController, ModalController, Platform } from '@ionic/angular';
+import { ModalController, Platform } from '@ionic/angular';
 
 import { Brew } from '../../../../classes/brew/brew';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
@@ -11,7 +11,6 @@ import { BrewTrackingService } from '../../../../services/brewTracking/brew-trac
 import { CoffeeBluetoothDevicesService } from '../../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { UIAlert } from '../../../../services/uiAlert';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
-import { UIBrewHelper } from '../../../../services/uiBrewHelper';
 import { UIBrewStorage } from '../../../../services/uiBrewStorage';
 import { UIFileHelper } from '../../../../services/uiFileHelper';
 import { UIHelper } from '../../../../services/uiHelper';
@@ -22,7 +21,9 @@ import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
 import { UIToast } from '../../../../services/uiToast';
 import { VisualizerService } from '../../../../services/visualizerService/visualizer-service.service';
 import { SettingsPopoverBluetoothActionsComponent } from '../../../settings/settings-popover-bluetooth-actions/settings-popover-bluetooth-actions.component';
+import { stub } from '../../brew-add/__tests__/brew-add-stubs';
 import { BrewEditComponent } from '../brew-edit.component';
+import { brewEditStubs } from './brew-edit-stubs';
 
 /** What the edit form does around saving: bar, keyboard, screen, scale, leaving. */
 describe('BrewEditComponent around saving', () => {
@@ -68,12 +69,9 @@ describe('BrewEditComponent around saving', () => {
       deleteAddedPhotos: Promise.resolve(),
       deleteRemovedPhotos: Promise.resolve(),
     });
-    const stub = (token: unknown, value: unknown = {}) => ({
-      provide: token,
-      useValue: value,
-    });
     TestBed.configureTestingModule({
       providers: [
+        ...brewEditStubs(),
         stub(UISettingsStorage, { getSettings: () => settings }),
         stub(ModalController, modalController),
         stub(UIAlert, uiAlert),
@@ -108,7 +106,6 @@ describe('BrewEditComponent around saving', () => {
             subscribeWithPriority: () => ({ unsubscribe: () => undefined }),
           },
         }),
-        ...[AlertController, UIBrewHelper].map((token) => stub(token)),
       ],
     });
     component = TestBed.runInInjectionContext(() => new BrewEditComponent());
