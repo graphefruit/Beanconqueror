@@ -8,6 +8,7 @@ import { CameraOcrService } from '../camera-ocr.service';
 import { CloudAIBeanImportService } from '../cloud-ai-bean-import.service';
 import { CloudFieldExtractionService } from '../cloud-field-extraction.service';
 import { OcrMetadataService } from '../ocr-metadata.service';
+import { ProductPageService } from '../product-page.service';
 
 /** What a provider answers to a wrong key, quoted in the message. */
 const PROVIDER_ANSWER =
@@ -17,6 +18,8 @@ describe('CloudAIBeanImportService', () => {
   let service: CloudAIBeanImportService;
   let uiLog: { error: jasmine.Spy };
   let extractAllFields: jasmine.Spy;
+  let extractFromLabelAndPage: jasmine.Spy;
+  let readPage: jasmine.Spy;
   let ocrFromPhotoPaths: jasmine.Spy;
   let settings: {
     ai_provider: AI_PROVIDER_ENUM;
@@ -29,6 +32,10 @@ describe('CloudAIBeanImportService', () => {
     extractAllFields = jasmine
       .createSpy('extractAllFields')
       .and.resolveTo(new Bean());
+    extractFromLabelAndPage = jasmine
+      .createSpy('extractFromLabelAndPage')
+      .and.resolveTo({ bean: new Bean(), page: 'read' });
+    readPage = jasmine.createSpy('read').and.resolveTo('page');
     ocrFromPhotoPaths = jasmine
       .createSpy('ocrFromPhotoPaths')
       .and.resolveTo({ ocrResults: [{}] });
@@ -53,8 +60,9 @@ describe('CloudAIBeanImportService', () => {
         },
         {
           provide: CloudFieldExtractionService,
-          useValue: { extractAllFields },
+          useValue: { extractAllFields, extractFromLabelAndPage },
         },
+        { provide: ProductPageService, useValue: { read: readPage } },
         { provide: CameraOcrService, useValue: { ocrFromPhotoPaths } },
       ],
     });
@@ -98,13 +106,15 @@ describe('CloudAIBeanImportService', () => {
     const stages: string[] = [];
     const signal = new AbortController().signal;
 
-    const bean = await service.extractBeanDataFromImages(
+    const { bean, page } = await service.extractBeanDataFromImages(
       ['photo.jpg'],
       (stage) => stages.push(stage),
       signal,
     );
 
     expect(bean).toEqual(jasmine.any(Bean));
+    expect(page).toBeUndefined();
+    expect(readPage).not.toHaveBeenCalled();
     expect(stages).toEqual(['read', 'analyse']);
     expect(extractAllFields).toHaveBeenCalledOnceWith(
       'label',
@@ -112,6 +122,51 @@ describe('CloudAIBeanImportService', () => {
       undefined,
       signal,
     );
+  });
+
+  describe('with a product page', () => {
+    const url = 'https://roaster.example/kiambu';
+    const signal = new AbortController().signal;
+    let stages: string[];
+
+    function run() {
+      stages = [];
+      return service.extractBeanDataFromImages(
+        ['photo.jpg'],
+        (stage) => stages.push(stage),
+        signal,
+        url,
+      );
+    }
+
+    it('hands label and page to the provider in one request', async () => {
+      expect((await run()).page).toBe('read');
+      expect(readPage).toHaveBeenCalledOnceWith(url, signal);
+      expect(stages).toEqual(['read', 'page', 'analyse']);
+      expect(extractFromLabelAndPage).toHaveBeenCalledOnceWith(
+        'label',
+        'page',
+        signal,
+      );
+      expect(extractAllFields).not.toHaveBeenCalled();
+    });
+
+    it('says when the page is about another coffee', async () => {
+      extractFromLabelAndPage.and.resolveTo({
+        bean: new Bean(),
+        page: 'otherCoffee',
+      });
+
+      expect((await run()).page).toBe('otherCoffee');
+    });
+
+    it('goes on with the label alone when the page cannot be read', async () => {
+      readPage.and.resolveTo(undefined);
+
+      expect((await run()).page).toBe('unreadable');
+      expect(extractAllFields).toHaveBeenCalledTimes(1);
+      expect(extractFromLabelAndPage).not.toHaveBeenCalled();
+    });
   });
 
   it('fails at reading when the photos hold no text', async () => {

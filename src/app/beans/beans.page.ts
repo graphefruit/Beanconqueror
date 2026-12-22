@@ -1069,7 +1069,9 @@ export class BeansPage {
     }
     const photos = [...outcome.photos];
     const template =
-      outcome.kind === 'bean' ? outcome.bean : { attachments: photos };
+      outcome.kind === 'bean'
+        ? outcome.bean
+        : { attachments: photos, ...(outcome.url ? { url: outcome.url } : {}) };
     if (photos.length > 0) {
       template.attachments = photos;
     }
@@ -1077,7 +1079,11 @@ export class BeansPage {
       template,
       reuseAttachments: photos.length > 0,
       ...(outcome.kind === 'bean'
-        ? { recognised: true, photoCount: outcome.photoCount }
+        ? {
+            recognised: true,
+            photoCount: outcome.photoCount,
+            ...(outcome.page ? { productPage: outcome.page } : {}),
+          }
         : {}),
     });
     if (role === 'saved') {

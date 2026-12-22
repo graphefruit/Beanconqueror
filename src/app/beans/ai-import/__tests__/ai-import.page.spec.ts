@@ -18,7 +18,10 @@ import { UIFileHelper } from '../../../../services/uiFileHelper';
 import { UIImage } from '../../../../services/uiImage';
 import { UILog } from '../../../../services/uiLog';
 import { UIToast } from '../../../../services/uiToast';
-import type { AiImportStage } from '../../../../stores/beans/bean-ai-import-rules';
+import type {
+  AiImportStage,
+  ProductPageResult,
+} from '../../../../stores/beans/bean-ai-import-rules';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
 import { AiImportProblemSheetComponent } from '../ai-import-problem-sheet.component';
 import { AiImportPage } from '../ai-import.page';
@@ -27,6 +30,7 @@ type Extract = (
   paths: string[],
   progress?: (stage: AiImportStage) => void,
   signal?: AbortSignal,
+  pageUrl?: string,
 ) => Promise<Bean>;
 
 /** Resolves later, when the test says so. */
@@ -68,9 +72,13 @@ describe('AiImportPage', () => {
     cloud_ai_model: 'gpt-4o-mni',
   });
   let ask: jasmine.Spy;
-  const bean = new Bean();
+  let bean: Bean;
+  /** What the cloud made of the product page. */
+  let pageResult: ProductPageResult | undefined;
 
   beforeEach(() => {
+    bean = new Bean();
+    pageResult = undefined;
     provider = AI_PROVIDER_ENUM.OPENAI;
     dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
     announce = jasmine.createSpy('announce').and.returnValue(true);
@@ -102,7 +110,13 @@ describe('AiImportPage', () => {
         { provide: UIToast, useValue: { showUndoToast, announceUndone } },
         {
           provide: CloudAIBeanImportService,
-          useValue: { extractBeanDataFromImages: cloudExtract },
+          useValue: {
+            extractBeanDataFromImages: (...args: Parameters<Extract>) =>
+              cloudExtract(...args).then((read) => ({
+                bean: read,
+                ...(pageResult ? { page: pageResult } : {}),
+              })),
+          },
         },
         {
           provide: OnDeviceAIBeanImportService,
@@ -458,6 +472,7 @@ describe('AiImportPage', () => {
         ['a.jpg', 'b.jpg'],
         jasmine.any(Function),
         jasmine.any(AbortSignal),
+        undefined,
       );
       expect(dismiss).toHaveBeenCalledOnceWith(
         { kind: 'bean', bean, photos: ['a.jpg', 'b.jpg'], photoCount: 2 },
@@ -488,6 +503,117 @@ describe('AiImportPage', () => {
         AiImportPage.COMPONENT_ID,
       );
       expect(deleted()).toEqual(['a.jpg']);
+    });
+
+    describe('with a product page', () => {
+      function field(): HTMLElement | null {
+        return element().querySelector('#ai-import-page');
+      }
+
+      function type(value: string): void {
+        field()?.dispatchEvent(
+          new CustomEvent('ionInput', { detail: { value } }),
+        );
+      }
+
+      it('hands its address to the cloud and the bean, with what came of it', async () => {
+        pageResult = 'otherCoffee';
+        await open(['a.jpg']);
+        type('roaster.example/kiambu');
+
+        start();
+        await settle();
+
+        const url = 'https://roaster.example/kiambu';
+        expect(cloudExtract.calls.mostRecent().args[3]).toBe(url);
+        expect(bean.url).toBe(url);
+        expect(dismiss).toHaveBeenCalledOnceWith(
+          {
+            kind: 'bean',
+            bean,
+            photos: ['a.jpg'],
+            photoCount: 1,
+            page: 'otherCoffee',
+          },
+          'done',
+          AiImportPage.COMPONENT_ID,
+        );
+      });
+
+      it('shows reading it as a step of its own', async () => {
+        const answer = later<Bean>();
+        cloudExtract.and.callFake((_paths, progress) => {
+          progress?.('page');
+          return answer.promise;
+        });
+        await open(['a.jpg']);
+        type('https://roaster.example/kiambu');
+
+        start();
+        await settle();
+
+        expect(text('app-step-list')).toContain('Reading website Running …');
+        answer.resolve(bean);
+        await settle();
+      });
+
+      it('says when it is no address and starts once it is corrected', async () => {
+        await open(['a.jpg']);
+        type('my coffee');
+
+        start();
+        await settle();
+
+        expect(cloudExtract).not.toHaveBeenCalled();
+        expect(text('#ai-import-page-hint')).toBe(en.AI_IMPORT_PAGE_INVALID);
+        expect(announce).toHaveBeenCalledWith(en.AI_IMPORT_PAGE_INVALID);
+        expect(field()?.classList).toContain('ion-invalid');
+
+        type('');
+        await settle();
+        expect(text('#ai-import-page-hint')).toBe(en.AI_IMPORT_PAGE_HINT);
+        expect(field()?.classList).not.toContain('ion-invalid');
+        start();
+        await settle();
+        expect(cloudExtract).toHaveBeenCalledTimes(1);
+      });
+
+      it('keeps the address when the bean is filled in by hand', async () => {
+        cloudExtract.and.rejectWith(new Error('no JSON'));
+        ask.and.resolveTo('manual');
+        await open(['a.jpg']);
+        type('https://roaster.example/kiambu');
+
+        start();
+        await settle();
+
+        expect(dismiss).toHaveBeenCalledOnceWith(
+          {
+            kind: 'manual',
+            photos: ['a.jpg'],
+            url: 'https://roaster.example/kiambu',
+          },
+          'done',
+          AiImportPage.COMPONENT_ID,
+        );
+      });
+
+      it('closes the keyboard on Enter without starting', async () => {
+        await open(['a.jpg']);
+        const blur = spyOn(field(), 'blur');
+
+        field()?.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter' }));
+
+        expect(blur).toHaveBeenCalledTimes(1);
+        expect(cloudExtract).not.toHaveBeenCalled();
+      });
+
+      it('is not offered for the model on the device', async () => {
+        provider = AI_PROVIDER_ENUM.APPLE_INTELLIGENCE;
+        await open(['a.jpg']);
+
+        expect(field()).toBeNull();
+      });
     });
 
     it('cancels back to the photos, which stay; the answer is dropped', async () => {

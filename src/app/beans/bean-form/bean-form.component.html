@@ -27,6 +27,9 @@
   @if (recognisedText()) {
     <p class="recognised">{{ recognisedText() }}</p>
   }
+  @if (productPageText()) {
+    <p class="recognised">{{ productPageText() }}</p>
+  }
 
   <div class="bq-card group">
     <ng-container *ngTemplateOutlet="fieldBlocks; context: { $implicit: blocks().bean }" />

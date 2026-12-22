@@ -69,6 +69,37 @@
           <p class="hint full">{{ 'AI_IMPORT_MAX_PHOTOS' | translate: counted() }}</p>
         }
       }
+      @if (cloud()) {
+        <div class="bq-card group page">
+          <div class="bq-field-group">
+            <span class="bq-field-label" id="ai-import-page-label">{{ 'AI_IMPORT_PAGE' | translate }}</span>
+            <ion-input
+              id="ai-import-page"
+              class="bq-field"
+              dir="ltr"
+              [class.ion-invalid]="pageRefused()"
+              [class.ion-touched]="pageRefused()"
+              [class.ng-invalid]="pageRefused()"
+              [class.ng-touched]="pageRefused()"
+              aria-labelledby="ai-import-page-label"
+              aria-describedby="ai-import-page-hint"
+              type="url"
+              inputmode="url"
+              placeholder="https://"
+              autocomplete="off"
+              autocapitalize="off"
+              spellcheck="false"
+              enterkeyhint="done"
+              (keyup.enter)="leavePage($event)"
+              [value]="pageTyped()"
+              (ionInput)="typePage($event.detail.value)"
+            />
+            <p class="page-hint" id="ai-import-page-hint" [class.refused]="pageRefused()">{{
+              (pageRefused() ? 'AI_IMPORT_PAGE_INVALID' : 'AI_IMPORT_PAGE_HINT') | translate
+            }}</p>
+          </div>
+        </div>
+      }
       <div class="bq-card group">
         <ion-toggle
           class="toggle bq-form-toggle"
