@@ -259,6 +259,23 @@ describe('BrewBrewingPreparationDeviceComponent - Move 2 out of reach', () => {
     expect(document.activeElement?.getAttribute('role')).toBe('heading');
   });
 
+  it('leaves the focus in a field the user went on to while it connected', async () => {
+    await connect();
+    await lose();
+    again()?.click();
+    await pass();
+    const field = document.body.appendChild(document.createElement('input'));
+    field.focus();
+
+    ble.inReach = true;
+    await pass(NEXT_TRY_MS);
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+
+    expect(settings()).not.toBeNull();
+    expect(document.activeElement).toBe(field);
+    field.remove();
+  });
+
   it('goes on trying by itself after a tap in vain, and shows the settings once it got through', async () => {
     await connect();
     await lose();

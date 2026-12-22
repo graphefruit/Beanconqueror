@@ -462,6 +462,7 @@ export class BrewBrewingPreparationDeviceComponent
       this.brewComponent?.barButtons?.().phase !== 'running',
   );
   protected readonly connectingAgain = signal(false);
+  private readonly awayGroup = viewChild<ElementRef<HTMLElement>>('awayGroup');
   private readonly move2Title =
     viewChild<ElementRef<HTMLElement>>('move2Title');
 
@@ -1181,8 +1182,14 @@ export class BrewBrewingPreparationDeviceComponent
       return;
     }
     this.showMove2Back();
-    // The row that was tapped goes with its group.
-    focusAfterRender(this.injector, () => this.move2Title()?.nativeElement);
+    const focused = document.activeElement;
+    if (
+      focused === document.body ||
+      this.awayGroup()?.nativeElement.contains(focused)
+    ) {
+      // The row that was tapped goes with its group; iOS gives it no focus.
+      focusAfterRender(this.injector, () => this.move2Title()?.nativeElement);
+    }
   }
 
   private showMove2Back(): void {
