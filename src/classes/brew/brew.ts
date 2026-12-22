@@ -28,10 +28,10 @@ import { UISettingsStorage } from '../../services/uiSettingsStorage';
 import { UIWaterStorage } from '../../services/uiWaterStorage';
 import {
   beanPartsOfBrew,
-  beansArchiveMark,
   beanUuidsOfBrew,
   hasBeanParts,
 } from '../../stores/brews/brew-bean-rules';
+import { isArchived } from '../../stores/core/archive-rules';
 import { numberText } from '../../stores/core/number-text';
 import {
   coffeeBrewTimeShown,
@@ -649,23 +649,16 @@ export class Brew implements IBrew {
     return undefined;
   }
 
+  /**
+   * By the same marks as the brew list, so card and list say the same: with
+   * several beans archived only when all of them are.
+   */
   public isArchived(): boolean {
-    const mill: Mill = this.getMill();
-    const preparation: Preparation = this.getPreparation();
-    // With several beans, archived only when all of them are.
-    const beanFinished = hasBeanParts(this)
-      ? beansArchiveMark(
-          beanUuidsOfBrew(this),
-          (_uuid) =>
-            (this.getBeanStorageInstance().getByUUID(_uuid) as IBean)
-              ?.finished ?? false,
-        ) === true
-      : this.getBean().finished;
-
-    if (beanFinished || mill.finished || preparation.finished) {
-      return true;
-    }
-    return false;
+    return (
+      this.getBeans().every((_bean) => _bean.finished) ||
+      isArchived(this.getMill()) ||
+      isArchived(this.getPreparation())
+    );
   }
 
   /**

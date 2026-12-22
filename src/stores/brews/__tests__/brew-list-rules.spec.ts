@@ -201,10 +201,25 @@ describe('segmentOf', () => {
     ).toBe('open');
   });
 
-  it('puts a brew with a mark that is no yes or no in neither segment', () => {
-    expect(segmentOf(brew, marks(null, false, false))).toBeUndefined();
-    expect(segmentOf(brew, marks('false', false, false))).toBeUndefined();
+  it('is current with a mark that is no yes or no, so it never disappears', () => {
+    expect(segmentOf(brew, marks(null, false, false))).toBe('open');
+    expect(segmentOf(brew, marks(false, 'true', false))).toBe('open');
+    expect(segmentOf(brew, marks(false, false, 1))).toBe('open');
     expect(segmentOf(brew, marks(null, true, false))).toBe('archive');
+  });
+
+  it('is current with several beans when the mark of one is no yes or no', () => {
+    const references = brewReferences(
+      [
+        { config: { uuid: 'done' }, finished: true },
+        { config: { uuid: 'damaged' }, finished: 'x' },
+      ],
+      [],
+      [],
+    );
+    const two = { ...brew, beans: ['done', 'damaged'] };
+
+    expect(segmentOf(two, references)).toBe('open');
   });
 
   it('takes the first stored of several with one uuid', () => {
@@ -222,7 +237,7 @@ describe('segmentOf', () => {
 });
 
 describe('bySegment', () => {
-  it('splits the rows and counts every brew not current in the archive', () => {
+  it('splits the rows so that every brew is in one part and counted there', () => {
     const rows = toListRows([
       stored('a'),
       stored('b', { bean: 'done' }),
@@ -239,9 +254,9 @@ describe('bySegment', () => {
 
     const segments = bySegment(rows, marks);
 
-    expect(uuids(segments.open)).toEqual([]);
+    expect(uuids(segments.open)).toEqual(['a', 'c']);
     expect(uuids(segments.archive)).toEqual(['b']);
-    expect(segments.count).toEqual({ open: 0, archive: 3 });
+    expect(segments.count).toEqual({ open: 2, archive: 1 });
     expect(bySegment(rows, references).count).toEqual({
       open: 2,
       archive: 1,

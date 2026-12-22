@@ -1,6 +1,6 @@
 import de from '../../../assets/i18n/de.json';
 import en from '../../../assets/i18n/en.json';
-import { Brew } from '../../../classes/brew/brew';
+import { Brew, BrewInstanceHelper } from '../../../classes/brew/brew';
 import { Mill } from '../../../classes/mill/mill';
 import { Preparation } from '../../../classes/preparation/preparation';
 import { IBrew } from '../../../interfaces/brew/iBrew';
@@ -162,6 +162,7 @@ describe('readers of brews with more than one bean', () => {
 
       beforeEach(() => {
         finished = {};
+        BrewInstanceHelper.setEntryAmountBackToZero();
         spyOn(UIBeanStorage, 'getInstance').and.returnValue({
           getByUUID: (_uuid: string) =>
             _uuid in finished
@@ -184,6 +185,19 @@ describe('readers of brews with more than one bean', () => {
         finished = { A: true, B: false };
         expect(brew.isArchived()).toBeFalse();
         finished = { A: true, B: true };
+        // As a change of the beans does.
+        BrewInstanceHelper.setEntryAmountBackToZero();
+        expect(brew.isArchived()).toBeTrue();
+      });
+
+      it('is current with a damaged mark of its grinder or method, as in the list', () => {
+        finished = { A: false, B: false };
+        const brew = brewOf(twoBeans('x'));
+        brew.getMill().finished = 'true' as unknown as boolean;
+        brew.getPreparation().finished = 1 as unknown as boolean;
+
+        expect(brew.isArchived()).toBeFalse();
+        brew.getMill().finished = true;
         expect(brew.isArchived()).toBeTrue();
       });
 

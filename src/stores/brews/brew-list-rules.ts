@@ -3,6 +3,7 @@ import { BREW_SORT_ORDER } from '../../enums/brews/brewSortOrder';
 import { IBrewPageFilter } from '../../interfaces/brew/iBrewPageFilter';
 import { IBrewPageSort } from '../../interfaces/brew/iBrewPageSort';
 import { IGrindScale } from '../../interfaces/mill/iMill';
+import { isArchived } from '../core/archive-rules';
 import { LocalDay, localDay, storedSeconds } from '../core/local-day';
 import { DeepReadonly } from '../core/read-only';
 import { field, textField } from '../core/stored-entry-fields';
@@ -233,23 +234,23 @@ export function toListRows(storedBrews: readonly unknown[]): BrewListRow[] {
 function finishedOf(
   references: ReadonlyMap<string, BrewReference>,
   uuid: unknown,
-): unknown {
+): boolean {
   const reference = references.get(uuid as string);
   // A brew whose bean, grinder or method is gone counts as current.
-  return reference ? reference.finished : false;
+  return reference !== undefined && isArchived(reference);
 }
 
 /**
- * Current when bean, grinder and preparation method are all not finished,
+ * Current when bean, grinder and preparation method are all not archived,
  * archived when one of them is. A brew of several beans counts as archived
  * by its beans only when all of them are: the rest of an old package is
- * often brewed with a new one. A mark that is neither `true` nor `false`
- * (damaged import) puts the brew in neither segment.
+ * often brewed with a new one. A damaged mark counts as not archived, as in
+ * the lists of the equipment (`isArchived`), so no brew is ever in no list.
  */
 export function segmentOf(
   row: Pick<BrewListRow, 'bean' | 'beans' | 'mill' | 'method_of_preparation'>,
   references: BrewReferences,
-): BrewSegment | undefined {
+): BrewSegment {
   const marks = [
     row.beans
       ? beansArchiveMark(row.beans, (_uuid) =>
@@ -259,19 +260,12 @@ export function segmentOf(
     finishedOf(references.mills, row.mill),
     finishedOf(references.preparations, row.method_of_preparation),
   ];
-  if (marks.every((mark) => mark === false)) {
-    return 'open';
-  }
-  return marks.some((mark) => mark === true) ? 'archive' : undefined;
+  return marks.includes(true) ? 'archive' : 'open';
 }
 
 export interface SegmentedRows {
   readonly open: readonly BrewListRow[];
   readonly archive: readonly BrewListRow[];
-  /**
-   * The archive counts every brew that is not current, also those in
-   * neither segment.
-   */
   readonly count: Readonly<Record<BrewSegment, number>>;
 }
 
@@ -279,20 +273,15 @@ export function bySegment(
   rows: readonly BrewListRow[],
   references: BrewReferences,
 ): SegmentedRows {
-  const open: BrewListRow[] = [];
-  const archive: BrewListRow[] = [];
+  const parts: Record<BrewSegment, BrewListRow[]> = { open: [], archive: [] };
   for (const row of rows) {
-    const segment = segmentOf(row, references);
-    if (segment === 'open') {
-      open.push(row);
-    } else if (segment === 'archive') {
-      archive.push(row);
-    }
+    parts[segmentOf(row, references)].push(row);
   }
+  const { open, archive } = parts;
   return {
     open,
     archive,
-    count: { open: open.length, archive: rows.length - open.length },
+    count: { open: open.length, archive: archive.length },
   };
 }
 
