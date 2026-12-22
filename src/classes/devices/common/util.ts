@@ -14,6 +14,13 @@ export function to128bitUUID(uuid: string) {
   }
 }
 
+/** What a device reports as its charge, kept between 0 and 100; undefined for what is no number. */
+export function batteryPercent(reported: unknown): number | undefined {
+  return typeof reported === 'number' && !Number.isNaN(reported)
+    ? Math.max(0, Math.min(reported, 100))
+    : undefined;
+}
+
 export function parseAdvertisingManufacturerData(
   adv: ArrayBuffer | IOSAdvertisingData,
 ): Uint8Array | null {
@@ -31,7 +38,7 @@ export function parseAdvertisingManufacturerData(
       return null;
     }
 
-    for (let i = 0; i < view.length - 1; ) {
+    for (let i = 0; i < view.length - 1;) {
       const packetLength = view[i++]; // first byte is length
       const packetType = view[i++]; // second byte is type
       const dataLength = packetLength - 1; // -1 for type

@@ -102,6 +102,32 @@ export namespace diFluid {
         'Auto Stop Timing Trigger',
       }
     }
+
+    /** Asks for the device status, which carries the battery; the scale does not send it unasked. */
+    export function statusRequest(): Uint8Array {
+      return buildRawCmd({
+        func: func['Device Action'],
+        cmd: action['Device Status'],
+        data: new Uint8Array(0),
+      });
+    }
+
+    /** The charge in percent of a device status answer, undefined for any other message. */
+    export function batteryOf(rawStatus: Uint8Array): number | undefined {
+      const [kind, cmd]: number[] = [
+        func['Device Action'],
+        action['Device Status'],
+      ];
+      if (rawStatus[2] !== kind || rawStatus[3] !== cmd) {
+        return undefined;
+      }
+      try {
+        const { data } = parseRawStatus(rawStatus);
+        return data[1] <= 100 ? data[1] : undefined;
+      } catch {
+        return undefined;
+      }
+    }
   }
 
   /**

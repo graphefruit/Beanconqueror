@@ -10,6 +10,7 @@ import { IonButton, IonItem, IonLabel, IonList } from '@ionic/angular';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
+import { BluetoothTypes } from '../../../classes/devices/types';
 import { KnownDeviceKind } from '../../../interfaces/settings/iKnownBluetoothDevice';
 import { AroundPipe, SLOT } from '../../../pipes/around';
 import { FormatDatePipe } from '../../../pipes/formatDate';
@@ -71,6 +72,13 @@ export const DEVICE_STATE_KEY = {
               <span class="bq-oneline" [title]="name()">{{ name() }}</span>
             }
             <span>{{ state[1] }}</span>
+            @if (battery() !== undefined) {
+              <span class="visually-hidden">, </span>
+              <span aria-hidden="true"> ·&nbsp;</span>
+              <span>{{
+                'DEVICES.STATE.BATTERY' | translate: { percent: battery() }
+              }}</span>
+            }
           </p>
           @if (connection() === 'saved' && lastConnected() > 0) {
             <p class="bq-state">
@@ -138,6 +146,12 @@ export class DeviceConnectionComponent {
       this.kind(),
       this.deviceState.connected(this.kind()),
     ),
+  );
+  /** Scales say it on their own page; the other kinds report none yet. */
+  protected readonly battery = computed(() =>
+    this.kind() === BluetoothTypes.PRESSURE
+      ? this.deviceState.pressureDevice()?.battery()
+      : undefined,
   );
   protected readonly name = computed(() =>
     activeDeviceName(this.editor.settings(), this.kind()),
