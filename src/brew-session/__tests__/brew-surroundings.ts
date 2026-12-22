@@ -530,6 +530,9 @@ export class BrewSurroundings {
         this.files.set(path, text);
         return Promise.resolve();
       },
+      /** What it tells of a file does not matter, only that there is one. */
+      statInternalFile: (path: string) =>
+        Promise.resolve(this.files.has(path) ? {} : undefined),
     };
   }
 }
