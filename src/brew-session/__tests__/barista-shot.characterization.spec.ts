@@ -1,10 +1,10 @@
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
-import { ISettings } from '../../interfaces/settings/iSettings';
 import { itKnownWrong } from '../../test-utils/known-wrong';
 import { inNumbers, least, weighed, WRONG_TODAY } from './brew-in-numbers';
 import {
   BrewSessionDriver,
   brewSessionDriver,
+  BrewSetup,
   ENDS_WHEN_DRY,
 } from './brew-session-driver';
 import {
@@ -45,25 +45,26 @@ describe('Brew session', () => {
   describe('a shot in the barista mode', () => {
     let scale: RecordedScale;
 
-    const open = async (
-      machine: SanremoStub,
-      settings: Partial<ISettings> = ENDS_WHEN_DRY,
-      tareTakes = 0,
-    ) => {
-      scale = new RecordedScale('scale', { tareTakes });
+    /** Opens the page on a scale; a shot ends once it is dry unless the settings say otherwise. */
+    const open = async ({
+      settings = ENDS_WHEN_DRY,
+      scale: used = new RecordedScale(),
+      ...setup
+    }: Omit<BrewSetup, 'mode' | 'style'>) => {
+      scale = used;
       await driver.open({
         mode: 'barista',
         style: ESPRESSO,
-        machine,
         scale,
         // Saving by itself is for the form: a shot is always recorded.
         settings: { ...settings, brew_save_automatic_active: true },
+        ...setup,
       });
     };
 
     it('is recorded with its graph, stops at the weight of its program and teaches its lag', async () => {
       const machine = new SanremoStub({ stored: { stopAtWeightP1: 36 } });
-      await open(machine);
+      await open({ machine });
       scale.put({ vessel: 84 });
       await driver.wait(500);
       machine.pressProgram(1);
@@ -147,7 +148,7 @@ describe('Brew session', () => {
 
     it('is stopped by no weight in its first six seconds', async () => {
       const machine = new SanremoStub({ stored: { stopAtWeightP1: 36 } });
-      await open(machine);
+      await open({ machine });
       machine.pressProgram(1);
       await driver.play(
         weighed(30, (second) =>
@@ -161,7 +162,7 @@ describe('Brew session', () => {
 
     it('takes no jump of more than five grams after them', async () => {
       const machine = new SanremoStub({ stored: { stopAtWeightP1: 36 } });
-      await open(machine);
+      await open({ machine });
       machine.pressProgram(1);
       const coffee = (second: number) => Math.max(0, second - 7);
       await driver.play(
@@ -182,7 +183,7 @@ describe('Brew session', () => {
 
     it('tares again when the cup is exchanged in the first six seconds, at most once a second', async () => {
       const machine = new SanremoStub({ stored: { stopAtWeightP1: 36 } });
-      await open(machine);
+      await open({ machine });
       scale.put({ vessel: 84 });
       await driver.wait(500);
       machine.pressProgram(1);
@@ -233,7 +234,10 @@ describe('Brew session', () => {
       'what it still reports of the cup flows in and then out again',
       async () => {
         const machine = new SanremoStub({ stored: { stopAtWeightP1: 36 } });
-        await open(machine, ENDS_WHEN_DRY, 300);
+        await open({
+          machine,
+          scale: new RecordedScale('scale', { tareTakes: 300 }),
+        });
         scale.put({ vessel: 84 });
         await driver.wait(500);
         machine.pressProgram(1);
@@ -247,7 +251,7 @@ describe('Brew session', () => {
       'every weight is enough for 0 g, so its lag goes up to two seconds',
       async () => {
         const machine = new SanremoStub();
-        await open(machine);
+        await open({ machine });
         machine.pressProgram(4);
         await driver.play(fastShot, { to: 8300 });
         machine.endShot();
@@ -262,7 +266,7 @@ describe('Brew session', () => {
       'takes what the scale shows without the cup as the end of the shot',
       async () => {
         const machine = new SanremoStub({ stored: { stopAtWeightP1: 60 } });
-        await open(machine);
+        await open({ machine });
         machine.pressProgram(1);
         await driver.play(cupRemoved);
         await driver.wait(3000);
@@ -277,7 +281,7 @@ describe('Brew session', () => {
         expectedError = /Stop not confirmed/;
         const machine = new SanremoStub({ stored: { stopAtWeightP1: 40 } });
         machine.ignoresStops = true;
-        await open(machine);
+        await open({ machine });
         machine.pressProgram(1);
         await driver.play(lateStop);
         machine.endShot();
@@ -291,7 +295,7 @@ describe('Brew session', () => {
       'ends with the stop, and the machine still running then counts as another shot',
       async () => {
         const machine = new SanremoStub({ stored: { stopAtWeightP1: 36 } });
-        await open(machine, {});
+        await open({ machine, settings: {} });
         machine.pressProgram(1);
         await driver.play(fastShot);
         await driver.wait(3000);
@@ -306,7 +310,7 @@ describe('Brew session', () => {
       'keeps the weight of the shot before',
       async () => {
         const machine = new SanremoStub({ stored: { stopAtWeightP1: 36 } });
-        await open(machine);
+        await open({ machine });
         machine.pressProgram(1);
         await driver.play(fastShot);
         await driver.wait(3000);

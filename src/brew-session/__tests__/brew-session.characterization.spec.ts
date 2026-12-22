@@ -15,6 +15,7 @@ import {
 import {
   BrewSessionDriver,
   brewSessionDriver,
+  BrewSetup,
   ENDS_WHEN_DRY,
 } from './brew-session-driver';
 import {
@@ -59,21 +60,30 @@ describe('Brew session', () => {
       .toEqual([]);
   });
 
+  /** Opens the form on a scale and taps "Start"; `setup` says what is different. */
+  const start = async (
+    style: PREPARATION_STYLE_TYPE,
+    setup: Omit<Partial<BrewSetup>, 'mode' | 'style'> = {},
+  ) => {
+    await driver.open({
+      mode: 'form',
+      style,
+      scale: new RecordedScale(),
+      ...setup,
+    });
+    await driver.press('start');
+  };
+  /** An espresso of 18 g, which ends once it is dry unless the settings say otherwise. */
+  const startEspresso = (setup: Parameters<typeof start>[1] = {}) =>
+    start(ESPRESSO, { dose: 18, settings: ENDS_WHEN_DRY, ...setup });
+
   const phase = () => driver.buttons().phase;
   /** The flow with each reading, in grams a second. */
   const flows = () =>
     driver.result().flow.realtimeFlow.map(({ flow_value }) => flow_value);
 
   describe('a pour-over on a scale', () => {
-    beforeEach(async () => {
-      await driver.open({
-        mode: 'form',
-        style: POUR_OVER,
-        scale: new RecordedScale(),
-        settings: ENDS_WHEN_DRY,
-      });
-      await driver.press('start');
-    });
+    beforeEach(() => start(POUR_OVER, { settings: ENDS_WHEN_DRY }));
 
     it('records what the scale reports, and only a tap ends it', async () => {
       await driver.play(filter);
@@ -154,19 +164,8 @@ describe('Brew session', () => {
   });
 
   describe('an espresso on a scale', () => {
-    const start = async (settings: Partial<ISettings>, dose = 18) => {
-      await driver.open({
-        mode: 'form',
-        style: ESPRESSO,
-        scale: new RecordedScale(),
-        settings,
-        dose,
-      });
-      await driver.press('start');
-    };
-
     it('ends when the coffee stops flowing', async () => {
-      await start(ENDS_WHEN_DRY);
+      await startEspresso();
       await driver.play(gap);
 
       const { brew, flow, toScale, said } = driver.result();
@@ -192,21 +191,21 @@ describe('Brew session', () => {
     });
 
     it('runs on with the setting off', async () => {
-      await start({});
+      await startEspresso({ settings: {} });
       await driver.play(gap);
       await driver.wait(5000);
       expect(phase()).toBe('running');
     });
 
     it('runs on until the dose is in the cup', async () => {
-      await start(ENDS_WHEN_DRY, 40);
+      await startEspresso({ dose: 40 });
       await driver.play(gap);
       await driver.wait(5000);
       expect(phase()).toBe('running');
     });
 
     it('does not end within the first five seconds', async () => {
-      await start(ENDS_WHEN_DRY);
+      await startEspresso();
       await driver.play(weighed(12, (second) => Math.min(20, second * 10)));
       expect(phase()).toBe('done');
       expect(driver.result().brew.brew_time).toBe(6);
@@ -217,7 +216,7 @@ describe('Brew session', () => {
       'takes a first drip in the first second once',
       'takes it anew with every reading until the second is over, as its time is 0',
       async () => {
-        await start({});
+        await startEspresso({ settings: {} });
         await driver.play(weighed(3, (second) => second));
         expect(driver.result().said).toEqual(['LIVE.FIRST_DRIP']);
       },
@@ -305,20 +304,6 @@ describe('Brew session', () => {
   });
 
   describe('a Sanremo YOU', () => {
-    const start = async (
-      machine: SanremoStub,
-      settings: Partial<ISettings> = ENDS_WHEN_DRY,
-    ) => {
-      await driver.open({
-        mode: 'form',
-        style: ESPRESSO,
-        machine,
-        scale: new RecordedScale(),
-        settings,
-        dose: 18,
-      });
-      await driver.press('start');
-    };
     /** What the app worked out when the weight it expected was enough. */
     const prediction = () => {
       const frame = driver
@@ -336,7 +321,7 @@ describe('Brew session', () => {
     };
 
     it('starts its program, stops it once ahead of the target and records on until the coffee is dry', async () => {
-      await start(new SanremoStub({ stopAtWeight: 36 }));
+      await startEspresso({ machine: new SanremoStub({ stopAtWeight: 36 }) });
       await driver.play(stopAtWeight);
 
       const { brew, flow, toMachine, toScale, messages } = driver.result();
@@ -392,7 +377,9 @@ describe('Brew session', () => {
       },
     ]) {
       it(`stops ${name} once as well`, async () => {
-        await start(new SanremoStub({ stopAtWeight: target }));
+        await startEspresso({
+          machine: new SanremoStub({ stopAtWeight: target }),
+        });
         await driver.play(recording);
         await driver.wait(2000);
 
@@ -408,7 +395,9 @@ describe('Brew session', () => {
 
     it('stops earlier with a longer lag of the program', async () => {
       const stored = { brewResidualLagTimeP1: 1.5 };
-      await start(new SanremoStub({ stopAtWeight: 36, stored }));
+      await startEspresso({
+        machine: new SanremoStub({ stopAtWeight: 36, stored }),
+      });
       await driver.play(stopAtWeight);
 
       expect(driver.result().toMachine[1]).toEqual([32368, STOP_P1]);
@@ -416,7 +405,7 @@ describe('Brew session', () => {
     });
 
     it('stops at no weight without a target', async () => {
-      await start(new SanremoStub({ stopAtWeight: 0 }));
+      await startEspresso({ machine: new SanremoStub({ stopAtWeight: 0 }) });
       await driver.play(stopAtWeight);
 
       expect(driver.result().toMachine).toEqual([[0, START_P1]]);
@@ -425,7 +414,7 @@ describe('Brew session', () => {
 
     it('is sent nothing when the app only records, and starts the clock itself', async () => {
       const machine = new SanremoStub({ mode: SanremoYOUMode.LISTENING });
-      await start(machine);
+      await startEspresso({ machine });
       await driver.wait(3000);
       expect(driver.result().brew.brew_time).toBe(3);
 
@@ -445,7 +434,7 @@ describe('Brew session', () => {
       expectedError = /Stop not confirmed/;
       const machine = new SanremoStub({ stopAtWeight: 40 });
       machine.ignoresStops = true;
-      await start(machine);
+      await startEspresso({ machine });
       await driver.play(lateStop);
       await driver.wait(5000);
 
@@ -461,7 +450,10 @@ describe('Brew session', () => {
     });
 
     it('ends the recording with its stop when the setting is off', async () => {
-      await start(new SanremoStub({ stopAtWeight: 36 }), {});
+      await startEspresso({
+        machine: new SanremoStub({ stopAtWeight: 36 }),
+        settings: {},
+      });
       await driver.play(stopAtWeight);
 
       const { brew, flow, toMachine } = driver.result();
@@ -476,7 +468,10 @@ describe('Brew session', () => {
       'takes the weight at the stop as the amount when the setting is off',
       'keeps the weight of up to a second before',
       async () => {
-        await start(new SanremoStub({ stopAtWeight: 36 }), {});
+        await startEspresso({
+          machine: new SanremoStub({ stopAtWeight: 36 }),
+          settings: {},
+        });
         await driver.play(stopAtWeight);
         expect(driver.result().brew.brew_beverage_quantity).toBe(34.3);
       },
@@ -486,7 +481,7 @@ describe('Brew session', () => {
       'is no longer read after "Done" while the coffee still drips',
       'its pressure, temperature and water go on into the finished brew',
       async () => {
-        await start(new SanremoStub({ stopAtWeight: 36 }));
+        await startEspresso({ machine: new SanremoStub({ stopAtWeight: 36 }) });
         await driver.play(stopAtWeight, { to: 34_500 });
         await driver.press('finish');
         const { length } = driver.result().flow.pressureFlow;
@@ -496,7 +491,7 @@ describe('Brew session', () => {
     );
 
     it('leaves a graph in the stored format', async () => {
-      await start(new SanremoStub({ stopAtWeight: 36 }));
+      await startEspresso({ machine: new SanremoStub({ stopAtWeight: 36 }) });
       await driver.play(stopAtWeight);
 
       const { flow } = driver.result();
@@ -580,7 +575,7 @@ describe('Brew session', () => {
       'dates its water as its pressure of the same moment',
       'the second of the brew is always 0.0',
       async () => {
-        await start(new SanremoStub({ stopAtWeight: 36 }));
+        await startEspresso({ machine: new SanremoStub({ stopAtWeight: 36 }) });
         await driver.play(stopAtWeight, { to: 20_000 });
         const { flow } = driver.result();
         expect(flow.waterDispensed.at(-1).brew_time).toBe(
@@ -596,14 +591,7 @@ describe('Brew session', () => {
         profiles: { morning: 'Morning', evening: 'Evening' },
         chosen: 'evening',
       });
-      await driver.open({
-        mode: 'form',
-        style: ESPRESSO,
-        machine,
-        settings: ENDS_WHEN_DRY,
-        dose: 18,
-      });
-      await driver.press('start');
+      await startEspresso({ machine, scale: undefined });
       await driver.wait(35_000);
     });
 
@@ -736,27 +724,10 @@ describe('Brew session', () => {
   });
 
   describe('an ignored weight', () => {
-    const start = async (
-      style: PREPARATION_STYLE_TYPE,
-      settings: Partial<ISettings>,
-      machine?: SanremoStub,
-    ) => {
-      await driver.open({
-        mode: 'form',
-        style,
-        machine,
-        scale: new RecordedScale(),
-        settings: {
-          bluetooth_scale_ignore_weight_button_active: true,
-          ...settings,
-        },
-        dose: 18,
-      });
-      await driver.press('start');
-    };
+    const settings = { bluetooth_scale_ignore_weight_button_active: true };
 
     it('stays the last one before until the scale counts again', async () => {
-      await start(POUR_OVER, {});
+      await start(POUR_OVER, { settings });
       await driver.play(filter, { to: 60_000 });
       const before = driver.result().flow.weight.length;
       await driver.press('ignore');
@@ -787,7 +758,10 @@ describe('Brew session', () => {
     });
 
     it('stops no machine', async () => {
-      await start(ESPRESSO, {}, new SanremoStub({ stopAtWeight: 36 }));
+      await startEspresso({
+        machine: new SanremoStub({ stopAtWeight: 36 }),
+        settings,
+      });
       await driver.play(stopAtWeight, { to: 30_000 });
       await driver.press('ignore');
       await driver.play(stopAtWeight, { from: 30_000 });
@@ -801,7 +775,7 @@ describe('Brew session', () => {
       'counts again after a reset',
       'is ignored in the next brew too, which then records nothing',
       async () => {
-        await start(POUR_OVER, {});
+        await start(POUR_OVER, { settings });
         await driver.play(filter, { to: 5000 });
         await driver.press('ignore');
         await driver.press('finish');
@@ -816,7 +790,7 @@ describe('Brew session', () => {
       'ends no espresso',
       'a weight that stands still counts as coffee that stopped flowing',
       async () => {
-        await start(ESPRESSO, ENDS_WHEN_DRY);
+        await startEspresso({ settings: { ...ENDS_WHEN_DRY, ...settings } });
         await driver.play(stopAtWeight, { to: 28_000 });
         await driver.press('ignore');
         await driver.play(stopAtWeight, { from: 28_000, to: 31_000 });
@@ -827,12 +801,7 @@ describe('Brew session', () => {
 
   describe('a lifted cup', () => {
     beforeEach(async () => {
-      await driver.open({
-        mode: 'form',
-        style: ESPRESSO,
-        scale: new RecordedScale(),
-      });
-      await driver.press('start');
+      await startEspresso({ settings: {} });
       await driver.play(espresso);
     });
 
@@ -880,26 +849,23 @@ describe('Brew session', () => {
   });
 
   describe('a scale that comes back', () => {
-    const start = async (settings: Partial<ISettings>, target = 36) => {
-      const scale = new RecordedScale();
-      await driver.open({
-        mode: 'form',
-        style: ESPRESSO,
-        machine: new SanremoStub({ stopAtWeight: target }),
+    let scale: RecordedScale;
+
+    const startShot = (settings: Partial<ISettings> = ENDS_WHEN_DRY) => {
+      scale = new RecordedScale();
+      return startEspresso({
+        machine: new SanremoStub({ stopAtWeight: 36 }),
         scale,
-        settings: { ...ENDS_WHEN_DRY, ...settings },
-        dose: 18,
+        settings,
       });
-      await driver.press('start');
-      return scale;
     };
     /** A shot whose scale is away between the two seconds, while the coffee flows on. */
     const interrupted = async (
       from: number,
       to: number,
-      settings: Partial<ISettings> = {},
+      settings?: Partial<ISettings>,
     ) => {
-      const scale = await start(settings);
+      await startShot(settings);
       await driver.play(stopAtWeight, { to: from * 1000 });
       await driver.disconnectScale();
       await driver.wait((to - from) * 1000);
@@ -910,7 +876,7 @@ describe('Brew session', () => {
     const stops = () => driver.result().toMachine.slice(1);
 
     it('goes on with the recording untared, and the machine is stopped once', async () => {
-      const scale = await start({});
+      await startShot();
       await driver.play(stopAtWeight, { to: 20_000 });
       await driver.disconnectScale();
       await driver.wait(3000);
@@ -976,7 +942,7 @@ describe('Brew session', () => {
     );
 
     it('stops the machine no second time when it comes back after the stop', async () => {
-      const scale = await start({});
+      await startShot();
       await driver.play(stopAtWeight, { to: 34_000 });
       await driver.disconnectScale();
       await driver.wait(1000);
@@ -1000,7 +966,8 @@ describe('Brew session', () => {
         last_connected: 0,
         platform: 'android',
       });
-      await start({
+      await startShot({
+        ...ENDS_WHEN_DRY,
         scale_setups: [
           { id: 'scale', role: 'espresso' },
           { id: 'other', role: 'filter' },
@@ -1040,8 +1007,7 @@ describe('Brew session', () => {
 
   describe('something put on the scale', () => {
     const play = async (style: PREPARATION_STYLE_TYPE) => {
-      await driver.open({ mode: 'form', style, scale: new RecordedScale() });
-      await driver.press('start');
+      await start(style);
       await driver.play(loadPutOn);
       // It lay there from the third to the sixth second.
       return driver
@@ -1091,18 +1057,13 @@ describe('Brew session', () => {
 
   describe('a brew that saves itself', () => {
     beforeEach(async () => {
-      await driver.open({
-        mode: 'form',
-        style: ESPRESSO,
-        scale: new RecordedScale(),
+      await startEspresso({
         settings: {
           ...ENDS_WHEN_DRY,
           brew_save_automatic_active: true,
           brew_save_automatic_active_delay: 4,
         },
-        dose: 18,
       });
-      await driver.press('start');
       await driver.play(gap);
       expect(driver.result().messages).toEqual(['SAVING_BREW_COUNTDOWN']);
     });
@@ -1183,12 +1144,7 @@ describe('Brew session', () => {
   });
 
   it('keeps a pause with the graph and records on with the same scale', async () => {
-    await driver.open({
-      mode: 'form',
-      style: POUR_OVER,
-      scale: new RecordedScale(),
-    });
-    await driver.press('start');
+    await start(POUR_OVER);
     await driver.play(filter, { to: 40_000 });
     await driver.press('finish');
     await driver.wait(10_000);
@@ -1248,8 +1204,7 @@ describe('Brew session', () => {
 
   it('weighs the water and the coffee with the two cells of a scale', async () => {
     const scale = new RecordedScale('scale', { twoCells: true });
-    await driver.open({ mode: 'form', style: POUR_OVER, scale });
-    await driver.press('start');
+    await start(POUR_OVER, { scale });
     // 10 g of water and 8 g of coffee a second.
     for (let tenth = 1; tenth <= 200; tenth++) {
       scale.put({ brew: tenth, secondCell: tenth * 0.8 });
@@ -1277,14 +1232,7 @@ describe('Brew session', () => {
 
     beforeEach(async () => {
       const scale = new RecordedScale();
-      await driver.open({
-        mode: 'form',
-        style: ESPRESSO,
-        scale,
-        settings: ENDS_WHEN_DRY,
-        dose: 18,
-      });
-      await driver.press('start');
+      await startEspresso({ scale });
       await driver.play(fastShot);
       expect(phase()).toBe('done');
       before = inNumbers(driver.result().flow);
