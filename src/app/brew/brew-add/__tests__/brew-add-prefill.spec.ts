@@ -3,6 +3,11 @@ import { Brew } from '../../../../classes/brew/brew';
 import { Mill } from '../../../../classes/mill/mill';
 import { Preparation } from '../../../../classes/preparation/preparation';
 import { PreparationTool } from '../../../../classes/preparation/preparationTool';
+import { PreparationDeviceType } from '../../../../classes/preparationDevice';
+import {
+  Move2Device,
+  Move2Params,
+} from '../../../../classes/preparationDevice/move2/move2Device';
 import { Settings } from '../../../../classes/settings/settings';
 import { Water } from '../../../../classes/water/water';
 import { BrewTimerComponent } from '../../../../components/brew-timer/brew-timer.component';
@@ -40,6 +45,28 @@ function named<T extends { name: string; config: { uuid: string } }>(
 ): T {
   entry.name = uuid;
   return withUuid(entry, uuid, fields);
+}
+
+/** Connects a Move 2 that starts per bean and is out of reach just now. */
+function withMove2(preparation: Preparation): void {
+  const machine = preparation.connectedPreparationDevice;
+  machine.type = PreparationDeviceType.MOVE2;
+  machine.bluetoothId = 'move2';
+  machine.customParams = { stopWeightStart: 'bean' };
+  spyOn(Move2Device.prototype, 'connect').and.callFake((_connected, failed) => {
+    failed();
+    return Promise.resolve();
+  });
+  spyOn(Move2Device.prototype, 'destroy');
+}
+
+/** The brew, made with this machine and this stop. */
+function stoppedAt(brew: Brew, weight: number): Brew {
+  brew.preparationDeviceBrew = {
+    type: PreparationDeviceType.MOVE2,
+    params: Object.assign(new Move2Params(), { stopAtWeight: weight }),
+  };
+  return brew;
 }
 
 /** Burrs that were added to their grinder at this time. */
@@ -380,6 +407,34 @@ describe('A new brew that starts from an earlier one', () => {
       expect(brew.method_of_preparation).toBe('aeropress');
       expect(brew.grind_size).toBe('22');
     });
+
+    for (const [state, prefills] of [
+      ['on', true],
+      ['off', false],
+    ] as const) {
+      it(`stops at the weight of this bean from "Brew" at it with prefilling ${state}`, async () => {
+        settings.manage_parameters.set_last_coffee_brew = prefills;
+        // The preparation of the last brew stands first in the list.
+        settings.preparation_sort.OPEN = new Settings().preparation_sort.OPEN;
+        withMove2(espresso);
+        const older = withUuid(new Brew(), 'older', {
+          bean: 'kenya',
+          method_of_preparation: 'espresso',
+        });
+        last.bean = 'brazil';
+        stored = {
+          ...stored,
+          brews: [stoppedAt(last, 40), stoppedAt(older, 33)],
+        };
+
+        const brew = await open({ bean: 'kenya' });
+
+        expect(brew.method_of_preparation).toBe('espresso');
+        expect(
+          (brew.preparationDeviceBrew.params as Move2Params).stopAtWeight,
+        ).toBe(33);
+      });
+    }
 
     it('asks the preparation for its own switches when it has some', async () => {
       settings.manage_parameters.set_last_coffee_brew = false;

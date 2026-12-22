@@ -955,7 +955,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
           }
         }
 
-        this.applyBeanPreset();
         this.changeDetectorRef.markForCheck();
 
         /**
@@ -1292,7 +1291,8 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
 
   /**
    * Called to brew directly with a bean: with this bean alone, also when the
-   * last brew used several. The dose stays.
+   * last brew used several. The dose stays. The machine starts a brew with the
+   * stop of its bean, so it is instanced after this.
    */
   public applyBeanPreset() {
     if (!this.beanPreset?.config?.uuid) {
@@ -2191,6 +2191,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
         return;
       }
     }
+    this.applyBeanPreset();
     // The machine connects without a brew to start from as well.
     await this.brewBrewingPreparationDeviceEl?.instancePreparationDevice();
   }
@@ -2216,6 +2217,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     }
     this.showTakenTimes(origins);
 
+    this.applyBeanPreset();
     this.data.flow_profile = '';
     this.data.reference_flow_profile = new ReferenceGraph();
     // The values are plain fields; a tick during the await below would
