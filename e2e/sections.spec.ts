@@ -91,7 +91,7 @@ test('water switched on by keyboard joins the profile, records the water and sta
 test('a section switched off leaves the profile again', async ({ page }) => {
   await startWithSkippedFirstRun(page);
   await openSections(page);
-  // Once on, graphs add "Show archived graphs" to the same page.
+  // Once on, graphs add "Show archived reference curves" to the same page.
   const graphs = settingSwitch(page, 'Reference curves');
   await graphs.click();
   await expect(graphs).toBeChecked();

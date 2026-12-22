@@ -18,7 +18,7 @@ import { toast } from './support/toast';
 
 /**
  * Characterization of adding a graph as it works today. Instead of a file picker the browser
- * build takes a bundled flow profile on "Upload graph"; it cannot write the flow file, so the
+ * build takes a bundled flow profile on "Upload reference curve"; it cannot write the flow file, so the
  * graph is stored without its path.
  */
 
@@ -30,7 +30,7 @@ async function openAddGraph(page: Page): Promise<void> {
 
 const save = (page: Page) => page.getByRole('button', { name: 'Save' });
 const upload = (page: Page) =>
-  page.getByRole('button', { name: 'Upload graph' });
+  page.getByRole('button', { name: 'Upload reference curve' });
 
 test('a graph is added with its name, note and an uploaded profile', async ({
   page,
@@ -72,7 +72,7 @@ test('a graph is added with its name, note and an uploaded profile', async ({
 
   await save(page).click();
 
-  await expect(toast(page, 'Graph added')).toBeVisible();
+  await expect(toast(page, 'Reference curve added')).toBeVisible();
   await dialogsClosed(page);
   await expect
     .poll(() => graphNames(page))
@@ -107,7 +107,7 @@ test('"Delete graph" takes the uploaded profile back', async ({ page }) => {
   await upload(page).click();
   await expect(save(page)).toBeEnabled();
 
-  await page.getByRole('button', { name: 'Delete graph' }).click();
+  await page.getByRole('button', { name: 'Remove curve' }).click();
 
   await expect(page.getByRole('button', { name: 'Show graph' })).toHaveCount(0);
   await expect(upload(page)).toBeVisible();

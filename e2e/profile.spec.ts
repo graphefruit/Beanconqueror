@@ -109,7 +109,7 @@ test('graphs and roasting join the hub once switched on', async ({ page }) => {
 
   await page.getByRole('button', { name: /^General/ }).click();
   for (const name of ['Reference curves', 'Bean Roasting']) {
-    // Once on, graphs add "Show archived graphs" to the same page.
+    // Once on, graphs add "Show archived reference curves" to the same page.
     const toggle = settingSwitch(page, name);
     await toggle.click();
     await expect(toggle).toBeChecked();

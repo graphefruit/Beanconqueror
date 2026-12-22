@@ -1392,26 +1392,26 @@
     "PAGE_SETTINGS_TAB_BLUETOOTH_SCALE_GRAPHS_ESPRESSO_FLOW": "Espresso - Flow",
     "SMART_SCALE_IGNORE_INCOMING_WEIGHT": "Ignore the current transfer weight.",
     "SMART_SCALE_IGNORE_INCOMING_WEIGHT_TOOLTIP": "A new button appears in the brew section, which will ignore new weight values from the bluetooth scale.",
-    "GRAPHS": "Graphs",
+    "GRAPHS": "Reference curves",
     "GRAPH_SECTION": {
         "NAV_GRAPH": "Reference curves",
         "NO_ARCHIVED_ENTRIES": "No archived entries"
     },
-    "TOAST_GRAPH_EDITED_SUCCESSFULLY": "Graph edited",
-    "TOAST_GRAPH_ADD_SUCCESSFULLY": "Graph added",
+    "TOAST_GRAPH_EDITED_SUCCESSFULLY": "Reference curve edited",
+    "TOAST_GRAPH_ADD_SUCCESSFULLY": "Reference curve added",
     "GRAPH_FLOW_PROFILE_SAVE_FAILED": "The flow profile could not be saved, so the graph was not saved either. Please try again.",
     "NAV_GRAPH_SECTION": "Reference curves",
-    "PAGE_SETTINGS_SHOW_ARCHIVED_GRAPHS": "Show archived graphs",
+    "PAGE_SETTINGS_SHOW_ARCHIVED_GRAPHS": "Show archived reference curves",
     "EDIT_GRAPH": "Edit reference curve",
     "ADD_GRAPH": "Add reference curve",
     "GRAPH": {
         "PLACE_HOLDER": {
-            "NAME": "Graph name",
+            "NAME": "Name of the reference curve",
             "NOTES": "Notes"
         },
-        "UPLOAD": "Upload graph",
-        "DELETE": "Delete graph",
-        "UPLOAD_DESCRIPTION": "Import a .JSON file that you can download in the brew detail view. Alternatively, you can also import shared graphs from the community that are of type .JSON"
+        "UPLOAD": "Upload reference curve",
+        "DELETE": "Remove curve",
+        "UPLOAD_DESCRIPTION": "Import a .JSON file that you can download in the brew detail view. Alternatively, you can also import shared reference curves from the community that are of type .JSON"
     },
     "SHOW_VISUALIZER": "Show Visualizer",
     "NO_BREWS_FOUND": "No brews found",
@@ -2107,7 +2107,7 @@
     "STORAGE_SAVE_FAILED": "Saving failed. Your last change was not saved. Please close the app completely, start it again and check the free storage.",
     "BARISTAMODE_SHOT_GRAPH_NOT_SAVED": "The shot was saved, but its graph could not be saved.",
     "USER_BEAN_SHARE_CODE_UNREADABLE": "This shared bean could not be read. The link may be incomplete or damaged. Please ask for the bean to be shared again.",
-    "REFERENCE_GRAPH_NOT_READ": "The reference graph could not be loaded. It may have been deleted.",
+    "REFERENCE_GRAPH_NOT_READ": "The reference curve could not be loaded. It may have been deleted.",
     "BREW_GRAPH_NOT_READ": "The graph of this brew could not be loaded. It stays saved as it was.",
     "FILES_NOT_COPIED": "Photos or graph files that could not be copied: {{count}}. Everything else was transferred.",
     "IMPORT_FILES_MISSING": "Some photos or graph files are neither in the backup nor in the app. Everything else was imported. You can copy them into the folder of the backup and import again.",
@@ -3780,7 +3780,7 @@
     "GRAPH_MARK_BLOOM_SHORT": "Bloom",
     "GRAPH_MARK_PREINFUSION_SHORT": "Pre-infusion",
     "GRAPH_CANNOT_BE_SHOWN": "This graph cannot be shown: its file is missing or damaged.",
-    "GRAPH_REFERENCE_CANNOT_BE_SHOWN": "The reference graph cannot be shown: it has been deleted or its file is damaged.",
+    "GRAPH_REFERENCE_CANNOT_BE_SHOWN": "The reference curve cannot be shown: it has been deleted or its file is damaged.",
     "PAGE_SETTINGS_BREW_BY_WEIGHT_WEBHOOK_SECTION": "Brew by Weight Webhook",
     "BREW_BY_WEIGHT_WEBHOOK": {
         "ACTIVATE": "Enable webhook on target weight reached",
