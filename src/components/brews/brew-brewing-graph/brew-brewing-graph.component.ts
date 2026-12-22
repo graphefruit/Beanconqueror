@@ -1945,23 +1945,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
               'PREPARATION_DEVICE.TYPE_SANREMO_YOU.SHOT_STARTED',
             );
             hasShotStarted = true;
-            this.startingFlowTime = Date.now();
-            // IF brewtime has some seconds, we add this to the delay directly.
-            this.data.brew_time = 0;
-            this.data.brew_time_milliseconds = 0;
-
-            this.data.coffee_first_drip_time = 0;
-            this.data.coffee_first_drip_time_milliseconds = 0;
-            this.data.coffee_blooming_time = 0;
-            this.data.coffee_blooming_time_milliseconds = 0;
-            this.brewComponent.timer?.initTimer(false);
-            if (this.baristamode === true) {
-              this.timerStarted('sanremo_barista_mode');
-            }
-
-            this.brewComponent.timer?.startTimer(false, false);
-
-            this.updateChart();
+            this.beginShot();
             this.changeDetectorRef.markForCheck();
           } else if (shotData.statusPhase == 0 && hasShotStarted === true) {
             //The shot has been finished
@@ -2031,6 +2015,23 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         });**/
   }
 
+  /** The machine reports its shot: the times of the brew begin with it. */
+  private beginShot(): void {
+    this.startingFlowTime = Date.now();
+    this.data.brew_time = 0;
+    this.data.brew_time_milliseconds = 0;
+    this.data.coffee_first_drip_time = 0;
+    this.data.coffee_first_drip_time_milliseconds = 0;
+    this.data.coffee_blooming_time = 0;
+    this.data.coffee_blooming_time_milliseconds = 0;
+    this.brewComponent.timer?.initTimer(false);
+    if (this.baristamode) {
+      this.timerStarted('sanremo_barista_mode');
+    }
+    this.brewComponent.timer?.startTimer(false, false);
+    this.updateChart();
+  }
+
   public startFetchingDataFromMeticulous() {
     const prepDeviceCall: MeticulousDevice = this.brewComponent
       .brewBrewingPreparationDeviceEl.preparationDevice as MeticulousDevice;
@@ -2056,19 +2057,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
                 'PREPARATION_DEVICE.TYPE_METICULOUS.SHOT_STARTED',
               );
               hasShotStarted = true;
-              this.startingFlowTime = Date.now();
-              // IF brewtime has some seconds, we add this to the delay directly.
-              this.data.brew_time = 0;
-              this.data.brew_time_milliseconds = 0;
-
-              this.data.coffee_first_drip_time = 0;
-              this.data.coffee_first_drip_time_milliseconds = 0;
-              this.data.coffee_blooming_time = 0;
-              this.data.coffee_blooming_time_milliseconds = 0;
-
-              this.brewComponent.timer?.initTimer(false);
-              this.brewComponent.timer?.startTimer(false, false);
-              this.updateChart();
+              this.beginShot();
             } else if (
               shotData.extracting === false &&
               hasShotStarted === true

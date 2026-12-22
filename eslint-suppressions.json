@@ -2029,7 +2029,7 @@
       "count": 3
     },
     "max-lines-per-function": {
-      "count": 16
+      "count": 15
     },
     "no-async-promise-executor": {
       "count": 1
