@@ -957,21 +957,27 @@ done on its data, so all of them run, whatever the installation had run before.
 A migration is not recorded when one of its writes was not stored
 (`__stored`): it stops at that write and runs again at the next start. That
 holds for every migration that comes to the same result when it runs again
-on data it changed in part. Two would not: `UPDATE_4` (iOS) moves the files
-of an entry before it writes the entry, so a second run could no longer find
-them; `UPDATE_5` stores the settings first and leaves out the preparations
-once the settings carry the new order. They and `UPDATE_15` go on with the
-other entries, only log how many writes were not stored (`__logNotStored`)
-and are recorded all the same, as before. `UPDATE_15` runs again all the same
-when the app was closed before it was recorded or `VERSION` was lost: it turns
-crack times below 60 from minutes into seconds and leaves greater ones, which
-are in seconds already (`crackInSeconds()`). Running again also means that the
-settings migrations reset filters and sorts again, `UPDATE_8` asks for the
-analytics consent again and `UPDATE_6` and `UPDATE_9` set the tools and the
-repeat parameters of the preparations again, also when the user changed them
-between the two starts. When
+on data it changed in part. Two would repair nothing by running again:
+`UPDATE_5` stores the settings first and leaves out the preparations once the
+settings carry the new order; with `UPDATE_4` (iOS) an entry that was not
+stored keeps a name under which its photo is found as well. They and
+`UPDATE_15` go on with the other entries, only log how many writes were not
+stored (`__logNotStored`) and are recorded all the same, as before. `UPDATE_15`
+runs again all the same when the app was closed before it was recorded or
+`VERSION` was lost: it turns crack times below 60 from minutes into seconds and
+leaves greater ones, which are in seconds already (`crackInSeconds()`). Running
+again also means that the settings migrations reset filters and sorts again,
+`UPDATE_8` asks for the analytics consent again and `UPDATE_6` and `UPDATE_9`
+set the tools and the repeat parameters of the preparations again, also when
+the user changed them between the two starts. When
 `UIStorage.getDataState()` is `'empty'` and a migration is pending, a loading
 spinner is shown while they run; with existing data they run without it.
+
+`UPDATE_4` moved the photos of iOS from the data directory into the documents
+directory. The file plugin takes both for the same folder, so nothing moves any
+more. The update stores the name a photo has in that folder and never its
+`file://` address: the app looks for every stored photo inside the folder and
+does not find it under an address.
 
 `UPDATE_16` fills in the change info of all stored entries and stores the user
 profile of existing installations

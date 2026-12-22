@@ -447,8 +447,8 @@ export class UIUpdate {
                 this.uiLog.log(
                   `${_version} - Check ${allEntries.length} entries`,
                 );
-                // The files are moved before their entry is written: run again,
-                // it could no longer find the files of an entry not stored.
+                // An entry not stored keeps a name under which the app finds the
+                // photo as well, so there is nothing to repeat.
                 let notStored_v4 = 0;
                 let entryIndex: number = -1;
                 for (const entry of allEntries) {
@@ -475,15 +475,10 @@ export class UIUpdate {
                         to: oldPath,
                         toDirectory: Directory.Documents,
                       });
-                      const { uri: newPath } = await Filesystem.getUri({
-                        path: oldPath,
-                        directory: Directory.Documents,
-                      });
-
-                      this.uiLog.log(
-                        `${_version} Update path from ${oldPath} to ${newPath}`,
-                      );
-                      entry.attachments[i] = newPath;
+                      // The file plugin takes both directories for the same
+                      // folder on iOS, so nothing moved. The app looks for the
+                      // stored name in it, and would not find an address there.
+                      entry.attachments[i] = oldPath;
                       entryNeedsUpdate = true;
                     }
 

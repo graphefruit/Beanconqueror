@@ -151,6 +151,7 @@ async function startInstallation(
         useValue: {
           showLoadingSpinner: () => Promise.resolve(),
           hideLoadingSpinner: () => Promise.resolve(),
+          setLoadingSpinnerMessage: () => undefined,
           isLoadingSpinnerShown: () => false,
           showConfirmWithYesNoTranslation: () => Promise.resolve('NO'),
         },
@@ -269,21 +270,32 @@ describe('The data updates after an import of an 8.x backup', () => {
   });
 });
 
-describe('The data updates after an import of a backup without the list of the done ones', () => {
-  it('all run, as on an installation of its time, although this one has done them', async () => {
+describe('The data updates without the list of the done ones, on an iPhone', () => {
+  beforeEach(() => {
     spyOn(
       StorageClass.prototype as unknown as {
         showAlertSafely: () => Promise<void>;
       },
       'showAlertSafely',
     ).and.resolveTo();
+    // The file plugin takes the two directories of UPDATE_4 for the same
+    // folder there. It holds the photos, so moving one changes nothing.
+    spyOn(FilesystemWeb.prototype, 'rename').and.resolveTo();
+    spyOn(FilesystemWeb.prototype, 'getUri').and.callFake(({ path }) =>
+      Promise.resolve({ uri: `file:///var/mobile/Documents/${path}` }),
+    );
+  });
+
+  it('all run after the import of a backup that has none, although this installation has done them', async () => {
     const device = await startInstallation(
       createLegacyData({ brews: 1, beans: 1, dataUpdatesDone: 20 }),
       jasmine.createSpy('backup').and.resolveTo(true),
     );
-    // Its beans keep their origin in fields of their own.
+    // Its beans keep their photo and their origin in fields of their own.
     const backup = createLegacyData({ brews: 1, beans: 1 });
     Object.assign(backup.BEANS[0], {
+      filePath: '/photo_old.jpg',
+      attachments: [],
       country: 'Kenya',
       variety: 'SL28',
       processing: 'Washed',
@@ -298,7 +310,11 @@ describe('The data updates after an import of a backup without the list of the d
     }
     await TestBed.inject(UIUpdate).checkUpdate(true);
 
-    const [bean] = device.data.get('BEANS') as { bean_information: unknown }[];
+    const [bean] = device.data.get('BEANS') as {
+      attachments: string[];
+      bean_information: unknown;
+    }[];
+    expect(bean.attachments).toEqual(['photo_old.jpg']);
     expect(bean.bean_information).toEqual([
       { country: 'Kenya', variety: 'SL28', processing: 'Washed' },
     ]);
@@ -306,6 +322,27 @@ describe('The data updates after an import of a backup without the list of the d
     expect(version.updatedDataVersions).toEqual([...DATA_UPDATES]);
     // This installation has shown them.
     expect(version.alreadyDisplayedVersions).toEqual(['8.8.0']);
+  });
+
+  it('leave every photo a name the app finds at a start that lost the list', async () => {
+    const withPhotos = ['BREWS', 'MILL', 'PREPARATION', 'BEANS'];
+    const legacy = createLegacyData({ brews: 1, beans: 1, dataUpdatesDone: 0 });
+    for (const key of withPhotos) {
+      legacy[key][0].attachments = ['photo_x.jpg', '/photo_y.jpg'];
+    }
+    const device = await startInstallation(
+      legacy,
+      jasmine.createSpy('backup').and.resolveTo(true),
+    );
+
+    await TestBed.inject(UIUpdate).checkUpdate();
+
+    for (const key of withPhotos) {
+      const [entry] = device.data.get(key) as { attachments: string[] }[];
+      expect(entry.attachments)
+        .withContext(key)
+        .toEqual(['photo_x.jpg', 'photo_y.jpg']);
+    }
   });
 });
 
