@@ -113,9 +113,9 @@ export function moveInMenu(event: KeyboardEvent): void {
   template: `
     <app-sheet-head
       [title]="title()"
-      [back]="back()"
+      [backName]="back() ? ('BACK' | translate) : undefined"
       (closed)="close($event, 'cancel')"
-      (backed)="close($event, backRole)"
+      (back)="close($event, backRole)"
     >
       @if (subtitle().length > 0) {
         <p class="subtitle">
