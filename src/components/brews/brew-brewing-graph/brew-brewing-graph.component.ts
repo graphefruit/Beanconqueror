@@ -484,6 +484,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       // Before the machine connects, its method says whether it ends the shot.
       machineEnds: endsShot(
         this.data?.getPreparation()?.connectedPreparationDevice.type,
+        true,
       ),
       quantity: this.data?.brew_beverage_quantity ?? 0,
     });

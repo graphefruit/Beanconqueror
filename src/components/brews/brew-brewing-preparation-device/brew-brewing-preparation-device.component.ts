@@ -1678,16 +1678,11 @@ export class BrewBrewingPreparationDeviceComponent
     );
   }
 
-  /**
-   * The app or the machine of this brew ends the shot. A Move 2 counts out of
-   * reach too: it connects again by itself, also in the middle of a shot.
-   */
+  /** The app or the machine of this brew ends the shot. */
   public machineEndsShot(): boolean {
-    const type = this.getDataPreparationDeviceType();
-    return (
-      (type === PreparationDeviceType.MOVE2 ||
-        this.preparationDeviceConnected()) &&
-      endsShot(type)
+    return endsShot(
+      this.getDataPreparationDeviceType(),
+      this.preparationDeviceConnected(),
     );
   }
 

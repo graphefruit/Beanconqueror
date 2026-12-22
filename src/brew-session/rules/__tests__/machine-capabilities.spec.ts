@@ -80,12 +80,18 @@ describe('machine capabilities', () => {
   });
 
   it('leaves the end of a shot open only without a machine and where it is imported', () => {
-    expect(Object.values(PreparationDeviceType).filter(endsShot)).toEqual([
-      XENIA,
-      METICULOUS,
-      SANREMO_YOU,
-      MOVE2,
-    ]);
-    expect(endsShot(undefined)).toBeFalse();
+    const ended = Object.values(PreparationDeviceType).filter((type) =>
+      endsShot(type, true),
+    );
+    expect(ended).toEqual([XENIA, METICULOUS, SANREMO_YOU, MOVE2]);
+    expect(endsShot(undefined, true)).toBeFalse();
+  });
+
+  it('counts only on a Move 2 out of reach, which connects again by itself', () => {
+    expect(machinesThat(({ reconnects }) => reconnects)).toEqual([MOVE2]);
+    const ended = Object.values(PreparationDeviceType).filter((type) =>
+      endsShot(type, false),
+    );
+    expect(ended).toEqual([MOVE2]);
   });
 });
