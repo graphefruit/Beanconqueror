@@ -28,6 +28,7 @@ import {
   withBrewsLeftWithoutStandardMill,
   withBusyBean,
   type SyntheticDataSet,
+  type SyntheticSettings,
 } from '../support/synthetic-data';
 import { VIRTUAL_LIST } from '../support/virtual-list';
 import { BUDGETS, FIXED_DELAYS, type Budget, type PerfTier } from './budgets';
@@ -116,6 +117,22 @@ async function chooseWholeStock(
     ),
   );
   await sheet.getByRole('button', { name: 'Close' }).click();
+}
+
+/**
+ * The data set of `tier` with other `settings`. Built per call, so the data of the other tests
+ * stays as it is.
+ */
+function dataSetWithSettings(
+  tier: PerfTier,
+  settings: Partial<SyntheticSettings>,
+) {
+  const base = dataSet(tier).data;
+  const data: SyntheticDataSet = {
+    ...base,
+    SETTINGS: [{ ...base.SETTINGS[0], ...settings }],
+  };
+  return { data, json: JSON.stringify(data) };
 }
 
 /** Brews of the bean that the deletion test removes. */
@@ -555,24 +572,18 @@ for (const tier of TIERS) {
     });
 
     test('bean list opens sorted by last use', async ({ page }, testInfo) => {
-      const base = dataSet(tier).data;
-      const sorted: SyntheticDataSet = {
-        ...base,
-        SETTINGS: [
-          {
-            ...base.SETTINGS[0],
-            bean_sort: {
-              OPEN: { sort_after: 'RECENTLY_USED', sort_order: 'DESCENDING' },
-              ARCHIVED: { sort_after: 'UNKOWN', sort_order: 'UNKOWN' },
-              FROZEN: { sort_after: 'UNKOWN', sort_order: 'UNKOWN' },
-            },
+      const { data } = await startWithData(
+        page,
+        tier,
+        testInfo,
+        dataSetWithSettings(tier, {
+          bean_sort: {
+            OPEN: { sort_after: 'RECENTLY_USED', sort_order: 'DESCENDING' },
+            ARCHIVED: { sort_after: 'UNKOWN', sort_order: 'UNKOWN' },
+            FROZEN: { sort_after: 'UNKOWN', sort_order: 'UNKOWN' },
           },
-        ],
-      };
-      const { data } = await startWithData(page, tier, testInfo, {
-        data: sorted,
-        json: JSON.stringify(sorted),
-      });
+        }),
+      );
       const lastUse = new Map<string, number>();
       for (const brew of data.BREWS) {
         lastUse.set(
@@ -724,16 +735,13 @@ for (const tier of TIERS) {
     test('deleting the water with the most brews', async ({
       page,
     }, testInfo) => {
-      const base = dataSet(tier).data;
-      // The profile lists the waters only when they are switched on.
-      const withWaters: SyntheticDataSet = {
-        ...base,
-        SETTINGS: [{ ...base.SETTINGS[0], show_water_section: true }],
-      };
-      const { data } = await startWithData(page, tier, testInfo, {
-        data: withWaters,
-        json: JSON.stringify(withWaters),
-      });
+      const { data } = await startWithData(
+        page,
+        tier,
+        testInfo,
+        // The profile lists the waters only when they are switched on.
+        dataSetWithSettings(tier, { show_water_section: true }),
+      );
       const brewsOf = (uuid: string) =>
         data.BREWS.filter((b) => b.water === uuid).length;
       const water = data.WATER.filter((w) => !w.finished).reduce((most, w) =>
