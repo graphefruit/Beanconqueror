@@ -7,6 +7,7 @@ import {
   stackBoxes,
   steppedCursor,
   valueTable,
+  wholeRowsHeight,
 } from '../graph-readout';
 import type { SeriesDef } from '../series-def';
 
@@ -196,6 +197,33 @@ describe('graph readout', () => {
         { id: 'weight', label: 'Weight', top: 10 },
         { id: 'pressure', label: 'Pressure', top: 50 },
       ]);
+    });
+  });
+
+  describe('wholeRowsHeight', () => {
+    // Rows 20 high, 2 apart; the third with its reference below is 40.
+    const ends = [20, 42, 84, 106];
+
+    it('ends the list at the last row that fits whole', () => {
+      expect(wholeRowsHeight(ends, 90)).toBe(84);
+      expect(wholeRowsHeight(ends, 70)).toBe(42);
+    });
+
+    it('lets a row end a pixel outside the room, as layout rounds', () => {
+      expect(wholeRowsHeight(ends, 83.4)).toBe(84);
+    });
+
+    it('keeps the first row even where it does not fit', () => {
+      expect(wholeRowsHeight(ends, 12)).toBe(20);
+    });
+
+    it('leaves the list as it is when every row fits', () => {
+      expect(wholeRowsHeight(ends, 106)).toBeUndefined();
+      expect(wholeRowsHeight([], 0)).toBeUndefined();
+    });
+
+    it('keeps both entries of a line of two columns whole', () => {
+      expect(wholeRowsHeight([20, 40, 62, 82], 60)).toBe(40);
     });
   });
 });

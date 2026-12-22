@@ -37,7 +37,7 @@
 } @else if (shown()) {
   <div class="values">
     <p class="time">{{ clock() }}</p>
-    <ul class="list" tabindex="0" [attr.aria-label]="'GRAPH_VALUES' | translate">
+    <ul #list class="list" tabindex="0" [attr.aria-label]="'GRAPH_VALUES' | translate">
       @for (value of readout(); track value.id) {
         <li ngPreserveWhitespaces [style.--line]="value.colour">
           <span class="name">{{ value.label }}</span>

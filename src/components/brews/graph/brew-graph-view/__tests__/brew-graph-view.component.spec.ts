@@ -420,6 +420,30 @@ describe('BrewGraphViewComponent', () => {
     expect(resize.calls.mostRecent().args[0]).toBe(280);
   });
 
+  it('ends the values at a whole entry when the bar has no room for all', async () => {
+    create((h) => h.reference.set(flow(30, false)));
+    await until(() => !!drawn());
+    const list = element().querySelector<HTMLElement>('.values .list');
+    const box = element().firstElementChild as HTMLElement;
+
+    box.style.height = '240px';
+    await until(() => list.classList.contains('scrolls'));
+
+    expect(list.classList).toContain('scrolls');
+    expect(list.scrollHeight).toBeGreaterThan(list.clientHeight);
+    const bottom = list.getBoundingClientRect().bottom;
+    const ends = [...list.children].map(
+      (entry) => entry.getBoundingClientRect().bottom,
+    );
+    expect(ends.some((end) => Math.abs(end - bottom) <= 1)).toBeTrue();
+
+    box.style.height = '900px';
+    await until(() => !list.classList.contains('scrolls'));
+
+    expect(list.style.maxBlockSize).toBe('');
+    expect(list.scrollHeight).toBe(list.clientHeight);
+  });
+
   it('shows a hint instead of a graph for a broken or missing profile', async () => {
     const mount = spyOn(UplotRenderer.prototype, 'mount').and.callThrough();
     create((h) => h.flow.set({ weight: 'nonsense' } as unknown as BrewFlow));

@@ -203,3 +203,21 @@ export function lineEndNames<T>(
     top: tops[i],
   }));
 }
+
+/**
+ * How high the list of the values bar is drawn, from where each entry ends
+ * below the top of the first and the room the bar leaves it: the end of the
+ * lowest entry that fits whole, so no name shows without its value; the
+ * first entry even where it does not fit. Undefined while all of them fit.
+ */
+export function wholeRowsHeight(
+  ends: readonly number[],
+  room: number,
+): number | undefined {
+  // Layout rounds to fractions of a pixel: an entry a pixel lower still fits.
+  const fits = (end: number): boolean => end <= room + 1;
+  if (ends.every(fits)) {
+    return undefined;
+  }
+  return Math.max(ends[0], ...ends.filter(fits));
+}

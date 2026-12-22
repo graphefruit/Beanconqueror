@@ -1,4 +1,5 @@
 import {
+  afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -39,6 +40,7 @@ import {
   readoutAt,
   steppedCursor,
   valueTable,
+  wholeRowsHeight,
   type ValueTable,
 } from '../graph-readout';
 import { graphFontPx } from '../graph-text';
@@ -111,6 +113,7 @@ export class BrewGraphViewComponent {
   public readonly valuesHidden = output<void>();
 
   private readonly chart = viewChild.required<ElementRef<HTMLElement>>('chart');
+  private readonly list = viewChild<ElementRef<HTMLElement>>('list');
 
   protected readonly live = computed(() => bufferOf(this.flow()));
   private readonly ref = computed(() => bufferOf(this.reference()));
@@ -277,6 +280,7 @@ export class BrewGraphViewComponent {
       onCleanup(() => sizes.disconnect());
     });
     this.measureNames();
+    this.fitValues();
     destroyRef.onDestroy(() => {
       this.renderer?.destroy();
       this.renderer = null;
@@ -330,6 +334,36 @@ export class BrewGraphViewComponent {
       });
       items.forEach((el) => heights.observe(el));
       onCleanup(() => heights.disconnect());
+    });
+  }
+
+  /**
+   * Ends the list of the values bar at a whole entry, after each render of
+   * its values and whenever the large graph changes its size.
+   */
+  private fitValues(): void {
+    const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+    afterRenderEffect((onCleanup) => {
+      const list = this.list()?.nativeElement;
+      this.readout();
+      if (!list) {
+        return;
+      }
+      const fit = (): void => {
+        list.classList.remove('scrolls');
+        list.style.maxBlockSize = '';
+        const top = list.firstElementChild?.getBoundingClientRect().top ?? 0;
+        const ends = [...list.children].map(
+          (entry) => entry.getBoundingClientRect().bottom - top,
+        );
+        const height = wholeRowsHeight(ends, list.clientHeight);
+        list.style.maxBlockSize = height === undefined ? '' : `${height}px`;
+        list.classList.toggle('scrolls', height !== undefined);
+      };
+      fit();
+      const sizes = new ResizeObserver(fit);
+      sizes.observe(host);
+      onCleanup(() => sizes.disconnect());
     });
   }
 
