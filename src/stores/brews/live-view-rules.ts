@@ -17,9 +17,14 @@ export interface LiveDevices {
   readonly espresso: boolean;
 }
 
+/** A value that the devices send. */
+export type MeasuredValue = 'weight' | 'flow' | 'pressure' | 'temperature';
+
 /** A value of the measure row; the time always stands beside the first. */
-export type LiveValue =
-  'weight' | 'flow' | 'pressure' | 'temperature' | 'dripTime';
+export type LiveValue = MeasuredValue | 'dripTime';
+
+/** The values that came together. */
+export type LiveReading = Readonly<Partial<Record<MeasuredValue, number>>>;
 
 export interface LiveMeasureRow {
   /** The big value left of the time, null without a device. */
@@ -155,7 +160,7 @@ export function liveSources(
  * there is none.
  */
 export function liveReadingText(
-  _value: Exclude<LiveValue, 'dripTime'>,
+  _value: MeasuredValue,
   _reading: unknown,
   _language: string,
 ): string {
