@@ -4,6 +4,7 @@ import {
   installFakeClock,
   uninstallFakeClock,
 } from '../../../../test-utils/fake-clock';
+import { spyOnHttpRequests } from '../../../../test-utils/http-requests';
 import { Preparation } from '../../../preparation/preparation';
 import { XeniaDevice } from '../xeniaDevice';
 
@@ -119,6 +120,16 @@ describe('XeniaDevice on the wire', () => {
         'Failed to fetch',
       );
       expect(logError).toHaveBeenCalled();
+    });
+
+    it('is waited for five seconds, so that a machine that is off does not hold the form up', async () => {
+      const request = await spyOnHttpRequests();
+      answer({ MA_STATUS: 1 });
+      await device.deviceConnected();
+      await device.isMachineTurnedOn();
+      expect(
+        request.calls.allArgs().map(([{ connectTimeout }]) => connectTimeout),
+      ).toEqual([5000, 5000]);
     });
 
     it('says whether it is on, off when nobody answers', async () => {
