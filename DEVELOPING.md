@@ -960,6 +960,10 @@ change that rebuilds one of them, in addition to the rules above.
   they are in `src/brew-session/__tests__`: recorded readings and taps go through a driver. Its
   contract is `brew-session-driver.ts`; `rendered-brew-driver.ts` is the driver of the rendered form
   and page. A rebuild brings a driver of its own and changes neither the contract nor the tests.
+  Scales and sensors come in two kinds there: `recorded-devices.ts` gives readings without a driver,
+  for tests about the recording; those in `devices` of the setup are connected by the Bluetooth service
+  of the app and speak through their real drivers (`ble-scales.ts`, `ble-sensors.ts`), for tests about
+  what a device is told, its buttons and a connection that comes and goes.
 
 **R17. What happens after saving a brew lives in the runner.**
 

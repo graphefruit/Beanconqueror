@@ -1,7 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import {
   EnvironmentProviders,
-  EventEmitter,
   Provider,
   provideZonelessChangeDetection,
   signal,
@@ -62,11 +61,15 @@ import {
 } from '../../test-utils/fake-clock';
 import { MemoryDatabase } from '../../test-utils/memory-database';
 import type { BrewSetup } from './brew-session-driver';
+import { heardEvents, knownDevices, PhoneBluetooth } from './phone-bluetooth';
 
 /** Every brew starts on the same morning, so none runs over midnight. */
 const MORNING = new Date(2026, 0, 15, 8, 0, 0);
 /** The uuid of the stored method. */
 export const METHOD = 'method';
+/** The uuid of the method to change to, and of the brew that can be edited. */
+export const OTHER_METHOD = 'other method';
+export const STORED_BREW = 'stored';
 
 const BLANK_ICON =
   'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg"/>';
@@ -89,6 +92,7 @@ export function storedData(setup: BrewSetup): Record<string, unknown[]> {
   const settings = Object.assign(
     new Settings(),
     { scale_id: 'scale' },
+    knownDevices(setup.devices ?? {}),
     setup.settings,
   );
   const method: Preparation = Object.assign(new Preparation(), {
@@ -109,16 +113,47 @@ export function storedData(setup: BrewSetup): Record<string, unknown[]> {
     SETTINGS: [stored(settings, 'settings')],
     BEANS: [stored(Object.assign(new Bean(), { name: 'Bean' }), 'bean')],
     MILL: [stored(Object.assign(new Mill(), { name: 'Grinder' }), 'mill')],
-    PREPARATION: [stored(method, METHOD)],
-    BREWS: machine && setup.mode === 'form' ? [stored(before, 'before')] : [],
+    PREPARATION: [stored(method, METHOD), ...otherMethod(setup)],
+    BREWS: [
+      ...(machine && setup.mode === 'form' ? [stored(before, 'before')] : []),
+      ...(setup.mode === 'edit' ? [storedBrew()] : []),
+    ],
   };
+}
+
+function otherMethod({ otherStyle }: BrewSetup): Preparation[] {
+  return otherStyle === undefined
+    ? []
+    : [
+        stored(
+          Object.assign(new Preparation(), {
+            name: 'Other method',
+            style_type: otherStyle,
+            type: PREPARATION_TYPES.CUSTOM_PREPARATION,
+          }),
+          OTHER_METHOD,
+        ),
+      ];
+}
+
+/** A brew of yesterday without a graph. */
+function storedBrew(): Brew {
+  const brew = Object.assign(new Brew(), {
+    bean: 'bean',
+    mill: 'mill',
+    method_of_preparation: METHOD,
+    grind_weight: 18,
+    brew_time: 30,
+    brew_beverage_quantity: 36,
+  });
+  brew.config.unix_timestamp = MORNING.getTime() / 1000 - 24 * 60 * 60;
+  return stored(brew, STORED_BREW);
 }
 
 /** What a brew calls, but nothing a test looks at. */
 const WITHOUT_A_PART: readonly Provider[] = [
   { provide: HttpClient, useValue: {} },
   { provide: NavController, useValue: {} },
-  { provide: HapticService, useValue: { vibrate: done } },
   {
     provide: TextToSpeechService,
     useValue: {
@@ -139,12 +174,12 @@ const WITHOUT_A_PART: readonly Provider[] = [
   { provide: VisualizerService, useValue: {} },
 ];
 
-/** The events of a device that someone listens to. */
-function heardEvents(device: BluetoothScale | PressureDevice): string[] {
-  return Object.entries(device)
-    .filter(([, event]) => event instanceof EventEmitter && event.observed)
-    .map(([name]) => name);
-}
+/**
+ * What the app keeps going with or without a brew: its clock, the drivers of
+ * connected devices and the search for a lost one.
+ */
+const OF_THE_APP =
+  /AppClock|\/classes\/devices\/(?!common\/)|\/coffeeBluetoothDevices\//;
 
 /**
  * Runs animation frames at once instead of with the screen. The app builds the
@@ -229,6 +264,10 @@ export class BrewSurroundings {
   public readonly db = new MemoryDatabase();
   /** A message to wait is shown. */
   public busy = false;
+  /** How often the phone has vibrated. */
+  public vibrations = 0;
+  /** How the user answers the next question of the app; after it with yes again. */
+  public nextAnswer: 'YES' | 'NO' = 'YES';
 
   private readonly bluetooth = new Subject<CoffeeBluetoothServiceEvent>();
   /** Every device the app was connected to. */
@@ -239,8 +278,14 @@ export class BrewSurroundings {
   private removeIcons: () => void = nothing;
   private readonly cacheSubscriptions: Subscription[] = [];
 
-  /** `inBrowser`: the build that runs without the plugins of a phone. */
-  public constructor(private readonly inBrowser = false) {}
+  /**
+   * `inBrowser`: the build that runs without the plugins of a phone.
+   * `radio`: the Bluetooth of devices that are reached through their drivers.
+   */
+  public constructor(
+    private readonly inBrowser = false,
+    private readonly radio?: PhoneBluetooth,
+  ) {}
 
   /** Installs the clock and reads the entries `stored` under each key. */
   public async setUp(stored: Record<string, unknown[]>): Promise<void> {
@@ -249,6 +294,7 @@ export class BrewSurroundings {
     runFramesAtOnce();
     paintNothing();
     this.removeIcons = useBlankIcons();
+    this.radio?.install();
     BrewInstanceHelper.setEntryAmountBackToZero();
     TestBed.configureTestingModule({ providers: this.providers() });
     for (const [key, entries] of Object.entries(stored)) {
@@ -260,10 +306,10 @@ export class BrewSurroundings {
   /** Timers that are due and events the app listens to. */
   public running(): string[] {
     return [
-      // The clock of the app ticks on every page.
-      ...pendingTimers().filter((timer) => !timer.includes('AppClock')),
+      ...pendingTimers().filter((timer) => !OF_THE_APP.test(timer)),
       ...[...this.devices].flatMap(heardEvents),
       ...(this.bluetooth.observed ? ['Bluetooth'] : []),
+      ...(this.radio?.running() ?? []),
     ];
   }
 
@@ -272,6 +318,7 @@ export class BrewSurroundings {
       subscription.unsubscribe(),
     );
     this.removeIcons();
+    this.radio?.uninstall();
     BrewInstanceHelper.setEntryAmountBackToZero();
     // Due are only the clock of the app and what running() has told of.
     discardPendingTimers();
@@ -353,10 +400,18 @@ export class BrewSurroundings {
       ...database,
       provideZonelessChangeDetection(),
       provideTranslateService(),
+      ...(this.radio
+        ? []
+        : [
+            {
+              provide: CoffeeBluetoothDevicesService,
+              useFactory: (state: DeviceState) => this.bluetoothOf(state),
+              deps: [DeviceState],
+            },
+          ]),
       {
-        provide: CoffeeBluetoothDevicesService,
-        useFactory: (state: DeviceState) => this.bluetoothOf(state),
-        deps: [DeviceState],
+        provide: HapticService,
+        useValue: { vibrate: () => ++this.vibrations },
       },
       { provide: UIAlert, useValue: alert },
       { provide: UILog, useValue: log },
@@ -441,7 +496,12 @@ export class BrewSurroundings {
         return Promise.resolve();
       },
       showMessage: tell,
-      showConfirm: (message: string) => tell(message).then(() => 'YES'),
+      showConfirm: async (message: string) => {
+        await tell(message);
+        const answer = this.nextAnswer;
+        this.nextAnswer = 'YES';
+        return answer;
+      },
     };
   }
 
