@@ -1,12 +1,9 @@
 import { inject, Service } from '@angular/core';
 
-import { Platform } from '@ionic/angular';
-
 import { BrewFlow } from '../../classes/brew/brewFlow';
 import { storedOrReported } from '../../classes/storedOrReported';
 import { IGraph } from '../../interfaces/graph/iGraph';
 import type { UIAlert } from '../../services/uiAlert';
-import { UIFileHelper } from '../../services/uiFileHelper';
 import { UILog } from '../../services/uiLog';
 import { FlowFiles, GraphReplacement } from '../brews/flow-files';
 import { DeepReadonly } from '../core/read-only';
@@ -63,9 +60,7 @@ export async function graphSavedOrReported(
 @Service()
 export class GraphCommands {
   private readonly graphs = inject(GraphStore);
-  private readonly uiFileHelper = inject(UIFileHelper);
   private readonly flowFiles = inject(FlowFiles);
-  private readonly platform = inject(Platform);
   private readonly uiLog = inject(UILog);
 
   /**
@@ -81,18 +76,18 @@ export class GraphCommands {
     if (uuid === undefined) {
       return 'notSaved';
     }
-    // The browser build has no file system; its forms show a bundled profile.
-    if (!this.platform.is('capacitor')) {
-      return 'saved';
-    }
     entry.config.uuid = uuid;
-    const path = entry.getGraphPath();
+    let path: string;
     try {
-      await this.writeProfile(path, flow);
+      path = await this.flowFiles.write(entry.getGraphPath(), flow);
     } catch (ex) {
       this.uiLog.error('Graph - Add - flow profile not saved', ex);
       await this.takeBack(uuid);
       return 'profileNotSaved';
+    }
+    // The browser build has no file system; its forms show a bundled profile.
+    if (path === '') {
+      return 'saved';
     }
     if (
       await this.graphs.update(uuid, (stored) => {
@@ -102,7 +97,7 @@ export class GraphCommands {
       return 'saved';
     }
     if (await this.takeBack(uuid)) {
-      await this.deleteProfile(path);
+      await this.flowFiles.delete(path);
     }
     return 'notSaved';
   }
@@ -166,16 +161,8 @@ export class GraphCommands {
     if (!gone && !(await this.graphs.remove(uuid))) {
       return false;
     }
-    await this.deleteProfile(graph.flow_profile);
+    await this.flowFiles.delete(graph.flow_profile);
     return true;
-  }
-
-  /** Replaces the file whole, so a crash keeps the one from before. */
-  private writeProfile(path: string, flow: BrewFlow): Promise<void> {
-    return this.uiFileHelper.replaceInternalFileFromText(
-      JSON.stringify(flow),
-      path,
-    );
   }
 
   /** Removes a graph just added; resolves whether it is gone. */
@@ -185,17 +172,5 @@ export class GraphCommands {
     }
     this.uiLog.error('Graph - Add - graph without its profile not taken back');
     return false;
-  }
-
-  private async deleteProfile(path: string | undefined): Promise<void> {
-    if (!path) {
-      return;
-    }
-    try {
-      await this.uiFileHelper.deleteInternalFile(path);
-    } catch (ex) {
-      // After an import the path can be stored without the file.
-      this.uiLog.warn('Graph - flow profile file not deleted', ex);
-    }
   }
 }

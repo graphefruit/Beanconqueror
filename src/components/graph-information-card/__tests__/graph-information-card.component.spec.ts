@@ -194,10 +194,7 @@ describe('deleting a graph on its card', () => {
       'spinner hidden',
       'toast',
     ]);
-    expect(warn).toHaveBeenCalledOnceWith(
-      'Graph - flow profile file not deleted',
-      error,
-    );
+    expect(warn).toHaveBeenCalledOnceWith('Graph - file not deleted', error);
     expect(showMessage).not.toHaveBeenCalled();
   });
 

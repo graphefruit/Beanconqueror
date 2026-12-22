@@ -389,7 +389,7 @@ describe('GraphCommands', () => {
 
       expect(storedOne('a')).toBeUndefined();
       expect(logWarn).toHaveBeenCalledWith(
-        'Graph - flow profile file not deleted',
+        'Graph - file not deleted',
         jasmine.any(Error),
       );
     });
