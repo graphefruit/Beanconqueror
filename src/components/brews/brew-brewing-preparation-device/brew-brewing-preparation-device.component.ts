@@ -343,7 +343,10 @@ export class BrewBrewingPreparationDeviceComponent
     { equal: () => false },
   );
 
-  /** The connected machine; undefined while none is connected. */
+  /**
+   * The machine the brew asks; undefined while none is connected. A Move 2
+   * stays here while it is out of reach, `machine()` tells that.
+   */
   public get preparationDevice(): ConnectedMachine | undefined {
     return this.device();
   }
@@ -1079,6 +1082,11 @@ export class BrewBrewingPreparationDeviceComponent
     );
 
     const connected = await this.connectMove2(connectedDevice);
+    if (!connected) {
+      // Not searched for all the time the form is open: the user is told, and
+      // "Connect again" asks for it.
+      connectedDevice.destroy();
+    }
 
     await this.uiAlert.hideLoadingSpinner();
 
@@ -1095,34 +1103,23 @@ export class BrewBrewingPreparationDeviceComponent
   }
 
   /**
-   * Connects the machine and resolves whether it answered. From then on its
-   * driver reconnects by itself, which the last two callbacks report.
+   * Connects the machine and resolves whether it answered. Until it is
+   * destroyed, its driver goes on trying by itself, after a first try in vain
+   * as well as after a loss. It reports every connection alike: the first
+   * answer goes to the caller, a connection after it to the form.
    */
   private connectMove2(connectedDevice: Move2Device): Promise<boolean> {
     return new Promise<boolean>((resolve) => {
-      let successCallback = () => {
-        // Resolve the await and immediately overwrite both callbacks so that
-        // any subsequent auto-reconnect cycles are silent no-ops.
-        resolve(true);
-        successCallback = () => {};
-        errorCallback = () => {};
+      let waiting = true;
+      const answer = (reached: boolean) => {
+        waiting = false;
+        resolve(reached);
       };
-      let errorCallback = () => {
-        // All retries exhausted – resolve false and silence future calls.
-        connectedDevice.destroy();
-        resolve(false);
-        successCallback = () => {};
-        errorCallback = () => {};
-      };
-
-      connectedDevice.connect(
-        () => {
-          successCallback();
-        },
-        () => {
-          errorCallback();
-        },
-        () => this.showMove2Back(),
+      void connectedDevice.connect(
+        () => (waiting ? answer(true) : this.showMove2Back()),
+        () => answer(false),
+        // A connection after a loss is told to the first callback as well.
+        undefined,
         () => {
           // The form stays as it is, whether the brew runs or is finished.
           this.shownMachine.update((machine) => ({
@@ -1153,7 +1150,9 @@ export class BrewBrewingPreparationDeviceComponent
 
   /**
    * "Connect again": a new connection as on opening the form, but the form
-   * stays free meanwhile and the settings of the brew stay.
+   * stays free meanwhile and the settings of the brew stay. The form holds the
+   * machine from the tap on, as after a loss: a brew that starts meanwhile
+   * asks it for the shot and tells when that did not start.
    */
   protected async connectAgain(): Promise<void> {
     if (this.connectingAgain()) {
@@ -1168,10 +1167,10 @@ export class BrewBrewingPreparationDeviceComponent
     this.connectingAgain.set(true);
     this.sayAway('PREPARATION_MACHINE_STATE_CHECKING');
     await this.disconnectCurrentDevice();
-    this.activeConnectingDevice = machine;
+    this.device.set(machine);
     const connected = await this.connectMove2(machine);
     this.connectingAgain.set(false);
-    if (this.activeConnectingDevice !== machine) {
+    if (this.device() !== machine) {
       // Another method was chosen meanwhile, or the form was left.
       return;
     }
@@ -1179,7 +1178,6 @@ export class BrewBrewingPreparationDeviceComponent
       this.sayAway('SANREMO_MACHINE_AWAY_TITLE');
       return;
     }
-    this.device.set(machine);
     this.showMove2Back();
     // The row that was tapped goes with its group.
     focusAfterRender(this.injector, () => this.move2Title()?.nativeElement);

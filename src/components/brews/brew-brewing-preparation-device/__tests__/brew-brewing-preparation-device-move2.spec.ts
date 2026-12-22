@@ -256,6 +256,47 @@ describe('BrewBrewingPreparationDeviceComponent - Move 2 out of reach', () => {
     expect(document.activeElement?.getAttribute('role')).toBe('heading');
   });
 
+  it('goes on trying by itself after a tap in vain, and shows the settings once it got through', async () => {
+    await connect();
+    await lose();
+
+    again()?.click();
+    await pass(NO_ANSWER_MS);
+
+    expect(again()?.textContent).toContain('PREPARATION_MACHINE_RECONNECT');
+    expect(alert.showMessage).not.toHaveBeenCalled();
+    expect(showInfoToast).not.toHaveBeenCalled();
+
+    // The machine is switched on; nobody taps.
+    ble.inReach = true;
+    await pass(NEXT_TRY_MS);
+
+    expect(settings()).not.toBeNull();
+    expect(component.uiPreparationDeviceConnected).toBeTrue();
+    expect(component.data.preparationDeviceBrew.params).toBe(params);
+    expect(showInfoToast).toHaveBeenCalledOnceWith(
+      'PREPARATION_DEVICE.TYPE_MOVE2.RECONNECTION_COULD_BE_ESTABLISHED',
+    );
+  });
+
+  it('holds the machine a tap asks, so that a brew started meanwhile asks it for the shot', async () => {
+    await connect();
+    await lose();
+    const holdsMachine = () => [
+      component.preparationDeviceConnected(),
+      component.getPreparationDeviceType(),
+    ];
+    expect(holdsMachine()).toEqual([true, PreparationDeviceType.MOVE2]);
+
+    again()?.click();
+    await pass();
+    expect(holdsMachine()).toEqual([true, PreparationDeviceType.MOVE2]);
+
+    await pass(NO_ANSWER_MS);
+    expect(again()?.textContent).toContain('PREPARATION_MACHINE_RECONNECT');
+    expect(holdsMachine()).toEqual([true, PreparationDeviceType.MOVE2]);
+  });
+
   it('can connect again when the machine did not answer on opening', async () => {
     ble.inReach = false;
     await connect();
