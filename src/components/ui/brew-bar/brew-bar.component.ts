@@ -18,6 +18,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import {
   BrewBarAction,
   BrewBarButtons,
+  BrewBarMain,
   BrewBarSide,
 } from '../../../interfaces/brew/brew-bar';
 
@@ -72,6 +73,31 @@ const SIDE: Readonly<Record<BrewBarSide, SideButton>> = {
   },
 };
 
+interface MainButton {
+  readonly icon?: string;
+  /** The visible word, a translation key. */
+  readonly word: string;
+  /** The name where it is not the word, a translation key. */
+  readonly name?: string;
+  readonly params?: Readonly<Record<string, unknown>>;
+}
+
+const MAIN: Readonly<Record<BrewBarMain, MainButton>> = {
+  start: {
+    icon: 'beanconqueror-play',
+    word: 'BREW_BAR.START',
+    name: 'A11Y.START_TIMER',
+  },
+  waitForScale: {
+    icon: 'beanconqueror-listening-start',
+    word: 'A11Y.START_LISTENING_TO_SCALE',
+  },
+  startNow: { word: 'BREW_BAR.START_NOW' },
+  finish: { word: 'BREW_BAR.FINISH' },
+  import: { word: 'SHOT_IMPORT.TITLE' },
+  save: { word: 'SAVE' },
+};
+
 /**
  * The bar "Brewing" at the foot of a brew and of the live view: always one line, the
  * buttons 48 high, the main button last and filling the rest. The buttons
@@ -111,97 +137,32 @@ const SIDE: Readonly<Record<BrewBarSide, SideButton>> = {
           }}</span>
         </button>
       }
-      @switch (buttons().main) {
-        @case ('start') {
-          @if (buttons().mainLabel; as start) {
-            <button
-              #main
-              type="button"
-              class="main"
-              data-action="start"
-              [attr.aria-label]="start.spokenKey | translate: start.params"
-              (click)="press('start')"
+      <!-- One element for every action: a new one would lose the focus. -->
+      @let action = buttons().main;
+      @let shown = mainButton();
+      <button
+        #main
+        type="button"
+        class="main"
+        [attr.data-action]="action"
+        [attr.aria-label]="
+          shown.name ? (shown.name | translate: shown.params) : null
+        "
+        [attr.aria-haspopup]="action === 'import' ? 'dialog' : null"
+        (click)="press(action)"
+      >
+        @if (shown.icon) {
+          <ion-icon aria-hidden="true" [name]="shown.icon" />
+        }
+        <span
+          >{{ shown.word | translate: shown.params }}
+          @if (action === 'finish') {
+            <span class="clock"
+              ><span aria-hidden="true">&nbsp;·&#32;</span>{{ clock() }}</span
             >
-              <ion-icon aria-hidden="true" name="beanconqueror-play" />
-              <span>{{ start.key | translate: start.params }}</span>
-            </button>
-          } @else {
-            <button
-              #main
-              type="button"
-              class="main"
-              data-action="start"
-              [attr.aria-label]="'A11Y.START_TIMER' | translate"
-              (click)="press('start')"
-            >
-              <ion-icon aria-hidden="true" name="beanconqueror-play" />
-              <span>{{ 'BREW_BAR.START' | translate }}</span>
-            </button>
           }
-        }
-        @case ('waitForScale') {
-          <button
-            #main
-            type="button"
-            class="main"
-            data-action="waitForScale"
-            (click)="press('waitForScale')"
-          >
-            <ion-icon aria-hidden="true" name="beanconqueror-listening-start" />
-            <span>{{ 'A11Y.START_LISTENING_TO_SCALE' | translate }}</span>
-          </button>
-        }
-        @case ('startNow') {
-          <button
-            #main
-            type="button"
-            class="main"
-            data-action="startNow"
-            (click)="press('startNow')"
-          >
-            <span>{{ 'BREW_BAR.START_NOW' | translate }}</span>
-          </button>
-        }
-        @case ('finish') {
-          <button
-            #main
-            type="button"
-            class="main"
-            data-action="finish"
-            (click)="press('finish')"
-          >
-            <span
-              >{{ 'BREW_BAR.FINISH' | translate }}
-              <span class="clock"
-                ><span aria-hidden="true">&nbsp;·&#32;</span>{{ clock() }}</span
-              >
-            </span>
-          </button>
-        }
-        @case ('import') {
-          <button
-            #main
-            type="button"
-            class="main"
-            data-action="import"
-            aria-haspopup="dialog"
-            (click)="press('import')"
-          >
-            <span>{{ 'SHOT_IMPORT.TITLE' | translate }}</span>
-          </button>
-        }
-        @case ('save') {
-          <button
-            #main
-            type="button"
-            class="main"
-            data-action="save"
-            (click)="press('save')"
-          >
-            <span>{{ 'SAVE' | translate }}</span>
-          </button>
-        }
-      }
+        </span>
+      </button>
     </div>
   `,
 })
@@ -214,9 +175,21 @@ export class BrewBarComponent {
   public readonly pressed = output<BrewBarAction>();
 
   protected readonly SIDE = SIDE;
+  protected readonly mainButton = computed<MainButton>(() => {
+    const { main, mainLabel } = this.buttons();
+    return mainLabel
+      ? {
+          ...MAIN[main],
+          word: mainLabel.key,
+          name: mainLabel.spokenKey,
+          params: mainLabel.params,
+        }
+      : MAIN[main];
+  });
 
   private readonly line = viewChild.required<ElementRef<HTMLElement>>('line');
-  private readonly main = viewChild<ElementRef<HTMLButtonElement>>('main');
+  private readonly main =
+    viewChild.required<ElementRef<HTMLButtonElement>>('main');
   /** Tabular digits keep the same width; only a longer string can overflow. */
   private readonly clockLength = computed(() => this.clock().length);
 
@@ -238,7 +211,7 @@ export class BrewBarComponent {
   protected press(action: BrewBarAction): void {
     this.pressed.emit(action);
     if (action === 'bloom' || action === 'drip') {
-      this.main()?.nativeElement.focus();
+      this.main().nativeElement.focus();
     }
   }
 
@@ -260,10 +233,10 @@ export class BrewBarComponent {
 
   /** Whether a button or the text of the main button is cut off. */
   private overflows(line: HTMLElement): boolean {
-    const text = this.main()?.nativeElement.querySelector('span');
+    const text = this.main().nativeElement.querySelector('span');
     return (
       line.scrollWidth > line.clientWidth + 1 ||
-      (!!text && text.scrollWidth > text.clientWidth + 1)
+      text.scrollWidth > text.clientWidth + 1
     );
   }
 }

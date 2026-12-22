@@ -195,6 +195,15 @@ describe('BrewBarComponent', () => {
     expect(host().pressed).toEqual(['bloom', 'finish']);
   });
 
+  it('keeps the focus on the main button when it does something else', async () => {
+    buttons()[0].focus();
+    for (const main of ['finish', 'save', 'start'] as const) {
+      host().buttons.set({ phase: 'running', side: ['tare'], main });
+      await settle();
+      expect(document.activeElement).withContext(main).toBe(buttons()[1]);
+    }
+  });
+
   it('saves after "Done", with reset, resume and the rating beside it', async () => {
     host().buttons.set({
       phase: 'done',
