@@ -139,22 +139,8 @@ const FLOWING_ANSWERS_SCALE = 1.75;
       color: var(--bq-text-secondary);
     }
 
-    .answers {
-      display: flex;
-      flex-direction: column;
-      align-items: stretch;
-      gap: var(--bq-space-2);
+    .bq-answers {
       padding: var(--bq-space-3) var(--bq-gutter);
-    }
-
-    .answers ion-button {
-      min-height: calc(var(--bq-touch-target) + var(--bq-space-1));
-      margin: 0;
-    }
-
-    /* "Cancel" in ink: no second main action. */
-    .answers ion-button.cancel {
-      --color: var(--bq-text-primary);
     }
   `,
   template: `
@@ -221,7 +207,7 @@ const FLOWING_ANSWERS_SCALE = 1.75;
       </ion-footer>
     }
     <ng-template #answers>
-      <div class="answers">
+      <div class="bq-answers">
         <ion-button
           class="bq-primary"
           color="accent"
@@ -232,7 +218,7 @@ const FLOWING_ANSWERS_SCALE = 1.75;
           {{ 'ARCHIVE' | translate }}
         </ion-button>
         <ion-button
-          class="bq-text cancel"
+          class="bq-text"
           fill="clear"
           [disabled]="saving()"
           (click)="close($event.target)"

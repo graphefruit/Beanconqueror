@@ -649,6 +649,19 @@ $bq-page: ':where(.bq-page):is(html *)';
     background: var(--bq-surface-sheet);
   }
 
+  // The answers of a sheet below each other, the main action as wide as the
+  // sheet: "Cancel" below it in ink, as coral is kept for the one main action.
+  .bq-answers {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--bq-space-2);
+
+    ion-button.bq-text {
+      --color: var(--bq-text-primary);
+    }
+  }
+
   // ── A card of content that is no rows, e.g. a chart or a choice ─────────
   // On the page gutter with the card padding and the shadow of the cards of
   // rows (V4 12.7); in dark mode its edge.

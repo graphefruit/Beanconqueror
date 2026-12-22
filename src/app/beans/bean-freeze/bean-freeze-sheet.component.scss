@@ -177,23 +177,6 @@
   margin-block-end: var(--bq-space-1);
 }
 
-// The main action as wide as the foot, "Cancel" below it in ink: coral is
-// kept for the one main action.
-.answers {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: var(--bq-space-2);
-
-  ion-button {
-    margin: 0;
-  }
-
-  ion-button.bq-text {
-    --color: var(--bq-text-primary);
-  }
-}
-
 // Held: still reachable, so it is only drawn faint.
 ion-button.bq-primary.off {
   opacity: 0.5;

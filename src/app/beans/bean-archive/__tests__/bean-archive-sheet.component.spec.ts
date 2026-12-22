@@ -64,7 +64,7 @@ describe('BeanArchiveSheetComponent', () => {
   );
 
   function buttons(element: HTMLElement): HTMLElement[] {
-    return [...element.querySelectorAll<HTMLElement>('.answers ion-button')];
+    return [...element.querySelectorAll<HTMLElement>('.bq-answers ion-button')];
   }
 
   it('names the bean, what stays and where it is found, with the suggestion as the description of the stars', () => {

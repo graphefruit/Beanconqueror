@@ -71,18 +71,6 @@ const CHOSEN = 'chosen';
       font-size: var(--bq-type-caption);
       color: var(--bq-text-secondary);
     }
-
-    .answers {
-      display: flex;
-      flex-direction: column;
-      align-items: stretch;
-      gap: var(--bq-space-2);
-    }
-
-    .answers ion-button {
-      min-height: var(--bq-touch-target);
-      margin: 0;
-    }
   `,
   template: `
     <app-sheet-head [title]="title()" (closed)="choose($event, undefined)" />
@@ -105,7 +93,7 @@ const CHOSEN = 'chosen';
       }
     </ion-content>
     <ion-footer class="ion-no-border">
-      <div class="answers bq-sheet-foot">
+      <div class="bq-answers bq-sheet-foot">
         @for (
           answer of view().actions;
           track answer.action;
