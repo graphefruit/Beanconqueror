@@ -12,10 +12,7 @@ import { analyticsOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
-import {
-  appTextScale,
-  LARGE_TEXT_SCALE,
-} from '../../../classes/angular/text-scale';
+import { appTextScale, isLargeText } from '../../../classes/angular/text-scale';
 import { HeaderButtonComponent } from '../../../components/header/header-button.component';
 import { HeaderComponent } from '../../../components/header/header.component';
 import { ActiveChipsComponent } from '../../../components/ui/active-chips/active-chips.component';
@@ -115,7 +112,7 @@ export class GraphPage extends EquipmentListPage<GraphEntry, never> {
    * the first card, and without a curve the empty list says it.
    */
   protected readonly purposeShown = computed(
-    () => !this.noneAtAll() && this.textScale() < LARGE_TEXT_SCALE,
+    () => !this.noneAtAll() && !isLargeText(this.textScale()),
   );
 
   public constructor() {
