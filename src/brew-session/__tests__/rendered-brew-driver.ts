@@ -17,7 +17,12 @@ import type {
   Recording,
   SavedBrew,
 } from './brew-session-driver';
-import { BrewSurroundings, METHOD, storedData } from './brew-surroundings';
+import {
+  BrewSurroundings,
+  DialogScreen,
+  METHOD,
+  storedData,
+} from './brew-surroundings';
 import { MachineStub } from './machine-stubs';
 import { RecordedPressure, RecordedScale } from './recorded-devices';
 
@@ -44,8 +49,11 @@ export class RenderedBrewDriver implements BrewSessionDriver {
   private scaleConnected = false;
   private playedFrom = 0;
 
+  /** Without a `screen` no dialog is shown and no graph painted. */
+  public constructor(private readonly screen?: DialogScreen) {}
+
   public async open(setup: BrewSetup): Promise<void> {
-    this.around = new BrewSurroundings(setup.inBrowser);
+    this.around = new BrewSurroundings(setup.inBrowser, this.screen);
     await this.around.setUp(storedData(setup));
     this.machine = setup.machine;
     this.machine?.install();
