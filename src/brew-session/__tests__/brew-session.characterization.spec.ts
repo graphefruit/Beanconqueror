@@ -1178,30 +1178,20 @@ describe('Brew session', () => {
       expect(driver.result().messages).toEqual(['SAVING_BREW_COUNTDOWN']);
     });
 
-    /** What is rejected meanwhile without anybody handling it. */
-    const rejectedWhile = async (run: () => Promise<void>) => {
+    it('closes nothing but what is open once it has saved itself', async () => {
       const rejected: string[] = [];
       await jasmine.spyOnGlobalErrorsAsync(async (uncaught) => {
-        await run();
+        await driver.wait(6500);
         rejected.push(...uncaught.calls.allArgs().map(String));
       });
-      return rejected;
-    };
-
-    itKnownWrong(
-      'closes nothing but what is open once it has saved itself',
-      'also the maximised controls, which were never open, and Ionic refuses that',
-      async () =>
-        expect(await rejectedWhile(() => driver.wait(6500))).toEqual([]),
-    );
+      expect(rejected).toEqual([]);
+    });
 
     it('is stored once with its graph after the countdown, and the form closes', async () => {
       await driver.wait(3500);
       expect(driver.result().brews).toEqual([]);
 
-      expect(await rejectedWhile(() => driver.wait(3000))).toEqual(
-        wrongToday('closes nothing but what is open once it has saved itself'),
-      );
+      await driver.wait(3000);
       const { brews, closed } = driver.result();
       expect(closed).toBeTrue();
       expect(brews.length).toBe(1);
@@ -1219,29 +1209,18 @@ describe('Brew session', () => {
       expect(inNumbers(flow).weight).toEqual([290, 902912.5]);
     });
 
-    itKnownWrong(
-      'stays unsaved when it goes on before the countdown is over',
-      'the countdown goes on as well and saves the running brew',
-      async () => {
-        await driver.press('resume');
-        // The coffee flows on, or the brew would end anew. Saved in the
-        // middle it starts one more countdown, which is over by the end.
-        const more = weighed(10, (second) => 37 + 2 * second);
-        await rejectedWhile(() => driver.play(more));
-        expect(driver.result().brews).toEqual([]);
-      },
-    );
+    it('stays unsaved when it goes on before the countdown is over', async () => {
+      await driver.press('resume');
+      // The coffee flows on, or the brew would end anew.
+      await driver.play(weighed(10, (second) => 37 + 2 * second));
+      expect(driver.result().brews).toEqual([]);
+    });
 
-    itKnownWrong(
-      'stops the countdown once the form is left',
-      'it goes on, and at its end the views of a brew are closed',
-      async () => {
-        await driver.leave();
-        await driver.wait(1000);
-        expect(driver.running()).toEqual([]);
-        await rejectedWhile(() => driver.wait(5000));
-      },
-    );
+    it('stops the countdown once the form is left', async () => {
+      await driver.leave();
+      await driver.wait(1000);
+      expect(driver.running()).toEqual([]);
+    });
 
     it('stays open and unsaved when the countdown is cancelled', async () => {
       await driver.answerSaveCountdown('cancel');
