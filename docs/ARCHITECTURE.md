@@ -1673,8 +1673,13 @@ list only shrinks:
 - `pnpm check:ratchets` (in CI) fails an entry that `feature/redesign` did not
   list where the branch left it.
 
-`WRITE_OLD_CODE=1 pnpm test:coverage` rewrites the list from the run; review
-the diff, it may only remove lines. Only code under `src/` is checked: the test
+`tools/coverage-floor.json` holds how many statements of each old file may lack
+a test, so new code in an old file is measured as well. The numbers only fall.
+They started with room for the branches that were open then; once those are
+merged, a run with `WRITE_OLD_CODE=1` lowers them to what is there.
+
+`WRITE_OLD_CODE=1 pnpm test:coverage` rewrites both files from the run; review
+the diff, it may only remove lines and lower numbers. Only code under `src/` is checked: the test
 build instruments nothing else, so the test tooling in `e2e/` and `tools/` is
 outside this rule.
 
