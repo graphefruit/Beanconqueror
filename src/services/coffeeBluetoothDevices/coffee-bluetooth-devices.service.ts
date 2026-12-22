@@ -852,43 +852,6 @@ export class CoffeeBluetoothDevicesService {
     });
   }
 
-  public async scanTemperatureDevices(): Promise<Array<any>> {
-    return new Promise<Array<any>>((resolve, reject) => {
-      let promiseResolved: boolean = false;
-      this.scanAllBluetoothDevicesAndPassBack(
-        (scanDevice, stopOwnScan) => {
-          if (
-            ETITemperature.test(scanDevice) ||
-            BasicGrillThermometer.test(scanDevice) ||
-            MeaterThermometer.test(scanDevice) ||
-            CombustionThermometer.test(scanDevice) ||
-            ArgosThermometer.test(scanDevice) ||
-            GeisingerThermometer.test(scanDevice) ||
-            EmberThermometer.test(scanDevice) ||
-            InkbirdInt11IBThermometer.test(scanDevice) ||
-            InkbirdInt11PBThermometer.test(scanDevice) ||
-            InkbirdIht2pbThermometer.test(scanDevice) ||
-            InkbirdIbbqThermometer.test(scanDevice) ||
-            InkbirdTnt11BThermometer.test(scanDevice)
-          ) {
-            // We found all needed devices.
-            promiseResolved = true;
-            stopOwnScan();
-            const devices = [scanDevice];
-            resolve(devices);
-            this.logger.log('Temperature devices found');
-          }
-        },
-        (_devices: Array<any>) => {
-          if (promiseResolved === false) {
-            // If we didn't resolve, we didn't find a matching one.
-            resolve([]);
-          }
-        },
-      );
-    });
-  }
-
   public disconnect(
     deviceId: string,
     show_toast: boolean = true,
@@ -1104,17 +1067,6 @@ export class CoffeeBluetoothDevicesService {
     try {
       if (this.pressureDevice) {
         return this.toFixedIfNecessary(this.pressureDevice.getPressure(), 2);
-      }
-      return 0;
-    } catch (ex) {
-      return 0;
-    }
-  }
-
-  public getScaleWeight() {
-    try {
-      if (this.scale) {
-        return this.toFixedIfNecessary(this.scale.getWeight(), 1);
       }
       return 0;
     } catch (ex) {

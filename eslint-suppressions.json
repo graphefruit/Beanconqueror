@@ -2266,19 +2266,13 @@
     "@typescript-eslint/no-empty-function": {
       "count": 1
     },
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    },
     "@typescript-eslint/no-misused-promises": {
-      "count": 2
+      "count": 1
     },
     "max-lines-per-function": {
       "count": 2
     },
     "no-async-promise-executor": {
-      "count": 2
-    },
-    "no-empty": {
       "count": 1
     }
   },
@@ -2621,7 +2615,7 @@
       "count": 10
     },
     "@typescript-eslint/no-explicit-any": {
-      "count": 23
+      "count": 20
     },
     "@typescript-eslint/no-floating-promises": {
       "count": 16
@@ -2715,11 +2709,8 @@
     }
   },
   "src/services/serverCommunication/server-communication.service.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 2
-    },
     "@typescript-eslint/prefer-promise-reject-errors": {
-      "count": 5
+      "count": 3
     }
   },
   "src/services/shareService/share-service.service.ts": {
@@ -2866,7 +2857,7 @@
   },
   "src/services/uiHelper.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 4
+      "count": 3
     },
     "@typescript-eslint/no-floating-promises": {
       "count": 4

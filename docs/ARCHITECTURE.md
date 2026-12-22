@@ -613,7 +613,7 @@ new code ◀─signal── CollectionStore      entries
   and `grind_weight`/`bean_weight_in` the total dose, `bean_parts` adds the
   share of each bean only from two beans on. Readers that need the beans of
   a brew or the grams of one ask `src/stores/brews/brew-bean-rules.ts`
-  (`beanUuidsOfBrew`, `doseOfBeanInBrew`), not `bean`; those rules read data
+  (`beanUuidsOfBrew`, `beanPartsOfBrew`), not `bean`; those rules read data
   that a version without parts changed so that `bean` and the totals win.
   Writers save through `normalizeBeanParts`; deleting a bean keeps the brews
   that have another bean (`brewsAfterDeletedBeans`), in the same save as the

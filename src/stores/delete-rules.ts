@@ -146,30 +146,6 @@ export interface TranslatedText {
   readonly params: Record<string, unknown>;
 }
 
-/**
- * The question before deleting a bean: the brews that go along, then, if
- * there are any, the brews that keep their other beans.
- */
-export function deleteBeanQuestion(
-  _question: 'DELETE_BEAN_QUESTION',
-  _brews: { deleted: number; kept: number },
-  _language: string,
-): TranslatedText[] {
-  const texts: TranslatedText[] = [
-    {
-      key: deleteQuestion(_question, _brews.deleted, _language),
-      params: { count: _brews.deleted },
-    },
-  ];
-  if (_brews.kept > 0) {
-    texts.push({
-      key: pluralKey('DELETE_BEAN_KEEPS_BREWS', _brews.kept, _language),
-      params: { count: _brews.kept },
-    });
-  }
-  return texts;
-}
-
 /** The texts of the delete sheet of a bean with brews. */
 export interface BeanDeleteSheet {
   /** The count the plural forms of the texts follow. */
@@ -211,19 +187,4 @@ export function deleteBeanSheet(
       },
     }),
   };
-}
-
-/**
- * The translation key of the question before deleting, by the number of
- * brews deleted along: `_NONE` without any (French counts 0 as one), else
- * the plural form of `_language`.
- */
-export function deleteQuestion(
-  _question: string,
-  _brews: number,
-  _language: string,
-): string {
-  return _brews === 0
-    ? `${_question}_NONE`
-    : pluralKey(_question, _brews, _language);
 }

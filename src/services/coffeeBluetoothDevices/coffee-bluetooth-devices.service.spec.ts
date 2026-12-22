@@ -622,15 +622,27 @@ describe('CoffeeBluetoothDevicesService next to other callers', () => {
       }),
     );
 
-    it('stops its own scan once it found a thermometer', async () => {
-      const thermometers = service.scanTemperatureDevices();
-      scans[0]({ id: OLD_ID, name: 'Not a thermometer' });
-      const device = { id: NEW_ID, name: 'ThermaQ Blue' };
-      scans[0](device);
+    it(
+      'passes over other devices until it finds the one searched for',
+      withMockClock(async () => {
+        let found: boolean | undefined;
+        void service
+          .findDeviceWithDirectId(NEW_ID, 8000)
+          .then((result) => (found = result));
+        await advance(1000);
 
-      expect(await thermometers).toEqual([device]);
-      expect(globalScope.ble.withPromises.stopScan).toHaveBeenCalledTimes(1);
-    });
+        scans[0]({ id: OLD_ID });
+        await drainMicrotasks();
+        expect(found).toBeUndefined();
+        expect(globalScope.ble.withPromises.stopScan).not.toHaveBeenCalled();
+
+        scans[0]({ id: NEW_ID });
+        await drainMicrotasks();
+        expect(found).toBeTrue();
+        expect(globalScope.ble.withPromises.stopScan).toHaveBeenCalledTimes(1);
+        await advance(8000);
+      }),
+    );
   });
 
   describe('picked device', () => {

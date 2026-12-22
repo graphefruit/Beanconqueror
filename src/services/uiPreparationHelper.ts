@@ -6,7 +6,6 @@ import { ModalController } from '@ionic/angular';
 import { PreparationAddComponent } from '../app/preparation/preparation-add/preparation-add.component';
 import { PreparationEditToolComponent } from '../app/preparation/preparation-edit-tool/preparation-edit-tool.component';
 import { PreparationFormComponent } from '../app/preparation/preparation-edit/preparation-form.component';
-import { PreparationSortToolsComponent } from '../app/preparation/preparation-sort-tools/preparation-sort-tools.component';
 import { Brew } from '../classes/brew/brew';
 import { Preparation } from '../classes/preparation/preparation';
 import { PreparationTool } from '../classes/preparation/preparationTool';
@@ -154,16 +153,6 @@ export class UIPreparationHelper {
     });
     await modal.present();
     return (await modal.onWillDismiss()).role === 'saved';
-  }
-
-  public async sortPreparationTools(_preparation: Preparation) {
-    const modal = await this.modalController.create({
-      component: PreparationSortToolsComponent,
-      id: PreparationSortToolsComponent.COMPONENT_ID,
-      componentProps: { preparation: _preparation },
-    });
-    await modal.present();
-    await modal.onWillDismiss();
   }
 
   /**

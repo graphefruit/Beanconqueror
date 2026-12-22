@@ -58,7 +58,6 @@
   "src/components/brew-graph-reference-card/brew-graph-reference-card.component.ts",
   "src/generated/src/classes/bean/bean.ts",
   "src/main.ts",
-  "src/mapper/bean/beanMapper.ts",
   "src/popover/datetime-popover/datetime-popover.component.ts",
   "src/services/aiBeanImport/camera-ocr.service.ts",
   "src/services/coffeeBluetoothDevices/coffee-bluetooth-devices.service.ts",
