@@ -5,6 +5,8 @@ import moment from 'moment';
 
 import { Bean } from '../../../../classes/bean/bean';
 import { Brew } from '../../../../classes/brew/brew';
+import { Mill } from '../../../../classes/mill/mill';
+import { Water } from '../../../../classes/water/water';
 import { STOP_TO_SAVE } from '../../../../components/brews/brew-brewing/brew-brewing.component';
 import { REFERENCE_GRAPH_TYPE } from '../../../../enums/brews/referenceGraphType';
 import { DeviceIdentityService } from '../../../../services/deviceIdentity/device-identity.service';
@@ -257,31 +259,90 @@ describe('BrewAddComponent finish', () => {
     ).toEqual([[brazil]]);
   });
 
-  it('names the bean events of a brew with water and grinder by the event title', async () => {
-    (Brew.prototype.getBean as jasmine.Spy).and.returnValue({
-      roaster: 'Roaster',
-      name: 'Bean',
-      openDate: '2024-01-01',
-    } as any);
-    spyOn(Brew.prototype, 'getWater').and.returnValue({ name: 'Soft' } as any);
-    spyOn(Brew.prototype, 'getMill').and.returnValue({ name: 'Mill' } as any);
-    component = createComponent(false);
-
-    await component.finish();
-
-    const [tracked] = (
-      component as any
-    ).uiAnalytics.trackBulkEvents.calls.mostRecent().args as [
-      { category: string; action: string; name: string }[],
+  describe('what is tracked', () => {
+    const tracked = () =>
+      service('uiAnalytics').trackBulkEvents.calls.mostRecent()
+        .args[0] as unknown[];
+    const method = [
+      { category: 'BREW', action: 'ADD_FINISH' },
+      {
+        category: 'BREW',
+        action: 'ADD_FINISH_PREPARATION_TYPE',
+        name: 'PORTAFILTER',
+      },
+      {
+        category: 'BREW',
+        action: 'ADD_FINISH_PREPARATION_STYLE',
+        name: 'ESPRESSO',
+      },
     ];
-    const beanEvents = tracked.filter((event) => event.category === 'BEAN');
-    expect(beanEvents.map((event) => event.name)).toContain('WATER_NAME_Soft');
-    expect(beanEvents.map((event) => event.name)).toContain(
-      'GRINDER_NAME_Mill',
-    );
-    expect(beanEvents.map((event) => event.action)).toEqual(
-      Array(5).fill('BREW_TRACKED_Roaster_Bean'),
-    );
+    const withBean = (name: string) => ({
+      category: 'BEAN',
+      action: 'BREW_TRACKED_Roaster_Bean',
+      name,
+    });
+
+    beforeEach(() => {
+      (Brew.prototype.getPreparation as jasmine.Spy).and.returnValue({
+        name: 'Lever',
+        type: 'PORTAFILTER',
+        style_type: 'ESPRESSO',
+      });
+      (Brew.prototype.getBean as jasmine.Spy).and.returnValue({
+        roaster: 'Roaster',
+        name: 'Bean',
+        openDate: '2024-01-01',
+      });
+    });
+
+    it('is the method, and for the bean what it was brewed with', async () => {
+      spyOn(Brew.prototype, 'getWater').and.returnValue({
+        name: 'Soft',
+      } as Water);
+      spyOn(Brew.prototype, 'getMill').and.returnValue({
+        name: 'Mill',
+      } as Mill);
+      component = createComponent(false);
+
+      await component.finish();
+
+      expect(tracked()).toEqual([
+        ...method,
+        withBean('PREPARATION_NAME_Lever'),
+        withBean('PREPARATION_TYPE_PORTAFILTER'),
+        withBean('PREPARATION_STYLE_ESPRESSO'),
+        withBean('WATER_NAME_Soft'),
+        withBean('GRINDER_NAME_Mill'),
+      ]);
+    });
+
+    it('names no water and no grinder where the brew has none', async () => {
+      spyOn(Brew.prototype, 'getWater').and.returnValue(undefined);
+      spyOn(Brew.prototype, 'getMill').and.returnValue({ name: '' } as Mill);
+      component = createComponent(false);
+
+      await component.finish();
+
+      expect(tracked()).toEqual([
+        ...method,
+        withBean('PREPARATION_NAME_Lever'),
+        withBean('PREPARATION_TYPE_PORTAFILTER'),
+        withBean('PREPARATION_STYLE_ESPRESSO'),
+      ]);
+    });
+
+    it('says nothing of a bean without a roaster', async () => {
+      (Brew.prototype.getBean as jasmine.Spy).and.returnValue({
+        roaster: '',
+        name: 'Bean',
+        openDate: '2024-01-01',
+      });
+      component = createComponent(false);
+
+      await component.finish();
+
+      expect(tracked()).toEqual(method);
+    });
   });
 
   it('keeps the save time and an empty flow profile when nothing else is set', async () => {

@@ -34,7 +34,6 @@ import {
   SCALE_TIMER_COMMAND,
   sleep,
 } from '../../../classes/devices';
-import { Mill } from '../../../classes/mill/mill';
 import { Preparation } from '../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../classes/preparationDevice';
 import { XeniaDevice } from '../../../classes/preparationDevice/xenia/xeniaDevice';
@@ -598,102 +597,51 @@ export class BrewAddComponent implements OnDestroy {
     }
   }
 
-  private trackAddedBrew(addedBrewObj: Brew): Promise<void> {
-    const eventsToTrack: IEventPayload[] = [];
-    // Add subsequent events to the same eventsToTrack array
-    eventsToTrack.push({
-      category: BREW_TRACKING.TITLE,
-      action: BREW_TRACKING.ACTIONS.ADD_FINISH,
-    });
-    eventsToTrack.push({
-      category: BREW_TRACKING.TITLE,
-      action: BREW_TRACKING.ACTIONS.ADD_FINISH_PREPARATION_TYPE,
-      name: addedBrewObj.getPreparation().type,
-    });
-    eventsToTrack.push({
-      category: BREW_TRACKING.TITLE,
-      action: BREW_TRACKING.ACTIONS.ADD_FINISH_PREPARATION_STYLE,
-      name: addedBrewObj.getPreparation().style_type,
-    });
+  private trackAddedBrew(brew: Brew): Promise<void> {
+    const preparation = brew.getPreparation();
+    const events: IEventPayload[] = [
+      {
+        category: BREW_TRACKING.TITLE,
+        action: BREW_TRACKING.ACTIONS.ADD_FINISH,
+      },
+      {
+        category: BREW_TRACKING.TITLE,
+        action: BREW_TRACKING.ACTIONS.ADD_FINISH_PREPARATION_TYPE,
+        name: preparation.type,
+      },
+      {
+        category: BREW_TRACKING.TITLE,
+        action: BREW_TRACKING.ACTIONS.ADD_FINISH_PREPARATION_STYLE,
+        name: preparation.style_type,
+      },
+    ];
 
-    const bean: Bean = this.data.getBean();
+    const bean = this.data.getBean();
     if (bean.roaster) {
-      eventsToTrack.push({
-        category: BEAN_TRACKING.TITLE,
-        action:
-          BEAN_TRACKING.ACTIONS.BREW_TRACKED.TITLE +
-          '_' +
-          bean.roaster +
-          '_' +
-          bean.name,
-        name:
-          BEAN_TRACKING.ACTIONS.BREW_TRACKED.PARAMETER.PREPARATION_NAME +
-          '_' +
-          addedBrewObj.getPreparation().name,
-      });
-      eventsToTrack.push({
-        category: BEAN_TRACKING.TITLE,
-        action:
-          BEAN_TRACKING.ACTIONS.BREW_TRACKED.TITLE +
-          '_' +
-          bean.roaster +
-          '_' +
-          bean.name,
-        name:
-          BEAN_TRACKING.ACTIONS.BREW_TRACKED.PARAMETER.PREPARATION_TYPE +
-          '_' +
-          addedBrewObj.getPreparation().type,
-      });
-      eventsToTrack.push({
-        category: BEAN_TRACKING.TITLE,
-        action:
-          BEAN_TRACKING.ACTIONS.BREW_TRACKED.TITLE +
-          '_' +
-          bean.roaster +
-          '_' +
-          bean.name,
-        name:
-          BEAN_TRACKING.ACTIONS.BREW_TRACKED.PARAMETER.PREPARATION_STYLE +
-          '_' +
-          addedBrewObj.getPreparation().style_type,
-      });
-
-      const water = this.data.getWater();
-      if (water && water.name) {
-        eventsToTrack.push({
-          category: BEAN_TRACKING.TITLE,
-          action:
-            BEAN_TRACKING.ACTIONS.BREW_TRACKED.TITLE +
-            '_' +
-            bean.roaster +
-            '_' +
-            bean.name,
-          name:
-            BEAN_TRACKING.ACTIONS.BREW_TRACKED.PARAMETER.WATER_NAME +
-            '_' +
-            water.name,
-        });
+      const { TITLE, PARAMETER } = BEAN_TRACKING.ACTIONS.BREW_TRACKED;
+      const brewedWith: [parameter: string, value: string][] = [
+        [PARAMETER.PREPARATION_NAME, preparation.name],
+        [PARAMETER.PREPARATION_TYPE, preparation.type],
+        [PARAMETER.PREPARATION_STYLE, preparation.style_type],
+      ];
+      const water = this.data.getWater()?.name;
+      if (water) {
+        brewedWith.push([PARAMETER.WATER_NAME, water]);
       }
-
-      const grinder: Mill = this.data.getMill();
-      if (grinder && grinder.name) {
-        eventsToTrack.push({
+      const grinder = this.data.getMill()?.name;
+      if (grinder) {
+        brewedWith.push([PARAMETER.GRINDER_NAME, grinder]);
+      }
+      for (const [parameter, value] of brewedWith) {
+        events.push({
           category: BEAN_TRACKING.TITLE,
-          action:
-            BEAN_TRACKING.ACTIONS.BREW_TRACKED.TITLE +
-            '_' +
-            bean.roaster +
-            '_' +
-            bean.name,
-          name:
-            BEAN_TRACKING.ACTIONS.BREW_TRACKED.PARAMETER.GRINDER_NAME +
-            '_' +
-            grinder.name,
+          action: `${TITLE}_${bean.roaster}_${bean.name}`,
+          name: `${parameter}_${value}`,
         });
       }
     }
 
-    return this.uiAnalytics.trackBulkEvents(eventsToTrack);
+    return this.uiAnalytics.trackBulkEvents(events);
   }
 
   /** The log of a Xenia goes into the note of the brew, with a second save. */
