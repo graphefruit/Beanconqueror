@@ -79,6 +79,9 @@ export class UiVersionStorage extends StorageClass {
           this.version = new Version();
           this.version.initializeByObject(entries[0]);
         } else {
+          // The imported backup is from before there was the list, so none of
+          // the updates this installation has done is done on its data.
+          this.version.updatedDataVersions = [];
           const data: any = await super.add(this.version);
           this.version = new Version();
           this.version.initializeByObject(data);

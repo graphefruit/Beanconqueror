@@ -950,7 +950,9 @@ flowchart LR
 `VERSION` entry (`Version.pushUpdatedDataVersion`) and does not run again. If
 `__updateDataVersion()` returns `false` or throws, nothing is recorded and the
 migration runs again on the next start (`__checkUpdateForDataVersion`); the
-migrations after it do not run at this start, so they always run in order.
+migrations after it do not run at this start, so they always run in order. A
+backup imported without a `VERSION` entry is from before there was one: none is
+done on its data, so all of them run, whatever the installation had run before.
 
 A migration is not recorded when one of its writes was not stored
 (`__stored`): it stops at that write and runs again at the next start. That

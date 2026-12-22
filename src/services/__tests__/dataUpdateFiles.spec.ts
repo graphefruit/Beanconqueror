@@ -8,6 +8,7 @@ import { TranslateService } from '@ngx-translate/core';
 
 import { FAILED_DATA_UPDATE_STORAGE_KEY } from '../../classes/changeTracking/localStorageKeys';
 import { StorageClass } from '../../classes/storageClass';
+import { Version } from '../../classes/version/iVersion';
 import { hasLegacyVessel } from '../../stores/vessels/vessel-migration-rules';
 import {
   createLegacyBackup,
@@ -16,6 +17,7 @@ import {
   lostEntryFields,
 } from '../../test-utils/legacy-data-fixture';
 import { createMockTranslateService } from '../../test-utils/mock-services';
+import { DATA_UPDATES } from '../dataUpdates/data-update-rules';
 import { DeletionJournalService } from '../deletionJournal/deletion-journal.service';
 import { DeviceIdentityService } from '../deviceIdentity/device-identity.service';
 import { EventQueueService } from '../queueService/queue-service.service';
@@ -264,6 +266,46 @@ describe('The data updates after an import of an 8.x backup', () => {
       }[]
     ).find((_brew) => _brew.config.uuid === LEGACY_OLD_FORMS_BREW_UUID);
     expect(stored?.vessel).toBe(vessels[0].config.uuid);
+  });
+});
+
+describe('The data updates after an import of a backup without the list of the done ones', () => {
+  it('all run, as on an installation of its time, although this one has done them', async () => {
+    spyOn(
+      StorageClass.prototype as unknown as {
+        showAlertSafely: () => Promise<void>;
+      },
+      'showAlertSafely',
+    ).and.resolveTo();
+    const device = await startInstallation(
+      createLegacyData({ brews: 1, beans: 1, dataUpdatesDone: 20 }),
+      jasmine.createSpy('backup').and.resolveTo(true),
+    );
+    // Its beans keep their origin in fields of their own.
+    const backup = createLegacyData({ brews: 1, beans: 1 });
+    Object.assign(backup.BEANS[0], {
+      country: 'Kenya',
+      variety: 'SL28',
+      processing: 'Washed',
+      bean_information: [],
+    });
+    // A file from before there was the list, as it is prepared for the import.
+    backup.VERSION = [];
+
+    await TestBed.inject(UIStorage).import(backup);
+    for (const type of STORAGES) {
+      await TestBed.inject<StorageClass>(type).reinitializeStorage();
+    }
+    await TestBed.inject(UIUpdate).checkUpdate(true);
+
+    const [bean] = device.data.get('BEANS') as { bean_information: unknown }[];
+    expect(bean.bean_information).toEqual([
+      { country: 'Kenya', variety: 'SL28', processing: 'Washed' },
+    ]);
+    const [version] = device.data.get('VERSION') as Version[];
+    expect(version.updatedDataVersions).toEqual([...DATA_UPDATES]);
+    // This installation has shown them.
+    expect(version.alreadyDisplayedVersions).toEqual(['8.8.0']);
   });
 });
 
