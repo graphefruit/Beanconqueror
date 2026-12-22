@@ -55,6 +55,19 @@ import { graphCardBar } from '../../../../stores/graphs/graph-action-rules';
     app-graph-button {
       margin-block-end: var(--bq-space-3);
     }
+    /* A note of a curve is a sentence, no figure: each label stands over its
+       value, in the weight of the text, instead of beside it. */
+    .bq-facts {
+      gap: calc(1.5 * var(--bq-space-1));
+    }
+    .bq-facts > div {
+      display: block;
+    }
+    .bq-facts dd {
+      margin-inline-start: 0;
+      font-weight: inherit;
+      text-align: start;
+    }
   `,
   template: `
     <app-list-row
