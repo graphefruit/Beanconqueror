@@ -100,6 +100,18 @@ function maximizedGraph(page: Page) {
   };
 }
 
+/**
+ * Opens the live view and waits until it lies over the form: only then are the
+ * buttons of the form hidden, so that a button both have is found once.
+ */
+async function openLiveView(page: Page) {
+  await page.getByRole('button', { name: 'Maximize flow graph' }).click();
+  await expect(
+    page.getByRole('button', { name: 'Back to the brew' }),
+  ).toBeVisible();
+  return maximizedGraph(page);
+}
+
 /** "Done · 0:24", the main button of the bar "Brewing" while the timer runs. */
 const DONE = /^Done\b/;
 
@@ -429,14 +441,9 @@ test.describe(() => {
     page,
   }) => {
     await openAddBrew(page);
-    await page.getByRole('button', { name: 'Maximize flow graph' }).click();
-    const graph = maximizedGraph(page);
-    await expect(
-      page.getByRole('button', { name: 'Back to the brew' }),
-    ).toBeVisible();
+    const graph = await openLiveView(page);
     await expect(graph.weight).toHaveText('–');
 
-    // The page behind the live view is hidden, so these are its buttons.
     await startTimer(page);
     await tick(page, 5);
     await expectAboutText(graph.time, 5);
@@ -458,8 +465,7 @@ test.describe(() => {
     page,
   }) => {
     await openAddBrew(page);
-    await page.getByRole('button', { name: 'Maximize flow graph' }).click();
-    const { view, time } = maximizedGraph(page);
+    const { view, time } = await openLiveView(page);
     await startTimer(page);
     await tick(page, 24);
     await expectAboutText(time, 24);
