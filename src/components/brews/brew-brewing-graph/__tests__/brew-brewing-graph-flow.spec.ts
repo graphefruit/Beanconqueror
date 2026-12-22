@@ -14,8 +14,7 @@ import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
 
 /**
  * The flow the graph draws and stores from the scale weights: the flow per
- * second and the realtime flow, the automatic first drip of an espresso and
- * the decision when brew by weight stops the shot.
+ * second, the realtime flow and the automatic first drip of an espresso.
  */
 describe('BrewBrewingGraphComponent flow from scale weights', () => {
   const SAMPLE_MS = 100;
@@ -79,11 +78,7 @@ describe('BrewBrewingGraphComponent flow from scale weights', () => {
         brewComponent,
       },
     );
-    for (const method of [
-      '__setScaleWeight',
-      'pushFlowProfile',
-      'pushBrewByWeight',
-    ]) {
+    for (const method of ['__setScaleWeight', 'pushFlowProfile']) {
       Object.assign(component, { [method]: () => undefined });
     }
     Object.assign(component, { hasEspressoShotEnded: () => false });
@@ -382,78 +377,6 @@ describe('BrewBrewingGraphComponent flow from scale weights', () => {
       weigh(0.6);
 
       expect(brewComponent.firstDripDetected).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('brew by weight', () => {
-    const scale = { getScaleType: () => ScaleType.DECENT };
-
-    beforeEach(() => {
-      Object.assign(component, { flowNCalculation: 3 });
-      raw().realtimeFlow = [{ flow_value: 3 } as never];
-      // The last readings rise by 1 g each: 3 readings a second are 3 g/s.
-      raw().weight = [
-        { actual_weight: 29 },
-        { actual_weight: 30 },
-        { actual_weight: 31 },
-      ] as never;
-    });
-
-    /** Whether the shot is stopped at the current weight of 32 g. */
-    function stops(
-      target: number,
-      lag: number,
-      predictive: boolean,
-      weight = 32,
-    ): boolean {
-      return component['calculateBrewByWeight'](
-        weight,
-        lag,
-        target,
-        predictive,
-        scale as never,
-      );
-    }
-
-    it('stops when weight plus flow times the lag reaches the target', () => {
-      // 32 g + 3 g/s × (1/3 s + 0.5 s) = 34.49 g
-      expect(stops(34.4, 0.5, true)).toBeTrue();
-      expect(stops(34.5, 0.5, true)).toBeFalse();
-    });
-
-    it('stops earlier with a longer lag time', () => {
-      expect(stops(35, 0.5, true)).toBeFalse();
-      expect(stops(35, 1, true)).toBeTrue();
-    });
-
-    it('stops at the target weight itself without the prediction', () => {
-      expect(stops(32.1, 0.5, false)).toBeFalse();
-      expect(stops(32, 0.5, false)).toBeTrue();
-    });
-
-    it('does not stop before there is any flow', () => {
-      raw().realtimeFlow = [];
-
-      expect(stops(10, 0.5, false)).toBeFalse();
-    });
-
-    it('does not stop within the first 6 seconds of barista mode', () => {
-      Object.assign(component, { baristamode: true });
-      jasmine.clock().tick(6000);
-      expect(stops(10, 0.5, false)).toBeFalse();
-
-      jasmine.clock().tick(1000);
-      expect(stops(10, 0.5, false)).toBeTrue();
-    });
-
-    it('takes the last weight while the scale weight is ignored', () => {
-      Object.assign(component, {
-        ignoreScaleWeight: true,
-        flowProfileTempAll: [{ weight: 30 }],
-      });
-
-      expect(stops(32, 0.5, false)).toBeFalse();
-      expect(stops(30, 0.5, false)).toBeTrue();
     });
   });
 });

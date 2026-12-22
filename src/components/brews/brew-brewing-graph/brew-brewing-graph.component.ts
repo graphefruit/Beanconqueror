@@ -46,7 +46,6 @@ import {
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import moment from 'moment/moment';
-import regression from 'regression';
 import { filter, Subscription } from 'rxjs';
 
 import { BrewChooseGraphReferenceComponent } from '../../../app/brew/brew-choose-graph-reference/brew-choose-graph-reference.component';
@@ -62,10 +61,10 @@ import {
   MAX_RISE_BARISTA,
   scaleHasSettled,
 } from '../../../brew-session/rules/weight-filter';
+import { predictStop } from '../../../brew-session/rules/weight-stop';
 import { Brew } from '../../../classes/brew/brew';
 import {
   BrewFlow,
-  IBrewByWeight,
   IBrewPressureFlow,
   IBrewRealtimeWaterFlow,
   IBrewTemperatureFlow,
@@ -3015,89 +3014,40 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     return scaleHasSettled(this.baristamode, this.brewComponent.getTime());
   }
 
+  /** Whether the shot has to end at this weight; what that follows from is kept with the brew. */
   private calculateBrewByWeight(
     _currentWeightValue: number,
     _residualLagTime: number,
     _targetWeight: number,
     _brewByWeightActive: boolean,
     _scale: BluetoothScale,
-  ) {
-    if (!this.scaleHasSettled()) {
+  ): boolean {
+    const { weight, realtimeFlow, brewbyweight } = this.flow_profile_raw;
+    if (!this.scaleHasSettled() || !(realtimeFlow?.length > 0)) {
       return false;
     }
-    let weight: number = this.uiHelper.toFixedIfNecessary(
-      _currentWeightValue,
-      1,
+    const accepted = this.flowProfileTempAll;
+    const grams: number =
+      this.ignoreScaleWeight && accepted.length > 0
+        ? accepted[accepted.length - 1].weight
+        : _currentWeightValue;
+    const { hit, sample } = predictStop(
+      this.uiHelper.toFixedIfNecessary(grams, 1),
+      weight,
+      this.flowNCalculation || accepted.length,
+      {
+        grams: _targetWeight,
+        lag: _residualLagTime,
+        ahead: _brewByWeightActive,
+      },
     );
-    if (this.ignoreScaleWeight === true) {
-      if (this.flowProfileTempAll.length > 0) {
-        const oldFlowProfileTemp =
-          this.flowProfileTempAll[this.flowProfileTempAll.length - 1];
-        weight = this.uiHelper.toFixedIfNecessary(oldFlowProfileTemp.weight, 1);
-      }
-    }
-
-    if (
-      this.flow_profile_raw.realtimeFlow &&
-      this.flow_profile_raw.realtimeFlow.length > 0
-    ) {
-      const targetWeight = _targetWeight;
-
-      const brewByWeightActive: boolean = _brewByWeightActive;
-
-      let n: number;
-      if (this.flowNCalculation > 0) {
-        n = this.flowNCalculation;
-      } else {
-        n = this.flowProfileTempAll.length;
-      }
-      const lag_time = this.uiHelper.toFixedIfNecessary(1 / n, 2);
-
-      const lastFlowValue = 0;
-
-      const linearArray = [];
-
-      const weightFlowCalc: IBrewWeightFlow[] =
-        this.flow_profile_raw.weight.slice(-(n - 1));
-
-      for (let i = 0; i < weightFlowCalc.length; i++) {
-        if (weightFlowCalc[i] && weightFlowCalc[i].actual_weight) {
-          const linearArrayEntry = [i, weightFlowCalc[i].actual_weight];
-          linearArray.push(linearArrayEntry);
-        }
-      }
-      linearArray.push([n - 1, weight]);
-
-      const linearRegressionCalc = regression.linear(linearArray);
-      const average_flow_rate = linearRegressionCalc.equation[0] * n;
-
-      const scaleType = _scale.getScaleType();
-
-      this.pushBrewByWeight(
-        targetWeight,
-        lag_time,
-        this.flowTime + '.' + this.flowSecondTick,
-        lastFlowValue,
-        weight,
-        lag_time + _residualLagTime,
-        weight + average_flow_rate * (lag_time + _residualLagTime) >=
-          targetWeight,
-        average_flow_rate * (lag_time + _residualLagTime),
-        _residualLagTime,
-        average_flow_rate,
-        scaleType,
-      );
-      let thresholdHit: boolean;
-      if (brewByWeightActive) {
-        thresholdHit =
-          weight + average_flow_rate * (lag_time + _residualLagTime) >=
-          targetWeight;
-      } else {
-        thresholdHit = weight >= targetWeight;
-      }
-      return thresholdHit;
-    }
-    return false;
+    brewbyweight.push({
+      timestamp: this.uiHelper.getActualTimeWithMilliseconds(),
+      brew_time: this.flowTime + '.' + this.flowSecondTick,
+      ...sample,
+      scaleType: _scale.getScaleType(),
+    });
+    return hit;
   }
 
   private triggerStopShotOnXenia(_actualScaleWeight) {
@@ -4403,36 +4353,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.flow_profile_raw.pressureFlow.push(pressureFlow);
     this.noteFlowProfile();
     this.liveBuffer.appendSample('pressure', pressureFlow, _actualPressure);
-  }
-
-  private pushBrewByWeight(
-    target_weight: number,
-    lag_time: number,
-    brew_time: string,
-    last_flow_value: number,
-    actual_scale_weight: number,
-    calc_lag_time: number,
-    calc_exceeds_weight: boolean,
-    avg_flow_lag_residual_time: number,
-    residual_lag_time: number,
-    average_flow_rate: number,
-    scaleType: string,
-  ) {
-    const weightFlow: IBrewByWeight = {} as IBrewByWeight;
-    weightFlow.timestamp = this.uiHelper.getActualTimeWithMilliseconds();
-    weightFlow.brew_time = brew_time;
-    weightFlow.target_weight = target_weight;
-    weightFlow.lag_time = lag_time;
-    weightFlow.last_flow_value = last_flow_value;
-    weightFlow.actual_scale_weight = actual_scale_weight;
-    weightFlow.calc_lag_time = calc_lag_time;
-    weightFlow.calc_exceeds_weight = calc_exceeds_weight;
-    weightFlow.avg_flow_lag_residual_time = avg_flow_lag_residual_time;
-    weightFlow.residual_lag_time = residual_lag_time;
-    weightFlow.average_flow_rate = average_flow_rate;
-    weightFlow.scaleType = scaleType;
-
-    this.flow_profile_raw.brewbyweight.push(weightFlow);
   }
 
   private pushTemperatureProfile(
