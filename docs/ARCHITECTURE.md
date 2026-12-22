@@ -330,13 +330,17 @@ writes:
   the one of the collection, or `STORAGE_SAVE_FAILED` from the form when it
   stayed silent. A brew form keeps the uuid of its brew for the next try, so
   the flow profile files are written again under the same names.
-- A brew form stays open for an error before the brew is stored as well, and
-  reports it with its technical cause (`BREW_NOT_SAVED`). A graph that could
-  not be written never keeps the brew from being stored; the user is told
-  once it is (`BREW_GRAPH_NOT_SAVED`). What follows the stored brew (photos,
-  machine, upload, opening date, statistics) runs step by step through
-  `afterSaving()` (`src/stores/brews/brew-save-runner.ts`): a step that fails
-  is logged, the others run and the form closes.
+- Both brew forms save through `BrewSaveRunner`
+  (`src/stores/brews/brew-save-runner.ts`); a form only hands over what it
+  holds and how it closes. It stays open for an error before the brew is
+  stored as well, which is reported with its technical cause
+  (`BREW_NOT_SAVED`). A new brew is stored from a copy, so a failed try leaves
+  nothing of itself in the form. A graph that could not be written never keeps
+  the brew from being stored; the user is told once it is
+  (`BREW_GRAPH_NOT_SAVED`). What follows the stored brew (photos, machine,
+  upload, opening date, statistics) is listed for each way of saving in
+  `src/stores/brews/brew-follow-ups.ts`, the quick repeat of the card
+  included: a step that fails is logged, the others run and the form closes.
 - `applyChanges({ update, remove, add })` is the one way to write several
   entries of a collection with a single save: it replaces, removes and adds,
   in this order, and stores all of it or nothing. `updateMany(entries)`,
@@ -813,10 +817,10 @@ Android, `src/services/uiFileHelper.ts`). The database only stores the path.
   (`UIImage.deleteRemovedPhotos()`); when the save fails the file stays and
   the entry in memory is the one from before.
 - Flow profiles (scale, pressure and temperature readings of a brew):
-  `brews/<uuid>_flow_profile.json`, written by
-  `src/components/brews/brew-brewing/brew-brewing.component.ts`; imported
-  reference graphs live under `importedGraph/` (`Brew.getGraphPath()` in
-  `src/classes/brew/brew.ts`). The file is written before the brew is stored.
+  `brews/<uuid>_flow_profile.json`, written through `FlowFiles`
+  (`src/stores/brews/flow-files.ts`); imported reference graphs live under
+  `importedGraph/` (`Brew.getGraphPath()` in `src/classes/brew/brew.ts`). The
+  file is written before the brew is stored.
   Where the brew already has one, the new one is written beside it as
   `brews/<uuid>_flow_profile.new.json`: it takes its place once the brew is
   stored and is deleted when that fails, so a failed save leaves brew and
