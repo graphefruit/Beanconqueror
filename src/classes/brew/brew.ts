@@ -46,7 +46,7 @@ import { Config } from '../objectConfig/objectConfig';
 import { Preparation } from '../preparation/preparation';
 import { PreparationTool } from '../preparation/preparationTool';
 import type { StorageClass } from '../storageClass';
-import { storedFields } from '../storedFields';
+import { storedFields, storedNumber } from '../storedFields';
 import { Vessel } from '../vessel/vessel';
 import { Water } from '../water/water';
 import { CustomInformationBrew } from './customInformationBrew';
@@ -246,7 +246,15 @@ export class Brew implements IBrew {
   public initializeByObject(brewObj: IBrew): void {
     // Years old stores hold null or numbers in text fields such as the grind
     // size or the note; text methods on them threw and emptied lists.
-    Object.assign(this, storedFields(this, brewObj ?? {}));
+    const fields = storedFields(this, brewObj ?? {});
+    // A brew saved while a field was still being edited kept its number as
+    // text, also with a comma; the card counts with numbers.
+    for (const key of Object.keys(fields)) {
+      if (typeof this[key as keyof this] === 'number') {
+        fields[key] = storedNumber(fields[key]);
+      }
+    }
+    Object.assign(this, fields);
     // Its own parts, so that changing them in a form leaves the stored brew.
     if (Array.isArray(brewObj?.bean_parts)) {
       this.bean_parts = brewObj.bean_parts.map((_part) =>
