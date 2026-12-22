@@ -3,7 +3,7 @@
  * which values its measure row shows and which device delivers each of them.
  */
 
-import { PreparationDeviceType } from '../../classes/preparationDevice';
+import { PreparationDeviceType } from '../../enums/preparationDevice/preparationDeviceType';
 import type { BrewBarPhase } from '../../interfaces/brew/brew-bar';
 import { numberText } from '../core/number-text';
 

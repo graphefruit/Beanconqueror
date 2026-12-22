@@ -1,8 +1,8 @@
-import { PreparationDeviceType } from '../../classes/preparationDevice';
 import {
   SANREMO_PROGRAMS,
   sanremoProgramOfMode,
 } from '../../classes/preparationDevice/sanremo/sanremo-programs';
+import { PreparationDeviceType } from '../../enums/preparationDevice/preparationDeviceType';
 import { field, isStoredObject } from '../core/stored-entry-fields';
 import { brewSeconds } from '../mills/grind-stats';
 
