@@ -1601,9 +1601,10 @@ describe('Brew session', () => {
     const scale = new RecordedScale('scale', { twoCells: true });
     await driver.open({ mode: 'form', style: POUR_OVER, scale });
     await driver.press('start');
-    for (let second = 1; second <= 20; second++) {
-      scale.put({ brew: second * 10, secondCell: second * 8 });
-      await driver.wait(1000);
+    // 10 g of water and 8 g of coffee a second.
+    for (let tenth = 1; tenth <= 200; tenth++) {
+      scale.put({ brew: tenth, secondCell: tenth * 0.8 });
+      await driver.wait(100);
     }
 
     const { brew, flow } = driver.result();
@@ -1611,14 +1612,14 @@ describe('Brew session', () => {
     expect(brew.brew_beverage_quantity).toBe(160);
     expect(inNumbers(flow)).toEqual({
       readAt: [200, 1990000],
-      weight: [200, 21000],
-      weightBefore: [200, 20800],
-      smoothed: [200, 20536.5],
-      raw: [200, 21000],
-      flow: [200, 1993.201],
-      flowPerSecond: [199, 0],
-      secondWeight: [200, 16800],
-      secondFlow: [200, 1594.658],
+      weight: [200, 20100],
+      weightBefore: [200, 19900],
+      smoothed: [200, 19645],
+      raw: [200, 20100],
+      flow: [200, 1955.932],
+      flowPerSecond: [199, 1895.75],
+      secondWeight: [200, 16080],
+      secondFlow: [200, 1564.827],
     });
   });
 
