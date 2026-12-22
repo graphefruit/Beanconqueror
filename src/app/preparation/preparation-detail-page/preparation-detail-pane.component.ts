@@ -2,7 +2,6 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  DestroyRef,
   effect,
   inject,
   input,
@@ -24,7 +23,6 @@ import {
   PreparationRole,
 } from '../../../stores/preparations/preparation-action-rules';
 import { machineAsked } from '../../../stores/preparations/preparation-detail-rules';
-import { MachinePower } from '../../../stores/preparations/preparation-device-rules';
 import { PreparationMenu } from '../preparation-menu';
 import { PreparationDetailViewComponent } from './preparation-detail-view.component';
 
@@ -84,7 +82,6 @@ export const PREPARATION_PANE_TITLE = 'preparation-pane-title';
 export class PreparationDetailPaneComponent {
   private readonly menu = inject(PreparationMenu);
   private readonly uiPreparationHelper = inject(UIPreparationHelper);
-  private readonly destroyed = signal(false);
 
   public readonly preparation = input.required<DeepReadonly<IPreparation>>();
   /** Edit was chosen; the list page opens the form in the column. */
@@ -96,7 +93,9 @@ export class PreparationDetailPaneComponent {
 
   protected readonly titleId = PREPARATION_PANE_TITLE;
   protected readonly menuOpen = signal(false);
-  protected readonly power = signal<MachinePower>('checking');
+  protected readonly power = computed(() =>
+    this.menu.powerOf(this.preparation().config.uuid),
+  );
   protected readonly bar = computed((): CardAction[] =>
     preparationBar(this.preparation()).map((entry) => ({
       id: entry.role,
@@ -105,15 +104,12 @@ export class PreparationDetailPaneComponent {
   );
 
   private readonly asked = computed(() => machineAsked(this.preparation()));
-  /** Only the answer to the newest question is shown. */
-  private question = 0;
 
   public constructor() {
-    inject(DestroyRef).onDestroy(() => this.destroyed.set(true));
     // Asked again for another method shown in the column, or another machine.
     effect(() => {
       this.asked();
-      untracked(() => void this.readPower());
+      untracked(() => void this.menu.readPower(this.preparation()));
     });
   }
 
@@ -130,7 +126,7 @@ export class PreparationDetailPaneComponent {
 
   protected async switchOn(): Promise<void> {
     await this.menu.switchPower(this.preparation(), 'on');
-    await this.readPower();
+    await this.menu.readPower(this.preparation());
   }
 
   protected async fields(): Promise<void> {
@@ -147,16 +143,7 @@ export class PreparationDetailPaneComponent {
       this.gone.emit(),
     );
     if (switched) {
-      await this.readPower();
-    }
-  }
-
-  private async readPower(): Promise<void> {
-    const question = ++this.question;
-    this.power.set('checking');
-    const power = await this.menu.readPower(this.preparation());
-    if (!this.destroyed() && question === this.question) {
-      this.power.set(power);
+      await this.menu.readPower(this.preparation());
     }
   }
 }

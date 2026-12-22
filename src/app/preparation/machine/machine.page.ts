@@ -5,7 +5,6 @@ import {
   inject,
   input,
   OnInit,
-  signal,
 } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 
@@ -30,24 +29,20 @@ import { closeWhenGone } from '../../../classes/angular/close-when-gone';
 import { PreparationDeviceType } from '../../../classes/preparationDevice';
 import { DeviceRowComponent } from '../../../components/ui/device-row/device-row.component';
 import { appText } from '../../../services/i18n/app-language';
-import { MachineLink } from '../../../services/machine-link.service';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
-import { UIToast } from '../../../services/uiToast';
 import {
   deviceRowView,
   machinePageSections,
   powerOutdated,
 } from '../../../stores/preparations/machine-rules';
-import {
-  MachinePower,
-  switchesMachinePower,
-} from '../../../stores/preparations/preparation-device-rules';
+import { switchesMachinePower } from '../../../stores/preparations/preparation-device-rules';
 import { PreparationStore } from '../../../stores/preparations/preparation.store';
 import { SrPageHeadComponent } from '../../sanremo/sr-page-head.component';
 import {
   preparationDetailLink,
   PREPARATIONS_PATH,
 } from '../preparation-detail-page/preparation-detail-link';
+import { PreparationMenu } from '../preparation-menu';
 import { MachineAddressSheetComponent } from './machine-address-sheet.component';
 import {
   DisconnectAnswer,
@@ -71,17 +66,6 @@ const LINK_KEYS = {
   wifi: 'PREPARATION_MACHINE_LINK_WIFI',
   bluetooth: 'PREPARATION_MACHINE_LINK_BLUETOOTH',
   import: 'PREPARATION_MACHINE_LINK_IMPORT',
-} as const;
-
-const SWITCH_TOASTS = {
-  on: [
-    'TOAST_PREPARATION_MACHINE_TURNED_ON_SUCCESSFULLY',
-    'TOAST_PREPARATION_MACHINE_TURN_ON_FAILED_NETWORK',
-  ],
-  off: [
-    'TOAST_PREPARATION_MACHINE_TURNED_OFF_SUCCESSFULLY',
-    'TOAST_PREPARATION_MACHINE_TURN_OFF_FAILED_NETWORK',
-  ],
 } as const;
 
 /** What the second step of the test reads, by machine. */
@@ -127,10 +111,9 @@ function testReading(type: PreparationDeviceType): TestReading {
 })
 export class MachinePage implements OnInit {
   private readonly store = inject(PreparationStore);
-  private readonly link = inject(MachineLink);
+  private readonly menu = inject(PreparationMenu);
   private readonly writes = inject(MachineWrites);
   private readonly text = appText();
-  private readonly toast = inject(UIToast);
   private readonly modalController = inject(ModalController);
   private readonly tablet = inject(TabletLayoutService);
   private readonly navController = inject(NavController);
@@ -175,7 +158,9 @@ export class MachinePage implements OnInit {
   private readonly switchable = computed(() =>
     switchesMachinePower(this.preparation()?.connectedPreparationDevice),
   );
-  private readonly power = signal<MachinePower>('checking');
+  private readonly power = computed(() =>
+    this.menu.powerOf(this.preparation()?.config.uuid ?? ''),
+  );
   protected readonly row = computed(() =>
     deviceRowView(this.power(), this.switchable()),
   );
@@ -201,11 +186,9 @@ export class MachinePage implements OnInit {
 
   private async readPower(): Promise<void> {
     const preparation = this.preparation();
-    if (!preparation || !this.switchable()) {
-      return;
+    if (preparation) {
+      await this.menu.readPower(preparation);
     }
-    this.power.set('checking');
-    this.power.set(await this.link.readPower(preparation));
   }
 
   /** The Sanremo part reached the machine, or lost it: the device row follows. */
@@ -223,8 +206,7 @@ export class MachinePage implements OnInit {
       return;
     }
     if (action !== 'retry') {
-      const switched = await this.link.switchPower(preparation, action);
-      void this.toast.showInfoToast(SWITCH_TOASTS[action][switched ? 0 : 1]);
+      await this.menu.switchPower(preparation, action);
     }
     await this.readPower();
   }
