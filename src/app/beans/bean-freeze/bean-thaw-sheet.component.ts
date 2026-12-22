@@ -20,10 +20,7 @@ import {
 
 import { TranslatePipe } from '@ngx-translate/core';
 
-import {
-  appTextScale,
-  LARGE_TEXT_SCALE,
-} from '../../../classes/angular/text-scale';
+import { appTextScale, isLargeText } from '../../../classes/angular/text-scale';
 import {
   ChoiceRowsComponent,
   ChoiceRowsOption,
@@ -123,9 +120,7 @@ export class BeanThawSheetComponent {
   private readonly say = announceStep();
   private readonly textScale = appTextScale();
   /** Large text: each stepper below its name. */
-  protected readonly largeText = computed(
-    () => this.textScale() >= LARGE_TEXT_SCALE,
-  );
+  protected readonly largeText = computed(() => isLargeText(this.textScale()));
 
   public readonly bean = input.required<DeepReadonly<IBean>>();
 

@@ -6,7 +6,7 @@ import { closeOutline } from 'ionicons/icons';
 
 import { TranslateService } from '@ngx-translate/core';
 
-import { appTextScale, LARGE_TEXT_SCALE } from '../classes/angular/text-scale';
+import { appTextScale, isLargeText } from '../classes/angular/text-scale';
 import { Announcer } from './a11y/announcer.service';
 import { ScreenReaderState } from './a11y/screen-reader-state.service';
 
@@ -388,7 +388,7 @@ export class UIToast {
     turnOffOwnLiveRegion(toast);
     const presented = toast.present();
     this.announcer.announce(message);
-    if (appTextScale()() >= LARGE_TEXT_SCALE) {
+    if (isLargeText(appTextScale()())) {
       void presented.then(() => keepFocusClear(toast));
     }
     return presented;

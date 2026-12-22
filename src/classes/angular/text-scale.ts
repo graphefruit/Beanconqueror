@@ -14,6 +14,10 @@ export function measureTextScale(document: Document): number {
 /** From this text size on a layout counts as large text, e.g. it stacks. */
 export const LARGE_TEXT_SCALE = 1.3;
 
+export function isLargeText(scale: number): boolean {
+  return Math.round(scale * 100) / 100 >= LARGE_TEXT_SCALE;
+}
+
 let scale: WritableSignal<number> | undefined;
 
 /**

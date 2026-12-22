@@ -27,10 +27,7 @@ import { addOutline, trashOutline, warningOutline } from 'ionicons/icons';
 import { TranslatePipe } from '@ngx-translate/core';
 import moment from 'moment';
 
-import {
-  appTextScale,
-  LARGE_TEXT_SCALE,
-} from '../../../classes/angular/text-scale';
+import { appTextScale, isLargeText } from '../../../classes/angular/text-scale';
 import {
   ChoiceRowsComponent,
   ChoiceRowsOption,
@@ -161,9 +158,7 @@ export class BeanFreezeSheetComponent {
   protected readonly say = announceStep();
   private readonly textScale = appTextScale();
   /** Large text: each stepper below its name. */
-  protected readonly largeText = computed(
-    () => this.textScale() >= LARGE_TEXT_SCALE,
-  );
+  protected readonly largeText = computed(() => isLargeText(this.textScale()));
 
   public readonly bean = input.required<DeepReadonly<IBean>>();
 
