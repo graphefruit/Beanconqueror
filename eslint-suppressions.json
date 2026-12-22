@@ -643,7 +643,7 @@
   },
   "src/app/brew/brew-add/__tests__/brew-add-finish.spec.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 7
+      "count": 6
     }
   },
   "src/app/brew/brew-add/__tests__/brew-add.component.spec.ts": {
@@ -659,10 +659,10 @@
       "count": 1
     },
     "@angular-eslint/prefer-signals": {
-      "count": 6
+      "count": 5
     },
     "@typescript-eslint/no-floating-promises": {
-      "count": 6
+      "count": 3
     },
     "@typescript-eslint/no-unsafe-return": {
       "count": 1
@@ -715,7 +715,7 @@
   },
   "src/app/brew/brew-edit/__tests__/brew-edit-flow-profile.spec.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 7
+      "count": 5
     }
   },
   "src/app/brew/brew-edit/brew-edit.component.ts": {
@@ -729,7 +729,7 @@
       "count": 2
     },
     "@typescript-eslint/no-floating-promises": {
-      "count": 3
+      "count": 2
     },
     "no-var": {
       "count": 1
