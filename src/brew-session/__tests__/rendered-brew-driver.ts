@@ -9,7 +9,9 @@ import { BrewBarAction, BrewBarButtons } from '../../interfaces/brew/brew-bar';
 import { IBaristamodeBrew } from '../../interfaces/brew/iBaristamodeBrew';
 import { IBrew } from '../../interfaces/brew/iBrew';
 import { IPreparation } from '../../interfaces/preparation/iPreparation';
+import { ISettings } from '../../interfaces/settings/iSettings';
 import { advance } from '../../test-utils/fake-clock';
+import { typeInto } from '../../test-utils/type-into';
 import type {
   BrewResult,
   BrewSessionDriver,
@@ -80,7 +82,12 @@ export class RenderedBrewDriver implements BrewSessionDriver {
     }
     this.graph = this.page.brewBrewing.brewBrewingGraphEl;
     if (setup.dose !== undefined) {
-      await this.type('BREW_DATA_GRIND_WEIGHT', setup.dose);
+      await typeInto(
+        this.element,
+        'BREW_DATA_GRIND_WEIGHT',
+        String(setup.dose),
+      );
+      await advance();
     }
     this.playedFrom = Date.now();
   }
@@ -218,6 +225,7 @@ export class RenderedBrewDriver implements BrewSessionDriver {
         .map((shot) => this.withFlow(shot)),
       machine: around.db.entry<IPreparation>('PREPARATION', METHOD)
         .connectedPreparationDevice.customParams as Record<string, unknown>,
+      settings: around.db.entry<ISettings>('SETTINGS'),
       toScale: this.scale?.commands ?? [],
       toSensor: this.pressure?.commands ?? [],
       toMachine: (this.machine?.received ?? []).map(
@@ -247,21 +255,6 @@ export class RenderedBrewDriver implements BrewSessionDriver {
 
   private get element(): HTMLElement {
     return this.fixture.nativeElement as HTMLElement;
-  }
-
-  /** Types a number into a field of the form and leaves it. */
-  private async type(label: string, value: number): Promise<void> {
-    const field = [...this.element.querySelectorAll('ion-input')].find(
-      (input) => input.label === label,
-    );
-    if (!field) {
-      throw new Error(`The form has no field "${label}"`);
-    }
-    const input = await field.getInputElement();
-    input.value = String(value);
-    input.dispatchEvent(new Event('input'));
-    input.dispatchEvent(new Event('blur'));
-    await advance();
   }
 
   private reportWeight(): void {
