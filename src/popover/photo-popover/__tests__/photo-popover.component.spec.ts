@@ -204,10 +204,42 @@ describe('PhotoPopoverComponent', () => {
         'Kiambu AA, photo 1 of 2, not found',
       );
       expect(text('swiper-slide .missing-title')).toBe('Photo not found');
+      expect(
+        page().querySelector('swiper-slide .missing ion-icon'),
+      ).not.toBeNull();
+      expect(
+        page().querySelector('swiper-slide .frame')?.hasAttribute('tabindex'),
+      ).toBe(false);
       expect(text('swiper-slide .missing-way')).toBe(
         'The file is missing on this device. Delete it via “Edit”.',
       );
       expect(announce).toHaveBeenCalledWith('Photo 1 of 2, not found');
+    });
+
+    it('leaves out the symbol of a missing photo and lets the keys scroll it at large text', async () => {
+      page().style.fontSize = '32px';
+      await show(['gone.jpg'], { title: 'Kiambu AA' });
+
+      expect(page().querySelector('.missing ion-icon')).toBeNull();
+      expect(
+        page().querySelector('swiper-slide .frame')?.getAttribute('tabindex'),
+      ).toBe('0');
+      expect(text('swiper-slide .missing-way')).toBe(
+        'The file is missing on this device. Delete it via “Edit”.',
+      );
+    });
+
+    it('puts the name in a row of its own below × at large text', async () => {
+      page().style.fontSize = '32px';
+      await show(four, { title: 'Kiambu AA' });
+
+      const toolbars = page().querySelectorAll('ion-header ion-toolbar');
+      expect(toolbars.length).toBe(2);
+      expect(toolbars[0].querySelector('h1')).toBeNull();
+      expect(toolbars[1].querySelector('h1')?.textContent?.trim()).toBe(
+        'Kiambu AA',
+      );
+      expect(page().querySelectorAll('h1').length).toBe(1);
     });
 
     it('offers nothing to change', async () => {

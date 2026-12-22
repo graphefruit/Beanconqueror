@@ -12,12 +12,30 @@ ion-toolbar {
   --padding-end: max(var(--bq-space-1), calc(50% - 372px));
 }
 
+// × grows with the text up to 36 in its target of 44, as in the list bars.
+ion-toolbar.bq-head ion-buttons ion-button.button-has-icon-only ion-icon {
+  width: min(1.5rem, 36px);
+  height: min(1.5rem, 36px);
+}
+
 // The name in the letters of the form head (block above); at large text it
 // wraps instead of being cut, so the whole name stays readable.
 .title {
   margin: 0;
   font: inherit;
   overflow-wrap: anywhere;
+}
+
+// In its own row the name starts at the edge and grows like the name of a
+// detail.
+ion-toolbar.bq-head.title-row {
+  --min-height: 0;
+}
+
+.title-row .bq-form-title {
+  padding-block: 0 var(--bq-space-1);
+  font-size: var(--bq-type-detail-name);
+  line-height: var(--bq-leading-display);
 }
 
 .stage {
@@ -46,6 +64,15 @@ swiper-slide {
 
   // Positioned: ion-icon paints like a positioned element (contain: strict)
   // and would otherwise lie over the picture.
+  &.gone {
+    overflow-y: auto;
+  }
+
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: calc(-1 * var(--bq-focus-ring-width));
+  }
+
   async-image {
     position: relative;
     display: flex;
@@ -56,8 +83,9 @@ swiper-slide {
   }
 }
 
-// Grows with the text; at large text it scrolls, so the way to delete the
-// photo stays readable.
+// 4:3 while the text fits, taller once it does not; then the frame scrolls,
+// so the way to delete the photo stays readable. The auto margins centre it
+// and, unlike centring, keep its top in reach when it overflows.
 .missing {
   box-sizing: border-box;
   display: flex;
@@ -67,8 +95,7 @@ swiper-slide {
   gap: var(--bq-space-2);
   width: min(100%, 480px);
   aspect-ratio: 4 / 3;
-  max-height: 100%;
-  overflow-y: auto;
+  margin: auto;
   padding: var(--bq-space-4);
   border-radius: var(--bq-radius-card);
   background: var(--bq-surface-icon);

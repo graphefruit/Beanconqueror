@@ -6,11 +6,24 @@
       </ion-button>
     </ion-buttons>
     <!-- Not ion-title: a long name wraps instead of being cut. -->
-    <div class="bq-form-title centred">
-      <h1 class="title" tabindex="-1">{{ heading() }}</h1>
-    </div>
+    @if (!large()) {
+      <div class="bq-form-title centred">
+        <ng-container *ngTemplateOutlet="name" />
+      </div>
+    }
   </ion-toolbar>
+  <!-- At large text the name below ×, where it has the whole width. -->
+  @if (large()) {
+    <ion-toolbar class="bq-head title-row">
+      <div class="bq-form-title">
+        <ng-container *ngTemplateOutlet="name" />
+      </div>
+    </ion-toolbar>
+  }
 </ion-header>
+<ng-template #name>
+  <h1 class="title" tabindex="-1">{{ heading() }}</h1>
+</ng-template>
 <ion-content [scrollY]="false">
   @if (single()) {
     @if (slide(); as slide) {
@@ -60,11 +73,18 @@
 
 <!-- A photo with its name; a placeholder that says how to delete it when its file is missing. -->
 <ng-template #frame let-slide>
-  <div class="frame" role="img" [attr.aria-label]="slide.alt">
+  <!-- A placeholder too tall for the screen scrolls; then it takes the focus, so the keys scroll it too. -->
+  <div
+    class="frame"
+    role="img"
+    [class.gone]="slide.gone"
+    [attr.tabindex]="slide.gone && large() ? 0 : null"
+    [attr.aria-label]="slide.alt"
+  >
     <async-image class="whole" aria-hidden="true" [filePath]="slide.path" />
     @if (slide.gone) {
       <div class="missing" aria-hidden="true">
-        @if (!largeText()) {
+        @if (!large()) {
           <ion-icon name="image-outline" />
         }
         <p class="missing-title">{{ 'PHOTO_NOT_FOUND' | translate }}</p>

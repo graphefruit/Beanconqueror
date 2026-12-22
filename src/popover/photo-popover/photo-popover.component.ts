@@ -37,6 +37,7 @@ import type { SwiperContainer } from 'swiper/element/bundle';
 
 import { appTextScale } from '../../classes/angular/text-scale';
 import { AsyncImageComponent } from '../../components/async-image/async-image.component';
+import { largeTextOf } from '../../components/ui/cell-grid/large-text';
 import { Announcer } from '../../services/a11y/announcer.service';
 import { appText } from '../../services/i18n/app-language';
 import { photoAlt, photoLoaded, photoStep } from '../../stores/photo-rules';
@@ -77,6 +78,7 @@ const STEPS: Readonly<Record<string, number>> = {
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
 })
 export class PhotoPopoverComponent {
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly modalController = inject(ModalController);
   private readonly announcer = inject(Announcer);
   private readonly t = appText();
@@ -129,8 +131,12 @@ export class PhotoPopoverComponent {
     }),
   );
   private readonly textScale = appTextScale();
-  /** From 130 % text the placeholder leaves out its symbol, so the way to delete the photo stays in sight. */
-  protected readonly largeText = computed(() => this.textScale() >= 1.3);
+  /**
+   * At large text (200 %, on a small phone from 130 %) the name takes a row
+   * of its own and the placeholder leaves out its symbol, so the way to
+   * delete the photo stays in sight.
+   */
+  protected readonly large = largeTextOf(() => this.host.nativeElement);
   /** At 200 % text on a small phone the position takes a line of its own above the arrows. */
   protected readonly stackedBar = computed(() => this.textScale() >= 1.75);
   protected readonly atStart = computed(() => this.active() === 0);
