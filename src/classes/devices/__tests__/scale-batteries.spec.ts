@@ -60,6 +60,22 @@ describe('The battery of the scales, as their makers describe it', () => {
     expect(scale.batteryLevel).toBe(73);
   });
 
+  it('is not read from the mode and the dose a Bookoo Ultra sends, nor is a weight', async () => {
+    await connected(BookooScale);
+    const message = (type: number) =>
+      [0x03, type, 0, 0, 0, 1, 43, 0, 0x0e, 0x10, 43, 0, 0, 73].concat(
+        new Array<number>(6).fill(0),
+      );
+    await receive(message(0x0b));
+
+    for (const type of [0x0d, 0x0f]) {
+      await receive([0x03, type, ...new Array<number>(18).fill(0)]);
+    }
+
+    expect(scale.battery()).toBe(73);
+    expect(scale.getWeight()).toBe(36);
+  });
+
   it('is byte 16 of a Felicita, from 129 for empty to 158 for full', async () => {
     await connected(FelicitaScale);
     const message = (battery: number) => {
@@ -92,7 +108,6 @@ describe('The battery of the scales, as their makers describe it', () => {
       await receive(SHORT_WEIGHT);
       await settle(300);
       expect(ble.written.map(hex).filter((data) => data === LED_ON)).toEqual([
-        LED_ON,
         LED_ON,
       ]);
       // Weight 0.0, battery 82 %, firmware 3.1.17.

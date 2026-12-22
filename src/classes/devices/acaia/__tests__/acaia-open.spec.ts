@@ -543,24 +543,33 @@ describe('Acaia Open Protocol scale', () => {
         ]);
       });
 
-      it('logs the bytes of the first message of each kind and length', async () => {
+      it('logs the bytes of the first message of each kind, also of an unknown one', async () => {
         await connect('ACAIAS-P1A2B');
-        const logged: string[] = [];
+        const logged: number[][] = [];
         const log = Logger.attachOnLog().subscribe(({ log: line }) => {
-          if (line.includes('First message')) {
-            logged.push(line);
+          const bytes = /"First message",(\[.*\])\]/.exec(line)?.[1];
+          if (bytes) {
+            logged.push(JSON.parse(bytes) as number[]);
           }
         });
+        const weight = event(weightOf(10, 1));
+        const unknownItem = event([0x7e, 1, 2, 3, 4, 5, 6]);
+        const status = frame(0x08, [0x05, 0x4b, 0x00, 0x01, 0x02]);
+        const unknownType = frame(0x22, [0x01, 0x02]);
 
-        await receive(event([0x7e, 0x01]));
-        await receive(event([0x7e, 0x02]));
-        await receive(frame(0x08, [0x05, 0x4b, 0x00, 0x01, 0x02]));
+        for (const message of [
+          weight,
+          event(weightOf(11, 1)),
+          unknownItem,
+          status,
+          status,
+          unknownType,
+        ]) {
+          await receive(message);
+        }
         log.unsubscribe();
 
-        expect(logged).toEqual([
-          'ACAIA open: ["First message",12,[3,126,1]]',
-          'ACAIA open: ["First message",8,[5,75,0,1,2]]',
-        ]);
+        expect(logged).toEqual([weight, unknownItem, status, unknownType]);
       });
 
       it('asks for the status no more after the disconnect', async () => {

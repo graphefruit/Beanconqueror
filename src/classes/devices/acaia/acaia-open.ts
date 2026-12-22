@@ -231,7 +231,12 @@ export class AcaiaOpenScale {
     this.deviceId = deviceId;
     this.channel = channel;
     this.traits = traits;
-    this.logger.log('Channel', channel, traits);
+    this.logger.log(
+      'Channel',
+      channel,
+      traits,
+      characteristics.map((c) => [c.characteristic, c.properties]),
+    );
   }
 
   public async connect(callback: ScaleCallback): Promise<void> {
@@ -444,14 +449,14 @@ export class AcaiaOpenScale {
       return;
     }
     try {
-      for (const result of this.assembler.push(new Uint8Array(value))) {
+      const bytes = new Uint8Array(value);
+      this.logOnce(bytes);
+      for (const result of this.assembler.push(bytes)) {
         if ('frame' in result) {
           this.lastFrameAt = Date.now();
           this.onFrame(result.frame);
         } else {
-          this.logger.debug('Rejected a frame', result.error, [
-            ...new Uint8Array(value),
-          ]);
+          this.logger.debug('Rejected a frame', result.error, [...bytes]);
         }
       }
     } catch (error) {
@@ -461,12 +466,10 @@ export class AcaiaOpenScale {
 
   private onFrame({ type, payload }: AcaiaFrame): void {
     if (type === EVENT_MESSAGE) {
-      this.logOnce(type, payload);
       parseEvent(payload, this.traits, this.statusUnit).forEach((item) =>
         this.onItem(item),
       );
     } else if (type === STATUS_MESSAGE) {
-      this.logOnce(type, payload);
       const status = parseStatus(payload, this.traits.unitOffset);
       if (status.battery !== null) {
         this.setBattery(status.battery);
@@ -478,14 +481,18 @@ export class AcaiaOpenScale {
   }
 
   /**
-   * The bytes of the first message of each kind and length: they tell from a user's log why a
-   * scale shows no battery, which the new Pyxis still does not.
+   * The bytes of the first message of each type, length and first item, also of types the
+   * assembler skips: they tell from a user's log why a scale shows no battery.
    */
-  private logOnce(type: number, payload: Uint8Array): void {
-    const shape = `${type}/${payload.length}`;
-    if (!this.loggedShapes.has(shape)) {
+  private logOnce(value: Uint8Array): void {
+    const shape = `${value[2]}/${value.length}/${value[4]}`;
+    if (
+      value[0] === 0xef &&
+      value[1] === 0xdd &&
+      !this.loggedShapes.has(shape)
+    ) {
       this.loggedShapes.add(shape);
-      this.logger.info('First message', type, [...payload]);
+      this.logger.info('First message', [...value]);
     }
   }
 

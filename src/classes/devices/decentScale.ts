@@ -257,19 +257,19 @@ export class DecentScale extends BluetoothScale {
     }
     this.shortWeights = weightLength === 7;
     if (this.shortWeights) {
-      void this.setLed(true, true);
+      void this.write(this.buildLedOnOffCommand(true, true));
     }
   }
 
   /**
    * Only the Half Decent Scale measures its battery; the Decent Scale always answers 100 %. Both
    * have the same name: the Decent Scale sends longer weights since firmware 1.2 and gives the
-   * firmware 0xFE or 0x02 before.
+   * firmware 0xFE, 0x02 or 0x0A.
    */
   private readBattery(answer: Uint8Array) {
     const [, , , , battery, firmware] = answer;
     const measured =
-      this.shortWeights === true && firmware !== 0xfe && firmware !== 0x02;
+      this.shortWeights === true && ![0xfe, 0x02, 0x0a].includes(firmware);
     // 0xFF: runs on USB, the charge is unknown.
     if (measured && battery <= 100) {
       this.setBattery(battery);
