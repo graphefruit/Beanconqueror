@@ -93,22 +93,26 @@ export async function leaveBrewForm(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Back', exact: true }).last().click();
 }
 
+/** A field of the brew form that opens a chooser: "Grinder, <name>". */
+export function brewSelect(page: Page, label: string): Locator {
+  return page.getByRole('button', { name: new RegExp(`^${label}, `) });
+}
+
 /**
- * Picks an entry in one of the brew form's choosers (preparation method, bean,
- * grinder). Ionic layers the select's visible wrapper over its inner button,
- * so the click is dispatched on the button itself: a click by coordinates can
- * land on a neighbouring field (e.g. a time picker) while the form still
- * scrolls after typing, and keyboard Enter is sometimes swallowed while the
- * form is still settling.
+ * Opens the chooser of a field of the brew form (preparation method, bean,
+ * grinder) with `option` ready to be taken: the returned locator is the tap
+ * that puts it into the form. Ionic layers the select's visible wrapper over
+ * its inner button, so the click is dispatched on the button itself: a click
+ * by coordinates can land on a neighbouring field (e.g. a time picker) while
+ * the form still scrolls after typing, and keyboard Enter is sometimes
+ * swallowed while the form is still settling.
  */
-export async function chooseInBrewSelect(
+export async function openBrewSelect(
   page: Page,
   label: string,
   option: string,
-): Promise<void> {
-  const select = page.getByRole('button', {
-    name: new RegExp(`^${label}, `),
-  });
+): Promise<Locator> {
+  const select = brewSelect(page, label);
   const radio = page.getByRole('radio', { name: new RegExp(`^${option}\\b`) });
   // While the form is still settling a tap can get lost; tap again only while
   // the select can still be reached, i.e. no chooser covers the form.
@@ -118,12 +122,25 @@ export async function chooseInBrewSelect(
     }
     await expect(radio).toBeVisible({ timeout: 5000 });
   }).toPass({ timeout: 20_000 });
-  await radio.click();
+  // A trial click waits until the chooser has slid in, its foot included.
+  await radio.click({ trial: true });
   // The grinder chooser takes a row at once; the others wait for "Choose".
   const choose = page.getByRole('button', { name: 'Choose', exact: true });
-  if (await choose.isVisible()) {
-    await choose.click();
+  if (!(await choose.isVisible())) {
+    return radio;
   }
+  await radio.click();
+  return choose;
+}
+
+/** Puts `option` into a field of the brew form through its chooser. */
+export async function chooseInBrewSelect(
+  page: Page,
+  label: string,
+  option: string,
+): Promise<void> {
+  const take = await openBrewSelect(page, label, option);
+  await take.click();
   await expect(
     page.getByRole('button', { name: `${label}, ${option}` }),
   ).toBeVisible();

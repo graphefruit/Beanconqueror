@@ -10,7 +10,9 @@ import {
   BREW_FORM,
   brewField,
   brewList,
+  brewSelect,
   fillBrewField,
+  openBrewSelect,
   tapAddBrew,
   uncovered,
 } from '../support/brew-form';
@@ -207,7 +209,7 @@ function greenCoffeeStock(data: SyntheticDataSet) {
 }
 
 /**
- * Changes a field of the open brew form and measures from the tap that chooses `option` until the
+ * Changes a field of the open brew form and measures from the tap that takes `option` until its
  * chooser has left the page and the form has settled.
  */
 async function changeInForm(
@@ -215,16 +217,10 @@ async function changeInForm(
   field: 'Preparation' | 'Grinder',
   option: string,
 ): Promise<TapTiming> {
-  const select = page.getByRole('button', { name: new RegExp(`^${field}, `) });
+  const select = brewSelect(page, field);
   await expect(select).not.toHaveAccessibleName(`${field}, ${option}`);
-  // Ionic layers the shown text over the button, so a tap by coordinates would miss it.
-  await select.dispatchEvent('click');
-  let choose = page.getByRole('radio', { name: new RegExp(`^${option}\\b`) });
-  if (field === 'Preparation') {
-    await choose.click();
-    choose = page.getByRole('button', { name: 'Choose', exact: true });
-  }
-  const changed = await measureTap(page, () => choose.click(), {
+  const take = await openBrewSelect(page, field, option);
+  const changed = await measureTap(page, () => take.click(), {
     selector: uncovered(BREW_FORM.fields),
   });
   await expect(select).toHaveAccessibleName(`${field}, ${option}`);
