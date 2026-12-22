@@ -643,6 +643,24 @@ describe('CoffeeBluetoothDevicesService next to other callers', () => {
         await advance(8000);
       }),
     );
+
+    it('reports a thermometer with its type and passes over other devices', () => {
+      const found = jasmine.createSpy('found');
+      subscriptions.add(
+        service
+          .scanForDevicesAndReport(BluetoothTypes.TEMPERATURE)
+          .subscribe(found),
+      );
+
+      scans[0]({ id: OLD_ID, name: 'Not a thermometer' });
+      scans[0]({ id: NEW_ID, name: 'ThermaQ Blue' });
+
+      expect(found).toHaveBeenCalledOnceWith({
+        id: NEW_ID,
+        name: 'ThermaQ Blue',
+        type: TemperatureType.ETI,
+      });
+    });
   });
 
   describe('picked device', () => {
