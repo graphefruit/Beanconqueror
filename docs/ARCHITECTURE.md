@@ -1361,7 +1361,7 @@ The brew form and its parts reference each other directly, up and down the
 ```mermaid
 flowchart LR
     Form[BrewBrewingComponent<br/>brew form, 2500 lines]
-    Graph[BrewBrewingGraphComponent<br/>graph, recording, scale and machine control, 4800 lines]
+    Graph[BrewBrewingGraphComponent<br/>graph, recording, scale and machine control, 4300 lines]
     Dev[BrewBrewingPreparationDeviceComponent<br/>machine of the brew, 1700 lines]
     Timer[BrewTimerComponent<br/>timer of the brew]
     Flow[BrewFlowComponent<br/>live view, a modal]
@@ -1382,7 +1382,7 @@ flowchart LR
 - `brewComponent` is passed as `[brewComponent]='this'` from
   `src/components/brews/brew-brewing/brew-brewing.component.html` and as a modal
   prop from `brew-brewing.component.ts`.
-- `brewComponent` stands in 154 lines of the graph component: half of them go on
+- `brewComponent` stands in 148 lines of the graph component: half of them go on
   to the machine, a third to the timer. The machine part has it in 10 lines and
   reads the form in 28 more through a variable (2026-12-22,
   `grep -c brewComponent <file>`). These numbers only fall: nothing new takes
@@ -1590,12 +1590,15 @@ rules, data classes, interfaces src/stores/**/*-rules.ts, src/brew-session/rules
 - A page reads stores and writes through commands; a building block gets its
   data through `input()` and injects nothing but the `TranslatePipe`.
 - The brew session will run a brew without a screen: clock, recording, scale,
-  sensors and machine. So far its folder holds rules and the clock that the
-  timers of the brew form run on; the rest still sits in the
-  [components of the brew form](#coupling-in-the-brew-area) and moves over step
-  by step. The brew form, the barista mode and the live view will then read the
-  session; it will hand measured values to whoever opened it and never write into
-  a `Brew`.
+  sensors and machine. So far its folder holds the clock that the timers of the
+  brew form run on, and rules. Those of a recording say which weight a brew takes
+  over (`weight-filter.ts`), when it has to stop ahead of its target weight
+  (`weight-stop.ts`), what flows (`flow-rules.ts`), which amount a weight is
+  (`measured-weight.ts`) and when the first drip is there (`first-drip.ts`). The
+  rest still sits in the [components of the brew form](#coupling-in-the-brew-area)
+  and moves over step by step. The brew form, the barista mode and the live view
+  will then read the session; it will hand measured values to whoever opened it
+  and never write into a `Brew`.
 - What that folder imports is limited already, so that a brew can be tested
   without a DOM: no screen, no component and no native plugin, and of the
   packages only `rxjs`, `moment` and the signals of Angular. The service that

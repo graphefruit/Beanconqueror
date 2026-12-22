@@ -777,7 +777,7 @@ description. Lint suppressions follow [Running tests](#running-tests).
     Playwright gets no pattern of its own and no `test.fail()`, which stays green on any other
     failure too; end-to-end tests only check what is right. Ticket numbers do not belong in the code.
 - Why: The overall unit test coverage is 60.6 %. The protection logic of the scale (outlier filter,
-  barista mode, tare) sits in methods of 152 and 283 lines.
+  barista mode, tare) sat in methods of 152 and 283 lines.
 - Enforced by: review; the failing run is part of the change's description.
 
 **R6. Strangler: one screen per branch, the old one goes in the same branch.**
@@ -1033,6 +1033,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Format a number in the app language                                    | `numberText()`, `stepDecimals()`                                       | `src/stores/core/number-text.ts`                              |
 | A time as a clock, "0:42", "62:05", "1:02:03"                          | `clockText()`                                                          | `src/stores/core/clock-text.ts`                               |
 | Read a typed number (comma or point, grouping of the app)              | `typedDecimal()`, `positiveDecimal()`                                  | `src/stores/core/number-text.ts`                              |
+| Round a value of a device to decimals; 0 when it is no number          | `roundedNumber()`                                                      | `src/stores/core/rounded-number.ts`                           |
 | A value of a brew or bean as shown and said (ratio, amount, time …)    | `ratioText()`, `amountText()`, `durationText()`, `dayText()` …         | `src/stores/core/value-text.ts`                               |
 | Plural translation key                                                 | `pluralKey()`                                                          | `src/stores/core/plural-key.ts`                               |
 | Names as a list ("V60, Chemex and Kalita")                             | `listText()`                                                           | `src/stores/core/list-text.ts`                                |
@@ -1048,6 +1049,8 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Day and month of a time on this device; a stored time made safe        | `localDay()`, `storedSeconds()`                                        | `src/stores/core/local-day.ts`                                |
 | Month name, time of day in the app language                            | `monthText()`, `timeText()`                                            | `src/stores/core/value-text.ts`                               |
 | The current time for ages and "today" (ticks, resumes, new day)        | `AppClock`: `now()`, `today()`, `take()`                               | `src/stores/core/app-clock.ts`                                |
+| The average and the highest flow of a brew, the average while it runs  | `averageFlow()`, `peakFlow()`, `averageScaleFlow()`                    | `src/stores/brews/flow-stats-rules.ts`                        |
+| What a reading of the scale means: weight, flow, amount, stop, drip    | `filterWeight()`, `flowOfReading()`, `predictStop()` …                 | `src/brew-session/rules/`                                     |
 | Count the time of a brew or one of its steps (start, pause, resume)    | `SessionClock`: `status()`, `seconds()`, `ticks$`, `now()`/`elapsed()` | `src/brew-session/session-clock.ts`                           |
 | Rating, heart (a toggle), snowflake and flame in the head of a card    | `app-card-rating`, `app-card-heart`, `app-card-sign`, `beanSigns()`    | `src/components/ui/card-marks/`, `bean-card-rules.ts`         |
 | Compact line of a brew card                                            | `app-brew-line`                                                        | `src/app/brew/brew-card/brew-card-head.ts`                    |
