@@ -1272,6 +1272,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       const scale: BluetoothScale = this.bleManager.getScale();
       if (scale && !this.scaleTimerSubscription) {
         this.scaleTimerSubscription = scale.timerEvent.subscribe((event) => {
+          const timer = this.brewComponent.timer;
           // Timer pressed
           if (event) {
             switch (event.command) {
@@ -1280,8 +1281,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
                 break;
               case SCALE_TIMER_COMMAND.STOP:
                 // Without a brew there is nothing to stop, nor to save.
-                if (this.brewComponent.timer?.isTimerRunning() === true) {
-                  this.brewComponent.timer.pauseTimer();
+                if (timer?.isTimerRunning()) {
+                  timer.pauseTimer();
                 }
                 break;
               case SCALE_TIMER_COMMAND.RESET:
@@ -1297,7 +1298,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
                   )
                   .then((choice) => {
                     if (choice === 'YES') {
-                      this.brewComponent.timer?.reset();
+                      timer?.reset();
                       this.changeDetectorRef.markForCheck();
                     }
                   });
@@ -1305,8 +1306,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
                 break;
             }
           } else {
-            if (this.brewComponent.timer?.isTimerRunning() === true) {
-              this.brewComponent.timer?.pauseTimer();
+            if (timer?.isTimerRunning()) {
+              timer.pauseTimer();
             } else {
               this.startFromScale();
             }
