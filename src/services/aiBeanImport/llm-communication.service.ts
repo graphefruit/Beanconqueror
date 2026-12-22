@@ -237,9 +237,13 @@ async function sendAppleIntelligencePrompt(
 
   // Send message (don't await - let the promise handle completion)
   logger?.log('[Apple Intelligence] prompt: ' + textSummary(prompt));
-  void LLM.sendMessage({
+  LLM.sendMessage({
     chatId,
     message: prompt,
+  }).catch((e) => {
+    // After an error the plugin says nothing more, also not "aiFinished".
+    logger?.error('[Apple Intelligence] error: ' + e);
+    resolveOnce(latestSnapshot);
   });
 
   return responsePromise;
