@@ -5,6 +5,8 @@ import { Preparation } from '../../../../classes/preparation/preparation';
 import { PreparationTool } from '../../../../classes/preparation/preparationTool';
 import { Settings } from '../../../../classes/settings/settings';
 import { Water } from '../../../../classes/water/water';
+import { BrewTimerComponent } from '../../../../components/brew-timer/brew-timer.component';
+import { TimerComponent } from '../../../../components/timer/timer.component';
 import { BREW_QUANTITY_TYPES_ENUM } from '../../../../enums/brews/brewQuantityTypes';
 import { PREPARATION_SORT_AFTER } from '../../../../enums/preparations/preparationSortAfter';
 import { PREPARATION_SORT_ORDER } from '../../../../enums/preparations/preparationSortOrder';
@@ -398,6 +400,19 @@ describe('A new brew that starts from an earlier one', () => {
         brew: '0:28.500',
         bloom: '0:30.700',
       });
+    });
+
+    it('sets no time any more once it was left', async () => {
+      await open({ repeat: 'last' });
+      const set = [
+        spyOn(BrewTimerComponent.prototype, 'setTime'),
+        spyOn(TimerComponent.prototype, 'setTime'),
+      ];
+
+      form.leave();
+      await new Promise((resolve) => setTimeout(resolve, 300));
+
+      expect(set.flatMap((time) => time.calls.allArgs())).toEqual([]);
     });
 
     it('names water that is used up', async () => {

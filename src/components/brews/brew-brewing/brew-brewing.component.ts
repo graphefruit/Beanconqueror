@@ -784,6 +784,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     this.destroyRef.onDestroy(() => {
       cancelAnimationFrame(this.nextFieldsFrame);
       clearTimeout(this.nextFieldsTask);
+      clearTimeout(this.takenTimesTask);
     });
     // After rendering, so a graph shown for the new method exists.
     afterRenderEffect(() =>
@@ -796,6 +797,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
 
   private nextFieldsFrame: number | undefined;
   private nextFieldsTask: ReturnType<typeof setTimeout> | undefined;
+  private takenTimesTask: ReturnType<typeof setTimeout> | undefined;
 
   /**
    * Builds the next fields in a task after the next frame: each step and the
@@ -2232,7 +2234,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
    * e.g. for a grinder without timer.
    */
   private showTakenTimes(_taken: Origins): void {
-    setTimeout(() => {
+    this.takenTimesTask = setTimeout(() => {
       const { data } = this;
       if (_taken.mill_timer) {
         this.brewMillTimer?.setTime(
