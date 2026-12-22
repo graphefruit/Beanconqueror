@@ -1402,7 +1402,6 @@
     "FIND_AUTOMATIC_BACKUP_FILES_DESCRIPTION": "Przeszukaj pamięć wewnętrzną urządzenia w poszukiwaniu plików automatycznych kopii zapasowych, wybierz jeden z nich i zaimportuj go",
     "NO_AUTOMATIC_BACKUPS_FOUND": "Nie znaleziono automatycznych kopii zapasowych",
     "NO_AUTOMATIC_BACKUPS_FOUND_DESCRIPTION": "Jeśli utraciłeś dane i nie znalazłeś tutaj żadnych danych, skorzystaj z oficjalnych sposobów wsparcia",
-    "IMPORT_AUTOMATIC_BACKUP_FILE": "Importuj plik automatycznej kopii zapasowej",
     "CLIPBOARD": "Schowek",
     "NO_IMAGE_IN_CLIPBOARD": "Brak obrazu w schowku",
     "PAGE_SETTINGS_THEME_MODE_LIGHT": "Tryb jasny",

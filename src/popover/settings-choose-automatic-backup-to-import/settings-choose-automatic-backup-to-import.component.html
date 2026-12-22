@@ -1,59 +1,52 @@
-<ion-header>
-  <app-header [title]="'IMPORT_AUTOMATIC_BACKUP_FILE' | translate" />
+<ion-header class="ion-no-border">
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-button class="back" [attr.aria-label]="'BACK' | translate" (click)="close()">
+        <ion-icon slot="icon-only" name="chevron-back-outline" aria-hidden="true" />
+      </ion-button>
+    </ion-buttons>
+  </ion-toolbar>
 </ion-header>
 <ion-content>
-  <ion-card>
-    <ion-card-content>
-
-      @if (foundBackupFiles().length <=0) {
-        <h2>{{'NO_AUTOMATIC_BACKUPS_FOUND' |translate}}</h2>
-        <p>{{'NO_AUTOMATIC_BACKUPS_FOUND_DESCRIPTION' |translate}}</p>
+  <div class="column bq-measure">
+    <h1 class="title" tabindex="-1">{{ 'CHOOSE_BACKUP' | translate }}</h1>
+    @if (foundBackupFiles().length <= 0) {
+      <h2 class="empty">{{ 'NO_AUTOMATIC_BACKUPS_FOUND' | translate }}</h2>
+      <p class="text">{{ 'NO_AUTOMATIC_BACKUPS_FOUND_DESCRIPTION' | translate }}</p>
+    } @else {
+      <ion-list class="bq-rows" inset lines="full">
+        <ion-radio-group [(ngModel)]="importChoosenURI">
+          @for (entry of foundBackupFiles(); track entry.file.uri) {
+            @let file = entry.file;
+            @let title = entry.titleKey ? (entry.titleKey | translate) : file.name;
+            <ion-item>
+              <ion-radio [value]="file.uri" justify="start" labelPlacement="end">
+                <ion-label>
+                  <div class="name">{{ title }}</div>
+                  <p class="line">
+                    @if (entry.latest) {
+                      {{ 'LATEST_AUTOMATIC_BACKUP' | translate }} ·
+                    }
+                    @if (entry.hintKey) {
+                      {{ entry.hintKey | translate }} ·
+                    }
+                    <span class="whole">{{ entry.date }}</span> · <span class="whole">{{ entry.size }}</span>
+                  </p>
+                </ion-label>
+              </ion-radio>
+              <ion-button slot="end" fill="clear" (click)="share(file.uri)" [attr.aria-label]="(entry.latest ? 'A11Y.SHARE_LATEST_BACKUP_FILE' : 'A11Y.SHARE_BACKUP_FILE') | translate: { name: title, date: entry.date }">
+                <ion-icon aria-hidden="true" name="share-social-outline" slot="icon-only" />
+              </ion-button>
+            </ion-item>
+          }
+        </ion-radio-group>
+      </ion-list>
+    }
+    <div class="answers">
+      <ion-button id="choose-import" class="bq-primary" color="accent" [disabled]="importChoosenURI() === ''" (click)="finish()">{{ 'IMPORT' | translate }}</ion-button>
+      @if (hintKey(); as hintKey) {
+        <app-button-hint class="hint" button="choose-import" [text]="hintKey | translate" />
       }
-
-
-      <ion-radio-group [(ngModel)]="importChoosenURI">
-
-        @for (entry of foundBackupFiles(); track entry.file.uri) {
-          @let file = entry.file;
-          @let title = entry.titleKey ? (entry.titleKey | translate) : file.name;
-          <ion-item tappable>
-            <ion-radio [value]="file.uri" justify='start' label-placement='end'>
-              <ion-label>
-                <div class="field-label">{{ title }}</div>
-                @if (entry.latest) {
-                  <p>{{ 'LATEST_AUTOMATIC_BACKUP' | translate }}</p>
-                }
-                @if (entry.hintKey) {
-                  <p>{{ entry.hintKey | translate }}</p>
-                }
-                <p>{{ entry.size }} - {{ entry.date }}</p>
-              </ion-label>
-            </ion-radio>
-            <ion-button slot="end" fill="clear" (click)="share(file.uri)" [attr.aria-label]="(entry.latest ? 'A11Y.SHARE_LATEST_BACKUP_FILE' : 'A11Y.SHARE_BACKUP_FILE') | translate: { name: title, date: entry.date }">
-              <ion-icon aria-hidden="true" name="share-social-outline" slot="icon-only" />
-            </ion-button>
-          </ion-item>
-        }
-      </ion-radio-group>
-    </ion-card-content>
-  </ion-card>
-
-
+    </div>
+  </div>
 </ion-content>
-
-<ion-footer class="ion-no-border">
-  @if (hintKey(); as hintKey) {
-    <p class="ion-padding-horizontal">{{ hintKey | translate }}</p>
-  }
-
-  <ion-row class="ion-padding-top">
-    <ion-col size="6">
-      <ion-button (click)="close()" fill="outline" color="accent" expand="block" tappable>{{"CLOSE" | translate}}</ion-button>
-    </ion-col>
-    <ion-col size="6">
-      <ion-button (click)="finish()" [disabled]='importChoosenURI() === ""' color="accent" expand="block" tappable>{{"IMPORT" | translate}}</ion-button>
-    </ion-col>
-  </ion-row>
-
-
-</ion-footer>

@@ -1402,7 +1402,6 @@
     "FIND_AUTOMATIC_BACKUP_FILES_DESCRIPTION": "Søk gjennom enhetens interne lagring etter automatiske sikkerhetskopieringsfiler, velg én og importer den",
     "NO_AUTOMATIC_BACKUPS_FOUND": "Ingen automatiske sikkerhetskopier funnet",
     "NO_AUTOMATIC_BACKUPS_FOUND_DESCRIPTION": "Hvis du har opplevd datatap og ikke finner noen data her, kan du bruke de offisielle kundeservice-kanalene.",
-    "IMPORT_AUTOMATIC_BACKUP_FILE": "Importer automatisk sikkerhetskopifil",
     "CLIPBOARD": "Utklippstavlen",
     "NO_IMAGE_IN_CLIPBOARD": "Ikke noe bilde på utklippstavlen",
     "PAGE_SETTINGS_THEME_MODE_LIGHT": "Lys modus",

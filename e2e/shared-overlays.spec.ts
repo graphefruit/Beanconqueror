@@ -371,7 +371,7 @@ test.describe('dialogs of a damaged installation', () => {
 
       await page.getByRole('button', { name: 'Choose backup' }).click();
       const list = page.getByRole('dialog', {
-        name: 'Import automatic backup file',
+        name: 'Choose backup',
       });
       await expect(list).toBeVisible();
       await expect(
@@ -380,7 +380,7 @@ test.describe('dialogs of a damaged installation', () => {
         ),
       ).toBeVisible();
       // Ionic slots the content of the list outside its dialog role.
-      await page.getByRole('button', { name: 'Close', exact: true }).click();
+      await page.getByRole('button', { name: 'Back', exact: true }).click();
       // Without a backup chosen it asks again.
       await expect(list).toBeHidden();
       await expect(

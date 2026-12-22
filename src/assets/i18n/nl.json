@@ -1402,7 +1402,6 @@
     "FIND_AUTOMATIC_BACKUP_FILES_DESCRIPTION": "Zoek in de interne apparaatopslag naar automatische back-upbestanden, kies er een en importeer deze",
     "NO_AUTOMATIC_BACKUPS_FOUND": "Geen automatische back-ups gevonden",
     "NO_AUTOMATIC_BACKUPS_FOUND_DESCRIPTION": "Als u gegevens bent verloren en hier geen gegevens hebt gevonden, kunt u de officiële ondersteuningsmethoden gebruiken",
-    "IMPORT_AUTOMATIC_BACKUP_FILE": "Automatisch back-upbestand importeren",
     "CLIPBOARD": "Klembord",
     "NO_IMAGE_IN_CLIPBOARD": "Geen afbeelding in klembord",
     "PAGE_SETTINGS_THEME_MODE_LIGHT": "Lichte modus",

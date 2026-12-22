@@ -2072,7 +2072,6 @@
     "FIND_AUTOMATIC_BACKUP_FILES_DESCRIPTION": "You pick a backup from the list.",
     "NO_AUTOMATIC_BACKUPS_FOUND": "No automatic backups found",
     "NO_AUTOMATIC_BACKUPS_FOUND_DESCRIPTION": "If you suffered a data loss, and you didn't find any data here, please use the official support ways",
-    "IMPORT_AUTOMATIC_BACKUP_FILE": "Import automatic backup file",
     "PRE_IMPORT_BACKUP_HINT": "Your current data is saved first in the app folder \"pre-import\" and can be imported again via \"Restore automatic backup\".",
     "PRE_IMPORT_BACKUP_HINT_BROWSER": "In the browser, no backup of your current data is saved first.",
     "DATA_CORRUPTION_FOUND": {

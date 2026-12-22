@@ -357,7 +357,7 @@ test.describe('the chooser of the automatic backups', () => {
       page.getByRole('button', { name: 'Import', exact: true }),
     ).toBeDisabled();
 
-    await page.getByRole('button', { name: 'Close', exact: true }).click();
+    await page.getByRole('button', { name: 'Back', exact: true }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     expect(await readStoredValue(page, 'BEANS')).toEqual(beansBefore);
     expect(await readStoredValue(page, 'LAST_RESTORE')).toBeNull();

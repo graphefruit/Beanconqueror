@@ -1402,7 +1402,6 @@
     "FIND_AUTOMATIC_BACKUP_FILES_DESCRIPTION": "Pesquise no armazenamento interno do dispositivo por arquivos de backup automático, escolha um e importe-o",
     "NO_AUTOMATIC_BACKUPS_FOUND": "Nenhum backup automático encontrado",
     "NO_AUTOMATIC_BACKUPS_FOUND_DESCRIPTION": "Se você sofreu uma perda de dados e não encontrou nenhum dado aqui, use os meios de suporte oficiais",
-    "IMPORT_AUTOMATIC_BACKUP_FILE": "Importar arquivo de backup automático",
     "CLIPBOARD": "Área de transferência",
     "NO_IMAGE_IN_CLIPBOARD": "Nenhuma imagem na área de transferência",
     "PAGE_SETTINGS_THEME_MODE_LIGHT": "Modo claro",

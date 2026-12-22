@@ -1402,7 +1402,6 @@
     "FIND_AUTOMATIC_BACKUP_FILES_DESCRIPTION": "Prohledej interní úložiště pro automatické zálohy souborů, jeden vyber a naimportuj ho",
     "NO_AUTOMATIC_BACKUPS_FOUND": "Nebyly nalezeny žádné automatické zálohy",
     "NO_AUTOMATIC_BACKUPS_FOUND_DESCRIPTION": "Pokud jste přišli o data a žádná jste zde nenašli, použijte prosím oficiální způsoby podpory.",
-    "IMPORT_AUTOMATIC_BACKUP_FILE": "Importovat soubor automatické zálohy",
     "CLIPBOARD": "Schránka",
     "NO_IMAGE_IN_CLIPBOARD": "Schránka neobsahuje žádný obrázek",
     "PAGE_SETTINGS_THEME_MODE_LIGHT": "Světlý režim",

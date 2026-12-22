@@ -167,7 +167,7 @@ export async function openAutomaticBackups(page: Page): Promise<void> {
   await openSettings(page, 'Data & backup');
   await page.getByRole('button', { name: /^Restore automatic backup/ }).click();
   await expect(
-    page.getByRole('dialog', { name: 'Import automatic backup file' }),
+    page.getByRole('dialog', { name: 'Choose backup' }),
   ).toBeVisible();
 }
 

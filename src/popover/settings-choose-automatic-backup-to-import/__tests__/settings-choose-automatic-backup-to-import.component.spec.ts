@@ -1,4 +1,4 @@
-import { ApplicationRef } from '@angular/core';
+import { ApplicationRef, ElementRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { ModalController, provideIonicAngular } from '@ionic/angular';
@@ -78,6 +78,10 @@ describe('Choosing an automatic backup file to import', () => {
         },
         { provide: ShareService, useValue: {} },
         { provide: UIAlert, useValue: {} },
+        {
+          provide: ElementRef,
+          useValue: new ElementRef(document.createElement('div')),
+        },
       ],
     });
     const component = TestBed.runInInjectionContext(
@@ -238,10 +242,16 @@ describe('Sharing a backup file from the list', () => {
         },
         { provide: ShareService, useValue: { shareStoredFile } },
         { provide: UIAlert, useValue: { showMessage } },
+        {
+          provide: ElementRef,
+          useValue: new ElementRef(document.createElement('div')),
+        },
       ],
     });
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('en', {
+      BACK: 'Back',
+      CHOOSE_BACKUP: 'Choose backup',
       BACKUP_BEFORE_DATA_UPDATE: 'Data before the update to 9.0',
       LATEST_AUTOMATIC_BACKUP: 'Latest automatic backup',
       START_DATA: {
@@ -287,12 +297,14 @@ describe('Sharing a backup file from the list', () => {
     ]);
     const labels = [...element.querySelectorAll('ion-item ion-label')].map(
       (_label) =>
-        [..._label.children].map((_line) => _line.textContent).join(' '),
+        [..._label.children]
+          .map((_line) => _line.textContent?.replace(/\s+/g, ' ').trim())
+          .join(' | '),
     );
     expect(labels).toEqual([
-      'Beanconqueror.zip Latest automatic backup 1kB - 09.11.2026 08:30',
-      'Before the import 1kB - 12.11.2026 11:00',
-      'Data before the update to 9.0 1kB - 10.11.2026 11:05',
+      'Beanconqueror.zip | Latest automatic backup · 09.11.2026 08:30 · 1kB',
+      'Before the import | 12.11.2026 11:00 · 1kB',
+      'Data before the update to 9.0 | 10.11.2026 11:05 · 1kB',
     ]);
   });
 
@@ -316,18 +328,34 @@ describe('Sharing a backup file from the list', () => {
     expect(component.importChoosenURI()).toBe('');
   });
 
-  it('says what the import does to the current data above the buttons', async () => {
+  it('says what the import does to the current data below its button', async () => {
     const element = await render({ hintKey: 'START_DATA.IMPORT_HINT' });
 
-    expect(element.querySelector('ion-footer p')?.textContent?.trim()).toBe(
-      'Replaces the data on this device; it is backed up first.',
-    );
+    expect(
+      element.querySelector('.answers app-button-hint')?.textContent?.trim(),
+    ).toBe('Replaces the data on this device; it is backed up first.');
   });
 
   it('says nothing more when no hint is given', async () => {
     const element = await render();
 
-    expect(element.querySelector('ion-footer p')).toBeNull();
+    expect(element.querySelector('app-button-hint')).toBeNull();
+  });
+
+  it('is titled as the choice of a backup, with a way back and no close button', async () => {
+    const element = await render();
+
+    expect(element.querySelector('h1')?.textContent?.trim()).toBe(
+      'Choose backup',
+    );
+    const back = element.querySelector<StencilElement>('ion-header ion-button');
+    await back.componentOnReady?.();
+    expect(nameOf(back)).toBe('Back');
+    expect(
+      [...element.querySelectorAll('ion-button')].map((_button) =>
+        _button.textContent?.trim(),
+      ),
+    ).not.toContain('Close');
   });
 
   it('tells the user when the backup could not be shared', async () => {
@@ -390,9 +418,7 @@ describe('Answering the choice of a backup', () => {
   }
 
   function importButton(_element: HTMLElement): HTMLIonButtonElement {
-    return _element.querySelectorAll<HTMLIonButtonElement>(
-      'ion-footer ion-button',
-    )[1];
+    return _element.querySelector<HTMLIonButtonElement>('.answers ion-button');
   }
 
   it('still offers the other backups when the automatic ones cannot be listed', async () => {
@@ -400,7 +426,7 @@ describe('Answering the choice of a backup', () => {
 
     expect(element.querySelector('h2')).toBeNull();
     expect(
-      [...element.querySelectorAll('ion-item .field-label')].map(
+      [...element.querySelectorAll('ion-item .name')].map(
         (_label) => _label.textContent,
       ),
     ).toEqual([backup.name]);
