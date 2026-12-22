@@ -112,7 +112,7 @@ export class Move2Stub implements MachineStub {
 
   /** It stays connected, but no longer takes what the app writes. */
   public refuseCommands(): void {
-    this.ble.refusesWrites = true;
+    this.ble.refuses = () => true;
   }
 
   private search(): Promise<boolean> {

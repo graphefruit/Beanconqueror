@@ -14,8 +14,8 @@ export class FakeBle {
   /** Told of each write that reaches the device. */
   public onWrite: (characteristic: string, data: Uint8Array) => void = () =>
     undefined;
-  /** Writes fail, although the device is connected. */
-  public refusesWrites = false;
+  /** Which writes fail, although the device is connected. */
+  public refuses: (data: Uint8Array) => boolean = () => false;
   private readonly listeners = new Map<string, Listener>();
   public readonly written: Uint8Array[] = [];
   /** Out of reach, a device leaves a connection asked for without an answer. */
@@ -90,11 +90,12 @@ export class FakeBle {
       ok: () => void,
       failed?: (reason: string) => void,
     ) => {
-      if (this.lost || this.refusesWrites) {
+      const bytes = new Uint8Array(data);
+      if (this.lost || this.refuses(bytes)) {
         failed?.(`Peripheral ${id} is not connected.`);
         return;
       }
-      this.take(characteristic, new Uint8Array(data));
+      this.take(characteristic, bytes);
       ok();
     };
     return {

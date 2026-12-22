@@ -105,6 +105,14 @@ describe('Move2Device on the wire', () => {
 
     const params = (values: Partial<Move2Params>): Move2Params =>
       Object.assign(new Move2Params(), values);
+    /** The first two bytes of a write tell the register it goes to. */
+    const registerOf = (high: number, low: number) => (high << 8) + low;
+    /** The registers that were written, in turn. */
+    const registers = () =>
+      written.map(([, high, low]) => registerOf(Number(high), Number(low)));
+    const refuse = (register: number) => {
+      ble.refuses = ([high, low]) => registerOf(high, low) === register;
+    };
 
     it('wake it up and start it', async () => {
       await device.startShot();
@@ -150,12 +158,7 @@ describe('Move2Device on the wire', () => {
           preinfusionPauseTime: null,
         }),
       );
-      expect(written.map((write) => write.slice(1, 3))).toEqual([
-        [0, 102],
-        [11, 206],
-        [7, 219],
-        [0, 101],
-      ]);
+      expect(registers()).toEqual([102, 3022, 2011, 101]);
     });
 
     it('stop it', async () => {
@@ -170,7 +173,7 @@ describe('Move2Device on the wire', () => {
     });
 
     it('reject when the machine does not take them', async () => {
-      ble.refusesWrites = true;
+      ble.refuses = () => true;
       await expectAsync(device.startShot()).toBeRejectedWithError(
         'Failed to write wake up command',
       );
@@ -183,19 +186,43 @@ describe('Move2Device on the wire', () => {
       ).toBeRejectedWithError('Failed to write preinfusion pause time');
     });
 
-    it('start it also when a setting of the pause does not get through', async () => {
-      const take = ble.onWrite;
-      ble.onWrite = (characteristic, data) => {
-        take(characteristic, data);
-        // Woken up, and from then on deaf until the start.
-        ble.refusesWrites = data[1] === 102;
-      };
-      const start = device.startShot(params({ remotePreinfusionEnable: true }));
-      await expectAsync(start).toBeRejectedWithError(
+    it('reject when it wakes up, but does not take the start', async () => {
+      refuse(101);
+      await expectAsync(device.startShot()).toBeRejectedWithError(
         'Failed to write start command',
       );
-      expect(written.map((write) => write[2])).toEqual([102]);
+      expect(registers()).toEqual([102]);
     });
+
+    for (const { setting, register, taken } of [
+      {
+        setting: 'the switch of the preinfusion',
+        register: 3022,
+        taken: [2011, 2012, 2013],
+      },
+      {
+        setting: 'the switch of the pause',
+        register: 2011,
+        taken: [3022],
+      },
+      {
+        setting: 'the begin of the pause',
+        register: 2012,
+        taken: [3022, 2011],
+      },
+      {
+        setting: 'the length of the pause',
+        register: 2013,
+        taken: [3022, 2011, 2012],
+      },
+    ]) {
+      it(`start it also when ${setting} does not get through`, async () => {
+        refuse(register);
+        await device.startShot(params({ remotePreinfusionEnable: true }));
+        expect(registers()).toEqual([102, ...taken, 101]);
+        expect(written.at(-1)).toEqual([REGISTER, 0, 101, 0, 8]);
+      });
+    }
   });
 
   it('rejects its commands without a machine', async () => {
