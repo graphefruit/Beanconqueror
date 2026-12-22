@@ -138,9 +138,9 @@ describe('Brew session', () => {
 
     it('is stopped at no weight without a target', async () => {
       await startEspresso({ machine: new Move2Stub() });
-      await driver.play(stopAtWeight);
+      await driver.play(stopAtWeight, { to: 36_000 });
       expect(commands()).toEqual([OVERWRITE_SHOT_TIME, ...STARTED]);
-      expect(phase()).withContext('ended by the scale').toBe('done');
+      expect(phase()).withContext('while it still drips').toBe('running');
     });
 
     it('is stopped once with "Done", and read no more', async () => {
@@ -330,7 +330,7 @@ describe('Brew session', () => {
         await startEspresso({ machine });
         await driver.play(stopAtWeight, { to: 30_000 });
         machine.goAway();
-        await driver.play(stopAtWeight, { from: 30_000 });
+        await driver.play(stopAtWeight, { from: 30_000, to: 36_000 });
 
         expect(driver.result().messages).toEqual([
           'PREPARATION_DEVICE.SHOT_STOP_FAILED',

@@ -448,10 +448,10 @@ describe('Brew session', () => {
 
     it('stops at no weight without a target', async () => {
       await startEspresso({ machine: new SanremoStub({ stopAtWeight: 0 }) });
-      await driver.play(stopAtWeight);
+      await driver.play(stopAtWeight, { to: 36_000 });
 
       expect(driver.result().toMachine).toEqual([[0, START_P1]]);
-      expect(phase()).withContext('ended by the scale').toBe('done');
+      expect(phase()).withContext('while it still drips').toBe('running');
     });
 
     it('is sent nothing when the app only records, and starts the clock itself', async () => {
