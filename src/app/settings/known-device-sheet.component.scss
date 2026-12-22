@@ -33,20 +33,7 @@
   margin-block-start: 0;
 }
 
-// Save and Cancel below each other, as in every question.
-.answers {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: var(--bq-space-2);
+// The shared answers (.bq-answers), apart from the question or the field.
+.bq-answers {
   margin-block-start: var(--bq-space-4);
-
-  ion-button {
-    min-height: calc(var(--bq-touch-target) + var(--bq-space-1));
-    margin: 0;
-  }
-
-  ion-button.cancel {
-    --color: var(--bq-text-primary);
-  }
 }

@@ -53,7 +53,7 @@ const CHOSEN = 'chosen';
       />
       <div class="body">
         <p class="question">{{ question() }}</p>
-        <div class="answers">
+        <div class="bq-answers">
           <ion-button
             class="bq-primary"
             color="accent"
@@ -64,7 +64,7 @@ const CHOSEN = 'chosen';
             {{ 'KNOWN_DEVICES.FORGET_BUTTON' | translate }}
           </ion-button>
           <ion-button
-            class="bq-text cancel"
+            class="bq-text"
             fill="clear"
             (click)="close($event.target)"
           >
@@ -92,7 +92,7 @@ const CHOSEN = 'chosen';
             autocapitalize="sentences"
             (keyup.enter)="save($event.target)"
           />
-          <div class="answers">
+          <div class="bq-answers">
             <ion-button
               class="bq-primary save"
               color="accent"
@@ -102,7 +102,7 @@ const CHOSEN = 'chosen';
               {{ 'SAVE' | translate }}
             </ion-button>
             <ion-button
-              class="bq-text cancel"
+              class="bq-text"
               fill="clear"
               (click)="renaming.set(false)"
             >

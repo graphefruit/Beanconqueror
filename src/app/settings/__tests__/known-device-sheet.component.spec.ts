@@ -103,7 +103,7 @@ describe('KnownDeviceSheetComponent', () => {
     expect(field.value).toBe('Büro');
     expect(element.querySelector('[role="menu"]')).toBeNull();
     const buttons = [
-      ...element.querySelectorAll<HTMLElement>('.answers ion-button'),
+      ...element.querySelectorAll<HTMLElement>('.bq-answers ion-button'),
     ];
     expect(buttons.map((button) => button.textContent.trim())).toEqual([
       'Speichern',
@@ -127,7 +127,9 @@ describe('KnownDeviceSheetComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
 
-    element.querySelector<HTMLElement>('.answers .cancel').click();
+    element
+      .querySelector<HTMLElement>('.bq-answers ion-button.bq-text')
+      .click();
     fixture.detectChanges();
     await fixture.whenStable();
 
@@ -147,7 +149,7 @@ describe('KnownDeviceSheetComponent', () => {
       'Büro · 5E08 wird getrennt und nicht mehr verwendet.',
     );
     const [forget, cancel] = [
-      ...element.querySelectorAll<HTMLElement>('.answers ion-button'),
+      ...element.querySelectorAll<HTMLElement>('.bq-answers ion-button'),
     ];
     expect(forget.textContent.trim()).toBe('Vergessen');
     expect(forget.getAttribute('expand')).toBe('block');
