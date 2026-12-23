@@ -9,21 +9,22 @@ import {
   suspendFor,
   uninstallFakeClock,
   useFakeClock,
+  useRunningClock,
   withMockClock,
 } from '../fake-clock';
 
+/** Waits for a timer after a promise step, and starts one after that. */
+async function twoSteps(log: string[]): Promise<void> {
+  await Promise.resolve();
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  log.push('first');
+  await Promise.resolve();
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  log.push('second');
+}
+
 describe('fake clock', () => {
   useFakeClock();
-
-  /** Waits for a timer after a promise step, and starts one after that. */
-  async function twoSteps(log: string[]): Promise<void> {
-    await Promise.resolve();
-    await new Promise((resolve) => setTimeout(resolve, 100));
-    log.push('first');
-    await Promise.resolve();
-    await new Promise((resolve) => setTimeout(resolve, 100));
-    log.push('second');
-  }
 
   it('runs a timer that a promise callback starts within the same advance', async () => {
     const log: string[] = [];
@@ -211,6 +212,42 @@ describe('withMockClock', () => {
     await expectAsync(
       new Promise((resolve) => setTimeout(resolve, 0)),
     ).toBeResolved();
+  });
+});
+
+describe('useRunningClock', () => {
+  useRunningClock();
+
+  it('lets a spec await what comes after a pause of an hour', async () => {
+    const start = Date.now();
+    const log: string[] = [];
+
+    void twoSteps(log);
+    await new Promise((resolve) => setTimeout(resolve, 60 * 60 * 1000));
+
+    expect(log).toEqual(['first', 'second']);
+    expect(Date.now() - start).toBe(60 * 60 * 1000);
+  });
+
+  it('runs the timers when they are due, each with what the one before has started', async () => {
+    const start = Date.now();
+    const ran: [name: string, ms: number][] = [];
+    const note = (name: string) => ran.push([name, Date.now() - start]);
+    const interval = setInterval(() => note('interval'), 400);
+    setTimeout(() => {
+      note('timer');
+      void Promise.resolve().then(() => setTimeout(() => note('after it'), 50));
+    }, 500);
+
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    clearInterval(interval);
+
+    expect(ran).toEqual([
+      ['interval', 400],
+      ['timer', 500],
+      ['after it', 550],
+      ['interval', 800],
+    ]);
   });
 });
 

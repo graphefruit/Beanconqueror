@@ -22,6 +22,7 @@ import {
 import { DeepReadonly, freezeInDev } from '../../../../stores/core/read-only';
 import { MillStore } from '../../../../stores/mills/mill.store';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
+import { useRunningClock } from '../../../../test-utils/fake-clock';
 import { MillModalSelectComponent } from '../mill-modal-select.component';
 
 function mill(name: string, finished = false): DeepReadonly<IMill> {
@@ -33,6 +34,8 @@ function mill(name: string, finished = false): DeepReadonly<IMill> {
 }
 
 describe('MillModalSelectComponent', () => {
+  useRunningClock();
+
   const entries = signal<readonly DeepReadonly<IMill>[]>([]);
   const byMill = signal<ReadonlyMap<string, EquipmentUsage>>(new Map());
   const settings = signal<DeepReadonly<ISettings>>(new Settings());

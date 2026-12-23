@@ -138,6 +138,46 @@ export function useFakeClock(): void {
 }
 
 /**
+ * Lets each pause of the app pass at once in the specs of the surrounding
+ * describe: once nothing else is left to do, the clock goes on to the next
+ * timer by itself, and Date with it. So a spec awaits what the app does after
+ * a pause without waiting for it, and the timers still run in their order.
+ * What waits for the screen, a file or the network takes as long as before, so
+ * this is not for specs in which timers and frames have to keep pace.
+ */
+export function useRunningClock(): void {
+  let stop: () => void;
+  beforeEach(() => {
+    const realTimeout = window.setTimeout.bind(window);
+    installFakeClock();
+    stop = runClock(realTimeout);
+  });
+  afterEach(() => {
+    stop();
+    discardPendingTimers();
+    uninstallFakeClock();
+  });
+}
+
+/** Goes from timer to timer until the returned function is called. */
+function runClock(realTimeout: typeof window.setTimeout): () => void {
+  let runs = true;
+  void (async () => {
+    while (runs) {
+      // The message keeps the browser from holding back a chain of timeouts.
+      await drainMicrotasks();
+      await new Promise((resolve) => realTimeout(resolve));
+      if (runs && due.size > 0) {
+        jasmine.clock().tick(Math.max(0, nextDue() - Date.now()));
+      }
+    }
+  })();
+  return () => {
+    runs = false;
+  };
+}
+
+/**
  * Runs one spec with the fake clock and uninstalls it, also on failure; the
  * spec's own failure takes precedence over pending timers.
  */

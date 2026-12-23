@@ -5,10 +5,13 @@ import { Subject } from 'rxjs';
 import { makePressureDevice, PressureType } from '../../../../classes/devices';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
 import { FakeBle } from '../../../../test-utils/fake-ble';
+import { useRunningClock } from '../../../../test-utils/fake-clock';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
 import { CoveredText } from '../covered-text';
 
 describe('BrewBrewingGraphComponent pressure device on preparation change', () => {
+  useRunningClock();
+
   let component: BrewBrewingGraphComponent;
   let bleManager: jasmine.SpyObj<any>;
   let setUIParams: jasmine.Spy;
@@ -142,16 +145,11 @@ describe('BrewBrewingGraphComponent pressure device on preparation change', () =
     const ble = new FakeBle();
 
     beforeEach(() => {
-      // Some sensors set themselves to zero a second after they connected.
-      jasmine.clock().install();
       ble.install();
       styleType = PREPARATION_STYLE_TYPE.POUR_OVER;
     });
 
-    afterEach(() => {
-      ble.uninstall();
-      jasmine.clock().uninstall();
-    });
+    afterEach(() => ble.uninstall());
 
     for (const type of Object.values(PressureType)) {
       it(`switches from espresso to filter (${type})`, async () => {

@@ -19,6 +19,7 @@ import {
   advance,
   installFakeClock,
   uninstallFakeClock,
+  useRunningClock,
 } from '../../../test-utils/fake-clock';
 import { itKnownWrong } from '../../../test-utils/known-wrong';
 import {
@@ -590,6 +591,8 @@ describe('BrewTimerComponent', () => {
  * changed.
  */
 describe('BrewTimerComponent without zone.js', () => {
+  useRunningClock();
+
   let fixture: ComponentFixture<BrewTimerComponent>;
   let component: BrewTimerComponent;
   let element: HTMLElement;

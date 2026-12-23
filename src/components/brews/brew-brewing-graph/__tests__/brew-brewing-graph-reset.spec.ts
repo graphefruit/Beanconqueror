@@ -3,9 +3,12 @@ import { signal, type WritableSignal } from '@angular/core';
 import { Brew } from '../../../../classes/brew/brew';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
 import { SCALE_TIMER_COMMAND } from '../../../../classes/devices';
+import { useRunningClock } from '../../../../test-utils/fake-clock';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
 
 describe('BrewBrewingGraphComponent reset while editing', () => {
+  useRunningClock();
+
   const STORED_PATH = 'brews/brew-1_flow_profile.json';
   let component: BrewBrewingGraphComponent;
   let uiFileHelper: jasmine.SpyObj<any>;
