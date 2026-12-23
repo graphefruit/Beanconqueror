@@ -10,7 +10,7 @@ import { useBrewSession } from './use-brew-session';
 /** What a brew keeps when it goes on after "Done" or after it ended by itself. */
 describe('Brew session', () => {
   let driver: BrewSessionDriver;
-  const { openEspresso, openPourOver, phase } = useBrewSession(
+  const { openEspresso, openPourOver, phase, commands } = useBrewSession(
     (own) => (driver = own),
   );
 
@@ -25,7 +25,7 @@ describe('Brew session', () => {
       await driver.wait(10_000);
       await driver.press('resume');
       await driver.play(weighed(8, (second) => Math.min(48, 38 + 2 * second)));
-      const { brew, flow, toMachine } = driver.result();
+      const { brew, flow } = driver.result();
       expect(flow.weight.slice(0, ended.flow.weight.length)).toEqual([
         ...ended.flow.weight,
       ]);
@@ -33,10 +33,7 @@ describe('Brew session', () => {
         ended.brew.coffee_first_drip_time,
       );
       expect(brew.brew_beverage_quantity).toBe(48);
-      expect(toMachine.map(([, command]) => command)).toEqual([
-        START_P1,
-        STOP_P1,
-      ]);
+      expect(commands()).toEqual([START_P1, STOP_P1]);
       expect(phase()).withContext('dry once more').toBe('done');
     });
 

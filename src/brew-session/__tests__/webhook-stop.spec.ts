@@ -2,13 +2,13 @@ import { Settings } from '../../classes/settings/settings';
 import { ChartAnnotation } from '../../components/brews/graph/brew-chart-port';
 import { UplotRenderer } from '../../components/brews/graph/uplot-renderer';
 import { SanremoYOUMode } from '../../enums/preparationDevice/sanremo/sanremoYOUMode';
-import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { BrewBarAction } from '../../interfaces/brew/brew-bar';
-import { BrewSessionDriver, brewSessionDriver } from './brew-session-driver';
+import { BrewSessionDriver } from './brew-session-driver';
 import { MachineStub, MeticulousStub, SanremoStub } from './machine-stubs';
 import { Move2Stub } from './move2-stub';
 import { RecordedScale } from './recorded-devices';
 import { importedMachineStub } from './silent-machine-stubs';
+import { useBrewSession } from './use-brew-session';
 import { XeniaStub } from './xenia-stub';
 
 const PLUG = 'http://plug.test/off';
@@ -16,14 +16,7 @@ const PLUG = 'http://plug.test/off';
 /** A webhook, e.g. of a smart plug, stops what neither the app nor the machine ends. */
 describe('The webhook at the weight of a brew', () => {
   let driver: BrewSessionDriver;
-
-  beforeEach(() => (driver = brewSessionDriver()));
-
-  afterEach(async () => {
-    expect(await driver.close())
-      .withContext('gone wrong unseen, or still going on')
-      .toEqual([]);
-  });
+  const { openEspresso } = useBrewSession((own) => (driver = own));
 
   const machines: readonly [
     name: string,
@@ -70,9 +63,7 @@ describe('The webhook at the weight of a brew', () => {
   for (const [name, make, start, calls, givenUpAfter = 0] of machines) {
     it(`is ${calls ? 'called once' : 'not called'} with ${name}`, async () => {
       const scale = new RecordedScale();
-      await driver.open({
-        mode: 'form',
-        style: PREPARATION_STYLE_TYPE.ESPRESSO,
+      await openEspresso({
         machine: make(),
         unanswered: givenUpAfter > 0,
         scale,

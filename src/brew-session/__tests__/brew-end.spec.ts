@@ -1,14 +1,9 @@
 import { SanremoYOUMode } from '../../enums/preparationDevice/sanremo/sanremoYOUMode';
-import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { ISettings } from '../../interfaces/settings/iSettings';
 import { weighed } from './brew-in-numbers';
-import {
-  BrewSessionDriver,
-  brewSessionDriver,
-  ENDS_WHEN_DRY,
-} from './brew-session-driver';
+import { BrewSessionDriver, ENDS_WHEN_DRY } from './brew-session-driver';
 import { SanremoStub } from './machine-stubs';
-import { RecordedScale } from './recorded-devices';
+import { useBrewSession } from './use-brew-session';
 import { STOP_SCRIPT, XeniaStub } from './xenia-stub';
 
 const SAVES_ITSELF: Partial<ISettings> = {
@@ -23,31 +18,23 @@ const SAVES_ITSELF: Partial<ISettings> = {
 describe('Ending a brew by the pressure of its machine', () => {
   let driver: BrewSessionDriver;
   let machine: SanremoStub;
+  const { awaitShot, startEspresso, openBaristaMode, phase, commands } =
+    useBrewSession((own) => (driver = own));
 
   beforeEach(() => {
-    driver = brewSessionDriver();
     machine = new SanremoStub({ mode: SanremoYOUMode.LISTENING });
-  });
-
-  afterEach(async () => {
-    expect(await driver.close())
-      .withContext('gone wrong unseen, or still going on')
-      .toEqual([]);
   });
 
   /** An espresso that was started at the machine and runs for 15 seconds. */
   const brew = async (settings: Partial<ISettings> = {}) => {
-    await driver.open({
-      mode: 'form',
-      style: PREPARATION_STYLE_TYPE.ESPRESSO,
+    await awaitShot({
       machine,
+      scale: undefined,
       settings: { pressure_threshold_stop_shot_active: true, ...settings },
     });
-    // Whatever the main button offers for a start at the machine.
-    await driver.press(driver.buttons().main);
     machine.pressProgram(1);
     await driver.wait(15_000);
-    expect(driver.buttons().phase).toBe('running');
+    expect(phase()).toBe('running');
   };
   /** How often the app offered to save the brew, and what it stored. */
   const saving = () => {
@@ -63,7 +50,7 @@ describe('Ending a brew by the pressure of its machine', () => {
     await brew(SAVES_ITSELF);
     machine.endShot();
     await driver.wait(1000);
-    expect(driver.buttons().phase).toBe('done');
+    expect(phase()).toBe('done');
     expect(saving()).toEqual({ countdowns: 1, stored: 0 });
 
     await driver.answerSaveCountdown('cancel');
@@ -84,10 +71,9 @@ describe('Ending a brew by the pressure of its machine', () => {
   });
 
   it('stores a shot of the barista mode once', async () => {
-    await driver.open({
-      mode: 'barista',
-      style: PREPARATION_STYLE_TYPE.ESPRESSO,
+    await openBaristaMode({
       machine,
+      scale: undefined,
       settings: {
         pressure_threshold_stop_shot_active: true,
         // As much as the machine brews with, so the pressure ends the shot before the machine does.
@@ -106,7 +92,7 @@ describe('Ending a brew by the pressure of its machine', () => {
     await brew();
     machine.endShot();
     await driver.wait(1000);
-    expect(driver.buttons().phase).toBe('done');
+    expect(phase()).toBe('done');
     const { flow } = driver.result();
 
     await driver.wait(3000);
@@ -116,21 +102,17 @@ describe('Ending a brew by the pressure of its machine', () => {
 
   it('asks a Xenia for nothing more, also when the weight had stopped it before', async () => {
     const xenia = new XeniaStub({ grams: 34 });
-    await driver.open({
-      mode: 'form',
-      style: PREPARATION_STYLE_TYPE.ESPRESSO,
+    await startEspresso({
       machine: xenia,
-      scale: new RecordedScale(),
       settings: { ...ENDS_WHEN_DRY, pressure_threshold_stop_shot_active: true },
     });
-    await driver.press('start');
     // It is asked twice a second, and the rule wants a hundred values.
     await driver.play(weighed(53, (second) => second * 0.65));
-    expect(driver.result().toMachine.at(-1)[1]).toBe(STOP_SCRIPT);
+    expect(commands().at(-1)).toBe(STOP_SCRIPT);
     // The coffee cannot stand still any more; the pressure has gone.
     await driver.disconnectScale();
     await driver.wait(2000);
-    expect(driver.buttons().phase).toBe('done');
+    expect(phase()).toBe('done');
     const { length } = xenia.asked;
 
     await driver.wait(3000);

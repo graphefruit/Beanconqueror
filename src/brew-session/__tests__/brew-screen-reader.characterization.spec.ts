@@ -16,7 +16,7 @@ const IN_THE_FORM: Partial<ISettings> = {
 /** How a brew is made without looking at the screen. */
 describe('Brew session', () => {
   let driver: BrewSessionDriver;
-  const { openEspresso, openPourOver, phase } = useBrewSession(
+  const { openEspresso, openPourOver, phase, commands } = useBrewSession(
     (own) => (driver = own),
   );
 
@@ -46,9 +46,7 @@ describe('Brew session', () => {
       });
       await driver.magicTap();
       await driver.wait(2000);
-      expect(driver.result().toMachine.map(([, command]) => command)).toEqual([
-        START_P1,
-      ]);
+      expect(commands()).toEqual([START_P1]);
       expect(phase()).toBe('running');
     });
 

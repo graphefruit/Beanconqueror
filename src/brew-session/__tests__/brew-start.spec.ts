@@ -12,19 +12,12 @@ import { FlowSeriesBuffer } from '../../components/brews/graph/flow-series-buffe
 import { UplotRenderer } from '../../components/brews/graph/uplot-renderer';
 import { CHOSEN_ROLE } from '../../components/ui/choice-sheet/choice-sheet.component';
 import { SanremoYOUMode } from '../../enums/preparationDevice/sanremo/sanremoYOUMode';
-import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { BrewBarMain } from '../../interfaces/brew/brew-bar';
 import { ISettings } from '../../interfaces/settings/iSettings';
-import { HapticService } from '../../services/hapticService/haptic.service';
-import { TextToSpeechService } from '../../services/textToSpeech/text-to-speech.service';
 import { ShotImport } from '../../stores/brews/shot-import-rules';
 import { clockText } from '../../stores/core/clock-text';
 import { weighed } from './brew-in-numbers';
-import {
-  BrewSessionDriver,
-  BrewSetup,
-  ENDS_WHEN_DRY,
-} from './brew-session-driver';
+import { BrewSessionDriver, ENDS_WHEN_DRY } from './brew-session-driver';
 import {
   MachineStub,
   MeticulousStub,
@@ -60,6 +53,15 @@ const FELT_AND_SPOKEN: Partial<ISettings> = {
   text_to_speech_brew_time_interval: 1,
 };
 
+/** What is spoken of a brew until it has run for these seconds. */
+const spokenUpTo = (seconds: number) => [
+  'TEXT_TO_SPEECH.BREW_STARTED',
+  ...Array.from(
+    { length: seconds },
+    (_, second) => `TEXT_TO_SPEECH.TIME ${second + 1}`,
+  ),
+];
+
 const sanremo = (mode: SanremoYOUMode) => new SanremoStub({ mode });
 const meticulous = (chosen = '') =>
   new MeticulousStub({ profiles: { evening: 'Evening' }, chosen });
@@ -77,32 +79,17 @@ const sanremoPlace = () => {
  */
 describe('Starting a brew', () => {
   let driver: BrewSessionDriver;
-  const { expectUnseen, phase, commands } = useBrewSession(
+  const { expectUnseen, openEspresso, phase, commands } = useBrewSession(
     (own) => (driver = own),
   );
 
   /** Opens the form with nothing beside it, as a scale can start a brew too. */
-  const open = (setup: Omit<Partial<BrewSetup>, 'mode' | 'style'>) =>
-    driver.open({
-      mode: 'form',
-      style: PREPARATION_STYLE_TYPE.ESPRESSO,
-      ...setup,
-    });
+  const open = (setup: Parameters<typeof openEspresso>[0]) =>
+    openEspresso({ scale: undefined, settings: {}, ...setup });
   const main = () => driver.buttons().main;
-  /** What tells the user that a brew begins, beside the app itself. */
-  const heardAndFelt = () => ({
-    vibrate: spyOn(TestBed.inject(HapticService), 'vibrate'),
-    speak: spyOn(TestBed.inject(TextToSpeechService), 'speakInFull'),
-    speakTime: spyOn(TestBed.inject(TextToSpeechService), 'speakTime'),
-  });
   /** What a screen reader calls the main button: its key, as no texts are loaded. */
   const mainName = () =>
     document.querySelector('app-brew-bar .main').getAttribute('aria-label');
-  const field = (label: string) =>
-    [...document.querySelectorAll('ion-input')].find(
-      (input) => input.label === label,
-    );
-  const shown = (label: string) => field(label).querySelector('input').value;
 
   const machines: readonly [
     name: string,
@@ -315,7 +302,7 @@ describe('Starting a brew', () => {
     await driver.wait(3050);
     await driver.press('bloom');
     expect(driver.result().brew.coffee_blooming_time).toBe(3);
-    expect(shown('BREW_DATA_COFFEE_BLOOMING_TIME')).toBe('0:03.050');
+    expect(await driver.shown('bloomTime')).toBe('0:03.050');
 
     reads.and.callThrough();
     await driver.wait(2000);
@@ -324,7 +311,7 @@ describe('Starting a brew', () => {
     expect(messages).toEqual([SHOT_STARTED]);
     expect(brew.coffee_blooming_time).toBe(0);
     expect(brew.coffee_blooming_time_milliseconds).toBe(0);
-    expect(shown('BREW_DATA_COFFEE_BLOOMING_TIME')).toBe('0:00.000');
+    expect(await driver.shown('bloomTime')).toBe('0:00.000');
   });
 
   for (const [ended, end] of [
@@ -425,19 +412,17 @@ describe('Starting a brew', () => {
 
       it('is felt and said to begin with that report, not with the tap', async () => {
         await open({ machine, settings: FELT_AND_SPOKEN });
-        const { vibrate, speak, speakTime } = heardAndFelt();
         await driver.press('waitForMachine');
         await driver.wait(3000);
-        for (const spy of [vibrate, speak, speakTime]) {
-          expect(spy).not.toHaveBeenCalled();
-        }
+        const waiting = driver.result();
+        expect([waiting.vibrations, waiting.spoken]).toEqual([0, []]);
 
         startThere();
-        await driver.wait(3000);
+        await driver.wait(5000);
 
-        expect(vibrate).toHaveBeenCalledTimes(1);
-        expect(speak).toHaveBeenCalledOnceWith('TEXT_TO_SPEECH.BREW_STARTED');
-        expect(speakTime).toHaveBeenCalled();
+        const { vibrations, spoken } = driver.result();
+        expect(vibrations).toBe(1);
+        expect(spoken).toEqual(spokenUpTo(seconds));
       });
 
       it('is not waited for any more after "Stop waiting"', async () => {
@@ -473,12 +458,12 @@ describe('Starting a brew', () => {
         expectUnseen([jasmine.stringContaining('could not connect')]);
         await open({ machine, settings: FELT_AND_SPOKEN });
         spyOn(prototype, 'connectToSocket').and.resolveTo(false);
-        const { vibrate, speak } = heardAndFelt();
         await driver.press('waitForMachine');
         await driver.wait(2000);
 
-        expect(vibrate).toHaveBeenCalledTimes(1);
-        expect(speak).toHaveBeenCalledOnceWith('TEXT_TO_SPEECH.BREW_STARTED');
+        const { vibrations, spoken } = driver.result();
+        expect(vibrations).toBe(1);
+        expect(spoken).toEqual(spokenUpTo(2));
         expect(phase()).toBe('running');
         expect(driver.result().brew.brew_time).toBe(2);
         expect(driver.result().messages).toEqual([
@@ -654,13 +639,10 @@ describe('Starting a brew', () => {
         },
       });
     /** The bloom time and the first drip of the brew, which their fields show. */
-    const bloomAndDrip = () => {
+    const bloomAndDrip = async () => {
       const { coffee_blooming_time: bloom, coffee_first_drip_time: drip } =
         driver.result().brew;
-      expect([
-        shown('BREW_DATA_COFFEE_BLOOMING_TIME'),
-        shown('BREW_DATA_COFFEE_FIRST_DRIP_TIME'),
-      ])
+      expect([await driver.shown('bloomTime'), await driver.shown('firstDrip')])
         .withContext('shown')
         .toEqual([clockText(bloom), clockText(drip)]);
       return [bloom, drip];
@@ -702,7 +684,7 @@ describe('Starting a brew', () => {
       const { brew } = driver.result();
       expect(brew.brew_time).toBe(3);
       expect(brew.brew_beverage_quantity).toBe(38);
-      expect(bloomAndDrip()).toEqual([8, 6]);
+      expect(await bloomAndDrip()).toEqual([8, 6]);
     });
 
     it('makes way as well once an imported shot was taken back', async () => {
@@ -738,15 +720,7 @@ describe('Starting a brew', () => {
 
     it('gives way to one that is entered, which has to be reset first', async () => {
       await takeOver({ scale: new RecordedScale() });
-      field('BREW_DATA_TIME').click();
-      await driver.wait(100);
-      const displayingTime = new Date(2026, 0, 15, 0, 0, 25).toISOString();
-      await TestBed.inject(ModalController).dismiss(
-        { displayingTime },
-        undefined,
-        'datetime-popover',
-      );
-      await driver.wait(100);
+      await driver.enterTime('time', 25);
 
       await driver.press('start');
 
@@ -767,7 +741,7 @@ describe('Starting a brew', () => {
         await driver.wait(4000);
 
         expect(driver.result().brew.brew_time).toBeLessThan(5);
-        expect(bloomAndDrip()).toEqual([8, drip]);
+        expect(await bloomAndDrip()).toEqual([8, drip]);
       });
     }
 
@@ -780,12 +754,12 @@ describe('Starting a brew', () => {
       await driver.press('start');
       await driver.connectScale(new RecordedScale());
       await driver.wait(500);
-      expect(bloomAndDrip()).toEqual([8, 6]);
+      expect(await bloomAndDrip()).toEqual([8, 6]);
 
       reads.and.callThrough();
       await driver.wait(2000);
 
-      expect(bloomAndDrip()).toEqual([8, 0]);
+      expect(await bloomAndDrip()).toEqual([8, 0]);
     });
 
     it('goes with the report of an awaited shot, whose first drip is found anew', async () => {
@@ -794,16 +768,16 @@ describe('Starting a brew', () => {
       await takeOver({ machine, scale });
       await driver.press('waitForMachine');
       await driver.wait(2000);
-      expect(bloomAndDrip()).toEqual([8, 6]);
+      expect(await bloomAndDrip()).toEqual([8, 6]);
 
       machine.pressProgram(1);
       await driver.wait(4500);
       expect(driver.result().brew.brew_time).toBe(4);
-      expect(bloomAndDrip()).toEqual([8, 0]);
+      expect(await bloomAndDrip()).toEqual([8, 0]);
 
       scale.put({ brew: 2 });
       await driver.wait(1000);
-      expect(bloomAndDrip()).toEqual([8, 4]);
+      expect(await bloomAndDrip()).toEqual([8, 4]);
     });
 
     it('goes with the wait for the scale, while the other values stay until they are measured', async () => {
@@ -812,12 +786,12 @@ describe('Starting a brew', () => {
 
       await driver.press('waitForScale');
       expect(driver.result().brew.brew_time).toBe(0);
-      expect(bloomAndDrip()).toEqual([8, 6]);
+      expect(await bloomAndDrip()).toEqual([8, 6]);
 
       scale.put({ brew: 0.5 });
       await driver.wait(2000);
       expect(phase()).toBe('running');
-      expect(bloomAndDrip()).toEqual([8, 1]);
+      expect(await bloomAndDrip()).toEqual([8, 1]);
     });
 
     it('goes with the wait for the machine, while the other values are there again after it', async () => {
@@ -833,7 +807,7 @@ describe('Starting a brew', () => {
       expect(phase()).toBe('before');
       expect(driver.result().brew.brew_time).toBe(0);
       expect(driver.result().brew.brew_beverage_quantity).toBe(38);
-      expect(bloomAndDrip()).toEqual([8, 6]);
+      expect(await bloomAndDrip()).toEqual([8, 6]);
     });
   });
 });

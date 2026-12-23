@@ -16,7 +16,7 @@ import { useBrewSession } from './use-brew-session';
 /** What a reset takes back of a brew, and what it leaves as it is. */
 describe('Brew session', () => {
   let driver: BrewSessionDriver;
-  const { openEspresso, openPourOver } = useBrewSession(
+  const { openEspresso, openPourOver, phase } = useBrewSession(
     (own) => (driver = own),
   );
 
@@ -297,7 +297,7 @@ describe('Brew session', () => {
       const { brew, flow } = driver.result();
       expect(inNumbers(flow)).toEqual({});
       expect([brew.brew_time, brew.coffee_first_drip_time]).toEqual([0, 0]);
-      expect(driver.buttons().phase).toBe('before');
+      expect(phase()).toBe('before');
       expect(driver.result().toScale).toEqual(toScale);
     });
 

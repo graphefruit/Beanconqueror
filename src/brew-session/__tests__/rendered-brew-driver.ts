@@ -180,6 +180,10 @@ export class RenderedBrewDriver implements BrewSessionDriver {
     if (action === 'save') {
       await this.wait(1000);
     }
+    if (action === 'reset') {
+      // The time of the brew is written into its field half a second later.
+      await this.wait(500);
+    }
   }
 
   public focused(): BrewBarAction | undefined {
@@ -203,8 +207,6 @@ export class RenderedBrewDriver implements BrewSessionDriver {
   }
 
   public async shown(field: BrewField): Promise<string> {
-    // The time of the brew is written into its field half a second after a reset.
-    await advance(500);
     return (await this.field(field)).value;
   }
 

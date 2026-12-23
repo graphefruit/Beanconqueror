@@ -1,17 +1,7 @@
-import {
-  BrewSessionDriver,
-  brewSessionDriver,
-} from '../../../../brew-session/__tests__/brew-session-driver';
-import {
-  runScript,
-  STOP_SCRIPT,
-  XeniaStub,
-} from '../../../../brew-session/__tests__/xenia-stub';
 import { Brew } from '../../../../classes/brew/brew';
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
 import { XeniaParams } from '../../../../classes/preparationDevice/xenia/xeniaDevice';
 import { Settings } from '../../../../classes/settings/settings';
-import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
 
 /**
@@ -135,62 +125,5 @@ describe('BrewBrewingGraphComponent Xenia script at the first drip', () => {
     component.setFirstDripFromMachine();
 
     expect(startScript).not.toHaveBeenCalled();
-  });
-});
-
-/** A time that is entered says when it dripped; it is no moment to start anything. */
-describe('The time of the first drip entered beside a Xenia', () => {
-  let driver: BrewSessionDriver;
-
-  beforeEach(async () => {
-    driver = brewSessionDriver();
-    await driver.open({
-      mode: 'form',
-      style: PREPARATION_STYLE_TYPE.ESPRESSO,
-      machine: new XeniaStub({ firstDrip: 4 }),
-    });
-  });
-
-  afterEach(async () => {
-    expect(await driver.close())
-      .withContext('gone wrong unseen, or still going on')
-      .toEqual([]);
-  });
-
-  const told = () => driver.result().toMachine.map(([, command]) => command);
-  const start = async () => {
-    await driver.press('start');
-    await driver.wait(6000);
-  };
-
-  it('corrects the time and does not run the script of its button once more', async () => {
-    await start();
-    await driver.press('drip');
-    await driver.enterTime('firstDrip', 5);
-
-    expect(told()).toEqual([runScript(3), runScript(4)]);
-    const { brew } = driver.result();
-    expect(brew.coffee_first_drip_time).toBe(5);
-    expect(brew.note.split('\r\n')).toEqual([
-      '0: Start script - Bloom (3)',
-      '6: First drip script - Long pull (4)',
-    ]);
-  });
-
-  it('starts nothing at the machine once the brew is over', async () => {
-    await start();
-    await driver.press('finish');
-    await driver.enterTime('firstDrip', 5);
-
-    expect(told()).toEqual([runScript(3), STOP_SCRIPT]);
-    expect(driver.result().brew.coffee_first_drip_time).toBe(5);
-  });
-
-  it('starts nothing at the machine without a brew', async () => {
-    await driver.enterTime('firstDrip', 8);
-
-    expect(told()).toEqual([]);
-    const { brew } = driver.result();
-    expect([brew.coffee_first_drip_time, brew.note]).toEqual([8, '']);
   });
 });
