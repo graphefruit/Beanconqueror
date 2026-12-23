@@ -1411,8 +1411,8 @@ A Sanremo YOU gets another stop only while it shows a shot: its own, if it has n
 taken the first stop, or one that somebody has started since. A Xenia and a Move 2
 do not tell whether they brew, and after "Done" somebody may have started them
 again by hand. So the weight stops them all the same then, but not twice at the
-same one, and a Xenia runs no script for it any more, which would start one that
-stands.
+same one. A Xenia runs no script any more once it was told to stop, neither for
+the weight nor for the first drip, as that would start one that stands.
 
 A Sanremo YOU takes only one socket client. The brew, the machine page and the
 profile screens therefore share one connection per address, held by

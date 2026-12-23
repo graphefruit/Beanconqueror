@@ -3763,7 +3763,12 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         PreparationDeviceType.XENIA &&
       this.data.preparationDeviceBrew.params.scriptAtFirstDripId > 0
     ) {
-      if (this.isFirstXeniaScriptSet()) {
+      if (
+        this.isFirstXeniaScriptSet() &&
+        // Once it was told to stop, a script would start it again.
+        !this.machineStopScriptWasTriggered &&
+        !this.toldToStopBefore
+      ) {
         this.uiLog.log(
           `Xenia Script - Script at first drip -  Trigger custom script`,
         );
