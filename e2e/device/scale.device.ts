@@ -59,6 +59,8 @@ const START = { name: 'Start timer', exact: true };
 const DONE = { name: /^Done\b/ };
 /** Longer without a reading, and the app would stop a machine too late. */
 const MOST_SILENCE_MS = 1_500;
+/** After that long without a reading the app itself says that its scale is silent. */
+const SAID_TO_BE_SILENT_MS = 5_000;
 /** Some drivers leave that much time between two orders. */
 const BETWEEN_ORDERS_MS = 250;
 
@@ -144,8 +146,13 @@ test('without a brew the scale is read, but told nothing', async ({
   await pause(30_000);
   const to = await phoneTime(page);
   const journal = await journalSince(page, from);
-  const links = linksOf(journal);
-  report('readings', { ...stream(readingsOf(journal), from, to), links });
+  const readings = readingsOf(journal);
+  report('readings', stream(readings, from, to));
+  expect(linksOf(journal), 'the connection holds').toEqual([]);
+  expect(
+    longestSilence(readings, from, to),
+    'milliseconds without a reading',
+  ).toBeLessThan(SAID_TO_BE_SILENT_MS);
   expect(ordersOf(journal)).toEqual([]);
   expect(await listeners(page)).toBe(0);
 });

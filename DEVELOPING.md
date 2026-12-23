@@ -689,13 +689,13 @@ DEVICE_SCALE=lunar pnpm e2e:device scale --repeat-each=3 | grep '^DEVICE'     # 
 
 - The scale is searched and connected in the settings, as a user does it. Each test then starts the
   app anew, with fresh data and the settings it needs, so it also runs alone.
-- It fails where something is not as it has to be: a brew stores each reading with its weight and
-  time, also when the connection breaks and while the app is in the background; the last weight stays
-  readable while the scale is gone; the stored brew has its amount, its first drip and its pause; a
-  wait for the first weight ends with that weight and not before; the scale is let go in the
-  background only after a brew and with time to stop its timer; once a brew is closed nobody listens
-  to the scale and it is told nothing. How often the scale sends and how long it takes to connect is
-  only printed, to compare two builds or two scales.
+- It fails where something is not as it has to be: without a brew the scale stays connected and is read;
+  a brew stores each reading with its weight and time, also when the connection breaks and while the
+  app is in the background; the last weight stays readable while the scale is gone; the stored brew has
+  its amount, its first drip and its pause; a wait for the first weight ends with that weight and not
+  before; the scale is let go in the background only after a brew and with time to stop its timer; once
+  a brew is closed nobody listens to the scale and it is told nothing. How often the scale sends and
+  how long it takes to connect is only printed, to compare two builds or two scales.
 - Where a brew needs a weight, made up grams take the place of those that come in, and only the moment
   of each reading is that of the scale. This happens in the app's driver of the scale
   (`e2e/device/scale-watch.ts`), where the weights of every kind of scale are grams. What the app asks
