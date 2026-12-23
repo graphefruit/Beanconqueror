@@ -24,8 +24,8 @@ const STOP_BY_HAND =
   'You did not define a target weight, please stop extraction manually';
 
 /**
- * What a new espresso takes over from the last one of its machine, what the
- * form says of it, and what the brew keeps of what is chosen there.
+ * What a new brew takes over from the last one of its machine, what the form
+ * and the live view say of it, and what the brew keeps of what is chosen there.
  */
 describe('The machine of a brew', () => {
   let form: BrewFormHarness;
@@ -38,13 +38,17 @@ describe('The machine of a brew', () => {
 
   afterEach(() => form.close());
 
-  /** Opens a new espresso on a machine, with what was chosen there last. */
-  async function brewOn(machine: MachineStub): Promise<BrewFormFields> {
-    connectMachine(stored, 'Lever', machine);
-    await form.store(withBrew(stored, madeWith(machine)));
+  /** Opens a new brew on a machine, by default an espresso, with what was chosen there last. */
+  async function brewOn(
+    machine: MachineStub,
+    preparation = 'Lever',
+  ): Promise<BrewFormFields> {
+    connectMachine(stored, preparation, machine);
+    const last = { ...madeWith(machine), method_of_preparation: preparation };
+    await form.store(withBrew(stored, last));
     machine.install();
     await form.connect(new RecordedScale());
-    await form.open({ preparation: 'Lever' });
+    await form.open({ preparation });
     return form.fields;
   }
 
@@ -80,6 +84,15 @@ describe('The machine of a brew', () => {
       expect(fields.machine()).toContain('Record only');
       expect(fields.machine()).not.toContain('target weight');
       expect(await fields.names()).not.toContain('Stop at weight');
+    });
+
+    it('shows no pressure while a filter brew runs on it', async () => {
+      await brewOn(new SanremoStub(), 'V60');
+
+      await form.tap('Start timer');
+      await form.wait(2000);
+
+      expect(form.liveValues()).toEqual(['Weight', 'Flow', 'Temperature']);
     });
   });
 

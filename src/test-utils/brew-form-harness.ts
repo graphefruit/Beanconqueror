@@ -12,6 +12,7 @@ import { TranslateService } from '@ngx-translate/core';
 
 import { BrewAddComponent } from '../app/brew/brew-add/brew-add.component';
 import { BrewEditComponent } from '../app/brew/brew-edit/brew-edit.component';
+import { BrewFlowComponent } from '../app/brew/brew-flow/brew-flow.component';
 import en from '../assets/i18n/en.json';
 import {
   BrewSurroundings,
@@ -26,6 +27,7 @@ import { Settings } from '../classes/settings/settings';
 import { StorageClass } from '../classes/storageClass';
 import { Vessel } from '../classes/vessel/vessel';
 import { Water } from '../classes/water/water';
+import { loadUplot } from '../components/brews/graph/uplot-renderer';
 import { CHOSEN_ROLE } from '../components/ui/choice-sheet/choice-sheet.component';
 import { IBrew } from '../interfaces/brew/iBrew';
 import { DatetimePopoverComponent } from '../popover/datetime-popover/datetime-popover.component';
@@ -97,6 +99,8 @@ export class BrewFormHarness {
     hide: (id) => this.hide(id),
   });
   private form: ComponentRef<BrewForm> | undefined;
+  /** Lies over the form while it is open. */
+  private liveView: ComponentRef<BrewFlowComponent> | undefined;
   private timeDialog: ComponentRef<DatetimePopoverComponent> | undefined;
   /** Called once the form has filled itself in. */
   private filled: jasmine.Spy | undefined;
@@ -117,6 +121,8 @@ export class BrewFormHarness {
     data: StoredForBrewing,
     instead: readonly Provider[] = [],
   ): Promise<void> {
+    // The graphs load their library in real time: a view could be closed before it is there.
+    await loadUplot();
     await this.around.setUp(
       jsonCopy({
         SETTINGS: [data.settings],
@@ -169,10 +175,19 @@ export class BrewFormHarness {
     return this.form.instance.data;
   }
 
-  /** Taps a button of the form or of the bar below it. */
+  /** Taps a button of the form or of the bar below it, or of the live view while it is open. */
   public async tap(name: string): Promise<void> {
-    tap(elementOf(this.form), name);
+    tap(elementOf(this.liveView ?? this.form), name);
     await advance();
+  }
+
+  /** The names of the values the live view shows beside the time. */
+  public liveValues(): string[] {
+    if (!this.liveView) {
+      throw new Error('The live view is not open');
+    }
+    const cells = elementOf(this.liveView).querySelectorAll('.cell:not(.time)');
+    return [...cells].map((cell) => cell.firstElementChild.textContent.trim());
   }
 
   /** Takes back what was recorded of a stored brew, to record it once more. */
@@ -207,6 +222,9 @@ export class BrewFormHarness {
 
   /** The user leaves the form; a question about what was entered is answered with yes. */
   public async leave(): Promise<void> {
+    if (this.liveView) {
+      await this.tap('Back to the brew');
+    }
     if (this.form) {
       await this.tap('Back');
     }
@@ -239,10 +257,15 @@ export class BrewFormHarness {
     return text === undefined ? undefined : (JSON.parse(text) as unknown);
   }
 
-  /** Renders a form and the dialog of a time; every other dialog is only answered. */
+  /** Renders a form, its live view and the dialog of a time; every other dialog is only answered. */
   private show({ component, componentProps }: DialogOptions): Promise<void> {
     if (component === DatetimePopoverComponent) {
       this.timeDialog = rendered(DatetimePopoverComponent, componentProps);
+    }
+    if (component === BrewFlowComponent) {
+      this.liveView = rendered(BrewFlowComponent, componentProps);
+      // As Ionic does once the dialog is there.
+      void this.liveView.instance.ionViewDidEnter();
     }
     const form = FORMS.find((each) => each === component);
     if (form) {
@@ -255,6 +278,9 @@ export class BrewFormHarness {
   private hide(id: string): void {
     if (id === TIME_DIALOG) {
       destroyNextFrame(this.timeDialog);
+    } else if (id === BrewFlowComponent.COMPONENT_ID && this.liveView) {
+      destroyNextFrame(this.liveView);
+      this.liveView = undefined;
     } else if (FORM_IDS.includes(id)) {
       destroyNextFrame(this.form);
       this.form = undefined;
