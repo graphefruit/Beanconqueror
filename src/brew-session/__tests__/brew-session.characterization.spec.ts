@@ -1182,6 +1182,25 @@ describe('Brew session', () => {
       expect(stops()).toEqual([[33060, STOP_P1]]);
     });
 
+    it('calls a webhook at the same weight as without the gap, although nothing else measures', async () => {
+      const plug = new PlugStub(34, { predictiveMode: true });
+      plug.install();
+      scale = new RecordedScale();
+      await startEspresso({
+        scale,
+        settings: { ...ENDS_WHEN_DRY, brew_by_weight_webhook: plug.webhook },
+      });
+      await driver.play(stopAtWeight, { to: 28_800 });
+      await driver.disconnectScale();
+      await driver.wait(3300);
+      await driver.connectScale(scale.connectedAgain());
+      await driver.play(stopAtWeight, { from: 32_100 });
+
+      expect(plug.calls).toBe(1);
+      const { actual_scale_weight } = driver.result().flow.brewbyweight.at(-1);
+      expect(actual_scale_weight).toBe(33);
+    });
+
     itKnownWrong(
       'still stops the machine when more than ten grams came in the gap',
       'every weight after it is refused as a jump, so the machine is never stopped',
