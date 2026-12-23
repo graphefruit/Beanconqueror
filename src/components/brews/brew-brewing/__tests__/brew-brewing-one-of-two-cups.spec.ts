@@ -2,6 +2,7 @@ import type { BrewSessionDriver } from '../../../../brew-session/__tests__/brew-
 import { RecordedScale } from '../../../../brew-session/__tests__/recorded-devices';
 import stopAtWeight from '../../../../brew-session/__tests__/recordings/stop-at-weight.json';
 import { useBrewSession } from '../../../../brew-session/__tests__/use-brew-session';
+import { SCALE_TIMER_COMMAND } from '../../../../classes/devices/bluetoothDevice';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
 import { advance } from '../../../../test-utils/fake-clock';
 
@@ -73,6 +74,17 @@ describe('BrewBrewingComponent with one of two cups on the scale', () => {
     await driver.press('resume');
     await driver.play(stopAtWeight, { from: 18_000, to: 20_000 });
     expect(lastWeight()).toBe(24.6);
+  });
+
+  it('shows what is on the scale once a brew was reset at it', async () => {
+    await chooseOneCup();
+    await brewUntil(20_000);
+    scale.pressButton(SCALE_TIMER_COMMAND.RESET);
+    await driver.wait(1000);
+    expect(shownWeight()).toBe('0 g');
+    scale.put({ vessel: 20 });
+    await driver.wait(200);
+    expect(shownWeight()).toBe('20 g');
   });
 
   it('shows what is on the scale after the brew, also of one that was away at its end', async () => {

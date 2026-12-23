@@ -277,6 +277,29 @@ describe('A Sanremo YOU and the scale of its brew', () => {
       });
     }
 
+    it('are left alone while the scale is set back after a barista shot', async () => {
+      const machine = machineWithTarget();
+      await openBaristaMode({
+        machine,
+        scale,
+        settings: SLOW_SCALE,
+        unanswered: true,
+      });
+      await driver.wait(3000);
+      machine.pressProgram(1);
+      await driver.play(fastShot);
+      await driver.wait(1500);
+      const told = driver.result().toScale;
+      expect(told.slice(-2)).toEqual(['STOP', 'TARE']);
+      await driver.leave();
+      await driver.wait(10_000);
+
+      expect(driver.result().toScale).toEqual(told);
+      expect(machine.connected).toBeFalse();
+      expect(driver.running()).toEqual([]);
+      expect(driver.isCovered()).toBeFalse();
+    });
+
     it('are left alone within the second after a barista shot, and so is the next one', async () => {
       const machine = machineWithTarget();
       await openBaristaMode({ machine, scale });
