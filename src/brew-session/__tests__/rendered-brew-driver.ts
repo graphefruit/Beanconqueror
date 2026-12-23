@@ -24,6 +24,7 @@ import { ISettings } from '../../interfaces/settings/iSettings';
 import { BluetoothDeviceChooserPopoverComponent } from '../../popover/bluetooth-device-chooser-popover/bluetooth-device-chooser-popover.component';
 import { IntentHandlerService } from '../../services/intentHandler/intent-handler.service';
 import { UIHelper } from '../../services/uiHelper';
+import type { LiveReading } from '../../stores/brews/live-view-rules';
 import {
   stopEntries,
   StopValues,
@@ -118,6 +119,7 @@ export class RenderedBrewDriver implements BrewSessionDriver {
   private fixture: ComponentFixture<BrewForm> | undefined;
   /** Holds what is recorded, also when the view is gone. */
   private graph: BrewBrewingGraphComponent | undefined;
+  private live: LiveReading = {};
   private machine: MachineStub | undefined;
   private scale: RecordedScale | undefined;
   private pressure: RecordedPressure | undefined;
@@ -146,6 +148,9 @@ export class RenderedBrewDriver implements BrewSessionDriver {
       throw new Error('The brew was not ready in time');
     }
     this.graph = this.page.brewBrewing.brewBrewingGraphEl;
+    this.graph.readings$.subscribe(
+      (reading) => (this.live = { ...this.live, ...reading }),
+    );
     if (setup.dose !== undefined) {
       await this.enter('dose', String(setup.dose));
     }
@@ -429,6 +434,7 @@ export class RenderedBrewDriver implements BrewSessionDriver {
     return structuredClone<BrewResult>({
       brew: page.data,
       flow: this.graph.flow_profile_raw,
+      live: this.live,
       brews: around.db
         .entries<IBrew>('BREWS')
         .filter((brew) => brew.config.uuid !== 'before')

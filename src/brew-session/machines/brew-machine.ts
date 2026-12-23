@@ -29,8 +29,11 @@ export interface ReportedShot {
 /** Gets what a machine does while a brew listens to it. */
 export interface MachineListener {
   frame(frame: MachineFrame): void;
-  /** A shot began, started by the app or at the machine. */
-  shotStarted(shot: ReportedShot): void;
+  /**
+   * A shot began, started by the app or at the machine; the key of what to say
+   * where the brew begins with it.
+   */
+  shotStarted(shot: ReportedShot, key: string): void;
   shotEnded(): void;
   /**
    * With each look at it from the end of a shot on, also while its connection
@@ -39,8 +42,7 @@ export interface MachineListener {
   stands?(): void;
   /**
    * It could not be reached when the brew began to listen, so no report is to
-   * be waited for. Where its driver goes on trying, all is told as ever once it
-   * answers.
+   * be waited for. It is looked for on, and all is told as ever once it answers.
    */
   unreachable(): void;
   /** It answers no more, and there are no frames until it does again. */
@@ -48,10 +50,11 @@ export interface MachineListener {
   /** Something the user has to know; the key of its text. It is nothing the brew has to act on. */
   notice(key: string): void;
   /**
-   * It is there, and the brew waits for shotStarted(); the key of what to say
-   * meanwhile.
+   * It is there, and the shot is still to come, by the app or by somebody at the
+   * machine, so the brew begins with shotStarted(); the key of what to say
+   * meanwhile, if there is something.
    */
-  awaitsShot?(key: string): void;
+  awaitsShot?(key?: string): void;
   /** A line for the note of the brew, which puts its time before it: what the machine was told. */
   note?(line: string): void;
 }

@@ -1,5 +1,9 @@
 import { PreparationDeviceType } from '../../../enums/preparationDevice/preparationDeviceType';
-import { endsShot, MACHINE_CAPABILITIES } from '../machine-capabilities';
+import {
+  endsByItself,
+  endsShot,
+  MACHINE_CAPABILITIES,
+} from '../machine-capabilities';
 
 const { NONE, SANREMO_YOU, METICULOUS, XENIA, MOVE2, GAGGIUINO, GAGGIMATE } =
   PreparationDeviceType;
@@ -85,6 +89,14 @@ describe('machine capabilities', () => {
     );
     expect(ended).toEqual([XENIA, METICULOUS, SANREMO_YOU, MOVE2]);
     expect(endsShot(undefined, true)).toBeFalse();
+  });
+
+  it('leaves the end of a brew to the report of a Meticulous alone', () => {
+    const byThemselves = Object.values(PreparationDeviceType).filter((type) =>
+      endsByItself(type),
+    );
+    expect(byThemselves).toEqual([METICULOUS]);
+    expect(endsByItself(undefined)).toBeFalse();
   });
 
   it('counts only on a Move 2 out of reach, which connects again by itself', () => {

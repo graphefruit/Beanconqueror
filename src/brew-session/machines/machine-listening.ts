@@ -25,6 +25,11 @@ export class MachineListening {
     return this.life.closed;
   }
 
+  /** Who listens now: nobody once it is over, also when a report has just ended it. */
+  public get current(): MachineListener | undefined {
+    return this.ended ? undefined : this.listener;
+  }
+
   /** A field and no method, as listen() hands it out. */
   public readonly end = (): void => this.life.unsubscribe();
 

@@ -1397,7 +1397,8 @@ the graph component), whether the app told that one to stop or not: what it
 reports afterwards is no part of the brew, and its next shot would begin in it.
 The barista mode, whose next shot begins with a report, reads the machine anew
 with its reset a second later, once the scale is set back. "Resume" reads a
-Sanremo YOU on; it starts nothing there and begins no time of the brew anew.
+Sanremo YOU and a Meticulous on; it starts nothing there and begins no time of
+the brew anew.
 
 What a brew needs of a machine is the same for all of them, `BrewMachine`
 (`src/brew-session/machines/brew-machine.ts`): start its shot, listen to it
@@ -1413,8 +1414,7 @@ ask for the stop at any time and again: it goes out once for a shot, and another
 time only when the machine may brew on after it (`shot-stop.ts`), so no caller
 keeps book of it. The Move 2 also gets it again when it came before the start was
 through, and once it or a Xenia was asked to stop, the app starts nothing of that
-shot any more. Their files are `move2.ts` and `xenia.ts`, that of the Meticulous,
-which ends its shots itself, is `meticulous.ts`.
+shot any more. Their files are `move2.ts` and `xenia.ts`.
 
 The part of the Sanremo YOU has three files: `sanremo.ts` starts it and tells
 YOUmod, its other firmware, that the app holds a weight; `sanremo-reader.ts` makes
@@ -1430,24 +1430,42 @@ whether each program stops at a weight of its own. A third, `notice()`, tells th
 user what became of a stop while nobody has listened yet, as a brew can end on a
 machine that was chosen in the middle of it.
 
+The part of the Meticulous has two: `meticulous.ts` loads the chosen profile and
+starts it, or nothing where that fails or takes more than twenty seconds, as a
+machine must not begin when nobody expects it any more, and `meticulous-reader.ts`
+makes readings and shots of its reports. The machine weighs the coffee itself, and
+the app cannot stop it: a brew ends with the end it reports, not with a weight that
+stands still (`endsByItself()` in the table of the machines). It may heat up
+before the shot, so a message covers the app until that shows, unless the bar says
+already that the app waits for it. Its driver keeps the last report and gives a
+lost connection up after one attempt. So a report counts for half a second only,
+four seconds of a shot without a new one count as a lost connection, and as long
+as a brew listens the machine is looked for at once and then every three seconds.
+Such an attempt may still be open when the next brew begins. The driver says yes to
+that one at once, so what counts is whether it is connected. That the machine
+refuses a start the driver keeps to itself.
+
 The graph component makes the machine of a brew from the driver the form has
 connected, in one place for the form and the barista mode (`machineWith()`), and
 hands what it reports to the recorder, the clock and the end of the brew
-(`machineListener()`). So far it does so with a Sanremo YOU, and still asks the
-other three itself. At which weight the machine is stopped is only for its part to
-say (`weightStop()`); without one, nothing is worked out with the weights. While
-the connection is away there are no readings, and the user is told so once in a
-brew; one that opens late is read from then on. A brew of the form that begins
-without its machine, or loses it before the shot shows, runs on from the tap, and
-the shot that shows later begins no time anew; one that waits for the machine
-begins with its shot. The part says with a call of its own that a machine cannot
-be reached (`unreachable()`): the keys of its texts are for the user alone. The
-machine part of the form tells the graph before it gives a machine back
-(`givesMachineBack`), so the listening ends on a connection that is still there:
-YOUmod hears that the app holds its weight no more, and a machine that another
-screen goes on using is not recorded any longer. The barista mode stores a shot
-under the first program the machine names (`shotProgram`), as the weight and the
-lag of that one stop it, and its page names the last shot by the same.
+(`machineListener()`). So far it does so with a Sanremo YOU and a Meticulous, and
+still asks the other two itself. At which weight the machine is stopped is only
+for its part to say (`weightStop()`); without one, nothing is worked out with the
+weights. While the connection is away there are no readings, and the user is told
+so once in a brew; one that opens late is read from then on. A brew of the form
+that begins without its machine, or loses it before the shot shows, runs on from
+the tap, and the shot that shows later begins no time anew; one that waits for the
+machine begins with its shot (`countsFromTap()`). So does one with a Meticulous,
+whose shot may begin long after the tap, or only once somebody starts it at the
+machine, where its profile could not be loaded. The part says with a call of its
+own that a machine cannot be reached (`unreachable()`): the keys of its texts are
+for the user alone. The machine part of the form tells the graph before it gives a
+machine back (`givesMachineBack`), so the listening ends on a connection that is
+still there: YOUmod hears that the app holds its weight no more, and a machine
+that another screen goes on using is not recorded any longer. The barista mode
+stores a shot under the first program the machine names (`shotProgram`), as the
+weight and the lag of that one stop it, and its page names the last shot by the
+same.
 
 What stops a shot at a weight is settled once for all of it (`shotTarget` of the
 graph component), so it does not depend on whether the scale breaks off. In the
@@ -1686,7 +1704,7 @@ flowchart LR
 
 - `brewComponent` is passed as `[brewComponent]='this'` from
   `src/components/brews/brew-brewing/brew-brewing.component.html`.
-- `brewComponent` stands in 85 lines of the graph component: half of them go on
+- `brewComponent` stands in 78 lines of the graph component: half of them go on
   to the machine, a third to the timer. The machine part has it in 9 lines and
   reads the form in 28 more through a variable (2026-12-23,
   `grep -c brewComponent <file>`). These numbers only fall: nothing new takes

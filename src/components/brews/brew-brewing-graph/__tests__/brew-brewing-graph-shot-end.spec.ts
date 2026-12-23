@@ -11,7 +11,6 @@ import { BluetoothScale } from '../../../../classes/devices/bluetoothDevice';
 import { ScaleType } from '../../../../classes/devices/types';
 import { Preparation } from '../../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
-import { MeticulousShotData } from '../../../../classes/preparationDevice/meticulous/meticulousShotData';
 import { SanremoShotData } from '../../../../classes/preparationDevice/sanremo/sanremoShotData';
 import { Settings } from '../../../../classes/settings/settings';
 import { SanremoYOUMode } from '../../../../enums/preparationDevice/sanremo/sanremoYOUMode';
@@ -188,7 +187,6 @@ describe('BrewBrewingGraphComponent shot end', () => {
   afterEach(() => {
     component.deattachToWeightChange();
     component.leaveMachine();
-    component.stopFetchingDataFromMeticulous();
     component.scaleLink.dispose();
     jasmine.clock().uninstall();
   });
@@ -683,72 +681,6 @@ describe('BrewBrewingGraphComponent shot end', () => {
 
       expect(stopFetchingMove2).toHaveBeenCalled();
       expect(shotEnded()).toBeTrue();
-    });
-  });
-
-  describe('with a Meticulous', () => {
-    let shotData: MeticulousShotData;
-
-    beforeEach(async () => {
-      bleManager.getScale.and.returnValue(null);
-      shotData = new MeticulousShotData();
-      prepDeviceEl.preparationDevice = {
-        getActualShotData: () => shotData,
-        connectToSocket: () => Promise.resolve(true),
-      };
-      prepDeviceEl.preparationDeviceConnected.and.returnValue(true);
-      prepDeviceEl.getPreparationDeviceType.and.returnValue(
-        PreparationDeviceType.METICULOUS,
-      );
-      prepDeviceEl.brewMachine = () => ({
-        type: PreparationDeviceType.METICULOUS,
-        choice: { chosenProfileId: 'evening' },
-      });
-      timer.running = false;
-      component.startFetchingDataFromMeticulous();
-      await Promise.resolve();
-      shotData.extracting = true;
-    });
-
-    function extract(weights: number[], gravimetricFlow: number | null): void {
-      for (const weight of weights) {
-        shotData.oldWeight = shotData.weight;
-        shotData.oldSmoothedWeight = shotData.smoothedWeight;
-        shotData.weight = weight;
-        shotData.smoothedWeight = weight;
-        shotData.pressure = 9;
-        shotData.gravimetric_flow = gravimetricFlow;
-        nextTick();
-      }
-    }
-
-    const lastFlow = () => {
-      const { realtimeFlow } = internals().flow_profile_raw;
-      return realtimeFlow[realtimeFlow.length - 1].flow_value;
-    };
-    const lastFlowTrace = () => {
-      const { y } = internals().liveBuffer.view('realtimeFlow');
-      return y[y.length - 1];
-    };
-
-    it('takes the flow measured by the machine', () => {
-      extract(rise(0, 4), 3.7);
-
-      expect(lastFlow()).toBe(3.7);
-      expect(lastFlowTrace()).toBe(3.7);
-    });
-
-    it('keeps the flow from the weight when the machine reports none', () => {
-      extract(rise(0, 4), 0);
-
-      expect(lastFlow()).toBeCloseTo(2, 0);
-      expect(lastFlowTrace()).toBe(lastFlow());
-    });
-
-    it('keeps the flow from the weight without a machine flow', () => {
-      extract(rise(0, 4), null);
-
-      expect(lastFlow()).toBeCloseTo(2, 0);
     });
   });
 });

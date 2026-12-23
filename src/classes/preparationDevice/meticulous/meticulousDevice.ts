@@ -265,6 +265,8 @@ export class MeticulousDevice extends PreparationDevice {
           //this.meticulousShotData.temperature = data.sensors.t;
           this.meticulousShotData.extracting = data.extracting;
           this.meticulousShotData.gravimetric_flow = data.sensors.g;
+          this.meticulousShotData.loaded_profile = data.loaded_profile;
+          this.meticulousShotData.profile_id = data.id;
         }
       });
     });
