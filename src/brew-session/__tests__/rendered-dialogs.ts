@@ -3,6 +3,7 @@ import {
   ComponentRef,
   createComponent,
   EnvironmentInjector,
+  Type,
 } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
@@ -13,11 +14,25 @@ import type {
   DrawnDialog,
 } from './brew-surroundings';
 
+/** What Ionic tells the content of a dialog. */
+interface Lifecycle {
+  ionViewDidEnter?(): void;
+  ionViewWillLeave?(): void;
+}
+
+/** What a test wants of the dialogs beyond that each is drawn. */
+export interface Drawing {
+  /** The components that are drawn; a dialog with any other is only noted down. */
+  readonly only?: readonly Type<unknown>[];
+  /** Called with a view before it has built itself any further. */
+  readonly drawn?: (view: unknown) => void;
+}
+
 /**
  * Draws the dialogs of the app as Ionic does: each stands in the page with
- * what it is opened with, hears once it has come in, and is gone a frame after
- * it was closed. They are no fixtures, as creating a second one of those takes
- * the first out of the page.
+ * what it is opened with, hears once it has come in and that it is closed, and
+ * is gone a frame later. They are no fixtures, as creating a second one of
+ * those takes the first out of the page.
  */
 export class RenderedDialogs implements DialogScreen {
   /** How long the next dialog takes to come in. */
@@ -26,19 +41,34 @@ export class RenderedDialogs implements DialogScreen {
   public readonly shown: DialogOptions[] = [];
   private readonly views = new Map<string, ComponentRef<unknown>>();
 
-  public show(dialog: DialogOptions): DrawnDialog {
+  public constructor(private readonly drawing: Drawing = {}) {}
+
+  public show(dialog: DialogOptions): DrawnDialog | undefined {
+    const { only, drawn } = this.drawing;
+    if (only && !only.includes(dialog.component)) {
+      return undefined;
+    }
     this.shown.push(dialog);
     const view = this.render(dialog);
     this.views.set(dialog.id ?? '', view);
+    drawn?.(view.instance);
     return {
       content: view.location.nativeElement as HTMLElement,
       entered: this.enter(view),
     };
   }
 
+  /** The dialog that shows one of these components, while it is open. */
+  public open<T>(...components: Type<T>[]): ComponentRef<T> | undefined {
+    return [...this.views.values()].find(({ componentType }) =>
+      components.includes(componentType as Type<T>),
+    ) as ComponentRef<T> | undefined;
+  }
+
   public hide(id: string): void {
     const view = this.views.get(id);
     this.views.delete(id);
+    (view?.instance as Lifecycle | undefined)?.ionViewWillLeave?.();
     // It leaves in an animation before it is gone.
     requestAnimationFrame(() => view?.destroy());
   }
@@ -76,6 +106,6 @@ export class RenderedDialogs implements DialogScreen {
     await this.entering;
     // Ionic lays a view out while it comes in; its graph has no width before.
     await drainMicrotasks();
-    (instance as { ionViewDidEnter?(): void }).ionViewDidEnter?.();
+    (instance as Lifecycle).ionViewDidEnter?.();
   }
 }
