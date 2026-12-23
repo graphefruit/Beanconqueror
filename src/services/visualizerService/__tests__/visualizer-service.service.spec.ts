@@ -126,7 +126,13 @@ describe('VisualizerService', () => {
         ...providers,
         { provide: UIAlert, useValue: alert },
         { provide: UIToast, useValue: { showInfoToastBottom } },
-        { provide: UIFileHelper, useValue: { readInternalJSONFile: readFlow } },
+        {
+          provide: UIFileHelper,
+          useValue: {
+            readInternalJSONFile: readFlow,
+            statInternalFile: () => Promise.resolve(undefined),
+          },
+        },
         {
           provide: UISettingsStorage,
           useValue: { getSettings: () => settings },
