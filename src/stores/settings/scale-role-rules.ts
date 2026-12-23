@@ -357,21 +357,24 @@ export function scaleJoinsRecording(
 }
 
 /**
- * The name the user knows a scale by (see deviceTitle); one not yet among the
- * known devices goes by the name it `reported` on connecting, the scale in use
- * by its type, as on the device page; else its id.
+ * The name the user knows a scale by (see deviceTitle); the scale in use not
+ * yet among the known devices by its type, as on the device page; else its id.
+ * To say that a scale has connected, give it as `connected`: without a stored
+ * name it goes by the one it reports, as in the connection message, so that a
+ * screen reader hears it once.
  */
 export function scaleTitle(
   settings: ScaleSetupSettings,
   id: string,
-  reported = '',
+  connected?: { device_id: string; device_name: string } | null,
 ): string {
   const inUse = sameId(settings.scale_id ?? '', id);
+  const isConnected = connected && sameId(connected.device_id, id);
   return (
     connectedTitle(settings.known_bluetooth_devices ?? [], {
       kind: BluetoothTypes.SCALE,
       id,
-      name: reported,
+      name: isConnected ? connected.device_name : '',
       type: (inUse && settings.scale_type) || '',
     }) || id
   );

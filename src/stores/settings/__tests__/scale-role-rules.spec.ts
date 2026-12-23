@@ -542,15 +542,26 @@ describe('scale-role-rules', () => {
       expect(scaleTypeOf(settings, 'other')).toBeNull();
     });
 
-    it('names a connected scale that is not listed yet as it calls itself', () => {
+    it('names the connected scale as it calls itself while the settings have no name for it', () => {
       const settings = settingsWith({
         scale_id: G,
         scale_type: ScaleType.DECENT,
-        known_bluetooth_devices: [{ ...known(E), label: 'Kitchen' }],
+        known_bluetooth_devices: [
+          { ...known(E), label: 'Kitchen' },
+          { ...known(F), name: '' },
+        ],
       });
-      expect(scaleTitle(settings, 'other', 'Bench 7')).toBe('Bench 7');
-      expect(scaleTitle(settings, G, 'Bench 7')).toBe('Bench 7');
-      expect(scaleTitle(settings, E, 'Bench 7')).toBe('Kitchen');
+      const connected = (id: string) => ({
+        device_id: id.toLowerCase(),
+        device_name: 'Bench 7',
+      });
+      expect(scaleTitle(settings, 'other', connected('other'))).toBe('Bench 7');
+      expect(scaleTitle(settings, G, connected(G))).toBe('Bench 7');
+      expect(scaleTitle(settings, F, connected(F))).toBe('Bench 7');
+      expect(scaleTitle(settings, E, connected(E))).toBe('Kitchen');
+      // Another scale is connected, or none.
+      expect(scaleTitle(settings, F, connected(G))).toBe('LUNAR');
+      expect(scaleTitle(settings, G, null)).toBe('DECENT');
     });
   });
 

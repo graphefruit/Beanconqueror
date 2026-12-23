@@ -290,7 +290,7 @@ export class BaristaPage implements OnInit, OnDestroy {
         const name = scaleTitle(
           this.settings,
           scale?.device_id ?? this.settings.scale_id,
-          scale?.device_name,
+          scale,
         );
         return `${name}, ${this.translate.instant('BLUETOOTH_DEVICE_CHOOSER.STATUS.CONNECTED')}`;
       },
