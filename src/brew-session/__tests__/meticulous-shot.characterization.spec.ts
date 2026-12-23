@@ -362,6 +362,16 @@ describe('Brew session', () => {
         });
       }
 
+      it('is recorded to its end also when the app finds it again only later', async () => {
+        machine.goAway();
+        await driver.wait(6000);
+        machine.comeBack();
+        await driver.wait(20_000);
+        expect(phase()).toBe('done');
+        expect(driver.result().brew.brew_time).toBe(30);
+        expect(driver.result().messages).toEqual([STARTED, INTERRUPTED, ENDED]);
+      });
+
       it('begins no shot with its last report when the next brew waits for one', async () => {
         await driver.press('finish');
         await driver.press('reset');
@@ -388,6 +398,16 @@ describe('Brew session', () => {
         // The end of the brew would take it away as well.
         await driver.press('bloom');
         expect(phase()).toBe('running');
+      });
+
+      it('begins the brew with its shot all the same once it is there again', async () => {
+        machine.comeBack();
+        await driver.wait(5000);
+        machine.brew();
+        await driver.wait(5000);
+        expect(driver.result().messages).toEqual([INTERRUPTED, STARTED]);
+        expect(driver.result().brew.brew_time).toBe(3);
+        expect(weights().length).toBe(40);
       });
     });
 

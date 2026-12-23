@@ -103,14 +103,12 @@ export class MeticulousBrewMachine implements BrewMachine {
     }
     if (!connected) {
       listening.listener.unreachable();
-      return;
-    }
-    if (started && !resumed) {
+    } else if (started && !resumed) {
       listening.listener.awaitsShot?.(
         'PREPARATION_DEVICE.TYPE_METICULOUS.PROFILE_LOADED_SHOT_STARTING',
       );
     }
-    new MeticulousReader(this.driver, listening, resumed).begin();
+    new MeticulousReader(this.driver, listening, resumed, !connected).begin();
   }
 
   /** Waits for the start. False once that has failed, true also where the brew has given none. */

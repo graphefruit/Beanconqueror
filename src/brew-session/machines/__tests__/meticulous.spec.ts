@@ -403,12 +403,31 @@ describe('MeticulousBrewMachine', () => {
       expect(brew.told).toEqual([[20, 'awaitsShot', AWAITED]]);
     });
 
-    it('is told when it does not open', async () => {
+    it('is told once when it does not open, and is looked for until the end', async () => {
       made({ unreachable: true });
       listen();
-      await advance(1000);
+      await advance(10_000);
       expect(brew.told).toEqual([[20, 'unreachable']]);
+      // At once, then every three seconds.
+      expect(stub.connections).toBe(4);
+
+      end();
+      await advance(10_000);
+      expect(stub.connections).toBe(4);
       expect(pendingTimers()).toEqual([]);
+    });
+
+    it('brings the next shot when it opens later', async () => {
+      made({ unreachable: true });
+      listen();
+      await advance(5000);
+      stub.comeBack();
+      await advance(3000);
+      stub.brew();
+      await advance(2000);
+      expect(brew.news().slice(1)).toEqual([
+        [9120, 'shotStarted', { profile: 'Morning' }, STARTED],
+      ]);
     });
 
     it('is told at once when it does not open, though a request for the profile hangs', async () => {
@@ -431,6 +450,22 @@ describe('MeticulousBrewMachine', () => {
       await advance(10_000);
       expect(stub.connected).toBeTrue();
       expect(brew.told).toEqual([]);
+    });
+
+    it('is opened again at once where it broke while the profile loaded', async () => {
+      await connect();
+      stub.loadsFor = 2000;
+      listen();
+      void machine.start();
+      await advance(1000);
+      stub.loseConnection();
+      stub.stayAway();
+      await advance(3000);
+      expect(brew.news().map(([when, what]) => [when, what])).toEqual([
+        [2000, 'awaitsShot'],
+        [2100, 'lost'],
+        [3100, 'shotStarted'],
+      ]);
     });
 
     it('tells nothing before the first report', async () => {
@@ -489,6 +524,22 @@ describe('MeticulousBrewMachine', () => {
         brew.forget();
         await advance(10_000);
         expect(brew.news()).toEqual([[10_100, 'lost']]);
+      });
+
+      it('is looked for on when the driver has given it up, and read once it is there', async () => {
+        stub.goAway();
+        await advance(8000);
+        stub.comeBack();
+        brew.forget();
+        await advance(3000);
+        expect(brew.frames().length).toBeGreaterThan(5);
+        const { connections } = stub;
+        await advance(12_000);
+        expect(brew.news().map(([, what]) => what)).toEqual([
+          'shotEnded',
+          'notice',
+        ]);
+        expect(stub.connections).toBe(connections);
       });
 
       it('makes no shot of the last report for the next brew', async () => {

@@ -509,6 +509,11 @@ export class MeticulousStub implements MachineStub {
     this.stayAway();
   }
 
+  /** It is switched on again, but does not tell the app. */
+  public comeBack(): void {
+    this.unreachable = false;
+  }
+
   /** Someone chooses a profile at the machine. */
   public choose(id: string): void {
     this.loaded = this.profiles.find((profile) => profile.id === id);

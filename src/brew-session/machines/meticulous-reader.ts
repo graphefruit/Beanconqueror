@@ -16,6 +16,9 @@ const LOOKS_PER_REPORT = 5;
 /** A shot that brings nothing new for so many looks, four seconds, has lost its connection. */
 const LOOKS_UNTIL_LOST = 40;
 
+/** Looks from one attempt to connect to the next, three seconds. */
+const LOOKS_PER_ATTEMPT = 30;
+
 /** What is read of the driver. */
 export type MeticulousReportSource = Pick<
   MeticulousDevice,
@@ -65,14 +68,18 @@ export class MeticulousReader {
   private last: readonly unknown[] = [];
   /** Looks since there was a new report. */
   private quietFor = 0;
-  /** The listener knows that nothing comes any more. */
-  private toldLost = false;
+  /** Looks since there was a connection. */
+  private awayFor: number;
 
+  /** @param toldLost the first attempt to connect was in vain, and the listener knows it */
   public constructor(
     private readonly driver: MeticulousReportSource,
     private readonly listening: MachineListening,
     private readonly resumed: boolean,
-  ) {}
+    private toldLost: boolean,
+  ) {
+    this.awayFor = toldLost ? 1 : 0;
+  }
 
   public begin(): void {
     // From before: it says neither that a shot begins nor that one runs now.
@@ -90,6 +97,7 @@ export class MeticulousReader {
   }
 
   private read(): void {
+    this.keepConnected();
     const report = this.driver.getActualShotData();
     if (this.noteReport(report)) {
       this.quietFor = 0;
@@ -104,7 +112,25 @@ export class MeticulousReader {
     }
   }
 
-  /** Whether it is another one than at the last look: the driver writes each into the same object. */
+  /**
+   * The driver gives up with the first attempt in vain. So it is asked for the
+   * next one at once, and then every three seconds.
+   */
+  private keepConnected(): void {
+    if (this.driver.isConnected()) {
+      this.awayFor = 0;
+      return;
+    }
+    if (this.awayFor % LOOKS_PER_ATTEMPT === 0) {
+      void this.driver.connectToSocket();
+    }
+    this.awayFor++;
+  }
+
+  /**
+   * Whether it is another one than at the last look. That shows only in its
+   * values, as the driver writes each into the same object.
+   */
   private noteReport(report: MeticulousShotData | undefined): boolean {
     const values = VALUES.map((value) => report?.[value]);
     const isNew = values.some((value, i) => value !== this.last[i]);
@@ -119,7 +145,7 @@ export class MeticulousReader {
    */
   private noteSilence(report: MeticulousShotData | undefined): void {
     const isLost =
-      !this.driver.isConnected() ||
+      this.awayFor > 0 ||
       (report?.extracting && this.quietFor >= LOOKS_UNTIL_LOST);
     if (isLost && !this.toldLost) {
       this.toldLost = true;

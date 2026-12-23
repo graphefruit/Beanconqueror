@@ -41,8 +41,7 @@ export interface MachineListener {
   stands?(): void;
   /**
    * It could not be reached when the brew began to listen, so no report is to
-   * be waited for. Where its driver goes on trying, all is told as ever once it
-   * answers.
+   * be waited for. It is looked for on, and all is told as ever once it answers.
    */
   unreachable(): void;
   /** It answers no more, and there are no frames until it does again. */
