@@ -17,7 +17,7 @@ const ENDED = `${TEXT}.SHOT_ENDED`;
  */
 describe('Brew session', () => {
   let driver: BrewSessionDriver;
-  const { openEspresso, phase, commands } = useBrewSession(
+  const { expectUnseen, openEspresso, phase, commands } = useBrewSession(
     (own) => (driver = own),
   );
 
@@ -363,19 +363,21 @@ describe('Brew session', () => {
       );
     });
 
-    itKnownWrong(
-      'is said to be out of reach when it is away by the time the app starts it',
-      'only the clock runs, and nobody says why',
-      async () => {
-        await open();
-        machine.goAway();
-        await driver.press('start');
-        await driver.wait(3000);
-        expect(driver.result().messages).toContain(
-          'PREPARATION_DEVICE.TYPE_SANREMO_YOU.WE_COULD_NOT_CONNECT',
-        );
-      },
-    );
+    it('is said to be out of reach when it is away by the time the app starts it', async () => {
+      expectUnseen([jasmine.stringContaining('could not connect')]);
+      await open();
+      machine.goAway();
+      await driver.press('start');
+      await driver.wait(3000);
+      const { brew, messages } = driver.result();
+      expect(messages).toEqual([
+        `${TEXT}.PROFILE_NOT_LOADED`,
+        'PREPARATION_DEVICE.TYPE_SANREMO_YOU.WE_COULD_NOT_CONNECT',
+      ]);
+      expect(commands()).toEqual([]);
+      expect(phase()).toBe('running');
+      expect(brew.brew_time).toBe(3);
+    });
 
     itKnownWrong(
       'gives the app free again when the scale stops the clock before its shot shows',

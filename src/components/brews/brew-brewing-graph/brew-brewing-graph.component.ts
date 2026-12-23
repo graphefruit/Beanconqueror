@@ -1986,13 +1986,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         this.takeMachineFrame(frame);
       },
       unreachable: () => {
-        if (
-          machine.type === PreparationDeviceType.METICULOUS &&
-          !this.awaitsShot()
-        ) {
-          // Known wrong: nobody is told of one that the app starts.
-          return;
-        }
         // One that goes on had its machine: no dialog lies over it.
         if (!resumed) {
           this.goOnWithoutMachine(machine.type);
