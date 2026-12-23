@@ -15,7 +15,6 @@ describe('BrewAddComponent VoiceOver Magic Tap', () => {
     timer = jasmine.createSpyObj('timer', [
       'isTimerRunning',
       'getSeconds',
-      'getMilliseconds',
       'resetWithoutEmit',
       'pauseTimer',
       'status',
@@ -23,7 +22,6 @@ describe('BrewAddComponent VoiceOver Magic Tap', () => {
     timer.status.and.returnValue({ started: false });
     timer.isTimerRunning.and.returnValue(false);
     timer.getSeconds.and.returnValue(0);
-    timer.getMilliseconds.and.returnValue(0);
     brewing = jasmine.createSpyObj('brewing', [
       'timerReset',
       'timerStartPressed',
@@ -63,34 +61,17 @@ describe('BrewAddComponent VoiceOver Magic Tap', () => {
     expect(brewing.timerReset).not.toHaveBeenCalled();
   });
 
-  it('awaits reset before starting a timer with a time taken over from another brew', async () => {
+  it('leaves a time the timer shows to the start, as the bar does', async () => {
     timer.getSeconds.and.returnValue(42);
-    let finishReset: () => void;
-    brewing.timerReset.and.returnValue(
-      new Promise<void>((resolve) => {
-        finishReset = resolve;
-      }),
-    );
-
-    const action = component.handleVoiceOverMagicTap();
-    await Promise.resolve();
-
-    expect(timer.resetWithoutEmit).toHaveBeenCalledOnceWith();
-    expect(brewing.timerReset).toHaveBeenCalledOnceWith(undefined);
-    expect(brewing.timerStartPressed).not.toHaveBeenCalled();
-    finishReset();
-    await action;
-    expect(brewing.timerStartPressed).toHaveBeenCalledOnceWith(undefined);
-  });
-
-  it('also resets a timer with only milliseconds', async () => {
-    timer.getMilliseconds.and.returnValue(250);
 
     await component.handleVoiceOverMagicTap();
 
-    expect(timer.resetWithoutEmit).toHaveBeenCalledOnceWith();
-    expect(brewing.timerReset).toHaveBeenCalledOnceWith(undefined);
+    expect(timer.resetWithoutEmit).not.toHaveBeenCalled();
+    expect(brewing.timerReset).not.toHaveBeenCalled();
     expect(brewing.timerStartPressed).toHaveBeenCalledOnceWith(undefined);
+    expect(textToSpeech.speakInFull).toHaveBeenCalledOnceWith(
+      'TEXT_TO_SPEECH.MAGIC_TAP_TIMER_STARTED',
+    );
   });
 
   it('stops a running timer and says when', async () => {
@@ -149,16 +130,6 @@ describe('BrewAddComponent VoiceOver Magic Tap', () => {
 
     expect(textToSpeech.speakInFull).toHaveBeenCalledOnceWith(
       'TEXT_TO_SPEECH.MAGIC_TAP_TIMER_STARTED',
-    );
-  });
-
-  it('says that it reset a time taken over from another brew', async () => {
-    timer.getSeconds.and.returnValue(42);
-
-    await component.handleVoiceOverMagicTap();
-
-    expect(textToSpeech.speakInFull).toHaveBeenCalledOnceWith(
-      'TEXT_TO_SPEECH.MAGIC_TAP_RESET_AND_STARTED',
     );
   });
 

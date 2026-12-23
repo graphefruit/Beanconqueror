@@ -86,21 +86,40 @@ describe('Brew session', () => {
       });
     });
 
-    it('takes back the time of another brew before it starts this one', async () => {
+    it('starts over the time of the last brew as "Start" does, while its bloom time and first drip stay', async () => {
       const { manage_parameters } = new Settings();
       manage_parameters.set_last_coffee_brew = true;
+      const taken = { coffee_blooming_time: 30, coffee_first_drip_time: 12 };
       await openPourOver({
         voiceOver: true,
-        before: { brew_time: 42 },
+        before: { ...taken, brew_time: 42 },
         settings: { ...IN_THE_FORM, manage_parameters },
       });
-      expect(driver.result().brew.brew_time).toBe(42);
+      expect(driver.result().brew).toEqual(
+        jasmine.objectContaining({ ...taken, brew_time: 42 }),
+      );
 
       await driver.magicTap();
       await driver.wait(3000);
       expect(phase()).toBe('running');
-      expect(driver.result().brew.brew_time).toBe(3);
-      expect(spoken()).toEqual(['Reset and started']);
+      expect(driver.result().brew).toEqual(
+        jasmine.objectContaining({ ...taken, brew_time: 3 }),
+      );
+      expect(spoken()).toEqual(['Started']);
+    });
+
+    it('leaves a time alone that was entered, which has to be reset before a scale records the brew', async () => {
+      await openPourOver({ voiceOver: true, settings: IN_THE_FORM });
+      await driver.enterTime('time', 25);
+
+      await driver.magicTap();
+      await driver.wait(1000);
+      expect(phase()).toBe('before');
+      expect(driver.result().brew.brew_time).toBe(25);
+      expect(driver.result().messages).toEqual([
+        'BREW_CANT_START_BECAUSE_TIMER_NOT_RESETTED_DESCRIPTION',
+      ]);
+      expect(spoken()).toEqual([]);
     });
 
     it('starts only one brew when it is repeated while the app counts down', async () => {

@@ -307,8 +307,6 @@ export class BrewAddComponent implements OnDestroy {
       const action = magicTapAction({
         running: timer.isTimerRunning(),
         started: timer.status().started,
-        seconds: timer.getSeconds(),
-        milliseconds: timer.getMilliseconds(),
         flowPoints: flowPoints(
           this.brewBrewing.brewBrewingGraphEl?.flow_profile_raw,
         ),
@@ -323,21 +321,11 @@ export class BrewAddComponent implements OnDestroy {
         this.speakResetFirst(timer.getSeconds());
         return;
       }
-      if (action === 'resetAndStart') {
-        timer.resetWithoutEmit();
-        await this.brewBrewing.timerReset(undefined);
-      }
-      if (this.magicTapActive && !timer.isTimerRunning()) {
-        await this.brewBrewing.timerStartPressed(undefined);
-        if (timer.isTimerRunning()) {
-          this.textToSpeech.speakInFull(
-            this.translate.instant(
-              action === 'start'
-                ? 'TEXT_TO_SPEECH.MAGIC_TAP_TIMER_STARTED'
-                : 'TEXT_TO_SPEECH.MAGIC_TAP_RESET_AND_STARTED',
-            ),
-          );
-        }
+      await this.brewBrewing.timerStartPressed(undefined);
+      if (timer.isTimerRunning()) {
+        this.textToSpeech.speakInFull(
+          this.translate.instant('TEXT_TO_SPEECH.MAGIC_TAP_TIMER_STARTED'),
+        );
       }
     } finally {
       this.magicTapBusy = false;
