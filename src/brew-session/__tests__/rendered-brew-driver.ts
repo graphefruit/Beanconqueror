@@ -35,6 +35,8 @@ import {
   drainMicrotasks,
   suspendFor,
 } from '../../test-utils/fake-clock';
+import { STORED_BREW } from '../../test-utils/stored-entries';
+import { typeText } from '../../test-utils/type-into';
 import type { BaristaScreen } from './barista-screen';
 import type {
   BrewField,
@@ -52,7 +54,6 @@ import {
   METHOD,
   OTHER_METHOD,
   PAGE_BEFORE,
-  STORED_BREW,
   storedData,
 } from './brew-surroundings';
 import { findElement } from './find-element';
@@ -189,10 +190,7 @@ export class RenderedBrewDriver implements BrewSessionDriver {
   }
 
   public async enter(field: BrewField, text: string): Promise<void> {
-    const input = await this.field(field);
-    input.value = text;
-    input.dispatchEvent(new Event('input'));
-    input.dispatchEvent(new Event('blur'));
+    typeText(await this.field(field), text);
     await advance();
   }
 
@@ -373,7 +371,7 @@ export class RenderedBrewDriver implements BrewSessionDriver {
     if (what === 'shots') {
       this.around.db.failingWrites.add('BARISTAMODE_BREWS');
     } else {
-      this.around.filesFail = true;
+      this.around.disk.refuses = () => true;
     }
   }
 
@@ -659,7 +657,7 @@ export class RenderedBrewDriver implements BrewSessionDriver {
   }
 
   private graphIn(path: string): BrewFlow | undefined {
-    const file = this.around.files.get(path);
+    const file = this.around.disk.files.get(path);
     return file === undefined ? undefined : (JSON.parse(file) as BrewFlow);
   }
 }

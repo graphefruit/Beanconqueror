@@ -69,7 +69,9 @@ import {
   pendingTimers,
   uninstallFakeClock,
 } from '../../test-utils/fake-clock';
+import { FakeDisk } from '../../test-utils/fake-disk';
 import { MemoryDatabase } from '../../test-utils/memory-database';
+import { STORED_BREW, withUuid } from '../../test-utils/stored-entries';
 import { BrewPhone } from './brew-phone';
 import type { BrewSetup } from './brew-session-driver';
 import { heardEvents, knownDevices, PhoneBluetooth } from './phone-bluetooth';
@@ -79,8 +81,6 @@ const MORNING = new Date(2026, 0, 15, 8, 0, 0);
 /** The uuid of the stored method, and of the one to change to. */
 export const METHOD = 'method';
 export const OTHER_METHOD = 'other method';
-/** The uuid of the brew that can be edited. */
-export const STORED_BREW = 'stored';
 
 /** Where the page of the barista mode is, and the page its user came from. */
 export const BARISTA_PAGE = '/baristamode/barista';
@@ -106,31 +106,22 @@ const BLANK_ICON =
 const nothing = () => undefined;
 const done = () => Promise.resolve();
 
-/** A stored entry: plain data with a uuid. */
-function stored<T extends { config: { uuid: string } }>(
-  entry: T,
-  uuid: string,
-): T {
-  entry.config.uuid = uuid;
-  return jsonCopy(entry);
-}
-
 /** A method with its machine; what it hides is switched off for this method alone. */
 function storedMethod(
   uuid: string,
   { style, machine, hides }: BrewSetup['otherMethod'],
   different: BrewSetup['method'] = {},
 ): Preparation {
-  const entry: Preparation = Object.assign(new Preparation(), {
+  const entry = withUuid(new Preparation(), uuid, {
     name: uuid,
     style_type: style,
     type: machine?.type ?? PREPARATION_TYPES.CUSTOM_PREPARATION,
     use_custom_parameters: hides !== undefined,
-    ...different,
   });
+  Object.assign(entry, different);
   hides?.forEach((field) => (entry.manage_parameters[field] = false));
   Object.assign(entry.connectedPreparationDevice, machine?.connection);
-  return stored(entry, uuid);
+  return entry;
 }
 
 /** The database of someone with one bean, one grinder and a method or two. */
@@ -144,7 +135,7 @@ export function storedData(setup: BrewSetup): Record<string, unknown[]> {
     setup.settings,
   );
   // A new brew takes the settings of the machine from the brew before.
-  const before = Object.assign(new Brew(), {
+  const before = withUuid(new Brew(), 'before', {
     method_of_preparation: METHOD,
     preparationDeviceBrew: {
       type: machine?.connection.type,
@@ -152,10 +143,10 @@ export function storedData(setup: BrewSetup): Record<string, unknown[]> {
     },
     ...setup.before,
   });
-  return {
-    SETTINGS: [stored(settings, 'settings')],
-    BEANS: [stored(Object.assign(new Bean(), { name: 'Bean' }), 'bean')],
-    MILL: [stored(Object.assign(new Mill(), { name: 'Grinder' }), 'mill')],
+  return jsonCopy({
+    SETTINGS: [withUuid(settings, 'settings')],
+    BEANS: [withUuid(new Bean(), 'bean', { name: 'Bean' })],
+    MILL: [withUuid(new Mill(), 'mill', { name: 'Grinder' })],
     PREPARATION: [
       storedMethod(METHOD, { style, machine: setup.machine }, setup.method),
       ...(otherMethod
@@ -163,17 +154,15 @@ export function storedData(setup: BrewSetup): Record<string, unknown[]> {
         : []),
     ],
     BREWS: [
-      ...((machine || setup.before) && setup.mode === 'form'
-        ? [stored(before, 'before')]
-        : []),
+      ...((machine || setup.before) && setup.mode === 'form' ? [before] : []),
       ...(setup.mode === 'edit' ? [storedBrew()] : []),
     ],
-  };
+  });
 }
 
 /** A brew of yesterday without a graph. */
 function storedBrew(): Brew {
-  const brew = Object.assign(new Brew(), {
+  const brew = withUuid(new Brew(), STORED_BREW, {
     bean: 'bean',
     mill: 'mill',
     method_of_preparation: METHOD,
@@ -182,7 +171,7 @@ function storedBrew(): Brew {
     brew_beverage_quantity: 36,
   });
   brew.config.unix_timestamp = MORNING.getTime() / 1000 - 24 * 60 * 60;
-  return stored(brew, STORED_BREW);
+  return brew;
 }
 
 /** What a brew calls, but nothing a test looks at. */
@@ -196,7 +185,10 @@ const WITHOUT_A_PART: readonly Provider[] = [
   },
   { provide: BrewTrackingService, useValue: { trackBrew: nothing } },
   { provide: UIHealthKit, useValue: {} },
-  { provide: UIImage, useValue: { deleteAddedPhotos: nothing } },
+  {
+    provide: UIImage,
+    useValue: { deleteAddedPhotos: nothing, deleteRemovedPhotos: done },
+  },
 ];
 
 /**
@@ -324,15 +316,13 @@ export class BrewSurroundings {
   public readonly scalesLookedFor: string[] = [];
   /** The uuids of the shots sent to Visualizer. */
   public readonly uploads: string[] = [];
-  public readonly files = new Map<string, string>();
+  public readonly disk = new FakeDisk();
   public readonly db = new MemoryDatabase();
   public readonly phone: BrewPhone;
   /** A message to wait is shown. */
   public busy = false;
   /** How the user answers a question of the app. */
   public answer: 'YES' | 'NO' = 'YES';
-  /** The phone has no room for another file. */
-  public filesFail = false;
 
   private readonly bluetooth = new Subject<CoffeeBluetoothServiceEvent>();
   /** Every device the app was connected to. */
@@ -351,8 +341,14 @@ export class BrewSurroundings {
     this.phone = new BrewPhone(options.voiceOver);
   }
 
-  /** Installs the clock and reads the entries `stored` under each key. */
-  public async setUp(stored: Record<string, unknown[]>): Promise<void> {
+  /**
+   * Installs the clock and reads the entries `stored` under each key.
+   * `instead` takes the place of what is only noted down or left out here.
+   */
+  public async setUp(
+    stored: Record<string, unknown[]>,
+    instead: readonly Provider[] = [],
+  ): Promise<void> {
     installFakeClock();
     jasmine.clock().mockDate(MORNING);
     runFramesAtOnce();
@@ -362,7 +358,9 @@ export class BrewSurroundings {
     this.removeIcons = useBlankIcons();
     this.options.radio?.install();
     BrewInstanceHelper.setEntryAmountBackToZero();
-    TestBed.configureTestingModule({ providers: this.providers() });
+    TestBed.configureTestingModule({
+      providers: [...this.providers(), ...instead],
+    });
     for (const [key, entries] of Object.entries(stored)) {
       this.db.values.set(key, entries);
     }
@@ -516,7 +514,7 @@ export class BrewSurroundings {
       { provide: UIToast, useValue: this.toasts() },
       { provide: ModalController, useValue: this.modals() },
       { provide: IonModalToken, useValue: this.formDialog },
-      { provide: UIFileHelper, useValue: this.fileHelper() },
+      { provide: UIFileHelper, useValue: this.disk },
       { provide: Announcer, useValue: this.announcer() },
       { provide: VisualizerService, useValue: this.visualizer() },
       ...this.phone.providers(),
@@ -609,6 +607,7 @@ export class BrewSurroundings {
         this.busy = false;
         return Promise.resolve();
       },
+      presentCustomPopover: tell,
       showMessage: tell,
       showConfirm: ask,
       showConfirmWithYesNoTranslation: ask,
@@ -690,17 +689,5 @@ export class BrewSurroundings {
             : top.content.querySelector(selector),
       }
     );
-  }
-
-  private fileHelper() {
-    return {
-      replaceInternalFileFromText: (text: string, path: string) => {
-        if (this.filesFail) {
-          return Promise.reject(new Error('no space left'));
-        }
-        this.files.set(path, text);
-        return Promise.resolve();
-      },
-    };
   }
 }

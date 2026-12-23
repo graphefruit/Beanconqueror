@@ -25,28 +25,13 @@ import {
   StoredForBrewing,
   WayIn,
 } from '../../../../test-utils/brew-form-harness';
+import {
+  named,
+  switchAll,
+  withUuid,
+} from '../../../../test-utils/stored-entries';
 
 type Parameter = keyof IBrewParameter;
-
-function withUuid<T extends { config: { uuid: string } }>(
-  entry: T,
-  uuid: string,
-  fields: Partial<T> = {},
-): T {
-  Object.assign(entry, fields);
-  entry.config.uuid = uuid;
-  return entry;
-}
-
-/** An entry named like its uuid; the lists of beans and grinders sort by name. */
-function named<T extends { name: string; config: { uuid: string } }>(
-  entry: T,
-  uuid: string,
-  fields: Partial<T> = {},
-): T {
-  entry.name = uuid;
-  return withUuid(entry, uuid, fields);
-}
 
 /** A brew made at this time, which is its uuid as well. */
 function brewAt(at: number, fields: Partial<Brew>): Brew {
@@ -84,14 +69,6 @@ function burr(uuid: string, addedAt: number): IMillBurr {
     name: uuid,
     archived: false,
   };
-}
-
-function switchAll(switches: object, on: boolean): void {
-  for (const [key, value] of Object.entries(switches)) {
-    if (typeof value === 'boolean') {
-      (switches as Record<string, boolean>)[key] = on;
-    }
-  }
 }
 
 /** The first bean, preparation and grinder of their lists. */
@@ -212,7 +189,7 @@ describe('A new brew that starts from an earlier one', () => {
     form = new BrewFormHarness();
   });
 
-  afterEach(() => form.leave());
+  afterEach(() => form.close());
 
   async function open(way?: WayIn): Promise<Readonly<IBrew>> {
     await form.store(stored);
@@ -576,7 +553,7 @@ describe('A new brew that starts from an earlier one', () => {
           how: 'it is chosen in the form',
           enter: async () => {
             const brew = await open({ preparation: 'aeropress' });
-            await form.choose('Preparation', 'espresso');
+            await form.fields.choose('Preparation', 'espresso');
             return brew;
           },
         },
@@ -630,30 +607,16 @@ describe('A new brew that starts from an earlier one', () => {
   describe('on the screen', () => {
     beforeEach(() => switchAll(settings.repeat_coffee_parameters, true));
 
-    /** Repeats the last brew; the timers show its times a moment later. */
-    async function repeatOnScreen(): Promise<void> {
-      await open({ repeat: 'last' });
-      await new Promise((resolve) => setTimeout(resolve, 300));
-    }
-
-    /** What the input with this label shows. */
-    async function shown(label: string): Promise<string | undefined> {
-      const input = [...form.element.querySelectorAll('ion-input')].find(
-        (field) => field.label === label,
-      );
-      return (await input?.getInputElement())?.value;
-    }
-
     it('shows the times it took over in their timers', async () => {
       stored.mills[1].has_timer = true;
 
-      await repeatOnScreen();
+      await open({ repeat: 'last' });
 
       expect({
-        mill: await shown('Grind Time'),
-        temperature: await shown('Temperature Time'),
-        brew: await shown('Brew time'),
-        bloom: await shown('Bloom Time / Pre-infusion'),
+        mill: await form.fields.shown('Grind Time'),
+        temperature: await form.fields.shown('Temperature Time'),
+        brew: await form.fields.shown('Brew time'),
+        bloom: await form.fields.shown('Bloom Time / Pre-infusion'),
       }).toEqual({
         mill: '0:12.340',
         temperature: '0:40.100',
@@ -666,20 +629,21 @@ describe('A new brew that starts from an earlier one', () => {
       stored.mills[1].burrs = [burr('niche', 1000), burr('ssp', 1500)];
       last.mill_burr = 'ssp';
 
-      await repeatOnScreen();
+      await open({ repeat: 'last' });
 
-      expect(form.choice('Grinder').selectedText).toBe('niche – ssp');
+      expect(await form.fields.shown('Grinder')).toBe('niche – ssp');
     });
 
     it('sets no time any more once it was left', async () => {
-      await open({ repeat: 'last' });
+      await form.store(stored);
+      await form.open({ repeat: 'last' }, 0);
       const set = [
         spyOn(BrewTimerComponent.prototype, 'setTime'),
         spyOn(TimerComponent.prototype, 'setTime'),
       ];
 
-      form.leave();
-      await new Promise((resolve) => setTimeout(resolve, 300));
+      await form.leave();
+      await form.wait(300);
 
       expect(set.flatMap((time) => time.calls.allArgs())).toEqual([]);
     });
@@ -688,9 +652,9 @@ describe('A new brew that starts from an earlier one', () => {
       stored.waters[0].name = 'Tap water';
       stored.waters[0].finished = true;
 
-      await repeatOnScreen();
+      await open({ repeat: 'last' });
 
-      expect(form.choice('Water').selectedText).toBe('Tap water');
+      expect(await form.fields.shown('Water')).toBe('Tap water');
     });
   });
 });

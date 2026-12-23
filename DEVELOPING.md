@@ -984,7 +984,9 @@ change that rebuilds one of them, in addition to the rules above.
   brew graph are pinned with recorded scale sessions as fixtures.
 - Why: The brewing and graph specs build components with `Object.create(prototype)` and set private
   fields; they cannot survive a rebuild and would hide what changed.
-- Enforced by: review; the rebuild change shows the pinning specs green before and after. For brewing
+- Enforced by: review; the rebuild change shows the pinning specs green before and after. The fields
+  of the brew form are filled in and read by their names (`src/test-utils/brew-form-harness.ts`);
+  only `brew-form-fields.ts` knows how the form is built, and a new form replaces that. For brewing
   they are in `src/brew-session/__tests__`: recorded readings and taps go through a driver, and what
   the phone does around a brew (it vibrates, speaks and keeps its screen on) comes out of it too. Its
   contract is `brew-session-driver.ts`, with `barista-screen.ts` for what the page of the barista
