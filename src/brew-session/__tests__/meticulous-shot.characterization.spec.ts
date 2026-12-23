@@ -1,5 +1,6 @@
 import { SCALE_TIMER_COMMAND } from '../../classes/devices/bluetoothDevice';
 import { itKnownWrong } from '../../test-utils/known-wrong';
+import { MeticulousBrewMachine } from '../machines/meticulous';
 import { inNumbers, least, rounded } from './brew-in-numbers';
 import { BrewSessionDriver } from './brew-session-driver';
 import { INTERRUPTED, MeticulousStub } from './machine-stubs';
@@ -100,6 +101,17 @@ describe('Brew session', () => {
         expect(flows.slice(-5)).toEqual([2, 2, 2, 2, 2]);
       });
     }
+
+    it('is asked for no stop when it has ended its shot itself', async () => {
+      const stop = spyOn(
+        MeticulousBrewMachine.prototype,
+        'stop',
+      ).and.callThrough();
+      await start();
+      await driver.wait(35_000);
+      expect(phase()).toBe('done');
+      expect(stop).not.toHaveBeenCalled();
+    });
 
     it('is ended by nothing but itself, also beside a scale on which nothing moves', async () => {
       const scale = new RecordedScale();

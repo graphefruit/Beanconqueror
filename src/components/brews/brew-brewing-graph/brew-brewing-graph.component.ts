@@ -1987,8 +1987,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       // Where the app stops the shot, the brew runs on: the coffee still drips.
       shotEnded: () => {
         if (endsByItself(machine.type)) {
-          this.brewComponent.timer?.pauseTimer('meticulous');
-          this.updateChart();
+          this.endShot();
         }
       },
       stands: () => {
@@ -3587,8 +3586,9 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   /**
-   * The weight or the pressure says that the shot is over. The machine is read
-   * no more, as its reports would go on into the finished brew.
+   * The weight, the pressure or the machine itself says that the shot is over.
+   * The machine is read no more, as its reports would go on into the finished
+   * brew.
    */
   private endShot(): void {
     this.stopReadingMachine();
