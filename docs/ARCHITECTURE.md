@@ -1287,8 +1287,8 @@ connected or went, from the start of the form on.
   after the commands: a machine that takes a moment to stop would count as one.
 - If the settings say so, the start tares the scale and waits until that shows: 3
   readings of 0 g or less, 21 readings of anything, or 3 seconds without one.
-- There is one wait for the first weight at a time. It ends with every start, with
-  every reset and with the connection to the scale.
+- There is one wait for the first weight at a time, and `waits()` says whether it goes
+  on. It ends with every start, with every reset and with the connection to the scale.
 - A scale that comes back in the middle of a brew is not tared. Its new connection
   knows nothing of the weights before, so they are smoothed from its first one on.
   What came meanwhile shows as the flow of all of that time, and the machine is
@@ -1325,9 +1325,11 @@ that a sensor reached the value that starts the brew, once.
   to send, and is set to zero after a second. Another method and leaving the brew
   stop it. A brew that is not measured with the pressure tells its sensor nothing.
 - No sensor sets itself to zero, not even once it has connected: under the pressure
-  of a brew that runs, all it measures from then on would be too low. One that comes
-  in the middle of a brew keeps the zero it has until the reset. It gets its own then,
-  as no start sets it to zero where the pressure starts brews.
+  of a machine, all it measures from then on would be too low. The brew does it, and
+  only while no machine can press: not from its start until its reset, so not in a
+  pause either, nor while the app waits for the first weight, which comes long after
+  the pressure. A sensor that connects then keeps the zero it has and gets its own
+  with the reset, as no start sets it to zero where the pressure starts brews.
 - The start sets it to zero again. It does not where the pressure starts brews, as
   that may be there already, nor after the wait for the first weight, which has
   begun with a zero.

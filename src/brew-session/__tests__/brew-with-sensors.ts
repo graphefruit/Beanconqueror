@@ -21,6 +21,7 @@ export class BrewWithSensors {
   public thermometer: FakeThermometer | null = new FakeThermometer();
   public espresso = true;
   public running = false;
+  public waitsForWeight = false;
   public startsAt: Partial<Record<Sensor, number>> = {};
   public readonly links: SensorLinks;
   private readonly told: unknown[] = [];
@@ -34,6 +35,7 @@ export class BrewWithSensors {
         thermometer: () => this.thermometer,
         isSource: (sensor) => sensor !== 'pressure' || this.espresso,
         running: () => this.running,
+        waitsForWeight: () => this.waitsForWeight,
         startsAt: () => this.startsAt,
       },
       {
@@ -76,6 +78,7 @@ export class BrewWithSensors {
 
   /** The clock runs once the sensors were told, as in the app. */
   public start(cause: StartCause = 'button'): void {
+    this.waitsForWeight = false;
     this.links.start(cause);
     this.running = true;
   }
@@ -95,6 +98,7 @@ export class BrewWithSensors {
    * scale back first. That takes a while, in which `meanwhile` happens.
    */
   public reset(meanwhile: () => void = () => undefined): void {
+    this.waitsForWeight = false;
     this.running = false;
     meanwhile();
     this.links.reset();

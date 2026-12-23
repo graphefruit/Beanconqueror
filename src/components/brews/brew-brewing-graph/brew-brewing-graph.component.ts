@@ -2657,6 +2657,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
           this.data.getPreparation().style_type ===
             PREPARATION_STYLE_TYPE.ESPRESSO,
         running: () => this.brewRuns(),
+        waitsForWeight: () => this.scaleLink.waits(),
         startsAt: () => ({
           pressure: this.settings.pressure_threshold_active
             ? this.settings.pressure_threshold_bar

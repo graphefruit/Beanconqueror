@@ -57,6 +57,8 @@ export interface SensorLinksOptions {
   readonly isSource: (sensor: Sensor) => boolean;
   /** Whether the clock of the brew runs. */
   readonly running: () => boolean;
+  /** Whether the app waits for the first weight, which comes long after the pressure. */
+  readonly waitsForWeight: () => boolean;
   /** The value from which on a sensor starts the brew; undefined where it starts none. */
   readonly startsAt: () => Readonly<Partial<Record<Sensor, number>>>;
 }
@@ -90,8 +92,10 @@ export class SensorLinks {
   private inUse = false;
   /** The pressure sensor was told to send, or would have been if there were one. */
   private pressureIsOn = false;
-  /** It was to be set to zero after it had connected, but a brew ran. */
+  /** It was to be set to zero after it had connected, but could be under pressure then. */
   private zeroIsDue = false;
+  /** From its start until its reset, so in a pause as well. */
+  private begun = false;
   /** Those that start no brew until they have measured less than what starts one. */
   private readonly mustFall = new Set<Sensor>();
   /** Closed once the brew was left; that ends what still waits. */
@@ -118,8 +122,9 @@ export class SensorLinks {
   /**
    * A sensor connected; a brew that does not use them yet takes it later. A pressure
    * sensor is told to stop and then to send, and is set to zero a second later, or
-   * with the reset of the brew that runs then. Resolves once it is to send or there
-   * is nothing left to tell. What still waits when the brew is left never resolves.
+   * with the next reset if it could be under pressure by then. Resolves once it is to
+   * send or there is nothing left to tell. What still waits when the brew is left
+   * never resolves.
    */
   public async connected(sensor: Sensor): Promise<void> {
     if (!this.inUse) {
@@ -169,6 +174,7 @@ export class SensorLinks {
   public start(cause: StartCause): void {
     const startsAt = this.options.startsAt();
     const isZeroed = this.use();
+    this.begun = true;
     // It may be hot still when the brew is reset, also while the clock runs.
     this.mustFall.add('temperature');
     // Where the pressure starts brews it may be there already, and the wait for
@@ -205,6 +211,7 @@ export class SensorLinks {
    */
   public reset(): void {
     this.use();
+    this.begun = false;
     this.mustFall.add('temperature');
     this.zeroWhereDue();
     SENSORS.forEach((sensor) => this.join(sensor));
@@ -298,9 +305,14 @@ export class SensorLinks {
     }
   }
 
-  /** Not under the pressure of a brew that runs, which would count as none from then on. */
+  /**
+   * Not while the machine can press on it: that would count as none, and all it
+   * measures from then on would be too low.
+   */
   private zeroWhereDue(): void {
-    if (this.zeroIsDue && !this.options.running()) {
+    const canBePressed =
+      this.begun || this.options.running() || this.options.waitsForWeight();
+    if (this.zeroIsDue && !canBePressed) {
       this.zeroPressure();
     }
   }

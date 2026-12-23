@@ -81,6 +81,13 @@ describe('A pressure sensor in a brew', () => {
     machine.answersAfter = 5000;
     return open({ machine, unanswered: true, ...setup });
   };
+  /** Loses its connection, which the app needs less than three seconds for to have again. */
+  const comeBack = async () => {
+    sensor.switchOff();
+    sensor.switchOn();
+    await driver.wait(5000);
+    expect(sensor.isConnected).toBeTrue();
+  };
   const told = (step: () => Promise<void>) => sensor.commandsDuring(step);
 
   for (const kind of Object.keys(TOLD) as (keyof typeof TOLD)[]) {
@@ -174,6 +181,24 @@ describe('A pressure sensor in a brew', () => {
     expect([waiting, starting]).toEqual([['ZERO'], []]);
   });
 
+  it('is not set to zero under the pressure that comes before the first weight when it is back in that wait', async () => {
+    const scale = new BleScale();
+    await open({
+      devices: { pressure: sensor, scale },
+      settings: { bluetooth_scale_listening_threshold_active: true },
+    });
+    await driver.press('waitForScale');
+    sensor.put(9);
+    const back = await told(async () => {
+      await comeBack();
+      scale.put({ brew: 1 });
+      await driver.wait(1000);
+    });
+    expect(back).toEqual(['OFF', 'ON']);
+    expect(phase()).toBe('running');
+    expect(pressures().at(-1)).toBeCloseTo(9, 1);
+  });
+
   it('starts the brew before the app waits for the first weight, which it then waits for no more', async () => {
     // The app gives it time after the tare, in which the pressure can come.
     const scale = new BleScale(SCALES.variaAku);
@@ -259,6 +284,17 @@ describe('A pressure sensor in a brew', () => {
     expect(joining).toEqual(['OFF', 'ON']);
     expect(await told(() => driver.press('reset'))).toEqual(['ZERO']);
     expect(phase()).toBe('before');
+  });
+
+  it('is not set to zero under the pressure that is left when it is back after the brew, but with the reset', async () => {
+    await open();
+    await driver.press('start');
+    sensor.put(9);
+    await driver.wait(2000);
+    await driver.press('finish');
+    sensor.put(3);
+    expect(await told(comeBack)).toEqual(['OFF', 'ON']);
+    expect(await told(() => driver.press('reset'))).toEqual(['ZERO']);
   });
 
   it('is listened to only while the brew runs', async () => {

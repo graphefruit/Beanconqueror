@@ -348,6 +348,11 @@ export class ScaleLink {
     return () => waiting.unsubscribe();
   }
 
+  /** Whether waitFor() still waits; no signal. */
+  public waits(): boolean {
+    return !this.waiting.closed;
+  }
+
   /**
    * For one of two cups on the scale of the recording: from the next reading on
    * everyone hears twice the weight, also once the scale has come back.

@@ -233,6 +233,27 @@ describe('SensorLinks and the sensors', () => {
       expect(brew.commands()).toEqual([]);
     });
 
+    // In each of them the machine can press on it.
+    const moments: Record<string, () => void> = {
+      'the app waits for the first weight': () => (brew.waitsForWeight = true),
+      'the brew runs': () => brew.start(),
+      'the brew has stopped': () => {
+        brew.start();
+        brew.pause();
+      },
+    };
+    for (const [moment, begin] of Object.entries(moments)) {
+      it(`is not set to zero while ${moment}, but with the reset`, async () => {
+        begin();
+        brew.commands();
+        void brew.links.connected('pressure');
+        await advance(SETTLE_MS);
+        expect(brew.commands()).toEqual(RESTARTED);
+        brew.reset();
+        expect(brew.commands()).toEqual(['ZERO']);
+      });
+    }
+
     describe('and was not set to zero, as a brew ran by then,', () => {
       beforeEach(async () => {
         brew.startsAt = { pressure: 1 };
