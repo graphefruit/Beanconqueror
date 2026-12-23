@@ -136,7 +136,7 @@ export class SanremoBrewMachine implements BrewMachine {
 
   /** An app that only records stops nothing, also when it sees the shot. */
   public async stop(cause: MachineStopCause): Promise<MachineStopResult> {
-    if (this.options.choice()?.selectedMode === SanremoYOUMode.LISTENING) {
+    if (this.onlyRecords()) {
       return 'notRunning';
     }
     const told = this.listener ?? this.options;
@@ -153,7 +153,7 @@ export class SanremoBrewMachine implements BrewMachine {
 
   public weightStop(): WeightStopTarget | null {
     const choice = this.options.choice();
-    if (!choice || choice.selectedMode === SanremoYOUMode.LISTENING) {
+    if (!choice || this.onlyRecords()) {
       return null;
     }
     if (!this.options.weightPerProgram) {
@@ -174,7 +174,13 @@ export class SanremoBrewMachine implements BrewMachine {
   }
 
   public finalWeight(grams: number): void {
-    this.driver.sendYoumodFinalWeight(grams);
+    if (!this.onlyRecords()) {
+      this.driver.sendYoumodFinalWeight(grams);
+    }
+  }
+
+  private onlyRecords(): boolean {
+    return this.options.choice()?.selectedMode === SanremoYOUMode.LISTENING;
   }
 
   private stopAt(

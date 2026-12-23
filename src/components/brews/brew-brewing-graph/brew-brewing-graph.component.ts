@@ -2030,21 +2030,23 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       );
   }
 
-  /** The brew stopped: so does the machine, unless it has had its stop or says itself that it is over. */
+  /** The brew stopped: so does the machine, unless it has had its stop or its shot is over. */
   private pauseMachine(_event: unknown): void {
     const machine = this.machineOfBrew();
     if (!machine) {
       return;
     }
-    if (
+    const needsStop =
       _event !== 'sanremo_you' &&
       _event !== 'shot_ended' &&
-      this.machineStopScriptWasTriggered === false &&
-      this.data.preparationDeviceBrew.params.selectedMode !==
-        SanremoYOUMode.LISTENING
-    ) {
+      this.machineStopScriptWasTriggered === false;
+    if (needsStop) {
       this.machineStopScriptWasTriggered = true;
       this.stopMachine('brewOver');
+    }
+    // What still drips, or a shot that someone starts then, is no part of the
+    // brew. In the barista mode the next shot is listened for a second later.
+    if (needsStop || !this.baristamode) {
       this.leaveMachine();
     }
     if (this.machineStopScriptWasTriggered && this.smartScaleConnected()) {

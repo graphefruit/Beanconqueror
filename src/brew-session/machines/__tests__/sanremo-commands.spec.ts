@@ -372,6 +372,19 @@ describe('SanremoBrewMachine, told', () => {
       expect(received()).toEqual([START_P1, STOP_P1]);
     });
 
+    it('keeps that of a brew that only records from YOUmod, which would take it for the shot before', async () => {
+      const params = { selectedMode: PROFILE_P1_CONTROLLING };
+      const machine = await brewAt(new YoumodStub(), { params });
+      await listenTo(machine, brew);
+      await machine.start();
+      await advance(3000);
+      await settle(machine.stop('brewOver'));
+      params.selectedMode = LISTENING;
+      machine.finalWeight(36.2);
+      await advance(5000);
+      expect(received()).toEqual([START_P1, STOP_P1]);
+    });
+
     it('keeps it from YOUmod when the program ended by itself', async () => {
       const stub = new YoumodStub();
       const machine = await brewAt(stub);
