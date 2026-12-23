@@ -531,6 +531,20 @@ describe('Starting a brew', () => {
         expect(driver.result().brew.brew_beverage_quantity).toBe(5);
       });
 
+      it('leaves the amount as it was in the cup when that is lifted and the scale then stops the timer', async () => {
+        const scale = new RecordedScale();
+        await waitForIt({ scale });
+        scale.put({ brew: 5 });
+        await driver.wait(3500);
+        scale.put({ brew: 2 });
+        await driver.wait(200);
+
+        scale.pressButton(SCALE_TIMER_COMMAND.STOP);
+        await driver.wait(100);
+
+        expect(driver.result().brew.brew_beverage_quantity).toBe(5);
+      });
+
       it('is not waited for once the form was left', async () => {
         await waitForIt();
         await driver.leave();

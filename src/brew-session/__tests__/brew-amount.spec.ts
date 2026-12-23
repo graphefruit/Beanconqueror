@@ -1,14 +1,18 @@
 import { STEADY_POUR, weighed } from './brew-in-numbers';
 import { BrewSessionDriver, Recording } from './brew-session-driver';
+import espresso from './recordings/espresso.json';
 import { useBrewSession } from './use-brew-session';
 
 /**
  * What a brew keeps as its amount when its weights end, which is nearly always
- * in the middle of a second: with "Done", or with a scale that is lost.
+ * in the middle of a second: with "Done", with a scale that is lost, or as the
+ * coffee stops flowing.
  */
 describe('The amount of a brew', () => {
   let driver: BrewSessionDriver;
-  const { openPourOver } = useBrewSession((own) => (driver = own));
+  const { openPourOver, startEspresso, phase } = useBrewSession(
+    (own) => (driver = own),
+  );
 
   const start = async () => {
     await openPourOver();
@@ -65,6 +69,14 @@ describe('The amount of a brew', () => {
       expect(await doneAfter(ms, touched)).toBe(75);
     });
   }
+
+  it('stays as it was when an espresso ends because its cup is lifted', async () => {
+    await startEspresso();
+    // The cup is pressed down first, and held 34.3 g.
+    await driver.play(espresso);
+    expect(phase()).toBe('done');
+    expect(driver.result().brew.brew_beverage_quantity).toBe(33.6);
+  });
 
   it('is the last weight of a scale that is lost, unless another one is entered', async () => {
     await start();

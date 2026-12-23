@@ -1681,10 +1681,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     if (this.awaitsShot()) {
       this.awaitsShot.set(false);
       // No report came: what was weighed since the tap is the brew.
-      const last = this.flow_profile_raw.weight.at(-1);
-      if (last) {
-        this.__setScaleWeight(last.actual_weight);
-      }
+      this.__setScaleWeight(this.recorder.amount);
     }
     if (this.recording) {
       this.openTimerPause();
@@ -3602,8 +3599,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
       // Meticulous is stopped by status, not by Beanconqueror logic
       if (!isMeticulous) {
-        // We have found a written weight which is above 5 grams at least
-        this.__setScaleWeight(weight);
         this.endShot();
       }
     }

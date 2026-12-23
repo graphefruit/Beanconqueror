@@ -121,8 +121,7 @@ export class FlowRecorder {
   private weightsOfSecond: number[] = [];
   /** How many weights the last whole second had, 0 before there was one. */
   private perSecond = 0;
-  /** The weight that the brew took last as its amount. */
-  private amount = 0;
+  private amountTaken = 0;
 
   /** The milliseconds in which the clock of the brew stood still. */
   private paused = 0;
@@ -151,6 +150,11 @@ export class FlowRecorder {
     return this.time.now() - this.paused;
   }
 
+  /** The weight that the brew took last as its amount, 0 before there was one. */
+  public get amount(): number {
+    return this.amountTaken;
+  }
+
   /** How many weights the last whole second had, or those so far; predictStop() goes by it. */
   public get readingsPerSecond(): number {
     return this.perSecond || this.firstCell.accepted.length;
@@ -175,7 +179,7 @@ export class FlowRecorder {
       this.startSecond(seconds);
     }
     if (isAmount) {
-      this.amount = taken.actual;
+      this.amountTaken = taken.actual;
     }
     this.weightsOfSecond.push(taken.actual);
     this.addWeight(this.firstCell, taken, now, at);
@@ -189,11 +193,11 @@ export class FlowRecorder {
    * second has added to it. Undefined when it has added nothing.
    */
   public lastAmount(): number | undefined {
-    const amount = lastAmount(this.amount, this.weightsOfSecond);
-    if (amount === this.amount) {
+    const amount = lastAmount(this.amountTaken, this.weightsOfSecond);
+    if (amount === this.amountTaken) {
       return undefined;
     }
-    this.amount = amount;
+    this.amountTaken = amount;
     return amount;
   }
 
@@ -352,7 +356,7 @@ export class FlowRecorder {
     this.tick = 0;
     this.weightsOfSecond = [];
     this.perSecond = 0;
-    this.amount = 0;
+    this.amountTaken = 0;
     this.paused = 0;
     this.openedPause = undefined;
     this.redraw();
