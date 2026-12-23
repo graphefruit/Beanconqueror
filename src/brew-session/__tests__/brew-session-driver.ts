@@ -46,6 +46,8 @@ export interface BrewSetup {
   readonly voiceOver?: boolean;
   /** Grams of coffee, typed into the form before the start. */
   readonly dose?: number;
+  /** Milliseconds in which the form still moves out of sight once it is left; without them it is gone at once. */
+  readonly closingTakes?: number;
 }
 
 /** "Stop when the weight no longer changes" is on, so an espresso ends once it is dry. */

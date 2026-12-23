@@ -7,6 +7,7 @@ import { BrewAddComponent } from '../../app/brew/brew-add/brew-add.component';
 import { BrewFlowComponent } from '../../app/brew/brew-flow/brew-flow.component';
 import { PreparationModalSelectComponent } from '../../app/preparation/preparation-modal-select/preparation-modal-select.component';
 import { BrewFlow } from '../../classes/brew/brewFlow';
+import { sleep } from '../../classes/devices';
 import { BrewBrewingGraphComponent } from '../../components/brews/brew-brewing-graph/brew-brewing-graph.component';
 import { REFERENCE_GRAPH_TYPE } from '../../enums/brews/referenceGraphType';
 import { BrewBarAction, BrewBarButtons } from '../../interfaces/brew/brew-bar';
@@ -356,13 +357,16 @@ export class RenderedBrewDriver implements BrewSessionDriver {
   /** Tells the form what Ionic tells the content of a dialog, and takes it away once that is closed. */
   private showInDialog(
     form: BrewAddComponent,
-    { compareWith }: BrewSetup,
+    { compareWith, closingTakes = 0 }: BrewSetup,
   ): void {
     form.brew_flow_preset = compareWith;
     void this.around
       .openDialog(BrewAddComponent.COMPONENT_ID, this.element)
-      .then(() => {
+      .then(async () => {
         form.ionViewWillLeave();
+        if (closingTakes > 0) {
+          await sleep(closingTakes);
+        }
         this.fixture.destroy();
       });
     form.ionViewDidEnter();

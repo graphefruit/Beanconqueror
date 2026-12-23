@@ -146,14 +146,36 @@ describe('Brew session', () => {
       );
     });
 
-    it('does nothing once the form is left', async () => {
-      await driver.open(aPourOver({ voiceOver: true }));
-      await driver.leave();
-      const left = driver.result();
-      await driver.magicTap();
-      await driver.wait(2000);
-      expect(driver.result()).toEqual(left);
-    });
+    for (const { left, begin, toScale } of [
+      {
+        left: 'before the start',
+        begin: () => Promise.resolve(),
+        toScale: ['STOP'],
+      },
+      {
+        left: 'in the middle of the brew',
+        begin: () => driver.press('start'),
+        toScale: ['START', 'STOP'],
+      },
+    ]) {
+      it(`does nothing any more while a form closes that was left ${left}`, async () => {
+        await driver.open(
+          aPourOver({
+            voiceOver: true,
+            settings: IN_THE_FORM,
+            closingTakes: 500,
+          }),
+        );
+        await begin();
+        await driver.leave();
+        expect(driver.running()).withContext('still closing').not.toEqual([]);
+
+        await driver.magicTap();
+        await driver.wait(2000);
+        expect(driver.result().toScale).toEqual([...SET_BACK, ...toScale]);
+        expect(spoken()).toEqual([]);
+      });
+    }
   });
 
   describe('the focus', () => {
