@@ -430,4 +430,22 @@ describe('BaristaPage connections', () => {
 
     expect(askedMachine.calls.count()).toBe(asked);
   });
+
+  it('says a scale that is connected for the first time by its name, not by its address', async () => {
+    onDevice = true;
+    await open();
+    // The chooser stores a new scale only once it is connected.
+    scale = {
+      device_id: 'AA:BB:CC:DD:EE:0A',
+      device_name: 'Bench 7',
+      flowChange: new Subject(),
+    } as unknown as typeof scale;
+    bluetoothEvents.next(CoffeeBluetoothServiceEvent.CONNECTED_SCALE);
+    fixture.detectChanges();
+
+    // As the connection message says it, so it is heard once.
+    expect(announce).toHaveBeenCalledOnceWith(
+      'Bench 7, BLUETOOTH_DEVICE_CHOOSER.STATUS.CONNECTED',
+    );
+  });
 });

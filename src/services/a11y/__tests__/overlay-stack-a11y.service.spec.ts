@@ -154,6 +154,24 @@ describe('OverlayStackA11yService', () => {
     expect(state(page)).toEqual(UNTOUCHED);
   });
 
+  it('tells whether an overlay lies over the page, until it starts to close', async () => {
+    const { pageCovered } = TestBed.inject(OverlayStackA11yService);
+    expect(pageCovered()).toBeFalse();
+
+    const dialog = await present();
+    const menu = await present('ion-popover');
+    await dismiss(menu);
+    expect(pageCovered()).withContext('the dialog is still open').toBeTrue();
+
+    fire(dialog, 'WillDismiss');
+    expect(pageCovered()).toBeFalse();
+    finishDismissing(dialog);
+
+    await present('ion-toast');
+    await present('ion-modal', { showBackdrop: false });
+    expect(pageCovered()).withContext('the page can be used').toBeFalse();
+  });
+
   describe('with the dialog Ionic renders inside a modal', () => {
     /** As Ionic renders it: the dialog role on a wrapper in the shadow root. */
     function createModal(title?: string): {

@@ -76,8 +76,7 @@ describe('A device of the app', () => {
       });
 
       it('is said to be connected, by its name, and to be lost', async () => {
-        const { id, name: called } = device.peripheral;
-        const connected = `${key}.CONNECTED_SUCCESSFULLY - ${called} / ${id}`;
+        const connected = `${key}.CONNECTED_SUCCESSFULLY - ${device.peripheral.name}`;
         await openWith({ [name]: device });
         expect(messages()).toEqual([connected]);
 
