@@ -18,10 +18,8 @@ import { SanremoYOUMode } from '../../../../enums/preparationDevice/sanremo/sanr
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
 import { UIBrewHelper } from '../../../../services/uiBrewHelper';
 import { UIHelper } from '../../../../services/uiHelper';
-import { FakePressure } from '../../../../stores/devices/__tests__/fake-devices';
 import { FlowSeriesBuffer } from '../../graph/flow-series-buffer';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
-import { linkSensorsOf } from './link-sensors-of';
 import { recorderWith } from './recorder-with';
 
 interface ScaleSample {
@@ -34,8 +32,9 @@ interface ScaleSample {
 
 /**
  * Characterises when a running espresso shot is stopped. All readings enter
- * the way devices deliver them (scale, pressure sensor, machine polling), so
- * the drawn graph and the stored flow profile hold the same values.
+ * the way devices deliver them (scale, machine polling), so the drawn graph and
+ * the stored flow profile hold the same values. The end by the pressure of a
+ * sensor is in the specs of whole brews.
  */
 describe('BrewBrewingGraphComponent shot end', () => {
   const SAMPLE_MS = 100;
@@ -57,9 +56,9 @@ describe('BrewBrewingGraphComponent shot end', () => {
     preparationDeviceConnected: jasmine.Spy;
     getPreparationDeviceType: jasmine.Spy;
     brewMachine: () => BrewMachine | undefined;
+    machine: () => { connected: boolean };
   };
   let bleManager: { getScale: jasmine.Spy };
-  let sensor: FakePressure;
   let readInternalJSONFile: jasmine.Spy<(path: string) => Promise<BrewFlow>>;
   let isCapacitor: boolean;
   let shotStart: number;
@@ -123,6 +122,7 @@ describe('BrewBrewingGraphComponent shot end', () => {
         .createSpy('getPreparationDeviceType')
         .and.returnValue(PreparationDeviceType.NONE),
       brewMachine: () => undefined,
+      machine: () => ({ connected: true }),
     };
     bleManager = {
       getScale: jasmine.createSpy('getScale').and.returnValue(scale),
@@ -183,13 +183,10 @@ describe('BrewBrewingGraphComponent shot end', () => {
     ]) {
       Object.assign(component, { [method]: () => undefined });
     }
-    sensor = new FakePressure();
-    linkSensorsOf(component).setPressureDevice(sensor);
   });
 
   afterEach(() => {
     component.deattachToWeightChange();
-    component['sensorLinks'].dispose();
     component.leaveMachine();
     component.stopFetchingDataFromMeticulous();
     component.scaleLink.dispose();
@@ -217,13 +214,19 @@ describe('BrewBrewingGraphComponent shot end', () => {
   }
   const weigh = (...weights: number[]) => weighEvery(SAMPLE_MS, weights);
 
-  function pressEvery(ms: number, bars: number[]): void {
-    for (const bar of bars) {
-      nextTick(ms);
-      sensor.pressureChange.emit({ actual: bar, old: bar, date: new Date() });
+  /** What a Move 2 shows, which is asked for its pressure with each sample. */
+  function press(...bars: number[]): void {
+    let bar: number;
+    prepDeviceEl.preparationDevice = {
+      getPressure: () => bar,
+      getTemperature: () => undefined,
+    };
+    component.startFetchingDataFromMove2();
+    for (bar of bars) {
+      nextTick();
     }
+    component.stopFetchingDataFromMove2();
   }
-  const press = (...bars: number[]) => pressEvery(SAMPLE_MS, bars);
 
   const repeat = (value: number, count: number) =>
     Array.from({ length: count }, () => value);
@@ -446,10 +449,7 @@ describe('BrewBrewingGraphComponent shot end', () => {
   });
 
   describe('by pressure without a scale', () => {
-    beforeEach(() => {
-      bleManager.getScale.and.returnValue(null);
-      component['sensorLinks'].start('button');
-    });
+    beforeEach(() => bleManager.getScale.and.returnValue(null));
 
     it('stops when the pressure falls to the threshold after a shot', () => {
       press(...repeat(9, 110), 5);
@@ -483,30 +483,6 @@ describe('BrewBrewingGraphComponent shot end', () => {
       expect(shotEnded()).toBeFalse();
     });
 
-    it('waits for 100 pressure readings', () => {
-      // A slow sensor: 99 readings over 20 s.
-      pressEvery(200, [...repeat(9, 98), 1]);
-
-      expect(data.brew_time).toBeGreaterThan(10);
-      expect(shotEnded()).toBeFalse();
-
-      press(1);
-
-      expect(shotEnded()).toBeTrue();
-    });
-
-    it('waits for 10 seconds of brew time', () => {
-      // A fast sensor passes the 100 readings within 6 s.
-      pressEvery(50, [...repeat(9, 110), 1]);
-
-      expect(data.brew_time).toBeLessThanOrEqual(10);
-      expect(shotEnded()).toBeFalse();
-
-      pressEvery(50, repeat(1, 150));
-
-      expect(shotEnded()).toBeTrue();
-    });
-
     it('keeps running for a brew that is not an espresso', () => {
       preparation.style_type = PREPARATION_STYLE_TYPE.POUR_OVER;
 
@@ -536,7 +512,7 @@ describe('BrewBrewingGraphComponent shot end', () => {
       }
       readInternalJSONFile.and.resolveTo(stored);
       Object.assign(component, { isEdit: true });
-      jasmine.clock().tick(20_000);
+      nextTick(20_000);
 
       await component.readFlowProfile();
       internals().liveBuffer.load(internals().flow_profile_raw);
@@ -551,8 +527,6 @@ describe('BrewBrewingGraphComponent shot end', () => {
   });
 
   it('ignores the pressure for the shot end while a scale is connected', () => {
-    component['sensorLinks'].start('button');
-
     press(...repeat(9, 110), 1);
 
     expect(shotEnded()).toBeFalse();

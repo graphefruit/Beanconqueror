@@ -212,6 +212,10 @@ export class RenderedBrewDriver implements BrewSessionDriver {
     return (await this.field(field)).value;
   }
 
+  public shows(key: string): boolean {
+    return this.element.textContent.includes(this.text(key));
+  }
+
   public async play(
     recording: Recording,
     { from = 0, to = Infinity }: { from?: number; to?: number } = {},

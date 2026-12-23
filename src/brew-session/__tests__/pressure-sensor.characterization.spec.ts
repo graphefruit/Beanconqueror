@@ -222,6 +222,27 @@ describe('A pressure sensor in a brew', () => {
     expect(messages).not.toContain('SMART_SCALE_LISTENING_STARTED');
   });
 
+  it('ends the wait for the first weight also where the app refuses the start, so that it says so once', async () => {
+    const scale = new BleScale();
+    await open({
+      devices: { pressure: sensor, scale },
+      settings: {
+        bluetooth_scale_listening_threshold_active: true,
+        pressure_threshold_active: true,
+      },
+    });
+    await driver.press('waitForScale');
+    await driver.enterTime('time', 25);
+    sensor.put(9);
+    await driver.wait(500);
+    scale.put({ brew: 5 });
+    await driver.wait(500);
+    const refusals = driver
+      .result()
+      .messages.filter((message) => message.startsWith('BREW_CANT_START'));
+    expect(refusals.length).toBe(1);
+  });
+
   it('starts a brew that goes on also while the app still makes ready to wait for the first weight', async () => {
     const scale = new BleScale();
     await open({
@@ -321,6 +342,21 @@ describe('A pressure sensor in a brew', () => {
     await driver.wait(1000);
     expect(phase()).toBe('done');
     expect(driver.result().messages).toEqual(messages);
+  });
+
+  it('that sends nothing although it is to start the brew is told of, until it does', async () => {
+    const HINT = 'DEVICE_SILENCE_HINT.PRESSURE';
+    const silence = spyOn(sensor, 'report');
+    await open({ settings: { pressure_threshold_active: true } });
+    expect(driver.shows(HINT)).toBeFalse();
+    await driver.wait(5000);
+    expect(driver.shows(HINT)).toBeTrue();
+    expect(driver.result().said).toEqual([HINT]);
+
+    silence.and.callThrough();
+    await driver.wait(100);
+    expect(driver.shows(HINT)).toBeFalse();
+    expect(driver.result().said).toEqual([HINT]);
   });
 
   describe('in a brew that begins before its form is ready', () => {

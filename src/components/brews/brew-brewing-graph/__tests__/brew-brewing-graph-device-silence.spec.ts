@@ -5,20 +5,18 @@ import { RecordedScale } from '../../../../brew-session/__tests__/recorded-devic
 import { DEVICE_SILENCE_MS } from '../../../../brew-session/rules/deviceSilenceHint';
 import { ScaleType } from '../../../../classes/devices';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
-import { FakePressure } from '../../../../stores/devices/__tests__/fake-devices';
 import {
   advance,
   installFakeClock,
   uninstallFakeClock,
 } from '../../../../test-utils/fake-clock';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
-import { linkSensorsOf } from './link-sensors-of';
 
-describe('BrewBrewingGraphComponent hint on a silent device', () => {
+/** That of a pressure sensor is in the specs of SensorLinks and of whole brews. */
+describe('BrewBrewingGraphComponent hint on a silent scale', () => {
   let component: BrewBrewingGraphComponent;
   let scale: RecordedScale;
   let link: ReturnType<typeof linkScale>;
-  let sensor: FakePressure;
   let timerRunning: boolean;
   let announce: jasmine.Spy;
   let warn: jasmine.Spy;
@@ -31,7 +29,6 @@ describe('BrewBrewingGraphComponent hint on a silent device', () => {
 
   beforeEach(() => {
     installFakeClock();
-    sensor = new FakePressure();
     timerRunning = false;
     announce = jasmine.createSpy('announce');
     warn = jasmine.createSpy('warn');
@@ -47,10 +44,6 @@ describe('BrewBrewingGraphComponent hint on a silent device', () => {
         brewComponent: {
           timer: { isTimerRunning: () => timerRunning },
         },
-        settings: {
-          pressure_threshold_active: true,
-          pressure_threshold_bar: 0.5,
-        },
         platform: { platforms: () => ['android'] },
         translate: { instant: (_key: string) => `text of ${_key}` },
         announcer: { announce },
@@ -58,23 +51,19 @@ describe('BrewBrewingGraphComponent hint on a silent device', () => {
         scaleSilenceHint: signal<string | null>(null),
       },
     );
-    linkSensorsOf(component).setPressureDevice(sensor);
     spyOn(component, 'setActualSmartInformation').and.stub();
     connect(ScaleType.LUNAR);
   });
 
   afterEach(() => uninstallFakeClock());
 
-  const hints = () => [
-    component['scaleSilenceHint'](),
-    component['sensorLinks'].silenceHint(),
-  ];
+  const hint = () => component['scaleSilenceHint']();
 
   it('shows and says the hint when the scale sends nothing', async () => {
     component.attachToFlowChange();
     await advance(DEVICE_SILENCE_MS);
 
-    expect(hints()).toEqual(['DEVICE_SILENCE_HINT.SCALE', null]);
+    expect(hint()).toBe('DEVICE_SILENCE_HINT.SCALE');
     expect(announce).toHaveBeenCalledOnceWith(
       'text of DEVICE_SILENCE_HINT.SCALE',
       'polite',
@@ -88,7 +77,7 @@ describe('BrewBrewingGraphComponent hint on a silent device', () => {
     component.attachToFlowChange();
     await advance(DEVICE_SILENCE_MS);
 
-    expect(hints()[0]).toBe('DEVICE_SILENCE_HINT.SCALE_ON_CHANGE');
+    expect(hint()).toBe('DEVICE_SILENCE_HINT.SCALE_ON_CHANGE');
   });
 
   it('asks so also when the Futula is gone by then and the app has not noticed', async () => {
@@ -97,7 +86,7 @@ describe('BrewBrewingGraphComponent hint on a silent device', () => {
     link.goUnnoticed();
     await advance(DEVICE_SILENCE_MS);
 
-    expect(hints()[0]).toBe('DEVICE_SILENCE_HINT.SCALE_ON_CHANGE');
+    expect(hint()).toBe('DEVICE_SILENCE_HINT.SCALE_ON_CHANGE');
   });
 
   it('stays quiet when the scale sends a value', async () => {
@@ -105,7 +94,7 @@ describe('BrewBrewingGraphComponent hint on a silent device', () => {
     scale.report();
     await advance(DEVICE_SILENCE_MS);
 
-    expect(hints()).toEqual([null, null]);
+    expect(hint()).toBeNull();
     expect(announce).not.toHaveBeenCalled();
   });
 
@@ -114,7 +103,7 @@ describe('BrewBrewingGraphComponent hint on a silent device', () => {
     await advance(DEVICE_SILENCE_MS);
     scale.report();
 
-    expect(hints()[0]).toBeNull();
+    expect(hint()).toBeNull();
     expect(announce).toHaveBeenCalledTimes(1);
   });
 
@@ -123,7 +112,7 @@ describe('BrewBrewingGraphComponent hint on a silent device', () => {
     component.deattachToFlowChange();
     await advance(DEVICE_SILENCE_MS);
 
-    expect(hints()).toEqual([null, null]);
+    expect(hint()).toBeNull();
     expect(announce).not.toHaveBeenCalled();
   });
 
@@ -141,7 +130,7 @@ describe('BrewBrewingGraphComponent hint on a silent device', () => {
     await advance(DEVICE_SILENCE_MS);
     component.deattachToFlowChange();
 
-    expect(hints()[0]).toBeNull();
+    expect(hint()).toBeNull();
   });
 
   it('does not interrupt a running brew', async () => {
@@ -149,34 +138,7 @@ describe('BrewBrewingGraphComponent hint on a silent device', () => {
     component.attachToFlowChange();
     await advance(DEVICE_SILENCE_MS);
 
-    expect(hints()).toEqual([null, null]);
+    expect(hint()).toBeNull();
     expect(announce).not.toHaveBeenCalled();
-  });
-
-  it('shows the hint when the pressure sensor sends nothing', async () => {
-    component['sensorLinks'].open();
-    await advance(DEVICE_SILENCE_MS);
-
-    expect(hints()).toEqual([null, 'DEVICE_SILENCE_HINT.PRESSURE']);
-    expect(announce).toHaveBeenCalledOnceWith(
-      'text of DEVICE_SILENCE_HINT.PRESSURE',
-      'polite',
-      'device-silence-pressure',
-    );
-    expect(warn.calls.mostRecent().args[0]).toContain(sensor.device_name);
-
-    sensor.pressureChange.emit({ actual: 0, old: 0, date: new Date() });
-    expect(hints()[1]).toBeNull();
-    component['sensorLinks'].dispose();
-  });
-
-  it('does not watch the pressure sensor outside espresso', async () => {
-    component.data = {
-      getPreparation: () => ({ style_type: PREPARATION_STYLE_TYPE.POUR_OVER }),
-    } as never;
-    component['sensorLinks'].open();
-    await advance(DEVICE_SILENCE_MS);
-
-    expect(hints()).toEqual([null, null]);
   });
 });

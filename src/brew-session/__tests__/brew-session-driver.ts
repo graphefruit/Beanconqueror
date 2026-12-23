@@ -162,6 +162,8 @@ export interface BrewSessionDriver {
   enterTime(field: TimeField, seconds: number): Promise<void>;
   /** What a field shows. */
   shown(field: BrewField): Promise<string>;
+  /** The form shows the text with this key. */
+  shows(key: string): boolean;
   /** Chooses the other method, or the first one again, whose machine then has a second to connect. */
   changeMethod(): Promise<void>;
   /**

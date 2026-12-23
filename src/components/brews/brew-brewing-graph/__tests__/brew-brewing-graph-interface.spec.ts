@@ -320,8 +320,9 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
     it('keeps a reading that came before the graph was set up', async () => {
       const sensor = new FakePressure();
       TestBed.inject(DeviceState).setPressureDevice(sensor);
+      settings.bluetooth_scale_maximize_on_start_timer = false;
+      await component.timerStarted(undefined);
       timerRunning = true;
-      component['sensorLinks'].start('button');
       sensor.pressureChange.emit({ actual: 9, old: 0, date: new Date() });
 
       await draw();
@@ -776,7 +777,7 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
       new Error('write failed'),
     );
     TestBed.inject(DeviceState).setPressureDevice(sensor);
-    component['sensorLinks'].open();
+    await component.instance();
 
     component.ngOnDestroy();
     // By then the browser has reported what nobody caught.
