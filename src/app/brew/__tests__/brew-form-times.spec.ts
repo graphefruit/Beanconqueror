@@ -102,7 +102,7 @@ describe('The times of a brew', () => {
 
     await fields.deleteTime('Brew time');
 
-    expect(await fields.shown('Brew time')).toBe('0:00.000');
+    expect(await fields.empty('Brew time')).toBeTrue();
     const brew = await form.save();
     expect([brew.brew_time, brew.brew_time_milliseconds]).toEqual([0, 0]);
   });
@@ -167,7 +167,7 @@ describe('The times of a brew', () => {
       expect((await form.save())[TIMES[field]]).toBe(7);
     });
 
-    it(`are 0 again once their clock is reset: ${field}`, async () => {
+    it(`are empty again once their clock is reset: ${field}`, async () => {
       const fields = await openNew();
       await form.tap(`Start timer: ${field}`);
       await form.wait(4000);
@@ -175,7 +175,7 @@ describe('The times of a brew', () => {
 
       await form.tap(`Reset timer: ${field}`);
 
-      expect(await fields.shown(field)).toBe('0:00');
+      expect(await fields.empty(field)).toBeTrue();
       expect((await form.save())[TIMES[field]]).toBe(0);
     });
   }

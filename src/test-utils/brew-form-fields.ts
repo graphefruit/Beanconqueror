@@ -21,6 +21,8 @@ interface FieldKind {
 
 /** Below the scale: the rating somebody left out on purpose. */
 const NO_RATING = -1;
+/** What a field without a value shows: a number or a time shows 0, as if that had been entered. */
+const NO_VALUE = /^(?:[0:.]*|No vessel)$/;
 
 const TEXT: FieldKind = {
   name: async (field) => {
@@ -86,6 +88,11 @@ export class BrewFormFields {
   public async shown(name: string): Promise<string> {
     const field = await this.find(name);
     return (await kindOf(field).shown(field)).trim();
+  }
+
+  /** Nobody gave the field a value. What it shows then is up to the form. */
+  public async empty(name: string): Promise<boolean> {
+    return NO_VALUE.test(await this.shown(name));
   }
 
   /** The form has the field, but nobody can change it. */

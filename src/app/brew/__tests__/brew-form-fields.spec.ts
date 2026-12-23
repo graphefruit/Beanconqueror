@@ -105,12 +105,22 @@ const KINDS = [
   },
 ];
 
-const NUMBERS = [
-  'Dose (g)',
-  'Bean weight (g)',
-  'Grind Speed (rpm)',
-  'Brew Temperature',
-  'Amount of water',
+/** The numbers of a pour-over, and what the brew has of them. */
+const NUMBERS = {
+  'Dose (g)': 'grind_weight',
+  'Bean weight (g)': 'bean_weight_in',
+  'Grind Speed (rpm)': 'mill_speed',
+  'Brew Temperature': 'brew_temperature',
+  'Amount of water': 'brew_quantity',
+  'Beverage quantity': 'brew_beverage_quantity',
+  'Total dissolved solids %': 'tds',
+} as const satisfies Record<string, keyof IBrew>;
+
+/** What is measured of an espresso. */
+const MEASURED = [
+  'Brew time',
+  'First drip time',
+  'Bloom Time / Pre-infusion',
   'Beverage quantity',
   'Total dissolved solids %',
 ];
@@ -278,17 +288,32 @@ describe('The fields of a brew', () => {
     it('bring up the keyboard for numbers', async () => {
       const fields = await openNew('V60');
 
-      const keyboards = NUMBERS.map((field) => fields.keyboard(field));
+      const keyboards = Object.keys(NUMBERS).map((field) =>
+        fields.keyboard(field),
+      );
 
       expect(await Promise.all(keyboards)).toEqual(
-        NUMBERS.map(() => 'decimal'),
+        keyboards.map(() => 'decimal'),
       );
     });
 
-    it('are 0 once they are emptied', async () => {
+    for (const [field, key] of Object.entries(NUMBERS)) {
+      it(`are empty once their text is deleted, and stored as 0: ${field}`, async () => {
+        const before = { ...BEFORE, method_of_preparation: 'V60' };
+        const fields = await edit(before);
+        expect(await fields.empty(field)).toBeFalse();
+
+        await fields.type(field, '');
+
+        expect(await fields.empty(field)).toBeTrue();
+        expect(valuesOf(await form.save())).toEqual({ ...before, [key]: 0 });
+      });
+    }
+
+    it('show a 0 that is entered', async () => {
       const fields = await edit(BEFORE);
 
-      await fields.type('Dose (g)', '');
+      await fields.type('Dose (g)', '0');
 
       expect(await fields.shown('Dose (g)')).toBe('0');
       expect((await form.save()).grind_weight).toBe(0);
@@ -306,6 +331,18 @@ describe('The fields of a brew', () => {
       },
     );
   });
+
+  itKnownWrong(
+    'show a dash for what was not measured yet',
+    'they show 0, as if that had been measured',
+    async () => {
+      const fields = await openNew('Lever');
+
+      const shown = MEASURED.map((field) => fields.shown(field));
+
+      expect(await Promise.all(shown)).toEqual(MEASURED.map(() => '–'));
+    },
+  );
 
   describe('for the grind size', () => {
     it('take any text, and bring up the keyboard for texts', async () => {

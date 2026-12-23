@@ -196,13 +196,19 @@ describe('A stored brew in the form', () => {
         'Amount of water': '250',
         'Brew Temperature': '93',
         'Brew time': '3:05',
-        'Bloom Time / Pre-infusion': '0:00',
-        'Grind Speed (rpm)': '',
-        Notes: '',
-        Rating: '0',
-        Vessel: 'No vessel',
       };
       expect(await shown(Object.keys(SHOWN_OF_IT))).toEqual(SHOWN_OF_IT);
+      for (const field of [
+        'Bloom Time / Pre-infusion',
+        'Grind Speed (rpm)',
+        'Notes',
+        'Rating',
+        'Vessel',
+      ]) {
+        expect(await form.fields.empty(field))
+          .withContext(field)
+          .toBeTrue();
+      }
     });
 
     it('is stored with numbers once it is saved', async () => {
@@ -289,7 +295,7 @@ describe('A stored brew in the form', () => {
     await edit(ESPRESSO, () => form.connect(scale));
 
     await form.recordAnew();
-    expect(await form.fields.shown('Brew time')).toBe('0:00');
+    expect(await form.fields.empty('Brew time')).toBeTrue();
     await form.tap('Start timer');
     scale.put({ brew: 8 });
     await form.wait(5000);
