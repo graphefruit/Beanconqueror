@@ -243,8 +243,8 @@ export class SensorLinks {
     this.detach('pressure');
     await this.tell(sensor, 'disableValueTransmission');
     await this.wait(RESTART_MS);
-    if (this.pressureSensor() !== sensor) {
-      // It went away meanwhile, or another one came.
+    if (!this.pressureIsSource || this.pressureSensor() !== sensor) {
+      // Another method was chosen meanwhile, or it went away, or another one came.
       return;
     }
     void this.tell(sensor, 'enableValueTransmission');

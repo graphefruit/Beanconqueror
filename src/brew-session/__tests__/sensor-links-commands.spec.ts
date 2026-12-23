@@ -214,18 +214,14 @@ describe('SensorLinks and the sensors', () => {
       expect(brew.commands()).not.toContain('ZERO');
     });
 
-    itKnownWrong(
-      'stays off when a filter brew is chosen within the 300 ms',
-      'it is told to send all the same, and does so through the whole brew',
-      async () => {
-        void brew.links.connected('pressure');
-        await advance(100);
-        brew.espresso = false;
-        await brew.links.sourcesChanged();
-        await advance(RESTART_MS);
-        expect(brew.commands().at(-1)).toBe('DISABLE');
-      },
-    );
+    it('stays off when a filter brew is chosen within the 300 ms', async () => {
+      void brew.links.connected('pressure');
+      await advance(100);
+      brew.espresso = false;
+      await brew.links.sourcesChanged();
+      await advance(RESTART_MS);
+      expect(brew.commands().at(-1)).toBe('DISABLE');
+    });
   });
 
   // It is not measured with the pressure.

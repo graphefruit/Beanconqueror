@@ -296,6 +296,15 @@ describe('A pressure sensor in a brew', () => {
     expect(sensor.commands.at(-1)).toBe('OFF');
   });
 
+  it('stays off when a filter brew is chosen while it connects', async () => {
+    sensor.switchOff();
+    await open({ otherMethod: { style: POUR_OVER } });
+    sensor.switchOn();
+    await driver.wait(100);
+    await driver.changeMethod();
+    expect(sensor.commands.at(-1)).toBe('OFF');
+  });
+
   it('stays off when the form is left while it connects', async () => {
     sensor.switchOff();
     await open();
