@@ -2,7 +2,6 @@ import { SCALE_TIMER_COMMAND } from '../../classes/devices/bluetoothDevice';
 import { MeticulousDevice } from '../../classes/preparationDevice/meticulous/meticulousDevice';
 import { SanremoShotData } from '../../classes/preparationDevice/sanremo/sanremoShotData';
 import { SanremoYOUDevice } from '../../classes/preparationDevice/sanremo/sanremoYOUDevice';
-import { Settings } from '../../classes/settings/settings';
 import { FlowSeriesBuffer } from '../../components/brews/graph/flow-series-buffer';
 import { UplotRenderer } from '../../components/brews/graph/uplot-renderer';
 import { SanremoYOUMode } from '../../enums/preparationDevice/sanremo/sanremoYOUMode';
@@ -13,6 +12,7 @@ import { weighed } from './brew-in-numbers';
 import {
   BrewSessionDriver,
   ENDS_WHEN_DRY,
+  SHOWS_TDS,
   TAKES_OVER_LAST,
 } from './brew-session-driver';
 import {
@@ -513,9 +513,7 @@ describe('Starting a brew', () => {
       });
 
       it('leaves a concentration as it was entered, also when a time is entered and reset after "Stop waiting"', async () => {
-        const { manage_parameters } = new Settings();
-        manage_parameters.tds = true;
-        await open({ machine, settings: { manage_parameters } });
+        await open({ machine, settings: SHOWS_TDS });
         await driver.enter('tds', '9.5');
         await driver.press('waitForMachine');
         await driver.wait(3000);

@@ -81,6 +81,12 @@ export const TAKES_OVER_LAST: Partial<ISettings> = {
     set_last_coffee_brew: true,
   }),
 };
+/** The form has a field for the concentration, which it hides in a new installation. */
+export const SHOWS_TDS: Partial<ISettings> = {
+  manage_parameters: Object.assign(new Settings().manage_parameters, {
+    tds: true,
+  }),
+};
 /** A brew that stopped is saved once a countdown of four seconds has run out. */
 export const SAVES_ITSELF: Partial<ISettings> = {
   brew_save_automatic_active: true,
