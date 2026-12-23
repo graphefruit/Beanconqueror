@@ -77,7 +77,11 @@ import {
   type WeighedAmount,
 } from '../../../brew-session/rules/measured-weight';
 import type { ScaleReading } from '../../../brew-session/rules/scale-reading';
-import { ShotStart, shotStart } from '../../../brew-session/rules/start-rules';
+import {
+  countsFromTap,
+  ShotStart,
+  shotStart,
+} from '../../../brew-session/rules/start-rules';
 import {
   filterWeight,
   MAX_RISE,
@@ -1955,19 +1959,21 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     machine: BrewMachine,
     resumed: boolean,
   ): MachineListener {
+    // With a shot, or from the tap on.
     let begun = resumed;
-    let awaited = false;
+    let shotToCome = false;
     const lost = () => {
       this.uncover();
       this.tellMachineAway();
-      // A brew of the form that runs goes on from the tap, also when the machine
-      // is there later. One that waits begins with its shot all the same, and so
-      // does one whose machine takes its time to begin.
-      begun ||= !this.baristamode && !this.awaitsShot() && !awaited;
+      begun ||= countsFromTap({
+        barista: this.baristamode,
+        waits: this.awaitsShot(),
+        toCome: shotToCome,
+      });
     };
     return {
       awaitsShot: (key) => {
-        awaited = true;
+        shotToCome = true;
         // In a wait for the machine the bar says so.
         if (!this.awaitsShot()) {
           this.cover = this.uiAlert.showLoadingSpinner(key);

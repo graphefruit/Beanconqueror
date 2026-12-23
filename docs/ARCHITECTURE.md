@@ -1350,15 +1350,15 @@ weights. While the connection is away there are no readings, and the user is tol
 so once in a brew; one that opens late is read from then on. A brew of the form
 that begins without its machine, or loses it before the shot shows, runs on from
 the tap, and the shot that shows later begins no time anew; one that waits for the
-machine begins with its shot. So does one with a Meticulous, whose shot may begin
-long after the tap. The part says with a call of its own that a machine cannot
-be reached (`unreachable()`): the keys of its texts are for the user alone. The
-machine part of the form tells the graph before it gives a machine back
-(`givesMachineBack`), so the listening ends on a connection that is still there:
-YOUmod hears that the app holds its weight no more, and a machine that another
-screen goes on using is not recorded any longer. The barista mode stores a shot
-under the first program the machine names (`shotProgram`), as the weight and the
-lag of that one stop it, and its page names the last shot by the same.
+machine begins with its shot (`countsFromTap()`). So does one with a Meticulous,
+whose shot may begin long after the tap. The part says with a call of its own that
+a machine cannot be reached (`unreachable()`): the keys of its texts are for the
+user alone. The machine part of the form tells the graph before it gives a machine
+back (`givesMachineBack`), so the listening ends on a connection that is still
+there: YOUmod hears that the app holds its weight no more, and a machine that
+another screen goes on using is not recorded any longer. The barista mode stores a
+shot under the first program the machine names (`shotProgram`), as the weight and
+the lag of that one stop it, and its page names the last shot by the same.
 
 A Sanremo YOU takes only one socket client. The brew, the machine page and the
 profile screens therefore share one connection per address, held by

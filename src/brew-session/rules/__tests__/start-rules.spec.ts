@@ -2,6 +2,7 @@ import { PreparationDeviceType } from '../../../enums/preparationDevice/preparat
 import { SanremoYOUMode } from '../../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { MachineChoice } from '../machine-capabilities';
 import {
+  countsFromTap,
   ShotStart,
   shotStart,
   StandingTime,
@@ -225,5 +226,23 @@ describe('start rules', () => {
         }
       }
     });
+  });
+
+  describe('countsFromTap', () => {
+    const STARTED_BY_THE_APP = { barista: false, waits: false, toCome: false };
+
+    it('lets a brew run on from the tap whose shot may have begun unseen', () => {
+      expect(countsFromTap(STARTED_BY_THE_APP)).toBeTrue();
+    });
+
+    for (const [name, shot] of [
+      ['that the brew waits for', { waits: true }],
+      ['that the machine has announced', { toCome: true }],
+      ['of the barista mode', { barista: true }],
+    ] as const) {
+      it(`leaves the begin to a shot ${name}`, () => {
+        expect(countsFromTap({ ...STARTED_BY_THE_APP, ...shot })).toBeFalse();
+      });
+    }
   });
 });

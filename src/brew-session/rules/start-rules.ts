@@ -121,3 +121,21 @@ export function timeAtStart(time: StandingTime): TimeAtStart {
     ? 'lockedByMachine'
     : 'goesOn';
 }
+
+/** What is known of the shot of a brew when its machine is out of reach. */
+export interface ShotOutOfReach {
+  readonly barista: boolean;
+  /** The brew waits for a shot that is started at the machine. */
+  readonly waits: boolean;
+  /** The machine has told that the shot is still to come. */
+  readonly toCome: boolean;
+}
+
+/**
+ * Whether the brew counts from the tap on then, so that a shot that shows later
+ * joins it: the app may have missed its begin. A brew whose shot is still to
+ * come begins with that all the same, as does each of the barista mode.
+ */
+export function countsFromTap(shot: ShotOutOfReach): boolean {
+  return !shot.barista && !shot.waits && !shot.toCome;
+}
