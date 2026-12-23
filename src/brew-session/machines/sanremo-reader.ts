@@ -84,10 +84,10 @@ export class SanremoReader {
       this.timer = setInterval(() => this.read(), READ_EVERY_MS);
       return;
     }
-    this.listener.lost();
-    this.listener?.notice(
+    this.listener.notice(
       'PREPARATION_DEVICE.TYPE_SANREMO_YOU.WE_COULD_NOT_CONNECT',
     );
+    this.listener?.lost();
   }
 
   public end(): void {
@@ -102,7 +102,11 @@ export class SanremoReader {
       return;
     }
     this.noteShot(status.statusPhase !== 0);
-    if (this.shotSeen) {
+    if (this.shotSeen && !this.shotRuns) {
+      this.listener?.stands?.();
+    }
+    // The driver keeps the last status while the connection is away.
+    if (this.shotSeen && this.driver.hasStatus()) {
       this.listener?.frame({
         pressure: status.pumpPress,
         temperature: status.tempBoilerCoffe,
@@ -111,10 +115,7 @@ export class SanremoReader {
     }
   }
 
-  /**
-   * Tells once that the connection broke, or that it opened and stays silent.
-   * Its last status counts on until the next one comes.
-   */
+  /** Tells once that the connection broke, or that it opened and stays silent. */
   private noteConnection(): void {
     if (this.driver.hasStatus()) {
       this.statusDue = 0;

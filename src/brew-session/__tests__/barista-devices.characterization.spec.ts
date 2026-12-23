@@ -1,8 +1,9 @@
 import { SCALE_TIMER_COMMAND } from '../../classes/devices/bluetoothDevice';
 import { itKnownWrong } from '../../test-utils/known-wrong';
 import { useBaristaMode } from './barista-mode';
-import { STOP_P1 } from './machine-stubs';
+import { INTERRUPTED, SHOT_STARTED, STOP_P1 } from './machine-stubs';
 import { RecordedPressure, SET_BACK } from './recorded-devices';
+import cupRemoved from './recordings/cup-removed.json';
 import fastShot from './recordings/fast-shot.json';
 import stopAtWeight from './recordings/stop-at-weight.json';
 
@@ -132,6 +133,41 @@ describe('A barista shot', () => {
           brew_beverage_quantity: 35.9,
         }),
       ]);
+    });
+
+    it('ends with the cup also when that happens only after its program', async () => {
+      const { driver, machine } = await open({
+        stored: {},
+        settings: { bluetooth_scale_espresso_stop_on_no_weight_change: false },
+      });
+      driver.answerQuestions('no');
+      machine.pressProgram(4);
+      await driver.play(cupRemoved, { to: 33_000 });
+      machine.endShot();
+      await driver.play(cupRemoved, { from: 33_000, to: 36_000 });
+      machine.dropSocket();
+      await driver.play(cupRemoved, { from: 36_000, to: 45_000 });
+      expect(driver.result().shots).toEqual([]);
+      await driver.play(cupRemoved, { from: 45_000 });
+      await driver.wait(1000);
+      expect(driver.result().shots.length).toBe(1);
+      expect(driver.result().toMachine).toEqual([]);
+    });
+
+    it('is told so, but not between two shots, when the page shows it', async () => {
+      const { driver, machine } = await open();
+      const drop = async () => {
+        machine.dropSocket();
+        await driver.wait(1000);
+        machine.takeSockets();
+        await driver.wait(2000);
+      };
+      await drop();
+      expect(driver.result().messages).toEqual([]);
+      machine.pressProgram(1);
+      await driver.play(fastShot, { to: 2000 });
+      await drop();
+      expect(driver.result().messages).toEqual([SHOT_STARTED, INTERRUPTED]);
     });
 
     it('ends once a tap has connected it again', async () => {

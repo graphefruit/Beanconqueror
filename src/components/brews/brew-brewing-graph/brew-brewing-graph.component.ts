@@ -1932,29 +1932,37 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
   /** Hands what the machine reports to the recorder, the clock and the end of the brew. */
   private machineListener(resumed: boolean): MachineListener {
-    let shotRuns = false;
     let begun = resumed;
+    let toldAway = false;
     return {
       shotStarted: () => {
-        shotRuns = true;
         // Another one in the same brew goes into its graph without a word.
         if (!begun) {
           begun = true;
           this.shotReported();
         }
       },
-      shotEnded: () => {
-        shotRuns = false;
-      },
-      frame: (frame) => {
-        if (!shotRuns && this.isOverWithMachine()) {
+      // The brew runs on: the coffee still drips.
+      shotEnded: () => undefined,
+      stands: () => {
+        if (this.isOverWithMachine()) {
           this.endBaristaShot();
-        } else {
-          this.takeMachineFrame(frame);
         }
       },
-      lost: () => undefined,
-      notice: (key) => this.machineNotice(key),
+      frame: (frame) => this.takeMachineFrame(frame),
+      lost: () => {
+        // The page of the barista mode shows it between two shots.
+        if (!toldAway && this.recording) {
+          toldAway = true;
+          void this.uiToast.showInfoToast(
+            'PREPARATION_DEVICE.CONNECTION_INTERRUPTED',
+          );
+        }
+      },
+      notice: (key) => {
+        toldAway ||= key === COULD_NOT_CONNECT;
+        this.machineNotice(key);
+      },
     };
   }
 

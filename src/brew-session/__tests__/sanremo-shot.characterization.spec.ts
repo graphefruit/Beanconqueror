@@ -4,6 +4,7 @@ import { itKnownWrong, wrongToday } from '../../test-utils/known-wrong';
 import { inNumbers } from './brew-in-numbers';
 import { BrewSessionDriver } from './brew-session-driver';
 import {
+  INTERRUPTED,
   SanremoStub,
   SHOT_ENDED,
   SHOT_STARTED,
@@ -436,24 +437,58 @@ describe('Brew session', () => {
           [0, START_P1],
           [33060, STOP_P1],
         ]);
-        expect(driver.result().messages).toEqual([SHOT_STARTED, SHOT_ENDED]);
+        expect(driver.result().messages).toEqual([
+          SHOT_STARTED,
+          INTERRUPTED,
+          SHOT_ENDED,
+        ]);
         expect(phase()).toBe('done');
       });
 
-      itKnownWrong(
-        'adds nothing to the graph meanwhile',
-        'its last report counts on as long as the socket is away',
-        async () => {
-          const machine = new SanremoStub();
-          await startEspresso({ machine, scale: undefined });
-          await driver.wait(5000);
+      it('adds nothing to the graph meanwhile', async () => {
+        const machine = new SanremoStub();
+        await startEspresso({ machine, scale: undefined });
+        await driver.wait(5000);
+        machine.dropSocket();
+        await driver.wait(1000);
+        const { length } = pressures();
+        await driver.wait(2000);
+        expect(pressures().length).toBe(length);
+        machine.takeSockets();
+        await driver.wait(3000);
+        expect(pressures().length).toBeGreaterThan(length);
+      });
+
+      it('is said to be away, once in a brew', async () => {
+        const machine = new SanremoStub();
+        await startEspresso({ machine, scale: undefined });
+        await driver.wait(5000);
+        for (let time = 0; time < 2; time++) {
           machine.dropSocket();
           await driver.wait(1000);
-          const { length } = pressures();
-          await driver.wait(2000);
-          expect(pressures().length).toBe(length);
-        },
-      );
+          machine.takeSockets();
+          await driver.wait(3000);
+        }
+        expect(driver.result().messages).toEqual([SHOT_STARTED, INTERRUPTED]);
+      });
+
+      it('is said to be away while the brew waits for its shot, but not after the brew', async () => {
+        const machine = new SanremoStub({ mode: LISTENING });
+        await awaitShot({ machine });
+        await driver.wait(1000);
+        machine.dropSocket();
+        await driver.wait(1000);
+        machine.takeSockets();
+        await driver.wait(3000);
+        expect(phase()).toBe('waiting');
+        const told = ['BREW_BAR.WAITING', INTERRUPTED];
+        expect(driver.result().messages).toEqual(told);
+
+        await driver.press('stopWaiting');
+        machine.dropSocket();
+        await driver.wait(1000);
+        expect(driver.result().messages).toEqual(told);
+      });
 
       it('is stopped over HTTP while it has no socket, as the app started it', async () => {
         const machine = new SanremoStub({ stopAtWeight: 36 });
@@ -468,8 +503,8 @@ describe('Brew session', () => {
           [0, START_P1],
           [33060, STOP_P1_OVER_HTTP],
         ]);
-        // Nothing confirms it, so nothing is said either.
-        expect(driver.result().messages).toEqual([SHOT_STARTED]);
+        // Nothing confirms it, so nothing is said of it either.
+        expect(driver.result().messages).toEqual([SHOT_STARTED, INTERRUPTED]);
       });
 
       it('is stopped with "Done" after a stop at the weight that did not get through', async () => {
@@ -482,7 +517,8 @@ describe('Brew session', () => {
         machine.dropSocket();
         machine.unreachable = true;
         await driver.play(stopAtWeight, { from: 32_000, to: 34_000 });
-        expect(driver.result().messages).toEqual([SHOT_STARTED, NOT_CONFIRMED]);
+        const told = [SHOT_STARTED, INTERRUPTED, NOT_CONFIRMED];
+        expect(driver.result().messages).toEqual(told);
         expect(commands()).toEqual([START_P1]);
 
         machine.unreachable = false;
@@ -494,7 +530,7 @@ describe('Brew session', () => {
         await driver.press('finish');
         await driver.wait(3000);
         expect(commands()).toEqual([START_P1, STOP_P1]);
-        expect(driver.result().messages).toEqual([SHOT_STARTED, NOT_CONFIRMED]);
+        expect(driver.result().messages).toEqual(told);
       });
 
       it('is sent nothing more by "Done" after a stop at the weight that got through', async () => {
@@ -522,7 +558,11 @@ describe('Brew session', () => {
         await driver.wait(5000);
 
         expect(commands()).toEqual([START_P1, STOP_P1]);
-        expect(driver.result().messages).toEqual([SHOT_STARTED, NOT_CONFIRMED]);
+        expect(driver.result().messages).toEqual([
+          SHOT_STARTED,
+          NOT_CONFIRMED,
+          INTERRUPTED,
+        ]);
       });
 
       it('is given up with a question after twelve seconds, and tried once more with a yes', async () => {
@@ -726,7 +766,11 @@ describe('Brew session', () => {
       await driver.play(stopAtWeight, { from: 35_000 });
       await driver.wait(3000);
       expect(received()).toEqual([[35620, stopOf(4)]]);
-      expect(driver.result().messages).toEqual([SHOT_STARTED, SHOT_ENDED]);
+      expect(driver.result().messages).toEqual([
+        SHOT_STARTED,
+        INTERRUPTED,
+        SHOT_ENDED,
+      ]);
     });
 
     it('is not stopped when the socket stays away for five seconds, and says so', async () => {
@@ -741,7 +785,11 @@ describe('Brew session', () => {
       await driver.play(lateStop, { from: 47_000 });
       await driver.wait(3000);
       expect(received()).toEqual([]);
-      expect(driver.result().messages).toEqual([SHOT_STARTED, NOT_CONFIRMED]);
+      expect(driver.result().messages).toEqual([
+        SHOT_STARTED,
+        INTERRUPTED,
+        NOT_CONFIRMED,
+      ]);
     });
 
     itKnownWrong(

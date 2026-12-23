@@ -49,6 +49,8 @@ export const STOP_P1_OVER_HTTP = 'GET /api/action/p1/stop';
 /** What the app says about its shot. */
 export const SHOT_STARTED = 'PREPARATION_DEVICE.TYPE_SANREMO_YOU.SHOT_STARTED';
 export const SHOT_ENDED = 'PREPARATION_DEVICE.TYPE_SANREMO_YOU.SHOT_ENDED';
+/** What it says once in a brew that loses its machine. */
+export const INTERRUPTED = 'PREPARATION_DEVICE.CONNECTION_INTERRUPTED';
 
 const SANREMO_URL = 'http://sanremo.test';
 /** The module reports a changed value about three times a second. */

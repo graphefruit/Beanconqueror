@@ -31,7 +31,12 @@ export interface MachineListener {
   /** A shot began, started by the app or at the machine. */
   shotStarted(shot: ReportedShot): void;
   shotEnded(): void;
-  /** It answers no more: what it said last is no value of this moment. */
+  /**
+   * With each look at it from the end of a shot on, also while its connection
+   * is away, as long as it stands.
+   */
+  stands?(): void;
+  /** It answers no more, and there are no frames until it does again. */
   lost(): void;
   /** Something the user has to know; the key of its text. */
   notice(key: string): void;
