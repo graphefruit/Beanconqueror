@@ -318,6 +318,24 @@ describe('FlowRecorder with weights', () => {
       });
     }
 
+    it('in which the first weight comes has the same flow beside a sensor as without one', () => {
+      const flowsOf = (besideSensor: boolean) => {
+        use();
+        for (let ms = 0; besideSensor && ms < 12_500; ms += 100) {
+          brew.at(ms);
+          // The scale is there, but reports only what changes.
+          recorder.pressure({ actual: 9, old: 9 }, false);
+        }
+        // Faster and faster, so each span has a flow of its own.
+        brew.weigh(
+          12_500,
+          Array.from({ length: 30 }, (_, i) => i ** 2 / 10),
+        );
+        return flows();
+      };
+      expect(flowsOf(true)).toEqual(flowsOf(false));
+    });
+
     it('makes the weight after it the amount of the brew, unless it cannot be right', () => {
       const recorded = [
         ...brew.weigh(800, [1, 2]),

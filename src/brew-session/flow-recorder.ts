@@ -412,8 +412,8 @@ export class FlowRecorder {
       );
       this.addToAverage(value);
     }
-    // A scale that is there has a weight in every second.
-    const wasAway = next > this.weighedSecond + 1;
+    // A scale that is there has a weight in every second. The first one cuts nothing off.
+    const wasAway = count > 0 && next > this.weighedSecond + 1;
     if (!wasAway && !this.isCut) {
       this.perSecond = count;
     }
