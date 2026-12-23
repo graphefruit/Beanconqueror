@@ -198,6 +198,16 @@ describe('flowOfReading', () => {
       expect(elapsed).toBe(975);
       expect(flow).toBeCloseTo(2, 10);
     });
+
+    for (const perSecond of [10, 20, 25, 40, 80]) {
+      it(`has it from its fourth reading on with a scale that sends ${perSecond} a second`, () => {
+        const readings = poured(perSecond, (ms) => ms);
+        for (let count = 4; count <= perSecond; count++) {
+          const { flow } = flowOfReading(readings.slice(0, count), 0);
+          expect(flow).toBeCloseTo(2, 10);
+        }
+      });
+    }
   });
 
   it('is 0 while nothing but readings that came together is there', () => {

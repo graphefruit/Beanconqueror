@@ -43,7 +43,7 @@ const LEAST_SPAN = 250;
  * sends fast, it is half of the time that usually lies between two.
  */
 const TOGETHER = 50;
-/** So few readings of a second do not say how many come in the next one. */
+/** So few readings do not say how often a scale sends. */
 const FEW = 3;
 const SECOND = 1000;
 
@@ -80,7 +80,10 @@ function startOfFlow(
   const last = readings.length - 1;
   const between = (from: number, to: number) =>
     Math.abs(readings[to].unixTime - readings[from].unixTime);
-  const usual = SECOND / perSecond;
+  const usual =
+    perSecond === 0 && readings.length > FEW
+      ? between(0, last) / last
+      : SECOND / perSecond;
   const together = Math.min(TOGETHER, usual / 2);
   const isLate = (i: number) => i < last && between(i, i + 1) < together;
 
