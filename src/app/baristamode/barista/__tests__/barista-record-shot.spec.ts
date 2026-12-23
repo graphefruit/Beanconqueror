@@ -104,8 +104,8 @@ describe('BaristaPage recording a shot', () => {
       .toBeFalse();
 
     flow.brewbyweight.push(
-      { calc_exceeds_weight: false } as IBrewByWeight,
-      { calc_exceeds_weight: true } as IBrewByWeight,
+      { calc_exceeds_weight: false, target_weight: 36 } as IBrewByWeight,
+      { calc_exceeds_weight: true, target_weight: 36 } as IBrewByWeight,
     );
     await record();
     expect(recordShot.calls.mostRecent().args[0].stopped_by_weight)

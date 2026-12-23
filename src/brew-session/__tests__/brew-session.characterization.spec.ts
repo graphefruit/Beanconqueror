@@ -862,6 +862,16 @@ describe('Brew session', () => {
         learnedLagTime: 0.95,
       });
     });
+
+    it('learns from a shot once, also when it goes on and is stopped again', async () => {
+      await driver.press('resume');
+      await driver.play(weighed(5, (second) => 36 + second));
+      await driver.press('finish');
+
+      const { brew, settings } = driver.result();
+      expect(brew.brew_beverage_quantity).toBe(40);
+      expect(settings.brew_by_weight_webhook.learnedLagTime).toBe(0.95);
+    });
   });
 
   describe('waiting for the scale', () => {

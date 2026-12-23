@@ -1300,6 +1300,17 @@ scale follows the Bluetooth events. The chips, the reconnect card and the
 announcement of a changed connection follow these signals, which the OnPush
 tab shell needs: a plain field would not be shown until the next tap.
 
+The weight typed for a program and the lag a shot teaches it are settings of the
+machine (`customParams` of the connection), which its page changes too, also
+while it is open over a running shot. So nobody writes back a preparation read
+earlier: `PreparationCommands.saveConnectedDevice` changes the connection as it
+is stored then, and the rules in `src/stores/preparations/machine-rules.ts` set
+one setting of it (`withParams`, `withLearnedLag`). A shot teaches the lag once,
+starting from the one its recording says it ran with
+(`src/brew-session/rules/lag-lesson.ts`); one that was set since stays. The lag
+the webhook learns is one field of the settings, written through
+`SettingsCommands`.
+
 ### Limits in the browser
 
 The browser build runs as Capacitor's `web` platform, so every

@@ -1008,7 +1008,7 @@ change that rebuilds one of them, in addition to the rules above.
 
 - Rule: A screen writes the fields it changed through a command. It never writes back a whole
   entity it read earlier.
-- Why: The brew form writes the whole cached preparation back and can undo a change the machine page
+- Why: The brew form wrote the whole cached preparation back and undid a change the machine page had
   made in between.
 - Enforced by: a spec with a change from a second place between reading and writing.
 
@@ -1111,6 +1111,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Save the brew of a form, and what follows each way of saving a brew    | `BrewSaveRunner`, `BrewFollowUps`                                      | `src/stores/brews/`                                           |
 | Read or write the file of a graph, replace one with its entry's save   | `FlowFiles`: `read()`, `write()`, `replace()`                          | `src/stores/brews/flow-files.ts`                              |
 | Read a stored entry into its model (legacy null, numbers)              | `storedFields()`                                                       | `src/classes/storedFields.ts`                                 |
+| Change a setting of a machine, not the rest of its stored connection   | `withParams()` in `PreparationCommands.saveConnectedDevice()`          | `machine-rules.ts`, `preparation-commands.ts`                 |
 | The newest brew, also with a method, bean or machine; grind settings   | `BrewPrefillStore`, `newestWith()`, `grindChain()`                     | `brew-prefill.store.ts`, `prefill-rules.ts`                   |
 | The burrs that are in a grinder, for a brew                            | `burrInMill()`                                                         | `src/stores/brews/prefill-rules.ts`                           |
 | What a brew takes over from an earlier one, and which value from where | `draftFrom()`, `takenMachine()`, `writeValues()`, `BrewDraft`          | `src/stores/brews/brew-draft-rules.ts`                        |

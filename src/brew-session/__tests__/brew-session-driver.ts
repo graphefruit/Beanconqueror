@@ -5,6 +5,8 @@ import { IBaristamodeBrew } from '../../interfaces/brew/iBaristamodeBrew';
 import { IBrew } from '../../interfaces/brew/iBrew';
 import { IPreparation } from '../../interfaces/preparation/iPreparation';
 import { ISettings } from '../../interfaces/settings/iSettings';
+import { StopValues } from '../../stores/preparations/machine-rules';
+import { StopProgram } from '../../stores/preparations/stop-weight-rules';
 import { MachineStub } from './machine-stubs';
 import { RecordedPressure, RecordedScale } from './recorded-devices';
 import { RenderedBrewDriver } from './rendered-brew-driver';
@@ -96,6 +98,11 @@ export interface BrewSessionDriver {
   connectScale(scale: RecordedScale): Promise<void>;
   disconnectScale(): Promise<void>;
   answerSaveCountdown(role: 'cancel' | 'save'): Promise<void>;
+  /** Opens the page of the machine over the barista mode, also over a running shot. */
+  openMachinePage(): Promise<void>;
+  /** Sets a program on that page. */
+  setProgram(program: StopProgram, values: Partial<StopValues>): Promise<void>;
+  closeMachinePage(): Promise<void>;
   /**
    * Goes back, also in the middle of a brew; a question about it is answered
    * with yes. The clock and the devices go on, and so does result().

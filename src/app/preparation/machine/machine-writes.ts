@@ -2,7 +2,6 @@ import { inject, Injectable } from '@angular/core';
 
 import { storedOrReported } from '../../../classes/storedOrReported';
 import { IPreparation } from '../../../interfaces/preparation/iPreparation';
-import { IConnectedPreparationDevice } from '../../../interfaces/preparationDevices/iConnectedPreparationDevice';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIToast } from '../../../services/uiToast';
 import { DeepReadonly } from '../../../stores/core/read-only';
@@ -14,14 +13,13 @@ import {
   withParams,
   withStop,
 } from '../../../stores/preparations/machine-rules';
-import { PreparationCommands } from '../../../stores/preparations/preparation-commands';
+import {
+  DeviceChange,
+  PreparationCommands,
+} from '../../../stores/preparations/preparation-commands';
 import { revertedConnection } from '../../../stores/preparations/preparation-device-rules';
 
 type Method = DeepReadonly<IPreparation>;
-/** Gets a copy of the stored device. */
-type DeviceChange = (
-  device: IConnectedPreparationDevice,
-) => IConnectedPreparationDevice;
 interface UndoMessage {
   key: string;
   params: Record<string, string>;

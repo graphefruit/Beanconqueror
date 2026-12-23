@@ -87,7 +87,11 @@ import {
   GraphDeviceState,
   graphDeviceStep,
 } from '../../../brew-session/rules/graphDeviceStep';
-import { nextResidualLag } from '../../../brew-session/rules/lag-lesson';
+import {
+  lagLesson,
+  LagLesson,
+  stoppedByWeight,
+} from '../../../brew-session/rules/lag-lesson';
 import {
   shotStart,
   StandingTime,
@@ -228,10 +232,8 @@ import {
   differentRoles,
   readSetups,
 } from '../../../stores/settings/scale-role-rules';
-import {
-  webhookLag,
-  webhookLearns,
-} from '../../../stores/settings/settings-rules';
+import { SettingsCommands } from '../../../stores/settings/settings-commands';
+import { webhookLearns } from '../../../stores/settings/settings-rules';
 import { ratingAsStars } from '../../../stores/settings/settings-view-rules';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import {
@@ -358,6 +360,7 @@ let noPreparation: Preparation | undefined;
 export class BrewBrewingComponent implements OnInit, AfterViewInit {
   private readonly platform = inject(Platform);
   private readonly uiSettingsStorage = inject(UISettingsStorage);
+  private readonly settingsCommands = inject(SettingsCommands);
   private readonly translate = inject(TranslateService);
   private readonly modalController = inject(ModalController);
   private readonly changeDetectorRef = inject(ChangeDetectorRef);
@@ -396,6 +399,8 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   /** The multiple of the speech interval the brew timer reached last. */
   private spokenTimeStep: number | undefined;
   private startPressedRunning = false;
+  /** The recording that gave its lesson on the lag, see markLagTaught(). */
+  private lagTaughtBy: BrewFlow | undefined;
 
   @ViewChild('timer', { static: false }) public timer: BrewTimerComponent;
   @ViewChild('brewBrewingGraphEl', { static: false })
@@ -1090,6 +1095,10 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
           espresso: this.espresso(),
         };
         await this.brewBrewingGraphEl?.instance();
+        if (this.isEdit && this.brewBrewingGraphEl) {
+          // The shot of a stored graph gave its lesson when it was brewed.
+          this.markLagTaught();
+        }
 
         /** If we edit a connected preparation device, we didn't set the data we used before
          * Adding to this, we don't do this when we're in baristamode, because else the Websocket would already trigger and connect
@@ -1975,31 +1984,15 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       const shotData: SanremoShotData =
         prepSanremoDeviceCall.getActualShotData();
       try {
-        if (
-          this.brewBrewingGraphEl.flow_profile_raw &&
-          this.brewBrewingGraphEl.flow_profile_raw.weight.length > 0
-        ) {
-          let oldResidualLagTime =
-            prepSanremoDeviceCall.getResidualLagTimeByProgram(
-              lastRunnedProgramm,
-            );
-
-          // 1. Calculate the new value
-          const newLagTime = nextResidualLag(
-            this.brewBrewingGraphEl.flow_profile_raw,
-            oldResidualLagTime,
+        const lesson = this.takeLagLesson();
+        if (lesson && lesson.lag !== lesson.used) {
+          this.uiLog.log(
+            `[BBW] Auto-adjusting Lag Time from ${lesson.used} to ${lesson.lag}`,
           );
-
-          // 2. Update and Save if changed
-          if (newLagTime !== oldResidualLagTime) {
-            this.uiLog.log(
-              `[BBW] Auto-adjusting Lag Time from ${oldResidualLagTime} to ${newLagTime}`,
-            );
-            await this.brewBrewingPreparationDeviceEl.setResidualLagTimeByProgram(
-              lastRunnedProgramm,
-              newLagTime,
-            );
-          }
+          await this.brewBrewingPreparationDeviceEl.setResidualLagTimeByProgram(
+            lastRunnedProgramm,
+            lesson,
+          );
         }
       } catch (error) {
         this.uiLog.error('Sanremo lag time could not be learned', error);
@@ -2110,6 +2103,31 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   }
 
   /**
+   * What the recorded shot teaches about the lag, which it does once: after
+   * "Resume" it goes on as the same recording. `_cup`: what it weighed, when
+   * that is not in its last frame.
+   */
+  private takeLagLesson(_cup?: number): LagLesson | undefined {
+    const recording = this.brewBrewingGraphEl.flow_profile_raw;
+    if (recording === this.lagTaughtBy) {
+      return undefined;
+    }
+    this.markLagTaught();
+    return lagLesson(recording, _cup);
+  }
+
+  /**
+   * From now on the recorded shot teaches nothing about the lag. One that its
+   * weight has not stopped still can: it may go on.
+   */
+  private markLagTaught(): void {
+    const recording = this.brewBrewingGraphEl.flow_profile_raw;
+    if (stoppedByWeight(recording)) {
+      this.lagTaughtBy = recording;
+    }
+  }
+
+  /**
    * The webhook's predictive stop learns its lag from a new brew it stopped,
    * by the rule the Sanremo learns with. Its frames end where it fired, so
    * the cup is what the scale weighed last.
@@ -2135,14 +2153,14 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       return;
     }
     try {
-      const currentLag = webhookLag(webhookCfg);
-      const newLag = nextResidualLag(flow, currentLag, cup);
-      if (newLag !== currentLag) {
+      const lesson = this.takeLagLesson(cup);
+      if (lesson && lesson.lag !== lesson.used) {
         this.uiLog.log(
-          `[Webhook BBW] Auto-adjusting lag from ${currentLag}s to ${newLag}s`,
+          `[Webhook BBW] Auto-adjusting lag from ${lesson.used}s to ${lesson.lag}s`,
         );
-        webhookCfg.learnedLagTime = newLag;
-        await this.uiSettingsStorage.saveSettings(this.settings);
+        await this.settingsCommands.change({
+          brew_by_weight_webhook: { learnedLagTime: lesson.lag },
+        });
       }
     } catch (error) {
       this.uiLog.error('Webhook lag could not be learned', error);

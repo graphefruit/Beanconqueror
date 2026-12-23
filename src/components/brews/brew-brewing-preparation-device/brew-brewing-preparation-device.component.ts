@@ -50,6 +50,7 @@ import {
   meticulousLoader,
   ShotLoader,
 } from '../../../app/brew/brew-import-sheet/shot-loaders';
+import type { LagLesson } from '../../../brew-session/rules/lag-lesson';
 import {
   endsShot,
   MACHINE_CAPABILITIES,
@@ -135,9 +136,20 @@ import {
 } from '../../../stores/brews/shot-import-rules';
 import { typedDecimal } from '../../../stores/core/number-text';
 import {
+  withLearnedLag,
+  withParams,
+} from '../../../stores/preparations/machine-rules';
+import {
+  DeviceChange,
+  PreparationCommands,
+} from '../../../stores/preparations/preparation-commands';
+import {
+  brewStopProgram,
   ChosenStop,
   newBrewStop,
+  StopProgram,
   stopWeight,
+  stopWeightParam,
 } from '../../../stores/preparations/stop-weight-rules';
 import { loadSanremoLibrary } from '../../../stores/sanremo/profile-library';
 import { SanremoMachines } from '../../../stores/sanremo/sanremo-machines.service';
@@ -491,58 +503,43 @@ export class BrewBrewingPreparationDeviceComponent
 
   /** Whether this brew takes its stop from the machine page (a new brew). */
   private startsStop = false;
-  /** The weight it took, to tell whether the user changed it since. */
-  private startedWeight: number | undefined;
+  /**
+   * The weight the app set, to tell whether the user changed it since. It stays
+   * with the machine settings it is in, which the form sets aside for a method
+   * without their machine and takes up again.
+   */
+  private readonly startedWeights = new WeakMap<
+    PreparationDeviceBrew,
+    number | undefined
+  >();
+  private get startedWeight(): number | undefined {
+    return this.startedWeights.get(this.data.preparationDeviceBrew);
+  }
+  private set startedWeight(weight: number | undefined) {
+    this.startedWeights.set(this.data.preparationDeviceBrew, weight);
+  }
 
   constructor() {
     addIcons({ downloadOutline, informationCircleOutline });
   }
 
-  public async baristaModeWeightChanged(_type: string) {
-    if (_type === 'P1') {
-      this.preparation.connectedPreparationDevice.customParams.stopAtWeightP1 =
-        this.data.preparationDeviceBrew?.params.stopAtWeightP1;
-    }
-    if (_type === 'P2') {
-      this.preparation.connectedPreparationDevice.customParams.stopAtWeightP2 =
-        this.data.preparationDeviceBrew?.params.stopAtWeightP2;
-    }
-    if (_type === 'P3') {
-      this.preparation.connectedPreparationDevice.customParams.stopAtWeightP3 =
-        this.data.preparationDeviceBrew?.params.stopAtWeightP3;
-    }
-    if (_type === 'M') {
-      this.preparation.connectedPreparationDevice.customParams.stopAtWeightM =
-        this.data.preparationDeviceBrew?.params.stopAtWeightM;
-    }
-    await this.savePreparation();
+  /** Keeps the weight typed for a program in the barista mode, once its field is left. */
+  public async baristaModeWeightChanged(program: StopProgram): Promise<void> {
+    const param = stopWeightParam('barista', program);
+    const weight: unknown = this.data.preparationDeviceBrew?.params?.[param];
+    await this.changeStoredMachine((device) =>
+      withParams(device, { [param]: weight }),
+    );
   }
 
-  /**
-   * Just used for baristamode on the sanremo you.
-   * @param program
-   * @param value
-   */
-  public async setResidualLagTimeByProgram(program: number, value: number) {
-    switch (program) {
-      case 1:
-        this.preparation.connectedPreparationDevice.customParams.residualLagTimeP1 =
-          value;
-        break;
-      case 2:
-        this.preparation.connectedPreparationDevice.customParams.residualLagTimeP2 =
-          value;
-        break;
-      case 3:
-        this.preparation.connectedPreparationDevice.customParams.residualLagTimeP3 =
-          value;
-        break;
-      case 4:
-        this.preparation.connectedPreparationDevice.customParams.residualLagTimeM =
-          value;
-        break;
-    }
-    await this.savePreparation();
+  /** Keeps the lag a barista shot taught its program. */
+  public async setResidualLagTimeByProgram(
+    program: number,
+    lesson: LagLesson,
+  ): Promise<void> {
+    await this.changeStoredMachine((device) =>
+      withLearnedLag(device, program, lesson),
+    );
   }
 
   /**
@@ -556,10 +553,7 @@ export class BrewBrewingPreparationDeviceComponent
     if (!this.baristamode || !params) {
       return;
     }
-    // The page stored a new preparation; a later save here must not undo it,
-    // and the machine learns its lags on from what the page set (Reset).
-    this.preparation = this.data.getPreparation() ?? this.preparation;
-    this.device()?.usePreparation(this.preparation);
+    this.takeStoredPreparation();
     const stored = (this.preparation?.connectedPreparationDevice
       ?.customParams ?? {}) as Record<string, unknown>;
     params.stopAtWeightP1 = stopWeight(stored, 'barista', 'P1');
@@ -569,10 +563,22 @@ export class BrewBrewingPreparationDeviceComponent
     this.publishTargets();
   }
 
-  private async savePreparation(): Promise<void> {
+  /**
+   * Changes the machine as it is stored then, not as it was read: its page can
+   * be open over the barista mode, and what that stored must stay.
+   */
+  private async changeStoredMachine(change: DeviceChange): Promise<void> {
+    const { uuid } = this.preparation.config;
     await storedOrReported(this.uiAlert, () =>
-      this.uiPreparationStorage.update(this.preparation),
+      this.injector.get(PreparationCommands).saveConnectedDevice(uuid, change),
     );
+    this.takeStoredPreparation();
+  }
+
+  /** The next shot is stopped with the lag stored now, also by the machine page. */
+  private takeStoredPreparation(): void {
+    this.preparation = this.data.getPreparation() ?? this.preparation;
+    this.device()?.usePreparation(this.preparation);
   }
 
   protected publishTargets(): void {
@@ -625,12 +631,14 @@ export class BrewBrewingPreparationDeviceComponent
   }
 
   public sanremoSelectedModeChange() {
-    const selectedMode: SanremoYOUMode =
-      this.data.preparationDeviceBrew?.params.selectedMode;
-    if (selectedMode === SanremoYOUMode.LISTENING) {
-      (
-        this.data.preparationDeviceBrew?.params as SanremoYOUParams
-      ).stopAtWeight = 0;
+    const params = this.data.preparationDeviceBrew?.params as
+      SanremoYOUParams | undefined;
+    if (params?.selectedMode === SanremoYOUMode.LISTENING) {
+      if (params.stopAtWeight !== 0) {
+        // Off, but not by the user: the next program starts with its own weight.
+        params.stopAtWeight = 0;
+        this.startedWeight = 0;
+      }
       this.publishTargets();
     }
     this.sanremoYOUModeSelected();
@@ -752,7 +760,12 @@ export class BrewBrewingPreparationDeviceComponent
     // Given up while it connected, that machine answers nobody any more.
     this.connectingAgain.set(false);
     this.startsStop = !this.isEdit && !this.baristamode && !repeat;
-    this.startedWeight = undefined;
+    // New settings have none yet; they take theirs while the machine connects.
+    const weightBefore = this.formWeight();
+    if (weightBefore !== 0) {
+      // A weight the form had already stays, 0 g only when the user typed it.
+      this.startedWeight = undefined;
+    }
     this.preparation = this.data.getPreparation();
     // While its machine is checked, the new method shows it as not connected
     // rather than the state of the previous method's machine.
@@ -769,6 +782,16 @@ export class BrewBrewingPreparationDeviceComponent
         await this.uiAlert.hideLoadingSpinner();
         this.reportNotConnected();
       }
+    }
+    const { type, params } = this.data.preparationDeviceBrew;
+    if (
+      weightBefore === undefined &&
+      this.formWeight() === 0 &&
+      !brewStopProgram(type, params.selectedMode)
+    ) {
+      // New settings in a mode without a stop of its own, as "record only": off,
+      // but not by the user.
+      this.startedWeight = 0;
     }
     this.setUIParams();
   }
@@ -1001,11 +1024,10 @@ export class BrewBrewingPreparationDeviceComponent
 
   /**
    * Another program or bean follows with its own start, unless the user
-   * changed the weight.
+   * changed the weight. 0 g counts as well: it means no stop.
    */
   private restartStop(): void {
-    const weight = this.formWeight();
-    if (weight === this.startedWeight || weight === 0) {
+    if (this.formWeight() === this.startedWeight) {
       this.startStop();
     }
   }

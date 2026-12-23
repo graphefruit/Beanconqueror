@@ -152,6 +152,84 @@ describe('Brew session', () => {
       expect([brew.coffee_first_drip_time, said]).toEqual([0, []]);
     });
 
+    it('keeps what the page of the machine stores while it runs, and teaches its lag', async () => {
+      const stored = { stopAtWeightP1: 36, stopAtWeightP2: 40 };
+      const machine = new SanremoStub({ stored });
+      await open({ machine });
+      machine.pressProgram(1);
+      await driver.play(fastShot, { to: 5000 });
+      await driver.openMachinePage();
+      await driver.setProgram('P2', { weight: 45, lag: 1.2 });
+      await driver.play(fastShot, { from: 5000 });
+      await driver.wait(3000);
+
+      expect(driver.result().machine).toEqual({
+        stopAtWeightP1: 36,
+        residualLagTimeP1: 0.85,
+        stopAtWeightP2: 45,
+        residualLagTimeP2: 1.2,
+        residualLagTimeP2SetAt: jasmine.any(Number),
+      });
+    });
+
+    for (const { name, closes } of [
+      { name: 'open', closes: false },
+      { name: 'closed again', closes: true },
+    ]) {
+      it(`teaches nothing when its lag was set while it ran with another one, on a page that is ${name} at its end`, async () => {
+        const stored = { stopAtWeightP1: 36, residualLagTimeP1: 1.5 };
+        const machine = new SanremoStub({ stored });
+        await open({ machine });
+        machine.pressProgram(1);
+        await driver.play(fastShot, { to: 5000 });
+        await driver.openMachinePage();
+        await driver.setProgram('P1', { lag: 0.9 });
+        if (closes) {
+          await driver.closeMachinePage();
+        }
+        await driver.play(fastShot, { from: 5000 });
+        await driver.wait(3000);
+
+        expect(driver.result().machine).toEqual({
+          stopAtWeightP1: 36,
+          residualLagTimeP1: 0.9,
+          residualLagTimeP1SetAt: jasmine.any(Number),
+        });
+      });
+    }
+
+    /** What comes of a shot of the manual program, which has no target. */
+    const withoutTarget = async (stored: Record<string, unknown> = {}) => {
+      const machine = new SanremoStub({ stored });
+      await open({ machine });
+      machine.pressProgram(4);
+      await driver.play(fastShot, { to: 8300 });
+      machine.endShot();
+      await driver.play(fastShot, { from: 8300 });
+      await driver.wait(3000);
+      return driver.result();
+    };
+
+    it('leaves the lag of a program without a target as it is', async () => {
+      const { machine, shots } = await withoutTarget();
+
+      expect(machine).toEqual({});
+      expect(shots.map(({ brew }) => brew)).toEqual([
+        jasmine.objectContaining({
+          pressure_profile: 'M',
+          desired_beverage_quantity: 0,
+          brew_beverage_quantity: 35.7,
+          stopped_by_weight: false,
+        }),
+      ]);
+    });
+
+    it('leaves it also at the two seconds such shots drove it to before', async () => {
+      const { machine } = await withoutTarget({ residualLagTimeM: 2 });
+
+      expect(machine).toEqual({ residualLagTimeM: 2 });
+    });
+
     it('is stopped by no weight in its first six seconds', async () => {
       const machine = new SanremoStub({ stored: { stopAtWeightP1: 36 } });
       await open({ machine });
@@ -304,21 +382,6 @@ describe('Brew session', () => {
         await driver.wait(3000);
         const { realtimeFlow } = driver.result().flow;
         expect(least(realtimeFlow.map(({ flow_value }) => flow_value))).toBe(0);
-      },
-    );
-
-    itKnownWrong(
-      'leaves the lag of a program without a target as it is',
-      'every weight is enough for 0 g, so its lag goes up to two seconds',
-      async () => {
-        const machine = new SanremoStub();
-        await open({ machine });
-        machine.pressProgram(4);
-        await driver.play(fastShot, { to: 8300 });
-        machine.endShot();
-        await driver.play(fastShot, { from: 8300 });
-        await driver.wait(3000);
-        expect(driver.result().machine).toEqual({});
       },
     );
 
