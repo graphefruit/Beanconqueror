@@ -113,6 +113,7 @@ export class ScaleLink {
   );
   /** As in scaleJoinsRecording(): undefined without a recording, null for one without a scale. */
   private recordingScale: string | null | undefined;
+  private waiting = Subscription.EMPTY;
   private lastTared: BluetoothScale | undefined;
   private loadTared = false;
   private doubled = false;
@@ -271,11 +272,17 @@ export class ScaleLink {
   /**
    * Calls `then` once with the first reading of at least `grams`, to a tenth of
    * a gram. `grams` is asked with each reading; while it gives none, no weight
-   * counts. The wait ends with the connection to the scale, or before with the
-   * returned function.
+   * counts.
+   *
+   * There is one wait at a time. It ends with the next one, with the connection
+   * to the scale, or with the returned function, but not yet when something else
+   * starts the brew or resets it. Something can also start the brew just before
+   * the wait begins. So `grams` has to give none while the brew runs, or its
+   * first drops would start it a second time.
    */
   public waitFor(grams: () => number, then: () => void): () => void {
     this.followScale();
+    this.waiting.unsubscribe();
     const waiting = this.weight$
       .pipe(
         filter(({ actual }) => {
@@ -286,6 +293,7 @@ export class ScaleLink {
         takeUntil(this.source.pipe(skip(1))),
       )
       .subscribe(() => then());
+    this.waiting = waiting;
     return () => waiting.unsubscribe();
   }
 

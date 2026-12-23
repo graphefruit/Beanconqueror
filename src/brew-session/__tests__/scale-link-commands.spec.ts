@@ -1,6 +1,7 @@
 import { SCALE_TIMER_COMMAND } from '../../classes/devices/bluetoothDevice';
 import { ScaleType } from '../../classes/devices/types';
 import { advance, useFakeClock } from '../../test-utils/fake-clock';
+import { itKnownWrong } from '../../test-utils/known-wrong';
 import type { ScaleLink } from '../scale-link';
 import {
   answerOf,
@@ -251,6 +252,23 @@ describe('ScaleLink', () => {
       expect(starts).toBe(0);
     });
 
+    it('until the next wait begins, so that none is left which nobody can end', () => {
+      const waitAgain = () =>
+        link.waitFor(
+          () => threshold,
+          () => (starts += 10),
+        );
+      const endAgain = waitAgain();
+      endAgain();
+      scale.weigh(10);
+      expect(starts).withContext('both are over').toBe(0);
+
+      waitAgain();
+      end();
+      scale.weigh(10);
+      expect(starts).withContext('the first one ends no other').toBe(10);
+    });
+
     it('until the connection ends, also when the scale is back', () => {
       connect(null);
       const again = new SayingScale();
@@ -258,6 +276,21 @@ describe('ScaleLink', () => {
       again.weigh(10);
       expect(starts).toBe(0);
     });
+
+    for (const [whatEndsIt, happen] of [
+      ['something else starts the brew', () => link.holdForRecording()],
+      ['the brew is reset', () => link.releaseRecording()],
+    ] as const) {
+      itKnownWrong(
+        `until ${whatEndsIt}`,
+        'it goes on as in the graph, so a later weight can start a brew nobody asked for',
+        () => {
+          happen();
+          scale.weigh(10);
+          expect(starts).toBe(0);
+        },
+      );
+    }
   });
 
   describe('once it is disposed of', () => {

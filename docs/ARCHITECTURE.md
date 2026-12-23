@@ -1191,6 +1191,10 @@ be told when a scale connected or went.
   and set to zero; for the opening the settings can leave out each of the three.
 - If the settings say so, the start tares the scale and waits until that shows: 3
   readings of 0 g or less, 21 readings of anything, or 3 seconds without one.
+- The wait for the first weight ends with the connection to the scale, but as in
+  the graph neither when something else starts the brew nor with a reset. The specs
+  mark that with `itKnownWrong()`. So whoever waits lets no weight count while the
+  brew runs.
 
 ### Preparation devices (machines)
 
