@@ -49,10 +49,11 @@ export interface MachineListener {
   /** Something the user has to know; the key of its text. It is nothing the brew has to act on. */
   notice(key: string): void;
   /**
-   * It is there, and the brew waits for shotStarted(); the key of what to say
-   * meanwhile.
+   * It is there, and the shot is still to come, by the app or by somebody at the
+   * machine, so the brew begins with shotStarted(); the key of what to say
+   * meanwhile, if there is something.
    */
-  awaitsShot?(key: string): void;
+  awaitsShot?(key?: string): void;
   /** A line for the note of the brew, which puts its time before it: what the machine was told. */
   note?(line: string): void;
 }

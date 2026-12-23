@@ -105,9 +105,11 @@ export class MeticulousBrewMachine implements BrewMachine {
     }
     if (!connected) {
       listening.listener.unreachable();
-    } else if (started && !resumed) {
+    } else if (!resumed) {
       listening.listener.awaitsShot?.(
-        'PREPARATION_DEVICE.TYPE_METICULOUS.PROFILE_LOADED_SHOT_STARTING',
+        started
+          ? 'PREPARATION_DEVICE.TYPE_METICULOUS.PROFILE_LOADED_SHOT_STARTING'
+          : undefined,
       );
     }
     new MeticulousReader(this.driver, listening, resumed, !connected).begin();

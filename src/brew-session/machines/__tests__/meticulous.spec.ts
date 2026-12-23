@@ -246,12 +246,16 @@ describe('MeticulousBrewMachine', () => {
       const startInVain = () =>
         expectAsync(machine.start()).toBeRejectedWithError(/"evening"/);
 
-      it('is not started, and the brew is told so and not to wait for its shot', async () => {
+      it('is not started, and the brew is told so and that its shot is still to come', async () => {
         listen();
         await startInVain();
         await advance(2000);
         expect(commands()).toEqual(['load evening']);
-        expect(brew.told).toEqual([[0, 'notice', NOT_LOADED]]);
+        expect(brew.told).toEqual([
+          [0, 'notice', NOT_LOADED],
+          // Without a word: nobody knows whether somebody starts one there.
+          [0, 'awaitsShot', undefined],
+        ]);
       });
 
       it('leaves the brew listening for a shot that is then started at the machine', async () => {

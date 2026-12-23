@@ -173,6 +173,18 @@ describe('Brew session', () => {
         expect(brew.pressure_profile).toBe('Morning');
         expect(weights().length).toBe(300);
       });
+
+      it('begins the brew with that shot also when it was away before', async () => {
+        machine.goAway();
+        await driver.wait(4000);
+        machine.comeBack();
+        await driver.wait(5000);
+        machine.brew();
+        await driver.wait(5000);
+        const { brew, messages } = driver.result();
+        expect(messages.slice(1)).toEqual([INTERRUPTED, STARTED]);
+        expect(brew.brew_time).toBe(3);
+      });
     });
 
     itKnownWrong(

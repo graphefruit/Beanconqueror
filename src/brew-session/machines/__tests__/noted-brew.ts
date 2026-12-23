@@ -64,8 +64,10 @@ export class NotedBrew implements MachineListener {
     this.add('notice', key);
   }
 
-  public awaitsShot(key: string): void {
-    requireText(key);
+  public awaitsShot(key?: string): void {
+    if (key !== undefined) {
+      requireText(key);
+    }
     this.add('awaitsShot', key);
   }
 

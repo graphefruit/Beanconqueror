@@ -1975,7 +1975,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       awaitsShot: (key) => {
         shotToCome = true;
         // In a wait for the machine the bar says so.
-        if (!this.awaitsShot()) {
+        if (key && !this.awaitsShot()) {
           this.cover = this.uiAlert.showLoadingSpinner(key);
         }
       },
