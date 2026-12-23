@@ -207,18 +207,22 @@ export function withMockClock(
 }
 
 /**
+ * What waits for the messages under way, in their order. One channel carries
+ * them all: a new one for each took longer than its message.
+ */
+const drained: (() => void)[] = [];
+const drain = new MessageChannel();
+drain.port1.onmessage = () => drained.shift()();
+
+/**
  * Resolves once every pending promise callback has run, chains of them
  * included. Waits for a message of a MessageChannel: a macrotask that
  * jasmine's clock does not hold back and that runs no timer.
  */
 export function drainMicrotasks(): Promise<void> {
   return new Promise((resolve) => {
-    const channel = new MessageChannel();
-    channel.port1.onmessage = () => {
-      channel.port1.close();
-      resolve();
-    };
-    channel.port2.postMessage(undefined);
+    drained.push(resolve);
+    drain.port2.postMessage(undefined);
   });
 }
 
