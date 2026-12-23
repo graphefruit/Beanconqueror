@@ -3,7 +3,6 @@ import { computed } from '@angular/core';
 import { BrewFlow } from '../../classes/brew/brewFlow';
 import { ScaleType } from '../../classes/devices/types';
 import { advance, useFakeClock } from '../../test-utils/fake-clock';
-import { itKnownWrong } from '../../test-utils/known-wrong';
 import { FlowRecorder } from '../flow-recorder';
 import { predictStop } from '../rules/weight-stop';
 import {
@@ -234,25 +233,39 @@ describe('FlowRecorder', () => {
       expect(recorder.accepted.length).toBe(1);
     });
 
-    it('goes on in one of an older file, which lacks the water', () => {
-      const { weight, realtimeFlow } = stored();
-      recorder.load({ weight, realtimeFlow } as BrewFlow);
+    it('goes on in one of an older file, which lacks what was added since', () => {
+      const older = { weight: stored().weight } as BrewFlow;
+      recorder.load(older);
       expect(recorder.averageFlow()).toBe(0);
+      expect(Object.keys(older)).withContext('only shown').toEqual(['weight']);
 
+      brew.weigh(900, [7, 8]);
+      recorder.secondWeight(steady(1));
+      recorder.pressure(always(9), false);
+      recorder.temperature(always(93), false);
       recorder.water(40, 2);
-      expect(recorder.flow.waterDispensed.length).toBe(1);
-      expect(recorder.flow.waterDispensedFlowSecond.length).toBe(1);
-    });
+      const { accepted, now } = recorder;
+      const target = { grams: 36, lag: 0.9, ahead: true };
+      const next = { weight: 9, unixTime: now };
+      const { sample } = predictStop(next, accepted, 2, target);
+      recorder.prediction(sample, ScaleType.LUNAR);
 
-    itKnownWrong(
-      'goes on in one of an older file that lacks any other series, too',
-      'each sample of such a series is an error',
-      () => {
-        const { weight, realtimeFlow } = stored();
-        recorder.load({ weight, realtimeFlow } as BrewFlow);
-        expect(() => recorder.temperature(always(93), false)).not.toThrow();
-      },
-    );
+      const lengths = Object.entries(recorder.flow).map(
+        ([series, samples]) => [series, samples.length] as const,
+      );
+      expect(Object.fromEntries(lengths)).toEqual({
+        weight: 5,
+        realtimeFlow: 2,
+        waterFlow: 1,
+        weightSecond: 1,
+        realtimeFlowSecond: 1,
+        pressureFlow: 1,
+        temperatureFlow: 1,
+        waterDispensed: 1,
+        waterDispensedFlowSecond: 1,
+        brewbyweight: 1,
+      });
+    });
   });
 
   describe('with a brew after another', () => {

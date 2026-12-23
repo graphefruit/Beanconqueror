@@ -39,6 +39,12 @@ export type DrawnSeries =
   | 'waterDispensed'
   | 'waterDispensedFlowSecond';
 
+/** The series that a brew adds to. */
+type StoredSeries = Exclude<
+  keyof BrewFlow,
+  'pauses' | 'customMetrics' | 'customAxes'
+>;
+
 /** When a sample was recorded: the time of day, and "29.10" for tick 10 of second 29. */
 interface SampleTime {
   readonly timestamp: string;
@@ -238,7 +244,7 @@ export class FlowRecorder {
     this.ofSensor(leads, (at) =>
       this.add(
         'pressure',
-        this.recording.pressureFlow,
+        this.stored('pressureFlow'),
         {
           ...at,
           actual_pressure: pressure,
@@ -256,7 +262,7 @@ export class FlowRecorder {
     this.ofSensor(leads, (at) =>
       this.add(
         'temperature',
-        this.recording.temperatureFlow,
+        this.stored('temperatureFlow'),
         {
           ...at,
           actual_temperature: temperature,
@@ -286,7 +292,7 @@ export class FlowRecorder {
 
   /** Keeps what predictStop() worked out for a weight, which is recorded after it. */
   public prediction(sample: StopSample, scaleType: string): void {
-    this.recording.brewbyweight.push({
+    this.stored('brewbyweight').push({
       ...this.sampleTime(this.time.now()),
       ...sample,
       scaleType,
@@ -381,7 +387,7 @@ export class FlowRecorder {
     for (let i = 0; i < count; i++) {
       this.add(
         'flowPerSecond',
-        this.recording.waterFlow,
+        this.stored('waterFlow'),
         { brew_time: String(this.currentSecond), timestamp, value },
         value,
       );
@@ -410,7 +416,7 @@ export class FlowRecorder {
     const { elapsed, flow } = flowOfReading(cell.accepted, this.perSecond);
     this.add(
       cell.flowSeries,
-      this.recording[cell.flowSeries],
+      this.stored(cell.flowSeries),
       {
         brew_time,
         timestamp,
@@ -422,7 +428,7 @@ export class FlowRecorder {
     );
     this.add(
       cell.weightSeries,
-      this.recording[cell.weightSeries],
+      this.stored(cell.weightSeries),
       {
         timestamp,
         brew_time,
@@ -466,15 +472,16 @@ export class FlowRecorder {
     at: SampleTime,
   ): void {
     const actual = roundedNumber(reported, 2);
-    // The file of an older brew lacks it.
-    const stored = (this.recording[series] ??= []);
-    this.add(series, stored, { ...at, actual, old: reported }, actual);
+    const sample = { ...at, actual, old: reported };
+    this.add(series, this.stored(series), sample, actual);
   }
 
-  /**
-   * Stores a sample and has it drawn. Known wrong, see the spec: the file of
-   * an older brew lacks the series that were added since.
-   */
+  /** A series of the graph; the file of an older brew lacks those that were added since. */
+  private stored<S extends StoredSeries>(series: S): BrewFlow[S] {
+    return (this.recording[series] ??= [] as BrewFlow[S]);
+  }
+
+  /** Stores a sample and has it drawn. */
   private add<T extends SampleTime>(
     series: DrawnSeries,
     stored: T[],
