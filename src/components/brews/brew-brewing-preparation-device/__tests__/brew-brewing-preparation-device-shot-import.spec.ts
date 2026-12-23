@@ -32,7 +32,7 @@ const SHOT: ShotImport = {
 };
 
 /**
- * "Import brew" (V5 T8): the sheet hands back a shot, the form takes it
+ * "Import brew": the sheet hands back a shot, the form takes it
  * over, names its origin and takes it back with "Undo".
  */
 describe('BrewBrewingPreparationDeviceComponent - importing a shot', () => {

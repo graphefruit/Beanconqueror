@@ -290,7 +290,7 @@ export function libraryLine(
   return parts;
 }
 
-/** The tags of the library are its own words (B10); a ratio like "1:2.5" takes the decimal sign of the language. */
+/** The tags of the library are its own words; a ratio like "1:2.5" takes the decimal sign of the language. */
 function localRatio(tag: string, language: string): string {
   return tag.replace(/\d+\.\d+/g, (number) => whole(Number(number), language));
 }

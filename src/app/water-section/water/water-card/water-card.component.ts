@@ -35,11 +35,10 @@ interface Fact {
 }
 
 /**
- * The row of a water (V5 T1, T10): its photo or the picture of its type
- * (V5-12 b), the name and below
- * it hardness, alkalinity and its brews ("GH 150 · KH 125 ppm · 13 brews").
- * Opened, dissolved solids, calcium, magnesium and the last use follow,
- * then Edit · Details · "…" as the last line (Restore in place of Details
+ * The row of a water: its photo or the picture of its type, the name and
+ * below it hardness, alkalinity and its brews ("GH 150 · KH 125 ppm · 13
+ * brews"). Opened, dissolved solids, calcium, magnesium and the last use
+ * follow, then Edit · Details · "…" as the last line (Restore in place of Details
  * when archived); a long press opens the sheet of "…" as well.
  * Screen readers reach the sheet by "…" only: a web view gives an element no
  * named actions. The page carries out the actions.

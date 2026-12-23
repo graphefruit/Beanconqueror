@@ -4,11 +4,9 @@ import {
   Component,
   computed,
   CUSTOM_ELEMENTS_SCHEMA,
-  EventEmitter,
   Input,
   NO_ERRORS_SCHEMA,
   OnDestroy,
-  Output,
   provideZonelessChangeDetection,
   Signal,
   signal,
@@ -78,6 +76,7 @@ import {
   BREW_ORDER_FIELDS,
   writtenBrewOrder,
 } from '../../../../stores/brews/brew-field-order-rules';
+import { BrewPrefillStore } from '../../../../stores/brews/brew-prefill.store';
 import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
 import { MillStore } from '../../../../stores/mills/mill.store';
 import { PreparationStore } from '../../../../stores/preparations/preparation.store';
@@ -111,7 +110,6 @@ class BrewBrewingGraphStubComponent implements OnDestroy {
   @Input() public isEdit: boolean;
   @Input() public brewComponent: BrewBrewingComponent;
   @Input() public data: Brew;
-  @Output() public dataChange = new EventEmitter<Brew>();
 
   public uiSmartScaleConnected = BrewBrewingGraphStubComponent.scaleConnected;
   public readonly instance = jasmine.createSpy('instance').and.resolveTo();
@@ -274,6 +272,7 @@ describe('BrewBrewingComponent field order', () => {
         { provide: MillStore, useValue: { entries: () => [] } },
         { provide: VesselStore, useValue: { entries: () => [] } },
         { provide: BrewUsageStore, useValue: { storedBrewsOf: () => [] } },
+        { provide: BrewPrefillStore, useValue: {} },
         {
           provide: UIBeanStorage,
           useValue: jasmine.createSpyObj('UIBeanStorage', ['getAllEntries']),

@@ -10,6 +10,7 @@ import {
 import { Capacitor } from '@capacitor/core';
 
 import { Settings } from '../../classes/settings/settings';
+import { withinTime } from '../../classes/withinTime';
 import {
   enqueueAnnouncement,
   QueuedAnnouncement,
@@ -88,8 +89,6 @@ export class TextToSpeechService {
   private readonly announcer = inject(Announcer);
   private readonly nativeSpeech = inject(NATIVE_SPEECH);
   private readonly uiLog = inject(UILog);
-  private readonly settings: Settings =
-    UISettingsStorage.getInstance().getSettings();
   private readonly ios = this.platform.is('ios');
 
   /** Whether the app offers spoken brew values on this platform. */
@@ -108,6 +107,11 @@ export class TextToSpeechService {
   private lastKey: string | undefined;
   /** The text said last of each key, so an unchanged value is not repeated. */
   private lastSaid = new Map<string, string>();
+
+  /** Read anew each time: importing a backup replaces the instance. */
+  private get settings(): Settings {
+    return UISettingsStorage.getInstance().getSettings();
+  }
 
   /**
    * Says a value that changes (the weight). An unchanged value is not said
@@ -245,7 +249,6 @@ export class TextToSpeechService {
   /** Says one value; the plugin resolves when it has been said. */
   private async speakNatively(speech: NativeSpeech, _text: string) {
     const ended = this.ended;
-    let limit: ReturnType<typeof setTimeout> | undefined;
     try {
       const lang = await this.language(speech);
       if (ended !== this.ended) {
@@ -255,7 +258,7 @@ export class TextToSpeechService {
         this.settings.text_to_speech_rate,
         this.ios,
       );
-      await Promise.race([
+      await withinTime(
         speech.speak({
           text: _text,
           lang,
@@ -263,21 +266,15 @@ export class TextToSpeechService {
           pitch: pluginSpeechPitch(this.settings.text_to_speech_pitch),
           queueStrategy: QueueStrategy.Flush,
         }),
-        new Promise<never>((_resolve, reject) => {
-          limit = setTimeout(
-            () => reject(new Error('Text to speech did not finish')),
-            nativeSpeakingLimitMs(_text, rate),
-          );
-        }),
-      ]);
+        nativeSpeakingLimitMs(_text, rate),
+        'Text to speech did not finish',
+      );
     } catch (error) {
       // Once is enough: the same failure would repeat for every value.
       if (!this.failureLogged) {
         this.failureLogged = true;
         this.uiLog.warn('Text to speech failed', error);
       }
-    } finally {
-      clearTimeout(limit);
     }
   }
 

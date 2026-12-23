@@ -10,13 +10,13 @@
   </app-header>
 </ion-header>
 <ion-content>
-  <brew-brewing [isEdit]="true" #brewBrewing [(data)]="data" (loaded)="brewLoaded()" [attr.aria-busy]="filling()" />
+  <brew-brewing [isEdit]="true" #brewBrewing [data]="data" (loaded)="brewLoaded()" [attr.aria-busy]="filling()" />
 </ion-content>
 
 <!-- From the signal of the form, so the bar shows as soon as the form is there. -->
 @if(showFooter() && brewForm(); as form) {
 <ion-footer class="ion-no-border">
   <app-brew-bar [buttons]="form.barButtons()" [clock]="form.barClock()" [ignored]="form.barIgnored()"
-                [startLabel]="form.preparationDeviceSection()?.sanremoStart()" (pressed)="barPressed($event)" />
+                (pressed)="barPressed($event)" />
 </ion-footer>
 }

@@ -15,6 +15,7 @@ import {
   SanremoScheduler,
   SanremoSchedulerSlot,
 } from '../../../../../classes/preparationDevice/sanremo/sanremo-api';
+import { SanremoMachines } from '../../../../../stores/sanremo/sanremo-machines.service';
 import {
   dismissed,
   inModal,
@@ -22,7 +23,6 @@ import {
   setUpSanremo,
   textOf,
 } from '../../../../../test-utils/sanremo-testing';
-import { SanremoMachines } from '../../../../sanremo/sanremo-machines.service';
 import { SR_APPLY } from '../../../../sanremo/sr-sheet';
 import { SanremoSchedulePage } from '../sanremo-schedule.page';
 import {

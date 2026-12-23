@@ -49,7 +49,7 @@ describe('ChipGroupComponent', () => {
       'false',
     ]);
     expect(chips().map((chip) => chip.tabIndex)).toEqual([-1, 0, -1]);
-    // Chips of text only, as every chip of V4: no radio circle before them.
+    // Chips of text only, as every redesigned chip: no radio circle before them.
     expect(chips().map((chip) => chip.textContent?.trim())).toEqual([
       'A',
       'B',

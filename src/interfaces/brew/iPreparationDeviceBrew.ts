@@ -1,4 +1,4 @@
-import { PreparationDeviceType } from '../../classes/preparationDevice';
+import { PreparationDeviceType } from '../../enums/preparationDevice/preparationDeviceType';
 import { IXeniaParams } from '../preparationDevices/iXeniaParams';
 import { IMeticulousParams } from '../preparationDevices/meticulous/iMeticulousParams';
 import { ISanremoYOUParams } from '../preparationDevices/sanremoYOU/iSanremoYOUParams';

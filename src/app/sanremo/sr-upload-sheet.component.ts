@@ -44,6 +44,7 @@ import {
   stagesText,
 } from '../../stores/sanremo/profile-text-rules';
 import { SanremoLibraryStore } from '../../stores/sanremo/sanremo-library.store';
+import { SanremoMachine } from '../../stores/sanremo/sanremo-machines.service';
 import { SanremoProfileCommands } from '../../stores/sanremo/sanremo-profile-commands';
 import { SanremoProfileStore } from '../../stores/sanremo/sanremo-profile.store';
 import {
@@ -55,7 +56,6 @@ import {
   slotOccupant,
 } from '../../stores/sanremo/slot-journal-rules';
 import { openChoice } from '../settings/group/open-choice';
-import { SanremoMachine } from './sanremo-machines.service';
 import { SrConfirmSheetComponent } from './sr-confirm-sheet.component';
 import { closeSrSheet } from './sr-sheet';
 import { srText } from './sr-text';
@@ -70,7 +70,7 @@ type Phase =
   | { readonly kind: 'failed'; readonly error: string };
 
 /**
- * "Auf die Maschine laden" (K9): choose a key or a slot, asked before any
+ * "Auf die Maschine laden": choose a key or a slot, asked before any
  * other content is overwritten, sent value by value with a way to stop, and
  * the result "sent, not confirmed". The journal holds the slot as unknown
  * from the first value on and as sent only once all went through.

@@ -267,7 +267,7 @@ describe('UIUpdate data migrations and change info', () => {
 
   // These come to the same result when they run again on data they changed
   // in part, so a write that was not stored leaves them open.
-  for (const i of [1, 2, 3, 6, 7, 8, 9, 10, 11, 12, 13, 14]) {
+  for (const i of [1, 2, 3, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]) {
     it(`leaves UPDATE_${i} open and writes nothing more when a write was not stored`, async () => {
       version = `UPDATE_${i}`;
       stored = false;
@@ -279,11 +279,10 @@ describe('UIUpdate data migrations and change info', () => {
     });
   }
 
-  // These would change entries a second time when they ran again.
+  // Running these again would repair nothing.
   for (const [i, notStored] of [
     [4, 1],
     [5, 2],
-    [15, 1],
   ]) {
     it(`records UPDATE_${i} as done and logs the writes that were not stored`, async () => {
       version = `UPDATE_${i}`;

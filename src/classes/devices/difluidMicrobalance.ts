@@ -2,6 +2,7 @@ import { PeripheralData } from './ble.types';
 import { BluetoothScale, SCALE_TIMER_COMMAND, Weight } from './bluetoothDevice';
 import { sleep } from './common';
 import { Logger } from './common/logger';
+import { diFluid } from './diFluid/protocol';
 import { ScaleType } from './types';
 
 declare var ble: any;
@@ -155,7 +156,11 @@ export class DifluidMicrobalance extends BluetoothScale {
     if (difluidRawStatus.length >= 19 && difluidRawStatus[3] === 0) {
       const weight = await this.getInt(difluidRawStatus.slice(5, 9));
       this.setWeight(weight / 10);
+      this.requestBatteryWhenDue(() =>
+        this.write(diFluid.Microbalance.statusRequest()),
+      );
     }
+    this.setBattery(diFluid.Microbalance.batteryOf(difluidRawStatus));
   }
 
   private async deattachNotification() {

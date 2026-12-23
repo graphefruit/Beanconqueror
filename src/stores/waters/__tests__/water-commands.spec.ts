@@ -67,7 +67,7 @@ describe('WaterCommands', () => {
     form.attachments = ['a.jpg'];
     form.config.created_at = 1;
 
-    expect(await commands.edit(form)).toBeTrue();
+    expect(await commands.edit('a', form)).toBeTrue();
 
     const water = storedOne('a');
     expect([water.name, water.calcium, water.note, water.attachments]).toEqual([
@@ -114,23 +114,18 @@ describe('WaterCommands', () => {
 
   it('stores nothing for a water that is not stored', async () => {
     const writes = db.writes('WATER');
-    const form = new Water();
-    form.config.uuid = 'x';
 
     expect(await commands.archive('x')).toBeFalse();
-    expect(await commands.edit(form)).toBeFalse();
+    expect(await commands.edit('x', { name: 'Lost' })).toBeFalse();
 
     expect(db.writes('WATER')).toBe(writes);
   });
 
   it('leaves the waters as they were when they could not be saved', async () => {
     db.failingWrites.add('WATER');
-    const form = new Water();
-    form.initializeByObject(JSON.parse(JSON.stringify(storedOne('a'))));
-    form.name = 'Lost';
 
     expect(await commands.archive('a')).toBeFalse();
-    expect(await commands.edit(form)).toBeFalse();
+    expect(await commands.edit('a', { name: 'Lost' })).toBeFalse();
     expect(await commands.add(new Water())).toBeFalse();
     expect(await commands.addPhotos('a', ['new.jpg'])).toBeFalse();
 

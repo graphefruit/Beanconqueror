@@ -22,14 +22,14 @@
 <app-split-view [show]="layout()" [labelledBy]="paneForming() ? 'mill-form-title' : 'mill-pane-title'">
   <div bqList class="column">
     <ion-content>
-      <!-- Title and search scroll with the list; only the bar stays (V4 2.1). -->
+      <!-- Title and search scroll with the list; only the bar stays. -->
       <ng-container [ngTemplateOutlet]="listHead" />
       @let shown = rows();
       <app-virtual-list [items]="shown" [itemKey]="rowKey" [estimateSize]="80">
         @if (chips().length > 0) {
           <app-active-chips [chips]="chips()" [status]="status()" (removed)="removeChip()" />
         }
-        <!-- V4 C7: the first one is added right here; nothing found is said. Beside the right column, which offers adding, the list has only its title (V4 K10 frame 35). -->
+        <!-- The first one is added right here; nothing found is said. Beside the right column, which offers adding, the list has only its title. -->
         @if (shownEntries().length === 0 && (searching() || segment() !== 'open' || !split())) {
           <app-empty-state
             icon="beanconqueror-mill"
@@ -81,7 +81,7 @@
       } @else if (selected(); as mill) {
         <div class="ion-page">
           <ion-header>
-            <!-- Edit and "…" at the end; the name is the title below the photo (K10). -->
+            <!-- Edit and "…" at the end; the name is the title below the photo. -->
             <div class="pane-head bq-head-symbols">
               <ion-button fill="clear" class="pane-edit" [attr.aria-label]="'EDIT' | translate" (click)="edit(mill)">
                 <ion-icon slot="icon-only" name="pencil-outline" aria-hidden="true" />
@@ -108,7 +108,7 @@
           </ion-content>
         </div>
       } @else {
-        <!-- In the middle of the column, like the empty list on a phone (V4 K10 frame 35). -->
+        <!-- In the middle of the column, like the empty list on a phone. -->
         <app-empty-state
           class="pane-empty"
           icon="beanconqueror-mill"
@@ -124,7 +124,7 @@
 </app-split-view>
 
 <ng-template #listHead>
-  <!-- The head of the V4 lists: the title, the search while there are grinders. -->
+  <!-- The head of the redesigned lists: the title, the search while there are grinders. -->
   <app-list-head
     [title]="kind.title | translate"
     titleId="mill-list-title"
@@ -137,7 +137,7 @@
     (committed)="recent.remember($event)"
     (recentCleared)="recent.clear()"
   >
-    <!-- After the search when tabbing; it floats over the bottom end of the list, in the archive, too (V4 2.8), not beside an open form. -->
+    <!-- After the search when tabbing; it floats over the bottom end of the list, in the archive, too, not beside an open form. -->
     @if (!paneForming()) {
       <app-add-button [label]="'ADD_MILL' | translate" [away]="addAway()" [typing]="typing()" (pressed)="add()" />
     }

@@ -6,13 +6,11 @@ import {
   DoCheck,
   effect,
   ElementRef,
-  EventEmitter,
   HostListener,
   inject,
   Input,
   OnDestroy,
   OnInit,
-  Output,
   output,
   signal,
   untracked,
@@ -48,7 +46,7 @@ import {
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import moment from 'moment/moment';
 import regression from 'regression';
-import { filter, Subscription } from 'rxjs';
+import { filter, Subject, Subscription } from 'rxjs';
 
 import { BrewChooseGraphReferenceComponent } from '../../../app/brew/brew-choose-graph-reference/brew-choose-graph-reference.component';
 import {
@@ -56,6 +54,7 @@ import {
   deviceSilenceHint,
   SilentDevice,
 } from '../../../brew-session/rules/deviceSilenceHint';
+import { shotStart } from '../../../brew-session/rules/start-rules';
 import { Brew } from '../../../classes/brew/brew';
 import {
   BrewFlow,
@@ -120,7 +119,10 @@ import {
   firstDripDetected,
   hasPreparationDevice,
 } from '../../../stores/brews/brew-visibility-rules';
-import { liveViewOnStart } from '../../../stores/brews/live-view-rules';
+import {
+  LiveReading,
+  liveViewOnStart,
+} from '../../../stores/brews/live-view-rules';
 import {
   sanremoProgramTarget,
   sanremoShotLabel,
@@ -281,12 +283,11 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   @Input() public brewComponent: BrewBrewingComponent;
   /**
    * The app tared the scale in this brew while it showed more than 0 g, so a
-   * vessel on it no longer weighs in (V5 T13).
+   * vessel on it no longer weighs in.
    */
   public scaleTaredWithLoad = false;
 
   @Input() public data: Brew;
-  @Output() public dataChange = new EventEmitter<Brew>();
   /** The barista page opened the graph, so it can be sized to the room left. */
   public readonly baristaGraphShown = output<void>();
 
@@ -356,6 +357,9 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   private maximizedRenderer: UplotRenderer | null = null;
   /** The value tiles of the form, which the maximized view covers. */
   private readonly formText = new CoveredText();
+  private readonly readings = new Subject<LiveReading>();
+  /** What the tiles show, as it comes, for the maximized view. */
+  public readonly readings$ = this.readings.asObservable();
   private readonly seriesDefs = signal<readonly SeriesDef[]>([]);
   private readonly hiddenSeries = signal<ReadonlySet<SeriesId>>(new Set());
   /** Chip state of the live series; read this instead of the drawing internals. */
@@ -1122,6 +1126,10 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       return;
     }
     const renderer = this.newRenderer();
+    if (this.maximizedRenderer) {
+      // The live view was opened before the form had found its devices.
+      renderer.setPaused(true);
+    }
     this.renderer = renderer;
     const mounted = await this.mountLive(
       renderer,
@@ -1200,12 +1208,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
       if (!_firstStart) {
         /** IF we're a PRS or Bookoo-device we stop the transmission and start it after 300ms again **/
-        try {
-          await pressureDevice.disableValueTransmission();
-        } catch (ex) {
-          // A failed BLE write must not keep the brew from switching.
-          this.uiLog.error('Pressure device - disable transmission failed', ex);
-        }
+        await this.stopPressureSensor(pressureDevice);
         await sleep(300);
         if (this.bleManager.getPressureDevice() !== pressureDevice) {
           // Disconnected or replaced while waiting.
@@ -1215,7 +1218,9 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       if (_firstStart) {
         pressureDevice.updateZero();
       }
-      pressureDevice.enableValueTransmission();
+      pressureDevice.enableValueTransmission().catch((ex) => {
+        this.uiLog.error('Pressure device - enable transmission failed', ex);
+      });
       if (
         this.brewComponent?.timer?.isTimerRunning() === true &&
         _firstStart === false
@@ -1226,6 +1231,15 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       }
 
       this.changeDetectorRef.markForCheck();
+    }
+  }
+
+  /** A sensor that is just going away refuses the write; nothing depends on its answer. */
+  private async stopPressureSensor(sensor: PressureDevice): Promise<void> {
+    try {
+      await sensor?.disableValueTransmission();
+    } catch (ex) {
+      this.uiLog.error('Pressure device - disable transmission failed', ex);
     }
   }
 
@@ -1390,12 +1404,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   public setActualTemperatureInformation(_temperature) {
-    if (this.brewComponent.maximizeFlowGraphIsShown === true) {
-      this.brewComponent.brewTemperatureGraphSubject.next({
-        temperature: _temperature,
-      });
-    }
-
+    this.readings.next({ temperature: _temperature });
     this.formText.write(
       this.temperatureEl?.nativeElement,
       _temperature + ' °C',
@@ -1403,12 +1412,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   public setActualPressureInformation(_pressure) {
-    if (this.brewComponent.maximizeFlowGraphIsShown === true) {
-      this.brewComponent.brewPressureGraphSubject.next({
-        pressure: _pressure,
-      });
-    }
-
+    this.readings.next({ pressure: _pressure });
     this.formText.write(this.pressureEl?.nativeElement, _pressure + ' bar');
   }
 
@@ -1447,14 +1451,10 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     const actualSmoothedWeightPerSecond =
       this.getActualSmoothedWeightPerSecond();
     const avgFlow = this.uiHelper.toFixedIfNecessary(this.getAvgFlow(), 2);
-    if (this.brewComponent.maximizeFlowGraphIsShown === true) {
-      this.brewComponent.brewFlowGraphSubject.next({
-        scaleWeight: actualScaleWeight,
-        smoothedWeight: actualSmoothedWeightPerSecond,
-        avgFlow: avgFlow,
-      });
-    }
-
+    this.readings.next({
+      weight: actualScaleWeight,
+      flow: actualSmoothedWeightPerSecond,
+    });
     this.formText.write(
       this.smartScaleWeightEl?.nativeElement,
       actualScaleWeight + ' g',
@@ -1924,7 +1924,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
             if (this.baristamode) {
               if (this.smartScaleConnected()) {
                 const scale: BluetoothScale = this.bleManager.getScale();
-                if (scale.getWeight() !== 0) {
+                if (scale && scale.getWeight() !== 0) {
                   //Just tare if the scale is not zero yet.
                   this.appTares(scale);
                 }
@@ -2034,7 +2034,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
           void this.uiAlert.showLoadingSpinner(
             'PREPARATION_DEVICE.TYPE_METICULOUS.PROFILE_LOADED_SHOT_STARTING',
           );
-          let lastState = '';
           this.meticulousInterval = setInterval(() => {
             const shotData: MeticulousShotData =
               prepDeviceCall.getActualShotData();
@@ -2112,7 +2111,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
               // We have found a written weight which is above 5 grams at least
               this.__setScaleWeight(shotData.weight, false, false);
             }
-            lastState = shotData.status;
           }, 100);
         }
       },
@@ -2476,7 +2474,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       this.brewComponent?.brewBrewingPreparationDeviceEl?.getPreparationDeviceType() ===
         PreparationDeviceType.XENIA
     ) {
-      if (this.data.preparationDeviceBrew.params.scriptStartId > 0) {
+      if (this.startsShotOf(PreparationDeviceType.XENIA)) {
         this.uiLog.log(`Xenia Script - Script start -  Trigger script`);
         const prepDeviceCall: XeniaDevice = this.brewComponent
           .brewBrewingPreparationDeviceEl.preparationDevice as XeniaDevice;
@@ -2546,7 +2544,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       const prepDeviceCall: MeticulousDevice = this.brewComponent
         .brewBrewingPreparationDeviceEl.preparationDevice as MeticulousDevice;
 
-      if (this.data.preparationDeviceBrew.params.chosenProfileId !== '') {
+      if (this.startsShotOf(PreparationDeviceType.METICULOUS)) {
         this.uiLog.log(
           `A Meticulous profile was choosen, execute it - ${this.data.preparationDeviceBrew.params.chosenProfileId}`,
         );
@@ -3269,20 +3267,22 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     }
   }
 
+  /** The brew starts this machine; the bar offers "Start" by the same rule. */
+  private startsShotOf(type: PreparationDeviceType): boolean {
+    const choice = this.data.preparationDeviceBrew?.params ?? {};
+    return shotStart({ type, choice }) === 'app';
+  }
+
   /** Starts the chosen program or place; listening modes leave the start to the machine. */
   private startShotOnSanremoYOU(prepDeviceCall: SanremoYOUDevice): void {
-    const params = this.data.preparationDeviceBrew?.params;
-    const mode = params?.selectedMode;
-    if (
-      mode === SanremoYOUMode.LISTENING ||
-      mode === SanremoYOUMode.LISTENING_AND_CONTROLLING
-    ) {
+    if (!this.startsShotOf(PreparationDeviceType.SANREMO_YOU)) {
       return;
     }
+    const { selectedMode, slot } = this.data.preparationDeviceBrew.params;
     const start =
-      mode === SanremoYOUMode.SLOT_CONTROLLING
-        ? prepDeviceCall.startSlot(params.slot)
-        : prepDeviceCall.startShot(mode);
+      selectedMode === SanremoYOUMode.SLOT_CONTROLLING
+        ? prepDeviceCall.startSlot(slot)
+        : prepDeviceCall.startShot(selectedMode);
     start.catch((_msg) => {
       this.uiLog.log('We could not start shot on sanremo: ' + _msg);
       this.uiToast.showInfoToast('PREPARATION_DEVICE.SHOT_START_FAILED');
@@ -3655,14 +3655,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       this.textToSpeech.end();
     }
 
-    /**
-     * After we want to save battery capacity here, we disconnect now specially on the PRS and on the BOOKOO device, so no values are send anymore.
-     */
-    if (this.pressureDeviceConnected()) {
-      const pressureDevice: PressureDevice =
-        this.bleManager.getPressureDevice();
-      pressureDevice?.disableValueTransmission();
-    }
+    // Without a brew the sensor saves its battery (PRS and Bookoo).
+    void this.stopPressureSensor(this.bleManager.getPressureDevice());
 
     if (
       this.brewComponent?.brewBrewingPreparationDeviceEl?.preparationDeviceConnected() &&
@@ -4335,11 +4329,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     } else {
       // A filter brew neither starts from nor records the pressure.
       this.deattachToPressureChange();
-      const pressureDevice: PressureDevice =
-        this.bleManager.getPressureDevice();
-      pressureDevice?.disableValueTransmission().catch((ex) => {
-        this.uiLog.error('Pressure device - disable transmission failed', ex);
-      });
+      void this.stopPressureSensor(this.bleManager.getPressureDevice());
     }
     // The pressure series is drawn for espresso only.
     if (this.brewComponent?.timer?.isTimerRunning() !== true) {

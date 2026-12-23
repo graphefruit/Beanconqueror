@@ -5,7 +5,6 @@ import { ModalController } from '@ionic/angular';
 
 import { provideTranslateService } from '@ngx-translate/core';
 
-import { SanremoMachines } from '../../../../app/sanremo/sanremo-machines.service';
 import { Brew } from '../../../../classes/brew/brew';
 import { PreparationDeviceBrew } from '../../../../classes/brew/preparationDeviceBrew';
 import { Preparation } from '../../../../classes/preparation/preparation';
@@ -26,7 +25,10 @@ import { UIPreparationHelper } from '../../../../services/uiPreparationHelper';
 import { UIPreparationStorage } from '../../../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
 import { UIToast } from '../../../../services/uiToast';
+import { prefillIndex } from '../../../../stores/brews/brew-prefill-index';
+import { BrewPrefillStore } from '../../../../stores/brews/brew-prefill.store';
 import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
+import { SanremoMachines } from '../../../../stores/sanremo/sanremo-machines.service';
 import { SanremoProfileStore } from '../../../../stores/sanremo/sanremo-profile.store';
 import { BrewBrewingComponent } from '../../brew-brewing/brew-brewing.component';
 import { BrewBrewingPreparationDeviceComponent } from '../brew-brewing-preparation-device.component';
@@ -71,6 +73,10 @@ describe('BrewBrewingPreparationDeviceComponent - unreachable Sanremo YOU', () =
           useValue: { getConnectedDevice: () => sanremo },
         },
         { provide: UIBrewStorage, useValue: { getAllEntries: () => [] } },
+        {
+          provide: BrewPrefillStore,
+          useValue: { index: () => prefillIndex([]) },
+        },
         { provide: BrewUsageStore, useValue: { storedBrewsOf: () => [] } },
         { provide: UIHelper, useValue: {} },
         { provide: UIBeanStorage, useValue: {} },

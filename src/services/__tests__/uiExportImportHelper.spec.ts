@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { ModalController, Platform } from '@ionic/angular';
 
 import { TranslateService } from '@ngx-translate/core';
-import { BlobReader, ZipReader } from '@zip.js/zip.js';
+import { BlobReader, ZipReader, ZipWriter } from '@zip.js/zip.js';
 import { of } from 'rxjs';
 
 import {
@@ -136,6 +136,36 @@ describe('UIExportImportHelper backup round trip', () => {
         },
       ],
     });
+  });
+
+  it('yields to the event loop between split backup parts', async () => {
+    storedData = {
+      BREWS: entries('brew', 1203),
+      SETTINGS: [{ language: 'en' }],
+    };
+    let sawMacrotaskBetweenParts = false;
+    let addCalls = 0;
+    let scheduled = false;
+    spyOn(ZipWriter.prototype, 'add').and.callFake(function (
+      this: ZipWriter<Blob>,
+    ) {
+      addCalls++;
+      if (!scheduled) {
+        scheduled = true;
+        setTimeout(() => {
+          sawMacrotaskBetweenParts = true;
+        }, 0);
+      } else if (sawMacrotaskBetweenParts) {
+        // Macrotask ran before a subsequent part was added.
+      }
+      return Promise.resolve({} as never);
+    });
+    spyOn(ZipWriter.prototype, 'close').and.resolveTo(new Blob());
+
+    await helper.buildExportZIP();
+
+    expect(addCalls).toBeGreaterThan(2);
+    expect(sawMacrotaskBetweenParts).toBeTrue();
   });
 });
 

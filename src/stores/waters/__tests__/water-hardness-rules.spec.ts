@@ -25,7 +25,7 @@ describe('hardnessMmol', () => {
 });
 
 describe('hardnessFromIons', () => {
-  it('gives the hardness in the unit of the field, rounded as shown (V4 K3)', () => {
+  it('gives the hardness in the unit of the field, rounded as shown', () => {
     expect(hardnessFromIons(draft({}), 'en')).toEqual({
       value: 149,
       unit: 'PPM',
@@ -95,7 +95,7 @@ describe('hardnessFromIons', () => {
 });
 
 describe('calculatedHardness', () => {
-  it('gives °dH, mmol/l and ppm as CaCO₃, rounded as shown (V5 T14)', () => {
+  it('gives °dH, mmol/l and ppm as CaCO₃, rounded as shown', () => {
     expect(calculatedHardness('12', '8', 'en')).toEqual([
       { value: 3.5, unit: 'DH' },
       { value: 0.63, unit: 'MMOL_L' },
@@ -126,7 +126,7 @@ describe('calculatedHardness', () => {
 });
 
 describe('khAgainstSca', () => {
-  it('says whether the alkalinity is outside the SCA recommendation of 40 to 75 ppm (V4 K3)', () => {
+  it('says whether the alkalinity is outside the SCA recommendation of 40 to 75 ppm', () => {
     expect(khAgainstSca({ value: 125, unit: 'PPM' })).toBe('above');
     expect(khAgainstSca({ value: 35, unit: 'PPM' })).toBe('below');
     expect(khAgainstSca({ value: 40, unit: 'PPM' })).toBeUndefined();

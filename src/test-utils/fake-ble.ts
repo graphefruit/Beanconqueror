@@ -1,10 +1,28 @@
+interface Listener {
+  readonly onData: (data: ArrayBuffer) => void;
+  readonly onEnd: ((reason: string) => void) | undefined;
+  /** The connection it was started on, as `connects` counts them. */
+  readonly connection: number;
+}
+
 /**
  * Stands in for the global `ble` of the Bluetooth plugin: writes succeed and
- * the notifications a device starts can be sent from the test.
+ * the notifications a device starts can be sent from the test. Connecting
+ * answers as the plugin does on Android.
  */
 export class FakeBle {
-  private readonly listeners = new Map<string, (data: ArrayBuffer) => void>();
+  /** Told of each write that reaches the device. */
+  public onWrite: (characteristic: string, data: Uint8Array) => void = () =>
+    undefined;
+  /** Which writes fail, although the device is connected. */
+  public refuses: (data: Uint8Array) => boolean = () => false;
+  private readonly listeners = new Map<string, Listener>();
   public readonly written: Uint8Array[] = [];
+  /** Out of reach, a device leaves a connection asked for without an answer. */
+  public inReach = true;
+  /** How often a connection was asked for. */
+  public connects = 0;
+  private broken: ((reason: object) => void) | undefined;
 
   public install(): void {
     (window as unknown as { ble: unknown }).ble = this.api();
@@ -12,6 +30,33 @@ export class FakeBle {
 
   public uninstall(): void {
     delete (window as unknown as { ble?: unknown }).ble;
+  }
+
+  /** The notifications of a characteristic arrive; a new connection starts without any. */
+  public hears(characteristic: string): boolean {
+    const listener = this.listeners.get(characteristic);
+    return listener?.connection === this.connects && !this.lost;
+  }
+
+  /**
+   * On iOS the plugin tells who listens that a lost connection has ended the
+   * notifications, before it reports the loss itself. On Android nobody
+   * hears of it.
+   */
+  public endNotifications(): void {
+    const ended = [...this.listeners.values()];
+    this.listeners.clear();
+    ended.forEach(({ onEnd }) => onEnd?.('Peripheral disconnected'));
+  }
+
+  /** There was a connection, and it is gone. */
+  private get lost(): boolean {
+    return this.connects > 0 && !this.broken;
+  }
+
+  private take(characteristic: string, bytes: Uint8Array): void {
+    this.written.push(bytes);
+    this.onWrite(characteristic, bytes);
   }
 
   /** Sends a notification on a characteristic, or the only one started. */
@@ -23,36 +68,78 @@ export class FakeBle {
     if (!listener) {
       throw new Error('The device listens to no notification');
     }
-    listener(
+    listener.onData(
       bytes instanceof ArrayBuffer ? bytes : new Uint8Array(bytes).buffer,
     );
   }
 
+  /** The device is switched off or carried away, which breaks its connection. */
+  public goOutOfReach(): void {
+    this.inReach = false;
+    const broken = this.broken;
+    this.broken = undefined;
+    broken?.({ errorMessage: 'Peripheral Disconnected' });
+  }
+
   private api() {
     const success = (
-      _id: string,
+      id: string,
       _service: string,
-      _char: string,
+      characteristic: string,
       data: ArrayBuffer,
       ok: () => void,
+      failed?: (reason: string) => void,
     ) => {
-      this.written.push(new Uint8Array(data));
+      const bytes = new Uint8Array(data);
+      if (this.lost || this.refuses(bytes)) {
+        failed?.(`Peripheral ${id} is not connected.`);
+        return;
+      }
+      this.take(characteristic, bytes);
       ok();
     };
     return {
+      connect: (
+        id: string,
+        connected: (peripheral: object) => void,
+        broken: (reason: object) => void,
+      ) => {
+        this.connects++;
+        if (this.inReach) {
+          this.broken = broken;
+          connected({ id });
+        }
+      },
+      // Whoever leaves the device hears no more of the connection.
+      disconnect: (_id: string, done: () => void) => {
+        this.broken = undefined;
+        done();
+      },
       write: success,
       writeWithoutResponse: success,
       startNotification: (
         _id: string,
         _service: string,
         characteristic: string,
-        onData: (data: ArrayBuffer) => void,
-      ) => this.listeners.set(characteristic, onData),
+        onData: Listener['onData'],
+        onEnd?: Listener['onEnd'],
+      ) =>
+        this.listeners.set(characteristic, {
+          onData,
+          onEnd,
+          connection: this.connects,
+        }),
       stopNotification: (
         _id: string,
         _service: string,
         characteristic: string,
-      ) => this.listeners.delete(characteristic),
+        done?: () => void,
+      ) => {
+        this.listeners.delete(characteristic);
+        done?.();
+      },
+      isConnected: (_id: string, yes: () => void, no: () => void) =>
+        this.broken ? yes() : no(),
     };
   }
 }

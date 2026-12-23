@@ -199,8 +199,6 @@ const PLURAL_FORMS = ['_ONE', '_TWO', '_FEW', '_MANY', '_OTHER'];
  */
 const KEY_COMPOSERS: Readonly<Record<string, readonly string[]>> = {
   pluralKey: PLURAL_FORMS,
-  deleteQuestion: ['_NONE', ...PLURAL_FORMS],
-  deleteBeanQuestion: ['_NONE', ...PLURAL_FORMS],
   countLine: PLURAL_FORMS.map((form) => `_COUNT${form}`),
   countKey: PLURAL_FORMS,
 };
@@ -287,8 +285,8 @@ function keysUsed(source: string): [string, boolean][] {
 /** Groups the app reads as a whole at run time, not key by key. */
 const READ_AS_GROUP = ['AI_IMPORT_PROMPT_EXAMPLES.', 'AI_IMPORT_LANG_DETECT.'];
 
-/** A plural form or the `_NONE` of deleteQuestion, chosen at run time. */
-const FORM_ENDING = /_(?:NONE|ONE|TWO|FEW|MANY|OTHER)$/;
+/** A plural form, chosen at run time. */
+const FORM_ENDING = /_(?:ONE|TWO|FEW|MANY|OTHER)$/;
 
 /**
  * Whether `code` can show `key`: written out, without its form ending, or put
@@ -379,6 +377,30 @@ describe('texts in the source', () => {
   // Lokalise starts from the English keys; German is kept by hand alongside.
   test('English and German have the same keys', () => {
     assert.deepEqual([...KEYS_OF.de].sort(), [...KEYS_OF.en].sort());
+  });
+
+  // JSON keeps only the last of two equal keys, so a copy hides which text is meant.
+  test('no key stands twice in the same group of English or German', () => {
+    const twice: string[] = [];
+    for (const language of ['en', 'de']) {
+      // Whole strings are read first, so braces inside a text are no group.
+      const tokens = /"((?:[^"\\]|\\.)*)"(\s*:)?|[{}]/g;
+      const groups: Set<string>[] = [];
+      for (const [token, name, colon] of read(
+        `src/assets/i18n/${language}.json`,
+      ).matchAll(tokens)) {
+        if (token === '{') {
+          groups.push(new Set());
+        } else if (token === '}') {
+          groups.pop();
+        } else if (colon && groups.at(-1)?.has(name)) {
+          twice.push(`${language}: ${name}`);
+        } else if (colon) {
+          groups.at(-1)?.add(name);
+        }
+      }
+    }
+    assert.deepEqual(twice, []);
   });
 
   // Lokalise shows each form as a key of its own; a language fills the forms it needs.

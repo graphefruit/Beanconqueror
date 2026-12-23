@@ -89,15 +89,20 @@ export function discardPendingTimers(): void {
   startedAt.clear();
 }
 
+/** The timers that have not run yet: when each is due and where it was started. */
+export function pendingTimers(): string[] {
+  return [...due].map(
+    ([id, at]) => `${at - Date.now()} ms, started at ${startedAt.get(id)}`,
+  );
+}
+
 /**
  * Uninstalls the fake clock and fails, as fakeAsync did, when timers are still
  * pending: a timer the code under test forgets to clear would otherwise go
  * unnoticed. Call discardPendingTimers() first where that is intended.
  */
 export function uninstallFakeClock(): void {
-  const dueIn = [...due].map(
-    ([id, at]) => `${at - Date.now()} ms, started at ${startedAt.get(id)}`,
-  );
+  const dueIn = pendingTimers();
   due = new Map();
   startedAt = new Map();
   jasmine.clock().uninstall();

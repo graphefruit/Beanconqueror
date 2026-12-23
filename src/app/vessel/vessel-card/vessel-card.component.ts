@@ -31,7 +31,7 @@ const BAR: readonly CardAction[] = VESSEL_CARD_BAR.map((entry) => ({
 }));
 
 /**
- * The row of a vessel (V5 T13), without a tile like a water: the name and
+ * The row of a vessel, without a tile like a water: the name and
  * below it the empty weight, its brews and the last use ("238 g · 312 brews
  * · today"). Opened, the preparation methods it was used with and how
  * often follow, then Edit · Details · "…" as the last line; a long press

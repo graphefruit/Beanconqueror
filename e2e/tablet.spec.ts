@@ -125,7 +125,7 @@ test('settings keep their content in the centred column, or beside the hub on a 
   ).toBeVisible();
   await waitForAnimations(page);
 
-  // The hub and its group fill the width side by side (K5 tablet frame); each
+  // The hub and its group fill the width side by side; each
   // column keeps only its card gutter, the group gets what the hub leaves,
   // and neither scrolls sideways.
   const split = await measureSplit(group);

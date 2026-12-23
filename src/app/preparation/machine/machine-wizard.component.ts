@@ -65,6 +65,7 @@ import {
   machinePageSections,
   MachineSettingsChoice,
   machineSettingsOf,
+  withParams,
   wizardSteps,
 } from '../../../stores/preparations/machine-rules';
 import {
@@ -98,7 +99,7 @@ const SETTINGS: readonly {
 ];
 
 /**
- * "Connect machine" (concept K9, frames 10–13): choose the machine, connect
+ * "Connect machine": choose the machine, connect
  * it over Bluetooth or the Wi-Fi, and choose what to turn on for it. The
  * choice falls away when the method is the machine. Nothing is stored before
  * "Done"; closing leaves the method as it was.
@@ -400,18 +401,8 @@ export class MachineWizardComponent implements OnInit {
     this.saving.set(true);
     const link = this.link$();
     const firmware = this.sanremo() ? { firmware: this.firmware() } : {};
-    const stored = await this.writes.connection(
-      this.preparation(),
-      (device) => {
-        const connection = connectionFor(device, machine, link);
-        return {
-          ...connection,
-          customParams: {
-            ...(connection.customParams as Record<string, unknown>),
-            ...firmware,
-          },
-        };
-      },
+    const stored = await this.writes.connection(this.preparation(), (device) =>
+      withParams(connectionFor(device, machine, link), firmware),
     );
     if (stored && !this.importOnly()) {
       const patch = chosenMachineSettings(

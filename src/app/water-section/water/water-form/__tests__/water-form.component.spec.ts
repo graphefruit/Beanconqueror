@@ -19,6 +19,7 @@ import { UIImage } from '../../../../../services/uiImage';
 import { UIToast } from '../../../../../services/uiToast';
 import { UIWaterStorage } from '../../../../../services/uiWaterStorage';
 import { DeepReadonly } from '../../../../../stores/core/read-only';
+import { WaterCommands } from '../../../../../stores/waters/water-commands';
 import { WaterDraft } from '../../../../../stores/waters/water-form-rules';
 import { WATER_PRESETS } from '../../../../../stores/waters/water-presets';
 import { WaterStore } from '../../../../../stores/waters/water.store';
@@ -226,12 +227,12 @@ describe('WaterFormComponent', () => {
       expect(groups).toEqual([1, 6, 3]);
       const glacial = element().querySelectorAll('button.preset')[9];
       expect(glacial.textContent).toContain('empirical water GLACIAL');
-      // Dissolved solids by their name, not "TDS" (V4 K3).
+      // Dissolved solids by their name, not "TDS".
       expect(glacial.textContent).toContain('Total dissolved solids 70.2 ppm');
       expect(glacial.textContent).not.toContain('TDS');
       // The packing pictures stay: the empirical waters show theirs.
       expect(glacial.querySelector('app-thumb')).not.toBeNull();
-      // Small for lists (V4 K3: 96 px), not the packing photo itself.
+      // Small for lists (96 px), not the packing photo itself.
       expect(glacial.querySelector('app-thumb img')?.getAttribute('src')).toBe(
         'assets/img/water-presets/empirical-water-glacial.png',
       );
@@ -239,7 +240,7 @@ describe('WaterFormComponent', () => {
       expect(trackEvent).toHaveBeenCalledWith('WATER', 'ADD');
     });
 
-    it('names the profiles of a group without its maker, counts them and finds them by a word of the name (V4 K3)', () => {
+    it('names the profiles of a group without its maker, counts them and finds them by a word of the name', () => {
       TestBed.inject(TranslateService).setTranslation(
         'en',
         {
@@ -322,7 +323,7 @@ describe('WaterFormComponent', () => {
       form().pick(null);
       fixture.detectChanges();
       expect(form().draft().name).toBe('');
-      // The units of the language (V4 K3): in English ppm, minerals in mg/l.
+      // The units of the language: in English ppm, minerals in mg/l.
       expect(form().draft().general_hardness_type).toBe('PPM');
       expect(form().draft().sodium_type).toBe('MG_L');
       type({ name: 'Volvic', magnesium: '8,5', magnesium_type: 'MG_L' });
@@ -423,9 +424,9 @@ describe('WaterFormComponent', () => {
         'sulfate',
       ]);
       expect(rows[2].unit).toBe('ppm');
-      // Each field is named with its unit in words (V4 K3).
+      // Each field is named with its unit in words.
       expect(rows[2].said).toBe('Total dissolved solids, parts per million');
-      // Stored without a unit, as 8.x did: in mg/l (V4 K3).
+      // Stored without a unit, as 8.x did: in mg/l.
       expect(rows[3].said).toBe('Calcium, milligrams per litre');
       // Named by an element whose text follows the unit: Ionic takes the
       // names of a field once.
@@ -439,14 +440,14 @@ describe('WaterFormComponent', () => {
         field?.closest('.amount')?.querySelector('.amount-unit')?.textContent,
       ).toBe('ppm');
       // One unit row for the hardness, said with what it chooses; the
-      // minerals stay in their unit, named in their heading (V4 K3).
+      // minerals stay in their unit, named in their heading.
       expect(form().sections()[0].unitSaid).toBe(
         'Unit of the hardness, Unknown',
       );
       expect(element().querySelectorAll('.unit-row').length).toBe(1);
       expect(form().sections()[1].unitChoice).toBeFalse();
       expect(trackEvent).toHaveBeenCalledWith('WATER', 'EDIT');
-      // The number 600 at the end of its short field (V4 C2).
+      // The number 600 at the end of its short field.
       const short = element().querySelector<HTMLElement>(
         '.amount-in ion-input',
       );
@@ -455,7 +456,7 @@ describe('WaterFormComponent', () => {
       expect(getComputedStyle(short).fontWeight).toBe('600');
     });
 
-    it('never breaks the range of the SCA hint nor hyphenates its words (V5 3.2)', async () => {
+    it('never breaks the range of the SCA hint nor hyphenates its words', async () => {
       show({ water: entry('a') });
       type({ total_alkalinity: '125', total_alkalinity_type: 'PPM' });
       fixture.detectChanges();
@@ -467,7 +468,7 @@ describe('WaterFormComponent', () => {
       expect(getComputedStyle(hint).hyphens).toBe('manual');
     });
 
-    it('puts unit and field below their name, at its edge, where they do not fit beside it (V4 C2)', async () => {
+    it('puts unit and field below their name, at its edge, where they do not fit beside it', async () => {
       show({ water: entry('a') });
       await drawn();
       const row = element().querySelector<HTMLElement>('.unit-row');
@@ -480,7 +481,7 @@ describe('WaterFormComponent', () => {
       expect(value.getBoundingClientRect().left).toBe(
         label.getBoundingClientRect().left,
       );
-      // A name is not hyphenated (V5 3.2).
+      // A name is not hyphenated.
       expect(getComputedStyle(label).hyphens).toBe('manual');
       const name = amount.querySelector<HTMLElement>('.amount-label');
       const input = amount.querySelector<HTMLElement>('.amount-in');
@@ -529,6 +530,24 @@ describe('WaterFormComponent', () => {
       expect(closed).toHaveBeenCalledOnceWith(true);
     });
 
+    it('writes only what was changed in it, so what was stored elsewhere since it opened stays', async () => {
+      show({ water: entry('a') });
+      type({ name: 'Tap v2' });
+      const commands = TestBed.inject(WaterCommands);
+      await commands.addPhotos('a', ['new.jpg']);
+      await commands.archive('a');
+
+      await form().save();
+
+      const { name, calcium, attachments, finished } = stored()[0];
+      expect({ name, calcium, attachments, finished }).toEqual({
+        name: 'Tap v2',
+        calcium: 12,
+        attachments: ['new.jpg', 'a.jpg'],
+        finished: true,
+      });
+    });
+
     it('keeps the stored water when it could not be saved', async () => {
       show({ water: entry('a') });
       db.failingWrites.add('WATER');
@@ -573,7 +592,7 @@ describe('WaterFormComponent', () => {
       );
     });
 
-    it('heads the minerals with their unit, "Minerals · mg/L", and offers no unit for them (V4 K3)', () => {
+    it('heads the minerals with their unit, "Minerals · mg/L", and offers no unit for them', () => {
       show({ water: entry('a') });
       type({
         calcium_type: 'MG_L',
@@ -612,7 +631,7 @@ describe('WaterFormComponent', () => {
 
       const water = stored()[0];
       expect(water.magnesium_type as string).toBe('MG_L');
-      // Unchanged, the stored unit stays as it was (K3-08).
+      // Unchanged, the stored unit stays as it was.
       expect(water.calcium_type as string).toBe('UNKNOWN');
     });
 
@@ -632,7 +651,7 @@ describe('WaterFormComponent', () => {
       expect(hint?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
         'KH above the SCA recommendation (40–75 ppm)',
       );
-      // The range never breaks; no word of the hint is hyphenated (V5 3.2).
+      // The range never breaks; no word of the hint is hyphenated.
       expect(hint.querySelector('.range').textContent).toBe('(40–75\u00a0ppm)');
       // Described by the hint even before it shows: Ionic reads it once.
       const fields = element().querySelectorAll<HTMLElement>(
@@ -648,7 +667,7 @@ describe('WaterFormComponent', () => {
     });
   });
 
-  describe('the hardness from calcium and magnesium (V4 K3)', () => {
+  describe('the hardness from calcium and magnesium', () => {
     function button(): HTMLButtonElement | null {
       return element().querySelector('button.calc');
     }

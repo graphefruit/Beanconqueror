@@ -57,7 +57,8 @@ backups would otherwise replace it with the stored data within seconds of the
 next change, so the next start can offer the restore again. The automatic
 backup of the day is still written.
 
-When the database could not be read at start-up, it is not taken for an
+When the database could not be read at start-up, also after the app loaded
+its page again once, it is not taken for an
 empty one: nothing is imported by itself and the start does not go on. The
 app asks to close it and start it again, which mostly helps, or to choose a
 backup (see "Going back"); `Beanconqueror.zip` comes first, as it normally
@@ -73,7 +74,9 @@ current data could not be read at start-up`). When the data can be read by
 then, the import is one like any other: the file is written first, and
 nothing is imported when that fails. Without a copy in memory nothing can be rolled back either: when
 storing the import fails, the app says that the data can be incomplete and
-that no backup of it was saved, and asks again.
+that no backup of it was saved, and asks again. Into a database that takes no
+writes either, as one that could not be opened, nothing is imported: the app
+only says that the import was not successful, and asks again.
 
 The file is the same ZIP an export writes. It holds no passwords, API keys,
 tokens or webhook addresses (they stay on the device, and an import keeps

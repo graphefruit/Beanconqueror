@@ -1,7 +1,5 @@
 import { inject, Service } from '@angular/core';
 
-import { Platform } from '@ionic/angular';
-
 import { Clipboard } from '@capacitor/clipboard';
 import moment from 'moment';
 
@@ -22,8 +20,6 @@ import 'moment/locale/cs';
 import 'moment/locale/ja';
 import 'moment/locale/fa';
 
-import { DomSanitizer } from '@angular/platform-browser';
-
 import { KeepAwake } from '@capacitor-community/keep-awake';
 import { AppLauncher } from '@capacitor/app-launcher';
 
@@ -42,17 +38,17 @@ moment.updateLocale('fa', { postformat: (text: string) => text });
  */
 @Service()
 export class UIHelper {
-  private readonly platform = inject(Platform);
-  private readonly sanitizer = inject(DomSanitizer);
   private readonly uiFileHelper = inject(UIFileHelper);
   private readonly uiLog = inject(UILog);
   private readonly uiAlert = inject(UIAlert);
   private readonly uiToast = inject(UIToast);
 
-  /**
-   *
-   */
+  /** 1 once the start is through; read only by the browser tests (`startDone`). */
   private isAppReady: number = -1;
+  private resolveAppReady: () => void;
+  private readonly appReady = new Promise<void>((resolve) => {
+    this.resolveAppReady = resolve;
+  });
 
   private appStateIsActive: boolean = true;
 
@@ -73,15 +69,6 @@ export class UIHelper {
   public isActualAppStateActive() {
     return this.appStateIsActive;
   }
-
-  public static jsonToArray = function (json) {
-    const str = JSON.stringify(json, null, 0);
-    const ret = new Uint8Array(str.length);
-    for (let i = 0; i < str.length; i++) {
-      ret[i] = str.charCodeAt(i);
-    }
-    return ret;
-  };
 
   public static getUnixTimestamp(): number {
     return StorageClass.getUnixTimestamp();
@@ -155,10 +142,6 @@ export class UIHelper {
     return selectedLocale;
   }
 
-  public isToday(_unix: number): boolean {
-    return moment.unix(moment().unix()).isSame(moment.unix(_unix), 'd');
-  }
-
   public formateDatestr(_unix: string, _format?: string): string {
     let format: string =
       this.getSettingsStorageInstance().getSettings().date_format +
@@ -167,16 +150,6 @@ export class UIHelper {
       format = _format;
     }
     return moment(_unix).format(format);
-  }
-
-  public formatTimeNumber(_time: number | string, _format?: string): string {
-    let format: string =
-      this.getSettingsStorageInstance().getSettings().date_format +
-      ', HH:mm:ss';
-    if (_format) {
-      format = _format;
-    }
-    return moment(_time).format(format);
   }
 
   public toFixedIfNecessary(value, dp) {
@@ -207,24 +180,6 @@ export class UIHelper {
     return moment.unix(_unix).format(format);
   }
 
-  public formatSeconds(_seconds, _format) {
-    try {
-      return moment().startOf('day').add('seconds', _seconds).format(_format);
-    } catch (ex) {
-      return 0;
-    }
-  }
-  public formatSecondsAndMilliseconds(_seconds, _milliseconds, _format) {
-    try {
-      return moment()
-        .startOf('day')
-        .add('seconds', _seconds)
-        .add('milliseconds', _milliseconds)
-        .format(_format);
-    } catch (ex) {
-      return 0;
-    }
-  }
   public getActualTimeWithMilliseconds() {
     return moment(new Date()).format('HH:mm:ss.SSS');
   }
@@ -248,35 +203,17 @@ export class UIHelper {
     return timeDifference;
   }
 
-  public async attachOnPlatformReady(): Promise<any> {
-    return this.platform.ready();
-  }
-
   /**
    *
    * @param _ready  1 = finished, but errors, 2 = finisheed no errors
    */
   public setAppReady(_ready: number): void {
     this.isAppReady = _ready;
+    this.resolveAppReady();
   }
 
   public isBeanconqurorAppReady(): Promise<void> {
-    const promise = new Promise<void>((resolve, reject) => {
-      if (this.isAppReady === 1 || this.isAppReady === 2) {
-        this.uiLog.log('Check app ready - Already loaded, no interval needed');
-        resolve();
-      } else {
-        const intV = setInterval(() => {
-          this.uiLog.log('Check app ready');
-          if (this.isAppReady === 1 || this.isAppReady === 2) {
-            resolve();
-            clearInterval(intV);
-          }
-        }, 50);
-      }
-    });
-
-    return promise;
+    return this.appReady;
   }
 
   // Both reject where the screen cannot be kept on, e.g. in a browser before the first tap.

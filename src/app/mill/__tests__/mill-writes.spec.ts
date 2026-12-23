@@ -19,6 +19,7 @@ import { BeanStore } from '../../../stores/beans/bean.store';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import { DeleteCommands } from '../../../stores/delete-commands';
 import { MillActionRunner } from '../../../stores/mills/mill-action-runner';
+import { MillCommands } from '../../../stores/mills/mill-commands';
 import { MillDraft, withModel } from '../../../stores/mills/mill-form-rules';
 import { MillStore } from '../../../stores/mills/mill.store';
 import { BackupCommands } from '../../../stores/settings/backup-commands';
@@ -303,6 +304,24 @@ describe('Saving grinders', () => {
         'TOAST_MILL_EDITED_SUCCESSFULLY',
       );
       expect(modal.dismiss).toHaveBeenCalledOnceWith(undefined, 'saved');
+    });
+
+    it('writes only what was changed in it, so what was stored elsewhere since it opened stays', async () => {
+      const edit = editForm('a');
+      draftOf(edit).update((draft) => ({ ...draft, name: 'Hand v2' }));
+      const commands = TestBed.inject(MillCommands);
+      await commands.edit('a', { note: 'cleaned', attachments: ['new.jpg'] });
+      await commands.archive('a');
+
+      await save(edit);
+
+      const { name, note, attachments, finished } = stored()[0];
+      expect({ name, note, attachments, finished }).toEqual({
+        name: 'Hand v2',
+        note: 'cleaned',
+        attachments: ['new.jpg'],
+        finished: true,
+      });
     });
 
     it('stores nothing when the name is missing', async () => {

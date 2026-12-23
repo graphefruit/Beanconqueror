@@ -8,6 +8,7 @@ import { SettingsChooseAutomaticBackupToImportComponent } from '../../popover/se
 import { StartPage } from '../../popover/start-data/start-page';
 import { FakeStartPage } from '../../test-utils/fake-start-page';
 import { createLegacyData } from '../../test-utils/legacy-data-fixture';
+import { withoutRetryDelay } from '../../test-utils/without-retry-delay';
 import { EventQueueService } from '../queueService/queue-service.service';
 import { UIAlert } from '../uiAlert';
 import { UIBrewStorage } from '../uiBrewStorage';
@@ -18,6 +19,7 @@ import { UILog } from '../uiLog';
 import { UISettingsStorage } from '../uiSettingsStorage';
 import { ImportNotRolledBackError, UIStorage } from '../uiStorage';
 import { UiVersionStorage } from '../uiVersionStorage';
+import { ViewReload } from '../view-reload';
 
 /**
  * A database as the app sees it. `readable: false` is a database that
@@ -52,27 +54,6 @@ function createDeviceDatabase(
       return Promise.resolve();
     },
   };
-}
-
-/**
- * UIStorage waits 100 ms before it reads again, up to 20 times; the tests
- * do not wait.
- */
-function withoutRetryDelay() {
-  const original = window.setTimeout.bind(window) as (
-    _handler: () => void,
-    _ms?: number,
-  ) => number;
-  spyOn(window, 'setTimeout').and.callFake(((
-    _handler: () => void,
-    _ms?: number,
-  ) => {
-    if (_ms === 100) {
-      _handler();
-      return 0;
-    }
-    return original(_handler, _ms);
-  }) as typeof window.setTimeout);
 }
 
 /** Waits until `_condition` holds, as the start runs on by itself. */
@@ -196,6 +177,8 @@ describe('Checking the internal backup at start-up with a database that cannot b
           useValue: { getRawEntries: () => [{}] },
         },
         { provide: ModalController, useValue: { create: createModal } },
+        // The page was loaded again before, and that did not help.
+        { provide: ViewReload, useValue: { isFirstLoad: () => false } },
       ],
     });
     await TestBed.inject(UIStorage).init();

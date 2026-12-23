@@ -1,6 +1,6 @@
 import { BluetoothTypes } from '../../classes/devices/types';
-import { PreparationDeviceType } from '../../classes/preparationDevice';
 import { Settings } from '../../classes/settings/settings';
+import { PreparationDeviceType } from '../../enums/preparationDevice/preparationDeviceType';
 import { IPreparation } from '../../interfaces/preparation/iPreparation';
 import { KnownDeviceKind } from '../../interfaces/settings/iKnownBluetoothDevice';
 import { ISettings } from '../../interfaces/settings/iSettings';

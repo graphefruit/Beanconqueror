@@ -35,11 +35,9 @@ import { BrewDeviceChipComponent } from '../../../components/brews/brew-device-c
 import { HeaderButtonComponent } from '../../../components/header/header-button.component';
 import { HeaderDismissButtonComponent } from '../../../components/header/header-dismiss-button.component';
 import { HeaderComponent } from '../../../components/header/header.component';
-import {
-  BrewBarAction,
-  BrewBarComponent,
-} from '../../../components/ui/brew-bar/brew-bar.component';
+import { BrewBarComponent } from '../../../components/ui/brew-bar/brew-bar.component';
 import BREW_TRACKING from '../../../data/tracking/brewTracking';
+import { BrewBarAction } from '../../../interfaces/brew/brew-bar';
 import { IBrew } from '../../../interfaces/brew/iBrew';
 import { BrewTrackingService } from '../../../services/brewTracking/brew-tracking.service';
 import { CoffeeBluetoothDevicesService } from '../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';

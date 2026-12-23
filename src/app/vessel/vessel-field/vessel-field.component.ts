@@ -20,7 +20,7 @@ import { VesselChooserComponent } from '../vessel-chooser/vessel-chooser.compone
 import { VesselWording } from '../vessel-wording';
 
 /**
- * The field "Vessel" of the brew form (V5 T13): one row with the name over
+ * The field "Vessel" of the brew form: one row with the name over
  * the empty weight (vesselLabel), read from the list, so an edit of the vessel shows at
  * once. A tap opens the vessel chooser; its choice is `vessel` ('' for
  * none), and the focus comes back to the field, whose name says the choice.

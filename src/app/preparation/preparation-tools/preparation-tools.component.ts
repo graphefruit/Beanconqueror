@@ -75,7 +75,7 @@ import { PreparationSortToolsComponent } from '../preparation-sort-tools/prepara
 type Tool = DeepReadonly<IPreparationTool>;
 
 /**
- * "Accessories" of a stored method (V4 K09): its accessories with their
+ * "Accessories" of a stored method: its accessories with their
  * brews, the archived ones behind a row, their order, and a new one; from 9
  * accessories on a search, which finds them in every state. A row
  * opens the sheet that renames its accessory; its "More" also archives,
@@ -290,22 +290,21 @@ export class PreparationToolsComponent {
     if (!preparation) {
       return;
     }
-    const legacy = toLegacyPreparation(preparation);
     const modal = await this.modalController.create({
       component: PreparationSortToolsComponent,
       id: PreparationSortToolsComponent.COMPONENT_ID,
-      componentProps: { preparation: legacy },
+      componentProps: { preparation },
     });
     await modal.present();
     const { data: tools } =
       await modal.onWillDismiss<readonly IPreparationTool[]>();
+    const uuids = tools?.map((tool) => tool.config.uuid);
     if (
-      tools &&
-      tools.map((tool) => tool.config.uuid).join() !==
-        preparation.tools.map((tool) => tool.config.uuid).join()
+      uuids &&
+      uuids.join() !== preparation.tools.map((tool) => tool.config.uuid).join()
     ) {
       await storedOrReported(this.uiAlert, () =>
-        this.preparationCommands.edit({ ...legacy, tools: [...tools] }),
+        this.preparationCommands.sortTools(preparation.config.uuid, uuids),
       );
     }
   }

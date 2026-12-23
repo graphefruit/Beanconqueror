@@ -309,16 +309,7 @@ export class AppComponent implements AfterViewInit, OnInit {
       } catch (ex) {}
 
       if (this.platform.is('capacitor')) {
-        // Okay, so the platform is ready and our plugins are available.
-        // Here you can do any higher level native things you might need.
-        // #7
-        await StatusBar.show({ animation: Animation.None });
-        const statusBarStyle = Style.Default;
-        await StatusBar.setStyle({ style: statusBarStyle });
-        await SystemBars.setAnimation({ animation: 'NONE' });
-        if (this.platform.is('ios')) {
-          await Keyboard.setAccessoryBarVisible({ isVisible: true });
-        }
+        await this.__setSystemLook();
       }
       if (environment.production === true) {
         // When we're in cordova, disable the log messages
@@ -404,6 +395,20 @@ export class AppComponent implements AfterViewInit, OnInit {
         this.uiLog.error('App finished loading, but errors occured');
       }
     });
+  }
+
+  /** The status bar and the keyboard (#7). Only the look: the app starts without it. */
+  private async __setSystemLook(): Promise<void> {
+    try {
+      await StatusBar.show({ animation: Animation.None });
+      await StatusBar.setStyle({ style: Style.Default });
+      await SystemBars.setAnimation({ animation: 'NONE' });
+      if (this.platform.is('ios')) {
+        await Keyboard.setAccessoryBarVisible({ isVisible: true });
+      }
+    } catch (ex) {
+      this.uiLog.error('Status bar or keyboard could not be set up', ex);
+    }
   }
 
   /**
@@ -584,7 +589,6 @@ export class AppComponent implements AfterViewInit, OnInit {
       Logger.disableLog();
     }
 
-    //this.__instanceAppRating();
     this.__attachOnDevicePause();
     this.__attachOnDeviceResume();
 
@@ -613,8 +617,6 @@ export class AppComponent implements AfterViewInit, OnInit {
         if (pressure_id || temperature_id || scale_id || refractometer_id) {
           await this.bleManager.enableIOSBluetooth();
         }
-      } else {
-        // await this.bleManager.enableBLE();
       }
       await this.__checkBluetoothDevices();
       await sleep(500);
@@ -914,27 +916,6 @@ export class AppComponent implements AfterViewInit, OnInit {
         );
       }
     });
-  }
-
-  private __instanceAppRating() {
-    if (this.platform.is('capacitor')) {
-      /** const appLanguage = this.uiSettingsStorage.getSettings().language;
-             AppRate.setPreferences({
-             usesUntilPrompt: 25,
-             storeAppURL: {
-             ios: '1445297158',
-             android: 'market://details?id=com.beanconqueror.app',
-             },
-             promptAgainForEachNewVersion: false,
-             reviewType: {
-             ios: 'AppStoreReview',
-             android: 'InAppReview',
-             },
-             useLanguage: appLanguage,
-             });
-
-             AppRate.promptForRating(false);**/
-    }
   }
 
   private async __trackNewBrew() {

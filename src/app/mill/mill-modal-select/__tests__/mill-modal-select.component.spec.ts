@@ -93,7 +93,7 @@ describe('MillModalSelectComponent', () => {
       label.textContent?.trim(),
     );
 
-  it('lists the current grinders by use, each with one line of kind, scale and brews, following the store (V4 K10 frame 16)', async () => {
+  it('lists the current grinders by use, each with one line of kind, scale and brews, following the store', async () => {
     byMill.set(
       new Map([
         [
@@ -127,7 +127,7 @@ describe('MillModalSelectComponent', () => {
     expect(labels(element)).toEqual(['Hand', 'Comandante', 'Zassenhaus']);
   });
 
-  it('offers a new grinder first and chooses it once it is saved (V4 K10 frame 16)', async () => {
+  it('offers a new grinder first and chooses it once it is saved', async () => {
     const fixture = await render({ selectedValues: ['hand'] });
     const element = fixture.nativeElement as HTMLElement;
     const row = element.querySelector<HTMLElement>('ion-item.new');
@@ -177,7 +177,7 @@ describe('MillModalSelectComponent', () => {
     expect(dismiss).not.toHaveBeenCalled();
   });
 
-  it('offers the grinders last used with the method on top, under titles (V4 K10 frame 16)', async () => {
+  it('offers the grinders last used with the method on top, under titles', async () => {
     storedBrews = [
       { mill: 'zassenhaus', config: { uuid: 'b1', unix_timestamp: 3 } },
     ];
@@ -336,7 +336,7 @@ describe('MillModalSelectComponent', () => {
     expect(await tabbed()).toEqual(['commandeur']);
   });
 
-  it('brings the chosen row into sight when the sheet has opened (V5 6.15)', async () => {
+  it('brings the chosen row into sight when the sheet has opened', async () => {
     entries.set(Array.from({ length: 12 }, (_, at) => mill(`Niche ${at}`)));
     const reveal = spyOn(HTMLElement.prototype, 'scrollIntoView');
     const fixture = await render({ selectedValues: ['niche 11'] });

@@ -6,9 +6,10 @@
 
 import type {
   BrewBarButtons,
+  BrewBarLabel,
   BrewBarPhase,
   BrewBarSide,
-} from '../../components/ui/brew-bar/brew-bar.component';
+} from '../../interfaces/brew/brew-bar';
 import { clockText } from '../core/clock-text';
 
 /** What the bar shows its buttons from. */
@@ -25,6 +26,8 @@ export interface BrewBarInput {
   readonly autoStart: boolean;
   /** A connected machine starts the brew, so "Start" starts it. */
   readonly machine: boolean;
+  /** Names what "Start" starts at the machine. */
+  readonly startLabel?: BrewBarLabel;
   /** The setting that offers to ignore the weight of the scale. */
   readonly ignoreOffered: boolean;
   /** The field is shown and its time not taken in this brew yet. */
@@ -92,12 +95,21 @@ export function brewBarButtons(_input: BrewBarInput): BrewBarButtons {
       return {
         phase,
         side: [...tare, ...(_input.hasTime ? ['reset' as const] : [])],
-        main:
-          _input.autoStart && _input.scale && !_input.machine
-            ? 'waitForScale'
-            : 'start',
+        ...mainBefore(_input),
       };
   }
+}
+
+/** The main button before the start. */
+function mainBefore(
+  _input: BrewBarInput,
+): Pick<BrewBarButtons, 'main' | 'mainLabel'> {
+  if (_input.autoStart && _input.scale && !_input.machine) {
+    return { main: 'waitForScale' };
+  }
+  return _input.startLabel
+    ? { main: 'start', mainLabel: _input.startLabel }
+    : { main: 'start' };
 }
 
 /**

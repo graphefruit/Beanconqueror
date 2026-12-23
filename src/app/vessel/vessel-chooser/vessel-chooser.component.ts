@@ -58,7 +58,7 @@ interface VesselRow {
 }
 
 /**
- * The vessel of a brew (V5 T13), opened from its field in the brew form:
+ * The vessel of a brew, opened from its field in the brew form:
  * "New vessel …", "Edit" for the chosen one, from nine vessels a search,
  * then "Last used with this method" and "All" in the sort of the list,
  * ending with "No vessel". Each
@@ -107,7 +107,7 @@ interface VesselRow {
       margin-inline-end: var(--bq-space-3);
     }
 
-    /* 20 from the card above, as tight as the frame (V5 T13). */
+    /* 20 from the card above. */
     h2.bq-section-title {
       padding-top: var(--bq-space-4);
     }

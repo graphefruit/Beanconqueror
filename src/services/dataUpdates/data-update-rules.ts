@@ -135,3 +135,14 @@ export function highestOrderPosition(
   }
   return highest;
 }
+
+/**
+ * A crack time of a roast in seconds, as UPDATE_15 stores it; until then it
+ * was entered in minutes. No roast cracks in its first minute or after an
+ * hour, so a time from 60 on is in seconds already and stays. So the update
+ * can run again on beans it has converted: when another one was not stored,
+ * the app was closed before it was recorded, or VERSION was lost.
+ */
+export function crackInSeconds(_time: number | undefined): number | undefined {
+  return _time > 0 && _time < 60 ? Math.round(_time * 60) : _time;
+}

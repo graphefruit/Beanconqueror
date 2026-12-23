@@ -74,6 +74,7 @@ import {
   StoredValues,
   UIStorage,
 } from './uiStorage';
+import { ViewReload } from './view-reload';
 
 const EXPORT_MAIN_FILE_NAME = 'Beanconqueror.json';
 const INTERNAL_BACKUP_ZIP = 'Beanconqueror.zip';
@@ -82,6 +83,11 @@ const INTERNAL_BACKUP_PART = 'Beanconqueror.zip.part';
 const INTERNAL_BACKUP_SUMMARY = 'Beanconqueror.zip.meta.json';
 const INTERNAL_BACKUP_SUMMARY_PART = 'Beanconqueror.zip.meta.json.part';
 const INTERNAL_BACKUP_SUMMARY_VERSION = 1;
+
+/** Yields a macrotask so input events and frames are not blocked during large exports. */
+function yieldToMain(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
 /** The counted collections of a backup file. */
 export type BackupEntries = Partial<
   Record<keyof BackupCounts, readonly unknown[]>
@@ -171,6 +177,7 @@ export class UIExportImportHelper {
   uiStorage = inject(UIStorage);
   private readonly uiLog = inject(UILog);
   private readonly platform = inject(Platform);
+  private readonly viewReload = inject(ViewReload);
   private readonly uiFileHelper = inject(UIFileHelper);
   private readonly uiAlert = inject(UIAlert);
   private readonly uiSettingsStorage = inject(UISettingsStorage);
@@ -488,10 +495,15 @@ export class UIExportImportHelper {
     );
 
     for (const part of parts) {
+      await yieldToMain();
       await zipWriter.add(
         part.fileName,
         new TextReader(JSON.stringify(part.content)),
       );
+    }
+
+    if (parts.length > 0) {
+      await yieldToMain();
     }
 
     const zipFileBlob = await zipWriter.close();
@@ -1046,15 +1058,28 @@ export class UIExportImportHelper {
    * be read is not taken for an empty one (see
    * __importChosenBackupOfUnreadableDatabase).
    *
+   * iOS sometimes ends the process that stores the database, and this page
+   * then never reaches it again: the page is loaded again once before anybody
+   * is asked, which mostly helps. Not when the database gave no answer at
+   * all, as the next page would only wait for it as well.
+   *
    * Before that, and so before anything reads the internal backup or a
    * change can start an automatic backup, a complete internal backup that
    * did not get its name is given it.
    */
   public async checkDatabaseReadable(): Promise<void> {
     await this.__nameCompleteUnfinishedInternalBackup();
-    if ((await this.uiStorage.getDataState()) === 'unknown') {
-      await this.__importChosenBackupOfUnreadableDatabase();
+    const state = await this.uiStorage.getDataStateAtStart();
+    if (state === 'data' || state === 'empty') {
+      return;
     }
+    if (state === 'unknown' && this.viewReload.isFirstLoad()) {
+      this.uiLog.error(
+        'The database could not be read, the page is loaded again once',
+      );
+      await this.viewReload.reload();
+    }
+    await this.__importChosenBackupOfUnreadableDatabase();
   }
 
   /**
@@ -1284,6 +1309,7 @@ export class UIExportImportHelper {
 
             let actualUIStorageDataObj;
             if (hasData) {
+              await yieldToMain();
               // Counted on the values written into the files.
               actualUIStorageDataObj =
                 await this.uiStorage.hasCorruptedData(stored);

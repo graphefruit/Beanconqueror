@@ -5,7 +5,7 @@ import { startWithSkippedFirstRun } from './support/first-run';
 import { fakeCamera, fakeNfc, openScan, uri } from './support/scan';
 
 /**
- * "Scan pack" (K12) in the browser: the camera and the NFC plugin are faked
+ * "Scan pack" in the browser: the camera and the NFC plugin are faked
  * at the plugin boundary, the platform comes from the user agent. A code that
  * loads no bean stays on the page with its own text and ways on.
  */

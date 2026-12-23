@@ -18,6 +18,7 @@ describe('BrewBrewingComponent without the brew time parameter', () => {
         data: new Brew(),
         measured: new Set(),
         settings: { brew_timer_start_delay_active: false },
+        platform: { is: () => true },
         brewBrewingGraphEl: graph,
         scaleRecording: signal(false),
         timer: timer && {

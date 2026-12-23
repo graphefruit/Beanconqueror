@@ -63,11 +63,11 @@ import {
   scheduleWindows,
   setpointsRead,
 } from '../../../../stores/sanremo/sanremo-machine-rules';
-import { SanremoProfileStore } from '../../../../stores/sanremo/sanremo-profile.store';
 import {
   SanremoMachine,
   SanremoMachines,
-} from '../../../sanremo/sanremo-machines.service';
+} from '../../../../stores/sanremo/sanremo-machines.service';
+import { SanremoProfileStore } from '../../../../stores/sanremo/sanremo-profile.store';
 import {
   sanremoProfilesPath,
   sanremoSchedulePath,
@@ -118,11 +118,10 @@ const CARE_HINTS = {
 type CareId = 'backflush' | 'purge' | 'light' | 'energy';
 
 /**
- * The Sanremo YOU part of the machine page (concept K9 V4, k9-sanremo and
- * k9-sr-*): what the machine reports, its firmware, temperatures and steam,
+ * The Sanremo YOU part of the machine page: what the machine reports, its firmware, temperatures and steam,
  * the scheduler, the profiles, and care and energy.
  * Profiles, care and energy belong to custom; care and energy wait for the
- * machine to report YOUmod. Unlike k9-sr-weg, what the machine cannot answer
+ * machine to report YOUmod. Unlike a machine that is gone, what it cannot answer
  * now stays in view greyed out, and fills in once it answers. Every command
  * says what went wrong.
  */

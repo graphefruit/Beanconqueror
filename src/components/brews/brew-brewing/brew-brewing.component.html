@@ -12,7 +12,7 @@
 @if(choosenPreparation && baristamode === false) {
   <!-- One list of fields without sections. The machine and the devices with the graph are blocks, no fields: they stay at their
        place before the first measured field, so a new layout never creates them anew. -->
-  <!-- After an import its origin stands first, where the form names how it was filled (V5 T8 point 4). -->
+  <!-- After an import its origin stands first, where the form names how it was filled. -->
   @if(importOrigin(); as origin) {
     <div class="import-origin">
       <ion-icon aria-hidden="true" name="download-outline" />
@@ -23,7 +23,7 @@
   @for(group of groups().before; track $index) {
     <ng-container [ngTemplateOutlet]="fieldCard" [ngTemplateOutletContext]="{group: group}" />
   }
-  <brew-brewing-preparation-device #brewBrewingPreparationDeviceEl [isEdit]='isEdit' [brewComponent]='this' [(data)]='data' />
+  <brew-brewing-preparation-device #brewBrewingPreparationDeviceEl [isEdit]='isEdit' [brewComponent]='this' [data]='data' />
   <!-- Named without a heading: the form has no heading but its title. Named around the card: Ionic moves the
        aria-label of an ion-card into its shadow root, where it names nothing. Hidden, not removed, while it shows
        nothing: the graph keeps the devices. -->
@@ -53,7 +53,7 @@
     @if(scaleRowShown()) {
       <brew-scale-row [started]="scaleRecording()" />
     }
-    <brew-brewing-graph #brewBrewingGraphEl [isEdit]='isEdit' [brewComponent]='this' [(data)]='data' />
+    <brew-brewing-graph #brewBrewingGraphEl [isEdit]='isEdit' [brewComponent]='this' [data]='data' />
     <!-- The timer records the brew with the devices; without the field "Time" it stays here. -->
     @if(!brewTimeShown()) {
       <ng-container [ngTemplateOutlet]="brewTimer" />
@@ -66,15 +66,15 @@
   }
 }
 @if(choosenPreparation && baristamode === true) {
-  <brew-brewing-preparation-device #brewBrewingPreparationDeviceEl [isEdit]='isEdit' [baristamode]="baristamode" [brewComponent]='this' [(data)]='data' />
+  <brew-brewing-preparation-device #brewBrewingPreparationDeviceEl [isEdit]='isEdit' [baristamode]="baristamode" [brewComponent]='this' [data]='data' />
   <!-- The scale for espresso: "not found" shows here too. -->
   @if(!isEdit) {
     <brew-scale-row [started]="scaleRecording()" />
   }
-  <brew-brewing-graph [baristamode]="baristamode" #brewBrewingGraphEl [isEdit]='isEdit' [brewComponent]='this' [(data)]='data' (baristaGraphShown)="baristaGraphShown.emit()" />
+  <brew-brewing-graph [baristamode]="baristamode" #brewBrewingGraphEl [isEdit]='isEdit' [brewComponent]='this' [data]='data' (baristaGraphShown)="baristaGraphShown.emit()" />
 
   <ion-item style="display:none"  lines="inset">
-    <brew-timer [baristamode]="baristamode" #timer (bloomTimer)="setCoffeeBloomingTime($event)" (dripTimer)="setCoffeeDripTime($event)" (listeningToScaleChange)='startListeningToScaleChange($event)'
+    <brew-timer #timer (bloomTimer)="setCoffeeBloomingTime($event)" (dripTimer)="setCoffeeDripTime($event)" (listeningToScaleChange)='startListeningToScaleChange($event)'
                 (timerTicked)="brewTimeTicked($event)" (timerStartPressed)="timerStartPressed($event)"
                 (timerResumedPressed)="timerResumedPressed($event)" (timerStarted)="timerStarted($event)"
                 (timerResumed)="timerResumed($event)" (timerPaused)="timerPaused($event)" (timerReset)="timerReset($event)"

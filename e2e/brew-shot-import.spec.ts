@@ -11,7 +11,7 @@ import {
 import { startWithFirstBrew } from './support/first-brew';
 
 /**
- * "Import brew" (V5 T8) with a Gaggiuino on the network: the machine group
+ * "Import brew" with a Gaggiuino on the network: the machine group
  * and the bar offer the import, the sheet lists the shots and says what the
  * brew takes over, and the form names the origin and takes it back with
  * "Undo".

@@ -32,6 +32,11 @@ export class FakePressure extends PressureDevice {
     super(peripheral(id));
   }
 
+  /** As a sensor that reports its charge. */
+  public reportBattery(percent: unknown): void {
+    this.setBattery(percent);
+  }
+
   public connect(): void {
     // Nothing to do without a radio.
   }
@@ -39,12 +44,6 @@ export class FakePressure extends PressureDevice {
     // Nothing to do without a radio.
   }
   public async updateZero(): Promise<void> {
-    // Nothing to do without a radio.
-  }
-  public enableValueTransmission(): void {
-    // Nothing to do without a radio.
-  }
-  public async disableValueTransmission(): Promise<void> {
     // Nothing to do without a radio.
   }
 }

@@ -47,6 +47,7 @@ import {
   stagesText,
 } from '../../stores/sanremo/profile-text-rules';
 import { SanremoLibraryStore } from '../../stores/sanremo/sanremo-library.store';
+import { SanremoMachines } from '../../stores/sanremo/sanremo-machines.service';
 import { SanremoProfileCommands } from '../../stores/sanremo/sanremo-profile-commands';
 import { SanremoProfileStore } from '../../stores/sanremo/sanremo-profile.store';
 import {
@@ -56,7 +57,6 @@ import {
   SanremoSlotRecord,
 } from '../../stores/sanremo/slot-journal-rules';
 import { openChoice } from '../settings/group/open-choice';
-import { SanremoMachines } from './sanremo-machines.service';
 import { sanremoLibraryPath, sanremoProfilePath } from './sanremo-paths';
 import { SanremoProfileLinks } from './sanremo-profile-links.service';
 import { SrPageHeadComponent } from './sr-page-head.component';
@@ -77,7 +77,7 @@ interface Row {
 }
 
 /**
- * The profiles of a Sanremo YOU (K9 "Profile"): own ones, the built-in ones
+ * The profiles of a Sanremo YOU: own ones, the built-in ones
  * and the library by group, with search, "New profile" and the import from
  * a file. Where a profile lies comes from the slot journal of this machine.
  */

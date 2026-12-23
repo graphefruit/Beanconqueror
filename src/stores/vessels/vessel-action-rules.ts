@@ -38,7 +38,7 @@ const VESSEL_SHEET: SheetOrder<VESSEL_ACTION> = {
 
 /**
  * The sheet "More actions" of a vessel card or of the vessel detail, in
- * groups (V5 T2): details and editing on top, then its brews and merging,
+ * groups: details and editing on top, then its brews and merging,
  * then archiving or restoring and deleting last (`sheetGroups`).
  */
 export function vesselMenu(

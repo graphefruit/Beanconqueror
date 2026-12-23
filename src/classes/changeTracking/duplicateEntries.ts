@@ -548,13 +548,34 @@ function asInBackupFile(
 export function countWithoutIdenticalCopies(
   _entries: readonly unknown[],
 ): number {
-  let identical = 0;
-  for (const found of positionsByUuid(_entries).values()) {
-    if (found.length > 1) {
-      const copies = asInBackupFile(_entries, found);
-      identical += splitIdenticalCopies(copies, [...copies.keys()]).identical
-        .length;
+  const firstSeen = new Map<string, number>();
+  let duplicates: Map<string, number[]> | undefined;
+  for (let i = 0; i < _entries.length; i++) {
+    const uuid = uuidOf(_entries[i]);
+    if (uuid === undefined) {
+      continue;
     }
+    const first = firstSeen.get(uuid);
+    if (first === undefined) {
+      firstSeen.set(uuid, i);
+      continue;
+    }
+    duplicates ??= new Map<string, number[]>();
+    const list = duplicates.get(uuid);
+    if (list === undefined) {
+      duplicates.set(uuid, [first, i]);
+    } else {
+      list.push(i);
+    }
+  }
+  if (duplicates === undefined) {
+    return _entries.length;
+  }
+  let identical = 0;
+  for (const found of duplicates.values()) {
+    const copies = asInBackupFile(_entries, found);
+    identical += splitIdenticalCopies(copies, [...copies.keys()]).identical
+      .length;
   }
   return _entries.length - identical;
 }

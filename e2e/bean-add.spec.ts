@@ -148,8 +148,9 @@ test('the labels of the bean form share one size and colour, the date choices st
   await startWithBeans(page);
   await openAddBean(page);
   await page.getByRole('button', { name: /^More fields/ }).click();
+  // The open date lies in "More fields": the reading below waits for it.
   await expect(
-    page.getByRole('switch', { name: 'Decaffeinated' }),
+    page.getByRole('group', { name: 'Bag open date' }),
   ).toBeVisible();
 
   // Label styles and boxes are no roles: read in the page. The switch's

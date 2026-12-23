@@ -2,6 +2,7 @@ import { Capacitor } from '@capacitor/core';
 
 import { FakeBle, settle } from '../../../../test-utils/fake-ble';
 import { Characteristic, PeripheralData } from '../../ble.types';
+import { Logger } from '../../common/logger';
 import { EventType } from '../acaia';
 import {
   AcaiaOpenScale,
@@ -540,6 +541,35 @@ describe('Acaia Open Protocol scale', () => {
         expect(events.filter(([type]) => type === EventType.BATTERY)).toEqual([
           [EventType.BATTERY, 75],
         ]);
+      });
+
+      it('logs the bytes of the first message of each kind, also of an unknown one', async () => {
+        await connect('ACAIAS-P1A2B');
+        const logged: number[][] = [];
+        const log = Logger.attachOnLog().subscribe(({ log: line }) => {
+          const bytes = /"First message",(\[.*\])\]/.exec(line)?.[1];
+          if (bytes) {
+            logged.push(JSON.parse(bytes) as number[]);
+          }
+        });
+        const weight = event(weightOf(10, 1));
+        const unknownItem = event([0x7e, 1, 2, 3, 4, 5, 6]);
+        const status = frame(0x08, [0x05, 0x4b, 0x00, 0x01, 0x02]);
+        const unknownType = frame(0x22, [0x01, 0x02]);
+
+        for (const message of [
+          weight,
+          event(weightOf(11, 1)),
+          unknownItem,
+          status,
+          status,
+          unknownType,
+        ]) {
+          await receive(message);
+        }
+        log.unsubscribe();
+
+        expect(logged).toEqual([weight, unknownItem, status, unknownType]);
       });
 
       it('asks for the status no more after the disconnect', async () => {

@@ -8,9 +8,8 @@ import en from '../../../../assets/i18n/en.json';
 import {
   BrewBarAction,
   BrewBarButtons,
-  BrewBarComponent,
-  BrewBarStartLabel,
-} from '../brew-bar.component';
+} from '../../../../interfaces/brew/brew-bar';
+import { BrewBarComponent } from '../brew-bar.component';
 
 @Component({
   imports: [BrewBarComponent],
@@ -19,7 +18,6 @@ import {
       [buttons]="buttons()"
       [clock]="clock()"
       [ignored]="ignored()"
-      [startLabel]="startLabel()"
       (pressed)="pressed.push($event)"
     />
   </div>`,
@@ -33,7 +31,6 @@ class HostComponent {
   });
   public readonly clock = signal('0:24');
   public readonly ignored = signal(false);
-  public readonly startLabel = signal<BrewBarStartLabel | undefined>(undefined);
   public readonly pressed: BrewBarAction[] = [];
 }
 
@@ -114,10 +111,15 @@ describe('BrewBarComponent', () => {
   });
 
   it('names the start of a machine', async () => {
-    host().startLabel.set({
-      key: 'SANREMO_START',
-      spokenKey: 'SANREMO_START_SAID',
-      params: { place: 'P1' },
+    host().buttons.set({
+      phase: 'before',
+      side: [],
+      main: 'start',
+      mainLabel: {
+        key: 'SANREMO_START',
+        spokenKey: 'SANREMO_START_SAID',
+        params: { place: 'P1' },
+      },
     });
     await settle();
     expect(names()).toEqual(['Platz P1 starten']);
@@ -230,6 +232,25 @@ describe('BrewBarComponent', () => {
     expect(names()).toEqual(['Jetzt starten']);
     buttons()[0].click();
     expect(host().pressed).toEqual(['waitForScale', 'startNow']);
+  });
+
+  it('skips layout overflow checks on same-length clock ticks and re-checks when clock length grows', async () => {
+    host().buttons.set({ phase: 'running', side: ['bloom'], main: 'finish' });
+    host().clock.set('0:01');
+    await settle();
+
+    const line = (fixture.nativeElement as HTMLElement).querySelector('.line');
+    const removeSpy = spyOn(line.classList, 'remove').and.callThrough();
+
+    host().clock.set('0:02');
+    await settle();
+    host().clock.set('0:03');
+    await settle();
+    expect(removeSpy).not.toHaveBeenCalled();
+
+    host().clock.set('10:00');
+    await settle();
+    expect(removeSpy).toHaveBeenCalled();
   });
 });
 

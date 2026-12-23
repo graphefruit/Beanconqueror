@@ -63,6 +63,8 @@ pnpm test:coverage # as in CI; the HTML report lands in coverage/
 or lines covered, or when no unit test loads it. New files need no list entry. Only the old code in
 `tools/coverage-old-code.json` is exempt, and that list may only shrink: an entry that reaches 80 %
 or no longer exists fails the run until it is removed, and `pnpm check:ratchets` fails a new entry.
+New code in an old file needs tests, too: `tools/coverage-floor.json` holds how many statements of
+each may lack one, and a run with more fails.
 Spec files, `__tests__` folders and files without code of their own (only types, re-exports or an
 `export default` value without functions) are skipped. The rules are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#coverage).
 
@@ -97,6 +99,12 @@ pnpm exec eslint "src/**/*.ts" "src/**/*.html" "e2e/**/*.ts" --suppress-rule <ru
 `pnpm lint` also runs `pnpm lint:clones`: jscpd fails on any block of 60 tokens or more that occurs
 twice in `src/stores` or `src/brew-session`, test files excepted. Move the shared part into a
 function both use; add a new folder of new code to the script.
+
+`pnpm lint` also fails on references to private notes in comments and test titles
+(`tools/private-ids.mjs`): concept versions and frames, bundle names, names of people and dates of
+notes. The repository is public, so a comment states its reason in its own words. Examples of what
+the app shows stand in quotes. `tools/private-ids.json` lists the files that still hold some; its
+numbers may only fall.
 
 `pnpm check:ratchets` (also in CI) compares the file with the commit where the branch left
 `origin/feature/redesign` and fails when a rule has more suppressions, unless that commit did not
@@ -423,10 +431,14 @@ statistics, start-up or backups.
   is measured with every tier but has no budget yet; its `PERF` lines (`brew save`, `brew edit`)
   set it once there are runs on an idle machine. `work` of `brew save` leaves out the form's fixed
   50 ms before it stores.
+- Changing the preparation or the grinder in the open brew form, which starts with the values of
+  the last brew, is measured with every tier as well (from the tap that takes the choice until its
+  chooser is gone and the form is quiet; `preparation change`, `grinder change`). No budget yet.
 - `e2e/perf/transitions.perf.ts` measures transitions between screens with 30,000 brews: from the
   tap until the next screen is shown and quiet, and the frames in between (longest frame, frames
-  over 50 ms; `recordFrames` in `perf.ts`; the first frame runs from the tap itself). Today one case, switching between the tabs after each
-  was built once. No budgets yet; they follow from the first runs on an idle machine.
+  over 50 ms; `measureTap` in `perf.ts`; the first frame runs from the tap itself). Today: switching
+  between the tabs after each was built once, the grinder form and the grinder detail. No budgets
+  yet; they follow from the first runs on an idle machine.
 - The production build fails when the initial bundle (main script and styles) grows more than
   20 % over 4,828,341 bytes, measured on 2026-12-03, and warns at 10 % (`budgets` in
   `angular.json`). Set both again from a new measurement when the bundle shrinks.
@@ -434,6 +446,16 @@ statistics, start-up or backups.
   maximized: the browser build simulates a value every 100 ms after the timer starts, and two
   30 s windows record frame times, long tasks and how long the graph showed old values
   (`LIVE_GRAPH_BUDGETS`). Run it alone with `pnpm e2e:perf e2e/perf/live-graph.perf.ts`.
+- The same spec measures the start that opens the live view by itself, also with milliseconds, and
+  the way back into the form after "Done" (`live view …`, `-g "live view"` runs them alone): from the
+  tap until the view draws the first reading, the longest frame, the long tasks and the longest time
+  the view then shows old readings. No budgets yet, but a run fails when a reading of the simulation
+  is missing in the saved brew.
+- The longest frame and the frames over 50 ms are those from the tap until it has settled. The start
+  into the live view, the way back and a changed field also count the frames of the quiet second
+  after it: there the drawing begins only once the content is shown, and holds up frames with work
+  too short for a long task. `e2e/perf/measure-tap.perf.ts` checks the measuring itself on a page
+  whose frames are known.
 - The brew charts count as drawn when every chart canvas of the segment has been painted on and
   nothing has painted on them for one second: the empty canvases are in the document long before
   their charts. The run records the painting calls on canvases for this (`brewChartsFirstDraw`,
@@ -560,7 +582,10 @@ run deletes the app's data.
 `e2e/perf/live-graph.perf.ts` on the phone: the live graph in the brew form and maximized while
 the browser's simulation feeds it (the test hides Capacitor from Ionic's platform detection for
 this, so no scale is needed), two 30 s windows each, `DEVICE_RUNS` runs (default 3) after a
-warm-up run. It measures only; the `DEVICE` lines are the baseline for changes to the graph.
+warm-up run. It also takes the start that opens the live view by itself, without and with
+milliseconds, and the way back into the form after a brew of 30 s; `-g "live view"` runs these
+alone. Their brews are saved to count the readings, and a lost reading fails the run. No budget is
+checked: the `DEVICE` lines are the baseline for changes to the graph.
 
 Two more specs check what only a phone shows; they pass or fail instead of measuring:
 
@@ -603,9 +628,10 @@ How it works:
   the local port `DEVICE_CDP_PORT` (default 9333). Playwright's experimental `_android` API is
   not used: it installs driver apps of its own on the phone.
 - Per data set (`DEVICE_TIERS`, default 0, 7,000 and 15,000 synthetic brews, each with 1,000
-  beans) the app's data is deleted, the data set is written into the running app's IndexedDB as
-  in `e2e/support/seed.ts`, and the app is stopped. The generated backup ZIP is copied into the
-  app's external files directory for the import.
+  beans) the app's data is deleted and the app started once. A plain file of the app then takes its
+  place in the WebView, so that the app cannot store anything over the data; the data set is written
+  into the app's IndexedDB as in `e2e/support/seed.ts`, and the app is stopped. The generated backup
+  ZIP is copied into the app's external files directory for the import.
 - Each run (`DEVICE_RUNS`, default 5) starts the app cold twice (`am force-stop`, caches kept):
   start, memory, brew list and saving a new brew; then start, bean list, export and import. The
   import puts the data set back for the next run.
@@ -690,13 +716,14 @@ description. Lint suppressions follow [Running tests](#running-tests).
   collection is blocked for all UI files in the same branch.
 - Why: Two write paths overwrite each other silently. In the UI folders (`src/app`,
   `src/components`, `src/popover`) `UIBrewStorage` is used in 14 files and `UISettingsStorage` in 31.
-- Enforced by: ESLint for `src/components/ui/**` (no store, no service, no `inject`) and the
-  redesigned folders (`src/app/profile/**`, `src/app/settings/group/**`, the settings group page,
-  Info & help, `src/app/mill/**` and `src/app/statistic/**`): no `UI*Storage`, no Bluetooth service, no queue service or `AppEvent`, no
-  `@angular/animations`, no `new EventEmitter`, `new Chart`, `Camera.getPhoto` or
-  `bypassSecurityTrust*` (`eslint.config.mjs`). Each newly redesigned folder joins that list. Per
-  collection for all UI folders once its last screen has moved: done for the grinders
-  (`UIMillStorage`; only the app start still opens the storage).
+- Enforced by: ESLint for `src/components/ui/**` (no store, no service, no `inject`) and all UI
+  folders (`src/app`, `src/components`, `src/directive`, `src/popover`): no `UI*Storage`, no
+  Bluetooth service, no queue service or `AppEvent`, no `@angular/animations`, no
+  `new EventEmitter`, `new Chart`, `Camera.getPhoto` or `bypassSecurityTrust*`
+  (`eslint.config.mjs`, tried in `e2e/layers.check.ts`). The older files are named in
+  `OLD_UI_FILES`; whoever rebuilds one takes it out, and no file is added. Per collection for the
+  older files, too, once its last screen has moved: done for the grinders (`UIMillStorage`; only the
+  app start still opens the storage).
 
 **R3. One way to change data, no global bus, everything that runs has an end.**
 
@@ -724,8 +751,9 @@ description. Lint suppressions follow [Running tests](#running-tests).
   `applyChanges` does not report the deleted uuids. One change of a brew can start up to 11 full
   passes over all brews (derived from the code, not measured), a risk at 30,000 brews. 4 event types
   have no listener at all.
-- Enforced by: today `takeUntilDestroyed`, review and, in the redesigned folders, ESLint against the
-  queue service, `AppEvent` and `new EventEmitter` (see R2). Planned: the same for `src/stores/**`;
+- Enforced by: today `takeUntilDestroyed`, review and, in the redesigned folders and in
+  `src/brew-session/**`, ESLint against the queue service, `AppEvent` and `new EventEmitter`
+  (see R2). Planned: the same for `src/stores/**`;
   `no-restricted-syntax` for `attachOnEvent`/`attachOnRemove` outside `src/stores/core/**` and
   `src/classes/storageClass.ts`; the `@Output` decorator in the redesigned folders; the existing uses
   frozen in `eslint-suppressions.json`; a store core spec that one save raises the brew `version`
@@ -751,8 +779,11 @@ description. Lint suppressions follow [Running tests](#running-tests).
   in tests and an undefined base class; 34 spec files patch `instance` or `getInstance`. A storage
   error is reported through `UIAlert.getInstance()?.` and is lost silently while `UIAlert` does not
   exist yet (`src/classes/storageClass.ts`, `src/services/uiStorage.ts`).
-- Enforced by: planned, without a new package: `no-restricted-imports` with `patterns` per `files`
-  block, `no-restricted-syntax` for `getInstance` and `static instance`, and
+- Enforced by: ESLint for `src/brew-session/**` (`eslint.config.mjs`, tested in
+  `e2e/layers.check.ts`): its imports, no `import()`, no `getInstance()`, no static `instance`; its
+  rules besides read no clock and no storage, start no timer and have no `let` outside a function.
+  Planned for the other layers, without a new package: `no-restricted-imports` with `patterns` per
+  `files` block, `no-restricted-syntax` for `getInstance` and `static instance`, and
   `@typescript-eslint/consistent-type-imports`, so edges made of types alone disappear; the existing
   uses frozen as suppressions. A ratchet on the number of cycles in `pnpm lint` (madge, 113 today,
   may only fall).
@@ -768,10 +799,11 @@ description. Lint suppressions follow [Running tests](#running-tests).
   - When a domain rule moves into a `*-rules.ts`, the old method delegates to it in the same commit
     or is deleted.
   - Known wrong behaviour gets a spec with one mechanism: `itKnownWrong(expectation, today, …)`
-    from `src/test-utils/known-wrong.ts` in a unit test. It fails as soon as the bug is fixed, and
-    on every exception. Playwright gets no pattern of its own and no `test.fail()`, which stays green
-    on any other failure too; end-to-end tests only check what is right. Ticket numbers do not belong
-    in the code.
+    from `src/test-utils/known-wrong.ts` in a unit test. It makes one claim, and fails as soon as
+    the bug is fixed and on every exception. A value that the same bug spoils in another test of the
+    file is `wrongToday(expectation)`, which asks for the right one once the bug is fixed.
+    Playwright gets no pattern of its own and no `test.fail()`, which stays green on any other
+    failure too; end-to-end tests only check what is right. Ticket numbers do not belong in the code.
 - Why: The overall unit test coverage is 60.6 %. The protection logic of the scale (outlier filter,
   barista mode, tare) sits in methods of 152 and 283 lines.
 - Enforced by: review; the failing run is part of the change's description.
@@ -783,8 +815,8 @@ description. Lint suppressions follow [Running tests](#running-tests).
   new. A rejected review is fixed in the branch; the branch is merged only after approval. Exception:
   live brewing is cut inside, step by step, with a test that the old and the new part do not
   overwrite the same brew.
-- Why: A switch doubles the test surface. The largest clones today (brew timer and timer, 227 lines)
-  are old parallel variants.
+- Why: A switch doubles the test surface. Old parallel variants are the largest clones: the brew timer
+  and the timer shared 227 lines until one clock counted for both.
 - Enforced by: review; the sign-off of each screen lists what was deleted.
 
 **R7. Size and clones are limited.**
@@ -798,8 +830,9 @@ description. Lint suppressions follow [Running tests](#running-tests).
   lines.
 - Enforced by: ESLint (`max-lines-per-function`, `complexity`; the 127 longer and 76 more complex
   functions of the trial run on 03.12.2026 are frozen) and `pnpm lint:clones` (jscpd, 60 tokens),
-  both in `pnpm lint`. `max-lines` and `max-depth` are left out: the first never fires on a growing
-  legacy file, the second is covered by `complexity`.
+  both in `pnpm lint`. `max-lines` keeps new files at 600 lines (blank and comment lines do not
+  count); the larger files of before are named in `LARGE_FILES`. `max-depth` is left out, `complexity`
+  covers it.
 
 ### Data and robustness
 
@@ -952,7 +985,14 @@ change that rebuilds one of them, in addition to the rules above.
   brew graph are pinned with recorded scale sessions as fixtures.
 - Why: The brewing and graph specs build components with `Object.create(prototype)` and set private
   fields; they cannot survive a rebuild and would hide what changed.
-- Enforced by: review; the rebuild change shows the pinning specs green before and after.
+- Enforced by: review; the rebuild change shows the pinning specs green before and after. For brewing
+  they are in `src/brew-session/__tests__`: recorded readings and taps go through a driver. Its
+  contract is `brew-session-driver.ts`; `rendered-brew-driver.ts` is the driver of the rendered form
+  and page. A rebuild brings a driver of its own and changes neither the contract nor the tests.
+  A machine in them is a stub of the network or of Bluetooth with the real driver of the app in
+  front of it (`machine-stubs.ts` and one file for each other machine), so what the stub notes down
+  is what the machine would get. A new spec there begins with `useBrewSession()`
+  (`use-brew-session.ts`), which hands each test its driver, opens a brew and leaves it at the end.
 
 **R17. What happens after saving a brew lives in the runner.**
 
@@ -977,7 +1017,8 @@ change that rebuilds one of them, in addition to the rules above.
   `new Bean()`. Rules import neither stores nor classes from `src/classes`.
 - Why: Building a legacy instance pulls storages and UI services into the rules and closes import
   cycles.
-- Enforced by: review. Planned: a lint block for `src/stores/**/*-rules.ts`.
+- Enforced by: ESLint for `src/brew-session/rules/**`, and for `src/stores/**/*-rules.ts` against
+  values of stores, commands, runners, `services/ui*` and screens; otherwise review.
 
 **R20. Settings and texts follow their signals.**
 
@@ -1039,6 +1080,9 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Day and month of a time on this device; a stored time made safe         | `localDay()`, `storedSeconds()`                                        | `src/stores/core/local-day.ts`                                |
 | Month name, time of day in the app language                             | `monthText()`, `timeText()`                                            | `src/stores/core/value-text.ts`                               |
 | The current time for ages and "today" (ticks, resumes, new day)         | `AppClock`: `now()`, `today()`, `take()`                               | `src/stores/core/app-clock.ts`                                |
+| Count the time of a brew or one of its steps (start, pause, resume)     | `SessionClock`: `status()`, `seconds()`, `ticks$`, `now()`/`elapsed()` | `src/brew-session/session-clock.ts`                           |
+| The time of a timer as shown, milliseconds as the settings say          | `timerText()`                                                          | `src/brew-session/rules/timer-status.ts`                      |
+| What a machine can do; who starts a brew on it                          | `MACHINE_CAPABILITIES`, `shotStart()`, `startTriggers()`               | `src/brew-session/rules/`                                     |
 | Rating, heart (a toggle), snowflake and flame in the head of a card     | `app-card-rating`, `app-card-heart`, `app-card-sign`, `beanSigns()`    | `src/components/ui/card-marks/`, `bean-card-rules.ts`         |
 | Compact line of a brew card                                             | `app-brew-line`                                                        | `src/app/brew/brew-card/brew-card-head.ts`                    |
 | A bean card in a view; the rest of a bag as shown and said              | `beanCardView()`, `beanRestLine()`, `app-bean-rest`                    | `src/app/beans/bean-card/`                                    |
@@ -1059,7 +1103,12 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Copy JSON data so nothing is shared                                     | `jsonCopy()`                                                           | `src/stores/core/read-only.ts`                                |
 | Writes one after the other, held while an import reloads                | `writesInTurn()`                                                       | `src/stores/core/store-hub.ts`                                |
 | Save and report a failure to the user                                   | `storedOrReported()`                                                   | `src/classes/storedOrReported.ts`                             |
+| Wait for something no longer than a given time                          | `withinTime()`, `TimeLimitError`                                       | `src/classes/withinTime.ts`                                   |
+| Load the page of the app again; was it loaded again since the start?    | `ViewReload`: `reload()`, `isFirstLoad()`                              | `src/services/view-reload.ts`                                 |
 | Read a stored entry into its model (legacy null, numbers)               | `storedFields()`                                                       | `src/classes/storedFields.ts`                                 |
+| The newest brew, also with a method, bean or machine; grind settings    | `BrewPrefillStore`, `newestWith()`, `grindChain()`                     | `brew-prefill.store.ts`, `prefill-rules.ts`                   |
+| What a brew takes over from an earlier one, and which value from where  | `draftFrom()`, `writeValues()`, `BrewDraft`                            | `src/stores/brews/brew-draft-rules.ts`                        |
+| What follows another bean, method or grinder of a brew, and its undo    | `changeBean()`, `changePreparation()`, `changeMill()`, `undoChange()`  | `src/stores/brews/brew-draft-change-rules.ts`                 |
 | Equipment list page (grinders, water, vessels)                          | `EquipmentListPage`                                                    | `src/app/equipment/equipment-list-page.ts`                    |
 | Archive, delete, undo for equipment                                     | `EquipmentActionRunner`                                                | `src/stores/equipment-action-runner.ts`                       |
 | Shared actions of an equipment menu; can it merge                       | `runCommonAction()`, `canMerge()`                                      | `common-action.ts`, `archive-rules.ts`                        |
@@ -1092,7 +1141,8 @@ switching a sibling screen to it is part of the change, not a separate one.
 
 The language as a signal (`appLanguage()`) and translated texts (`appText()`) live in
 `src/services/i18n/app-language.ts`. Never pass the raw app language (`zh_TW`, `pt_BR`) to
-`Intl` or `toLocale*String`: it is not a valid language tag and throws.
+`Intl`, `toLocale*` or `localeCompare`: it is not a valid language tag and throws. ESLint asks for
+`languageTag()` there.
 
 ## Building and Running Beanconqueror
 

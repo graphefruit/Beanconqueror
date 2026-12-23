@@ -20,6 +20,7 @@ import {
 } from '../classes/changeTracking/localStorageKeys';
 import { withImportedUserProfile } from '../classes/settings/importedUserProfile';
 import { withDeviceSettingsSecrets } from '../classes/settings/settingsSecrets';
+import { TimeLimitError, withinTime } from '../classes/withinTime';
 import { AppEventType } from '../enums/appEvent/appEvent';
 import {
   IRestoreNote,
@@ -33,6 +34,12 @@ import {
 import { withDeviceScaleSetups } from '../stores/settings/scale-role-rules';
 import { EventQueueService } from './queueService/queue-service.service';
 import { UILog } from './uiLog';
+
+/**
+ * How long the start waits for an answer of the database. iOS can suspend the
+ * process that stores it, and then a request is never answered.
+ */
+const ANSWER_LIMIT_MS = 15_000;
 
 /** Values read from the database, see UIStorage.readValues(). */
 export interface StoredValues {
@@ -78,6 +85,9 @@ export class UIStorage {
 
   private _storage: Storage | null = null;
 
+  /** Set when the database gave no answer in time; it is not asked again. */
+  private unanswered = false;
+
   /**
    * Counted up before and after every write, so values read while it stayed
    * the same are still the stored ones (see readValues).
@@ -91,22 +101,41 @@ export class UIStorage {
    */
   private readAhead: Map<string, unknown> | undefined;
 
+  /**
+   * Never rejects, or the start would end at a white screen: without a
+   * connection every read and write is refused, and the check of the
+   * database (checkDatabaseReadable) asks the user.
+   */
   public async init() {
-    // If using, define drivers here: await this.storage.defineDriver(/*...*/);
-    this._storage = await this.storage.create();
+    try {
+      // If using, define drivers here: await this.storage.defineDriver(/*...*/);
+      this._storage = await withinTime(
+        this.storage.create(),
+        ANSWER_LIMIT_MS,
+        'No answer from the database',
+      );
+    } catch (ex) {
+      this.unanswered = ex instanceof TimeLimitError;
+      this.uiLog.error('UIStorage - Could not connect', ex);
+    }
   }
 
   public getStorage() {
     return this._storage;
   }
 
+  /**
+   * Makes a new instance of the library, which takes over the connection of
+   * the one before. A database that could not be opened at the start stays
+   * refused until the page is loaded again, also when it opens here: the
+   * library then fails on the attempt it kept from before, and no read or
+   * write reaches the new connection. One that gave no answer is not asked
+   * again: the next read would wait without end.
+   */
   private async reinitializeStorage() {
-    try {
-      this.uiLog.log('UIStorage - ReinitializeStorage - Start');
+    this.uiLog.log('UIStorage - ReinitializeStorage');
+    if (!this.unanswered) {
       await this.init();
-      this.uiLog.log('UIStorage - ReinitializeStorage - Ended successfully');
-    } catch (ex) {
-      this.uiLog.error('UIStorage - ReinitializeStorage - Issue occured', ex);
     }
   }
 
@@ -348,11 +377,36 @@ export class UIStorage {
   }
 
   /**
+   * getDataState() for the start, which has no message on the screen yet and
+   * so waits for no answer without end. A database that gives none is
+   * 'unanswered': every read and write is refused then, until the page is
+   * loaded again.
+   */
+  public async getDataStateAtStart(): Promise<
+    'data' | 'empty' | 'unknown' | 'unanswered'
+  > {
+    if (this._storage) {
+      try {
+        return await withinTime(
+          this.getDataState(),
+          ANSWER_LIMIT_MS,
+          'No answer from the database',
+        );
+      } catch (ex) {
+        this.unanswered = ex instanceof TimeLimitError;
+        this._storage = null;
+        this.uiLog.error('UIStorage - Data state - could not be told', ex);
+      }
+    }
+    return this.unanswered ? 'unanswered' : 'unknown';
+  }
+
+  /**
    * Counts the brews, mills, preparations and beans, and whether brews are
-   * stored without the others. `_stored` are the values of export() when
-   * the caller already read them; otherwise the database is read, and with
-   * `_keepForFirstRead` the collections counted are kept for their first
-   * read (see readAhead).
+   * stored without the others they need. `_stored` are the values of
+   * export() when the caller already read them; otherwise the database is
+   * read, and with `_keepForFirstRead` the collections counted are kept for
+   * their first read (see readAhead).
    */
   public async hasCorruptedData(
     _stored?: Record<string, unknown>,
@@ -412,11 +466,14 @@ export class UIStorage {
           this.readAhead = counted;
         }
       }
+      // A brew taken over from another app can have no grinder, so without any
+      // grinder stored one is only lost when a brew names it.
+      const brews = counted.get('BREWS') as { mill?: string }[] | undefined;
+      const millsLost =
+        hasDataObj.MILL <= 0 && brews?.some((brew) => brew?.mill);
       if (
         hasDataObj.BREWS > 0 &&
-        (hasDataObj.MILL <= 0 ||
-          hasDataObj.PREPARATION <= 0 ||
-          hasDataObj.BEANS <= 0)
+        (millsLost || hasDataObj.PREPARATION <= 0 || hasDataObj.BEANS <= 0)
       ) {
         /**
          * If we got brews but not a mill / preparation / or bean something broke hard.
@@ -441,7 +498,8 @@ export class UIStorage {
    * `_currentDataUnreadable`: the user chose the backup because the
    * database could not be read at start-up. If the current data still
    * cannot be read, it is imported without a copy, and an import that fails
-   * is reported as one that could not be rolled back.
+   * is reported as one that could not be rolled back. When nothing can be
+   * written either, it rejects before anything is replaced.
    *
    * Resolves `{ BACKUP: false }` once the import is stored, and
    * `{ BACKUP: true }` with the error of the import as `cause` when it failed
@@ -472,16 +530,7 @@ export class UIStorage {
     const _backup =
       _current?.writeCount === this.writeCount
         ? _current.values
-        : await this.__safteyBackup().catch((ex: unknown) => {
-            if (!_currentDataUnreadable) {
-              throw ex;
-            }
-            this.uiLog.error(
-              'UIStorage - Import - the current data could not be read, imported without a copy to roll back to',
-              ex,
-            );
-            return undefined;
-          });
+        : await this.__safteyBackup(_currentDataUnreadable);
     this.__countWrite();
     const previousNote: unknown = _backup?.[LAST_RESTORE_STORAGE_KEY];
     let importData: any;
@@ -715,8 +764,26 @@ export class UIStorage {
     }
   }
 
-  private async __safteyBackup(): Promise<any> {
-    return await this.export();
+  /**
+   * The values to roll back to; none when they cannot be read and
+   * `_currentDataUnreadable` allows an import without them.
+   */
+  private async __safteyBackup(_currentDataUnreadable: boolean): Promise<any> {
+    try {
+      return await this.export();
+    } catch (ex) {
+      if (!_currentDataUnreadable) {
+        throw ex;
+      }
+      // Rejects for a database that was not opened: nothing can be imported
+      // into it, so the stored data stays as it is and is not incomplete.
+      await this._storage.remove(PENDING_DELETION_STORAGE_KEY);
+      this.uiLog.error(
+        'UIStorage - Import - the current data could not be read, imported without a copy to roll back to',
+        ex,
+      );
+      return undefined;
+    }
   }
 
   /**

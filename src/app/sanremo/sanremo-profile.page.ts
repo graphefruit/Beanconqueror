@@ -71,6 +71,10 @@ import {
   stageTitle,
 } from '../../stores/sanremo/profile-text-rules';
 import { SanremoLibraryStore } from '../../stores/sanremo/sanremo-library.store';
+import {
+  SanremoMachine,
+  SanremoMachines,
+} from '../../stores/sanremo/sanremo-machines.service';
 import { SanremoProfileCommands } from '../../stores/sanremo/sanremo-profile-commands';
 import { SanremoProfileStore } from '../../stores/sanremo/sanremo-profile.store';
 import {
@@ -78,7 +82,6 @@ import {
   profilePlacements,
   SanremoSlotRecord,
 } from '../../stores/sanremo/slot-journal-rules';
-import { SanremoMachine, SanremoMachines } from './sanremo-machines.service';
 import { sanremoProfilePath, sanremoProfilesPath } from './sanremo-paths';
 import { SrConfirmSheetComponent } from './sr-confirm-sheet.component';
 import { SrPageHeadComponent } from './sr-page-head.component';
@@ -146,7 +149,7 @@ interface Shown {
 }
 
 /**
- * One profile (K9 "Profil bearbeiten"): its preview, where it lies on the
+ * One profile: its preview, where it lies on the
  * machine, its values and stages. An own profile is edited here and saved
  * with each confirmed change; a shipped one is read and copied with "Save as
  * own". Loading onto the machine is offered once the custom firmware has

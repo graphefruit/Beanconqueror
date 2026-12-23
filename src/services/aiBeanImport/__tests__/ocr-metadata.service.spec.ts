@@ -127,77 +127,6 @@ describe('OcrMetadataService', () => {
     });
   });
 
-  describe('enrichMultiplePhotos', () => {
-    it('should return empty string for empty array', () => {
-      // Arrange & Act & Assert
-      expect(service.enrichMultiplePhotos([])).toBe('');
-    });
-
-    it('should return text without section markers for single photo', () => {
-      // Arrange
-      const results: TextDetectionResult[] = [
-        createTextDetectionResult('Single photo', [
-          createBlock('Single photo', 0, 0, 100, 50),
-        ]),
-      ];
-
-      // Act
-      const enriched = service.enrichMultiplePhotos(results);
-
-      // Assert - single photo without useful metadata returns raw text
-      expect(enriched).toBe('Single photo');
-      expect(enriched).not.toContain('Label 1 of');
-    });
-
-    it('should add "Label X of Y" section markers for multiple photos', () => {
-      // WHY: Section markers help LLM understand text comes from separate label photos
-
-      // Arrange
-      const results: TextDetectionResult[] = [
-        createTextDetectionResult('Photo 1', [
-          createBlock('BIG', 0, 0, 200, 100),
-          createBlock('small', 0, 120, 200, 140),
-        ]),
-        createTextDetectionResult('Photo 2', [
-          createBlock('Another', 0, 0, 200, 100),
-          createBlock('text', 0, 120, 200, 140),
-        ]),
-      ];
-
-      // Act
-      const enriched = service.enrichMultiplePhotos(results);
-
-      // Assert
-      expect(enriched).toContain('=== OCR WITH LAYOUT ===');
-      expect(enriched).toContain('--- Label 1 of 2 ---');
-      expect(enriched).toContain('--- Label 2 of 2 ---');
-    });
-
-    it('should enrich each photo independently with its own layout annotations', () => {
-      // Arrange
-      const results: TextDetectionResult[] = [
-        createTextDetectionResult('Photo1', [
-          createBlock('TITLE', 0, 0, 200, 100),
-          createBlock('detail', 0, 120, 200, 140),
-        ]),
-        createTextDetectionResult('Photo2', [
-          createBlock('ANOTHER', 0, 0, 200, 100),
-          createBlock('info', 0, 120, 200, 140),
-        ]),
-      ];
-
-      // Act
-      const enriched = service.enrichMultiplePhotos(results);
-
-      // Assert - both photos should have their own layout annotations
-      expect(enriched).toContain('TITLE');
-      expect(enriched).toContain('ANOTHER');
-      // Should have at least 2 LARGE tags (one per photo)
-      const largeTagCount = (enriched.match(/\*\*LARGE:\*\*/g) || []).length;
-      expect(largeTagCount).toBeGreaterThanOrEqual(2);
-    });
-  });
-
   describe('enrichWithLayoutMultiPass', () => {
     it('should return output identical to enrichWithLayout when no rotated results', () => {
       // Arrange
@@ -310,6 +239,44 @@ describe('OcrMetadataService', () => {
   });
 
   describe('enrichMultiplePhotosMultiPass', () => {
+    /** A photo read in one pass, without rotated text. */
+    const upright = (
+      text: string,
+      blocks: TextDetectionResult['blocks'],
+    ): MultiPassOcrResult => ({
+      primary: createTextDetectionResult(text, blocks),
+      rotated: [],
+    });
+
+    it('should return empty string for empty array', () => {
+      expect(service.enrichMultiplePhotosMultiPass([])).toBe('');
+    });
+
+    it('should return text without section markers for single photo', () => {
+      const enriched = service.enrichMultiplePhotosMultiPass([
+        upright('Single photo', [createBlock('Single photo', 0, 0, 100, 50)]),
+      ]);
+
+      // A single photo without useful metadata returns its raw text.
+      expect(enriched).toBe('Single photo');
+    });
+
+    it('should enrich each photo independently with its own layout annotations', () => {
+      const enriched = service.enrichMultiplePhotosMultiPass([
+        upright('Photo1', [
+          createBlock('TITLE', 0, 0, 200, 100),
+          createBlock('detail', 0, 120, 200, 140),
+        ]),
+        upright('Photo2', [
+          createBlock('ANOTHER', 0, 0, 200, 100),
+          createBlock('info', 0, 120, 200, 140),
+        ]),
+      ]);
+
+      expect(enriched).toContain('**LARGE:** TITLE');
+      expect(enriched).toContain('**LARGE:** ANOTHER');
+    });
+
     it('should add "Label N of M" markers for multiple results with rotated sections', () => {
       // Arrange
       const photo1Primary = createTextDetectionResult('Photo1', [

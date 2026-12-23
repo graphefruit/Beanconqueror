@@ -95,7 +95,7 @@ describe('PreparationCardComponent', () => {
     await settle();
   });
 
-  it('shows the drawing of its type on the tile of every list (V5 T10)', () => {
+  it('shows the drawing of its type on the tile of every list', () => {
     const thumb = element().querySelector('app-thumb');
     expect(thumb.getAttribute('aria-hidden')).toBe('true');
     expect(thumb.querySelector('ion-icon').getAttribute('name')).toMatch(
@@ -151,7 +151,7 @@ describe('PreparationCardComponent', () => {
     expect(sub()).toBe('Pour-over · 1,234 brews · today');
   });
 
-  // V5 T10: one line beside the tile, no sentence of its own below it.
+  // One line beside the tile, no sentence of its own below it.
   it('shows the style, the brews and the last use below the name, said as one name', () => {
     expect(sub()).toBe('Handfilter · 412 Brühungen · heute');
     expect(element().querySelector('.sentence')).toBeNull();

@@ -78,10 +78,10 @@ describe('PreparationToolsComponent', () => {
       }),
     ]);
     commands = jasmine.createSpyObj<PreparationCommands>('commands', [
-      'edit',
+      'sortTools',
       'saveTool',
     ]);
-    commands.edit.and.resolveTo(true);
+    commands.sortTools.and.resolveTo(true);
     commands.saveTool.and.resolveTo(true);
     helper = jasmine.createSpyObj<UIPreparationHelper>('helper', [
       'editPreparationTool',
@@ -151,7 +151,7 @@ describe('PreparationToolsComponent', () => {
     expect(rows()).toContain('Old filter 0 brews');
   });
 
-  it('offers a search from 9 accessories on, archived ones included, which finds them in every state (V4 K9 §5)', async () => {
+  it('offers a search from 9 accessories on, archived ones included, which finds them in every state', async () => {
     const tools = (count: number) =>
       Array.from({ length: count }, (_, at) =>
         tool(`Filter ${at + 1}`, `t${at + 1}`, at === 0),
@@ -244,7 +244,7 @@ describe('PreparationToolsComponent', () => {
     await sort();
     closeWith(() => undefined);
     await sort();
-    expect(commands.edit.calls.count()).toBe(0);
+    expect(commands.sortTools.calls.count()).toBe(0);
 
     closeWith((tools) => tools.reverse());
     await sort();
@@ -252,10 +252,9 @@ describe('PreparationToolsComponent', () => {
     expect(createModal.calls.mostRecent().args[0].component).toBe(
       PreparationSortToolsComponent,
     );
-    expect(commands.edit.calls.count()).toBe(1);
-    expect(
-      commands.edit.calls.mostRecent().args[0].tools.map((t) => t.name),
-    ).toEqual(['Old filter', 'Cloth', 'Paper']);
+    expect(commands.sortTools.calls.allArgs()).toEqual([
+      ['p1', ['t3', 't2', 't1']],
+    ]);
   });
 
   it('adds a named accessory and ignores an empty name', async () => {

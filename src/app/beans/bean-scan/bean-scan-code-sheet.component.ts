@@ -29,7 +29,7 @@ import { SCAN_PLUGINS } from './scan-plugins';
 const LOADED = 'loaded';
 
 /**
- * "Enter code" over the camera of "Scan pack" (K12): a field "Code or link"
+ * "Enter code" over the camera of "Scan pack": a field "Code or link"
  * with a hint below, "Paste" and "Load". It closes with the link of the code;
  * an error stays in the sheet below the hint, marks the field invalid,
  * describes it and is said at once (role alert).

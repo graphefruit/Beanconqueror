@@ -1,3 +1,4 @@
+import { makePressureDevice, PressureType } from '..';
 import { FakeBle, settle } from '../../../test-utils/fake-ble';
 import { BookooPressure } from '../bookooPressure';
 import { PopsiclePressure } from '../popsiclePressure';
@@ -202,6 +203,15 @@ describe('Pressure sensors', () => {
     );
   });
 
+  for (const type of Object.values(PressureType)) {
+    it(`resolve when told to send and to stop sending (${type})`, async () => {
+      const sensor = await connected(makePressureDevice(type, peripheral));
+
+      await expectAsync(sensor.enableValueTransmission()).toBeResolved();
+      await expectAsync(sensor.disableValueTransmission()).toBeResolved();
+    });
+  }
+
   describe('when the sensor refuses a write', () => {
     beforeEach(() => {
       bleApi().writeWithoutResponse = (...args: unknown[]) =>
@@ -221,6 +231,14 @@ describe('Pressure sensors', () => {
         expect(sensor.getPressure()).toBe(0);
       });
     }
+
+    it('tells that a Bookoo took neither the start nor the stop', async () => {
+      bleApi().write = (...args: unknown[]) => (args[5] as () => void)();
+      const bookoo = await connected(new BookooPressure(peripheral));
+
+      await expectAsync(bookoo.enableValueTransmission()).toBeRejected();
+      await expectAsync(bookoo.disableValueTransmission()).toBeRejected();
+    });
   });
 
   describe('battery', () => {
@@ -253,6 +271,35 @@ describe('Pressure sensors', () => {
         PressureDevice.BATTERY_SERVICE_UUID,
         PressureDevice.BATTERY_CHAR_UUID,
       ]);
+    });
+
+    it('is read from a Pressensor once connected and after a brew; a failed read keeps it', async () => {
+      const read = readEnds((ok) => ok(new Uint8Array([87]).buffer));
+      const prs = new PrsPressure(peripheral);
+      expect(prs.battery()).toBeUndefined();
+      await settle();
+      expect(prs.battery()).toBe(87);
+
+      await prs.enableValueTransmission();
+      expect(read).toHaveBeenCalledTimes(1);
+      readEnds((ok) => ok(new Uint8Array([80]).buffer));
+      await prs.disableValueTransmission();
+      await settle(50);
+      expect(prs.battery()).toBe(80);
+
+      readEnds((_ok, fail) => fail('gone'));
+      await prs.disableValueTransmission();
+      await settle(50);
+      expect(prs.battery()).toBe(80);
+    });
+
+    it('comes with each pressure of a Bookoo', async () => {
+      const bookoo = await connected(new BookooPressure(peripheral));
+
+      send([0x02, 0x1b, 0, 0, 0x03, 0x84, 64, 0, 0, 0]);
+
+      expect(pressures).toEqual([9]);
+      expect(bookoo.battery()).toBe(64);
     });
 
     it('passes on why it could not be read, always as an error', async () => {

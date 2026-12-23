@@ -1,4 +1,5 @@
 import { IGrindScale } from '../../../interfaces/mill/iMill';
+import { toListRows } from '../../brews/brew-list-rules';
 import { brewSeconds, millGrindStats } from '../grind-stats';
 
 const CLICKS: IGrindScale = { kind: 'clicks', step: 1, min: 0, max: 40 };
@@ -39,17 +40,30 @@ const deepFreeze = <T>(value: T): T => {
 };
 
 describe('brewSeconds', () => {
-  it('reads unix seconds, old milliseconds and a missing time', () => {
+  it('reads unix seconds and a missing time', () => {
     expect(brewSeconds({ config: { unix_timestamp: 1_700_000_000 } })).toBe(
-      1_700_000_000,
-    );
-    expect(brewSeconds({ config: { unix_timestamp: 1_700_000_000_123 } })).toBe(
       1_700_000_000,
     );
     expect(brewSeconds({ config: {} })).toBe(0);
     expect(brewSeconds({ config: null })).toBe(0);
     expect(brewSeconds({})).toBe(0);
-    expect(brewSeconds({ config: { unix_timestamp: '1' } })).toBe(0);
+  });
+
+  it('gives a brew the time it has in the brew list, however it is stored', () => {
+    for (const unix_timestamp of [
+      1_700_000_000,
+      1_700_000_000_123,
+      '1700000000',
+      'x',
+      0,
+      null,
+    ]) {
+      const stored = { config: { uuid: 'b', unix_timestamp } };
+      const [inList] = toListRows([stored]);
+      expect(brewSeconds(stored))
+        .withContext(String(unix_timestamp))
+        .toBe(inList.time ?? 0);
+    }
   });
 });
 

@@ -2,6 +2,7 @@ import {
   afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
+  computed,
   ElementRef,
   input,
   output,
@@ -14,31 +15,11 @@ import { starOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
-/** Where a brew stands for the bar. */
-export type BrewBarPhase = 'before' | 'waiting' | 'running' | 'done';
-
-/** A button beside the main button. */
-export type BrewBarSide =
-  'tare' | 'ignore' | 'bloom' | 'drip' | 'reset' | 'resume' | 'rate' | 'timer';
-
-/** The main button, which fills the rest of the line. */
-export type BrewBarMain =
-  'start' | 'waitForScale' | 'startNow' | 'finish' | 'save' | 'import';
-
-export type BrewBarAction = BrewBarSide | BrewBarMain;
-
-export interface BrewBarButtons {
-  readonly phase: BrewBarPhase;
-  readonly side: readonly BrewBarSide[];
-  readonly main: BrewBarMain;
-}
-
-/** The start of a machine that names what it starts ("Start P1"). */
-export interface BrewBarStartLabel {
-  readonly key: string;
-  readonly spokenKey: string;
-  readonly params: Readonly<Record<string, unknown>>;
-}
+import {
+  BrewBarAction,
+  BrewBarButtons,
+  BrewBarSide,
+} from '../../../interfaces/brew/brew-bar';
 
 interface SideButton {
   readonly icon: string;
@@ -132,7 +113,7 @@ const SIDE: Readonly<Record<BrewBarSide, SideButton>> = {
       }
       @switch (buttons().main) {
         @case ('start') {
-          @if (startLabel(); as start) {
+          @if (buttons().mainLabel; as start) {
             <button
               #main
               type="button"
@@ -230,14 +211,14 @@ export class BrewBarComponent {
   public readonly clock = input('0:00');
   /** The weight of the scale is ignored ("Ignore scale weight" pressed). */
   public readonly ignored = input(false);
-  /** Names the start of a connected machine instead of "Start". */
-  public readonly startLabel = input<BrewBarStartLabel | undefined>(undefined);
   public readonly pressed = output<BrewBarAction>();
 
   protected readonly SIDE = SIDE;
 
   private readonly line = viewChild.required<ElementRef<HTMLElement>>('line');
   private readonly main = viewChild<ElementRef<HTMLButtonElement>>('main');
+  /** Tabular digits keep the same width; only a longer string can overflow. */
+  private readonly clockLength = computed(() => this.clock().length);
 
   public constructor() {
     addIcons({ starOutline });
@@ -249,8 +230,7 @@ export class BrewBarComponent {
     });
     afterRenderEffect(() => {
       this.buttons();
-      this.clock();
-      this.startLabel();
+      this.clockLength();
       this.fitLine();
     });
   }

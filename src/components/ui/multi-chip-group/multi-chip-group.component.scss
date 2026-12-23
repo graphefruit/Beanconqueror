@@ -21,7 +21,7 @@
   background: transparent;
   color: var(--bq-text-primary);
   font: inherit;
-  // 15 like the chips of V5, between caption and body.
+  // 15 like the redesigned chips, between caption and body.
   font-size: calc(var(--bq-type-body) * 0.9375);
   font-weight: 500;
   line-height: 1.4;
@@ -41,7 +41,7 @@
   outline-offset: var(--bq-focus-ring-offset);
 }
 
-// The label quietly above one line of suggestions (V5 T9): what runs past
+// The label quietly above one line of suggestions: what runs past
 // its end is hidden by the component and clipped here; the padding keeps the
 // 44 target.
 .suggest {

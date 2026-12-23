@@ -8,8 +8,7 @@ import {
 import { isSanremoBrewing } from '../../classes/preparationDevice/sanremo/sanremo-stop-rules';
 
 /**
- * The machine page of a Sanremo YOU (concept K9 V4, frames k9-sanremo and
- * k9-sr-*): which firmware it runs, what its socket reports, and what its
+ * The machine page of a Sanremo YOU: which firmware it runs, what its socket reports, and what its
  * temperatures, scheduler and care may do.
  */
 
