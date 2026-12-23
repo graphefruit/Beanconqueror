@@ -1846,7 +1846,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         // Another one in the same brew goes into its graph without a word.
         if (!begun) {
           begun = true;
-          this.shotReported(key);
+          this.shotReported(key, shotToCome);
         }
         if (profile !== undefined && !this.namedByShot) {
           this.namedByShot = true;
@@ -1892,14 +1892,14 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     }
   }
 
-  private shotReported(key: string): void {
+  private shotReported(key: string, wasToCome: boolean): void {
     if (this.baristamode && this.scaleLink.weight() !== 0) {
       //Just tare if the scale is not zero yet.
       void this.scaleLink.tare();
     }
     this.uncover();
     this.machineNotice(key);
-    this.takeShotReport();
+    this.takeShotReport(wasToCome);
     this.changeDetectorRef.markForCheck();
   }
 
@@ -2018,20 +2018,24 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
    * the timer in the wait or at the scale, or a sensor did: what was timed and
    * weighed since then stays, and the values of the machine join it.
    */
-  private takeShotReport(): void {
+  private takeShotReport(wasToCome: boolean): void {
     const runsAlready =
       !this.baristamode &&
       !this.awaitsShot() &&
       this.whoStartsShot() === 'machine';
     if (!runsAlready) {
-      this.beginShot();
+      this.beginShot(wasToCome);
     }
   }
 
-  /** The times of the brew begin, with the report of the machine or by hand in the wait for it. */
-  public beginShot(): void {
+  /**
+   * The times of the brew begin, with the report of the machine or by hand in the
+   * wait for it. So does its graph after a wait, or where the shot `wasToCome`: one
+   * that the app has started may show only once the machine has heated up.
+   */
+  public beginShot(wasToCome = false): void {
     const { timer, measured } = this.brewComponent;
-    const awaited = this.awaitsShot();
+    const hasWaited = wasToCome || this.awaitsShot();
     this.endWait();
     // What was measured before is no time of this shot. A time taken over from
     // the last brew stays until this one takes its own.
@@ -2049,7 +2053,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       this.timerStarted('sanremo_barista_mode');
     }
     timer?.startTimer(false, false);
-    if (awaited) {
+    if (hasWaited) {
       this.dropReadingsOfWait();
     }
     this.updateChart();

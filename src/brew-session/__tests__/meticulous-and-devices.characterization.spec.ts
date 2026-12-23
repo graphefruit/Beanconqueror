@@ -151,6 +151,27 @@ describe('A Meticulous and the devices of its brew', () => {
     });
   });
 
+  for (const [why, request] of [
+    ['the machine heats up first', 'start'],
+    ['its profile was refused and somebody starts it by hand', 'load'],
+  ] as const) {
+    it(`begin the graph with the shot, and tare the cup that stands there by then, when ${why}`, async () => {
+      machine.failing.add(request);
+      await openEspresso({ machine, scale });
+      await driver.tap('start');
+      await driver.wait(5000);
+      scale.put({ vessel: 250 });
+      await driver.wait(5000);
+      machine.brew();
+      await driver.wait(4000);
+
+      const seconds = weights().map(({ brew_time }) => parseInt(brew_time, 10));
+      expect([...new Set(seconds)]).toEqual([0, 1, 2]);
+      expect(driver.result().brew.brew_time).toBe(2);
+      expect(scale.commands).toEqual([...SET_BACK, 'START', 'TARE']);
+    });
+  }
+
   it('set a pressure sensor to zero before the shot and never in it', async () => {
     const pressure = new RecordedPressure();
     await startEspresso({ machine, scale: undefined, pressure });

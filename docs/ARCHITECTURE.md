@@ -1386,8 +1386,10 @@ timer runs from the tap on and the weights are recorded, so nothing is lost
 when the report never comes. Until then no weight or pressure ends the brew, no
 first drip and no amount is taken and nothing says that the brew began. The
 report throws the readings of the wait away and tares the scale again, as the
-cup is often put on only then. Bloom time and first drip taken over from the
-last brew stay through it, until this one has its own. A timer that was started
+cup is often put on only then. So does that of a Meticulous which the app has
+started, or could not: its shot can show long after the tap, once it has heated
+up, and the graph begins with it as the clock does. Bloom time and first drip
+taken over from the last brew stay through a wait, until this one has its own. A timer that was started
 another way stands, with "Start timer" in the wait, with the button of the scale
 or by a sensor: a report that comes later takes back nothing of what was timed
 and weighed since, and the values of the machine join it.
