@@ -103,9 +103,11 @@ export class MeticulousBrewMachine implements BrewMachine {
     resumed: boolean,
   ): Promise<void> {
     const connected = await this.driver.connectToSocket();
-    // A shot that runs while the profile still loads is not the one of the
-    // brew. After a start that failed one may still be started at the machine.
-    await this.starting?.catch(() => undefined);
+    if (connected) {
+      // A shot that runs while the profile still loads is not the one of the
+      // brew. After a start that failed one may still be started at the machine.
+      await this.starting?.catch(() => undefined);
+    }
     if (listening.ended) {
       return;
     }

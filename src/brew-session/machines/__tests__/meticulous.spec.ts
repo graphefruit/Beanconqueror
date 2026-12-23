@@ -334,6 +334,17 @@ describe('MeticulousBrewMachine', () => {
       expect(pendingTimers()).toEqual([]);
     });
 
+    it('is told at once when it does not open, though a request for the profile hangs', async () => {
+      made({ unreachable: true });
+      spyOn(driver, 'loadProfileByID').and.returnValue(
+        new Promise(() => undefined),
+      );
+      listen();
+      void machine.start();
+      await advance(1000);
+      expect(brew.told).toEqual([[20, 'unreachable']]);
+    });
+
     it('starts nothing when it opens after the end', async () => {
       made({ connectsAfter: 5000 });
       listen();
