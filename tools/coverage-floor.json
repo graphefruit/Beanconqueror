@@ -15,7 +15,7 @@
   "src/classes/devices/coffeeSensorTemperature.ts": 11,
   "src/classes/devices/combustionThermometer.ts": 37,
   "src/classes/devices/difluidR2Refractometer.ts": 54,
-  "src/classes/devices/diyPythonCoffeeScale.ts": 14,
+  "src/classes/devices/diyPythonCoffeeScale.ts": 13,
   "src/classes/devices/diyRustCoffeeScale.ts": 14,
   "src/classes/devices/emberThermometer.ts": 34,
   "src/classes/devices/felicitaScale.ts": 30,

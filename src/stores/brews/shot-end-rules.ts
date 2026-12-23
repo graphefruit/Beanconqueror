@@ -68,17 +68,32 @@ export interface ShotEndByPressure {
   active: boolean;
   thresholdBar: number;
   brewTime: number;
+  /** Since the brew began or last went on, see pressureRises(). */
+  hasRisen: boolean;
 }
 
+/**
+ * Whether the pressure rises with this value, which it has to before its fall
+ * ends the shot. After a pause it has to rise above the threshold again, or the
+ * brew could not go on.
+ */
+export function pressureRises(
+  bar: number,
+  { afterPause, thresholdBar }: { afterPause: boolean; thresholdBar: number },
+): boolean {
+  return bar >= 1 && (!afterPause || bar > thresholdBar);
+}
+
+/** Asked with each pressure, so it looks at the last one only. */
 export function hasShotEndedByPressure(
   pressures: readonly IBrewPressureFlow[],
   rule: ShotEndByPressure,
 ): boolean {
-  if (rule.active === false || pressures.length < 100 || rule.brewTime <= 10) {
-    return false;
-  }
   return (
-    pressures.some((p) => p.actual_pressure >= 1) &&
+    rule.active !== false &&
+    rule.hasRisen &&
+    pressures.length >= 100 &&
+    rule.brewTime > 10 &&
     pressures[pressures.length - 1].actual_pressure <= rule.thresholdBar
   );
 }

@@ -141,8 +141,27 @@ describe('A barista shot', () => {
         }),
       ]);
       expect(machine).toEqual({ ...stored, [`residualLagTime${name}`]: 0.85 });
+      expect(driver.barista.lastShot().program).toBe(name);
     });
   }
+
+  it('is stored with the program whose weight stopped it, also when another one was begun meanwhile', async () => {
+    const stored = { stopAtWeightP1: 20, stopAtWeightP2: 36 };
+    const { driver, machine, pull } = await open({ stored });
+    machine.pressProgram(1);
+    await driver.wait(500);
+    await pull(2, fastShot);
+
+    const { shots, machine: kept } = driver.result();
+    expect(shots.map(({ brew }) => brew)).toEqual([
+      jasmine.objectContaining({
+        pressure_profile: 'P1',
+        desired_beverage_quantity: 20,
+      }),
+    ]);
+    expect(Object.keys(kept)).not.toContain('residualLagTimeP2');
+    expect(driver.barista.lastShot().program).toBe('P1');
+  });
 
   it('counts twice what is in the one of two cups that is on the scale', async () => {
     const { driver, pull } = await open({

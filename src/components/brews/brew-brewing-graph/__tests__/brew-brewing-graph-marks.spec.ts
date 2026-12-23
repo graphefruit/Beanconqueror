@@ -64,7 +64,6 @@ describe('BrewBrewingGraphComponent marks', () => {
         marksKey: '',
         graphLabel: signal(''),
         firstDripButton: signal<string | null>(null),
-        baristaModeTargetWeight: undefined,
         webhookTargetWeight: 0,
         // A configured webhook, so every test shows where it does not count.
         settings: {
@@ -134,7 +133,7 @@ describe('BrewBrewingGraphComponent marks', () => {
     });
     Object.assign(component, {
       baristamode: true,
-      baristaModeTargetWeight: 38,
+      shotTarget: { grams: 38 },
       webhookTargetWeight: 30,
     });
     component.ngDoCheck();
@@ -142,7 +141,7 @@ describe('BrewBrewingGraphComponent marks', () => {
       jasmine.objectContaining({ id: 'target', y: 38 }),
     ]);
 
-    Object.assign(component, { baristaModeTargetWeight: 0 });
+    Object.assign(component, { shotTarget: null });
     component.ngDoCheck();
     expect(form.marks[1]).toEqual([]);
   });
@@ -155,7 +154,7 @@ describe('BrewBrewingGraphComponent marks', () => {
     });
     Object.assign(component, {
       baristamode: true,
-      baristaModeTargetWeight: 38,
+      shotTarget: { grams: 38 },
     });
     component.ngDoCheck();
     expect(form.marks[0]).toEqual([]);
@@ -213,7 +212,7 @@ describe('BrewBrewingGraphComponent marks', () => {
     it('is the stop weight chosen for a new brew, not a barista program weight', () => {
       Object.assign(component, {
         baristamode: false,
-        baristaModeTargetWeight: 38,
+        shotTarget: { grams: 38 },
       });
       component.ngDoCheck();
       expect(form.marks[0]).toEqual([

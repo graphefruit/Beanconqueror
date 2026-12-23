@@ -7,7 +7,7 @@ export type CupWeight = AcceptedWeight & Pick<TimedWeight, 'unixTime'>;
 
 /** The weight at which a machine or the webhook has to end a shot. */
 export interface WeightStopTarget {
-  /** Undefined where nothing ends the shot, as at a place of a Sanremo YOU. */
+  /** Undefined where nothing ends the shot. */
   readonly grams: number | undefined;
   /** Seconds in which coffee still flows once the stop was sent. */
   readonly lag: number;

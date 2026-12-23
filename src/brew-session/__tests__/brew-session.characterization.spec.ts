@@ -423,6 +423,15 @@ describe('Brew session', () => {
       expect(phase()).toBe('running');
     });
 
+    it('does not end by the pressure that the brew before a reset has reached', async () => {
+      await open(ESPRESSO);
+      await driver.play(pressed(13, (second) => (second < 6 ? 9 : 0)));
+      expect(phase()).toBe('done');
+      await driver.press('reset');
+      await driver.play(pressed(20, (second) => (second < 15 ? 0.9 : 0)));
+      expect(phase()).toBe('running');
+    });
+
     it('takes a reading above 15 bar as none', async () => {
       await open(ESPRESSO);
       await driver.play({

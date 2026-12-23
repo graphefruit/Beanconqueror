@@ -1,8 +1,9 @@
 import { SCALE_TIMER_COMMAND } from '../../classes/devices/bluetoothDevice';
 import { itKnownWrong } from '../../test-utils/known-wrong';
 import { useBaristaMode } from './barista-mode';
-import { STOP_P1 } from './machine-stubs';
+import { INTERRUPTED, SHOT_STARTED, STOP_P1 } from './machine-stubs';
 import { RecordedPressure, RecordedScale, SET_BACK } from './recorded-devices';
+import cupRemoved from './recordings/cup-removed.json';
 import fastShot from './recordings/fast-shot.json';
 import stopAtWeight from './recordings/stop-at-weight.json';
 import { twoScales } from './two-scales';
@@ -60,6 +61,31 @@ describe('A barista shot', () => {
       await driver.connectScale(other);
       await driver.wait(3000);
       expect(other.commands).toEqual([]);
+    });
+
+    it('ends with the machine also when another one has connected, which weighs the next shot', async () => {
+      const { driver, machine } = await open({
+        settings: twoScales({ espresso: 'scale', filter: 'other' }),
+      });
+      machine.pressProgram(1);
+      await driver.play(stopAtWeight, { to: 20_000 });
+      const last = driver.result().flow.weight.at(-1).actual_weight;
+      await driver.disconnectScale();
+      await driver.connectScale(new RecordedScale('other'));
+      await driver.wait(20_000);
+      expect(driver.result().shots).toEqual([]);
+      machine.endShot();
+      await driver.wait(3000);
+      expect(driver.result().shots.map(({ brew }) => brew)).toEqual([
+        jasmine.objectContaining({
+          brew_time: 39,
+          brew_beverage_quantity: last,
+        }),
+      ]);
+
+      machine.pressProgram(1);
+      await driver.play(stopAtWeight);
+      expect(driver.result().toMachine).toEqual([[33060, STOP_P1]]);
     });
 
     it('goes on untared once it is back, and is stopped once at its weight', async () => {
@@ -147,6 +173,62 @@ describe('A barista shot', () => {
           brew_beverage_quantity: 35.9,
         }),
       ]);
+    });
+
+    it('ends with the cup also when that happens only after its program', async () => {
+      const { driver, machine } = await open({
+        stored: {},
+        settings: { bluetooth_scale_espresso_stop_on_no_weight_change: false },
+      });
+      driver.answerQuestions('no');
+      machine.pressProgram(4);
+      await driver.play(cupRemoved, { to: 33_000 });
+      machine.endShot();
+      await driver.play(cupRemoved, { from: 33_000, to: 36_000 });
+      machine.dropSocket();
+      await driver.play(cupRemoved, { from: 36_000, to: 45_000 });
+      expect(driver.result().shots).toEqual([]);
+      await driver.play(cupRemoved, { from: 45_000 });
+      await driver.wait(1000);
+      expect(driver.result().shots.length).toBe(1);
+      expect(driver.result().toMachine).toEqual([]);
+    });
+
+    it('is told so, but not between two shots, when the page shows it', async () => {
+      const { driver, machine } = await open();
+      const drop = async () => {
+        machine.dropSocket();
+        await driver.wait(1000);
+        machine.takeSockets();
+        await driver.wait(2000);
+      };
+      await drop();
+      expect(driver.result().messages).toEqual([]);
+      machine.pressProgram(1);
+      await driver.play(fastShot, { to: 2000 });
+      await drop();
+      expect(driver.result().messages).toEqual([SHOT_STARTED, INTERRUPTED]);
+    });
+
+    it('is no other shot once it was stopped with the button of the scale', async () => {
+      const { driver, machine, scale } = await open({
+        unseen: [
+          jasmine.stringContaining('could not connect'),
+          jasmine.stringContaining('Stop not sent'),
+        ],
+      });
+      driver.answerQuestions('no');
+      machine.pressProgram(1);
+      await driver.play(fastShot, { to: 5000 });
+      machine.dropSocket();
+      await driver.wait(1000);
+      scale.pressButton(SCALE_TIMER_COMMAND.STOP);
+      await driver.wait(10_000);
+
+      const { shots, messages, brew } = driver.result();
+      expect(shots.length).toBe(1);
+      expect(messages.filter((key) => key === SHOT_STARTED).length).toBe(1);
+      expect(brew.brew_time).toBe(0);
     });
 
     it('ends once a tap has connected it again', async () => {

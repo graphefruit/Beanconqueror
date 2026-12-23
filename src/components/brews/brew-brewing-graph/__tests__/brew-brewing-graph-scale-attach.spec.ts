@@ -70,9 +70,7 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
         data,
         settings,
         baristamode: false,
-        baristaModeTargetWeight: undefined,
         ignoreScaleWeight: false,
-        espressoJustOneCup: false,
         machineStopScriptWasTriggered: false,
         webhookFired: false,
         webhookTargetWeight: 0,
@@ -111,28 +109,7 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
     data.preparationDeviceBrew = { type, params };
   }
 
-  const stopAsked = () =>
-    (calculateBrewByWeight.calls.allArgs() as unknown[][]).map((args) =>
-      args.slice(0, 4),
-    );
-
-  it('doubles the weight only for one cup of an espresso', () => {
-    const recorded = (
-      espressoJustOneCup: boolean,
-      style: PREPARATION_STYLE_TYPE,
-    ) => {
-      Object.assign(component, { espressoJustOneCup });
-      preparation.style_type = style;
-      component.attachToScaleWeightChange();
-      weigh(5);
-      return (setFlowProfile.calls.mostRecent().args as [{ actual: number }])[0]
-        .actual;
-    };
-    const { ESPRESSO, POUR_OVER } = PREPARATION_STYLE_TYPE;
-    expect(recorded(true, ESPRESSO)).toBe(10);
-    expect(recorded(true, POUR_OVER)).toBe(5);
-    expect(recorded(false, ESPRESSO)).toBe(5);
-  });
+  const stopAsked = () => calculateBrewByWeight.calls.allArgs() as unknown[][];
 
   describe('while the scale weight is ignored', () => {
     beforeEach(() => Object.assign(component, { ignoreScaleWeight: true }));
@@ -319,7 +296,7 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
       let stop: jasmine.Spy;
 
       beforeEach(() => {
-        stop = spyOn(component, 'triggerStopShotOnSanremoYOU' as never);
+        stop = spyOn(component, 'stopAtWeight' as never);
         calculateBrewByWeight.and.returnValue(true);
       });
 
@@ -337,6 +314,22 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
         weigh(36, 37);
 
         expect(stop).toHaveBeenCalledTimes(1);
+      });
+
+      it('does not stop any more once the app only records, and goes on recording', () => {
+        settings.bluetooth_scale_espresso_stop_on_no_weight_change = false;
+        const params = {
+          selectedMode: SanremoYOUMode.PROFILE_P1_CONTROLLING,
+          stopAtWeight: 36,
+        };
+        connect(PreparationDeviceType.SANREMO_YOU, {}, params);
+        component.attachToScaleWeightChange();
+
+        params.selectedMode = SanremoYOUMode.LISTENING;
+        weigh(36);
+
+        expect(calculateBrewByWeight).not.toHaveBeenCalled();
+        expect(stop).not.toHaveBeenCalled();
       });
 
       it('does not stop without a target weight', () => {
@@ -430,26 +423,22 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
         weigh(25);
 
         expect(component.baristaModeTargetWeight).toBeUndefined();
-        expect(stopAsked()).toEqual([[25, 0.1, undefined, true]]);
+        expect(stopAsked()).toEqual([]);
       });
 
-      it('keeps the target and lag of the device while no program runs', () => {
-        // The one lag the brew form always had.
-        preparation.connectedPreparationDevice.customParams = {
-          residualLagTime: 1.1,
-        };
+      it('asks for nothing while no program runs', () => {
         groupStatus = 0;
         component.attachToScaleWeightChange();
 
         weigh(25);
 
-        expect(stopAsked()).toEqual([[25, 1.1, 50, true]]);
+        expect(stopAsked()).toEqual([]);
         expect(component.baristaModeTargetWeight).toBeUndefined();
       });
 
       it('forgets the program of the shot before when it attaches again', () => {
         groupStatus = 1;
-        Object.assign(component, { baristaModeTargetWeight: 48 });
+        Object.assign(component, { shotTarget: { grams: 48 } });
         component.attachToScaleWeightChange();
 
         weigh(25);

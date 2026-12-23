@@ -136,9 +136,7 @@ describe('BrewBrewingGraphComponent shot end', () => {
         settings,
         isEdit: false,
         baristamode: false,
-        baristaModeTargetWeight: undefined,
         ignoreScaleWeight: false,
-        espressoJustOneCup: false,
         machineStopScriptWasTriggered: false,
         webhookFired: false,
         webhookTargetWeight: 0,
@@ -181,7 +179,7 @@ describe('BrewBrewingGraphComponent shot end', () => {
       'setActualPressureInformation',
       'setActualTemperatureInformation',
       'timerStarted',
-      'triggerStopShotOnSanremoYOU',
+      'stopMachine',
     ]) {
       Object.assign(component, { [method]: () => undefined });
     }
@@ -192,7 +190,7 @@ describe('BrewBrewingGraphComponent shot end', () => {
   afterEach(() => {
     component.deattachToWeightChange();
     component['sensorLinks'].dispose();
-    component.stopFetchingDataFromSanremoYOU();
+    component.leaveMachine();
     component.stopFetchingDataFromMeticulous();
     component.scaleLink.dispose();
     jasmine.clock().uninstall();
@@ -319,6 +317,7 @@ describe('BrewBrewingGraphComponent shot end', () => {
       getResidualLagTime: () => number;
       getResidualLagTimeByProgram: () => number;
       connectToSocket: () => Promise<boolean>;
+      hasStatus: () => boolean;
       holdWeightStop: () => () => void;
     };
 
@@ -332,6 +331,7 @@ describe('BrewBrewingGraphComponent shot end', () => {
         getResidualLagTime: () => 1,
         getResidualLagTimeByProgram: () => 1,
         connectToSocket: () => Promise.resolve(true),
+        hasStatus: () => true,
         holdWeightStop: () => () => undefined,
       };
       data.preparationDeviceBrew = {
@@ -395,7 +395,7 @@ describe('BrewBrewingGraphComponent shot end', () => {
 
       beforeEach(async () => {
         timer.running = false;
-        component.startFetchingDataFromSanremoYOU();
+        component.sanremoYOUModeSelected();
         await Promise.resolve();
       });
 
@@ -468,6 +468,17 @@ describe('BrewBrewingGraphComponent shot end', () => {
 
     it('keeps running when the pressure never reached 1 bar', () => {
       press(...repeat(0.5, 120));
+
+      expect(shotEnded()).toBeFalse();
+    });
+
+    it('keeps running when the pressure has risen only in the wait for the machine', () => {
+      component.awaitsShot.set(true);
+      Object.assign(component, { shotBegan: { emit: () => undefined } });
+      press(...repeat(9, 50));
+      component.beginShot();
+
+      press(...repeat(0.5, 150));
 
       expect(shotEnded()).toBeFalse();
     });
