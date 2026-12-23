@@ -57,6 +57,7 @@ import type {
   MachineFrame,
   MachineListener,
   MachineStopCause,
+  MachineStopResult,
   WeightStopTarget,
 } from '../../../brew-session/machines/brew-machine';
 import { SanremoBrewMachine } from '../../../brew-session/machines/sanremo';
@@ -203,6 +204,12 @@ import {
 const GRAPH_HEIGHT = 150;
 /** What a weight is compared with to stop the machine; 0 g stop nothing. */
 type ShotTarget = Omit<WeightStopTarget, 'program'>;
+/** The machine may brew on after these; the user was told so. */
+const FAILED_STOPS: readonly MachineStopResult[] = [
+  'failed',
+  'notConnected',
+  'connectionLost',
+];
 /** What a machine that cannot be reached is told with, whichever it is. */
 const COULD_NOT_CONNECT =
   'PREPARATION_DEVICE.TYPE_SANREMO_YOU.WE_COULD_NOT_CONNECT';
@@ -401,6 +408,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     | undefined;
   /** Ends the listening to that machine. */
   private endListening: (() => void) | undefined;
+  /** What became of the stop that machine was sent last; undefined as long as it is on its way. */
+  private stopped: { result?: MachineStopResult } | undefined;
   /** How many pressures were recorded when the brew last went on after a pause. */
   private pressuresBefore = 0;
   /** What the weights are compared with since the scale was attached. */
@@ -2023,14 +2032,20 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   private stopMachine(cause: MachineStopCause): void {
+    const stopped: typeof this.stopped = {};
+    this.stopped = stopped;
     void this.machineOfBrew()
       .stop(cause)
-      .then((result) =>
-        this.uiLog.log(`Stop of the machine, ${cause}: ${result}`),
-      );
+      .then((result) => {
+        stopped.result = result;
+        this.uiLog.log(`Stop of the machine, ${cause}: ${result}`);
+      });
   }
 
-  /** The brew stopped: so does the machine, unless it has had its stop or its shot is over. */
+  /**
+   * The brew stopped: so does the machine, unless its shot is over or it has
+   * had its stop. One that failed at the weight goes out again.
+   */
   private pauseMachine(_event: unknown): void {
     const machine = this.machineOfBrew();
     if (!machine) {
@@ -2039,7 +2054,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     const needsStop =
       _event !== 'sanremo_you' &&
       _event !== 'shot_ended' &&
-      this.machineStopScriptWasTriggered === false;
+      (this.machineStopScriptWasTriggered === false ||
+        FAILED_STOPS.includes(this.stopped?.result));
     if (needsStop) {
       this.machineStopScriptWasTriggered = true;
       this.stopMachine('brewOver');

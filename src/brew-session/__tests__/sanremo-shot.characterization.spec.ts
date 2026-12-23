@@ -472,6 +472,43 @@ describe('Brew session', () => {
         expect(driver.result().messages).toEqual([SHOT_STARTED]);
       });
 
+      it('is stopped with "Done" after a stop at the weight that did not get through', async () => {
+        expectUnseen([
+          'SanremoYOUDevice: /api/action/p1/stop failed: UNREACHABLE: Failed to fetch',
+        ]);
+        const machine = new SanremoStub({ stopAtWeight: 36 });
+        await startEspresso({ machine });
+        await driver.play(stopAtWeight, { to: 32_000 });
+        machine.dropSocket();
+        machine.unreachable = true;
+        await driver.play(stopAtWeight, { from: 32_000, to: 34_000 });
+        expect(driver.result().messages).toEqual([SHOT_STARTED, NOT_CONFIRMED]);
+        expect(commands()).toEqual([START_P1]);
+
+        machine.unreachable = false;
+        machine.takeSockets();
+        await driver.play(stopAtWeight, { from: 34_000, to: 36_500 });
+        expect(commands())
+          .withContext('with no weight after it')
+          .toEqual([START_P1]);
+        await driver.press('finish');
+        await driver.wait(3000);
+        expect(commands()).toEqual([START_P1, STOP_P1]);
+        expect(driver.result().messages).toEqual([SHOT_STARTED, NOT_CONFIRMED]);
+      });
+
+      it('is sent nothing more by "Done" after a stop at the weight that got through', async () => {
+        const machine = new SanremoStub({ stopAtWeight: 36 });
+        await startEspresso({ machine });
+        await driver.play(stopAtWeight, { to: 32_000 });
+        machine.dropSocket();
+        await driver.play(stopAtWeight, { from: 32_000, to: 36_500 });
+        await driver.press('finish');
+        await driver.wait(8000);
+        expect(commands()).toEqual([START_P1, STOP_P1_OVER_HTTP]);
+        expect(driver.result().messages).not.toContain(NOT_CONFIRMED);
+      });
+
       it('leaves a stop unconfirmed when it breaks right after it', async () => {
         expectUnseen([
           'SanremoYOUDevice: Connection lost before the stop was confirmed',
