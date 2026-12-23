@@ -3547,8 +3547,10 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
   private hasEspressoShotEnded(): boolean {
     // Minimum 50 scale values which means atleast 5 seconds
+    // Ignored, the weight stands still although the coffee flows on.
     if (
       this.awaitsShot() ||
+      this.ignoreScaleWeight ||
       this.data.getPreparation().style_type !== PREPARATION_STYLE_TYPE.ESPRESSO
     ) {
       return false;

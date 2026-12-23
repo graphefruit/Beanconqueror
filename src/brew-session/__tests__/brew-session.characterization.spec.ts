@@ -1001,17 +1001,18 @@ describe('Brew session', () => {
       expect(driver.result().flow.weight.length).toBeGreaterThan(0);
     });
 
-    itKnownWrong(
-      'ends no espresso',
-      'a weight that stands still counts as coffee that stopped flowing',
-      async () => {
-        await startEspresso({ settings: { ...ENDS_WHEN_DRY, ...settings } });
-        await driver.play(stopAtWeight, { to: 28_000 });
-        await driver.press('ignore');
-        await driver.play(stopAtWeight, { from: 28_000, to: 31_000 });
-        expect(phase()).toBe('running');
-      },
-    );
+    it('ends no espresso, which ends once it is dry with the weight that counts again', async () => {
+      await startEspresso({ settings: { ...ENDS_WHEN_DRY, ...settings } });
+      await driver.play(stopAtWeight, { to: 28_000 });
+      await driver.press('ignore');
+      await driver.play(stopAtWeight, { from: 28_000, to: 31_000 });
+      expect(phase()).toBe('running');
+
+      await driver.press('ignore');
+      await driver.play(stopAtWeight, { from: 31_000 });
+      expect(phase()).toBe('done');
+      expect(driver.result().brew.brew_beverage_quantity).toBe(35.9);
+    });
   });
 
   describe('a lifted cup', () => {
