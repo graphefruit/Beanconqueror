@@ -8,8 +8,8 @@ import type { MachineListener, ReportedShot } from './brew-machine';
 const READ_EVERY_MS = 100;
 
 /**
- * How long a connection may stay silent after it opened. The driver gives one
- * up after as long, but only one that has spoken.
+ * How long a brew waits for the first status, also once the connection opened.
+ * The driver gives a silent one up after as long, but only one that has spoken.
  */
 const FIRST_STATUS_MS = 4000;
 
@@ -73,27 +73,36 @@ export class SanremoReader {
     this.shotSeen = resumed;
   }
 
-  /** Opens the connection, or joins the open one, and reads from then on. */
+  /**
+   * Opens the connection, or joins the open one. It is read also after an
+   * attempt in vain, as the driver goes on trying, and already before the
+   * driver answers: it never does when an attempt that was under way fails.
+   */
   public async begin(): Promise<void> {
+    this.readFromNowOn();
     const connected = await this.driver.connectToSocket();
     if (!this.listener) {
       return;
     }
-    // Also in vain: the driver goes on trying, and the machine may answer later.
-    this.timer = setInterval(() => this.read(), READ_EVERY_MS);
-    if (connected) {
-      this.statusDue = Date.now() + FIRST_STATUS_MS;
-      return;
+    this.readFromNowOn();
+    if (!connected) {
+      this.statusDue = Infinity;
+      this.listener.notice(
+        'PREPARATION_DEVICE.TYPE_SANREMO_YOU.WE_COULD_NOT_CONNECT',
+      );
+      this.listener?.lost();
     }
-    this.listener.notice(
-      'PREPARATION_DEVICE.TYPE_SANREMO_YOU.WE_COULD_NOT_CONNECT',
-    );
-    this.listener?.lost();
   }
 
   public end(): void {
     this.listener = undefined;
     clearInterval(this.timer);
+  }
+
+  private readFromNowOn(): void {
+    clearInterval(this.timer);
+    this.timer = setInterval(() => this.read(), READ_EVERY_MS);
+    this.statusDue = Date.now() + FIRST_STATUS_MS;
   }
 
   private read(): void {

@@ -341,6 +341,26 @@ describe('SanremoBrewMachine, listened to', () => {
       expect(brew.reports).not.toContain('P1 started');
       expect(brew.frames).toEqual([]);
     });
+
+    it('is read once it is back also by a brew that the driver never answers', async () => {
+      await jasmine.spyOnGlobalErrorsAsync(async (uncaught) => {
+        const { connections } = stub;
+        while (stub.connections === connections) {
+          await advance(10);
+        }
+        brew = hearingBrew();
+        listen(machine, brew);
+        await advance(1000);
+        expect(uncaught)
+          .withContext('as the attempt it waits for has failed')
+          .toHaveBeenCalledTimes(1);
+      });
+
+      stub.takeSockets();
+      await advance(4000);
+      expect(brew.reports).toEqual(['P1 started']);
+      expect(await readingsInASecond()).toBe(10);
+    });
   });
 
   describe('whose connection opens and brings nothing', () => {
