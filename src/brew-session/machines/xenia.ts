@@ -140,7 +140,7 @@ export class XeniaBrewMachine implements BrewMachine {
   /** Rejects as start() does. */
   public async firstDrip(): Promise<void> {
     const { scriptAtFirstDripId } = this.choice();
-    if (scriptAtFirstDripId > 0 && this.isStartedByApp()) {
+    if (scriptAtFirstDripId > 0 && this.mayRunScripts()) {
       await this.run('First drip script', scriptAtFirstDripId);
     }
   }
@@ -151,6 +151,11 @@ export class XeniaBrewMachine implements BrewMachine {
 
   private isStartedByApp(): boolean {
     return shotStart({ type: this.type, choice: this.choice() }) === 'app';
+  }
+
+  /** A script that comes after the stop would start the machine once more, and nothing would stop it. */
+  private mayRunScripts(): boolean {
+    return this.isStartedByApp() && !this.shotStop.asked;
   }
 
   private read(listening: MachineListening): void {
@@ -184,7 +189,11 @@ export class XeniaBrewMachine implements BrewMachine {
       const { MA_STATUS } = (await this.driver.getOverview()) as {
         MA_STATUS?: number;
       };
-      if (!listening.ended && MA_STATUS !== RUNS_SCRIPT) {
+      if (
+        MA_STATUS !== RUNS_SCRIPT &&
+        !listening.ended &&
+        this.mayRunScripts()
+      ) {
         listening.listener.notice(
           'PREPARATION_DEVICE.TYPE_XENIA.SCRIPT_START_RETRY',
         );

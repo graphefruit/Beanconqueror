@@ -208,18 +208,55 @@ describe('XeniaBrewMachine, told what to do', () => {
       ]);
     });
 
-    itKnownWrong(
-      'is not repeated once the shot was stopped',
-      'the look after two seconds finds no script running and starts it again',
-      async () => {
-        await connect({ grams: 34 });
+    it('is not repeated once the shot was stopped', async () => {
+      await connect({ grams: 34 });
+      await start();
+      await advance(1000);
+      await xenia.machine.stop('weightReached');
+      await advance(5000);
+      expect(commands()).toEqual([runScript(3), STOP_SCRIPT]);
+      expect(notices()).toEqual([]);
+    });
+
+    it('is not repeated either when that stop did not get through', async () => {
+      await connect({ grams: 34 });
+      xenia.stub.ignoresScripts = true;
+      xenia.stub.silent.add(STOP);
+      await start();
+      await xenia.machine.stop('weightReached');
+      await advance(5000);
+      expect(commands()).toEqual([runScript(3), STOP_SCRIPT]);
+      expect(notices()).toEqual([STOP_FAILED]);
+    });
+
+    it('is not repeated when the stop comes while the app looks', async () => {
+      await connect();
+      xenia.stub.ignoresScripts = true;
+      await start();
+      await advance(1900);
+      xenia.stub.answersAfter = 300;
+      await advance(200);
+      void xenia.machine.stop('brewOver');
+      await advance(300);
+      xenia.stub.answersAfter = 0;
+      await advance(5000);
+      expect(commands()).toEqual([runScript(3), STOP_SCRIPT]);
+    });
+
+    for (const { what, none } of [
+      { what: 'is set to none', none: { scriptStartId: 0 } },
+      { what: 'is gone with the choice', none: undefined },
+    ]) {
+      it(`is not repeated when its script ${what} meanwhile`, async () => {
+        await connect();
+        xenia.stub.ignoresScripts = true;
         await start();
-        await advance(1000);
-        await xenia.machine.stop('weightReached');
+        xenia.choice = none && { ...xenia.choice, ...none };
         await advance(5000);
-        expect(commands()).toEqual([runScript(3), STOP_SCRIPT]);
-      },
-    );
+        expect(commands()).toEqual([runScript(3)]);
+        expect(notices()).toEqual([]);
+      });
+    }
 
     itKnownWrong(
       'is noted with words for a script that is gone',
@@ -253,6 +290,15 @@ describe('XeniaBrewMachine, told what to do', () => {
       await xenia.machine.firstDrip();
       expect(commands()).toEqual([runScript(3)]);
       expect(notes().length).toBe(1);
+    });
+
+    it('does not run once the shot was stopped', async () => {
+      await connect({ firstDrip: 4, grams: 34 });
+      await start();
+      await xenia.machine.stop('weightReached');
+      await xenia.machine.firstDrip();
+      expect(commands()).toEqual([runScript(3), STOP_SCRIPT]);
+      expect(notes().length).toBe(2);
     });
 
     itKnownWrong(

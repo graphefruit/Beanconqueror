@@ -10,6 +10,13 @@ describe('ShotStop', () => {
     send = jasmine.createSpy<() => Promise<MachineStopResult>>('send');
   });
 
+  it('is asked for from the first call on, before anything has come of it', () => {
+    send.and.returnValue(new Promise(() => undefined));
+    expect(stop.asked).toBeFalse();
+    void stop.ask(send);
+    expect(stop.asked).toBeTrue();
+  });
+
   it('goes out once, and whoever asks hears what becomes of it', async () => {
     let answer: (result: MachineStopResult) => void;
     send.and.returnValue(new Promise((resolve) => (answer = resolve)));
@@ -31,6 +38,7 @@ describe('ShotStop', () => {
       Promise.resolve('sent'),
     );
     expect(await stop.ask(send)).toBe('failed');
+    expect(stop.asked).withContext('although it failed').toBeTrue();
     expect(await stop.ask(send)).toBe('failed');
     expect(await stop.ask(send)).toBe('sent');
     expect(await stop.ask(send)).toBe('sent');

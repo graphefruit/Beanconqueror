@@ -1217,8 +1217,9 @@ with, which runs only while a brew listens (`machine-listening.ts`), and tells t
 brew the readings, the begin and the end of a shot, and what the user has to know
 as keys of texts. What becomes of a brew then is not its business, and what the
 user chose at the machine it asks for each time it needs it. A stop goes out once,
-and again only after one that failed (`shot-stop.ts`). The brew form does not use
-these parts yet: its graph component still reads and stops the machines itself.
+and again only after one that failed. Once it is asked for, the app starts nothing
+of that shot any more (`shot-stop.ts`). The brew form does not use these parts
+yet: its graph component still reads and stops the machines itself.
 
 A Sanremo YOU takes only one socket client. The brew, the machine page and the
 profile screens therefore share one connection per address, held by
