@@ -721,18 +721,16 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     const timer = this.brewTimer();
     const status = timer?.status() ?? NEW_TIMER_STATUS;
     const graph = this.graph();
-    const scale = graph?.uiSmartScaleConnected === true;
-    const autoStart =
-      this.layoutSettings().bluetooth_scale_listening_threshold_active === true;
+    const start = this.offeredStart();
     return brewBarButtons({
       started: status.started,
       running: status.running,
       hasTime: status.hasTime,
-      listening: scale && autoStart && timer?.showListeningButton === false,
+      listening: start.waitsForScale && timer?.showListeningButton === false,
       awaitsShot: graph?.awaitsShot() === true,
-      scale,
+      scale: graph?.uiSmartScaleConnected === true,
       canTare: graph?.uiSmartScaleSupportsTaring === true,
-      ...this.offeredStart(),
+      ...start,
       ignoreOffered:
         this.settings?.bluetooth_scale_ignore_weight_button_active === true,
       bloom: timer?.showBloomTimer === true,
@@ -799,6 +797,18 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       case 'rate':
         this.focusRating();
         break;
+    }
+  }
+
+  /**
+   * The first weight does not start the brew any more: a machine was chosen or
+   * connected whose shot begins another way, or the scale went. The wait for it
+   * has to be tapped anew.
+   */
+  private endWaitForScale(): void {
+    this.brewBrewingGraphEl?.deattachToScaleListening();
+    if (this.timer) {
+      this.timer.showListeningButton = this.timer.listeningButtonVisible;
     }
   }
 
@@ -903,6 +913,11 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       addCircleOutline,
     });
     effect(() => this.followScale());
+    effect(() => {
+      if (!this.offeredStart().waitsForScale) {
+        untracked(() => this.endWaitForScale());
+      }
+    });
     this.allFieldsBuilt = new Promise((resolve) =>
       this.buildNextFields(resolve),
     );
@@ -2087,8 +2102,8 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   }
 
   /**
-   * Resolves whether the countdown ran out. Not when it was ended, nor when
-   * a machine started the timer again meanwhile.
+   * Resolves whether the countdown ran out. Not when it was ended, nor for a
+   * brew that runs again by then.
    */
   private async countDown(_end: AbortSignal): Promise<boolean> {
     if (_end.aborted || this.timer?.isTimerRunning()) {

@@ -1,15 +1,14 @@
 import { SanremoYOUMode } from '../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { ISettings } from '../../interfaces/settings/iSettings';
 import { weighed } from './brew-in-numbers';
-import { BrewSessionDriver, ENDS_WHEN_DRY } from './brew-session-driver';
+import {
+  BrewSessionDriver,
+  ENDS_WHEN_DRY,
+  SAVES_ITSELF,
+} from './brew-session-driver';
 import { SanremoStub } from './machine-stubs';
 import { useBrewSession } from './use-brew-session';
 import { STOP_SCRIPT, XeniaStub } from './xenia-stub';
-
-const SAVES_ITSELF: Partial<ISettings> = {
-  brew_save_automatic_active: true,
-  brew_save_automatic_active_delay: 4,
-};
 
 /**
  * Without a scale the pressure tells that a shot is over. The machine goes on

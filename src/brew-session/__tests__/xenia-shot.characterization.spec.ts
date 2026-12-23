@@ -290,15 +290,11 @@ describe('Brew session', () => {
           [32968, STOP_SCRIPT],
         ]));
 
-      itKnownWrong(
-        'is asked no more',
-        'its pressure and temperature go on into the finished brew',
-        async () => {
-          const { length } = machine.asked;
-          await driver.wait(2000);
-          expect(machine.asked.length).toBe(length);
-        },
-      );
+      it('is asked no more', async () => {
+        const { length } = machine.asked;
+        await driver.wait(2000);
+        expect(machine.asked.length).toBe(length);
+      });
     });
 
     describe('that is stopped at once, as nobody tared the cup', () => {

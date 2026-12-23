@@ -1367,6 +1367,10 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       }
       if (scale && !this.scaleTareSubscription) {
         this.scaleTareSubscription = scale.tareEvent.subscribe(() => {
+          if (this.awaitsShot()) {
+            // As in takeAmount: the cup was set back, no amount of the brew.
+            return;
+          }
           this.data[weighedAmount(this.data.getPreparation().style_type)] = 0;
           this.brewComponent.publishBrewRatio();
           this.changeDetectorRef.markForCheck();
@@ -1593,24 +1597,10 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     const temperatureDevice: TemperatureDevice =
       this.bleManager.getTemperatureDevice();
 
-    if (this.machineOfBrew()) {
-      this.leaveMachine();
-      if (this.baristamode) {
-        this.listenToMachine();
-      }
-    }
-    if (
-      this.brewComponent?.brewBrewingPreparationDeviceEl?.preparationDeviceConnected()
-    ) {
-      const deviceType =
-        this.brewComponent?.brewBrewingPreparationDeviceEl?.getDataPreparationDeviceType();
-      if (deviceType === PreparationDeviceType.XENIA) {
-        this.stopFetchingAndSettingDataFromXenia();
-      } else if (deviceType === PreparationDeviceType.METICULOUS) {
-        this.stopFetchingDataFromMeticulous();
-      } else if (deviceType === PreparationDeviceType.MOVE2) {
-        this.stopFetchingDataFromMove2();
-      }
+    this.stopReadingMachine();
+    if (this.baristamode) {
+      // It waits for the report of the next shot.
+      this.listenToMachine();
     }
 
     if (scale || pressureDevice || temperatureDevice) {
@@ -1713,10 +1703,9 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     if (this.awaitsShot()) {
       this.awaitsShot.set(false);
       // No report came: what was weighed since the tap is the brew.
-      const last = this.flow_profile_raw.weight.at(-1);
-      if (last) {
-        this.__setScaleWeight(last.actual_weight);
-      }
+      const { weight, weightSecond } = this.flow_profile_raw;
+      this.__setScaleWeight(weight.at(-1)?.actual_weight);
+      this.__setScaleSecondWeight(weightSecond.at(-1)?.actual_weight);
     }
     if (this.recording) {
       this.openTimerPause();
@@ -1772,35 +1761,25 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
           'PREPARATION_DEVICE.TYPE_XENIA.SCRIPT_LIST_GENERAL_STOP',
         ),
       );
-      this.stopFetchingAndSettingDataFromXenia();
     }
     this.pauseMachine(_event);
+    // Told to stop or not, the machine goes on reporting, and would report its
+    // next shot: neither belongs to a brew that is over. The barista mode reads
+    // it anew with its reset.
+    this.stopReadingMachine();
 
     if (
       this.brewComponent?.brewBrewingPreparationDeviceEl?.preparationDeviceConnected() &&
       this.brewComponent?.brewBrewingPreparationDeviceEl?.getPreparationDeviceType() ===
-        PreparationDeviceType.METICULOUS &&
-      _event !== 'meticulous'
+        PreparationDeviceType.MOVE2 &&
+      _event !== 'shot_ended' &&
+      this.machineStopScriptWasTriggered === false
     ) {
-      this.stopFetchingDataFromMeticulous();
-    }
-
-    if (
-      this.brewComponent?.brewBrewingPreparationDeviceEl?.preparationDeviceConnected() &&
-      this.brewComponent?.brewBrewingPreparationDeviceEl?.getPreparationDeviceType() ===
-        PreparationDeviceType.MOVE2
-    ) {
-      if (
-        _event !== 'shot_ended' &&
-        this.machineStopScriptWasTriggered === false
-      ) {
-        this.machineStopScriptWasTriggered = true;
-        this.uiLog.log(`MOVE2 - Pause button pressed, stop shot`);
-        const prepDeviceCall: Move2Device = this.brewComponent
-          ?.brewBrewingPreparationDeviceEl?.preparationDevice as Move2Device;
-        prepDeviceCall.stopShot().catch(() => this.reportMove2StopFailed());
-      }
-      this.stopFetchingDataFromMove2();
+      this.machineStopScriptWasTriggered = true;
+      this.uiLog.log(`MOVE2 - Pause button pressed, stop shot`);
+      const prepDeviceCall: Move2Device = this.brewComponent
+        ?.brewBrewingPreparationDeviceEl?.preparationDevice as Move2Device;
+      prepDeviceCall.stopShot().catch(() => this.reportMove2StopFailed());
     }
 
     if (!this.platform.is('capacitor')) {
@@ -1988,7 +1967,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     void this.uiToast.showInfoToast(
       'PREPARATION_DEVICE.TYPE_SANREMO_YOU.SHOT_STARTED',
     );
-    this.beginShot();
+    this.takeShotReport();
     this.changeDetectorRef.markForCheck();
   }
 
@@ -2078,11 +2057,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       this.machineStopScriptWasTriggered = true;
       this.stopMachine('brewOver');
     }
-    // What still drips, or a shot that someone starts then, is no part of the
-    // brew. In the barista mode the next shot is listened for a second later.
-    if (needsStop || !this.baristamode) {
-      this.leaveMachine();
-    }
     if (this.machineStopScriptWasTriggered && this.smartScaleConnected()) {
       // The scale handler that paused the timer records its weight only after this.
       setTimeout(
@@ -2098,7 +2072,23 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     }
   }
 
-  /** The machine reports its shot, or the awaited one is timed by hand: its times begin. */
+  /**
+   * The machine reports its shot, and the brew begins with it. Not one that
+   * runs already though its shot is left to the machine, as somebody started
+   * the timer in the wait or at the scale, or a sensor did: what was timed and
+   * weighed since then stays, and the values of the machine join it.
+   */
+  private takeShotReport(): void {
+    const runsAlready =
+      !this.baristamode &&
+      !this.awaitsShot() &&
+      this.whoStartsShot() === 'machine';
+    if (!runsAlready) {
+      this.beginShot();
+    }
+  }
+
+  /** The times of the brew begin, with the report of the machine or by hand in the wait for it. */
   public beginShot(): void {
     const { timer, measured } = this.brewComponent;
     const awaited = this.awaitsShot();
@@ -2170,7 +2160,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
                 'PREPARATION_DEVICE.TYPE_METICULOUS.SHOT_STARTED',
               );
               hasShotStarted = true;
-              this.beginShot();
+              this.takeShotReport();
             } else if (
               shotData.extracting === false &&
               hasShotStarted === true
@@ -2349,6 +2339,14 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       clearInterval(this.meticulousInterval);
       this.meticulousInterval = undefined;
     }
+  }
+
+  /** Ends the reading of the machine, whichever it is. */
+  private stopReadingMachine(): void {
+    this.stopFetchingAndSettingDataFromXenia();
+    this.stopFetchingDataFromMeticulous();
+    this.stopFetchingDataFromMove2();
+    this.leaveMachine();
   }
 
   public async timerStartPressed(_event) {
@@ -2720,6 +2718,11 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
       this.uiToast.showInfoToast('SMART_SCALE_LISTENING_STARTED');
       this.scaleListeningSubscription = scale.flowChange.subscribe((_val) => {
+        if (this.whoStartsShot() !== 'unseen') {
+          // A machine was chosen or connected since: a cup must not start it.
+          this.deattachToScaleListening();
+          return;
+        }
         const weight: number = this.uiHelper.toFixedIfNecessary(_val.actual, 1);
 
         if (this.brewComponent.timer?.isTimerRunning()) {
@@ -3510,10 +3513,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
     this.deattachToScaleListening();
     this.deattachToScaleStartTareListening();
-    this.stopFetchingAndSettingDataFromXenia();
-    this.stopFetchingDataFromMeticulous();
-    this.stopFetchingDataFromMove2();
-    this.leaveMachine();
+    this.stopReadingMachine();
 
     if (this.settings?.text_to_speech_active) {
       this.textToSpeech.end();
@@ -3641,10 +3641,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   private __setScaleWeight(_weight: number) {
-    if (this.awaitsShot()) {
-      // The cup is no amount of the brew, which still has that of the last one.
-      return;
-    }
     this.takeAmount(
       weighedAmount(this.data.getPreparation().style_type),
       _weight,
@@ -3667,9 +3663,13 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     }
   }
 
-  /** Whether the brew takes the weight as that amount: an empty scale leaves it as it was. */
+  /**
+   * Whether the brew takes the weight as that amount. An empty scale leaves it
+   * as it was. In the wait for the machine it weighs the cup, which is none:
+   * the brew still has the amounts of the last one.
+   */
   private takeAmount(_amount: WeighedAmount, _weight: number): boolean {
-    if (!(_weight > 0)) {
+    if (!(_weight > 0) || this.awaitsShot()) {
       return false;
     }
     this.brewComponent.takeWeighed(
@@ -3701,9 +3701,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
    * no more, as its reports would go on into the finished brew.
    */
   private endShot(): void {
-    this.stopFetchingAndSettingDataFromXenia();
-    this.stopFetchingDataFromMove2();
-    this.leaveMachine();
+    this.stopReadingMachine();
     this.brewComponent.timer?.pauseTimer('shot_ended');
     this.changeDetectorRef.markForCheck();
   }

@@ -6,7 +6,10 @@ import {
 } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
-import type { BrewBarPhase } from '../../../../interfaces/brew/brew-bar';
+import type {
+  BrewBarMain,
+  BrewBarPhase,
+} from '../../../../interfaces/brew/brew-bar';
 import { BrewAddComponent } from '../brew-add.component';
 import { brewAddStubs } from './brew-add-stubs';
 
@@ -41,9 +44,9 @@ describe('BrewAddComponent head and bar', () => {
   });
 
   /** The form as the view query finds it, in the given phase of the bar. */
-  const formIn = (phase: BrewBarPhase | undefined) => {
+  const formIn = (phase: BrewBarPhase | undefined, main?: BrewBarMain) => {
     view.brewForm = signal(
-      phase === undefined ? undefined : { barButtons: () => ({ phase }) },
+      phase === undefined ? undefined : { barButtons: () => ({ phase, main }) },
     );
   };
 
@@ -58,8 +61,13 @@ describe('BrewAddComponent head and bar', () => {
   });
 
   it('keeps the head save while the timer waits for the scale', () => {
-    formIn('waiting');
+    formIn('waiting', 'startNow');
     expect(view.headSave()).toBeTrue();
+  });
+
+  it('saves nothing in the wait for the machine, through which the timer runs', () => {
+    formIn('waiting', 'stopWaiting');
+    expect(view.headSave()).toBeFalse();
   });
 
   it('leaves saving to the bar while the timer runs', () => {

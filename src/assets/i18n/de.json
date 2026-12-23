@@ -1500,7 +1500,6 @@
         "BREW_STARTED": "Brühung gestartet",
         "BREW_ENDED": "Brühende",
         "MAGIC_TAP_TIMER_STARTED": "Gestartet",
-        "MAGIC_TAP_RESET_AND_STARTED": "Zurückgesetzt und gestartet",
         "MAGIC_TAP_RESET_FIRST": "Brühzeit {{time}}. Setze den Timer zurück, bevor du neu startest.",
         "MAGIC_TAP_STOPPED": "Gestoppt bei {{time}}",
         "MAGIC_TAP_STOPPED_WITH_WEIGHT": "Gestoppt bei {{time}}, {{weight}} Gramm",

@@ -11,6 +11,7 @@ import {
   BrewSessionDriver,
   BrewSetup,
   ENDS_WHEN_DRY,
+  SAVES_ITSELF,
 } from './brew-session-driver';
 import {
   MeticulousStub,
@@ -1328,11 +1329,7 @@ describe('Brew session', () => {
   describe('a brew that saves itself', () => {
     beforeEach(async () => {
       await startEspresso({
-        settings: {
-          ...ENDS_WHEN_DRY,
-          brew_save_automatic_active: true,
-          brew_save_automatic_active_delay: 4,
-        },
+        settings: { ...ENDS_WHEN_DRY, ...SAVES_ITSELF },
       });
       await driver.play(gap);
       expect(driver.result().messages).toEqual(['SAVING_BREW_COUNTDOWN']);

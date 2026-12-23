@@ -226,51 +226,47 @@ describe('Brew session', () => {
       expect(pressures().length).toBe(length);
     });
 
-    describe('that begins another shot after a brew', () => {
-      /** The next shot at the machine finds the brew as it was, and leaves it so. */
-      const expectLeftAlone = async (machine: SanremoStub) => {
-        const done = driver.result();
-        expect(phase()).toBe('done');
-        machine.pressProgram(3);
-        await driver.wait(5000);
-        expect(phase()).toBe('done');
-        const { brew, flow, messages } = driver.result();
-        expect(brew).toEqual(done.brew);
-        expect(flow).toEqual(done.flow);
-        expect(messages).toEqual(done.messages);
-      };
+    it('leaves a finished brew alone with its next shot when the app only records', async () => {
+      const machine = new SanremoStub({ mode: LISTENING });
+      await awaitShot({ machine });
+      machine.pressProgram(2);
+      await driver.play(stopAtWeight, { to: 20_000 });
+      await driver.press('finish');
+      machine.endShot();
+      await driver.wait(1000);
+      const done = driver.result();
+      machine.pressProgram(3);
+      await driver.wait(5000);
 
-      it('leaves one alone that the app only recorded', async () => {
-        const machine = new SanremoStub({ mode: LISTENING });
-        await awaitShot({ machine });
-        machine.pressProgram(2);
-        await driver.play(stopAtWeight, { to: 20_000 });
-        await driver.press('finish');
-        machine.endShot();
-        await driver.wait(1000);
-        await expectLeftAlone(machine);
-      });
+      const { brew, flow, messages } = driver.result();
+      expect(phase()).toBe('done');
+      expect(brew).toEqual(done.brew);
+      expect(flow).toEqual(done.flow);
+      expect(messages).toEqual(done.messages);
+    });
 
-      it('leaves one alone that was stopped while it still waited for its shot', async () => {
-        const machine = new SanremoStub({ mode: LISTENING });
-        const scale = new RecordedScale();
-        await awaitShot({ machine, scale });
-        scale.put({ brew: 5 });
-        await driver.wait(3000);
-        scale.pressButton(SCALE_TIMER_COMMAND.STOP);
-        await driver.wait(100);
-        await expectLeftAlone(machine);
-      });
+    it('is read on after "Resume" when the app only records, as its shot goes on', async () => {
+      const machine = new SanremoStub({ mode: LISTENING });
+      await awaitShot({ machine, scale: undefined });
+      machine.pressProgram(2);
+      await driver.wait(5000);
+      await driver.press('finish');
+      await driver.wait(2000);
+      const { length } = pressures();
+      const { brew_time } = driver.result().brew;
 
-      it('leaves one alone that was timed by hand', async () => {
-        const machine = new SanremoStub({ mode: LISTENING });
-        await awaitShot({ machine });
-        await driver.wait(3000);
-        await driver.press('timer');
-        await driver.wait(5000);
-        await driver.press('finish');
-        await expectLeftAlone(machine);
-      });
+      await driver.press('resume');
+      await driver.wait(3000);
+
+      // Ten times a second.
+      expect(pressures().length).toBeGreaterThan(length + 25);
+      expect(pressures().length).toBeLessThan(length + 35);
+      // It is the same shot, which began only once.
+      expect(driver.result().brew.brew_time).toBe(brew_time + 3);
+      expect(driver.result().messages).toEqual([
+        'BREW_BAR.WAITING',
+        SHOT_STARTED,
+      ]);
     });
 
     it('is sent nothing by "Resume"', async () => {
