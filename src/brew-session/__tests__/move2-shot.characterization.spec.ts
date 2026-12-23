@@ -388,22 +388,23 @@ describe('Brew session', () => {
         expect(commands()).toEqual([OVERWRITE_SHOT_TIME, ...MOVE2_STARTED]);
       });
 
-      itKnownWrong(
-        'is stopped with "Done" after a stop at the weight that did not get through',
-        'the stop counts as sent, so the tap sends none and says nothing',
-        async () => {
-          const machine = new Move2Stub({ stopAtWeight: 36 });
-          await startEspresso({ machine });
-          await driver.play(stopAtWeight, { to: 33_000 });
-          machine.refuseCommands();
-          await driver.play(stopAtWeight, { from: 33_000, to: 33_500 });
-          await driver.press('finish');
-          expect(driver.result().messages).toEqual([
-            'PREPARATION_DEVICE.SHOT_STOP_FAILED',
-            'PREPARATION_DEVICE.SHOT_STOP_FAILED',
-          ]);
-        },
-      );
+      it('is stopped with "Done" after a stop at the weight that did not get through', async () => {
+        const machine = new Move2Stub({ stopAtWeight: 36 });
+        await startEspresso({ machine });
+        await driver.play(stopAtWeight, { to: 33_000 });
+        machine.refuseCommands();
+        await driver.play(stopAtWeight, { from: 33_000, to: 33_500 });
+        const failed = 'PREPARATION_DEVICE.SHOT_STOP_FAILED';
+        expect(driver.result().messages).toEqual([failed]);
+        await driver.press('finish');
+        expect(driver.result().messages).toEqual([failed, failed]);
+
+        await driver.press('resume');
+        machine.takeCommands();
+        await driver.press('finish');
+        expect(commands().at(-1)).toBe(STOP);
+        expect(driver.result().messages.length).toBe(2);
+      });
     });
 
     describe('that is not found yet when the form is left', () => {

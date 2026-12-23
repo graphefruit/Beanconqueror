@@ -1967,13 +1967,10 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     if (!machine) {
       return;
     }
-    // Known wrong, see the spec: where a machine does not tell whether it brews,
-    // the stop at the weight counts as taken, also when it did not get through.
-    const wasTold = this.machineStopScriptWasTriggered && !machine.runningShot;
     const needsNoStop =
       _event === MACHINE_STOPPED ||
       (_event === 'shot_ended' && !isStoppedWhenDry(machine.type));
-    if (!wasTold && !needsNoStop) {
+    if (!needsNoStop) {
       this.machineStopScriptWasTriggered = true;
       this.stopMachine('brewOver');
     }

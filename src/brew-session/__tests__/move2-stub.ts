@@ -139,6 +139,10 @@ export class Move2Stub implements MachineStub {
     this.ble.refuses = () => true;
   }
 
+  public takeCommands(): void {
+    this.ble.refuses = () => false;
+  }
+
   private search(): Promise<boolean> {
     return this.foundAfter > 0
       ? new Promise((resolve) =>

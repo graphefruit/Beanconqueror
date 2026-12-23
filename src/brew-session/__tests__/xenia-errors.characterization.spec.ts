@@ -141,20 +141,19 @@ describe('Brew session', () => {
         );
       });
 
-      itKnownWrong(
-        'is stopped with "Done" after a stop at the weight that did not get through',
-        'the stop counts as sent, so the tap sends none and says nothing',
-        async () => {
-          expectUnseen([away('stopScript')]);
-          const machine = new XeniaStub({ grams: 34 });
-          machine.silent.add(STOP);
-          await startEspresso({ machine });
-          await driver.play(stopAtWeight, { to: 33_500 });
-          machine.silent.delete(STOP);
-          await driver.press('finish');
-          expect(commands()).toEqual([runScript(3), STOP_SCRIPT, STOP_SCRIPT]);
-        },
-      );
+      it('is stopped with "Done" after a stop at the weight that did not get through', async () => {
+        expectUnseen([away('stopScript')]);
+        const machine = new XeniaStub({ grams: 34 });
+        machine.silent.add(STOP);
+        await startEspresso({ machine });
+        await driver.play(stopAtWeight, { to: 33_500 });
+        machine.silent.delete(STOP);
+        await driver.press('finish');
+        expect(commands()).toEqual([runScript(3), STOP_SCRIPT, STOP_SCRIPT]);
+        expect(driver.result().messages).toEqual([
+          `${TEXT}.SCRIPT_STOP_FAILED`,
+        ]);
+      });
 
       it('keeps its scripts to itself, and the form opens all the same', async () => {
         expectUnseen([away('getScripts')]);
