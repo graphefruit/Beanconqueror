@@ -201,8 +201,9 @@ export class SensorLinks {
   /** The brew is left: nothing goes on, and the pressure sensor saves its battery. */
   public dispose(): void {
     SENSORS.forEach((sensor) => this.detach(sensor));
+    // Before the end of its life, after which it is told nothing any more.
+    void this.tell(this.pressureSensor(), 'disableValueTransmission');
     this.life.unsubscribe();
-    void this.tell(this.options.pressureSensor(), 'disableValueTransmission');
   }
 
   private pressureSensor(): PressureSensor | null {

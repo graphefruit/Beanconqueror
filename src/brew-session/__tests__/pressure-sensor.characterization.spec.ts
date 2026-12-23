@@ -94,8 +94,7 @@ describe('A pressure sensor in a brew', () => {
         reset: await told(() => driver.press('reset')),
         toFilter: await told(() => driver.changeMethod()),
         toEspresso: await told(() => driver.changeMethod()),
-        // Once is enough, see 'is turned off only once'.
-        leave: [...new Set(await told(() => driver.leave()))],
+        leave: await told(() => driver.leave()),
       };
       expect(steps).toEqual(TOLD[kind]);
       expect(await told(() => driver.wait(3000))).toEqual([]);
@@ -269,15 +268,6 @@ describe('A pressure sensor in a brew', () => {
     await driver.wait(3000);
     expect(sensor.commands.at(-1)).toBe('OFF');
   });
-
-  itKnownWrong(
-    'is turned off only once',
-    'the form and its graph both do it',
-    async () => {
-      await open();
-      expect(await told(() => driver.leave())).toEqual(['OFF']);
-    },
-  );
 
   it('stays off when the form is left while it connects', async () => {
     sensor.switchOff();

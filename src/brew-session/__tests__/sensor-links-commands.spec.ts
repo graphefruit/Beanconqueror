@@ -416,16 +416,12 @@ describe('SensorLinks and the sensors', () => {
       expect(brew.news()).toEqual([]);
     });
 
-    itKnownWrong(
-      'turns the pressure sensor off once',
-      'the form and its graph both leave the brew, and it is told each time',
-      () => {
-        brew.links.open();
-        brew.commands();
-        brew.links.dispose();
-        brew.links.dispose();
-        expect(brew.commands()).toEqual(['DISABLE']);
-      },
-    );
+    it('turns the pressure sensor off once, although the form and its graph both leave the brew', () => {
+      brew.links.open();
+      brew.commands();
+      brew.links.dispose();
+      brew.links.dispose();
+      expect(brew.commands()).toEqual(['DISABLE']);
+    });
   });
 });
