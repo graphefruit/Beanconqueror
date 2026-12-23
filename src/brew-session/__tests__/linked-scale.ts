@@ -37,6 +37,8 @@ export function linkScale(first: BluetoothScale | null) {
       link.followScale();
       return link.readsConnected();
     },
+    /** The scale goes, and nobody has told the link yet. */
+    goUnnoticed: () => connected.set(null),
     /** Notes each weight with the name of who heard it. */
     listen: (name: string, more: ScaleListener = {}) =>
       link.read({

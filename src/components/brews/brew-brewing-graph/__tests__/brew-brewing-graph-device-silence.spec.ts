@@ -17,6 +17,7 @@ import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
 describe('BrewBrewingGraphComponent hint on a silent device', () => {
   let component: BrewBrewingGraphComponent;
   let scale: RecordedScale;
+  let link: ReturnType<typeof linkScale>;
   let pressure: Subject<{ actual: number }>;
   let timerRunning: boolean;
   let announce: jasmine.Spy;
@@ -24,7 +25,8 @@ describe('BrewBrewingGraphComponent hint on a silent device', () => {
 
   const connect = (type: ScaleType) => {
     scale = new RecordedScale('LUNAR-123', { type });
-    Object.assign(component, { scaleLink: linkScale(scale).link });
+    link = linkScale(scale);
+    Object.assign(component, { scaleLink: link.link });
   };
 
   beforeEach(() => {
@@ -90,6 +92,15 @@ describe('BrewBrewingGraphComponent hint on a silent device', () => {
   it('asks to load a Futula scale', async () => {
     connect(ScaleType.FUTULA);
     component.attachToFlowChange();
+    await advance(DEVICE_SILENCE_MS);
+
+    expect(hints()[0]).toBe('DEVICE_SILENCE_HINT.SCALE_ON_CHANGE');
+  });
+
+  it('asks so also when the Futula is gone by then and the app has not noticed', async () => {
+    connect(ScaleType.FUTULA);
+    component.attachToFlowChange();
+    link.goUnnoticed();
     await advance(DEVICE_SILENCE_MS);
 
     expect(hints()[0]).toBe('DEVICE_SILENCE_HINT.SCALE_ON_CHANGE');
