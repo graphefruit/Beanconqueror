@@ -685,10 +685,14 @@ describe('Importing a backup', () => {
       },
     });
     const device = await startDevice(before, { files: OLDER_BACKUPS });
-    const next = { BREWS: entries('brew', 2), SETTINGS: [{ language: 'en' }] };
-    // Storing the settings fails, and writing the values from before back
+    const next = {
+      BREWS: entries('brew', 2),
+      MILL: entries('mill', 1),
+      SETTINGS: [{ language: 'en' }],
+    };
+    // Storing the grinders fails, and writing the values from before back
     // stops at the list of data updates, before the brews.
-    device.failingWrites.add('SETTINGS');
+    device.failingWrites.add('MILL');
     device.brokenWrites.add('VERSION');
 
     const failed = await device.helper
@@ -703,7 +707,7 @@ describe('Importing a backup', () => {
       new Error('write failed'),
     );
 
-    // The brews of the import are stored, its settings are not.
+    // The brews of the import are stored, the settings are those from before.
     expect(device.data.get('BREWS')).toEqual(imported(entries('brew', 2)));
     expect((device.data.get('SETTINGS') as any[])[0].language).toBe('de');
     const [file] = writtenBackups(device).filter(
