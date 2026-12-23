@@ -541,6 +541,17 @@ describe('scale-role-rules', () => {
       expect(scaleTypeOf(settings, G)).toBe(ScaleType.DECENT);
       expect(scaleTypeOf(settings, 'other')).toBeNull();
     });
+
+    it('names a connected scale that is not listed yet as it calls itself', () => {
+      const settings = settingsWith({
+        scale_id: G,
+        scale_type: ScaleType.DECENT,
+        known_bluetooth_devices: [{ ...known(E), label: 'Kitchen' }],
+      });
+      expect(scaleTitle(settings, 'other', 'Bench 7')).toBe('Bench 7');
+      expect(scaleTitle(settings, G, 'Bench 7')).toBe('Bench 7');
+      expect(scaleTitle(settings, E, 'Bench 7')).toBe('Kitchen');
+    });
   });
 
   describe('patches', () => {
