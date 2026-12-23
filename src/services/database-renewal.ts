@@ -86,7 +86,9 @@ export class DatabaseRenewal {
       throw new TimeLimitError('No answer from the database, not deleted');
     }
     if (answer === 'refused') {
-      await (this.sharedFolder ? this.folder.delete() : this.deleteDatabase());
+      await (this.sharedFolder
+        ? this.folder.delete()
+        : this.deleteDatabase(this.databaseName));
     }
     this.uiLog.info(
       `Database - ${answer === 'refused' ? 'deleted, a new one follows' : 'opens again, not deleted'}`,
@@ -94,8 +96,8 @@ export class DatabaseRenewal {
     return this.viewReload.reload();
   }
 
-  private deleteDatabase(): Promise<void> {
-    const request = indexedDB.deleteDatabase(this.databaseName);
+  private deleteDatabase(_name: string): Promise<void> {
+    const request = indexedDB.deleteDatabase(_name);
     return withinTime(
       Promise.race([
         answerOf(request),
@@ -118,12 +120,17 @@ export class DatabaseRenewal {
     const name = `${this.databaseName}-test`;
     try {
       (await this.open(name)).close();
-      indexedDB.deleteDatabase(name);
-      return true;
     } catch (ex) {
       this.uiLog.error('Database - no other one can be made', ex);
       return false;
     }
+    try {
+      await this.deleteDatabase(name);
+    } catch (ex) {
+      // Left behind it does no harm; the next test uses it again.
+      this.uiLog.info('Database - the test database stays', ex);
+    }
+    return true;
   }
 
   /** Asks the database itself, past the library, which keeps refusing it. */
