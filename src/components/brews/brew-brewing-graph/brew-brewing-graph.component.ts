@@ -292,8 +292,9 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   // Set before the first check, so the machine signal below is tracked.
   @Input() public brewComponent: BrewBrewingComponent;
   /**
-   * Reads the scale and tells it what to do; nothing else in a brew does. The
-   * page of the barista mode listens here too.
+   * Reads the scale and tells it what to do. Nothing else in a brew does, but for
+   * the weight that the report of a Sanremo YOU still asks for. The page of the
+   * barista mode listens here too.
    */
   public readonly scaleLink = new ScaleLink({
     scale: this.deviceState.scale,

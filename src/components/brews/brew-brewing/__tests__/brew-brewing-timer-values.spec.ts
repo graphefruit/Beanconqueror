@@ -4,6 +4,10 @@ import { TestBed } from '@angular/core/testing';
 import { EMPTY } from 'rxjs';
 
 import { BrewBeverageQuantityCalculatorComponent } from '../../../../app/brew/brew-beverage-quantity-calculator/brew-beverage-quantity-calculator.component';
+import {
+  linkScale,
+  SayingScale,
+} from '../../../../brew-session/__tests__/linked-scale';
 import type { LagLesson } from '../../../../brew-session/rules/lag-lesson';
 import { Brew } from '../../../../classes/brew/brew';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
@@ -271,8 +275,10 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
   describe('values from the scale', () => {
     beforeEach(() => {
       settings.text_to_speech_active = false;
+      const scale = new SayingScale();
+      scale.weigh(356.437);
+      Object.assign(graph, { scaleLink: linkScale(scale).link });
       Object.assign(component, {
-        bleManager: { getScale: () => ({ getWeight: () => 356.437 }) },
         translate: { instant: (key: string) => key },
       });
     });

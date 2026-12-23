@@ -2221,9 +2221,9 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   }
 
   public async tareScale(_event) {
-    const scale: BluetoothScale = this.bleManager.getScale();
-    if (scale) {
-      this.graph()?.appTares(scale);
+    const scale = this.graph()?.scaleLink;
+    if (scale?.connected()) {
+      void scale.tare();
       this.beanScaleTakes = NO_BEAN_SCALE_TAKES;
       this.beanScaleHint = undefined;
       if (
@@ -2448,13 +2448,12 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     }, 15);
   }
 
-  private getActualBluetoothWeight() {
-    try {
-      const scale: BluetoothScale = this.bleManager.getScale();
-      return this.uiHelper.toFixedIfNecessary(scale.getWeight(), 1);
-    } catch (ex) {
-      return 0;
-    }
+  /** To a tenth of a gram, 0 without a scale. */
+  private getActualBluetoothWeight(): number {
+    return this.uiHelper.toFixedIfNecessary(
+      this.graph()?.scaleLink.weight() ?? 0,
+      1,
+    );
   }
 
   private async __loadLastBrew() {

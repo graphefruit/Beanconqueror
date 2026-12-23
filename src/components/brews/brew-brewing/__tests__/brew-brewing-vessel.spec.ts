@@ -277,11 +277,7 @@ describe('BrewBrewingComponent vessel', () => {
         Object.create(BrewBrewingGraphComponent.prototype) as object,
         { scaleLink: link },
       ) as unknown as BrewBrewingGraphComponent;
-      Object.assign(component, {
-        graph: () => graph,
-        bleManager: { getScale: () => scale },
-        beanScaleTakes: {},
-      });
+      Object.assign(component, { graph: () => graph, beanScaleTakes: {} });
 
       await component.tareScale(undefined);
       expect(graph.scaleTaredWithLoad).toBeFalse();
