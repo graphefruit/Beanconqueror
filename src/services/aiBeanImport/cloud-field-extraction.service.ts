@@ -5,6 +5,7 @@ import { textSummary } from '../../classes/log/logSummary';
 import {
   buildCloudExtractionPrompt,
   buildCloudLabelAndPagePrompt,
+  buildCloudPagePrompt,
   CLOUD_BEAN_IMPORT_SYSTEM_INSTRUCTIONS,
 } from '../../data/ai-import/ai-cloud-prompt';
 import BEAN_TRACKING from '../../data/tracking/beanTracking';
@@ -65,6 +66,23 @@ export class CloudFieldExtractionService {
     );
     const { topLevel, origin } = this.mapSource(parsed);
     return constructBeanFromExtractedData(topLevel, origin);
+  }
+
+  /** Extract all bean fields from a product page alone (no photos). */
+  public async extractFromPage(
+    pageText: string,
+    signal?: AbortSignal,
+  ): Promise<Bean> {
+    const parsed = await this.ask(
+      (appendix) => buildCloudPagePrompt(pageText, appendix),
+      undefined,
+      undefined,
+      signal,
+    );
+    const source = this.mapSource(Array.isArray(parsed) ? parsed[0] : parsed);
+    delete source.topLevel.roastingDate;
+    this.uiLog?.log(`[Product page] extracted: ${JSON.stringify(source)}`);
+    return constructBeanFromExtractedData(source.topLevel, source.origin);
   }
 
   /**

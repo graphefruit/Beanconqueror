@@ -300,12 +300,15 @@ export function aiImportSteps(
   onDevice: boolean,
   current: AiImportStage,
   withPage = false,
+  withPhotos = true,
 ): readonly AiImportStepRow[] {
   const stages: readonly AiImportStage[] = onDevice
     ? ['read', 'language', 'analyse']
-    : withPage
-      ? ['read', 'page', 'analyse']
-      : ['read', 'analyse'];
+    : withPage && !withPhotos
+      ? ['page', 'analyse']
+      : withPage
+        ? ['read', 'page', 'analyse']
+        : ['read', 'analyse'];
   const at = stages.indexOf(current);
   return stages.map((stage, index) => {
     const state = index < at ? 'done' : index === at ? 'running' : 'waiting';

@@ -163,6 +163,12 @@ export class AiImportPage {
     }));
   });
   protected readonly empty = computed(() => this.shots().length === 0);
+  protected readonly canStart = computed(
+    () => !this.empty() || (this.cloud() && this.pageTyped().trim() !== ''),
+  );
+  protected readonly leadKey = computed(() =>
+    this.cloud() ? 'AI_IMPORT_LEAD_CLOUD' : 'AI_IMPORT_LEAD',
+  );
   protected readonly full = computed(
     () => this.shots().length >= AI_IMPORT_MAX_PHOTOS,
   );
@@ -172,7 +178,9 @@ export class AiImportPage {
   }));
   protected readonly steps = computed(() => {
     const stage = this.stage();
-    return stage ? aiImportSteps(!this.cloud(), stage, !!this.pageUrl()) : [];
+    return stage
+      ? aiImportSteps(!this.cloud(), stage, !!this.pageUrl(), !this.empty())
+      : [];
   });
   protected readonly waitHint = computed(() =>
     this.cloud() ? 'AI_IMPORT_WAIT_CLOUD_HINT' : 'AI_IMPORT_WAIT_DEVICE_HINT',
@@ -298,9 +306,15 @@ export class AiImportPage {
   /** "Start analysis": the page waits with its steps until the bean is read. */
   protected async analyse(): Promise<void> {
     const photos = this.shots();
-    if (photos.length === 0) {
+    if (!this.canStart()) {
       // The button is only marked off, so it can say why.
-      this.announcer.announce(this.text('AI_IMPORT_NEED_PHOTO'));
+      this.announcer.announce(
+        this.text(
+          this.cloud()
+            ? 'AI_IMPORT_NEED_PHOTO_OR_PAGE'
+            : 'AI_IMPORT_NEED_PHOTO',
+        ),
+      );
       return;
     }
     if (this.stage()) {
@@ -318,7 +332,7 @@ export class AiImportPage {
         this.stage.set(stage);
       }
     };
-    progress('read');
+    progress(photos.length > 0 ? 'read' : 'page');
     this.announcer.announce(this.text('AI_IMPORT_WAIT_TITLE'));
     this.focus('#ai-import-wait');
     try {

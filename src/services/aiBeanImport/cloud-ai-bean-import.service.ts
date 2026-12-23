@@ -73,6 +73,17 @@ export class CloudAIBeanImportService {
         ? this.productPage.read(pageUrl, signal)
         : undefined;
 
+      if (photoPaths.length === 0 && pageText !== undefined) {
+        return await this.extractFromPageOnly(
+          pageText,
+          progress,
+          signal,
+          (step) => {
+            currentStep = step;
+          },
+        );
+      }
+
       // Step 1: Run OCR on all photos
       currentStep = 'ocr';
       progress?.('read');
@@ -114,6 +125,27 @@ export class CloudAIBeanImportService {
         error,
       );
     }
+  }
+
+  /** Reads and analyses a product page without photos. */
+  private async extractFromPageOnly(
+    pageText: Promise<string | undefined>,
+    progress: AiImportProgress | undefined,
+    signal: AbortSignal | undefined,
+    setStep: (step: AIImportStep) => void,
+  ): Promise<CloudBeanImport> {
+    setStep('processing');
+    progress?.('page');
+    const page = await pageText;
+    if (page === undefined) {
+      throw new Error('Product page could not be read');
+    }
+    setStep('cloud_api');
+    progress?.('analyse');
+    return {
+      bean: await this.cloudFieldExtraction.extractFromPage(page, signal),
+      page: 'read',
+    };
   }
 
   /** Asks the provider about the label, with the text of the page where it was read. */

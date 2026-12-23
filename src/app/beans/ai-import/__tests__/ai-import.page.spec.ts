@@ -231,7 +231,7 @@ describe('AiImportPage', () => {
 
       expect(text('#ai-import-title')).toBe('AI import');
       expect(text('.bq-lead')).toBe(
-        'Photograph the label front and back – the AI finds more that way.',
+        'Photograph the label, enter a product page, or combine both.',
       );
       expect(text('#ai-import-photos')).toBe('Photos · 1 of 4');
       expect(
@@ -352,7 +352,9 @@ describe('AiImportPage', () => {
       start?.dispatchEvent(new Event('click'));
       await settle();
 
-      expect(said()).toContain('Take or choose a photo first.');
+      expect(said()).toContain(
+        'Take or choose a photo or enter a product page first.',
+      );
       expect(cloudExtract).not.toHaveBeenCalled();
     });
 
@@ -515,6 +517,40 @@ describe('AiImportPage', () => {
           new CustomEvent('ionInput', { detail: { value } }),
         );
       }
+
+      it('starts analysis with only a product page and no photos', async () => {
+        pageResult = 'read';
+        await open([]);
+        type('roaster.example/kiambu');
+        await settle();
+
+        const startBtn = element().querySelector('.foot ion-button.start');
+        expect(
+          startBtn?.shadowRoot
+            ?.querySelector('button')
+            ?.getAttribute('aria-disabled'),
+        ).toBeNull();
+
+        start();
+        await settle();
+
+        const url = 'https://roaster.example/kiambu';
+        expect(cloudExtract).toHaveBeenCalledTimes(1);
+        expect(cloudExtract.calls.mostRecent().args[0]).toEqual([]);
+        expect(cloudExtract.calls.mostRecent().args[3]).toBe(url);
+        expect(bean.url).toBe(url);
+        expect(dismiss).toHaveBeenCalledOnceWith(
+          {
+            kind: 'bean',
+            bean,
+            photos: [],
+            photoCount: 0,
+            page: 'read',
+          },
+          'done',
+          AiImportPage.COMPONENT_ID,
+        );
+      });
 
       it('hands its address to the cloud and the bean, with what came of it', async () => {
         pageResult = 'read';

@@ -831,6 +831,26 @@ describe('CloudFieldExtractionService', () => {
       expect(bean.name).toBe('Kiambu');
     });
 
+    it('extracts from a product page alone and drops any roasting date', async () => {
+      mockFetchWithBeanJson({
+        ...website,
+        roaster: 'Nord Coffee',
+        note: 'Full coffee story.',
+      });
+
+      const bean = await service.extractFromPage('page text');
+
+      expect(bean.name).toBe('Kiambu AA');
+      expect(bean.roaster).toBe('Nord Coffee');
+      expect(bean.roastingDate).toBe('');
+      expect(bean.note).toBe('Full coffee story.');
+      expect(logSpy).toHaveBeenCalledWith(
+        jasmine.stringMatching(
+          /^\[Product page\] extracted: \{.*"Full coffee story\.".*\}$/,
+        ),
+      );
+    });
+
     for (const said of [{}, { decaffeinated: 'NOT_FOUND' }]) {
       it(`takes decaf from the page where the label says ${JSON.stringify(said)}`, async () => {
         mockFetchWithBeanJson({
