@@ -46,6 +46,45 @@ describe('SensorLinks and the sensors', () => {
     expect(brew.commands()).toEqual(OPENED);
   });
 
+  it('leaves one alone that connects before the brew opens', async () => {
+    void brew.links.connected('pressure');
+    void brew.links.connected('temperature');
+    await advance(SETTLE_MS);
+    expect(brew.commands()).toEqual([]);
+    brew.links.open();
+    expect(brew.commands()).toEqual(OPENED);
+  });
+
+  describe('in a brew that begins before it opens', () => {
+    beforeEach(() => brew.start());
+
+    it('sets the pressure sensor to zero once and has it send', () => {
+      expect(brew.commands()).toEqual(OPENED);
+      expect(brew.listeners()).toEqual([1, 1]);
+    });
+
+    it('sets it to zero no more once it opens, and hears both on', () => {
+      brew.commands();
+      brew.links.open();
+      expect(brew.commands()).toEqual([]);
+      expect(brew.listeners()).toEqual([1, 1]);
+    });
+
+    it('does not begin again when it opens after its end', () => {
+      brew.startsAt = { pressure: 1, temperature: 90 };
+      brew.pause();
+      brew.links.open();
+      expect(brew.listeners()).toEqual([0, 0]);
+    });
+  });
+
+  it('uses the sensors of a brew that is reset before it opens', () => {
+    brew.startsAt = { pressure: 1 };
+    brew.reset();
+    expect(brew.commands()).toEqual(OPENED);
+    expect(brew.listeners()).toEqual([1, 0]);
+  });
+
   it('sets the pressure sensor to zero whenever asked to', () => {
     brew.links.open();
     brew.start();

@@ -339,8 +339,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   public PREPARATION_DEVICE_TYPE_ENUM = PreparationDeviceType;
   public PREPARATION_STYLE_TYPE = PREPARATION_STYLE_TYPE;
 
-  public bluetoothSubscription: Subscription = undefined;
-  private scaleSubscription: Subscription | undefined;
+  private bluetoothSubscription: Subscription | undefined;
 
   /**
    * What the graph draws, from the start, so a reading before the graph is
@@ -504,28 +503,22 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     });
     this.graphSizes.observe(this.canvaContainer.nativeElement);
 
-    this.listenToScale();
+    this.listenToDevices();
   }
 
   /**
-   * From the start on, as a scale can also come or go while the form waits for
+   * From the start on, as a device can also come or go while the form waits for
    * its machine or sets the scale back.
    */
-  private listenToScale(): void {
+  private listenToDevices(): void {
     // For good: also of a scale that comes later, or after another one.
     this.scaleLink.read({
       button: (command) => this.scaleButtonPressed(command),
       tared: () => this.scaleTared(),
     });
-    this.scaleSubscription = this.bleManager
+    this.bluetoothSubscription = this.bleManager
       .attachOnEvent()
-      .subscribe((event) => {
-        if (event === CoffeeBluetoothServiceEvent.CONNECTED_SCALE) {
-          this.scaleCame();
-        } else if (event === CoffeeBluetoothServiceEvent.DISCONNECTED_SCALE) {
-          this.scaleWent();
-        }
-      });
+      .subscribe((event) => this.deviceCameOrWent(event));
   }
 
   public async instance() {
@@ -583,15 +576,16 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     if (isSomethingConnected === true || this.smartScaleConnected()) {
       this.redrawGraph();
     }
-
-    this.bluetoothSubscription = this.bleManager
-      .attachOnEvent()
-      .subscribe((event) => this.sensorCameOrWent(event));
   }
 
-  /** The scale is followed from the start on, see listenToScale(). */
-  private sensorCameOrWent(event: CoffeeBluetoothServiceEvent): void {
+  private deviceCameOrWent(event: CoffeeBluetoothServiceEvent): void {
     switch (event) {
+      case CoffeeBluetoothServiceEvent.CONNECTED_SCALE:
+        this.scaleCame();
+        break;
+      case CoffeeBluetoothServiceEvent.DISCONNECTED_SCALE:
+        this.scaleWent();
+        break;
       case CoffeeBluetoothServiceEvent.CONNECTED_PRESSURE:
         void this.sensorLinks.connected('pressure');
         this.showDevices(true);
@@ -1490,7 +1484,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.attachToFlowChange();
     this.attachToTextToSpeechChange();
 
-    this.sensorLinks.reset(this.sensorLinks.connectedSensors());
+    this.sensorLinks.reset();
 
     //Check if we have an reference flow, and when reset, preset it again
     if (this.isEdit && this.data.reference_flow_profile) {
@@ -2265,8 +2259,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         }
       }
 
-      this.sensorLinks.start(STARTED_BY[_event] ?? 'button');
-
       this.updateChart();
 
       if (scale) {
@@ -2275,6 +2267,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         this.attachToTextToSpeechChange();
       }
     }
+    this.sensorLinks.start(STARTED_BY[_event] ?? 'button');
     if (
       this.brewComponent?.brewBrewingPreparationDeviceEl?.preparationDeviceConnected() &&
       this.brewComponent?.brewBrewingPreparationDeviceEl?.getPreparationDeviceType() ===
@@ -3135,11 +3128,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
   public destroy() {
     this.left = true;
-    this.scaleSubscription?.unsubscribe();
-    if (this.bluetoothSubscription) {
-      this.bluetoothSubscription.unsubscribe();
-      this.bluetoothSubscription = undefined;
-    }
+    this.bluetoothSubscription?.unsubscribe();
 
     this.deattachToWeightChange();
     this.deattachToFlowChange();

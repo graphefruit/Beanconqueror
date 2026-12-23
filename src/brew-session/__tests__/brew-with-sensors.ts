@@ -95,9 +95,8 @@ export class BrewWithSensors {
    * scale back first. That takes a while, in which `meanwhile` happens.
    */
   public reset(meanwhile: () => void = () => undefined): void {
-    const sensors = this.links.connectedSensors();
     this.running = false;
     meanwhile();
-    this.links.reset(sensors);
+    this.links.reset();
   }
 }

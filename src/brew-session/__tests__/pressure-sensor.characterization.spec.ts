@@ -5,6 +5,7 @@ import { BleScale, SCALES } from './ble-scales';
 import { BlePressureSensor, PRESSURE_SENSORS } from './ble-sensors';
 import { pressed } from './brew-in-numbers';
 import { BrewSessionDriver, BrewSetup } from './brew-session-driver';
+import { SanremoStub } from './machine-stubs';
 import { useBrewWithDevices } from './use-brew-with-devices';
 
 const { ESPRESSO, POUR_OVER } = PREPARATION_STYLE_TYPE;
@@ -221,24 +222,50 @@ describe('A pressure sensor in a brew', () => {
     expect(new Set(pressures().slice(length))).toEqual(new Set([9]));
   });
 
-  itKnownWrong(
-    'is recorded from the start also while the form still sets a scale back',
-    'the app lets go of it once that is done and takes no pressure of the brew',
-    async () => {
-      await openWith(
-        { pressure: sensor, scale: new BleScale() },
-        {
-          style: ESPRESSO,
+  describe('in a brew that begins before its form is ready', () => {
+    /** Opens the form, which then takes longer than the test to be ready. */
+    const waysToWait: Record<string, () => Promise<void>> = {
+      'sets a scale back': () =>
+        open({
+          devices: { pressure: sensor, scale: new BleScale() },
           settings: { bluetooth_command_delay: 1500 },
           unanswered: true,
-        },
-      );
-      await driver.press('start');
-      sensor.put(9);
-      await driver.wait(5000);
-      expect(pressures().length).toBe(50);
-    },
-  );
+        }),
+      'waits for its machine': () => {
+        const machine = new SanremoStub();
+        machine.answersAfter = 5000;
+        return open({ machine, unanswered: true });
+      },
+    };
+    for (const [waits, openSlowly] of Object.entries(waysToWait)) {
+      it(`is recorded from the start, and set to zero only then, while the form still ${waits}`, async () => {
+        await openSlowly();
+        sensor.put(9);
+        const toSensor = await told(async () => {
+          await driver.tap('start');
+          await driver.wait(8000);
+        });
+        expect(toSensor).toEqual(['ZERO', 'ON']);
+        expect(pressures()).toEqual(Array.from({ length: 80 }, () => 9));
+      });
+
+      it(`is recorded also when it connects only after the start, while the form still ${waits}`, async () => {
+        sensor.switchOff();
+        await openSlowly();
+        await driver.tap('start');
+        sensor.put(9);
+        const joining = await sensor.toldDuring(async () => {
+          sensor.switchOn();
+          await driver.wait(8000);
+        });
+        expect(joining).toEqual([
+          [0, 'OFF'],
+          [300, 'ON'],
+        ]);
+        expect(pressures().length).toBeGreaterThan(70);
+      });
+    }
+  });
 
   for (const kind of ['prs', 'popsicle', 'transducer'] as const) {
     it(`is not set to zero under pressure when it comes back in a brew (${kind})`, async () => {

@@ -1303,9 +1303,9 @@ component makes the links with the form and disposes of them when that is left;
 from then on nobody hears the sensors, and none is told anything more.
 
 The graph component tells the links when the brew opens, starts, pauses, goes on
-and is reset, and when a sensor connected or went. It gets the readings while the
-clock of the brew runs. Before that it only hears that a sensor reached the value
-that starts the brew, once.
+and is reset, and, from the start of the form on, when a sensor connected or went.
+It gets the readings while the clock of the brew runs. Before that it only hears
+that a sensor reached the value that starts the brew, once.
 
 | Sensor                      | Set to zero                                | Told to send and to stop                     |
 | --------------------------- | ------------------------------------------ | -------------------------------------------- |
@@ -1326,9 +1326,10 @@ that starts the brew, once.
   begun with a zero.
 - Nothing waits for the answer to a zero. A command that the sensor refuses is
   logged, and the brew goes on.
-- After a reset only a sensor that starts brews is listened to. The links are told of
-  it once the scale is set back, with the sensors that were connected when it began:
-  one that connected meanwhile may be recorded for the next brew already.
+- After a reset only a sensor that starts brews is listened to.
+- A brew can begin before its form is ready and before a reset is through, as both
+  set the scale back first. It has its sensors from its start on, and keeps them when
+  the rest is done: the pressure sensor is set to zero with that start and no more.
 - A pressure above 15 bar is an error of the sensor and counts as none. The brew
   takes a copy of each reading; the object that the driver emits is never changed.
 

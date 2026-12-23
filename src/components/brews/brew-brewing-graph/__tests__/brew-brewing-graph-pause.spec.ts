@@ -16,11 +16,16 @@ describe('BrewBrewingGraphComponent timer pause', () => {
     brew_time_milliseconds: number;
     coffee_blooming_time?: number;
     coffee_first_drip_time?: number;
+    getPreparation: () => { style_type: PREPARATION_STYLE_TYPE };
   };
   let now: number;
 
   beforeEach(() => {
-    brew = { brew_time: 0, brew_time_milliseconds: 0 };
+    brew = {
+      brew_time: 0,
+      brew_time_milliseconds: 0,
+      getPreparation: () => ({ style_type: PREPARATION_STYLE_TYPE.POUR_OVER }),
+    };
     now = 1_000_000;
     spyOn(Date, 'now').and.callFake(() => now);
     const bleManager = jasmine.createSpyObj('CoffeeBluetoothDevicesService', {
@@ -106,12 +111,6 @@ describe('BrewBrewingGraphComponent timer pause', () => {
       ...recorderWith({ weight: [] } as BrewFlow),
       awaitsShot: signal(true),
       brewComponent: { checkChanges: () => undefined },
-      data: {
-        ...brew,
-        getPreparation: () => ({
-          style_type: PREPARATION_STYLE_TYPE.POUR_OVER,
-        }),
-      },
     });
     await expectAsync(component.timerPaused('click')).toBeResolved();
     expect(component.awaitsShot()).toBeFalse();

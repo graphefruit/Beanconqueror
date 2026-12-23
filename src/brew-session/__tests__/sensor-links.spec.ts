@@ -204,7 +204,7 @@ describe('SensorLinks', () => {
   });
 
   describe('a reset', () => {
-    it('leaves a sensor alone that connected during it: the next brew may have begun already', () => {
+    it('leaves the next brew a sensor that connected during it', () => {
       brew.thermometer = null;
       brew.startsAt = { pressure: 1 };
       brew.links.open();
@@ -218,24 +218,12 @@ describe('SensorLinks', () => {
       expect(brew.news()).toEqual([['temperature', { actual: 93, old: 0 }]]);
     });
 
-    itKnownWrong(
-      'leaves the next brew its sensors when that begins during it',
-      'they are taken away from it, so the rest of its curves is missing',
-      () => {
-        brew.links.open();
-        brew.start();
-        brew.reset(() => brew.start());
-        brew.report('temperature', 93);
-        expect(brew.news()).toEqual([['temperature', { actual: 93, old: 0 }]]);
-      },
-    );
-
-    it('hears no more of the brew before, whose clock can still run', () => {
+    it('leaves the next brew its sensors when that begins during it', () => {
       brew.links.open();
       brew.start();
-      // The app sets the clock back last when it begins to wait for the first weight.
-      brew.links.reset(brew.links.connectedSensors());
-      expect(brew.listeners()).toEqual([0, 0]);
+      brew.reset(() => brew.start());
+      brew.report('temperature', 93);
+      expect(brew.news()).toEqual([['temperature', { actual: 93, old: 0 }]]);
     });
 
     it('hears no more of a sensor that went during it, and waits for none', () => {
@@ -308,6 +296,14 @@ describe('SensorLinks', () => {
       brew.reset();
       await advance(DEVICE_SILENCE_MS);
       expect(brew.news()).toEqual([]);
+    });
+
+    it('takes the hint along with the next start when it has gone without a word', async () => {
+      await advance(DEVICE_SILENCE_MS);
+      brew.sensor = null;
+      expect(brew.links.silenceHint()).toBe(HINT);
+      brew.start();
+      expect(brew.links.silenceHint()).toBeNull();
     });
 
     it('takes the hint along when it goes, and is told of anew once it is back', async () => {
