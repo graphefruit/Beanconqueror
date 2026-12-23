@@ -1972,14 +1972,11 @@
     "@angular-eslint/prefer-signals": {
       "count": 21
     },
-    "@typescript-eslint/await-thenable": {
-      "count": 1
-    },
     "@typescript-eslint/no-explicit-any": {
       "count": 7
     },
     "@typescript-eslint/no-floating-promises": {
-      "count": 32
+      "count": 31
     },
     "@typescript-eslint/no-misused-promises": {
       "count": 1
@@ -1988,13 +1985,13 @@
       "count": 1
     },
     "complexity": {
-      "count": 8
+      "count": 7
     },
     "eqeqeq": {
       "count": 3
     },
     "max-lines-per-function": {
-      "count": 9
+      "count": 8
     },
     "no-case-declarations": {
       "count": 3
