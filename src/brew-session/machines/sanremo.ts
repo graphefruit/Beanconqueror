@@ -21,10 +21,12 @@ import type {
   MachineOptions,
   MachineStopCause,
   MachineStopResult,
+  ReportedShot,
   WeightStopTarget,
 } from './brew-machine';
 import {
   programOf,
+  reportedShot,
   SanremoReader,
   shotNow,
   type SanremoStatusSource,
@@ -163,6 +165,12 @@ export class SanremoBrewMachine implements BrewMachine {
     return target
       ? this.stopAt(target.targetWeight, programOf(target.program))
       : null;
+  }
+
+  public runningShot(): ReportedShot | undefined {
+    return this.driver.getActualShotData().statusPhase === 0
+      ? undefined
+      : reportedShot(this.driver);
   }
 
   public finalWeight(grams: number): void {

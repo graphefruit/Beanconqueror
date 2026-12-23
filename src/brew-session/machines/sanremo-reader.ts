@@ -2,7 +2,7 @@ import { SANREMO_PROGRAMS } from '../../classes/preparationDevice/sanremo/sanrem
 import type { SanremoShotReference } from '../../classes/preparationDevice/sanremo/sanremo-shot-reference';
 import type { SanremoYOUDevice } from '../../classes/preparationDevice/sanremo/sanremoYOUDevice';
 import type { StopProgram } from '../../stores/preparations/stop-weight-rules';
-import type { MachineListener } from './brew-machine';
+import type { MachineListener, ReportedShot } from './brew-machine';
 
 /** A status comes about three times a second; the driver keeps the last one and tells nobody. */
 const READ_EVERY_MS = 100;
@@ -37,6 +37,14 @@ export function shotNow(driver: SanremoStatusSource): SanremoShotReference {
   return shot.kind === 'slot'
     ? shot
     : { kind: 'program', program: driver.getActualShotData().groupStatus };
+}
+
+/** What a brew is told of it. */
+export function reportedShot(driver: SanremoStatusSource): ReportedShot {
+  const shot = shotNow(driver);
+  return {
+    program: shot.kind === 'program' ? programOf(shot.program) : undefined,
+  };
 }
 
 /**
@@ -134,9 +142,6 @@ export class SanremoReader {
       return;
     }
     this.shotSeen = true;
-    const shot = shotNow(this.driver);
-    this.listener?.shotStarted({
-      program: shot.kind === 'program' ? programOf(shot.program) : undefined,
-    });
+    this.listener?.shotStarted(reportedShot(this.driver));
   }
 }

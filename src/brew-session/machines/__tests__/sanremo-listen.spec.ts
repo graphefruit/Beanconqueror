@@ -150,6 +150,38 @@ describe('SanremoBrewMachine, listened to', () => {
     });
   }
 
+  describe('and asked for the shot that runs', () => {
+    it('shows it with its program, and none while it stands', async () => {
+      const machine = await brewAt(stub);
+      await listenTo(machine);
+      expect(machine.runningShot()).toBeUndefined();
+      stub.pressProgram(4);
+      await advance(1000);
+      expect(machine.runningShot()).toEqual({ program: 'M' });
+      stub.endShot();
+      await advance(1000);
+      expect(machine.runningShot()).toBeUndefined();
+    });
+
+    it('shows a rinse as one without a program', async () => {
+      const machine = await brewAt(stub, BARISTA);
+      await listenTo(machine);
+      stub.pressProgram(5);
+      await advance(1000);
+      expect(machine.runningShot()).toEqual({ program: undefined });
+    });
+
+    it('names no program for a place the app started, whatever the machine reports', async () => {
+      const machine = await brewAt(
+        new YoumodStub({ mode: SLOT_CONTROLLING, place: 12, placeReports: 1 }),
+      );
+      await listenTo(machine);
+      await machine.start();
+      await advance(3000);
+      expect(machine.runningShot()).toEqual({ program: undefined });
+    });
+  });
+
   describe('by a brew that ended meanwhile', () => {
     it('is not read when the connection opens only then', async () => {
       const machine = await brewAt(stub);

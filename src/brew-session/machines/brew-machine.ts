@@ -104,6 +104,12 @@ export interface BrewMachine {
   stop(cause: MachineStopCause): Promise<MachineStopResult>;
   /** Null while the app stops nothing by weight. */
   weightStop(): WeightStopTarget | null;
+  /**
+   * What a machine that reports its shots shows at this moment, also a rinse,
+   * which has no program; undefined while it stands. Who listens hears of a
+   * change only with the next look at it.
+   */
+  runningShot?(): ReportedShot | undefined;
   /** The first drip fell, seconds into the brew. */
   firstDrip?(seconds: number): Promise<void>;
   /** The coffee in the cup after a shot the app stopped. */
