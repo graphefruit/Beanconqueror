@@ -3,15 +3,27 @@ import { inject, Service } from '@angular/core';
 import { Platform } from '@ionic/angular';
 
 import { DATABASE_NAME } from '../classes/angular/app-storage';
-import { withinTime } from '../classes/withinTime';
-import { DatabaseWay, databaseWay } from '../stores/settings/start-data-rules';
+import { TimeLimitError, withinTime } from '../classes/withinTime';
+import {
+  DatabaseAnswer,
+  DatabaseWay,
+  databaseWay,
+} from '../stores/settings/start-data-rules';
 import { DatabaseFolder } from './database-folder';
 import { UILog } from './uiLog';
 import { ViewReload } from './view-reload';
 
 const FAILED_STARTS_KEY = 'database-failed-starts';
-/** iOS can leave a request without an answer. */
-const ANSWER_LIMIT_MS = 3_000;
+/** iOS can leave a request without an answer; Android needs 6 s for an error. */
+const ANSWER_LIMIT_MS = 10_000;
+
+/** What `request` gives, or its error. */
+function answerOf<T>(request: IDBRequest<T>): Promise<T> {
+  return new Promise((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
 
 /**
  * Gives an app whose database never opens again a new one. The error alone
@@ -49,45 +61,49 @@ export class DatabaseRenewal {
     }
   }
 
-  /** What helps now; `_answers` is false when reads were left unanswered. */
+  /** What helps now; `_answers` is false when the start got none. */
   public async way(_answers: boolean): Promise<DatabaseWay> {
-    const [opens, storageWorks] = await Promise.all([
-      this.opens(this.databaseName),
-      this.sharedFolder ? this.folder.isStorageFree() : this.anotherOpens(),
-    ]);
-    const found = {
-      opens: opens && _answers,
-      storageWorks,
-      failedStarts: this.failedStarts(),
-    };
+    const [answer, storageWorks] = _answers
+      ? await Promise.all([
+          this.ask(),
+          this.sharedFolder ? this.folder.isStorageFree() : this.anotherOpens(),
+        ])
+      : (['silent', false] as const);
+    const found = { answer, storageWorks, failedStarts: this.failedStarts() };
     this.uiLog.info('Database - what helps', found);
     return databaseWay(found);
   }
 
   /**
-   * Deletes the database and loads the page again, which makes a new one. A
-   * database that opens by now is left alone and the page only loaded again.
-   * Rejects when it could not be deleted.
+   * Deletes the database and loads the page again, which makes a new one.
+   * Only one that reports an error right before is deleted: one that opens by
+   * now is left alone, and only the page loaded again. Rejects when it gives
+   * no answer or could not be deleted.
    */
   public async renew(): Promise<never> {
-    if (await this.opens(this.databaseName)) {
-      this.uiLog.info('Database - opens again, not deleted');
-    } else {
-      await (this.sharedFolder ? this.folder.delete() : this.deleteDatabase());
-      this.uiLog.info('Database - deleted, a new one follows');
+    const answer = await this.ask();
+    if (answer === 'silent') {
+      throw new TimeLimitError('No answer from the database, not deleted');
     }
+    if (answer === 'refused') {
+      await (this.sharedFolder ? this.folder.delete() : this.deleteDatabase());
+    }
+    this.uiLog.info(
+      `Database - ${answer === 'refused' ? 'deleted, a new one follows' : 'opens again, not deleted'}`,
+    );
     return this.viewReload.reload();
   }
 
   private deleteDatabase(): Promise<void> {
+    const request = indexedDB.deleteDatabase(this.databaseName);
     return withinTime(
-      new Promise<void>((resolve, reject) => {
-        const request = indexedDB.deleteDatabase(this.databaseName);
-        request.onsuccess = () => resolve();
-        request.onerror = () => reject(request.error);
-        request.onblocked = () =>
-          reject(new Error('Another connection holds the database'));
-      }),
+      Promise.race([
+        answerOf(request),
+        new Promise<never>((_resolve, reject) => {
+          request.onblocked = () =>
+            reject(new Error('Another connection holds the database'));
+        }),
+      ]).then(() => undefined),
       ANSWER_LIMIT_MS,
       'The database was not deleted in time',
     );
@@ -100,32 +116,66 @@ export class DatabaseRenewal {
   /** Whether another database can be made, as on a device with free storage. */
   private async anotherOpens(): Promise<boolean> {
     const name = `${this.databaseName}-test`;
-    const opens = await this.opens(name);
-    if (opens) {
+    try {
+      (await this.open(name)).close();
       indexedDB.deleteDatabase(name);
+      return true;
+    } catch (ex) {
+      this.uiLog.error('Database - no other one can be made', ex);
+      return false;
     }
-    return opens;
   }
 
-  /** Whether the database opens; closed again also when that comes late. */
-  private async opens(_name: string): Promise<boolean> {
+  /** Asks the database itself, past the library, which keeps refusing it. */
+  private async ask(): Promise<DatabaseAnswer> {
     try {
-      await withinTime(
-        new Promise<void>((resolve, reject) => {
-          const request = indexedDB.open(_name);
-          request.onsuccess = () => {
-            request.result.close();
-            resolve();
-          };
-          request.onerror = () => reject(request.error);
-        }),
+      const database = await this.open(this.databaseName);
+      try {
+        await withinTime(
+          this.read(database),
+          ANSWER_LIMIT_MS,
+          'No answer to a read',
+        );
+        return 'works';
+      } catch (ex) {
+        this.uiLog.error('Database - opens but cannot be read', ex);
+        return ex instanceof TimeLimitError ? 'silent' : 'unreadable';
+      } finally {
+        database.close();
+      }
+    } catch (ex) {
+      this.uiLog.error('Database - does not open', ex);
+      return ex instanceof TimeLimitError ? 'silent' : 'refused';
+    }
+  }
+
+  /** Reads one small value of the first store, when there is one. */
+  private async read(_database: IDBDatabase): Promise<void> {
+    const [store] = _database.objectStoreNames;
+    if (store) {
+      await answerOf(
+        _database.transaction(store).objectStore(store).get('VERSION'),
+      );
+    }
+  }
+
+  private async open(_name: string): Promise<IDBDatabase> {
+    const request = answerOf(indexedDB.open(_name));
+    try {
+      return await withinTime(
+        request,
         ANSWER_LIMIT_MS,
         'No answer from the database',
       );
-      return true;
     } catch (ex) {
-      this.uiLog.error(`Database - ${_name} does not open`, ex);
-      return false;
+      if (ex instanceof TimeLimitError) {
+        // One that opens later would keep others from deleting it.
+        void request.then(
+          (_database) => _database.close(),
+          () => undefined,
+        );
+      }
+      throw ex;
     }
   }
 }

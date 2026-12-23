@@ -74,7 +74,12 @@ function createLog() {
 describe('Checking the internal backup at start-up with a database that cannot be read', () => {
   const INTERNAL_BACKUP_URI = 'file:///data/Beanconqueror.zip';
 
-  beforeEach(() => withoutRetryDelay());
+  let noteStart: jasmine.Spy;
+
+  beforeEach(() => {
+    withoutRetryDelay();
+    noteStart = jasmine.createSpy('noteStart');
+  });
 
   /**
    * The app on a device storing `_stored`, with `_backupFile` as its
@@ -184,7 +189,7 @@ describe('Checking the internal backup at start-up with a database that cannot b
         {
           provide: DatabaseRenewal,
           useValue: {
-            noteStart: () => undefined,
+            noteStart,
             way: () => Promise.resolve('choose'),
           },
         },
@@ -260,6 +265,8 @@ describe('Checking the internal backup at start-up with a database that cannot b
 
     expect(startPage.views('unreadable').length).toBe(1);
     expect(importBackup).toHaveBeenCalledTimes(1);
+    // The app can be used again: this start does not count as a failed one.
+    expect(noteStart.calls.allArgs()).toEqual([[false], [true]]);
     // Nothing is saved first, as the data cannot be read.
     expect(startPage.views('running')).toEqual([
       { kind: 'running', steps: ['replace'], current: 'replace' },

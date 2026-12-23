@@ -419,7 +419,7 @@ for (const language of ['en', 'de'] as const) {
 
       expect([...host().querySelectorAll('.text')].map(readable)).toEqual([
         t('START_DATA.UNREADABLE_TEXT'),
-        t('START_DATA.UNREADABLE_FIRST'),
+        t('START_DATA.UNREADABLE_AGAIN'),
       ]);
       expect([...host().querySelectorAll('ion-button')].map(readable)).toEqual([
         t('IOS_DATABASE_ISSUE_RELOAD_VIEW_BUTTON'),
@@ -442,6 +442,10 @@ for (const language of ['en', 'de'] as const) {
     it('says how to save the backup when no database opens at all', async () => {
       await show({ kind: 'unreadable', way: 'rescue' });
 
+      expect([...host().querySelectorAll('.text')].map(readable)).toEqual([
+        t('START_DATA.UNREADABLE_TEXT'),
+        t('START_DATA.UNREADABLE_AGAIN'),
+      ]);
       const choose = button(t('CHOOSE_BACKUP'));
       expect(said(choose, 'aria-description')).toBe(
         t('START_DATA.RESCUE_HINT'),
@@ -480,6 +484,8 @@ for (const language of ['en', 'de'] as const) {
       button(t('BACK')).click();
       button(t('START_DATA.RENEW_CONFIRM')).click();
       expect(give.calls.allArgs()).toEqual([['next'], ['delete']]);
+      button(t('START_DATA.UNSURE')).click();
+      expect(confirm).toHaveBeenCalledTimes(1);
     });
 
     it('says when the date of that backup is not known, and when there is none', async () => {

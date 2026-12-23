@@ -255,12 +255,17 @@ UIStorage                            (src/services/uiStorage.ts)
   (`UIStorage.getDataStateAtStart`) and then asks, instead of leaving the
   screen blank.
 - `DatabaseRenewal` (`src/services/database-renewal.ts`) decides what the
-  start offers then. The error does not tell a damaged database from a
-  healthy one that iOS cannot reach at the moment, and `deleteDatabase`
-  removes both alike. So a new database is only offered after two starts of
-  the app in a row failed (counted in localStorage, a reload of the page is
-  no start) and while the storage works otherwise, and the old one is only
-  deleted when it still does not open right before. On iOS a test database
+  start offers then (`databaseWay`): only to start the app again
+  (`restart`), a backup to import over a database that opens but cannot be
+  read (`choose`), a new database (`renew`) or the list of backups to share
+  one before a new installation (`rescue`). The error does not tell a damaged
+  database from a healthy one that iOS cannot reach at the moment, and
+  `deleteDatabase` removes both alike. So a new database is only offered
+  after two starts of the app in a row failed (counted in localStorage, a
+  reload of the page is no start) and while the storage works otherwise, and
+  the old one is only deleted when it reports an error once more right
+  before. No answer is no error: such a database can be healthy and is never
+  deleted. On iOS a test database
   shows that. On Android all databases share one folder: a damaged one keeps
   the web view from opening or deleting any of them, so a file is written for
   the test and the folder itself is deleted
@@ -968,13 +973,13 @@ flowchart LR
   more beans, brews, preparations or grinders than the database. When the
   database could not be read (`getDataState()` is `'unknown'`), checked right
   after `UIStorage.init()` before anything else reads it, nothing is
-  imported by itself and the start does not go on: the database dialog
-  (`IOS_DATABASE_ISSUE_TITLE`, `DATABASE_NOT_READ_DESCRIPTION`) asks to close
-  the app and start it again, or to choose a backup in the list of
-  Settings › Find and import an automatic backup file, where
-  `Beanconqueror.zip` comes first. The chosen file is imported (see
-  docs/backup-before-import.md) and the start goes on; otherwise the dialog
-  is shown again. The internal `Beanconqueror.zip` is not replaced until
+  imported by itself and the start does not go on: the start page asks to
+  start the app again and offers what `databaseWay` finds (see "Storage
+  layer" and docs/backup-before-import.md). A backup chosen there is imported
+  and the start goes on; otherwise the page is shown again. When the database
+  is empty and `Beanconqueror.zip` is there but cannot be read, it is kept as
+  it is in the list of backups, as the automatic backups replace it within
+  seconds. The internal `Beanconqueror.zip` is not replaced until
   every collection was read (`UIExportImportHelper.allCollectionsRead()`,
   called at start-up and after an import): the stored entries can be newer
   than the file, and the file is the only copy known to be readable.

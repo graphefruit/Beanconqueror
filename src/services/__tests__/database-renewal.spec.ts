@@ -3,7 +3,9 @@ import { TestBed } from '@angular/core/testing';
 import { Platform } from '@ionic/angular';
 
 import { DATABASE_NAME } from '../../classes/angular/app-storage';
+import { TimeLimitError } from '../../classes/withinTime';
 import { createMockUILog } from '../../test-utils';
+import { withoutRetryDelay } from '../../test-utils/without-retry-delay';
 import { DatabaseFolder } from '../database-folder';
 import { DatabaseRenewal } from '../database-renewal';
 import { UILog } from '../uiLog';
@@ -19,6 +21,24 @@ function opened(name: string): Promise<IDBDatabase> {
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
   });
+}
+
+/** Stores a value in the database the way the library does. */
+async function storeIn(
+  _name: string,
+  _key: string,
+  _value: unknown,
+): Promise<void> {
+  const request = openDatabase(_name, 2);
+  request.onupgradeneeded = () => request.result.createObjectStore('_ionickv');
+  await new Promise((resolve, reject) => {
+    request.onsuccess = resolve;
+    request.onerror = reject;
+  });
+  const transaction = request.result.transaction('_ionickv', 'readwrite');
+  transaction.objectStore('_ionickv').put(_value, _key);
+  await new Promise((resolve) => (transaction.oncomplete = resolve));
+  request.result.close();
 }
 
 async function names(): Promise<string[]> {
@@ -38,6 +58,9 @@ describe('DatabaseRenewal', () => {
   let firstLoad: boolean;
   /** Which databases do not open, by name. */
   let broken: (name: string) => boolean;
+  /** False when requests are left without an answer, as iOS can do. */
+  let answers: boolean;
+  let open: jasmine.Spy;
   let reload: jasmine.Spy;
   let folder: { isStorageFree: jasmine.Spy; delete: jasmine.Spy };
   let renewal: DatabaseRenewal;
@@ -68,9 +91,13 @@ describe('DatabaseRenewal', () => {
     localStorage.removeItem('database-failed-starts');
     firstLoad = true;
     broken = (_name) => _name === name;
-    spyOn(indexedDB, 'open').and.callFake((_name) =>
-      broken(_name) ? refused() : openDatabase(_name),
-    );
+    answers = true;
+    open = spyOn(indexedDB, 'open').and.callFake((_name) => {
+      if (!answers) {
+        return {} as IDBOpenDBRequest;
+      }
+      return broken(_name) ? refused() : openDatabase(_name);
+    });
     reload = jasmine
       .createSpy('reload')
       .and.returnValue(new Promise(() => undefined));
@@ -85,6 +112,8 @@ describe('DatabaseRenewal', () => {
     localStorage.removeItem('database-failed-starts');
     deleteDatabase(name);
   });
+
+  const store = (_key: string, _value: unknown) => storeIn(name, _key, _value);
 
   function failedStarts(count: number): void {
     for (let i = 0; i < count; i++) {
@@ -126,15 +155,35 @@ describe('DatabaseRenewal', () => {
     it('is a backup to choose when it opens but cannot be read', async () => {
       failedStarts(2);
       broken = () => false;
+      await store('VERSION', []);
+      spyOn(IDBObjectStore.prototype, 'get').and.throwError('damaged');
 
       expect(await renewal.way(true)).toBe('choose');
     });
 
-    it('is no backup to choose when it opens but gives no answers', async () => {
-      failedStarts(1);
+    it('is starting the app again when it opens and can be read by now', async () => {
+      failedStarts(3);
       broken = () => false;
+      await store('VERSION', []);
 
+      expect(await renewal.way(true)).toBe('restart');
+    });
+
+    it('is never a new one while it gives no answer, which can be a healthy one', async () => {
+      withoutRetryDelay(() => 5);
+      failedStarts(3);
+      answers = false;
+
+      expect(await renewal.way(true)).toBe('rescue');
+    });
+
+    it('is not asked for again when the start got no answer already', async () => {
+      failedStarts(1);
       expect(await renewal.way(false)).toBe('restart');
+      failedStarts(1);
+      expect(await renewal.way(false)).toBe('rescue');
+
+      expect(open).not.toHaveBeenCalled();
     });
 
     it('is starting the app again when the starts cannot be counted', async () => {
@@ -166,6 +215,34 @@ describe('DatabaseRenewal', () => {
 
       expect(reload).toHaveBeenCalledTimes(1);
       expect(await names()).toContain(name);
+    });
+
+    it('keeps one that gives no answer, as it can be healthy, and says so', async () => {
+      withoutRetryDelay(() => 5);
+      const deleteOne = spyOn(indexedDB, 'deleteDatabase');
+      answers = false;
+
+      await expectAsync(renewal.renew()).toBeRejectedWithError(
+        TimeLimitError,
+        'No answer from the database, not deleted',
+      );
+
+      expect(deleteOne).not.toHaveBeenCalled();
+      expect(reload).not.toHaveBeenCalled();
+    });
+
+    it('waits for the deletion no longer than for any other answer', async () => {
+      withoutRetryDelay(() => 5);
+      spyOn(indexedDB, 'deleteDatabase').and.returnValue(
+        {} as IDBOpenDBRequest,
+      );
+
+      await expectAsync(renewal.renew()).toBeRejectedWithError(
+        TimeLimitError,
+        'The database was not deleted in time',
+      );
+
+      expect(reload).not.toHaveBeenCalled();
     });
 
     it('says so and stays on the page when something still holds the database', async () => {

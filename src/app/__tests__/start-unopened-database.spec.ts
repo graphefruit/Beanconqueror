@@ -305,6 +305,23 @@ describe('Opening the database at the start', () => {
     expect(await uiStorage.getDataState()).toBe('unknown');
   });
 
+  it('counts a start that fails', async () => {
+    firstLoad = true;
+    failing = Infinity;
+
+    await start();
+
+    expect(localStorage.getItem('database-failed-starts')).toBe('1');
+  });
+
+  it('forgets the starts that failed once one works', async () => {
+    localStorage.setItem('database-failed-starts', '1');
+
+    expect(await start()).toBe('goes on');
+
+    expect(localStorage.getItem('database-failed-starts')).toBeNull();
+  });
+
   describe('that never opens again', () => {
     beforeEach(() => {
       failing = Infinity;
@@ -378,13 +395,13 @@ describe('Opening the database at the start', () => {
       holding.close();
 
       expect(said.calls.allArgs()).toEqual([
-        [
-          'START_DATA.NOT_RENEWED',
-          jasmine.any(Error),
-          'DATA_BACKUP.NOTHING_CHANGED_TITLE',
-        ],
+        ['START_DATA.NOT_RENEWED', jasmine.any(Error)],
       ]);
-      expect(shownKinds()).toEqual(['unreadable', 'renew', 'unreadable']);
+      // From there the backups can be shared.
+      expect(startPage.shown.at(-1)).toEqual({
+        kind: 'unreadable',
+        way: 'rescue',
+      });
     });
   });
 

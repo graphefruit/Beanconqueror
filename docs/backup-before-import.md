@@ -78,8 +78,7 @@ that no backup of it was saved, and asks again. Into a database that takes no
 writes either, as one that could not be opened, nothing is imported: the app
 only says that the import was not successful, and asks again.
 
-A database that does not open at all takes no import, so the app does not
-offer one. The first time it only asks to start the app again. When the next
+A database that does not open at all takes no import. The first time it only asks to start the app again. When the next
 start fails as well and the device still stores other things (so its storage
 is neither full nor out of reach), it offers a new one: it shows what
 `Beanconqueror.zip` holds and when it was written, and once the user agrees,
@@ -88,6 +87,9 @@ data and restores `Beanconqueror.zip` by itself, also when the app was closed
 in between. What was entered after that backup is lost with the old database,
 as are the values no backup holds: passwords, API keys, tokens and webhook
 addresses. Photos and flow profile files are not in the database and stay.
+When nothing helps, as while the database gives no answer or could not be
+deleted, the app offers the list of backups to share one: only a new
+installation is left then, which deletes photos and flow profile files too.
 
 The file is the same ZIP an export writes. It holds no passwords, API keys,
 tokens or webhook addresses (they stay on the device, and an import keeps

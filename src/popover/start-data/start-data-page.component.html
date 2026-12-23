@@ -62,16 +62,8 @@
         @case ('unreadable') {
           <h1 class="title" tabindex="-1">{{ 'START_DATA.UNREADABLE_TITLE' | translate }}</h1>
           <p class="text">{{ 'START_DATA.UNREADABLE_TEXT' | translate }}</p>
-          @switch (view.way) {
-            @case ('restart') {
-              <p class="text">{{ 'START_DATA.UNREADABLE_FIRST' | translate }}</p>
-            }
-            @case ('renew') {
-              <p class="text">{{ 'START_DATA.UNREADABLE_AGAIN' | translate }}</p>
-            }
-            @case ('rescue') {
-              <p class="text">{{ 'START_DATA.UNREADABLE_AGAIN' | translate }}</p>
-            }
+          @if (view.way !== 'choose') {
+            <p class="text">{{ 'START_DATA.UNREADABLE_AGAIN' | translate }}</p>
           }
           <div class="answers">
             <ion-button class="bq-primary" color="accent" (click)="reload()">{{ 'IOS_DATABASE_ISSUE_RELOAD_VIEW_BUTTON' | translate }}</ion-button>
@@ -103,6 +95,7 @@
           <div class="answers">
             <ion-button class="bq-primary" color="accent" (click)="give('delete')">{{ 'START_DATA.RENEW_CONFIRM' | translate }}</ion-button>
             <ion-button class="bq-secondary" fill="outline" (click)="give('next')">{{ 'BACK' | translate }}</ion-button>
+            <ion-button class="contact bq-text" fill="clear" (click)="contact()">{{ 'START_DATA.UNSURE' | translate }}</ion-button>
           </div>
         }
         @case ('running') {

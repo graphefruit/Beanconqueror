@@ -14,18 +14,21 @@ const FILE: StartFile = {
 
 describe('start data rules', () => {
   describe('databaseWay', () => {
-    for (const [opens, storageWorks, failedStarts, way] of [
-      [true, true, 1, 'choose'],
-      [true, false, 3, 'choose'],
-      [false, true, 0, 'restart'],
-      [false, true, 1, 'restart'],
-      [false, false, 1, 'restart'],
-      [false, true, 2, 'renew'],
-      [false, true, 9, 'renew'],
-      [false, false, 2, 'rescue'],
+    for (const [answer, storageWorks, failedStarts, way] of [
+      ['unreadable', true, 1, 'choose'],
+      ['unreadable', false, 3, 'choose'],
+      ['works', true, 1, 'restart'],
+      ['works', true, 5, 'restart'],
+      ['refused', true, 0, 'restart'],
+      ['refused', true, 1, 'restart'],
+      ['refused', false, 1, 'restart'],
+      ['refused', true, 2, 'renew'],
+      ['refused', false, 2, 'rescue'],
+      ['silent', true, 1, 'restart'],
+      ['silent', true, 2, 'rescue'],
     ] as const) {
-      it(`says ${way} when it ${opens ? 'opens' : 'does not open'}, the storage ${storageWorks ? 'works' : 'does not'}, after ${failedStarts} failed starts`, () => {
-        expect(databaseWay({ opens, storageWorks, failedStarts })).toBe(way);
+      it(`says ${way} for a database that is ${answer}, the storage ${storageWorks ? 'works' : 'does not'}, after ${failedStarts} failed starts`, () => {
+        expect(databaseWay({ answer, storageWorks, failedStarts })).toBe(way);
       });
     }
   });

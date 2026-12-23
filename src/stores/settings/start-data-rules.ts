@@ -66,6 +66,17 @@ export function backupDate(
   };
 }
 
+/** What a database that the start cannot use answers when it is asked directly. */
+export type DatabaseAnswer =
+  /** It opens and can be read; a new page reaches it as well. */
+  | 'works'
+  /** It opens, but reading it fails. */
+  | 'unreadable'
+  /** An error instead of the database. */
+  | 'refused'
+  /** Nothing in time, which says nothing about the database. */
+  | 'silent';
+
 /** What helps against a database the start cannot use. */
 export type DatabaseWay =
   /** Starting the app again, which mostly helps; nothing else is offered yet. */
@@ -74,7 +85,7 @@ export type DatabaseWay =
   | 'choose'
   /** It does not open start after start: a new one. */
   | 'renew'
-  /** The device stores nothing at all: the backup can only be shared. */
+  /** Nothing helps from here: the backup can be shared before a new installation. */
   | 'rescue';
 
 /**
@@ -83,18 +94,18 @@ export type DatabaseWay =
  * the app is started again, so a new one is never offered at the first.
  */
 export function databaseWay(found: {
-  readonly opens: boolean;
+  readonly answer: DatabaseAnswer;
   /** A database or file of its own can be made, so the storage works. */
   readonly storageWorks: boolean;
   readonly failedStarts: number;
 }): DatabaseWay {
-  if (found.opens) {
+  if (found.answer === 'unreadable') {
     return 'choose';
   }
-  if (found.failedStarts < 2) {
+  if (found.answer === 'works' || found.failedStarts < 2) {
     return 'restart';
   }
-  return found.storageWorks ? 'renew' : 'rescue';
+  return found.answer === 'refused' && found.storageWorks ? 'renew' : 'rescue';
 }
 
 /** The internal backup, as the start restores it into a new database. */
