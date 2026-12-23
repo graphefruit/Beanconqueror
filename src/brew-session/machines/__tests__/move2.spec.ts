@@ -216,18 +216,19 @@ describe('Move2BrewMachine', () => {
       });
     }
 
-    itKnownWrong(
-      'goes out again after one that failed',
-      'the failed one counts as sent',
-      async () => {
-        await start();
-        stub.goAway();
-        await machine.stop('weightReached');
-        stub.comeBack();
-        await advance(5000);
-        expect(await machine.stop('brewOver')).toBe('sent');
-      },
-    );
+    it('goes out again after one that failed, whatever asks for it', async () => {
+      await start();
+      stub.goAway();
+      for (const cause of CAUSES) {
+        expect(await machine.stop(cause)).toBe('failed');
+      }
+      stub.comeBack();
+      await advance(5000);
+      expect(await machine.stop('brewOver')).toBe('sent');
+      expect(await machine.stop('brewOver')).toBe('sent');
+      expect(stops()).toBe(1);
+      expect(brew.all('notice')).toEqual([STOP_FAILED, STOP_FAILED]);
+    });
 
     it('is sent also where nobody listens', async () => {
       expect(await machine.stop('brewOver')).toBe('sent');

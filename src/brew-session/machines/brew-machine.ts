@@ -88,7 +88,10 @@ export interface BrewMachine {
    * ever.
    */
   listen(listener: MachineListener, resumed: boolean): () => void;
-  /** Only for a machine the app stops. */
+  /**
+   * Only for a machine the app stops. After one that failed the next call sends
+   * it again: a brew asks for it once at the weight, not with each reading.
+   */
   stop(cause: MachineStopCause): Promise<MachineStopResult>;
   /** Null while the app stops nothing by weight. */
   weightStop(): WeightStopTarget | null;

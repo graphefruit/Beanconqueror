@@ -16,6 +16,7 @@ import type {
   WeightStopTarget,
 } from './brew-machine';
 import { MachineListening } from './machine-listening';
+import { ShotStop } from './shot-stop';
 
 const READ_MS = 100;
 
@@ -44,8 +45,7 @@ export class Move2BrewMachine implements BrewMachine {
    * the boiler, so this one counts for the whole shot.
    */
   private startTemperature: number | undefined;
-  /** The stop of this shot, which goes out once. */
-  private stopping: Promise<MachineStopResult> | undefined;
+  private shotStop = new ShotStop();
 
   constructor(
     private readonly driver: Move2Driver,
@@ -55,7 +55,7 @@ export class Move2BrewMachine implements BrewMachine {
   /** Rejects when the machine did not take the start; the user was told then. */
   public async start(): Promise<void> {
     const { listener } = this.listening;
-    this.stopping = undefined;
+    this.shotStop = new ShotStop();
     try {
       await this.driver.startShot(this.options.choice());
     } catch (error) {
@@ -67,7 +67,7 @@ export class Move2BrewMachine implements BrewMachine {
   public listen(listener: MachineListener, resumed: boolean): () => void {
     const listening = MachineListening.inPlaceOf(this.listening, listener);
     this.listening = listening;
-    this.stopping = undefined;
+    this.shotStop = new ShotStop();
     if (!resumed) {
       this.startTemperature = undefined;
     }
@@ -75,9 +75,8 @@ export class Move2BrewMachine implements BrewMachine {
     return listening.end;
   }
 
-  /** Asked for again, it tells what became of the first one. */
   public stop(cause: MachineStopCause): Promise<MachineStopResult> {
-    return (this.stopping ??= this.sendStop(cause));
+    return this.shotStop.ask(() => this.sendStop(cause));
   }
 
   public weightStop(): WeightStopTarget | null {

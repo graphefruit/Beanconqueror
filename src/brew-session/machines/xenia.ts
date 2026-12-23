@@ -15,6 +15,7 @@ import type {
   WeightStopTarget,
 } from './brew-machine';
 import { MachineListening } from './machine-listening';
+import { ShotStop } from './shot-stop';
 
 /** It is read at once and then with every beat of one timer. */
 const BEAT_MS = 500;
@@ -75,8 +76,8 @@ export class XeniaBrewMachine implements BrewMachine {
   private listening: MachineListening | undefined;
   /** The beats of the listening. What comes once waits for one of them, so there is one timer for all. */
   private beat$: Observable<number> | undefined;
-  /** The stop of this shot, or the script in its place. It goes out once. */
-  private stopping: Promise<MachineStopResult> | undefined;
+  /** The stop, or the script in its place. */
+  private shotStop = new ShotStop();
 
   constructor(
     private readonly driver: XeniaDriver,
@@ -93,7 +94,7 @@ export class XeniaBrewMachine implements BrewMachine {
       return;
     }
     const { listening } = this;
-    this.stopping = undefined;
+    this.shotStop = new ShotStop();
     listening.follow(
       this.beat$.pipe(elementAt(LOOK_BEAT)),
       () => void this.startAgain(listening),
@@ -104,7 +105,7 @@ export class XeniaBrewMachine implements BrewMachine {
   public listen(listener: MachineListener, resumed: boolean): () => void {
     const listening = MachineListening.inPlaceOf(this.listening, listener);
     this.listening = listening;
-    this.stopping = undefined;
+    this.shotStop = new ShotStop();
     // At once, but after a start in the same turn: its script goes out first.
     const beat$ = timer(0, BEAT_MS).pipe(share());
     this.beat$ = beat$;
@@ -117,9 +118,8 @@ export class XeniaBrewMachine implements BrewMachine {
     return listening.end;
   }
 
-  /** Asked for again, it tells what became of the first one. */
   public stop(cause: MachineStopCause): Promise<MachineStopResult> {
-    return (this.stopping ??= this.sendStop(cause));
+    return this.shotStop.ask(() => this.sendStop(cause));
   }
 
   public weightStop(): WeightStopTarget | null {

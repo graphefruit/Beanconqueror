@@ -323,18 +323,23 @@ describe('XeniaBrewMachine, told what to do', () => {
       });
     }
 
-    itKnownWrong(
-      'goes out again after one that failed',
-      'the failed one counts as sent',
-      async () => {
-        await connect({ grams: 34 });
-        await start();
-        xenia.stub.silent.add(STOP);
-        await xenia.machine.stop('weightReached');
-        xenia.stub.silent.delete(STOP);
-        expect(await xenia.machine.stop('brewOver')).toBe('sent');
-      },
-    );
+    it('goes out again after one that failed, whatever asks for it', async () => {
+      await connect({ atWeight: 5, grams: 34 });
+      await start();
+      xenia.stub.silent.add(EXECUTE).add(STOP);
+      expect(await xenia.machine.stop('weightReached')).toBe('failed');
+      expect(await xenia.machine.stop('brewOver')).toBe('failed');
+      xenia.stub.silent.clear();
+      expect(await xenia.machine.stop('brewOver')).toBe('sent');
+      expect(await xenia.machine.stop('brewOver')).toBe('sent');
+      expect(commands()).toEqual([
+        runScript(3),
+        runScript(5),
+        STOP_SCRIPT,
+        STOP_SCRIPT,
+      ]);
+      expect(notices()).toEqual([START_FAILED, STOP_FAILED]);
+    });
 
     it('is sent also where nobody listens, and without a script for the start', async () => {
       await connect({ start: 0 });
