@@ -56,6 +56,7 @@ function brewMachine(
     scaleConnected: () => true,
     paddleCounts: true,
     weightPerProgram: false,
+    notice: () => undefined,
     ...options,
   });
 }

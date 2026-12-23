@@ -51,6 +51,12 @@ export interface SanremoOptions {
   readonly paddleCounts: boolean;
   /** Each program stops at a weight of its own; else one weight holds for all. */
   readonly weightPerProgram: boolean;
+  /**
+   * Tells the user what became of a start or a stop, by the key of a text. Not
+   * the listener's: "Done" ends the listening while the stop takes seconds, and
+   * a machine that was chosen in the middle of a brew has had no listener.
+   */
+  readonly notice: (key: string) => void;
 }
 
 const STOP_RESULT: Readonly<Record<SanremoStopResult, MachineStopResult>> = {
@@ -72,11 +78,6 @@ const STOP_RESULT: Readonly<Record<SanremoStopResult, MachineStopResult>> = {
 export class SanremoBrewMachine implements BrewMachine {
   public readonly type = PreparationDeviceType.SANREMO_YOU;
   private endListening: (() => void) | undefined;
-  /**
-   * Who listened last. What becomes of a start or a stop is told also after
-   * the end: "Done" ends the listening at once, while the stop takes seconds.
-   */
-  private listener: MachineListener | undefined;
 
   public constructor(
     private readonly driver: SanremoDriver,
@@ -89,20 +90,18 @@ export class SanremoBrewMachine implements BrewMachine {
     if (shotStart({ type: this.type, choice }) !== 'app') {
       return;
     }
-    const { listener } = this;
     try {
       await (choice.selectedMode === SanremoYOUMode.SLOT_CONTROLLING
         ? this.driver.startSlot(choice.slot)
         : this.driver.startShot(choice.selectedMode));
     } catch (error) {
-      listener?.notice('PREPARATION_DEVICE.SHOT_START_FAILED');
+      this.options.notice('PREPARATION_DEVICE.SHOT_START_FAILED');
       throw error;
     }
   }
 
   public listen(listener: MachineListener, resumed: boolean): () => void {
     this.endListening?.();
-    this.listener = listener;
     const letGo = this.driver.holdWeightStop(() => this.holdsWeight());
     const reader = new SanremoReader(
       this.driver,
@@ -131,16 +130,15 @@ export class SanremoBrewMachine implements BrewMachine {
     if (this.options.choice()?.selectedMode === SanremoYOUMode.LISTENING) {
       return 'notRunning';
     }
-    const { listener } = this;
     const answer = await this.driver.stopActualShot(() =>
-      listener?.notice(
+      this.options.notice(
         'PREPARATION_DEVICE.TYPE_SANREMO_YOU.STOP_IGNORED_RESENT',
       ),
     );
     const result = STOP_RESULT[answer];
     const notice = stopNotice(result, cause);
     if (notice) {
-      listener?.notice(notice);
+      this.options.notice(notice);
     }
     return result;
   }
