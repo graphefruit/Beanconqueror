@@ -217,6 +217,10 @@ export class SanremoStub implements MachineStub {
 
   private openSocket(): WebSocket {
     this.connections++;
+    if (this.heldBack) {
+      // It is lost with the connection it was sent on.
+      this.heldBack = [];
+    }
     const socket: Socket = {
       readyState: 0,
       send: (data) => this.take(data as string),
