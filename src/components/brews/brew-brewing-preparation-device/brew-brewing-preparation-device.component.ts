@@ -1288,6 +1288,9 @@ export class BrewBrewingPreparationDeviceComponent
         if (_connected) {
           this.device.set(connectedDevice);
           await connectedDevice.loadProfiles();
+          if (this.isGivenBack(connectedDevice)) {
+            return;
+          }
 
           /**Check if this profile is still existing, if yes, preset, if not cancel**/
           const profileFound = connectedDevice
