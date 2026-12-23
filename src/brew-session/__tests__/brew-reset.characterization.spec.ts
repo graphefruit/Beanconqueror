@@ -1,7 +1,6 @@
 import { BrewFlow } from '../../classes/brew/brewFlow';
 import { ManageBrewParameter } from '../../classes/parameter/manageBrewParameter';
 import { Settings } from '../../classes/settings/settings';
-import { itKnownWrong } from '../../test-utils/known-wrong';
 import { inNumbers, weighed } from './brew-in-numbers';
 import { BrewSessionDriver, ENDS_WHEN_DRY } from './brew-session-driver';
 import { answerAt, jsonResponse } from './fake-network';
@@ -195,22 +194,31 @@ describe('Brew session', () => {
       });
     });
 
-    itKnownWrong(
-      'takes back the concentration that was measured of the brew',
-      'it stays in its field, and the extraction is worked out from it',
-      async () => {
+    describe('of a brew whose concentration was measured', () => {
+      beforeEach(async () => {
         const manage_parameters = new ManageBrewParameter();
         manage_parameters.tds = true;
         await openEspresso({
           settings: { ...ENDS_WHEN_DRY, manage_parameters },
         });
+      });
+
+      it('takes that back, too', async () => {
         await driver.press('start');
         await driver.play(fastShot);
         await driver.enter('tds', '9.5');
         await driver.press('reset');
-        expect(Number(driver.result().brew.tds)).toBe(0);
-      },
-    );
+        expect(driver.result().brew.tds).toBe(0);
+        expect(await driver.shown('tds')).toBe('0');
+      });
+
+      it('leaves it where only a time was entered, as no brew is thrown away', async () => {
+        await driver.enterTime('time', 28);
+        await driver.enter('tds', '9.5');
+        await driver.press('reset');
+        expect(await driver.shown('tds')).toBe('9.5');
+      });
+    });
 
     it('leaves the recipe as it was entered', async () => {
       await openEspresso();

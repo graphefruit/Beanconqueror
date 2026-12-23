@@ -1557,6 +1557,9 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       }
     }
     this.beforeWeighed.clear();
+    if (this.measured.has('brew_time')) {
+      this.data.tds = 0;
+    }
     this.measured.clear();
     this.beverageTyped();
     this.checkChanges();
