@@ -172,10 +172,8 @@ describe('Brew session', () => {
       });
     }
 
-    itKnownWrong(
-      'is felt once when the pressure of a machine has fallen',
-      'the machine is read on, so each reading ends the brew anew, ten times a second',
-      async () => {
+    describe('when the pressure of a machine has fallen', () => {
+      beforeEach(async () => {
         const machine = new SanremoStub();
         await driver.open(
           anEspresso({
@@ -189,12 +187,20 @@ describe('Brew session', () => {
         );
         await driver.press('start');
         await driver.wait(15_000);
+        expect(vibrations()).withContext('at the start').toBe(1);
         machine.endShot();
         await driver.wait(3000);
-        expect(phase()).withContext('ended').toBe('done');
-        expect(vibrations()).toBe(2);
-      },
-    );
+        expect(phase()).toBe('done');
+      });
+
+      itKnownWrong(
+        'is felt once',
+        'the machine is read on, so each reading ends the brew anew, ten times a second',
+        () => {
+          expect(vibrations()).toBe(2);
+        },
+      );
+    });
 
     it('is felt and said anew for a brew that went on, but its "Resume" is no start', async () => {
       await driver.open(aPourOver({ settings: FELT_AND_HEARD }));

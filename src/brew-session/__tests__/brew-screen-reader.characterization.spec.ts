@@ -128,20 +128,23 @@ describe('Brew session', () => {
       expect(spoken()).toEqual(['Started']);
     });
 
-    itKnownWrong(
-      'ends a brew that is shown in the live view',
-      'nothing happens, as the live view lies over the form it works on',
-      async () => {
+    describe('while a brew is shown in the live view', () => {
+      beforeEach(async () => {
         await driver.open(aPourOver({ voiceOver: true }));
         await driver.press('start');
         await driver.play(filter, { to: 5000 });
-        expect(driver.result().dialogs)
-          .withContext('opened by the start')
-          .toEqual(['brew-flow']);
-        await driver.magicTap();
-        expect(phase()).toBe('done');
-      },
-    );
+        expect(driver.result().dialogs).toEqual(['brew-flow']);
+      });
+
+      itKnownWrong(
+        'ends the brew',
+        'nothing happens, as the live view lies over the form it works on',
+        async () => {
+          await driver.magicTap();
+          expect(phase()).toBe('done');
+        },
+      );
+    });
 
     it('does nothing once the form is left', async () => {
       await driver.open(aPourOver({ voiceOver: true }));
@@ -211,21 +214,26 @@ describe('Brew session', () => {
       ]);
     });
 
-    itKnownWrong(
-      'is told that a brew has ended by itself',
-      'nothing is said, only the time stands still',
-      async () => {
+    describe('when a brew has ended by itself', () => {
+      beforeEach(async () => {
         await driver.open(
           anEspresso({ settings: { ...ENDS_WHEN_DRY, ...IN_THE_FORM } }),
         );
         await driver.press('start');
         await driver.play(gap);
-        expect(phase()).withContext('ended').toBe('done');
-        const said = driver
-          .result()
-          .said.filter((text) => text !== 'LIVE.FIRST_DRIP');
-        expect(said.length).toBe(1);
-      },
-    );
+        expect(phase()).toBe('done');
+      });
+
+      itKnownWrong(
+        'is told so',
+        'nothing is said, only the time stands still',
+        () => {
+          const said = driver
+            .result()
+            .said.filter((text) => text !== 'LIVE.FIRST_DRIP');
+          expect(said.length).toBe(1);
+        },
+      );
+    });
   });
 });
