@@ -658,7 +658,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   private beanScaleTakes = NO_BEAN_SCALE_TAKES;
   protected beanScaleHint: BeanPartScaleHint | undefined;
   private watchedScale: BluetoothScale | undefined;
-  private beanScaleReadings: Subscription | undefined;
   private readonly beanSelect = viewChild('beanSelect', { read: ElementRef });
   private readonly grindWeightInput = viewChild('grindWeightInput', {
     read: ElementRef,
@@ -1459,18 +1458,15 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     if (!scale || scale === this.watchedScale) {
       return;
     }
-    this.beanScaleReadings?.unsubscribe();
     if (this.watchedScale) {
       this.changeBeanScaleTakes((_takes) => scaleReading(_takes, 0));
+    } else {
+      this.graph()?.scaleLink.read({
+        weight: ({ actual }) =>
+          this.changeBeanScaleTakes((_takes) => scaleReading(_takes, actual)),
+      });
     }
     this.watchedScale = scale;
-    this.beanScaleReadings = scale.weightChange
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((_weight) =>
-        this.changeBeanScaleTakes((_takes) =>
-          scaleReading(_takes, _weight.actual),
-        ),
-      );
   }
 
   /**
