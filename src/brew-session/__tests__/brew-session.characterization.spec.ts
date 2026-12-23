@@ -1,9 +1,8 @@
 import { SCALE_TIMER_COMMAND } from '../../classes/devices/bluetoothDevice';
-import { BluetoothTypes, ScaleType } from '../../classes/devices/types';
+import { ScaleType } from '../../classes/devices/types';
 import { ManageBrewParameter } from '../../classes/parameter/manageBrewParameter';
 import { SanremoYOUMode } from '../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
-import { IKnownBluetoothDevice } from '../../interfaces/settings/iKnownBluetoothDevice';
 import { ISettings } from '../../interfaces/settings/iSettings';
 import { itKnownWrong, wrongToday } from '../../test-utils/known-wrong';
 import { inNumbers, least, pressed, rounded, weighed } from './brew-in-numbers';
@@ -30,6 +29,7 @@ import lateStop from './recordings/late-stop.json';
 import loadPutOn from './recordings/load-put-on.json';
 import slowScale from './recordings/slow-scale.json';
 import stopAtWeight from './recordings/stop-at-weight.json';
+import { twoScales } from './two-scales';
 import { useBrewSession } from './use-brew-session';
 import { runScript, XeniaStub } from './xenia-stub';
 
@@ -1183,22 +1183,9 @@ describe('Brew session', () => {
       expect(phase()).toBe('done');
     });
 
-    const known = (id: string): IKnownBluetoothDevice => ({
-      id,
-      name: id,
-      label: '',
-      kind: BluetoothTypes.SCALE,
-      type: ScaleType.DECENT,
-      last_connected: 0,
-      platform: 'android',
-    });
     const TWO_SCALES: Partial<ISettings> = {
       ...ENDS_WHEN_DRY,
-      scale_setups: [
-        { id: 'scale', role: 'espresso' },
-        { id: 'other', role: 'filter' },
-      ],
-      known_bluetooth_devices: [known('scale'), known('other')],
+      ...twoScales({ espresso: 'scale', filter: 'other' }),
     };
 
     it('is the one the app looked for when the brew began, where two are set up', async () => {

@@ -1,10 +1,11 @@
-import { BluetoothTypes, ScaleType } from '../../classes/devices/types';
+import { ScaleType } from '../../classes/devices/types';
 import { ISettings } from '../../interfaces/settings/iSettings';
 import { Told } from '../../test-utils/fake-bluetooth';
 import { itKnownWrong, wrongToday } from '../../test-utils/known-wrong';
 import { BleScale, SCALES } from './ble-scales';
 import { BrewSessionDriver } from './brew-session-driver';
 import { SET_BACK } from './recorded-devices';
+import { twoScales } from './two-scales';
 import { useBrewWithDevices } from './use-brew-with-devices';
 
 /** SET_BACK with the time a scale gets for each command. */
@@ -43,23 +44,16 @@ describe('A scale in a brew', () => {
     });
 
     it('gets as much time as it needs itself where two scales are set up', async () => {
-      const known = (id: string) => ({
-        id,
-        name: id,
-        label: '',
-        kind: BluetoothTypes.SCALE as const,
-        type: ScaleType.EUREKAPRECISA,
-        last_connected: 0,
-        platform: 'android' as const,
-      });
       expect(
-        await toldOnOpening({
-          known_bluetooth_devices: [known('scale'), known('other')],
-          scale_setups: [
-            { id: 'scale', role: 'filter', command_delay: 300 },
-            { id: 'other', role: 'espresso' },
-          ],
-        }),
+        await toldOnOpening(
+          twoScales(
+            { espresso: 'other', filter: 'scale' },
+            {
+              type: ScaleType.EUREKAPRECISA,
+              commandDelays: { scale: 300 },
+            },
+          ),
+        ),
       ).toEqual([
         [0, 'TARE'],
         [300, 'STOP'],
