@@ -1,6 +1,9 @@
 import { BrewFlow } from '../../classes/brew/brewFlow';
 import { SCALE_TIMER_COMMAND } from '../../classes/devices/bluetoothDevice';
 import { ManageBrewParameter } from '../../classes/parameter/manageBrewParameter';
+import { Settings } from '../../classes/settings/settings';
+import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
+import { itKnownWrong } from '../../test-utils/known-wrong';
 import { inNumbers, weighed } from './brew-in-numbers';
 import { BrewSessionDriver, ENDS_WHEN_DRY } from './brew-session-driver';
 import { PlugStub, SanremoStub, STOP_P1 } from './machine-stubs';
@@ -221,6 +224,23 @@ describe('Brew session', () => {
         expect(await driver.shown('tds')).toBe('9.5');
       });
     });
+
+    itKnownWrong(
+      'takes back the concentration of a stored brew that is recorded anew',
+      'it stays, and the extraction of the new recording is worked out from it',
+      async () => {
+        const { manage_parameters } = new Settings();
+        manage_parameters.tds = true;
+        await driver.open({
+          mode: 'edit',
+          style: PREPARATION_STYLE_TYPE.ESPRESSO,
+          settings: { manage_parameters },
+        });
+        await driver.enter('tds', '9.5');
+        await driver.press('reset');
+        expect(await driver.shown('tds')).toBe('0');
+      },
+    );
 
     it('leaves the recipe as it was entered', async () => {
       await openEspresso();
