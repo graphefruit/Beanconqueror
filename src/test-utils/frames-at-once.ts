@@ -16,6 +16,13 @@ window.cancelAnimationFrame = (id) => {
 };
 
 /**
+ * The last id of a frame that runs at once. The ids lie apart from those of the
+ * screen and go on from spec to spec: a cancel can come late, from the spec
+ * before, and must not hit a frame of this one.
+ */
+let last = 1_000_000;
+
+/**
  * Runs the animation frames of a spec at once instead of with the screen; call
  * it in a `beforeEach`. Ionic draws in frames, the app builds the brew form over
  * several and looks for an element to focus in up to 60: waiting for real ones
@@ -43,8 +50,6 @@ export function runFramesAtOnce(): void {
     runNext(id, frame);
   });
   owed.clear();
-  // Apart from the ids of real frames, which a late cancel could hit.
-  let last = 1_000_000;
   spyOn(window, 'requestAnimationFrame').and.callFake((frame) => {
     last++;
     runNext(last, frame);

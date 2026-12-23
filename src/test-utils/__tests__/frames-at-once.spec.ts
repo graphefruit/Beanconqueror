@@ -66,3 +66,23 @@ describe('runFramesAtOnce while the screen still owes a frame', () => {
     expect(cancelled).not.toHaveBeenCalled();
   });
 });
+
+describe('runFramesAtOnce for one spec after another', () => {
+  afterEach(() => jasmine.getEnv().allowRespy(false));
+
+  it('keeps a frame when the spec before cancels one of its own late', async () => {
+    runFramesAtOnce();
+    const before = requestAnimationFrame(() => undefined);
+    await frame();
+
+    // As the next spec does.
+    jasmine.getEnv().allowRespy(true);
+    runFramesAtOnce();
+    const ran = jasmine.createSpy('ran');
+    requestAnimationFrame(ran);
+    cancelAnimationFrame(before);
+    await frame();
+
+    expect(ran).toHaveBeenCalledTimes(1);
+  });
+});
