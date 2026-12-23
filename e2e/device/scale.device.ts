@@ -376,7 +376,8 @@ for (const [how, toldAfterMs] of [
     expect(ordersOf(journal)).toEqual(['START', 'STOP', 'STOP']);
     expect(entry.brew_quantity).toBe(90);
     // Smoothed from 0 g on, the 60 g of before would seem to flow out and in again.
-    const afterwards = smoothed.filter(({ at }) => at > cut);
+    const [back] = timesOf(journal, 'connected');
+    const afterwards = smoothed.filter(({ at }) => at > back);
     expect(
       Math.min(...afterwards.map(({ grams }) => grams)),
     ).toBeGreaterThanOrEqual(60);
