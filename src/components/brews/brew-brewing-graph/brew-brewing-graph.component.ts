@@ -3156,18 +3156,16 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   /** Works out with a weight whether the shot has to end, and stops the machine once. */
   private followWeight(grams: number, scale: BluetoothScale): void {
     const machine = this.machineOfBrew();
-    if (
-      !machine ||
-      this.data.preparationDeviceBrew.params.selectedMode ===
-        SanremoYOUMode.LISTENING
-    ) {
+    if (!machine) {
       return;
     }
     if (this.shotTarget === undefined) {
       this.takeTargetOfProgram(machine);
     }
     const target = this.shotTarget;
-    if (!target) {
+    // In the form the stop can be taken back while the shot runs; another
+    // weight, which may be typed only in part by now, counts for the next one.
+    if (!target || (!this.baristamode && !machine.weightStop())) {
       return;
     }
     const thresholdHit = this.calculateBrewByWeight(

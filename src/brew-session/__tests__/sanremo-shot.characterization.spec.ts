@@ -101,6 +101,25 @@ describe('Brew session', () => {
       expect(flow.brewbyweight).toEqual([]);
     });
 
+    it('is stopped at no weight any more once that is taken back in the middle of its shot', async () => {
+      await startEspresso({ machine: new SanremoStub({ stopAtWeight: 36 }) });
+      await driver.play(stopAtWeight, { to: 20_000 });
+      await driver.enter('stopWeightOfSanremo', '0');
+      await driver.play(stopAtWeight, { from: 20_000 });
+      expect(commands()).toEqual([START_P1]);
+    });
+
+    it('is stopped at the weight it began with when another one is typed in the middle of its shot', async () => {
+      await startEspresso({ machine: new SanremoStub({ stopAtWeight: 36 }) });
+      await driver.play(stopAtWeight, { to: 20_000 });
+      await driver.enter('stopWeightOfSanremo', '3');
+      await driver.play(stopAtWeight, { from: 20_000 });
+      expect(received()).toEqual([
+        [0, START_P1],
+        [33060, STOP_P1],
+      ]);
+    });
+
     it('is stopped once with "Done", confirmed without a word, and read no more', async () => {
       await startEspresso({ machine: new SanremoStub({ stopAtWeight: 36 }) });
       await driver.play(stopAtWeight, { to: 20_000 });

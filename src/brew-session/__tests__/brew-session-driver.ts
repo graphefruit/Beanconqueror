@@ -33,6 +33,7 @@ export type BrewField =
   | 'waterQuantity'
   | 'beverageQuantity'
   | 'tds'
+  | 'stopWeightOfSanremo'
   | 'stopWeightOfXenia';
 export type TimeField = Extract<BrewField, 'time' | 'bloomTime' | 'firstDrip'>;
 

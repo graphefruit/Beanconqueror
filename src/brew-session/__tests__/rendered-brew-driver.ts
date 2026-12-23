@@ -104,6 +104,7 @@ const FIELD_NAMES: Readonly<Record<BrewField, string>> = {
   waterQuantity: 'brew_quantity',
   beverageQuantity: 'brew_beverage_quantity',
   tds: 'BREW_DATA_TDS',
+  stopWeightOfSanremo: 'PREPARATION_DEVICE.TYPE_SANREMO_YOU.STOP_AT_WEIGHT',
   stopWeightOfXenia: 'PREPARATION_DEVICE.TYPE_XENIA.SCRIPT_AT_WEIGHT',
 };
 

@@ -400,6 +400,22 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
         expect(stop).toHaveBeenCalledTimes(1);
       });
 
+      it('does not stop any more once the app only records, and goes on recording', () => {
+        settings.bluetooth_scale_espresso_stop_on_no_weight_change = false;
+        const params = {
+          selectedMode: SanremoYOUMode.PROFILE_P1_CONTROLLING,
+          stopAtWeight: 36,
+        };
+        connect(PreparationDeviceType.SANREMO_YOU, {}, params);
+        component.attachToScaleWeightChange();
+
+        params.selectedMode = SanremoYOUMode.LISTENING;
+        weigh(36);
+
+        expect(calculateBrewByWeight).not.toHaveBeenCalled();
+        expect(stop).not.toHaveBeenCalled();
+      });
+
       it('does not stop without a target weight', () => {
         connect(
           PreparationDeviceType.SANREMO_YOU,
