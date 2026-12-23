@@ -2772,6 +2772,11 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
       this.uiToast.showInfoToast('SMART_SCALE_LISTENING_STARTED');
       this.scaleListeningSubscription = scale.flowChange.subscribe((_val) => {
+        if (this.whoStartsShot() !== 'unseen') {
+          // A machine was chosen or connected since: a cup must not start it.
+          this.deattachToScaleListening();
+          return;
+        }
         const weight: number = this.uiHelper.toFixedIfNecessary(_val.actual, 1);
 
         if (this.brewComponent.timer?.isTimerRunning()) {

@@ -210,26 +210,102 @@ describe('Starting a brew', () => {
     });
   }
 
+  /** Chooses the script that "Start" runs on a Xenia; 0 for none. */
+  const chooseStartScript = async (value: number) => {
+    const choice = [...document.querySelectorAll('ion-select')].find(
+      ({ label }) =>
+        label === 'PREPARATION_DEVICE.TYPE_XENIA.PRESS_START_SCRIPT',
+    );
+    choice.value = value;
+    choice.dispatchEvent(new CustomEvent('ionChange', { detail: { value } }));
+    await driver.wait(200);
+  };
+
   it('offers what fits the script chosen for a Xenia', async () => {
     await open({
       machine: new XeniaStub({ start: 0 }),
       scale: new RecordedScale(),
       settings: STARTS_BY_WEIGHT,
     });
-    const choice = [...document.querySelectorAll('ion-select')].find(
-      ({ label }) =>
-        label === 'PREPARATION_DEVICE.TYPE_XENIA.PRESS_START_SCRIPT',
-    );
-    const choose = async (value: number) => {
-      choice.value = value;
-      choice.dispatchEvent(new CustomEvent('ionChange', { detail: { value } }));
-      await driver.wait(200);
+
+    await chooseStartScript(1);
+    expect(main()).toBe('start');
+    await chooseStartScript(0);
+    expect(main()).toBe('waitForScale');
+  });
+
+  describe('the wait for the first weight', () => {
+    let scale: RecordedScale;
+
+    beforeEach(() => (scale = new RecordedScale()));
+
+    const waitForIt = async (setup: Parameters<typeof open>[0]) => {
+      await open({ scale, settings: STARTS_BY_WEIGHT, ...setup });
+      if (setup.unanswered) {
+        // The app gives up to look for the machine.
+        await driver.wait(15_000);
+      }
+      await driver.press('waitForScale');
+      expect(phase()).toBe('waiting');
+    };
+    /** The app starts the machine by now: a cup must not. */
+    const isOver = async () => {
+      const told = commands();
+      expect([phase(), main()]).toEqual(['before', 'start']);
+      scale.put({ vessel: 150 });
+      await driver.wait(1000);
+      expect(phase()).toBe('before');
+      expect(commands()).toEqual(told);
     };
 
-    await choose(1);
-    expect(main()).toBe('start');
-    await choose(0);
-    expect(main()).toBe('waitForScale');
+    it('is over once a Xenia gets a script to start with, also when that is taken back', async () => {
+      await waitForIt({ machine: new XeniaStub({ start: 0 }) });
+
+      await chooseStartScript(1);
+      await isOver();
+
+      await chooseStartScript(0);
+      expect([phase(), main()]).toEqual(['before', 'waitForScale']);
+      scale.put({ vessel: 300 });
+      await driver.wait(1000);
+      expect(phase()).toBe('before');
+    });
+
+    it('is over once a Move 2 is connected again', async () => {
+      const machine = new Move2Stub();
+      machine.goAway();
+      await waitForIt({ machine, unanswered: true });
+
+      machine.comeBack();
+      [...document.querySelectorAll('ion-item')]
+        .find(({ textContent }) =>
+          textContent.includes('PREPARATION_MACHINE_RECONNECT'),
+        )
+        .click();
+      await driver.wait(2000);
+      await isOver();
+    });
+
+    it('is over once another method is chosen, whose machine the app starts', async () => {
+      await waitForIt({
+        otherMethod: { machine: sanremo(PROFILE_P1_CONTROLLING) },
+      });
+
+      await driver.changeMethod();
+      await isOver();
+    });
+
+    it('starts nothing with a weight that comes before the bar has followed', async () => {
+      await waitForIt({ machine: new XeniaStub({ start: 0 }) });
+      scale.put({ vessel: 150 });
+
+      const chosen = chooseStartScript(1);
+      scale.report();
+      await chosen;
+
+      expect([phase(), main()]).toEqual(['before', 'start']);
+      expect(commands()).toEqual([]);
+    });
   });
 
   it('names no program of a Sanremo YOU that is out of reach', async () => {

@@ -114,6 +114,7 @@ class BrewBrewingGraphStubComponent implements OnDestroy {
   public uiSmartScaleConnected = BrewBrewingGraphStubComponent.scaleConnected;
   public readonly instance = jasmine.createSpy('instance').and.resolveTo();
   public readonly preparationChanged = jasmine.createSpy('preparationChanged');
+  public readonly deattachToScaleListening = jasmine.createSpy();
   public readonly hasFlowProfile = signal(false);
   public readonly deviceSilenceHints = signal<string[]>([]);
   public readonly awaitsShot = signal(false);
