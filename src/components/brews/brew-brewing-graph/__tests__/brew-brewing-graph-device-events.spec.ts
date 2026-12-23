@@ -5,6 +5,7 @@ import { Subject } from 'rxjs';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
 import { CoffeeBluetoothServiceEvent } from '../../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
+import { recorderWith } from './recorder-with';
 
 /**
  * Devices connect and go away while the form is open: the graph joins them
@@ -55,6 +56,7 @@ describe('BrewBrewingGraphComponent device events', () => {
       Object.create(BrewBrewingGraphComponent.prototype),
       {
         isEdit: false,
+        ...recorderWith(),
         data: { getPreparation: () => ({ style_type: style }) },
         bleManager: { attachOnEvent: () => events },
         brewComponent: {

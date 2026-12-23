@@ -4,6 +4,7 @@ import { PreparationDeviceType } from '../../../../classes/preparationDevice';
 import { SanremoYOUDevice } from '../../../../classes/preparationDevice/sanremo/sanremoYOUDevice';
 import { SanremoYOUMode } from '../../../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
+import { recorderWith } from './recorder-with';
 
 describe('BrewBrewingGraphComponent final weight to YOUmod', () => {
   let component: {
@@ -33,6 +34,7 @@ describe('BrewBrewingGraphComponent final weight to YOUmod', () => {
         awaitsShot: signal(false),
         baristamode: false,
         machineStopScriptWasTriggered: false,
+        ...recorderWith(),
         brewComponent: {
           timer: jasmine.createSpyObj('Timer', ['reset', 'pauseTimer']),
           brewBrewingPreparationDeviceEl: {

@@ -8,6 +8,7 @@ import { itKnownWrong } from '../../../test-utils/known-wrong';
 import {
   flowOfReading,
   flowOfSecond,
+  lastAmount,
   secondState,
   type TimedWeight,
 } from '../flow-rules';
@@ -236,6 +237,33 @@ describe('secondState', () => {
       expect(lunar([1, -1, 2, 2, 2, 2, 2, 2])).toBe('implausible');
       expect(lunar([1, 1, 2, 2, 2, 2, 2, 2])).toBe('still');
     });
+  });
+});
+
+describe('lastAmount', () => {
+  it('is the last weight of a second that is not over', () => {
+    expect(lastAmount(30, [30, 30.4, 30.9])).toBe(30.9);
+    // A scale is never quite steady.
+    expect(lastAmount(30, [30, 30.4, 30.3, 30.5])).toBe(30.5);
+    expect(lastAmount(0, [0, 0.4])).toBe(0.4);
+  });
+
+  it('is the amount from before when something was lifted off since', () => {
+    expect(lastAmount(30, [30, 30.4, 12])).toBe(30);
+    // In the second before.
+    expect(lastAmount(30, [12, 12])).toBe(30);
+    expect(lastAmount(0, [0, -84])).toBe(0);
+  });
+
+  it('is the amount from before with more than 100 g in the second', () => {
+    expect(lastAmount(30, [30, 130])).toBe(130);
+    expect(lastAmount(30, [30, 130.1])).toBe(30);
+    // Without an amount for a while that much can have come by and by.
+    expect(lastAmount(30, [150, 151])).toBe(151);
+  });
+
+  it('is the amount from before without a weight', () => {
+    expect(lastAmount(30, [])).toBe(30);
   });
 });
 

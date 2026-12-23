@@ -1,5 +1,5 @@
 import { SCALE_TIMER_COMMAND } from '../../classes/devices/bluetoothDevice';
-import { itKnownWrong, wrongToday } from '../../test-utils/known-wrong';
+import { itKnownWrong } from '../../test-utils/known-wrong';
 import { useBaristaMode } from './barista-mode';
 import { STOP_P1 } from './machine-stubs';
 import { RecordedPressure, SET_BACK } from './recorded-devices';
@@ -25,8 +25,8 @@ describe('A barista shot', () => {
       return { driver, last, storedBefore };
     };
 
-    it('is stopped by nothing and ends with the machine', async () => {
-      const { driver, storedBefore } = await withoutItsScale();
+    it('is stopped by nothing, ends with the machine and keeps the last weight it had', async () => {
+      const { driver, last, storedBefore } = await withoutItsScale();
       expect(storedBefore).withContext('before the machine ended').toBe(0);
       const { shots, toMachine, machine, said } = driver.result();
       expect(shots.map(({ brew, flow }) => [brew, flow.weight.length])).toEqual(
@@ -34,9 +34,7 @@ describe('A barista shot', () => {
           [
             jasmine.objectContaining({
               brew_time: 39,
-              brew_beverage_quantity: wrongToday(
-                'keeps the last weight it had',
-              ),
+              brew_beverage_quantity: last,
               stopped_by_weight: false,
             }),
             199,
@@ -48,16 +46,6 @@ describe('A barista shot', () => {
       expect(driver.barista.connections().scale).toBeFalse();
       expect(said).toEqual(['PAGE_SETTINGS_TAB_BLUETOOTH_SCALE: DISCONNECTED']);
     });
-
-    itKnownWrong(
-      'keeps the last weight it had',
-      'keeps the one of up to a second before',
-      async () => {
-        const { driver, last } = await withoutItsScale();
-        const [{ brew }] = driver.result().shots;
-        expect(brew.brew_beverage_quantity).toBe(last);
-      },
-    );
 
     it('goes on untared once it is back, and is stopped once at its weight', async () => {
       const { driver, machine, scale } = await open();

@@ -11,6 +11,7 @@ import { roundedNumber } from '../stores/core/rounded-number';
 import {
   flowOfReading,
   flowOfSecond,
+  lastAmount,
   secondState,
   type TimedWeight,
 } from './rules/flow-rules';
@@ -114,6 +115,8 @@ export class FlowRecorder {
   private weightsOfSecond: number[] = [];
   /** How many weights the last whole second had, 0 before there was one. */
   private perSecond = 0;
+  /** The weight that the brew took last as its amount. */
+  private amount = 0;
 
   /** The milliseconds in which the clock of the brew stood still. */
   private paused = 0;
@@ -160,11 +163,28 @@ export class FlowRecorder {
       isAmount = this.endSecond(at.timestamp, source);
       this.startSecond(seconds);
     }
+    if (isAmount) {
+      this.amount = taken.actual;
+    }
     this.weightsOfSecond.push(taken.actual);
     this.addWeight(this.firstCell, taken, now, at);
     this.recorded.set(true);
     this.tick++;
     return { weight: taken.actual, isAmount };
+  }
+
+  /**
+   * To be asked when no more weights come: what the running second has added to
+   * the amount, which the first weight after it would have brought. Undefined
+   * when it has added nothing.
+   */
+  public lastAmount(): number | undefined {
+    const amount = lastAmount(this.amount, this.weightsOfSecond);
+    if (amount === this.amount) {
+      return undefined;
+    }
+    this.amount = amount;
+    return amount;
   }
 
   /** Records a weight of the second cell of the scale and returns it as it is stored. */
@@ -322,6 +342,7 @@ export class FlowRecorder {
     this.tick = 0;
     this.weightsOfSecond = [];
     this.perSecond = 0;
+    this.amount = 0;
     this.paused = 0;
     this.openedPause = undefined;
     this.redraw();

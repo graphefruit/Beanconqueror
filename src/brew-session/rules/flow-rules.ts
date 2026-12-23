@@ -85,6 +85,16 @@ export function secondState(
 }
 
 /**
+ * The amount of a brew whose weights end in the middle of a second: the last
+ * one of that second, unless something was lifted off since the brew took
+ * `amount`, or put on in that second.
+ */
+export function lastAmount(amount: number, second: readonly number[]): number {
+  const last = second[second.length - 1];
+  return last > amount && last - second[0] <= MOST ? last : amount;
+}
+
+/**
  * The flow of a second that is 'flowing': the mean of the flow with each of its
  * readings, which are the last ones of `flows`.
  */

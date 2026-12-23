@@ -278,6 +278,31 @@ describe('FlowRecorder with weights', () => {
     });
   });
 
+  describe('the amount when the weights end', () => {
+    it('is what the running second has added, once', () => {
+      brew.weigh(800, [1, 2]);
+      brew.weigh(1000, [3, 4, 5]);
+      expect(recorder.lastAmount()).toBe(5);
+      expect(recorder.lastAmount()).toBeUndefined();
+
+      // The brew goes on after all.
+      brew.weigh(1300, [5, 6]);
+      expect(recorder.lastAmount()).toBe(6);
+    });
+
+    it('is none without a weight, right after a second and once it is cleared', () => {
+      expect(recorder.lastAmount()).toBeUndefined();
+      brew.weigh(900, [1, 2]);
+      expect(recorder.lastAmount()).toBeUndefined();
+
+      brew.weigh(1100, [3]);
+      recorder.clear();
+      expect(recorder.lastAmount()).toBeUndefined();
+      brew.weigh(0, [0, 1]);
+      expect(recorder.lastAmount()).toBe(1);
+    });
+  });
+
   describe('a flow that the machine measured', () => {
     it('replaces the one of the last weight: stored, drawn and in the flow of the second', () => {
       for (const ms of [0, 100, 200]) {

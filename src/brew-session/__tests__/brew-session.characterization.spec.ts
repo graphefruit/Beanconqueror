@@ -629,6 +629,8 @@ describe('Brew session', () => {
       expect(brew.brew_time).toBe(32);
       expect(flow.weight.length).toBe(333);
       expect(flow.weight.at(-1).actual_weight).toBe(34.3);
+      // The weight that stopped it, not the one that its last second began with.
+      expect(brew.brew_beverage_quantity).toBe(34.3);
     });
 
     it('has no peak in the flow when its report comes between two weights', async () => {
@@ -636,19 +638,6 @@ describe('Brew session', () => {
       await driver.play(weighed(3, (second) => 2 * second));
       expect(Math.max(...flows())).toBeLessThan(2.5);
     });
-
-    itKnownWrong(
-      'takes the weight at the stop as the amount when the setting is off',
-      'keeps the weight of up to a second before',
-      async () => {
-        await startEspresso({
-          machine: new SanremoStub({ stopAtWeight: 36 }),
-          settings: {},
-        });
-        await driver.play(stopAtWeight);
-        expect(driver.result().brew.brew_beverage_quantity).toBe(34.3);
-      },
-    );
 
     itKnownWrong(
       'is no longer read after "Done" while the coffee still drips',
@@ -878,7 +867,7 @@ describe('Brew session', () => {
       await driver.press('finish');
 
       const { brew, settings } = driver.result();
-      expect(brew.brew_beverage_quantity).toBe(40);
+      expect(brew.brew_beverage_quantity).toBe(40.9);
       expect(settings.brew_by_weight_webhook.learnedLagTime).toBe(0.95);
     });
   });

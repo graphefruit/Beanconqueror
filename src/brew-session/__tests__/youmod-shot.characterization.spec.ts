@@ -73,11 +73,11 @@ describe('Brew session', () => {
       await driver.play(stopAtWeight, { to: 33_000 });
       await driver.press('finish');
       await driver.wait(5000);
-      expect(driver.result().brew.brew_beverage_quantity).toBe(33.5);
+      expect(driver.result().brew.brew_beverage_quantity).toBe(34.1);
       expect(commands()).toEqual([
         START_P1,
         STOP_P1,
-        ...teaDoses(ESCAPE, 13, 4, ESCAPE, 14, 36),
+        ...teaDoses(ESCAPE, 13, 4, ESCAPE, 14, 42),
       ]);
     });
 

@@ -1,0 +1,68 @@
+import { STEADY_POUR, weighed } from './brew-in-numbers';
+import { BrewSessionDriver, Recording } from './brew-session-driver';
+import { useBrewSession } from './use-brew-session';
+
+/**
+ * What a brew keeps as its amount when its weights end, which is nearly always
+ * in the middle of a second: with "Done", or with a scale that is lost.
+ */
+describe('The amount of a brew', () => {
+  let driver: BrewSessionDriver;
+  const { openPourOver } = useBrewSession((own) => (driver = own));
+
+  const start = async () => {
+    await openPourOver();
+    await driver.press('start');
+  };
+  const amount = () => driver.result().brew.brew_quantity;
+  /** Pours until `ms` and taps "Done". */
+  const doneAfter = async (ms: number, pour: Recording = STEADY_POUR) => {
+    await start();
+    await driver.play(pour, { to: ms });
+    await driver.press('finish');
+    return amount();
+  };
+
+  it('is the weight at "Done"', async () => {
+    expect(await doneAfter(10_650)).toBe(53);
+  });
+
+  it('is the weight at "Done" also within the first second', async () => {
+    expect(await doneAfter(650)).toBe(3);
+  });
+
+  for (const ms of [15_450, 15_950, 16_250]) {
+    it(`stays as it was when the server is lifted before a "Done" after ${ms} ms`, async () => {
+      const lifted = weighed(20, (second) =>
+        second < 15.4 ? 5 * second : second < 15.5 ? 40 : -300,
+      );
+      expect(await doneAfter(ms, lifted)).toBe(75);
+    });
+  }
+
+  it('is nothing that is put on the scale right before "Done"', async () => {
+    const loaded = weighed(20, (second) =>
+      second < 15.4 ? 5 * second : 5 * second + 500,
+    );
+    expect(await doneAfter(15_650, loaded)).toBe(75);
+  });
+
+  it('is the last weight of a scale that is lost, unless another one is entered', async () => {
+    await start();
+    await driver.play(STEADY_POUR, { to: 10_650 });
+    await driver.disconnectScale();
+    expect(amount()).toBe(53);
+
+    await driver.enter('waterQuantity', '250');
+    await driver.press('finish');
+    expect(await driver.shown('waterQuantity')).toBe('250');
+  });
+
+  it('stays as it was corrected when the brew goes on by mistake', async () => {
+    await doneAfter(10_650);
+    await driver.enter('waterQuantity', '55');
+    await driver.press('resume');
+    await driver.press('finish');
+    expect(await driver.shown('waterQuantity')).toBe('55');
+  });
+});

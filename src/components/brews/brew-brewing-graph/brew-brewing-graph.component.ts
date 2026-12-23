@@ -573,6 +573,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
           this.deattachToFlowChange();
           this.deattachToTextToSpeedChange();
           this.deattachToScaleEvents();
+          this.takeLastAmount();
           disconnectTriggered = true;
         } else if (_type === CoffeeBluetoothServiceEvent.CONNECTED_PRESSURE) {
           connectTriggered = true;
@@ -1689,6 +1690,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       this.openTimerPause();
     }
     this.recording = false;
+    this.takeLastAmount();
     this.speakBrewEnd();
     const scale: BluetoothScale = this.bleManager.getScale();
     const pressureDevice: PressureDevice = this.bleManager.getPressureDevice();
@@ -3599,6 +3601,11 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         this.endShot();
       }
     }
+
+    if (!this.recording) {
+      // The brew stopped with this weight, before it was recorded.
+      this.takeLastAmount();
+    }
   }
 
   private __setFlowSecondProfile(_scaleChange: Partial<ScaleReading>) {
@@ -3615,6 +3622,14 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       _weight,
     );
     this.brewComponent.checkChanges();
+  }
+
+  /** The scale is gone or the brew stopped, so the running second will not end. */
+  private takeLastAmount(): void {
+    const amount = this.recorder.lastAmount();
+    if (amount !== undefined) {
+      this.__setScaleWeight(amount);
+    }
   }
 
   private __setScaleSecondWeight(_weight: number) {
