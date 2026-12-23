@@ -1248,6 +1248,43 @@ devices are settings (`scale_id`, `pressure_id`, `temperature_id`,
 `refractometer_id`); `AppComponent.__initApp()` reconnects them three seconds
 after start.
 
+### Scale of a brew
+
+`ScaleLink` (`src/brew-session/scale-link.ts`) is to be the one place that reads
+the scale while a brew is open, and that tells it what to do. Nothing uses it yet:
+the graph of the brew form still does this itself, with the same commands at the
+same times. The link differs from the graph in this:
+
+- The wait for a tare always ends. In the graph a start waits for ever when the
+  scale falls silent after a first reading.
+- There is one wait for the first weight at a time. In the graph a second tap
+  leaves the first wait behind, and nobody can end that one any more.
+- Whoever listens hears the scale that is connected now. In the graph a recording
+  can stay with a connection that is gone, when the scale comes back while the form
+  still opens.
+- Once the brew is left, nobody hears the scale and no command goes out any more.
+  In the graph those of a brew that is just opening go on.
+
+Whoever runs the brew makes the link when it opens and disposes of it when it is
+left. The timer of the scale has to be stopped before that, not after it. The link
+gets the connected scale as the signal of `DeviceState`, and has to be told when a
+scale connected or went.
+
+- However many listen, there is one subscription at the scale. A reading goes from
+  one listener to the next in the order in which they were added: the barista
+  page, the recording, then the view, which shows the flow of this very reading.
+- Where two scales are set up, only that of the recording is read until the reset.
+  Another one that connects meanwhile is not used.
+- After each command the link waits the command delay of the connected scale. When
+  a brew opens and when it is reset, the scale is tared, then its timer is stopped
+  and set to zero; for the opening the settings can leave out each of the three.
+- If the settings say so, the start tares the scale and waits until that shows: 3
+  readings of 0 g or less, 21 readings of anything, or 3 seconds without one.
+- The wait for the first weight ends with the connection to the scale, but as in
+  the graph neither when something else starts the brew nor with a reset. The specs
+  mark that with `itKnownWrong()`. So whoever waits lets no weight count while the
+  brew runs.
+
 ### Preparation devices (machines)
 
 A preparation method can be linked to a machine
@@ -1723,7 +1760,8 @@ rules, data classes, interfaces src/stores/**/*-rules.ts, src/brew-session/rules
   data through `input()` and injects nothing but the `TranslatePipe`.
 - The brew session will run a brew without a screen: clock, recording, scale,
   sensors and machine. So far its folder holds the clock that the timers of the
-  brew form run on, the recorder of its graph component, and rules. Those of a
+  brew form run on, the recorder of its graph component, the link to the
+  [scale](#scale-of-a-brew), which nothing uses yet, and rules. Those of a
   recording say which weight a brew takes over (`weight-filter.ts`), when it has
   to stop ahead of its target weight (`weight-stop.ts`), what flows
   (`flow-rules.ts`), which amount a weight is (`measured-weight.ts`) and when the
