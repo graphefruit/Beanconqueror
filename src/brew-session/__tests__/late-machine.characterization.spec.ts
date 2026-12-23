@@ -1,10 +1,40 @@
 import { SCALE_TIMER_COMMAND } from '../../classes/devices/bluetoothDevice';
+import { PreparationDeviceType } from '../../classes/preparationDevice';
+import { GaggimateDevice } from '../../classes/preparationDevice/gaggimate/gaggimateDevice';
+import { GaggiuinoDevice } from '../../classes/preparationDevice/gaggiuino/gaggiuinoDevice';
 import { itKnownWrong } from '../../test-utils/known-wrong';
 import { BrewSessionDriver } from './brew-session-driver';
+import { aMeticulous, SanremoStub } from './machine-stubs';
+import { Move2Stub } from './move2-stub';
 import { RecordedScale } from './recorded-devices';
 import stopAtWeight from './recordings/stop-at-weight.json';
+import { importedMachineStub } from './silent-machine-stubs';
 import { useBrewSession } from './use-brew-session';
-import { runScript, SCRIPTS, XeniaStub } from './xenia-stub';
+import { OVERVIEW, runScript, SCRIPTS, XeniaStub } from './xenia-stub';
+
+/** One whose shots are only imported, and which the app knows to be there or away after three seconds. */
+const importedLate = (type: 'GAGGIMATE' | 'GAGGIUINO', isThere = true) => {
+  const driver = type === 'GAGGIMATE' ? GaggimateDevice : GaggiuinoDevice;
+  return {
+    ...importedMachineStub(type),
+    install: () => {
+      spyOn(driver.prototype, 'deviceConnected').and.callFake(
+        () =>
+          new Promise((resolve, reject) =>
+            setTimeout(isThere ? () => resolve(true) : reject, 3000),
+          ),
+      );
+    },
+  };
+};
+const xeniaLate = (isThere = true) => {
+  const machine = new XeniaStub({ start: 3 });
+  machine.answersAfter = 3000;
+  if (!isThere) {
+    machine.silent.add(OVERVIEW);
+  }
+  return machine;
+};
 
 /** A machine that is not there yet, or not completely, when its brew begins. */
 describe('Brew session', () => {
@@ -12,6 +42,66 @@ describe('Brew session', () => {
   const { expectUnseen, openEspresso, phase, commands } = useBrewSession(
     (own) => (driver = own),
   );
+
+  for (const [name, answersLate, asked = 0] of [
+    ['Xenia', () => xeniaLate()],
+    ['Xenia whose scripts still load', () => xeniaLate(), 2000],
+    ['Move 2', () => new Move2Stub({ foundAfter: 3000 })],
+    ['Meticulous', () => Object.assign(aMeticulous(), { connectsAfter: 3000 })],
+    [
+      'Sanremo YOU',
+      () => Object.assign(new SanremoStub(), { answersAfter: 3000 }),
+    ],
+    ['GaggiMate', () => importedLate('GAGGIMATE')],
+    ['Gaggiuino', () => importedLate('GAGGIUINO')],
+  ] as const) {
+    it(`leaves a ${name} alone that answers only once another method was chosen`, async () => {
+      await openEspresso({
+        machine: answersLate(),
+        otherMethod: {},
+        scale: undefined,
+        unanswered: true,
+        dose: undefined,
+      });
+      await driver.wait(asked);
+      await driver.changeMethod();
+      await driver.wait(15_000);
+      expect(driver.buttons().main).toBe('start');
+
+      await driver.press('start');
+      await driver.wait(5000);
+      expect(commands()).toEqual([]);
+      expect(phase()).toBe('running');
+      const { brew, flow, messages } = driver.result();
+      expect(brew.preparationDeviceBrew.type).toBe(PreparationDeviceType.NONE);
+      expect(flow.pressureFlow).toEqual([]);
+      expect(messages).toEqual([]);
+    });
+  }
+
+  for (const [name, away] of [
+    ['Xenia', () => xeniaLate(false)],
+    ['GaggiMate', () => importedLate('GAGGIMATE', false)],
+    ['Gaggiuino', () => importedLate('GAGGIUINO', false)],
+  ] as const) {
+    it(`says nothing of a ${name} that is away once the form is left`, async () => {
+      if (name === 'Xenia') {
+        expectUnseen([
+          jasmine.stringContaining('getOverview'),
+          jasmine.stringContaining('deviceConnected'),
+        ]);
+      }
+      await openEspresso({
+        machine: away(),
+        unanswered: true,
+        dose: undefined,
+      });
+      await driver.leave();
+      await driver.wait(10_000);
+      expect(driver.result().messages).toEqual([]);
+      expect(driver.isCovered()).toBeFalse();
+    });
+  }
 
   describe('a Xenia that answers only once the timer runs', () => {
     beforeEach(async () => {

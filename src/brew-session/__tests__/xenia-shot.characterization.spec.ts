@@ -1,6 +1,5 @@
 import { Settings } from '../../classes/settings/settings';
 import { ISettings } from '../../interfaces/settings/iSettings';
-import { itKnownWrong } from '../../test-utils/known-wrong';
 import { inNumbers } from './brew-in-numbers';
 import { BrewSessionDriver, ENDS_WHEN_DRY } from './brew-session-driver';
 import { RecordedScale } from './recorded-devices';
@@ -547,18 +546,14 @@ describe('Brew session', () => {
       });
     });
 
-    itKnownWrong(
-      'is asked for nothing more when the form is left before it has answered',
-      'the brew goes on with its scripts',
-      async () => {
-        const machine = new XeniaStub();
-        machine.answersAfter = 5000;
-        await openEspresso({ machine, unanswered: true, dose: undefined });
-        await driver.leave();
-        await driver.wait(15_000);
-        expect(machine.asked.map(({ command }) => command)).toEqual([OVERVIEW]);
-      },
-    );
+    it('is asked for nothing more when the form is left before it has answered', async () => {
+      const machine = new XeniaStub();
+      machine.answersAfter = 5000;
+      await openEspresso({ machine, unanswered: true, dose: undefined });
+      await driver.leave();
+      await driver.wait(15_000);
+      expect(machine.asked.map(({ command }) => command)).toEqual([OVERVIEW]);
+    });
 
     for (const [then, goesOn] of [
       ['', () => driver.wait(0)],

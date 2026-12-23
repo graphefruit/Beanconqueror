@@ -442,13 +442,9 @@ describe('Brew session', () => {
         expect(driver.result().toScale).toEqual(left.toScale);
       });
 
-      itKnownWrong(
-        'is not told to be missing afterwards',
-        'a message about the connection comes up wherever the user is by then',
-        () => {
-          expect(driver.result().messages).toEqual(left.messages);
-        },
-      );
+      it('is not told to be missing afterwards', () => {
+        expect(driver.result().messages).toEqual(left.messages);
+      });
     });
 
     for (const [when, begins] of [

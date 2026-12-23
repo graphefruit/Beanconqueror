@@ -839,20 +839,22 @@ export class BrewBrewingPreparationDeviceComponent
         },
         () => {
           preparationDeviceNotConnected = true;
-          this.uiAlert.showMessage(
-            'PREPARATION_DEVICE.TYPE_XENIA.ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED',
-            'ERROR_OCCURED',
-            undefined,
-            true,
-          );
+          if (!this.isGivenBack(connectedDevice)) {
+            this.uiAlert.showMessage(
+              'PREPARATION_DEVICE.TYPE_XENIA.ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED',
+              'ERROR_OCCURED',
+              undefined,
+              true,
+            );
+          }
         },
       );
-      if (preparationDeviceNotConnected) {
-        await this.uiAlert.hideLoadingSpinner();
-        return;
-      }
     } catch (ex) {
       this.uiLog.warn('Xenia - connection check failed', ex);
+    }
+    if (preparationDeviceNotConnected || this.isGivenBack(connectedDevice)) {
+      await this.uiAlert.hideLoadingSpinner();
+      return;
     }
 
     if (this.brewComponent.timer?.isTimerRunning()) {
@@ -865,18 +867,13 @@ export class BrewBrewingPreparationDeviceComponent
       'PREPARATION_DEVICE.TYPE_XENIA.GRABING_SCRIPTS',
       true,
     );
+    await this.loadScripts(xenia);
     try {
-      try {
-        const xeniaScripts = await xenia.getScripts();
-        xenia.mapScriptsAndSaveTemp(xeniaScripts);
-      } catch (ex) {
-        this.uiLog.warn('Xenia - could not load scripts', ex);
-        this.uiToast.showInfoToast(
-          'PREPARATION_DEVICE.TYPE_XENIA.SCRIPTS_COULD_NOT_BE_LOADED',
-        );
-      }
       // We didn't set any data yet
-      if (this.data.preparationDeviceBrew.type === PreparationDeviceType.NONE) {
+      if (
+        !this.isGivenBack(xenia) &&
+        this.data.preparationDeviceBrew.type === PreparationDeviceType.NONE
+      ) {
         if (!this.isEdit) {
           // If a brew was passed, we came from loading, else we just swapped the preparation toolings
           let wasSomethingSet = false;
@@ -968,6 +965,19 @@ export class BrewBrewingPreparationDeviceComponent
     await this.uiAlert.hideLoadingSpinner();
   }
 
+  private async loadScripts(xenia: XeniaDevice): Promise<void> {
+    try {
+      xenia.mapScriptsAndSaveTemp(await xenia.getScripts());
+    } catch (ex) {
+      this.uiLog.warn('Xenia - could not load scripts', ex);
+      if (!this.isGivenBack(xenia)) {
+        void this.uiToast.showInfoToast(
+          'PREPARATION_DEVICE.TYPE_XENIA.SCRIPTS_COULD_NOT_BE_LOADED',
+        );
+      }
+    }
+  }
+
   /**
    * Sets the stop of a new brew from the machine page: its fixed value, or
    * the stop of the last brew with the bean or of the last brew. Nothing for
@@ -1033,6 +1043,14 @@ export class BrewBrewingPreparationDeviceComponent
     if (this.formWeight() === this.startedWeight) {
       this.startStop();
     }
+  }
+
+  /**
+   * The form was left, or another method chosen, while the machine was asked. Its
+   * answer comes too late then: it is no machine of this brew, and nobody is told.
+   */
+  private isGivenBack(machine: PreparationDevice): boolean {
+    return this.activeConnectingDevice !== machine;
   }
 
   private async disconnectCurrentDevice() {
@@ -1112,6 +1130,10 @@ export class BrewBrewingPreparationDeviceComponent
     );
 
     const connected = await this.connectMove2(connectedDevice);
+    if (this.isGivenBack(connectedDevice)) {
+      await this.uiAlert.hideLoadingSpinner();
+      return;
+    }
     if (!connected) {
       // Not searched for all the time the form is open: the user is told, and
       // "Connect again" asks for it.
@@ -1307,10 +1329,15 @@ export class BrewBrewingPreparationDeviceComponent
     await connectedDevice.deviceConnected().then(
       async () => {
         await this.uiAlert.hideLoadingSpinner();
-        this.device.set(connectedDevice);
+        if (!this.isGivenBack(connectedDevice)) {
+          this.device.set(connectedDevice);
+        }
       },
       async () => {
         await this.uiAlert.hideLoadingSpinner();
+        if (this.isGivenBack(connectedDevice)) {
+          return;
+        }
         //Not connected
         this.uiAlert.showMessage(
           'PREPARATION_DEVICE.TYPE_GAGGIUINO.ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED',
@@ -1458,10 +1485,15 @@ export class BrewBrewingPreparationDeviceComponent
     await connectedDevice.deviceConnected().then(
       async () => {
         await this.uiAlert.hideLoadingSpinner();
-        this.device.set(connectedDevice);
+        if (!this.isGivenBack(connectedDevice)) {
+          this.device.set(connectedDevice);
+        }
       },
       async () => {
         await this.uiAlert.hideLoadingSpinner();
+        if (this.isGivenBack(connectedDevice)) {
+          return;
+        }
         //Not connected
         this.uiAlert.showMessage(
           'PREPARATION_DEVICE.TYPE_GAGGIMATE.ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED',

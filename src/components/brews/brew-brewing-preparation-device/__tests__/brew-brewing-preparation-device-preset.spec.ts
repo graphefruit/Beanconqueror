@@ -273,11 +273,13 @@ describe('BrewBrewingPreparationDeviceComponent - settings of the last brew with
     {
       name: 'Xenia',
       type: PreparationDeviceType.XENIA,
-      preset: (template) =>
-        (component as unknown as Presetting).instanceXeniaPreparationDevice(
-          xenia,
-          template,
-        ),
+      preset: (template) => {
+        // Who chose the method notes which machine it asks.
+        Object.assign(component, { activeConnectingDevice: xenia });
+        return (
+          component as unknown as Presetting
+        ).instanceXeniaPreparationDevice(xenia, template);
+      },
     },
     {
       name: 'Move 2',
