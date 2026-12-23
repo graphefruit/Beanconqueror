@@ -61,7 +61,7 @@ describe('ScaleLink', () => {
       expect(scale.commands).toEqual([]);
     });
 
-    it('to another scale than that of the recording as well, but not to start', async () => {
+    it('to no other scale than that of the recording, until its release', async () => {
       app.twoScales = true;
       link.holdForRecording();
       const other = new SayingScale('other');
@@ -70,7 +70,13 @@ describe('ScaleLink', () => {
       void link.timer(STOP);
       void link.timer(RESET);
       void link.tare();
-      expect(other.commands).toEqual([STOP, RESET, 'TARE']);
+      expect(other.commands).toEqual([]);
+      expect(link.canTare()).toBeFalse();
+
+      link.releaseRecording();
+      expect(link.canTare()).toBeTrue();
+      void link.tare();
+      expect(other.commands).toEqual(['TARE']);
       await advance(OTHER_DELAY);
     });
   });

@@ -1,4 +1,4 @@
-import { computed, type Signal } from '@angular/core';
+import { computed, signal, type Signal } from '@angular/core';
 
 import {
   timer as after,
@@ -91,11 +91,13 @@ const ALL_STEPS: SetBackSteps = {
  * there is no brew left to go on with.
  */
 export class ScaleLink {
-  // All four of the connected scale, also while the recording keeps another.
+  // All four of the connected scale, also while the recording keeps another,
+  // which is only told nothing.
   public readonly connected = computed(() => !!this.options.scale());
-  public readonly canTare = computed(
-    () => this.options.scale()?.supportsTaring === true,
-  );
+  public readonly canTare = computed(() => {
+    const scale = this.options.scale();
+    return scale?.supportsTaring === true && this.joins(scale);
+  });
   public readonly twoWeights = computed(
     () => this.options.scale()?.supportsTwoWeights === true,
   );
@@ -118,7 +120,9 @@ export class ScaleLink {
     ),
   );
   /** As in scaleJoinsRecording(): undefined without a recording, null for one without a scale. */
-  private recordingScale: string | null | undefined;
+  private readonly recordingScale = signal<string | null | undefined>(
+    undefined,
+  );
   private waiting = Subscription.EMPTY;
   private lastTared: BluetoothScale | undefined;
   private loadTared = false;
@@ -157,8 +161,12 @@ export class ScaleLink {
    */
   public holdForRecording(): void {
     this.waiting.unsubscribe();
-    this.recordingScale ??=
-      this.options.scale()?.device_id ?? (this.options.awaitedScale() || null);
+    this.recordingScale.update(
+      (kept) =>
+        kept ??
+        this.options.scale()?.device_id ??
+        (this.options.awaitedScale() || null),
+    );
     this.followScale();
     const scale = this.source.value;
     // The smoothed weight of an empty scale can still be that of what lay on it.
@@ -175,7 +183,7 @@ export class ScaleLink {
    */
   public releaseRecording(): void {
     this.waiting.unsubscribe();
-    this.recordingScale = undefined;
+    this.recordingScale.set(undefined);
     this.doubled = false;
     this.followScale();
   }
@@ -220,11 +228,7 @@ export class ScaleLink {
   }
 
   public timer(command: SCALE_TIMER_COMMAND): Promise<boolean> {
-    const scale = this.options.scale();
-    // Of another scale than that of the recording only the start is kept back.
-    const told =
-      command !== SCALE_TIMER_COMMAND.START || (scale && this.joins(scale));
-    return this.tell(told ? scale : null, command);
+    return this.tell(this.options.scale(), command);
   }
 
   /**
@@ -239,7 +243,7 @@ export class ScaleLink {
       [steps.stopTimer, SCALE_TIMER_COMMAND.STOP],
       [steps.resetTimer, SCALE_TIMER_COMMAND.RESET],
     ] as const) {
-      if (wanted && this.recordingScale === undefined) {
+      if (wanted && this.recordingScale() === undefined) {
         await this.tell(scale, command);
       }
     }
@@ -346,10 +350,11 @@ export class ScaleLink {
   }
 
   private joins(scale: BluetoothScale): boolean {
-    return scaleJoinsRecording(
-      this.recordingScale,
-      scale.device_id,
-      this.options.twoScales(),
+    const recording = this.recordingScale();
+    // The form asks canTare() before there are settings to ask for two scales.
+    return (
+      recording === undefined ||
+      scaleJoinsRecording(recording, scale.device_id, this.options.twoScales())
     );
   }
 
@@ -363,12 +368,15 @@ export class ScaleLink {
     );
   }
 
-  /** Sends a command at once, and then gives the scale its time for it. */
+  /**
+   * Sends a command at once, and then gives the scale its time for it. Another
+   * scale than that of the recording is told nothing.
+   */
   private async tell(
     scale: BluetoothScale | null,
     command: SCALE_TIMER_COMMAND | 'TARE',
   ): Promise<boolean> {
-    if (scale && !this.disposed.value) {
+    if (scale && this.joins(scale) && !this.disposed.value) {
       if (command === 'TARE') {
         this.lastTared = scale;
         this.loadTared ||= scale.getWeight() > 0;

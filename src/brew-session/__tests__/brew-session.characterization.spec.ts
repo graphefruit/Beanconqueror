@@ -1212,6 +1212,24 @@ describe('Brew session', () => {
       expect(phase()).toBe('running');
     });
 
+    it('tells another one nothing where two are set up, until the next brew begins', async () => {
+      await start(ESPRESSO, {
+        scale: new RecordedScale('scale'),
+        settings: TWO_SCALES,
+      });
+      await driver.disconnectScale();
+      const other = new RecordedScale('other');
+      await driver.connectScale(other);
+      expect(driver.buttons().side).not.toContain('tare');
+      await driver.press('finish');
+      await driver.press('reset');
+      expect(other.commands).toEqual([]);
+
+      expect(driver.buttons().side).toContain('tare');
+      await driver.press('start');
+      expect(other.commands).toEqual([SCALE_TIMER_COMMAND.START]);
+    });
+
     it('makes way for another one with the reset, whose buttons work from then on', async () => {
       await start(ESPRESSO, {
         scale: new RecordedScale('scale'),

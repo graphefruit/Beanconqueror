@@ -1500,8 +1500,10 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.awaitsShot.set(false);
     this.machineStopScriptWasTriggered = false;
     this.recording = false;
-    // From its release on, another scale can be heard, too.
+    // From its release on, another scale can be heard, too. That one had no part
+    // in the brew, so it is not set back.
     this.deattachToWeightChange();
+    const setsScaleBack = this.scaleLink.followScale();
     this.scaleLink.releaseRecording();
     this.timerTouched = true;
     // At once: the next brew can begin while the devices are still set back.
@@ -1539,7 +1541,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       this.data.flow_profile = '';
     }
     await this.uiAlert.showLoadingSpinner();
-    if (scale) {
+    if (scale && setsScaleBack) {
       await this.scaleLink.setBack();
     }
     this.awaitNextShot();
