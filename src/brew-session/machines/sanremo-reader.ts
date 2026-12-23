@@ -79,9 +79,10 @@ export class SanremoReader {
     if (!this.listener) {
       return;
     }
+    // Also in vain: the driver goes on trying, and the machine may answer later.
+    this.timer = setInterval(() => this.read(), READ_EVERY_MS);
     if (connected) {
       this.statusDue = Date.now() + FIRST_STATUS_MS;
-      this.timer = setInterval(() => this.read(), READ_EVERY_MS);
       return;
     }
     this.listener.notice(

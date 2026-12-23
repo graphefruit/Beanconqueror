@@ -615,11 +615,15 @@ describe('Brew session', () => {
 
         it('is connected by then', () => expect(machine.connected).toBeTrue());
 
-        itKnownWrong(
-          'is read from then on',
-          'after one try in vain the brew never looks at it again',
-          () => expect(pressures().length).toBeGreaterThan(0),
-        );
+        it('is read from then on', () =>
+          expect(pressures().length).toBeGreaterThan(0));
+
+        it('leaves the time to the brew, which began with the tap', () => {
+          expect(driver.result().brew.brew_time).toBe(6);
+          expect(driver.result().messages).toEqual([
+            `${TEXT}.WE_COULD_NOT_CONNECT`,
+          ]);
+        });
       });
     });
 
@@ -752,6 +756,22 @@ describe('Brew session', () => {
       expect(driver.result().messages).toEqual([]);
       expect(driver.result().toScale).toEqual(SET_BACK);
       expect(pressures()).toEqual([]);
+    });
+
+    it('is recorded and stopped also when the socket opened only after the page', async () => {
+      expectUnseen([
+        'Brew-Brewing-Graph - SanremoYOU - We could not connect to websocket',
+      ]);
+      const machine = new SanremoStub({ stored });
+      machine.dropSocket();
+      await openBaristaMode({ machine });
+      machine.takeSockets();
+      await driver.wait(5000);
+      machine.pressProgram(4);
+      await driver.play(stopAtWeight);
+      await driver.wait(3000);
+      expect(received()).toEqual([[33060, stopOf(4)]]);
+      expect(driver.result().shots.length).toBe(1);
     });
 
     it('waits with its stop for the socket, as it was started at the machine', async () => {

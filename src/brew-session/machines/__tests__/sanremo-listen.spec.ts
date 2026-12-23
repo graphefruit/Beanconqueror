@@ -2,7 +2,6 @@ import { SanremoStub } from '../../__tests__/machine-stubs';
 import { YoumodStub } from '../../__tests__/youmod-stub';
 import { SanremoYOUMode } from '../../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { advance } from '../../../test-utils/fake-clock';
-import { itKnownWrong } from '../../../test-utils/known-wrong';
 import { BARISTA, HearingBrew, hearingBrew, useSanremo } from './use-sanremo';
 
 const { LISTENING, SLOT_CONTROLLING } = SanremoYOUMode;
@@ -371,16 +370,13 @@ describe('SanremoBrewMachine, listened to', () => {
         'lost',
       ]));
 
-    itKnownWrong(
-      'is read once the connection opens later',
-      'after one try in vain nobody looks at it again',
-      async () => {
-        stub.takeSockets();
-        await advance(1000);
-        stub.pressProgram(1);
-        await advance(1000);
-        expect(brew.reports).toContain('P1 started');
-      },
-    );
+    it('is read once the connection opens later', async () => {
+      stub.takeSockets();
+      await advance(1000);
+      stub.pressProgram(1);
+      await advance(1000);
+      expect(brew.reports).toContain('P1 started');
+      expect(await readingsInASecond()).toBe(10);
+    });
   });
 });

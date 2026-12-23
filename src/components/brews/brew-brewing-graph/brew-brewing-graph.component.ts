@@ -1960,7 +1960,11 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         }
       },
       notice: (key) => {
-        toldAway ||= key === COULD_NOT_CONNECT;
+        if (key === COULD_NOT_CONNECT) {
+          toldAway = true;
+          // A brew of the form goes on from the tap, also when it is there later.
+          begun ||= !this.baristamode;
+        }
         this.machineNotice(key);
       },
     };
