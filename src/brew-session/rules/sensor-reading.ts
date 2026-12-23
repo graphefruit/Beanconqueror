@@ -1,6 +1,6 @@
 import type { Pressure } from '../../classes/devices/pressureBluetoothDevice';
 
-/** What a pressure sensor or a thermometer reports at once: the value and the one before it. */
+/** What a sensor or a machine reports at once: a pressure or a temperature, and the one before it. */
 export type SensorReading = Readonly<Pressure>;
 
 /** In bar. No espresso machine gets there. */

@@ -1,23 +1,23 @@
 import { Subject } from 'rxjs';
 
 import type { LiveReading } from '../../../../stores/brews/live-view-rules';
+import { FakePressure } from '../../../../stores/devices/__tests__/fake-devices';
+import { DeviceState } from '../../../../stores/devices/device-state';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
 import { CoveredText } from '../covered-text';
+import { linkSensorsOf } from './link-sensors-of';
 
 /** The live pressure tile above the graph. */
 describe('BrewBrewingGraphComponent live tiles', () => {
   let component: BrewBrewingGraphComponent;
   let tile: HTMLElement;
   let readings: Subject<LiveReading>;
-  let pressureDevice: { updateZero: jasmine.Spy } | undefined;
+  let devices: DeviceState;
   let logged: unknown[];
 
   beforeEach(() => {
     tile = document.createElement('div');
     readings = new Subject();
-    pressureDevice = {
-      updateZero: jasmine.createSpy('updateZero').and.resolveTo(),
-    };
     logged = [];
     component = Object.assign(
       Object.create(BrewBrewingGraphComponent.prototype),
@@ -25,10 +25,10 @@ describe('BrewBrewingGraphComponent live tiles', () => {
         formText: new CoveredText(),
         pressureEl: { nativeElement: tile },
         readings,
-        bleManager: { getPressureDevice: () => pressureDevice },
         uiLog: { error: (...error: unknown[]) => logged.push(...error) },
       },
     );
+    devices = linkSensorsOf(component);
   });
 
   describe('pressure', () => {
@@ -49,20 +49,24 @@ describe('BrewBrewingGraphComponent live tiles', () => {
     });
 
     it('sets a connected pressure sensor to zero when the tile is tapped', () => {
+      const sensor = new FakePressure();
+      const zero = spyOn(sensor, 'updateZero').and.resolveTo();
+      devices.setPressureDevice(sensor);
+
       component.resetPressure();
 
-      expect(pressureDevice.updateZero).toHaveBeenCalledTimes(1);
+      expect(zero).toHaveBeenCalledTimes(1);
     });
 
     it('does nothing on a tap without a connected pressure sensor', () => {
-      pressureDevice = undefined;
-
       expect(() => component.resetPressure()).not.toThrow();
     });
 
     it('carries on when the sensor cannot be set to zero', async () => {
       const gone = new Error('gone');
-      pressureDevice.updateZero.and.rejectWith(gone);
+      const sensor = new FakePressure();
+      spyOn(sensor, 'updateZero').and.rejectWith(gone);
+      devices.setPressureDevice(sensor);
 
       component.resetPressure();
       await Promise.resolve();

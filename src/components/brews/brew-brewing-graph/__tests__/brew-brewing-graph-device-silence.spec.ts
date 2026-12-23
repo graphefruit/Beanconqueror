@@ -1,24 +1,24 @@
 import { signal } from '@angular/core';
 
-import { Subject } from 'rxjs';
-
 import { linkScale } from '../../../../brew-session/__tests__/linked-scale';
 import { RecordedScale } from '../../../../brew-session/__tests__/recorded-devices';
 import { DEVICE_SILENCE_MS } from '../../../../brew-session/rules/deviceSilenceHint';
 import { ScaleType } from '../../../../classes/devices';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
+import { FakePressure } from '../../../../stores/devices/__tests__/fake-devices';
 import {
   advance,
   installFakeClock,
   uninstallFakeClock,
 } from '../../../../test-utils/fake-clock';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
+import { linkSensorsOf } from './link-sensors-of';
 
 describe('BrewBrewingGraphComponent hint on a silent device', () => {
   let component: BrewBrewingGraphComponent;
   let scale: RecordedScale;
   let link: ReturnType<typeof linkScale>;
-  let pressure: Subject<{ actual: number }>;
+  let sensor: FakePressure;
   let timerRunning: boolean;
   let announce: jasmine.Spy;
   let warn: jasmine.Spy;
@@ -31,20 +31,14 @@ describe('BrewBrewingGraphComponent hint on a silent device', () => {
 
   beforeEach(() => {
     installFakeClock();
-    pressure = new Subject();
+    sensor = new FakePressure();
     timerRunning = false;
     announce = jasmine.createSpy('announce');
     warn = jasmine.createSpy('warn');
     component = Object.assign(
       Object.create(BrewBrewingGraphComponent.prototype),
       {
-        bleManager: {
-          getScale: () => scale,
-          getPressureDevice: () => ({
-            device_name: 'PRS',
-            pressureChange: pressure,
-          }),
-        },
+        bleManager: { getScale: () => scale },
         data: {
           getPreparation: () => ({
             style_type: PREPARATION_STYLE_TYPE.ESPRESSO,
@@ -53,18 +47,18 @@ describe('BrewBrewingGraphComponent hint on a silent device', () => {
         brewComponent: {
           timer: { isTimerRunning: () => timerRunning },
         },
-        settings: { pressure_threshold_active: false },
+        settings: {
+          pressure_threshold_active: true,
+          pressure_threshold_bar: 0.5,
+        },
         platform: { platforms: () => ['android'] },
         translate: { instant: (_key: string) => `text of ${_key}` },
         announcer: { announce },
         uiLog: { warn },
-        silenceTimers: { scale: undefined, pressure: undefined },
-        silenceHints: {
-          scale: signal<string | null>(null),
-          pressure: signal<string | null>(null),
-        },
+        scaleSilenceHint: signal<string | null>(null),
       },
     );
+    linkSensorsOf(component).setPressureDevice(sensor);
     spyOn(component, 'setActualSmartInformation').and.stub();
     connect(ScaleType.LUNAR);
   });
@@ -72,8 +66,8 @@ describe('BrewBrewingGraphComponent hint on a silent device', () => {
   afterEach(() => uninstallFakeClock());
 
   const hints = () => [
-    component['silenceHints'].scale(),
-    component['silenceHints'].pressure(),
+    component['scaleSilenceHint'](),
+    component['sensorLinks'].silenceHint(),
   ];
 
   it('shows and says the hint when the scale sends nothing', async () => {
@@ -160,7 +154,7 @@ describe('BrewBrewingGraphComponent hint on a silent device', () => {
   });
 
   it('shows the hint when the pressure sensor sends nothing', async () => {
-    component.attachToPressureChange();
+    component['sensorLinks'].open();
     await advance(DEVICE_SILENCE_MS);
 
     expect(hints()).toEqual([null, 'DEVICE_SILENCE_HINT.PRESSURE']);
@@ -169,17 +163,18 @@ describe('BrewBrewingGraphComponent hint on a silent device', () => {
       'polite',
       'device-silence-pressure',
     );
+    expect(warn.calls.mostRecent().args[0]).toContain(sensor.device_name);
 
-    pressure.next({ actual: 2 });
+    sensor.pressureChange.emit({ actual: 0, old: 0, date: new Date() });
     expect(hints()[1]).toBeNull();
-    component.deattachToPressureChange();
+    component['sensorLinks'].dispose();
   });
 
   it('does not watch the pressure sensor outside espresso', async () => {
     component.data = {
       getPreparation: () => ({ style_type: PREPARATION_STYLE_TYPE.POUR_OVER }),
     } as never;
-    component.attachToPressureChange();
+    component['sensorLinks'].open();
     await advance(DEVICE_SILENCE_MS);
 
     expect(hints()).toEqual([null, null]);

@@ -5,6 +5,7 @@ import { BrewFlow } from '../../../../classes/brew/brewFlow';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
 import { FlowSeriesBuffer } from '../../graph/flow-series-buffer';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
+import { linkSensorsOf } from './link-sensors-of';
 import { recorderWith } from './recorder-with';
 
 /** A paused timer: the graph's clock runs on, so the pause is kept with the brew. */
@@ -24,8 +25,6 @@ describe('BrewBrewingGraphComponent timer pause', () => {
     spyOn(Date, 'now').and.callFake(() => now);
     const bleManager = jasmine.createSpyObj('CoffeeBluetoothDevicesService', {
       getScale: null,
-      getPressureDevice: null,
-      getTemperatureDevice: null,
     });
     component = Object.assign(
       Object.create(BrewBrewingGraphComponent.prototype),
@@ -42,6 +41,7 @@ describe('BrewBrewingGraphComponent timer pause', () => {
         brewComponent: {},
       },
     );
+    linkSensorsOf(component);
     const stubs = component as unknown as Record<
       'speakBrewEnd' | 'updateChart',
       () => void

@@ -1297,15 +1297,15 @@ report of a Sanremo YOU in the barista mode asks the scale itself whether it sho
 
 ### Pressure sensor and thermometer of a brew
 
-`SensorLinks` (`src/brew-session/sensor-links.ts`) is to be the one place that
-reads both while a brew is open, and that tells the pressure sensor what to do.
-Nothing uses it yet: the graph of the brew form still does this itself, with the
-same commands at the same times.
+`SensorLinks` (`src/brew-session/sensor-links.ts`) is the one place that reads
+both while a brew is open, and that tells the pressure sensor what to do. The graph
+component makes the links with the form and disposes of them when that is left;
+from then on nobody hears the sensors, and none is told anything more.
 
-Whoever runs the brew tells the links when it opens, starts, pauses, goes on, is
-reset and is left, and when a sensor connected or went. It gets the readings while
-the clock of the brew runs. Before that it only hears that a sensor reached the
-value that starts the brew, once.
+The graph component tells the links when the brew opens, starts, pauses, goes on
+and is reset, and when a sensor connected or went. It gets the readings while the
+clock of the brew runs. Before that it only hears that a sensor reached the value
+that starts the brew, once.
 
 | Sensor                      | Set to zero                                            | Told to send and to stop                     |
 | --------------------------- | ------------------------------------------------------ | -------------------------------------------- |
@@ -1578,7 +1578,7 @@ The brew form and its parts reference each other directly, up and down the
 ```mermaid
 flowchart LR
     Form[BrewBrewingComponent<br/>brew form, 2600 lines]
-    Graph[BrewBrewingGraphComponent<br/>graph, scale and machine control, 3800 lines]
+    Graph[BrewBrewingGraphComponent<br/>graph, scale and machine control, 3600 lines]
     Dev[BrewBrewingPreparationDeviceComponent<br/>machine of the brew, 1800 lines]
     Timer[BrewTimerComponent<br/>timer of the brew]
     Flow[BrewFlowComponent<br/>live view, a modal]
@@ -1596,7 +1596,7 @@ flowchart LR
 
 - `brewComponent` is passed as `[brewComponent]='this'` from
   `src/components/brews/brew-brewing/brew-brewing.component.html`.
-- `brewComponent` stands in 116 lines of the graph component: half of them go on
+- `brewComponent` stands in 111 lines of the graph component: half of them go on
   to the machine, a third to the timer. The machine part has it in 9 lines and
   reads the form in 28 more through a variable (2026-12-23,
   `grep -c brewComponent <file>`). These numbers only fall: nothing new takes
@@ -1825,18 +1825,18 @@ rules, data classes, interfaces src/stores/**/*-rules.ts, src/brew-session/rules
   data through `input()` and injects nothing but the `TranslatePipe`.
 - The brew session will run a brew without a screen: clock, recording, scale,
   sensors and machine. So far its folder holds the clock that the timers of the
-  brew form run on, the recorder of its graph component and its link to the
-  [scale](#scale-of-a-brew), and rules. Those of a
+  brew form run on, the recorder of its graph component and its links to the
+  [scale](#scale-of-a-brew) and to
+  [pressure sensor and thermometer](#pressure-sensor-and-thermometer-of-a-brew),
+  and rules. Those of a
   recording say which weight a brew takes over (`weight-filter.ts`), when it has
   to stop ahead of its target weight (`weight-stop.ts`), what flows
   (`flow-rules.ts`), which amount a weight is (`measured-weight.ts`) and when the
-  first drip is there (`first-drip.ts`). The links to
-  [pressure sensor and thermometer](#pressure-sensor-and-thermometer-of-a-brew)
-  (`sensor-links.ts`) are there as well, but not in use yet. The rest still sits
-  in the [components of the brew form](#coupling-in-the-brew-area) and moves over
-  step by step. The brew form, the barista mode and the live view will then read
-  the session; it will hand measured values to whoever opened it and never write
-  into a `Brew`.
+  first drip is there (`first-drip.ts`). The rest still sits in the
+  [components of the brew form](#coupling-in-the-brew-area) and moves over step by
+  step. The brew form, the barista mode and the live view will then read the
+  session; it will hand measured values to whoever opened it and never write into
+  a `Brew`.
 - The recorder (`src/brew-session/flow-recorder.ts`) owns the graph of a brew in
   its stored format and what has to be remembered from one reading to the next,
   such as the weights of the running second. A weight comes to it after the filter

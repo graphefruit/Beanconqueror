@@ -1,7 +1,5 @@
 import { signal } from '@angular/core';
 
-import { Subject } from 'rxjs';
-
 import {
   DELAY,
   linkScale,
@@ -10,7 +8,12 @@ import {
 import { Settings } from '../../../../classes/settings/settings';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
 import { UIHelper } from '../../../../services/uiHelper';
+import {
+  FakePressure,
+  FakeThermometer,
+} from '../../../../stores/devices/__tests__/fake-devices';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
+import { linkSensorsOf } from './link-sensors-of';
 
 /**
  * A scale, pressure or temperature reading starts the brew. The readings
@@ -25,8 +28,8 @@ describe('BrewBrewingGraphComponent automatic start', () => {
   let uiLog: jasmine.SpyObj<{ error: (...args: unknown[]) => void }>;
   let running: boolean;
 
-  const pressureChange = new Subject<{ actual: number; old: number }>();
-  const temperatureChange = new Subject<{ actual: number; old: number }>();
+  let sensor: FakePressure;
+  let thermometer: FakeThermometer;
   let scale: SayingScale;
 
   beforeEach(() => {
@@ -58,11 +61,7 @@ describe('BrewBrewingGraphComponent automatic start', () => {
           }),
         },
         scaleLink: linkScale(scale).link,
-        bleManager: {
-          getScale: () => scale,
-          getPressureDevice: () => ({ pressureChange, updateZero: () => 0 }),
-          getTemperatureDevice: () => ({ temperatureChange }),
-        },
+        bleManager: { getScale: () => scale },
         brewComponent: {
           timerStartPressed,
           timer: {
@@ -78,27 +77,34 @@ describe('BrewBrewingGraphComponent automatic start', () => {
         uiToast: jasmine.createSpyObj('UIToast', ['showInfoToast']),
         uiLog,
         changeDetectorRef: { markForCheck },
-        silenceTimers: { scale: undefined, pressure: undefined },
+        scaleSilenceHint: signal(null),
+        resetRecording: () => Promise.resolve(),
       },
     );
-    for (const method of [
-      'resetRecording',
-      'startSilenceWatch',
-      'endSilenceWatch',
-    ] as const) {
-      Object.assign(component, { [method]: () => Promise.resolve() });
-    }
+    sensor = new FakePressure();
+    thermometer = new FakeThermometer();
+    const devices = linkSensorsOf(component);
+    devices.setPressureDevice(sensor);
+    devices.setTemperatureDevice(thermometer);
+    component['sensorLinks'].open();
   });
 
   afterEach(() => {
     component.scaleLink.dispose();
-    component.deattachToPressureChange();
-    component.deattachToTemperatureChange();
+    component['sensorLinks'].dispose();
   });
 
   const settle = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms));
   /** The scale has had its time for a command by then. */
   const afterCommand = () => settle(2 * DELAY);
+  const press = (bar: number) =>
+    sensor.pressureChange.emit({ actual: bar, old: 0, date: new Date() });
+  const heat = (celsius: number) =>
+    thermometer.temperatureChange.emit({
+      actual: celsius,
+      old: 0,
+      date: new Date(),
+    });
 
   it('starts once when the scale reaches the threshold', async () => {
     await component.startListeningToScaleChange(undefined);
@@ -151,10 +157,9 @@ describe('BrewBrewingGraphComponent automatic start', () => {
   it('starts on pressure, tares the scale and stops listening to it', async () => {
     await component.startListeningToScaleChange(undefined);
     scale.weigh(0.3);
-    component.attachToPressureChange();
 
-    pressureChange.next({ actual: 1.5, old: 0 });
-    pressureChange.next({ actual: 2, old: 1.5 });
+    press(1.5);
+    press(2);
     scale.weigh(5);
     await settle();
 
@@ -165,12 +170,11 @@ describe('BrewBrewingGraphComponent automatic start', () => {
 
   it('starts on temperature after taring a loaded scale', async () => {
     scale.weigh(3);
-    component.attachToTemperatureChange();
 
-    temperatureChange.next({ actual: 70, old: 0 });
+    heat(70);
     expect(timerStartPressed).not.toHaveBeenCalled();
-    temperatureChange.next({ actual: 85, old: 70 });
-    temperatureChange.next({ actual: 90, old: 85 });
+    heat(85);
+    heat(90);
     await afterCommand();
 
     expect(scale.commands).toEqual(['TARE']);
@@ -202,10 +206,9 @@ describe('BrewBrewingGraphComponent automatic start', () => {
 
   it('leaves a running brew alone', async () => {
     running = true;
-    component.attachToTemperatureChange();
-    spyOn<any>(component, '__setTemperatureFlow').and.stub();
+    Object.assign(component, { __setTemperatureFlow: () => undefined });
 
-    temperatureChange.next({ actual: 90, old: 0 });
+    heat(90);
     await settle();
 
     expect(timerStartPressed).not.toHaveBeenCalled();
@@ -213,9 +216,8 @@ describe('BrewBrewingGraphComponent automatic start', () => {
 
   it('logs a start that failed and still marks the form', async () => {
     timerStartPressed.and.rejectWith(new Error('no timer'));
-    component.attachToTemperatureChange();
 
-    temperatureChange.next({ actual: 90, old: 0 });
+    heat(90);
     await settle();
 
     expect(uiLog.error).toHaveBeenCalledWith(

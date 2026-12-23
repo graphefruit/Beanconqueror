@@ -18,8 +18,10 @@ import { SanremoYOUMode } from '../../../../enums/preparationDevice/sanremo/sanr
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
 import { UIBrewHelper } from '../../../../services/uiBrewHelper';
 import { UIHelper } from '../../../../services/uiHelper';
+import { FakePressure } from '../../../../stores/devices/__tests__/fake-devices';
 import { FlowSeriesBuffer } from '../../graph/flow-series-buffer';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
+import { linkSensorsOf } from './link-sensors-of';
 import { recorderWith } from './recorder-with';
 
 interface ScaleSample {
@@ -56,10 +58,8 @@ describe('BrewBrewingGraphComponent shot end', () => {
     getPreparationDeviceType: jasmine.Spy;
     brewMachine: () => BrewMachine | undefined;
   };
-  let bleManager: {
-    getScale: jasmine.Spy;
-    getPressureDevice: jasmine.Spy;
-  };
+  let bleManager: { getScale: jasmine.Spy };
+  let sensor: FakePressure;
   let readInternalJSONFile: jasmine.Spy<(path: string) => Promise<BrewFlow>>;
   let isCapacitor: boolean;
   let shotStart: number;
@@ -73,9 +73,6 @@ describe('BrewBrewingGraphComponent shot end', () => {
     resetSmoothedValue: () => undefined,
     setDoubleWeight: () => undefined,
     tare: () => undefined,
-  };
-  const pressureDevice = {
-    pressureChange: new Subject<{ actual: number; old: number }>(),
   };
 
   const internals = () =>
@@ -129,9 +126,6 @@ describe('BrewBrewingGraphComponent shot end', () => {
     };
     bleManager = {
       getScale: jasmine.createSpy('getScale').and.returnValue(scale),
-      getPressureDevice: jasmine
-        .createSpy('getPressureDevice')
-        .and.returnValue(pressureDevice),
     };
 
     component = Object.assign(
@@ -151,8 +145,6 @@ describe('BrewBrewingGraphComponent shot end', () => {
         ...recorderWith(new BrewFlow(), () =>
           Math.floor((Date.now() - shotStart) / 1000),
         ),
-        silenceTimers: { scale: undefined, pressure: undefined },
-        silenceHints: { scale: signal(null), pressure: signal(null) },
         platform: { is: () => isCapacitor },
         bleManager,
         scaleLink: linkScale(scale as unknown as BluetoothScale).link,
@@ -193,11 +185,13 @@ describe('BrewBrewingGraphComponent shot end', () => {
     ]) {
       Object.assign(component, { [method]: () => undefined });
     }
+    sensor = new FakePressure();
+    linkSensorsOf(component).setPressureDevice(sensor);
   });
 
   afterEach(() => {
     component.deattachToWeightChange();
-    component.deattachToPressureChange();
+    component['sensorLinks'].dispose();
     component.stopFetchingDataFromSanremoYOU();
     component.stopFetchingDataFromMeticulous();
     component.scaleLink.dispose();
@@ -228,7 +222,7 @@ describe('BrewBrewingGraphComponent shot end', () => {
   function pressEvery(ms: number, bars: number[]): void {
     for (const bar of bars) {
       nextTick(ms);
-      pressureDevice.pressureChange.next({ actual: bar, old: bar });
+      sensor.pressureChange.emit({ actual: bar, old: bar, date: new Date() });
     }
   }
   const press = (...bars: number[]) => pressEvery(SAMPLE_MS, bars);
@@ -454,7 +448,7 @@ describe('BrewBrewingGraphComponent shot end', () => {
   describe('by pressure without a scale', () => {
     beforeEach(() => {
       bleManager.getScale.and.returnValue(null);
-      component.attachToPressureChange();
+      component['sensorLinks'].start('button');
     });
 
     it('stops when the pressure falls to the threshold after a shot', () => {
@@ -546,7 +540,7 @@ describe('BrewBrewingGraphComponent shot end', () => {
   });
 
   it('ignores the pressure for the shot end while a scale is connected', () => {
-    component.attachToPressureChange();
+    component['sensorLinks'].start('button');
 
     press(...repeat(9, 110), 1);
 

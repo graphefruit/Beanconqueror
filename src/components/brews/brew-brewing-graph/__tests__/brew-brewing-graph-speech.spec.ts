@@ -12,6 +12,7 @@ import {
   uninstallFakeClock,
 } from '../../../../test-utils/fake-clock';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
+import { linkSensorsOf } from './link-sensors-of';
 import { recorderWith } from './recorder-with';
 
 describe('BrewBrewingGraphComponent spoken scale values', () => {
@@ -31,8 +32,6 @@ describe('BrewBrewingGraphComponent spoken scale values', () => {
     scale.weigh(18.46);
     const bleManager = jasmine.createSpyObj('CoffeeBluetoothDevicesService', {
       getScale: scale,
-      getPressureDevice: null,
-      getTemperatureDevice: null,
     });
     component = Object.assign(
       Object.create(BrewBrewingGraphComponent.prototype),
@@ -67,6 +66,7 @@ describe('BrewBrewingGraphComponent spoken scale values', () => {
     ] as const) {
       spyOn(component, method).and.stub();
     }
+    linkSensorsOf(component);
   }
 
   const withoutDevices = () =>
@@ -74,8 +74,6 @@ describe('BrewBrewingGraphComponent spoken scale values', () => {
       scaleLink: linkScale(null).link,
       bleManager: jasmine.createSpyObj('CoffeeBluetoothDevicesService', {
         getScale: null,
-        getPressureDevice: null,
-        getTemperatureDevice: null,
       }),
     });
 

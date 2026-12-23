@@ -7,6 +7,7 @@ import {
 import { Brew } from '../../../../classes/brew/brew';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
+import { linkSensorsOf } from './link-sensors-of';
 import { recorderWith } from './recorder-with';
 
 describe('BrewBrewingGraphComponent reset while editing', () => {
@@ -32,12 +33,8 @@ describe('BrewBrewingGraphComponent reset while editing', () => {
     uiFileHelper.deleteInternalFile.and.resolveTo();
     bleManager = jasmine.createSpyObj('CoffeeBluetoothDevicesService', [
       'getScale',
-      'getPressureDevice',
-      'getTemperatureDevice',
     ]);
     bleManager.getScale.and.returnValue(null);
-    bleManager.getPressureDevice.and.returnValue(null);
-    bleManager.getTemperatureDevice.and.returnValue(null);
     const { link, connect } = linkScale(null);
     connectScale = () => {
       const scale = new SayingScale();
@@ -76,6 +73,7 @@ describe('BrewBrewingGraphComponent reset while editing', () => {
     ] as const) {
       spyOn(component, method).and.stub();
     }
+    linkSensorsOf(component);
     redrawGraph = spyOn(component, 'redrawGraph').and.stub();
     readReference = spyOn<any>(
       component,

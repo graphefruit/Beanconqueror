@@ -10,6 +10,7 @@ import { PreparationDeviceType } from '../../../../classes/preparationDevice';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
 import type { Box, ChartAnnotation } from '../../graph/brew-chart-port';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
+import { linkSensorsOf } from './link-sensors-of';
 import { recorderWith } from './recorder-with';
 
 const TEXTS: Record<string, string> = {
@@ -320,8 +321,6 @@ describe('BrewBrewingGraphComponent new timer run', () => {
         scaleLink: linkScale(scale).link,
         bleManager: jasmine.createSpyObj('CoffeeBluetoothDevicesService', {
           getScale: scale,
-          getPressureDevice: null,
-          getTemperatureDevice: null,
         }),
         brewComponent: {
           weightDelivered: signal(true),
@@ -343,6 +342,7 @@ describe('BrewBrewingGraphComponent new timer run', () => {
     ] as const) {
       spyOn(component, method).and.stub();
     }
+    linkSensorsOf(component);
   });
 
   afterEach(() => component.scaleLink.dispose());
