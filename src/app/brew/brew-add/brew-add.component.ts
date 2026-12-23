@@ -443,11 +443,14 @@ export class BrewAddComponent implements OnDestroy {
     );
     this.brewUuid ??= crypto.randomUUID();
     const graph = this.brewBrewing.brewBrewingGraphEl;
+    const { manage_parameters } = this.getSettingsOrPreparation();
     return this.saveRunner.add({
       brew: this.data,
       uuid: this.brewUuid,
       unixTimestamp: this.getCustomBrewTime(),
       flow: graph?.flow_profile_raw,
+      // A brew whose form has no note gets none.
+      machineNotes: manage_parameters.note ? graph?.machineNotes : [],
       reference: this.brew_flow_preset && graph?.reference_profile_raw,
       readMachineLog: this.machineLogReader(),
     });

@@ -434,6 +434,7 @@ export class RenderedBrewDriver implements BrewSessionDriver {
     return structuredClone<BrewResult>({
       brew: page.data,
       flow: this.graph.flow_profile_raw,
+      machineNotes: this.graph.machineNotes,
       live: this.live,
       brews: around.db
         .entries<IBrew>('BREWS')

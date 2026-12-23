@@ -51,6 +51,30 @@ describe('An edited brew that is saved', () => {
     ]);
   });
 
+  describe('whose machine was told something in the shot', () => {
+    beforeEach(() =>
+      world.record(recordedFlow(), ['0: started', '30: stopped']),
+    );
+    const noted = 'Sweet\r\n0: started\r\n30: stopped';
+
+    it('has that below its note, and so has what follows', async () => {
+      await world.save();
+
+      expect(world.brews()[0].note).toBe(noted);
+      expect(world.uploadedNotes).toEqual([noted]);
+    });
+
+    it('has it there once after a try in vain', async () => {
+      world.db.failingWrites.add('BREWS');
+      await world.save();
+      expect(world.brews()[0].note).toBe('Sweet');
+      world.db.failingWrites.clear();
+      await world.save();
+
+      expect(world.brews()[0].note).toBe(noted);
+    });
+  });
+
   // The upload of a new brew goes on after its form has closed.
   it('keeps the id it got from Visualizer meanwhile, and replaces that shot there', async () => {
     await TestBed.inject(BrewCommands).setVisualizerId('last', 'shot-1');

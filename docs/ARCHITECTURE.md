@@ -1490,6 +1490,12 @@ same one. A Xenia runs no script any more once it was told to stop, neither for
 the weight nor for the first drip, as that would start one that stands. Nor does
 the look two seconds after the start, whether its script runs, start it again then.
 
+What a Xenia was told in a shot belongs to its result, a line each with the time of
+the brew. The graph component keeps the lines beside the recording (`machineNotes`)
+and loses them with it, at a reset. The brew stays as it was entered until it is
+saved: `BrewSaveRunner` puts them below the note then, before the log of the machine
+that some want there as well.
+
 A Sanremo YOU takes only one socket client. The brew, the machine page and the
 profile screens therefore share one connection per address, held by
 `SanremoMachines` (`src/stores/sanremo/sanremo-machines.service.ts`) until the

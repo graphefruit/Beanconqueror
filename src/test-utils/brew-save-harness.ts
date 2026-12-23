@@ -172,10 +172,14 @@ export class BrewSaveHarness {
     await this.show(fixture, BrewEditComponent.COMPONENT_ID);
   }
 
-  /** Puts a graph into the open form, as a connected scale does. */
-  public record(flow = recordedFlow()): void {
+  /** Puts a graph into the open form, as a connected scale does, and what a machine was told. */
+  public record(
+    flow = recordedFlow(),
+    machineNotes: readonly string[] = [],
+  ): void {
     const { brewBrewing } = this.fixture.componentInstance;
     brewBrewing.brewBrewingGraphEl.showShot(flow);
+    brewBrewing.brewBrewingGraphEl.machineNotes = machineNotes;
     brewBrewing.checkChanges();
   }
 

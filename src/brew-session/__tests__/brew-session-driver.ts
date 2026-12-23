@@ -110,6 +110,8 @@ export interface BrewResult {
   readonly brew: Readonly<IBrew>;
   /** What is recorded of it so far, in the format of the graph files. */
   readonly flow: BrewFlow;
+  /** What the note gets about its machine once the brew is saved, a line each. */
+  readonly machineNotes: readonly string[];
   /** The last of each value that the live view was given. */
   readonly live: LiveReading;
   readonly brews: readonly SavedBrew<IBrew>[];

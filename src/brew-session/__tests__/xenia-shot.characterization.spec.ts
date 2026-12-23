@@ -1,3 +1,5 @@
+import { Settings } from '../../classes/settings/settings';
+import { ISettings } from '../../interfaces/settings/iSettings';
 import { itKnownWrong } from '../../test-utils/known-wrong';
 import { inNumbers } from './brew-in-numbers';
 import { BrewSessionDriver, ENDS_WHEN_DRY } from './brew-session-driver';
@@ -38,7 +40,7 @@ describe('Brew session', () => {
   } = useBrewSession((own) => (driver = own));
 
   describe('a brew with a Xenia', () => {
-    const note = () => driver.result().brew.note.split('\r\n');
+    const note = () => driver.result().machineNotes;
     /** What the app asked the machine for since `asked` was emptied, with the time since then. */
     const asked = (machine: XeniaStub, since: number) =>
       machine.asked.map(({ at, command }) => [at - since, command]);
@@ -194,7 +196,7 @@ describe('Brew session', () => {
 
         expect(commands()).toEqual([]);
         expect(driver.result().brew.coffee_first_drip_time).toBe(8);
-        expect(note()).toEqual(['']);
+        expect(note()).toEqual([]);
       });
     });
 
@@ -381,7 +383,7 @@ describe('Brew session', () => {
       await startEspresso({ machine });
       await driver.play(stopAtWeight, { to: 36_000 });
       expect(received()).toEqual([]);
-      expect(note()).toEqual(['']);
+      expect(note()).toEqual([]);
       expect(pressures().length).toBe(73);
 
       await driver.press('finish');
@@ -398,25 +400,70 @@ describe('Brew session', () => {
       expect(machine.asked.length).toBe(length);
     });
 
-    it('is noted after what was written before, with milliseconds where the app shows them', async () => {
-      await openEspresso({
-        machine: new XeniaStub({ firstDrip: 4 }),
-        scale: undefined,
-        settings: { brew_milliseconds: true },
-      });
-      await driver.enter('note', 'Sweet');
-      await driver.press('start');
-      await driver.wait(6200);
-      await driver.press('drip');
-      await driver.wait(1000);
-      await driver.press('finish');
+    describe('in its note', () => {
+      /** Writes the note, brews for seven seconds, and saves. */
+      const brewAndSave = async (settings: Partial<ISettings> = {}) => {
+        await openEspresso({
+          machine: new XeniaStub({ firstDrip: 4 }),
+          scale: undefined,
+          settings,
+        });
+        if (settings.manage_parameters?.note !== false) {
+          await driver.enter('note', 'Sweet');
+        }
+        await driver.press('start');
+        await driver.wait(6200);
+        await driver.press('drip');
+        await driver.wait(1000);
+        await driver.press('finish');
+      };
+      const savedNote = async () => {
+        await driver.press('save');
+        return driver.result().brews.map(({ brew }) => brew.note);
+      };
 
-      expect(note()).toEqual([
-        'Sweet',
-        '0.0: Start script - Bloom (3)',
-        '6.200: First drip script - Long pull (4)',
-        `7.200: ${STOPPED_BY_HAND}`,
-      ]);
+      it('is told below what was written, once the brew is saved', async () => {
+        await brewAndSave();
+        expect(await driver.shown('note')).toBe('Sweet');
+        expect(driver.result().brew.note).toBe('Sweet');
+        expect(await savedNote()).toEqual([
+          [
+            'Sweet',
+            '0: Start script - Bloom (3)',
+            '6: First drip script - Long pull (4)',
+            `7: ${STOPPED_BY_HAND}`,
+          ].join('\r\n'),
+        ]);
+      });
+
+      it('is told with milliseconds where the app shows them', async () => {
+        await brewAndSave({ brew_milliseconds: true });
+        expect(note()).toEqual([
+          '0.0: Start script - Bloom (3)',
+          '6.200: First drip script - Long pull (4)',
+          `7.200: ${STOPPED_BY_HAND}`,
+        ]);
+      });
+
+      it('is told of the shot that is saved alone, not of one before a reset', async () => {
+        await brewAndSave();
+        await driver.press('reset');
+        expect(note()).toEqual([]);
+        await driver.press('start');
+        await driver.wait(2000);
+        await driver.press('finish');
+        expect(await savedNote()).toEqual([
+          `Sweet\r\n0: Start script - Bloom (3)\r\n2: ${STOPPED_BY_HAND}`,
+        ]);
+      });
+
+      it('is told nothing where the form has no note', async () => {
+        const manage_parameters = new Settings().manage_parameters;
+        manage_parameters.note = false;
+        await brewAndSave({ manage_parameters });
+        expect(note().length).toBe(3);
+        expect(await savedNote()).toEqual(['']);
+      });
     });
 
     it('is sent nothing by "Resume"', async () => {
@@ -461,9 +508,8 @@ describe('Brew session', () => {
 
       const second = driver.result();
       expect(second.toMachine.slice(-3)).toEqual([...first.toMachine]);
-      expect(second.brew.note).toBe(
-        [first.brew.note, first.brew.note].join('\r\n'),
-      );
+      expect(second.machineNotes).toEqual(first.machineNotes);
+      expect(second.machineNotes.length).toBe(3);
       expect(inNumbers(second.flow).pressure).toEqual(
         inNumbers(first.flow).pressure,
       );

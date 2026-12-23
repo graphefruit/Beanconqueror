@@ -78,7 +78,7 @@ describe('Brew session', () => {
   } = useBrewSession((own) => (driver = own));
 
   describe('a brew with a Xenia', () => {
-    const note = () => driver.result().brew.note.split('\r\n');
+    const note = () => driver.result().machineNotes;
 
     describe('that does not answer', () => {
       it('is told a second time to start, and the brew says so each time', async () => {

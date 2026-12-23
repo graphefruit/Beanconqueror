@@ -22,14 +22,20 @@ const MACHINE_LOG_LIMIT_MS = 5000;
 /** The form still holds the brew: closing the app first, as elsewhere, loses it. */
 const FROM_A_FORM = { failedMessage: 'BREW_STORAGE_SAVE_FAILED' };
 
-/** A new brew that is to be stored. */
-export interface NewBrew {
+/** A brew as its form hands it over, which keeps it as it is until it is stored. */
+interface BrewToSave {
   readonly brew: Brew;
+  readonly flow?: BrewFlow;
+  /** What its machine was told in the shot, a line each; they go below the note. */
+  readonly machineNotes?: readonly string[];
+}
+
+/** A new brew that is to be stored. */
+export interface NewBrew extends BrewToSave {
   /** Names its files too: another try with the same one leaves none behind. */
   readonly uuid: string;
   /** Left out, the brew gets the time it is stored at. */
   readonly unixTimestamp?: number;
-  readonly flow?: BrewFlow;
   /** The shot from Visualizer it was made against, which is stored nowhere yet. */
   readonly reference?: BrewFlow;
   /** Reads the log of the machine, where the user wants it in the note. */
@@ -37,9 +43,7 @@ export interface NewBrew {
 }
 
 /** An edited brew that is to be stored in its place. */
-export interface EditedBrew {
-  readonly brew: Brew;
-  readonly flow?: BrewFlow;
+export interface EditedBrew extends BrewToSave {
   /** The file of the graph the brew had when editing began. */
   readonly formerGraph?: string;
 }
@@ -52,6 +56,12 @@ export interface BrewFormSave {
   /** Resolves undefined when the brew was not stored, which the user knows then. */
   readonly store: () => Promise<SavedBrew | undefined>;
   readonly close: () => void;
+}
+
+function noteOf({ brew, machineNotes = [] }: BrewToSave): string {
+  return [...(brew.note === '' ? [] : [brew.note]), ...machineNotes].join(
+    '\r\n',
+  );
 }
 
 /**
@@ -107,6 +117,8 @@ export class BrewSaveRunner {
   public async add(toAdd: NewBrew): Promise<SavedBrew | undefined> {
     const { uuid, unixTimestamp } = toAdd;
     const brew = StorageClass.cloneData(toAdd.brew);
+    const note = noteOf(toAdd);
+    brew.note = note;
     brew.config.uuid = uuid;
     const flowProfileLost = !(await this.keepGraphs(brew, toAdd));
     const machineLogLost = !(await this.keepMachineLog(brew, toAdd));
@@ -118,8 +130,8 @@ export class BrewSaveRunner {
     if (!stored) {
       return undefined;
     }
-    // The log is for the user alone: what follows gets the note as entered.
-    stored.note = toAdd.brew.note;
+    // The log is for the user alone: what follows gets the note without it.
+    stored.note = note;
     return { brew: stored, flowProfileLost, machineLogLost };
   }
 
@@ -136,25 +148,23 @@ export class BrewSaveRunner {
    * stored, which the user knows then; brew and graph are as before. Where
    * the new graph cannot be kept, the brew is stored with its former one.
    */
-  public async edit({
-    brew,
-    flow,
-    formerGraph,
-  }: EditedBrew): Promise<SavedBrew | undefined> {
+  public async edit(edited: EditedBrew): Promise<SavedBrew | undefined> {
+    const { brew, flow, formerGraph } = edited;
+    const note = noteOf(edited);
     // Editing empties nothing: a value stays when its field is off by now.
     writeBeansToSave(brew);
     const graph =
       flowPoints(flow) === 0
         ? 'none'
         : await this.flowFiles.replace(brew.getGraphPath(), flow, (path) =>
-            this.storeEdited(brew, path),
+            this.storeEdited(brew, note, path),
           );
     let stored = graph !== 'notStored';
     if (graph === 'none') {
-      stored = await this.storeEdited(brew);
+      stored = await this.storeEdited(brew, note);
     } else if (graph === 'notWritten') {
       // Resetting the form took the former graph out of the brew.
-      stored = await this.storeEdited(brew, formerGraph);
+      stored = await this.storeEdited(brew, note, formerGraph);
     }
     if (!stored) {
       return undefined;
@@ -257,20 +267,25 @@ export class BrewSaveRunner {
   }
 
   /**
-   * Stores the brew, with the graph at `path` if it got one. When that fails,
-   * the brew names the graph from before.
+   * Stores the brew with this note, and with the graph at `path` if it got one.
+   * When that fails, the brew has the note and the graph from before.
    */
-  private async storeEdited(brew: Brew, path = ''): Promise<boolean> {
-    const before = brew.flow_profile;
+  private async storeEdited(
+    brew: Brew,
+    note: string,
+    path = '',
+  ): Promise<boolean> {
+    const before = { flow_profile: brew.flow_profile, note: brew.note };
     let stored = false;
     try {
-      brew.flow_profile = path || before;
+      brew.flow_profile = path || before.flow_profile;
+      brew.note = note;
       stored = await storedOrReported(this.uiAlert, () =>
         this.brewCommands.update(brew, FROM_A_FORM),
       );
     } finally {
       if (!stored) {
-        brew.flow_profile = before;
+        Object.assign(brew, before);
       }
     }
     return stored;

@@ -61,11 +61,26 @@ describe('BrewSaveRunner', () => {
       expect(saved.brew.note).toBe('Sweet');
     });
 
+    it('has the lines about the shot between the note and the log, and what follows gets them', async () => {
+      const saved = await runner.add({
+        brew,
+        uuid: 'a',
+        machineNotes: ['0: started', '30: stopped'],
+        readMachineLog: () => Promise.resolve(['shot']),
+      });
+
+      expect(storedNote()).toBe(
+        'Sweet\r\n0: started\r\n30: stopped\r\n["shot"]',
+      );
+      expect(saved.brew.note).toBe('Sweet\r\n0: started\r\n30: stopped');
+    });
+
     it('leaves the note of the form alone, so another try adds the log once', async () => {
       add.and.resolveTo({ entry: brew, saved: false });
       const toAdd = {
         brew,
         uuid: 'a',
+        machineNotes: ['0: started'],
         readMachineLog: () => Promise.resolve(['shot']),
       };
 
@@ -73,7 +88,7 @@ describe('BrewSaveRunner', () => {
       await runner.add(toAdd);
 
       expect(brew.note).toBe('Sweet');
-      expect(storedNote()).toBe('Sweet\r\n["shot"]');
+      expect(storedNote()).toBe('Sweet\r\n0: started\r\n["shot"]');
     });
 
     it('keeps the note as it is for a machine that has no log', async () => {
