@@ -386,6 +386,22 @@ export function deviceTitle(
 }
 
 /**
+ * The name of `device` from its entry among the known ones and from what it
+ * tells itself: a new one is listed only after it has connected. Its type
+ * stands in for a missing name, but never its id as in `deviceTitle`: that is
+ * an address, which tells nobody what has connected. '' when none is known.
+ */
+export function connectedTitle(
+  list: KnownDevices,
+  device: Omit<ConnectedDevice, 'platform'>,
+): string {
+  const known = list.find((entry) => sameDevice(entry, device));
+  return (
+    known?.label || known?.name || device.name || known?.type || device.type
+  );
+}
+
+/**
  * The rows of the known devices of a kind: the one in use first, then the
  * most recently connected, those connected on another phone last (their id
  * does not work here on iOS).

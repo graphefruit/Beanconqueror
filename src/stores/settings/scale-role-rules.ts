@@ -8,7 +8,7 @@ import { IScaleSetup, ScaleRole } from '../../interfaces/settings/iScaleSetup';
 import { ISettings } from '../../interfaces/settings/iSettings';
 import { DeepReadonly } from '../core/read-only';
 import type { ScaleSearch } from '../devices/device-state';
-import { deviceTitle, storedKnownDevices } from './known-device-rules';
+import { connectedTitle, storedKnownDevices } from './known-device-rules';
 
 type Setup = DeepReadonly<IScaleSetup>;
 type Setups = readonly Setup[];
@@ -359,15 +359,25 @@ export function scaleJoinsRecording(
 /**
  * The name the user knows a scale by (see deviceTitle); the scale in use not
  * yet among the known devices by its type, as on the device page; else its id.
+ * To say that a scale has connected, give it as `connected`: without a stored
+ * name it goes by the one it reports, as in the connection message, so that a
+ * screen reader hears it once.
  */
-export function scaleTitle(settings: ScaleSetupSettings, id: string): string {
-  const entry = (settings.known_bluetooth_devices ?? []).find(
-    (device) => device.kind === BluetoothTypes.SCALE && sameId(device.id, id),
+export function scaleTitle(
+  settings: ScaleSetupSettings,
+  id: string,
+  connected?: { device_id: string; device_name: string } | null,
+): string {
+  const inUse = sameId(settings.scale_id ?? '', id);
+  const isConnected = connected && sameId(connected.device_id, id);
+  return (
+    connectedTitle(settings.known_bluetooth_devices ?? [], {
+      kind: BluetoothTypes.SCALE,
+      id,
+      name: isConnected ? connected.device_name : '',
+      type: (inUse && settings.scale_type) || '',
+    }) || id
   );
-  if (entry) {
-    return deviceTitle(entry);
-  }
-  return (sameId(settings.scale_id ?? '', id) && settings.scale_type) || id;
 }
 
 /** The type of a scale: from the known devices, else from the scale in use. */

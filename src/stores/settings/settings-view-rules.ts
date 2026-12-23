@@ -275,7 +275,7 @@ export const START_AXES_MIN_BREWS = 3;
 const START_AXES_ROOM = 1.1;
 
 export interface StartAxes {
-  /** Upper end of the weight axis, in grams. */
+  /** What the weight axis has to hold, in grams. */
   readonly weight?: number;
 }
 
@@ -383,11 +383,14 @@ export function withStartAxes<T extends DeepReadonly<LiveAxisSettings>>(
   if (axes.weight <= weight.lower) {
     return settings;
   }
+  // The live view also writes the middle. An even length makes it a whole
+  // number: 276 with 138, not 275 with 137.5.
+  const length = Math.ceil((axes.weight - weight.lower) / 2) * 2;
   return {
     ...settings,
     graph_weight: {
       ...settings.graph_weight,
-      [key]: { ...weight, upper: axes.weight },
+      [key]: { ...weight, upper: weight.lower + length },
     },
   };
 }

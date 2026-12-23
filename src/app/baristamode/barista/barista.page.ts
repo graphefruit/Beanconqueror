@@ -285,8 +285,15 @@ export class BaristaPage implements OnInit, OnDestroy {
       this.scaleConnected,
       connected,
       'PAGE_SETTINGS_TAB_BLUETOOTH_SCALE',
-      () =>
-        `${scaleTitle(this.settings, this.bleManager.getScale()?.device_id ?? this.settings.scale_id)}, ${this.translate.instant('BLUETOOTH_DEVICE_CHOOSER.STATUS.CONNECTED')}`,
+      () => {
+        const scale = this.bleManager.getScale();
+        const name = scaleTitle(
+          this.settings,
+          scale?.device_id ?? this.settings.scale_id,
+          scale,
+        );
+        return `${name}, ${this.translate.instant('BLUETOOTH_DEVICE_CHOOSER.STATUS.CONNECTED')}`;
+      },
     );
   }
 
