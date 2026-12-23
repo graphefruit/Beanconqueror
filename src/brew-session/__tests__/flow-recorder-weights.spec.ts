@@ -353,6 +353,15 @@ describe('FlowRecorder with weights', () => {
       expect(recorder.flow.waterFlow).toEqual([]);
       expect(recorder.flow.weightSecond[0].brew_time).toBe('0.1');
     });
+
+    itKnownWrong(
+      'is dated by the clock when it reports before anything else',
+      'only the first cell and the sensors look at the clock, so it is stored with "undefined.0"',
+      () => {
+        recorder.secondWeight(steady(1));
+        expect(recorder.flow.weightSecond[0].brew_time).toBe('0.0');
+      },
+    );
   });
 
   describe('a weight that the user ignores', () => {
@@ -390,15 +399,41 @@ describe('FlowRecorder with weights', () => {
   });
 
   describe('the time between two weights', () => {
-    it('leaves out a pause that the brew goes on after', () => {
+    /**
+     * The flows of a brew of 2 g/s that is paused after `ms` and goes on from
+     * the whole seconds of its clock, as in the brew form.
+     */
+    const flowsWithPauseAfter = (ms: number) => {
+      const pour = (from: number, to: number) => {
+        for (let at = from; at < to; at += 100) {
+          brew.weigh(at, [at / 500]);
+        }
+      };
       recorder.begin();
-      brew.pour(0, 2, 0.1);
-      brew.at(2000);
+      pour(0, ms);
+      brew.at(ms);
+      const { seconds } = brew.clock;
+      recorder.openPause(seconds);
       brew.pauseFor(10_000);
-      recorder.begin(2);
-      brew.pour(2000, 1, 0.1, 2);
-      expect(flows().slice(10)).toEqual(Array(20).fill(1));
+      recorder.closePause();
+      recorder.begin(seconds);
+      pour(ms, ms + 2000);
+      return [...new Set(flows().slice(10))];
+    };
+
+    it('leaves out a pause that the brew goes on after', () => {
+      expect(flowsWithPauseAfter(2000)).toEqual([2]);
     });
+
+    for (const [ms, today] of [
+      [2500, 'half a second is missing there, so 4.5 g/s flow'],
+      [2900, 'no time is left there, so the flow is endless'],
+      [2950, 'the next weight comes before the last ones, so 17 g/s flow back'],
+    ] as const) {
+      itKnownWrong(`leaves out a pause after ${ms} ms, too`, today, () =>
+        expect(flowsWithPauseAfter(ms)).toEqual([2]),
+      );
+    }
 
     it('begins at 0 with an old brew that is stored without its time', () => {
       brew.at(5000);

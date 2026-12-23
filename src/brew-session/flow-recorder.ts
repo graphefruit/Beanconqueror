@@ -145,7 +145,8 @@ export class FlowRecorder {
 
   /**
    * The brew starts, or goes on after a pause, which then does not count as
-   * time between two weights.
+   * time between two weights. Known wrong, see the spec: the brew form hands in
+   * whole seconds, so what the brew had run of the last one is missing there.
    *
    * @param offset the seconds it has already run
    */
