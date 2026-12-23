@@ -2,6 +2,7 @@ import { inject, Service } from '@angular/core';
 
 import { App } from '@capacitor/app';
 
+import { withinTime } from '../../classes/withinTime';
 import { AppEventType } from '../../enums/appEvent/appEvent';
 import { EventQueueService } from '../queueService/queue-service.service';
 import { UILog } from '../uiLog';
@@ -95,21 +96,14 @@ export class AutomaticBackupService {
       do {
         this.runAgain = false;
         this.uiLog.log(_platformName + ' - Start to export ZIP file');
-        let timeLimit: ReturnType<typeof setTimeout> | undefined;
         try {
-          await Promise.race([
+          await withinTime(
             _save(),
-            new Promise((_resolve, _reject) => {
-              timeLimit = setTimeout(
-                () => _reject(new Error('Not done within the time limit')),
-                RUN_TIME_LIMIT_MS,
-              );
-            }),
-          ]);
+            RUN_TIME_LIMIT_MS,
+            'Not done within the time limit',
+          );
         } catch (ex) {
           this.uiLog.error('Automatic backup failed', ex);
-        } finally {
-          clearTimeout(timeLimit);
         }
       } while (this.runAgain);
     } finally {
