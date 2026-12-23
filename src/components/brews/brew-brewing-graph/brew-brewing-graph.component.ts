@@ -2751,7 +2751,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     }
   }
 
-  /** What the form says now of the shot it stops; undefined while it has no machine. */
+  /** The weight the form is set to stop its shot at now; undefined while it has no machine. */
   private targetAsSet(): ShotTarget | null | undefined {
     const section = this.brewComponent?.brewBrewingPreparationDeviceEl;
     if (!section?.preparationDeviceConnected()) {
@@ -3203,11 +3203,11 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   /**
-   * The weight stops a shot once. After "Resume", which starts no machine, one
-   * that was told to stop stands. So a machine that reports its shots is only
-   * stopped again while it shows one, as it has not taken the stop or somebody
-   * has started another one. Of the others nobody knows that: the weight stops
-   * them also after a "Done", but none of them twice at the same weight.
+   * The weight stops a shot once. "Resume" starts no machine, so one that was told
+   * to stop stands after it. A machine that reports its shots is stopped again only
+   * while it shows one: the same, as it has not taken the stop, or one that
+   * somebody has started since. Of the others nobody knows. After "Done" the
+   * weight stops them all the same, but none of them twice at the same one.
    */
   private stopIsDue({ grams }: ShotTarget): boolean {
     if (this.machineStopScriptWasTriggered) {
