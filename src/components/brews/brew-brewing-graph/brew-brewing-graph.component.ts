@@ -1670,7 +1670,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       // No report came: what was weighed since the tap is the brew.
       this.__setScaleWeight(this.recorder.amount);
       this.__setScaleSecondWeight(
-        this.flow_profile_raw.weightSecond.at(-1)?.actual_weight,
+        this.flow_profile_raw.weightSecond?.at(-1)?.actual_weight,
       );
     }
     if (this.recording) {
