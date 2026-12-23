@@ -116,6 +116,11 @@ describe('BrewBrewingGraphComponent timer pause', () => {
     expect(component.awaitsShot()).toBeFalse();
   });
 
+  it('goes on also in the graph of an older brew, whose file lacks the pressure', async () => {
+    Object.assign(component, recorderWith({ weight: [] } as BrewFlow));
+    await expectAsync(component.timerResumed(undefined)).toBeResolved();
+  });
+
   it('drops the pauses of the run before on reset, also without samples', async () => {
     await component.timerPaused('click');
     await component.timerResumed(undefined);

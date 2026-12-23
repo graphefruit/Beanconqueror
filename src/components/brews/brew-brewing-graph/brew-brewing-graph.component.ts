@@ -518,6 +518,11 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     return this.recorder.flow;
   }
 
+  /** The files of the first graphs lack the series. */
+  private get recordedPressures(): BrewFlow['pressureFlow'] {
+    return this.flow_profile_raw.pressureFlow ?? [];
+  }
+
   public ngOnInit() {
     this.settings = this.uiSettingsStorage.getSettings();
     // The chips ask for the style before the first drawing.
@@ -1791,7 +1796,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
   public async timerResumed(_event) {
     this.recorder.closePause();
-    this.pressuresBefore = this.flow_profile_raw.pressureFlow.length;
+    this.pressuresBefore = this.recordedPressures.length;
     this.machineStopScriptWasTriggered = false;
     this.recording = true;
     // The scale of the recording stays, also when it dropped during the pause.
