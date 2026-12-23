@@ -110,13 +110,13 @@ export class UIExportImportHelper {
   uiStorage = inject(UIStorage);
   private readonly uiLog = inject(UILog);
   private readonly platform = inject(Platform);
+  private readonly viewReload = inject(ViewReload);
   private readonly uiFileHelper = inject(UIFileHelper);
   private readonly uiAlert = inject(UIAlert);
   private readonly uiSettingsStorage = inject(UISettingsStorage);
   private readonly uiBrewStorage = inject(UIBrewStorage);
   private readonly modalController = inject(ModalController);
   private readonly preImportBackup = inject(PreImportBackupService);
-  private readonly viewReload = inject(ViewReload);
   // Resolved on use: it brings in every storage, which most users of this
   // helper never need.
   private readonly injector = inject(Injector);
