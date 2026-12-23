@@ -15,6 +15,12 @@ import {
   type MeticulousReportSource,
 } from './meticulous-reader';
 
+/**
+ * Longer than a profile takes to load. Somebody may have their hands at the
+ * machine by then, so it does not begin any more.
+ */
+const START_WITHIN_MS = 20_000;
+
 /** What a brew needs of the driver. */
 export type MeticulousDriver = MeticulousReportSource &
   Pick<MeticulousDevice, 'loadProfileByID' | 'startExecute'>;
@@ -44,8 +50,8 @@ export class MeticulousBrewMachine implements BrewMachine {
 
   /**
    * Loads the chosen profile, then starts it, but not for a brew that ended
-   * meanwhile. Without a profile it does nothing. Its driver does not tell when
-   * the machine refuses the start itself.
+   * meanwhile, nor long after the tap. Without a profile it does nothing. Its
+   * driver does not tell when the machine refuses the start itself.
    */
   public start(): Promise<void> {
     this.starting = this.startProfile(this.listening);
@@ -76,12 +82,13 @@ export class MeticulousBrewMachine implements BrewMachine {
     if (shotStart({ type: this.type, choice }) !== 'app') {
       return;
     }
+    const asked = Date.now();
     const answer = await this.driver.loadProfileByID(choice.chosenProfileId);
     if (listening?.ended) {
       return;
     }
-    if (isRefusal(answer)) {
-      // It would brew with the profile that was loaded before.
+    // After a refusal it would brew with the profile that was loaded before.
+    if (isRefusal(answer) || Date.now() - asked > START_WITHIN_MS) {
       listening?.listener.notice(
         'PREPARATION_DEVICE.TYPE_METICULOUS.PROFILE_NOT_LOADED',
       );

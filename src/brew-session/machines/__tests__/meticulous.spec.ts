@@ -218,6 +218,31 @@ describe('MeticulousBrewMachine', () => {
       expect(timers()).toBe(0);
     });
 
+    it('is started also when it takes a while to load', async () => {
+      await connect();
+      stub.loadsFor = 15_000;
+      listen();
+      void machine.start();
+      await advance(15_000);
+      expect(commands()).toEqual(['load evening', 'start']);
+    });
+
+    it('is not started any more long after the tap, and the brew is told so', async () => {
+      await connect();
+      stub.loadsFor = 25_000;
+      listen();
+      const started = expectAsync(machine.start()).toBeRejectedWithError(
+        /"evening"/,
+      );
+      await advance(25_000);
+      await started;
+      expect(commands()).toEqual(['load evening']);
+      expect(brew.told).toEqual([
+        [25_000, 'notice', NOT_LOADED],
+        [25_000, 'awaitsShot', undefined],
+      ]);
+    });
+
     for (const none of [{ chosenProfileId: '' }, undefined]) {
       it(`is none for ${JSON.stringify(none)}: the start only waits for the machine`, async () => {
         await connect();

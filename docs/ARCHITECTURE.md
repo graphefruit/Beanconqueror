@@ -1327,9 +1327,10 @@ user what became of a stop while nobody has listened yet, as a brew can end on a
 machine that was chosen in the middle of it.
 
 The part of the Meticulous has two: `meticulous.ts` loads the chosen profile and
-starts it, or nothing where that fails, and `meticulous-reader.ts` makes readings
-and shots of its reports. The machine weighs the coffee itself, and the app
-cannot stop it: a brew ends with the end it reports, not with a weight that
+starts it, or nothing where that fails or takes more than twenty seconds, as a
+machine must not begin when nobody expects it any more, and `meticulous-reader.ts`
+makes readings and shots of its reports. The machine weighs the coffee itself, and
+the app cannot stop it: a brew ends with the end it reports, not with a weight that
 stands still (`endsByItself()` in the table of the machines). It may heat up
 before the shot, so a message covers the app until that shows, unless the bar says
 already that the app waits for it. Its driver keeps the last report and gives a
