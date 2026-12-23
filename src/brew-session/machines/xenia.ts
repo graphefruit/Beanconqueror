@@ -77,6 +77,8 @@ export class XeniaBrewMachine implements BrewMachine {
   private shotStop = new ShotStop();
   /** It was told to stop before the brew went on, so it may stand since then. */
   private mayStand = false;
+  /** The brew has told of the first drip of the shot. */
+  private hasDripped = false;
 
   constructor(
     private readonly driver: XeniaDriver,
@@ -93,8 +95,7 @@ export class XeniaBrewMachine implements BrewMachine {
       return;
     }
     const { listening } = this;
-    this.shotStop = new ShotStop();
-    this.mayStand = false;
+    this.expectShot();
     listening?.follow(
       this.beat$.pipe(elementAt(LOOK_BEAT)),
       () => void this.startAgain(listening),
@@ -105,8 +106,12 @@ export class XeniaBrewMachine implements BrewMachine {
   public listen(listener: MachineListener, resumed: boolean): () => void {
     const listening = MachineListening.inPlaceOf(this.listening, listener);
     this.listening = listening;
-    this.mayStand = resumed && (this.mayStand || this.shotStop.asked);
-    this.shotStop = new ShotStop();
+    if (resumed) {
+      this.mayStand ||= this.shotStop.asked;
+      this.shotStop = new ShotStop();
+    } else {
+      this.expectShot();
+    }
     // At once, but after a start in the same turn: its script goes out first.
     const beat$ = timer(0, BEAT_MS).pipe(share());
     this.beat$ = beat$;
@@ -137,12 +142,25 @@ export class XeniaBrewMachine implements BrewMachine {
       : null;
   }
 
-  /** Rejects as start() does. */
+  /** Rejects as start() does. A time that is taken back can bring another one in the same shot. */
   public async firstDrip(): Promise<void> {
     const { scriptAtFirstDripId } = this.choice();
-    if (scriptAtFirstDripId > 0 && this.mayRunScripts()) {
+    if (
+      scriptAtFirstDripId > 0 &&
+      this.listening?.current &&
+      !this.hasDripped &&
+      this.mayRunScripts()
+    ) {
+      this.hasDripped = true;
       await this.run('First drip script', scriptAtFirstDripId);
     }
+  }
+
+  /** Nothing of the shot before counts for the next one. */
+  private expectShot(): void {
+    this.shotStop = new ShotStop();
+    this.mayStand = false;
+    this.hasDripped = false;
   }
 
   private choice(): Readonly<Partial<XeniaChoice>> {

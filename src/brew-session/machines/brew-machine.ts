@@ -117,7 +117,7 @@ export interface BrewMachine {
    * change only with the next look at it.
    */
   runningShot?(): ReportedShot | undefined;
-  /** The first drip fell, seconds into the brew. */
+  /** The first drip fell, seconds into the brew. Only the first call of a shot counts. */
   firstDrip?(seconds: number): Promise<void>;
   /** The coffee in the cup after a shot the app stopped. */
   finalWeight?(grams: number): void;

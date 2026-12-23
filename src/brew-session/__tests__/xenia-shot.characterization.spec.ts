@@ -133,6 +133,17 @@ describe('Brew session', () => {
       ]);
     });
 
+    it('runs the script for the first drip no second time when that is taken back', async () => {
+      await startEspresso({ machine: new XeniaStub({ firstDrip: 4 }) });
+      await driver.play(stopAtWeight, { to: 12_000 });
+      expect(commands()).toEqual([runScript(3), runScript(4)]);
+      await driver.enterTime('firstDrip', 0);
+      await driver.play(stopAtWeight, { from: 12_000, to: 15_000 });
+
+      expect(driver.result().brew.coffee_first_drip_time).toBe(12);
+      expect(commands()).toEqual([runScript(3), runScript(4)]);
+    });
+
     it('runs no script for the first drip once it was told to stop, also when the brew goes on', async () => {
       await startEspresso({ machine: new XeniaStub({ firstDrip: 4 }) });
       await driver.play(stopAtWeight, { to: 4000 });

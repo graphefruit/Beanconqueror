@@ -331,15 +331,27 @@ describe('XeniaBrewMachine, told what to do', () => {
       expect(commands()).toEqual([runScript(3), runScript(4)]);
     });
 
-    itKnownWrong(
-      'does not run without a shot',
-      'it runs whenever the time of the first drip is entered',
-      async () => {
-        await connect({ firstDrip: 4 });
+    it('does not run without a shot', async () => {
+      await connect({ firstDrip: 4 });
+      await xenia.machine.firstDrip();
+      await start();
+      xenia.end();
+      await xenia.machine.firstDrip();
+      expect(commands()).toEqual([runScript(3)]);
+    });
+
+    it('runs once for a shot, also when the brew goes on, and again in the next one', async () => {
+      await connect({ firstDrip: 4 });
+      for (let shot = 0; shot < 2; shot++) {
+        xenia.stub.received.length = 0;
+        await start();
         await xenia.machine.firstDrip();
-        expect(commands()).toEqual([]);
-      },
-    );
+        await xenia.machine.firstDrip();
+        listen(true);
+        await xenia.machine.firstDrip();
+        expect(commands()).toEqual([runScript(3), runScript(4)]);
+      }
+    });
   });
 
   describe('its stop', () => {
