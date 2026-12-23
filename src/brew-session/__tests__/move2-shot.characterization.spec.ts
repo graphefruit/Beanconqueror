@@ -1,6 +1,7 @@
 import { itKnownWrong } from '../../test-utils/known-wrong';
 import { inNumbers } from './brew-in-numbers';
 import { BrewSessionDriver } from './brew-session-driver';
+import { INTERRUPTED } from './machine-stubs';
 import { MOVE2, MOVE2_STARTED, Move2Stub } from './move2-stub';
 import { RecordedScale } from './recorded-devices';
 import gap from './recordings/gap.json';
@@ -321,6 +322,7 @@ describe('Brew session', () => {
 
           expect(received().at(-1)).toEqual([33060, STOP]);
           expect(driver.result().messages).toEqual([
+            INTERRUPTED,
             reconnected,
             'PREPARATION_DEVICE.TYPE_MOVE2.SHOT_ENDED',
           ]);
@@ -329,18 +331,18 @@ describe('Brew session', () => {
         });
       }
 
-      it('is asked for again every few seconds until it answers', async () => {
+      it('is said to be away once, and asked for again every few seconds until it answers', async () => {
         const machine = new Move2Stub();
         await startEspresso({ machine });
         await driver.wait(5000);
         machine.goAway();
         await driver.wait(20_000);
         expect(machine.connects).toBe(4);
-        expect(driver.result().messages).toEqual([]);
+        expect(driver.result().messages).toEqual([INTERRUPTED]);
 
         machine.comeBack();
         await driver.wait(10_000);
-        expect(driver.result().messages).toEqual([reconnected]);
+        expect(driver.result().messages).toEqual([INTERRUPTED, reconnected]);
         const { connects } = machine;
         await driver.wait(10_000);
         expect(machine.connects).toBe(connects);
@@ -365,6 +367,16 @@ describe('Brew session', () => {
         },
       );
 
+      it('is said to be away only while a brew runs', async () => {
+        const machine = new Move2Stub();
+        await startEspresso({ machine, scale: undefined });
+        await driver.wait(2000);
+        await driver.press('finish');
+        machine.goAway();
+        await driver.wait(3000);
+        expect(driver.result().messages).toEqual([]);
+      });
+
       it('adds no pressure to the graph meanwhile', async () => {
         const machine = new Move2Stub();
         await startEspresso({ machine });
@@ -383,6 +395,7 @@ describe('Brew session', () => {
         await driver.play(stopAtWeight, { from: 30_000, to: 36_000 });
 
         expect(driver.result().messages).toEqual([
+          INTERRUPTED,
           'PREPARATION_DEVICE.SHOT_STOP_FAILED',
         ]);
         expect(commands()).toEqual([OVERWRITE_SHOT_TIME, ...MOVE2_STARTED]);

@@ -397,6 +397,28 @@ describe('Move2BrewMachine', () => {
       await advance(1000);
       expect(brew.frames().length).toBe(length);
     });
+
+    it('says so once for each loss', async () => {
+      await advance(1000);
+      expect(brew.news()).toEqual([[1100, 'lost']]);
+      stub.comeBack();
+      await advance(5000);
+      stub.goAway();
+      await advance(1000);
+      expect(brew.news()).toEqual([
+        [1100, 'lost'],
+        [7100, 'lost'],
+      ]);
+    });
+
+    it('is no loss for a brew that begins or goes on without it', async () => {
+      await advance(1000);
+      for (const resumed of [false, true]) {
+        listen(resumed);
+        await advance(2000);
+        expect(brew.told).toEqual([]);
+      }
+    });
   });
 
   describe('that is listened to', () => {

@@ -1452,11 +1452,13 @@ connected, in one place for the form and the barista mode (`machineWith()`), and
 hands what it reports to the recorder, the clock and the end of the brew
 (`machineListener()`). At which weight the machine is stopped is only for its part
 to say (`weightStop()`); without one, nothing is worked out with the weights. A
-machine whose shots are only imported has no part. While the connection is away there are no readings, and the user is told
-so once in a brew; one that opens late is read from then on. A brew of the form
-that begins without its machine, or loses it before the shot shows, runs on from
-the tap, and the shot that shows later begins no time anew; one that waits for the
-machine begins with its shot (`countsFromTap()`). So does one with a Meticulous,
+machine whose shots are only imported has no part. While the connection is away
+there are no readings, and the user is told so once in a brew; one that opens late
+is read from then on. The driver of a Move 2 keeps the values from before a loss,
+so its part asks the form whether it is in reach. A brew of the form that begins
+without its machine, or loses it before the shot shows, runs on from the tap, and
+the shot that shows later begins no time anew; one that waits for the machine
+begins with its shot (`countsFromTap()`). So does one with a Meticulous,
 whose shot may begin long after the tap, or only once somebody starts it at the
 machine, where its profile could not be loaded. The part says with a call of its
 own that a machine cannot be reached (`unreachable()`): the keys of its texts are

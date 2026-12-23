@@ -47,6 +47,8 @@ export class Move2BrewMachine implements BrewMachine {
    * the boiler, so this one counts for the whole shot.
    */
   private startTemperature: number | undefined;
+  /** At the last look of who listens; a brew that begins without it has lost nothing. */
+  private wasInReach = false;
   private shotStop = new ShotStop();
 
   constructor(
@@ -75,6 +77,7 @@ export class Move2BrewMachine implements BrewMachine {
     const listening = MachineListening.inPlaceOf(this.listening, listener);
     this.listening = listening;
     this.shotStop = new ShotStop();
+    this.wasInReach = false;
     if (!resumed) {
       this.startTemperature = undefined;
     }
@@ -99,7 +102,12 @@ export class Move2BrewMachine implements BrewMachine {
   }
 
   private read(listener: MachineListener): void {
-    if (!this.options.inReach()) {
+    const { wasInReach } = this;
+    this.wasInReach = this.options.inReach();
+    if (!this.wasInReach) {
+      if (wasInReach) {
+        listener.lost();
+      }
       return;
     }
     this.startTemperature ??= this.driver.getTemperature();
