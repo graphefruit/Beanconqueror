@@ -1,4 +1,3 @@
-import { Settings } from '../../classes/settings/settings';
 import { SanremoYOUMode } from '../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { ISettings } from '../../interfaces/settings/iSettings';
 import { itKnownWrong } from '../../test-utils/known-wrong';
@@ -6,6 +5,7 @@ import {
   BrewSessionDriver,
   ENDS_WHEN_DRY,
   SAVES_ITSELF,
+  TAKES_OVER_LAST,
 } from './brew-session-driver';
 import { aMeticulous, SanremoStub, START_P1 } from './machine-stubs';
 import { RecordedScale, SET_BACK } from './recorded-devices';
@@ -92,13 +92,11 @@ describe('Brew session', () => {
     });
 
     it('starts over the time of the last brew as "Start" does, while its bloom time and first drip stay', async () => {
-      const { manage_parameters } = new Settings();
-      manage_parameters.set_last_coffee_brew = true;
       const taken = { coffee_blooming_time: 30, coffee_first_drip_time: 12 };
       await openPourOver({
         voiceOver: true,
         before: { ...taken, brew_time: 42 },
-        settings: { ...IN_THE_FORM, manage_parameters },
+        settings: { ...IN_THE_FORM, ...TAKES_OVER_LAST },
       });
       expect(driver.result().brew).toEqual(
         jasmine.objectContaining({ ...taken, brew_time: 42 }),

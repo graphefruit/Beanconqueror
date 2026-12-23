@@ -1,10 +1,12 @@
 import { SCALE_TIMER_COMMAND } from '../../classes/devices/bluetoothDevice';
-import { Settings } from '../../classes/settings/settings';
 import { SanremoYOUMode } from '../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { IBrew } from '../../interfaces/brew/iBrew';
-import { ISettings } from '../../interfaces/settings/iSettings';
-import { BrewSessionDriver, SAVES_ITSELF } from './brew-session-driver';
+import {
+  BrewSessionDriver,
+  SAVES_ITSELF,
+  TAKES_OVER_LAST,
+} from './brew-session-driver';
 import { aMeticulous, MachineStub, SanremoStub } from './machine-stubs';
 import { RecordedScale } from './recorded-devices';
 import { useBrewSession } from './use-brew-session';
@@ -44,13 +46,6 @@ const measured = ({
   coffee_first_drip_time,
   brew_beverage_quantity,
 });
-
-/** Presetting with the last brew is on. */
-const TAKES_OVER: Partial<ISettings> = {
-  manage_parameters: Object.assign(new Settings().manage_parameters, {
-    set_last_coffee_brew: true,
-  }),
-};
 
 /** What becomes of a brew that waits for its start, when that comes another way or not at all. */
 describe('Waiting for the start of a brew', () => {
@@ -166,7 +161,7 @@ describe('Waiting for the start of a brew', () => {
         machine: new SanremoStub({ mode: SanremoYOUMode.LISTENING }),
         scale,
         before: amount,
-        settings: TAKES_OVER,
+        settings: TAKES_OVER_LAST,
       });
       if (mode === 'edit') {
         // Its time has to go before a scale records it anew.
@@ -199,7 +194,7 @@ describe('Waiting for the start of a brew', () => {
         machine: new SanremoStub({ mode: SanremoYOUMode.LISTENING }),
         scale,
         before: LAST_BREW,
-        settings: TAKES_OVER,
+        settings: TAKES_OVER_LAST,
       });
       await driver.press('waitForMachine');
       scale.put({ vessel: 90, secondCell: 150 });

@@ -1,4 +1,5 @@
 import { BrewFlow } from '../../classes/brew/brewFlow';
+import { Settings } from '../../classes/settings/settings';
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { BrewBarAction, BrewBarButtons } from '../../interfaces/brew/brew-bar';
 import { IBaristamodeBrew } from '../../interfaces/brew/iBaristamodeBrew';
@@ -73,6 +74,12 @@ export interface BrewSetup {
 /** "Stop when the weight no longer changes" is on, so an espresso ends once it is dry. */
 export const ENDS_WHEN_DRY: Partial<ISettings> = {
   bluetooth_scale_espresso_stop_on_no_weight_change: true,
+};
+/** A new brew takes the values of the last one over, those that were measured too. */
+export const TAKES_OVER_LAST: Partial<ISettings> = {
+  manage_parameters: Object.assign(new Settings().manage_parameters, {
+    set_last_coffee_brew: true,
+  }),
 };
 /** A brew that stopped is saved once a countdown of four seconds has run out. */
 export const SAVES_ITSELF: Partial<ISettings> = {

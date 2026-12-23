@@ -1,11 +1,14 @@
-import { Settings } from '../../classes/settings/settings';
 import { SanremoYOUMode } from '../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { ISettings } from '../../interfaces/settings/iSettings';
 import { itKnownWrong } from '../../test-utils/known-wrong';
 import { BleScale, ScaleButton, SCALES } from './ble-scales';
 import { STEADY_POUR } from './brew-in-numbers';
-import { BrewSessionDriver, BrewSetup } from './brew-session-driver';
+import {
+  BrewSessionDriver,
+  BrewSetup,
+  TAKES_OVER_LAST,
+} from './brew-session-driver';
 import {
   aMeticulous,
   MachineStub,
@@ -244,17 +247,12 @@ describe('A button of the scale', () => {
   }
 
   describe('that tares it', () => {
-    /** The amount of the last brew is taken over. */
     const withLastAmount = (machine?: MachineStub) =>
       open('lunar', {
         style: ESPRESSO,
         machine,
         before: { brew_beverage_quantity: 38 },
-        settings: {
-          manage_parameters: Object.assign(new Settings().manage_parameters, {
-            set_last_coffee_brew: true,
-          }),
-        },
+        settings: TAKES_OVER_LAST,
       });
     const amount = () => driver.result().brew.brew_beverage_quantity;
 

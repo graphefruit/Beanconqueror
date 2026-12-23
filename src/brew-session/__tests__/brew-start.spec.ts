@@ -7,7 +7,6 @@ import { SCALE_TIMER_COMMAND } from '../../classes/devices/bluetoothDevice';
 import { MeticulousDevice } from '../../classes/preparationDevice/meticulous/meticulousDevice';
 import { SanremoShotData } from '../../classes/preparationDevice/sanremo/sanremoShotData';
 import { SanremoYOUDevice } from '../../classes/preparationDevice/sanremo/sanremoYOUDevice';
-import { Settings } from '../../classes/settings/settings';
 import { FlowSeriesBuffer } from '../../components/brews/graph/flow-series-buffer';
 import { UplotRenderer } from '../../components/brews/graph/uplot-renderer';
 import { CHOSEN_ROLE } from '../../components/ui/choice-sheet/choice-sheet.component';
@@ -17,7 +16,11 @@ import { ISettings } from '../../interfaces/settings/iSettings';
 import { ShotImport } from '../../stores/brews/shot-import-rules';
 import { clockText } from '../../stores/core/clock-text';
 import { weighed } from './brew-in-numbers';
-import { BrewSessionDriver, ENDS_WHEN_DRY } from './brew-session-driver';
+import {
+  BrewSessionDriver,
+  ENDS_WHEN_DRY,
+  TAKES_OVER_LAST,
+} from './brew-session-driver';
 import {
   MachineStub,
   MeticulousStub,
@@ -697,7 +700,6 @@ describe('Starting a brew', () => {
     const TIMER_NOT_RESET =
       'BREW_CANT_START_BECAUSE_TIMER_NOT_RESETTED_DESCRIPTION';
 
-    /** Presetting with the last brew is on, with all its measured values. */
     const takeOver = (setup: Parameters<typeof open>[0] = {}) =>
       open({
         before: {
@@ -707,12 +709,7 @@ describe('Starting a brew', () => {
           coffee_first_drip_time: 6,
         },
         ...setup,
-        settings: {
-          manage_parameters: Object.assign(new Settings().manage_parameters, {
-            set_last_coffee_brew: true,
-          }),
-          ...setup.settings,
-        },
+        settings: { ...TAKES_OVER_LAST, ...setup.settings },
       });
     /** The bloom time and the first drip of the brew, which their fields show. */
     const bloomAndDrip = async () => {
