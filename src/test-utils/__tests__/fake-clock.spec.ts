@@ -276,6 +276,15 @@ describe('uninstallFakeClock', () => {
     );
   });
 
+  it('names the place by its line in the sources', () => {
+    installFakeClock();
+    setTimeout(() => undefined, 250);
+
+    expect(() => uninstallFakeClock()).toThrowError(
+      /started at .*\/test-utils\/__tests__\/fake-clock\.spec\.ts:\d+/,
+    );
+  });
+
   it('passes once the pending timers are discarded', async () => {
     installFakeClock();
     const timer = jasmine.createSpy('timer');

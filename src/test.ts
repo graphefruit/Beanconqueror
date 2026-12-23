@@ -15,6 +15,17 @@ getTestBed().initTestEnvironment(
   { teardown: { destroyAfterEach: true } },
 );
 
+// Jasmine notes the file of each describe and it, by a stack. Writing 15,000 of
+// them out with the lines of the sources took more than half of the time until
+// the first test, and nothing here shows the file. The stacks of the tests name
+// the sources again.
+const stacks: { prepareStackTrace?: unknown } = Error;
+const withSources = stacks.prepareStackTrace;
+stacks.prepareStackTrace = undefined;
+beforeAll(() => {
+  stacks.prepareStackTrace = withSources;
+});
+
 // Scrollbars take no width, as on phones: a classic one (headless Chrome on
 // Linux) narrows a list once it overflows, which changes the heights of its
 // rows and can make the scrollbar come and go within one frame.
