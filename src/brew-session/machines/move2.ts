@@ -1,0 +1,120 @@
+import { interval } from 'rxjs';
+
+import type {
+  Move2Device,
+  Move2Params,
+} from '../../classes/preparationDevice/move2/move2Device';
+import { PreparationDeviceType } from '../../enums/preparationDevice/preparationDeviceType';
+import { positiveDecimal } from '../../stores/core/number-text';
+import { roundedNumber } from '../../stores/core/rounded-number';
+import type {
+  BrewMachine,
+  MachineListener,
+  MachineOptions,
+  MachineStopCause,
+  MachineStopResult,
+  WeightStopTarget,
+} from './brew-machine';
+import { MachineListening } from './machine-listening';
+
+const READ_MS = 100;
+
+/** What a brew needs of the driver, which looks for a lost connection by itself. */
+export type Move2Driver = Pick<
+  Move2Device,
+  | 'startShot'
+  | 'stopShot'
+  | 'getPressure'
+  | 'getTemperature'
+  | 'getResidualLagTime'
+>;
+
+/**
+ * A Move 2. The app starts and stops its shots, as it reports none of them,
+ * and reads its pressure.
+ *
+ * To be listened to before it is started: what becomes of the start is told to
+ * who listens then.
+ */
+export class Move2BrewMachine implements BrewMachine {
+  public readonly type = PreparationDeviceType.MOVE2;
+  private listening: MachineListening | undefined;
+  /**
+   * The temperature of the boiler before the shot. It drops while water leaves
+   * the boiler, so this one counts for the whole shot.
+   */
+  private startTemperature: number | undefined;
+  /** The stop of this shot, which goes out once. */
+  private stopping: Promise<MachineStopResult> | undefined;
+
+  constructor(
+    private readonly driver: Move2Driver,
+    private readonly options: MachineOptions<Move2Params>,
+  ) {}
+
+  /** Rejects when the machine did not take the start; the user was told then. */
+  public async start(): Promise<void> {
+    const { listener } = this.listening;
+    this.stopping = undefined;
+    try {
+      await this.driver.startShot(this.options.choice());
+    } catch (error) {
+      listener.notice('PREPARATION_DEVICE.SHOT_START_FAILED');
+      throw error;
+    }
+  }
+
+  public listen(listener: MachineListener, resumed: boolean): () => void {
+    const listening = MachineListening.inPlaceOf(this.listening, listener);
+    this.listening = listening;
+    this.stopping = undefined;
+    if (!resumed) {
+      this.startTemperature = undefined;
+    }
+    listening.follow(interval(READ_MS), () => this.read(listener));
+    return listening.end;
+  }
+
+  /** Asked for again, it tells what became of the first one. */
+  public stop(cause: MachineStopCause): Promise<MachineStopResult> {
+    return (this.stopping ??= this.sendStop(cause));
+  }
+
+  public weightStop(): WeightStopTarget | null {
+    // As long as its field has the focus, the weight is still text.
+    const grams = positiveDecimal(this.options.choice()?.stopAtWeight);
+    return grams > 0
+      ? {
+          program: 'single',
+          grams,
+          lag: this.driver.getResidualLagTime(),
+          ahead: true,
+        }
+      : null;
+  }
+
+  private read(listener: MachineListener): void {
+    this.startTemperature ??= this.driver.getTemperature();
+    listener.frame({
+      // Before its first report it counts as 0 bar.
+      pressure: roundedNumber(this.driver.getPressure(), 2),
+      ...(this.startTemperature !== undefined && {
+        temperature: this.startTemperature,
+      }),
+    });
+  }
+
+  private async sendStop(cause: MachineStopCause): Promise<MachineStopResult> {
+    const listener = this.listening?.listener;
+    try {
+      await this.driver.stopShot();
+    } catch {
+      listener?.notice('PREPARATION_DEVICE.SHOT_STOP_FAILED');
+      return 'failed';
+    }
+    if (cause === 'weightReached') {
+      listener?.notice('PREPARATION_DEVICE.TYPE_MOVE2.SHOT_ENDED');
+    }
+    return 'sent';
+  }
+}

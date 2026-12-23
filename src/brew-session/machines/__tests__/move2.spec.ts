@@ -1,0 +1,330 @@
+import { MOVE2, Move2Stub } from '../../__tests__/move2-stub';
+import {
+  Move2Device,
+  Move2Params,
+} from '../../../classes/preparationDevice/move2/move2Device';
+import {
+  advance,
+  pendingTimers,
+  useFakeClock,
+} from '../../../test-utils/fake-clock';
+import { itKnownWrong } from '../../../test-utils/known-wrong';
+import type { MachineStopCause } from '../brew-machine';
+import { Move2BrewMachine } from '../move2';
+import { methodOf, NotedBrew } from './noted-brew';
+
+const START_FAILED = 'PREPARATION_DEVICE.SHOT_START_FAILED';
+const STOP_FAILED = 'PREPARATION_DEVICE.SHOT_STOP_FAILED';
+const ENDED = 'PREPARATION_DEVICE.TYPE_MOVE2.SHOT_ENDED';
+const CAUSES: readonly MachineStopCause[] = ['weightReached', 'brewOver'];
+
+/** Through the real driver, on a Bluetooth plugin without a radio. */
+describe('Move2BrewMachine', () => {
+  let stub: Move2Stub;
+  let driver: Move2Device;
+  let machine: Move2BrewMachine;
+  /** What is chosen in the form now. */
+  let choice: Move2Params | undefined;
+  let brew: NotedBrew;
+  let end: () => void;
+
+  useFakeClock();
+
+  beforeEach(() => (end = () => undefined));
+
+  /** Connects to a machine, as the form does before a brew. */
+  const connect = async (
+    options: ConstructorParameters<typeof Move2Stub>[0] = {},
+  ) => {
+    stub = new Move2Stub(options);
+    stub.install();
+    driver = new Move2Device(undefined, methodOf(stub));
+    void driver.connect();
+    await advance(1000);
+    stub.received.length = 0;
+    choice = { ...stub.brewParams } as unknown as Move2Params;
+    machine = new Move2BrewMachine(driver, { choice: () => choice });
+  };
+  const listen = (resumed = false) => {
+    brew = new NotedBrew();
+    end = machine.listen(brew, resumed);
+  };
+  /** As a brew does on a tap, which lasts until the end of the test. */
+  const start = async () => {
+    listen();
+    await machine.start();
+  };
+  const commands = () => stub.received.map(({ command }) => command);
+  const pressures = () => brew.frames().map(({ pressure }) => pressure);
+  const temperatures = () =>
+    brew.frames().map(({ temperature }) => temperature);
+
+  afterEach(async () => {
+    end();
+    driver.destroy();
+    await advance(5000);
+    expect(pendingTimers()).withContext('left behind').toEqual([]);
+    stub.uninstall();
+  });
+
+  describe('its start', () => {
+    it('wakes it up and starts it, without a pause of the app', async () => {
+      await connect();
+      await start();
+      expect(commands()).toEqual([
+        MOVE2.WAKE_UP,
+        MOVE2.PREINFUSION,
+        MOVE2.NO_REMOTE_PREINFUSION,
+        MOVE2.START,
+      ]);
+      expect(brew.told).toEqual([]);
+    });
+
+    it('takes the pause of the preinfusion as it is chosen by then', async () => {
+      await connect({ preinfusion: { start: 3.5, time: 30 } });
+      choice.preinfusionPauseTime = 25;
+      await start();
+      expect(commands()).toEqual([
+        MOVE2.WAKE_UP,
+        MOVE2.PREINFUSION,
+        MOVE2.REMOTE_PREINFUSION,
+        '2012=35',
+        '2013=250',
+        MOVE2.START,
+      ]);
+    });
+
+    it('goes without the settings a brew does not have yet', async () => {
+      await connect();
+      choice = undefined;
+      await start();
+      expect(commands()).toEqual([MOVE2.WAKE_UP, MOVE2.START]);
+      expect(machine.weightStop()).toBeNull();
+    });
+
+    it('is told to have failed, also when the brew was left meanwhile', async () => {
+      await connect();
+      stub.refuseCommands();
+      listen();
+      const started = machine.start();
+      end();
+      await expectAsync(started).toBeRejectedWithError(
+        'Failed to write wake up command',
+      );
+      expect(brew.told).toEqual([[0, 'notice', START_FAILED]]);
+    });
+  });
+
+  describe('its readings', () => {
+    it('are its pressure ten times a second and the temperature before the shot', async () => {
+      await connect();
+      await start();
+      await advance(5000);
+
+      // It reports five times a second.
+      expect(pressures().slice(0, 8)).toEqual([
+        0.3, 0.3, 0.9, 0.9, 1.5, 1.5, 2.1, 2.1,
+      ]);
+      expect(brew.told.map(([ms]) => ms)).toEqual(
+        Array.from({ length: 50 }, (_, i) => (i + 1) * 100),
+      );
+      expect(new Set(temperatures())).toEqual(new Set([93]));
+      expect(driver.getTemperature())
+        .withContext('that of the boiler by now')
+        .toBeLessThan(93);
+    });
+
+    it('begin with 0 bar and without a temperature before its first report', async () => {
+      stub = new Move2Stub();
+      stub.install();
+      driver = new Move2Device(undefined, methodOf(stub));
+      machine = new Move2BrewMachine(driver, { choice: () => choice });
+      listen();
+      await advance(100);
+      expect(brew.frames()).toEqual([{ pressure: 0 }]);
+
+      void driver.connect();
+      await advance(1000);
+      expect(brew.frames().at(-1)).toEqual({ pressure: 0, temperature: 93 });
+    });
+
+    it('take the temperature anew for the next shot, but not after a pause', async () => {
+      await connect();
+      await start();
+      await advance(5000);
+      end();
+      listen(true);
+      await advance(1000);
+      expect(new Set(temperatures())).toEqual(new Set([93]));
+
+      await machine.stop('brewOver');
+      end();
+      stub.celsius = 90;
+      await advance(1000);
+      await start();
+      await advance(1000);
+      expect(new Set(temperatures())).toEqual(new Set([90]));
+    });
+  });
+
+  describe('its stop', () => {
+    beforeEach(() => connect({ stopAtWeight: 36 }));
+
+    const stops = () =>
+      commands().filter((command) => command === MOVE2.STOP).length;
+
+    it('at the weight says that the shot has ended', async () => {
+      await start();
+      await advance(1000);
+      expect(await machine.stop('weightReached')).toBe('sent');
+      expect(stops()).toBe(1);
+      expect(brew.news()).toEqual([[1000, 'notice', ENDED]]);
+    });
+
+    it('at the end of the brew says nothing', async () => {
+      await start();
+      expect(await machine.stop('brewOver')).toBe('sent');
+      expect(stops()).toBe(1);
+      expect(brew.news()).toEqual([]);
+    });
+
+    it('goes out once for each shot', async () => {
+      await start();
+      await machine.stop('weightReached');
+      end();
+      expect(await machine.stop('brewOver')).toBe('sent');
+      expect(stops()).toBe(1);
+      expect(brew.all('notice')).toEqual([ENDED]);
+
+      // Another start, and a brew that goes on, can each be stopped again.
+      await machine.start();
+      await machine.stop('brewOver');
+      expect(stops()).toBe(2);
+      listen(true);
+      await machine.stop('brewOver');
+      expect(stops()).toBe(3);
+    });
+
+    for (const cause of CAUSES) {
+      it(`is told to have failed (${cause}), also after the end`, async () => {
+        await start();
+        stub.refuseCommands();
+        const stopped = machine.stop(cause);
+        end();
+        expect(await stopped).toBe('failed');
+        expect(brew.told).toEqual([[0, 'notice', STOP_FAILED]]);
+      });
+    }
+
+    itKnownWrong(
+      'goes out again after one that failed',
+      'the failed one counts as sent',
+      async () => {
+        await start();
+        stub.goAway();
+        await machine.stop('weightReached');
+        stub.comeBack();
+        await advance(5000);
+        expect(await machine.stop('brewOver')).toBe('sent');
+      },
+    );
+
+    it('is sent also where nobody listens', async () => {
+      expect(await machine.stop('brewOver')).toBe('sent');
+      expect(stops()).toBe(1);
+    });
+  });
+
+  describe('its weight', () => {
+    beforeEach(() => connect());
+
+    it('is the one chosen now, with the lag of the machine, and always looks ahead', () => {
+      expect(machine.weightStop()).toBeNull();
+      choice.stopAtWeight = 36;
+      expect(machine.weightStop()).toEqual({
+        program: 'single',
+        grams: 36,
+        lag: 0.9,
+        ahead: true,
+      });
+      Object.assign(stub.connection.customParams, { residualLagTime: 1.2 });
+      expect(machine.weightStop().lag).toBe(1.2);
+    });
+
+    it('counts while it is still typed', () => {
+      choice.stopAtWeight = '36.5' as unknown as number;
+      expect(machine.weightStop().grams).toBe(36.5);
+      choice.stopAtWeight = '' as unknown as number;
+      expect(machine.weightStop()).toBeNull();
+    });
+  });
+
+  describe('whose connection is lost in the shot', () => {
+    beforeEach(async () => {
+      await connect({ phone: 'ios', stopAtWeight: 36 });
+      await start();
+      await advance(1000);
+      stub.goAway();
+    });
+
+    it('is read on once it is back, and stopped as ever', async () => {
+      await advance(1000);
+      stub.comeBack();
+      await advance(5000);
+      expect(pressures().at(-1)).toBe(9);
+      expect(new Set(temperatures())).toEqual(new Set([93]));
+      expect(await machine.stop('weightReached')).toBe('sent');
+      expect(commands().at(-1)).toBe(MOVE2.STOP);
+    });
+
+    itKnownWrong(
+      'tells no pressure meanwhile',
+      'it goes on with the last one before the loss',
+      async () => {
+        const { length } = brew.frames();
+        await advance(1000);
+        expect(brew.frames().length).toBe(length);
+      },
+    );
+  });
+
+  describe('that is listened to', () => {
+    /** Its own timers, beside the one with which the stub reports. */
+    let timers: () => number;
+
+    beforeEach(async () => {
+      await connect();
+      const others = pendingTimers().length;
+      timers = () => pendingTimers().length - others;
+    });
+
+    it('runs one timer until the end, and none before and after', async () => {
+      expect(timers()).toBe(0);
+      await start();
+      expect(timers()).toBe(1);
+      await advance(1000);
+      expect(timers()).toBe(1);
+      end();
+      expect(timers()).toBe(0);
+
+      const { length } = brew.told;
+      stub.received.length = 0;
+      await advance(5000);
+      expect(brew.told.length).toBe(length);
+      expect(commands()).toEqual([]);
+    });
+
+    it('is read once when it is listened to twice, by who came last', async () => {
+      listen();
+      const [first, endFirst] = [brew, end];
+      listen();
+      await advance(500);
+      expect(timers()).toBe(1);
+      expect([first.told.length, brew.told.length]).toEqual([0, 5]);
+
+      endFirst();
+      await advance(500);
+      expect(brew.told.length).toBe(10);
+    });
+  });
+});
