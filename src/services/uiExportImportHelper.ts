@@ -50,6 +50,7 @@ import {
   BackupCounts,
   backupCountsOf,
   chunkFileName,
+  countTrackedRecords,
   EXPORT_CHUNKING_CONFIG,
   exportFiles,
   holdsDataToSave,
@@ -614,8 +615,12 @@ export class UIExportImportHelper {
     this.uiLog.log(
       '__getBiggerFileBackupOrAutomatic - Get backup and automatic backup and check besides',
     );
-    /** If an app is completely new, there is no BREWS entry, because we just start with settings and version **/
-    if (parsedJSON && 'BREWS' in parsedJSON) {
+    // A new app only holds settings and a version. One with beans but no brew
+    // yet has no BREWS either, but entries to restore.
+    if (
+      parsedJSON &&
+      ('BREWS' in parsedJSON || countTrackedRecords(parsedJSON) > 0)
+    ) {
       fileData = parsedJSON;
     }
     return { fileData, isAutomaticBackup, unreadable: parsedJSON === null };
@@ -1360,7 +1365,12 @@ export class UIExportImportHelper {
         await this.uiFileHelper.readInternalFileAsUint8Array(
           INTERNAL_BACKUP_ZIP,
         );
-    } catch {
+    } catch (ex) {
+      if (await this.uiFileHelper.statInternalFile(INTERNAL_BACKUP_ZIP)) {
+        // The file of an old version can be years older than this one.
+        this.uiLog.error('Read ZIP-File, it is there but was not read', ex);
+        return null;
+      }
       this.uiLog.log(
         `Read ZIP-FILE failed, try to read an old ${EXPORT_MAIN_FILE_NAME}`,
       );
