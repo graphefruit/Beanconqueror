@@ -7,6 +7,7 @@ describe('BrewAddComponent VoiceOver Magic Tap', () => {
   let modal: HTMLElement;
   let textToSpeech: jasmine.SpyObj<any>;
   let scale: { getWeight: jasmine.Spy } | null;
+  let awaitsShot: boolean;
 
   beforeEach(() => {
     const element = document.createElement('brew-add');
@@ -23,11 +24,14 @@ describe('BrewAddComponent VoiceOver Magic Tap', () => {
     timer.isTimerRunning.and.returnValue(false);
     timer.getSeconds.and.returnValue(0);
     brewing = jasmine.createSpyObj('brewing', [
+      'barPressed',
       'timerReset',
       'timerStartPressed',
     ]);
     brewing.timer = timer;
+    awaitsShot = false;
     brewing.brewBrewingGraphEl = {
+      awaitsShot: () => awaitsShot,
       flow_profile_raw: { weight: [], pressureFlow: [], temperatureFlow: [] },
     };
     brewing.timerReset.and.resolveTo();
@@ -72,6 +76,29 @@ describe('BrewAddComponent VoiceOver Magic Tap', () => {
     expect(textToSpeech.speakInFull).toHaveBeenCalledOnceWith(
       'TEXT_TO_SPEECH.MAGIC_TAP_TIMER_STARTED',
     );
+  });
+
+  it('leaves it to the wait for the machine to say what to do there', async () => {
+    brewing.timerStartPressed.and.callFake(() => {
+      timer.isTimerRunning.and.returnValue(true);
+      awaitsShot = true;
+      return Promise.resolve();
+    });
+
+    await component.handleVoiceOverMagicTap();
+
+    expect(textToSpeech.speakInFull).not.toHaveBeenCalled();
+  });
+
+  it('stops waiting for the machine as the bar does, without an end of the brew', async () => {
+    timer.isTimerRunning.and.returnValue(true);
+    awaitsShot = true;
+
+    await component.handleVoiceOverMagicTap();
+
+    expect(brewing.barPressed).toHaveBeenCalledOnceWith('stopWaiting');
+    expect(timer.pauseTimer).not.toHaveBeenCalled();
+    expect(textToSpeech.speakInFull).not.toHaveBeenCalled();
   });
 
   it('stops a running timer and says when', async () => {

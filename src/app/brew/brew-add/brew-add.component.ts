@@ -304,13 +304,20 @@ export class BrewAddComponent implements OnDestroy {
       }
 
       const timer = this.brewBrewing.timer;
+      const awaitsShot = () =>
+        this.brewBrewing.brewBrewingGraphEl?.awaitsShot() === true;
       const action = magicTapAction({
+        awaitsShot: awaitsShot(),
         running: timer.isTimerRunning(),
         started: timer.status().started,
         flowPoints: flowPoints(
           this.brewBrewing.brewBrewingGraphEl?.flow_profile_raw,
         ),
       });
+      if (action === 'stopWaiting') {
+        this.brewBrewing.barPressed(action);
+        return;
+      }
       if (action === 'stop') {
         // Pausing says the brew end first, so this follows it.
         timer.pauseTimer('click');
@@ -322,7 +329,8 @@ export class BrewAddComponent implements OnDestroy {
         return;
       }
       await this.brewBrewing.timerStartPressed(undefined);
-      if (timer.isTimerRunning()) {
+      // A wait for the machine says itself what to do there.
+      if (timer.isTimerRunning() && !awaitsShot()) {
         this.textToSpeech.speakInFull(
           this.translate.instant('TEXT_TO_SPEECH.MAGIC_TAP_TIMER_STARTED'),
         );

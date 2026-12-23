@@ -5,6 +5,7 @@ import {
 } from '../magic-tap-rules';
 
 const UNUSED: MagicTapTimer = {
+  awaitsShot: false,
   running: false,
   started: false,
   flowPoints: 0,
@@ -13,6 +14,11 @@ const UNUSED: MagicTapTimer = {
 describe('magic tap rules', () => {
   const cases: [string, Partial<MagicTapTimer>, string][] = [
     ['starts an unused timer', {}, 'start'],
+    [
+      'ends no brew in the wait for the machine, only that',
+      { awaitsShot: true, running: true, started: true, flowPoints: 3 },
+      'stopWaiting',
+    ],
     [
       'stops a running brew, also before its first second',
       { running: true, started: true },
