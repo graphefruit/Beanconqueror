@@ -73,6 +73,21 @@ Unit tests run zoneless (the TestBed default), as the app does. Do not add
 `fixture.detectChanges()`, so a value that changes without a signal or `markForCheck` fails in the
 test, as it would in the app.
 
+Let no case wait in real time where it need not: a second in one case is a second of every run. What
+helps, all in `src/test-utils`:
+
+- `useRunningClock()` (`fake-clock.ts`) in a describe lets the pauses of the app pass at once. A case
+  awaits what comes after them as if it had waited. A case that moves the time itself uses
+  `installFakeClock()` and `advance()`.
+- `runFramesAtOnce()` (`frames-at-once.ts`) in a `beforeEach` runs animation frames without the
+  screen, for cases that only wait until Ionic has drawn or an element takes the focus. What a
+  `ResizeObserver` or an `IntersectionObserver` tells comes with real frames only.
+- `drainMicrotasks()` lets promise callbacks run. A chain of `setTimeout(resolve)` does so too, but
+  the browser holds each of them back for 4 ms.
+
+What the app loads only when it needs it takes real time all the same: load it before the case
+(`beforeAll`), or wait for what it brings, not for a number of frames.
+
 In a git worktree, Angular keeps the build cache in the main checkout, so all worktrees share it.
 Its entries are keyed by file content, but code instrumented for coverage contains the file path:
 another worktree with the same file would report coverage under its own path, and new code would

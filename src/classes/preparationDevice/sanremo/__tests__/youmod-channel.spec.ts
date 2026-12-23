@@ -1,3 +1,4 @@
+import { drainMicrotasks } from '../../../../test-utils/fake-clock';
 import { SanremoApiError } from '../sanremo-api';
 import {
   encodeYoumodCommand,
@@ -173,10 +174,10 @@ describe('YOUmod command channel', () => {
 
     async function release(count: number) {
       for (let i = 0; i < count; i++) {
-        await new Promise((resolve) => setTimeout(resolve));
+        await drainMicrotasks();
         gates.shift()?.();
       }
-      await new Promise((resolve) => setTimeout(resolve));
+      await drainMicrotasks();
     }
 
     it('sends the three values of a command in order', async () => {

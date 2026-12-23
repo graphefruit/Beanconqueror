@@ -22,6 +22,8 @@ import {
 import { DeepReadonly, freezeInDev } from '../../../../stores/core/read-only';
 import { MillStore } from '../../../../stores/mills/mill.store';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
+import { useRunningClock } from '../../../../test-utils/fake-clock';
+import { runFramesAtOnce } from '../../../../test-utils/frames-at-once';
 import { MillModalSelectComponent } from '../mill-modal-select.component';
 
 function mill(name: string, finished = false): DeepReadonly<IMill> {
@@ -33,6 +35,8 @@ function mill(name: string, finished = false): DeepReadonly<IMill> {
 }
 
 describe('MillModalSelectComponent', () => {
+  useRunningClock();
+
   const entries = signal<readonly DeepReadonly<IMill>[]>([]);
   const byMill = signal<ReadonlyMap<string, EquipmentUsage>>(new Map());
   const settings = signal<DeepReadonly<ISettings>>(new Settings());
@@ -42,6 +46,7 @@ describe('MillModalSelectComponent', () => {
   let addMill: jasmine.Spy;
 
   beforeEach(() => {
+    runFramesAtOnce();
     // Stored in this order, which is not the order by name.
     entries.set([mill('Zassenhaus'), mill('Hand'), mill('Old', true)]);
     byMill.set(new Map());

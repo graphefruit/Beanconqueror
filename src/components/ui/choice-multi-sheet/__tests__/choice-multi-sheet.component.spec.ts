@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { provideTranslateService } from '@ngx-translate/core';
 
+import { runFramesAtOnce } from '../../../../test-utils/frames-at-once';
 import { ChoiceMultiSheetComponent } from '../choice-multi-sheet.component';
 
 describe('ChoiceMultiSheetComponent', () => {
@@ -52,6 +53,7 @@ describe('ChoiceMultiSheetComponent', () => {
   }
 
   beforeEach(() => {
+    runFramesAtOnce();
     dismissed = [];
     TestBed.configureTestingModule({ providers: [provideTranslateService()] });
   });
