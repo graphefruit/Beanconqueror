@@ -59,6 +59,7 @@ import type {
   MachineStopCause,
   WeightStopTarget,
 } from '../../../brew-session/machines/brew-machine';
+import { MeticulousBrewMachine } from '../../../brew-session/machines/meticulous';
 import { SanremoBrewMachine } from '../../../brew-session/machines/sanremo';
 import {
   DEVICE_SILENCE_MS,
@@ -66,7 +67,10 @@ import {
   SilentDevice,
 } from '../../../brew-session/rules/deviceSilenceHint';
 import { firstDripReached } from '../../../brew-session/rules/first-drip';
-import { endsShot } from '../../../brew-session/rules/machine-capabilities';
+import {
+  endsByItself,
+  endsShot,
+} from '../../../brew-session/rules/machine-capabilities';
 import {
   amountOnSecondCell,
   weighedAmount,
@@ -95,7 +99,6 @@ import { TemperatureDevice } from '../../../classes/devices/temperatureBluetooth
 import { Preparation } from '../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../classes/preparationDevice';
 import { MeticulousDevice } from '../../../classes/preparationDevice/meticulous/meticulousDevice';
-import { MeticulousShotData } from '../../../classes/preparationDevice/meticulous/meticulousShotData';
 import {
   Move2Device,
   Move2Params,
@@ -110,6 +113,7 @@ import { BREW_FUNCTION_PIPE_ENUM } from '../../../enums/brews/brewFunctionPipe';
 import { REFERENCE_GRAPH_TYPE } from '../../../enums/brews/referenceGraphType';
 import { SanremoYOUMode } from '../../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
+import type { IMeticulousParams } from '../../../interfaces/preparationDevices/meticulous/iMeticulousParams';
 import type { ISanremoYOUParams } from '../../../interfaces/preparationDevices/sanremoYOU/iSanremoYOUParams';
 import { BrewFunction } from '../../../pipes/brew/brewFunction';
 import { Announcer } from '../../../services/a11y/announcer.service';
@@ -142,7 +146,6 @@ import { sanremoShotKey } from '../../../stores/brews/sanremo-brew-rules';
 import {
   hasShotEndedByPressure,
   hasShotEndedByWeight,
-  machineFlow,
   pressureRises,
   scaleShowsShotEnd,
   shotEndMinimumWeight,
@@ -399,9 +402,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   private pressureThresholdWasHit = false;
   private temperatureThresholdWasHit = false;
   private xeniaOverviewInterval: any = undefined;
-  private meticulousInterval: any = undefined;
-  /** Aborted once a Meticulous is not to be read any more. */
-  private machineRead: AbortController | undefined;
   private move2FetchingInterval: any = undefined;
   /** What machineOfBrew() made last, and for which driver. */
   private usedMachine:
@@ -1896,6 +1896,11 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
           weightPerProgram: this.baristamode,
           notice: (key) => this.machineNotice(key),
         });
+      case PreparationDeviceType.METICULOUS:
+        return new MeticulousBrewMachine(driver as MeticulousDevice, {
+          choice: () =>
+            this.data.preparationDeviceBrew?.params as IMeticulousParams,
+        });
       default:
         return undefined;
     }
@@ -1921,6 +1926,10 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.leaveMachine();
     this.shotProgram = undefined;
     const machine = this.machineOfBrew();
+    if (resumed && machine?.type === PreparationDeviceType.METICULOUS) {
+      // Known wrong: it is not read on.
+      return;
+    }
     this.endListening = machine?.listen(
       this.machineListener(machine, resumed),
       resumed,
@@ -1946,15 +1955,29 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       begun ||= !this.baristamode && !this.awaitsShot();
     };
     return {
-      shotStarted: (_shot, key) => {
+      awaitsShot: (key) => {
+        // In a wait for the machine the bar says so.
+        if (!this.awaitsShot()) {
+          void this.uiAlert.showLoadingSpinner(key);
+        }
+      },
+      shotStarted: ({ profile }, key) => {
+        if (profile !== undefined) {
+          this.data.pressure_profile = profile;
+        }
         // Another one in the same brew goes into its graph without a word.
         if (!begun) {
           begun = true;
           this.shotReported(key);
         }
       },
-      // The brew runs on: the coffee still drips.
-      shotEnded: () => undefined,
+      // Where the app stops the shot, the brew runs on: the coffee still drips.
+      shotEnded: () => {
+        if (endsByItself(machine.type)) {
+          this.brewComponent.timer?.pauseTimer('meticulous');
+          this.updateChart();
+        }
+      },
       stands: () => {
         if (this.isOverWithMachine()) {
           this.endBaristaShot();
@@ -1965,6 +1988,13 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         this.takeMachineFrame(frame);
       },
       unreachable: () => {
+        if (
+          machine.type === PreparationDeviceType.METICULOUS &&
+          !this.awaitsShot()
+        ) {
+          // Known wrong: nobody is told of one that the app starts.
+          return;
+        }
         // One that goes on had its machine: no dialog lies over it.
         if (!resumed) {
           this.goOnWithoutMachine(machine.type);
@@ -2026,9 +2056,13 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   private takeMachineFrame(frame: MachineFrame): void {
-    const { pressure, temperature, water } = frame;
+    const { pressure, temperature, water, weight, flow } = frame;
     if (pressure !== undefined) {
-      this.__setPressureFlow({ actual: pressure, old: pressure });
+      this.__setPressureFlow(
+        { actual: pressure, old: pressure },
+        // A weight of the same report moves the second on.
+        !weight && !this.smartScaleConnected(),
+      );
     }
     if (temperature !== undefined) {
       this.__setTemperatureFlow({ actual: temperature, old: temperature });
@@ -2036,6 +2070,22 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     if (water) {
       this.recorder.water(water.volume, water.flow);
     }
+    if (weight) {
+      this.takeMachineWeight(weight, flow);
+    }
+  }
+
+  /** The machine weighs in place of a scale. */
+  private takeMachineWeight(
+    weight: ScaleReading,
+    flow: number | undefined,
+  ): void {
+    this.__setFlowProfile(weight);
+    if (flow !== undefined) {
+      this.recorder.overrideFlow(flow);
+    }
+    this.setActualSmartInformation(weight.actual);
+    this.__setScaleWeight(weight.actual);
   }
 
   /** What the user has to know of the machine, also once the brew is over. */
@@ -2044,6 +2094,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   private startMachine(): void {
+    this.uiLog.log(`A brew begins, its shot by the ${this.whoStartsShot()}`);
     // First the listening: YOUmod has to hear before the shot that the app stops it.
     if (!this.baristamode) {
       this.listenToMachine();
@@ -2144,65 +2195,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.tareAtStart();
   }
 
-  public startFetchingDataFromMeticulous() {
-    const prepDeviceCall: MeticulousDevice = this.brewComponent
-      .brewBrewingPreparationDeviceEl.preparationDevice as MeticulousDevice;
-
-    this.stopFetchingDataFromMeticulous();
-    const read = this.beginMachineRead();
-
-    let hasShotStarted = false;
-    prepDeviceCall.connectToSocket().then(
-      (_connected) => {
-        if (read.aborted) {
-          return;
-        }
-        if (_connected) {
-          if (!this.awaitsShot()) {
-            void this.uiAlert.showLoadingSpinner(
-              'PREPARATION_DEVICE.TYPE_METICULOUS.PROFILE_LOADED_SHOT_STARTING',
-            );
-          }
-          this.meticulousInterval = setInterval(() => {
-            const shotData: MeticulousShotData =
-              prepDeviceCall.getActualShotData();
-
-            if (shotData.extracting === true && hasShotStarted === false) {
-              this.data.pressure_profile = shotData.loaded_profile;
-              this.uiAlert.hideLoadingSpinner();
-              this.uiToast.showInfoToast(
-                'PREPARATION_DEVICE.TYPE_METICULOUS.SHOT_STARTED',
-              );
-              hasShotStarted = true;
-              this.takeShotReport();
-            } else if (
-              shotData.extracting === false &&
-              hasShotStarted === true
-            ) {
-              hasShotStarted = false;
-
-              this.brewComponent.timer?.pauseTimer('meticulous');
-              this.stopFetchingDataFromMeticulous();
-              this.updateChart();
-              this.uiToast.showInfoToast(
-                'PREPARATION_DEVICE.TYPE_METICULOUS.SHOT_ENDED',
-              );
-              return;
-            }
-            if (hasShotStarted) {
-              this.takeMeticulousReading(shotData);
-            }
-          }, 100);
-        } else if (this.awaitsShot()) {
-          this.goOnWithoutMachine('Meticulous');
-        }
-      },
-      () => {
-        //Should never trigger
-      },
-    );
-  }
-
   /** Without a connection no report comes, so the brew goes on from the tap. */
   private goOnWithoutMachine(machine: string): void {
     this.toldMachineAway = true;
@@ -2216,41 +2208,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       undefined,
       true,
     );
-  }
-
-  private takeMeticulousReading(shotData: MeticulousShotData): void {
-    this.__setPressureFlow(
-      { actual: shotData.pressure, old: shotData.pressure },
-      // The weight of the same report moves the second on.
-      false,
-    );
-
-    /** this.__setTemperatureFlow({
-                    actual: shotData.temperature,
-                    old: shotData.temperature,
-                  });**/
-
-    this.__setFlowProfile({
-      actual: shotData.weight,
-      old: shotData.oldWeight,
-      smoothed: shotData.smoothedWeight,
-      oldSmoothed: shotData.oldSmoothedWeight,
-      notMutatedWeight: shotData.weight,
-    });
-
-    // Override weight-based flow with Meticulous gravimetric flow if available
-    const flow = machineFlow(shotData.gravimetric_flow);
-    if (flow !== undefined) {
-      this.recorder.overrideFlow(flow);
-    }
-
-    //this.__setMachineWeightFlow({ actual: shotData.weight, old: shotData.weight,smoothed:100,oldSmoothed:100 });
-    //this.__setMachineWaterFlow({ actual: shotData.flow, old: shotData.flow });
-
-    this.setActualSmartInformation(shotData.weight);
-
-    // We have found a written weight which is above 5 grams at least
-    this.__setScaleWeight(shotData.weight);
   }
 
   public startFetchingAndSettingDataFromXenia() {
@@ -2307,13 +2264,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     }
   }
 
-  /** The machine may answer late: the signal tells whether it is still to be read. */
-  private beginMachineRead(): AbortSignal {
-    this.machineRead?.abort();
-    this.machineRead = new AbortController();
-    return this.machineRead.signal;
-  }
-
   public startFetchingDataFromMove2() {
     const section = this.brewComponent?.brewBrewingPreparationDeviceEl;
     const prepDeviceCall = section?.preparationDevice as Move2Device;
@@ -2348,18 +2298,9 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     }
   }
 
-  public stopFetchingDataFromMeticulous() {
-    this.machineRead?.abort();
-    if (this.meticulousInterval !== undefined) {
-      clearInterval(this.meticulousInterval);
-      this.meticulousInterval = undefined;
-    }
-  }
-
   /** Ends the reading of the machine, whichever it is. */
   private stopReadingMachine(): void {
     this.stopFetchingAndSettingDataFromXenia();
-    this.stopFetchingDataFromMeticulous();
     this.stopFetchingDataFromMove2();
     this.leaveMachine();
   }
@@ -2643,36 +2584,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         );
       }
       this.startFetchingAndSettingDataFromXenia();
-    } else if (
-      this.brewComponent?.brewBrewingPreparationDeviceEl?.preparationDeviceConnected() &&
-      this.brewComponent?.brewBrewingPreparationDeviceEl?.getPreparationDeviceType() ===
-        PreparationDeviceType.METICULOUS
-    ) {
-      const prepDeviceCall: MeticulousDevice = this.brewComponent
-        .brewBrewingPreparationDeviceEl.preparationDevice as MeticulousDevice;
-
-      if (this.whoStartsShot() === 'app') {
-        this.uiLog.log(
-          `A Meticulous profile was choosen, execute it - ${this.data.preparationDeviceBrew.params.chosenProfileId}`,
-        );
-        const read = this.beginMachineRead();
-        await prepDeviceCall.loadProfileByID(
-          this.data.preparationDeviceBrew.params.chosenProfileId,
-        );
-        if (read.aborted) {
-          return;
-        }
-        await prepDeviceCall.startExecute();
-        if (read.aborted) {
-          return;
-        }
-      } else {
-        this.uiLog.log(
-          'No Meticulous profile was selected, just listen for the start',
-        );
-      }
-
-      this.startFetchingDataFromMeticulous();
     } else if (this.machineOfBrew()) {
       this.startMachine();
     } else if (
@@ -3595,21 +3506,11 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       this.changeDetectorRef.markForCheck();
     }
 
-    if (this.hasEspressoShotEnded()) {
-      let isMeticulous = false;
-
-      if (
-        this.brewComponent.brewBrewingPreparationDeviceEl.preparationDeviceConnected() &&
-        this.brewComponent.brewBrewingPreparationDeviceEl.getPreparationDeviceType() ===
-          PreparationDeviceType.METICULOUS
-      ) {
-        isMeticulous = true;
-      }
-
-      // Meticulous is stopped by status, not by Beanconqueror logic
-      if (!isMeticulous) {
-        this.endShot();
-      }
+    if (
+      !endsByItself(this.machineOfBrew()?.type) &&
+      this.hasEspressoShotEnded()
+    ) {
+      this.endShot();
     }
 
     if (!this.recording) {

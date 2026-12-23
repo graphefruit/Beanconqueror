@@ -162,6 +162,19 @@ describe('MeticulousBrewMachine', () => {
     });
   });
 
+  for (const flowTold of [0, null] as const) {
+    it(`leaves the flow to the weight where it tells ${flowTold} for it`, async () => {
+      await connect({ flowTold });
+      stub.brew();
+      await advance(15_000);
+      listen();
+      await advance(1000);
+      const flows = brew.frames().map(({ flow }) => flow);
+      expect(flows.length).toBe(10);
+      expect(new Set(flows)).toEqual(new Set([undefined]));
+    });
+  }
+
   describe('a profile the app starts', () => {
     it('is loaded as it is chosen by then, then started, and only then awaited', async () => {
       await connect();

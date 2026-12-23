@@ -335,19 +335,15 @@ describe('Brew session', () => {
       },
     );
 
-    itKnownWrong(
-      'is read no more once another method is chosen in the middle of its shot',
-      'its last report counts on',
-      async () => {
-        await open({}, { otherMethod: {} });
-        await driver.press('start');
-        await driver.wait(10_000);
-        await driver.changeMethod();
-        const { length } = weights();
-        await driver.wait(3000);
-        expect(weights().length).toBe(length);
-      },
-    );
+    it('is read no more once another method is chosen in the middle of its shot', async () => {
+      await open({}, { otherMethod: {} });
+      await driver.press('start');
+      await driver.wait(10_000);
+      await driver.changeMethod();
+      const { length } = weights();
+      await driver.wait(3000);
+      expect(weights().length).toBe(length);
+    });
 
     it('is no machine of the brew when it is away on opening, and the brew says so', async () => {
       await start({ unreachable: true });
