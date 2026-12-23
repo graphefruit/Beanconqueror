@@ -2150,17 +2150,17 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
 
   /**
    * What the recorded shot teaches about the lag, which it does once: after
-   * "Resume" it goes on as the same recording. `_cup`: what it weighed, when
-   * that is not in its last frame.
+   * "Resume" it goes on as the same recording, also when its scale was away the
+   * first time. `_cup`: what it weighed, when that is not in its last frame.
    */
   private takeLagLesson(_cup?: number): LagLesson | undefined {
     const { flow_profile_raw: recording, scaleLink } = this.brewBrewingGraphEl;
-    // Without the scale nobody knows what has dripped since its last weight.
-    if (recording === this.lagTaughtBy || !scaleLink.weighs()) {
+    if (recording === this.lagTaughtBy) {
       return undefined;
     }
     this.markLagTaught();
-    return lagLesson(recording, _cup);
+    // Without the scale nobody knows what has dripped since its last weight.
+    return scaleLink.weighs() ? lagLesson(recording, _cup) : undefined;
   }
 
   /**

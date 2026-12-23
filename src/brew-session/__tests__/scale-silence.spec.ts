@@ -1,7 +1,7 @@
 import { ScaleType } from '../../classes/devices/types';
 import { ISettings } from '../../interfaces/settings/iSettings';
 import { BaristaSetup, useBaristaMode } from './barista-mode';
-import { pressed, STEADY_POUR } from './brew-in-numbers';
+import { pressed, STEADY_POUR, weighed } from './brew-in-numbers';
 import { BrewSessionDriver, ENDS_WHEN_DRY } from './brew-session-driver';
 import { PlugStub } from './machine-stubs';
 import { RecordedPressure, RecordedScale, SET_BACK } from './recorded-devices';
@@ -228,22 +228,43 @@ describe('A scale that comes back silent', () => {
       expect(commands()).toEqual(told);
     });
 
-    it('teaches the webhook no lag while the coffee may still drip', async () => {
-      const plug = new PlugStub(34, { predictiveMode: true });
-      plug.install();
-      await startEspresso({
-        scale,
-        settings: { ...ENDS_WHEN_DRY, brew_by_weight_webhook: plug.webhook },
-      });
-      await driver.play(stopAtWeight, { to: 33_300 });
-      expect(plug.calls).toBe(1);
+    describe('teaches the webhook no lag', () => {
+      let plug: PlugStub;
+      let back: RecordedScale;
 
-      await comeBackSilent(driver, scale);
-      await driver.wait(2000);
-      await driver.press('finish');
-      expect(driver.result().settings.brew_by_weight_webhook).toEqual(
-        plug.webhook,
-      );
+      /** The webhook has stopped the shot, whose scale is silent by the time of "Done". */
+      beforeEach(async () => {
+        plug = new PlugStub(34, { predictiveMode: true });
+        plug.install();
+        await startEspresso({
+          scale,
+          settings: { ...ENDS_WHEN_DRY, brew_by_weight_webhook: plug.webhook },
+        });
+        await driver.play(stopAtWeight, { to: 33_300 });
+        expect(plug.calls).toBe(1);
+
+        back = await comeBackSilent(driver, scale);
+        await driver.wait(2000);
+        await driver.press('finish');
+      });
+
+      const expectAsBefore = () =>
+        expect(driver.result().settings.brew_by_weight_webhook).toEqual(
+          plug.webhook,
+        );
+
+      it('while the coffee may still drip', () => {
+        expectAsBefore();
+      });
+
+      it('also when it weighs again and the brew goes on', async () => {
+        back.silent = false;
+        await driver.press('resume');
+        await driver.play(weighed(5, (second) => 36 + second));
+        await driver.press('finish');
+        expect(driver.result().brew.brew_beverage_quantity).toBe(40.9);
+        expectAsBefore();
+      });
     });
   });
 
