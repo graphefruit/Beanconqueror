@@ -1303,7 +1303,8 @@ connected or went, from the start of the form on.
 `SensorLinks` (`src/brew-session/sensor-links.ts`) is the one place that reads
 both while a brew is open, and that tells the pressure sensor what to do. The graph
 component makes the links with the form and disposes of them when that is left;
-from then on nobody hears the sensors, and none is told anything more.
+from then on nobody hears the sensors, and none is told anything more. The links
+take them as two sensors and never ask whether both are one device.
 
 The graph component tells the links when the brew opens, starts, pauses, goes on
 and is reset, and, from the start of the form on, when a sensor connected or went.
