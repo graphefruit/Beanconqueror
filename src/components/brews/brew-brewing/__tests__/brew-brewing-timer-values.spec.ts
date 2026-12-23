@@ -37,7 +37,6 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     timerStarted: jasmine.Spy;
     timerPaused: jasmine.Spy;
     timerTicked: jasmine.Spy;
-    coffeeFirstDripTimeChanged: jasmine.Spy;
     setFirstDripFromMachine: jasmine.Spy;
     smartScaleConnected: jasmine.Spy;
     pressureDeviceConnected: jasmine.Spy;
@@ -65,9 +64,6 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       timerStarted: jasmine.createSpy('timerStarted'),
       timerPaused: jasmine.createSpy('timerPaused'),
       timerTicked: jasmine.createSpy('timerTicked'),
-      coffeeFirstDripTimeChanged: jasmine.createSpy(
-        'coffeeFirstDripTimeChanged',
-      ),
       setFirstDripFromMachine: jasmine.createSpy('setFirstDripFromMachine'),
       smartScaleConnected: jasmine
         .createSpy('smartScaleConnected')

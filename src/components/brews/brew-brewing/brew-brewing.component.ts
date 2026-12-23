@@ -1820,6 +1820,11 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     });
   }
 
+  /**
+   * A time that is entered starts nothing at a machine: it can belong to a
+   * brew that is over. The script of a Xenia follows the drip itself, see
+   * setCoffeeDripTime().
+   */
   public coffeeFirstDripTimeChanged(_event): void {
     if (this.brewFirstDripTime) {
       this.data.coffee_first_drip_time = this.brewFirstDripTime.getSeconds();
@@ -1831,8 +1836,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       this.data.coffee_first_drip_time = 0;
       this.data.coffee_first_drip_time_milliseconds = 0;
     }
-
-    this.brewBrewingGraphEl.coffeeFirstDripTimeChanged(_event);
   }
 
   public async timerResumedPressed(_event) {

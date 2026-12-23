@@ -85,6 +85,8 @@ export interface BrewSessionDriver {
   ): Promise<void>;
   /** Lets time pass; connected devices go on reporting what they last had. */
   wait(ms: number): Promise<void>;
+  /** Enters the time of the first drip into its field of the form. */
+  enterFirstDrip(seconds: number): Promise<void>;
   connectScale(scale: RecordedScale): Promise<void>;
   disconnectScale(): Promise<void>;
   answerSaveCountdown(role: 'cancel' | 'save'): Promise<void>;

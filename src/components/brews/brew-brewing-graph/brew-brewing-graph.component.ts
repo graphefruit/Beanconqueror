@@ -4210,46 +4210,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     }
   }
 
-  public coffeeFirstDripTimeChanged(_event): void {
-    if (
-      !this.smartScaleConnected() &&
-      this.brewComponent?.brewBrewingPreparationDeviceEl?.preparationDeviceConnected() &&
-      this.brewComponent?.brewBrewingPreparationDeviceEl?.getPreparationDeviceType() ===
-        PreparationDeviceType.XENIA
-    ) {
-      // If scale is not connected but the device, we can now choose that still the script is executed if existing.
-      if (this.isFirstXeniaScriptSet()) {
-        if (this.data.preparationDeviceBrew.params.scriptAtFirstDripId > 0) {
-          this.uiLog.log(
-            `Xenia Script - Script at first drip -  Trigger custom script`,
-          );
-          const prepDeviceCall: XeniaDevice = this.brewComponent
-            .brewBrewingPreparationDeviceEl.preparationDevice as XeniaDevice;
-          prepDeviceCall
-            .startScript(
-              this.data.preparationDeviceBrew.params.scriptAtFirstDripId,
-            )
-            .catch((_msg) => {
-              this.uiToast.showInfoToast(
-                'PREPARATION_DEVICE.TYPE_XENIA.SCRIPT_START_FAILED',
-              );
-              this.uiLog.log(
-                'We could not start script at first drip - manual  triggered: ' +
-                  _msg,
-              );
-            });
-          this.writeExecutionTimeToNotes(
-            'First drip script',
-            this.data.preparationDeviceBrew.params.scriptAtFirstDripId,
-            this.getScriptName(
-              this.data.preparationDeviceBrew.params.scriptAtFirstDripId,
-            ),
-          );
-        }
-      }
-    }
-  }
-
   public isFirstXeniaScriptSet() {
     if (
       this.brewComponent?.brewBrewingPreparationDeviceEl?.preparationDeviceConnected() &&

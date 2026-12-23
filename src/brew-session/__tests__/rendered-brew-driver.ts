@@ -183,6 +183,17 @@ export class RenderedBrewDriver implements BrewSessionDriver {
     await advance();
   }
 
+  public async enterFirstDrip(seconds: number): Promise<void> {
+    this.find(
+      '[label-id=brewFirstDripTime] ion-input',
+      'field for the time of the first drip',
+    ).click();
+    await advance();
+    const displayingTime = new Date(2026, 0, 15, 0, 0, seconds).toISOString();
+    this.around.closeDialog('datetime-popover', { data: { displayingTime } });
+    await advance();
+  }
+
   public async connectScale(scale: RecordedScale): Promise<void> {
     this.scale = scale;
     this.scaleConnected = true;
