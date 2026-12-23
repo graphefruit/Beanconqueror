@@ -1594,24 +1594,16 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     const temperatureDevice: TemperatureDevice =
       this.bleManager.getTemperatureDevice();
 
+    this.stopReadingMachine();
+    const section = this.brewComponent?.brewBrewingPreparationDeviceEl;
     if (
-      this.brewComponent?.brewBrewingPreparationDeviceEl?.preparationDeviceConnected()
+      this.baristamode &&
+      section?.preparationDeviceConnected() &&
+      section.getDataPreparationDeviceType() ===
+        PreparationDeviceType.SANREMO_YOU
     ) {
-      const deviceType =
-        this.brewComponent?.brewBrewingPreparationDeviceEl?.getDataPreparationDeviceType();
-      if (deviceType === PreparationDeviceType.XENIA) {
-        this.stopFetchingAndSettingDataFromXenia();
-      } else if (deviceType === PreparationDeviceType.METICULOUS) {
-        this.stopFetchingDataFromMeticulous();
-      } else if (deviceType === PreparationDeviceType.SANREMO_YOU) {
-        this.stopFetchingDataFromSanremoYOU();
-
-        if (this.baristamode) {
-          this.startFetchingDataFromSanremoYOU();
-        }
-      } else if (deviceType === PreparationDeviceType.MOVE2) {
-        this.stopFetchingDataFromMove2();
-      }
+      // The barista mode waits for the report of the next shot.
+      this.startFetchingDataFromSanremoYOU();
     }
 
     if (scale || pressureDevice || temperatureDevice) {
@@ -2359,6 +2351,14 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       clearInterval(this.meticulousInterval);
       this.meticulousInterval = undefined;
     }
+  }
+
+  /** Ends the reading of the machine, whichever it is. */
+  private stopReadingMachine(): void {
+    this.stopFetchingAndSettingDataFromXenia();
+    this.stopFetchingDataFromMeticulous();
+    this.stopFetchingDataFromSanremoYOU();
+    this.stopFetchingDataFromMove2();
   }
 
   public async timerStartPressed(_event) {
@@ -3609,10 +3609,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
     this.deattachToScaleListening();
     this.deattachToScaleStartTareListening();
-    this.stopFetchingAndSettingDataFromXenia();
-    this.stopFetchingDataFromMeticulous();
-    this.stopFetchingDataFromSanremoYOU();
-    this.stopFetchingDataFromMove2();
+    this.stopReadingMachine();
 
     if (this.settings?.text_to_speech_active) {
       this.textToSpeech.end();
@@ -4008,9 +4005,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
    * no more, as its reports would go on into the finished brew.
    */
   private endShot(): void {
-    this.stopFetchingAndSettingDataFromXenia();
-    this.stopFetchingDataFromSanremoYOU();
-    this.stopFetchingDataFromMove2();
+    this.stopReadingMachine();
     this.brewComponent.timer?.pauseTimer('shot_ended');
     this.changeDetectorRef.markForCheck();
   }
