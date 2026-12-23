@@ -1,29 +1,23 @@
-import { interval } from 'rxjs';
-
 import type { MeticulousDevice } from '../../classes/preparationDevice/meticulous/meticulousDevice';
-import type { MeticulousShotData } from '../../classes/preparationDevice/meticulous/meticulousShotData';
 import { PreparationDeviceType } from '../../enums/preparationDevice/preparationDeviceType';
 import type { IMeticulousParams } from '../../interfaces/preparationDevices/meticulous/iMeticulousParams';
-import { machineFlow } from '../../stores/brews/shot-end-rules';
-import { roundedNumber } from '../../stores/core/rounded-number';
 import { shotStart } from '../rules/start-rules';
 import type {
   BrewMachine,
-  MachineFrame,
   MachineListener,
   MachineOptions,
   MachineStopResult,
   WeightStopTarget,
 } from './brew-machine';
 import { MachineListening } from './machine-listening';
-
-const READ_MS = 100;
+import {
+  MeticulousReader,
+  type MeticulousReportSource,
+} from './meticulous-reader';
 
 /** What a brew needs of the driver. */
-export type MeticulousDriver = Pick<
-  MeticulousDevice,
-  'connectToSocket' | 'getActualShotData' | 'loadProfileByID' | 'startExecute'
->;
+export type MeticulousDriver = MeticulousReportSource &
+  Pick<MeticulousDevice, 'loadProfileByID' | 'startExecute'>;
 
 /** For a request that failed the driver gives nothing, else what the machine answered: that can be an error, too. */
 function isRefusal(answer: unknown): boolean {
@@ -31,22 +25,6 @@ function isRefusal(answer: unknown): boolean {
     answer === undefined ||
     (answer as { error?: unknown } | null)?.error !== undefined
   );
-}
-
-/** What the driver holds now. It goes on changing that object, so a brew gets one of its own. */
-function frameOf(shot: MeticulousShotData): MachineFrame {
-  const flow = machineFlow(shot.gravimetric_flow);
-  return {
-    pressure: roundedNumber(shot.pressure, 2),
-    weight: {
-      actual: shot.weight,
-      old: shot.oldWeight,
-      smoothed: shot.smoothedWeight,
-      oldSmoothed: shot.oldSmoothedWeight,
-      notMutatedWeight: shot.weight,
-    },
-    ...(flow !== undefined && { flow }),
-  };
 }
 
 /**
@@ -58,8 +36,6 @@ export class MeticulousBrewMachine implements BrewMachine {
   private listening: MachineListening | undefined;
   /** Settled once the start is through; undefined as long as the brew has given none. */
   private starting: Promise<void> | undefined;
-  /** At the last look; undefined before the first one of a resumed brew, which knows its shot. */
-  private shotRuns: boolean | undefined;
 
   constructor(
     private readonly driver: MeticulousDriver,
@@ -80,7 +56,6 @@ export class MeticulousBrewMachine implements BrewMachine {
     const listening = MachineListening.inPlaceOf(this.listening, listener);
     this.listening = listening;
     this.starting = undefined;
-    this.shotRuns = resumed ? undefined : false;
     void this.awaitShot(listening, resumed);
     return listening.end;
   }
@@ -135,7 +110,7 @@ export class MeticulousBrewMachine implements BrewMachine {
         'PREPARATION_DEVICE.TYPE_METICULOUS.PROFILE_LOADED_SHOT_STARTING',
       );
     }
-    listening.follow(interval(READ_MS), () => this.read(listening));
+    new MeticulousReader(this.driver, listening, resumed).begin();
   }
 
   /** Waits for the start. False once that has failed, true also where the brew has given none. */
@@ -144,38 +119,5 @@ export class MeticulousBrewMachine implements BrewMachine {
       () => true,
       () => false,
     );
-  }
-
-  private read(listening: MachineListening): void {
-    const shot = this.driver.getActualShotData();
-    if (!shot) {
-      // It has reported nothing since the app connected.
-      return;
-    }
-    this.noteShot(listening, shot);
-    if (this.shotRuns && !listening.ended) {
-      listening.listener.frame(frameOf(shot));
-    }
-  }
-
-  private noteShot(
-    { listener, end }: MachineListening,
-    { extracting, loaded_profile }: MeticulousShotData,
-  ): void {
-    const before = this.shotRuns;
-    this.shotRuns = extracting ?? before;
-    if (before === undefined || before === this.shotRuns) {
-      return;
-    }
-    if (this.shotRuns) {
-      listener.shotStarted(
-        { profile: loaded_profile },
-        'PREPARATION_DEVICE.TYPE_METICULOUS.SHOT_STARTED',
-      );
-    } else {
-      end();
-      listener.shotEnded();
-      listener.notice('PREPARATION_DEVICE.TYPE_METICULOUS.SHOT_ENDED');
-    }
   }
 }
