@@ -299,7 +299,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     commandDelay: (id) => setupValues(this.settings, id).commandDelay,
   });
   /** Each ends what it is named after, as far as it listens to the scale. */
-  private endScaleButtons: (() => void) | undefined;
   private endScaleRecording: (() => void) | undefined;
   private endScaleView: (() => void) | undefined;
   private endScaleWait: (() => void) | undefined;
@@ -504,6 +503,12 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       this.renderer?.resize(entry.contentRect.width, this.graphHeight);
     });
     this.graphSizes.observe(this.canvaContainer.nativeElement);
+
+    // For good: also of a scale that comes later, or after another one.
+    this.scaleLink.read({
+      button: (command) => this.scaleButtonPressed(command),
+      tared: () => this.scaleTared(),
+    });
   }
 
   public async instance() {
@@ -584,7 +589,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
           this.deattachToWeightChange();
           this.deattachToFlowChange();
           this.deattachToTextToSpeedChange();
-          this.endScaleButtons?.();
           this.takeLastAmount();
           disconnectTriggered = true;
         } else if (_type === CoffeeBluetoothServiceEvent.CONNECTED_PRESSURE) {
@@ -747,10 +751,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   private scaleJoins(): boolean {
     const joins = this.scaleLink.followScale();
     if (!joins) {
-      // As before, the other one is heard only by who begins to listen after the reset.
-      this.endScaleButtons?.();
-      this.endScaleRecording?.();
-      this.endScaleView?.();
       this.uiLog.log(
         'Brew - A scale other than the one of the recording connected, it is not used',
       );
@@ -1318,19 +1318,9 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       return;
     }
     this.deattachToWeightChange();
-    const scale: BluetoothScale = this.bleManager.getScale();
-    this.endScaleButtons?.();
-    this.endScaleButtons = this.scaleLink.read({
-      button: (command) => this.scaleButtonPressed(command),
-      tared: () => this.scaleTared(),
-    });
     if (_firstStart) {
       if (!(await this.setScaleBack())) {
         return;
-      }
-      if (this.bleManager.getScale() !== scale) {
-        // As before, the buttons of one that connected meanwhile do nothing until it connects again.
-        this.endScaleButtons();
       }
     } else if (this.brewRuns()) {
       this.attachToScaleWeightChange();
@@ -1504,6 +1494,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.awaitsShot.set(false);
     this.machineStopScriptWasTriggered = false;
     this.recording = false;
+    // From its release on, another scale can be heard, too.
+    this.deattachToWeightChange();
     this.scaleLink.releaseRecording();
     this.timerTouched = true;
     const scale: BluetoothScale = this.bleManager.getScale();
@@ -1539,9 +1531,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
           return;
         }
 
-        this.deattachToWeightChange();
-        this.deattachToFlowChange();
-        this.deattachToTextToSpeedChange();
         // 551 - Always attach to flow change, even when reset is triggerd
         this.attachToFlowChange();
         this.attachToTextToSpeechChange();

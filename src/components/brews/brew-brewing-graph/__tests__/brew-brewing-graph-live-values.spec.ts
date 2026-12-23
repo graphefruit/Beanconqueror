@@ -1,3 +1,5 @@
+import { signal } from '@angular/core';
+
 import { Subject } from 'rxjs';
 
 import {
@@ -5,6 +7,8 @@ import {
   SayingScale,
 } from '../../../../brew-session/__tests__/linked-scale';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
+import { Preparation } from '../../../../classes/preparation/preparation';
+import { Settings } from '../../../../classes/settings/settings';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
 import type { LiveReading } from '../../../../stores/brews/live-view-rules';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
@@ -127,11 +131,12 @@ describe('BrewBrewingGraphComponent live values of the scale', () => {
       create({
         data: {
           brew_beverage_quantity: 36,
-          getPreparation: () => ({ style_type }),
+          getPreparation: () =>
+            Object.assign(new Preparation(), { style_type }),
         },
-        bleManager: { getScale: () => scale },
-        platform: { is: () => true },
-        settings: {},
+        uiSettingsStorage: { getSettings: () => new Settings() },
+        canvaContainer: el(),
+        preparationStyle: signal(undefined),
         changeDetectorRef: { markForCheck: () => undefined },
         brewComponent: {
           publishBrewRatio,
@@ -141,10 +146,10 @@ describe('BrewBrewingGraphComponent live values of the scale', () => {
       });
     };
 
-    it('is worked out anew when someone tares the scale', async () => {
+    it('is worked out anew when someone tares the scale', () => {
       createFor(ESPRESSO);
-      spyOn(graph, 'attachToFlowChange').and.stub();
-      await graph['__connectSmartScale'](false);
+      graph.ngOnInit();
+      graph['graphSizes'].disconnect();
 
       scale.tareEvent.emit(undefined);
 

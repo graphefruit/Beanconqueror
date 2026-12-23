@@ -1211,6 +1211,26 @@ describe('Brew session', () => {
       expect(driver.result().flow.weight.length).toBe(length);
       expect(phase()).toBe('running');
     });
+
+    it('makes way for another one with the reset, whose buttons work from then on', async () => {
+      await start(ESPRESSO, {
+        scale: new RecordedScale('scale'),
+        settings: TWO_SCALES,
+      });
+      await driver.disconnectScale();
+      const other = new RecordedScale('other');
+      await driver.connectScale(other);
+      other.pressButton(SCALE_TIMER_COMMAND.STOP);
+      expect(phase()).withContext('of no use to this brew').toBe('running');
+      await driver.press('finish');
+      await driver.press('reset');
+
+      other.pressButton(SCALE_TIMER_COMMAND.START);
+      await driver.wait(1000);
+
+      expect(phase()).toBe('running');
+      expect(driver.result().flow.weight.length).toBe(10);
+    });
   });
 
   it('is over once the form is left, also in the middle of a shot', async () => {

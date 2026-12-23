@@ -293,22 +293,19 @@ describe('A barista shot', () => {
       expect(driver.result().toMachine.length).toBe(2);
     });
 
-    itKnownWrong(
-      'is stopped at its weight also when it starts within that second',
-      'the scale is let go right after its start, so nothing is weighed',
-      async () => {
-        const { driver, machine, scale } = await open();
-        machine.pressProgram(1);
-        await driver.play(fastShot);
-        await driver.wait(300);
-        scale.put({ brew: 0 });
-        machine.pressProgram(1);
-        await driver.play(fastShot);
-        expect(driver.result().toMachine.map(([, command]) => command)).toEqual(
-          [STOP_P1, STOP_P1],
-        );
-      },
-    );
+    it('is stopped at its weight also when it starts within that second', async () => {
+      const { driver, machine, scale } = await open();
+      machine.pressProgram(1);
+      await driver.play(fastShot);
+      await driver.wait(300);
+      scale.put({ brew: 0 });
+      machine.pressProgram(1);
+      await driver.play(fastShot);
+      expect(driver.result().toMachine.map(([, command]) => command)).toEqual([
+        STOP_P1,
+        STOP_P1,
+      ]);
+    });
 
     itKnownWrong(
       'is not the same one once more, which the machine takes a moment to stop',
