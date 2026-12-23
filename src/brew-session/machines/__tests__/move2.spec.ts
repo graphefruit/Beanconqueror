@@ -110,6 +110,17 @@ describe('Move2BrewMachine', () => {
       expect(machine.weightStop()).toBeNull();
     });
 
+    it('goes out also where nobody listens', async () => {
+      await connect();
+      await machine.start();
+      expect(commands().at(-1)).toBe(MOVE2.START);
+
+      stub.refuseCommands();
+      await expectAsync(machine.start()).toBeRejectedWithError(
+        'Failed to write wake up command',
+      );
+    });
+
     it('is told to have failed, also when the brew was left meanwhile', async () => {
       await connect();
       stub.refuseCommands();

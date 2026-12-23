@@ -33,9 +33,6 @@ export type Move2Driver = Pick<
 /**
  * A Move 2. The app starts and stops its shots, as it reports none of them,
  * and reads its pressure.
- *
- * To be listened to before it is started: what becomes of the start is told to
- * who listens then.
  */
 export class Move2BrewMachine implements BrewMachine {
   public readonly type = PreparationDeviceType.MOVE2;
@@ -52,14 +49,13 @@ export class Move2BrewMachine implements BrewMachine {
     private readonly options: MachineOptions<Move2Params>,
   ) {}
 
-  /** Rejects when the machine did not take the start; the user was told then. */
   public async start(): Promise<void> {
-    const { listener } = this.listening;
+    const listener = this.listening?.listener;
     this.shotStop = new ShotStop();
     try {
       await this.driver.startShot(this.options.choice());
     } catch (error) {
-      listener.notice('PREPARATION_DEVICE.SHOT_START_FAILED');
+      listener?.notice('PREPARATION_DEVICE.SHOT_START_FAILED');
       throw error;
     }
     if (this.shotStop.asked) {

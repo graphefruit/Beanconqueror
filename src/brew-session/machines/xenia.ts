@@ -67,9 +67,6 @@ export interface XeniaOptions extends MachineOptions<XeniaChoice> {
  * first drip and one at the weight, or stops the one that runs. It reports no
  * shot, so the app looks whether its script runs. The note of the brew lists
  * what the machine was told, whatever became of it.
- *
- * To be listened to before it is started: what becomes of the start is told to
- * who listens then.
  */
 export class XeniaBrewMachine implements BrewMachine {
   public readonly type = PreparationDeviceType.XENIA;
@@ -85,9 +82,9 @@ export class XeniaBrewMachine implements BrewMachine {
   ) {}
 
   /**
-   * Runs the script chosen for the start. Without one it does nothing. Rejects
-   * when the machine did not take the script; the user was told then, and it
-   * is tried once more.
+   * Runs the script chosen for the start. Without one it does nothing. While a
+   * brew listens, a script that does not run is started once more, also after
+   * the rejection.
    */
   public async start(): Promise<void> {
     if (!this.isStartedByApp()) {
@@ -95,7 +92,7 @@ export class XeniaBrewMachine implements BrewMachine {
     }
     const { listening } = this;
     this.shotStop = new ShotStop();
-    listening.follow(
+    listening?.follow(
       this.beat$.pipe(elementAt(LOOK_BEAT)),
       () => void this.startAgain(listening),
     );

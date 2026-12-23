@@ -208,6 +208,24 @@ describe('MeticulousBrewMachine', () => {
       });
     }
 
+    it('is started also where nobody listens', async () => {
+      await connect();
+      await machine.start();
+      expect(commands()).toEqual(['load evening', 'start']);
+      expect(timers()).toBe(0);
+    });
+
+    it('leaves the brew waiting for a shot at the machine when it cannot be started', async () => {
+      await connect();
+      spyOn(driver, 'loadProfileByID').and.rejectWith(new Error('Not found'));
+      listen();
+      await expectAsync(machine.start()).toBeRejectedWithError('Not found');
+      stub.brew();
+      await advance(2000);
+      expect(commands()).toEqual([]);
+      expect(brew.all('notice')).toEqual([STARTED]);
+    });
+
     it('is started and reported once more in the same connection', async () => {
       await connect();
       const shot = async () => {

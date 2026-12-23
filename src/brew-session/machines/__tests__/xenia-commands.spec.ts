@@ -155,6 +155,15 @@ describe('XeniaBrewMachine, told what to do', () => {
       expect(commands()).toEqual([STOP_SCRIPT]);
     });
 
+    it('goes out also where nobody listens, and then only once', async () => {
+      await connect();
+      xenia.stub.ignoresScripts = true;
+      await xenia.machine.start();
+      await advance(5000);
+      expect(commands()).toEqual([runScript(3)]);
+      expect(xenia.stub.asked).toEqual([]);
+    });
+
     it('goes out before the first question', async () => {
       await connect();
       const requests = (window.fetch as jasmine.Spy).calls;

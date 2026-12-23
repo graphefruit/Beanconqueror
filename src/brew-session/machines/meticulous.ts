@@ -45,8 +45,6 @@ function frameOf(shot: MeticulousShotData): MachineFrame {
 /**
  * A Meticulous. It weighs the coffee itself, reports each shot, also one that
  * was started at it, and ends each by its profile: the app cannot stop it.
- *
- * To be listened to before it is started: a start ends with the listening.
  */
 export class MeticulousBrewMachine implements BrewMachine {
   public readonly type = PreparationDeviceType.METICULOUS;
@@ -61,7 +59,10 @@ export class MeticulousBrewMachine implements BrewMachine {
     private readonly options: MachineOptions<IMeticulousParams>,
   ) {}
 
-  /** Loads the chosen profile, then starts it. Without one it does nothing. */
+  /**
+   * Loads the chosen profile, then starts it, but not for a brew that ended
+   * meanwhile. Without a profile it does nothing.
+   */
   public start(): Promise<void> {
     this.starting = this.startProfile(this.listening);
     return this.starting;
@@ -85,13 +86,15 @@ export class MeticulousBrewMachine implements BrewMachine {
     return null;
   }
 
-  private async startProfile(listening: MachineListening): Promise<void> {
+  private async startProfile(
+    listening: MachineListening | undefined,
+  ): Promise<void> {
     const choice: Partial<IMeticulousParams> = this.options.choice() ?? {};
     if (shotStart({ type: this.type, choice }) !== 'app') {
       return;
     }
     await this.driver.loadProfileByID(choice.chosenProfileId);
-    if (!listening.ended) {
+    if (!listening?.ended) {
       await this.driver.startExecute();
     }
   }
@@ -101,8 +104,9 @@ export class MeticulousBrewMachine implements BrewMachine {
     resumed: boolean,
   ): Promise<void> {
     const connected = await this.driver.connectToSocket();
-    // A shot that runs while the profile still loads is not the one of the brew.
-    await this.starting;
+    // A shot that runs while the profile still loads is not the one of the
+    // brew. After a start that failed one may still be started at the machine.
+    await this.starting?.catch(() => undefined);
     if (listening.ended) {
       return;
     }

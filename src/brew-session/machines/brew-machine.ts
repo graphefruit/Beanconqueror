@@ -54,7 +54,10 @@ export type MachineStopResult =
   | 'failed'
   | 'notConnected'
   | 'connectionLost'
-  /** No shot was seen, so nothing was sent: the same command would start one. */
+  /**
+   * Nothing was sent: the app cannot stop this machine, or it saw no shot,
+   * and the same command would start one.
+   */
   | 'notRunning'
   /** The brew was left before the stop could go out. */
   | 'aborted';
@@ -77,11 +80,17 @@ export interface WeightStopTarget {
  */
 export interface BrewMachine {
   readonly type: PreparationDeviceType;
-  /** Starts the shot the user chose at it. Only for a machine the app starts. */
+  /**
+   * Starts the shot the user chose at it. Only for a machine the app starts.
+   * Who listens by then hears what becomes of it, so a brew listens first.
+   * Rejects when the machine did not take the start; the listener has the
+   * notice for the user by then.
+   */
   start(): Promise<void>;
   /**
    * Listens until the returned function is called; a connection that opens
-   * after that starts nothing.
+   * after that starts nothing. What becomes of a start or a stop is told also
+   * after the end, by notice() and note().
    *
    * A brew that is `resumed` reads on. It is told neither the begin of the shot
    * it belongs to nor an end that came before; the next shot is reported as
