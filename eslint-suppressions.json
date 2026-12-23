@@ -658,9 +658,6 @@
     },
     "@typescript-eslint/no-unsafe-return": {
       "count": 1
-    },
-    "complexity": {
-      "count": 1
     }
   },
   "src/app/brew/brew-beverage-quantity-calculator/brew-beverage-quantity-calculator.component.ts": {
@@ -1985,7 +1982,7 @@
       "count": 1
     },
     "complexity": {
-      "count": 7
+      "count": 6
     },
     "eqeqeq": {
       "count": 3

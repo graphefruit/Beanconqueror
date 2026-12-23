@@ -5,8 +5,8 @@ import { FakeBleDevice } from '../../test-utils/fake-bluetooth';
 import { Plate } from './recorded-devices';
 
 type ScaleCommand = 'TARE' | 'START' | 'STOP' | 'RESET';
-/** `timer` is the one button that starts and stops. */
-export type ScaleButton = 'tare' | 'start' | 'stop' | 'reset' | 'timer';
+/** `timer` is the one button that starts and stops; `tare` also tares the scale itself. */
+export type ScaleButton = 'start' | 'stop' | 'reset' | 'timer' | 'tare';
 
 /** A kind of scale in its own bytes. */
 interface ScaleKind {
@@ -250,6 +250,9 @@ export class BleScale extends FakeBleDevice {
   }
 
   public pressButton(button: ScaleButton): void {
+    if (button === 'tare') {
+      this.plate.tare();
+    }
     this.send(this.kind.buttons[button]);
   }
 

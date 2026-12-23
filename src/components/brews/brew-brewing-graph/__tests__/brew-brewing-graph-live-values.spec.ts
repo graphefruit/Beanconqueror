@@ -35,6 +35,7 @@ describe('BrewBrewingGraphComponent live values of the scale', () => {
     flow.waterFlow.push({ value: 1 } as never, { value: 2 } as never);
     graph = Object.assign(Object.create(BrewBrewingGraphComponent.prototype), {
       formText: new CoveredText(),
+      awaitsShot: signal(false),
       baristamode: false,
       ...recorderWith(flow),
       data: { grind_weight: 18 },

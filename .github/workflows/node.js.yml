@@ -18,8 +18,9 @@ concurrency:
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
-    # Step limits are about 3x the usual duration (24.11.2026): a hung step fails in minutes, not hours.
-    timeout-minutes: 12
+    # Step limits are about 3x the usual duration (24.11.2026; unit tests and job 23.12.2026): a hung
+    # step fails in minutes, not hours.
+    timeout-minutes: 22
 
     steps:
       - uses: actions/checkout@v5
@@ -46,7 +47,7 @@ jobs:
         timeout-minutes: 4
       # Unit tests with coverage; fails when a file under src/ outside tools/coverage-old-code.json is below 80 %.
       - run: pnpm test:coverage
-        timeout-minutes: 6
+        timeout-minutes: 16
       - run: pnpm test:e2e-tools
         timeout-minutes: 2
       # Once per run instead of in every E2E job; Playwright itself runs the specs without it.

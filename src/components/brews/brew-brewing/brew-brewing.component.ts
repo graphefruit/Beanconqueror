@@ -92,7 +92,10 @@ import {
   LagLesson,
   stoppedByWeight,
 } from '../../../brew-session/rules/lag-lesson';
-import type { WeighedAmount } from '../../../brew-session/rules/measured-weight';
+import {
+  WEIGHED_AMOUNTS,
+  type WeighedAmount,
+} from '../../../brew-session/rules/measured-weight';
 import {
   shotStart,
   StandingTime,
@@ -582,12 +585,11 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   public readonly pinFormatter = rangePin;
   private readonly language = appLanguage();
   /**
-   * What the timer and the devices measured in this brew. Saving keeps it,
+   * What the timer and the devices measured in this brew, with what stood in
+   * the field before, e.g. the weight the webhook stops at. Saving keeps it,
    * also when its field is switched off.
    */
-  public readonly measured = new Set<MeasuredBrewField>();
-  /** What stood there before a device weighed it, e.g. the weight the webhook stops at. */
-  private readonly beforeWeighed = new Map<WeighedAmount, number>();
+  public readonly measured = new Map<MeasuredBrewField, number>();
 
   /** The shown fields, in the configured order, with the place of the blocks. */
   protected readonly brewFields = computed(() => {
@@ -719,18 +721,16 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     const timer = this.brewTimer();
     const status = timer?.status() ?? NEW_TIMER_STATUS;
     const graph = this.graph();
-    const scale = graph?.uiSmartScaleConnected === true;
-    const autoStart =
-      this.layoutSettings().bluetooth_scale_listening_threshold_active === true;
+    const start = this.offeredStart();
     return brewBarButtons({
       started: status.started,
       running: status.running,
       hasTime: status.hasTime,
-      listening: scale && autoStart && timer?.showListeningButton === false,
+      listening: start.waitsForScale && timer?.showListeningButton === false,
       awaitsShot: graph?.awaitsShot() === true,
-      scale,
+      scale: graph?.uiSmartScaleConnected === true,
       canTare: graph?.uiSmartScaleSupportsTaring === true,
-      ...this.offeredStart(),
+      ...start,
       ignoreOffered:
         this.settings?.bluetooth_scale_ignore_weight_button_active === true,
       bloom: timer?.showBloomTimer === true,
@@ -797,6 +797,18 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       case 'rate':
         this.focusRating();
         break;
+    }
+  }
+
+  /**
+   * The first weight does not start the brew any more: a machine was chosen or
+   * connected whose shot begins another way, or the scale went. The wait for it
+   * has to be tapped anew.
+   */
+  private endWaitForScale(): void {
+    this.brewBrewingGraphEl?.deattachToScaleListening();
+    if (this.timer) {
+      this.timer.showListeningButton = this.timer.listeningButtonVisible;
     }
   }
 
@@ -901,6 +913,11 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       addCircleOutline,
     });
     effect(() => this.followScale());
+    effect(() => {
+      if (!this.offeredStart().waitsForScale) {
+        untracked(() => this.endWaitForScale());
+      }
+    });
     this.allFieldsBuilt = new Promise((resolve) =>
       this.buildNextFields(resolve),
     );
@@ -1318,7 +1335,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   }
 
   public setCoffeeDripTime($event): void {
-    this.measured.add('coffee_first_drip_time');
+    this.noteMeasured('coffee_first_drip_time');
     const { seconds, milliseconds } = firstDripTime({
       seconds: this.getTime(),
       milliseconds: this.timer?.getMilliseconds() ?? 0,
@@ -1540,26 +1557,27 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     return false;
   }
 
+  /** To be called before the value is written into its field. */
+  public noteMeasured(field: MeasuredBrewField): void {
+    if (!this.measured.has(field)) {
+      this.measured.set(field, this.data[field]);
+    }
+  }
+
   /** Takes over what a device weighed; a reset gives back what stood there before. */
   public takeWeighed(amount: WeighedAmount, grams: number): void {
-    if (!this.measured.has(amount)) {
-      this.beforeWeighed.set(amount, this.data[amount]);
-    }
-    this.measured.add(amount);
+    this.noteMeasured(amount);
     this.data[amount] = grams;
   }
 
   /** The brew is thrown away, and with it all that was measured of it. */
   private forgetMeasured(): void {
-    for (const [amount, before] of this.beforeWeighed) {
+    for (const amount of WEIGHED_AMOUNTS) {
       if (this.measured.has(amount)) {
-        this.data[amount] = before;
+        this.data[amount] = this.measured.get(amount);
       }
     }
-    this.beforeWeighed.clear();
-    if (this.measured.has('brew_time')) {
-      this.data.tds = 0;
-    }
+    this.data.tds = 0;
     this.measured.clear();
     this.beverageTyped();
     this.checkChanges();
@@ -1734,7 +1752,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   }
 
   public setCoffeeBloomingTime($event): void {
-    this.measured.add('coffee_blooming_time');
+    this.noteMeasured('coffee_blooming_time');
     this.data.coffee_blooming_time = this.getTime();
     if (this.settings.brew_milliseconds) {
       this.data.coffee_blooming_time_milliseconds =
@@ -1759,7 +1777,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     const running = this.timer?.isTimerRunning() === true;
     this.recordings.note(this, running);
     if (running) {
-      this.measured.add('brew_time');
+      this.noteMeasured('brew_time');
     }
     if (this.timer) {
       this.data.brew_time = this.timer.getSeconds();
@@ -2106,8 +2124,8 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   }
 
   /**
-   * Resolves whether the countdown ran out. Not when it was ended, nor when
-   * a machine started the timer again meanwhile.
+   * Resolves whether the countdown ran out. Not when it was ended, nor for a
+   * brew that runs again by then.
    */
   private async countDown(_end: AbortSignal): Promise<boolean> {
     if (_end.aborted || this.timer?.isTimerRunning()) {
@@ -2216,9 +2234,15 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
 
   public async timerReset(_event) {
     this.endAutomaticSave();
+    if (this.brewBrewingGraphEl.awaitsShot()) {
+      // The timer ran, but no brew.
+      this.measured.delete('brew_time');
+    }
     const reset = this.brewBrewingGraphEl.timerReset(_event);
     // Not after it: the next brew can begin while the devices are still set back.
-    this.forgetMeasured();
+    if (this.measured.has('brew_time')) {
+      this.forgetMeasured();
+    }
     this.scaleRecording.set(false);
     this.liveViewReturns = false;
     await reset;

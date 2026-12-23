@@ -63,6 +63,7 @@ import { UIImage } from '../../../services/uiImage';
 import { UILog } from '../../../services/uiLog';
 import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
+import { savesInHead } from '../../../stores/brews/brew-bar-rules';
 import { SavedBrew } from '../../../stores/brews/brew-follow-ups';
 import {
   brewFormChanged,
@@ -145,10 +146,9 @@ export class BrewAddComponent implements OnDestroy {
     read: BrewBrewingComponent,
   });
   /** "Save" stands in the head before the brew; once the timer ran, the bar saves. */
-  protected readonly headSave = computed(() => {
-    const phase = this.brewForm()?.barButtons().phase ?? 'before';
-    return phase === 'before' || phase === 'waiting';
-  });
+  protected readonly headSave = computed(() =>
+    savesInHead(this.brewForm()?.barButtons()),
+  );
 
   protected barPressed(_action: BrewBarAction): void {
     if (_action === 'save') {
@@ -300,15 +300,20 @@ export class BrewAddComponent implements OnDestroy {
       }
 
       const timer = this.brewBrewing.timer;
+      const awaitsShot = () =>
+        this.brewBrewing.brewBrewingGraphEl?.awaitsShot() === true;
       const action = magicTapAction({
+        awaitsShot: awaitsShot(),
         running: timer.isTimerRunning(),
         started: timer.status().started,
-        seconds: timer.getSeconds(),
-        milliseconds: timer.getMilliseconds(),
         flowPoints: flowPoints(
           this.brewBrewing.brewBrewingGraphEl?.flow_profile_raw,
         ),
       });
+      if (action === 'stopWaiting') {
+        this.brewBrewing.barPressed(action);
+        return;
+      }
       if (action === 'stop') {
         // Pausing says the brew end first, so this follows it.
         timer.pauseTimer('click');
@@ -319,21 +324,12 @@ export class BrewAddComponent implements OnDestroy {
         this.speakResetFirst(timer.getSeconds());
         return;
       }
-      if (action === 'resetAndStart') {
-        timer.resetWithoutEmit();
-        await this.brewBrewing.timerReset(undefined);
-      }
-      if (this.magicTapActive && !timer.isTimerRunning()) {
-        await this.brewBrewing.timerStartPressed(undefined);
-        if (timer.isTimerRunning()) {
-          this.textToSpeech.speakInFull(
-            this.translate.instant(
-              action === 'start'
-                ? 'TEXT_TO_SPEECH.MAGIC_TAP_TIMER_STARTED'
-                : 'TEXT_TO_SPEECH.MAGIC_TAP_RESET_AND_STARTED',
-            ),
-          );
-        }
+      await this.brewBrewing.timerStartPressed(undefined);
+      // A wait for the machine says itself what to do there.
+      if (timer.isTimerRunning() && !awaitsShot()) {
+        this.textToSpeech.speakInFull(
+          this.translate.instant('TEXT_TO_SPEECH.MAGIC_TAP_TIMER_STARTED'),
+        );
       }
     } finally {
       this.magicTapBusy = false;
@@ -450,7 +446,7 @@ export class BrewAddComponent implements OnDestroy {
     await this.manageBrewBrewingTimer();
     this.uiBrewHelper.cleanInvisibleBrewData(
       this.data,
-      this.brewBrewing?.measured,
+      new Set(this.brewBrewing?.measured.keys()),
     );
     this.brewUuid ??= crypto.randomUUID();
     const graph = this.brewBrewing.brewBrewingGraphEl;

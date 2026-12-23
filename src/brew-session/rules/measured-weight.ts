@@ -1,7 +1,11 @@
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 
 /** The amounts of a brew that a scale weighs: the water poured in and the beverage that came out. */
-export type WeighedAmount = 'brew_quantity' | 'brew_beverage_quantity';
+export const WEIGHED_AMOUNTS = [
+  'brew_quantity',
+  'brew_beverage_quantity',
+] as const;
+export type WeighedAmount = (typeof WEIGHED_AMOUNTS)[number];
 
 /**
  * Which amount the weight of a scale is: the beverage of an espresso, whose cup

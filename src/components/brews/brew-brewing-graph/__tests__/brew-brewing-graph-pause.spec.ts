@@ -1,6 +1,8 @@
 import { signal } from '@angular/core';
 
 import { linkScale } from '../../../../brew-session/__tests__/linked-scale';
+import { BrewFlow } from '../../../../classes/brew/brewFlow';
+import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
 import { FlowSeriesBuffer } from '../../graph/flow-series-buffer';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
 import { recorderWith } from './recorder-with';
@@ -97,6 +99,22 @@ describe('BrewBrewingGraphComponent timer pause', () => {
     Object.assign(component, { recording: true });
     await component.timerPaused('click');
     expect(component.flow_profile_raw.pauses).toBeUndefined();
+  });
+
+  it('ends the wait for a machine also in the graph of an older brew, whose file lacks the second weight', async () => {
+    Object.assign(component, {
+      ...recorderWith({ weight: [] } as BrewFlow),
+      awaitsShot: signal(true),
+      brewComponent: { checkChanges: () => undefined },
+      data: {
+        ...brew,
+        getPreparation: () => ({
+          style_type: PREPARATION_STYLE_TYPE.POUR_OVER,
+        }),
+      },
+    });
+    await expectAsync(component.timerPaused('click')).toBeResolved();
+    expect(component.awaitsShot()).toBeFalse();
   });
 
   it('drops the pauses of the run before on reset, also without samples', async () => {

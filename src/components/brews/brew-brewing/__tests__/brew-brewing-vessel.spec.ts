@@ -81,8 +81,7 @@ describe('BrewBrewingComponent vessel', () => {
       choosenPreparation: preparation,
       changeDetectorRef: { markForCheck: () => undefined },
       beverageNote: signal(''),
-      measured: new Set(),
-      beforeWeighed: new Map(),
+      measured: new Map(),
       beverageInput: () => ({
         nativeElement: { getInputElement: () => Promise.resolve(nativeInput) },
       }),

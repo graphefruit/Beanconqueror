@@ -1,23 +1,20 @@
-import { TestBed } from '@angular/core/testing';
-
-import { ModalController } from '@ionic/angular';
-
-import { BrewFlow } from '../../classes/brew/brewFlow';
 import { SCALE_TIMER_COMMAND } from '../../classes/devices/bluetoothDevice';
 import { MeticulousDevice } from '../../classes/preparationDevice/meticulous/meticulousDevice';
 import { SanremoShotData } from '../../classes/preparationDevice/sanremo/sanremoShotData';
 import { SanremoYOUDevice } from '../../classes/preparationDevice/sanremo/sanremoYOUDevice';
-import { Settings } from '../../classes/settings/settings';
 import { FlowSeriesBuffer } from '../../components/brews/graph/flow-series-buffer';
 import { UplotRenderer } from '../../components/brews/graph/uplot-renderer';
-import { CHOSEN_ROLE } from '../../components/ui/choice-sheet/choice-sheet.component';
 import { SanremoYOUMode } from '../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { BrewBarMain } from '../../interfaces/brew/brew-bar';
 import { ISettings } from '../../interfaces/settings/iSettings';
-import { ShotImport } from '../../stores/brews/shot-import-rules';
 import { clockText } from '../../stores/core/clock-text';
 import { weighed } from './brew-in-numbers';
-import { BrewSessionDriver, ENDS_WHEN_DRY } from './brew-session-driver';
+import {
+  BrewSessionDriver,
+  ENDS_WHEN_DRY,
+  SHOWS_TDS,
+  TAKES_OVER_LAST,
+} from './brew-session-driver';
 import {
   MachineStub,
   MeticulousStub,
@@ -27,7 +24,7 @@ import {
 } from './machine-stubs';
 import { MOVE2, MOVE2_STARTED, Move2Stub } from './move2-stub';
 import { RecordedPressure, RecordedScale, SET_BACK } from './recorded-devices';
-import { importedMachineStub } from './silent-machine-stubs';
+import { importedMachineStub, importShot } from './silent-machine-stubs';
 import { useBrewSession } from './use-brew-session';
 import { runScript, XeniaStub } from './xenia-stub';
 
@@ -210,26 +207,102 @@ describe('Starting a brew', () => {
     });
   }
 
+  /** Chooses the script that "Start" runs on a Xenia; 0 for none. */
+  const chooseStartScript = async (value: number) => {
+    const choice = [...document.querySelectorAll('ion-select')].find(
+      ({ label }) =>
+        label === 'PREPARATION_DEVICE.TYPE_XENIA.PRESS_START_SCRIPT',
+    );
+    choice.value = value;
+    choice.dispatchEvent(new CustomEvent('ionChange', { detail: { value } }));
+    await driver.wait(200);
+  };
+
   it('offers what fits the script chosen for a Xenia', async () => {
     await open({
       machine: new XeniaStub({ start: 0 }),
       scale: new RecordedScale(),
       settings: STARTS_BY_WEIGHT,
     });
-    const choice = [...document.querySelectorAll('ion-select')].find(
-      ({ label }) =>
-        label === 'PREPARATION_DEVICE.TYPE_XENIA.PRESS_START_SCRIPT',
-    );
-    const choose = async (value: number) => {
-      choice.value = value;
-      choice.dispatchEvent(new CustomEvent('ionChange', { detail: { value } }));
-      await driver.wait(200);
+
+    await chooseStartScript(1);
+    expect(main()).toBe('start');
+    await chooseStartScript(0);
+    expect(main()).toBe('waitForScale');
+  });
+
+  describe('the wait for the first weight', () => {
+    let scale: RecordedScale;
+
+    beforeEach(() => (scale = new RecordedScale()));
+
+    const waitForIt = async (setup: Parameters<typeof open>[0]) => {
+      await open({ scale, settings: STARTS_BY_WEIGHT, ...setup });
+      if (setup.unanswered) {
+        // The app gives up to look for the machine.
+        await driver.wait(15_000);
+      }
+      await driver.press('waitForScale');
+      expect(phase()).toBe('waiting');
+    };
+    /** The app starts the machine by now: a cup must not. */
+    const isOver = async () => {
+      const told = commands();
+      expect([phase(), main()]).toEqual(['before', 'start']);
+      scale.put({ vessel: 150 });
+      await driver.wait(1000);
+      expect(phase()).toBe('before');
+      expect(commands()).toEqual(told);
     };
 
-    await choose(1);
-    expect(main()).toBe('start');
-    await choose(0);
-    expect(main()).toBe('waitForScale');
+    it('is over once a Xenia gets a script to start with, also when that is taken back', async () => {
+      await waitForIt({ machine: new XeniaStub({ start: 0 }) });
+
+      await chooseStartScript(1);
+      await isOver();
+
+      await chooseStartScript(0);
+      expect([phase(), main()]).toEqual(['before', 'waitForScale']);
+      scale.put({ vessel: 300 });
+      await driver.wait(1000);
+      expect(phase()).toBe('before');
+    });
+
+    it('is over once a Move 2 is connected again', async () => {
+      const machine = new Move2Stub();
+      machine.goAway();
+      await waitForIt({ machine, unanswered: true });
+
+      machine.comeBack();
+      [...document.querySelectorAll('ion-item')]
+        .find(({ textContent }) =>
+          textContent.includes('PREPARATION_MACHINE_RECONNECT'),
+        )
+        .click();
+      await driver.wait(2000);
+      await isOver();
+    });
+
+    it('is over once another method is chosen, whose machine the app starts', async () => {
+      await waitForIt({
+        otherMethod: { machine: sanremo(PROFILE_P1_CONTROLLING) },
+      });
+
+      await driver.changeMethod();
+      await isOver();
+    });
+
+    it('starts nothing with a weight that comes before the bar has followed', async () => {
+      await waitForIt({ machine: new XeniaStub({ start: 0 }) });
+      scale.put({ vessel: 150 });
+
+      const chosen = chooseStartScript(1);
+      scale.report();
+      await chosen;
+
+      expect([phase(), main()]).toEqual(['before', 'start']);
+      expect(commands()).toEqual([]);
+    });
   });
 
   it('names no program of a Sanremo YOU that is out of reach', async () => {
@@ -439,6 +512,20 @@ describe('Starting a brew', () => {
         expect(driver.result().brew.brew_time).toBe(0);
       });
 
+      it('leaves a concentration as it was entered, also when a time is entered and reset after "Stop waiting"', async () => {
+        await open({ machine, settings: SHOWS_TDS });
+        await driver.enter('tds', '9.5');
+        await driver.press('waitForMachine');
+        await driver.wait(3000);
+
+        await driver.press('stopWaiting');
+        expect(await driver.shown('tds')).toBe('9.5');
+
+        await driver.enterTime('time', 28);
+        await driver.press('reset');
+        expect(await driver.shown('tds')).toBe('9.5');
+      });
+
       it('can be timed by hand when the machine does not report it', async () => {
         await waitForIt();
         await driver.wait(5000);
@@ -528,6 +615,20 @@ describe('Starting a brew', () => {
 
         expect(phase()).toBe('done');
         expect(main()).toBe('save');
+        expect(driver.result().brew.brew_beverage_quantity).toBe(5);
+      });
+
+      it('leaves the amount as it was in the cup when that is lifted and the scale then stops the timer', async () => {
+        const scale = new RecordedScale();
+        await waitForIt({ scale });
+        scale.put({ brew: 5 });
+        await driver.wait(3500);
+        scale.put({ brew: 2 });
+        await driver.wait(200);
+
+        scale.pressButton(SCALE_TIMER_COMMAND.STOP);
+        await driver.wait(100);
+
         expect(driver.result().brew.brew_beverage_quantity).toBe(5);
       });
 
@@ -621,7 +722,6 @@ describe('Starting a brew', () => {
     const TIMER_NOT_RESET =
       'BREW_CANT_START_BECAUSE_TIMER_NOT_RESETTED_DESCRIPTION';
 
-    /** Presetting with the last brew is on, with all its measured values. */
     const takeOver = (setup: Parameters<typeof open>[0] = {}) =>
       open({
         before: {
@@ -631,12 +731,7 @@ describe('Starting a brew', () => {
           coffee_first_drip_time: 6,
         },
         ...setup,
-        settings: {
-          manage_parameters: Object.assign(new Settings().manage_parameters, {
-            set_last_coffee_brew: true,
-          }),
-          ...setup.settings,
-        },
+        settings: { ...TAKES_OVER_LAST, ...setup.settings },
       });
     /** The bloom time and the first drip of the brew, which their fields show. */
     const bloomAndDrip = async () => {
@@ -688,20 +783,9 @@ describe('Starting a brew', () => {
     });
 
     it('makes way as well once an imported shot was taken back', async () => {
-      const shot: ShotImport = {
-        source: 'GAGGIMATE',
-        id: 7,
-        timestamp: 0,
-        profile: '',
-        flow: new BrewFlow(),
-        ms: 31_000,
-        beverageQuantity: 36,
-      };
       const scale = new RecordedScale();
       await takeOver({ machine: importedMachineStub('GAGGIMATE'), scale });
-      await driver.press('import');
-      await TestBed.inject(ModalController).dismiss({ shot }, CHOSEN_ROLE);
-      await driver.wait(200);
+      await importShot(driver, { ms: 31_000, beverageQuantity: 36 });
       scale.pressButton(SCALE_TIMER_COMMAND.START);
       await driver.wait(200);
       expect(driver.result().messages).toEqual([TIMER_NOT_RESET]);

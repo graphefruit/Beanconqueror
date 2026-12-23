@@ -80,5 +80,11 @@ describe('BrewBrewingGraphComponent graph visibility', () => {
       raw.temperatureFlow.push({} as never);
       expect(hiddenFor(false, '', raw)).toBeFalse();
     });
+
+    it('shows a graph also when its file lacks a series', () => {
+      const { temperatureFlow } = new BrewFlow();
+      temperatureFlow.push({} as never);
+      expect(hiddenFor(false, '', { temperatureFlow } as BrewFlow)).toBeFalse();
+    });
   });
 });

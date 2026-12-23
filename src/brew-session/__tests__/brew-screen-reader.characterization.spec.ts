@@ -1,8 +1,13 @@
-import { Settings } from '../../classes/settings/settings';
+import { SanremoYOUMode } from '../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { ISettings } from '../../interfaces/settings/iSettings';
 import { itKnownWrong } from '../../test-utils/known-wrong';
-import { BrewSessionDriver, ENDS_WHEN_DRY } from './brew-session-driver';
-import { SanremoStub, START_P1 } from './machine-stubs';
+import {
+  BrewSessionDriver,
+  ENDS_WHEN_DRY,
+  SAVES_ITSELF,
+  TAKES_OVER_LAST,
+} from './brew-session-driver';
+import { aMeticulous, SanremoStub, START_P1 } from './machine-stubs';
 import { RecordedScale, SET_BACK } from './recorded-devices';
 import filter from './recordings/filter.json';
 import gap from './recordings/gap.json';
@@ -86,22 +91,76 @@ describe('Brew session', () => {
       });
     });
 
-    it('takes back the time of another brew before it starts this one', async () => {
-      const { manage_parameters } = new Settings();
-      manage_parameters.set_last_coffee_brew = true;
+    it('starts over the time of the last brew as "Start" does, while its bloom time and first drip stay', async () => {
+      const taken = { coffee_blooming_time: 30, coffee_first_drip_time: 12 };
       await openPourOver({
         voiceOver: true,
-        before: { brew_time: 42 },
-        settings: { ...IN_THE_FORM, manage_parameters },
+        before: { ...taken, brew_time: 42 },
+        settings: { ...IN_THE_FORM, ...TAKES_OVER_LAST },
       });
-      expect(driver.result().brew.brew_time).toBe(42);
+      expect(driver.result().brew).toEqual(
+        jasmine.objectContaining({ ...taken, brew_time: 42 }),
+      );
 
       await driver.magicTap();
       await driver.wait(3000);
       expect(phase()).toBe('running');
-      expect(driver.result().brew.brew_time).toBe(3);
-      expect(spoken()).toEqual(['Reset and started']);
+      expect(driver.result().brew).toEqual(
+        jasmine.objectContaining({ ...taken, brew_time: 3 }),
+      );
+      expect(spoken()).toEqual(['Started']);
     });
+
+    it('leaves a time alone that was entered, which has to be reset before a scale records the brew', async () => {
+      await openPourOver({ voiceOver: true, settings: IN_THE_FORM });
+      await driver.enterTime('time', 25);
+
+      await driver.magicTap();
+      await driver.wait(1000);
+      expect(phase()).toBe('before');
+      expect(driver.result().brew.brew_time).toBe(25);
+      expect(driver.result().messages).toEqual([
+        'BREW_CANT_START_BECAUSE_TIMER_NOT_RESETTED_DESCRIPTION',
+      ]);
+      expect(spoken()).toEqual([]);
+    });
+
+    for (const [name, make] of [
+      [
+        'a Sanremo YOU that is only recorded',
+        () => new SanremoStub({ mode: SanremoYOUMode.LISTENING }),
+      ],
+      ['a Meticulous without a profile', () => aMeticulous({ chosen: false })],
+    ] as const) {
+      it(`waits for the shot of ${name}, and stops waiting with the next one`, async () => {
+        const scale = new RecordedScale();
+        await openEspresso({
+          voiceOver: true,
+          machine: make(),
+          scale,
+          settings: { ...IN_THE_FORM, ...SAVES_ITSELF },
+        });
+
+        await driver.magicTap();
+        await driver.wait(2000);
+        expect(phase()).toBe('waiting');
+        // The message tells to start the shot at the machine now.
+        expect(driver.result().messages).toEqual(['BREW_BAR.WAITING']);
+        expect(spoken()).toEqual([]);
+
+        scale.put({ vessel: 150 });
+        await driver.magicTap();
+        await driver.wait(6000);
+        const { brew, brews, said, messages } = driver.result();
+        expect(phase()).toBe('before');
+        expect(said).toEqual(['No longer waiting for the machine']);
+        expect(spoken()).toEqual([]);
+        expect([brew.brew_time, brew.brew_beverage_quantity]).toEqual([0, 0]);
+        // Nothing that ended a brew counts down to save it.
+        expect(messages).toEqual(['BREW_BAR.WAITING']);
+        expect(brews).toEqual([]);
+      });
+    }
 
     it('starts only one brew when it is repeated while the app counts down', async () => {
       await openPourOver({

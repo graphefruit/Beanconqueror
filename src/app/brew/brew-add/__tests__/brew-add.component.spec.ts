@@ -7,6 +7,7 @@ describe('BrewAddComponent VoiceOver Magic Tap', () => {
   let modal: HTMLElement;
   let textToSpeech: jasmine.SpyObj<any>;
   let scale: { getWeight: jasmine.Spy } | null;
+  let awaitsShot: boolean;
 
   beforeEach(() => {
     const element = document.createElement('brew-add');
@@ -15,7 +16,6 @@ describe('BrewAddComponent VoiceOver Magic Tap', () => {
     timer = jasmine.createSpyObj('timer', [
       'isTimerRunning',
       'getSeconds',
-      'getMilliseconds',
       'resetWithoutEmit',
       'pauseTimer',
       'status',
@@ -23,13 +23,15 @@ describe('BrewAddComponent VoiceOver Magic Tap', () => {
     timer.status.and.returnValue({ started: false });
     timer.isTimerRunning.and.returnValue(false);
     timer.getSeconds.and.returnValue(0);
-    timer.getMilliseconds.and.returnValue(0);
     brewing = jasmine.createSpyObj('brewing', [
+      'barPressed',
       'timerReset',
       'timerStartPressed',
     ]);
     brewing.timer = timer;
+    awaitsShot = false;
     brewing.brewBrewingGraphEl = {
+      awaitsShot: () => awaitsShot,
       flow_profile_raw: { weight: [], pressureFlow: [], temperatureFlow: [] },
     };
     brewing.timerReset.and.resolveTo();
@@ -63,34 +65,40 @@ describe('BrewAddComponent VoiceOver Magic Tap', () => {
     expect(brewing.timerReset).not.toHaveBeenCalled();
   });
 
-  it('awaits reset before starting a timer with a time taken over from another brew', async () => {
+  it('leaves a time the timer shows to the start, as the bar does', async () => {
     timer.getSeconds.and.returnValue(42);
-    let finishReset: () => void;
-    brewing.timerReset.and.returnValue(
-      new Promise<void>((resolve) => {
-        finishReset = resolve;
-      }),
-    );
-
-    const action = component.handleVoiceOverMagicTap();
-    await Promise.resolve();
-
-    expect(timer.resetWithoutEmit).toHaveBeenCalledOnceWith();
-    expect(brewing.timerReset).toHaveBeenCalledOnceWith(undefined);
-    expect(brewing.timerStartPressed).not.toHaveBeenCalled();
-    finishReset();
-    await action;
-    expect(brewing.timerStartPressed).toHaveBeenCalledOnceWith(undefined);
-  });
-
-  it('also resets a timer with only milliseconds', async () => {
-    timer.getMilliseconds.and.returnValue(250);
 
     await component.handleVoiceOverMagicTap();
 
-    expect(timer.resetWithoutEmit).toHaveBeenCalledOnceWith();
-    expect(brewing.timerReset).toHaveBeenCalledOnceWith(undefined);
+    expect(timer.resetWithoutEmit).not.toHaveBeenCalled();
+    expect(brewing.timerReset).not.toHaveBeenCalled();
     expect(brewing.timerStartPressed).toHaveBeenCalledOnceWith(undefined);
+    expect(textToSpeech.speakInFull).toHaveBeenCalledOnceWith(
+      'TEXT_TO_SPEECH.MAGIC_TAP_TIMER_STARTED',
+    );
+  });
+
+  it('leaves it to the wait for the machine to say what to do there', async () => {
+    brewing.timerStartPressed.and.callFake(() => {
+      timer.isTimerRunning.and.returnValue(true);
+      awaitsShot = true;
+      return Promise.resolve();
+    });
+
+    await component.handleVoiceOverMagicTap();
+
+    expect(textToSpeech.speakInFull).not.toHaveBeenCalled();
+  });
+
+  it('stops waiting for the machine as the bar does, without an end of the brew', async () => {
+    timer.isTimerRunning.and.returnValue(true);
+    awaitsShot = true;
+
+    await component.handleVoiceOverMagicTap();
+
+    expect(brewing.barPressed).toHaveBeenCalledOnceWith('stopWaiting');
+    expect(timer.pauseTimer).not.toHaveBeenCalled();
+    expect(textToSpeech.speakInFull).not.toHaveBeenCalled();
   });
 
   it('stops a running timer and says when', async () => {
@@ -149,16 +157,6 @@ describe('BrewAddComponent VoiceOver Magic Tap', () => {
 
     expect(textToSpeech.speakInFull).toHaveBeenCalledOnceWith(
       'TEXT_TO_SPEECH.MAGIC_TAP_TIMER_STARTED',
-    );
-  });
-
-  it('says that it reset a time taken over from another brew', async () => {
-    timer.getSeconds.and.returnValue(42);
-
-    await component.handleVoiceOverMagicTap();
-
-    expect(textToSpeech.speakInFull).toHaveBeenCalledOnceWith(
-      'TEXT_TO_SPEECH.MAGIC_TAP_RESET_AND_STARTED',
     );
   });
 

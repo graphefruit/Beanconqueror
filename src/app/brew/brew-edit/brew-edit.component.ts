@@ -40,6 +40,7 @@ import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIHelper } from '../../../services/uiHelper';
 import { UIImage } from '../../../services/uiImage';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
+import { savesInHead } from '../../../stores/brews/brew-bar-rules';
 import { reconcileFormBeans } from '../../../stores/brews/brew-bean-form-rules';
 import { SavedBrew } from '../../../stores/brews/brew-follow-ups';
 import {
@@ -88,10 +89,9 @@ export class BrewEditComponent implements OnInit {
     read: BrewBrewingComponent,
   });
   /** "Save" stands in the head before the brew; once the timer ran, the bar saves. */
-  protected readonly headSave = computed(() => {
-    const phase = this.brewForm()?.barButtons().phase ?? 'before';
-    return phase === 'before' || phase === 'waiting';
-  });
+  protected readonly headSave = computed(() =>
+    savesInHead(this.brewForm()?.barButtons()),
+  );
 
   protected barPressed(_action: BrewBarAction): void {
     if (_action === 'save') {
