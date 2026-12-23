@@ -150,6 +150,7 @@ layer").
 | `src/enums/`                   | Enums used by the data model and the UI                                                       |
 | `src/services/`                | Storage services (`ui*Storage.ts`), helpers (`ui*Helper.ts`), platform and feature services   |
 | `src/brew-session/`            | What will run a brew without a view ([Layers](#layers)); `session-clock.ts` counts the time   |
+| `src/brew-session/machines/`   | How a brew uses a machine (`brew-machine.ts`) and the part of each machine that does it       |
 | `src/brew-session/rules/`      | Rules of the brew views in plain TypeScript (`brewFieldLayout.ts`: which fields, which order) |
 | `src/stores/`                  | Per feature: stores, shared connections, pure `*-rules.ts`, `*-commands.ts` (the write path)  |
 | `src/pipes/`, `src/directive/` | Pipes and directives                                                                          |
@@ -1207,6 +1208,20 @@ the type. Who starts a brew follows from it in `start-rules.ts` beside it: the
 app, a machine that reports the shot started at it, or else a tap or a device
 next to the machine (`shotStart()`, `startTriggers()`).
 
+What a brew needs of a machine is the same for all of them, `BrewMachine`
+(`src/brew-session/machines/brew-machine.ts`): start its shot, listen to it
+until the brew is over, stop it, and know the weight it is stopped at. For each
+machine a part in that folder does this with its driver. Who opened the driver
+releases it; the part only owns the reading, one timer while a brew listens and
+none before or after. Readings, shots and the keys of what the user has to know
+go to the listener, and what the brew chose at the machine is asked for when it
+is needed. The first part is that of the Sanremo YOU: `sanremo.ts` starts and
+stops it and tells YOUmod, its other firmware, that the app holds a weight;
+`sanremo-reader.ts` makes readings and shots of its status. The brew form and
+the barista mode differ in two options: whether the paddle counts as a shot, and
+whether each program stops at a weight of its own. Nothing uses the part yet,
+the brew form still asks the driver itself.
+
 A Sanremo YOU takes only one socket client. The brew, the machine page and the
 profile screens therefore share one connection per address, held by
 `SanremoMachines` (`src/stores/sanremo/sanremo-machines.service.ts`) until the
@@ -1616,8 +1631,9 @@ rules, data classes, interfaces src/stores/**/*-rules.ts, src/brew-session/rules
 - A page reads stores and writes through commands; a building block gets its
   data through `input()` and injects nothing but the `TranslatePipe`.
 - The brew session will run a brew without a screen: clock, recording, scale,
-  sensors and machine. So far its folder holds rules and the clock that the
-  timers of the brew form run on; the rest still sits in the
+  sensors and machine. So far its folder holds rules, the clock that the timers
+  of the brew form run on and the first [machine](#preparation-devices-machines);
+  the rest still sits in the
   [components of the brew form](#coupling-in-the-brew-area) and moves over step
   by step. The brew form, the barista mode and the live view will then read the
   session; it will hand measured values to whoever opened it and never write into
