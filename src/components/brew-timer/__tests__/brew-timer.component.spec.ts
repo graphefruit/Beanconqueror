@@ -21,6 +21,7 @@ import {
   uninstallFakeClock,
   useRunningClock,
 } from '../../../test-utils/fake-clock';
+import { runFramesAtOnce } from '../../../test-utils/frames-at-once';
 import { itKnownWrong } from '../../../test-utils/known-wrong';
 import {
   recordTicks,
@@ -71,12 +72,16 @@ describe('BrewTimerComponent', () => {
   /** The app runs on an iPhone; the web build has neither capacitor nor iOS. */
   let ios: boolean;
 
-  beforeAll(() => {
+  beforeAll(async () => {
     defineInput();
+    // The first call loads the plugin; a timer opened meanwhile may hear of its
+    // answer after the test does.
+    await Device.getInfo();
   });
 
   beforeEach(() => {
     installFakeClock();
+    runFramesAtOnce();
     settings = new Settings();
     ios = false;
     TestBed.configureTestingModule({
@@ -149,9 +154,8 @@ describe('BrewTimerComponent', () => {
   }
 
   /**
-   * The time field is written in the next animation frame. Frames stay real:
-   * Ionic renders in them too, and a frame dropped with the mock clock would
-   * stop its rendering for all later specs.
+   * The time field is written in the next animation frame, which the mock
+   * clock does not hold back.
    */
   function nextFrame(): Promise<void> {
     return new Promise((resolve) => requestAnimationFrame(() => resolve()));
