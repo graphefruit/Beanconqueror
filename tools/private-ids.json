@@ -12,7 +12,7 @@
   "src/components/ui/archive-row/archive-row.component.scss": 2,
   "src/components/ui/sheet-head/sheet-head.component.ts": 2,
   "src/services/uiToast.ts": 3,
-  "src/stores/brews/brew-bar-rules.ts": 2,
+  "src/stores/brews/brew-bar-rules.ts": 1,
   "src/stores/brews/brew-card-rules.ts": 2,
   "src/stores/core/card-field-rules.ts": 1,
   "src/stores/preparations/stop-weight-rules.ts": 1,
