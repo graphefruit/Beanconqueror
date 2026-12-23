@@ -1,7 +1,7 @@
 import { counted } from '../../__tests__/brew-in-numbers';
 import type { Recording } from '../../__tests__/brew-session-driver';
 import filterBrew from '../../__tests__/recordings/filter.json';
-import gap from '../../__tests__/recordings/gap.json';
+import stopAtWeight from '../../__tests__/recordings/stop-at-weight.json';
 import { ScaleType } from '../../../classes/devices/types';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import { itKnownWrong } from '../../../test-utils/known-wrong';
@@ -27,14 +27,18 @@ const state = (
   scaleType = ScaleType.DECENT,
 ) => secondState(weights, style, scaleType);
 
-/** Works the flows of a recorded brew out reading by reading, as a brew does. */
-function flowsOf({ readings }: Recording, style: PREPARATION_STYLE_TYPE) {
+/** Works the flows of a recorded brew out reading by reading, as a brew does; see inSeconds() for `after`. */
+function flowsOf(
+  recording: Recording,
+  style: PREPARATION_STYLE_TYPE,
+  after = 0,
+) {
   const taken: TimedWeight[] = [];
   const flows: { flow_value: number }[] = [];
   const perSecond: number[] = [];
   let smoothed = 0;
   let count = 0;
-  for (const { ms, grams, ended } of inSeconds({ readings })) {
+  for (const { ms, grams, ended } of inSeconds(recording, after)) {
     if (ended) {
       const flowing = state(ended, style) === 'flowing';
       const flow = flowing ? flowOfSecond(flows, ended.length) : 0;
@@ -54,13 +58,14 @@ function flowsOf({ readings }: Recording, style: PREPARATION_STYLE_TYPE) {
 
 describe('flow rules', () => {
   it('give a recorded espresso the flows it has as a whole brew', () => {
-    // The brew ends with the 290th reading, see brew-session.characterization.spec.ts.
+    // The one that a Sanremo YOU stops at its weight in brew-session.characterization.spec.ts.
     const { flows, perSecond } = flowsOf(
-      { readings: gap.readings.slice(0, 290) },
+      { readings: stopAtWeight.readings.slice(0, 379) },
       ESPRESSO,
+      620,
     );
-    expect(counted(flows)).toEqual([290, 59838.082]);
-    expect(counted(perSecond)).toEqual([284, 59572.415]);
+    expect(counted(flows)).toEqual([379, 85410.262]);
+    expect(counted(perSecond)).toEqual([378, 80740.577]);
   });
 });
 

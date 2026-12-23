@@ -5,7 +5,14 @@ import { SanremoYOUMode } from '../../enums/preparationDevice/sanremo/sanremoYOU
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { ISettings } from '../../interfaces/settings/iSettings';
 import { itKnownWrong, wrongToday } from '../../test-utils/known-wrong';
-import { inNumbers, least, pressed, rounded, weighed } from './brew-in-numbers';
+import {
+  inNumbers,
+  least,
+  pressed,
+  rounded,
+  STEADY_POUR,
+  weighed,
+} from './brew-in-numbers';
 import {
   BrewSessionDriver,
   BrewSetup,
@@ -180,8 +187,8 @@ describe('Brew session', () => {
         weightBefore: [290, 896524.5],
         smoothed: [290, 887773.1],
         raw: [290, 902912.5],
-        flow: [290, 59838.082],
-        flowPerSecond: [284, 59572.415],
+        flow: [290, 60180.243],
+        flowPerSecond: [284, 59908.447],
       });
       expect(brew.brew_time).toBe(33);
       expect(brew.brew_beverage_quantity).toBe(36.2);
@@ -1133,6 +1140,21 @@ describe('Brew session', () => {
       expect(least(flows())).toBe(0);
     });
 
+    it('has each flow of the last second or of the gap, also where nothing else measures, and none since the start', async () => {
+      scale = new RecordedScale();
+      await start(POUR_OVER, { scale });
+      await driver.play(STEADY_POUR, { to: 8350 });
+      await driver.disconnectScale();
+      await driver.wait(5400);
+      await driver.connectScale(scale.connectedAgain());
+      await driver.play(STEADY_POUR, { from: 13_750, to: 17_000 });
+
+      const spans = driver
+        .result()
+        .flow.realtimeFlow.map(({ timestampdelta }) => timestampdelta);
+      expect(Math.max(...spans)).toBeLessThan(6500);
+    });
+
     it('still stops the machine with more than the dose in the cup', async () => {
       await interrupted(28, 29);
       expect(stops()).toEqual([[33060, STOP_P1]]);
@@ -1663,8 +1685,8 @@ describe('Brew session', () => {
         weightBefore: [290, 896524.5],
         smoothed: [290, 887773.1],
         raw: [290, 902912.5],
-        flow: [290, 59838.082],
-        flowPerSecond: [284, 59572.415],
+        flow: [290, 60180.243],
+        flowPerSecond: [284, 59908.447],
       });
     });
   });

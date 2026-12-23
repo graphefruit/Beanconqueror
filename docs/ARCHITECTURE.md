@@ -1800,11 +1800,13 @@ rules, data classes, interfaces src/stores/**/*-rules.ts, src/brew-session/rules
   the time; between two weights that is the time of the device without the
   pauses. Without a scale the sensors move the second of the samples on, but the
   weights of a second end only with the next weight, so no sensor changes what
-  becomes of them. When no more weights come, `lastAmount()` says what the running
-  second has added to the amount of the brew. A reset empties the recorder
-  (`clear()`), so nothing of a brew reaches the next one. The graph component
-  hands it the readings, and whoever saves, exports or edits a brew reads the
-  graph there as `flow_profile_raw`; nobody else writes into it.
+  becomes of them. The flow goes by as many weights as the last whole second had;
+  one in which the scale was away or silent does not count for that. When no more
+  weights come, `lastAmount()` says what the running second has added to the amount
+  of the brew. A reset empties the recorder (`clear()`), so nothing of a brew
+  reaches the next one. The graph component hands it the readings, and whoever
+  saves, exports or edits a brew reads the graph there as `flow_profile_raw`;
+  nobody else writes into it.
 - What that folder imports is limited already, so that a brew can be tested
   without a DOM: no screen, no component and no native plugin, and of the
   packages only `rxjs`, `moment` and the signals of Angular. The service that
