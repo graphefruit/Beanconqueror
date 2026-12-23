@@ -301,22 +301,14 @@ describe('A scale in a brew', () => {
       scale = new BleScale();
     });
 
-    itKnownWrong(
-      'is left alone when a stored brew is opened to edit it',
-      'is tared, stopped and set back as for a new brew',
-      async () => {
-        expect(await scale.commandsDuring(edit)).toEqual([]);
-      },
-    );
+    it('is left alone when a stored brew is opened to edit it', async () => {
+      expect(await scale.commandsDuring(edit)).toEqual([]);
+    });
 
-    itKnownWrong(
-      'is left alone when editing is left without a new recording',
-      'its timer is stopped, whoever has started it',
-      async () => {
-        await edit();
-        expect(await scale.commandsDuring(() => driver.leave())).toEqual([]);
-      },
-    );
+    it('is left alone when editing is left without a new recording', async () => {
+      await edit();
+      expect(await scale.commandsDuring(() => driver.leave())).toEqual([]);
+    });
 
     it('runs its timer along when the brew is recorded anew', async () => {
       await edit();

@@ -400,10 +400,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   // is overwritten with the live scale reading during the brew, so we
   // cannot use it as a stable threshold reference mid-shot.
   private webhookTargetWeight = 0;
-  /**
-   * Until the timer starts or resets, the edit form shows the saved run,
-   * which kept the stop of its machine, connected now or not.
-   */
+  /** The timer was started or reset in this form. */
   private timerTouched = false;
 
   @ViewChild('canvaContainer', { read: ElementRef, static: true })
@@ -554,7 +551,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.toggleGraphElementsOnBaristaMode();
     let isSomethingConnected = false;
     if (this.smartScaleConnected()) {
-      if (!(await this.setScaleBack())) {
+      // A stored brew is only recorded anew after a reset, which sets it back.
+      if (!this.isEdit && !(await this.setScaleBack())) {
         return;
       }
       this.showScale();
@@ -743,6 +741,14 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   /** The app tared the scale with something on it, so a vessel there no longer weighs in. */
   public get scaleTaredWithLoad(): boolean {
     return this.scaleLink.taredWithLoad;
+  }
+
+  /**
+   * Until the timer starts or resets, the edit form shows the stored run. It
+   * kept the stop of its machine, connected now or not, and no scale runs along.
+   */
+  private get showsStoredRun(): boolean {
+    return this.isEdit && !this.timerTouched;
   }
 
   /** With two scales a recording keeps the scale it began with. */
@@ -989,11 +995,10 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       return;
     }
     const marks = brewMarksIn(this.translate, this.data, {
-      machineConnected:
-        this.isEdit && !this.timerTouched
-          ? undefined
-          : !!this.brewComponent?.brewBrewingPreparationDeviceEl?.preparationDeviceConnected() &&
-            this.machineEndsShot(),
+      machineConnected: this.showsStoredRun
+        ? undefined
+        : !!this.brewComponent?.brewBrewingPreparationDeviceEl?.preparationDeviceConnected() &&
+          this.machineEndsShot(),
       programTarget: this.baristamode
         ? this.baristaModeTargetWeight
         : undefined,
@@ -2582,9 +2587,11 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.endScaleWait?.();
   }
 
-  /** The brew ends: the timer of the scale stops with it. */
+  /** The brew ends, and the timer of the scale with it unless it never ran along. */
   public stopScaleTimer(): void {
-    void this.scaleLink.timer(SCALE_TIMER_COMMAND.STOP);
+    if (!this.showsStoredRun) {
+      void this.scaleLink.timer(SCALE_TIMER_COMMAND.STOP);
+    }
   }
 
   /** The link knows the scale itself. */
