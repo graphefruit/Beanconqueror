@@ -3,18 +3,22 @@ import {
   SANREMO_STARTED_SLOT_MS,
   type SanremoShotReference,
 } from '../../classes/preparationDevice/sanremo/sanremo-shot-reference';
+import { SANREMO_FRESH_STATUS_MS } from '../../classes/preparationDevice/sanremo/sanremo-stop-rules';
 import type {
   SanremoStopResult,
   SanremoYOUDevice,
 } from '../../classes/preparationDevice/sanremo/sanremoYOUDevice';
 
-/** How often the driver is asked again as long as the shot does not show. */
+/** How often the driver is asked again as long as the shot does not show, or nothing is reported. */
 const ASK_AGAIN_MS = 100;
 
-/** Stops a shot, but only one the machine shows. For each that begins it makes a new reference. */
+/**
+ * Stops a shot, but only one the last status shows. It makes a new reference
+ * for each shot that begins, and a new object of each status.
+ */
 export type SanremoStopDriver = Pick<
   SanremoYOUDevice,
-  'stopActualShot' | 'getShotReference'
+  'stopActualShot' | 'getShotReference' | 'getActualShotData' | 'hasStatus'
 >;
 
 /** A shot of the app, from its start on. */
@@ -45,11 +49,18 @@ class ExpectedShot {
  * After a start, though, the machine stands on for a moment, and the start
  * itself can wait in the driver for seconds. A stop that is asked for by then
  * waits for the shot, or the machine would begin to brew after the brew.
+ *
+ * A second stop is as dangerous after one that was not confirmed: the machine
+ * may have taken that, while the last status, from before a break in the
+ * connection, still shows the shot. So it waits until the machine has shown
+ * what became of the first.
  */
 export class SanremoStop {
   private shot: ExpectedShot | undefined;
   /** Aborted when the brew goes on: a stop that still waits is wanted no more. */
   private waiting = new AbortController();
+  /** Resolves once a stop that was not confirmed would show if the machine took it. */
+  private unconfirmed: Promise<void> | undefined;
 
   public constructor(private readonly driver: SanremoStopDriver) {}
 
@@ -65,10 +76,28 @@ export class SanremoStop {
     this.waiting = new AbortController();
   }
 
-  /** Stops the shot, at once or as soon as it shows. */
+  /** Stops the shot, as soon as that is known to do no harm. */
   public async send(onResend: () => void): Promise<SanremoStopResult> {
-    const { shot } = this;
     const { signal } = this.waiting;
+    if (this.unconfirmed !== undefined) {
+      await this.unconfirmed;
+      if (signal.aborted) {
+        return 'not_running';
+      }
+    }
+    const result = await this.stopOnceShown(onResend, signal);
+    if (result === 'failed' || result === 'connection_lost') {
+      this.unconfirmed = this.untilItWouldShow();
+    }
+    return result;
+  }
+
+  /** At once, or as soon as the shot of a start shows. */
+  private async stopOnceShown(
+    onResend: () => void,
+    signal: AbortSignal,
+  ): Promise<SanremoStopResult> {
+    const { shot } = this;
     let result = await this.driver.stopActualShot(onResend);
     while (shot && this.mayStillShow(shot, result)) {
       // Without a connection it goes over HTTP, but only once the start is through.
@@ -81,6 +110,22 @@ export class SanremoStop {
       result = await this.driver.stopActualShot(onResend);
     }
     return result;
+  }
+
+  /**
+   * Until the machine has reported again for a moment. What comes first was
+   * held up on its way, and may be older than the stop. Where its connection
+   * is away, the driver stops it another way, or waits for the next one itself.
+   */
+  private async untilItWouldShow(): Promise<void> {
+    const before = this.driver.getActualShotData();
+    while (
+      this.driver.hasStatus() &&
+      this.driver.getActualShotData() === before
+    ) {
+      await sleep(ASK_AGAIN_MS);
+    }
+    await sleep(SANREMO_FRESH_STATUS_MS);
   }
 
   /** Whether nothing was sent, and only because the shot does not show yet. */

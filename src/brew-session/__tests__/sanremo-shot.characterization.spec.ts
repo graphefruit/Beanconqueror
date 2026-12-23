@@ -640,6 +640,46 @@ describe('Brew session', () => {
       });
     });
 
+    describe('that falls silent right after its stop at the weight', () => {
+      /** The app has given the stop up and said so. */
+      const givenUp = async (machine: SanremoStub) => {
+        expectUnseen([jasmine.stringContaining('Stop not confirmed')]);
+        await startEspresso({ machine });
+        await driver.play(stopAtWeight, { to: 33_100 });
+        machine.silent = true;
+        await driver.play(stopAtWeight, { from: 33_100, to: 36_300 });
+        expect(phase()).toBe('running');
+        expect(driver.result().messages).toEqual([SHOT_STARTED, NOT_CONFIRMED]);
+      };
+
+      it('is not started again by "Done" when it has taken the stop', async () => {
+        const machine = new SanremoStub({ stopAtWeight: 36 });
+        await givenUp(machine);
+        await driver.press('finish');
+        await driver.wait(1000);
+        machine.silent = false;
+        await driver.wait(5000);
+
+        expect(commands()).toEqual([START_P1, STOP_P1]);
+        expect(machine.brews).toBeFalse();
+        expect(phase()).toBe('done');
+      });
+
+      it('is stopped by "Done" when it has not, as soon as its reports show that', async () => {
+        const machine = new SanremoStub({ stopAtWeight: 36 });
+        machine.ignoresStops = true;
+        await givenUp(machine);
+        await driver.press('finish');
+        await driver.wait(1000);
+        machine.ignoresStops = false;
+        machine.silent = false;
+        await driver.wait(5000);
+
+        expect(commands()).toEqual([START_P1, STOP_P1, STOP_P1]);
+        expect(machine.brews).toBeFalse();
+      });
+    });
+
     describe('that another screen uses as well', () => {
       it('has one socket for both, which stays with the screen', async () => {
         const machine = new SanremoStub({ stopAtWeight: 36 });
@@ -823,6 +863,29 @@ describe('Brew session', () => {
         INTERRUPTED,
         NOT_CONFIRMED,
       ]);
+    });
+
+    it('is not started again with the button of the scale when nobody knows whether its stop got through', async () => {
+      expectUnseen([
+        jasmine.stringContaining('Stop not confirmed'),
+        jasmine.stringContaining('No data from machine'),
+      ]);
+      const machine = new SanremoStub({ stored: { stopAtWeightP1: 36 } });
+      const scale = new RecordedScale();
+      await openBaristaMode({ machine, scale });
+      machine.pressProgram(1);
+      await driver.play(stopAtWeight, { to: 33_100 });
+      machine.silent = true;
+      await driver.play(stopAtWeight, { from: 33_100, to: 36_300 });
+      scale.pressButton(SCALE_TIMER_COMMAND.STOP);
+      await driver.wait(1000);
+      machine.silent = false;
+      await driver.wait(5000);
+
+      expect(commands()).toEqual([STOP_P1]);
+      expect(machine.brews).toBeFalse();
+      expect(driver.result().shots.length).toBe(1);
+      expect(driver.result().messages).toEqual([SHOT_STARTED, NOT_CONFIRMED]);
     });
 
     describe('that nobody waits for any more', () => {

@@ -112,7 +112,9 @@ export class SanremoBrewMachine implements BrewMachine {
 
   public listen(listener: MachineListener, resumed: boolean): () => void {
     this.endListening?.();
-    this.shotStop.takeBack();
+    if (resumed) {
+      this.shotStop.takeBack();
+    }
     this.listener = listener;
     const letGo = this.driver.holdWeightStop(() => this.holdsWeight());
     const reader = new SanremoReader(
