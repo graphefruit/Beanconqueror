@@ -1182,7 +1182,9 @@ connects, reconnects and holds at most one device per type:
 | `TDS`                   | DiFluid R2 refractometer (`RefractometerType`)                  | `makeRefractometerDevice()` |
 
 Types and factories: `src/classes/devices/types.ts`, `src/classes/devices/index.ts`;
-one driver class per device in `src/classes/devices/`. The ids of the paired
+one driver class per device in `src/classes/devices/`. `index.ts` lists each type with
+its class once, in the order the search asks them (`deviceTypeOf()`): a new device needs
+its type, its class and one line there. The ids of the paired
 devices are settings (`scale_id`, `pressure_id`, `temperature_id`,
 `refractometer_id`); `AppComponent.__initApp()` reconnects them three seconds
 after start.
