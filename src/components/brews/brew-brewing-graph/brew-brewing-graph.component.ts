@@ -409,6 +409,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     | undefined;
   /** Ends the listening to that machine. */
   private endListening: (() => void) | undefined;
+  /** The message that the shot starts soon, as long as it covers the app. */
+  private cover: Promise<void> | undefined;
   /** The user knows that the machine is away; a brew says it once, until its reset. */
   private toldMachineAway = false;
   /** Since the brew began or last went on, so the fall of the pressure can end it. */
@@ -1936,6 +1938,14 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   public leaveMachine(): void {
     this.endListening?.();
     this.endListening = undefined;
+    this.uncover();
+  }
+
+  /** The shot shows, or nobody waits for it any more. */
+  private uncover(): void {
+    // A message that is taken away before it has come would stay for ever.
+    void this.cover?.then(() => this.uiAlert.hideLoadingSpinner());
+    this.cover = undefined;
   }
 
   /** Hands what the machine reports to the recorder, the clock and the end of the brew. */
@@ -1954,7 +1964,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       awaitsShot: (key) => {
         // In a wait for the machine the bar says so.
         if (!this.awaitsShot()) {
-          void this.uiAlert.showLoadingSpinner(key);
+          this.cover = this.uiAlert.showLoadingSpinner(key);
         }
       },
       shotStarted: ({ profile }, key) => {
@@ -2015,7 +2025,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       //Just tare if the scale is not zero yet.
       this.appTares(scale);
     }
-    void this.uiAlert.hideLoadingSpinner();
+    this.uncover();
     this.machineNotice(key);
     this.takeShotReport();
     this.changeDetectorRef.markForCheck();

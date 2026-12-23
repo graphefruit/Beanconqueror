@@ -379,20 +379,17 @@ describe('Brew session', () => {
       expect(brew.brew_time).toBe(3);
     });
 
-    itKnownWrong(
-      'gives the app free again when the scale stops the clock before its shot shows',
-      'the message to wait for the shot covers the app for ever',
-      async () => {
-        const scale = new RecordedScale();
-        await open({}, { scale });
-        machine.failing.add('start');
-        await driver.tap('start');
-        await driver.wait(2000);
-        scale.pressButton(SCALE_TIMER_COMMAND.STOP);
-        await driver.wait(1000);
-        await expectAsync(driver.press('resume')).toBeResolved();
-      },
-    );
+    it('gives the app free again when the scale stops the clock before its shot shows', async () => {
+      const scale = new RecordedScale();
+      await open({}, { scale });
+      machine.failing.add('start');
+      await driver.tap('start');
+      await driver.wait(2000);
+      scale.pressButton(SCALE_TIMER_COMMAND.STOP);
+      await driver.wait(1000);
+      await driver.press('resume');
+      expect(phase()).toBe('running');
+    });
 
     it('is read no more once another method is chosen in the middle of its shot', async () => {
       await open({}, { otherMethod: {} });
