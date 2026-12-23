@@ -90,9 +90,19 @@ export class UIStorage {
    */
   private readAhead: Map<string, unknown> | undefined;
 
+  /**
+   * Never rejects, or the start would end at a white screen: without a
+   * connection every read and write is refused, and the check of the
+   * database (checkDatabaseReadable) asks the user.
+   */
   public async init() {
-    // If using, define drivers here: await this.storage.defineDriver(/*...*/);
-    this._storage = await this.storage.create();
+    try {
+      // If using, define drivers here: await this.storage.defineDriver(/*...*/);
+      this._storage = await this.storage.create();
+      this.uiLog.log('UIStorage - Connected');
+    } catch (ex) {
+      this.uiLog.error('UIStorage - Could not connect', ex);
+    }
   }
 
   public getStorage() {
@@ -107,13 +117,8 @@ export class UIStorage {
    * write reaches the new connection.
    */
   private async reinitializeStorage() {
-    try {
-      this.uiLog.log('UIStorage - ReinitializeStorage - Start');
-      await this.init();
-      this.uiLog.log('UIStorage - ReinitializeStorage - Ended successfully');
-    } catch (ex) {
-      this.uiLog.error('UIStorage - ReinitializeStorage - Issue occured', ex);
-    }
+    this.uiLog.log('UIStorage - ReinitializeStorage');
+    await this.init();
   }
 
   public async set(_key: string, _val: any): Promise<boolean> {

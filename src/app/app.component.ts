@@ -300,16 +300,7 @@ export class AppComponent implements AfterViewInit {
       } catch (ex) {}
 
       if (this.platform.is('capacitor')) {
-        // Okay, so the platform is ready and our plugins are available.
-        // Here you can do any higher level native things you might need.
-        // #7
-        await StatusBar.show({ animation: Animation.None });
-        const statusBarStyle = Style.Default;
-        await StatusBar.setStyle({ style: statusBarStyle });
-        await SystemBars.setAnimation({ animation: 'NONE' });
-        if (this.platform.is('ios')) {
-          await Keyboard.setAccessoryBarVisible({ isVisible: true });
-        }
+        await this.__setSystemLook();
       }
       if (environment.production === true) {
         // When we're in cordova, disable the log messages
@@ -395,6 +386,20 @@ export class AppComponent implements AfterViewInit {
         this.uiLog.error('App finished loading, but errors occured');
       }
     });
+  }
+
+  /** The status bar and the keyboard (#7). Only the look: the app starts without it. */
+  private async __setSystemLook(): Promise<void> {
+    try {
+      await StatusBar.show({ animation: Animation.None });
+      await StatusBar.setStyle({ style: Style.Default });
+      await SystemBars.setAnimation({ animation: 'NONE' });
+      if (this.platform.is('ios')) {
+        await Keyboard.setAccessoryBarVisible({ isVisible: true });
+      }
+    } catch (ex) {
+      this.uiLog.error('Status bar or keyboard could not be set up', ex);
+    }
   }
 
   /**

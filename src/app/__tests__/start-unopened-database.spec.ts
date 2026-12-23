@@ -212,6 +212,15 @@ describe('Opening the database at the start', () => {
     });
   }
 
+  it('asks the user as well when the storage library finds no database at all', async () => {
+    spyOn(TestBed.inject(Storage), 'create').and.rejectWith(
+      new Error('No available storage method found.'),
+    );
+
+    expect(await start()).toBe('asks');
+    await expectNothingWritten();
+  });
+
   it('does not go on with what an earlier session left in localStorage when it fails, and keeps that', async () => {
     left = {
       [`${name}/${STORE_NAME}/VERSION`]:
