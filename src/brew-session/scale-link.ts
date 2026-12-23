@@ -379,7 +379,7 @@ export class ScaleLink {
     if (scale && this.joins(scale) && !this.disposed.value) {
       if (command === 'TARE') {
         this.lastTared = scale;
-        this.loadTared ||= scale.getWeight() > 0;
+        this.loadTared ||= scale.supportsTaring && scale.getWeight() > 0;
         void scale.tare();
       } else {
         void scale.setTimer(command);

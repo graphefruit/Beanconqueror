@@ -96,6 +96,14 @@ describe('ScaleLink', () => {
     await advance(DELAY);
   });
 
+  it('remembers no such thing of a scale that cannot be tared', async () => {
+    scale.supportsTaring = false;
+    scale.weigh(120);
+    void link.tare();
+    expect(link.taredWithLoad).toBeFalse();
+    await advance(DELAY);
+  });
+
   describe('sets a scale back', () => {
     it('with one command after the other', async () => {
       const all = answerOf(link.setBack());
