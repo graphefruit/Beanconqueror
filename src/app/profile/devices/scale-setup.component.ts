@@ -424,8 +424,14 @@ export class ScaleSetupComponent {
             ? 'BLUETOOTH_DEVICE_CHOOSER.STATUS.CONNECTED'
             : (scale.searchKey ??
               'BLUETOOTH_DEVICE_CHOOSER.STATUS.NOT_CONNECTED');
+          // As the connection message names it; the page shows the stored name.
+          const name = scaleTitle(
+            this.editor.settings(),
+            scale.id,
+            this.deviceState.scale(),
+          );
           this.announcer.announce(
-            `${scale.name}, ${this.translate.instant(state, { name: scale.name })}`,
+            `${name}, ${this.translate.instant(state, { name })}`,
           );
         }
         before = now;

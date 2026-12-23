@@ -33,10 +33,10 @@ import {
   BluetoothPermissions,
 } from '../../native/android-native-calls-plugin';
 import { DeviceState } from '../../stores/devices/device-state';
+import { connectedTitle } from '../../stores/settings/known-device-rules';
 import {
   readSetups,
   roleOfSetup,
-  scaleTitle,
   setupOf,
   setupValues,
 } from '../../stores/settings/scale-role-rules';
@@ -1086,16 +1086,17 @@ export class CoffeeBluetoothDevicesService {
           try {
             const settings = this.uiStettingsStorage.getSettings();
             if (settings.bluetooth_devices_show_connection_messages === true) {
+              const name = this.nameOf(
+                BluetoothTypes.SCALE,
+                deviceType,
+                this.getScale(),
+              );
               // Said in the words of the scale row and the scale page: the
               // announcer drops the repeat, so a screen reader hears it once.
               this.uiToast.showInfoToast(
-                this.translate.instant('SCALE.CONNECTED_SUCCESSFULLY') +
-                  ' - ' +
-                  this.getScale().device_name +
-                  ' / ' +
-                  this.getScale().device_id,
+                `${this.translate.instant('SCALE.CONNECTED_SUCCESSFULLY')} - ${name}`,
                 false,
-                `${scaleTitle(settings, deviceId)}, ${this.translate.instant(
+                `${name}, ${this.translate.instant(
                   'BLUETOOTH_DEVICE_CHOOSER.STATUS.CONNECTED',
                 )}`,
               );
@@ -1216,12 +1217,13 @@ export class CoffeeBluetoothDevicesService {
           try {
             const settings = this.uiStettingsStorage.getSettings();
             if (settings.bluetooth_devices_show_connection_messages === true) {
+              const name = this.nameOf(
+                BluetoothTypes.PRESSURE,
+                pressureType,
+                this.getPressureDevice(),
+              );
               this.uiToast.showInfoToast(
-                this.translate.instant('PRESSURE.CONNECTED_SUCCESSFULLY') +
-                  ' - ' +
-                  this.getPressureDevice().device_name +
-                  ' / ' +
-                  this.getPressureDevice().device_id,
+                `${this.translate.instant('PRESSURE.CONNECTED_SUCCESSFULLY')} - ${name}`,
                 false,
               );
             }
@@ -1327,12 +1329,13 @@ export class CoffeeBluetoothDevicesService {
           try {
             const settings = this.uiStettingsStorage.getSettings();
             if (settings.bluetooth_devices_show_connection_messages === true) {
+              const name = this.nameOf(
+                BluetoothTypes.TEMPERATURE,
+                temperatureType,
+                this.getTemperatureDevice(),
+              );
               this.uiToast.showInfoToast(
-                this.translate.instant('TEMPERATURE.CONNECTED_SUCCESSFULLY') +
-                  ' - ' +
-                  this.getTemperatureDevice().device_name +
-                  ' / ' +
-                  this.getTemperatureDevice().device_id,
+                `${this.translate.instant('TEMPERATURE.CONNECTED_SUCCESSFULLY')} - ${name}`,
                 false,
               );
             }
@@ -1411,12 +1414,13 @@ export class CoffeeBluetoothDevicesService {
             device.setAutoTest(settings.refractometer_auto_test);
             device.setTestNumber(settings.refractometer_test_number);
 
+            const name = this.nameOf(
+              BluetoothTypes.TDS,
+              refractometerType,
+              this.getRefractometerDevice(),
+            );
             this.uiToast.showInfoToast(
-              this.translate.instant('REFRACTOMETER.CONNECTED_SUCCESSFULLY') +
-                ' - ' +
-                this.getRefractometerDevice().device_name +
-                ' / ' +
-                this.getRefractometerDevice().device_id,
+              `${this.translate.instant('REFRACTOMETER.CONNECTED_SUCCESSFULLY')} - ${name}`,
               false,
             );
           } catch (ex) {}
@@ -1481,6 +1485,21 @@ export class CoffeeBluetoothDevicesService {
     if (_showToast) {
       void this.uiToast.showInfoToast(_deviceKey + '.DISCONNECT_FAILED');
     }
+  }
+
+  /** The name to show and to say for a device that has just connected. */
+  private nameOf(
+    kind: KnownDeviceKind,
+    type: string,
+    device: { device_id: string; device_name: string },
+  ): string {
+    const settings = this.uiStettingsStorage.getSettings();
+    return connectedTitle(settings.known_bluetooth_devices ?? [], {
+      kind,
+      type,
+      id: device.device_id,
+      name: device.device_name,
+    });
   }
 
   private __sendEvent(_type: CoffeeBluetoothServiceEvent) {
