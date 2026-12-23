@@ -143,6 +143,7 @@ import {
   hasShotEndedByPressure,
   hasShotEndedByWeight,
   machineFlow,
+  pressureRises,
   scaleShowsShotEnd,
   shotEndMinimumWeight,
 } from '../../../stores/brews/shot-end-rules';
@@ -410,8 +411,10 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   private endListening: (() => void) | undefined;
   /** The user knows that the machine is away; a brew says it once, until its reset. */
   private toldMachineAway = false;
-  /** How many pressures were recorded when the brew last went on after a pause. */
-  private pressuresBefore = 0;
+  /** Since the brew began or last went on, so the fall of the pressure can end it. */
+  private pressureHasRisen = false;
+  /** The brew went on after a pause and had a pressure before. */
+  private pressurePaused = false;
   /**
    * What the weights are compared with since the scale was attached: null where
    * none stops the shot, undefined until a barista shot has named its program.
@@ -949,8 +952,22 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
   /** Shows a shot imported from a machine in place of what was recorded. */
   public showShot(flow: BrewFlow): void {
-    this.recorder.load(flow);
+    this.loadGraph(flow);
     this.redrawGraph();
+  }
+
+  private clearRecording(): void {
+    this.recorder.clear();
+    this.awaitPressureRise(false);
+  }
+
+  /** In place of what was recorded; a brew that begins in it counts its pressure as well. */
+  private loadGraph(flow: BrewFlow): void {
+    this.recorder.load(flow);
+    this.awaitPressureRise(false);
+    this.recordedPressures.forEach(({ actual_pressure }) =>
+      this.notePressure(actual_pressure),
+    );
   }
 
   /**
@@ -1592,7 +1609,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
   private async resetRecording(): Promise<void> {
     this.awaitsShot.set(false);
-    this.pressuresBefore = 0;
     this.machineStopScriptWasTriggered = false;
     this.toldMachineAway = false;
     this.recording = false;
@@ -1662,7 +1678,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         }
       }
 
-      this.recorder.clear();
+      this.clearRecording();
 
       // We just initialize flow chart for the pressure sensor when the type is espresso
       if (
@@ -1680,7 +1696,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     } else if (this.recorder.hasData()) {
       await this.uiAlert.showLoadingSpinner();
       // The pressure or weight went down and we need to reset the graph now still
-      this.recorder.clear();
+      this.clearRecording();
       this.redrawGraph();
 
       // Give the buttons a bit of time, 100ms won't be an issue for user flow
@@ -1688,7 +1704,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       await this.uiAlert.hideLoadingSpinner();
     } else {
       // A timer without a device records nothing but its pauses.
-      this.recorder.clear();
+      this.clearRecording();
     }
   }
 
@@ -1796,7 +1812,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
   public async timerResumed(_event) {
     this.recorder.closePause();
-    this.pressuresBefore = this.recordedPressures.length;
+    this.awaitPressureRise(this.recordedPressures.length > 0);
     this.machineStopScriptWasTriggered = false;
     this.recording = true;
     // The scale of the recording stays, also when it dropped during the pause.
@@ -2126,7 +2142,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
   /** The cup put on the scale in the wait is no coffee, and the graph begins with the shot. */
   private dropReadingsOfWait(): void {
-    this.recorder.clear();
+    this.clearRecording();
     this.tareAtStart();
   }
 
@@ -3509,7 +3525,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       'brews/' + this.data.config.uuid + '_flow_profile.json',
     );
     if (flow) {
-      this.recorder.load(flow);
+      this.loadGraph(flow);
     } else {
       void this.uiToast.showInfoToast('BREW_GRAPH_NOT_READ');
     }
@@ -3520,6 +3536,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     leads = !this.smartScaleConnected(),
   ) {
     const pressure = this.recorder.pressure(_pressure, leads);
+    this.notePressure(pressure);
     // The end by pressure counts only without a scale, which is the master otherwise.
     if (
       !this.smartScaleConnected() &&
@@ -3528,6 +3545,19 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       this.endShot();
     }
     this.setActualPressureInformation(pressure);
+  }
+
+  /** From now on the pressure has to rise before its fall ends the brew. */
+  private awaitPressureRise(afterPause: boolean): void {
+    this.pressureHasRisen = false;
+    this.pressurePaused = afterPause;
+  }
+
+  private notePressure(bar: number): void {
+    this.pressureHasRisen ||= pressureRises(bar, {
+      afterPause: this.pressurePaused,
+      thresholdBar: this.settings?.pressure_threshold_stop_shot_bar,
+    });
   }
 
   private __setTemperatureFlow(_temperature: SensorReading) {
@@ -3709,7 +3739,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       active: this.settings.pressure_threshold_stop_shot_active,
       thresholdBar: this.settings.pressure_threshold_stop_shot_bar,
       brewTime: this.data.brew_time,
-      before: this.pressuresBefore,
+      hasRisen: this.pressureHasRisen,
     });
   }
 

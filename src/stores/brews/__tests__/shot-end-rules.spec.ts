@@ -7,6 +7,7 @@ import {
   hasShotEndedByPressure,
   hasShotEndedByWeight,
   machineFlow,
+  pressureRises,
   scaleShowsShotEnd,
   ShotEndByWeight,
   shotEndMinimumWeight,
@@ -125,8 +126,38 @@ describe('shot end rules', () => {
     });
   });
 
+  describe('pressureRises', () => {
+    const rises = (bar: number, afterPause = false, thresholdBar = 2) =>
+      pressureRises(bar, { afterPause, thresholdBar });
+
+    it('takes 1 bar for a shot, whatever the threshold is', () => {
+      expect([0.99, 1, 9].map((bar) => rises(bar))).toEqual([
+        false,
+        true,
+        true,
+      ]);
+    });
+
+    it('takes only more than the threshold after a pause, and 1 bar at least', () => {
+      expect([1, 2, 2.1].map((bar) => rises(bar, true))).toEqual([
+        false,
+        false,
+        true,
+      ]);
+      expect([0.9, 1].map((bar) => rises(bar, true, 0.5))).toEqual([
+        false,
+        true,
+      ]);
+    });
+  });
+
   describe('hasShotEndedByPressure', () => {
-    const RULE = { active: true, thresholdBar: 2, brewTime: 30 };
+    const RULE = {
+      active: true,
+      thresholdBar: 2,
+      brewTime: 30,
+      hasRisen: true,
+    };
 
     it('ends when the pressure fell to the threshold after a shot', () => {
       expect(
@@ -140,32 +171,12 @@ describe('shot end rules', () => {
       ).toBeFalse();
     });
 
-    it('counts a shot that reached exactly 1 bar', () => {
+    it('keeps running until the pressure has risen', () => {
       expect(
-        hasShotEndedByPressure(pressures(1, ...repeat(0.5, 99)), {
+        hasShotEndedByPressure(pressures(...repeat(9, 99), 2), {
           ...RULE,
-          thresholdBar: 0.5,
+          hasRisen: false,
         }),
-      ).toBeTrue();
-    });
-
-    it('keeps running after a pause until the pressure has risen and fallen again', () => {
-      const RESUMED = { ...RULE, before: 101 };
-      const shot = [...repeat(9, 100), 2];
-      expect(
-        hasShotEndedByPressure(pressures(...shot, 2), RESUMED),
-      ).toBeFalse();
-      expect(
-        hasShotEndedByPressure(pressures(...shot, 2, 9), RESUMED),
-      ).toBeFalse();
-      expect(
-        hasShotEndedByPressure(pressures(...shot, 2, 9, 2), RESUMED),
-      ).toBeTrue();
-    });
-
-    it('keeps running when the pressure never reached 1 bar', () => {
-      expect(
-        hasShotEndedByPressure(pressures(...repeat(0.5, 100)), RULE),
       ).toBeFalse();
     });
 
@@ -185,6 +196,18 @@ describe('shot end rules', () => {
           active: false,
         }),
       ).toBeFalse();
+    });
+
+    it('looks at no pressure but the last one, however long the brew runs', () => {
+      const read = jasmine.createSpy('read').and.returnValue(9);
+      const before = Object.defineProperty({}, 'actual_pressure', {
+        get: read,
+      }) as IBrewPressureFlow;
+      const long = Array.from({ length: 5000 }, () => before);
+      expect(
+        hasShotEndedByPressure([...long, ...pressures(2)], RULE),
+      ).toBeTrue();
+      expect(read).not.toHaveBeenCalled();
     });
   });
 

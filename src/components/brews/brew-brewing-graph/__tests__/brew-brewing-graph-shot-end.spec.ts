@@ -475,6 +475,17 @@ describe('BrewBrewingGraphComponent shot end', () => {
       expect(shotEnded()).toBeFalse();
     });
 
+    it('keeps running when the pressure has risen only in the wait for the machine', () => {
+      component.awaitsShot.set(true);
+      Object.assign(component, { shotBegan: { emit: () => undefined } });
+      press(...repeat(9, 50));
+      component.beginShot();
+
+      press(...repeat(0.5, 150));
+
+      expect(shotEnded()).toBeFalse();
+    });
+
     it('waits for 100 pressure readings', () => {
       // A slow sensor: 99 readings over 20 s.
       pressEvery(200, [...repeat(9, 98), 1]);
