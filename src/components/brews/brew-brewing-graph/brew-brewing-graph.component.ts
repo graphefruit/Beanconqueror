@@ -3313,7 +3313,12 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         } else {
           _val = _valChange;
         }
-        if (this.brewComponent.timer?.isTimerRunning() && prepDeviceConnected) {
+        if (
+          this.brewComponent.timer?.isTimerRunning() &&
+          prepDeviceConnected &&
+          // Another method may have been chosen since.
+          this.brewComponent.brewBrewingPreparationDeviceEl.preparationDeviceConnected()
+        ) {
           if (
             preparationDeviceType === PreparationDeviceType.XENIA &&
             this.data.preparationDeviceBrew.params.scriptAtWeightReachedNumber >

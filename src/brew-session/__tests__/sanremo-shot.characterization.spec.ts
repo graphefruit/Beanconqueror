@@ -276,6 +276,22 @@ describe('Brew session', () => {
       expect(machine.connections).toBe(1);
     });
 
+    it('is let go when another method is chosen in the middle of its shot, which is weighed on', async () => {
+      const machine = new SanremoStub({ stopAtWeight: 36 });
+      await startEspresso({ machine, otherMethod: {} });
+      await driver.play(stopAtWeight, { to: 20_000 });
+      const { length } = driver.result().flow.weight;
+      await driver.changeMethod();
+      await driver.play(stopAtWeight, { from: 21_000 });
+
+      expect(driver.result().flow.weight.length).toBe(
+        length +
+          10 +
+          stopAtWeight.readings.filter(([ms]) => ms >= 21_000).length,
+      );
+      expect(commands()).toEqual([START_P1]);
+    });
+
     it('says when a start does not get through', async () => {
       expectUnseen([
         'SanremoYOUDevice: /api/action/p1/start failed: UNREACHABLE: Failed to fetch',
