@@ -379,8 +379,7 @@ export class UIStorage {
    * getDataState() for the start, which has no message on the screen yet and
    * so waits for no answer without end. A database that gives none is
    * 'unanswered': every read and write is refused then, until the page is
-   * loaded again. One that was not opened is 'unknown' without more attempts,
-   * as the library keeps refusing it.
+   * loaded again.
    */
   public async getDataStateAtStart(): Promise<
     'data' | 'empty' | 'unknown' | 'unanswered'
