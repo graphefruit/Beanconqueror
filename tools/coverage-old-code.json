@@ -12,7 +12,6 @@
   "src/classes/devices/blackcoffeeScale.ts",
   "src/classes/devices/ble.types.ts",
   "src/classes/devices/bokooScale.ts",
-  "src/classes/devices/bookooPressure.ts",
   "src/classes/devices/coffeeSensorTemperature.ts",
   "src/classes/devices/combustionThermometer.ts",
   "src/classes/devices/difluidR2Refractometer.ts",
