@@ -8,6 +8,8 @@ export interface MachineFrame {
   readonly pressure?: number;
   /** Degrees Celsius. */
   readonly temperature?: number;
+  /** Degrees Celsius it is set to brew with; told once. */
+  readonly targetTemperature?: number;
   /** Grams, as a scale reports them. */
   readonly weight?: ScaleReading;
   /** Grams per second. */
@@ -33,6 +35,13 @@ export interface MachineListener {
   lost(): void;
   /** Something the user has to know; the key of its text. */
   notice(key: string): void;
+  /**
+   * It is there, and the brew waits for shotStarted(); the key of what to say
+   * meanwhile.
+   */
+  awaitsShot?(key: string): void;
+  /** A line for the note of the brew, which puts its time before it: what the machine was told. */
+  note?(line: string): void;
 }
 
 /** Why the app stops a shot: its weight is reached, or the brew is over. */
@@ -84,4 +93,10 @@ export interface BrewMachine {
   firstDrip?(seconds: number): Promise<void>;
   /** The coffee in the cup after a shot the app stopped. */
   finalWeight?(grams: number): void;
+}
+
+/** What a machine asks the brew each time it needs it, as it changes while the form is open. */
+export interface MachineOptions<Choice> {
+  /** What the user chose at the machine; undefined while the brew has nothing of it. */
+  readonly choice: () => Readonly<Choice> | undefined;
 }
