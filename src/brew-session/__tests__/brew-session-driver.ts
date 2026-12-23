@@ -74,6 +74,11 @@ export interface BrewSetup {
 export const ENDS_WHEN_DRY: Partial<ISettings> = {
   bluetooth_scale_espresso_stop_on_no_weight_change: true,
 };
+/** A brew that stopped is saved once a countdown of four seconds has run out. */
+export const SAVES_ITSELF: Partial<ISettings> = {
+  brew_save_automatic_active: true,
+  brew_save_automatic_active_delay: 4,
+};
 
 export interface SavedBrew<T> {
   readonly brew: T;
