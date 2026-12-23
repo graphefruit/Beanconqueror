@@ -22,7 +22,8 @@ describe('BrewBrewingGraphComponent device events', () => {
   let spies: Record<string, jasmine.Spy>;
 
   const PRIVATE_METHODS = [
-    '__connectSmartScale',
+    'setScaleBack',
+    'showScale',
     '__connectPressureDevice',
     '__connectTemperatureDevice',
     'toggleGraphElementsOnBaristaMode',
@@ -40,6 +41,7 @@ describe('BrewBrewingGraphComponent device events', () => {
   const spy = (_method: string): jasmine.Spy => spies[_method];
 
   async function start(): Promise<void> {
+    component['listenToScale']();
     await component.instance();
   }
 
@@ -72,7 +74,7 @@ describe('BrewBrewingGraphComponent device events', () => {
     for (const method of [...PRIVATE_METHODS, ...PUBLIC_METHODS]) {
       spies[method] = spyOn(internals, method).and.returnValue(undefined);
     }
-    spyOn(internals, 'scaleJoins').and.returnValue(true);
+    spy('setScaleBack').and.resolveTo(true);
     spyOn(internals, 'tileColumns').and.returnValue(3);
     spyOn(component, 'smartScaleConnected').and.callFake(() => connected.scale);
     spyOn(component, 'pressureDeviceConnected').and.callFake(
@@ -85,6 +87,8 @@ describe('BrewBrewingGraphComponent device events', () => {
 
   afterEach(() => {
     component.bluetoothSubscription?.unsubscribe();
+    component['scaleSubscription']?.unsubscribe();
+    component['scaleLink'].dispose();
     jasmine.clock().uninstall();
   });
 
@@ -93,7 +97,8 @@ describe('BrewBrewingGraphComponent device events', () => {
 
     await start();
 
-    expect(spy('__connectSmartScale')).toHaveBeenCalledOnceWith(true);
+    expect(spy('setScaleBack')).toHaveBeenCalledTimes(1);
+    expect(spy('showScale')).toHaveBeenCalledTimes(1);
     expect(spy('__connectPressureDevice')).toHaveBeenCalledOnceWith(true);
     expect(spy('__connectTemperatureDevice')).toHaveBeenCalledOnceWith(true);
     expect(spy('redrawGraph')).toHaveBeenCalledTimes(1);
@@ -109,8 +114,18 @@ describe('BrewBrewingGraphComponent device events', () => {
     expect(spy('redrawGraph')).not.toHaveBeenCalled();
   });
 
+  it('shows a scale that connects later without a word to it, and draws anew', async () => {
+    await start();
+
+    events.next(CoffeeBluetoothServiceEvent.CONNECTED_SCALE);
+
+    expect(spy('showScale')).toHaveBeenCalledTimes(1);
+    expect(spy('setScaleBack')).not.toHaveBeenCalled();
+    expect(spy('redrawGraph')).toHaveBeenCalledTimes(1);
+    expect(checkChanges).toHaveBeenCalledTimes(1);
+  });
+
   for (const [event, method] of [
-    [CoffeeBluetoothServiceEvent.CONNECTED_SCALE, '__connectSmartScale'],
     [CoffeeBluetoothServiceEvent.CONNECTED_PRESSURE, '__connectPressureDevice'],
     [
       CoffeeBluetoothServiceEvent.CONNECTED_TEMPERATURE,

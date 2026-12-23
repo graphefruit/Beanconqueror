@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 
-import { Subject } from 'rxjs';
+import { NEVER, Subject } from 'rxjs';
 
 import {
   linkScale,
@@ -137,6 +137,7 @@ describe('BrewBrewingGraphComponent live values of the scale', () => {
         uiSettingsStorage: { getSettings: () => new Settings() },
         canvaContainer: el(),
         preparationStyle: signal(undefined),
+        bleManager: { attachOnEvent: () => NEVER },
         changeDetectorRef: { markForCheck: () => undefined },
         brewComponent: {
           publishBrewRatio,

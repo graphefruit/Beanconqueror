@@ -1,5 +1,7 @@
 import { signal } from '@angular/core';
 
+import { NEVER } from 'rxjs';
+
 import { linkScale } from '../../../../brew-session/__tests__/linked-scale';
 import { Brew } from '../../../../classes/brew/brew';
 import { Preparation } from '../../../../classes/preparation/preparation';
@@ -34,6 +36,7 @@ describe('BrewBrewingGraphComponent prefill of the webhook', () => {
         canvaContainer: { nativeElement: document.createElement('div') },
         preparationStyle: signal(undefined),
         scaleLink: linkScale(null).link,
+        bleManager: { attachOnEvent: () => NEVER },
       },
     );
   });

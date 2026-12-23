@@ -1,6 +1,9 @@
+import { SCALE_TIMER_COMMAND } from '../../classes/devices/bluetoothDevice';
+import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { BleScale } from './ble-scales';
 import { STEADY_POUR } from './brew-in-numbers';
 import { BrewSessionDriver } from './brew-session-driver';
+import { RecordedScale } from './recorded-devices';
 import { useBrewWithDevices } from './use-brew-with-devices';
 
 /**
@@ -57,6 +60,48 @@ describe('The connection of a scale', () => {
       expect(driver.result().brew.brew_time).toBe(6);
       expect([weights().length, weights().at(-1)]).toEqual([30, 14.5]);
       expect(scale.commands).toEqual([]);
+    });
+  });
+
+  describe('that is lost while the form still opens', () => {
+    let recorded: RecordedScale;
+
+    /** The app still sets the scale back when it goes. */
+    beforeEach(async () => {
+      recorded = new RecordedScale();
+      await driver.open({
+        mode: 'form',
+        style: PREPARATION_STYLE_TYPE.POUR_OVER,
+        scale: recorded,
+        settings: { bluetooth_command_delay: 1500 },
+        unanswered: true,
+      });
+      expect(recorded.commands).toEqual(['TARE', 'STOP']);
+    });
+
+    it('is there with its buttons once it is back', async () => {
+      await driver.disconnectScale();
+      const back = recorded.connectedAgain();
+      await driver.connectScale(back);
+      await driver.wait(5000);
+
+      back.pressButton(SCALE_TIMER_COMMAND.START);
+      await driver.play(STEADY_POUR, { to: 3000 });
+
+      expect(phase()).toBe('running');
+      expect(weights().at(-1)).toBe(14.5);
+    });
+
+    it('leaves a brew that was started meanwhile all that it weighed, and weighs on once it is back', async () => {
+      await driver.press('start');
+      await driver.play(STEADY_POUR, { to: 1500 });
+      await driver.disconnectScale();
+      expect(driver.result().brew.brew_quantity).toBe(7);
+
+      const back = recorded.connectedAgain();
+      await driver.connectScale(back);
+      await driver.play(STEADY_POUR, { from: 1500, to: 2500 });
+      expect(weights().at(-1)).toBe(12);
     });
   });
 

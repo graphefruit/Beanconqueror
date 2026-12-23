@@ -1,4 +1,4 @@
-import { config } from 'rxjs';
+import { config, NEVER } from 'rxjs';
 
 import {
   linkScale,
@@ -12,13 +12,13 @@ import { BrewBrewingComponent } from '../../brew-brewing/brew-brewing.component'
 import { FlowSeriesBuffer } from '../../graph/flow-series-buffer';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
 
-describe('BrewBrewingGraphComponent without the brew time parameter', () => {
+describe('BrewBrewingGraphComponent before the form has its timer', () => {
   let component: BrewBrewingGraphComponent;
   let scale: SayingScale;
   let unhandledErrors: unknown[];
   let previousErrorHandler: typeof config.onUnhandledError;
 
-  beforeEach(async () => {
+  beforeEach(() => {
     // A throwing scale event handler would otherwise only surface later.
     unhandledErrors = [];
     previousErrorHandler = config.onUnhandledError;
@@ -29,12 +29,12 @@ describe('BrewBrewingGraphComponent without the brew time parameter', () => {
       Object.create(BrewBrewingGraphComponent.prototype),
       {
         data: new Brew(),
-        // Without the parameter the brew form has no timer component.
+        // The timer is there only once the view of the form is built.
         brewComponent: Object.assign(
           Object.create(BrewBrewingComponent.prototype),
           { timer: undefined },
         ),
-        bleManager: { getScale: () => scale },
+        bleManager: { attachOnEvent: () => NEVER },
         scaleLink: linkScale(scale).link,
         platform: { is: () => false },
         settings: {},
@@ -42,11 +42,11 @@ describe('BrewBrewingGraphComponent without the brew time parameter', () => {
         changeDetectorRef: { markForCheck: () => undefined },
       },
     );
-    spyOn(component, 'attachToFlowChange').and.stub();
-    await component['__connectSmartScale'](false);
+    component['listenToScale']();
   });
 
   afterEach(() => {
+    component['scaleLink'].dispose();
     config.onUnhandledError = previousErrorHandler;
   });
 

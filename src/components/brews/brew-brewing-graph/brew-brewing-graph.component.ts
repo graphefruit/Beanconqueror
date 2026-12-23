@@ -326,6 +326,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   public PREPARATION_STYLE_TYPE = PREPARATION_STYLE_TYPE;
 
   public bluetoothSubscription: Subscription = undefined;
+  private scaleSubscription: Subscription | undefined;
 
   /**
    * What the graph draws, from the start, so a reading before the graph is
@@ -504,11 +505,28 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     });
     this.graphSizes.observe(this.canvaContainer.nativeElement);
 
+    this.listenToScale();
+  }
+
+  /**
+   * From the start on, as a scale can also come or go while the form waits for
+   * its machine or sets the scale back.
+   */
+  private listenToScale(): void {
     // For good: also of a scale that comes later, or after another one.
     this.scaleLink.read({
       button: (command) => this.scaleButtonPressed(command),
       tared: () => this.scaleTared(),
     });
+    this.scaleSubscription = this.bleManager
+      .attachOnEvent()
+      .subscribe((event) => {
+        if (event === CoffeeBluetoothServiceEvent.CONNECTED_SCALE) {
+          this.scaleCame();
+        } else if (event === CoffeeBluetoothServiceEvent.DISCONNECTED_SCALE) {
+          this.scaleWent();
+        }
+      });
   }
 
   public async instance() {
@@ -536,10 +554,10 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.toggleGraphElementsOnBaristaMode();
     let isSomethingConnected = false;
     if (this.smartScaleConnected()) {
-      await this.__connectSmartScale(true);
-      if (this.left) {
+      if (!(await this.setScaleBack())) {
         return;
       }
+      this.showScale();
       isSomethingConnected = true;
     }
     if (
@@ -564,7 +582,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     ) {
       isSomethingConnected = true;
     }
-    if (isSomethingConnected === true) {
+    if (isSomethingConnected === true || this.smartScaleConnected()) {
       this.redrawGraph();
     }
 
@@ -574,23 +592,14 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         filter(
           (_type) =>
             _type !== CoffeeBluetoothServiceEvent.CONNECTED_SCALE ||
-            this.scaleJoins(),
+            this.scaleLink.followScale(),
         ),
       )
       .subscribe((_type) => {
-        let disconnectTriggered = false;
         let connectTriggered = false;
 
         if (_type === CoffeeBluetoothServiceEvent.CONNECTED_SCALE) {
           connectTriggered = true;
-          this.__connectSmartScale(false);
-        } else if (_type === CoffeeBluetoothServiceEvent.DISCONNECTED_SCALE) {
-          this.scaleLink.followScale();
-          this.deattachToWeightChange();
-          this.deattachToFlowChange();
-          this.deattachToTextToSpeedChange();
-          this.takeLastAmount();
-          disconnectTriggered = true;
         } else if (_type === CoffeeBluetoothServiceEvent.CONNECTED_PRESSURE) {
           connectTriggered = true;
           this.__connectPressureDevice(false);
@@ -598,7 +607,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
           _type === CoffeeBluetoothServiceEvent.DISCONNECTED_PRESSURE
         ) {
           this.deattachToPressureChange();
-          disconnectTriggered = true;
         } else if (
           _type === CoffeeBluetoothServiceEvent.CONNECTED_TEMPERATURE
         ) {
@@ -608,18 +616,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
           _type === CoffeeBluetoothServiceEvent.DISCONNECTED_TEMPERATURE
         ) {
           this.deattachToTemperatureChange();
-          disconnectTriggered = true;
         }
 
-        if (disconnectTriggered) {
-          if (
-            !this.smartScaleConnected() &&
-            !this.pressureDeviceConnected() &&
-            !this.temperatureDeviceConnected()
-          ) {
-            // When one is connected we don't pause
-          }
-        }
         if (connectTriggered) {
           //Always initialize new as long as the timer is not running
           if (this.brewComponent.timer?.isTimerRunning() !== true) {
@@ -1313,19 +1311,27 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.changeDetectorRef.markForCheck();
   }
 
-  private async __connectSmartScale(_firstStart: boolean) {
-    if (!this.smartScaleConnected()) {
+  /** One that comes to a brew is left as it is: the coffee can be on it already. */
+  private scaleCame(): void {
+    if (!this.scaleJoins()) {
       return;
     }
     this.deattachToWeightChange();
-    if (_firstStart) {
-      if (!(await this.setScaleBack())) {
-        return;
-      }
-    } else if (this.brewRuns()) {
+    if (this.brewRuns()) {
       this.attachToScaleWeightChange();
     }
-    // Always attach flow.
+    this.showScale();
+  }
+
+  private scaleWent(): void {
+    this.scaleLink.followScale();
+    this.deattachToWeightChange();
+    this.deattachToFlowChange();
+    this.deattachToTextToSpeedChange();
+    this.takeLastAmount();
+  }
+
+  private showScale(): void {
     this.attachToFlowChange();
     this.attachToTextToSpeechChange();
     this.changeDetectorRef.markForCheck();
@@ -3313,6 +3319,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
   public destroy() {
     this.left = true;
+    this.scaleSubscription?.unsubscribe();
     if (this.bluetoothSubscription) {
       this.bluetoothSubscription.unsubscribe();
       this.bluetoothSubscription = undefined;

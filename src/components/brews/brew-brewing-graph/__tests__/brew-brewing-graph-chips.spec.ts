@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { ModalController, Platform } from '@ionic/angular';
 
 import { TranslateService } from '@ngx-translate/core';
+import { NEVER } from 'rxjs';
 
 import type { Brew } from '../../../../classes/brew/brew';
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
@@ -137,6 +138,7 @@ describe('BrewBrewingGraphComponent chips', () => {
             getScale: () => state.scale(),
             getPressureDevice: () => state.pressureDevice(),
             getTemperatureDevice: () => state.temperatureDevice(),
+            attachOnEvent: () => NEVER,
           },
         },
       ],

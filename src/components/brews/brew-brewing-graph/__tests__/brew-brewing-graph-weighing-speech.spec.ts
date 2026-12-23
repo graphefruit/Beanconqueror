@@ -1,10 +1,13 @@
 import { signal } from '@angular/core';
 
+import { Subject } from 'rxjs';
+
 import {
   linkScale,
   SayingScale,
 } from '../../../../brew-session/__tests__/linked-scale';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
+import { CoffeeBluetoothServiceEvent } from '../../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { TextToSpeechService } from '../../../../services/textToSpeech/text-to-speech.service';
 import {
   advance,
@@ -20,6 +23,7 @@ describe('BrewBrewingGraphComponent spoken scale weight', () => {
   let textToSpeech: jasmine.SpyObj<TextToSpeechService>;
   let scale: SayingScale;
   let timer: { hasStarted: boolean; running: boolean };
+  let events: Subject<CoffeeBluetoothServiceEvent>;
 
   function create(settings: object = {}, withScale = true) {
     textToSpeech = jasmine.createSpyObj<TextToSpeechService>(
@@ -29,10 +33,12 @@ describe('BrewBrewingGraphComponent spoken scale weight', () => {
     scale = new SayingScale();
     scale.weigh(18.26);
     timer = { hasStarted: false, running: false };
+    events = new Subject();
     const bleManager = jasmine.createSpyObj('CoffeeBluetoothDevicesService', {
       getScale: withScale ? scale : null,
       getPressureDevice: null,
       getTemperatureDevice: null,
+      attachOnEvent: events,
     });
     component = Object.assign(
       Object.create(BrewBrewingGraphComponent.prototype),
@@ -89,6 +95,10 @@ describe('BrewBrewingGraphComponent spoken scale weight', () => {
   }
 
   const said = () => textToSpeech.speak.calls.allArgs().map(([text]) => text);
+  const connectScale = () => {
+    component['listenToScale']();
+    events.next(CoffeeBluetoothServiceEvent.CONNECTED_SCALE);
+  };
 
   beforeEach(() => installFakeClock());
 
@@ -112,7 +122,7 @@ describe('BrewBrewingGraphComponent spoken scale weight', () => {
   it('starts once the scale is connected', async () => {
     create();
 
-    void component['__connectSmartScale'](false);
+    connectScale();
     await advance(500);
 
     expect(said()).toEqual(['18,3']);
@@ -126,7 +136,7 @@ describe('BrewBrewingGraphComponent spoken scale weight', () => {
     timer.running = true;
 
     component.deattachToTextToSpeedChange();
-    void component['__connectSmartScale'](false);
+    connectScale();
     await advance(500);
 
     expect(said()).toEqual(['31,5']);
@@ -149,7 +159,7 @@ describe('BrewBrewingGraphComponent spoken scale weight', () => {
 
   it('says the weight when the scale started the timer', async () => {
     create();
-    void component['__connectSmartScale'](false);
+    connectScale();
     timer.hasStarted = true;
     timer.running = true;
     scale.weigh(42.04);
