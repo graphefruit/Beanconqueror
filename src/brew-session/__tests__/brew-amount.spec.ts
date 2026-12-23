@@ -40,12 +40,31 @@ describe('The amount of a brew', () => {
     });
   }
 
-  it('is nothing that is put on the scale right before "Done"', async () => {
-    const loaded = weighed(20, (second) =>
-      second < 15.4 ? 5 * second : 5 * second + 500,
-    );
-    expect(await doneAfter(15_650, loaded)).toBe(75);
-  });
+  for (const grams of [30, 500]) {
+    it(`stays as it was when ${grams} g are put on the scale right before "Done"`, async () => {
+      const loaded = weighed(20, (second) =>
+        second < 15.4 ? 5 * second : 5 * second + grams,
+      );
+      expect(await doneAfter(15_650, loaded)).toBe(75);
+    });
+  }
+
+  for (const [doing, ms] of [
+    ['presses on', 15_450],
+    ['lets go of', 15_550],
+  ] as const) {
+    it(`stays as it was when a hand ${doing} the scale at "Done"`, async () => {
+      const pressure = new Map([
+        [15.4, 40],
+        [15.5, 20],
+      ]);
+      const touched = weighed(
+        20,
+        (second) => 5 * second + (pressure.get(second) ?? 0),
+      );
+      expect(await doneAfter(ms, touched)).toBe(75);
+    });
+  }
 
   it('is the last weight of a scale that is lost, unless another one is entered', async () => {
     await start();

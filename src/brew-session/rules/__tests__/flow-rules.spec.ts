@@ -269,13 +269,38 @@ describe('lastAmount', () => {
     // In the second before.
     expect(lastAmount(30, [12, 12])).toBe(30);
     expect(lastAmount(0, [0, -84])).toBe(0);
+    // A cup is often pressed down first.
+    expect(lastAmount(33.6, [33.6, 33.9, 34.3, 43.1, 30.5])).toBe(33.6);
   });
 
-  it('is the amount from before with more than 100 g in the second', () => {
-    expect(lastAmount(30, [30, 130])).toBe(130);
-    expect(lastAmount(30, [30, 130.1])).toBe(30);
-    // Without an amount for a while that much can have come by and by.
+  it('is what the second began with when something was put on in it', () => {
+    expect(lastAmount(250.4, [250.4, 250.4, 280])).toBe(250.4);
+    // 33 g as a scale showed them, one reading after the other.
+    const putOn = [11.3, 23.9, 33.5, 39.6, 42.4, 44.6];
+    for (let count = 1; count <= putOn.length; count++) {
+      expect(lastAmount(11.3, putOn.slice(0, count))).toBe(11.3);
+    }
+  });
+
+  it('is what the second began with while a hand presses on the scale, and as it lets go', () => {
+    expect(lastAmount(250, [250, 290])).toBe(250);
+    expect(lastAmount(250, [250, 290, 270])).toBe(250);
+    expect(lastAmount(250, [250, 251, 255, 259, 255, 252])).toBe(250);
+  });
+
+  it('is the last weight once a hand that pressed in the second before has let go', () => {
+    expect(lastAmount(250, [280, 262, 250.6, 250.7])).toBe(250.7);
+    expect(lastAmount(33.6, [38, 35, 34.6, 34.7])).toBe(34.7);
+  });
+
+  it('is the last weight where water is poured quickly', () => {
+    expect(lastAmount(250, [250, 254.5, 259.3])).toBe(259.3);
+  });
+
+  it('is of this second also where the ones before brought none', () => {
     expect(lastAmount(30, [150, 151])).toBe(151);
+    // As a scale sways that the machine shakes.
+    expect(lastAmount(9, [29.3, 29.4, 27, 27.4, 27.8])).toBe(27.8);
   });
 
   it('is the amount from before without a weight', () => {

@@ -185,9 +185,8 @@ export class FlowRecorder {
   }
 
   /**
-   * To be asked when no more weights come: what the running second has added to
-   * the amount, which the first weight after it would have brought. Undefined
-   * when it has added nothing.
+   * To be asked when no more weights come: the amount with what the running
+   * second has added to it. Undefined when it has added nothing.
    */
   public lastAmount(): number | undefined {
     const amount = lastAmount(this.amount, this.weightsOfSecond);
