@@ -57,7 +57,7 @@ import {
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import moment from 'moment';
 import { NgxStarsComponent, NgxStarsModule } from 'ngx-stars';
-import { Subscription } from 'rxjs';
+import { Subject, Subscription } from 'rxjs';
 
 import { BrewPopoverExtractionComponent } from 'src/app/brew/brew-popover-extraction/brew-popover-extraction.component';
 import { RefractometerDevice } from 'src/classes/devices/refractometerBluetoothDevice';
@@ -65,6 +65,10 @@ import { BeanModalSelectComponent } from '../../../app/beans/bean-modal-select/b
 import { BrewBeverageQuantityCalculatorComponent } from '../../../app/brew/brew-beverage-quantity-calculator/brew-beverage-quantity-calculator.component';
 import { BrewBrixCalculatorComponent } from '../../../app/brew/brew-brix-calculator/brew-brix-calculator.component';
 import { BrewFlowComponent } from '../../../app/brew/brew-flow/brew-flow.component';
+import type {
+  LiveBrew,
+  LiveTimer,
+} from '../../../app/brew/brew-flow/live-brew';
 import { BrewMaximizeControlsComponent } from '../../../app/brew/brew-maximize-controls/brew-maximize-controls.component';
 import { VesselFieldComponent } from '../../../app/vessel/vessel-field/vessel-field.component';
 import { VesselWording } from '../../../app/vessel/vessel-wording';
@@ -81,6 +85,8 @@ import {
   GraphDeviceState,
   graphDeviceStep,
 } from '../../../brew-session/rules/graphDeviceStep';
+import { nextResidualLag } from '../../../brew-session/rules/lag-lesson';
+import { startLockedBy } from '../../../brew-session/rules/start-rules';
 import { NEW_TIMER_STATUS } from '../../../brew-session/rules/timer-status';
 import { AppEvent } from '../../../classes/appEvent/appEvent';
 import { Bean } from '../../../classes/bean/bean';
@@ -90,7 +96,6 @@ import { ReferenceGraph } from '../../../classes/brew/referenceGraph';
 import { BluetoothScale, sleep } from '../../../classes/devices';
 import { Mill } from '../../../classes/mill/mill';
 import { Preparation } from '../../../classes/preparation/preparation';
-import { PreparationDeviceType } from '../../../classes/preparationDevice';
 import { SanremoShotData } from '../../../classes/preparationDevice/sanremo/sanremoShotData';
 import { SanremoYOUDevice } from '../../../classes/preparationDevice/sanremo/sanremoYOUDevice';
 import { Settings } from '../../../classes/settings/settings';
@@ -187,7 +192,10 @@ import {
   managedBrewParameters,
   MeasuredBrewField,
 } from '../../../stores/brews/brew-visibility-rules';
-import { liveRecordingRow } from '../../../stores/brews/live-view-rules';
+import {
+  LiveDevices,
+  liveRecordingRow,
+} from '../../../stores/brews/live-view-rules';
 import {
   FormShotImport,
   withShotTime,
@@ -202,7 +210,6 @@ import {
   showsBurrChoice,
 } from '../../../stores/mills/burr-rules';
 import { MillStore } from '../../../stores/mills/mill.store';
-import { nextResidualLag } from '../../../stores/preparations/machine-rules';
 import { styleOf } from '../../../stores/preparations/preparation-type-rules';
 import { PreparationStore } from '../../../stores/preparations/preparation.store';
 import {
@@ -238,6 +245,7 @@ import {
   BrewBrewingGraphComponent,
   SCALE_BUTTON,
 } from '../brew-brewing-graph/brew-brewing-graph.component';
+import { liveCurves } from '../brew-brewing-graph/live-series-state';
 import { BrewBrewingPreparationDeviceComponent } from '../brew-brewing-preparation-device/brew-brewing-preparation-device.component';
 import { BrewScaleRowComponent } from '../brew-scale-row/brew-scale-row.component';
 
@@ -248,7 +256,7 @@ const NO_BEAN_SCALE_TAKES: Readonly<Record<BeanPartWeight, ScaleTakes>> = {
   bean_weight_in: NO_SCALE_TAKES,
 };
 
-/** The buttons of the bar that only pass a tap on to the timer. */
+/** The buttons of the bar that pass a tap on to the timer. */
 const TIMER_BAR_ACTIONS: Partial<
   Record<BrewBarAction, (_timer: BrewTimerComponent) => void>
 > = {
@@ -259,7 +267,15 @@ const TIMER_BAR_ACTIONS: Partial<
   resume: (_timer) => _timer.__resumeTimer(),
   reset: (_timer) => _timer.reset(true),
   tare: (_timer) => _timer.__tareScale(),
+  bloom: (_timer) => _timer.bloomTime(),
+  drip: (_timer) => _timer.dripTime(),
 };
+
+/** Why the time shown has to be reset before the start, by who records the brew. */
+const START_LOCKED = {
+  device: 'BREW_CANT_START_BECAUSE_TIMER_NOT_RESETTED_DESCRIPTION',
+  machine: 'BREW_CANT_START_BECAUSE_TIMER_NOT_RESETTED_GENERAL_DESCRIPTION',
+} as const;
 
 /** Fields built per frame when the form opens, see buildNextFields. */
 const FIELDS_PER_FRAME = 2;
@@ -432,10 +448,17 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
 
   public refractometerDeviceSubscription: Subscription = undefined;
 
-  public brewFlowGraphSubject: EventEmitter<any> = new EventEmitter();
-  public brewPressureGraphSubject: EventEmitter<any> = new EventEmitter();
-  public brewTemperatureGraphSubject: EventEmitter<any> = new EventEmitter();
-  public brewTimerTickedSubject: EventEmitter<any> = new EventEmitter();
+  /** The brew has another time, for the full-screen views. */
+  private readonly timeTicked = new Subject<void>();
+  /** The timer of the brew for the full-screen views. */
+  private readonly liveTimer: LiveTimer = {
+    status: computed(() => this.brewTimer()?.status()),
+    now: () => ({
+      seconds: this.data.brew_time,
+      milliseconds: this.data.brew_time_milliseconds,
+    }),
+    ticks$: this.timeTicked.asObservable(),
+  };
   public maximizeFlowGraphIsShown: boolean = false;
   /** The live view is open; the form shows no second live picture then. */
   public readonly liveOpen = signal(false);
@@ -633,6 +656,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     const scale = graph?.uiSmartScaleConnected === true;
     const autoStart =
       this.settings?.bluetooth_scale_listening_threshold_active === true;
+    const startLabel = this.preparationDeviceSection()?.sanremoStart();
     return brewBarButtons({
       started: status.started,
       running: status.running,
@@ -641,7 +665,8 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       scale,
       canTare: graph?.uiSmartScaleSupportsTaring === true,
       autoStart,
-      machine: !!this.preparationDeviceSection()?.sanremoStart(),
+      machine: !!startLabel,
+      startLabel,
       ignoreOffered:
         this.settings?.bluetooth_scale_ignore_weight_button_active === true,
       bloom: timer?.showBloomTimer === true,
@@ -667,11 +692,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     if (!timer) {
       return;
     }
-    const timerAction = TIMER_BAR_ACTIONS[_action];
-    if (timerAction) {
-      timerAction(timer);
-      return;
-    }
+    TIMER_BAR_ACTIONS[_action]?.(timer);
     switch (_action) {
       case 'startNow':
         this.brewBrewingGraphEl?.deattachToScaleListening();
@@ -689,11 +710,9 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
         }
         break;
       case 'bloom':
-        timer.bloomTime();
         this.announceTaken('BREW_DATA_COFFEE_BLOOMING_TIME');
         break;
       case 'drip':
-        timer.dripTime();
         this.announceTaken('BREW_DATA_COFFEE_FIRST_DRIP_TIME');
         break;
       case 'rate':
@@ -702,27 +721,29 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     }
   }
 
+  /** The graph publishes the devices, so this follows one that comes or goes. */
+  private readonly liveDevices = computed<LiveDevices>(() => {
+    const graph = this.graph();
+    return {
+      scale: graph?.uiSmartScaleConnected === true,
+      pressure: graph?.uiPressureConnected === true,
+      temperature: graph?.uiTemperatureConnected === true,
+      machine: graph?.uiPreparationDeviceType ?? null,
+      espresso: this.espresso(),
+    };
+  });
+
   /**
    * "Recording · 0:24 · Live ›" at the top of the form while the brew runs
    * with a device and the live view is closed.
    */
-  protected readonly recordingRow = computed(() => {
-    const graph = this.graph();
-    return (
-      !!graph &&
-      liveRecordingRow(
-        {
-          scale: graph.uiSmartScaleConnected,
-          pressure: graph.uiPressureConnected,
-          temperature: graph.uiTemperatureConnected,
-          machine: graph.uiPreparationDeviceType ?? null,
-          espresso: this.espresso(),
-        },
-        this.barButtons().phase,
-        this.liveOpen(),
-      )
-    );
-  });
+  protected readonly recordingRow = computed(() =>
+    liveRecordingRow(
+      this.liveDevices(),
+      this.barButtons().phase,
+      this.liveOpen(),
+    ),
+  );
 
   /** The scale reached the first drip threshold of an espresso. */
   public firstDripDetected(): void {
@@ -1050,9 +1071,13 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       id: BrewMaximizeControlsComponent.COMPONENT_ID,
       cssClass: 'popover-actions',
       componentProps: {
-        brewComponent: this,
-        brew: this.data,
-        brewTimerTickedEvent: this.brewTimerTickedSubject,
+        timer: this.liveTimer,
+        bar: {
+          buttons: this.barButtons,
+          // The large controls take a time without saying it.
+          press: (action: BrewBarAction) =>
+            TIMER_BAR_ACTIONS[action]?.(this.timer),
+        },
       },
     });
 
@@ -1075,14 +1100,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     const modal = await this.modalController.create({
       component: BrewFlowComponent,
       id: BrewFlowComponent.COMPONENT_ID,
-      componentProps: {
-        brewComponent: this,
-        brew: this.data,
-        brewFlowGraphEvent: this.brewFlowGraphSubject,
-        brewPressureGraphEvent: this.brewPressureGraphSubject,
-        brewTemperatureGraphEvent: this.brewTemperatureGraphSubject,
-        brewTimerTickedEvent: this.brewTimerTickedSubject,
-      },
+      componentProps: { brew: this.liveBrew() },
     });
 
     await modal.present();
@@ -1091,6 +1109,40 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     this.brewBrewingGraphEl?.closeMaximized();
     this.maximizeFlowGraphIsShown = false;
     this.liveOpen.set(false);
+  }
+
+  /** The brew for the live view, which gets nothing else of the form. */
+  private liveBrew(): LiveBrew {
+    const graph = this.brewBrewingGraphEl;
+    return {
+      title: computed(() => this.preparation()?.name ?? ''),
+      bar: {
+        buttons: this.barButtons,
+        clock: this.barClock,
+        ignored: this.barIgnored,
+        press: (action) => this.barPressed(action),
+      },
+      timer: this.liveTimer,
+      devices: this.liveDevices,
+      faults: graph.deviceSilenceHints,
+      readings$: graph.readings$,
+      firstDrip: {
+        seconds: () => this.data.coffee_first_drip_time,
+        button: graph.firstDripButton,
+        locate: () => graph.firstDripBox(true),
+        correct: (tap) => graph.correctFirstDrip(tap),
+      },
+      graph: {
+        label: graph.graphLabel,
+        curves: computed(() => liveCurves(graph.seriesState())),
+        toggleCurve: (key) => graph.toggleChartLines(key),
+        chooseReference: () => void this.chooseGraphToSetAsReference(),
+        show: (host, width, height) => graph.showMaximized(host, width, height),
+        resize: (width, height) => graph.resizeMaximized(width, height),
+        close: () => graph.closeMaximized(),
+      },
+      zeroPressure: () => graph.resetPressure(),
+    };
   }
 
   public ngOnDestroy() {
@@ -1567,7 +1619,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       }
     }
     this.writeCalculatedCoffeeBrewTime();
-    this.brewTimerTickedSubject.next(true);
+    this.timeTicked.next();
     this.brewBrewingGraphEl?.timerTicked();
     this.speakBrewTime();
   }
@@ -1635,34 +1687,33 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     }
   }
 
+  /** The time shown has to be reset before this brew can start. */
+  private startLocked(): 'device' | 'machine' | undefined {
+    const graph = this.brewBrewingGraphEl;
+    const section = this.brewBrewingPreparationDeviceEl;
+    return startLockedBy({
+      seconds: this.data.brew_time,
+      device:
+        graph.smartScaleConnected() ||
+        graph.pressureDeviceConnected() ||
+        graph.temperatureDeviceConnected() ||
+        !this.platform.is('capacitor'),
+      machine: section?.preparationDeviceConnected()
+        ? section.getPreparationDeviceType()
+        : undefined,
+    });
+  }
+
   private async startPressed(_event) {
-    if (this.data.brew_time > 0) {
-      if (
-        this.brewBrewingGraphEl.smartScaleConnected() ||
-        this.brewBrewingGraphEl.pressureDeviceConnected() ||
-        this.brewBrewingGraphEl.temperatureDeviceConnected() ||
-        !this.platform.is('capacitor')
-      ) {
-        this.uiAlert.showMessage(
-          'BREW_CANT_START_BECAUSE_TIMER_NOT_RESETTED_DESCRIPTION',
-          'BREW_CANT_START_BECAUSE_TIMER_NOT_RESETTED_TITLE',
-          undefined,
-          true,
-        );
-        return;
-      } else if (
-        this.brewBrewingPreparationDeviceEl?.preparationDeviceConnected() &&
-        this.brewBrewingPreparationDeviceEl?.getPreparationDeviceType() ===
-          PreparationDeviceType.METICULOUS
-      ) {
-        this.uiAlert.showMessage(
-          'BREW_CANT_START_BECAUSE_TIMER_NOT_RESETTED_GENERAL_DESCRIPTION',
-          'BREW_CANT_START_BECAUSE_TIMER_NOT_RESETTED_TITLE',
-          undefined,
-          true,
-        );
-        return;
-      }
+    const lockedBy = this.startLocked();
+    if (lockedBy) {
+      this.uiAlert.showMessage(
+        START_LOCKED[lockedBy],
+        'BREW_CANT_START_BECAUSE_TIMER_NOT_RESETTED_TITLE',
+        undefined,
+        true,
+      );
+      return;
     }
     await this.brewBrewingGraphEl.timerStartPressed(_event);
 
@@ -1673,29 +1724,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       _event !== SCALE_BUTTON
     ) {
       if (this.settings.brew_timer_start_delay_active) {
-        await new Promise((resolve) => {
-          let delayCounter = this.settings.brew_timer_start_delay_time;
-          this.uiAlert.showLoadingSpinner(
-            this.translate.instant('STARTING_IN', {
-              time: delayCounter,
-            }),
-          );
-          const delayIntv = setInterval(() => {
-            delayCounter = delayCounter - 1;
-            if (delayCounter <= 0) {
-              this.uiAlert.hideLoadingSpinner();
-              clearInterval(delayIntv);
-              resolve(undefined);
-            } else {
-              this.uiAlert.setLoadingSpinnerMessage(
-                this.translate.instant('STARTING_IN', {
-                  time: delayCounter,
-                }),
-                false,
-              );
-            }
-          }, 1000);
-        });
+        await this.startDelay();
       }
     }
 
@@ -1704,6 +1733,33 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
 
     await this.timerStarted(_event);
     this.timer.startTimer();
+  }
+
+  /** Counts the seconds down that the settings put before the start. */
+  private startDelay(): Promise<void> {
+    return new Promise((resolve) => {
+      let delayCounter = this.settings.brew_timer_start_delay_time;
+      this.uiAlert.showLoadingSpinner(
+        this.translate.instant('STARTING_IN', {
+          time: delayCounter,
+        }),
+      );
+      const delayIntv = setInterval(() => {
+        delayCounter = delayCounter - 1;
+        if (delayCounter <= 0) {
+          this.uiAlert.hideLoadingSpinner();
+          clearInterval(delayIntv);
+          resolve();
+        } else {
+          this.uiAlert.setLoadingSpinnerMessage(
+            this.translate.instant('STARTING_IN', {
+              time: delayCounter,
+            }),
+            false,
+          );
+        }
+      }, 1000);
+    });
   }
 
   public coffeeFirstDripTimeChanged(_event): void {

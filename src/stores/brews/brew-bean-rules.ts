@@ -186,84 +186,12 @@ export function beanUuidsOfBrew(
     .filter((_bean) => _bean !== '');
 }
 
-/**
- * The grams a brew took from the package of a bean, by the rule of
- * `usedBeanWeight`; 0 when the bean is not in the brew.
- */
-export function doseOfBeanInBrew(
-  brew: BrewBeanFields,
-  beanUuid: string,
-): number {
-  const part = beanPartsOfBrew(brew).find((_part) => _part.bean === beanUuid);
-  return part && beanUuid !== '' ? doseOfPart(part) : 0;
-}
-
 /** The grams a part took from its package, by the rule of `usedBeanWeight`. */
 export function doseOfPart(part: BrewBeanPart): number {
   return usedBeanWeight({
     grind_weight: part.grind_weight,
     bean_weight_in: part.bean_weight_in ?? 0,
   });
-}
-
-export type BeanPartsProblem =
-  | 'single-part'
-  | 'first-is-not-bean'
-  | 'duplicate-bean'
-  | 'grind-weight-sum'
-  | 'bean-weight-in-sum'
-  | 'mixed-bean-weight-in'
-  | 'invalid-weight';
-
-/**
- * What is wrong with the stored parts of a brew, for tests and logs. A brew
- * without parts has no problem, nor has a part without a bean.
- */
-export function beanPartsProblems(brew: BrewBeanFields): BeanPartsProblem[] {
-  if (!Array.isArray(brew.bean_parts) || brew.bean_parts.length === 0) {
-    return [];
-  }
-  const parts = (brew.bean_parts as unknown[]).map((_part) =>
-    isStoredObject(_part) ? _part : {},
-  );
-  const problems: BeanPartsProblem[] = [];
-  const add = (_problem: BeanPartsProblem, _when: boolean) => {
-    if (_when) {
-      problems.push(_problem);
-    }
-  };
-  const beans = parts.map((_part) => uuidOf(_part.bean));
-  const sum = (_key: 'grind_weight' | 'bean_weight_in') =>
-    roundGrams(parts.reduce((_s, _part) => _s + grams(_part[_key]), 0));
-  const withWeightIn = parts.filter(
-    (_part) => givenGrams(_part.bean_weight_in) !== undefined,
-  ).length;
-  const real = beans.filter((_bean) => _bean !== '');
-
-  add('single-part', parts.length < 2);
-  add('first-is-not-bean', beans[0] !== uuidOf(brew.bean));
-  add('duplicate-bean', new Set(real).size !== real.length);
-  const isWeight = (_value: unknown) =>
-    typeof _value === 'number' && Number.isFinite(_value) && _value >= 0;
-  add(
-    'invalid-weight',
-    parts.some(
-      (_part) =>
-        !isWeight(_part.grind_weight) ||
-        (_part.bean_weight_in !== undefined && !isWeight(_part.bean_weight_in)),
-    ),
-  );
-  add(
-    'grind-weight-sum',
-    sum('grind_weight') !== roundGrams(grams(brew.grind_weight)),
-  );
-  add('mixed-bean-weight-in', withWeightIn > 0 && withWeightIn < parts.length);
-  add(
-    'bean-weight-in-sum',
-    (withWeightIn > 0 || grams(brew.bean_weight_in) > 0) &&
-      sum('bean_weight_in') !== roundGrams(grams(brew.bean_weight_in)),
-  );
-  return problems;
 }
 
 /**

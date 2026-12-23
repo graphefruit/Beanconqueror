@@ -3,6 +3,7 @@ import { computed, signal } from '@angular/core';
 import { Subject } from 'rxjs';
 
 import {
+  inMilliseconds,
   sameTimerStatus,
   timerStatus,
   type ClockTime,
@@ -171,9 +172,4 @@ export class SessionClock {
     });
     this.ticked.next(this.now());
   }
-}
-
-/** An old brew can lack a part of its times. */
-function inMilliseconds({ seconds, milliseconds }: ClockTime): number {
-  return (seconds || 0) * 1000 + (milliseconds || 0);
 }

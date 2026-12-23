@@ -85,7 +85,7 @@ sequenceDiagram
 ```
 
 Routes wait for this: every top-level route carries the `appReady` resolver,
-which resolves once `UIHelper.isBeanconqurorAppReady()` sees the ready flag
+which waits for the promise of `UIHelper.isBeanconqurorAppReady()`
 (`src/app/app.routes.ts`, `src/services/uiHelper.ts`). Code that runs outside a
 route (services, quick actions) waits on the same promise.
 
@@ -620,7 +620,7 @@ new code ◀─signal── CollectionStore      entries
   and `grind_weight`/`bean_weight_in` the total dose, `bean_parts` adds the
   share of each bean only from two beans on. Readers that need the beans of
   a brew or the grams of one ask `src/stores/brews/brew-bean-rules.ts`
-  (`beanUuidsOfBrew`, `doseOfBeanInBrew`), not `bean`; those rules read data
+  (`beanUuidsOfBrew`, `beanPartsOfBrew`), not `bean`; those rules read data
   that a version without parts changed so that `bean` and the totals win.
   Writers save through `normalizeBeanParts`; deleting a bean keeps the brews
   that have another bean (`brewsAfterDeletedBeans`), in the same save as the
@@ -764,8 +764,9 @@ new code ◀─signal── CollectionStore      entries
   `PreparationCommands.saveTool`, into the stored method and without the
   form's other changes, and deletes one through `deleteTool`: the brews of
   the method lose the tool as stored (`brewsWithoutTool`), nothing else of
-  them changes. Sorting the tools changes the form's copy, which its "Save"
-  stores. The tool chooser (`preparation-tool-modal-select`, opened only by
+  them changes. Sorting the tools stores their order alone (`sortTools`), so
+  one deleted since the dialog opened stays deleted. The tool chooser
+  (`preparation-tool-modal-select`, opened only by
   `appEntityPicker="preparation-tool"`) reads the store and returns the
   tools in their stored order. The custom parameters dialog
   (`preparation-custom-parameters`) edits a copy of the entry; it and its
@@ -974,24 +975,34 @@ flowchart LR
 `VERSION` entry (`Version.pushUpdatedDataVersion`) and does not run again. If
 `__updateDataVersion()` returns `false` or throws, nothing is recorded and the
 migration runs again on the next start (`__checkUpdateForDataVersion`); the
-migrations after it do not run at this start, so they always run in order.
+migrations after it do not run at this start, so they always run in order. A
+backup imported without a `VERSION` entry is from before there was one: none is
+done on its data, so all of them run, whatever the installation had run before.
 
 A migration is not recorded when one of its writes was not stored
 (`__stored`): it stops at that write and runs again at the next start. That
 holds for every migration that comes to the same result when it runs again
-on data it changed in part. Three would not: `UPDATE_4` (iOS) moves the files
-of an entry before it writes the entry, so a second run could no longer find
-them; `UPDATE_5` stores the settings first and leaves out the preparations
-once the settings carry the new order; `UPDATE_15` multiplies the crack times
-of every bean by 60, also of beans already converted. They go on with the
-other entries, only log how many writes were not stored (`__logNotStored`)
-and are recorded all the same, as before. Running again also means that the
+on data it changed in part, `UPDATE_15` included: it turns crack times below 60
+from minutes into seconds and leaves greater ones, which are in seconds already
+(`crackInSeconds()`). Two would repair nothing by running again: `UPDATE_5`
+stores the settings first and leaves out the preparations once the settings
+carry the new order; with `UPDATE_4` (iOS) an entry that was not stored keeps a
+name under which its photo is found as well. They go on with the other entries,
+only log how many writes were not stored (`__logNotStored`) and are recorded all
+the same, as before. Any migration runs again when the app was closed before it
+was recorded or when `VERSION` was lost. Running again also means that the
 settings migrations reset filters and sorts again, `UPDATE_8` asks for the
 analytics consent again and `UPDATE_6` and `UPDATE_9` set the tools and the
 repeat parameters of the preparations again, also when the user changed them
 between the two starts. When
 `UIStorage.getDataState()` is `'empty'` and a migration is pending, a loading
 spinner is shown while they run; with existing data they run without it.
+
+`UPDATE_4` moved the photos of iOS from the data directory into the documents
+directory. The file plugin takes both for the same folder, so nothing moves any
+more. The update stores the name a photo has in that folder and never its
+`file://` address: the app looks for every stored photo inside the folder and
+does not find it under an address.
 
 `UPDATE_16` fills in the change info of all stored entries and stores the user
 profile of existing installations
@@ -1194,6 +1205,15 @@ form uses them through
 `src/components/brews/brew-brewing-preparation-device/`; shots can also be
 imported from Meticulous, Gaggiuino and Gaggimate (`src/app/brew/brew-modal-import-shot-*`).
 
+What the app can do with each of them stands in one table, `MACHINE_CAPABILITIES`
+(`src/brew-session/rules/machine-capabilities.ts`): the values it sends while a
+shot runs, whether it reports its shot, when "Start" in the app starts it,
+whether the app can stop it, and whether its shots are only imported. A new
+machine gets its line there, and new code asks the table instead of comparing
+the type. Who starts a brew follows from it in `start-rules.ts` beside it: the
+app, a machine that reports the shot started at it, or else a tap or a device
+next to the machine (`shotStart()`, `startTriggers()`).
+
 A Sanremo YOU takes only one socket client. The brew, the machine page and the
 profile screens therefore share one connection per address, held by
 `SanremoMachines` (`src/stores/sanremo/sanremo-machines.service.ts`) until the
@@ -1382,20 +1402,17 @@ flowchart LR
     Form -- "@ViewChild" --> Graph
     Form -- "@ViewChild" --> Dev
     Form -- "@ViewChild" --> Timer
-    Form -- "opens" --> Flow
-    Form -- "opens" --> Max
+    Form -- "opens with a LiveBrew" --> Flow
+    Form -- "opens with its timer and bar" --> Max
     Graph -- "@Input brewComponent" --> Form
     Dev -- "@Input brewComponent" --> Form
-    Flow -- "@Input brewComponent" --> Form
-    Max -- "@Input brewComponent" --> Form
     Graph -. "brewComponent.brewBrewingPreparationDeviceEl" .-> Dev
     Graph -. "brewComponent.timer" .-> Timer
 ```
 
 - `brewComponent` is passed as `[brewComponent]='this'` from
-  `src/components/brews/brew-brewing/brew-brewing.component.html` and as a modal
-  prop from `brew-brewing.component.ts`.
-- `brewComponent` stands in 154 lines of the graph component: half of them go on
+  `src/components/brews/brew-brewing/brew-brewing.component.html`.
+- `brewComponent` stands in 148 lines of the graph component: half of them go on
   to the machine, a third to the timer. The machine part has it in 10 lines and
   reads the form in 28 more through a variable (2026-12-22,
   `grep -c brewComponent <file>`). These numbers only fall: nothing new takes
@@ -1405,6 +1422,14 @@ flowchart LR
   therefore change together.
 - The brew details show a recorded graph without the form
   (`BrewGraphViewComponent`, `src/components/brews/graph/`).
+- The two full-screen views know neither the form nor its parts. The live view
+  gets a `LiveBrew` (`src/app/brew/brew-flow/live-brew.ts`): the bar with its
+  actions, the timer, the connected devices, each reading, the first drip and a
+  handle for the graph. The maximised controls get the timer and the bar. What
+  runs a brew later hands them the same, and the views stay as they are.
+- The live view draws the graph a second time from the same buffers, and the
+  graph it covers rests, so only one of them paints. A reading goes into the
+  record and the buffers whatever is open (`brew-brewing-live-view.spec.ts`).
 - The behaviour is pinned by browser tests
   (`e2e/brew-journey.spec.ts`, `e2e/brew-timer.spec.ts`,
   `e2e/brew-values.spec.ts`, `e2e/brew-parameters.spec.ts`,

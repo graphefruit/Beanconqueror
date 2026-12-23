@@ -48,11 +48,6 @@ export function nameMatches(name: string, query: string): boolean {
   );
 }
 
-/** Whether two texts are the same spelling, but for case, accents and spaces around. */
-export function sameSpelling(a: string, b: string): boolean {
-  return searchKey(a) === searchKey(b);
-}
-
 /** A folding of a text, with where in the text each folded character comes from. */
 interface Folding {
   readonly text: string;

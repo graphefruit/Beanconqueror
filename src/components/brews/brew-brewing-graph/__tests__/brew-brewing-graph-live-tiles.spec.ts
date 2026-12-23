@@ -1,6 +1,7 @@
 import { Subject } from 'rxjs';
 
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
+import type { LiveReading } from '../../../../stores/brews/live-view-rules';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
 import { CoveredText } from '../covered-text';
 
@@ -8,21 +9,13 @@ import { CoveredText } from '../covered-text';
 describe('BrewBrewingGraphComponent live tiles', () => {
   let component: BrewBrewingGraphComponent;
   let tile: HTMLElement;
-  let pressureGraph: Subject<{ pressure: number }>;
-  let brewComponent: {
-    maximizeFlowGraphIsShown: boolean;
-    brewPressureGraphSubject: Subject<{ pressure: number }>;
-  };
+  let readings: Subject<LiveReading>;
   let pressureDevice: { updateZero: jasmine.Spy } | undefined;
   let connected: boolean;
 
   beforeEach(() => {
     tile = document.createElement('div');
-    pressureGraph = new Subject();
-    brewComponent = {
-      maximizeFlowGraphIsShown: false,
-      brewPressureGraphSubject: pressureGraph,
-    };
+    readings = new Subject();
     pressureDevice = {
       updateZero: jasmine.createSpy('updateZero').and.resolveTo(),
     };
@@ -33,7 +26,7 @@ describe('BrewBrewingGraphComponent live tiles', () => {
         flow_profile_raw: new BrewFlow(),
         formText: new CoveredText(),
         pressureEl: { nativeElement: tile },
-        brewComponent,
+        readings,
         bleManager: { getPressureDevice: () => pressureDevice },
         pressureDeviceConnected: () => connected,
       },
@@ -66,15 +59,14 @@ describe('BrewBrewingGraphComponent live tiles', () => {
       expect(tile.textContent).toBe('0 bar');
     });
 
-    it('hands the live pressure to the maximized graph while it is open', () => {
-      const shown: number[] = [];
-      pressureGraph.subscribe((event) => shown.push(event.pressure));
+    it('hands the live pressure on to the live view', () => {
+      const shown: LiveReading[] = [];
+      readings.subscribe((reading) => shown.push(reading));
 
       component.setActualPressureInformation(8.5);
-      brewComponent.maximizeFlowGraphIsShown = true;
       component.setActualPressureInformation(9);
 
-      expect(shown).toEqual([9]);
+      expect(shown).toEqual([{ pressure: 8.5 }, { pressure: 9 }]);
     });
 
     it('sets a connected pressure sensor to zero when the tile is tapped', () => {

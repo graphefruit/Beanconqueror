@@ -38,6 +38,11 @@ describe('storedSeconds', () => {
     expect(storedSeconds('1765700000')).toBe(1_765_700_000);
   });
 
+  it('reads a time stored in milliseconds as seconds', () => {
+    expect(storedSeconds(1_765_700_000_987)).toBe(1_765_700_000);
+    expect(storedSeconds('1765700000987')).toBe(1_765_700_000);
+  });
+
   it('reads no time from what is none', () => {
     for (const value of [undefined, null, '', ' ', 'gestern', NaN, 0, -5, {}]) {
       expect(storedSeconds(value))

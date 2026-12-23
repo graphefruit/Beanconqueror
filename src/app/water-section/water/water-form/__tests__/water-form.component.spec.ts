@@ -19,6 +19,7 @@ import { UIImage } from '../../../../../services/uiImage';
 import { UIToast } from '../../../../../services/uiToast';
 import { UIWaterStorage } from '../../../../../services/uiWaterStorage';
 import { DeepReadonly } from '../../../../../stores/core/read-only';
+import { WaterCommands } from '../../../../../stores/waters/water-commands';
 import { WaterDraft } from '../../../../../stores/waters/water-form-rules';
 import { WATER_PRESETS } from '../../../../../stores/waters/water-presets';
 import { WaterStore } from '../../../../../stores/waters/water.store';
@@ -527,6 +528,24 @@ describe('WaterFormComponent', () => {
       );
       expect(trackEvent).toHaveBeenCalledWith('WATER', 'EDIT_FINISH');
       expect(closed).toHaveBeenCalledOnceWith(true);
+    });
+
+    it('writes only what was changed in it, so what was stored elsewhere since it opened stays', async () => {
+      show({ water: entry('a') });
+      type({ name: 'Tap v2' });
+      const commands = TestBed.inject(WaterCommands);
+      await commands.addPhotos('a', ['new.jpg']);
+      await commands.archive('a');
+
+      await form().save();
+
+      const { name, calcium, attachments, finished } = stored()[0];
+      expect({ name, calcium, attachments, finished }).toEqual({
+        name: 'Tap v2',
+        calcium: 12,
+        attachments: ['new.jpg', 'a.jpg'],
+        finished: true,
+      });
     });
 
     it('keeps the stored water when it could not be saved', async () => {

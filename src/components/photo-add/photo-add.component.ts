@@ -187,7 +187,7 @@ export class PhotoAddComponent implements DoCheck {
    * Sets the photos of the entry. The form of a stored entry shares the list
    * with that entry, which keeps its photos as they are until the form is
    * saved: such a form gets a list of its own. A new entry keeps the list of
-   * its caller, who deletes the files of a cancelled form (AI import).
+   * its caller.
    */
   private change(photos: string[]): void {
     const entry = this.data();

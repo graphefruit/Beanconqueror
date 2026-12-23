@@ -229,6 +229,7 @@ describe('BrewBrewingPreparationDeviceComponent - connecting the machine', () =>
       device: () =>
         machine(MeticulousDevice, {
           connectToSocket: () => Promise.resolve(true),
+          disconnectSocket: () => undefined,
           loadProfiles: () => Promise.resolve(),
           getProfiles: () => [],
         }),
@@ -275,6 +276,17 @@ describe('BrewBrewingPreparationDeviceComponent - connecting the machine', () =>
       expect(component.uiPreparationDeviceConnected).toBeTrue();
       expect(component.uiPreparationDeviceType).toBe(kind.type);
       expect(showMessage).not.toHaveBeenCalled();
+      // The app follows no shot of these two.
+      expect(component.importOffered()).toBe(
+        [
+          PreparationDeviceType.GAGGIUINO,
+          PreparationDeviceType.GAGGIMATE,
+        ].includes(kind.type),
+      );
+
+      await component.ngOnDestroy();
+
+      expect(component.importOffered()).toBeFalse();
     });
   }
 
