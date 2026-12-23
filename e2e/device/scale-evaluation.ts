@@ -66,6 +66,15 @@ export function brewedReadings(journal: readonly Entry[]): Reading[] {
   });
 }
 
+/** The seconds a brew took without its pauses: from each start of its clock to the stop after it. */
+export function brewedSeconds(journal: readonly Entry[]): number {
+  const stops = timesOf(journal, 'STOP');
+  const ran = timesOf(journal, 'START').map(
+    (start) => (stops.find((at) => at >= start) ?? NaN) - start,
+  );
+  return ran.reduce((sum, ms) => sum + ms, 0) / 1_000;
+}
+
 /** Grams as a brew stores them. */
 export function tenths(grams: number): number {
   return Number(grams.toFixed(1));

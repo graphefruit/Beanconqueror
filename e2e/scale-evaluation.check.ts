@@ -3,6 +3,7 @@ import { describe, test } from 'node:test';
 
 import {
   brewedReadings,
+  brewedSeconds,
   connecting,
   lastAtZero,
   longestSilence,
@@ -105,6 +106,17 @@ describe('what happened at the scale', () => {
       brewedReadings([...WAIT, ...again]).map(({ at }) => at),
       [70, 110],
     );
+  });
+
+  test('takes as long as the clock of the brew ran, without the pause', () => {
+    assert.equal(brewedSeconds(WAIT), 0.019);
+    const again: Entry[] = [
+      { at: 5_000, order: 'START' },
+      { at: 7_000, order: 'STOP' },
+      { at: 9_000, order: 'STOP' },
+    ];
+    assert.equal(brewedSeconds([...WAIT, ...again]), 2.019);
+    assert.equal(brewedSeconds(WAIT.slice(0, 8)), NaN);
   });
 
   test('is told in the order in which it happened', () => {

@@ -11,6 +11,7 @@ import { toast } from '../support/toast';
 import { leaveApp, returnToApp } from './device';
 import {
   brewedReadings,
+  brewedSeconds,
   lastAtZero,
   linksOf,
   longestSilence,
@@ -99,16 +100,34 @@ async function pullShot(
 }
 
 /**
+ * Checks a stored time. The clock of the app looks at its whole seconds once a second, each time a
+ * little later. So a time can lack up to one second early in a brew, and up to two later on.
+ */
+function expectOnClock(stored: number, seconds: number, tooFew: 1 | 2): void {
+  expect(seconds - stored, 'seconds too few').toBeLessThan(tooFew + 0.1);
+  expect(stored - seconds, 'seconds too many').toBeLessThan(0.1);
+}
+
+/**
  * Saves the brew and checks what holds for every one: each reading that came while it ran is in it,
- * and once it is closed nobody listens to the scale and it is told nothing more.
+ * its time is the one that passed, and once it is closed nobody listens to the scale and it is told
+ * nothing more.
  */
 async function saveWhole(page: Page): Promise<StoredBrew> {
   await saveBrew(page);
   const closed = await phoneTime(page);
   const brew = await lastBrew(page);
-  const given = brewedReadings(await journalSince(page, 0));
-  report('recording', { came: given.length, stored: brew.weights.length });
+  const journal = await journalSince(page, 0);
+  const given = brewedReadings(journal);
+  const seconds = brewedSeconds(journal);
+  report('recording', {
+    came: given.length,
+    stored: brew.weights.length,
+    seconds,
+    brewTime: brew.entry.brew_time,
+  });
   expect(recordingFaults(given, brew.weights)).toEqual([]);
+  expectOnClock(brew.entry.brew_time, seconds, 2);
   await pause(2_000);
   expect(ordersOf(await journalSince(page, closed))).toEqual([]);
   expect(await listeners(page)).toBe(0);
@@ -204,9 +223,7 @@ test('an espresso ends by its weight, with its first drip and amount', async ({
   )!;
   const dripAfter = (drip.at - started) / 1000;
   report('espresso', { dripAfter, endedAfterFlowMs: ended - flowsUntil });
-  // The clock shows whole seconds.
-  expect(dripAfter - entry.coffee_first_drip_time).toBeGreaterThan(-0.1);
-  expect(dripAfter - entry.coffee_first_drip_time).toBeLessThan(1.1);
+  expectOnClock(entry.coffee_first_drip_time, dripAfter, 1);
   expect(entry.brew_beverage_quantity).toBe(36);
   expect(ended).toBeGreaterThan(flowsUntil);
 });
@@ -357,10 +374,6 @@ for (const [how, toldAfterMs] of [
     const journal = await journalSince(page, from);
     // Neither tared nor started anew.
     expect(ordersOf(journal)).toEqual(['START', 'STOP', 'STOP']);
-    const [started] = timesOf(journal, 'START');
-    const [ended] = timesOf(journal, 'STOP');
-    // The clock went on, in whole seconds.
-    expect((ended - started) / 1000 - entry.brew_time).toBeLessThan(1.1);
     expect(entry.brew_quantity).toBe(90);
     // Smoothed from 0 g on, the 60 g of before would seem to flow out and in again.
     const afterwards = smoothed.filter(({ at }) => at > cut);
