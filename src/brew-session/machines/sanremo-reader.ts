@@ -55,7 +55,7 @@ export class SanremoReader {
   /** Undefined once it is over: what comes then is told to nobody. */
   private listener: MachineListener | undefined;
   private timer: ReturnType<typeof setInterval> | undefined;
-  /** At the last look; undefined before the first one of a resumed brew, which knows its shot. */
+  /** With the last status; undefined before the first one of a resumed brew, which knows its shot. */
   private shotRuns: boolean | undefined;
   /** What the machine measures before its shot is no part of the brew. */
   private shotSeen: boolean;
@@ -98,16 +98,20 @@ export class SanremoReader {
 
   private read(): void {
     this.noteConnection();
-    const status = this.driver.getActualShotData();
-    if (this.isNoShot(status.groupStatus)) {
+    // While the connection is away, the driver keeps the status from before.
+    const status = this.driver.hasStatus()
+      ? this.driver.getActualShotData()
+      : undefined;
+    if (status && this.isNoShot(status.groupStatus)) {
       return;
     }
-    this.noteShot(status.statusPhase !== 0);
-    if (this.shotSeen && !this.shotRuns) {
+    if (status) {
+      this.noteShot(status.statusPhase !== 0);
+    }
+    if (this.shotSeen && this.shotRuns === false) {
       this.listener?.stands?.();
     }
-    // The driver keeps the last status while the connection is away.
-    if (this.shotSeen && this.driver.hasStatus()) {
+    if (this.shotSeen && status) {
       this.listener?.frame({
         pressure: status.pumpPress,
         temperature: status.tempBoilerCoffe,

@@ -2,6 +2,7 @@ import { SanremoStub } from '../../__tests__/machine-stubs';
 import { YoumodStub } from '../../__tests__/youmod-stub';
 import { SanremoYOUMode } from '../../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { advance } from '../../../test-utils/fake-clock';
+import type { SanremoBrewMachine } from '../sanremo';
 import { BARISTA, HearingBrew, hearingBrew, useSanremo } from './use-sanremo';
 
 const { LISTENING, SLOT_CONTROLLING } = SanremoYOUMode;
@@ -293,8 +294,11 @@ describe('SanremoBrewMachine, listened to', () => {
   });
 
   describe('while its connection is away', () => {
+    let machine: SanremoBrewMachine;
+
     beforeEach(async () => {
-      await listenTo(await brewAt(stub), brew);
+      machine = await brewAt(stub);
+      await listenTo(machine, brew);
       stub.pressProgram(1);
       await advance(5000);
       stub.dropSocket();
@@ -323,6 +327,20 @@ describe('SanremoBrewMachine, listened to', () => {
 
     it('gives no reading', async () =>
       expect(await readingsInASecond()).toBe(0));
+
+    it('tells the next brew no shot that it showed before', async () => {
+      brew = hearingBrew();
+      await listenTo(machine, brew);
+      await advance(3000);
+      expect(brew.reports).not.toContain('P1 started');
+
+      stub.endShot();
+      stub.takeSockets();
+      await advance(3000);
+      expect(stub.connected).toBeTrue();
+      expect(brew.reports).not.toContain('P1 started');
+      expect(brew.frames).toEqual([]);
+    });
   });
 
   describe('whose connection opens and brings nothing', () => {

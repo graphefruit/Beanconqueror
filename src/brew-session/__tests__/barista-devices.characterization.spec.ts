@@ -170,6 +170,27 @@ describe('A barista shot', () => {
       expect(driver.result().messages).toEqual([SHOT_STARTED, INTERRUPTED]);
     });
 
+    it('is no other shot once it was stopped with the button of the scale', async () => {
+      const { driver, machine, scale } = await open({
+        unseen: [
+          jasmine.stringContaining('could not connect'),
+          jasmine.stringContaining('Stop not sent'),
+        ],
+      });
+      driver.answerQuestions('no');
+      machine.pressProgram(1);
+      await driver.play(fastShot, { to: 5000 });
+      machine.dropSocket();
+      await driver.wait(1000);
+      scale.pressButton(SCALE_TIMER_COMMAND.STOP);
+      await driver.wait(10_000);
+
+      const { shots, messages, brew } = driver.result();
+      expect(shots.length).toBe(1);
+      expect(messages.filter((key) => key === SHOT_STARTED).length).toBe(1);
+      expect(brew.brew_time).toBe(0);
+    });
+
     it('ends once a tap has connected it again', async () => {
       const { driver, machine } = await givenUp();
       expect(driver.barista.connections().machine).toBeFalse();
