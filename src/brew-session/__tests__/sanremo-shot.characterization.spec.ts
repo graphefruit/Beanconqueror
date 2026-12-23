@@ -104,6 +104,34 @@ describe('Brew session', () => {
       expect(pressures().length).toBe(length);
     });
 
+    it('is stopped by a "Done" that comes before it shows its shot', async () => {
+      const machine = new SanremoStub();
+      await openEspresso({ machine });
+      const leaveScreen = driver.shareMachine();
+      await driver.wait(1000);
+      await driver.press('start');
+      await driver.wait(100);
+      await driver.press('finish');
+      await driver.wait(5000);
+
+      expect(commands()).toEqual([START_P1, STOP_P1]);
+      expect(phase()).toBe('done');
+      expect(pressures()).toEqual([]);
+      expect(driver.result().messages).toEqual([]);
+      leaveScreen();
+    });
+
+    it('is stopped over HTTP when the form is left before its start is through', async () => {
+      const machine = new SanremoStub();
+      await openEspresso({ machine });
+      machine.answersAfter = 600;
+      await driver.press('start');
+      await driver.press('finish');
+      await driver.leave();
+      await driver.wait(5000);
+      expect(commands()).toEqual([START_P1, STOP_P1_OVER_HTTP]);
+    });
+
     it('is sent no stop by "Done" once its program has ended, as that would start it', async () => {
       const machine = new SanremoStub();
       await startEspresso({ machine, scale: undefined });

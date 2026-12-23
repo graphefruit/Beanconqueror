@@ -152,6 +152,34 @@ describe('Brew session', () => {
         leaveScreen();
       });
 
+      describe('and that is slow to hear it', () => {
+        let leaveScreen: () => void;
+
+        beforeEach(async () => {
+          const machine = new YoumodStub({ stopAtWeight: 36 });
+          await openEspresso({ machine });
+          leaveScreen = driver.shareMachine();
+          await driver.wait(2000);
+          machine.answersAfter = 1000;
+          await driver.press('start');
+          await driver.press('finish');
+          expect(commands()).toEqual([]);
+        });
+
+        afterEach(() => leaveScreen());
+
+        it('is stopped by a "Done" from before its start has gone out', async () => {
+          await driver.wait(10_000);
+          expect(commands()).toEqual([HOLD, START_P1, STOP_P1, LET_GO]);
+        });
+
+        it('is stopped also when the form is left after that "Done"', async () => {
+          await driver.leave();
+          await driver.wait(10_000);
+          expect(commands()).toEqual([HOLD, START_P1, STOP_P1, LET_GO]);
+        });
+      });
+
       it('is told nothing without a weight to stop at', async () => {
         const machine = new YoumodStub();
         await openEspresso({ machine });

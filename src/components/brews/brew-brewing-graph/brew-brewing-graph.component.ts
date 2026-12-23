@@ -52,6 +52,7 @@ import {
   FlowRecorder,
   type SensorReading,
 } from '../../../brew-session/flow-recorder';
+import { SanremoStop } from '../../../brew-session/machines/sanremo-stop';
 import {
   DEVICE_SILENCE_MS,
   deviceSilenceHint,
@@ -384,6 +385,9 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   private machineRead: AbortController | undefined;
   /** Ends the heartbeat that tells YOUmod the app holds the target weight. */
   private releaseSanremoTarget: (() => void) | undefined;
+  /** The stop of the connected Sanremo YOU, which waits for a shot that does not show yet. */
+  private sanremoStop:
+    { device: SanremoYOUDevice; shotStop: SanremoStop } | undefined;
   private move2FetchingInterval: any = undefined;
 
   public ignoreScaleWeight = false;
@@ -1856,6 +1860,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       .brewBrewingPreparationDeviceEl.preparationDevice as SanremoYOUDevice;
 
     this.stopFetchingDataFromSanremoYOU();
+    this.shotStopOf(prepDeviceCall).takeBack();
     const read = this.beginMachineRead();
     // Before the shot starts, so YOUmod already knows the app stops it.
     this.releaseSanremoTarget = prepDeviceCall.holdWeightStop(() =>
@@ -3143,6 +3148,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       selectedMode === SanremoYOUMode.SLOT_CONTROLLING
         ? prepDeviceCall.startSlot(slot)
         : prepDeviceCall.startShot(selectedMode);
+    this.shotStopOf(prepDeviceCall).expectShot(start);
     start.catch((_msg) => {
       this.uiLog.log('We could not start shot on sanremo: ' + _msg);
       this.uiToast.showInfoToast('PREPARATION_DEVICE.SHOT_START_FAILED');
@@ -3161,12 +3167,19 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     return reference.kind === 'slot' ? reference : { kind: 'program', program };
   }
 
+  private shotStopOf(device: SanremoYOUDevice): SanremoStop {
+    if (this.sanremoStop?.device !== device) {
+      this.sanremoStop = { device, shotStop: new SanremoStop(device) };
+    }
+    return this.sanremoStop.shotStop;
+  }
+
   private stopShotOnSanremoYOU(
     prepDeviceCall: SanremoYOUDevice,
     toastWhenConfirmed: boolean,
   ) {
-    void prepDeviceCall
-      .stopActualShot(() => {
+    void this.shotStopOf(prepDeviceCall)
+      .send(() => {
         this.uiToast.showInfoToast(
           'PREPARATION_DEVICE.TYPE_SANREMO_YOU.STOP_IGNORED_RESENT',
         );

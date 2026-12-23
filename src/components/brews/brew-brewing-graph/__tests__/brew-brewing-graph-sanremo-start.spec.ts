@@ -13,7 +13,11 @@ describe('BrewBrewingGraphComponent Sanremo start', () => {
   function setup(selectedMode: SanremoYOUMode, slot?: number) {
     startShot = jasmine.createSpy('startShot');
     startSlot = jasmine.createSpy('startSlot');
-    device = { startShot, startSlot } as unknown as SanremoYOUDevice;
+    device = {
+      startShot,
+      startSlot,
+      getShotReference: () => ({ kind: 'unknown' }),
+    } as unknown as SanremoYOUDevice;
     showInfoToast = jasmine.createSpy('showInfoToast');
     const params = { selectedMode, slot };
     component = Object.assign(
