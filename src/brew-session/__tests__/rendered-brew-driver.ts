@@ -528,6 +528,7 @@ export class RenderedBrewDriver implements BrewSessionDriver {
     });
     form.ionViewDidEnter();
   }
+
   private async goToPage(): Promise<void> {
     const harness = await RouterTestingHarness.create();
     this.page = await harness.navigateByUrl(BARISTA_PAGE, BaristaPage);
