@@ -1405,6 +1405,15 @@ scale. Program and weight stay together until the reset, whatever somebody begin
 at the machine meanwhile: the shot is stored under the program whose weight and
 lag have stopped it, and teaches that one its lag.
 
+The stop at that weight goes out once (`stopIsDue()`). "Resume" starts no machine,
+so after one that was told to stop the brew only records on, also past the weight.
+A Sanremo YOU gets another stop only while it shows a shot: its own, if it has not
+taken the first stop, or one that somebody has started since. A Xenia and a Move 2
+do not tell whether they brew, and after "Done" somebody may have started them
+again by hand. So the weight stops them all the same then, but not twice at the
+same one, and a Xenia runs no script for it any more, which would start one that
+stands.
+
 A Sanremo YOU takes only one socket client. The brew, the machine page and the
 profile screens therefore share one connection per address, held by
 `SanremoMachines` (`src/stores/sanremo/sanremo-machines.service.ts`) until the
