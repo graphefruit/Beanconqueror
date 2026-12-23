@@ -62,7 +62,10 @@ export interface ScaleListener {
   readonly button?: (command: SCALE_TIMER_COMMAND | null) => void;
   /** Someone tared it with its own button. */
   readonly tared?: () => void;
-  /** It is there, but has sent no weight within DEVICE_SILENCE_MS. */
+  /**
+   * It is there, but has sent no weight within DEVICE_SILENCE_MS since this
+   * listener began or, if that was later, since it connected.
+   */
   readonly silent?: () => void;
 }
 
@@ -108,8 +111,11 @@ export class ScaleLink {
     scale.timerEvent.pipe(map((event) => event?.command ?? null)),
   );
   private readonly tared$ = this.fromSource((scale) => scale.tareEvent);
-  private readonly silent$ = this.fromSource(() =>
-    after(DEVICE_SILENCE_MS).pipe(takeUntil(this.weight$)),
+  /** Not shared like the others, so that each listener gets its own time. */
+  private readonly silent$ = this.source.pipe(
+    switchMap((scale) =>
+      scale ? after(DEVICE_SILENCE_MS).pipe(takeUntil(this.weight$)) : EMPTY,
+    ),
   );
   /** As in scaleJoinsRecording(): undefined without a recording, null for one without a scale. */
   private recordingScale: string | null | undefined;

@@ -330,6 +330,17 @@ describe('ScaleLink', () => {
       expect(silences()).toBe(1);
     });
 
+    it('to each listener after its own five seconds, whenever it began', async () => {
+      const waited: number[] = [];
+      for (let listeners = 0; listeners < 3; listeners++) {
+        const since = Date.now();
+        link.read({ silent: () => waited.push(Date.now() - since) });
+        await advance(3000);
+      }
+      await advance(DEVICE_SILENCE_MS);
+      expect(waited).toEqual(Array<number>(3).fill(DEVICE_SILENCE_MS));
+    });
+
     it('not when it has sent a weight, nor who listens no longer', async () => {
       const end = watchSilence();
       await advance(DEVICE_SILENCE_MS - 1);
