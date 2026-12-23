@@ -54,6 +54,18 @@ describe('SensorLinks and the sensors', () => {
     expect(brew.commands()).toEqual(OPENED);
   });
 
+  it('sets one that connects just before the brew opens to zero again once it had its second', async () => {
+    void brew.links.connected('pressure');
+    await advance(200);
+    void brew.links.connected('temperature');
+    brew.links.open();
+    expect(brew.commands()).toEqual(OPENED);
+    await advance(SETTLE_MS - 201);
+    expect(brew.commands()).toEqual([]);
+    await advance(1);
+    expect(brew.commands()).toEqual(['ZERO']);
+  });
+
   describe('in a brew that begins before it opens', () => {
     beforeEach(() => brew.start());
 
@@ -412,6 +424,17 @@ describe('SensorLinks and the sensors', () => {
       // Nobody else does so once it has connected.
       await advance(SETTLE_MS - RESTART_MS);
       expect(brew.commands()).toEqual(['ZERO']);
+    });
+
+    it('sets one that has just connected to zero once', async () => {
+      brew.espresso = false;
+      brew.links.open();
+      void brew.links.connected('pressure');
+      await advance(SETTLE_MS - 1);
+      brew.espresso = true;
+      void brew.links.sourcesChanged();
+      await advance(SETTLE_MS);
+      expect(brew.commands()).toEqual([...RESTARTED, 'ZERO']);
     });
 
     it('tells it so once, and nothing when it counts as before', async () => {

@@ -94,6 +94,8 @@ export class SensorLinks {
   private pressureIsOn = false;
   /** It was to be set to zero after it had connected, but could be under pressure then. */
   private zeroIsDue = false;
+  /** The second that a pressure sensor gets until then. */
+  private settling = Subscription.EMPTY;
   /** From its start until its reset, so in a pause as well. */
   private begun = false;
   /** Those that start no brew until they have measured less than what starts one. */
@@ -128,9 +130,11 @@ export class SensorLinks {
    */
   public async connected(sensor: Sensor): Promise<void> {
     if (!this.inUse) {
-      return;
-    }
-    if (sensor === 'pressure') {
+      // The zero of a brew that opens within that second can come too early for it.
+      if (sensor === 'pressure') {
+        this.zeroOnceSettled();
+      }
+    } else if (sensor === 'pressure') {
       await this.restartPressure();
     } else {
       this.join(sensor);
@@ -285,7 +289,7 @@ export class SensorLinks {
       return;
     }
     this.pressureIsOn = true;
-    void this.zeroOnceSettled(sensor);
+    this.zeroOnceSettled();
     this.detach('pressure');
     await this.tell(sensor, 'disableValueTransmission');
     await this.wait(RESTART_MS);
@@ -297,12 +301,14 @@ export class SensorLinks {
     this.join('pressure');
   }
 
-  private async zeroOnceSettled(sensor: PressureSensor): Promise<void> {
-    await this.wait(SETTLE_MS);
-    if (this.pressureSensor() === sensor) {
-      this.zeroIsDue = true;
+  /** Sets a pressure sensor to zero in a second. A brew that opens only after that does so then. */
+  private zeroOnceSettled(): void {
+    this.settling.unsubscribe();
+    this.settling = timer(SETTLE_MS).subscribe(() => {
+      this.zeroIsDue = this.inUse;
       this.zeroWhereDue();
-    }
+    });
+    this.life.add(this.settling);
   }
 
   /**

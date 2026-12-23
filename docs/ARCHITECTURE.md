@@ -1322,8 +1322,10 @@ that a sensor reached the value that starts the brew, once.
 
 - An espresso that opens sets its sensor to zero and has it send. A sensor that
   connects later, or for which an espresso is chosen, is told to stop, 300 ms later
-  to send, and is set to zero after a second. Another method and leaving the brew
-  stop it. A brew that is not measured with the pressure tells its sensor nothing.
+  to send, and is set to zero after a second. So is one that connected less than a
+  second before the brew opened, as it may not have settled yet. Another method and
+  leaving the brew stop it. A brew that is not measured with the pressure tells its
+  sensor nothing.
 - No sensor sets itself to zero, not even once it has connected: under the pressure
   of a machine, all it measures from then on would be too low. The brew does it, and
   only while no machine can press: not from its start until its reset, so not in a
