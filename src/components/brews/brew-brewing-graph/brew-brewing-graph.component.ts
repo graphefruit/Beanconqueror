@@ -586,19 +586,12 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
     this.bluetoothSubscription = this.bleManager
       .attachOnEvent()
-      .subscribe((event) => this.deviceCameOrWent(event));
+      .subscribe((event) => this.sensorCameOrWent(event));
   }
 
-  private deviceCameOrWent(event: CoffeeBluetoothServiceEvent): void {
+  /** The scale is followed from the start on, see listenToScale(). */
+  private sensorCameOrWent(event: CoffeeBluetoothServiceEvent): void {
     switch (event) {
-      case CoffeeBluetoothServiceEvent.CONNECTED_SCALE:
-        if (this.scaleLink.readsConnected()) {
-          this.showDevices(true);
-        }
-        break;
-      case CoffeeBluetoothServiceEvent.DISCONNECTED_SCALE:
-        this.showDevices(false);
-        break;
       case CoffeeBluetoothServiceEvent.CONNECTED_PRESSURE:
         void this.__connectPressureDevice(false);
         this.showDevices(true);
@@ -1315,6 +1308,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       this.attachToScaleWeightChange();
     }
     this.showScale();
+    this.showDevices(true);
   }
 
   private scaleWent(): void {
@@ -1323,6 +1317,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.deattachToFlowChange();
     this.deattachToTextToSpeedChange();
     this.takeLastAmount();
+    this.showDevices(false);
   }
 
   private showScale(): void {

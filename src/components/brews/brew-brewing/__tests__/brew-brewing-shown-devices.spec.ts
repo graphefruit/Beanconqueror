@@ -4,6 +4,7 @@ import {
   BleThermometer,
 } from '../../../../brew-session/__tests__/ble-sensors';
 import type { BrewSessionDriver } from '../../../../brew-session/__tests__/brew-session-driver';
+import { SanremoStub } from '../../../../brew-session/__tests__/machine-stubs';
 import type { NearbyDevices } from '../../../../brew-session/__tests__/phone-bluetooth';
 import type { FakeBleDevice } from '../../../../test-utils/fake-bluetooth';
 import { LiveViewHarness } from '../../../../test-utils/live-view-harness';
@@ -158,6 +159,27 @@ describe('BrewBrewingComponent with devices that come and go', () => {
       });
     });
   }
+
+  it('draws the graph of a scale that connects while the form still waits for its machine', async () => {
+    const machine = new SanremoStub();
+    machine.answersAfter = 5000;
+    const scale = new BleScale();
+    scale.switchOff();
+    await form.open({
+      pressure: undefined,
+      devices: { scale },
+      machine,
+      unanswered: true,
+    });
+    expect(isDrawn()).toBeFalse();
+
+    scale.switchOn();
+    await driver.wait(1000);
+
+    expect(tileNames()).toEqual(KINDS[0].tiles);
+    expect(widths()).toEqual(new Set(['6']));
+    expect(await untilDrawn()).toBeTrue();
+  });
 
   it('leaves the curves of a running brew as they were chosen when another device connects', async () => {
     const thermometer = new BleThermometer();
