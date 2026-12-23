@@ -1368,9 +1368,11 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       }
       if (scale && !this.scaleTareSubscription) {
         this.scaleTareSubscription = scale.tareEvent.subscribe(() => {
-          this.data[weighedAmount(this.data.getPreparation().style_type)] = 0;
-          this.brewComponent.publishBrewRatio();
-          this.changeDetectorRef.markForCheck();
+          const { style_type } = this.data.getPreparation();
+          if (this.writeAmount(weighedAmount(style_type), 0)) {
+            this.brewComponent.publishBrewRatio();
+            this.changeDetectorRef.markForCheck();
+          }
         });
       }
 
@@ -1739,10 +1741,9 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     if (this.awaitsShot()) {
       this.awaitsShot.set(false);
       // No report came: what was weighed since the tap is the brew.
-      const last = this.flow_profile_raw.weight.at(-1);
-      if (last) {
-        this.__setScaleWeight(last.actual_weight);
-      }
+      const { weight, weightSecond } = this.flow_profile_raw;
+      this.__setScaleWeight(weight.at(-1)?.actual_weight);
+      this.__setScaleSecondWeight(weightSecond.at(-1)?.actual_weight);
     }
     if (this.recording) {
       this.openTimerPause();
@@ -3982,10 +3983,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   private __setScaleWeight(_weight: number) {
-    if (this.awaitsShot()) {
-      // The cup is no amount of the brew, which still has that of the last one.
-      return;
-    }
     this.takeAmount(
       weighedAmount(this.data.getPreparation().style_type),
       _weight,
@@ -4002,11 +3999,24 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
   /** Whether the brew takes the weight as that amount: an empty scale leaves it as it was. */
   private takeAmount(_amount: WeighedAmount, _weight: number): boolean {
-    if (!(_weight > 0)) {
+    const grams = this.uiHelper.toFixedIfNecessary(_weight, 1);
+    if (!(_weight > 0) || !this.writeAmount(_amount, grams)) {
       return false;
     }
     this.brewComponent.measured.add(_amount);
-    this.data[_amount] = this.uiHelper.toFixedIfNecessary(_weight, 1);
+    return true;
+  }
+
+  /**
+   * Whatever the scale weighs or sets back goes into the brew here. In the
+   * wait for the machine that is the cup, and no amount of the brew, which
+   * still has those of the last one.
+   */
+  private writeAmount(_amount: WeighedAmount, _grams: number): boolean {
+    if (this.awaitsShot()) {
+      return false;
+    }
+    this.data[_amount] = _grams;
     return true;
   }
 

@@ -1,3 +1,5 @@
+import { signal } from '@angular/core';
+
 import { Brew } from '../../../../classes/brew/brew';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
 import { Preparation } from '../../../../classes/preparation/preparation';
@@ -38,6 +40,7 @@ describe('BrewBrewingGraphComponent second scale weight', () => {
     component = Object.assign(
       Object.create(BrewBrewingGraphComponent.prototype),
       {
+        awaitsShot: signal(false),
         data,
         flow_profile_raw: new BrewFlow(),
         liveBuffer: new FlowSeriesBuffer(),

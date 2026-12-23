@@ -1,6 +1,8 @@
 import { SCALE_TIMER_COMMAND } from '../../classes/devices/bluetoothDevice';
+import { Settings } from '../../classes/settings/settings';
 import { SanremoYOUMode } from '../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { IBrew } from '../../interfaces/brew/iBrew';
+import { ISettings } from '../../interfaces/settings/iSettings';
 import { BrewSessionDriver, SAVES_ITSELF } from './brew-session-driver';
 import { aMeticulous, MachineStub, SanremoStub } from './machine-stubs';
 import { RecordedScale } from './recorded-devices';
@@ -42,10 +44,19 @@ const measured = ({
   brew_beverage_quantity,
 });
 
+/** Presetting with the last brew is on. */
+const TAKES_OVER: Partial<ISettings> = {
+  manage_parameters: Object.assign(new Settings().manage_parameters, {
+    set_last_coffee_brew: true,
+  }),
+};
+
 /** What becomes of a brew that waits for its start, when that comes another way or not at all. */
 describe('Waiting for the start of a brew', () => {
   let driver: BrewSessionDriver;
-  const { openEspresso, phase } = useBrewSession((own) => (driver = own));
+  const { openEspresso, openPourOver, phase } = useBrewSession(
+    (own) => (driver = own),
+  );
 
   for (const [name, make] of STARTED_THERE) {
     describe(`at ${name}`, () => {
@@ -143,4 +154,46 @@ describe('Waiting for the start of a brew', () => {
       }
     });
   }
+
+  describe('at a machine with a filter brew on the two cells of a scale', () => {
+    const LAST_BREW = { brew_quantity: 320, brew_beverage_quantity: 280 };
+    let scale: RecordedScale;
+
+    beforeEach(async () => {
+      scale = new RecordedScale('scale', { twoCells: true });
+      await openPourOver({
+        machine: new SanremoStub({ mode: SanremoYOUMode.LISTENING }),
+        scale,
+        before: LAST_BREW,
+        settings: TAKES_OVER,
+      });
+      await driver.press('waitForMachine');
+      scale.put({ vessel: 90, secondCell: 150 });
+      await driver.wait(2000);
+    });
+
+    const amounts = () => {
+      const { brew_quantity, brew_beverage_quantity } = driver.result().brew;
+      return { brew_quantity, brew_beverage_quantity };
+    };
+
+    it('leaves it both amounts of the last one, whatever is put on the cells', async () => {
+      expect(phase()).toBe('waiting');
+      expect(amounts()).toEqual(LAST_BREW);
+
+      await driver.press('stopWaiting');
+      expect(amounts()).toEqual(LAST_BREW);
+    });
+
+    it('takes both weights once the scale ends it, as they are the brew then', async () => {
+      scale.pressButton(SCALE_TIMER_COMMAND.STOP);
+      await driver.wait(200);
+
+      expect(phase()).toBe('done');
+      expect(amounts()).toEqual({
+        brew_quantity: 90,
+        brew_beverage_quantity: 150,
+      });
+    });
+  });
 });

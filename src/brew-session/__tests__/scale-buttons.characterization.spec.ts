@@ -1,3 +1,4 @@
+import { Settings } from '../../classes/settings/settings';
 import { SanremoYOUMode } from '../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { ISettings } from '../../interfaces/settings/iSettings';
@@ -5,7 +6,13 @@ import { itKnownWrong } from '../../test-utils/known-wrong';
 import { BleScale, ScaleButton, SCALES } from './ble-scales';
 import { STEADY_POUR } from './brew-in-numbers';
 import { BrewSessionDriver, BrewSetup } from './brew-session-driver';
-import { aMeticulous, SanremoStub, START_P1, STOP_P1 } from './machine-stubs';
+import {
+  aMeticulous,
+  MachineStub,
+  SanremoStub,
+  START_P1,
+  STOP_P1,
+} from './machine-stubs';
 import { Move2Stub } from './move2-stub';
 import { useBrewWithDevices } from './use-brew-with-devices';
 import { XeniaStub } from './xenia-stub';
@@ -235,6 +242,49 @@ describe('A button of the scale', () => {
       expect(resuming).toEqual([]);
     });
   }
+
+  describe('that tares it', () => {
+    /** The amount of the last brew is taken over. */
+    const withLastAmount = (machine?: MachineStub) =>
+      open('lunar', {
+        style: ESPRESSO,
+        machine,
+        before: { brew_beverage_quantity: 38 },
+        settings: {
+          manage_parameters: Object.assign(new Settings().manage_parameters, {
+            set_last_coffee_brew: true,
+          }),
+        },
+      });
+    const amount = () => driver.result().brew.brew_beverage_quantity;
+
+    it('sets the amount of a brew back, which counts from the next weight on', async () => {
+      await withLastAmount();
+      await driver.press('start');
+      await pourFrom(0, 3);
+      expect(amount()).toBe(10);
+
+      scale.pressButton('tare');
+      await driver.wait(100);
+      expect(amount()).toBe(0);
+      await pourFrom(3, 6);
+      expect(amount()).toBe(15);
+    });
+
+    it('leaves the amount of the last brew to one that waits for the machine', async () => {
+      await withLastAmount(new SanremoStub({ mode: SanremoYOUMode.LISTENING }));
+      await driver.press('waitForMachine');
+      scale.put({ vessel: 150 });
+      await driver.wait(1000);
+
+      scale.pressButton('tare');
+      await driver.wait(2000);
+      expect([phase(), amount()]).toEqual(['waiting', 38]);
+
+      await driver.press('stopWaiting');
+      expect([phase(), amount()]).toEqual(['before', 38]);
+    });
+  });
 
   describe('that sets its timer back', () => {
     beforeEach(async () => {
