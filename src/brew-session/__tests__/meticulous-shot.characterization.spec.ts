@@ -3,7 +3,7 @@ import { itKnownWrong } from '../../test-utils/known-wrong';
 import { inNumbers, least, rounded } from './brew-in-numbers';
 import { BrewSessionDriver } from './brew-session-driver';
 import { INTERRUPTED, MeticulousStub } from './machine-stubs';
-import { RecordedScale } from './recorded-devices';
+import { RecordedPressure, RecordedScale } from './recorded-devices';
 import { useBrewSession } from './use-brew-session';
 
 const TEXT = 'PREPARATION_DEVICE.TYPE_METICULOUS';
@@ -229,17 +229,25 @@ describe('Brew session', () => {
         expect(driver.result().messages).toEqual([STARTED]);
       });
 
-      it('has the name of its shot also when that begins only then', async () => {
-        await open({ chosen: '' });
-        await driver.press(driver.buttons().main);
-        await driver.press('timer');
-        await driver.wait(3000);
-        await driver.press('finish');
-        await driver.press('resume');
-        machine.brew();
-        await driver.wait(3000);
-        expect(driver.result().brew.pressure_profile).toBe('Morning');
-      });
+      for (const [where, beside] of [
+        ['', () => ({})],
+        [
+          ' beside a pressure sensor',
+          () => ({ pressure: new RecordedPressure() }),
+        ],
+      ] as const) {
+        it(`has the name of its shot also when that begins only then${where}`, async () => {
+          await open({ chosen: '' }, beside());
+          await driver.press(driver.buttons().main);
+          await driver.press('timer');
+          await driver.wait(3000);
+          await driver.press('finish');
+          await driver.press('resume');
+          machine.brew();
+          await driver.wait(3000);
+          expect(driver.result().brew.pressure_profile).toBe('Morning');
+        });
+      }
 
       it('takes another shot into its graph, but neither its time nor its name', async () => {
         await pauseFor(30_000);
@@ -323,6 +331,25 @@ describe('Brew session', () => {
 
       it('gives the brew the name of that profile', () =>
         expect(driver.result().brew.pressure_profile).toBe('Evening'));
+    });
+
+    it('gives each brew the name of its own shot, also one that begins without a reset', async () => {
+      // The form of the other method has no timer, so the first one gets a new
+      // one, which knows of no brew that stopped within its first second.
+      await open({ chosen: '' }, { otherMethod: { hides: ['brew_time'] } });
+      await driver.press('waitForMachine');
+      machine.brew();
+      await driver.wait(1800);
+      await driver.press('finish');
+      expect(driver.result().brew.pressure_profile).toBe('Morning');
+      await driver.changeMethod();
+      await driver.changeMethod();
+
+      machine.choose('evening');
+      await driver.press('waitForMachine');
+      machine.brew();
+      await driver.wait(3000);
+      expect(driver.result().brew.pressure_profile).toBe('Evening');
     });
 
     describe('whose connection is lost during the shot', () => {

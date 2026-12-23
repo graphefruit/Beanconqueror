@@ -413,6 +413,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   private cover: Promise<void> | undefined;
   /** The user knows that the machine is away; a brew says it once, until its reset. */
   private toldMachineAway = false;
+  /** The brew has the name of the profile of its shot. */
+  private namedByShot = false;
   /** Since the brew began or last went on, so the fall of the pressure can end it. */
   private pressureHasRisen = false;
   /** The brew went on after a pause and had a pressure before. */
@@ -1972,15 +1974,14 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         }
       },
       shotStarted: ({ profile }, key) => {
-        // A brew that goes on has the name of its shot, if that showed before.
-        const named = resumed && this.recordedPressures.length > 0;
-        if (profile !== undefined && !named) {
-          this.data.pressure_profile = profile;
-        }
         // Another one in the same brew goes into its graph without a word.
         if (!begun) {
           begun = true;
           this.shotReported(key);
+        }
+        if (profile !== undefined && !this.namedByShot) {
+          this.namedByShot = true;
+          this.data.pressure_profile = profile;
         }
       },
       // Where the app stops the shot, the brew runs on: the coffee still drips.
@@ -2376,6 +2377,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.recording = true;
     this.recordingScale = this.scaleOfRecording();
     this.timerTouched = true;
+    this.namedByShot = false;
 
     const prepDeviceConnected =
       this.brewComponent?.brewBrewingPreparationDeviceEl?.preparationDeviceConnected();
