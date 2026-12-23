@@ -81,8 +81,11 @@ export interface BrewMachine {
   start(): Promise<void>;
   /**
    * Listens until the returned function is called; a connection that opens
-   * after that starts nothing. A brew that is `resumed` reads on: the shot it
-   * belongs to is not reported again.
+   * after that starts nothing.
+   *
+   * A brew that is `resumed` reads on. It is told neither the begin of the shot
+   * it belongs to nor an end that came before; the next shot is reported as
+   * ever.
    */
   listen(listener: MachineListener, resumed: boolean): () => void;
   /** Only for a machine the app stops. */

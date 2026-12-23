@@ -53,8 +53,8 @@ export class MeticulousBrewMachine implements BrewMachine {
   private listening: MachineListening | undefined;
   /** Settled once the start is through; undefined as long as the brew has given none. */
   private starting: Promise<void> | undefined;
-  /** Its shot runs, as far as the brew was told. */
-  private running = false;
+  /** At the last look; undefined before the first one of a resumed brew, which knows its shot. */
+  private shotRuns: boolean | undefined;
 
   constructor(
     private readonly driver: MeticulousDriver,
@@ -71,8 +71,8 @@ export class MeticulousBrewMachine implements BrewMachine {
     const listening = MachineListening.inPlaceOf(this.listening, listener);
     this.listening = listening;
     this.starting = undefined;
-    this.running = resumed;
-    void this.awaitShot(listening);
+    this.shotRuns = resumed ? undefined : false;
+    void this.awaitShot(listening, resumed);
     return listening.end;
   }
 
@@ -96,7 +96,10 @@ export class MeticulousBrewMachine implements BrewMachine {
     }
   }
 
-  private async awaitShot(listening: MachineListening): Promise<void> {
+  private async awaitShot(
+    listening: MachineListening,
+    resumed: boolean,
+  ): Promise<void> {
     const connected = await this.driver.connectToSocket();
     // A shot that runs while the profile still loads is not the one of the brew.
     await this.starting;
@@ -107,7 +110,7 @@ export class MeticulousBrewMachine implements BrewMachine {
       listening.listener.lost();
       return;
     }
-    if (!this.running) {
+    if (!resumed) {
       listening.listener.awaitsShot?.(
         'PREPARATION_DEVICE.TYPE_METICULOUS.PROFILE_LOADED_SHOT_STARTING',
       );
@@ -115,24 +118,34 @@ export class MeticulousBrewMachine implements BrewMachine {
     listening.follow(interval(READ_MS), () => this.read(listening));
   }
 
-  private read({ listener, end }: MachineListening): void {
+  private read(listening: MachineListening): void {
     const shot = this.driver.getActualShotData();
     if (!shot) {
       // It has reported nothing since the app connected.
       return;
     }
-    if (shot.extracting === true && !this.running) {
-      this.running = true;
-      listener.shotStarted({ profile: shot.loaded_profile });
+    this.noteShot(listening, shot);
+    if (this.shotRuns) {
+      listening.listener.frame(frameOf(shot));
+    }
+  }
+
+  private noteShot(
+    { listener, end }: MachineListening,
+    { extracting, loaded_profile }: MeticulousShotData,
+  ): void {
+    const before = this.shotRuns;
+    this.shotRuns = extracting ?? before;
+    if (before === undefined || before === this.shotRuns) {
+      return;
+    }
+    if (this.shotRuns) {
+      listener.shotStarted({ profile: loaded_profile });
       listener.notice('PREPARATION_DEVICE.TYPE_METICULOUS.SHOT_STARTED');
-    } else if (shot.extracting === false && this.running) {
-      this.running = false;
+    } else {
       end();
       listener.shotEnded();
       listener.notice('PREPARATION_DEVICE.TYPE_METICULOUS.SHOT_ENDED');
-    }
-    if (this.running) {
-      listener.frame(frameOf(shot));
     }
   }
 }

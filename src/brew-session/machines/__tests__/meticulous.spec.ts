@@ -1,5 +1,6 @@
 import { MeticulousStub } from '../../__tests__/machine-stubs';
 import { MeticulousDevice } from '../../../classes/preparationDevice/meticulous/meticulousDevice';
+import { MeticulousShotData } from '../../../classes/preparationDevice/meticulous/meticulousShotData';
 import {
   advance,
   pendingTimers,
@@ -128,6 +129,20 @@ describe('MeticulousBrewMachine', () => {
       ]);
     });
 
+    it('goes on through a report that does not say whether it runs', async () => {
+      stub.brew();
+      await advance(5000);
+      listen();
+      await advance(100);
+      const news = brew.news();
+      spyOn(driver, 'getActualShotData').and.returnValue(
+        Object.assign(new MeticulousShotData(), { extracting: undefined }),
+      );
+      await advance(1000);
+      expect(brew.news()).toEqual(news);
+      expect(brew.frames().length).toBe(11);
+    });
+
     itKnownWrong(
       'tells what it weighs as the raw weight, too',
       'it is always 0 g',
@@ -222,14 +237,17 @@ describe('MeticulousBrewMachine', () => {
   });
 
   describe('a brew that goes on after a pause', () => {
-    beforeEach(async () => {
-      await connect();
+    beforeEach(() => connect());
+
+    /** Started and listened to for so long, then paused. */
+    const pauseAfter = async (ms: number) => {
       await start();
-      await advance(10_000);
+      await advance(ms);
       end();
-    });
+    };
 
     it('is told no second begin of its shot, but its end', async () => {
+      await pauseAfter(10_000);
       listen(true);
       await advance(1000);
       expect(brew.news()).toEqual([]);
@@ -241,15 +259,41 @@ describe('MeticulousBrewMachine', () => {
       ]);
     });
 
-    it('is told at once when its shot has ended meanwhile', async () => {
-      await advance(30_000);
+    for (const { over, ms, pause } of [
+      { over: 'before the pause', ms: 35_000, pause: 0 },
+      { over: 'during the pause', ms: 10_000, pause: 30_000 },
+    ]) {
+      it(`is told nothing of a shot that was over ${over}, but the next one`, async () => {
+        await pauseAfter(ms);
+        await advance(pause);
+        listen(true);
+        await advance(5000);
+        expect(brew.told).toEqual([]);
+        expect(timers()).toBe(1);
+
+        stub.brew();
+        await advance(2000);
+        expect(brew.news().map(([when, what]) => [when, what])).toEqual([
+          [6100, 'shotStarted'],
+          [6100, 'notice'],
+        ]);
+      });
+    }
+
+    it('is told the first shot, where it has seen none before', async () => {
+      choice = undefined;
+      await pauseAfter(5000);
       listen(true);
       await advance(1000);
-      expect(brew.told).toEqual([
-        [100, 'shotEnded'],
-        [100, 'notice', ENDED],
+      expect(brew.told).toEqual([]);
+      stub.brew();
+      await advance(35_000);
+      expect(brew.news().map(([, what]) => what)).toEqual([
+        'shotStarted',
+        'notice',
+        'shotEnded',
+        'notice',
       ]);
-      expect(timers()).toBe(0);
     });
   });
 
