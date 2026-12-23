@@ -289,7 +289,7 @@ describe('TimerComponent', () => {
     () => {
       createTimer({ seconds: 8, milliseconds: 250 });
 
-      // As the graph does with the bloom and first drip time at a reset.
+      // As the form does with the grind time when a change of the grinder empties it.
       component.setTime(0, 0);
 
       expect(shownTime()).toBe('00:00.000');
