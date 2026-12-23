@@ -2057,17 +2057,17 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   /**
-   * The machine reports its shot: the brew begins with it. Not one whose timer
-   * was started by hand, at the app or the scale, though its shot is left to
-   * the machine: what was timed and weighed since then stays, and the values
-   * of the machine join it.
+   * The machine reports its shot, and the brew begins with it. Not one that
+   * runs already though its shot is left to the machine, as somebody started
+   * the timer in the wait or at the scale, or a sensor did: what was timed and
+   * weighed since then stays, and the values of the machine join it.
    */
   private takeShotReport(): void {
-    const timedByHand =
+    const runsAlready =
       !this.baristamode &&
       !this.awaitsShot() &&
       this.whoStartsShot() === 'machine';
-    if (!timedByHand) {
+    if (!runsAlready) {
       this.beginShot();
     }
   }

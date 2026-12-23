@@ -1271,11 +1271,11 @@ takes its main button from there and the graph component the start itself, both
 from the same machine (`brewMachine` of the machine part). A wait for the first
 weight ends once another script, method or connection makes the start one of the
 app or the machine; the graph component asks again with each weight, as a cup
-must never start a machine. `endsShot()` tells
-the brew-by-weight webhook whether the app or the machine ends the shot without
-it. `timeAtStart()` says what the start does with a time the brew already shows:
-one of this brew has to be reset first where a device records it, one taken over
-from the last brew makes way for 0.
+must never start a machine. `endsShot()` tells the brew-by-weight webhook whether
+the app or the machine ends the shot without it. `timeAtStart()` says what the
+start does with a time the brew already shows, whoever starts it: one of this
+brew has to be reset first where a device records it, one taken over from the
+last brew makes way for 0.
 
 While the app waits for the machine (`awaitsShot` of the graph component), the
 timer runs from the tap on and the weights are recorded, so nothing is lost
@@ -1284,9 +1284,9 @@ first drip and no amount is taken and nothing says that the brew began. The
 report throws the readings of the wait away and tares the scale again, as the
 cup is often put on only then. Bloom time and first drip taken over from the
 last brew stay through it, until this one has its own. A timer that was started
-by hand instead, with "Start timer" in the wait or with the button of the scale,
-stands: a report that comes later takes back nothing of what was timed and
-weighed since, and the values of the machine join it.
+another way stands, with "Start timer" in the wait, with the button of the scale
+or by a sensor: a report that comes later takes back nothing of what was timed
+and weighed since, and the values of the machine join it.
 
 Every stop of a brew ends the reading of its machine (`stopReadingMachine` of
 the graph component), whether the app told that one to stop or not: what it
@@ -1508,7 +1508,7 @@ flowchart LR
 
 - `brewComponent` is passed as `[brewComponent]='this'` from
   `src/components/brews/brew-brewing/brew-brewing.component.html`.
-- `brewComponent` stands in 130 lines of the graph component: half of them go on
+- `brewComponent` stands in 128 lines of the graph component: half of them go on
   to the machine, a third to the timer. The machine part has it in 9 lines and
   reads the form in 28 more through a variable (2026-12-23,
   `grep -c brewComponent <file>`). These numbers only fall: nothing new takes
@@ -1540,13 +1540,15 @@ flowchart LR
   unit tests in `src/brew-session/__tests__/`: recorded readings of the devices
   and taps go in, and the brew, its graph, the commands to scale and machine and
   the messages come out. The tests know only the contract in
-  `brew-session-driver.ts`, not what runs the brew behind it. The fields of the
-  form and how it is operated are pinned by browser tests
-  (`e2e/brew-journey.spec.ts`, `e2e/brew-timer.spec.ts`,
+  `brew-session-driver.ts`, not what runs the brew behind it. Each field of the
+  form, for new and stored brews, is pinned by
+  `src/app/brew/__tests__/brew-form-*.spec.ts`, which reach it by its name
+  (`src/test-utils/brew-form-harness.ts`), and how the form is operated in the
+  browser by `e2e/brew-journey.spec.ts`, `e2e/brew-timer.spec.ts`,
   `e2e/brew-values.spec.ts`, `e2e/brew-parameters.spec.ts`,
   `e2e/brew-form-methods.spec.ts`, `e2e/brew-form-graph.spec.ts`,
   `e2e/brew-quick-action.spec.ts`, `e2e/reading-order.spec.ts`,
-  `e2e/baristamode.spec.ts`).
+  `e2e/baristamode.spec.ts`.
 - What runs a brew moves out of these components into the
   [brew session](#layers), rules first. Which fields the brew form and the brew
   details show is computed by `brewFieldLayout()`
