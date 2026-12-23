@@ -99,7 +99,6 @@ export class UIStorage {
     try {
       // If using, define drivers here: await this.storage.defineDriver(/*...*/);
       this._storage = await this.storage.create();
-      this.uiLog.log('UIStorage - Connected');
     } catch (ex) {
       this.uiLog.error('UIStorage - Could not connect', ex);
     }

@@ -5,6 +5,7 @@ import { KeyboardStyle } from '@capacitor/keyboard';
 import { Style } from '@capacitor/status-bar';
 
 import { THEME_MODE_ENUM } from 'src/enums/settings/themeMode';
+import { UILog } from '../uiLog';
 import { UISettingsStorage } from '../uiSettingsStorage';
 import { THEME_PLUGINS } from './theme-plugins';
 
@@ -41,6 +42,7 @@ const HEX_COLOR = /^#[0-9a-f]{6}$/i;
 export class ThemeService {
   private readonly uiSettingsStorage = inject(UISettingsStorage);
   private readonly plugins = inject(THEME_PLUGINS);
+  private readonly uiLog = inject(UILog);
 
   private readonly darkMode = signal(false);
   /** Whether the dark theme is applied; follows a change of the system scheme at runtime. */
@@ -164,7 +166,12 @@ export class ThemeService {
         );
       }
     }
-    // Await all promises at the end only, the plugin calls can happen in parallel
-    await Promise.all(promises);
+    // Await all promises at the end only, the plugin calls can happen in parallel.
+    // A refused one costs its bar the colour, not the start or an import.
+    for (const call of await Promise.allSettled(promises)) {
+      if (call.status === 'rejected') {
+        this.uiLog.error('Theme - A bar could not be coloured', call.reason);
+      }
+    }
   }
 }
