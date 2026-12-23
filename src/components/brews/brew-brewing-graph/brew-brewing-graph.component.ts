@@ -1200,8 +1200,11 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         /** IF we're a PRS or Bookoo-device we stop the transmission and start it after 300ms again **/
         await this.stopPressureSensor(pressureDevice);
         await sleep(300);
-        if (this.bleManager.getPressureDevice() !== pressureDevice) {
-          // Disconnected or replaced while waiting.
+        if (
+          this.left ||
+          this.bleManager.getPressureDevice() !== pressureDevice
+        ) {
+          // Left, disconnected or replaced while waiting.
           return;
         }
       }

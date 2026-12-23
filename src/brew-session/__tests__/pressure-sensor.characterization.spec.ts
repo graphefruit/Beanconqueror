@@ -274,21 +274,17 @@ describe('A pressure sensor in a brew', () => {
     },
   );
 
-  itKnownWrong(
-    'stays off when the form is left while it connects',
-    'it is turned on a moment later and goes on sending',
-    async () => {
-      sensor.switchOff();
-      await open();
-      sensor.switchOn();
-      await driver.wait(100);
-      await driver.leave();
-      await driver.wait(2000);
-      expect(
-        sensor.commands.filter((command) => command !== 'ZERO').at(-1),
-      ).toBe('OFF');
-    },
-  );
+  it('stays off when the form is left while it connects', async () => {
+    sensor.switchOff();
+    await open();
+    sensor.switchOn();
+    await driver.wait(100);
+    await driver.leave();
+    await driver.wait(2000);
+    expect(sensor.commands.filter((command) => command !== 'ZERO').at(-1)).toBe(
+      'OFF',
+    );
+  });
 
   itKnownWrong(
     'is left alone when a stored brew is edited',
