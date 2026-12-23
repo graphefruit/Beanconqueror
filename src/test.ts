@@ -15,13 +15,22 @@ getTestBed().initTestEnvironment(
   { teardown: { destroyAfterEach: true } },
 );
 
-// Jasmine notes the file of each describe and it, by a stack. Writing 15,000 of
-// them out with the lines of the sources took more than half of the time until
-// the first test, and nothing here shows the file. The stacks of the tests name
-// the sources again.
-const stacks: { prepareStackTrace?: unknown } = Error;
+// Jasmine asks for the file of each describe and it, by the stack of an error
+// without a message. Nothing here shows that file, and mapping 15,000 stacks to
+// the sources took more than half of the time until the first test. So they
+// name the bundle while the spec files load; an error that a describe throws
+// names the sources all the same.
+interface Frame extends NodeJS.CallSite {
+  toString(): string;
+}
+const stacks: {
+  prepareStackTrace?: (error: Error, frames: Frame[]) => string;
+} = Error;
 const withSources = stacks.prepareStackTrace;
-stacks.prepareStackTrace = undefined;
+stacks.prepareStackTrace = (error, frames) =>
+  error.message === ''
+    ? `Error\n    at ${frames.join('\n    at ')}`
+    : withSources(error, frames);
 beforeAll(() => {
   stacks.prepareStackTrace = withSources;
 });
