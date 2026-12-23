@@ -328,7 +328,10 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   /** The brew of the form runs. */
   public readonly brewRunning = input(false);
   public baristaModeTargetWeight: number = undefined;
-  /** That of the shot that runs or ran last, once the machine names one; it names none for a place. */
+  /**
+   * The one a shot of the barista mode is stored with: the first the machine
+   * names, as its weight and its lag stop the shot. For a place it names none.
+   */
   public shotProgram: StopProgram | undefined;
   /**
    * This flag will toggle graph and the timer to be displayed.
