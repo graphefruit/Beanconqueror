@@ -403,6 +403,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     | undefined;
   /** Ends the listening to that machine. */
   private endListening: (() => void) | undefined;
+  /** The user knows that the machine is away; a brew says it once, until its reset. */
+  private toldMachineAway = false;
   /** How many pressures were recorded when the brew last went on after a pause. */
   private pressuresBefore = 0;
   /** What the weights are compared with since the scale was attached. */
@@ -1571,6 +1573,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.awaitsShot.set(false);
     this.pressuresBefore = 0;
     this.machineStopScriptWasTriggered = false;
+    this.toldMachineAway = false;
     this.recording = false;
     this.recordingScale = undefined;
     this.timerTouched = true;
@@ -1902,10 +1905,10 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     resumed: boolean,
   ): MachineListener {
     let begun = resumed;
-    let toldAway = false;
-    // Without its machine a brew of the form that runs goes on from the tap,
-    // also when the machine is there later. One that waits begins with its shot.
-    const goOnFromTap = () => {
+    const lost = () => {
+      this.tellMachineAway();
+      // A brew of the form that runs goes on from the tap, also when the machine
+      // is there later. One that waits begins with its shot all the same.
       begun ||= !this.baristamode && !this.awaitsShot();
     };
     return {
@@ -1928,22 +1931,25 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         this.takeMachineFrame(frame);
       },
       unreachable: () => {
-        toldAway = true;
-        this.goOnWithoutMachine(machine.type);
-        goOnFromTap();
-      },
-      lost: () => {
-        // The page of the barista mode shows it between two shots.
-        if (!toldAway && this.recording) {
-          toldAway = true;
-          void this.uiToast.showInfoToast(
-            'PREPARATION_DEVICE.CONNECTION_INTERRUPTED',
-          );
+        // One that goes on had its machine: no dialog lies over it.
+        if (!resumed) {
+          this.goOnWithoutMachine(machine.type);
         }
-        goOnFromTap();
+        lost();
       },
+      lost,
       notice: (key) => this.machineNotice(key),
     };
+  }
+
+  /** In passing; the page of the barista mode shows it by itself between two shots. */
+  private tellMachineAway(): void {
+    if (!this.toldMachineAway && this.recording) {
+      this.toldMachineAway = true;
+      void this.uiToast.showInfoToast(
+        'PREPARATION_DEVICE.CONNECTION_INTERRUPTED',
+      );
+    }
   }
 
   private shotReported(): void {
@@ -2167,6 +2173,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
   /** Without a connection no report comes, so the brew goes on from the tap. */
   private goOnWithoutMachine(machine: string): void {
+    this.toldMachineAway = true;
     this.uiLog.error(
       `Brew-Brewing-Graph - ${machine} - We could not connect to websocket`,
     );

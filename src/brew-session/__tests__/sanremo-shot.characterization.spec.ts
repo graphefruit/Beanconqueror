@@ -501,6 +501,62 @@ describe('Brew session', () => {
         expect(driver.result().messages).toEqual([SHOT_STARTED, INTERRUPTED]);
       });
 
+      it('is said to be away in passing when "Resume" does not find it, as the app goes on looking', async () => {
+        const machine = new SanremoStub();
+        await startEspresso({ machine, scale: undefined });
+        await driver.wait(5000);
+        await driver.press('finish');
+        await driver.wait(3000);
+        machine.dropSocket();
+        await driver.press('resume');
+        await driver.wait(3000);
+        expect(phase()).toBe('running');
+        expect(driver.result().messages).toEqual([SHOT_STARTED, INTERRUPTED]);
+      });
+
+      it('is said so once also when the brew goes on after "Resume"', async () => {
+        const machine = new SanremoStub({ mode: LISTENING });
+        await awaitShot({ machine, scale: undefined });
+        machine.pressProgram(1);
+        await driver.wait(5000);
+        const told = ['BREW_BAR.WAITING', SHOT_STARTED, INTERRUPTED];
+        machine.dropSocket();
+        await driver.wait(1000);
+        expect(driver.result().messages).toEqual(told);
+
+        await driver.press('finish');
+        await driver.press('resume');
+        machine.takeSockets();
+        await driver.wait(4000);
+        machine.dropSocket();
+        await driver.wait(1000);
+        expect(driver.result().messages).toEqual(told);
+      });
+
+      it('is said so again in the next brew', async () => {
+        const machine = new SanremoStub();
+        await startEspresso({ machine, scale: undefined });
+        const breaks = async () => {
+          await driver.wait(5000);
+          machine.dropSocket();
+          await driver.wait(1000);
+          machine.takeSockets();
+          await driver.wait(3000);
+        };
+        await breaks();
+        await driver.press('finish');
+        await driver.wait(3000);
+        await driver.press('reset');
+        await driver.press('start');
+        await breaks();
+        expect(driver.result().messages).toEqual([
+          SHOT_STARTED,
+          INTERRUPTED,
+          SHOT_STARTED,
+          INTERRUPTED,
+        ]);
+      });
+
       it('is said to be away while the brew waits for its shot, but not after the brew', async () => {
         const machine = new SanremoStub({ mode: LISTENING });
         await awaitShot({ machine });
