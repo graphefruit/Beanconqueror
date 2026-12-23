@@ -110,7 +110,7 @@ describe('MeticulousBrewMachine', () => {
           old: grams()[98],
           smoothed: jasmine.any(Number),
           oldSmoothed: brew.frames()[98].weight.smoothed,
-          notMutatedWeight: 0,
+          notMutatedWeight: grams()[99],
         },
       });
     });
@@ -153,18 +153,15 @@ describe('MeticulousBrewMachine', () => {
       expect(timers()).toBe(0);
     });
 
-    itKnownWrong(
-      'tells what it weighs as the raw weight, too',
-      'it is always 0 g',
-      async () => {
-        stub.brew();
-        await advance(15_000);
-        listen();
-        await advance(100);
-        const [{ weight }] = brew.frames();
-        expect(weight.notMutatedWeight).toBe(weight.actual);
-      },
-    );
+    it('tells what it weighs as the raw weight, too', async () => {
+      stub.brew();
+      await advance(15_000);
+      listen();
+      await advance(100);
+      const [{ weight }] = brew.frames();
+      expect(weight.actual).toBeGreaterThan(0);
+      expect(weight.notMutatedWeight).toBe(weight.actual);
+    });
   });
 
   describe('a profile the app starts', () => {

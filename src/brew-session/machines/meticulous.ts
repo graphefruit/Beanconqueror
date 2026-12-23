@@ -35,8 +35,7 @@ function frameOf(shot: MeticulousShotData): MachineFrame {
       old: shot.oldWeight,
       smoothed: shot.smoothedWeight,
       oldSmoothed: shot.oldSmoothedWeight,
-      // Known wrong, see the spec: this is the raw weight, too.
-      notMutatedWeight: 0,
+      notMutatedWeight: shot.weight,
     },
     ...(flow !== undefined && { flow }),
   };
