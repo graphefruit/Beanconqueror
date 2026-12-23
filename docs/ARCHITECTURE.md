@@ -1971,6 +1971,12 @@ rules, data classes, interfaces src/stores/**/*-rules.ts, src/brew-session/rules
   (`clear()`), so nothing of a brew reaches the next one. The graph component hands
   it the readings, and whoever saves, exports or edits a brew reads the graph there
   as `flow_profile_raw`; nobody else writes into it.
+- The clock (`src/brew-session/session-clock.ts`) ticks in whole steps from where it
+  began to run last. A tick that comes late, as in the background, moves none of
+  those after it. When the clock stops it shows its true time, and tells it with a
+  last tick where that is another one, before anyone hears of the stop: a brew is
+  stored with every second it has run. The timer of a scale is started and stopped
+  with the brew, not by the ticks.
 - What that folder imports is limited already, so that a brew can be tested
   without a DOM: no screen, no component and no native plugin, and of the
   packages only `rxjs`, `moment` and the signals of Angular. The service that
