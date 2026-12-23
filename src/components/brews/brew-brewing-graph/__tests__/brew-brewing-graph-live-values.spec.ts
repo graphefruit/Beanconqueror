@@ -1,15 +1,12 @@
 import { signal } from '@angular/core';
 
-import { NEVER, Subject } from 'rxjs';
+import { Subject } from 'rxjs';
 
 import {
   linkScale,
   SayingScale,
 } from '../../../../brew-session/__tests__/linked-scale';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
-import { Preparation } from '../../../../classes/preparation/preparation';
-import { Settings } from '../../../../classes/settings/settings';
-import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
 import type { LiveReading } from '../../../../stores/brews/live-view-rules';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
 import { CoveredText } from '../covered-text';
@@ -121,52 +118,6 @@ describe('BrewBrewingGraphComponent live values of the scale', () => {
 
     expect(text('smartScaleSecondWeightEl')).toBe('120.3 g');
     expect(text('smartScaleWeightSecondPerSecondEl')).toBe('1.23 g/s');
-  });
-
-  describe('the ratio of the brew', () => {
-    const { ESPRESSO, POUR_OVER } = PREPARATION_STYLE_TYPE;
-    let publishBrewRatio: jasmine.Spy;
-
-    const createFor = (style_type: PREPARATION_STYLE_TYPE) => {
-      publishBrewRatio = jasmine.createSpy('publishBrewRatio');
-      create({
-        data: {
-          brew_beverage_quantity: 36,
-          getPreparation: () =>
-            Object.assign(new Preparation(), { style_type }),
-        },
-        uiSettingsStorage: { getSettings: () => new Settings() },
-        canvaContainer: el(),
-        preparationStyle: signal(undefined),
-        bleManager: { attachOnEvent: () => NEVER },
-        changeDetectorRef: { markForCheck: () => undefined },
-        brewComponent: {
-          publishBrewRatio,
-          takeWeighed: (amount: 'brew_beverage_quantity', grams: number) =>
-            (graph.data[amount] = grams),
-        },
-      });
-    };
-
-    it('is worked out anew when someone tares the scale', () => {
-      createFor(ESPRESSO);
-      graph.ngOnInit();
-      graph['graphSizes'].disconnect();
-
-      scale.tareEvent.emit(undefined);
-
-      expect(graph.data.brew_beverage_quantity).toBe(0);
-      expect(publishBrewRatio).toHaveBeenCalledTimes(1);
-    });
-
-    it('is worked out anew with the coffee on the second cell', () => {
-      createFor(POUR_OVER);
-
-      graph['__setScaleSecondWeight'](250);
-
-      expect(graph.data.brew_beverage_quantity).toBe(250);
-      expect(publishBrewRatio).toHaveBeenCalledTimes(1);
-    });
   });
 
   it('shows 0 when no scale is connected', () => {

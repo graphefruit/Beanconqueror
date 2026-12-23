@@ -584,12 +584,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   // Waters and the refractometer change in storage and Bluetooth callbacks.
   protected readonly uiHasWaterEntries = signal(false);
   protected readonly uiRefractometerConnected = signal(false);
-  /**
-   * The ratio of the maximized flow while the timer stands. The scale, the
-   * machine and the form write the quantities as plain fields, so each of them
-   * publishes the ratio here; an unchanged ratio notifies nobody.
-   */
-  public readonly brewRatio = signal('1 / ?');
   public readonly pinFormatter = rangePin;
   private readonly language = appLanguage();
   /**
@@ -1224,7 +1218,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     }
     this.maximizeFlowGraphIsShown = true;
     this.liveOpen.set(true);
-    this.publishBrewRatio();
 
     const modal = await this.modalController.create({
       component: BrewFlowComponent,
@@ -2430,14 +2423,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     }
   }
 
-  public publishBrewRatio() {
-    if (this.data) {
-      this.brewRatio.set(this.data.getBrewRatio(this.language()));
-    }
-  }
-
   public checkChanges() {
-    this.publishBrewRatio();
     // Callers change plain fields of the brew in device callbacks: the next
     // tick refreshes the form, and no check finds it stale before.
     this.changeDetectorRef.markForCheck();

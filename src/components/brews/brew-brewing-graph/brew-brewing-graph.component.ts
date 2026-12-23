@@ -1311,7 +1311,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       return;
     }
     this.data[weighedAmount(this.data.getPreparation().style_type)] = 0;
-    this.brewComponent.publishBrewRatio();
     this.changeDetectorRef.markForCheck();
   }
 
@@ -3518,25 +3517,22 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
   private __setScaleSecondWeight(_weight: number) {
     const amount = amountOnSecondCell(this.data.getPreparation().style_type);
-    if (amount && this.takeAmount(amount, _weight)) {
-      this.brewComponent.publishBrewRatio();
+    if (amount) {
+      this.takeAmount(amount, _weight);
     }
   }
 
   /**
-   * Whether the brew takes the weight as that amount. An empty scale leaves it
-   * as it was, and so does the cup in the wait for the machine: until then the
-   * brew still has the amounts of the last one.
+   * An empty scale leaves the amount as it was, and so does the cup in the wait
+   * for the machine: until then the brew still has the amounts of the last one.
    */
-  private takeAmount(_amount: WeighedAmount, _weight: number): boolean {
-    if (!(_weight > 0) || this.awaitsShot()) {
-      return false;
+  private takeAmount(_amount: WeighedAmount, _weight: number): void {
+    if (_weight > 0 && !this.awaitsShot()) {
+      this.brewComponent.takeWeighed(
+        _amount,
+        this.uiHelper.toFixedIfNecessary(_weight, 1),
+      );
     }
-    this.brewComponent.takeWeighed(
-      _amount,
-      this.uiHelper.toFixedIfNecessary(_weight, 1),
-    );
-    return true;
   }
 
   public async preparationChanged() {
