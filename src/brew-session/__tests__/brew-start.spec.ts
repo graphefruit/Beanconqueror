@@ -1,8 +1,3 @@
-import { TestBed } from '@angular/core/testing';
-
-import { ModalController } from '@ionic/angular';
-
-import { BrewFlow } from '../../classes/brew/brewFlow';
 import { SCALE_TIMER_COMMAND } from '../../classes/devices/bluetoothDevice';
 import { MeticulousDevice } from '../../classes/preparationDevice/meticulous/meticulousDevice';
 import { SanremoShotData } from '../../classes/preparationDevice/sanremo/sanremoShotData';
@@ -10,11 +5,9 @@ import { SanremoYOUDevice } from '../../classes/preparationDevice/sanremo/sanrem
 import { Settings } from '../../classes/settings/settings';
 import { FlowSeriesBuffer } from '../../components/brews/graph/flow-series-buffer';
 import { UplotRenderer } from '../../components/brews/graph/uplot-renderer';
-import { CHOSEN_ROLE } from '../../components/ui/choice-sheet/choice-sheet.component';
 import { SanremoYOUMode } from '../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { BrewBarMain } from '../../interfaces/brew/brew-bar';
 import { ISettings } from '../../interfaces/settings/iSettings';
-import { ShotImport } from '../../stores/brews/shot-import-rules';
 import { clockText } from '../../stores/core/clock-text';
 import { weighed } from './brew-in-numbers';
 import { BrewSessionDriver, ENDS_WHEN_DRY } from './brew-session-driver';
@@ -27,7 +20,7 @@ import {
 } from './machine-stubs';
 import { MOVE2, MOVE2_STARTED, Move2Stub } from './move2-stub';
 import { RecordedPressure, RecordedScale, SET_BACK } from './recorded-devices';
-import { importedMachineStub } from './silent-machine-stubs';
+import { importedMachineStub, importShot } from './silent-machine-stubs';
 import { useBrewSession } from './use-brew-session';
 import { runScript, XeniaStub } from './xenia-stub';
 
@@ -702,20 +695,9 @@ describe('Starting a brew', () => {
     });
 
     it('makes way as well once an imported shot was taken back', async () => {
-      const shot: ShotImport = {
-        source: 'GAGGIMATE',
-        id: 7,
-        timestamp: 0,
-        profile: '',
-        flow: new BrewFlow(),
-        ms: 31_000,
-        beverageQuantity: 36,
-      };
       const scale = new RecordedScale();
       await takeOver({ machine: importedMachineStub('GAGGIMATE'), scale });
-      await driver.press('import');
-      await TestBed.inject(ModalController).dismiss({ shot }, CHOSEN_ROLE);
-      await driver.wait(200);
+      await importShot(driver, { ms: 31_000, beverageQuantity: 36 });
       scale.pressButton(SCALE_TIMER_COMMAND.START);
       await driver.wait(200);
       expect(driver.result().messages).toEqual([TIMER_NOT_RESET]);

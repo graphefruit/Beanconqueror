@@ -92,7 +92,10 @@ import {
   LagLesson,
   stoppedByWeight,
 } from '../../../brew-session/rules/lag-lesson';
-import type { WeighedAmount } from '../../../brew-session/rules/measured-weight';
+import {
+  WEIGHED_AMOUNTS,
+  type WeighedAmount,
+} from '../../../brew-session/rules/measured-weight';
 import {
   shotStart,
   StandingTime,
@@ -582,12 +585,11 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   public readonly pinFormatter = rangePin;
   private readonly language = appLanguage();
   /**
-   * What the timer and the devices measured in this brew. Saving keeps it,
+   * What the timer and the devices measured in this brew, with what stood in
+   * the field before, e.g. the weight the webhook stops at. Saving keeps it,
    * also when its field is switched off.
    */
-  public readonly measured = new Set<MeasuredBrewField>();
-  /** What stood there before a device weighed it, e.g. the weight the webhook stops at. */
-  private readonly beforeWeighed = new Map<WeighedAmount, number>();
+  public readonly measured = new Map<MeasuredBrewField, number>();
 
   /** The shown fields, in the configured order, with the place of the blocks. */
   protected readonly brewFields = computed(() => {
@@ -1318,7 +1320,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   }
 
   public setCoffeeDripTime($event): void {
-    this.measured.add('coffee_first_drip_time');
+    this.noteMeasured('coffee_first_drip_time');
     const { seconds, milliseconds } = firstDripTime({
       seconds: this.getTime(),
       milliseconds: this.timer?.getMilliseconds() ?? 0,
@@ -1540,23 +1542,26 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     return false;
   }
 
+  /** To be called before the value is written into its field. */
+  public noteMeasured(field: MeasuredBrewField): void {
+    if (!this.measured.has(field)) {
+      this.measured.set(field, this.data[field]);
+    }
+  }
+
   /** Takes over what a device weighed; a reset gives back what stood there before. */
   public takeWeighed(amount: WeighedAmount, grams: number): void {
-    if (!this.measured.has(amount)) {
-      this.beforeWeighed.set(amount, this.data[amount]);
-    }
-    this.measured.add(amount);
+    this.noteMeasured(amount);
     this.data[amount] = grams;
   }
 
   /** The brew is thrown away, and with it all that was measured of it. */
   private forgetMeasured(): void {
-    for (const [amount, before] of this.beforeWeighed) {
+    for (const amount of WEIGHED_AMOUNTS) {
       if (this.measured.has(amount)) {
-        this.data[amount] = before;
+        this.data[amount] = this.measured.get(amount);
       }
     }
-    this.beforeWeighed.clear();
     if (this.measured.has('brew_time')) {
       this.data.tds = 0;
     }
@@ -1734,7 +1739,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   }
 
   public setCoffeeBloomingTime($event): void {
-    this.measured.add('coffee_blooming_time');
+    this.noteMeasured('coffee_blooming_time');
     this.data.coffee_blooming_time = this.getTime();
     if (this.settings.brew_milliseconds) {
       this.data.coffee_blooming_time_milliseconds =
@@ -1759,7 +1764,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     const running = this.timer?.isTimerRunning() === true;
     this.recordings.note(this, running);
     if (running) {
-      this.measured.add('brew_time');
+      this.noteMeasured('brew_time');
     }
     if (this.timer) {
       this.data.brew_time = this.timer.getSeconds();

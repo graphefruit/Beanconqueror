@@ -1,4 +1,5 @@
 import { BrewFlow } from '../../classes/brew/brewFlow';
+import { SCALE_TIMER_COMMAND } from '../../classes/devices/bluetoothDevice';
 import { ManageBrewParameter } from '../../classes/parameter/manageBrewParameter';
 import { inNumbers, weighed } from './brew-in-numbers';
 import { BrewSessionDriver, ENDS_WHEN_DRY } from './brew-session-driver';
@@ -8,6 +9,7 @@ import fastShot from './recordings/fast-shot.json';
 import filter from './recordings/filter.json';
 import gap from './recordings/gap.json';
 import stopAtWeight from './recordings/stop-at-weight.json';
+import { importedMachineStub, importShot } from './silent-machine-stubs';
 import { useBrewSession } from './use-brew-session';
 
 /** What a reset takes back of a brew, and what it leaves as it is. */
@@ -152,6 +154,20 @@ describe('Brew session', () => {
       expect(driver.result().brew.brew_beverage_quantity).toBe(35.7);
 
       await driver.press('reset');
+      expect(await driver.shown('beverageQuantity')).toBe('40');
+    });
+
+    it('gives it back as well when a shot was imported, which the button of a scale then resets', async () => {
+      const scale = new RecordedScale();
+      await openEspresso({ machine: importedMachineStub('GAGGIMATE'), scale });
+      await driver.enter('beverageQuantity', '40');
+      await importShot(driver, { ms: 31_000, beverageQuantity: 36.2 });
+      expect(await driver.shown('beverageQuantity')).toBe('36.2');
+
+      scale.pressButton(SCALE_TIMER_COMMAND.RESET);
+      await driver.wait(2000);
+
+      expect(await driver.shown('time')).toBe('0:00');
       expect(await driver.shown('beverageQuantity')).toBe('40');
     });
 

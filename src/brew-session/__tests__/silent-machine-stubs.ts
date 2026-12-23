@@ -1,7 +1,15 @@
+import { TestBed } from '@angular/core/testing';
+
+import { ModalController } from '@ionic/angular';
+
+import { BrewFlow } from '../../classes/brew/brewFlow';
 import { PreparationDeviceType } from '../../classes/preparationDevice';
 import { GaggimateDevice } from '../../classes/preparationDevice/gaggimate/gaggimateDevice';
 import { GaggiuinoDevice } from '../../classes/preparationDevice/gaggiuino/gaggiuinoDevice';
+import { CHOSEN_ROLE } from '../../components/ui/choice-sheet/choice-sheet.component';
 import { PREPARATION_TYPES } from '../../enums/preparations/preparationTypes';
+import { ShotImport } from '../../stores/brews/shot-import-rules';
+import { BrewSessionDriver } from './brew-session-driver';
 import { MachineStub } from './machine-stubs';
 
 /**
@@ -25,4 +33,23 @@ export function importedMachineStub(
       spyOn(driver.prototype, 'deviceConnected').and.resolveTo(true);
     },
   };
+}
+
+/** Taps "Import brew" and chooses a shot of that length and weight from the list of a GaggiMate. */
+export async function importShot(
+  driver: BrewSessionDriver,
+  { ms, beverageQuantity }: Pick<ShotImport, 'ms' | 'beverageQuantity'>,
+): Promise<void> {
+  const shot: ShotImport = {
+    source: 'GAGGIMATE',
+    id: 7,
+    timestamp: 0,
+    profile: '',
+    flow: new BrewFlow(),
+    ms,
+    beverageQuantity,
+  };
+  await driver.press('import');
+  await TestBed.inject(ModalController).dismiss({ shot }, CHOSEN_ROLE);
+  await driver.wait(200);
 }
