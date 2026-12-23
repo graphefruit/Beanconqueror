@@ -25,6 +25,14 @@ export type MeticulousDriver = Pick<
   'connectToSocket' | 'getActualShotData' | 'loadProfileByID' | 'startExecute'
 >;
 
+/** For a request that failed the driver gives nothing, else what the machine answered: that can be an error, too. */
+function isRefusal(answer: unknown): boolean {
+  return (
+    answer === undefined ||
+    (answer as { error?: unknown } | null)?.error !== undefined
+  );
+}
+
 /** What the driver holds now. It goes on changing that object, so a brew gets one of its own. */
 function frameOf(shot: MeticulousShotData): MachineFrame {
   const flow = machineFlow(shot.gravimetric_flow);
@@ -60,7 +68,8 @@ export class MeticulousBrewMachine implements BrewMachine {
 
   /**
    * Loads the chosen profile, then starts it, but not for a brew that ended
-   * meanwhile. Without a profile it does nothing.
+   * meanwhile. Without a profile it does nothing. Its driver does not tell when
+   * the machine refuses the start itself.
    */
   public start(): Promise<void> {
     this.starting = this.startProfile(this.listening);
@@ -92,10 +101,18 @@ export class MeticulousBrewMachine implements BrewMachine {
     if (shotStart({ type: this.type, choice }) !== 'app') {
       return;
     }
-    await this.driver.loadProfileByID(choice.chosenProfileId);
-    if (!listening?.ended) {
-      await this.driver.startExecute();
+    const answer = await this.driver.loadProfileByID(choice.chosenProfileId);
+    if (listening?.ended) {
+      return;
     }
+    if (isRefusal(answer)) {
+      // It would brew with the profile that was loaded before.
+      listening?.listener.notice(
+        'PREPARATION_DEVICE.TYPE_METICULOUS.PROFILE_NOT_LOADED',
+      );
+      throw new Error(`No profile "${choice.chosenProfileId}" was loaded`);
+    }
+    await this.driver.startExecute();
   }
 
   private async awaitShot(
@@ -103,11 +120,9 @@ export class MeticulousBrewMachine implements BrewMachine {
     resumed: boolean,
   ): Promise<void> {
     const connected = await this.driver.connectToSocket();
-    if (connected) {
-      // A shot that runs while the profile still loads is not the one of the
-      // brew. After a start that failed one may still be started at the machine.
-      await this.starting?.catch(() => undefined);
-    }
+    // A shot that runs while the profile still loads is not the one of the
+    // brew. After a start that failed one may still be started at the machine.
+    const started = connected && (await this.isStarted());
     if (listening.ended) {
       return;
     }
@@ -115,12 +130,20 @@ export class MeticulousBrewMachine implements BrewMachine {
       listening.listener.unreachable();
       return;
     }
-    if (!resumed) {
+    if (started && !resumed) {
       listening.listener.awaitsShot?.(
         'PREPARATION_DEVICE.TYPE_METICULOUS.PROFILE_LOADED_SHOT_STARTING',
       );
     }
     listening.follow(interval(READ_MS), () => this.read(listening));
+  }
+
+  /** Waits for the start. False once that has failed, true also where the brew has given none. */
+  private isStarted(): Promise<boolean> {
+    return (this.starting ?? Promise.resolve()).then(
+      () => true,
+      () => false,
+    );
   }
 
   private read(listening: MachineListening): void {

@@ -136,17 +136,31 @@ describe('Brew session', () => {
       expect(driver.result().messages.at(-1)).toBe(STARTED);
     });
 
-    itKnownWrong(
-      'is not started when the chosen profile cannot be loaded',
-      'it brews with the profile that was loaded before',
-      async () => {
+    describe('whose chosen profile cannot be loaded', () => {
+      beforeEach(async () => {
         await open();
         machine.failing.add('load');
         await driver.press('start');
         await driver.wait(3000);
+      });
+
+      it('is not started, and the brew says so', () => {
         expect(commands()).toEqual(['load evening']);
-      },
-    );
+        expect(driver.result().messages).toEqual([
+          `${TEXT}.PROFILE_NOT_LOADED`,
+        ]);
+      });
+
+      it('is recorded all the same once somebody starts it at the machine', async () => {
+        machine.brew();
+        await driver.wait(35_000);
+        const { brew, messages } = driver.result();
+        expect(messages.slice(1)).toEqual([STARTED, ENDED]);
+        expect(brew.brew_time).toBe(30);
+        expect(brew.pressure_profile).toBe('Morning');
+        expect(weights().length).toBe(300);
+      });
+    });
 
     itKnownWrong(
       'gives the app free again when it does not take the start',

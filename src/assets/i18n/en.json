@@ -1259,7 +1259,8 @@
             "CHOOSE_PROFILE": "Choose profile",
             "SHOT_STARTED": "Shot started",
             "SHOT_ENDED": "Shot ended",
-            "PROFILE_LOADED_SHOT_STARTING": "Profile loaded, the shot starts soon"
+            "PROFILE_LOADED_SHOT_STARTING": "Profile loaded, the shot starts soon",
+            "PROFILE_NOT_LOADED": "The chosen profile could not be loaded, so the shot was not started."
         },
         "TYPE_SANREMO_YOU": {
             "TITLE": "Sanremo YOU Machine",

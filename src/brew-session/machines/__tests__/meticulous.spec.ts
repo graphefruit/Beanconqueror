@@ -1,3 +1,5 @@
+import Api from '@meticulous-home/espresso-api';
+
 import { MeticulousStub } from '../../__tests__/machine-stubs';
 import { MeticulousDevice } from '../../../classes/preparationDevice/meticulous/meticulousDevice';
 import { MeticulousShotData } from '../../../classes/preparationDevice/meticulous/meticulousShotData';
@@ -14,6 +16,7 @@ const TEXT = 'PREPARATION_DEVICE.TYPE_METICULOUS';
 const AWAITED = `${TEXT}.PROFILE_LOADED_SHOT_STARTING`;
 const STARTED = `${TEXT}.SHOT_STARTED`;
 const ENDED = `${TEXT}.SHOT_ENDED`;
+const NOT_LOADED = `${TEXT}.PROFILE_NOT_LOADED`;
 const profiles = { morning: 'Morning', evening: 'Evening' };
 
 /** Through the real driver, on a client of the maker without a network. */
@@ -232,15 +235,55 @@ describe('MeticulousBrewMachine', () => {
       expect(timers()).toBe(0);
     });
 
-    it('leaves the brew waiting for a shot at the machine when it cannot be started', async () => {
-      await connect();
-      spyOn(driver, 'loadProfileByID').and.rejectWith(new Error('Not found'));
-      listen();
-      await expectAsync(machine.start()).toBeRejectedWithError('Not found');
-      stub.brew();
-      await advance(2000);
-      expect(commands()).toEqual([]);
-      expect(brew.all('shotStarted')).toEqual([{ profile: 'Morning' }]);
+    describe('that cannot be loaded', () => {
+      beforeEach(async () => {
+        await connect();
+        stub.failing.add('load');
+      });
+
+      const startInVain = () =>
+        expectAsync(machine.start()).toBeRejectedWithError(/"evening"/);
+
+      it('is not started, and the brew is told so and not to wait for its shot', async () => {
+        listen();
+        await startInVain();
+        await advance(2000);
+        expect(commands()).toEqual(['load evening']);
+        expect(brew.told).toEqual([[0, 'notice', NOT_LOADED]]);
+      });
+
+      it('leaves the brew listening for a shot that is then started at the machine', async () => {
+        listen();
+        await startInVain();
+        stub.brew();
+        await advance(2000);
+        expect(brew.all('shotStarted')).toEqual([{ profile: 'Morning' }]);
+      });
+
+      it('is told to nobody once the brew was left', async () => {
+        stub.loadsFor = 2000;
+        listen();
+        const started = machine.start();
+        await advance(1000);
+        end();
+        await advance(2000);
+        await expectAsync(started).toBeResolved();
+        expect(brew.told).toEqual([]);
+      });
+
+      it('is not started when the machine answers with an error', async () => {
+        stub.failing.clear();
+        (Api.prototype.loadProfileByID as jasmine.Spy).and.resolveTo({
+          data: { error: 'profile not found', description: '' },
+        });
+        await startInVain();
+        expect(commands()).toEqual([]);
+      });
+
+      it('is not started either where nobody listens', async () => {
+        await startInVain();
+        expect(commands()).toEqual(['load evening']);
+      });
     });
 
     it('is reported with its own name, not with that of the one before it', async () => {

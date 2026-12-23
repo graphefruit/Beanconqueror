@@ -1259,7 +1259,8 @@
             "CHOOSE_PROFILE": "Profil wählen",
             "SHOT_STARTED": "Shot gestartet",
             "SHOT_ENDED": "Shot beendet",
-            "PROFILE_LOADED_SHOT_STARTING": "Profil geladen, der Bezug startet gleich"
+            "PROFILE_LOADED_SHOT_STARTING": "Profil geladen, der Bezug startet gleich",
+            "PROFILE_NOT_LOADED": "Das gewählte Profil konnte nicht geladen werden, deshalb wurde der Bezug nicht gestartet."
         },
         "TYPE_SANREMO_YOU": {
             "TITLE": "Sanremo YOU Maschine",
