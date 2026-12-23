@@ -1175,11 +1175,22 @@ after start.
 `ScaleLink` (`src/brew-session/scale-link.ts`) is to be the one place that reads
 the scale while a brew is open, and that tells it what to do. Nothing uses it yet:
 the graph of the brew form still does this itself, with the same commands at the
-same times.
+same times. The link differs from the graph in this:
+
+- The wait for a tare always ends. In the graph a start waits for ever when the
+  scale falls silent after a first reading.
+- There is one wait for the first weight at a time. In the graph a second tap
+  leaves the first wait behind, and nobody can end that one any more.
+- Whoever listens hears the scale that is connected now. In the graph a recording
+  can stay with a connection that is gone, when the scale comes back while the form
+  still opens.
+- Once the brew is left, nobody hears the scale and no command goes out any more.
+  In the graph those of a brew that is just opening go on.
 
 Whoever runs the brew makes the link when it opens and disposes of it when it is
-left. The link gets the connected scale as the signal of `DeviceState`, and has to
-be told when a scale connected or went.
+left. The timer of the scale has to be stopped before that, not after it. The link
+gets the connected scale as the signal of `DeviceState`, and has to be told when a
+scale connected or went.
 
 - However many listen, there is one subscription at the scale. A reading goes from
   one listener to the next in the order in which they were added: the barista

@@ -245,7 +245,9 @@ export class ScaleLink {
 
   /**
    * Tares the scale and waits until that shows, so that a brew begins at 0 g.
-   * The wait always ends.
+   * Whoever calls it asks before whether the scale can tare and shows anything
+   * but 0 g. The wait always ends, but only after three seconds where no reading
+   * comes: without a scale, or while the recording keeps another.
    */
   public async settleAtZero(): Promise<boolean> {
     this.followScale();
@@ -273,7 +275,12 @@ export class ScaleLink {
     return !this.disposed.value;
   }
 
-  /** Waits until the last tare should show in the readings, in time for waitFor(). */
+  /**
+   * To call before waitFor(), so that what was tared does not start the brew.
+   * Only a Varia AKU gets more time until its readings show the last tare. All
+   * others are taken to show it after their time for the command, also one whose
+   * tare takes longer.
+   */
   public async untilTareShows(): Promise<boolean> {
     if (this.lastTared?.getScaleType() === ScaleType.VARIA_AKU) {
       await this.pause(this.commandDelay() + VARIA_TARE_MS);
