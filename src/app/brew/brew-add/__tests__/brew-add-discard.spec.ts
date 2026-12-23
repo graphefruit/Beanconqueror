@@ -2,7 +2,6 @@ import { TestBed } from '@angular/core/testing';
 
 import { ModalController, Platform } from '@ionic/angular';
 
-import { CoffeeBluetoothDevicesService } from '../../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { UIAlert } from '../../../../services/uiAlert';
 import { UIBrewHelper } from '../../../../services/uiBrewHelper';
 import { UIImage } from '../../../../services/uiImage';
@@ -56,7 +55,6 @@ describe('BrewAddComponent leaving the form', () => {
           getAllEntries: (): unknown[] => [],
           getByUUID: () => ({ use_custom_parameters: false }),
         }),
-        stub(CoffeeBluetoothDevicesService, { getScale: () => null }),
         stub(BrewCommands, { add: () => stored }),
       ],
     });
@@ -68,6 +66,7 @@ describe('BrewAddComponent leaving the form', () => {
       timer: { isTimerRunning: () => timerRunning },
       brewBrewingGraphEl: {
         flow_profile_raw: { weight: [], pressureFlow: [], temperatureFlow: [] },
+        stopScaleTimer: () => undefined,
       },
     } as unknown as BrewAddComponent['brewBrewing'];
   });

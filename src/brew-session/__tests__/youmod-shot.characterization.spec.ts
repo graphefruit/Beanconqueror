@@ -242,7 +242,7 @@ describe('Brew session', () => {
       // For the next shot, once the weight is told, and eight seconds after the reset.
       expect(received().slice(3 + length)).toEqual([
         [39898, HOLD],
-        [46648, HOLD],
+        [46798, HOLD],
       ]);
     });
 

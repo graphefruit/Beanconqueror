@@ -1,4 +1,3 @@
-import { SCALE_TIMER_COMMAND } from '../../../../classes/devices';
 import BREW_TRACKING from '../../../../data/tracking/brewTracking';
 import type { BrewBarAction } from '../../../../interfaces/brew/brew-bar';
 import { SettingsPopoverBluetoothActionsComponent } from '../../../settings/settings-popover-bluetooth-actions/settings-popover-bluetooth-actions.component';
@@ -18,7 +17,7 @@ describe('BrewAddComponent actions', () => {
   };
   let trackEvent: jasmine.Spy;
   let barPressed: jasmine.Spy;
-  let scale: { setTimer: jasmine.Spy } | null;
+  let stopScaleTimer: jasmine.Spy;
 
   beforeEach(() => {
     modalController = {
@@ -31,14 +30,17 @@ describe('BrewAddComponent actions', () => {
     };
     trackEvent = jasmine.createSpy('trackEvent');
     barPressed = jasmine.createSpy('barPressed');
-    scale = null;
+    stopScaleTimer = jasmine.createSpy('stopScaleTimer');
     component = Object.assign(Object.create(BrewAddComponent.prototype), {
       settings: { wake_lock: false, track_brew_coordinates: false },
       modalController,
       uiHelper,
       uiAnalytics: { trackEvent },
-      bleManager: { getScale: () => scale },
-      brewBrewing: { barPressed, endAutomaticSave: () => undefined },
+      brewBrewing: {
+        barPressed,
+        endAutomaticSave: () => undefined,
+        brewBrewingGraphEl: { stopScaleTimer },
+      },
     }) as BrewAddComponent;
   });
 
@@ -89,12 +91,10 @@ describe('BrewAddComponent actions', () => {
     expect(timerStartPressed).not.toHaveBeenCalled();
   });
 
-  it('stops the timer of a connected scale when it closes', async () => {
-    scale = { setTimer: jasmine.createSpy('setTimer') };
-
+  it('stops the timer of the scale when it closes', async () => {
     await component.dismiss();
 
-    expect(scale.setTimer).toHaveBeenCalledOnceWith(SCALE_TIMER_COMMAND.STOP);
+    expect(stopScaleTimer).toHaveBeenCalledTimes(1);
     expect(modalController.dismiss).toHaveBeenCalledOnceWith(
       { dismissed: true },
       undefined,

@@ -217,6 +217,9 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
       this.showBloomTimer = this.bloomTimerVisible;
       this.showDripTimer = this.dripTimerVisible;
       this.showListeningButton = this.listeningButtonVisible;
+      if (this.unignoreWeightActive()) {
+        this.unignoreScaleWeight();
+      }
     }
 
     this.takeClockTime();

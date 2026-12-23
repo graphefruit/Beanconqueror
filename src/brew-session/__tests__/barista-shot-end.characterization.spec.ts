@@ -268,7 +268,7 @@ describe('A barista shot', () => {
       machine.pressProgram(1);
       await driver.play(fastShot);
       expect(driver.result().toScale).toEqual([...SET_BACK, 'START', 'STOP']);
-      await driver.wait(1200);
+      await driver.wait(1250);
 
       const { toScale, flow, brew } = driver.result();
       expect(toScale).toEqual([...SET_BACK, 'START', 'STOP', ...SET_BACK]);
@@ -293,29 +293,39 @@ describe('A barista shot', () => {
       expect(driver.result().toMachine.length).toBe(2);
     });
 
-    itKnownWrong(
-      'is stopped at its weight also when it starts within that second',
-      'the scale is let go right after its start, so nothing is weighed',
-      async () => {
-        const { driver, machine, scale } = await open();
-        machine.pressProgram(1);
-        await driver.play(fastShot);
-        await driver.wait(300);
-        scale.put({ brew: 0 });
-        machine.pressProgram(1);
-        await driver.play(fastShot);
-        expect(driver.result().toMachine.map(([, command]) => command)).toEqual(
-          [STOP_P1, STOP_P1],
-        );
-      },
-    );
+    it('is stopped at its weight also when it starts within that second', async () => {
+      const { driver, machine, scale } = await open();
+      machine.pressProgram(1);
+      await driver.play(fastShot);
+      await driver.wait(300);
+      scale.put({ brew: 0 });
+      machine.pressProgram(1);
+      await driver.play(fastShot);
+      const { toMachine, toScale } = driver.result();
+      expect(toMachine.map(([, command]) => command)).toEqual([
+        STOP_P1,
+        STOP_P1,
+      ]);
+      expect(toScale.slice(SET_BACK.length))
+        .withContext('is not set back once the next one runs')
+        .toEqual(['START', 'STOP', ...SET_BACK, 'START', 'STOP']);
+    });
+
+    it('is not the same one once more, which the machine takes a moment to stop', async () => {
+      const { driver, pull } = await open({ settings: SETTING_OFF });
+      await pull(1, fastShot);
+      expect(driver.result().shots.length).toBe(1);
+    });
 
     itKnownWrong(
-      'is not the same one once more, which the machine takes a moment to stop',
-      'with the setting off, what it still reports a second later counts as another shot',
+      'is not the same one once more either with a scale that is set back at once',
+      'what the machine still reports a second after the stop counts as another shot',
       async () => {
-        const { driver, pull } = await open({ settings: SETTING_OFF });
+        const { driver, pull } = await open({
+          settings: { ...SETTING_OFF, bluetooth_command_delay: 0 },
+        });
         await pull(1, fastShot);
+        await driver.wait(3000);
         expect(driver.result().shots.length).toBe(1);
       },
     );

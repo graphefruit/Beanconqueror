@@ -1,7 +1,7 @@
 import { ISettings } from '../../interfaces/settings/iSettings';
 import { FakeBleDevice } from '../../test-utils/fake-bluetooth';
 import { itKnownWrong } from '../../test-utils/known-wrong';
-import { BleScale } from './ble-scales';
+import { BleScale, SCALES } from './ble-scales';
 import {
   BlePressureSensor,
   BleRefractometer,
@@ -130,20 +130,80 @@ describe('A device of the app', () => {
       expect(messages()).toEqual([]);
     });
 
-    itKnownWrong(
-      `stays connected in the background while a brew is recorded (${name})`,
-      'it is let go in the middle of the brew: nothing is measured, and no weight stops the machine',
-      async () => {
-        const device = make();
+    describe(`(${name}), when the app goes to the background while a brew is recorded,`, () => {
+      let device: FakeBleDevice;
+
+      beforeEach(async () => {
+        device = make();
         await openWith({ [name]: device });
         await driver.press('start');
         await driver.wait(2000);
         await driver.showApp(false);
         await driver.wait(1000);
+      });
+
+      it('stays connected, and nothing is asked for again', async () => {
         expect(device.isConnected).toBeTrue();
-      },
-    );
+        const { length } = messages();
+        await driver.showApp(true);
+        await driver.wait(1000);
+        expect(device.isConnected).toBeTrue();
+        expect(messages().length).toBe(length);
+      });
+
+      it('is found again when it is lost meanwhile', async () => {
+        await loseAndFind(device);
+        expect(device.isConnected).toBeTrue();
+      });
+
+      it('is let go once the brew is over, and asked for when the app is back', async () => {
+        await driver.press('finish');
+        await driver.wait(1000);
+        expect(device.isConnected).toBeFalse();
+
+        await driver.showApp(true);
+        await driver.wait(1000);
+        expect(device.isConnected).toBeTrue();
+      });
+    });
   }
+
+  describe('(scale), when a brew ends in the background,', () => {
+    // The timer ticks once more at the end where it counts milliseconds.
+    for (const brew_milliseconds of [false, true]) {
+      // Each takes a command in its own time: at once, with its next reading,
+      // a quarter of a second after the one before, or twice.
+      for (const kind of ['eureka', 'lunar', 'pyxis', 'decent'] as const) {
+        it(`stops its timer before it is let go (${kind}, ${brew_milliseconds ? 'with' : 'without'} milliseconds)`, async () => {
+          const scale = new BleScale(SCALES[kind]);
+          await openWith({ scale }, { settings: { brew_milliseconds } });
+          await driver.press('start');
+          await driver.wait(2000);
+          await driver.showApp(false);
+
+          const told = await scale.commandsDuring(async () => {
+            await driver.press('finish');
+            await driver.wait(2000);
+          });
+
+          expect(new Set(told)).toEqual(new Set(['STOP']));
+          expect(scale.isConnected).toBeFalse();
+        });
+      }
+    }
+
+    it('gets as much time for that as it needs for a command', async () => {
+      const scale = new BleScale();
+      await openWith({ scale }, { settings: { bluetooth_command_delay: 600 } });
+      await driver.press('start');
+      await driver.showApp(false);
+      await driver.press('finish');
+      await driver.wait(600);
+      expect(scale.isConnected).toBeTrue();
+      await driver.wait(1000);
+      expect(scale.isConnected).toBeFalse();
+    });
+  });
 
   itKnownWrong(
     'connects without a word while the messages are off (refractometer)',

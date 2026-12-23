@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { ModalController, Platform } from '@ionic/angular';
 
 import { TranslateService } from '@ngx-translate/core';
+import { NEVER } from 'rxjs';
 
 import type { Brew } from '../../../../classes/brew/brew';
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
@@ -137,6 +138,7 @@ describe('BrewBrewingGraphComponent chips', () => {
             getScale: () => state.scale(),
             getPressureDevice: () => state.pressureDevice(),
             getTemperatureDevice: () => state.temperatureDevice(),
+            attachOnEvent: () => NEVER,
           },
         },
       ],
@@ -249,7 +251,15 @@ describe('BrewBrewingGraphComponent chips', () => {
 
     state.setScale(new FakeScale());
     chooseStyle(PREPARATION_STYLE_TYPE.ESPRESSO);
+    expect(weightDelivered()).toBeTrue();
 
+    state.setScale(null);
+    connectMachine(PreparationDeviceType.SANREMO_YOU);
+    chooseStyle(PREPARATION_STYLE_TYPE.ESPRESSO);
+    expect(weightDelivered()).toBeFalse();
+
+    connectMachine(PreparationDeviceType.METICULOUS);
+    chooseStyle(PREPARATION_STYLE_TYPE.ESPRESSO);
     expect(weightDelivered()).toBeTrue();
   });
 

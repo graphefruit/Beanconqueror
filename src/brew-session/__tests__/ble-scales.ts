@@ -201,6 +201,7 @@ export const SCALES = {
     besides: /^EF DD (06|0B|0C) /,
     weight: (grams) => acaiaEvent(5, ...acaiaWeight(grams)),
     buttons: {
+      tare: acaiaEvent(8, 0),
       start: acaiaEvent(8, 8),
       stop: acaiaEvent(8, 10),
       reset: acaiaEvent(8, 9),

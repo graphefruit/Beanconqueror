@@ -1,4 +1,3 @@
-import { SCALE_TIMER_COMMAND } from '../../../../classes/devices';
 import { SettingsPopoverBluetoothActionsComponent } from '../../../settings/settings-popover-bluetooth-actions/settings-popover-bluetooth-actions.component';
 import { BrewAddComponent } from '../brew-add.component';
 
@@ -8,11 +7,9 @@ describe('BrewAddComponent around the brew', () => {
   let brewing: { barPressed: jasmine.Spy; endAutomaticSave: jasmine.Spy };
   let modalController: { dismiss: jasmine.Spy; create: jasmine.Spy };
   let uiHelper: { deviceAllowSleepAgain: jasmine.Spy };
-  let scale: { setTimer: jasmine.Spy } | null;
   let settings: Record<string, unknown>;
 
   beforeEach(() => {
-    scale = null;
     settings = { wake_lock: true };
     brewing = jasmine.createSpyObj('BrewBrewingComponent', [
       'barPressed',
@@ -28,7 +25,6 @@ describe('BrewAddComponent around the brew', () => {
       modalController,
       uiHelper,
       settings,
-      bleManager: { getScale: () => scale },
       uiLog: jasmine.createSpyObj('UILog', ['log']),
     });
   });
@@ -61,19 +57,6 @@ describe('BrewAddComponent around the brew', () => {
     component.ionViewWillLeave();
 
     expect(uiHelper.deviceAllowSleepAgain).not.toHaveBeenCalled();
-  });
-
-  it('stops the timer of a connected scale when leaving', async () => {
-    scale = { setTimer: jasmine.createSpy('setTimer') };
-
-    await component.dismiss();
-
-    expect(scale.setTimer).toHaveBeenCalledOnceWith(SCALE_TIMER_COMMAND.STOP);
-    expect(modalController.dismiss).toHaveBeenCalledOnceWith(
-      { dismissed: true },
-      undefined,
-      BrewAddComponent.COMPONENT_ID,
-    );
   });
 
   it('ends the countdown of automatic saving before it closes', async () => {

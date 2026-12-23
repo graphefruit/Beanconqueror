@@ -1,7 +1,9 @@
 import { signal } from '@angular/core';
 
-import { Subject } from 'rxjs';
-
+import {
+  linkScale,
+  SayingScale,
+} from '../../../../brew-session/__tests__/linked-scale';
 import type { FlowRecorder } from '../../../../brew-session/flow-recorder';
 import { Brew } from '../../../../classes/brew/brew';
 import { ScaleType } from '../../../../classes/devices/types';
@@ -15,18 +17,10 @@ import { UIHelper } from '../../../../services/uiHelper';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
 import { recorderWith } from './recorder-with';
 
-interface ScaleSample {
-  actual: number;
-  old: number;
-  smoothed: number;
-  oldSmoothed: number;
-  notMutatedWeight: number;
-}
-
 /**
- * What the graph does with the scale when it attaches to it: how it prepares
- * the scale, which weights it passes on and with which target and lag time it
- * asks whether a machine or the webhook has to stop the shot.
+ * What the graph does with the weights when it attaches to the scale: which it
+ * passes on, and with which target and lag time it asks whether a machine or
+ * the webhook has to stop the shot.
  */
 describe('BrewBrewingGraphComponent attached to the scale', () => {
   let component: BrewBrewingGraphComponent;
@@ -35,15 +29,7 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
   let preparation: Preparation;
   let data: Brew;
   let timerRunning: boolean;
-  let scale: {
-    flowChange: Subject<ScaleSample>;
-    flowSecondChange: Subject<ScaleSample>;
-    supportsTwoWeights: boolean;
-    getWeight: jasmine.Spy;
-    getScaleType: () => ScaleType;
-    resetSmoothedValue: jasmine.Spy;
-    setDoubleWeight: jasmine.Spy;
-  };
+  let scale: SayingScale;
   let prepDeviceEl: {
     preparationDevice: unknown;
     preparationDeviceConnected: jasmine.Spy;
@@ -61,15 +47,7 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
     preparation.style_type = PREPARATION_STYLE_TYPE.ESPRESSO;
     data = new Brew();
     spyOn(data, 'getPreparation').and.returnValue(preparation);
-    scale = {
-      flowChange: new Subject(),
-      flowSecondChange: new Subject(),
-      supportsTwoWeights: false,
-      getWeight: jasmine.createSpy('getWeight').and.returnValue(0),
-      getScaleType: () => ScaleType.DECENT,
-      resetSmoothedValue: jasmine.createSpy('resetSmoothedValue'),
-      setDoubleWeight: jasmine.createSpy('setDoubleWeight'),
-    };
+    scale = new SayingScale('scale', { twoCells: true });
     prepDeviceEl = {
       preparationDevice: undefined,
       preparationDeviceConnected: jasmine
@@ -99,6 +77,7 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
         webhookFired: false,
         webhookTargetWeight: 0,
         ...recording,
+        scaleLink: linkScale(scale).link,
         bleManager: { getScale: () => scale },
         uiHelper: Object.create(UIHelper.prototype),
         uiLog: jasmine.createSpyObj('UILog', ['log', 'error']),
@@ -119,17 +98,7 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
 
   afterEach(() => component.deattachToWeightChange());
 
-  function weigh(...weights: number[]): void {
-    for (const weight of weights) {
-      scale.flowChange.next({
-        actual: weight,
-        old: weight,
-        smoothed: weight,
-        oldSmoothed: weight,
-        notMutatedWeight: weight,
-      });
-    }
-  }
+  const weigh = (...weights: number[]) => scale.weigh(...weights);
 
   function connect(
     type: PreparationDeviceType,
@@ -147,47 +116,22 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
       args.slice(0, 4),
     );
 
-  describe('preparing the scale', () => {
-    it('resets the smoothing of a scale standing at 0 g or below', () => {
+  it('doubles the weight only for one cup of an espresso', () => {
+    const recorded = (
+      espressoJustOneCup: boolean,
+      style: PREPARATION_STYLE_TYPE,
+    ) => {
+      Object.assign(component, { espressoJustOneCup });
+      preparation.style_type = style;
       component.attachToScaleWeightChange();
-      expect(scale.resetSmoothedValue).toHaveBeenCalledTimes(1);
-
-      scale.getWeight.and.returnValue(-0.1);
-      component.attachToScaleWeightChange();
-      expect(scale.resetSmoothedValue).toHaveBeenCalledTimes(2);
-    });
-
-    it('keeps the smoothing of a scale with a weight on it', () => {
-      scale.getWeight.and.returnValue(0.1);
-
-      component.attachToScaleWeightChange();
-
-      expect(scale.resetSmoothedValue).not.toHaveBeenCalled();
-    });
-
-    it('doubles the weight only for one cup of an espresso', () => {
-      Object.assign(component, { espressoJustOneCup: true });
-      component.attachToScaleWeightChange();
-      expect(scale.setDoubleWeight.calls.mostRecent().args).toEqual([true]);
-
-      preparation.style_type = PREPARATION_STYLE_TYPE.POUR_OVER;
-      component.attachToScaleWeightChange();
-      expect(scale.setDoubleWeight.calls.mostRecent().args).toEqual([false]);
-
-      preparation.style_type = PREPARATION_STYLE_TYPE.ESPRESSO;
-      Object.assign(component, { espressoJustOneCup: false });
-      component.attachToScaleWeightChange();
-      expect(scale.setDoubleWeight.calls.mostRecent().args).toEqual([false]);
-    });
-
-    it('records each weight once when it attaches again', () => {
-      component.attachToScaleWeightChange();
-      component.attachToScaleWeightChange();
-
       weigh(5);
-
-      expect(setFlowProfile).toHaveBeenCalledTimes(1);
-    });
+      return (setFlowProfile.calls.mostRecent().args as [{ actual: number }])[0]
+        .actual;
+    };
+    const { ESPRESSO, POUR_OVER } = PREPARATION_STYLE_TYPE;
+    expect(recorded(true, ESPRESSO)).toBe(10);
+    expect(recorded(true, POUR_OVER)).toBe(5);
+    expect(recorded(false, ESPRESSO)).toBe(5);
   });
 
   describe('while the scale weight is ignored', () => {
@@ -221,17 +165,12 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
   });
 
   describe('second weight of a filter brew', () => {
-    const second = (weight: number) =>
-      scale.flowSecondChange.next({
-        actual: weight,
-        old: weight,
-        smoothed: weight,
-        oldSmoothed: weight,
-        notMutatedWeight: weight,
-      });
+    const second = (secondCell: number) => {
+      scale.put({ secondCell });
+      scale.report();
+    };
 
     beforeEach(() => {
-      scale.supportsTwoWeights = true;
       preparation.style_type = PREPARATION_STYLE_TYPE.POUR_OVER;
     });
 
@@ -357,7 +296,7 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
       expect(calculateBrewByWeight).not.toHaveBeenCalled();
     });
 
-    it('stops a Move 2 once and again after the scale attached again', () => {
+    it('stops a Move 2 once, also after the scale attached again', () => {
       const stop = spyOn(component, 'triggerStopShotOnMove2' as never);
       calculateBrewByWeight.and.returnValue(true);
       connect(
@@ -373,7 +312,7 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
       component.attachToScaleWeightChange();
       weigh(32);
 
-      expect(stop).toHaveBeenCalledTimes(2);
+      expect(stop).toHaveBeenCalledTimes(1);
     });
 
     describe('with a Sanremo YOU', () => {

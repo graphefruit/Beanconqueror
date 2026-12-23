@@ -762,6 +762,27 @@ describe('BrewTimerComponent without zone.js', () => {
     expect(buttons()).toEqual(['ignore', 'finish']);
   });
 
+  it('uses the scale weight again once the brew is reset, but not when only its time is', async () => {
+    settings.bluetooth_scale_ignore_weight_button_active = true;
+    await open();
+    const used = jasmine.createSpy('unignoreWeight');
+    component.unignoreWeight.subscribe(used);
+
+    for (const reset of [
+      () => component.reset(),
+      () => component.resetWithoutEmit(),
+    ]) {
+      used.calls.reset();
+      await fromCallback(() => component.ignoreScaleWeight());
+      await fromCallback(() => component.initTimer(false));
+      expect(component.unignoreWeightButtonActive).toBeTrue();
+
+      await fromCallback(reset);
+      expect(component.unignoreWeightButtonActive).toBeFalse();
+      expect(used).toHaveBeenCalledTimes(1);
+    }
+  });
+
   it('hides the listening button once the brew flow starts listening', async () => {
     settings.bluetooth_scale_listening_threshold_active = true;
     await open();

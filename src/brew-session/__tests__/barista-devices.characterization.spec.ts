@@ -2,9 +2,10 @@ import { SCALE_TIMER_COMMAND } from '../../classes/devices/bluetoothDevice';
 import { itKnownWrong } from '../../test-utils/known-wrong';
 import { useBaristaMode } from './barista-mode';
 import { STOP_P1 } from './machine-stubs';
-import { RecordedPressure, SET_BACK } from './recorded-devices';
+import { RecordedPressure, RecordedScale, SET_BACK } from './recorded-devices';
 import fastShot from './recordings/fast-shot.json';
 import stopAtWeight from './recordings/stop-at-weight.json';
+import { twoScales } from './two-scales';
 
 /** Shots of the barista mode in which a device is lost, and with devices that have no part in them. */
 describe('A barista shot', () => {
@@ -45,6 +46,20 @@ describe('A barista shot', () => {
       expect(machine).toEqual({ stopAtWeightP1: 36 });
       expect(driver.barista.connections().scale).toBeFalse();
       expect(said).toEqual(['PAGE_SETTINGS_TAB_BLUETOOTH_SCALE: DISCONNECTED']);
+    });
+
+    it('leaves another one alone that connects meanwhile, where two are set up', async () => {
+      const { driver, machine } = await open({
+        settings: twoScales({ espresso: 'scale', filter: 'other' }),
+      });
+      machine.pressProgram(1);
+      await driver.wait(1500);
+      await driver.disconnectScale();
+      const other = new RecordedScale('other');
+      other.put({ vessel: 250 });
+      await driver.connectScale(other);
+      await driver.wait(3000);
+      expect(other.commands).toEqual([]);
     });
 
     it('goes on untared once it is back, and is stopped once at its weight', async () => {
@@ -170,7 +185,7 @@ describe('A barista shot', () => {
       machine.pressProgram(1);
       await driver.play(stopAtWeight, { to: 20_000 });
       scale.pressButton(SCALE_TIMER_COMMAND.STOP);
-      await driver.wait(5000);
+      await driver.wait(10_000);
       return driver.result();
     };
 
@@ -179,13 +194,9 @@ describe('A barista shot', () => {
       expect(toMachine).toEqual([[20_000, STOP_P1]]);
     });
 
-    itKnownWrong(
-      'is stored once',
-      'the machine takes a moment to stop, which counts as another shot',
-      async () => {
-        expect((await stoppedAtTheScale()).shots.length).toBe(1);
-      },
-    );
+    it('is stored once', async () => {
+      expect((await stoppedAtTheScale()).shots.length).toBe(1);
+    });
   });
 
   itKnownWrong(

@@ -2,10 +2,12 @@ import { signal } from '@angular/core';
 
 import { Subject } from 'rxjs';
 
+import { linkScale } from '../../../../brew-session/__tests__/linked-scale';
 import type { WeighedAmount } from '../../../../brew-session/rules/measured-weight';
 import { BrewMachine } from '../../../../brew-session/rules/start-rules';
 import { Brew } from '../../../../classes/brew/brew';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
+import { BluetoothScale } from '../../../../classes/devices/bluetoothDevice';
 import { ScaleType } from '../../../../classes/devices/types';
 import { Preparation } from '../../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
@@ -153,6 +155,7 @@ describe('BrewBrewingGraphComponent shot end', () => {
         silenceHints: { scale: signal(null), pressure: signal(null) },
         platform: { is: () => isCapacitor },
         bleManager,
+        scaleLink: linkScale(scale as unknown as BluetoothScale).link,
         uiHelper: Object.create(UIHelper.prototype),
         uiBrewHelper: Object.create(UIBrewHelper.prototype),
         flowReader: { read: readInternalJSONFile },
@@ -197,6 +200,7 @@ describe('BrewBrewingGraphComponent shot end', () => {
     component.deattachToPressureChange();
     component.stopFetchingDataFromSanremoYOU();
     component.stopFetchingDataFromMeticulous();
+    component.scaleLink.dispose();
     jasmine.clock().uninstall();
   });
 

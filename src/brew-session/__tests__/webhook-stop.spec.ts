@@ -18,7 +18,9 @@ import { XeniaStub } from './xenia-stub';
 /** A webhook, e.g. of a smart plug, stops what neither the app nor the machine ends. */
 describe('The webhook at the weight of a brew', () => {
   let driver: BrewSessionDriver;
-  const { openEspresso } = useBrewSession((own) => (driver = own));
+  const { openEspresso, openBaristaMode } = useBrewSession(
+    (own) => (driver = own),
+  );
 
   const machines: readonly [
     name: string,
@@ -94,4 +96,26 @@ describe('The webhook at the weight of a brew', () => {
       ).toEqual(calls ? [36] : []);
     });
   }
+
+  it('is not called in the barista mode', async () => {
+    const plug = new PlugStub(36);
+    plug.install();
+    const machine = new SanremoStub({ stored: { stopAtWeightP1: 0 } });
+    const scale = new RecordedScale();
+    await openBaristaMode({
+      machine,
+      scale,
+      settings: { brew_by_weight_webhook: plug.webhook },
+    });
+
+    machine.pressProgram(1);
+    await driver.wait(8000);
+    for (let brew = 4; brew <= 40; brew += 4) {
+      scale.put({ brew });
+      await driver.wait(500);
+    }
+
+    expect(driver.result().flow.weight.at(-1).actual_weight).toBe(40);
+    expect(plug.calls).toBe(0);
+  });
 });

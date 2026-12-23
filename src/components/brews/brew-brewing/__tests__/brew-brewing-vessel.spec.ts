@@ -1,5 +1,9 @@
 import { signal, WritableSignal } from '@angular/core';
 
+import {
+  linkScale,
+  SayingScale,
+} from '../../../../brew-session/__tests__/linked-scale';
 import { Brew } from '../../../../classes/brew/brew';
 import { Preparation } from '../../../../classes/preparation/preparation';
 import { Settings } from '../../../../classes/settings/settings';
@@ -267,28 +271,22 @@ describe('BrewBrewingComponent vessel', () => {
 
   describe('taring', () => {
     it('tares through the graph, which notes a loaded scale', async () => {
-      const graph = Object.create(
-        BrewBrewingGraphComponent.prototype,
-      ) as BrewBrewingGraphComponent;
-      graph.scaleTaredWithLoad = false;
-      const scale = {
-        tare: jasmine.createSpy('tare'),
-        getWeight: jasmine.createSpy('getWeight'),
-      };
-      Object.assign(component, {
-        graph: () => graph,
-        bleManager: { getScale: () => scale },
-        beanScaleTakes: {},
-      });
+      const scale = new SayingScale();
+      const { link } = linkScale(scale);
+      const graph = Object.assign(
+        Object.create(BrewBrewingGraphComponent.prototype) as object,
+        { scaleLink: link },
+      ) as unknown as BrewBrewingGraphComponent;
+      Object.assign(component, { graph: () => graph, beanScaleTakes: {} });
 
-      scale.getWeight.and.returnValue(0);
       await component.tareScale(undefined);
       expect(graph.scaleTaredWithLoad).toBeFalse();
 
-      scale.getWeight.and.returnValue(238.4);
+      scale.weigh(238.4);
       await component.tareScale(undefined);
       expect(graph.scaleTaredWithLoad).toBeTrue();
-      expect(scale.tare).toHaveBeenCalledTimes(2);
+      expect(scale.commands).toEqual(['TARE', 'TARE']);
+      link.dispose();
     });
   });
 });

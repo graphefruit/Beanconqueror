@@ -7,6 +7,7 @@ import { ModalController, NavController, Platform } from '@ionic/angular';
 import { provideTranslateService } from '@ngx-translate/core';
 import { Subject } from 'rxjs';
 
+import { SayingScale } from '../../../../brew-session/__tests__/linked-scale';
 import { Brew } from '../../../../classes/brew/brew';
 import { BluetoothTypes } from '../../../../classes/devices/types';
 import { Settings } from '../../../../classes/settings/settings';
@@ -42,19 +43,13 @@ class BrewBrewingStubComponent {
   public readonly baristaGraphShown = output<void>();
 }
 
-interface FakeScale {
-  device_id?: string;
-  flowChange: Subject<{ actual: number }>;
-  tare: jasmine.Spy;
-}
-
 describe('BaristaPage connections', () => {
   let fixture: ComponentFixture<BaristaPage>;
   let page: BaristaPage;
   let machineOnline: boolean;
   let askedMachine: jasmine.Spy;
   let onDevice: boolean;
-  let scale: FakeScale | undefined;
+  let scale: SayingScale | undefined;
   let bluetoothEvents: Subject<CoffeeBluetoothServiceEvent>;
   let announce: jasmine.Spy;
   let settings: Settings;
@@ -332,7 +327,7 @@ describe('BaristaPage connections', () => {
     expect(disconnectSocket).not.toHaveBeenCalled();
   });
 
-  it('follows the scale with its chip and listens to its weight while connected', async () => {
+  it('follows the scale with its chip', async () => {
     onDevice = true;
     await open();
 
@@ -351,24 +346,18 @@ describe('BaristaPage connections', () => {
         platform: '',
       },
     ];
-    scale = {
-      device_id: 'scale',
-      flowChange: new Subject(),
-      tare: jasmine.createSpy('tare'),
-    };
+    scale = new SayingScale();
     bluetoothEvents.next(CoffeeBluetoothServiceEvent.CONNECTED_SCALE);
     fixture.detectChanges();
 
     expect(chipLabels()[1]).toBe(
       'PAGE_SETTINGS_TAB_BLUETOOTH_SCALE: CONNECTED',
     );
-    expect(scale.flowChange.observed).toBeTrue();
     // Said as the scale row and the connection message say it, so it is heard once.
     expect(announce).toHaveBeenCalledOnceWith(
       'Pearl, BLUETOOTH_DEVICE_CHOOSER.STATUS.CONNECTED',
     );
 
-    const connected = scale;
     scale = undefined;
     bluetoothEvents.next(CoffeeBluetoothServiceEvent.DISCONNECTED_SCALE);
     fixture.detectChanges();
@@ -376,19 +365,17 @@ describe('BaristaPage connections', () => {
     expect(chipLabels()[1]).toBe(
       'PAGE_SETTINGS_TAB_BLUETOOTH_SCALE: DISCONNECTED',
     );
-    expect(connected.flowChange.observed).toBeFalse();
   });
 
   it('notices a scale that is dropped without an event', async () => {
     onDevice = true;
-    scale = { flowChange: new Subject(), tare: jasmine.createSpy('tare') };
+    scale = new SayingScale();
     await open();
     after(1000);
     expect(chipLabels()[1]).toBe(
       'PAGE_SETTINGS_TAB_BLUETOOTH_SCALE: CONNECTED',
     );
 
-    const connected = scale;
     scale = undefined;
     after(250);
 
@@ -398,15 +385,13 @@ describe('BaristaPage connections', () => {
     expect(announce).toHaveBeenCalledWith(
       'PAGE_SETTINGS_TAB_BLUETOOTH_SCALE: DISCONNECTED',
     );
-    expect(connected.flowChange.observed).toBeFalse();
   });
 
-  it('ends its timers, the scale and the Bluetooth events when it is left', async () => {
+  it('ends its timers and the Bluetooth events when it is left', async () => {
     onDevice = true;
-    scale = { flowChange: new Subject(), tare: jasmine.createSpy('tare') };
+    scale = new SayingScale();
     await open();
     after(1000);
-    expect(scale.flowChange.observed).toBeTrue();
 
     fixture.destroy();
     const asked = askedMachine.calls.count();
@@ -414,7 +399,6 @@ describe('BaristaPage connections', () => {
     bluetoothEvents.next(CoffeeBluetoothServiceEvent.CONNECTED_SCALE);
 
     expect(askedMachine.calls.count()).toBe(asked);
-    expect(scale.flowChange.observed).toBeFalse();
     expect(bluetoothEvents.observed).toBeFalse();
   });
 

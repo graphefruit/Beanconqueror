@@ -1,12 +1,18 @@
 import { SCALE_TIMER_COMMAND } from '../../classes/devices/bluetoothDevice';
-import { BluetoothTypes, ScaleType } from '../../classes/devices/types';
+import { ScaleType } from '../../classes/devices/types';
 import { ManageBrewParameter } from '../../classes/parameter/manageBrewParameter';
 import { SanremoYOUMode } from '../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
-import { IKnownBluetoothDevice } from '../../interfaces/settings/iKnownBluetoothDevice';
 import { ISettings } from '../../interfaces/settings/iSettings';
 import { itKnownWrong, wrongToday } from '../../test-utils/known-wrong';
-import { inNumbers, least, pressed, rounded, weighed } from './brew-in-numbers';
+import {
+  inNumbers,
+  least,
+  pressed,
+  rounded,
+  STEADY_POUR,
+  weighed,
+} from './brew-in-numbers';
 import {
   BrewSessionDriver,
   BrewSetup,
@@ -14,6 +20,7 @@ import {
   SAVES_ITSELF,
 } from './brew-session-driver';
 import {
+  MachineStub,
   MeticulousStub,
   PlugStub,
   SanremoStub,
@@ -22,6 +29,7 @@ import {
   START_P1,
   STOP_P1,
 } from './machine-stubs';
+import { MOVE2, Move2Stub } from './move2-stub';
 import { RecordedPressure, RecordedScale, SET_BACK } from './recorded-devices';
 import espresso from './recordings/espresso.json';
 import fastShot from './recordings/fast-shot.json';
@@ -31,8 +39,9 @@ import lateStop from './recordings/late-stop.json';
 import loadPutOn from './recordings/load-put-on.json';
 import slowScale from './recordings/slow-scale.json';
 import stopAtWeight from './recordings/stop-at-weight.json';
+import { twoScales } from './two-scales';
 import { useBrewSession } from './use-brew-session';
-import { runScript, XeniaStub } from './xenia-stub';
+import { runScript, STOP_SCRIPT, XeniaStub } from './xenia-stub';
 
 const { ESPRESSO, POUR_OVER } = PREPARATION_STYLE_TYPE;
 
@@ -178,8 +187,8 @@ describe('Brew session', () => {
         weightBefore: [290, 896524.5],
         smoothed: [290, 887773.1],
         raw: [290, 902912.5],
-        flow: [290, 59838.082],
-        flowPerSecond: [284, 59572.415],
+        flow: [290, 60180.243],
+        flowPerSecond: [284, 59908.447],
       });
       expect(brew.brew_time).toBe(33);
       expect(brew.brew_beverage_quantity).toBe(36.2);
@@ -985,32 +994,29 @@ describe('Brew session', () => {
       expect(phase()).toBe('running');
     });
 
-    itKnownWrong(
-      'counts again after a reset',
-      'is ignored in the next brew too, which then records nothing',
-      async () => {
-        await start(POUR_OVER, { settings });
-        await driver.play(filter, { to: 5000 });
-        await driver.press('ignore');
-        await driver.press('finish');
-        await driver.press('reset');
-        await driver.press('start');
-        await driver.play(filter, { to: 5000 });
-        expect(driver.result().flow.weight.length).toBeGreaterThan(0);
-      },
-    );
+    it('counts again after a reset', async () => {
+      await start(POUR_OVER, { settings });
+      await driver.play(filter, { to: 5000 });
+      await driver.press('ignore');
+      await driver.press('finish');
+      await driver.press('reset');
+      await driver.press('start');
+      await driver.play(filter, { to: 5000 });
+      expect(driver.result().flow.weight.length).toBeGreaterThan(0);
+    });
 
-    itKnownWrong(
-      'ends no espresso',
-      'a weight that stands still counts as coffee that stopped flowing',
-      async () => {
-        await startEspresso({ settings: { ...ENDS_WHEN_DRY, ...settings } });
-        await driver.play(stopAtWeight, { to: 28_000 });
-        await driver.press('ignore');
-        await driver.play(stopAtWeight, { from: 28_000, to: 31_000 });
-        expect(phase()).toBe('running');
-      },
-    );
+    it('ends no espresso, which ends once it is dry with the weight that counts again', async () => {
+      await startEspresso({ settings: { ...ENDS_WHEN_DRY, ...settings } });
+      await driver.play(stopAtWeight, { to: 28_000 });
+      await driver.press('ignore');
+      await driver.play(stopAtWeight, { from: 28_000, to: 31_000 });
+      expect(phase()).toBe('running');
+
+      await driver.press('ignore');
+      await driver.play(stopAtWeight, { from: 31_000 });
+      expect(phase()).toBe('done');
+      expect(driver.result().brew.brew_beverage_quantity).toBe(35.9);
+    });
   });
 
   describe('a lifted cup', () => {
@@ -1069,13 +1075,12 @@ describe('Brew session', () => {
   describe('a scale that comes back', () => {
     let scale: RecordedScale;
 
-    const startShot = (settings: Partial<ISettings> = ENDS_WHEN_DRY) => {
+    const startShot = (
+      settings: Partial<ISettings> = ENDS_WHEN_DRY,
+      machine: MachineStub = new SanremoStub({ stopAtWeight: 36 }),
+    ) => {
       scale = new RecordedScale();
-      return startEspresso({
-        machine: new SanremoStub({ stopAtWeight: 36 }),
-        scale,
-        settings,
-      });
+      return startEspresso({ machine, scale, settings });
     };
     /** A shot whose scale is away between the two seconds, while the coffee flows on. */
     const interrupted = async (
@@ -1111,19 +1116,15 @@ describe('Brew session', () => {
       expect(phase()).toBe('done');
       expect(brew.brew_time).toBe(37);
       expect(brew.brew_beverage_quantity).toBe(35.9);
-      // What the scale has forgotten in the gap begins with 0 g again.
-      const begunAgain = wrongToday(
-        'has no flow below zero when the scale comes back',
-      );
       expect(inNumbers(flow)).toEqual({
         readAt: [349, 1533039169],
         weightTime: [349, 1461943.82],
         weight: [349, 1318328.6],
-        weightBefore: [349, begunAgain],
-        smoothed: [349, begunAgain],
+        weightBefore: [349, 1311732.9],
+        smoothed: [349, 1302925.8],
         raw: [349, 1318328.6],
-        flow: [349, begunAgain],
-        flowPerSecond: [348, begunAgain],
+        flow: [349, 68579.151],
+        flowPerSecond: [348, 64288.81],
         pressureTime: [371, 1667953.6],
         pressure: [371, 508096.5],
         temperatureTime: [371, 1668530.89],
@@ -1134,29 +1135,70 @@ describe('Brew session', () => {
       });
     });
 
-    itKnownWrong(
-      'has no flow below zero when the scale comes back',
-      'the coffee is smoothed from 0 g again and seems to flow back',
-      async () => {
-        await interrupted(28, 29);
-        expect(least(flows())).toBe(0);
-      },
-    );
+    it('has no flow below zero when the scale comes back', async () => {
+      await interrupted(28, 29);
+      expect(least(flows())).toBe(0);
+    });
 
-    itKnownWrong(
-      'still stops the machine with more than the dose in the cup',
-      'with that flow below zero the shot counts as ended, and the machine runs on',
-      async () => {
-        await interrupted(28, 29);
-        expect(stops()).toEqual([[33060, STOP_P1]]);
-      },
-    );
+    it('has each flow of the last second or of the gap, also where nothing else measures, and none since the start', async () => {
+      scale = new RecordedScale();
+      await start(POUR_OVER, { scale });
+      await driver.play(STEADY_POUR, { to: 8350 });
+      await driver.disconnectScale();
+      await driver.wait(5400);
+      await driver.connectScale(scale.connectedAgain());
+      await driver.play(STEADY_POUR, { from: 13_750, to: 17_000 });
+
+      const spans = driver
+        .result()
+        .flow.realtimeFlow.map(({ timestampdelta }) => timestampdelta);
+      expect(Math.max(...spans)).toBeLessThan(6500);
+    });
+
+    it('still stops the machine with more than the dose in the cup', async () => {
+      await interrupted(28, 29);
+      expect(stops()).toEqual([[33060, STOP_P1]]);
+    });
+
+    for (const [from, to] of [
+      [24, 28],
+      [28, 31],
+      [31, 32],
+    ]) {
+      it(`stops the machine as without a gap also when it was away from second ${from} to ${to}`, async () => {
+        await interrupted(from, to);
+        expect(stops().map(([, command]) => command)).toEqual([STOP_P1]);
+        // It is the same reading, or the one before.
+        const [[ms]] = stops();
+        expect([32_968, 33_060]).toContain(ms);
+        expect(driver.result().brew.brew_beverage_quantity).toBe(35.9);
+      });
+    }
 
     it('stops the machine no earlier than without the gap', async () => {
       await interrupted(28, 31, {
         bluetooth_scale_espresso_stop_on_no_weight_change: false,
       });
       expect(stops()).toEqual([[33060, STOP_P1]]);
+    });
+
+    it('calls a webhook at the same weight as without the gap, although nothing else measures', async () => {
+      const plug = new PlugStub(34, { predictiveMode: true });
+      plug.install();
+      scale = new RecordedScale();
+      await startEspresso({
+        scale,
+        settings: { ...ENDS_WHEN_DRY, brew_by_weight_webhook: plug.webhook },
+      });
+      await driver.play(stopAtWeight, { to: 28_800 });
+      await driver.disconnectScale();
+      await driver.wait(3300);
+      await driver.connectScale(scale.connectedAgain());
+      await driver.play(stopAtWeight, { from: 32_100 });
+
+      expect(plug.calls).toBe(1);
+      const { actual_scale_weight } = driver.result().flow.brewbyweight.at(-1);
+      expect(actual_scale_weight).toBe(33);
     });
 
     itKnownWrong(
@@ -1168,36 +1210,46 @@ describe('Brew session', () => {
       },
     );
 
-    it('stops the machine no second time when it comes back after the stop', async () => {
-      await startShot();
-      await driver.play(stopAtWeight, { to: 34_000 });
-      await driver.disconnectScale();
-      await driver.wait(1000);
-      await driver.connectScale(scale.connectedAgain());
-      await driver.play(stopAtWeight, { from: 35_000 });
+    const stoppedAtWeight: [string, () => MachineStub, stop: string][] = [
+      ['Sanremo YOU', () => new SanremoStub({ stopAtWeight: 36 }), STOP_P1],
+      ['Move 2', () => new Move2Stub({ stopAtWeight: 36 }), MOVE2.STOP],
+      ['Xenia', () => new XeniaStub({ grams: 34 }), STOP_SCRIPT],
+    ];
+    for (const [name, machine, stop] of stoppedAtWeight) {
+      it(`stops a ${name} no second time when it comes back after the stop`, async () => {
+        await startShot(ENDS_WHEN_DRY, machine());
+        await driver.play(stopAtWeight, { to: 34_000 });
+        const stopped = commands();
+        expect(stopped.at(-1)).toBe(stop);
+        await driver.disconnectScale();
+        await driver.wait(1000);
+        await driver.connectScale(scale.connectedAgain());
+        await driver.play(stopAtWeight, { from: 35_000 });
 
-      expect(commands()).toEqual([START_P1, STOP_P1]);
-      expect(phase()).toBe('done');
+        expect(commands()).toEqual(stopped);
+        expect(phase()).toBe('done');
+      });
+    }
+
+    const TWO_SCALES: Partial<ISettings> = {
+      ...ENDS_WHEN_DRY,
+      ...twoScales({ espresso: 'scale', filter: 'other' }),
+    };
+
+    it('is the one the app looked for when the brew began, where two are set up', async () => {
+      await start(ESPRESSO, { scale: undefined, settings: TWO_SCALES });
+      await driver.connectScale(new RecordedScale('other'));
+      await driver.play(stopAtWeight, { to: 3000 });
+      expect(driver.result().flow.weight).toEqual([]);
+
+      await driver.disconnectScale();
+      await driver.connectScale(new RecordedScale('scale'));
+      await driver.play(stopAtWeight, { from: 3000, to: 6000 });
+      expect(driver.result().flow.weight.length).toBeGreaterThan(0);
     });
 
     it('is not replaced by another one where two are set up', async () => {
-      const known = (id: string): IKnownBluetoothDevice => ({
-        id,
-        name: id,
-        label: '',
-        kind: BluetoothTypes.SCALE,
-        type: ScaleType.DECENT,
-        last_connected: 0,
-        platform: 'android',
-      });
-      await startShot({
-        ...ENDS_WHEN_DRY,
-        scale_setups: [
-          { id: 'scale', role: 'espresso' },
-          { id: 'other', role: 'filter' },
-        ],
-        known_bluetooth_devices: [known('scale'), known('other')],
-      });
+      await startShot(TWO_SCALES);
       await driver.play(stopAtWeight, { to: 20_000 });
       await driver.disconnectScale();
       const { length } = driver.result().flow.weight;
@@ -1206,6 +1258,44 @@ describe('Brew session', () => {
 
       expect(driver.result().flow.weight.length).toBe(length);
       expect(phase()).toBe('running');
+    });
+
+    it('tells another one nothing where two are set up, until the next brew begins', async () => {
+      await start(ESPRESSO, {
+        scale: new RecordedScale('scale'),
+        settings: TWO_SCALES,
+      });
+      await driver.disconnectScale();
+      const other = new RecordedScale('other');
+      await driver.connectScale(other);
+      expect(driver.buttons().side).not.toContain('tare');
+      await driver.press('finish');
+      await driver.press('reset');
+      expect(other.commands).toEqual([]);
+
+      expect(driver.buttons().side).toContain('tare');
+      await driver.press('start');
+      expect(other.commands).toEqual([SCALE_TIMER_COMMAND.START]);
+    });
+
+    it('makes way for another one with the reset, whose buttons work from then on', async () => {
+      await start(ESPRESSO, {
+        scale: new RecordedScale('scale'),
+        settings: TWO_SCALES,
+      });
+      await driver.disconnectScale();
+      const other = new RecordedScale('other');
+      await driver.connectScale(other);
+      other.pressButton(SCALE_TIMER_COMMAND.STOP);
+      expect(phase()).withContext('of no use to this brew').toBe('running');
+      await driver.press('finish');
+      await driver.press('reset');
+
+      other.pressButton(SCALE_TIMER_COMMAND.START);
+      await driver.wait(1000);
+
+      expect(phase()).toBe('running');
+      expect(driver.result().flow.weight.length).toBe(10);
     });
   });
 
@@ -1614,8 +1704,8 @@ describe('Brew session', () => {
         weightBefore: [290, 896524.5],
         smoothed: [290, 887773.1],
         raw: [290, 902912.5],
-        flow: [290, 59838.082],
-        flowPerSecond: [284, 59572.415],
+        flow: [290, 60180.243],
+        flowPerSecond: [284, 59908.447],
       });
     });
   });

@@ -1,5 +1,3 @@
-import { BluetoothTypes, ScaleType } from '../../classes/devices/types';
-import { IKnownBluetoothDevice } from '../../interfaces/settings/iKnownBluetoothDevice';
 import { itKnownWrong } from '../../test-utils/known-wrong';
 import { BaristaSetup, useBaristaMode } from './barista-mode';
 import { ENDS_WHEN_DRY } from './brew-session-driver';
@@ -7,6 +5,7 @@ import { SHOT_ENDED, SHOT_STARTED, stopOf } from './machine-stubs';
 import { RecordedScale, SET_BACK } from './recorded-devices';
 import fastShot from './recordings/fast-shot.json';
 import stopAtWeight from './recordings/stop-at-weight.json';
+import { twoScales } from './two-scales';
 
 /** The page of the barista mode, as whoever stands at the machine opens, reads and leaves it. */
 describe('The page of the barista mode', () => {
@@ -51,24 +50,11 @@ describe('The page of the barista mode', () => {
   });
 
   it('looks for the scale for espresso where another one is set up for filter', async () => {
-    const known = (id: string): IKnownBluetoothDevice => ({
-      id,
-      name: id,
-      label: '',
-      kind: BluetoothTypes.SCALE,
-      type: ScaleType.DECENT,
-      last_connected: 0,
-      platform: 'android',
-    });
     const { driver } = await open({
       scale: null,
       settings: {
         scale_id: 'pour-over',
-        scale_setups: [
-          { id: 'machine', role: 'espresso' },
-          { id: 'pour-over', role: 'filter' },
-        ],
-        known_bluetooth_devices: [known('machine'), known('pour-over')],
+        ...twoScales({ espresso: 'machine', filter: 'pour-over' }),
       },
     });
     expect(driver.result().scalesLookedFor).toEqual(['machine']);

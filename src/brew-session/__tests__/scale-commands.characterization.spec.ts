@@ -1,11 +1,17 @@
-import { BluetoothTypes, ScaleType } from '../../classes/devices/types';
+import { ScaleType } from '../../classes/devices/types';
+import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { ISettings } from '../../interfaces/settings/iSettings';
 import { Told } from '../../test-utils/fake-bluetooth';
 import { itKnownWrong, wrongToday } from '../../test-utils/known-wrong';
 import { BleScale, SCALES } from './ble-scales';
+import { BlePressureSensor } from './ble-sensors';
 import { BrewSessionDriver } from './brew-session-driver';
+import { SanremoStub } from './machine-stubs';
 import { SET_BACK } from './recorded-devices';
+import { twoScales } from './two-scales';
 import { useBrewWithDevices } from './use-brew-with-devices';
+
+const { ESPRESSO } = PREPARATION_STYLE_TYPE;
 
 /** SET_BACK with the time a scale gets for each command. */
 const SET_BACK_IN_TURN: Told = [
@@ -20,9 +26,7 @@ const SET_BACK_IN_TURN: Told = [
  */
 describe('A scale in a brew', () => {
   let driver: BrewSessionDriver;
-  const { expectUnseen, openWith, weights } = useBrewWithDevices(
-    (own) => (driver = own),
-  );
+  const { openWith, weights } = useBrewWithDevices((own) => (driver = own));
 
   describe('that opens', () => {
     const toldOnOpening = (settings: Partial<ISettings> = {}) => {
@@ -43,23 +47,16 @@ describe('A scale in a brew', () => {
     });
 
     it('gets as much time as it needs itself where two scales are set up', async () => {
-      const known = (id: string) => ({
-        id,
-        name: id,
-        label: '',
-        kind: BluetoothTypes.SCALE as const,
-        type: ScaleType.EUREKAPRECISA,
-        last_connected: 0,
-        platform: 'android' as const,
-      });
       expect(
-        await toldOnOpening({
-          known_bluetooth_devices: [known('scale'), known('other')],
-          scale_setups: [
-            { id: 'scale', role: 'filter', command_delay: 300 },
-            { id: 'other', role: 'espresso' },
-          ],
-        }),
+        await toldOnOpening(
+          twoScales(
+            { espresso: 'other', filter: 'scale' },
+            {
+              type: ScaleType.EUREKAPRECISA,
+              commandDelays: { scale: 300 },
+            },
+          ),
+        ),
       ).toEqual([
         [0, 'TARE'],
         [300, 'STOP'],
@@ -202,30 +199,21 @@ describe('A scale in a brew', () => {
         { settings: { bluetooth_command_delay: 1500 }, unanswered: true },
       );
       expect(scale.commands).toEqual(['TARE', 'STOP']);
-      expectUnseen(jasmine.arrayContaining(['flowChange', 'Bluetooth']));
     });
 
-    itKnownWrong(
-      'is told nothing more than to stop its timer',
-      'the rest of the commands follows as if the form were still there',
-      async () => {
-        const told = await scale.commandsDuring(async () => {
-          await driver.leave();
-          await driver.wait(5000);
-        });
-        expect(told).toEqual(['STOP']);
-      },
-    );
-
-    itKnownWrong(
-      'is let go',
-      'the app goes on listening to it, and to devices that connect',
-      async () => {
+    it('is told nothing more than to stop its timer', async () => {
+      const told = await scale.commandsDuring(async () => {
         await driver.leave();
         await driver.wait(5000);
-        expect(driver.running()).toEqual([]);
-      },
-    );
+      });
+      expect(told).toEqual(['STOP']);
+    });
+
+    it('is let go', async () => {
+      await driver.leave();
+      await driver.wait(5000);
+      expect(driver.running()).toEqual([]);
+    });
   });
 
   describe('whose brew is started while the form still sets it back', () => {
@@ -246,17 +234,63 @@ describe('A scale in a brew', () => {
       expect(weights().length).toBe(50);
     });
 
-    itKnownWrong(
-      'runs its timer along',
-      'the last of the commands that set it back comes after the start, so its timer begins anew',
-      async () => {
-        const told = await scale.commandsDuring(async () => {
-          await driver.press('start');
-          await driver.wait(5000);
-        });
-        expect(told).toEqual(['START']);
-      },
-    );
+    it('runs its timer along', async () => {
+      const told = await scale.commandsDuring(async () => {
+        await driver.press('start');
+        await driver.wait(5000);
+      });
+      expect(told).toEqual(['START']);
+    });
+  });
+
+  it('is not set back in a brew that began before the machine had answered', async () => {
+    const machine = new SanremoStub();
+    machine.answersAfter = 5000;
+    const scale = new BleScale();
+    await openWith({ scale }, { style: ESPRESSO, machine, unanswered: true });
+
+    const told = await scale.commandsDuring(async () => {
+      await driver.press('start');
+      await driver.wait(10_000);
+    });
+
+    expect(told).toEqual(['START']);
+    expect(driver.result().brew.brew_time).toBe(10);
+    expect(weights().length).toBe(100);
+  });
+
+  describe('that is reset, and started before all of that is done', () => {
+    let scale: BleScale;
+    let sensor: BlePressureSensor;
+
+    beforeEach(async () => {
+      scale = new BleScale(SCALES.lunar);
+      sensor = new BlePressureSensor();
+      await openWith(
+        { scale, pressure: sensor },
+        { style: ESPRESSO, settings: { bluetooth_command_delay: 500 } },
+      );
+      await driver.press('start');
+      sensor.put(9);
+      await driver.wait(3000);
+      await driver.press('finish');
+      await driver.tap('reset');
+      await driver.wait(700);
+      scale.pressButton('start');
+    });
+
+    it('is told nothing more of it', async () => {
+      const told = await scale.commandsDuring(() => driver.wait(5000));
+      expect(told).toEqual([]);
+    });
+
+    it('is recorded from the start, and the pressure beside it', async () => {
+      await driver.wait(5000);
+      const { brew, flow } = driver.result();
+      expect(brew.brew_time).toBe(5);
+      expect(weights().length).toBe(50);
+      expect(flow.pressureFlow.length).toBeGreaterThan(40);
+    });
   });
 
   describe('that is edited', () => {
@@ -267,22 +301,14 @@ describe('A scale in a brew', () => {
       scale = new BleScale();
     });
 
-    itKnownWrong(
-      'is left alone when a stored brew is opened to edit it',
-      'is tared, stopped and set back as for a new brew',
-      async () => {
-        expect(await scale.commandsDuring(edit)).toEqual([]);
-      },
-    );
+    it('is left alone when a stored brew is opened to edit it', async () => {
+      expect(await scale.commandsDuring(edit)).toEqual([]);
+    });
 
-    itKnownWrong(
-      'is left alone when editing is left without a new recording',
-      'its timer is stopped, whoever has started it',
-      async () => {
-        await edit();
-        expect(await scale.commandsDuring(() => driver.leave())).toEqual([]);
-      },
-    );
+    it('is left alone when editing is left without a new recording', async () => {
+      await edit();
+      expect(await scale.commandsDuring(() => driver.leave())).toEqual([]);
+    });
 
     it('runs its timer along when the brew is recorded anew', async () => {
       await edit();

@@ -92,7 +92,7 @@
       </ion-row>
     }
     <ion-row style="padding-bottom:5px;">
-      @if ((uiSmartScaleConnected || ( uiPreparationDeviceConnected &&  uiPreparationDeviceType === PREPARATION_DEVICE_TYPE_ENUM.METICULOUS))) {
+      @if ((uiSmartScaleShown || ( uiPreparationDeviceConnected &&  uiPreparationDeviceType === PREPARATION_DEVICE_TYPE_ENUM.METICULOUS))) {
         <ion-col size="{{graphIconColSize}}"
           style="padding-right:5px;">
           <ion-card class="flow-profile ion-text-center trace-card" style="height: 100%;" [style.--card-color]="series.weight?.color || 'var(--ion-color-accent)'">
@@ -116,7 +116,7 @@
           </ion-card>
         </ion-col>
       }
-      @if ((uiSmartScaleConnected || ( uiPreparationDeviceConnected &&  uiPreparationDeviceType === PREPARATION_DEVICE_TYPE_ENUM.METICULOUS))) {
+      @if ((uiSmartScaleShown || ( uiPreparationDeviceConnected &&  uiPreparationDeviceType === PREPARATION_DEVICE_TYPE_ENUM.METICULOUS))) {
         <ion-col size="{{graphIconColSize}}"
           style="padding-right:5px;">
           <ion-card class="flow-profile ion-text-center trace-card" style="height: 100%;" [style.--card-color]="series.realtime_flow?.color || '#09485d'">

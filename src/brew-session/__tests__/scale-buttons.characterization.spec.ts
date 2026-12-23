@@ -25,15 +25,21 @@ const { ESPRESSO } = PREPARATION_STYLE_TYPE;
 /** What the buttons of a scale do to the brew that is open; the scale sends its own bytes. */
 describe('A button of the scale', () => {
   let driver: BrewSessionDriver;
-  const { openWith, phase, commands, weights } = useBrewWithDevices(
-    (own) => (driver = own),
-  );
+  const { openWith, openWithCup, phase, commands, weights } =
+    useBrewWithDevices((own) => (driver = own));
 
   let scale: BleScale;
 
   const open = (kind: keyof typeof SCALES, setup: Partial<BrewSetup> = {}) => {
     scale = new BleScale(SCALES[kind]);
     return openWith({ scale }, setup);
+  };
+  /** The app waits for the first weight to start the brew. */
+  const waitForScale = async () => {
+    await open('lunar', {
+      settings: { bluetooth_scale_listening_threshold_active: true },
+    });
+    await driver.press('waitForScale');
   };
   /** Pours while the clock runs from one second to the other. */
   const pourFrom = (from: number, to: number) =>
@@ -76,6 +82,34 @@ describe('A button of the scale', () => {
       expect(driver.result().brew.brew_time).toBe(4);
       expect(weights().length).toBe(40);
       expect(told).toEqual(['START']);
+    });
+
+    it('starts at once with what is on the scale, which is not tared for it', async () => {
+      scale = new BleScale(SCALES.lunar);
+      await openWithCup(scale);
+      const told = await scale.commandsDuring(async () => {
+        scale.pressButton('start');
+        await driver.wait(1000);
+      });
+
+      expect(told).toEqual([]);
+      expect(weights()).toEqual(Array<number>(10).fill(250));
+      expect(driver.result().waits).toEqual([]);
+    });
+
+    it('starts nothing a second time while the app still tares for its own start', async () => {
+      scale = new BleScale(SCALES.lunar, { tareTakes: 800 });
+      await openWithCup(scale);
+      const told = await scale.commandsDuring(async () => {
+        await driver.tap('start');
+        await driver.wait(300);
+        scale.pressButton('start');
+        await driver.wait(3000);
+      });
+
+      expect(told).toEqual(['TARE', 'START']);
+      expect(new Set(weights())).toEqual(new Set([0]));
+      expect(driver.result().brew.brew_time).toBe(2);
     });
 
     it('starts clock and recording beside a Sanremo YOU that is only recorded', async () => {
@@ -123,24 +157,43 @@ describe('A button of the scale', () => {
       },
     );
 
-    itKnownWrong(
-      'ends the waiting for the first weight',
-      'the app goes on listening, so after the next reset a cup on the scale starts a brew nobody asked for',
-      async () => {
-        await open('lunar', {
-          settings: { bluetooth_scale_listening_threshold_active: true },
-        });
-        await driver.press('waitForScale');
-        scale.pressButton('start');
-        await driver.wait(1000);
-        await driver.press('finish');
-        await driver.press('reset');
+    it('ends the waiting for the first weight', async () => {
+      await waitForScale();
+      scale.pressButton('start');
+      await driver.wait(1000);
+      await driver.press('finish');
+      await driver.press('reset');
 
-        scale.put({ vessel: 250 });
-        await driver.wait(1000);
-        expect(phase()).toBe('before');
-      },
-    );
+      scale.put({ vessel: 250 });
+      await driver.wait(1000);
+      expect(phase()).toBe('before');
+    });
+  });
+
+  for (const kind of ['lunar', 'pyxis'] as const) {
+    it(`that tares it takes back what was weighed (${kind})`, async () => {
+      await open(kind);
+      await driver.press('start');
+      await pourFrom(0, 3);
+      await driver.press('finish');
+      await driver.wait(200);
+      expect(driver.result().brew.brew_quantity).toBe(14.5);
+
+      const told = await scale.commandsDuring(async () => {
+        scale.pressButton('tare');
+        await driver.wait(500);
+      });
+
+      expect(driver.result().brew.brew_quantity).toBe(0);
+      expect(told).toEqual([]);
+    });
+  }
+
+  it('that tares it leaves the amount of a stored brew that is edited', async () => {
+    await open('lunar', { mode: 'edit', style: ESPRESSO });
+    scale.pressButton('tare');
+    await driver.wait(500);
+    expect(driver.result().brew.brew_beverage_quantity).toBe(36);
   });
 
   describe('that stops its timer', () => {
@@ -245,6 +298,17 @@ describe('A button of the scale', () => {
       expect(resuming).toEqual([]);
     });
   }
+
+  it('that sets its timer back ends the waiting for the first weight with a yes', async () => {
+    await waitForScale();
+    scale.pressButton('reset');
+    await driver.wait(1000);
+
+    scale.put({ vessel: 250 });
+    await driver.wait(1000);
+    expect(driver.buttons().main).toBe('waitForScale');
+    expect(phase()).toBe('before');
+  });
 
   describe('that tares it', () => {
     const withLastAmount = (machine?: MachineStub) =>

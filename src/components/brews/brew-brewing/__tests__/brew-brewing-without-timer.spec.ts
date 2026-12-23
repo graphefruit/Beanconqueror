@@ -13,6 +13,7 @@ describe('BrewBrewingComponent without the brew time parameter', () => {
       'pressureDeviceConnected',
       'temperatureDeviceConnected',
     ]);
+    graph.timerStartPressed.and.resolveTo(true);
     const component = Object.assign(
       Object.create(BrewBrewingComponent.prototype),
       {

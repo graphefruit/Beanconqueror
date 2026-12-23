@@ -28,11 +28,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Bean } from '../../../classes/bean/bean';
 import { Brew } from '../../../classes/brew/brew';
 import { BrewFlow } from '../../../classes/brew/brewFlow';
-import {
-  BluetoothScale,
-  SCALE_TIMER_COMMAND,
-  sleep,
-} from '../../../classes/devices';
+import { sleep } from '../../../classes/devices';
 import { Preparation } from '../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../classes/preparationDevice';
 import { XeniaDevice } from '../../../classes/preparationDevice/xenia/xeniaDevice';
@@ -51,7 +47,6 @@ import { DisableDoubleClickDirective } from '../../../directive/disable-double-c
 import { BrewBarAction } from '../../../interfaces/brew/brew-bar';
 import { VoiceOverMagicTap } from '../../../native/voice-over-magic-tap-plugin';
 import { BeanSortFilterHelperService } from '../../../services/beanSortFilterHelper/bean-sort-filter-helper.service';
-import { CoffeeBluetoothDevicesService } from '../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { injectDiscardGuard } from '../../../services/discardGuard/discard-guard';
 import {
   spokenWeight,
@@ -123,7 +118,6 @@ export class BrewAddComponent implements OnDestroy {
   private readonly uiAlert = inject(UIAlert);
   private readonly uiImage = inject(UIImage);
   private readonly uiAnalytics = inject(UIAnalytics);
-  private readonly bleManager = inject(CoffeeBluetoothDevicesService);
   private readonly uiHelper = inject(UIHelper);
   private readonly elementRef = inject(ElementRef);
   private readonly textToSpeech = inject(TextToSpeechService);
@@ -349,26 +343,21 @@ export class BrewAddComponent implements OnDestroy {
 
   private speakMagicTapStop(seconds: number): void {
     const time = spokenStopTime(seconds);
-    let grams: number | undefined;
-    try {
-      grams = this.bleManager.getScale()?.getWeight();
-    } catch {
-      // The scale went away: the time alone is said.
-    }
+    const scale = this.brewBrewing.brewBrewingGraphEl?.scaleLink;
     this.textToSpeech.speakInFull(
-      grams === undefined
-        ? this.translate.instant('TEXT_TO_SPEECH.MAGIC_TAP_STOPPED', { time })
-        : this.translate.instant(
+      scale?.connected()
+        ? this.translate.instant(
             'TEXT_TO_SPEECH.MAGIC_TAP_STOPPED_WITH_WEIGHT',
             {
               time,
               weight: spokenWeight(
-                grams,
+                scale.weight(),
                 spokenWeightDecimals(this.settings.text_to_speech_whole_grams),
                 this.settings.language,
               ),
             },
-          ),
+          )
+        : this.translate.instant('TEXT_TO_SPEECH.MAGIC_TAP_STOPPED', { time }),
     );
   }
 
@@ -431,10 +420,7 @@ export class BrewAddComponent implements OnDestroy {
   }
 
   private stopScaleTimer() {
-    const scale: BluetoothScale = this.bleManager.getScale();
-    if (scale) {
-      scale.setTimer(SCALE_TIMER_COMMAND.STOP);
-    }
+    this.brewBrewing?.brewBrewingGraphEl?.stopScaleTimer();
   }
 
   public finish(_automaticSave: boolean = false): Promise<void> {

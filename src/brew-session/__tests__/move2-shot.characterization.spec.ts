@@ -1,4 +1,4 @@
-import { itKnownWrong, wrongToday } from '../../test-utils/known-wrong';
+import { itKnownWrong } from '../../test-utils/known-wrong';
 import { inNumbers } from './brew-in-numbers';
 import { BrewSessionDriver } from './brew-session-driver';
 import { MOVE2, MOVE2_STARTED, Move2Stub } from './move2-stub';
@@ -363,27 +363,18 @@ describe('Brew session', () => {
       });
 
       it('is connected to no more', () => {
-        expectUnseen(
-          wrongToday('lets the brew use no other device afterwards'),
-        );
         expect(machine.connects).toBe(0);
         expect(commands()).toEqual([]);
       });
 
-      itKnownWrong(
-        'lets the brew use no other device afterwards',
-        'the scale is set back once the search is over, and listened to for ever',
-        () => {
-          expectUnseen(jasmine.arrayContaining(['flowChange', 'Bluetooth']));
-          expect(driver.result().toScale).toEqual(left.toScale);
-        },
-      );
+      it('lets the brew use no other device afterwards', () => {
+        expect(driver.result().toScale).toEqual(left.toScale);
+      });
 
       itKnownWrong(
         'is not told to be missing afterwards',
         'a message about the connection comes up wherever the user is by then',
         () => {
-          expectUnseen(jasmine.arrayContaining(['flowChange', 'Bluetooth']));
           expect(driver.result().messages).toEqual(left.messages);
         },
       );

@@ -61,7 +61,7 @@ describe('Brew session', () => {
 
       // The next cup, and a shot that uses the new lag.
       scale.put({ vessel: 91, brew: 0 });
-      await driver.wait(2000);
+      await driver.wait(2050);
       machine.pressProgram(1);
       await driver.play(fastShot);
       expect(driver.result().toMachine[1]).toEqual([8369, STOP_P1]);
@@ -117,7 +117,7 @@ describe('Brew session', () => {
           flow: [108, 19822.819],
           flowPerSecond: [101, 17169.668],
           pressureTime: [107, 38008.76],
-          pressure: [107, 37938],
+          pressure: [107, 37891.5],
           temperatureTime: [107, 38008.76],
           temperature: [107, 537354],
           water: [107, 67065.3],
@@ -337,7 +337,7 @@ describe('Brew session', () => {
         scale.put({ brew: 0 });
         machine.pressProgram(1);
         await driver.play(fastShot);
-        await driver.wait(3000);
+        await driver.wait(3050);
       }
       const [first, second] = driver.result().shots.map(({ flow }) => {
         const {

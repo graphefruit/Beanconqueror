@@ -1,3 +1,7 @@
+import {
+  linkScale,
+  SayingScale,
+} from '../../../../brew-session/__tests__/linked-scale';
 import { BrewAddComponent } from '../brew-add.component';
 
 describe('BrewAddComponent VoiceOver Magic Tap', () => {
@@ -6,7 +10,7 @@ describe('BrewAddComponent VoiceOver Magic Tap', () => {
   let brewing: jasmine.SpyObj<any>;
   let modal: HTMLElement;
   let textToSpeech: jasmine.SpyObj<any>;
-  let scale: { getWeight: jasmine.Spy } | null;
+  let scale: ReturnType<typeof linkScale>;
   let awaitsShot: boolean;
 
   beforeEach(() => {
@@ -30,9 +34,11 @@ describe('BrewAddComponent VoiceOver Magic Tap', () => {
     ]);
     brewing.timer = timer;
     awaitsShot = false;
+    scale = linkScale(null);
     brewing.brewBrewingGraphEl = {
       awaitsShot: () => awaitsShot,
       flow_profile_raw: { weight: [], pressureFlow: [], temperatureFlow: [] },
+      scaleLink: scale.link,
     };
     brewing.timerReset.and.resolveTo();
     brewing.timerStartPressed.and.callFake(() => {
@@ -40,7 +46,6 @@ describe('BrewAddComponent VoiceOver Magic Tap', () => {
       return Promise.resolve();
     });
     textToSpeech = jasmine.createSpyObj('textToSpeech', ['speakInFull']);
-    scale = null;
     component = Object.assign(Object.create(BrewAddComponent.prototype), {
       magicTapActive: true,
       magicTapBusy: false,
@@ -53,9 +58,15 @@ describe('BrewAddComponent VoiceOver Magic Tap', () => {
           [key, ...Object.values(params ?? {})].join(' '),
       },
       settings: { language: 'de', text_to_speech_whole_grams: false },
-      bleManager: { getScale: () => scale },
     });
   });
+
+  /** A scale is connected that shows `grams`. */
+  function weigh(grams: number): void {
+    const connected = new SayingScale();
+    connected.weigh(grams);
+    scale.connect(connected);
+  }
 
   it('uses the normal start path for a zero-time timer', async () => {
     await component.handleVoiceOverMagicTap();
@@ -118,7 +129,7 @@ describe('BrewAddComponent VoiceOver Magic Tap', () => {
   it('says the weight with tenths when a scale is connected', async () => {
     timer.isTimerRunning.and.returnValue(true);
     timer.getSeconds.and.returnValue(42);
-    scale = { getWeight: jasmine.createSpy().and.returnValue(18.34) };
+    weigh(18.34);
 
     await component.handleVoiceOverMagicTap();
 
@@ -130,25 +141,13 @@ describe('BrewAddComponent VoiceOver Magic Tap', () => {
   it('says whole grams at the stop when they are chosen', async () => {
     timer.isTimerRunning.and.returnValue(true);
     timer.getSeconds.and.returnValue(42);
-    scale = { getWeight: jasmine.createSpy().and.returnValue(36.6) };
+    weigh(36.6);
     component.settings.text_to_speech_whole_grams = true;
 
     await component.handleVoiceOverMagicTap();
 
     expect(textToSpeech.speakInFull).toHaveBeenCalledOnceWith(
       'TEXT_TO_SPEECH.MAGIC_TAP_STOPPED_WITH_WEIGHT 0:42 37',
-    );
-  });
-
-  it('leaves out a weight the scale cannot give', async () => {
-    timer.isTimerRunning.and.returnValue(true);
-    scale = { getWeight: jasmine.createSpy().and.throwError('gone') };
-
-    await component.handleVoiceOverMagicTap();
-
-    expect(timer.pauseTimer).toHaveBeenCalledTimes(1);
-    expect(textToSpeech.speakInFull).toHaveBeenCalledOnceWith(
-      'TEXT_TO_SPEECH.MAGIC_TAP_STOPPED 0:00',
     );
   });
 

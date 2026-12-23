@@ -4,6 +4,10 @@ import { TestBed } from '@angular/core/testing';
 import { EMPTY } from 'rxjs';
 
 import { BrewBeverageQuantityCalculatorComponent } from '../../../../app/brew/brew-beverage-quantity-calculator/brew-beverage-quantity-calculator.component';
+import {
+  linkScale,
+  SayingScale,
+} from '../../../../brew-session/__tests__/linked-scale';
 import type { LagLesson } from '../../../../brew-session/rules/lag-lesson';
 import { Brew } from '../../../../classes/brew/brew';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
@@ -69,7 +73,9 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     recordings = new BrewRecordings();
     stopped = jasmine.createSpy('stopped');
     graph = {
-      timerStartPressed: jasmine.createSpy('timerStartPressed'),
+      timerStartPressed: jasmine
+        .createSpy('timerStartPressed')
+        .and.resolveTo(true),
       timerStarted: jasmine.createSpy('timerStarted'),
       awaitsShot: () => false,
       timerPaused: jasmine.createSpy('timerPaused'),
@@ -269,8 +275,10 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
   describe('values from the scale', () => {
     beforeEach(() => {
       settings.text_to_speech_active = false;
+      const scale = new SayingScale();
+      scale.weigh(356.437);
+      Object.assign(graph, { scaleLink: linkScale(scale).link });
       Object.assign(component, {
-        bleManager: { getScale: () => ({ getWeight: () => 356.437 }) },
         translate: { instant: (key: string) => key },
       });
     });
@@ -309,6 +317,24 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       // Saving keeps it, also where its field is not shown.
       expect(component.measured.has('brew_quantity')).toBeTrue();
     });
+  });
+
+  it('forgets a brew at once, as the next one can weigh while the devices are still set back', async () => {
+    let devicesSetBack: () => void;
+    Object.assign(graph, {
+      timerReset: () =>
+        new Promise<void>((resolve) => (devicesSetBack = resolve)),
+    });
+    component.noteMeasured('brew_time');
+    component.takeWeighed('brew_quantity', 250);
+
+    const reset = component.timerReset('');
+    expect(data.brew_quantity).toBe(0);
+    component.takeWeighed('brew_quantity', 3);
+    devicesSetBack();
+    await reset;
+
+    expect(data.brew_quantity).toBe(3);
   });
 
   describe('beverage quantity calculator', () => {

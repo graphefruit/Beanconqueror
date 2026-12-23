@@ -1,5 +1,10 @@
 import { signal } from '@angular/core';
 
+import {
+  linkScale,
+  SayingScale,
+} from '../../../../brew-session/__tests__/linked-scale';
+import type { ScaleLink } from '../../../../brew-session/scale-link';
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
 import { SanremoYOUDevice } from '../../../../classes/preparationDevice/sanremo/sanremoYOUDevice';
 import { SanremoYOUMode } from '../../../../enums/preparationDevice/sanremo/sanremoYOUMode';
@@ -8,12 +13,13 @@ import { recorderWith } from './recorder-with';
 
 describe('BrewBrewingGraphComponent final weight to YOUmod', () => {
   let component: {
+    scaleLink: ScaleLink;
     machineStopScriptWasTriggered: boolean;
     timerPaused: (event: string | undefined) => Promise<void>;
   };
   let stopActualShot: jasmine.Spy;
   let sendYoumodFinalWeight: jasmine.Spy;
-  let scale: object | undefined;
+  let scale: SayingScale | undefined;
   let params: { selectedMode: SanremoYOUMode };
 
   beforeEach(() => {
@@ -26,7 +32,7 @@ describe('BrewBrewingGraphComponent final weight to YOUmod', () => {
       stopActualShot,
       sendYoumodFinalWeight,
     } as unknown as SanremoYOUDevice;
-    scale = { setTimer: () => undefined };
+    scale = new SayingScale();
     params = { selectedMode: SanremoYOUMode.PROFILE_P1_CONTROLLING };
     component = Object.assign(
       Object.create(BrewBrewingGraphComponent.prototype) as object,
@@ -48,6 +54,7 @@ describe('BrewBrewingGraphComponent final weight to YOUmod', () => {
           brew_beverage_quantity: 36.2,
         },
         platform: { is: () => true },
+        scaleLink: linkScale(scale).link,
         bleManager: {
           getScale: () => scale,
           getPressureDevice: () => undefined,
@@ -63,7 +70,10 @@ describe('BrewBrewingGraphComponent final weight to YOUmod', () => {
     ) as unknown as typeof component;
   });
 
-  afterEach(() => jasmine.clock().uninstall());
+  afterEach(() => {
+    component.scaleLink.dispose();
+    jasmine.clock().uninstall();
+  });
 
   /** The scale handler that paused the timer records its weight afterwards. */
   async function pause(event: string | undefined) {

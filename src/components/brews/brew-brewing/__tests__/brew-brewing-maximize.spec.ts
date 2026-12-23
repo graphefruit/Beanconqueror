@@ -25,9 +25,6 @@ describe('BrewBrewingComponent maximized graph', () => {
         liveOpen: signal(false),
         stopped: new Subject<void>(),
         brewBrewingGraphEl: { closeMaximized: () => undefined },
-        brewRatio: signal('1 / ?'),
-        language: () => 'de',
-        data: { getBrewRatio: () => '1 / 2.00' },
       },
     );
 
@@ -39,8 +36,6 @@ describe('BrewBrewingComponent maximized graph', () => {
 
     expect(modalController.create).toHaveBeenCalledTimes(1);
     expect(component.maximizeFlowGraphIsShown).toBeFalse();
-    // The flow opens with the ratio of the quantities entered so far.
-    expect(component.brewRatio()).toBe('1 / 2.00');
   });
 
   it('shows the form graph and tiles as soon as the view starts closing, also when closed by the automatic save', async () => {
@@ -63,9 +58,6 @@ describe('BrewBrewingComponent maximized graph', () => {
         liveOpen: signal(false),
         stopped: new Subject<void>(),
         brewBrewingGraphEl: { closeMaximized },
-        brewRatio: signal('1 / ?'),
-        language: () => 'de',
-        data: { getBrewRatio: () => '1 / 2.00' },
       },
     );
 
@@ -78,42 +70,5 @@ describe('BrewBrewingComponent maximized graph', () => {
     await shown;
 
     expect(closeMaximized).toHaveBeenCalledTimes(1);
-  });
-
-  it('publishes the ratio with every change of the scale weight', () => {
-    let yieldRatio = '1 / 2.00';
-    const component: BrewBrewingComponent = Object.assign(
-      Object.create(BrewBrewingComponent.prototype),
-      {
-        brewRatio: signal('1 / ?'),
-        language: () => 'de',
-        data: {
-          getBrewRatio: (language: string) =>
-            language === 'de' ? yieldRatio : 'not in the app language',
-        },
-        changeDetectorRef: {
-          detectChanges: () => undefined,
-          markForCheck: () => undefined,
-        },
-      },
-    );
-
-    component.checkChanges();
-    expect(component.brewRatio()).toBe('1 / 2.00');
-
-    yieldRatio = '1 / 2.50';
-    component.publishBrewRatio();
-    expect(component.brewRatio()).toBe('1 / 2.50');
-  });
-
-  it('keeps the ratio while the brew is not loaded yet', () => {
-    const component: BrewBrewingComponent = Object.assign(
-      Object.create(BrewBrewingComponent.prototype),
-      { brewRatio: signal('1 / ?') },
-    );
-
-    component.publishBrewRatio();
-
-    expect(component.brewRatio()).toBe('1 / ?');
   });
 });

@@ -400,6 +400,10 @@ export class RenderedBrewDriver implements BrewSessionDriver {
     return this.around.running();
   }
 
+  public isCovered(): boolean {
+    return this.around.busy;
+  }
+
   public result(): BrewResult {
     const { around, page } = this;
     // A copy: what comes later belongs to the next result.

@@ -57,7 +57,15 @@ import {
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import moment from 'moment';
 import { NgxStarsComponent, NgxStarsModule } from 'ngx-stars';
-import { Subject, Subscription } from 'rxjs';
+import {
+  interval,
+  lastValueFrom,
+  map,
+  Subject,
+  Subscription,
+  takeWhile,
+  tap,
+} from 'rxjs';
 
 import { BrewPopoverExtractionComponent } from 'src/app/brew/brew-popover-extraction/brew-popover-extraction.component';
 import { RefractometerDevice } from 'src/classes/devices/refractometerBluetoothDevice';
@@ -576,12 +584,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   // Waters and the refractometer change in storage and Bluetooth callbacks.
   protected readonly uiHasWaterEntries = signal(false);
   protected readonly uiRefractometerConnected = signal(false);
-  /**
-   * The ratio of the maximized flow while the timer stands. The scale, the
-   * machine and the form write the quantities as plain fields, so each of them
-   * publishes the ratio here; an unchanged ratio notifies nobody.
-   */
-  public readonly brewRatio = signal('1 / ?');
   public readonly pinFormatter = rangePin;
   private readonly language = appLanguage();
   /**
@@ -658,7 +660,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   private beanScaleTakes = NO_BEAN_SCALE_TAKES;
   protected beanScaleHint: BeanPartScaleHint | undefined;
   private watchedScale: BluetoothScale | undefined;
-  private beanScaleReadings: Subscription | undefined;
   private readonly beanSelect = viewChild('beanSelect', { read: ElementRef });
   private readonly grindWeightInput = viewChild('grindWeightInput', {
     read: ElementRef,
@@ -827,7 +828,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   private readonly liveDevices = computed<LiveDevices>(() => {
     const graph = this.graph();
     return {
-      scale: graph?.uiSmartScaleConnected === true,
+      scale: graph?.uiSmartScaleShown === true,
       pressure: graph?.uiPressureConnected === true,
       temperature: graph?.uiTemperatureConnected === true,
       machine: graph?.uiPreparationDeviceType ?? null,
@@ -1217,7 +1218,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     }
     this.maximizeFlowGraphIsShown = true;
     this.liveOpen.set(true);
-    this.publishBrewRatio();
 
     const modal = await this.modalController.create({
       component: BrewFlowComponent,
@@ -1459,18 +1459,15 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     if (!scale || scale === this.watchedScale) {
       return;
     }
-    this.beanScaleReadings?.unsubscribe();
     if (this.watchedScale) {
       this.changeBeanScaleTakes((_takes) => scaleReading(_takes, 0));
+    } else {
+      this.graph()?.scaleLink.read({
+        weight: ({ actual }) =>
+          this.changeBeanScaleTakes((_takes) => scaleReading(_takes, actual)),
+      });
     }
     this.watchedScale = scale;
-    this.beanScaleReadings = scale.weightChange
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((_weight) =>
-        this.changeBeanScaleTakes((_takes) =>
-          scaleReading(_takes, _weight.actual),
-        ),
-      );
   }
 
   /**
@@ -1891,17 +1888,20 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       );
       return;
     }
-    await this.brewBrewingGraphEl.timerStartPressed(_event);
+    const open = await this.brewBrewingGraphEl.timerStartPressed(_event);
+    if (!open) {
+      return;
+    }
 
     if (
       _event !== 'AUTO_LISTEN_SCALE' &&
       _event !== 'AUTO_START_PRESSURE' &&
       _event !== 'AUTO_START_TEMPERATURE' &&
-      _event !== SCALE_BUTTON
+      _event !== SCALE_BUTTON &&
+      this.settings.brew_timer_start_delay_active &&
+      !(await this.startDelay())
     ) {
-      if (this.settings.brew_timer_start_delay_active) {
-        await this.startDelay();
-      }
+      return;
     }
 
     /** We need to do check changes, because the resolve with the timer start delay, destroys the angualr focus, so the graph does not update anymore when you come from the Detail-Repeat view (Don't ask me why) **/
@@ -1911,31 +1911,30 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     this.timer.startTimer();
   }
 
-  /** Counts the seconds down that the settings put before the start. */
-  private startDelay(): Promise<void> {
-    return new Promise((resolve) => {
-      let delayCounter = this.settings.brew_timer_start_delay_time;
-      this.uiAlert.showLoadingSpinner(
-        this.translate.instant('STARTING_IN', {
-          time: delayCounter,
-        }),
-      );
-      const delayIntv = setInterval(() => {
-        delayCounter = delayCounter - 1;
-        if (delayCounter <= 0) {
-          this.uiAlert.hideLoadingSpinner();
-          clearInterval(delayIntv);
-          resolve();
-        } else {
-          this.uiAlert.setLoadingSpinnerMessage(
-            this.translate.instant('STARTING_IN', {
-              time: delayCounter,
-            }),
-            false,
-          );
-        }
-      }, 1000);
-    });
+  /**
+   * Counts the seconds down that the settings put before the start, no longer
+   * than the form is there. Resolves whether it still is.
+   */
+  private async startDelay(): Promise<boolean> {
+    const seconds = this.settings.brew_timer_start_delay_time;
+    const startingIn = (time: number) =>
+      this.translate.instant('STARTING_IN', { time }) as string;
+    const shown = this.uiAlert.showLoadingSpinner(startingIn(seconds));
+    await lastValueFrom(
+      interval(1000).pipe(
+        map((passed) => seconds - 1 - passed),
+        takeWhile((left) => left > 0),
+        tap((left) =>
+          this.uiAlert.setLoadingSpinnerMessage(startingIn(left), false),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      ),
+      { defaultValue: undefined },
+    );
+    // A message that is still coming in cannot be hidden.
+    await shown;
+    void this.uiAlert.hideLoadingSpinner();
+    return !this.destroyRef.destroyed;
   }
 
   /**
@@ -2215,14 +2214,9 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   }
 
   public async tareScale(_event) {
-    const scale: BluetoothScale = this.bleManager.getScale();
-    if (scale) {
-      const graph = this.graph();
-      if (graph) {
-        graph.appTares(scale);
-      } else {
-        void scale.tare();
-      }
+    const scale = this.graph()?.scaleLink;
+    if (scale?.connected()) {
+      void scale.tare();
       this.beanScaleTakes = NO_BEAN_SCALE_TAKES;
       this.beanScaleHint = undefined;
       if (
@@ -2240,12 +2234,14 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       // The timer ran, but no brew.
       this.measured.delete('brew_time');
     }
-    await this.brewBrewingGraphEl.timerReset(_event);
+    const reset = this.brewBrewingGraphEl.timerReset(_event);
+    // Not after it: the next brew can begin while the devices are still set back.
     if (this.measured.has('brew_time')) {
       this.forgetMeasured();
     }
     this.scaleRecording.set(false);
     this.liveViewReturns = false;
+    await reset;
   }
 
   public temperatureTimeChanged(_event): void {
@@ -2427,14 +2423,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     }
   }
 
-  public publishBrewRatio() {
-    if (this.data) {
-      this.brewRatio.set(this.data.getBrewRatio(this.language()));
-    }
-  }
-
   public checkChanges() {
-    this.publishBrewRatio();
     // Callers change plain fields of the brew in device callbacks: the next
     // tick refreshes the form, and no check finds it stale before.
     this.changeDetectorRef.markForCheck();
@@ -2445,13 +2434,12 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     }, 15);
   }
 
-  private getActualBluetoothWeight() {
-    try {
-      const scale: BluetoothScale = this.bleManager.getScale();
-      return this.uiHelper.toFixedIfNecessary(scale.getWeight(), 1);
-    } catch (ex) {
-      return 0;
-    }
+  /** To a tenth of a gram, 0 without a scale. */
+  private getActualBluetoothWeight(): number {
+    return this.uiHelper.toFixedIfNecessary(
+      this.graph()?.scaleLink.weight() ?? 0,
+      1,
+    );
   }
 
   private async __loadLastBrew() {

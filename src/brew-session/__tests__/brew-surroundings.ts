@@ -565,7 +565,7 @@ export class BrewSurroundings {
       getPressureDevice: () => state.pressureDevice() ?? undefined,
       getTemperatureDevice: () => state.temperatureDevice() ?? undefined,
       getRefractometerDevice: () => undefined,
-      scaleTarget: () => '',
+      scaleTarget: () => this.scalesLookedFor.at(-1) ?? '',
       connectScale: (id: string) => {
         this.scalesLookedFor.push(id);
         return Promise.resolve('connected');

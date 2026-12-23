@@ -45,7 +45,7 @@ import {
 } from 'ionicons/icons';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { filter, Subject, Subscription } from 'rxjs';
+import { Subject, Subscription } from 'rxjs';
 
 import { BrewChooseGraphReferenceComponent } from '../../../app/brew/brew-choose-graph-reference/brew-choose-graph-reference.component';
 import {
@@ -58,7 +58,10 @@ import {
   SilentDevice,
 } from '../../../brew-session/rules/deviceSilenceHint';
 import { firstDripReached } from '../../../brew-session/rules/first-drip';
-import { endsShot } from '../../../brew-session/rules/machine-capabilities';
+import {
+  endsShot,
+  MACHINE_CAPABILITIES,
+} from '../../../brew-session/rules/machine-capabilities';
 import {
   amountOnSecondCell,
   weighedAmount,
@@ -73,6 +76,7 @@ import {
   scaleHasSettled,
 } from '../../../brew-session/rules/weight-filter';
 import { predictStop } from '../../../brew-session/rules/weight-stop';
+import { ScaleLink } from '../../../brew-session/scale-link';
 import { Brew } from '../../../classes/brew/brew';
 import { BrewFlow } from '../../../classes/brew/brewFlow';
 import { ReferenceGraph } from '../../../classes/brew/referenceGraph';
@@ -149,7 +153,6 @@ import { brewStopProgram } from '../../../stores/preparations/stop-weight-rules'
 import {
   differentRoles,
   readSetups,
-  scaleJoinsRecording,
   setupValues,
 } from '../../../stores/settings/scale-role-rules';
 import {
@@ -289,10 +292,20 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   // Set before the first check, so the machine signal below is tracked.
   @Input() public brewComponent: BrewBrewingComponent;
   /**
-   * The app tared the scale in this brew while it showed more than 0 g, so a
-   * vessel on it no longer weighs in.
+   * Reads the scale and tells it what to do. Nothing else in a brew does, but for
+   * the weight that the report of a Sanremo YOU still asks for. The page of the
+   * barista mode listens here too.
    */
-  public scaleTaredWithLoad = false;
+  public readonly scaleLink = new ScaleLink({
+    scale: this.deviceState.scale,
+    awaitedScale: () => this.bleManager.scaleTarget(),
+    twoScales: () => differentRoles(readSetups(this.settings)),
+    commandDelay: (id) => setupValues(this.settings, id).commandDelay,
+  });
+  /** Each ends what it is named after, as far as it listens to the scale. */
+  private endScaleRecording: (() => void) | undefined;
+  private endScaleView: (() => void) | undefined;
+  private endScaleWait: (() => void) | undefined;
 
   @Input() public data: Brew;
   /** The barista page opened the graph, so it can be sized to the room left. */
@@ -316,12 +329,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   public PREPARATION_DEVICE_TYPE_ENUM = PreparationDeviceType;
   public PREPARATION_STYLE_TYPE = PREPARATION_STYLE_TYPE;
 
-  public scaleTimerSubscription: Subscription = undefined;
-  public scaleTareSubscription: Subscription = undefined;
-  public scaleFlowSubscription: Subscription = undefined;
   public bluetoothSubscription: Subscription = undefined;
-
-  public scaleFlowSecondSubscription: Subscription = undefined;
+  private scaleSubscription: Subscription | undefined;
 
   /**
    * What the graph draws, from the start, so a reading before the graph is
@@ -338,10 +347,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
   public pressureDeviceSubscription: Subscription = undefined;
   public temperatureDeviceSubscription: Subscription = undefined;
-  private scaleFlowChangeSubscription: Subscription = undefined;
-  private scaleFlowChangeSecondSubscription: Subscription = undefined;
-  private scaleListeningSubscription: Subscription = undefined;
-  private scaleStartTareListeningSubscription: Subscription = undefined;
 
   private readonly referenceBuffer = new FlowSeriesBuffer();
   private renderer: UplotRenderer | null = null;
@@ -370,8 +375,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   private graphHeight = GRAPH_HEIGHT;
   /** From the start of the timer until its pause; the timer itself runs a moment later. */
   private recording = false;
-  /** The scale the recording began with until its reset: undefined before, null for none. */
-  private recordingScale: string | null | undefined = undefined;
+  /** The form was left: what was still waited for goes no further. */
+  private left = false;
   private graphSizes: ResizeObserver | null = null;
 
   private graphTimerTest: any = undefined;
@@ -399,10 +404,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   // is overwritten with the live scale reading during the brew, so we
   // cannot use it as a stable threshold reference mid-shot.
   private webhookTargetWeight = 0;
-  /**
-   * Until the timer starts or resets, the edit form shows the saved run,
-   * which kept the stop of its machine, connected now or not.
-   */
+  /** The timer was started or reset in this form. */
   private timerTouched = false;
 
   @ViewChild('canvaContainer', { read: ElementRef, static: true })
@@ -503,6 +505,29 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       this.renderer?.resize(entry.contentRect.width, this.graphHeight);
     });
     this.graphSizes.observe(this.canvaContainer.nativeElement);
+
+    this.listenToScale();
+  }
+
+  /**
+   * From the start on, as a scale can also come or go while the form waits for
+   * its machine or sets the scale back.
+   */
+  private listenToScale(): void {
+    // For good: also of a scale that comes later, or after another one.
+    this.scaleLink.read({
+      button: (command) => this.scaleButtonPressed(command),
+      tared: () => this.scaleTared(),
+    });
+    this.scaleSubscription = this.bleManager
+      .attachOnEvent()
+      .subscribe((event) => {
+        if (event === CoffeeBluetoothServiceEvent.CONNECTED_SCALE) {
+          this.scaleCame();
+        } else if (event === CoffeeBluetoothServiceEvent.DISCONNECTED_SCALE) {
+          this.scaleWent();
+        }
+      });
   }
 
   public async instance() {
@@ -516,14 +541,25 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
           await this.readReferenceFlowProfile(this.data);
         }
 
+        if (this.left) {
+          return;
+        }
         this.redrawGraph();
       }
     }
 
+    // The form asks for this only once its machine has answered.
+    if (this.left) {
+      return;
+    }
     this.toggleGraphElementsOnBaristaMode();
     let isSomethingConnected = false;
     if (this.smartScaleConnected()) {
-      await this.__connectSmartScale(true);
+      // A stored brew is only recorded anew after a reset, which sets it back.
+      if (!this.isEdit && !(await this.setScaleBack())) {
+        return;
+      }
+      this.showScale();
       isSomethingConnected = true;
     }
     if (
@@ -548,75 +584,48 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     ) {
       isSomethingConnected = true;
     }
-    if (isSomethingConnected === true) {
+    if (isSomethingConnected === true || this.smartScaleConnected()) {
       this.redrawGraph();
     }
 
     this.bluetoothSubscription = this.bleManager
       .attachOnEvent()
-      .pipe(
-        filter(
-          (_type) =>
-            _type !== CoffeeBluetoothServiceEvent.CONNECTED_SCALE ||
-            this.scaleJoins(),
-        ),
-      )
-      .subscribe((_type) => {
-        let disconnectTriggered = false;
-        let connectTriggered = false;
+      .subscribe((event) => this.sensorCameOrWent(event));
+  }
 
-        if (_type === CoffeeBluetoothServiceEvent.CONNECTED_SCALE) {
-          connectTriggered = true;
-          this.__connectSmartScale(false);
-        } else if (_type === CoffeeBluetoothServiceEvent.DISCONNECTED_SCALE) {
-          this.deattachToWeightChange();
-          this.deattachToFlowChange();
-          this.deattachToTextToSpeedChange();
-          this.deattachToScaleEvents();
-          this.takeLastAmount();
-          disconnectTriggered = true;
-        } else if (_type === CoffeeBluetoothServiceEvent.CONNECTED_PRESSURE) {
-          connectTriggered = true;
-          this.__connectPressureDevice(false);
-        } else if (
-          _type === CoffeeBluetoothServiceEvent.DISCONNECTED_PRESSURE
-        ) {
-          this.deattachToPressureChange();
-          disconnectTriggered = true;
-        } else if (
-          _type === CoffeeBluetoothServiceEvent.CONNECTED_TEMPERATURE
-        ) {
-          connectTriggered = true;
-          this.__connectTemperatureDevice(false);
-        } else if (
-          _type === CoffeeBluetoothServiceEvent.DISCONNECTED_TEMPERATURE
-        ) {
-          this.deattachToTemperatureChange();
-          disconnectTriggered = true;
-        }
+  /** The scale is followed from the start on, see listenToScale(). */
+  private sensorCameOrWent(event: CoffeeBluetoothServiceEvent): void {
+    switch (event) {
+      case CoffeeBluetoothServiceEvent.CONNECTED_PRESSURE:
+        void this.__connectPressureDevice(false);
+        this.showDevices(true);
+        break;
+      case CoffeeBluetoothServiceEvent.CONNECTED_TEMPERATURE:
+        void this.__connectTemperatureDevice(false);
+        this.showDevices(true);
+        break;
+      case CoffeeBluetoothServiceEvent.DISCONNECTED_PRESSURE:
+        this.deattachToPressureChange();
+        this.showDevices(false);
+        break;
+      case CoffeeBluetoothServiceEvent.DISCONNECTED_TEMPERATURE:
+        this.deattachToTemperatureChange();
+        this.showDevices(false);
+        break;
+    }
+  }
 
-        if (disconnectTriggered) {
-          if (
-            !this.smartScaleConnected() &&
-            !this.pressureDeviceConnected() &&
-            !this.temperatureDeviceConnected()
-          ) {
-            // When one is connected we don't pause
-          }
-        }
-        if (connectTriggered) {
-          //Always initialize new as long as the timer is not running
-          if (this.brewComponent.timer?.isTimerRunning() !== true) {
-            this.redrawGraph();
-          }
-        }
-        // If scale disconnected, sometimes the timer run but the screen was not refreshed, so maybe it helpes to detect the change.
-        setTimeout(() => {
-          this.iconColSize.set(this.tileColumns());
-          this.setUIParams();
-        }, 200);
-        this.brewComponent?.checkChanges();
-      });
+  /** The tiles, the axes and the form follow a device that `came` or went. */
+  private showDevices(came: boolean): void {
+    if (came && !this.brewRuns()) {
+      this.redrawGraph();
+    }
+    // If scale disconnected, sometimes the timer run but the screen was not refreshed, so maybe it helpes to detect the change.
+    setTimeout(() => {
+      this.iconColSize.set(this.tileColumns());
+      this.setUIParams();
+    }, 200);
+    this.brewComponent?.checkChanges();
   }
 
   // Known from the first render: the form swaps its header buttons once a
@@ -625,20 +634,23 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   // signals.
   // The web build has no Bluetooth and shows every device.
   private readonly allDevicesShown = !this.platform.is('capacitor');
-  private readonly scaleShown = computed(
+  private readonly scaleConnected = computed(
     () => this.allDevicesShown || this.deviceState.scaleConnected(),
+  );
+  /**
+   * The one of a running brew keeps its tiles and curves while it is away, as
+   * the machine below: its values go on once it is back.
+   */
+  private readonly scaleShown = computed(
+    () =>
+      this.scaleConnected() ||
+      (this.brewRunning() && this.scaleLink.inRecording()),
   );
   private readonly pressureShown = computed(
     () => this.allDevicesShown || this.deviceState.pressureConnected(),
   );
   private readonly temperatureShown = computed(
     () => this.allDevicesShown || this.deviceState.temperatureConnected(),
-  );
-  private readonly scaleTaring = computed(
-    () => this.deviceState.scale()?.supportsTaring === true,
-  );
-  private readonly scaleTwoWeights = computed(
-    () => this.deviceState.scale()?.supportsTwoWeights === true,
   );
   /**
    * Type of the machine that delivers; undefined while none is connected. The
@@ -659,7 +671,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   private readonly awaitedSeries = computed(() =>
     awaitedLiveSeries({
       scale: this.scaleShown(),
-      scaleTwoWeights: this.scaleTwoWeights(),
+      scaleTwoWeights: this.scaleShown() && this.scaleLink.twoWeights(),
       pressure: this.pressureShown(),
       temperature: this.temperatureShown(),
       machine: this.connectedMachine(),
@@ -677,10 +689,14 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     }),
   );
   public get uiSmartScaleConnected(): boolean {
+    return this.scaleConnected();
+  }
+  /** Also while the scale of a running brew is away. */
+  public get uiSmartScaleShown(): boolean {
     return this.scaleShown();
   }
   public get uiSmartScaleSupportsTaring(): boolean {
-    return this.scaleTaring();
+    return this.scaleLink.canTare();
   }
   public get uiPressureConnected(): boolean {
     return this.pressureShown();
@@ -695,13 +711,17 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     return this.connectedMachine();
   }
   public get uiSmartScaleConnectedSupportsTwoWeights(): boolean {
-    return this.scaleTwoWeights();
+    return this.scaleLink.twoWeights();
   }
   private setUIParams(): void {
     this.preparationStyle.set(this.data?.getPreparation()?.style_type);
     const awaited = this.awaitedSeries();
     this.renderers().forEach((renderer) => renderer.setAwaited(awaited));
-    this.brewComponent?.weightDelivered?.set(awaited.has('weight'));
+    // While the scale is away, too, nothing but a tap takes the first drip.
+    const machine = MACHINE_CAPABILITIES[this.connectedMachine()];
+    this.brewComponent?.weightDelivered?.set(
+      this.scaleConnected() || machine?.live.includes('weight') === true,
+    );
   }
 
   /** Loads the reference the brew was made against; see loadReference. */
@@ -732,37 +752,17 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     return true;
   }
 
-  /** The connected scale, else the one the brew still looks for or waits to reconnect. */
-  private scaleOfRecording(): string | null {
-    const scale = this.bleManager.getScale();
-    if (scale) {
-      return scale.device_id ?? null;
-    }
-    return this.bleManager.scaleTarget() || null;
+  /** The app tared the scale with something on it, so a vessel there no longer weighs in. */
+  public get scaleTaredWithLoad(): boolean {
+    return this.scaleLink.taredWithLoad;
   }
 
-  /** See scaleJoinsRecording: with two scales a recording keeps the scale it began with. */
-  private scaleJoins(): boolean {
-    const id = this.bleManager.getScale()?.device_id ?? '';
-    const joins = scaleJoinsRecording(
-      this.recordingScale,
-      id,
-      differentRoles(readSetups(this.settings)),
-    );
-    if (!joins && id !== '') {
-      this.uiLog.log(
-        'Brew - A scale other than the one of the recording connected, it is not used',
-      );
-    }
-    return joins;
-  }
-
-  /** The command delay of the connected scale, else the global one. */
-  private scaleCommandDelay(): number {
-    return setupValues(
-      this.settings,
-      this.bleManager.getScale()?.device_id ?? '',
-    ).commandDelay;
+  /**
+   * Until the timer starts or resets, the edit form shows the stored run. It
+   * kept the stop of its machine, connected now or not, and no scale runs along.
+   */
+  private get showsStoredRun(): boolean {
+    return this.isEdit && !this.timerTouched;
   }
 
   public smartScaleConnected() {
@@ -796,7 +796,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   public shallFlowProfileBeHidden(): boolean {
     try {
       if (
-        this.uiSmartScaleConnected === true ||
+        this.uiSmartScaleShown === true ||
         this.uiTemperatureConnected === true ||
         (this.uiPressureConnected === true &&
           this.brewComponent.choosenPreparation?.style_type ===
@@ -856,7 +856,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   private tileColumns(): number {
     const machineEl = this.brewComponent?.brewBrewingPreparationDeviceEl;
     return liveTileColumns({
-      scale: this.smartScaleConnected(),
+      scale: this.scaleShown(),
       pressure: this.pressureDeviceConnected(),
       temperature: this.temperatureDeviceConnected(),
       machine: machineEl?.preparationDeviceConnected()
@@ -990,11 +990,10 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       return;
     }
     const marks = brewMarksIn(this.translate, this.data, {
-      machineConnected:
-        this.isEdit && !this.timerTouched
-          ? undefined
-          : !!this.brewComponent?.brewBrewingPreparationDeviceEl?.preparationDeviceConnected() &&
-            this.machineEndsShot(),
+      machineConnected: this.showsStoredRun
+        ? undefined
+        : !!this.brewComponent?.brewBrewingPreparationDeviceEl?.preparationDeviceConnected() &&
+          this.machineEndsShot(),
       programTarget: this.baristamode
         ? this.baristaModeTargetWeight
         : undefined,
@@ -1275,102 +1274,85 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     );
   }
 
-  private async __connectSmartScale(_firstStart: boolean) {
-    if (this.smartScaleConnected()) {
-      this.deattachToWeightChange();
-      this.deattachToScaleEvents();
+  private brewRuns(): boolean {
+    return this.brewComponent.timer?.isTimerRunning() === true;
+  }
 
-      const scale: BluetoothScale = this.bleManager.getScale();
-      if (scale && !this.scaleTimerSubscription) {
-        this.scaleTimerSubscription = scale.timerEvent.subscribe((event) => {
-          const timer = this.brewComponent.timer;
-          // Timer pressed
-          if (event) {
-            switch (event.command) {
-              case SCALE_TIMER_COMMAND.START:
-                this.startFromScale();
-                break;
-              case SCALE_TIMER_COMMAND.STOP:
-                // Without a brew there is nothing to stop, nor to save.
-                if (timer?.isTimerRunning()) {
-                  timer.pauseTimer();
-                }
-                break;
-              case SCALE_TIMER_COMMAND.RESET:
-                // HACK: We don't handle the rejection case for this promise
-                //       for now, as that would require refactoring this event
-                //       handler completely. Also, there really isn't much to
-                //       do in case the dialog can't be shown?
-                void this.uiAlert
-                  .showConfirm(
-                    'SCALE_RESET_TRIGGERED_DESCRIPTION',
-                    'SCALE_RESET_TRIGGERED_TITLE',
-                    true,
-                  )
-                  .then((choice) => {
-                    if (choice === 'YES') {
-                      timer?.reset();
-                      this.changeDetectorRef.markForCheck();
-                    }
-                  });
+  /** A button of the scale does what the one of the app does; null where one button starts and stops. */
+  private scaleButtonPressed(command: SCALE_TIMER_COMMAND | null): void {
+    if (command === SCALE_TIMER_COMMAND.RESET) {
+      void this.askForReset();
+    } else if (this.brewRuns() && command !== SCALE_TIMER_COMMAND.START) {
+      this.brewComponent.timer.pauseTimer();
+    } else if (command !== SCALE_TIMER_COMMAND.STOP) {
+      // Without a brew there is nothing to stop, nor to save.
+      this.startFromScale();
+    }
+    this.changeDetectorRef.markForCheck();
+  }
 
-                break;
-            }
-          } else {
-            if (timer?.isTimerRunning()) {
-              timer.pauseTimer();
-            } else {
-              this.startFromScale();
-            }
-          }
-          this.changeDetectorRef.markForCheck();
-        });
-      }
-      if (scale && !this.scaleTareSubscription) {
-        this.scaleTareSubscription = scale.tareEvent.subscribe(() => {
-          if (!this.awaitsShot()) {
-            const { style_type } = this.data.getPreparation();
-            this.data[weighedAmount(style_type)] = 0;
-            this.brewComponent.publishBrewRatio();
-            this.changeDetectorRef.markForCheck();
-          }
-        });
-      }
-
-      if (_firstStart) {
-        if (this.settings.bluetooth_scale_tare_on_brew === true) {
-          if (scale) {
-            this.appTares(scale);
-          }
-          await sleep(this.scaleCommandDelay());
-        }
-
-        if (this.settings.bluetooth_scale_stop_timer_on_brew === true) {
-          if (scale) {
-            scale.setTimer(SCALE_TIMER_COMMAND.STOP);
-          }
-          await sleep(this.scaleCommandDelay());
-        }
-
-        if (this.settings.bluetooth_scale_reset_timer_on_brew === true) {
-          if (scale) {
-            scale.setTimer(SCALE_TIMER_COMMAND.RESET);
-          }
-          await sleep(this.scaleCommandDelay());
-        }
-      }
-      const brewRunning =
-        this.brewComponent.timer?.isTimerRunning() === true &&
-        _firstStart === false;
-      if (brewRunning) {
-        this.attachToScaleWeightChange();
-      }
-      // Always attach flow.
-      this.attachToFlowChange();
-      this.attachToTextToSpeechChange();
-
+  /** The timer of the scale is back at zero already; the brew follows only with a "yes". */
+  private async askForReset(): Promise<void> {
+    const choice = await this.uiAlert.showConfirm(
+      'SCALE_RESET_TRIGGERED_DESCRIPTION',
+      'SCALE_RESET_TRIGGERED_TITLE',
+      true,
+    );
+    if (choice === 'YES') {
+      this.brewComponent.timer?.reset();
       this.changeDetectorRef.markForCheck();
     }
+  }
+
+  /** Someone tared the scale with its own button. */
+  private scaleTared(): void {
+    // Neither a stored brew nor one that waits for its machine has weighed anything.
+    if (this.showsStoredRun || this.awaitsShot()) {
+      return;
+    }
+    this.data[weighedAmount(this.data.getPreparation().style_type)] = 0;
+    this.changeDetectorRef.markForCheck();
+  }
+
+  /** One that comes to a brew is left as it is: the coffee can be on it already. */
+  private scaleCame(): void {
+    this.scaleLink.followScale();
+    if (!this.scaleLink.readsConnected()) {
+      this.uiLog.log(
+        'Brew - A scale other than the one of the recording connected, it is not used',
+      );
+      return;
+    }
+    this.deattachToWeightChange();
+    if (this.brewRuns()) {
+      this.attachToScaleWeightChange();
+    }
+    this.showScale();
+    this.showDevices(true);
+  }
+
+  private scaleWent(): void {
+    this.scaleLink.followScale();
+    this.deattachToWeightChange();
+    this.deattachToFlowChange();
+    this.deattachToTextToSpeedChange();
+    this.takeLastAmount();
+    this.showDevices(false);
+  }
+
+  private showScale(): void {
+    this.attachToFlowChange();
+    this.attachToTextToSpeechChange();
+    this.changeDetectorRef.markForCheck();
+  }
+
+  /** What the scale is told when a brew opens; resolves whether the brew is still there then. */
+  private setScaleBack(): Promise<boolean> {
+    return this.scaleLink.setBack({
+      tare: this.settings.bluetooth_scale_tare_on_brew === true,
+      stopTimer: this.settings.bluetooth_scale_stop_timer_on_brew === true,
+      resetTimer: this.settings.bluetooth_scale_reset_timer_on_brew === true,
+    });
   }
 
   public getActualSmoothedWeightPerSecond(): number {
@@ -1413,25 +1395,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   public getActualScaleWeight() {
-    try {
-      return this.uiHelper.toFixedIfNecessary(
-        this.bleManager.getScale().getWeight(),
-        1,
-      );
-    } catch (ex) {
-      return 0;
-    }
-  }
-
-  public getActualScaleSecondWeight() {
-    try {
-      return this.uiHelper.toFixedIfNecessary(
-        this.bleManager.getScale().getSecondWeight(),
-        1,
-      );
-    } catch (ex) {
-      return 0;
-    }
+    return this.uiHelper.toFixedIfNecessary(this.scaleLink.weight(), 1);
   }
 
   public setActualSmartInformation(_weight: number = null) {
@@ -1474,12 +1438,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     );
   }
 
-  public setActualSmartSecondInformation(_weight: number = null) {
-    let actualScaleWeight = this.getActualScaleSecondWeight();
-
-    if (_weight !== null) {
-      actualScaleWeight = _weight;
-    }
+  public setActualSmartSecondInformation(_weight: number) {
+    const actualScaleWeight = this.uiHelper.toFixedIfNecessary(_weight, 1);
     const actualSmoothedWeightPerSecond =
       this.getActualSmoothedWeightSecondPerSecond();
     this.formText.write(
@@ -1549,105 +1509,104 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.awaitsShot.set(false);
     this.machineStopScriptWasTriggered = false;
     this.recording = false;
-    this.recordingScale = undefined;
+    // From its release on, another scale can be heard, too. That one had no part
+    // in the brew, so it is not set back.
+    this.deattachToWeightChange();
+    const setsScaleBack = this.scaleLink.readsConnected();
+    this.scaleLink.releaseRecording();
     this.timerTouched = true;
+    // At once: the next brew can begin while the devices are still set back.
+    const hadData = this.recorder.hasData();
+    this.recorder.clear();
     const scale: BluetoothScale = this.bleManager.getScale();
     const pressureDevice: PressureDevice = this.bleManager.getPressureDevice();
     const temperatureDevice: TemperatureDevice =
       this.bleManager.getTemperatureDevice();
 
     this.stopReadingMachine();
-    const section = this.brewComponent?.brewBrewingPreparationDeviceEl;
+
+    const devices = !!(scale || pressureDevice || temperatureDevice);
+    if (!devices && !hadData) {
+      this.lookForNextShot();
+      return;
+    }
+    if (devices && this.isEdit) {
+      // The file of the stored brew stays until the brew is saved, so
+      // that leaving the form without saving keeps its graph.
+      this.data.flow_profile = '';
+    }
+    await this.uiAlert.showLoadingSpinner();
+    if (setsScaleBack) {
+      await this.scaleLink.setBack();
+    }
+    this.lookForNextShot();
+    // A brew that began meanwhile has its devices from its start on.
+    if (!this.left && !this.recording) {
+      await this.showDevicesAnew();
+      // Give the buttons a bit of time, 100ms won't be an issue for user flow
+      await sleep(200);
+    }
+    await this.uiAlert.hideLoadingSpinner();
+  }
+
+  /**
+   * The barista mode looks for the next shot only once the scale is set back:
+   * a machine that still ends the last one would count as the next.
+   */
+  private lookForNextShot(): void {
     if (
       this.baristamode &&
-      section?.preparationDeviceConnected() &&
-      section.getDataPreparationDeviceType() ===
-        PreparationDeviceType.SANREMO_YOU
+      !this.left &&
+      this.connectedMachine() === PreparationDeviceType.SANREMO_YOU
     ) {
-      // The barista mode waits for the report of the next shot.
       this.startFetchingDataFromSanremoYOU();
     }
+  }
 
-    if (scale || pressureDevice || temperatureDevice) {
-      await this.uiAlert.showLoadingSpinner();
-      if (scale) {
-        this.appTares(scale);
-        await sleep(this.scaleCommandDelay());
+  /** The scale is shown all the time; a sensor only where it can start the next brew. */
+  private async showDevicesAnew(): Promise<void> {
+    const pressureDevice: PressureDevice = this.bleManager.getPressureDevice();
+    const temperatureDevice: TemperatureDevice =
+      this.bleManager.getTemperatureDevice();
+    // 551 - Always attach to flow change, even when reset is triggerd
+    this.attachToFlowChange();
+    this.attachToTextToSpeechChange();
 
-        scale.setTimer(SCALE_TIMER_COMMAND.STOP);
-        await sleep(this.scaleCommandDelay());
+    if (pressureDevice) {
+      /**for the PRS and the bookoo, we maybe just resetted the timer,
+       *  because of preset, and we still want that the values keep sending,
+       *  therefore we don't use disableValueTransmission here
+       *  pressureDevice.disableValueTransmission();
+       *  **/
 
-        scale.setTimer(SCALE_TIMER_COMMAND.RESET);
-        await sleep(this.scaleCommandDelay());
-
-        this.deattachToWeightChange();
-        this.deattachToFlowChange();
-        this.deattachToTextToSpeedChange();
-        // 551 - Always attach to flow change, even when reset is triggerd
-        this.attachToFlowChange();
-        this.attachToTextToSpeechChange();
+      this.deattachToPressureChange();
+      if (this.settings.pressure_threshold_active === true) {
+        // After attaching attach again
+        this.attachToPressureChange();
       }
+    }
 
-      if (pressureDevice) {
-        /**for the PRS and the bookoo, we maybe just resetted the timer,
-         *  because of preset, and we still want that the values keep sending,
-         *  therefore we don't use disableValueTransmission here
-         *  pressureDevice.disableValueTransmission();
-         *  **/
-
-        this.deattachToPressureChange();
-        if (this.settings.pressure_threshold_active === true) {
-          // After attaching attach again
-          this.attachToPressureChange();
-        }
+    if (temperatureDevice) {
+      this.deattachToTemperatureChange();
+      if (this.settings.temperature_threshold_active === true) {
+        // After attaching attach again
+        this.attachToTemperatureChange();
       }
+    }
 
-      if (temperatureDevice) {
-        this.deattachToTemperatureChange();
-        if (this.settings.temperature_threshold_active === true) {
-          // After attaching attach again
-          this.attachToTemperatureChange();
-        }
-      }
+    //Check if we have an reference flow, and when reset, preset it again
+    if (this.isEdit && this.data.reference_flow_profile) {
+      await this.readReferenceFlowProfile(this.data);
+    }
 
-      if (this.isEdit) {
-        // The file of the stored brew stays until the brew is saved, so
-        // that leaving the form without saving keeps its graph.
-        this.data.flow_profile = '';
-
-        //Check if we have an reference flow, and when reset, preset it again
-        if (this.data.reference_flow_profile) {
-          await this.readReferenceFlowProfile(this.data);
-        }
-      }
-
-      this.recorder.clear();
-
-      // We just initialize flow chart for the pressure sensor when the type is espresso
-      if (
-        scale ||
-        temperatureDevice ||
-        (pressureDevice &&
-          this.data.getPreparation().style_type ===
-            PREPARATION_STYLE_TYPE.ESPRESSO)
-      ) {
-        this.redrawGraph();
-      }
-      // Give the buttons a bit of time, 100ms won't be an issue for user flow
-      await sleep(200);
-      await this.uiAlert.hideLoadingSpinner();
-    } else if (this.recorder.hasData()) {
-      await this.uiAlert.showLoadingSpinner();
-      // The pressure or weight went down and we need to reset the graph now still
-      this.recorder.clear();
+    // We just initialize flow chart for the pressure sensor when the type is espresso
+    if (
+      this.bleManager.getScale() ||
+      temperatureDevice ||
+      !pressureDevice ||
+      this.data.getPreparation().style_type === PREPARATION_STYLE_TYPE.ESPRESSO
+    ) {
       this.redrawGraph();
-
-      // Give the buttons a bit of time, 100ms won't be an issue for user flow
-      await sleep(200);
-      await this.uiAlert.hideLoadingSpinner();
-    } else {
-      // A timer without a device records nothing but its pauses.
-      this.recorder.clear();
     }
   }
 
@@ -1685,7 +1644,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       this.bleManager.getTemperatureDevice();
     if (scale || pressureDevice || temperatureDevice) {
       if (scale) {
-        scale.setTimer(SCALE_TIMER_COMMAND.STOP);
+        this.stopScaleTimer();
         this.deattachToWeightChange();
         this.deattachToFlowChange();
         // The spoken weight stays attached: it is silent while paused, and a resume
@@ -1787,8 +1746,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.machineStopScriptWasTriggered = false;
     this.recording = true;
     // The scale of the recording stays, also when it dropped during the pause.
-    this.recordingScale ??= this.scaleOfRecording();
-    const scale: BluetoothScale | null = this.scaleJoins()
+    this.scaleLink.holdForRecording();
+    const scale: BluetoothScale | null = this.scaleLink.readsConnected()
       ? this.bleManager.getScale()
       : null;
     const pressureDevice: PressureDevice = this.bleManager.getPressureDevice();
@@ -1799,7 +1758,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
     if (scale || pressureDevice || temperatureDevice || prepDeviceConnected) {
       if (scale && _event !== SCALE_BUTTON) {
-        scale.setTimer(SCALE_TIMER_COMMAND.START);
+        void this.scaleLink.timer(SCALE_TIMER_COMMAND.START);
       }
 
       if (scale) {
@@ -2020,7 +1979,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   /** The cup put on the scale in the wait is no coffee, and the graph begins with the shot. */
   private dropReadingsOfWait(): void {
     this.recorder.clear();
-    this.tareAtStart();
+    void this.tareAtStart();
   }
 
   public startFetchingDataFromMeticulous() {
@@ -2286,71 +2245,39 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.stopFetchingDataFromMove2();
   }
 
-  public async timerStartPressed(_event) {
+  /**
+   * "Tare when the timer starts": after a tap the brew waits until the scale
+   * shows 0 g. Resolves to false when the brew was left meanwhile.
+   */
+  public async timerStartPressed(_event): Promise<boolean> {
     if (
-      _event !== 'AUTO_LISTEN_SCALE' &&
-      _event !== 'AUTO_START_PRESSURE' &&
-      _event !== 'AUTO_START_TEMPERATURE' &&
-      _event !== SCALE_BUTTON
+      _event === 'AUTO_LISTEN_SCALE' ||
+      _event === 'AUTO_START_PRESSURE' ||
+      _event === 'AUTO_START_TEMPERATURE' ||
+      _event === SCALE_BUTTON ||
+      !this.canTareAtStart()
     ) {
-      const scale: BluetoothScale = this.bleManager.getScale();
-      if (scale) {
-        if (
-          this.settings.bluetooth_scale_tare_on_start_timer === true &&
-          scale.supportsTaring
-        ) {
-          if (scale && scale.getWeight() !== 0) {
-            await new Promise(async (resolve) => {
-              await this.uiAlert.showLoadingSpinner();
-              this.appTares(scale);
-              await sleep(this.scaleCommandDelay());
-              let minimumWeightNullReports = 0;
-              let weightReports = 0;
-              this.deattachToScaleStartTareListening();
-              this.scaleStartTareListeningSubscription =
-                scale.flowChange.subscribe((_val) => {
-                  const weight: number = this.uiHelper.toFixedIfNecessary(
-                    _val.actual,
-                    1,
-                  );
-                  weightReports = weightReports + 1;
-                  if (weight <= 0) {
-                    minimumWeightNullReports = minimumWeightNullReports + 1;
-                  }
-                  if (minimumWeightNullReports >= 3) {
-                    this.deattachToScaleStartTareListening();
-                    resolve(undefined);
-                  } else if (weightReports > 20) {
-                    // We hope this should be never called?!
-                    this.deattachToScaleStartTareListening();
-                    resolve(undefined);
-                  }
-                });
-              /** Maybe we have issues with scale sending weight reports (like on the acaia), so we set an timeout, if after 3 seconds nothing happends, we just deatach and resolve**/
-              setTimeout(() => {
-                if (weightReports <= 0) {
-                  this.deattachToScaleStartTareListening();
-                  resolve(undefined);
-                }
-              }, 3000);
-            });
-          }
-          this.brewComponent.checkChanges();
-          this.changeDetectorRef.markForCheck();
-          await this.uiAlert.hideLoadingSpinner();
-        }
-      }
+      return true;
     }
+    if (this.scaleLink.weight() !== 0) {
+      await this.uiAlert.showLoadingSpinner();
+      await this.scaleLink.settleAtZero();
+    }
+    this.brewComponent.checkChanges();
+    this.changeDetectorRef.markForCheck();
+    await this.uiAlert.hideLoadingSpinner();
+    return !this.left;
   }
 
   public async timerStarted(_event) {
-    if (this.brewComponent.timer?.isTimerRunning()) {
+    if (this.left || this.brewComponent.timer?.isTimerRunning()) {
       //Maybe we got temperature threshold, bar threshold, and weight threshold, it could be three triggers. so we ignore that one
       return;
     }
     this.machineStopScriptWasTriggered = false;
     this.recording = true;
-    this.recordingScale = this.scaleOfRecording();
+    this.scaleLink.releaseRecording();
+    this.scaleLink.holdForRecording();
     this.timerTouched = true;
 
     const prepDeviceConnected =
@@ -2459,7 +2386,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
          * This will also reduce the issue that the DiFluid reports the Start and we don't attach anymore to changes.
          * **/
         if (_event !== SCALE_BUTTON) {
-          scale.setTimer(SCALE_TIMER_COMMAND.START);
+          void this.scaleLink.timer(SCALE_TIMER_COMMAND.START);
         }
       }
 
@@ -2636,7 +2563,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
     if (scale) {
       this.deattachToScaleListening();
-      let scaleThresholdWasHit = false;
       await this.uiAlert.showLoadingSpinner();
 
       const pressureDevice: PressureDevice =
@@ -2652,102 +2578,57 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         this.clearBloomingTime();
         this.clearFirstDrip();
       }
-      await this.resetRecording();
-      await this.brewComponent.timer?.resetWithoutEmit(false);
+      const reset = this.resetRecording();
+      // Not after it: a sensor can start the brew before the scale is set back.
+      this.brewComponent.timer?.resetWithoutEmit(false);
+      await reset;
 
-      if (scale.getScaleType() === ScaleType.VARIA_AKU) {
-        //#878 When we start listening to the varia scale, somehow the tare is to slow/sensetive, and the timer directly starts when starting to listening.
-        await sleep(this.scaleCommandDelay() + 500);
-      }
+      const open = await this.scaleLink.untilTareShows();
 
       this.changeDetectorRef.markForCheck();
 
       await this.uiAlert.hideLoadingSpinner();
+      // One that connected meanwhile was not tared; the bar offers the wait anew.
+      const sameScale = this.bleManager.getScale() === scale;
+      if (!open || !sameScale || this.brewRuns()) {
+        return;
+      }
 
       this.uiToast.showInfoToast('SMART_SCALE_LISTENING_STARTED');
-      this.scaleListeningSubscription = scale.flowChange.subscribe((_val) => {
-        if (this.whoStartsShot() !== 'unseen') {
-          // A machine was chosen or connected since: a cup must not start it.
-          this.deattachToScaleListening();
-          return;
-        }
-        const weight: number = this.uiHelper.toFixedIfNecessary(_val.actual, 1);
-
-        if (this.brewComponent.timer?.isTimerRunning()) {
-          // Ignore.
-        } else {
-          if (
-            scaleThresholdWasHit === false &&
-            this.settings.bluetooth_scale_listening_threshold_start &&
-            weight >= this.settings.bluetooth_scale_listening_threshold_start
-          ) {
-            scaleThresholdWasHit = true;
-            void this.autoStart('AUTO_LISTEN_SCALE');
-            // Deattach now directly.
-            this.deattachToScaleListening();
-          }
-        }
-      });
-    }
-  }
-
-  public deattachToScaleEvents() {
-    if (this.scaleTimerSubscription) {
-      this.scaleTimerSubscription.unsubscribe();
-      this.scaleTimerSubscription = undefined;
-    }
-    if (this.scaleTareSubscription) {
-      this.scaleTareSubscription.unsubscribe();
-      this.scaleTareSubscription = undefined;
+      this.endScaleWait = this.scaleLink.waitFor(
+        // With a machine that was chosen or connected since, a cup must not start it.
+        () =>
+          this.whoStartsShot() === 'unseen'
+            ? this.settings.bluetooth_scale_listening_threshold_start
+            : 0,
+        () => void this.autoStart('AUTO_LISTEN_SCALE'),
+      );
     }
   }
 
   public deattachToScaleListening() {
-    if (this.scaleListeningSubscription) {
-      this.scaleListeningSubscription.unsubscribe();
-      this.scaleListeningSubscription = undefined;
+    this.endScaleWait?.();
+  }
+
+  /** The brew ends, and the timer of the scale with it unless it never ran along. */
+  public stopScaleTimer(): void {
+    if (!this.showsStoredRun) {
+      void this.scaleLink.timer(SCALE_TIMER_COMMAND.STOP);
     }
   }
 
-  public deattachToScaleStartTareListening() {
-    if (this.scaleStartTareListeningSubscription) {
-      this.scaleStartTareListeningSubscription.unsubscribe();
-      this.scaleStartTareListeningSubscription = undefined;
-    }
-  }
-
-  /** Every tare of the app, so the brew knows what was on the scale. */
-  public appTares(scale: BluetoothScale): void {
-    if (scale.getWeight() > 0) {
-      this.scaleTaredWithLoad = true;
-    }
-    void scale.tare();
+  /** The link knows the scale itself. */
+  public appTares(_scale?: BluetoothScale): void {
+    void this.scaleLink.tare();
   }
 
   public deattachToWeightChange() {
-    if (this.scaleFlowSubscription) {
-      this.scaleFlowSubscription.unsubscribe();
-      this.scaleFlowSubscription = undefined;
-    }
-    if (this.scaleFlowSecondSubscription) {
-      this.scaleFlowSecondSubscription.unsubscribe();
-      this.scaleFlowSecondSubscription = undefined;
-    }
-    const scale: BluetoothScale = this.bleManager.getScale();
-    if (scale) {
-      scale.setDoubleWeight(false);
-    }
+    this.endScaleRecording?.();
+    this.scaleLink.doubleWeight(false);
   }
 
   public deattachToFlowChange() {
-    if (this.scaleFlowChangeSubscription) {
-      this.scaleFlowChangeSubscription.unsubscribe();
-      this.scaleFlowChangeSubscription = undefined;
-    }
-    if (this.scaleFlowChangeSecondSubscription) {
-      this.scaleFlowChangeSecondSubscription.unsubscribe();
-      this.scaleFlowChangeSecondSubscription = undefined;
-    }
+    this.endScaleView?.();
     this.endSilenceWatch('scale');
   }
 
@@ -2790,26 +2671,24 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     if (scale) {
       this.deattachToFlowChange();
 
-      this.scaleFlowChangeSubscription = scale.flowChange.subscribe((_val) => {
-        this.setActualSmartInformation();
-        this.endSilenceWatch('scale');
-      });
-
       const isEspressoBrew: boolean =
         this.data.getPreparation().style_type ===
         PREPARATION_STYLE_TYPE.ESPRESSO;
-      if (scale.supportsTwoWeights === true && isEspressoBrew === false) {
-        this.scaleFlowChangeSecondSubscription =
-          scale.flowSecondChange.subscribe((_val) => {
-            this.setActualSmartSecondInformation();
-          });
-      }
-
-      this.startSilenceWatch(
-        'scale',
-        scale.device_name,
-        scale.getScaleType?.() === ScaleType.FUTULA,
-      );
+      this.endScaleView = this.scaleLink.read({
+        weight: () => {
+          this.setActualSmartInformation();
+          this.endSilenceWatch('scale');
+        },
+        secondWeight: isEspressoBrew
+          ? undefined
+          : ({ actual }) => this.setActualSmartSecondInformation(actual),
+        silent: () =>
+          this.noteSilence(
+            'scale',
+            scale.device_name,
+            scale.getScaleType() === ScaleType.FUTULA,
+          ),
+      });
     }
   }
 
@@ -2825,25 +2704,33 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.endSilenceWatch(_device);
     this.silenceTimers[_device] = setTimeout(() => {
       this.silenceTimers[_device] = undefined;
-      const hint = deviceSilenceHint({
-        device: _device,
-        sendsOnlyOnChange: _sendsOnlyOnChange,
-        timerRunning: this.brewComponent.timer?.isTimerRunning() === true,
-      });
-      if (hint === null) {
-        return;
-      }
-      this.uiLog.warn(
-        `Device silence - ${_device} "${_deviceName}" sent no value within ${DEVICE_SILENCE_MS} ms on ${this.platform.platforms().join(',')}`,
-      );
-      this.silenceHints[_device].set(hint);
-      // Said once; the first value removes the hint without a word.
-      this.announcer.announce(
-        this.translate.instant(hint),
-        'polite',
-        `device-silence-${_device}`,
-      );
+      this.noteSilence(_device, _deviceName, _sendsOnlyOnChange);
     }, DEVICE_SILENCE_MS);
+  }
+
+  private noteSilence(
+    _device: SilentDevice,
+    _deviceName: string,
+    _sendsOnlyOnChange: boolean,
+  ): void {
+    const hint = deviceSilenceHint({
+      device: _device,
+      sendsOnlyOnChange: _sendsOnlyOnChange,
+      timerRunning: this.brewRuns(),
+    });
+    if (hint === null) {
+      return;
+    }
+    this.uiLog.warn(
+      `Device silence - ${_device} "${_deviceName}" sent no value within ${DEVICE_SILENCE_MS} ms on ${this.platform.platforms().join(',')}`,
+    );
+    this.silenceHints[_device].set(hint);
+    // Said once; the first value removes the hint without a word.
+    this.announcer.announce(
+      this.translate.instant(hint),
+      'polite',
+      `device-silence-${_device}`,
+    );
   }
 
   private endSilenceWatch(_device: SilentDevice) {
@@ -2861,24 +2748,23 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   public attachToTextToSpeechChange() {
     this.deattachToTextToSpeedChange();
     if (
-      !this.bleManager.getScale() ||
+      !this.scaleLink.connected() ||
       !spokenBrewValues(this.settings).weight
     ) {
       return;
     }
     this.textToSpeechWeightInterval = setInterval(() => {
       const timer = this.brewComponent.timer;
-      const scale: BluetoothScale = this.bleManager.getScale();
       // A paused brew is silent.
       if (
-        !scale ||
+        !this.scaleLink.connected() ||
         (timer?.timer?.hasStarted === true && timer.isTimerRunning() !== true)
       ) {
         return;
       }
       this.textToSpeech.speak(
         spokenWeight(
-          scale.getWeight(),
+          this.scaleLink.weight(),
           spokenWeightDecimals(this.settings.text_to_speech_whole_grams),
           this.settings.language,
         ),
@@ -2916,7 +2802,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
               _val.actual >= this.settings.pressure_threshold_bar
             ) {
               this.pressureThresholdWasHit = true;
-              this.tareAtStart();
+              void this.tareAtStart();
               void this.autoStart('AUTO_START_PRESSURE');
 
               //User can press both, so deattach to scale listening, because pressure will hit before then first drops normaly.
@@ -2955,32 +2841,28 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   private async startOnTemperature(): Promise<void> {
-    if (this.tareAtStart()) {
-      await sleep(this.scaleCommandDelay());
+    if (await this.tareAtStart()) {
+      await this.autoStart('AUTO_START_TEMPERATURE');
     }
-    await this.autoStart('AUTO_START_TEMPERATURE');
   }
 
   /**
    * "Tare when the timer starts" for a start that no tap gives time for; a tap
-   * waits for the scale (timerStartPressed). Whether the scale was told to.
+   * waits for the scale (timerStartPressed). Resolves whether the brew is still
+   * there once the scale has had its time for the command.
    */
-  private tareAtStart(): boolean {
-    if (this.settings.bluetooth_scale_tare_on_start_timer !== true) {
-      return false;
-    }
-    try {
-      const scale: BluetoothScale = this.bleManager.getScale();
-      if (!scale || scale.getWeight() === 0) {
-        return false;
-      }
-      this.appTares(scale);
-      return true;
-    } catch (error) {
-      // The brew starts all the same.
-      this.uiLog.error('Brew - Scale could not be tared at the start', error);
-      return false;
-    }
+  private tareAtStart(): Promise<boolean> {
+    return this.canTareAtStart() && this.scaleLink.weight() !== 0
+      ? this.scaleLink.tare()
+      : Promise.resolve(true);
+  }
+
+  /** The setting is on, and there is a scale that can. */
+  private canTareAtStart(): boolean {
+    return (
+      this.settings.bluetooth_scale_tare_on_start_timer === true &&
+      this.scaleLink.canTare()
+    );
   }
 
   /**
@@ -3003,7 +2885,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   /** What the brew takes over of a reading; an empty scale then smooths anew. */
   private mutateWeightAndSeeAnomalys(
     _scaleChange: ScaleReading,
-    _scale: BluetoothScale,
     _styleType: PREPARATION_STYLE_TYPE,
   ): ScaleReading {
     const { reading, effect } = filterWeight(
@@ -3011,14 +2892,12 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       this.recorder.accepted,
       {
         style: _styleType,
-        scaleType: this.bleManager.getScale()?.getScaleType(),
+        scaleType: this.scaleLink.type(),
         maxRise: this.baristamode ? MAX_RISE_BARISTA : MAX_RISE,
         settled: this.scaleHasSettled(),
       },
     );
-    if (effect.resetSmoothing) {
-      _scale.resetSmoothedValue();
-    }
+    this.scaleLink.apply(effect);
     return reading;
   }
 
@@ -3246,13 +3125,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     if (scale) {
       this.deattachToWeightChange();
 
-      //Sometimes the smoothed value is not zero, we try to fix this with this.
-      if (scale.getWeight() <= 0) {
-        scale.resetSmoothedValue();
-      }
-
-      this.machineStopScriptWasTriggered = false;
-
       const prepDeviceConnected =
         this.brewComponent.brewBrewingPreparationDeviceEl.preparationDeviceConnected();
       let residual_lag_time = 1.35;
@@ -3302,22 +3174,16 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         }
       }
 
-      if (
-        this.espressoJustOneCup === true &&
+      const isEspressoBrew: boolean =
         this.data.getPreparation().style_type ===
-          PREPARATION_STYLE_TYPE.ESPRESSO
-      ) {
-        scale.setDoubleWeight(true);
-      } else {
-        scale.setDoubleWeight(false);
-      }
+        PREPARATION_STYLE_TYPE.ESPRESSO;
+      this.scaleLink.doubleWeight(this.espressoJustOneCup && isEspressoBrew);
 
-      this.scaleFlowSubscription = scale.flowChange.subscribe((_valChange) => {
+      const takeWeight = (_valChange: ScaleReading) => {
         let _val;
         if (this.ignoreScaleWeight === false) {
           _val = this.mutateWeightAndSeeAnomalys(
             _valChange,
-            scale,
             preparationStyleType,
           );
         } else {
@@ -3472,31 +3338,31 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
             this.__setFlowProfile(held);
           }
         }
+      };
+
+      this.endScaleRecording = this.scaleLink.read({
+        weight: takeWeight,
+        secondWeight: isEspressoBrew
+          ? undefined
+          : (reading) => this.takeSecondWeight(reading),
       });
+    }
+  }
 
-      const isEspressoBrew: boolean =
-        this.data.getPreparation().style_type ===
-        PREPARATION_STYLE_TYPE.ESPRESSO;
-      if (scale.supportsTwoWeights && isEspressoBrew === false) {
-        this.scaleFlowSecondSubscription = scale.flowSecondChange.subscribe(
-          (_valChange) => {
-            const _val = _valChange;
-
-            if (this.ignoreScaleWeight === false) {
-              this.__setFlowSecondProfile(_val);
-            } else {
-              const held = this.recorder.heldSecondWeight(_val);
-              if (held) {
-                this.__setFlowSecondProfile(held);
-              }
-            }
-          },
-        );
+  private takeSecondWeight(_reading: ScaleReading): void {
+    if (this.ignoreScaleWeight === false) {
+      this.__setFlowSecondProfile(_reading);
+    } else {
+      const held = this.recorder.heldSecondWeight(_reading);
+      if (held) {
+        this.__setFlowSecondProfile(held);
       }
     }
   }
 
   public destroy() {
+    this.left = true;
+    this.scaleSubscription?.unsubscribe();
     if (this.bluetoothSubscription) {
       this.bluetoothSubscription.unsubscribe();
       this.bluetoothSubscription = undefined;
@@ -3506,11 +3372,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.deattachToFlowChange();
     this.deattachToTextToSpeedChange();
     this.deattachToPressureChange();
-    this.deattachToScaleEvents();
     this.deattachToTemperatureChange();
-
-    this.deattachToScaleListening();
-    this.deattachToScaleStartTareListening();
+    this.scaleLink.dispose();
     this.stopReadingMachine();
 
     if (this.settings?.text_to_speech_active) {
@@ -3582,7 +3445,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     const prep = this.brewComponent.choosenPreparation;
     const { weight, isAmount } = this.recorder.weight(_scaleChange, {
       style: prep.style_type,
-      scaleType: this.bleManager.getScale()?.getScaleType(),
+      scaleType: this.scaleLink.type(),
     });
     if (isAmount) {
       this.__setScaleWeight(weight);
@@ -3654,25 +3517,22 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
   private __setScaleSecondWeight(_weight: number) {
     const amount = amountOnSecondCell(this.data.getPreparation().style_type);
-    if (amount && this.takeAmount(amount, _weight)) {
-      this.brewComponent.publishBrewRatio();
+    if (amount) {
+      this.takeAmount(amount, _weight);
     }
   }
 
   /**
-   * Whether the brew takes the weight as that amount. An empty scale leaves it
-   * as it was, and so does the cup in the wait for the machine: until then the
-   * brew still has the amounts of the last one.
+   * An empty scale leaves the amount as it was, and so does the cup in the wait
+   * for the machine: until then the brew still has the amounts of the last one.
    */
-  private takeAmount(_amount: WeighedAmount, _weight: number): boolean {
-    if (!(_weight > 0) || this.awaitsShot()) {
-      return false;
+  private takeAmount(_amount: WeighedAmount, _weight: number): void {
+    if (_weight > 0 && !this.awaitsShot()) {
+      this.brewComponent.takeWeighed(
+        _amount,
+        this.uiHelper.toFixedIfNecessary(_weight, 1),
+      );
     }
-    this.brewComponent.takeWeighed(
-      _amount,
-      this.uiHelper.toFixedIfNecessary(_weight, 1),
-    );
-    return true;
   }
 
   public async preparationChanged() {
@@ -3704,8 +3564,10 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
   private hasEspressoShotEnded(): boolean {
     // Minimum 50 scale values which means atleast 5 seconds
+    // Ignored, the weight stands still although the coffee flows on.
     if (
       this.awaitsShot() ||
+      this.ignoreScaleWeight ||
       this.data.getPreparation().style_type !== PREPARATION_STYLE_TYPE.ESPRESSO
     ) {
       return false;

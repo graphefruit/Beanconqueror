@@ -121,7 +121,7 @@ export class FlowRecorder {
   private weightsOfSecond: number[] = [];
   /** The second they came in. A sensor can move on from it, but only a weight ends it. */
   private weighedSecond: number | undefined;
-  /** The scale was away for a part of that second. */
+  /** The scale was away or silent for a part of that second. */
   private isCut = false;
   /** How many weights the last whole second had, 0 before there was one. */
   private perSecond = 0;
@@ -180,7 +180,7 @@ export class FlowRecorder {
     const at = this.sampleTime(now);
     let isAmount = false;
     if (seconds !== this.weighedSecond) {
-      isAmount = this.endSecond(at.timestamp, source);
+      isAmount = this.endSecond(seconds, at.timestamp, source);
       this.weighedSecond = seconds;
     }
     this.moveOnTo(seconds);
@@ -389,9 +389,11 @@ export class FlowRecorder {
   /**
    * Gives every weight of the second the flow that all of them show.
    *
-   * @returns whether the weight after them can be the amount of the brew
+   * @param next the second of the weight after them
+   * @returns whether that weight can be the amount of the brew
    */
   private endSecond(
+    next: number,
     timestamp: string,
     { style, scaleType }: WeightSource,
   ): boolean {
@@ -410,8 +412,8 @@ export class FlowRecorder {
       );
       this.addToAverage(value);
     }
-    // Beside a scale no sensor gets further than to the next second.
-    const wasAway = this.currentSecond > this.weighedSecond + 1;
+    // A scale that is there has a weight in every second. The first one cuts nothing off.
+    const wasAway = count > 0 && next > this.weighedSecond + 1;
     if (!wasAway && !this.isCut) {
       this.perSecond = count;
     }

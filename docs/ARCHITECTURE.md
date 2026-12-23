@@ -1248,6 +1248,53 @@ devices are settings (`scale_id`, `pressure_id`, `temperature_id`,
 `refractometer_id`); `AppComponent.__initApp()` reconnects them three seconds
 after start.
 
+In the background the app lets go of its devices and connects them again when it is
+back, unless the setting of a device keeps it (`bluetooth_scale_stay_connected`,
+`pressure_stay_connected`, …). Scale, pressure sensor and thermometer stay as long
+as a brew is recorded (`BrewRecordings`), as without them nothing is measured and no
+weight stops the machine, and then until the scale has stopped its timer.
+
+### Scale of a brew
+
+`ScaleLink` (`src/brew-session/scale-link.ts`) is the one place that reads the
+scale while a brew is open, and that tells it what to do. The graph component
+makes it with the form and disposes of it when that is left; from then on nobody
+hears the scale and no command goes out any more, also when a scale connects or
+goes at that moment. So the timer of the scale has to be stopped before that, not
+after it. What can be awaited there says whether the brew is still open: where it
+is not, nothing may start any more, least of all a machine. The delay that the
+settings put before a start ends with the form as well. The link gets the
+connected scale as the signal of `DeviceState`, and has to be told when a scale
+connected or went, from the start of the form on. One thing still passes it by: the
+report of a Sanremo YOU in the barista mode asks the scale itself whether it shows
+0 g, until that machine has moved to the session.
+
+- However many listen, there is one subscription at the scale. A reading goes from
+  one listener to the next in the order in which they were added: the barista
+  page, the recording, then the view, which shows the flow of this very reading.
+- Where two scales are set up, only that of the recording is read until the reset.
+  Another one that connects meanwhile is neither read nor told anything, and is
+  left as it is by the reset.
+- After each command the link waits the command delay of the connected scale. When
+  a new brew opens and when a brew is reset, the scale is tared, then its timer is
+  stopped and set to zero; for the opening the settings can leave out each of the
+  three. A stored brew that is edited uses the scale only after a reset.
+- A brew can begin before all of that is done. It drops the commands that are still
+  due. The reset clears what was recorded at once, so nothing of the new brew is
+  lost when the devices are ready. The barista mode looks for the next shot only
+  after the commands: a machine that takes a moment to stop would count as one.
+- If the settings say so, the start tares the scale and waits until that shows: 3
+  readings of 0 g or less, 21 readings of anything, or 3 seconds without one.
+- There is one wait for the first weight at a time. It ends with every start, with
+  every reset and with the connection to the scale.
+- A scale that comes back in the middle of a brew is not tared. Its new connection
+  knows nothing of the weights before, so they are smoothed from its first one on.
+  What came meanwhile shows as the flow of all of that time, and the machine is
+  stopped at the same moment as without the gap, but never a second time.
+- While the scale of a running brew is away, its values and curves stay where they
+  are, in the form and in the live view, with the last reading, as those of a
+  machine do. Only what needs the scale goes, and the first drip is taken by hand.
+
 ### Preparation devices (machines)
 
 A preparation method can be linked to a machine
@@ -1495,7 +1542,7 @@ The brew form and its parts reference each other directly, up and down the
 ```mermaid
 flowchart LR
     Form[BrewBrewingComponent<br/>brew form, 2600 lines]
-    Graph[BrewBrewingGraphComponent<br/>graph, scale and machine control, 4000 lines]
+    Graph[BrewBrewingGraphComponent<br/>graph, scale and machine control, 3800 lines]
     Dev[BrewBrewingPreparationDeviceComponent<br/>machine of the brew, 1800 lines]
     Timer[BrewTimerComponent<br/>timer of the brew]
     Flow[BrewFlowComponent<br/>live view, a modal]
@@ -1513,7 +1560,7 @@ flowchart LR
 
 - `brewComponent` is passed as `[brewComponent]='this'` from
   `src/components/brews/brew-brewing/brew-brewing.component.html`.
-- `brewComponent` stands in 121 lines of the graph component: half of them go on
+- `brewComponent` stands in 116 lines of the graph component: half of them go on
   to the machine, a third to the timer. The machine part has it in 9 lines and
   reads the form in 28 more through a variable (2026-12-23,
   `grep -c brewComponent <file>`). These numbers only fall: nothing new takes
@@ -1742,7 +1789,8 @@ rules, data classes, interfaces src/stores/**/*-rules.ts, src/brew-session/rules
   data through `input()` and injects nothing but the `TranslatePipe`.
 - The brew session will run a brew without a screen: clock, recording, scale,
   sensors and machine. So far its folder holds the clock that the timers of the
-  brew form run on, the recorder of its graph component, and rules. Those of a
+  brew form run on, the recorder of its graph component and its link to the
+  [scale](#scale-of-a-brew), and rules. Those of a
   recording say which weight a brew takes over (`weight-filter.ts`), when it has
   to stop ahead of its target weight (`weight-stop.ts`), what flows
   (`flow-rules.ts`), which amount a weight is (`measured-weight.ts`) and when the
@@ -1761,11 +1809,13 @@ rules, data classes, interfaces src/stores/**/*-rules.ts, src/brew-session/rules
   the time; between two weights that is the time of the device without the
   pauses. Without a scale the sensors move the second of the samples on, but the
   weights of a second end only with the next weight, so no sensor changes what
-  becomes of them. When no more weights come, `lastAmount()` says what the running
-  second has added to the amount of the brew. A reset empties the recorder
-  (`clear()`), so nothing of a brew reaches the next one. The graph component
-  hands it the readings, and whoever saves, exports or edits a brew reads the
-  graph there as `flow_profile_raw`; nobody else writes into it.
+  becomes of them. The flow goes by as many weights as the last whole second had;
+  one in which the scale was away or silent does not count for that. When no more
+  weights come, `lastAmount()` says what the running second has added to the amount
+  of the brew. A reset empties the recorder (`clear()`), so nothing of a brew
+  reaches the next one. The graph component hands it the readings, and whoever
+  saves, exports or edits a brew reads the graph there as `flow_profile_raw`;
+  nobody else writes into it.
 - What that folder imports is limited already, so that a brew can be tested
   without a DOM: no screen, no component and no native plugin, and of the
   packages only `rxjs`, `moment` and the signals of Angular. The service that
