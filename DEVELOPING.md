@@ -587,10 +587,12 @@ milliseconds, and the way back into the form after a brew of 30 s; `-g "live vie
 alone. Their brews are saved to count the readings, and a lost reading fails the run. No budget is
 checked: the `DEVICE` lines are the baseline for changes to the graph.
 
-Two more specs check what only a phone shows; they pass or fail instead of measuring:
+Three more specs check what only a phone shows; they pass or fail instead of measuring:
 
 - `pnpm e2e:device keyboard` (`e2e/device/keyboard.device.ts`): a field in the lower part of the
   brew form is focused, and once the on-screen keyboard is open the field lies above it.
+- `pnpm e2e:device scale` (`e2e/device/scale.device.ts`): what a brew does with a real scale, see
+  [below](#device-test-with-a-scale).
 - `pnpm e2e:device update` (`e2e/device/update.device.ts`): the update over the installed previous
   release. It removes the app, installs the debug build of the last release tag, writes data as
   8.8 stores it, then installs the new debug build over it with `adb install -r`. Every bean,
@@ -670,6 +672,37 @@ How it works:
   (`originUsageKiB`, `navigator.storage.estimate()`, both builds).
 - Every value is printed as a `DEVICE {…}` line with `build`, `brews` and `run`. No budget is
   checked: the budgets are set for the throttled browser.
+
+#### Device test with a scale
+
+`pnpm e2e:device scale` plays brews with a real scale. It needs a phone with Bluetooth on and,
+switched on beside it, any scale the app knows that also sends its weight while that stays the same;
+nobody has to be there. `DEVICE_SCALE` is a part of the name the scale shows in the search, so that no
+other one is connected; without it the spec is skipped. A run takes about seven minutes:
+
+```shell
+DEVICE_SCALE=lunar pnpm e2e:device scale
+DEVICE_SCALE=lunar pnpm e2e:device scale -g background                        # single tests
+DEVICE_SCALE=lunar pnpm e2e:device scale --repeat-each=3 | grep '^DEVICE'     # three runs, the numbers
+```
+
+- The scale is searched and connected in the settings, as a user does it. Each test then starts the
+  app anew, with fresh data and the settings it needs, so it also runs alone.
+- It fails where something is not as it has to be: a brew stores each reading with its weight and
+  time, also when the connection breaks and while the app is in the background; the last weight stays
+  readable while the scale is gone; the stored brew has its amount, its first drip and its pause; a
+  wait for the first weight ends with that weight and not before; the scale is let go in the
+  background only after a brew and with time to stop its timer; once a brew is closed nobody listens
+  to the scale and it is told nothing. How often the scale sends and how long it takes to connect is
+  only printed, to compare two builds or two scales.
+- Where a brew needs a weight, made up grams take the place of those that come in, and only the moment
+  of each reading is that of the scale. This happens in the app's driver of the scale
+  (`e2e/device/scale-watch.ts`), where the weights of every kind of scale are grams. What the app asks
+  of the scale is noted there, too, so it also shows with a scale that takes no orders.
+- What this scale cannot show is left out, and a `DEVICE` line says why. "Tare" needs a scale that can
+  be tared and something on it, put there before each run, as every new brew tares it.
+- The last tests cut the connection. A scale that is connected afterwards but stays silent has to be
+  switched off and on.
 
 ## Data updates change no files
 
@@ -1388,7 +1421,7 @@ they cover only the app's side. A release with data updates also follows
 | Keyboard: the view moves up, so the focused field stays visible above the keyboard (brew form, bean form, search), and while a brew runs above its bar, which stays there.                                   | iPhone, Android | Automatic on Android for the brew form: `pnpm e2e:device keyboard` (see [Device tests](#device-tests)). Manual on the iPhone, for the bar, the bean form and search                                                                                  |
 | Status bar and navigation bar take the page colour in light and dark mode, also when the app setting differs from the system.                                                                                | iPhone, Android | Automatic for the colour: `e2e/system-bars.spec.ts`. Manual for the native bars                                                                                                                                                                      |
 | Safe area: nothing lies under the notch, the camera cutout or the home indicator; tab bar and bottom buttons stay clear of them, upright and turned.                                                         | iPhone, Android | Manual                                                                                                                                                                                                                                               |
-| Bluetooth: pair a scale, its weight arrives during a brew, it connects again after a restart of the app.                                                                                                     | iPhone, Android | Manual                                                                                                                                                                                                                                               |
+| Bluetooth: pair a scale, its weight arrives during a brew, it connects again after a restart of the app.                                                                                                     | iPhone, Android | Automatic on Android: `pnpm e2e:device scale` (see [Device test with a scale](#device-test-with-a-scale)). Manual on the iPhone                                                                                                                      |
 | NFC: write a bean to a tag and open the bean by reading the tag.                                                                                                                                             | iPhone, Android | Automatic for the link: `src/services/nfcService/*.spec.ts`, `e2e/bean-scan.spec.ts`. Manual for the tag                                                                                                                                             |
 | Backup and import: export, import the file again, counts match; a backup file is written before the import.                                                                                                  | iPhone, Android | Automatic: `e2e/import-backup.spec.ts`, `pnpm e2e:device` (export and import on Android, see [Device tests](#device-tests)). Manual on the iPhone and with a real backup                                                                             |
 | Update over the installed store version with real data, not a fresh install: all entries and photos are there, and the web view keeps its origin (`capacitor.config.ts`), else the stored data is not found. | iPhone, Android | Automatic for the data: `e2e/update-from-8-8.spec.ts`, `src/services/__tests__/dataUpdateFiles.spec.ts`. Automatic on Android for the update over the previous release: `pnpm e2e:device update`. Manual on the iPhone and with real data and photos |

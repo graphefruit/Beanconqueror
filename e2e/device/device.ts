@@ -78,6 +78,16 @@ export async function stopApp(): Promise<void> {
   await shell(`am force-stop ${APP_ID}`);
 }
 
+/** The button "Home": the app goes on in the background. */
+export async function leaveApp(): Promise<void> {
+  await shell('input keyevent KEYCODE_HOME');
+}
+
+/** Back to the app as it was left. */
+export async function returnToApp(): Promise<void> {
+  await shell(`am start -n ${ACTIVITY}`);
+}
+
 export interface RunningApp {
   browser: Browser;
   page: Page;
@@ -566,7 +576,7 @@ export interface Series {
 export function report(
   series: Series,
   name: string,
-  values: Record<string, number | boolean | undefined>,
+  values: Record<string, unknown>,
 ): void {
   console.log(
     `DEVICE ${JSON.stringify({
