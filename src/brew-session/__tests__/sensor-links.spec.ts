@@ -1,3 +1,4 @@
+import { FakeThermometer } from '../../stores/devices/__tests__/fake-devices';
 import { advance, useFakeClock } from '../../test-utils/fake-clock';
 import { DEVICE_SILENCE_MS } from '../rules/deviceSilenceHint';
 import type { SensorReading } from '../rules/sensor-reading';
@@ -184,6 +185,42 @@ describe('SensorLinks', () => {
         expect(brew.commands()).toEqual(expected);
       });
     }
+  });
+
+  describe('a reset', () => {
+    it('leaves a sensor alone that connected during it: the next brew may have begun already', () => {
+      brew.thermometer = null;
+      brew.startsAt = { pressure: 1 };
+      brew.links.open();
+      brew.start();
+      brew.reset(() => {
+        brew.start('pressure');
+        brew.thermometer = new FakeThermometer();
+        void brew.links.connected('temperature');
+      });
+      brew.report('temperature', 93);
+      expect(brew.news()).toEqual([['temperature', { actual: 93, old: 0 }]]);
+    });
+
+    it('hears no more of the brew before, whose clock can still run', () => {
+      brew.links.open();
+      brew.start();
+      // The app sets the clock back last when it begins to wait for the first weight.
+      brew.links.reset(brew.links.connectedSensors());
+      expect(brew.listeners()).toEqual([0, 0]);
+    });
+
+    it('hears no more of a sensor that went during it, and waits for none', () => {
+      const { sensor, thermometer } = brew;
+      brew.startsAt = { pressure: 1, temperature: 90 };
+      brew.links.open();
+      brew.reset(() => {
+        brew.sensor = null;
+        brew.thermometer = null;
+      });
+      expect(sensor.pressureChange.observed).toBeFalse();
+      expect(thermometer.temperatureChange.observed).toBeFalse();
+    });
   });
 
   describe('a pressure sensor that sends nothing', () => {

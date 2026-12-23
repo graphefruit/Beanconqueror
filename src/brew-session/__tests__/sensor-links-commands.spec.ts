@@ -299,6 +299,13 @@ describe('SensorLinks and the sensors', () => {
       expect(brew.news()).toEqual([]);
     });
 
+    it('listens to nothing anew when a reset ends that had begun before', () => {
+      brew.startsAt = { pressure: 1, temperature: 90 };
+      brew.links.open();
+      brew.reset(() => brew.links.dispose());
+      expect(brew.listeners()).toEqual([0, 0]);
+    });
+
     it('tells a sensor that was just connecting nothing more than to stop', async () => {
       brew.links.open();
       brew.commands();

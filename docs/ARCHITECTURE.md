@@ -1197,6 +1197,9 @@ value that starts the brew, once.
   begun with a zero.
 - Nothing waits for the answer to a zero. A command that the sensor refuses is
   logged, and the brew goes on.
+- After a reset only a sensor that starts brews is listened to. The links are told of
+  it once the scale is set back, with the sensors that were connected when it began:
+  one that connected meanwhile may be recorded for the next brew already.
 - A pressure above 15 bar is an error of the sensor and counts as none. The brew
   takes a copy of each reading; the object that the driver emits is never changed.
 

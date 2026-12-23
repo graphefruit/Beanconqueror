@@ -88,8 +88,14 @@ export class BrewWithSensors {
     this.running = true;
   }
 
-  public reset(): void {
+  /**
+   * The sensors are told at the end of a reset, as in the app, which sets the
+   * scale back first. That takes a while, in which `meanwhile` happens.
+   */
+  public reset(meanwhile: () => void = () => undefined): void {
+    const sensors = this.links.connectedSensors();
     this.running = false;
-    this.links.reset();
+    meanwhile();
+    this.links.reset(sensors);
   }
 }

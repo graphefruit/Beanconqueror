@@ -99,7 +99,16 @@ export class SensorLinks {
       void this.tell(sensor, 'updateZero');
       void this.tell(sensor, 'enableValueTransmission');
     }
-    this.reset();
+    this.reset(SENSORS);
+  }
+
+  /** The sensors that are connected now. */
+  public connectedSensors(): readonly Sensor[] {
+    const devices = {
+      pressure: this.pressureSensor(),
+      temperature: this.thermometer(),
+    };
+    return SENSORS.filter((sensor) => devices[sensor]);
   }
 
   /**
@@ -151,7 +160,7 @@ export class SensorLinks {
     if (startsAt.pressure === undefined && cause !== 'scaleWeight') {
       this.zeroPressure();
     }
-    for (const sensor of this.connectedSensors()) {
+    for (const sensor of SENSORS) {
       // The one that started the brew is listened to already.
       if (startsAt[sensor] === undefined || cause !== sensor) {
         this.attach(sensor);
@@ -166,13 +175,18 @@ export class SensorLinks {
 
   /** The clock is about to go on. */
   public resume(): void {
-    this.connectedSensors().forEach((sensor) => this.attach(sensor));
+    SENSORS.forEach((sensor) => this.attach(sensor));
   }
 
-  /** The brew is before its start again: only what starts it is listened to. */
-  public reset(): void {
+  /**
+   * The brew is before its start again: only what starts it is listened to.
+   * `sensors` is what connectedSensors() said when the reset began. It takes a
+   * while to set a scale back, and a sensor that connected meanwhile may be
+   * listened to for the next brew already.
+   */
+  public reset(sensors: readonly Sensor[]): void {
     const startsAt = this.options.startsAt();
-    for (const sensor of this.connectedSensors()) {
+    for (const sensor of sensors) {
       this.detach(sensor);
       if (startsAt[sensor] !== undefined) {
         this.attach(sensor);
@@ -193,14 +207,6 @@ export class SensorLinks {
 
   private thermometer(): Thermometer | null {
     return this.life.closed ? null : this.options.thermometer();
-  }
-
-  private connectedSensors(): readonly Sensor[] {
-    const devices = {
-      pressure: this.pressureSensor(),
-      temperature: this.thermometer(),
-    };
-    return SENSORS.filter((sensor) => devices[sensor]);
   }
 
   /** A Bookoo never answers a zero, and a sensor that is just going away refuses every command. */
@@ -253,6 +259,9 @@ export class SensorLinks {
   }
 
   private attach(sensor: Sensor): void {
+    if (!this.connectedSensors().includes(sensor)) {
+      return;
+    }
     this.detach(sensor);
     if (this.options.isSource(sensor)) {
       this.listening[sensor] =
