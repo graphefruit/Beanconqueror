@@ -1307,8 +1307,13 @@ A Meticulous, a Move 2 and a Xenia have their file beside it (`meticulous.ts`,
 `move2.ts`, `xenia.ts`). They read with one timer as well, which runs only while a
 brew listens (`machine-listening.ts`). A stop of theirs goes out once, and again
 only after one that failed or that came before the start was through. Once it is
-asked for, the app starts nothing of that shot any more (`shot-stop.ts`). Nothing
-uses these parts yet, the brew form still asks the drivers itself.
+asked for, the app starts nothing of that shot any more (`shot-stop.ts`).
+
+The graph component makes the machine of a brew from the driver the form has
+connected, in one place for the form and the barista mode (`machineWith()`), and
+hands what it reports to the recorder, the clock and the end of the brew
+(`machineListener()`). So far it does so with a Sanremo YOU, and still asks the
+other three itself.
 
 A Sanremo YOU takes only one socket client. The brew, the machine page and the
 profile screens therefore share one connection per address, held by

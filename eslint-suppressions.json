@@ -1979,10 +1979,10 @@
       "count": 1
     },
     "@typescript-eslint/no-explicit-any": {
-      "count": 7
+      "count": 6
     },
     "@typescript-eslint/no-floating-promises": {
-      "count": 39
+      "count": 31
     },
     "@typescript-eslint/no-misused-promises": {
       "count": 2
@@ -1991,22 +1991,22 @@
       "count": 1
     },
     "complexity": {
-      "count": 8
+      "count": 7
     },
     "eqeqeq": {
-      "count": 3
+      "count": 1
     },
     "max-lines-per-function": {
-      "count": 10
+      "count": 7
     },
     "no-async-promise-executor": {
       "count": 1
     },
     "no-case-declarations": {
-      "count": 3
+      "count": 2
     },
     "no-empty": {
-      "count": 7
+      "count": 6
     },
     "no-unsafe-optional-chaining": {
       "count": 1

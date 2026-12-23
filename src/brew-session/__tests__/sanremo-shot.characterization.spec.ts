@@ -617,9 +617,7 @@ describe('Brew session', () => {
       'opens a socket that nobody closes and reads it for ever',
       async () => {
         expectUnseen(
-          jasmine.arrayContaining([
-            jasmine.stringContaining('brew-brewing-graph.component'),
-          ]),
+          jasmine.arrayContaining([jasmine.stringContaining('SanremoReader')]),
         );
         const machine = new SanremoStub({ stored });
         machine.answersAfter = 5000;

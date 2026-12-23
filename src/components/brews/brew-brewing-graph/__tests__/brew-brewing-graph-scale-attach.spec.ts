@@ -376,7 +376,7 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
       let stop: jasmine.Spy;
 
       beforeEach(() => {
-        stop = spyOn(component, 'triggerStopShotOnSanremoYOU' as never);
+        stop = spyOn(component, 'stopAtWeight' as never);
         calculateBrewByWeight.and.returnValue(true);
       });
 

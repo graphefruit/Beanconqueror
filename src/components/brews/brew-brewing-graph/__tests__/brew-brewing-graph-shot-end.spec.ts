@@ -183,7 +183,7 @@ describe('BrewBrewingGraphComponent shot end', () => {
       'setActualPressureInformation',
       'setActualTemperatureInformation',
       'timerStarted',
-      'triggerStopShotOnSanremoYOU',
+      'stopMachine',
     ]) {
       Object.assign(component, { [method]: () => undefined });
     }
@@ -192,7 +192,7 @@ describe('BrewBrewingGraphComponent shot end', () => {
   afterEach(() => {
     component.deattachToWeightChange();
     component.deattachToPressureChange();
-    component.stopFetchingDataFromSanremoYOU();
+    component.leaveMachine();
     component.stopFetchingDataFromMeticulous();
     jasmine.clock().uninstall();
   });
@@ -318,6 +318,7 @@ describe('BrewBrewingGraphComponent shot end', () => {
       getResidualLagTime: () => number;
       getResidualLagTimeByProgram: () => number;
       connectToSocket: () => Promise<boolean>;
+      hasStatus: () => boolean;
       holdWeightStop: () => () => void;
     };
 
@@ -331,6 +332,7 @@ describe('BrewBrewingGraphComponent shot end', () => {
         getResidualLagTime: () => 1,
         getResidualLagTimeByProgram: () => 1,
         connectToSocket: () => Promise.resolve(true),
+        hasStatus: () => true,
         holdWeightStop: () => () => undefined,
       };
       data.preparationDeviceBrew = {
@@ -394,7 +396,7 @@ describe('BrewBrewingGraphComponent shot end', () => {
 
       beforeEach(async () => {
         timer.running = false;
-        component.startFetchingDataFromSanremoYOU();
+        component.sanremoYOUModeSelected();
         await Promise.resolve();
       });
 
