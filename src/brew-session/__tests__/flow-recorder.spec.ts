@@ -233,6 +233,24 @@ describe('FlowRecorder', () => {
       expect(recorder.accepted.length).toBe(1);
     });
 
+    it('counts nothing on from the brew before', () => {
+      brew.pour(0, 5, 0.2);
+      brew.weigh(5000, [10, 10.2]);
+      recorder.openPause(5);
+      recorder.load(stored());
+      expect(recorder.accepted).toEqual([]);
+      expect(recorder.readingsPerSecond).toBe(0);
+      expect(recorder.lastAmount()).toBeUndefined();
+
+      recorder.closePause();
+      brew.weigh(20_000, [0, 1]);
+      const { pauses, waterFlow, realtimeFlow } = recorder.flow;
+      expect([pauses, waterFlow]).toEqual([undefined, []]);
+      expect(
+        realtimeFlow.slice(3).map(({ timestampdelta }) => timestampdelta),
+      ).toEqual([0, 100]);
+    });
+
     it('goes on in one of an older file, which lacks what was added since', () => {
       const older = { weight: stored().weight } as BrewFlow;
       recorder.load(older);

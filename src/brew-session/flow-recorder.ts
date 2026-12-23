@@ -337,7 +337,11 @@ export class FlowRecorder {
     return count > 0 ? sum / count : 0;
   }
 
-  /** Takes a stored or imported graph in place of its own; a brew that goes on adds to it. */
+  /**
+   * Takes a stored or imported graph in place of its own. The next sample is
+   * added to it and is the first of another brew: nothing counts on from the
+   * one before.
+   */
   public load(flow: BrewFlow): void {
     this.recording = flow;
     this.recorded.set(
@@ -349,11 +353,6 @@ export class FlowRecorder {
     for (const sample of flow.waterFlow ?? []) {
       this.addToAverage(sample?.value);
     }
-  }
-
-  /** Forgets all that was recorded and drawn: the next sample is the first of another brew. */
-  public clear(): void {
-    this.load(new BrewFlow());
     for (const cell of [this.firstCell, this.secondCell]) {
       cell.accepted = [];
       cell.last = undefined;
@@ -367,6 +366,11 @@ export class FlowRecorder {
     this.amountTaken = 0;
     this.paused = 0;
     this.openedPause = undefined;
+  }
+
+  /** Forgets all that was recorded and drawn. */
+  public clear(): void {
+    this.load(new BrewFlow());
     this.redraw();
   }
 
