@@ -93,8 +93,14 @@ export class CloudFieldExtractionService {
     }
     const website = answer.website;
     const read = website !== null && typeof website === 'object';
-    const { topLevel, origin } = read
-      ? mergeBeanSources(label, this.mapSource(website))
+    const websiteSource = read ? this.mapSource(website) : undefined;
+    if (websiteSource) {
+      this.uiLog?.log(
+        `[Product page] extracted: ${JSON.stringify(websiteSource)}`,
+      );
+    }
+    const { topLevel, origin } = websiteSource
+      ? mergeBeanSources(label, websiteSource)
       : label;
     return {
       bean: constructBeanFromExtractedData(topLevel, origin),
@@ -233,6 +239,11 @@ export class CloudFieldExtractionService {
     // Aromatics
     if (!isNullLikeValue(rec.aromatics as string)) {
       result.aromatics = String(rec.aromatics).trim();
+    }
+
+    // Note
+    if (typeof rec.note === 'string' && !isNullLikeValue(rec.note)) {
+      result.note = rec.note.trim();
     }
 
     // Decaffeinated — JSON returns boolean true/false

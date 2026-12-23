@@ -15,6 +15,8 @@ const MAX_REDIRECTS = 5;
 const MAX_BASE64 = 4_000_000;
 /** A page names its character set at its start. */
 const META_BYTES = 4096;
+/** How much of the cleaned product page text is kept in the app log. */
+const LOG_TEXT_LIMIT = 1500;
 
 /** Reads the product page of a coffee for the AI import. */
 @Service()
@@ -50,11 +52,16 @@ export class ProductPageService {
         return undefined;
       }
       const text = productPageText(decoded(String(response.data), type));
-      this.uiLog.log(
-        text === undefined
-          ? '[Product page] not readable: hardly any text'
-          : `[Product page] read: ${text.length} characters`,
-      );
+      if (text === undefined) {
+        this.uiLog.log('[Product page] not readable: hardly any text');
+      } else {
+        this.uiLog.log(`[Product page] read: ${text.length} characters`);
+        const preview =
+          text.length > LOG_TEXT_LIMIT
+            ? `${text.slice(0, LOG_TEXT_LIMIT)}…`
+            : text;
+        this.uiLog.log(`[Product page] text: ${preview}`);
+      }
       return text;
     } catch (error) {
       if (!signal?.aborted) {

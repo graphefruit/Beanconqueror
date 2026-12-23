@@ -63,6 +63,7 @@ describe('ProductPageService', () => {
     expect(log.calls.allArgs()).toEqual([
       ['[Product page] reading'],
       [`[Product page] read: ${STORY.length} characters`],
+      [`[Product page] text: ${STORY}`],
     ]);
   });
 
@@ -82,7 +83,7 @@ describe('ProductPageService', () => {
     ).toBe(navigator.userAgent);
   });
 
-  it('reads the origin of a shop page', async () => {
+  it('reads the origin of a shop page and logs a preview of the cleaned text', async () => {
     get.and.resolveTo(response(KAFFEESURIUM_PAGE));
 
     const text = await service.read(URL);
@@ -91,6 +92,11 @@ describe('ProductPageService', () => {
     expect(text).not.toContain('Tzintelaj');
     expect(log).toHaveBeenCalledWith(
       `[Product page] read: ${text?.length} characters`,
+    );
+    expect(log).toHaveBeenCalledWith(
+      jasmine.stringMatching(
+        /^\[Product page\] text: [\s\S]*Varietät: Castillo, Colombia[\s\S]*…$/,
+      ),
     );
   });
 

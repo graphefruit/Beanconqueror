@@ -14,10 +14,10 @@ export interface BeanSource {
 
 /**
  * One bean from the label and the product page. The label wins for the bag
- * in the hand (name, roaster, weight, roast type, decaf), the page for what
- * the roaster tells about the coffee (origin, mix, aromas, cupping points);
- * each fills what the other leaves open. The roast date comes only from the
- * label, as a page is never about one bag.
+ * in the hand (weight, roast type, decaf), the page for what the roaster
+ * tells about the coffee (name, roaster, origin, mix, aromas, cupping
+ * points, note); each fills what the other leaves open. The roast date comes
+ * only from the label, as a page is never about one bag.
  */
 export function mergeBeanSources(
   label: BeanSource,
@@ -27,14 +27,15 @@ export function mergeBeanSources(
   const shop = page.topLevel;
   return {
     topLevel: {
-      name: bag.name || shop.name,
-      roaster: bag.roaster || shop.roaster,
+      name: shop.name || bag.name,
+      roaster: shop.roaster || bag.roaster,
       weight: bag.weight || shop.weight,
       bean_roasting_type:
         knownRoast(bag.bean_roasting_type) ?? shop.bean_roasting_type,
       decaffeinated: bag.decaffeinated ?? shop.decaffeinated,
       aromatics: shop.aromatics || bag.aromatics,
       cupping_points: shop.cupping_points || bag.cupping_points,
+      note: shop.note || bag.note,
       roastingDate: bag.roastingDate,
     },
     origin: {

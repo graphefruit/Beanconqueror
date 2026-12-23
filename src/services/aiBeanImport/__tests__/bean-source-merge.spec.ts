@@ -27,6 +27,7 @@ const FULL_LABEL: TopLevelFieldsResult = {
   decaffeinated: false,
   aromatics: 'Plum',
   cupping_points: 86,
+  note: 'Short bag note.',
   roastingDate: '2026-12-01',
 };
 const FULL_PAGE: TopLevelFieldsResult = {
@@ -37,14 +38,22 @@ const FULL_PAGE: TopLevelFieldsResult = {
   decaffeinated: true,
   aromatics: 'Plum, Lime',
   cupping_points: 87.5,
+  note: 'Longer story from the product page.',
   roastingDate: '2026-12-20',
 };
 
 describe('mergeBeanSources', () => {
-  it('takes the bag from the label, aromas and points from the page', () => {
+  it('takes bag details from the label, coffee details from the page', () => {
     expect(
       mergeBeanSources(source(FULL_LABEL), source(FULL_PAGE)).topLevel,
-    ).toEqual({ ...FULL_LABEL, aromatics: 'Plum, Lime', cupping_points: 87.5 });
+    ).toEqual({
+      ...FULL_LABEL,
+      name: 'Kiambu AA Lot 3',
+      roaster: 'Nord Coffee GmbH',
+      aromatics: 'Plum, Lime',
+      cupping_points: 87.5,
+      note: 'Longer story from the product page.',
+    });
   });
 
   it('fills what the label leaves open, but never the roast date', () => {

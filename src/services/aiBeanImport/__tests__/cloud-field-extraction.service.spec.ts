@@ -702,14 +702,17 @@ describe('CloudFieldExtractionService', () => {
       origins: [{ country: 'Kenya' }],
     };
 
+    let logSpy: jasmine.Spy;
+
     beforeEach(() => {
+      logSpy = jasmine.createSpy('log');
       const settings = new Settings();
       settings.ai_provider = AI_PROVIDER_ENUM.OPENAI;
       settings.cloud_ai_api_key = 'test-key';
       settings.cloud_ai_model = 'gpt-4o';
       TestBed.configureTestingModule({
         providers: [
-          { provide: UILog, useValue: { log: () => undefined } },
+          { provide: UILog, useValue: { log: logSpy } },
           { provide: UIAnalytics, useValue: { trackEvent: () => undefined } },
           {
             provide: UISettingsStorage,
@@ -721,7 +724,14 @@ describe('CloudFieldExtractionService', () => {
     });
 
     it('puts both together in one request', async () => {
-      mockFetchWithBeanJson({ label, website, same_coffee: true });
+      mockFetchWithBeanJson({
+        label,
+        website: {
+          ...website,
+          roaster: 'Nord Coffee',
+          note: 'Grown in Tolima.',
+        },
+      });
 
       const { bean, page } = await service.extractFromLabelAndPage(
         'label text',
@@ -730,10 +740,17 @@ describe('CloudFieldExtractionService', () => {
 
       expect(fetchSpy).toHaveBeenCalledTimes(1);
       expect(page).toBe('read');
-      expect(bean.name).toBe('Kiambu');
+      expect(bean.name).toBe('Kiambu AA');
+      expect(bean.roaster).toBe('Nord Coffee');
       expect(bean.roastingDate).toBe('2026-12-01');
       expect(bean.aromatics).toBe('Plum');
+      expect(bean.note).toBe('Grown in Tolima.');
       expect(bean.bean_information[0].country).toBe('Kenya');
+      expect(logSpy).toHaveBeenCalledWith(
+        jasmine.stringMatching(
+          /^\[Product page\] extracted: \{.*"Grown in Tolima\.".*\}$/,
+        ),
+      );
     });
 
     it('sends the origin a shop page shows and takes it into the bean', async () => {
