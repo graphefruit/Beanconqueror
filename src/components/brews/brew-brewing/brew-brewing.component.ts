@@ -731,7 +731,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       hasTime: status.hasTime,
       listening: start.waitsForScale && timer?.showListeningButton === false,
       awaitsShot: graph?.awaitsShot() === true,
-      scale: graph?.uiSmartScaleConnected === true,
+      scale: graph?.uiSmartScaleRead === true,
       canTare: graph?.uiSmartScaleSupportsTaring === true,
       ...start,
       ignoreOffered:
@@ -841,7 +841,9 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   private readonly valueSources = computed(() => {
     const devices = this.liveDevices();
     return liveSources(devices, {
-      scale: this.deviceState.scale()?.device_name,
+      scale: this.graph()?.uiSmartScaleRead
+        ? this.deviceState.scale()?.device_name
+        : undefined,
       pressure: this.deviceState.pressureDevice()?.device_name,
       temperature: this.deviceState.temperatureDevice()?.device_name,
       machine: devices.machine

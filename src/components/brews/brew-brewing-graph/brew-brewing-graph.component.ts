@@ -711,6 +711,10 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   private readonly scaleConnected = computed(
     () => this.allDevicesShown || this.deviceState.scaleConnected(),
   );
+  /** Not while a running brew keeps another one than the connected scale. */
+  private readonly scaleRead = computed(
+    () => this.allDevicesShown || this.scaleLink.readsConnected(),
+  );
   /**
    * The one of a running brew keeps its tiles and curves while it is away, as
    * the machine below: its values go on once it is back.
@@ -765,6 +769,10 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   public get uiSmartScaleConnected(): boolean {
     return this.scaleConnected();
   }
+  /** The brew takes its weight, so it can be ignored and has a source. */
+  public get uiSmartScaleRead(): boolean {
+    return this.scaleRead();
+  }
   /** Also while the scale of a running brew is away. */
   public get uiSmartScaleShown(): boolean {
     return this.scaleShown();
@@ -794,7 +802,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     // While the scale is away, too, nothing but a tap takes the first drip.
     const machine = MACHINE_CAPABILITIES[this.connectedMachine()];
     this.brewComponent?.weightDelivered?.set(
-      this.scaleConnected() || machine?.live.includes('weight') === true,
+      this.scaleRead() || machine?.live.includes('weight') === true,
     );
   }
 

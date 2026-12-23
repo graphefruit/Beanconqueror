@@ -6,8 +6,11 @@ import { ModalController, Platform } from '@ionic/angular';
 import { TranslateService } from '@ngx-translate/core';
 import { NEVER } from 'rxjs';
 
+import { RecordedScale } from '../../../../brew-session/__tests__/recorded-devices';
+import { twoScales } from '../../../../brew-session/__tests__/two-scales';
 import type { Brew } from '../../../../classes/brew/brew';
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
+import type { Settings } from '../../../../classes/settings/settings';
 import { DEFAULT_GRAPH_COLORS } from '../../../../data/defaultGraphColors';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
 import { Announcer } from '../../../../services/a11y/announcer.service';
@@ -259,6 +262,22 @@ describe('BrewBrewingGraphComponent chips', () => {
     expect(weightDelivered()).toBeFalse();
 
     connectMachine(PreparationDeviceType.METICULOUS);
+    chooseStyle(PREPARATION_STYLE_TYPE.ESPRESSO);
+    expect(weightDelivered()).toBeTrue();
+  });
+
+  it('counts another scale than that of the recording as none that delivers it', () => {
+    component.settings = {
+      scale_id: 'scale',
+      ...twoScales({ espresso: 'scale', filter: 'other' }),
+    } as Settings;
+    state.setScale(new RecordedScale('scale'));
+    component.scaleLink.holdForRecording();
+    state.setScale(new RecordedScale('other'));
+    chooseStyle(PREPARATION_STYLE_TYPE.ESPRESSO);
+    expect(weightDelivered()).toBeFalse();
+
+    component.scaleLink.releaseRecording();
     chooseStyle(PREPARATION_STYLE_TYPE.ESPRESSO);
     expect(weightDelivered()).toBeTrue();
   });

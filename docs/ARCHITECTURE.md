@@ -1273,8 +1273,9 @@ connected or went, from the start of the form on.
   page, the recording, then the view, which shows the flow of this very reading.
 - Where two scales are set up, only that of the recording is read until the reset.
   Another one that connects meanwhile is neither read nor told anything, and is
-  left as it is by the reset. For what a Sanremo YOU is told, and for the end of a
-  barista shot, that is the same as no scale (`readsConnected()`).
+  left as it is by the reset. For what a Sanremo YOU is told, for the end of a
+  barista shot and for what the form offers and says about the weight, that is the
+  same as no scale (`readsConnected()`).
 - After each command the link waits the command delay of the connected scale. When
   a new brew opens and when a brew is reset, the scale is tared, then its timer is
   stopped and set to zero; for the opening the settings can leave out each of the
