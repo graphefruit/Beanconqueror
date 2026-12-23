@@ -31,6 +31,7 @@ import {
   withDeviceKnownDevices,
 } from '../stores/settings/known-device-rules';
 import { withDeviceScaleSetups } from '../stores/settings/scale-role-rules';
+import { BACKUP_COUNTED } from './backup-format-rules';
 import { EventQueueService } from './queueService/queue-service.service';
 import { UILog } from './uiLog';
 
@@ -791,6 +792,10 @@ export class UIStorage {
     const keys = Object.keys(_data).filter(
       (_key) => !isLocalOnlyStorageKey(_key),
     );
+    // The start only counts these to tell whether something is missing, so
+    // they come last: an import that was cut off always lacks some of them.
+    const counted: readonly string[] = BACKUP_COUNTED;
+    keys.sort((a, b) => +counted.includes(a) - +counted.includes(b));
     for (const key of keys) {
       await this._storage.set(key, _data[key]);
     }
