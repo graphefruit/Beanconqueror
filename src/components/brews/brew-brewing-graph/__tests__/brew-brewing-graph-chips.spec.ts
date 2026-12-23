@@ -139,8 +139,6 @@ describe('BrewBrewingGraphComponent chips', () => {
           provide: CoffeeBluetoothDevicesService,
           useValue: {
             getScale: () => state.scale(),
-            getPressureDevice: () => state.pressureDevice(),
-            getTemperatureDevice: () => state.temperatureDevice(),
             attachOnEvent: () => NEVER,
           },
         },

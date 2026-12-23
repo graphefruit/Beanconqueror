@@ -76,8 +76,6 @@ describe('BrewBrewingGraphComponent devices on the first render', () => {
           provide: CoffeeBluetoothDevicesService,
           useValue: {
             getScale: () => state.scale(),
-            getPressureDevice: () => state.pressureDevice(),
-            getTemperatureDevice: () => state.temperatureDevice(),
           },
         },
       ],

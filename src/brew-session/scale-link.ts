@@ -47,7 +47,10 @@ export interface ScaleLinkOptions {
   readonly scale: Signal<BluetoothScale | null>;
   /** The id of the scale the app looks for while none is connected, '' for none. */
   readonly awaitedScale: () => string;
-  /** Two scales are set up, so another one can connect in the middle of a brew. */
+  /**
+   * Two scales are set up, so the other one can connect in the middle of a brew:
+   * in place of this one, not beside it.
+   */
   readonly twoScales: () => boolean;
   /** Milliseconds a scale needs for a command; '' stands for one that is gone. */
   readonly commandDelay: (scaleId: string) => number;
@@ -83,9 +86,12 @@ const ALL_STEPS: SetBackSteps = {
 };
 
 /**
- * The scale of a brew: while the brew is open nothing else reads it or tells
+ * One scale of a brew: while the brew is open nothing else reads it or tells
  * it something. The link outlasts a lost connection, so whoever listens hears
  * the scale again once it is back.
+ *
+ * A second scale in use at the same time gets a link of its own, because tare,
+ * hold, silence and the wait for a weight are about one scale.
  *
  * What can be awaited here resolves to false once the link is disposed of:
  * there is no brew left to go on with.
@@ -340,6 +346,11 @@ export class ScaleLink {
       .subscribe(() => then());
     this.waiting = waiting;
     return () => waiting.unsubscribe();
+  }
+
+  /** Whether waitFor() still waits; no signal. */
+  public waits(): boolean {
+    return !this.waiting.closed;
   }
 
   /**

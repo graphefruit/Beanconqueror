@@ -1268,6 +1268,8 @@ settings put before a start ends with the form as well. The link gets the
 connected scale as the signal of `DeviceState`, and has to be told when a scale
 connected or went, from the start of the form on.
 
+- One link is one scale; the weight of a second one in use at the same time would go
+  to `secondWeight()` of the recorder.
 - However many listen, there is one subscription at the scale. A reading goes from
   one listener to the next in the order in which they were added: the barista
   page, the recording, then the view, which shows the flow of this very reading.
@@ -1286,8 +1288,8 @@ connected or went, from the start of the form on.
   after the commands: a machine that takes a moment to stop would count as one.
 - If the settings say so, the start tares the scale and waits until that shows: 3
   readings of 0 g or less, 21 readings of anything, or 3 seconds without one.
-- There is one wait for the first weight at a time. It ends with every start, with
-  every reset and with the connection to the scale.
+- There is one wait for the first weight at a time, and `waits()` says whether it goes
+  on. It ends with every start, with every reset and with the connection to the scale.
 - A scale that comes back in the middle of a brew is not tared. Its new connection
   knows nothing of the weights before, so they are smoothed from its first one on.
   What came meanwhile shows as the flow of all of that time, and the machine is
@@ -1298,6 +1300,57 @@ connected or went, from the start of the form on.
 - While the scale of a running brew is away, its values and curves stay where they
   are, in the form and in the live view, with the last reading, as those of a
   machine do. Only what needs the scale goes, and the first drip is taken by hand.
+
+### Pressure sensor and thermometer of a brew
+
+`SensorLinks` (`src/brew-session/sensor-links.ts`) is the one place that reads
+both while a brew is open, and that tells the pressure sensor what to do. The graph
+component makes the links with the form and disposes of them when that is left;
+from then on nobody hears the sensors, and none is told anything more. The links
+take them as two sensors and never ask whether both are one device.
+
+The graph component tells the links when the brew opens, starts, pauses, goes on
+and is reset, and, from the start of the form on, when a sensor connected or went.
+It gets the readings while the clock of the brew runs. Before that it only hears
+that a sensor reached the value that starts the brew, once.
+
+| Sensor                      | Set to zero                                | Told to send and to stop                     |
+| --------------------------- | ------------------------------------------ | -------------------------------------------- |
+| PRS                         | When told                                  | Its driver starts and ends the notifications |
+| Popsicle, Transducer Direct | When told                                  | Not possible, it sends while it is connected |
+| Bookoo                      | Not possible, and its driver never answers | With a command each                          |
+| CoffeeSensor                | Not possible                               | Not possible, it sends while it is connected |
+
+- An espresso that opens sets its sensor to zero and has it send. A sensor that
+  connects later, or for which an espresso is chosen, is told to stop, 300 ms later
+  to send, and is set to zero after a second. So is one that connected less than a
+  second before the brew opened, as it may not have settled yet. Another method and
+  leaving the brew stop it. A brew that is not measured with the pressure tells its
+  sensor nothing.
+- No sensor sets itself to zero, not even once it has connected: under the pressure
+  of a machine, all it measures from then on would be too low. The brew does it, and
+  only while no machine can press: not from its start until its reset, so not in a
+  pause either, nor while the app waits for the first weight, which comes long after
+  the pressure. A sensor that connects then keeps the zero it has and gets its own
+  with the reset, as no start sets it to zero where the pressure starts brews.
+- The start sets it to zero again. It does not where the pressure starts brews, as
+  that may be there already, nor after the wait for the first weight, which has
+  begun with a zero.
+- Nothing waits for the answer to a zero. A command that the sensor refuses is
+  logged, and the brew goes on.
+- A stored brew that is edited leaves the sensors alone until its reset, after which
+  it is recorded anew like a new one. A tap on the pressure of an espresso sets its
+  sensor to zero all the same, as in every other moment.
+- After a reset only a sensor that starts brews is listened to. The thermometer
+  starts the next one only after it was cooler than that once, or the water that is
+  still hot would start it at once.
+- A brew can begin before its form is ready and before a reset is through, as both
+  set the scale back first. It has its sensors from its start on, and keeps them when
+  the rest is done: the pressure sensor is set to zero with that start and no more.
+  Where another method was chosen while the form still waited for its machine, the
+  pressure sensor follows it once the form is ready, or with a reset before that.
+- A pressure above 15 bar is an error of the sensor and counts as none. The brew
+  takes a copy of each reading; the object that the driver emits is never changed.
 
 ### Preparation devices (machines)
 
@@ -1615,7 +1668,7 @@ The brew form and its parts reference each other directly, up and down the
 ```mermaid
 flowchart LR
     Form[BrewBrewingComponent<br/>brew form, 2600 lines]
-    Graph[BrewBrewingGraphComponent<br/>graph, scale and machine control, 3800 lines]
+    Graph[BrewBrewingGraphComponent<br/>graph, scale and machine control, 3500 lines]
     Dev[BrewBrewingPreparationDeviceComponent<br/>machine of the brew, 1800 lines]
     Timer[BrewTimerComponent<br/>timer of the brew]
     Flow[BrewFlowComponent<br/>live view, a modal]
@@ -1633,7 +1686,7 @@ flowchart LR
 
 - `brewComponent` is passed as `[brewComponent]='this'` from
   `src/components/brews/brew-brewing/brew-brewing.component.html`.
-- `brewComponent` stands in 90 lines of the graph component: half of them go on
+- `brewComponent` stands in 85 lines of the graph component: half of them go on
   to the machine, a third to the timer. The machine part has it in 9 lines and
   reads the form in 28 more through a variable (2026-12-23,
   `grep -c brewComponent <file>`). These numbers only fall: nothing new takes
@@ -1862,13 +1915,14 @@ rules, data classes, interfaces src/stores/**/*-rules.ts, src/brew-session/rules
   data through `input()` and injects nothing but the `TranslatePipe`.
 - The brew session will run a brew without a screen: clock, recording, scale,
   sensors and machine. So far its folder holds the clock that the timers of the
-  brew form run on, the recorder of its graph component, its link to the
-  [scale](#scale-of-a-brew), the [machines](#preparation-devices-machines), and
-  rules. Those of a recording say which weight a brew takes over
-  (`weight-filter.ts`), when it has to stop ahead of its target weight
-  (`weight-stop.ts`), what flows (`flow-rules.ts`), which amount a weight is
-  (`measured-weight.ts`) and when the first drip is there (`first-drip.ts`). The
-  rest still sits in the
+  brew form run on, the recorder of its graph component, its links to the
+  [scale](#scale-of-a-brew) and to
+  [pressure sensor and thermometer](#pressure-sensor-and-thermometer-of-a-brew),
+  the [machines](#preparation-devices-machines), and rules. Those of a recording
+  say which weight a brew takes over (`weight-filter.ts`), when it has to stop
+  ahead of its target weight (`weight-stop.ts`), what flows (`flow-rules.ts`),
+  which amount a weight is (`measured-weight.ts`) and when the first drip is there
+  (`first-drip.ts`). The rest still sits in the
   [components of the brew form](#coupling-in-the-brew-area) and moves over step by
   step. The brew form, the barista mode and the live view will then read the
   session; it will hand measured values to whoever opened it and never write into
@@ -1884,12 +1938,14 @@ rules, data classes, interfaces src/stores/**/*-rules.ts, src/brew-session/rules
   pauses. Without a scale the sensors move the second of the samples on, but the
   weights of a second end only with the next weight, so no sensor changes what
   becomes of them. The flow goes by as many weights as the last whole second had;
-  one in which the scale was away or silent does not count for that. When no more
-  weights come, `lastAmount()` says what the running second has added to the amount
-  of the brew. A reset empties the recorder (`clear()`), so nothing of a brew
-  reaches the next one. The graph component hands it the readings, and whoever
-  saves, exports or edits a brew reads the graph there as `flow_profile_raw`;
-  nobody else writes into it.
+  one in which the scale was away or silent does not count for that, and after one
+  with three weights or fewer it goes by the time. It starts from no weight that
+  came together with the next one: the scale was held up with it, so it is older
+  than its time. When no more weights come, `lastAmount()` says what the
+  running second has added to the amount of the brew. A reset empties the recorder
+  (`clear()`), so nothing of a brew reaches the next one. The graph component hands
+  it the readings, and whoever saves, exports or edits a brew reads the graph there
+  as `flow_profile_raw`; nobody else writes into it.
 - What that folder imports is limited already, so that a brew can be tested
   without a DOM: no screen, no component and no native plugin, and of the
   packages only `rxjs`, `moment` and the signals of Angular. The service that

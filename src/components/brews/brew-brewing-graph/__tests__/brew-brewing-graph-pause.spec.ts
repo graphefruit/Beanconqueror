@@ -5,6 +5,7 @@ import { BrewFlow } from '../../../../classes/brew/brewFlow';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
 import { FlowSeriesBuffer } from '../../graph/flow-series-buffer';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
+import { linkSensorsOf } from './link-sensors-of';
 import { recorderWith } from './recorder-with';
 
 /** A paused timer: the graph's clock runs on, so the pause is kept with the brew. */
@@ -15,17 +16,20 @@ describe('BrewBrewingGraphComponent timer pause', () => {
     brew_time_milliseconds: number;
     coffee_blooming_time?: number;
     coffee_first_drip_time?: number;
+    getPreparation: () => { style_type: PREPARATION_STYLE_TYPE };
   };
   let now: number;
 
   beforeEach(() => {
-    brew = { brew_time: 0, brew_time_milliseconds: 0 };
+    brew = {
+      brew_time: 0,
+      brew_time_milliseconds: 0,
+      getPreparation: () => ({ style_type: PREPARATION_STYLE_TYPE.POUR_OVER }),
+    };
     now = 1_000_000;
     spyOn(Date, 'now').and.callFake(() => now);
     const bleManager = jasmine.createSpyObj('CoffeeBluetoothDevicesService', {
       getScale: null,
-      getPressureDevice: null,
-      getTemperatureDevice: null,
     });
     component = Object.assign(
       Object.create(BrewBrewingGraphComponent.prototype),
@@ -42,6 +46,7 @@ describe('BrewBrewingGraphComponent timer pause', () => {
         brewComponent: {},
       },
     );
+    linkSensorsOf(component);
     const stubs = component as unknown as Record<
       'speakBrewEnd' | 'updateChart',
       () => void
@@ -106,12 +111,6 @@ describe('BrewBrewingGraphComponent timer pause', () => {
       ...recorderWith({ weight: [] } as BrewFlow),
       awaitsShot: signal(true),
       brewComponent: { checkChanges: () => undefined },
-      data: {
-        ...brew,
-        getPreparation: () => ({
-          style_type: PREPARATION_STYLE_TYPE.POUR_OVER,
-        }),
-      },
     });
     await expectAsync(component.timerPaused('click')).toBeResolved();
     expect(component.awaitsShot()).toBeFalse();

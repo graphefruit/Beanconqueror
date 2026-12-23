@@ -30,6 +30,7 @@ import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
 import { UIToast } from '../../../../services/uiToast';
 import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
 import { FakePressure } from '../../../../stores/devices/__tests__/fake-devices';
+import { DeviceState } from '../../../../stores/devices/device-state';
 import type { Viewport } from '../../graph/brew-chart-port';
 import type { FlowSeriesBuffer } from '../../graph/flow-series-buffer';
 import type { SeriesDef } from '../../graph/series-def';
@@ -207,8 +208,6 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
           useValue: {
             getScale: () => undefined,
             scaleTarget: () => '',
-            getPressureDevice: () => undefined,
-            getTemperatureDevice: () => undefined,
             attachOnEvent: () => NEVER,
           },
         },
@@ -318,12 +317,10 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
   describe('readings', () => {
     it('keeps a reading that came before the graph was set up', async () => {
       const sensor = new FakePressure();
-      spyOn(
-        TestBed.inject(CoffeeBluetoothDevicesService),
-        'getPressureDevice',
-      ).and.returnValue(sensor);
+      TestBed.inject(DeviceState).setPressureDevice(sensor);
+      settings.bluetooth_scale_maximize_on_start_timer = false;
+      await component.timerStarted(undefined);
       timerRunning = true;
-      component.attachToPressureChange();
       sensor.pressureChange.emit({ actual: 9, old: 0, date: new Date() });
 
       await draw();
@@ -777,10 +774,8 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
     const stop = spyOn(sensor, 'disableValueTransmission').and.rejectWith(
       new Error('write failed'),
     );
-    spyOn(
-      TestBed.inject(CoffeeBluetoothDevicesService),
-      'getPressureDevice',
-    ).and.returnValue(sensor);
+    TestBed.inject(DeviceState).setPressureDevice(sensor);
+    await component.instance();
 
     component.ngOnDestroy();
     // By then the browser has reported what nobody caught.

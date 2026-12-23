@@ -45,6 +45,10 @@ export abstract class PressureDevice {
     this.pressureParentLogger = new Logger();
   }
 
+  /**
+   * Does not set the sensor to zero: only the brew knows whether one runs, and
+   * under its pressure everything it measures from then on would be too low.
+   */
   public abstract connect(): void;
   public abstract disconnect(): void;
   public abstract updateZero(): Promise<void>;
@@ -53,6 +57,10 @@ export abstract class PressureDevice {
    * Turns the sending of values on and off. Most sensors send as long as they
    * are connected; one that can be told to stop overrides both. A refused
    * write rejects.
+   *
+   * Both are about the pressure only. A device that measures the temperature as
+   * well sends that as long as it is connected as a thermometer, whatever is
+   * told here: nobody tells a thermometer to send.
    */
   public enableValueTransmission(): Promise<void> {
     return Promise.resolve();

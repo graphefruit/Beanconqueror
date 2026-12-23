@@ -1,6 +1,5 @@
 import { ISettings } from '../../interfaces/settings/iSettings';
 import { FakeBleDevice } from '../../test-utils/fake-bluetooth';
-import { itKnownWrong } from '../../test-utils/known-wrong';
 import { BleScale, SCALES } from './ble-scales';
 import {
   BlePressureSensor,
@@ -121,7 +120,7 @@ describe('A device of the app', () => {
     });
   }
 
-  for (const { name, make } of MEASURING) {
+  for (const { name, make } of KINDS) {
     it(`comes and goes without a word while the messages are off (${name})`, async () => {
       const device = make();
       await openWith({ [name]: device }, { settings: SILENT });
@@ -129,7 +128,9 @@ describe('A device of the app', () => {
       expect(device.isConnected).toBeTrue();
       expect(messages()).toEqual([]);
     });
+  }
 
+  for (const { name, make } of MEASURING) {
     describe(`(${name}), when the app goes to the background while a brew is recorded,`, () => {
       let device: FakeBleDevice;
 
@@ -203,24 +204,5 @@ describe('A device of the app', () => {
       await driver.wait(1000);
       expect(scale.isConnected).toBeFalse();
     });
-  });
-
-  itKnownWrong(
-    'connects without a word while the messages are off (refractometer)',
-    'it is said to be connected all the same',
-    async () => {
-      const refractometer = new BleRefractometer();
-      await openWith({ refractometer }, { settings: SILENT });
-      expect(messages()).toEqual([]);
-    },
-  );
-
-  it('goes without a word while the messages are off (refractometer)', async () => {
-    const refractometer = new BleRefractometer();
-    await openWith({ refractometer }, { settings: SILENT });
-    const { length } = messages();
-    refractometer.switchOff();
-    await driver.wait(1000);
-    expect(messages().length).toBe(length);
   });
 });

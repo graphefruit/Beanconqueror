@@ -84,8 +84,8 @@ describe('FlowRecorder with weights', () => {
         weightBefore: [1492, 641294325.5],
         smoothed: [1492, 640782822],
         raw: [1492, 641674654.5],
-        flow: [1492, 3839734.274],
-        flowPerSecond: [1488, 3624195.125],
+        flow: [1492, 3839668.261],
+        flowPerSecond: [1488, 3624112.995],
       });
       expect(drawnFrom(brew.chart)).toEqual(drawnOf(recorder.flow));
     });
@@ -543,6 +543,18 @@ describe('FlowRecorder with weights', () => {
       brew.weigh(2000, [0, 1, 2]);
       expect(flows()).toEqual([0, 10, 10]);
     });
+
+    for (const perSecond of [1, 2, 3]) {
+      it(`makes the flow of the last second with ${perSecond} a second as well`, () => {
+        // 2 g/s for ten seconds, and then nothing.
+        for (let i = 0; i < 15 * perSecond; i++) {
+          const ms = Math.round((i * 1000) / perSecond);
+          brew.weigh(ms, [Math.min(ms, 10_000) / 500]);
+        }
+        expect(flows()[10 * perSecond]).toBe(2);
+        expect(flows().at(-1)).toBe(0);
+      });
+    }
 
     it('makes the same flow across midnight', () => {
       use(new Date(2026, 0, 15, 23, 59, 58));

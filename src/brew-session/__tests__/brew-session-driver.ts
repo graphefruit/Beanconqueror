@@ -163,6 +163,8 @@ export interface BrewSessionDriver {
   enterTime(field: TimeField, seconds: number): Promise<void>;
   /** What a field shows. */
   shown(field: BrewField): Promise<string>;
+  /** The form shows the text with this key. */
+  shows(key: string): boolean;
   /** Chooses the other method, or the first one again, whose machine then has a second to connect. */
   changeMethod(): Promise<void>;
   /**
@@ -200,6 +202,8 @@ export interface BrewSessionDriver {
   closeLiveView(): Promise<void>;
   /** Taps the button that takes the concentration from the refractometer. */
   askRefractometer(): Promise<void>;
+  /** Taps the pressure in the form, which says that this sets its sensor to zero. */
+  tapPressure(): Promise<void>;
   /** The phone shows another app, or this one again. */
   showApp(shown: boolean): Promise<void>;
   /** Taps twice with two fingers, which VoiceOver hands to the app. */

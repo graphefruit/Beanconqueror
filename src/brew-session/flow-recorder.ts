@@ -16,6 +16,7 @@ import {
   type TimedWeight,
 } from './rules/flow-rules';
 import { inTenths, type ScaleReading } from './rules/scale-reading';
+import type { SensorReading } from './rules/sensor-reading';
 import type { AcceptedWeight, WeightFilter } from './rules/weight-filter';
 import type { StopSample } from './rules/weight-stop';
 
@@ -60,12 +61,6 @@ export interface ChartSink {
   replaceLast(series: DrawnSeries, value: number): void;
   addPause(pause: IBrewTimerPause): void;
   load(flow: BrewFlow): void;
-}
-
-/** What a sensor or a machine reports at once: a value and the one before it. */
-export interface SensorReading {
-  readonly actual: number;
-  readonly old: number;
 }
 
 /** What the weights of a second are judged by. */

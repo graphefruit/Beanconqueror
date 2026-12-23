@@ -38,10 +38,18 @@ const SWAY = 0.5;
  * second would have flowed in no time.
  */
 const LEAST_SPAN = 250;
+/**
+ * Two readings with fewer milliseconds between them came together. Where a scale
+ * sends fast, it is half of the time that usually lies between two.
+ */
+const TOGETHER = 50;
+/** So few readings do not say how often a scale sends. */
+const FEW = 3;
+const SECOND = 1000;
 
 /**
  * The flow with the last of the readings: the change of the smoothed weight over
- * about a second, or since the first reading while a second had three or less.
+ * about a second, or since the first reading as long as there was no whole one.
  *
  * @param perSecond how many readings the last whole second had, 0 before there was one
  */
@@ -49,13 +57,8 @@ export function flowOfReading(
   readings: readonly TimedWeight[],
   perSecond: number,
 ): { readonly elapsed: number; readonly flow: number } {
-  const count = perSecond > 3 ? perSecond : readings.length;
   const last = readings[readings.length - 1];
-  let i = readings.length - count;
-  while (i > 0 && Math.abs(last.unixTime - readings[i].unixTime) < LEAST_SPAN) {
-    i--;
-  }
-  const before = readings[i];
+  const before = readings[startOfFlow(readings, perSecond)];
   if (!before || before.unixTime === last.unixTime) {
     // A second cell or a new brew has not had that many readings yet.
     return { elapsed: 0, flow: 0 };
@@ -63,6 +66,43 @@ export function flowOfReading(
   const elapsed = last.unixTime - before.unixTime;
   const flow = (last.smoothedWeight - before.smoothedWeight) * (1000 / elapsed);
   return { elapsed, flow };
+}
+
+/**
+ * The reading that the flow is worked out from. It is none that came together
+ * with the next one: a scale was held up with it, so its weight is older than
+ * its time, and all that flowed meanwhile would have flowed after it.
+ */
+function startOfFlow(
+  readings: readonly TimedWeight[],
+  perSecond: number,
+): number {
+  const last = readings.length - 1;
+  const between = (from: number, to: number) =>
+    Math.abs(readings[to].unixTime - readings[from].unixTime);
+  const usual =
+    perSecond === 0 && readings.length > FEW
+      ? between(0, last) / last
+      : SECOND / perSecond;
+  const together = Math.min(TOGETHER, usual / 2);
+  const isLate = (i: number) => i < last && between(i, i + 1) < together;
+
+  let i = 0;
+  let span = LEAST_SPAN;
+  if (perSecond > FEW) {
+    i = readings.length - perSecond;
+  } else if (perSecond > 0) {
+    i = last;
+    span = SECOND;
+  }
+  while (i > 0 && (between(i, last) < span || isLate(i))) {
+    i--;
+  }
+  // There is none before them, so it is the first one that came in time.
+  while (i >= 0 && isLate(i)) {
+    i++;
+  }
+  return i;
 }
 
 /** What the readings of one second say, by the weights they had. */

@@ -273,8 +273,15 @@ describe('ScaleLink', () => {
       expect(starts).toBe(1);
     });
 
+    it('which it says as long as it does', () => {
+      expect(link.waits()).toBeTrue();
+      scale.weigh(10);
+      expect(link.waits()).toBeFalse();
+    });
+
     it('until the wait is ended', () => {
       end();
+      expect(link.waits()).toBeFalse();
       scale.weigh(10);
       expect(starts).toBe(0);
     });
@@ -298,6 +305,7 @@ describe('ScaleLink', () => {
 
     it('until the connection ends, also when the scale is back', () => {
       connect(null);
+      expect(link.waits()).toBeFalse();
       const again = new SayingScale();
       connect(again);
       again.weigh(10);
@@ -310,6 +318,7 @@ describe('ScaleLink', () => {
     ] as const) {
       it(`until ${whatEndsIt}`, () => {
         happen();
+        expect(link.waits()).toBeFalse();
         scale.weigh(10);
         expect(starts).toBe(0);
       });

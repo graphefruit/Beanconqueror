@@ -1,7 +1,5 @@
 import { signal } from '@angular/core';
 
-import { Subject } from 'rxjs';
-
 import {
   DELAY,
   linkScale,
@@ -11,11 +9,13 @@ import { Settings } from '../../../../classes/settings/settings';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
 import { UIHelper } from '../../../../services/uiHelper';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
+import { linkSensorsOf } from './link-sensors-of';
 
 /**
- * A scale, pressure or temperature reading starts the brew. The readings
- * arrive outside Angular's zone; the start must not need the zone, and the
- * form is marked to be checked once the start is done.
+ * The first weight on the scale starts the brew. The readings arrive outside
+ * Angular's zone; the start must not need the zone, and the form is marked to be
+ * checked once the start is done. The start by a sensor is in the specs of whole
+ * brews.
  */
 describe('BrewBrewingGraphComponent automatic start', () => {
   let component: BrewBrewingGraphComponent;
@@ -23,21 +23,12 @@ describe('BrewBrewingGraphComponent automatic start', () => {
   let timerStartPressed: jasmine.Spy;
   let markForCheck: jasmine.Spy;
   let uiLog: jasmine.SpyObj<{ error: (...args: unknown[]) => void }>;
-  let running: boolean;
-
-  const pressureChange = new Subject<{ actual: number; old: number }>();
-  const temperatureChange = new Subject<{ actual: number; old: number }>();
   let scale: SayingScale;
 
   beforeEach(() => {
-    running = false;
     scale = new SayingScale();
     settings = new Settings();
     settings.bluetooth_scale_listening_threshold_start = 1;
-    settings.pressure_threshold_active = true;
-    settings.pressure_threshold_bar = 1;
-    settings.temperature_threshold_active = true;
-    settings.temperature_threshold_temp = 80;
     settings.bluetooth_scale_tare_on_start_timer = true;
 
     timerStartPressed = jasmine
@@ -58,15 +49,11 @@ describe('BrewBrewingGraphComponent automatic start', () => {
           }),
         },
         scaleLink: linkScale(scale).link,
-        bleManager: {
-          getScale: () => scale,
-          getPressureDevice: () => ({ pressureChange, updateZero: () => 0 }),
-          getTemperatureDevice: () => ({ temperatureChange }),
-        },
+        bleManager: { getScale: () => scale },
         brewComponent: {
           timerStartPressed,
           timer: {
-            isTimerRunning: () => running,
+            isTimerRunning: () => false,
             resetWithoutEmit: () => Promise.resolve(),
           },
         },
@@ -78,23 +65,14 @@ describe('BrewBrewingGraphComponent automatic start', () => {
         uiToast: jasmine.createSpyObj('UIToast', ['showInfoToast']),
         uiLog,
         changeDetectorRef: { markForCheck },
-        silenceTimers: { scale: undefined, pressure: undefined },
+        scaleSilenceHint: signal(null),
+        resetRecording: () => Promise.resolve(),
       },
     );
-    for (const method of [
-      'resetRecording',
-      'startSilenceWatch',
-      'endSilenceWatch',
-    ] as const) {
-      Object.assign(component, { [method]: () => Promise.resolve() });
-    }
+    linkSensorsOf(component);
   });
 
-  afterEach(() => {
-    component.scaleLink.dispose();
-    component.deattachToPressureChange();
-    component.deattachToTemperatureChange();
-  });
+  afterEach(() => component.scaleLink.dispose());
 
   const settle = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms));
   /** The scale has had its time for a command by then. */
@@ -148,38 +126,6 @@ describe('BrewBrewingGraphComponent automatic start', () => {
     expect(markForCheck).toHaveBeenCalledTimes(1);
   });
 
-  it('starts on pressure, tares the scale and stops listening to it', async () => {
-    await component.startListeningToScaleChange(undefined);
-    scale.weigh(0.3);
-    component.attachToPressureChange();
-
-    pressureChange.next({ actual: 1.5, old: 0 });
-    pressureChange.next({ actual: 2, old: 1.5 });
-    scale.weigh(5);
-    await settle();
-
-    expect(scale.commands).toEqual(['TARE']);
-    expect(timerStartPressed).toHaveBeenCalledOnceWith('AUTO_START_PRESSURE');
-    expect(markForCheck).toHaveBeenCalled();
-  });
-
-  it('starts on temperature after taring a loaded scale', async () => {
-    scale.weigh(3);
-    component.attachToTemperatureChange();
-
-    temperatureChange.next({ actual: 70, old: 0 });
-    expect(timerStartPressed).not.toHaveBeenCalled();
-    temperatureChange.next({ actual: 85, old: 70 });
-    temperatureChange.next({ actual: 90, old: 85 });
-    await afterCommand();
-
-    expect(scale.commands).toEqual(['TARE']);
-    expect(timerStartPressed).toHaveBeenCalledOnceWith(
-      'AUTO_START_TEMPERATURE',
-    );
-    expect(markForCheck).toHaveBeenCalled();
-  });
-
   it('says after the tare for a tap that there is no brew when it is left while the message about it goes', async () => {
     Object.assign(component, {
       uiAlert: {
@@ -200,22 +146,12 @@ describe('BrewBrewingGraphComponent automatic start', () => {
     expect(await open).toBeFalse();
   });
 
-  it('leaves a running brew alone', async () => {
-    running = true;
-    component.attachToTemperatureChange();
-    spyOn<any>(component, '__setTemperatureFlow').and.stub();
-
-    temperatureChange.next({ actual: 90, old: 0 });
-    await settle();
-
-    expect(timerStartPressed).not.toHaveBeenCalled();
-  });
-
   it('logs a start that failed and still marks the form', async () => {
     timerStartPressed.and.rejectWith(new Error('no timer'));
-    component.attachToTemperatureChange();
 
-    temperatureChange.next({ actual: 90, old: 0 });
+    await component.startListeningToScaleChange(undefined);
+    markForCheck.calls.reset();
+    scale.weigh(5);
     await settle();
 
     expect(uiLog.error).toHaveBeenCalledWith(

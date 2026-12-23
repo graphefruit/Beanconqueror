@@ -14,6 +14,7 @@ import {
 } from '../../../../test-utils/fake-clock';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
 import { CoveredText } from '../covered-text';
+import { linkSensorsOf } from './link-sensors-of';
 import { recorderWith } from './recorder-with';
 
 describe('BrewBrewingGraphComponent spoken scale weight', () => {
@@ -33,8 +34,6 @@ describe('BrewBrewingGraphComponent spoken scale weight', () => {
     timer = { hasStarted: false, running: false };
     const bleManager = jasmine.createSpyObj('CoffeeBluetoothDevicesService', {
       getScale: withScale ? scale : null,
-      getPressureDevice: null,
-      getTemperatureDevice: null,
     });
     const recording = recorderWith();
     recorder = recording.recorder;
@@ -84,12 +83,12 @@ describe('BrewBrewingGraphComponent spoken scale weight', () => {
       'attachToFlowChange',
       'deattachToWeightChange',
       'deattachToFlowChange',
-      'deattachToPressureChange',
       'redrawGraph',
       'updateChart',
     ] as const) {
       spyOn(component, method).and.stub();
     }
+    linkSensorsOf(component);
   }
 
   const said = () => textToSpeech.speak.calls.allArgs().map(([text]) => text);

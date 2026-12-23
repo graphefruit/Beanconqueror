@@ -1,5 +1,5 @@
 import { itKnownWrong } from '../../test-utils/known-wrong';
-import { BleScale } from './ble-scales';
+import { BleScale, SCALES } from './ble-scales';
 import { BleThermometer } from './ble-sensors';
 import { inNumbers, STEADY_POUR } from './brew-in-numbers';
 import { BrewSessionDriver } from './brew-session-driver';
@@ -61,6 +61,7 @@ describe('A thermometer in a brew', () => {
     thermometer.switchOff();
     await driver.wait(3000);
     expect(temperatures().length).toBe(20);
+    expect(driver.running()).not.toContain('temperatureChange');
 
     thermometer.switchOn();
     await driver.wait(2000);
@@ -69,20 +70,16 @@ describe('A thermometer in a brew', () => {
     expect(driver.result().brew.brew_time).toBe(7);
   });
 
-  itKnownWrong(
-    'is recorded on where the brew began while the form still set a scale back',
-    'the app lets go of it once that is done',
-    async () => {
-      await openWith(
-        { thermometer, scale: new BleScale() },
-        { settings: { bluetooth_command_delay: 1500 }, unanswered: true },
-      );
-      thermometer.put(94);
-      await driver.press('start');
-      await driver.wait(5000);
-      expect(temperatures().length).toBe(50);
-    },
-  );
+  it('is recorded on where the brew began while the form still set a scale back', async () => {
+    await openWith(
+      { thermometer, scale: new BleScale() },
+      { settings: { bluetooth_command_delay: 1500 }, unanswered: true },
+    );
+    thermometer.put(94);
+    await driver.press('start');
+    await driver.wait(5000);
+    expect(temperatures().length).toBe(50);
+  });
 
   describe('that starts the brew', () => {
     it('does so once it is hot enough, with the scale tared before', async () => {
@@ -117,35 +114,62 @@ describe('A thermometer in a brew', () => {
       expect(phase()).toBe('before');
     });
 
-    itKnownWrong(
-      'waits after a reset until it was cooler again',
-      'while it is still hot the next brew starts at once, so nobody can reset',
-      async () => {
-        await openWith({ thermometer }, { settings: STARTS_WHEN_HOT });
-        thermometer.put(93);
-        await driver.wait(2000);
-        await driver.press('finish');
-        await driver.press('reset');
-        await driver.wait(1000);
-        expect(phase()).toBe('before');
-      },
-    );
+    it('waits after a reset until it was cooler again', async () => {
+      await openWith({ thermometer }, { settings: STARTS_WHEN_HOT });
+      thermometer.put(93);
+      await driver.wait(2000);
+      await driver.press('finish');
+      await driver.press('reset');
+      await driver.wait(1000);
+      expect(phase()).toBe('before');
+
+      thermometer.put(60);
+      await driver.wait(1000);
+      thermometer.put(93);
+      await driver.wait(2000);
+      expect(phase()).toBe('running');
+      expect(driver.result().brew.brew_time).toBe(1);
+    });
+
+    it('starts no other one while the scale sets back the brew that ran', async () => {
+      const scale = new BleScale(SCALES.lunar);
+      await openWith({ thermometer, scale }, { settings: STARTS_WHEN_HOT });
+      await driver.press('start');
+      thermometer.put(93);
+      await driver.wait(2000);
+      scale.pressButton('reset');
+      await driver.wait(3000);
+      expect(phase()).toBe('before');
+      expect(temperatures()).toEqual([]);
+    });
+
+    it('does not ask for a reset when it comes back hot once the brew has ended', async () => {
+      await openWith({ thermometer }, { settings: STARTS_WHEN_HOT });
+      thermometer.put(93);
+      await driver.wait(2000);
+      await driver.press('finish');
+      thermometer.switchOff();
+      await driver.wait(1000);
+      thermometer.switchOn();
+      await driver.wait(1000);
+      expect(phase()).toBe('done');
+      expect(driver.result().messages.at(-1)).toContain(
+        'TEMPERATURE.CONNECTED_SUCCESSFULLY',
+      );
+    });
   });
 
-  itKnownWrong(
-    'starts nothing when a stored brew is edited, however hot it is',
-    'the app wants to start that brew and asks to reset its time first',
-    async () => {
-      await openWith(
-        { thermometer },
-        { mode: 'edit', settings: STARTS_WHEN_HOT },
-      );
-      const { messages } = driver.result();
-      thermometer.put(95);
-      await driver.wait(2000);
-      expect(driver.result().messages).toEqual(messages);
-    },
-  );
+  it('starts nothing when a stored brew is edited, however hot it is', async () => {
+    await openWith(
+      { thermometer },
+      { mode: 'edit', settings: STARTS_WHEN_HOT },
+    );
+    const { messages } = driver.result();
+    thermometer.put(95);
+    await driver.wait(2000);
+    expect(driver.result().messages).toEqual(messages);
+    expect(driver.running()).not.toContain('temperatureChange');
+  });
 
   itKnownWrong(
     'leaves the app waiting for the first weight when it connects',

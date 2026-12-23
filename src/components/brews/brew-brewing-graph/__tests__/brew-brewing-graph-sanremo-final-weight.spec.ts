@@ -9,6 +9,7 @@ import { PreparationDeviceType } from '../../../../classes/preparationDevice';
 import { SanremoYOUDevice } from '../../../../classes/preparationDevice/sanremo/sanremoYOUDevice';
 import { SanremoYOUMode } from '../../../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
+import { linkSensorsOf } from './link-sensors-of';
 import { recorderWith } from './recorder-with';
 
 describe('BrewBrewingGraphComponent final weight to YOUmod', () => {
@@ -59,11 +60,7 @@ describe('BrewBrewingGraphComponent final weight to YOUmod', () => {
         },
         platform: { is: () => true },
         scaleLink: linked.link,
-        bleManager: {
-          getScale: () => scale,
-          getPressureDevice: () => undefined,
-          getTemperatureDevice: () => undefined,
-        },
+        bleManager: { getScale: () => scale },
         uiLog: jasmine.createSpyObj('UILog', ['log', 'error']),
         uiToast: jasmine.createSpyObj('UIToast', ['showInfoToast']),
         speakBrewEnd: () => undefined,
@@ -72,6 +69,7 @@ describe('BrewBrewingGraphComponent final weight to YOUmod', () => {
         deattachToFlowChange: () => undefined,
       },
     ) as unknown as typeof component;
+    linkSensorsOf(component);
   });
 
   afterEach(() => {

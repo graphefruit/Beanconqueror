@@ -68,7 +68,7 @@ const REPORT_EVERY_MS = 100;
 const FRAMES_TO_BUILD = 60;
 /** Taring, connecting and the first look at a machine take less. */
 const OPENING_MS = 2000;
-/** Sensors set themselves to zero a second after they connected. */
+/** A PRS reads its battery a second after it connected. */
 const CONNECTING_MS = 1500;
 /** Taring, the start delay, resetting and saving take less. */
 const LONGEST_WAIT_MS = 10_000;
@@ -211,6 +211,10 @@ export class RenderedBrewDriver implements BrewSessionDriver {
 
   public async shown(field: BrewField): Promise<string> {
     return (await this.field(field)).value;
+  }
+
+  public shows(key: string): boolean {
+    return this.element.textContent.includes(this.text(key));
   }
 
   public async play(
@@ -364,6 +368,18 @@ export class RenderedBrewDriver implements BrewSessionDriver {
       'ion-button:has(ion-icon[name=beanconqueror-microscope])',
       'button that asks the refractometer',
     ).click();
+    await advance();
+  }
+
+  public async tapPressure(): Promise<void> {
+    const name = this.text('A11Y.ZERO_PRESSURE');
+    const button = [
+      ...this.element.querySelectorAll<HTMLElement>('[role=button]'),
+    ].find(({ textContent }) => textContent.includes(name));
+    if (!button) {
+      throw new Error('The form offers nowhere to set the pressure to zero');
+    }
+    button.click();
     await advance();
   }
 
@@ -599,7 +615,7 @@ export class RenderedBrewDriver implements BrewSessionDriver {
     field: BrewField,
   ): Promise<HTMLInputElement | HTMLTextAreaElement> {
     const name = FIELD_NAMES[field];
-    const label = TestBed.inject(TranslateService).instant(name) as string;
+    const label = this.text(name);
     for (const input of this.element.querySelectorAll<
       HTMLIonInputElement | HTMLIonTextareaElement
     >('ion-input, ion-textarea')) {
@@ -612,6 +628,10 @@ export class RenderedBrewDriver implements BrewSessionDriver {
       }
     }
     throw new Error(`The form has no field "${label}"`);
+  }
+
+  private text(key: string): string {
+    return TestBed.inject(TranslateService).instant(key) as string;
   }
 
   private reportWeight(): void {

@@ -85,12 +85,42 @@ describe('flowOfReading', () => {
     expect(flow).toBeCloseTo(3, 10);
   });
 
-  it('is the change since the first reading before, and after a second with three or less', () => {
+  it('is the change since the first reading before, and while none is a second old', () => {
     const readings = weighed(0, 0, 0.3, 0.6, 0.9);
     for (const perSecond of [0, 1, 3]) {
       const { elapsed, flow } = flowOfReading(readings, perSecond);
       expect(elapsed).toBe(400);
       expect(flow).toBeCloseTo(2.25, 10);
+    }
+  });
+
+  it('is that also when the first second takes longer, as with a machine that reports its shot late', () => {
+    expect(flowOfReading(weighed(...rising(1), ...rising(1)), 0).elapsed).toBe(
+      1900,
+    );
+  });
+
+  it('is the change over a quarter of a second at least', () => {
+    // A second that a scale was held up in had only four of its 16 readings.
+    const readings = Array.from({ length: 10 }, (_, i) => ({
+      unixTime: i * 60,
+      smoothedWeight: i * 0.3,
+    }));
+    const { elapsed, flow } = flowOfReading(readings, 4);
+    expect(elapsed).toBe(300);
+    expect(flow).toBeCloseTo(5, 10);
+  });
+
+  it('is the change over a second after one with three readings or less', () => {
+    // Two seconds of 10 g/s, and then nothing for as long.
+    const poured = rising(1, 0).concat(rising(1, 10));
+    const readings = weighed(...poured, ...Array<number>(20).fill(20));
+    for (const perSecond of [1, 2, 3]) {
+      const flowAt = (count: number) =>
+        flowOfReading(readings.slice(0, count), perSecond);
+      expect(flowAt(20)).toEqual({ elapsed: 1000, flow: 10 });
+      expect(flowAt(25)).toEqual({ elapsed: 1000, flow: 5 });
+      expect(flowAt(40)).toEqual({ elapsed: 1000, flow: 0 });
     }
   });
 
@@ -113,6 +143,84 @@ describe('flowOfReading', () => {
     expect(flowOfReading(weighed(0, 0.5), 0)).toEqual({
       elapsed: 100,
       flow: 5,
+    });
+  });
+
+  describe('with an even flow of 2 g/s whose readings do not all come in time', () => {
+    /** A scale that measures `perSecond` times a second; `comes` says when it is heard of what it measured at `ms`. */
+    const poured = (
+      perSecond: number,
+      comes: (ms: number, i: number) => number,
+    ): TimedWeight[] => {
+      let unixTime = 0;
+      return Array.from({ length: perSecond * 8 }, (_, i) => {
+        const ms = (i * 1000) / perSecond;
+        unixTime = Math.max(unixTime, comes(ms, i));
+        return { unixTime, smoothedWeight: ms / 500 };
+      });
+    };
+    /** The highest flow that is worked out from the second second on. */
+    const highest = (readings: readonly TimedWeight[], perSecond: number) =>
+      Math.max(
+        ...readings
+          .map((_, i) => flowOfReading(readings.slice(0, i + 1), perSecond))
+          .slice(perSecond)
+          .map(({ flow }) => flow),
+      );
+
+    for (const [apart, silence] of [
+      [0, 300],
+      [0, 1200],
+      [1, 1200],
+      [20, 1200],
+      [20, 3000],
+    ]) {
+      it(`has no peak after a scale was held up for ${silence} ms and sends ${apart} ms apart`, () => {
+        const readings = poured(10, (ms) => {
+          const late = ms > 3000 && ms < 3000 + silence;
+          return late ? 3000 + silence + ((ms - 3100) / 100) * apart : ms;
+        });
+        expect(highest(readings, 10)).toBeLessThan(2.1);
+      });
+    }
+
+    it('has no peaks with a scale that sends six readings a second in bundles', () => {
+      // Now and then one comes only just before the next one.
+      const readings = poured(6, (ms, i) => (i % 7 === 2 ? ms + 145 : ms));
+      expect(highest(readings, 6)).toBeLessThan(2.1);
+    });
+
+    it('goes by all readings of a scale that sends them faster than others', () => {
+      const { elapsed, flow } = flowOfReading(
+        poured(40, (ms) => ms),
+        40,
+      );
+      expect(elapsed).toBe(975);
+      expect(flow).toBeCloseTo(2, 10);
+    });
+
+    for (const perSecond of [10, 20, 25, 40, 80]) {
+      it(`has it from its fourth reading on with a scale that sends ${perSecond} a second`, () => {
+        const readings = poured(perSecond, (ms) => ms);
+        for (let count = 4; count <= perSecond; count++) {
+          const { flow } = flowOfReading(readings.slice(0, count), 0);
+          expect(flow).toBeCloseTo(2, 10);
+        }
+      });
+    }
+  });
+
+  it('is 0 while nothing but readings that came together is there', () => {
+    const [first, second] = [0, 31].map((unixTime) => ({
+      unixTime,
+      smoothedWeight: -unixTime / 310,
+    }));
+    expect(flowOfReading([first, second], 0)).toEqual({ elapsed: 0, flow: 0 });
+    // Only the first of them was held up.
+    const third = { unixTime: 131, smoothedWeight: -0.1 };
+    expect(flowOfReading([first, second, third], 0)).toEqual({
+      elapsed: 100,
+      flow: 0,
     });
   });
 

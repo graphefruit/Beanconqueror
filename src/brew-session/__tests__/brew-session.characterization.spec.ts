@@ -91,8 +91,8 @@ describe('Brew session', () => {
         weightBefore: [1492, 641294325.5],
         smoothed: [1492, 640782822],
         raw: [1492, 641674654.5],
-        flow: [1492, 3839734.274],
-        flowPerSecond: [1488, 3624195.125],
+        flow: [1492, 3839668.261],
+        flowPerSecond: [1488, 3624112.995],
       });
       expect(brew.brew_time).toBe(149);
       expect(brew.brew_quantity).toBe(701.1);
@@ -187,8 +187,8 @@ describe('Brew session', () => {
         weightBefore: [290, 896524.5],
         smoothed: [290, 887773.1],
         raw: [290, 902912.5],
-        flow: [290, 60180.243],
-        flowPerSecond: [284, 59908.447],
+        flow: [290, 60104.833],
+        flowPerSecond: [284, 59833.711],
       });
       expect(brew.brew_time).toBe(33);
       expect(brew.brew_beverage_quantity).toBe(36.2);
@@ -196,6 +196,18 @@ describe('Brew session', () => {
       expect(brew.coffee_first_drip_time).toBe(6);
       expect(said).toEqual(['LIVE.FIRST_DRIP']);
       expect(toScale).toEqual([...SET_BACK, 'START', 'STOP']);
+    });
+
+    it('ends as well with a scale that sends only twice a second', async () => {
+      await startEspresso();
+      // 1.5 g/s for 25 seconds, and then nothing more.
+      const readings = Array.from({ length: 80 }, (_, i) => [
+        i * 500,
+        Math.min(37.5, i * 0.75),
+      ]);
+      await driver.play({ readings });
+      expect(phase()).toBe('done');
+      expect(driver.result().brew.brew_time).toBeLessThan(31);
     });
 
     it('runs on with the setting off', async () => {
@@ -232,7 +244,7 @@ describe('Brew session', () => {
       expect(phase()).toBe('running');
       const dripping = flows().slice(50);
       expect(least(dripping)).toBeGreaterThan(0.5);
-      expect(Math.max(...dripping)).toBeLessThan(4);
+      expect(Math.max(...dripping)).toBeLessThan(2);
     });
 
     it('smooths what comes after an empty scale from 0 g, not from what lay on it', async () => {
@@ -985,8 +997,8 @@ describe('Brew session', () => {
         weightBefore: [749, 83285742.2],
         smoothed: [749, 82962213.7],
         raw: [749, 86714934.1],
-        flow: [749, 2068659.664],
-        flowPerSecond: [740, 1198518.475],
+        flow: [749, 2068593.652],
+        flowPerSecond: [740, 1198436.345],
       });
     });
 
@@ -1403,8 +1415,8 @@ describe('Brew session', () => {
         weightBefore: [279, 1351353],
         smoothed: [279, 1341948],
         raw: [279, 1358173.5],
-        flow: [279, 64280.883],
-        flowPerSecond: [277, 65054.066],
+        flow: [279, 62607.227],
+        flowPerSecond: [277, 63642.648],
       });
     });
   });
@@ -1554,8 +1566,8 @@ describe('Brew session', () => {
       weightBefore: [600, 42252936.3],
       smoothed: [600, 42114673.9],
       raw: [600, 42359971.3],
-      flow: [600, 1046064.073],
-      flowPerSecond: [590, 910305.936],
+      flow: [600, 1045998.06],
+      flowPerSecond: [590, 910223.806],
     });
   });
 
@@ -1713,8 +1725,8 @@ describe('Brew session', () => {
         weightBefore: [290, 896524.5],
         smoothed: [290, 887773.1],
         raw: [290, 902912.5],
-        flow: [290, 60180.243],
-        flowPerSecond: [284, 59908.447],
+        flow: [290, 60104.833],
+        flowPerSecond: [284, 59833.711],
       });
     });
   });
