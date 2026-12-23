@@ -4,12 +4,12 @@ import { createLegacyData } from '../../../test-utils/legacy-data-fixture';
 import { brewsAfterDeletedBeans } from '../../delete-rules';
 import {
   beanPartsOfBrew,
-  beanPartsProblems,
   beansArchiveMark,
   beansFromPreviousBrew,
   beanUuidsOfBrew,
   BrewBeanFields,
-  doseOfBeanInBrew,
+  BrewBeanPart,
+  doseOfPart,
   normalizeBeanParts,
   partLabels,
   repeatBeansState,
@@ -46,6 +46,12 @@ function saved(
   return next;
 }
 
+/** The grams a brew took from the package of a bean. */
+function doseOf(brew: BrewBeanFields, bean: string): number {
+  const part = beanPartsOfBrew(brew).find((_part) => _part.bean === bean);
+  return part ? doseOfPart(part) : 0;
+}
+
 describe('brew bean rules', () => {
   describe('reading', () => {
     it('reads a brew without parts as its bean with the whole dose', () => {
@@ -55,24 +61,21 @@ describe('brew bean rules', () => {
         { bean: 'A', grind_weight: 18, bean_weight_in: 18.4 },
       ]);
       expect(beanUuidsOfBrew(brew)).toEqual(['A']);
-      expect(doseOfBeanInBrew(brew, 'A')).toBe(18.4);
-      expect(doseOfBeanInBrew(brew, 'B')).toBe(0);
-      expect(beanPartsProblems(brew)).toEqual([]);
+      expect(doseOf(brew, 'A')).toBe(18.4);
+      expect(doseOf(brew, 'B')).toBe(0);
     });
 
     it('reads a brew without a bean as one without beans', () => {
       expect(beanUuidsOfBrew({ bean: '', grind_weight: 18 })).toEqual([]);
       expect(beanUuidsOfBrew({})).toEqual([]);
-      expect(doseOfBeanInBrew({ bean: '', grind_weight: 18 }, '')).toBe(0);
     });
 
     it('reads the beans of a brew in their order, each with its share', () => {
       const brew = mixed();
 
       expect(beanUuidsOfBrew(brew)).toEqual(['A', 'B']);
-      expect(doseOfBeanInBrew(brew, 'A')).toBe(9);
-      expect(doseOfBeanInBrew(brew, 'B')).toBe(9);
-      expect(beanPartsProblems(brew)).toEqual([]);
+      expect(doseOf(brew, 'A')).toBe(9);
+      expect(doseOf(brew, 'B')).toBe(9);
     });
 
     it('reads one stored part, or junk around it, as a single bean', () => {
@@ -88,10 +91,6 @@ describe('brew bean rules', () => {
         ]);
       }
       expect(beanUuidsOfBrew(one)).toEqual(['A']);
-      expect(beanPartsProblems(one)).toEqual([
-        'single-part',
-        'grind-weight-sum',
-      ]);
     });
 
     // 8.8 knows no parts: choosing bean C there leaves them as they were.
@@ -100,9 +99,8 @@ describe('brew bean rules', () => {
 
       expect(beanPartsOfBrew(brew)).toEqual([{ bean: 'C', grind_weight: 18 }]);
       expect(beanUuidsOfBrew(brew)).toEqual(['C']);
-      expect(doseOfBeanInBrew(brew, 'C')).toBe(18);
-      expect(doseOfBeanInBrew(brew, 'A')).toBe(0);
-      expect(beanPartsProblems(brew)).toEqual(['first-is-not-bean']);
+      expect(doseOf(brew, 'C')).toBe(18);
+      expect(doseOf(brew, 'A')).toBe(0);
     });
 
     it('puts the bean of the brew first when the parts have it later', () => {
@@ -133,9 +131,8 @@ describe('brew bean rules', () => {
     it('scales the parts to the total when 8.8 changed the dose', () => {
       const brew = mixed({ grind_weight: 20 });
 
-      expect(doseOfBeanInBrew(brew, 'A')).toBe(10);
-      expect(doseOfBeanInBrew(brew, 'B')).toBe(10);
-      expect(beanPartsProblems(brew)).toEqual(['grind-weight-sum']);
+      expect(doseOf(brew, 'A')).toBe(10);
+      expect(doseOf(brew, 'B')).toBe(10);
     });
 
     it('gives the whole dose to the first bean when total or parts are 0', () => {
@@ -177,9 +174,6 @@ describe('brew bean rules', () => {
             expect(Number.isFinite(part.grind_weight)).toBeTrue();
           }
         }
-        if (bad !== undefined) {
-          expect(beanPartsProblems(inPart)).toContain('invalid-weight');
-        }
       });
     }
 
@@ -215,17 +209,13 @@ describe('brew bean rules', () => {
       expect(beanPartsOfBrew(all).map((_p) => _p.bean_weight_in)).toEqual([
         12, 8,
       ]);
-      expect(doseOfBeanInBrew(all, 'A')).toBe(12);
+      expect(doseOf(all, 'A')).toBe(12);
       expect(beanPartsOfBrew(some).map((_p) => _p.bean_weight_in)).toEqual([
         13.33, 6.67,
       ]);
-      expect(beanPartsProblems(some)).toEqual([
-        'mixed-bean-weight-in',
-        'bean-weight-in-sum',
-      ]);
       expect(beanPartsOfBrew(none)[0].bean_weight_in).toBeUndefined();
       // A dose without bean_weight_in counts the ground weight, per part.
-      expect(doseOfBeanInBrew(none, 'B')).toBe(9);
+      expect(doseOf(none, 'B')).toBe(9);
     });
 
     it('adds up the parts of a bean that comes twice', () => {
@@ -247,7 +237,6 @@ describe('brew bean rules', () => {
         { bean: 'A', grind_weight: 9 },
         { bean: 'B', grind_weight: 9 },
       ]);
-      expect(beanPartsProblems(brew)).toEqual(['duplicate-bean']);
       expect(beanPartsOfBrew(onlyA)).toEqual([{ bean: 'A', grind_weight: 18 }]);
     });
 
@@ -273,7 +262,6 @@ describe('brew bean rules', () => {
       expect(beanPartsOfBrew(almost).map((_p) => _p.grind_weight)).toEqual([
         9, 9,
       ]);
-      expect(beanPartsProblems(almost)).toEqual([]);
     });
 
     // A brew of 8.8 has no parts: every rule reads it as before.
@@ -290,9 +278,8 @@ describe('brew bean rules', () => {
         expect(beanUuidsOfBrew(brew)).toEqual(brew.bean ? [brew.bean] : []);
         expect(beanPartsOfBrew(brew).length).toBe(1);
         if (brew.bean) {
-          expect(doseOfBeanInBrew(brew, brew.bean)).toBe(usedBeanWeight(brew));
+          expect(doseOf(brew, brew.bean)).toBe(usedBeanWeight(brew));
         }
-        expect(beanPartsProblems(brew)).toEqual([]);
       }
     });
   });
@@ -399,7 +386,6 @@ describe('brew bean rules', () => {
       ]);
       const brew = saved({ config: { uuid: 'x' } }, beans);
 
-      expect(beanPartsProblems(brew)).toEqual([]);
       expect(beanPartsOfBrew(brew)).toEqual(beans.bean_parts ?? []);
     });
   });
@@ -435,7 +421,7 @@ describe('brew bean rules', () => {
 
       expect(afterDelete.grind_weight).toBe(18);
       expect(beanUuidsOfBrew(afterDelete)).toEqual(['A']);
-      expect(doseOfBeanInBrew(afterDelete, 'A')).toBe(9);
+      expect(doseOf(afterDelete, 'A')).toBe(9);
 
       // Edit and save without changes: the form starts from the parts.
       const edited = saved(
@@ -522,7 +508,10 @@ describe('brew bean rules', () => {
       expect(
         (after.bean_parts as { bean: string }[]).map((_p) => _p.bean),
       ).toEqual(['B', '', 'C']);
-      expect(beanPartsProblems(after)).toEqual([]);
+      // Read as stored: the parts add up to the total.
+      expect(beanPartsOfBrew(after)).toEqual(
+        after.bean_parts as BrewBeanPart[],
+      );
     });
 
     it('deletes along a green bean only the brews of its roasts alone', () => {

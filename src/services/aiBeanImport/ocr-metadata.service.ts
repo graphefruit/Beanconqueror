@@ -79,33 +79,6 @@ export class OcrMetadataService {
   }
 
   /**
-   * Process multiple OCR results (multi-photo flow) with layout enrichment.
-   *
-   * @param ocrResults Array of OCR results, one per photo
-   * @returns Combined enriched text with section markers
-   */
-  public enrichMultiplePhotos(ocrResults: TextDetectionResult[]): string {
-    if (ocrResults.length === 0) {
-      return '';
-    }
-
-    if (ocrResults.length === 1) {
-      const enriched = this.enrichWithLayout(ocrResults[0]);
-      return enriched.enrichedText;
-    }
-
-    // Process each photo and combine with markers
-    const enrichedTexts = ocrResults.map((result, index) => {
-      const enriched = this.enrichWithLayout(result);
-      const textWithoutHeader = this.stripLayoutHeader(enriched.enrichedText);
-      const marker = `--- Label ${index + 1} of ${ocrResults.length} ---`;
-      return `${marker}\n${textWithoutHeader}`;
-    });
-
-    return '=== OCR WITH LAYOUT ===\n\n' + enrichedTexts.join('\n\n');
-  }
-
-  /**
    * Enrich a multi-pass OCR result (single photo, multiple rotation passes).
    * Classifies rotated-pass blocks using 0° pass height statistics as baseline.
    * Only appends rotated text section if rotated passes found text.

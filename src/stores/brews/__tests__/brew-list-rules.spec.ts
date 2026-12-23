@@ -15,8 +15,6 @@ import {
   filterPressureProfiles,
   filterRatingMax,
   hasPreparationTools,
-  isFilterActive,
-  isSortActive,
   matchesFilter,
   narrowRows,
   rowsOf,
@@ -577,44 +575,6 @@ describe('search', () => {
       counted,
     );
     expect(reads).toBe(references.beans.size);
-  });
-});
-
-describe('isFilterActive', () => {
-  it('is active for each criterion and for a search text', () => {
-    const active = (change: Partial<IBrewPageFilter>, text = '') =>
-      isFilterActive({ ...noFilter(), ...change }, text, 5);
-
-    expect(active({})).toBeFalse();
-    expect(active({}, 'x')).toBeTrue();
-    expect(active({ bean: ['b'] })).toBeTrue();
-    expect(active({ water: ['w'] })).toBeTrue();
-    expect(active({ method_of_preparation: ['p'] })).toBeTrue();
-    expect(active({ mill: ['m'] })).toBeTrue();
-    expect(active({ favourite: true })).toBeTrue();
-    expect(active({ chart_data: true })).toBeTrue();
-    expect(active({ best_brew: true })).toBeTrue();
-    expect(active({ profiles: ['p'] })).toBeTrue();
-    expect(active({ rating: { lower: 1, upper: 5 } })).toBeTrue();
-    expect(active({ rating: { lower: -1, upper: 4 } })).toBeTrue();
-    expect(active({ rating: undefined })).toBeFalse();
-  });
-});
-
-describe('isSortActive', () => {
-  it('is inactive only for the newest first', () => {
-    expect(
-      isSortActive({
-        sort_after: BREW_SORT_AFTER.BREW_DATE,
-        sort_order: BREW_SORT_ORDER.DESCENDING,
-      }),
-    ).toBeFalse();
-    expect(
-      isSortActive({
-        sort_after: BREW_SORT_AFTER.BREW_DATE,
-        sort_order: BREW_SORT_ORDER.ASCENDING,
-      }),
-    ).toBeTrue();
   });
 });
 

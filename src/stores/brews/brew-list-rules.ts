@@ -469,37 +469,6 @@ export function search(
   );
 }
 
-/** Whether filter or search leave out brews. */
-export function isFilterActive(
-  filter: DeepReadonly<IBrewPageFilter>,
-  searchText: string,
-  maxRating: number,
-): boolean {
-  const ratingChanged =
-    !!filter.rating &&
-    (filter.rating.upper !== maxRating || filter.rating.lower !== -1);
-  return (
-    filter.bean.length > 0 ||
-    filter.water?.length > 0 ||
-    filter.method_of_preparation.length > 0 ||
-    filter.mill.length > 0 ||
-    filter.favourite ||
-    filter.chart_data ||
-    filter.best_brew ||
-    filter.profiles?.length > 0 ||
-    ratingChanged ||
-    searchText !== ''
-  );
-}
-
-/** Whether the order is another than the newest first. */
-export function isSortActive(sort: DeepReadonly<IBrewPageSort>): boolean {
-  return !(
-    sort.sort_order === BREW_SORT_ORDER.DESCENDING &&
-    sort.sort_after === BREW_SORT_AFTER.BREW_DATE
-  );
-}
-
 /**
  * The top of the rating range in the filter of `segment`: the highest rating
  * of its brews, at least the top of the rating scale. Any segment but `open`

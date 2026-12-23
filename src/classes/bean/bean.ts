@@ -337,16 +337,6 @@ export class Bean implements IBean {
     return UIBeanHelper.getInstance().getLastBrewAt(this.config.uuid) ?? -1;
   }
 
-  /**
-   * Get the calculated bean age for this brew
-   */
-  public getCalculatedBeanAge(): number {
-    const roastingDate = moment(this.roastingDate);
-    const brewTime = moment.unix(moment().unix());
-
-    return brewTime.diff(roastingDate, 'days');
-  }
-
   public isSelfRoasted(): boolean {
     if (this.bean_roast_information && this.bean_roast_information.bean_uuid) {
       return true;

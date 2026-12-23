@@ -753,7 +753,6 @@ export class UIExcel {
     for (const exportEntry of _entry) {
       /**The wait time is important, because on more data, like 50, it can be like more then 10mb, and it somehow seems that to fast the RAM is used and not cleared again, and therefore the app reboots**/
       await sleep(50);
-      const avgFlow: number = this.getAvgFlow(exportEntry.FLOW);
       if (exportEntry.FLOW.hasOwnProperty('brewbyweight')) {
         if (
           exportEntry.FLOW.brewbyweight &&
