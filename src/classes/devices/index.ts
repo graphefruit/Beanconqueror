@@ -72,13 +72,10 @@ interface DeviceClass<T, D> {
  * The devices of a kind, each with the type it is stored as. The search asks
  * them in this order and takes the first that knows the device: the name
  * "Microbalance Ti" fits two.
- *
- * Built when asked for, not on load: the settings import this file and some
- * devices the settings, so a class can still be missing then.
  */
 type Devices<T, D> = readonly (readonly [T, DeviceClass<T, D>])[];
 
-const scales = (): Devices<ScaleType, BluetoothScale> => [
+const SCALES: Devices<ScaleType, BluetoothScale> = [
   [ScaleType.DECENT, DecentScale],
   [ScaleType.ESPRESSI, EspressiScale],
   [ScaleType.LUNAR, LunarScale],
@@ -102,7 +99,7 @@ const scales = (): Devices<ScaleType, BluetoothScale> => [
   [ScaleType.WEIGHMASTER, WeighMasterScale],
 ];
 
-const pressureDevices = (): Devices<PressureType, PressureDevice> => [
+const PRESSURE_DEVICES: Devices<PressureType, PressureDevice> = [
   [PressureType.POPSICLE, PopsiclePressure],
   [PressureType.DIRECT, TransducerDirectPressure],
   [PressureType.PRS, PrsPressure],
@@ -110,7 +107,7 @@ const pressureDevices = (): Devices<PressureType, PressureDevice> => [
   [PressureType.COFFEESENSOR, CoffeeSensorPressure],
 ];
 
-const temperatureDevices = (): Devices<TemperatureType, TemperatureDevice> => [
+const TEMPERATURE_DEVICES: Devices<TemperatureType, TemperatureDevice> = [
   [TemperatureType.ETI, ETITemperature],
   [TemperatureType.BASICGRILL, BasicGrillThermometer],
   [TemperatureType.MEATER, MeaterThermometer],
@@ -126,7 +123,7 @@ const temperatureDevices = (): Devices<TemperatureType, TemperatureDevice> => [
   [TemperatureType.INKBIRD_TNT11B, InkbirdTnt11BThermometer],
 ];
 
-const refractometers = (): Devices<RefractometerType, RefractometerDevice> => [
+const REFRACTOMETERS: Devices<RefractometerType, RefractometerDevice> = [
   [RefractometerType.R2, DiFluidR2Refractometer],
 ];
 
@@ -156,13 +153,13 @@ export function deviceTypeOf(
 ): ScaleType | PressureType | TemperatureType | RefractometerType | undefined {
   switch (kind) {
     case BluetoothTypes.SCALE:
-      return typeIn(scales(), advertised);
+      return typeIn(SCALES, advertised);
     case BluetoothTypes.PRESSURE:
-      return typeIn(pressureDevices(), advertised);
+      return typeIn(PRESSURE_DEVICES, advertised);
     case BluetoothTypes.TEMPERATURE:
-      return typeIn(temperatureDevices(), advertised);
+      return typeIn(TEMPERATURE_DEVICES, advertised);
     case BluetoothTypes.TDS:
-      return typeIn(refractometers(), advertised);
+      return typeIn(REFRACTOMETERS, advertised);
     default:
       return undefined;
   }
@@ -172,26 +169,26 @@ export function makeDevice(
   type: ScaleType,
   data: PeripheralData,
 ): BluetoothScale | null {
-  return make(scales(), type, data);
+  return make(SCALES, type, data);
 }
 
 export function makePressureDevice(
   type: PressureType,
   data: PeripheralData,
 ): PressureDevice | null {
-  return make(pressureDevices(), type, data);
+  return make(PRESSURE_DEVICES, type, data);
 }
 
 export function makeTemperatureDevice(
   type: TemperatureType,
   data: PeripheralData,
 ): TemperatureDevice | null {
-  return make(temperatureDevices(), type, data);
+  return make(TEMPERATURE_DEVICES, type, data);
 }
 
 export function makeRefractometerDevice(
   type: RefractometerType,
   data: PeripheralData,
 ): RefractometerDevice | null {
-  return make(refractometers(), type, data);
+  return make(REFRACTOMETERS, type, data);
 }

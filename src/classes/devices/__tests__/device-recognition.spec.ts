@@ -11,6 +11,7 @@ import {
   TemperatureType,
 } from '..';
 import { FakeBle, settle } from '../../../test-utils/fake-ble';
+import { itKnownWrong } from '../../../test-utils/known-wrong';
 import { PeripheralData } from '../ble.types';
 
 function named(name: string): PeripheralData {
@@ -121,11 +122,15 @@ describe('The Bluetooth devices the app knows', () => {
     });
   }
 
-  it('are asked in their order: the first one that knows a name gets it', () => {
-    expect(deviceTypeOf(BluetoothTypes.SCALE, named('Microbalance Ti'))).toBe(
-      ScaleType.DIFLUIDMICROBALANCE,
-    );
-  });
+  itKnownWrong(
+    'are found by the name their class lists: "Microbalance Ti" is the Ti',
+    'the plain Microbalance is asked first and takes it',
+    () => {
+      expect(deviceTypeOf(BluetoothTypes.SCALE, named('Microbalance Ti'))).toBe(
+        ScaleType.DIFLUIDMICROBALANCETI,
+      );
+    },
+  );
 
   it('are found only among the kind searched for', () => {
     const scale = named('BOOKOO_SC 1');
