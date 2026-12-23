@@ -1,22 +1,12 @@
-import {
-  ApplicationRef,
-  ComponentRef,
-  createComponent,
-  EnvironmentInjector,
-  Provider,
-  Type,
-} from '@angular/core';
+import { ComponentRef, Provider, Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { BrewAddComponent } from '../app/brew/brew-add/brew-add.component';
 import { BrewEditComponent } from '../app/brew/brew-edit/brew-edit.component';
 import { BrewFlowComponent } from '../app/brew/brew-flow/brew-flow.component';
-import {
-  BrewSurroundings,
-  DialogOptions,
-  DrawnDialog,
-} from '../brew-session/__tests__/brew-surroundings';
+import { BrewSurroundings } from '../brew-session/__tests__/brew-surroundings';
 import { RecordedScale } from '../brew-session/__tests__/recorded-devices';
+import { RenderedDialogs } from '../brew-session/__tests__/rendered-dialogs';
 import { Bean } from '../classes/bean/bean';
 import { Brew } from '../classes/brew/brew';
 import { Mill } from '../classes/mill/mill';
@@ -80,11 +70,6 @@ export interface WayIn {
 
 type BrewForm = BrewAddComponent | BrewEditComponent;
 const FORMS: readonly Type<BrewForm>[] = [BrewAddComponent, BrewEditComponent];
-const FORM_IDS = [
-  BrewAddComponent.COMPONENT_ID,
-  BrewEditComponent.COMPONENT_ID,
-];
-const TIME_DIALOG = 'datetime-popover';
 
 /**
  * Opens the form of a brew on stored data, as the app does, and saves it. A
@@ -92,16 +77,19 @@ const TIME_DIALOG = 'datetime-popover';
  * there; which components take it in is known only here and in its fields.
  */
 export class BrewFormHarness {
-  private readonly around = new BrewSurroundings({
-    screen: {
-      show: (dialog) => this.show(dialog),
-      hide: (id) => this.hide(id),
+  /** The form, its live view and the dialog of a time; every other dialog is only answered. */
+  private readonly dialogs = new RenderedDialogs({
+    only: [...FORMS, BrewFlowComponent, DatetimePopoverComponent],
+    drawn: (view) => {
+      if (
+        view instanceof BrewAddComponent ||
+        view instanceof BrewEditComponent
+      ) {
+        this.filled = spyOn(view, 'brewLoaded').and.callThrough();
+      }
     },
   });
-  private form: ComponentRef<BrewForm> | undefined;
-  /** Lies over the form while it is open. */
-  private liveView: ComponentRef<BrewFlowComponent> | undefined;
-  private timeDialog: ComponentRef<DatetimePopoverComponent> | undefined;
+  private readonly around = new BrewSurroundings({ screen: this.dialogs });
   /** Called once the form has filled itself in. */
   private filled: jasmine.Spy | undefined;
   private scale: RecordedScale | undefined;
@@ -109,7 +97,7 @@ export class BrewFormHarness {
   /** The fields of the form that is open. */
   public readonly fields = new BrewFormFields({
     form: () => elementOf(this.form),
-    dialog: () => elementOf(this.timeDialog),
+    dialog: () => elementOf(this.dialogs.open(DatetimePopoverComponent)),
     chosen: (names) => this.closeChooser(names),
   });
 
@@ -240,6 +228,7 @@ export class BrewFormHarness {
         .withContext('gone wrong unseen')
         .toEqual([]);
     } finally {
+      this.dialogs.clear();
       this.around.tearDown();
     }
   }
@@ -255,39 +244,13 @@ export class BrewFormHarness {
     return text === undefined ? undefined : (JSON.parse(text) as unknown);
   }
 
-  /** Renders a form, its live view and the dialog of a time; every other dialog is only answered. */
-  private show({
-    component,
-    componentProps,
-  }: DialogOptions): DrawnDialog | undefined {
-    const form = FORMS.find((each) => each === component);
-    let view: ComponentRef<unknown> | undefined;
-    if (component === DatetimePopoverComponent) {
-      view = this.timeDialog = rendered(
-        DatetimePopoverComponent,
-        componentProps,
-      );
-    } else if (component === BrewFlowComponent) {
-      view = this.liveView = rendered(BrewFlowComponent, componentProps);
-      // As Ionic does once the dialog is there.
-      void this.liveView.instance.ionViewDidEnter();
-    } else if (form) {
-      view = this.form = rendered(form, componentProps);
-      this.filled = spyOn(this.form.instance, 'brewLoaded').and.callThrough();
-    }
-    return view && { content: elementOf(view), entered: Promise.resolve() };
+  private get form(): ComponentRef<BrewForm> | undefined {
+    return this.dialogs.open(...FORMS);
   }
 
-  private hide(id: string): void {
-    if (id === TIME_DIALOG) {
-      destroyNextFrame(this.timeDialog);
-    } else if (id === BrewFlowComponent.COMPONENT_ID && this.liveView) {
-      destroyNextFrame(this.liveView);
-      this.liveView = undefined;
-    } else if (FORM_IDS.includes(id)) {
-      destroyNextFrame(this.form);
-      this.form = undefined;
-    }
+  /** Lies over the form while it is open. */
+  private get liveView(): ComponentRef<BrewFlowComponent> | undefined {
+    return this.dialogs.open(BrewFlowComponent);
   }
 
   /** Every chooser closes with the uuids of what was chosen, the one of the vessels with it alone. */
@@ -342,32 +305,6 @@ function goIn(way: WayIn): Promise<unknown> {
     return helper.addBrewWithPresetBean(entryOf<Bean>(UIBeanStorage, way.bean));
   }
   return helper.addBrew();
-}
-
-/**
- * What a dialog shows, as Ionic renders it, and not as a fixture: creating a
- * second one takes the first out of the page.
- */
-function rendered<T>(
-  component: Type<T>,
-  inputs: Readonly<Record<string, unknown>> = {},
-): ComponentRef<T> {
-  const view = createComponent(component, {
-    environmentInjector: TestBed.inject(EnvironmentInjector),
-  });
-  for (const [name, value] of Object.entries(inputs)) {
-    view.setInput(name, value);
-  }
-  document.body.append(elementOf(view));
-  TestBed.inject(ApplicationRef).attachView(view.hostView);
-  // The fields of Ionic take over their names only once, when they load.
-  view.changeDetectorRef.detectChanges();
-  return view;
-}
-
-/** A dialog moves out of the page before it is gone. */
-function destroyNextFrame(view: ComponentRef<unknown>): void {
-  requestAnimationFrame(() => view.destroy());
 }
 
 function elementOf(view: ComponentRef<unknown>): HTMLElement {

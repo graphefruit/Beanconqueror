@@ -44,9 +44,8 @@ const { ESPRESSO, POUR_OVER } = PREPARATION_STYLE_TYPE;
  */
 describe('Brew session', () => {
   let driver: BrewSessionDriver;
-  const { expectUnseen, startEspresso, phase } = useBrewSession(
-    (own) => (driver = own),
-  );
+  const { expectUnseen, startEspresso, phase, commands, pressures } =
+    useBrewSession((own) => (driver = own));
 
   /** Opens the form on a scale and taps "Start"; `setup` says what is different. */
   const start = async (
@@ -412,11 +411,7 @@ describe('Brew session', () => {
           [400, 9],
         ],
       });
-      expect(
-        driver
-          .result()
-          .flow.pressureFlow.map(({ actual_pressure }) => actual_pressure),
-      ).toEqual([9, 0, 9]);
+      expect(pressures()).toEqual([9, 0, 9]);
     });
 
     it('leaves the end to the scale where there is one', async () => {
@@ -863,7 +858,8 @@ describe('Brew session', () => {
     let plug: PlugStub;
 
     beforeEach(async () => {
-      plug = new PlugStub(34);
+      // It looks ahead by the lag it has learned.
+      plug = new PlugStub(34, { predictiveMode: true });
       plug.install();
       await startEspresso({
         settings: { ...ENDS_WHEN_DRY, brew_by_weight_webhook: plug.webhook },
@@ -1012,8 +1008,7 @@ describe('Brew session', () => {
       await driver.press('ignore');
       await driver.play(stopAtWeight, { from: 30_000 });
 
-      const { toMachine } = driver.result();
-      expect(toMachine.map(([, command]) => command)).toEqual([START_P1]);
+      expect(commands()).toEqual([START_P1]);
       expect(phase()).toBe('running');
     });
 
@@ -1137,10 +1132,7 @@ describe('Brew session', () => {
       await driver.play(stopAtWeight, { from: 23_000 });
 
       const { brew, flow, toMachine, toScale } = driver.result();
-      expect(toMachine.map(([, command]) => command)).toEqual([
-        START_P1,
-        STOP_P1,
-      ]);
+      expect(commands()).toEqual([START_P1, STOP_P1]);
       expect(toMachine[1][0]).toBe(33060);
       expect(toScale).toEqual([...SET_BACK, 'START', 'STOP']);
       expect(phase()).toBe('done');
@@ -1211,10 +1203,7 @@ describe('Brew session', () => {
       await driver.connectScale(scale.connectedAgain());
       await driver.play(stopAtWeight, { from: 35_000 });
 
-      expect(driver.result().toMachine.map(([, command]) => command)).toEqual([
-        START_P1,
-        STOP_P1,
-      ]);
+      expect(commands()).toEqual([START_P1, STOP_P1]);
       expect(phase()).toBe('done');
     });
 

@@ -41,7 +41,16 @@ const CALLS = [
   'requestMtu',
 ] as const satisfies readonly (keyof DeviceCalls)[];
 
-const page = window as unknown as { ble?: DeviceCalls };
+/** What the plugin does for the phone itself: it tells a scan of each device in reach. */
+interface PhoneCalls {
+  startScanWithOptions(
+    services: string[],
+    options: object,
+    found: (peripheral: object) => void,
+  ): void;
+}
+
+const page = window as unknown as { ble?: DeviceCalls & PhoneCalls };
 
 /** The plugin as `ble` answers it, which leaves the one of the page in its place. */
 function answersOf(ble: FakeBle): DeviceCalls {
@@ -53,6 +62,41 @@ function answersOf(ble: FakeBle): DeviceCalls {
     page.ble = before;
   }
   return answers;
+}
+
+/**
+ * Puts one more device around a phone whose plugin is there already: a call
+ * goes to the device it names, and a scan finds this one too. The returned
+ * function takes it away again; without such a phone there is none.
+ */
+export function addToPhone(
+  ble: FakeBle,
+  peripheral: { readonly id: string; readonly name: string },
+): (() => void) | undefined {
+  const phone = page.ble;
+  if (!phone) {
+    return undefined;
+  }
+  type Calls = Record<string, (id: string, ...rest: unknown[]) => void>;
+  const own = answersOf(ble) as unknown as Calls;
+  const others = phone as unknown as Calls;
+  page.ble = {
+    ...phone,
+    ...Object.fromEntries(
+      Object.keys(own).map((call) => [
+        call,
+        (id: string, ...rest: unknown[]) =>
+          (id === peripheral.id ? own : others)[call](id, ...rest),
+      ]),
+    ),
+    startScanWithOptions: (services, options, found) => {
+      phone.startScanWithOptions(services, options, found);
+      if (ble.inReach) {
+        found(peripheral);
+      }
+    },
+  };
+  return () => (page.ble = phone);
 }
 
 /** A command as a device understands it, with the time it got there. */
@@ -251,7 +295,7 @@ export class FakeBluetooth {
     page.ble = {
       ...Object.fromEntries(CALLS.map((call) => [call, this.answer(call)])),
       ...this.ofThePhone(),
-    } as unknown as DeviceCalls;
+    } as unknown as DeviceCalls & PhoneCalls;
   }
 
   public uninstall(): void {

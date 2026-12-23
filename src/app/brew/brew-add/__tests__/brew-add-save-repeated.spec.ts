@@ -1,8 +1,15 @@
 import { BrewSaveHarness } from '../../../../test-utils/brew-save-harness';
 
 describe('A brew repeated in its form and saved', () => {
+  let world: BrewSaveHarness;
+
+  beforeEach(() => {
+    world = new BrewSaveHarness();
+  });
+
+  afterEach(() => world.close());
+
   it('is told to all that a new brew is told to', async () => {
-    const world = new BrewSaveHarness();
     await world.start();
     await world.openNew('repeat');
     world.record();

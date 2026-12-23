@@ -5,6 +5,7 @@ import { Move2Device } from '../../classes/preparationDevice/move2/move2Device';
 import { PREPARATION_TYPES } from '../../enums/preparations/preparationTypes';
 import { CoffeeBluetoothDevicesService } from '../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { FakeBle } from '../../test-utils/fake-ble';
+import { addToPhone } from '../../test-utils/fake-bluetooth';
 import { Command, MachineStub } from './machine-stubs';
 
 /** What the app writes to a Move 2: a register and its value. */
@@ -54,6 +55,7 @@ export class Move2Stub implements MachineStub {
   private readonly foundAfter: number;
   private from: number | undefined;
   private nextReport: ReturnType<typeof setTimeout> | undefined;
+  private takeAway: () => void = () => this.ble.uninstall();
 
   public constructor({
     phone = 'android',
@@ -85,9 +87,18 @@ export class Move2Stub implements MachineStub {
   }
 
   public install(): void {
-    this.ble.install();
     this.ble.onWrite = (characteristic, data) =>
       this.take(characteristic, data);
+    const takeAway = addToPhone(this.ble, {
+      id: this.connection.bluetoothId,
+      name: Move2Device.DEVICE_NAME,
+    });
+    if (takeAway) {
+      // The Bluetooth service of the app finds it beside the other devices.
+      this.takeAway = takeAway;
+      return;
+    }
+    this.ble.install();
     spyOn(Capacitor, 'getPlatform').and.returnValue(this.phone);
     spyOn(CoffeeBluetoothDevicesService, 'getInstance').and.returnValue({
       findDeviceWithDirectId: () => this.search(),
@@ -96,7 +107,7 @@ export class Move2Stub implements MachineStub {
   }
 
   public uninstall(): void {
-    this.ble.uninstall();
+    this.takeAway();
     // The driver leaves itself here.
     delete (window as { move2Device?: unknown }).move2Device;
   }

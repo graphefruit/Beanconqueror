@@ -8,6 +8,8 @@ describe('A brew repeated without its form', () => {
     await world.start();
   });
 
+  afterEach(() => world.close());
+
   it('is stored once and told to Apple Health and roaster, and asks about the package it emptied', async () => {
     await world.quickRepeat();
 

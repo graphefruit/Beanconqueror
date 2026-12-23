@@ -986,12 +986,15 @@ change that rebuilds one of them, in addition to the rules above.
   fields; they cannot survive a rebuild and would hide what changed.
 - Enforced by: review; the rebuild change shows the pinning specs green before and after. The fields
   of the brew form are filled in and read by their names (`src/test-utils/brew-form-harness.ts`);
-  only `brew-form-fields.ts` knows how the form is built, and a new form replaces that. For brewing
-  they are in `src/brew-session/__tests__`: recorded readings and taps go through a driver, and what
-  the phone does around a brew (it vibrates, speaks and keeps its screen on) comes out of it too. Its
-  contract is `brew-session-driver.ts`, with `barista-screen.ts` for what the page of the barista
+  only `brew-form-fields.ts` knows how the form is built, and a new form replaces that. The specs of
+  whole brews are in `src/brew-session/__tests__`: recorded readings and taps go through a driver, and
+  what the phone does around a brew (it vibrates, speaks and keeps its screen on) comes out of it too.
+  Its contract is `brew-session-driver.ts`, with `barista-screen.ts` for what the page of the barista
   mode shows; `rendered-brew-driver.ts` is the driver of the rendered form and page. A rebuild brings
   a driver of its own and changes neither the contract nor the tests.
+  The app around a brew is `brew-surroundings.ts`: real storages on a database in memory, and stand-ins
+  for files, dialogs, messages, Bluetooth and the phone. The driver and the harnesses of the form, of
+  saving and of the live view build on it, so what a test needs beside a brew is added there.
   A machine in them is a stub of the network or of Bluetooth with the real driver of the app in
   front of it (`machine-stubs.ts` and one file for each other machine), so what the stub notes down
   is what the machine would get. A new spec there begins with `useBrewSession()`

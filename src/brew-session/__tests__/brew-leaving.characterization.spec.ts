@@ -11,7 +11,7 @@ const NEW_BREW = 'beanconqueror://START_BREW';
 /** How a brew is kept or given up when its user goes elsewhere. */
 describe('Brew session', () => {
   let driver: BrewSessionDriver;
-  const { openEspresso, openPourOver, phase } = useBrewSession(
+  const { openEspresso, openPourOver, phase, commands } = useBrewSession(
     (own) => (driver = own),
   );
 
@@ -44,15 +44,12 @@ describe('Brew session', () => {
         expect(phase()).toBe('running');
 
         await driver.play(stopAtWeight, { from: 20_000 });
-        const { brew, flow, toMachine, closed } = driver.result();
+        const { brew, flow, closed } = driver.result();
         expect(closed).toBeFalse();
         expect(phase()).toBe('done');
         expect(flow.weight.length).toBe(stopAtWeight.readings.length);
         expect(brew.brew_beverage_quantity).toBe(35.9);
-        expect(toMachine.map(([, command]) => command)).toEqual([
-          START_P1,
-          STOP_P1,
-        ]);
+        expect(commands()).toEqual([START_P1, STOP_P1]);
       });
 
       it('gives the shot up with "yes", and nothing of it is stored', async () => {

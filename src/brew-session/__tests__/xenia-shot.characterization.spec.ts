@@ -134,19 +134,48 @@ describe('Brew session', () => {
       ]);
     });
 
-    describe('when the time of the first drip is entered without a shot', () => {
-      beforeEach(async () => {
-        await openEspresso({
+    // It says when it dripped, and is no moment to start anything.
+    describe('when the time of the first drip is entered', () => {
+      beforeEach(() =>
+        openEspresso({
           machine: new XeniaStub({ firstDrip: 4 }),
           scale: undefined,
-        });
-        await driver.enterTime('firstDrip', 8);
+        }),
+      );
+      const start = async () => {
+        await driver.press('start');
+        await driver.wait(6000);
+      };
+
+      it('corrects the time and does not run the script of its button once more', async () => {
+        await start();
+        await driver.press('drip');
+        await driver.enterTime('firstDrip', 5);
+
+        expect(commands()).toEqual([runScript(3), runScript(4)]);
+        expect(driver.result().brew.coffee_first_drip_time).toBe(5);
+        expect(note()).toEqual([
+          '0: Start script - Bloom (3)',
+          '6: First drip script - Long pull (4)',
+        ]);
       });
 
-      it('leaves that time in the brew', () =>
-        expect(driver.result().brew.coffee_first_drip_time).toBe(8));
+      it('runs no script once the brew is over', async () => {
+        await start();
+        await driver.press('finish');
+        await driver.enterTime('firstDrip', 5);
 
-      it('runs no script', () => expect(commands()).toEqual([]));
+        expect(commands()).toEqual([runScript(3), STOP_SCRIPT]);
+        expect(driver.result().brew.coffee_first_drip_time).toBe(5);
+      });
+
+      it('runs no script and notes none without a brew', async () => {
+        await driver.enterTime('firstDrip', 8);
+
+        expect(commands()).toEqual([]);
+        expect(driver.result().brew.coffee_first_drip_time).toBe(8);
+        expect(note()).toEqual(['']);
+      });
     });
 
     it('runs the script for the weight once, and is recorded until the coffee is dry', async () => {
