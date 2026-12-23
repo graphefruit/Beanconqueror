@@ -261,6 +261,7 @@ describe('lastAmount', () => {
     expect(lastAmount(30, [30, 30.4, 30.9])).toBe(30.9);
     // A scale is never quite steady.
     expect(lastAmount(30, [30, 30.4, 30.3, 30.5])).toBe(30.5);
+    expect(lastAmount(30, [30, 30.4, 30.9, 30.5])).toBe(30.5);
     expect(lastAmount(0, [0, 0.4])).toBe(0.4);
   });
 
@@ -286,6 +287,7 @@ describe('lastAmount', () => {
     expect(lastAmount(250, [250, 290])).toBe(250);
     expect(lastAmount(250, [250, 290, 270])).toBe(250);
     expect(lastAmount(250, [250, 251, 255, 259, 255, 252])).toBe(250);
+    expect(lastAmount(250, [250, 251.5, 253, 252.2])).toBe(250);
   });
 
   it('is the last weight once a hand that pressed in the second before has let go', () => {

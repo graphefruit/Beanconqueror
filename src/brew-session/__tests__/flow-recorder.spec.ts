@@ -243,7 +243,8 @@ describe('FlowRecorder', () => {
       expect(recorder.lastAmount()).toBeUndefined();
 
       recorder.closePause();
-      brew.weigh(20_000, [0, 1]);
+      const [first] = brew.weigh(20_000, [0, 1]);
+      expect(first.isAmount).toBeFalse();
       const { pauses, waterFlow, realtimeFlow } = recorder.flow;
       expect([pauses, waterFlow]).toEqual([undefined, []]);
       expect(

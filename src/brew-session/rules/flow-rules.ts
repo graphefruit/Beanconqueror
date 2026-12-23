@@ -107,7 +107,7 @@ export function secondState(
 export function lastAmount(amount: number, second: readonly number[]): number {
   const last = second[second.length - 1];
   const jumps = second.some(
-    (weight, i) => Math.abs(weight - second[i - 1]) > MOST_AT_ONCE,
+    (weight, i) => weight - second[i - 1] > MOST_AT_ONCE,
   );
   const falls = Math.max(...second) - last > SWAY;
   const weighed = jumps || falls ? Math.min(second[0], last) : last;

@@ -295,7 +295,7 @@ describe('FlowRecorder with weights', () => {
       it('does not count as a whole one, as the one in which the scale comes back', () => {
         brew.weigh(14_700, [29.4, 29.6, 29.8]);
         expect(recorder.readingsPerSecond).toBe(10);
-        brew.pour(15_000, 1, 0.2, 30);
+        brew.weigh(15_000, [30, 30.2, 30.4, 30.6, 30.8, 31, 31.2, 31.4]);
         expect(recorder.readingsPerSecond).toBe(10);
         // Over ten weights and the gap, and never since the start.
         const { realtimeFlow } = recorder.flow;
@@ -305,6 +305,14 @@ describe('FlowRecorder with weights', () => {
         expect(Math.max(...spans)).toBeLessThan(6500);
 
         brew.weigh(16_000, [32]);
+        expect(recorder.readingsPerSecond).toBe(8);
+      });
+
+      it('leaves nothing of that to the next brew', () => {
+        brew.weigh(14_700, [29.4]);
+        recorder.clear();
+        brew.pour(0, 1, 0.2);
+        brew.weigh(1000, [2]);
         expect(recorder.readingsPerSecond).toBe(10);
       });
     });
@@ -354,7 +362,9 @@ describe('FlowRecorder with weights', () => {
     it('is what the running second has added, once', () => {
       brew.weigh(800, [1, 2]);
       brew.weigh(1000, [3, 4, 5]);
+      expect(recorder.amount).toBe(3);
       expect(recorder.lastAmount()).toBe(5);
+      expect(recorder.amount).toBe(5);
       expect(recorder.lastAmount()).toBeUndefined();
 
       // The brew goes on after all.
