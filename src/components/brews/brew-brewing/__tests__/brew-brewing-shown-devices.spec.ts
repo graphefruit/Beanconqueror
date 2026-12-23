@@ -241,6 +241,34 @@ describe('BrewBrewingComponent with devices that come and go', () => {
       expect(inLiveView('flow')).toBeDefined();
     });
 
+    it('takes its last reading along once it is back but sends nothing, which the form and the live view say', async () => {
+      const hint = 'DEVICE_SILENCE_HINT.SCALE';
+      const flow = tiles()[1];
+      scale.switchOff();
+      scale.silent = true;
+      await findAgain();
+      await driver.wait(5000);
+
+      for (const value of ['weight', 'flow']) {
+        expect(inLiveView(value)).withContext(value).toBe('–');
+      }
+      expect(form.liveView.textContent).toContain(hint);
+      await driver.closeLiveView();
+      expect(graph().textContent).toContain(hint);
+      expect(weight.textContent).toContain('? g');
+      expect(weight.textContent).toContain('(1 / ?)');
+      expect(weight.textContent).not.toContain('12');
+      expect(flow.textContent).toContain('? g/s');
+      expect(tileNames()).withContext('their place').toEqual(KINDS[0].tiles);
+      expect(fromScale()).withContext('to take over').toEqual([]);
+
+      scale.silent = false;
+      await driver.wait(100);
+      expect(graph().textContent).not.toContain(hint);
+      expect(weight.textContent).toContain('12 g');
+      expect(fromScale().length).toBeGreaterThan(0);
+    });
+
     it('takes along what only works with it, and the first drip can be taken by hand', async () => {
       await driver.closeLiveView();
       expect(driver.buttons().side).toEqual(['tare', 'bloom']);

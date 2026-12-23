@@ -63,6 +63,8 @@ export class Plate {
  * from its next reading on, or later when its tare takes a moment.
  */
 export class RecordedScale extends FakeScale {
+  /** It stays connected, but reports nothing. */
+  public silent = false;
   private readonly plate: Plate;
   private readonly type: ScaleType;
 
@@ -105,6 +107,9 @@ export class RecordedScale extends FakeScale {
 
   /** One reading of what lies on it now. */
   public report(): void {
+    if (this.silent) {
+      return;
+    }
     const { first, second } = this.plate.shown();
     this.setWeight(first);
     if (this.supportsTwoWeights) {

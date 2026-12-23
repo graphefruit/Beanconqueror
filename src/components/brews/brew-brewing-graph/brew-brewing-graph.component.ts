@@ -706,12 +706,15 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   // signals.
   // The web build has no Bluetooth and shows every device.
   private readonly allDevicesShown = !this.platform.is('capacitor');
+  /** One that came back into a running brew is there again with its first weight. */
   private readonly scaleConnected = computed(
-    () => this.allDevicesShown || this.deviceState.scaleConnected(),
+    () =>
+      this.allDevicesShown ||
+      (this.deviceState.scaleConnected() && !this.scaleLink.unheard()),
   );
   /** Not while a running brew keeps another one than the connected scale. */
   private readonly scaleRead = computed(
-    () => this.allDevicesShown || this.scaleLink.readsConnected(),
+    () => this.allDevicesShown || this.scaleLink.weighs(),
   );
   /**
    * The one of a running brew keeps its tiles and curves while it is away, as
@@ -739,6 +742,13 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     const held = this.brewRunning() && section?.preparationDevice !== undefined;
     return machine?.connected || held ? machine?.type : undefined;
   });
+  /** A scale or the machine delivers the weight; else nothing but a tap takes the first drip. */
+  public readonly weightDelivered = computed(
+    () =>
+      this.scaleRead() ||
+      MACHINE_CAPABILITIES[this.connectedMachine()]?.live.includes('weight') ===
+        true,
+  );
   /** The brew's preparation is a plain field; setUIParams publishes its style. */
   private readonly preparationStyle = signal<
     PREPARATION_STYLE_TYPE | undefined
@@ -797,11 +807,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.preparationStyle.set(this.data?.getPreparation()?.style_type);
     const awaited = this.awaitedSeries();
     this.renderers().forEach((renderer) => renderer.setAwaited(awaited));
-    // While the scale is away, too, nothing but a tap takes the first drip.
-    const machine = MACHINE_CAPABILITIES[this.connectedMachine()];
-    this.brewComponent?.weightDelivered?.set(
-      this.scaleRead() || machine?.live.includes('weight') === true,
-    );
   }
 
   /** Loads the reference the brew was made against; see loadReference. */
@@ -1126,7 +1131,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       form?.brewFirstDripTime &&
       firstDripDetected(
         this.data.getPreparation()?.style_type,
-        form.weightDelivered(),
+        this.weightDelivered(),
       )
     ) {
       this.clearFirstDrip();
@@ -1456,6 +1461,20 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     );
   }
 
+  /** The tiles and the live view as before the first weight: what they show is none of now. */
+  private forgetShownWeight(): void {
+    this.readings.next({ weight: undefined, flow: undefined });
+    for (const [tile, text] of [
+      [this.smartScaleWeightEl, '? g'],
+      [this.smartScaleSecondWeightEl, '? g'],
+      [this.smartScaleWeightPerSecondEl, '? g/s'],
+      [this.smartScaleWeightSecondPerSecondEl, '? g/s'],
+      [this.smartScaleBrewRatio, '(1 / ?)'],
+    ] as const) {
+      this.formText.write(tile?.nativeElement, text);
+    }
+  }
+
   public setActualSmartSecondInformation(_weight: number) {
     const actualScaleWeight = this.uiHelper.toFixedIfNecessary(_weight, 1);
     const actualSmoothedWeightPerSecond =
@@ -1763,7 +1782,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
             this.data.preparationDeviceBrew?.params as ISanremoYOUParams,
           lag: (program) =>
             this.sanremoLag(driver as SanremoYOUDevice, program),
-          scaleConnected: () => this.scaleLink.readsConnected(),
+          scaleConnected: () => this.scaleLink.weighs(),
           paddleCounts: !this.baristamode,
           weightPerProgram: this.baristamode,
           notice: (key) => this.machineNotice(key),
@@ -1905,19 +1924,19 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
   /**
    * Whether a shot of the barista mode is over, now that the machine stands.
-   * Without its scale, though another one may be there, its timer would run on
-   * for ever and take in the next shot.
+   * Without a weight from its scale, though another one may be there, its timer
+   * would run on for ever and take in the next shot.
    */
   private isOverWithMachine(): boolean {
     return (
       this.baristamode &&
-      (!this.scaleLink.readsConnected() ||
+      (!this.scaleLink.weighs() ||
         (this.brewRuns() && scaleShowsShotEnd(this.flow_profile_raw.weight)))
     );
   }
 
   private endBaristaShot(): void {
-    const weighed = this.scaleLink.readsConnected();
+    const weighed = this.scaleLink.weighs();
     this.brewComponent.timer?.pauseTimer('sanremo_you');
     this.leaveMachine();
     this.updateChart();
@@ -1997,7 +2016,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       this.machineStopScriptWasTriggered = true;
       this.stopMachine('brewOver');
     }
-    if (this.machineStopScriptWasTriggered && this.scaleLink.readsConnected()) {
+    if (this.machineStopScriptWasTriggered && this.scaleLink.weighs()) {
       // The scale handler that paused the timer records its weight only after this.
       setTimeout(
         () => machine.finalWeight?.(this.data.brew_beverage_quantity),
@@ -2596,14 +2615,19 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
   /** The first value, a disconnect, a new attach and leaving the page take the hint back. */
   private scaleIsSilent(scale: BluetoothScale): void {
+    const cameBack = this.scaleLink.unheard();
     const hint = deviceSilenceHint({
       device: 'scale',
       sendsOnlyOnChange: scale.getScaleType() === ScaleType.FUTULA,
       timerRunning: this.brewRuns(),
+      cameBack,
     });
     if (hint !== null) {
       this.scaleSilenceHint.set(hint);
       this.tellSilence('scale', scale.device_name, hint);
+    }
+    if (cameBack) {
+      this.forgetShownWeight();
     }
   }
 
@@ -2635,7 +2659,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       const timer = this.brewComponent.timer;
       // A paused brew is silent.
       if (
-        !this.scaleLink.connected() ||
+        !this.scaleLink.weighs() ||
         (timer?.timer?.hasStarted === true && timer.isTimerRunning() !== true)
       ) {
         return;
@@ -3143,9 +3167,9 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   ) {
     const pressure = this.recorder.pressure(_pressure, leads);
     this.notePressure(pressure);
-    // The end by pressure counts only without a scale, which is the master otherwise.
+    // The end by pressure counts only without a scale that weighs, which is the master otherwise.
     if (
-      !this.smartScaleConnected() &&
+      (!this.smartScaleConnected() || this.scaleLink.unheard()) &&
       this.hasEspressoShotEndedWithPressure()
     ) {
       this.endShot();

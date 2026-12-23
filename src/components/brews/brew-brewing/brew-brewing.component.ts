@@ -568,14 +568,12 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   protected readonly bloomTimerShown = computed(() =>
     this.withLayout(bloomTimerShown),
   );
-  /** A scale or machine delivers the weight; the graph sets it. */
-  public readonly weightDelivered = signal(false);
   /**
    * The first drip button, only where the app does not detect the drip
    * itself; a detected time is changed by a tap on its mark in the graph.
    */
   protected readonly dripTimerShown = computed(() => {
-    const weightDelivered = this.weightDelivered();
+    const weightDelivered = this.graph()?.weightDelivered() === true;
     return this.withLayout((preparation, settings) =>
       dripTimerShown(preparation, settings, weightDelivered),
     );
@@ -2156,8 +2154,9 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
    * that is not in its last frame.
    */
   private takeLagLesson(_cup?: number): LagLesson | undefined {
-    const recording = this.brewBrewingGraphEl.flow_profile_raw;
-    if (recording === this.lagTaughtBy) {
+    const { flow_profile_raw: recording, scaleLink } = this.brewBrewingGraphEl;
+    // Without the scale nobody knows what has dripped since its last weight.
+    if (recording === this.lagTaughtBy || !scaleLink.weighs()) {
       return undefined;
     }
     this.markLagTaught();

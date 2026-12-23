@@ -308,6 +308,81 @@ describe('ScaleLink', () => {
     });
   });
 
+  describe('has the weight of the brew from the scale', () => {
+    /** Whether the brew has its weight from it, whether it can be tared and whether nothing was heard of it. */
+    const facts = () => [link.weighs(), link.canTare(), link.unheard()];
+    const WEIGHS = [true, true, false];
+    const AWAY = [false, false, false];
+    const UNHEARD = [false, false, true];
+
+    it('as soon as one is there, as long as nothing is recorded', () => {
+      begin(null);
+      expect(facts()).toEqual(AWAY);
+      connect(scale);
+      expect(facts()).toEqual(WEIGHS);
+      link.holdForRecording();
+      expect(facts()).withContext('it was there before').toEqual(WEIGHS);
+    });
+
+    it('but from one that joins a recording only once it has sent one', () => {
+      link.holdForRecording();
+      connect(null);
+      expect(facts()).toEqual(AWAY);
+
+      const back = new SayingScale();
+      connect(back);
+      expect(facts()).toEqual(UNHEARD);
+      // A pause changes nothing of that.
+      link.holdForRecording();
+      expect(facts()).toEqual(UNHEARD);
+
+      back.weigh(0);
+      expect(facts()).toEqual(WEIGHS);
+      link.holdForRecording();
+      expect(facts()).toEqual(WEIGHS);
+      expect(listenersOf(back)).toEqual(NOBODY);
+    });
+
+    it('for whoever hears that first one already', () => {
+      connect(null);
+      link.holdForRecording();
+      const back = new SayingScale();
+      connect(back);
+      const heardWith: boolean[] = [];
+      link.read({ weight: () => heardWith.push(link.weighs()) });
+      back.weigh(1);
+      expect(heardWith).toEqual([true]);
+    });
+
+    it('from an unheard one again once the recording is released', () => {
+      link.holdForRecording();
+      connect(null);
+      const back = new SayingScale();
+      connect(back);
+      link.releaseRecording();
+      expect(facts()).toEqual(WEIGHS);
+      expect(listenersOf(back)).toEqual(NOBODY);
+    });
+
+    it('never from another one than that of the recording', () => {
+      app.twoScales = true;
+      link.holdForRecording();
+      const other = new SayingScale('other');
+      connect(other);
+      expect(facts()).toEqual(AWAY);
+      other.weigh(1);
+      expect(facts()).toEqual(AWAY);
+    });
+
+    it('and waits for none once it is disposed of', () => {
+      link.holdForRecording();
+      const back = new SayingScale();
+      connect(back);
+      link.dispose();
+      expect(listenersOf(back)).toEqual(NOBODY);
+    });
+  });
+
   it('has a scale that connects later smooth from its first weight on, not the one it began with', () => {
     const smoothed: number[] = [];
     const smoothedAlso: number[] = [];

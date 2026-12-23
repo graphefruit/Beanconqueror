@@ -10,16 +10,19 @@ export interface DeviceSilenceState {
   /** The scale sends its first weight only once the weight changes (Futula). */
   sendsOnlyOnChange: boolean;
   timerRunning: boolean;
+  /** It connected in the middle of the brew, which has values from before. */
+  cameBack?: boolean;
 }
 
 /**
  * The hint for a device that is connected but sent no value within
  * DEVICE_SILENCE_MS, or null when none is due. A failed subscription still
  * reports the device as connected; turning the device off and on again makes
- * the app connect anew. A running brew is not interrupted.
+ * the app connect anew. A running brew is not interrupted, unless the device
+ * came back into it: its last value would pass for the one of now.
  */
 export function deviceSilenceHint(_state: DeviceSilenceState): string | null {
-  if (_state.timerRunning) {
+  if (_state.timerRunning && !_state.cameBack) {
     return null;
   }
   if (_state.device === 'pressure') {

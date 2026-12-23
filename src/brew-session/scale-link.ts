@@ -97,6 +97,8 @@ const ALL_STEPS: SetBackSteps = {
  * there is no brew left to go on with.
  */
 export class ScaleLink {
+  private readonly joinedSilent = signal(false);
+
   // All of the connected scale, also while the recording keeps another.
   public readonly connected = computed(() => !!this.options.scale());
   /** It is read and told something, which one that the recording does not keep is not. */
@@ -104,9 +106,22 @@ export class ScaleLink {
     const scale = this.options.scale();
     return !!scale && this.joins(scale);
   });
+  /**
+   * It connected in the middle of the recording, perhaps again, and has sent no
+   * weight since: its own program can hang although it is connected. What it
+   * weighed before is no weight of now.
+   */
+  public readonly unheard = this.joinedSilent.asReadonly();
+  /**
+   * The brew has its weight from it. What is shown, said or decided by a weight
+   * asks this: until its first one, a scale that came back is as good as away.
+   */
+  public readonly weighs = computed(
+    () => this.readsConnected() && !this.unheard(),
+  );
+  /** Not of one that is unheard: its driver says 0 g to a tare, whatever the scale does. */
   public readonly canTare = computed(
-    () =>
-      this.readsConnected() && this.options.scale()?.supportsTaring === true,
+    () => this.weighs() && this.options.scale()?.supportsTaring === true,
   );
   /** While none is there, of the one that takes part in the recording. */
   public readonly twoWeights = computed(
@@ -141,6 +156,7 @@ export class ScaleLink {
   /** The connection it read last since the recording began. */
   private readonly lastOfRecording = signal<BluetoothScale | null>(null);
   private waiting = Subscription.EMPTY;
+  private firstWeight = Subscription.EMPTY;
   private lastTared: BluetoothScale | undefined;
   private loadTared = false;
   /** Whoever connects from then on has not been weighed yet, or not by this link. */
@@ -174,6 +190,7 @@ export class ScaleLink {
         source?.smoothFromNextWeight();
       }
       this.source.next(source);
+      this.awaitFirstWeight(!!source && this.recordingScale() !== undefined);
     }
     if (source && this.recordingScale() !== undefined) {
       this.lastOfRecording.set(source);
@@ -212,6 +229,7 @@ export class ScaleLink {
     this.recordingScale.set(undefined);
     this.lastOfRecording.set(null);
     this.doubled = false;
+    this.awaitFirstWeight(false);
     this.followScale();
   }
 
@@ -388,6 +406,16 @@ export class ScaleLink {
       recording === undefined ||
       scaleJoinsRecording(recording, scale.device_id, this.options.twoScales())
     );
+  }
+
+  private awaitFirstWeight(joinsRecording: boolean): void {
+    this.firstWeight.unsubscribe();
+    this.joinedSilent.set(joinsRecording);
+    if (joinsRecording) {
+      this.firstWeight = this.weight$
+        .pipe(take(1))
+        .subscribe(() => this.joinedSilent.set(false));
+    }
   }
 
   /** What the scale reports: one subscription there, however many listen here. */
