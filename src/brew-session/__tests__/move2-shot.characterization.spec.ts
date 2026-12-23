@@ -206,6 +206,34 @@ describe('Brew session', () => {
       );
     });
 
+    it('ends the brew with the fall of its pressure where the settings say so and no scale is there', async () => {
+      const machine = new Move2Stub();
+      await startEspresso({
+        machine,
+        scale: undefined,
+        settings: { pressure_threshold_stop_shot_active: true },
+      });
+      await driver.wait(15_000);
+      expect(phase()).toBe('running');
+      machine.endShot();
+      await driver.wait(3000);
+
+      expect(phase()).toBe('done');
+      expect(driver.result().brew.brew_time).toBe(15);
+      expect(pressures().at(-1)).toBe(0);
+      expect(commands()).toEqual([OVERWRITE_SHOT_TIME, ...MOVE2_STARTED]);
+    });
+
+    it('is read no more once another method is chosen in the middle of its shot', async () => {
+      await startEspresso({ machine: new Move2Stub(), otherMethod: {} });
+      await driver.wait(5000);
+      await driver.changeMethod();
+      const { length } = pressures();
+      await driver.wait(2000);
+      expect(pressures().length).toBe(length);
+      expect(commands().at(-1)).toBe(LEAVE_SHOT_TIME);
+    });
+
     it('is sent nothing by "Resume"', async () => {
       await startEspresso({ machine: new Move2Stub() });
       await driver.wait(5000);

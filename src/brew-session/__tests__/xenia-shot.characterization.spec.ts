@@ -377,6 +377,41 @@ describe('Brew session', () => {
       expect(commands()).toEqual([STOP_SCRIPT]);
     });
 
+    itKnownWrong(
+      'is read no more once another method is chosen in the middle of its shot',
+      'it goes on being asked, and its values go into the brew of that method',
+      async () => {
+        const machine = new XeniaStub();
+        await startEspresso({ machine, otherMethod: {} });
+        await driver.wait(5000);
+        await driver.changeMethod();
+        const { length } = machine.asked;
+        await driver.wait(2000);
+        expect(machine.asked.length).toBe(length);
+      },
+    );
+
+    it('is noted after what was written before, with milliseconds where the app shows them', async () => {
+      await openEspresso({
+        machine: new XeniaStub({ firstDrip: 4 }),
+        scale: undefined,
+        settings: { brew_milliseconds: true },
+      });
+      await driver.enter('note', 'Sweet');
+      await driver.press('start');
+      await driver.wait(6200);
+      await driver.press('drip');
+      await driver.wait(1000);
+      await driver.press('finish');
+
+      expect(note()).toEqual([
+        'Sweet',
+        '0.0: Start script - Bloom (3)',
+        '6.200: First drip script - Long pull (4)',
+        `7.200: ${STOPPED_BY_HAND}`,
+      ]);
+    });
+
     it('is sent nothing by "Resume"', async () => {
       await startEspresso({ machine: new XeniaStub() });
       await driver.wait(5000);

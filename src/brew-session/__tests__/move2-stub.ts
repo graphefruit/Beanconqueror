@@ -129,6 +129,11 @@ export class Move2Stub implements MachineStub {
     this.ble.inReach = true;
   }
 
+  /** Somebody ends its shot at the machine, which tells only that the pressure is gone. */
+  public endShot(): void {
+    this.from = undefined;
+  }
+
   /** It stays connected, but no longer takes what the app writes. */
   public refuseCommands(): void {
     this.ble.refuses = () => true;
