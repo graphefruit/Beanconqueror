@@ -1691,9 +1691,10 @@ rules, data classes, interfaces src/stores/**/*-rules.ts, src/brew-session/rules
   such as the weights of the running second. A weight comes to it after the filter
   and the prediction of the stop. It stores each sample and hands the same one to
   a `ChartSink` to be drawn; the `FlowSeriesBuffer` of the graph is one. A reading
-  costs the same however long the brew runs and writes no signal. The recorder has
-  no timer and no subscription and is told the time. Until the graph component
-  records through it, both do the same, known errors included.
+  costs the same however long the brew runs, and only the first one changes a
+  signal (`hasData`). The recorder has no timer and no subscription and is told
+  the time. Until the graph component records through it, both do the same, known
+  errors included.
 - What that folder imports is limited already, so that a brew can be tested
   without a DOM: no screen, no component and no native plugin, and of the
   packages only `rxjs`, `moment` and the signals of Angular. The service that
