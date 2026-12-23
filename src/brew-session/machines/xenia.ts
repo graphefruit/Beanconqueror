@@ -1,0 +1,246 @@
+import { elementAt, share, timer, type Observable } from 'rxjs';
+
+import type { XeniaDevice } from '../../classes/preparationDevice/xenia/xeniaDevice';
+import { PreparationDeviceType } from '../../enums/preparationDevice/preparationDeviceType';
+import type { IXeniaParams } from '../../interfaces/preparationDevices/iXeniaParams';
+import { positiveDecimal } from '../../stores/core/number-text';
+import { roundedNumber } from '../../stores/core/rounded-number';
+import { shotStart } from '../rules/start-rules';
+import type {
+  BrewMachine,
+  MachineListener,
+  MachineOptions,
+  MachineStopCause,
+  MachineStopResult,
+  WeightStopTarget,
+} from './brew-machine';
+import { MachineListening } from './machine-listening';
+
+/** It is read at once and then with every beat of one timer. */
+const BEAT_MS = 500;
+/** The beat, from the start on, with which the app looks whether the script runs: after 2 s. */
+const LOOK_BEAT = 4;
+/** That with which it asks for the temperature the machine is set to: after 2.5 s, to give it time. */
+const TARGET_TEMPERATURE_BEAT = 5;
+/** A machine that is set to no more than this is not set to brew. */
+const STANDBY_CELSIUS = 70;
+/** What a Xenia that runs a script gives as its MA_STATUS. */
+const RUNS_SCRIPT = 3;
+/** The scripts up to this one are on every Xenia; the others are those of its owner. */
+const LAST_GENERAL_SCRIPT = 2;
+
+/** How the note of a brew calls the two ways to end a script. */
+const STOP_NOTE: Readonly<Record<MachineStopCause, string>> = {
+  weightReached: 'Stop script (Weight reached)',
+  brewOver: 'Stop script (Pause button)',
+};
+
+/** What a brew needs of the driver, which knows both versions of the interface. */
+export type XeniaDriver = Pick<
+  XeniaDevice,
+  | 'scriptList'
+  | 'startScript'
+  | 'stopScript'
+  | 'getOverview'
+  | 'fetchPressureAndTemperature'
+  | 'getPressure'
+  | 'getTemperature'
+  | 'fetchAndSetDeviceTemperature'
+  | 'getDevicetemperature'
+  | 'getResidualLagTime'
+>;
+
+/** The scripts the user chose, 0 for none, and the weight for the last of them. */
+export interface XeniaChoice extends IXeniaParams {
+  /** The stop goes out ahead of the weight. */
+  brew_by_weight_active?: boolean;
+}
+
+export interface XeniaOptions extends MachineOptions<XeniaChoice> {
+  /** What the app calls a script that is on every Xenia, and the stop of one. */
+  readonly nameOfGeneral: (script: number | 'STOP') => string;
+}
+
+/**
+ * A Xenia, which brews by scripts: the app runs one at the start, one at the
+ * first drip and one at the weight, or stops the one that runs. It reports no
+ * shot, so the app looks whether its script runs. The note of the brew lists
+ * what the machine was told, whatever became of it.
+ *
+ * To be listened to before it is started: what becomes of the start is told to
+ * who listens then.
+ */
+export class XeniaBrewMachine implements BrewMachine {
+  public readonly type = PreparationDeviceType.XENIA;
+  private listening: MachineListening | undefined;
+  /** The beats of the listening. What comes once waits for one of them, so there is one timer for all. */
+  private beat$: Observable<number> | undefined;
+  /** The stop of this shot, or the script in its place. It goes out once. */
+  private stopping: Promise<MachineStopResult> | undefined;
+
+  constructor(
+    private readonly driver: XeniaDriver,
+    private readonly options: XeniaOptions,
+  ) {}
+
+  /**
+   * Runs the script chosen for the start. Without one it does nothing. Rejects
+   * when the machine did not take the script; the user was told then, and it
+   * is tried once more.
+   */
+  public async start(): Promise<void> {
+    if (!this.isStartedByApp()) {
+      return;
+    }
+    const { listening } = this;
+    this.stopping = undefined;
+    listening.follow(
+      this.beat$.pipe(elementAt(LOOK_BEAT)),
+      () => void this.startAgain(listening),
+    );
+    await this.run('Start script', this.choice().scriptStartId);
+  }
+
+  public listen(listener: MachineListener, resumed: boolean): () => void {
+    const listening = MachineListening.inPlaceOf(this.listening, listener);
+    this.listening = listening;
+    this.stopping = undefined;
+    // At once, but after a start in the same turn: its script goes out first.
+    const beat$ = timer(0, BEAT_MS).pipe(share());
+    this.beat$ = beat$;
+    if (!resumed) {
+      listening.follow(beat$.pipe(elementAt(TARGET_TEMPERATURE_BEAT)), () =>
+        this.readTargetTemperature(listening),
+      );
+    }
+    listening.follow(beat$, () => this.read(listening));
+    return listening.end;
+  }
+
+  /** Asked for again, it tells what became of the first one. */
+  public stop(cause: MachineStopCause): Promise<MachineStopResult> {
+    return (this.stopping ??= this.sendStop(cause));
+  }
+
+  public weightStop(): WeightStopTarget | null {
+    const { scriptAtWeightReachedNumber, brew_by_weight_active } =
+      this.choice();
+    // As long as its field has the focus, the weight is still text.
+    const grams = positiveDecimal(scriptAtWeightReachedNumber);
+    return grams > 0 && this.isStartedByApp()
+      ? {
+          program: 'single',
+          grams,
+          lag: this.driver.getResidualLagTime(),
+          ahead: brew_by_weight_active === true,
+        }
+      : null;
+  }
+
+  /** Rejects as start() does. */
+  public async firstDrip(): Promise<void> {
+    const { scriptAtFirstDripId } = this.choice();
+    if (scriptAtFirstDripId > 0 && this.isStartedByApp()) {
+      await this.run('First drip script', scriptAtFirstDripId);
+    }
+  }
+
+  private choice(): Readonly<Partial<XeniaChoice>> {
+    return this.options.choice() ?? {};
+  }
+
+  private isStartedByApp(): boolean {
+    return shotStart({ type: this.type, choice: this.choice() }) === 'app';
+  }
+
+  private read(listening: MachineListening): void {
+    void this.driver.fetchPressureAndTemperature(
+      listening.untilEnd(() =>
+        listening.listener.frame({
+          // Known wrong, see the spec: what an answer lacks counts as 0.
+          pressure: roundedNumber(this.driver.getPressure(), 2),
+          temperature: roundedNumber(this.driver.getTemperature(), 2),
+        }),
+      ),
+    );
+  }
+
+  private readTargetTemperature(listening: MachineListening): void {
+    void this.driver.fetchAndSetDeviceTemperature(
+      listening.untilEnd(() => {
+        const celsius = this.driver.getDevicetemperature();
+        if (celsius > STANDBY_CELSIUS) {
+          listening.listener.frame({
+            targetTemperature: roundedNumber(celsius, 2),
+          });
+        }
+      }),
+    );
+  }
+
+  /** Starts a script that does not run a second time, but not a third. */
+  private async startAgain(listening: MachineListening): Promise<void> {
+    try {
+      const { MA_STATUS } = (await this.driver.getOverview()) as {
+        MA_STATUS?: number;
+      };
+      if (!listening.ended && MA_STATUS !== RUNS_SCRIPT) {
+        listening.listener.notice(
+          'PREPARATION_DEVICE.TYPE_XENIA.SCRIPT_START_RETRY',
+        );
+        await this.run('Start script - again', this.choice().scriptStartId);
+      }
+    } catch {
+      // Without an answer nobody knows whether it runs, and a start that failed was told.
+    }
+  }
+
+  private async sendStop(cause: MachineStopCause): Promise<MachineStopResult> {
+    const { scriptAtWeightReachedId } = this.choice();
+    try {
+      if (cause === 'weightReached' && scriptAtWeightReachedId > 0) {
+        await this.run('Weight reached script', scriptAtWeightReachedId);
+      } else {
+        await this.give(
+          this.driver.stopScript(),
+          `${STOP_NOTE[cause]} - ${this.options.nameOfGeneral('STOP')} (0)`,
+          'PREPARATION_DEVICE.TYPE_XENIA.SCRIPT_STOP_FAILED',
+        );
+      }
+      return 'sent';
+    } catch {
+      return 'failed';
+    }
+  }
+
+  private run(what: string, script: number): Promise<void> {
+    return this.give(
+      this.driver.startScript(script),
+      `${what} - ${this.nameOf(script)} (${script})`,
+      'PREPARATION_DEVICE.TYPE_XENIA.SCRIPT_START_FAILED',
+    );
+  }
+
+  /** The user is told also after the end when the machine did not take an order: it may run on. */
+  private async give(
+    order: Promise<unknown>,
+    note: string,
+    failed: string,
+  ): Promise<void> {
+    const listener = this.listening?.listener;
+    listener?.note?.(note);
+    try {
+      await order;
+    } catch (error) {
+      listener?.notice(failed);
+      throw error;
+    }
+  }
+
+  /** Known wrong, see the spec: without a name for a script that is gone. */
+  private nameOf(script: number): string | undefined {
+    return script <= LAST_GENERAL_SCRIPT
+      ? this.options.nameOfGeneral(script)
+      : this.driver.scriptList.find(({ INDEX }) => INDEX === script)?.TITLE;
+  }
+}
