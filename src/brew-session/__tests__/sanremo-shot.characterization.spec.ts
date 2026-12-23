@@ -185,20 +185,35 @@ describe('Brew session', () => {
       expect(received()).toEqual([]);
     });
 
-    itKnownWrong(
-      'is read no more after "Done" when the app only records',
-      'its pressure, temperature and water go on into the finished brew',
-      async () => {
-        const machine = new SanremoStub({ mode: LISTENING });
-        await awaitShot({ machine });
-        machine.pressProgram(2);
-        await driver.play(stopAtWeight, { to: 20_000 });
-        await driver.press('finish');
-        const { length } = pressures();
-        await driver.wait(3000);
-        expect(pressures().length).toBe(length);
-      },
-    );
+    it('is read no more after "Done" when the app only records', async () => {
+      const machine = new SanremoStub({ mode: LISTENING });
+      await awaitShot({ machine });
+      machine.pressProgram(2);
+      await driver.play(stopAtWeight, { to: 20_000 });
+      await driver.press('finish');
+      const { length } = pressures();
+      await driver.wait(3000);
+      expect(pressures().length).toBe(length);
+    });
+
+    it('is read on after "Resume" when the app only records, as its shot goes on', async () => {
+      const machine = new SanremoStub({ mode: LISTENING });
+      await awaitShot({ machine, scale: undefined });
+      machine.pressProgram(2);
+      await driver.wait(5000);
+      await driver.press('finish');
+      await driver.wait(2000);
+      const { length } = pressures();
+      const { brew_time } = driver.result().brew;
+
+      await driver.press('resume');
+      await driver.wait(3000);
+
+      // Ten times a second, and with the time of the brew, not from 0 on.
+      expect(pressures().length).toBeGreaterThan(length + 25);
+      expect(pressures().length).toBeLessThan(length + 35);
+      expect(driver.result().brew.brew_time).toBe(brew_time + 3);
+    });
 
     it('is sent nothing by "Resume"', async () => {
       await startEspresso({ machine: new SanremoStub(), scale: undefined });

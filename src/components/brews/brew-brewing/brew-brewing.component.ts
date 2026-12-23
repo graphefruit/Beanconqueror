@@ -2074,8 +2074,8 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   }
 
   /**
-   * Resolves whether the countdown ran out. Not when it was ended, nor when
-   * a machine started the timer again meanwhile.
+   * Resolves whether the countdown ran out. Not when it was ended, nor for a
+   * brew that runs again by then.
    */
   private async countDown(_end: AbortSignal): Promise<boolean> {
     if (_end.aborted || this.timer?.isTimerRunning()) {

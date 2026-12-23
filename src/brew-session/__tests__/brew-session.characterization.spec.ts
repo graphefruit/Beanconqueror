@@ -640,18 +640,14 @@ describe('Brew session', () => {
       },
     );
 
-    itKnownWrong(
-      'is no longer read after "Done" while the coffee still drips',
-      'its pressure, temperature and water go on into the finished brew',
-      async () => {
-        await startEspresso({ machine: new SanremoStub({ stopAtWeight: 36 }) });
-        await driver.play(stopAtWeight, { to: 34_500 });
-        await driver.press('finish');
-        const { length } = driver.result().flow.pressureFlow;
-        await driver.wait(2000);
-        expect(driver.result().flow.pressureFlow.length).toBe(length);
-      },
-    );
+    it('is no longer read after "Done" while the coffee still drips', async () => {
+      await startEspresso({ machine: new SanremoStub({ stopAtWeight: 36 }) });
+      await driver.play(stopAtWeight, { to: 34_500 });
+      await driver.press('finish');
+      const { length } = driver.result().flow.pressureFlow;
+      await driver.wait(2000);
+      expect(driver.result().flow.pressureFlow.length).toBe(length);
+    });
 
     it('leaves a graph in the stored format', async () => {
       await startEspresso({ machine: new SanremoStub({ stopAtWeight: 36 }) });
