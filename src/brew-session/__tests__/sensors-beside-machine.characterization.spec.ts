@@ -136,6 +136,15 @@ describe('A sensor beside', () => {
     );
   }
 
+  it('a Meticulous delivers the temperature that it does not tell, and leaves it the flow of each second', async () => {
+    await brewBesideThermometer(aMeticulous());
+    expect(new Set(temperatures())).toEqual(new Set([CELSIUS]));
+    const seconds = driver
+      .result()
+      .flow.waterFlow.map(({ brew_time }) => brew_time);
+    expect([...new Set(seconds)]).toEqual(['0', '1', '2', '3', '4']);
+  });
+
   itKnownWrong(
     'a Move 2 delivers the temperature of the brew, of which that machine only tells the one at the start',
     'both are recorded in one curve, which jumps between them',

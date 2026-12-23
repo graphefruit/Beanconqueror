@@ -26,7 +26,7 @@ describe('BrewBrewingComponent brew time speech', () => {
           ...settings,
         } as Settings,
         data: {},
-        measured: new Set(),
+        measured: new Map(),
         recordings: new BrewRecordings(),
         timerSeconds: signal(0),
         brewStartedAt: signal<number | undefined>(undefined),

@@ -221,7 +221,7 @@ interface BeforeShotImport {
   readonly values: ImportedBrewValues;
   readonly custom: string;
   readonly params: Readonly<Record<string, unknown>>;
-  readonly measured: ReadonlySet<MeasuredBrewField>;
+  readonly measured: ReadonlyMap<MeasuredBrewField, number>;
   readonly flow: BrewFlow | undefined;
 }
 
@@ -1598,7 +1598,7 @@ export class BrewBrewingPreparationDeviceComponent
         values: pickImported(data),
         custom: form.customCreationDate,
         params: { ...params },
-        measured: new Set(form.measured),
+        measured: new Map(form.measured),
         flow: form.brewBrewingGraphEl?.flow_profile_raw,
       };
     }
@@ -1609,11 +1609,10 @@ export class BrewBrewingPreparationDeviceComponent
         taken.add(field);
       }
     };
-    form.measured.add('brew_time');
-    form.measured.add('brew_beverage_quantity');
+    form.noteMeasured('brew_time');
     take(
       'brew_beverage_quantity',
-      () => (data.brew_beverage_quantity = _shot.beverageQuantity),
+      () => form.takeWeighed('brew_beverage_quantity', _shot.beverageQuantity),
       _shot.beverageQuantity > 0,
     );
     take(
@@ -1738,7 +1737,7 @@ export class BrewBrewingPreparationDeviceComponent
     Object.assign(params, before.params);
     this.publishTargets();
     form.measured.clear();
-    before.measured.forEach((field) => form.measured.add(field));
+    before.measured.forEach((value, field) => form.measured.set(field, value));
     form.timer?.setTime(
       before.values.brew_time ?? 0,
       before.values.brew_time_milliseconds ?? 0,

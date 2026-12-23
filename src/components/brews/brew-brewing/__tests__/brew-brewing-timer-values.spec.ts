@@ -92,8 +92,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     };
     component = Object.assign(Object.create(BrewBrewingComponent.prototype), {
       data,
-      measured: new Set(),
-      beforeWeighed: new Map(),
+      measured: new Map(),
       recordings,
       timerSeconds: signal(0),
       brewStartedAt: signal<number | undefined>(undefined),
@@ -300,6 +299,17 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       component.bluetoothScaleSetBrewQuantityWeight();
 
       expect(data.brew_quantity).toBe(356.4);
+    });
+
+    it('leaves what was weighed with a tap when only an entered time is reset, as no brew is thrown away', async () => {
+      Object.assign(graph, { timerReset: () => Promise.resolve() });
+      component.bluetoothScaleSetBrewQuantityWeight();
+
+      await component.timerReset(undefined);
+
+      expect(data.brew_quantity).toBe(356.4);
+      // Saving keeps it, also where its field is not shown.
+      expect(component.measured.has('brew_quantity')).toBeTrue();
     });
   });
 

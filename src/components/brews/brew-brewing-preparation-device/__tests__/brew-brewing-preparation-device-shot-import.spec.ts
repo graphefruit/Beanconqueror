@@ -8,11 +8,6 @@ import { ShotImport } from '../../../../stores/brews/shot-import-rules';
 import { BrewBrewingComponent } from '../../brew-brewing/brew-brewing.component';
 import { BrewBrewingPreparationDeviceComponent } from '../brew-brewing-preparation-device.component';
 
-/** The rule of the brew form, on a form that is only its fields. */
-function keepsBeanParts(this: BrewBrewingComponent, _writer: string): boolean {
-  return BrewBrewingComponent.prototype.keepsBeanParts.call(this, _writer);
-}
-
 const SHOT: ShotImport = {
   source: 'GAGGIMATE',
   id: 7,
@@ -56,12 +51,12 @@ describe('BrewBrewingPreparationDeviceComponent - importing a shot', () => {
     timer = jasmine.createSpyObj('timer', ['setTime', 'changeEvent']);
     showShot = jasmine.createSpy('showShot');
     checkChanges = jasmine.createSpy('checkChanges');
-    form = {
+    // The rules of the form are its own; it is made without its constructor.
+    form = Object.assign(Object.create(BrewBrewingComponent.prototype), {
       data: formBrew,
-      measured: new Set(),
+      measured: new Map(),
       shotImport: signal(undefined),
-      customCreationDate: '',
-      keepsBeanParts,
+      creationDate: signal(''),
       uiLog: { log: () => undefined },
       checkChanges,
       changedRating: jasmine.createSpy('changedRating'),
@@ -70,8 +65,16 @@ describe('BrewBrewingPreparationDeviceComponent - importing a shot', () => {
         'setTime',
         'changeEvent',
       ]),
-      brewBrewingGraphEl: { showShot, flow_profile_raw: new BrewFlow() },
-    } as unknown as BrewBrewingComponent;
+      beverageNote: signal(''),
+      beverageInput: () => undefined,
+      scaleRecording: signal(false),
+      brewBrewingGraphEl: {
+        showShot,
+        flow_profile_raw: new BrewFlow(),
+        awaitsShot: () => false,
+        timerReset: () => Promise.resolve(),
+      },
+    }) as BrewBrewingComponent;
     addAndConfirm = jasmine
       .createSpy('addAndConfirm')
       .and.resolveTo({ saved: true, entry: { config: { uuid: 'NEW' } } });
@@ -179,7 +182,10 @@ describe('BrewBrewingPreparationDeviceComponent - importing a shot', () => {
     expect(timer.setTime).toHaveBeenCalledWith(31, 250);
     expect(showShot).toHaveBeenCalledWith(SHOT.flow);
     // Kept on saving, also when their fields are off.
-    expect([...form.measured]).toEqual(['brew_time', 'brew_beverage_quantity']);
+    expect([...form.measured.keys()]).toEqual([
+      'brew_time',
+      'brew_beverage_quantity',
+    ]);
     expect(formBrew.preparationDeviceBrew.params).toEqual(
       jasmine.objectContaining({
         chosenProfileName: 'Classic 9 bar',
@@ -289,6 +295,42 @@ describe('BrewBrewingPreparationDeviceComponent - importing a shot', () => {
     expect(form.shotImport().rows.map((row) => row.field)).not.toContain(
       'note',
     );
+  });
+
+  describe('into a brew whose quantity was entered', () => {
+    beforeEach(() => (formBrew.brew_beverage_quantity = 40));
+
+    it('gives that back with a reset, also after a second import', async () => {
+      await component.importShot();
+      choice = { shot: { ...SHOT, id: 8, beverageQuantity: 38 } };
+      await component.importShot();
+      expect(formBrew.brew_beverage_quantity).toBe(38);
+
+      await form.timerReset(undefined);
+
+      expect(formBrew.brew_beverage_quantity).toBe(40);
+      expect(form.measured.size).toBe(0);
+    });
+
+    it('gives it back with a reset also when the scale had weighed another one before the import', async () => {
+      form.takeWeighed('brew_beverage_quantity', 35);
+      await component.importShot();
+      component.undoShotImport();
+      expect(formBrew.brew_beverage_quantity).toBe(35);
+      form.noteMeasured('brew_time');
+
+      await form.timerReset(undefined);
+
+      expect(formBrew.brew_beverage_quantity).toBe(40);
+    });
+
+    it('leaves it as entered when the shot has none', async () => {
+      choice = { shot: { ...SHOT, beverageQuantity: 0 } };
+      await component.importShot();
+
+      expect(formBrew.brew_beverage_quantity).toBe(40);
+      expect(form.measured.has('brew_beverage_quantity')).toBeFalse();
+    });
   });
 
   it('shows the rating of before after "Undo"', async () => {

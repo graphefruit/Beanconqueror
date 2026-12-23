@@ -75,8 +75,7 @@ describe('BrewBrewingGraphComponent start button of the scale', () => {
     };
     brewing = Object.assign(Object.create(BrewBrewingComponent.prototype), {
       data: { brew_time: 0 },
-      measured: new Set(),
-      beforeWeighed: new Map(),
+      measured: new Map(),
       settings,
       timer,
       uiAlert,

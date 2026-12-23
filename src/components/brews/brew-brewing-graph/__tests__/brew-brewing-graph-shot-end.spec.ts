@@ -168,7 +168,7 @@ describe('BrewBrewingGraphComponent shot end', () => {
         ]),
         brewComponent: {
           timer,
-          measured: new Set(),
+          measured: new Map(),
           takeWeighed: (amount: WeighedAmount, grams: number) => {
             data[amount] = grams;
           },

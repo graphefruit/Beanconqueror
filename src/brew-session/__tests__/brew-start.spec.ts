@@ -1,24 +1,18 @@
-import { TestBed } from '@angular/core/testing';
-
-import { ModalController } from '@ionic/angular';
-
-import { BrewFlow } from '../../classes/brew/brewFlow';
 import { SCALE_TIMER_COMMAND } from '../../classes/devices/bluetoothDevice';
 import { MeticulousDevice } from '../../classes/preparationDevice/meticulous/meticulousDevice';
 import { SanremoShotData } from '../../classes/preparationDevice/sanremo/sanremoShotData';
 import { SanremoYOUDevice } from '../../classes/preparationDevice/sanremo/sanremoYOUDevice';
 import { FlowSeriesBuffer } from '../../components/brews/graph/flow-series-buffer';
 import { UplotRenderer } from '../../components/brews/graph/uplot-renderer';
-import { CHOSEN_ROLE } from '../../components/ui/choice-sheet/choice-sheet.component';
 import { SanremoYOUMode } from '../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { BrewBarMain } from '../../interfaces/brew/brew-bar';
 import { ISettings } from '../../interfaces/settings/iSettings';
-import { ShotImport } from '../../stores/brews/shot-import-rules';
 import { clockText } from '../../stores/core/clock-text';
 import { weighed } from './brew-in-numbers';
 import {
   BrewSessionDriver,
   ENDS_WHEN_DRY,
+  SHOWS_TDS,
   TAKES_OVER_LAST,
 } from './brew-session-driver';
 import {
@@ -30,7 +24,7 @@ import {
 } from './machine-stubs';
 import { MOVE2, MOVE2_STARTED, Move2Stub } from './move2-stub';
 import { RecordedPressure, RecordedScale, SET_BACK } from './recorded-devices';
-import { importedMachineStub } from './silent-machine-stubs';
+import { importedMachineStub, importShot } from './silent-machine-stubs';
 import { useBrewSession } from './use-brew-session';
 import { runScript, XeniaStub } from './xenia-stub';
 
@@ -518,6 +512,20 @@ describe('Starting a brew', () => {
         expect(driver.result().brew.brew_time).toBe(0);
       });
 
+      it('leaves a concentration as it was entered, also when a time is entered and reset after "Stop waiting"', async () => {
+        await open({ machine, settings: SHOWS_TDS });
+        await driver.enter('tds', '9.5');
+        await driver.press('waitForMachine');
+        await driver.wait(3000);
+
+        await driver.press('stopWaiting');
+        expect(await driver.shown('tds')).toBe('9.5');
+
+        await driver.enterTime('time', 28);
+        await driver.press('reset');
+        expect(await driver.shown('tds')).toBe('9.5');
+      });
+
       it('can be timed by hand when the machine does not report it', async () => {
         await waitForIt();
         await driver.wait(5000);
@@ -607,6 +615,20 @@ describe('Starting a brew', () => {
 
         expect(phase()).toBe('done');
         expect(main()).toBe('save');
+        expect(driver.result().brew.brew_beverage_quantity).toBe(5);
+      });
+
+      it('leaves the amount as it was in the cup when that is lifted and the scale then stops the timer', async () => {
+        const scale = new RecordedScale();
+        await waitForIt({ scale });
+        scale.put({ brew: 5 });
+        await driver.wait(3500);
+        scale.put({ brew: 2 });
+        await driver.wait(200);
+
+        scale.pressButton(SCALE_TIMER_COMMAND.STOP);
+        await driver.wait(100);
+
         expect(driver.result().brew.brew_beverage_quantity).toBe(5);
       });
 
@@ -761,20 +783,9 @@ describe('Starting a brew', () => {
     });
 
     it('makes way as well once an imported shot was taken back', async () => {
-      const shot: ShotImport = {
-        source: 'GAGGIMATE',
-        id: 7,
-        timestamp: 0,
-        profile: '',
-        flow: new BrewFlow(),
-        ms: 31_000,
-        beverageQuantity: 36,
-      };
       const scale = new RecordedScale();
       await takeOver({ machine: importedMachineStub('GAGGIMATE'), scale });
-      await driver.press('import');
-      await TestBed.inject(ModalController).dismiss({ shot }, CHOSEN_ROLE);
-      await driver.wait(200);
+      await importShot(driver, { ms: 31_000, beverageQuantity: 36 });
       scale.pressButton(SCALE_TIMER_COMMAND.START);
       await driver.wait(200);
       expect(driver.result().messages).toEqual([TIMER_NOT_RESET]);

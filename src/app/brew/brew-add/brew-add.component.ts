@@ -453,7 +453,7 @@ export class BrewAddComponent implements OnDestroy {
     await this.manageBrewBrewingTimer();
     this.uiBrewHelper.cleanInvisibleBrewData(
       this.data,
-      this.brewBrewing?.measured,
+      new Set(this.brewBrewing?.measured.keys()),
     );
     this.brewUuid ??= crypto.randomUUID();
     const graph = this.brewBrewing.brewBrewingGraphEl;

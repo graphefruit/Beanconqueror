@@ -17,7 +17,7 @@ describe('BrewBrewingComponent without the brew time parameter', () => {
       Object.create(BrewBrewingComponent.prototype),
       {
         data: new Brew(),
-        measured: new Set(),
+        measured: new Map(),
         settings: { brew_timer_start_delay_active: false },
         platform: { is: () => true },
         brewBrewingGraphEl: graph,

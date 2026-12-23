@@ -1,8 +1,7 @@
-import { Settings } from '../../classes/settings/settings';
 import { TEST_TYPE_ENUM } from '../../enums/settings/refractometer';
 import { ISettings } from '../../interfaces/settings/iSettings';
 import { BleRefractometer } from './ble-sensors';
-import { BrewSessionDriver } from './brew-session-driver';
+import { BrewSessionDriver, SHOWS_TDS } from './brew-session-driver';
 import { useBrewWithDevices } from './use-brew-with-devices';
 
 /** The settings of a refractometer, which the app hands on to the device. */
@@ -22,12 +21,7 @@ describe('A refractometer that connects', () => {
     await openWith(
       { refractometer },
       {
-        settings: {
-          manage_parameters: Object.assign(new Settings().manage_parameters, {
-            tds: true,
-          }),
-          ...settings,
-        },
+        settings: { ...SHOWS_TDS, ...settings },
       },
     );
     refractometer.switchOn();

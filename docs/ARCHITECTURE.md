@@ -1531,7 +1531,7 @@ The brew form and its parts reference each other directly, up and down the
 ```mermaid
 flowchart LR
     Form[BrewBrewingComponent<br/>brew form, 2600 lines]
-    Graph[BrewBrewingGraphComponent<br/>graph, scale and machine control, 3900 lines]
+    Graph[BrewBrewingGraphComponent<br/>graph, scale and machine control, 4000 lines]
     Dev[BrewBrewingPreparationDeviceComponent<br/>machine of the brew, 1800 lines]
     Timer[BrewTimerComponent<br/>timer of the brew]
     Flow[BrewFlowComponent<br/>live view, a modal]
@@ -1796,11 +1796,13 @@ rules, data classes, interfaces src/stores/**/*-rules.ts, src/brew-session/rules
   costs the same however long the brew runs, and only the first one changes a
   signal (`hasData`). The recorder has no timer and no subscription and is told
   the time; between two weights that is the time of the device without the
-  pauses. When no more weights come, `lastAmount()` says what the running second
-  has added to the amount of the brew. A reset empties the recorder (`clear()`),
-  so nothing of a brew reaches the next one. The graph component hands it the
-  readings, and whoever saves, exports or edits a brew reads the graph there as
-  `flow_profile_raw`; nobody else writes into it.
+  pauses. Without a scale the sensors move the second of the samples on, but the
+  weights of a second end only with the next weight, so no sensor changes what
+  becomes of them. When no more weights come, `lastAmount()` says what the running
+  second has added to the amount of the brew. A reset empties the recorder
+  (`clear()`), so nothing of a brew reaches the next one. The graph component
+  hands it the readings, and whoever saves, exports or edits a brew reads the
+  graph there as `flow_profile_raw`; nobody else writes into it.
 - What that folder imports is limited already, so that a brew can be tested
   without a DOM: no screen, no component and no native plugin, and of the
   packages only `rxjs`, `moment` and the signals of Angular. The service that

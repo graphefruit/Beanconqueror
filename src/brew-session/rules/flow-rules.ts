@@ -28,6 +28,10 @@ const MOST = 100;
 const WRONG_FLOW = 70;
 /** So many readings of a second without a change, and nothing is being poured. */
 const STANDSTILLS = 5;
+/** Grams that water or coffee can add from one reading to the next at most. */
+const MOST_AT_ONCE = 5;
+/** Grams a scale goes back now and then although nothing is taken off. */
+const SWAY = 0.5;
 /**
  * Milliseconds that lie between two weights to work a flow out of. Readings
  * that a scale was held up with come at once or nearly so, and what flowed in a
@@ -97,11 +101,17 @@ export function secondState(
 /**
  * The amount of a brew whose weights end in the middle of a second: the last
  * one of that second, unless something was lifted off since the brew took
- * `amount`, or put on in that second.
+ * `amount`. A load or a hand on the scale only adds, so with one of them it is
+ * the lower one of the first and the last weight.
  */
 export function lastAmount(amount: number, second: readonly number[]): number {
   const last = second[second.length - 1];
-  return last > amount && last - second[0] <= MOST ? last : amount;
+  const jumps = second.some(
+    (weight, i) => weight - second[i - 1] > MOST_AT_ONCE,
+  );
+  const falls = Math.max(...second) - last > SWAY;
+  const weighed = jumps || falls ? Math.min(second[0], last) : last;
+  return Math.max(amount, weighed ?? amount);
 }
 
 /**

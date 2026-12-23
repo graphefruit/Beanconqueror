@@ -843,15 +843,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       if (this.isEdit === true && this.data.flow_profile !== '') {
         return false;
       }
-      if (
-        this.flow_profile_raw.weight.length > 0 ||
-        this.flow_profile_raw.pressureFlow.length > 0 ||
-        this.flow_profile_raw.temperatureFlow.length > 0
-      ) {
-        return false;
-      }
-
-      return true;
+      return !this.recorder.hasData();
     } catch (ex) {
       return true;
     }
@@ -1370,13 +1362,12 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       }
       if (scale && !this.scaleTareSubscription) {
         this.scaleTareSubscription = scale.tareEvent.subscribe(() => {
-          if (this.awaitsShot()) {
-            // As in takeAmount: the cup was set back, no amount of the brew.
-            return;
+          if (!this.awaitsShot()) {
+            const { style_type } = this.data.getPreparation();
+            this.data[weighedAmount(style_type)] = 0;
+            this.brewComponent.publishBrewRatio();
+            this.changeDetectorRef.markForCheck();
           }
-          this.data[weighedAmount(this.data.getPreparation().style_type)] = 0;
-          this.brewComponent.publishBrewRatio();
-          this.changeDetectorRef.markForCheck();
         });
       }
 
@@ -1706,9 +1697,10 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     if (this.awaitsShot()) {
       this.awaitsShot.set(false);
       // No report came: what was weighed since the tap is the brew.
-      const { weight, weightSecond } = this.flow_profile_raw;
-      this.__setScaleWeight(weight.at(-1)?.actual_weight);
-      this.__setScaleSecondWeight(weightSecond.at(-1)?.actual_weight);
+      this.__setScaleWeight(this.recorder.amount);
+      this.__setScaleSecondWeight(
+        this.flow_profile_raw.weightSecond?.at(-1)?.actual_weight,
+      );
     }
     if (this.recording) {
       this.openTimerPause();
@@ -3627,8 +3619,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
       // Meticulous is stopped by status, not by Beanconqueror logic
       if (!isMeticulous) {
-        // We have found a written weight which is above 5 grams at least
-        this.__setScaleWeight(weight);
         this.endShot();
       }
     }
@@ -3668,8 +3658,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
   /**
    * Whether the brew takes the weight as that amount. An empty scale leaves it
-   * as it was. In the wait for the machine it weighs the cup, which is none:
-   * the brew still has the amounts of the last one.
+   * as it was, and so does the cup in the wait for the machine: until then the
+   * brew still has the amounts of the last one.
    */
   private takeAmount(_amount: WeighedAmount, _weight: number): boolean {
     if (!(_weight > 0) || this.awaitsShot()) {

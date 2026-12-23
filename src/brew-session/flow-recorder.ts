@@ -119,10 +119,13 @@ export class FlowRecorder {
   private currentSecond: number | undefined;
   private tick = 0;
   private weightsOfSecond: number[] = [];
+  /** The second they came in. A sensor can move on from it, but only a weight ends it. */
+  private weighedSecond: number | undefined;
+  /** The scale was away for a part of that second. */
+  private isCut = false;
   /** How many weights the last whole second had, 0 before there was one. */
   private perSecond = 0;
-  /** The weight that the brew took last as its amount. */
-  private amount = 0;
+  private amountTaken = 0;
 
   /** The milliseconds in which the clock of the brew stood still. */
   private paused = 0;
@@ -151,6 +154,11 @@ export class FlowRecorder {
     return this.time.now() - this.paused;
   }
 
+  /** The weight that the brew took last as its amount, 0 before there was one. */
+  public get amount(): number {
+    return this.amountTaken;
+  }
+
   /** How many weights the last whole second had, or those so far; predictStop() goes by it. */
   public get readingsPerSecond(): number {
     return this.perSecond || this.firstCell.accepted.length;
@@ -167,15 +175,17 @@ export class FlowRecorder {
     const taken = inTenths(reading);
     const seconds = this.time.seconds();
     this.currentSecond ??= seconds;
+    this.weighedSecond ??= this.currentSecond;
     const now = this.time.now();
     const at = this.sampleTime(now);
     let isAmount = false;
-    if (seconds !== this.currentSecond) {
+    if (seconds !== this.weighedSecond) {
       isAmount = this.endSecond(at.timestamp, source);
-      this.startSecond(seconds);
+      this.weighedSecond = seconds;
     }
+    this.moveOnTo(seconds);
     if (isAmount) {
-      this.amount = taken.actual;
+      this.amountTaken = taken.actual;
     }
     this.weightsOfSecond.push(taken.actual);
     this.addWeight(this.firstCell, taken, now, at);
@@ -185,16 +195,15 @@ export class FlowRecorder {
   }
 
   /**
-   * To be asked when no more weights come: what the running second has added to
-   * the amount, which the first weight after it would have brought. Undefined
-   * when it has added nothing.
+   * To be asked when no more weights come: the amount with what the running
+   * second has added to it. Undefined when it has added nothing.
    */
   public lastAmount(): number | undefined {
-    const amount = lastAmount(this.amount, this.weightsOfSecond);
-    if (amount === this.amount) {
+    const amount = lastAmount(this.amountTaken, this.weightsOfSecond);
+    if (amount === this.amountTaken) {
       return undefined;
     }
-    this.amount = amount;
+    this.amountTaken = amount;
     return amount;
   }
 
@@ -328,7 +337,11 @@ export class FlowRecorder {
     return count > 0 ? sum / count : 0;
   }
 
-  /** Takes a stored or imported graph in place of its own; a brew that goes on adds to it. */
+  /**
+   * Takes a stored or imported graph in place of its own. The next sample is
+   * added to it and is the first of another brew: nothing counts on from the
+   * one before.
+   */
   public load(flow: BrewFlow): void {
     this.recording = flow;
     this.recorded.set(
@@ -340,11 +353,6 @@ export class FlowRecorder {
     for (const sample of flow.waterFlow ?? []) {
       this.addToAverage(sample?.value);
     }
-  }
-
-  /** Forgets all that was recorded and drawn: the next sample is the first of another brew. */
-  public clear(): void {
-    this.load(new BrewFlow());
     for (const cell of [this.firstCell, this.secondCell]) {
       cell.accepted = [];
       cell.last = undefined;
@@ -352,10 +360,17 @@ export class FlowRecorder {
     this.currentSecond = undefined;
     this.tick = 0;
     this.weightsOfSecond = [];
+    this.weighedSecond = undefined;
+    this.isCut = false;
     this.perSecond = 0;
-    this.amount = 0;
+    this.amountTaken = 0;
     this.paused = 0;
     this.openedPause = undefined;
+  }
+
+  /** Forgets all that was recorded and drawn. */
+  public clear(): void {
+    this.load(new BrewFlow());
     this.redraw();
   }
 
@@ -364,9 +379,11 @@ export class FlowRecorder {
     this.chart.load(this.recording);
   }
 
-  private startSecond(seconds: number): void {
-    this.currentSecond = seconds;
-    this.tick = 0;
+  private moveOnTo(seconds: number): void {
+    if (seconds !== this.currentSecond) {
+      this.currentSecond = seconds;
+      this.tick = 0;
+    }
   }
 
   /**
@@ -388,12 +405,17 @@ export class FlowRecorder {
       this.add(
         'flowPerSecond',
         this.stored('waterFlow'),
-        { brew_time: String(this.currentSecond), timestamp, value },
+        { brew_time: String(this.weighedSecond), timestamp, value },
         value,
       );
       this.addToAverage(value);
     }
-    this.perSecond = count;
+    // Beside a scale no sensor gets further than to the next second.
+    const wasAway = this.currentSecond > this.weighedSecond + 1;
+    if (!wasAway && !this.isCut) {
+      this.perSecond = count;
+    }
+    this.isCut = wasAway;
     this.weightsOfSecond = [];
     return state !== 'implausible';
   }
@@ -456,8 +478,8 @@ export class FlowRecorder {
       this.time.now(),
       silent ? `${seconds}.0` : undefined,
     );
-    if (leads && seconds !== this.currentSecond) {
-      this.startSecond(seconds);
+    if (leads) {
+      this.moveOnTo(seconds);
     }
     record(at);
     this.recorded.set(true);
