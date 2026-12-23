@@ -1275,8 +1275,9 @@ connected or went, from the start of the form on.
   page, the recording, then the view, which shows the flow of this very reading.
 - Where two scales are set up, only that of the recording is read until the reset.
   Another one that connects meanwhile is neither read nor told anything, and is
-  left as it is by the reset. For what a Sanremo YOU is told, and for the end of a
-  barista shot, that is the same as no scale (`readsConnected()`).
+  left as it is by the reset. For what a Sanremo YOU is told, for the end of a
+  barista shot and for what the form offers and says about the weight, that is the
+  same as no scale (`readsConnected()`).
 - After each command the link waits the command delay of the connected scale. When
   a new brew opens and when a brew is reset, the scale is tared, then its timer is
   stopped and set to zero; for the opening the settings can leave out each of the
@@ -1447,6 +1448,25 @@ YOUmod hears that the app holds its weight no more, and a machine that another
 screen goes on using is not recorded any longer. The barista mode stores a shot
 under the first program the machine names (`shotProgram`), as the weight and the
 lag of that one stop it, and its page names the last shot by the same.
+
+What stops a shot at a weight is settled once for all of it (`shotTarget` of the
+graph component), so it does not depend on whether the scale breaks off. In the
+form it is what is set when the brew begins or goes on (`holdTarget()`): another
+weight may be typed only in part while the coffee flows, so it counts for the
+next shot, and only 0 g takes the stop back at once. In the barista mode it comes
+with the first report that names a program (`nameShot()`), also while there is no
+scale. Program and weight stay together until the reset, whatever somebody begins
+at the machine meanwhile: the shot is stored under the program whose weight and
+lag have stopped it, and teaches that one its lag.
+
+The stop at that weight goes out once (`stopIsDue()`). "Resume" starts no machine,
+so after one that was told to stop the brew only records on, also past the weight.
+A Sanremo YOU gets another stop only while it shows a shot: its own, if it has not
+taken the first stop, or one that somebody has started since. A Xenia and a Move 2
+do not tell whether they brew, and after "Done" somebody may have started them
+again by hand. So the weight stops them all the same then, but not twice at the
+same one. A Xenia runs no script any more once it was told to stop, neither for
+the weight nor for the first drip, as that would start one that stands.
 
 A Sanremo YOU takes only one socket client. The brew, the machine page and the
 profile screens therefore share one connection per address, held by
@@ -1666,8 +1686,8 @@ flowchart LR
 
 - `brewComponent` is passed as `[brewComponent]='this'` from
   `src/components/brews/brew-brewing/brew-brewing.component.html`.
-- `brewComponent` stands in 91 lines of the graph component: half of them go on
-  to the machine, a quarter to the timer. The machine part has it in 9 lines and
+- `brewComponent` stands in 85 lines of the graph component: half of them go on
+  to the machine, a third to the timer. The machine part has it in 9 lines and
   reads the form in 28 more through a variable (2026-12-23,
   `grep -c brewComponent <file>`). These numbers only fall: nothing new takes
   `brewComponent`.

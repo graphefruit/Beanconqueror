@@ -6,6 +6,8 @@ import {
 import type { BrewSessionDriver } from '../../../../brew-session/__tests__/brew-session-driver';
 import { SanremoStub } from '../../../../brew-session/__tests__/machine-stubs';
 import type { NearbyDevices } from '../../../../brew-session/__tests__/phone-bluetooth';
+import { RecordedScale } from '../../../../brew-session/__tests__/recorded-devices';
+import { twoScales } from '../../../../brew-session/__tests__/two-scales';
 import type { FakeBleDevice } from '../../../../test-utils/fake-bluetooth';
 import { LiveViewHarness } from '../../../../test-utils/live-view-harness';
 import { buttonsIn } from '../../../../test-utils/tap';
@@ -260,6 +262,35 @@ describe('BrewBrewingComponent with devices that come and go', () => {
       expect(tileNames()).toEqual([]);
       expect(curves()).toEqual([]);
     });
+  });
+
+  it('neither offers to ignore the weight nor says where it comes from while another scale than that of the brew is connected', async () => {
+    const scale = new RecordedScale('scale');
+    await form.open({
+      pressure: undefined,
+      scale,
+      settings: {
+        ...twoScales({ espresso: 'scale', filter: 'other' }),
+        bluetooth_scale_ignore_weight_button_active: true,
+      },
+    });
+    await driver.press('start');
+    const { side } = driver.buttons();
+    expect(side).toContain('ignore');
+    const saysWhereFrom = () => form.liveView.textContent.includes('LIVE.FROM');
+    expect(saysWhereFrom()).toBeTrue();
+
+    await driver.disconnectScale();
+    await driver.connectScale(new RecordedScale('other'));
+    await driver.wait(1000);
+    expect(driver.buttons().side).not.toContain('ignore');
+    expect(saysWhereFrom()).toBeFalse();
+
+    await driver.disconnectScale();
+    await driver.connectScale(scale.connectedAgain());
+    await driver.wait(1000);
+    expect(driver.buttons().side).toEqual(side);
+    expect(saysWhereFrom()).toBeTrue();
   });
 
   it('leaves the curves of a running brew as they were chosen when another device connects', async () => {

@@ -53,6 +53,8 @@ describe('BrewBrewingGraphComponent marks', () => {
     maximized = new FakeRenderer();
     showTimeOverlay = jasmine.createSpy('showTimeOverlay').and.resolveTo();
     weightDelivered = signal(false);
+    const { link } = linkScale(new SayingScale());
+    link.holdForRecording();
     component = Object.assign(
       Object.create(BrewBrewingGraphComponent.prototype),
       {
@@ -64,6 +66,7 @@ describe('BrewBrewingGraphComponent marks', () => {
         marksKey: '',
         graphLabel: signal(''),
         firstDripButton: signal<string | null>(null),
+        scaleLink: link,
         webhookTargetWeight: 0,
         // A configured webhook, so every test shows where it does not count.
         settings: {
@@ -144,6 +147,22 @@ describe('BrewBrewingGraphComponent marks', () => {
     Object.assign(component, { shotTarget: null });
     component.ngDoCheck();
     expect(form.marks[1]).toEqual([]);
+  });
+
+  it('marks no barista program weight for a shot without a scale, as nothing stops', () => {
+    Object.assign(component.brewComponent, {
+      brewBrewingPreparationDeviceEl: {
+        preparationDeviceConnected: () => true,
+        machineEndsShot: () => true,
+      },
+    });
+    Object.assign(component, {
+      baristamode: true,
+      shotTarget: { grams: 38 },
+      scaleLink: linkScale(null).link,
+    });
+    component.ngDoCheck();
+    expect(form.marks[0]).toEqual([]);
   });
 
   it('marks no barista program weight while the machine is not connected, as nothing stops', () => {

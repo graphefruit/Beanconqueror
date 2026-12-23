@@ -347,10 +347,11 @@ describe('Brew session', () => {
             brew.pressure_profile,
             brew.desired_beverage_quantity,
             brew.brew_beverage_quantity,
+            brew.stopped_by_weight,
           ]),
       ).toEqual([
-        ['P1', 36, 35.7],
-        ['', 0, 35.7],
+        ['P1', 36, 35.7, true],
+        ['', 0, 35.7, false],
       ]);
       expect(driver.barista.lastShot()).toEqual(
         jasmine.objectContaining({ program: undefined, grams: 35.7 }),

@@ -133,6 +133,16 @@ describe('Brew session', () => {
       ]);
     });
 
+    it('runs no script for the first drip once it was told to stop, also when the brew goes on', async () => {
+      await startEspresso({ machine: new XeniaStub({ firstDrip: 4 }) });
+      await driver.play(stopAtWeight, { to: 4000 });
+      await driver.press('finish');
+      await driver.press('resume');
+      await driver.play(stopAtWeight, { from: 4000, to: 20_000 });
+      expect(driver.result().brew.coffee_first_drip_time).toBe(7);
+      expect(commands()).toEqual([runScript(3), STOP_SCRIPT]);
+    });
+
     // It says when it dripped, and is no moment to start anything.
     describe('when the time of the first drip is entered', () => {
       beforeEach(() =>
@@ -232,17 +242,28 @@ describe('Brew session', () => {
       expect(received()[1]).toEqual([31859, STOP_SCRIPT]);
     });
 
-    itKnownWrong(
-      'is not stopped at once when a weight is entered during the shot',
-      'every weight is compared with the 0 g that were chosen at the start',
-      async () => {
-        await startEspresso({ machine: new XeniaStub() });
-        await driver.play(stopAtWeight, { to: 10_000 });
-        await driver.enter('stopWeightOfXenia', '34');
-        await driver.play(stopAtWeight, { from: 10_000, to: 11_000 });
-        expect(commands()).toEqual([runScript(3)]);
-      },
-    );
+    it('is stopped at the weight it began with when another one is typed in the middle of its shot, also once the scale has come back', async () => {
+      const scale = new RecordedScale();
+      await startEspresso({ machine: new XeniaStub({ grams: 34 }), scale });
+      await driver.play(stopAtWeight, { to: 20_000 });
+      await driver.enter('stopWeightOfXenia', '3');
+      await driver.disconnectScale();
+      await driver.wait(1000);
+      await driver.connectScale(scale.connectedAgain());
+      await driver.play(stopAtWeight, { from: 21_000 });
+      expect(received()).toEqual([
+        [0, runScript(3)],
+        [32968, STOP_SCRIPT],
+      ]);
+    });
+
+    it('is not stopped at once when a weight is entered during the shot', async () => {
+      await startEspresso({ machine: new XeniaStub() });
+      await driver.play(stopAtWeight, { to: 10_000 });
+      await driver.enter('stopWeightOfXenia', '34');
+      await driver.play(stopAtWeight, { from: 10_000, to: 11_000 });
+      expect(commands()).toEqual([runScript(3)]);
+    });
 
     it('ends the recording with its stop when the setting is off', async () => {
       const machine = new XeniaStub({ grams: 34 });
@@ -329,14 +350,10 @@ describe('Brew session', () => {
         },
       );
 
-      itKnownWrong(
-        'runs no script for the first drip afterwards',
-        'the cup is the first drip as well, with each weight of the first second',
-        async () => {
-          await startWithCup({ firstDrip: 4 });
-          expect(commands().at(-1)).toBe(STOP_SCRIPT);
-        },
-      );
+      it('runs no script for the first drip afterwards, which the cup is as well', async () => {
+        await startWithCup({ firstDrip: 4 });
+        expect(commands()).not.toContain(runScript(4));
+      });
     });
 
     it('is stopped when the coffee stops flowing before the target', async () => {

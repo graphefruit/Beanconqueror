@@ -8,6 +8,7 @@ import {
   SHOT_STARTED,
   START_P1,
   STOP_P1,
+  stopOf,
 } from './machine-stubs';
 import { RecordedScale, SET_BACK } from './recorded-devices';
 import fastShot from './recordings/fast-shot.json';
@@ -71,6 +72,36 @@ describe('A Sanremo YOU and the scale of its brew', () => {
       expect(driver.result().brew.brew_beverage_quantity).toBe(35.9);
     });
 
+    for (const typed of ['3', '40']) {
+      it(`stop at the weight the shot began with, though the field says ${typed} g by then`, async () => {
+        await startEspresso({ machine: machineWithTarget(), scale });
+        await driver.play(stopAtWeight, { to: 20_000 });
+        await driver.enter('stopWeightOfSanremo', typed);
+        await driver.disconnectScale();
+        await driver.wait(1000);
+        await scaleComesBack();
+        await driver.play(stopAtWeight, { from: 21_000 });
+
+        expect(received()).toEqual([
+          [0, START_P1],
+          [33060, STOP_P1],
+        ]);
+      });
+    }
+
+    it('stop at the weight the shot began with, also when the scale is there only by then', async () => {
+      await startEspresso({ machine: machineWithTarget(), scale: undefined });
+      await driver.wait(1000);
+      await driver.enter('stopWeightOfSanremo', '3');
+      await driver.connectScale(scale);
+      await driver.play(stopAtWeight, { from: 1000 });
+
+      expect(received()).toEqual([
+        [0, START_P1],
+        [33060, STOP_P1],
+      ]);
+    });
+
     it('go on waiting for the shot, with which the cup is tared', async () => {
       const machine = new SanremoStub({ mode: SanremoYOUMode.LISTENING });
       await awaitShot({ machine, scale });
@@ -131,6 +162,51 @@ describe('A Sanremo YOU and the scale of its brew', () => {
           stopped_by_weight: true,
         }),
       ]);
+    });
+
+    /**
+     * One recording in which P1 is begun by mistake, and P2 instead of it. P2
+     * alone would be stopped later.
+     */
+    const withTwoPrograms = async (first: RecordedScale | undefined) => {
+      const stored = { stopAtWeightP1: 30, stopAtWeightP2: 36 };
+      const machine = new SanremoStub({ stored });
+      await openBaristaMode({ machine, scale: first });
+      machine.pressProgram(1);
+      await driver.wait(500);
+      machine.pressProgram(2);
+      await driver.play(stopAtWeight, { to: 10_000 });
+      return stored;
+    };
+    const expectAllOfTheFirst = async (stored: object) => {
+      await driver.wait(4000);
+      expect(received()).toEqual([[29788, stopOf(2)]]);
+      expect(shots()).toEqual([
+        jasmine.objectContaining({
+          pressure_profile: 'P1',
+          desired_beverage_quantity: 30,
+          stopped_by_weight: true,
+        }),
+      ]);
+      expect(driver.result().machine)
+        .withContext('the most a lag can be')
+        .toEqual({ ...stored, residualLagTimeP1: 2 });
+    };
+
+    it('stop, store and teach a barista shot by the program it began with, also when another one runs by then', async () => {
+      const stored = await withTwoPrograms(scale);
+      await driver.disconnectScale();
+      await driver.wait(1000);
+      await scaleComesBack();
+      await driver.play(stopAtWeight, { from: 11_000 });
+      await expectAllOfTheFirst(stored);
+    });
+
+    it('do so also when the scale is there only while the other one runs', async () => {
+      const stored = await withTwoPrograms(undefined);
+      await driver.connectScale(scale);
+      await driver.play(stopAtWeight, { from: 10_000 });
+      await expectAllOfTheFirst(stored);
     });
 
     it('weigh the barista shot after one that followed within a second and had no scale', async () => {

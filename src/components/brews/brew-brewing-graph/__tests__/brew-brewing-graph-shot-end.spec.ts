@@ -324,7 +324,7 @@ describe('BrewBrewingGraphComponent shot end', () => {
       holdWeightStop: () => () => void;
     };
 
-    beforeEach(() => {
+    beforeEach(async () => {
       shotData = new SanremoShotData();
       shotData.groupStatus = 1;
       shotData.statusPhase = 1;
@@ -351,7 +351,11 @@ describe('BrewBrewingGraphComponent shot end', () => {
         PreparationDeviceType.SANREMO_YOU,
       );
       Object.assign(component, { baristamode: true });
+      component.scaleLink.holdForRecording();
       component.attachToScaleWeightChange();
+      // From its next report on the shot has a program.
+      component.sanremoYOUModeSelected();
+      await Promise.resolve();
     });
 
     it('leaves the end to the machine while it is still extracting', () => {

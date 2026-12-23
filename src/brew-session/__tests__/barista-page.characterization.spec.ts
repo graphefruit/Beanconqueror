@@ -120,16 +120,12 @@ describe('The page of the barista mode', () => {
     expect(driver.barista.runningProgram()).toBeUndefined();
   });
 
-  itKnownWrong(
-    'marks the program that runs also without a scale',
-    'waits for a first weight to do so',
-    async () => {
-      const { driver, machine } = await open({ scale: null });
-      machine.pressProgram(1);
-      await driver.wait(3000);
-      expect(driver.barista.runningProgram()).toBe('P1');
-    },
-  );
+  it('marks the program that runs also without a scale', async () => {
+    const { driver, machine } = await open({ scale: null });
+    machine.pressProgram(1);
+    await driver.wait(3000);
+    expect(driver.barista.runningProgram()).toBe('P1');
+  });
 
   it('shows the values of the last shot, and none before the first', async () => {
     const { driver, pull } = await open();
