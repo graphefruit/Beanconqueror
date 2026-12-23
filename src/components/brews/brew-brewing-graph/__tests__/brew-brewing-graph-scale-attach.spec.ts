@@ -71,7 +71,6 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
         settings,
         baristamode: false,
         ignoreScaleWeight: false,
-        espressoJustOneCup: false,
         machineStopScriptWasTriggered: false,
         webhookFired: false,
         webhookTargetWeight: 0,
@@ -111,24 +110,6 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
   }
 
   const stopAsked = () => calculateBrewByWeight.calls.allArgs() as unknown[][];
-
-  it('doubles the weight only for one cup of an espresso', () => {
-    const recorded = (
-      espressoJustOneCup: boolean,
-      style: PREPARATION_STYLE_TYPE,
-    ) => {
-      Object.assign(component, { espressoJustOneCup });
-      preparation.style_type = style;
-      component.attachToScaleWeightChange();
-      weigh(5);
-      return (setFlowProfile.calls.mostRecent().args as [{ actual: number }])[0]
-        .actual;
-    };
-    const { ESPRESSO, POUR_OVER } = PREPARATION_STYLE_TYPE;
-    expect(recorded(true, ESPRESSO)).toBe(10);
-    expect(recorded(true, POUR_OVER)).toBe(5);
-    expect(recorded(false, ESPRESSO)).toBe(5);
-  });
 
   describe('while the scale weight is ignored', () => {
     beforeEach(() => Object.assign(component, { ignoreScaleWeight: true }));

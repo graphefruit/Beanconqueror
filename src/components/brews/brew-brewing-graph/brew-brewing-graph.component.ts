@@ -1574,6 +1574,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     // From its release on, another scale can be heard, too. That one had no part
     // in the brew, so it is not set back.
     this.deattachToWeightChange();
+    this.scaleLink.doubleWeight(false);
     const setsScaleBack = this.scaleLink.readsConnected();
     this.scaleLink.releaseRecording();
     this.timerTouched = true;
@@ -1696,6 +1697,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.recording = false;
     this.takeLastAmount();
     this.speakBrewEnd();
+    this.scaleLink.doubleWeight(false);
     const scale: BluetoothScale = this.bleManager.getScale();
     const pressureDevice: PressureDevice = this.bleManager.getPressureDevice();
     const temperatureDevice: TemperatureDevice =
@@ -1776,7 +1778,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.machineStopScriptWasTriggered = false;
     this.recording = true;
     // The scale of the recording stays, also when it dropped during the pause.
-    this.scaleLink.holdForRecording();
+    this.holdScale();
     const scale: BluetoothScale | null = this.scaleLink.readsConnected()
       ? this.bleManager.getScale()
       : null;
@@ -2356,7 +2358,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.machineStopScriptWasTriggered = false;
     this.recording = true;
     this.scaleLink.releaseRecording();
-    this.scaleLink.holdForRecording();
+    this.holdScale();
     this.timerTouched = true;
 
     const prepDeviceConnected =
@@ -2685,9 +2687,22 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     }
   }
 
+  /**
+   * The brew keeps the scale it has now. Where one of the two cups of an espresso
+   * stands on it, that counts twice until the brew stops, also once the scale has
+   * come back.
+   */
+  private holdScale(): void {
+    this.scaleLink.holdForRecording();
+    this.scaleLink.doubleWeight(
+      this.espressoJustOneCup &&
+        this.data.getPreparation().style_type ===
+          PREPARATION_STYLE_TYPE.ESPRESSO,
+    );
+  }
+
   public deattachToWeightChange() {
     this.endScaleRecording?.();
-    this.scaleLink.doubleWeight(false);
   }
 
   public deattachToFlowChange() {
@@ -3198,7 +3213,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       const isEspressoBrew: boolean =
         this.data.getPreparation().style_type ===
         PREPARATION_STYLE_TYPE.ESPRESSO;
-      this.scaleLink.doubleWeight(this.espressoJustOneCup && isEspressoBrew);
 
       const takeWeight = (_valChange: ScaleReading) => {
         let _val;

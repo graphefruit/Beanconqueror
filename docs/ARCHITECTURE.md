@@ -1291,6 +1291,9 @@ connected or went, from the start of the form on.
   knows nothing of the weights before, so they are smoothed from its first one on.
   What came meanwhile shows as the flow of all of that time, and the machine is
   stopped at the same moment as without the gap, but never a second time.
+- Whether one of the two cups of an espresso stands on the scale, and so counts
+  twice, is chosen in the form; the link keeps the choice from the start of a brew,
+  or from where it goes on, until it stops.
 - While the scale of a running brew is away, its values and curves stay where they
   are, in the form and in the live view, with the last reading, as those of a
   machine do. Only what needs the scale goes, and the first drip is taken by hand.

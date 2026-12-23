@@ -143,7 +143,6 @@ describe('BrewBrewingGraphComponent shot end', () => {
         isEdit: false,
         baristamode: false,
         ignoreScaleWeight: false,
-        espressoJustOneCup: false,
         machineStopScriptWasTriggered: false,
         webhookFired: false,
         webhookTargetWeight: 0,
