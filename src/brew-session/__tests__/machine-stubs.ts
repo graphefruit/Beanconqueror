@@ -509,16 +509,20 @@ export class MeticulousStub implements MachineStub {
 export class PlugStub {
   /** How often the app called it. */
   public calls = 0;
-  /** The webhook as it is stored; it looks ahead by the lag it learned. */
+  /** The webhook as it is stored. */
   public readonly webhook: BrewByWeightWebhookConfig;
 
-  public constructor(targetWeight: number) {
+  /** `different` is what differs from a webhook that is only switched on. */
+  public constructor(
+    targetWeight: number,
+    different: Partial<BrewByWeightWebhookConfig> = {},
+  ) {
     this.webhook = {
       ...new Settings().brew_by_weight_webhook,
       active: true,
-      predictiveMode: true,
       url: 'http://plug.test/off',
       defaultTargetWeight: targetWeight,
+      ...different,
     };
   }
 

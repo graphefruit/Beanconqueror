@@ -1,11 +1,9 @@
 import { BrewFlow } from '../../classes/brew/brewFlow';
 import { ManageBrewParameter } from '../../classes/parameter/manageBrewParameter';
-import { Settings } from '../../classes/settings/settings';
 import { itKnownWrong } from '../../test-utils/known-wrong';
 import { inNumbers, weighed } from './brew-in-numbers';
 import { BrewSessionDriver, ENDS_WHEN_DRY } from './brew-session-driver';
-import { answerAt, jsonResponse } from './fake-network';
-import { SanremoStub, STOP_P1 } from './machine-stubs';
+import { PlugStub, SanremoStub, STOP_P1 } from './machine-stubs';
 import { RecordedScale } from './recorded-devices';
 import fastShot from './recordings/fast-shot.json';
 import filter from './recordings/filter.json';
@@ -155,31 +153,19 @@ describe('Brew session', () => {
     }
 
     describe('of a brew that has called the webhook', () => {
-      let calls: number;
+      let plug: PlugStub;
 
       beforeEach(async () => {
-        calls = 0;
-        answerAt('http://plug.test', () => {
-          calls++;
-          return Promise.resolve(jsonResponse({}));
-        });
-        const { brew_by_weight_webhook } = new Settings();
+        plug = new PlugStub(30);
+        plug.install();
         const scale = new RecordedScale();
         await openEspresso({
           scale,
-          settings: {
-            ...ENDS_WHEN_DRY,
-            brew_by_weight_webhook: {
-              ...brew_by_weight_webhook,
-              active: true,
-              url: 'http://plug.test/off',
-              defaultTargetWeight: 30,
-            },
-          },
+          settings: { ...ENDS_WHEN_DRY, brew_by_weight_webhook: plug.webhook },
         });
         await driver.press('start');
         await driver.play(fastShot);
-        expect(calls).toBe(1);
+        expect(plug.calls).toBe(1);
         scale.put({ brew: 0 });
         await driver.press('reset');
       });
@@ -190,7 +176,7 @@ describe('Brew session', () => {
         async () => {
           await driver.press('start');
           await driver.play(weighed(8, (second) => 4 * second));
-          expect(calls).toBe(2);
+          expect(plug.calls).toBe(2);
         },
       );
     });

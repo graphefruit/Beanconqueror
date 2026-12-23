@@ -1,17 +1,19 @@
-import { Settings } from '../../classes/settings/settings';
 import { ChartAnnotation } from '../../components/brews/graph/brew-chart-port';
 import { UplotRenderer } from '../../components/brews/graph/uplot-renderer';
 import { SanremoYOUMode } from '../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { BrewBarAction } from '../../interfaces/brew/brew-bar';
 import { BrewSessionDriver } from './brew-session-driver';
-import { MachineStub, MeticulousStub, SanremoStub } from './machine-stubs';
+import {
+  MachineStub,
+  MeticulousStub,
+  PlugStub,
+  SanremoStub,
+} from './machine-stubs';
 import { Move2Stub } from './move2-stub';
 import { RecordedScale } from './recorded-devices';
 import { importedMachineStub } from './silent-machine-stubs';
 import { useBrewSession } from './use-brew-session';
 import { XeniaStub } from './xenia-stub';
-
-const PLUG = 'http://plug.test/off';
 
 /** A webhook, e.g. of a smart plug, stops what neither the app nor the machine ends. */
 describe('The webhook at the weight of a brew', () => {
@@ -62,25 +64,16 @@ describe('The webhook at the weight of a brew', () => {
 
   for (const [name, make, start, calls, givenUpAfter = 0] of machines) {
     it(`is ${calls ? 'called once' : 'not called'} with ${name}`, async () => {
+      const plug = new PlugStub(36);
+      plug.install();
       const scale = new RecordedScale();
       await openEspresso({
         machine: make(),
         unanswered: givenUpAfter > 0,
         scale,
-        settings: {
-          brew_by_weight_webhook: Object.assign(
-            new Settings().brew_by_weight_webhook,
-            { active: true, url: PLUG, defaultTargetWeight: 36 },
-          ),
-        },
+        settings: { brew_by_weight_webhook: plug.webhook },
       });
       await driver.wait(givenUpAfter);
-      // A machine may have the network already.
-      if (!jasmine.isSpy((window as { fetch: jasmine.Func }).fetch)) {
-        spyOn(window, 'fetch').and.callFake(() =>
-          Promise.resolve(new Response('', { status: 200 })),
-        );
-      }
 
       await driver.press(start);
       await driver.wait(1000);
@@ -91,11 +84,7 @@ describe('The webhook at the weight of a brew', () => {
         await driver.wait(500);
       }
 
-      expect(
-        (window.fetch as jasmine.Spy).calls
-          .allArgs()
-          .filter(([url]) => url === PLUG).length,
-      ).toBe(calls);
+      expect(plug.calls).toBe(calls);
       // The graph has a line at the weight it is called at.
       const [marks] = (
         UplotRenderer.prototype.setAnnotations as jasmine.Spy

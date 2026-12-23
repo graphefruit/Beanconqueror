@@ -831,7 +831,8 @@ describe('Brew session', () => {
     let plug: PlugStub;
 
     beforeEach(async () => {
-      plug = new PlugStub(34);
+      // It looks ahead by the lag it has learned.
+      plug = new PlugStub(34, { predictiveMode: true });
       plug.install();
       await startEspresso({
         settings: { ...ENDS_WHEN_DRY, brew_by_weight_webhook: plug.webhook },
