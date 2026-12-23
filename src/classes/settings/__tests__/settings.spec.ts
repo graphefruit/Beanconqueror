@@ -385,4 +385,32 @@ describe('Settings', () => {
       expect(settings.bluetooth_scale_maximize_on_start_timer).toBe(false);
     });
   });
+
+  describe('Acaia connection mode', () => {
+    it('starts a new installation in the open protocol mode', () => {
+      expect(new Settings().bluetooth_scale_acaia_connection_mode).toBe('V3');
+    });
+
+    it('falls back to the open protocol mode when a stored mode is empty', () => {
+      const stored = JSON.parse(JSON.stringify(new Settings())) as Settings;
+      stored.bluetooth_scale_acaia_connection_mode = '';
+      const settings = new Settings();
+
+      settings.initializeByObject(stored);
+
+      expect(settings.bluetooth_scale_acaia_connection_mode).toBe('V3');
+    });
+
+    for (const mode of ['V1', 'V2']) {
+      it(`keeps an existing stored mode ${mode}`, () => {
+        const stored = JSON.parse(JSON.stringify(new Settings())) as Settings;
+        stored.bluetooth_scale_acaia_connection_mode = mode;
+        const settings = new Settings();
+
+        settings.initializeByObject(stored);
+
+        expect(settings.bluetooth_scale_acaia_connection_mode).toBe(mode);
+      });
+    }
+  });
 });

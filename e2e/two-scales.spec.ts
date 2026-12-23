@@ -154,7 +154,7 @@ test('two scales are listed with their role, and "Use for" swaps the roles with 
       role: 'filter',
       stay_connected: false,
       command_delay: 50,
-      acaia_mode: 'V2',
+      acaia_mode: 'V3',
       acaia_heartbeat: 1000,
     },
     { id: F, role: 'all' },

@@ -1,5 +1,7 @@
+import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import { FakeScale } from '../../../stores/devices/__tests__/fake-devices';
 import { FakeBle, settle } from '../../../test-utils/fake-ble';
+import { Settings } from '../../settings/settings';
 import { Characteristic, PeripheralData } from '../ble.types';
 import { LunarScale } from '../lunarScale';
 import { ScaleType } from '../types';
@@ -63,11 +65,22 @@ describe('LunarScale', () => {
   describe('connected', () => {
     let ble: FakeBle;
     let scale: LunarScale;
+    let connectionMode: string;
 
     beforeEach(() => {
       jasmine.clock().install();
       ble = new FakeBle();
       ble.install();
+      connectionMode = 'V3';
+      spyOn(UISettingsStorage, 'getInstance').and.callFake(
+        () =>
+          ({
+            getSettings: () =>
+              Object.assign(new Settings(), {
+                bluetooth_scale_acaia_connection_mode: connectionMode,
+              }),
+          }) as unknown as UISettingsStorage,
+      );
     });
 
     afterEach(() => {
@@ -76,7 +89,12 @@ describe('LunarScale', () => {
       jasmine.clock().uninstall();
     });
 
-    async function connect(name: string, characteristics: Characteristic[]) {
+    async function connect(
+      name: string,
+      characteristics: Characteristic[],
+      mode = 'V3',
+    ) {
+      connectionMode = mode;
       scale = new LunarScale(
         { id: 'AA:BB', name, characteristics } as unknown as PeripheralData,
         ScaleType.LUNAR,
@@ -84,14 +102,14 @@ describe('LunarScale', () => {
       await settle(200);
     }
 
-    it('opens a scale that offers only the FE40 service', async () => {
-      await connect('ACAIA', FE40_CHARACTERISTICS);
+    it('opens a scale that offers only the FE40 service even in legacy mode', async () => {
+      await connect('ACAIA', FE40_CHARACTERISTICS, 'V1');
 
       expect(ble.written.map(hex)).toContain(OPEN_IDENTIFY);
     });
 
     it('opens a Pyxis2 with the open protocol and reads its weight in grams', async () => {
-      await connect('ACAIAS-P1A2B', FE40_CHARACTERISTICS);
+      await connect('ACAIAS-P1A2B', FE40_CHARACTERISTICS, 'V1');
       const weights: number[] = [];
       scale.weightChange.subscribe((event) => weights.push(event.actual));
 
@@ -101,8 +119,18 @@ describe('LunarScale', () => {
       expect(weights).toEqual([126.3]);
     });
 
-    it('keeps the legacy path for an old Lunar on the 1820 service', async () => {
-      await connect('ACAIAL1279B', SHORT_1820_CHARACTERISTICS);
+    it('opens a Pearl S and a Lunar with the open protocol in the open protocol mode', async () => {
+      await connect('PEARLS1A2B', SHORT_1820_CHARACTERISTICS, 'V3');
+      expect(ble.written.map(hex)).toContain(OPEN_IDENTIFY);
+      scale.disconnectTriggered();
+      ble.written.length = 0;
+
+      await connect('ACAIAL1279B', SHORT_1820_CHARACTERISTICS, 'V3');
+      expect(ble.written.map(hex)).toContain(OPEN_IDENTIFY);
+    });
+
+    it('keeps the legacy path for an old Lunar on the 1820 service in legacy mode', async () => {
+      await connect('ACAIAL1279B', SHORT_1820_CHARACTERISTICS, 'V2');
 
       // The legacy identify of 1820 scales: fifteen '-' characters.
       expect(hex(ble.written[0])).toBe(
@@ -111,7 +139,7 @@ describe('LunarScale', () => {
     });
 
     it('reads the battery of a legacy scale from its status message', async () => {
-      await connect('ACAIAL1279B', SHORT_1820_CHARACTERISTICS);
+      await connect('ACAIAL1279B', SHORT_1820_CHARACTERISTICS, 'V2');
 
       ble.notify(frame(0x08, [0x05, 0xda, 0x02, 0x00, 0x01]));
       await settle(100);
@@ -120,7 +148,7 @@ describe('LunarScale', () => {
     });
 
     it('reads the battery of a legacy scale from its battery item, at most 100', async () => {
-      await connect('LUNAR-1A2B', SHORT_1820_CHARACTERISTICS);
+      await connect('LUNAR-1A2B', SHORT_1820_CHARACTERISTICS, 'V2');
 
       ble.notify(frame(0x0c, [0x03, 0x06, 0x37]));
       await settle(100);
@@ -134,7 +162,7 @@ describe('LunarScale', () => {
     });
 
     it('reads the battery of a legacy scale that follows the weight or the timer in one message', async () => {
-      await connect('PYXIS-1A2B', SHORT_1820_CHARACTERISTICS);
+      await connect('PYXIS-1A2B', SHORT_1820_CHARACTERISTICS, 'V2');
       const weights: number[] = [];
       scale.weightChange.subscribe((event) => weights.push(event.actual));
 

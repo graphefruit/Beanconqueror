@@ -186,11 +186,31 @@ describe('settings search', () => {
         searchSettings('heartbeat', en, en, settings(fields)),
         'scale.acaiaHeartbeat',
       );
+    const mode = (
+      fields: Partial<ISettings>,
+      capabilities = new Set<string>(),
+    ) =>
+      hit(
+        searchSettings(
+          'acaia connection mode',
+          en,
+          en,
+          settings(fields),
+          capabilities as never,
+        ),
+        'scale.acaiaConnectionMode',
+      );
 
-    expect(heartbeat({})).toBeDefined();
+    // The connection mode is offered on every platform; heartbeat only in legacy modes.
+    expect(mode({})).toBeDefined();
+    expect(heartbeat({})).toBeUndefined();
+    expect(
+      heartbeat({ bluetooth_scale_acaia_connection_mode: 'V1' }),
+    ).toBeDefined();
     expect(
       heartbeat({
         scale_id: 'S1',
+        bluetooth_scale_acaia_connection_mode: 'V2',
         known_bluetooth_devices: [scale('LUNAR')],
       } as Partial<ISettings>),
     ).toBeDefined();
@@ -198,12 +218,20 @@ describe('settings search', () => {
     expect(
       heartbeat({
         scale_id: 'S1',
+        bluetooth_scale_acaia_connection_mode: 'V1',
+        known_bluetooth_devices: [scale('BOOKOOSCALE')],
+      } as Partial<ISettings>),
+    ).toBeUndefined();
+    expect(
+      mode({
+        scale_id: 'S1',
         known_bluetooth_devices: [scale('BOOKOOSCALE')],
       } as Partial<ISettings>),
     ).toBeUndefined();
     // Two scales with roles of their own: the global values belong to neither.
     const two = {
       scale_id: 'S1',
+      bluetooth_scale_acaia_connection_mode: 'V1',
       known_bluetooth_devices: [
         scale('LUNAR'),
         { ...scale('LUNAR'), id: 'S2' },

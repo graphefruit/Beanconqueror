@@ -38,6 +38,6 @@ describe('acaiaValuesFor', () => {
   it('keeps the defaults while the settings cannot be read', () => {
     spyOn(UISettingsStorage, 'getInstance').and.throwError('not ready');
 
-    expect(acaiaValuesFor(E)).toEqual({ heartbeat: 1000, mode: 'V2' });
+    expect(acaiaValuesFor(E)).toEqual({ heartbeat: 1000, mode: 'V3' });
   });
 });

@@ -1,4 +1,4 @@
-import { AcaiaScale, EventType } from './acaia';
+import { AcaiaScale, acaiaValuesFor, EventType } from './acaia';
 import {
   AcaiaOpenScale,
   acaiaOpenTraits,
@@ -22,9 +22,10 @@ export class LunarScale extends BluetoothScale {
   constructor(data: PeripheralData, type: ScaleType) {
     super(data, type);
 
-    const openTraits = acaiaOpenTraits(data);
+    const { mode } = acaiaValuesFor(data.id);
+    const openTraits = acaiaOpenTraits(data, mode);
     this.blueToothParentlogger.log(
-      `Acaia ${acaiaScaleName(data)}: ${openTraits ? `open protocol, model ${openTraits.model}` : 'legacy protocol'}`,
+      `Acaia ${acaiaScaleName(data)} (${mode}): ${openTraits ? `open protocol, model ${openTraits.model}` : 'legacy protocol'}`,
     );
     this.scale = openTraits
       ? new AcaiaOpenScale(data.id, data.characteristics, openTraits)

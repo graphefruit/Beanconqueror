@@ -3,6 +3,7 @@ import { Capacitor } from '@capacitor/core';
 import { memoize } from 'lodash';
 
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
+import { ACAIA_MODE_OPEN } from '../../../stores/settings/acaia-mode-rules';
 import { setupValues } from '../../../stores/settings/scale-role-rules';
 import { Characteristic } from '../ble.types';
 import { DEBUG } from '../common/constants';
@@ -111,7 +112,7 @@ export function acaiaValuesFor(deviceId: string): {
     );
     return { heartbeat: values.acaiaHeartbeat, mode: values.acaiaMode };
   } catch {
-    return { heartbeat: 1000, mode: 'V2' };
+    return { heartbeat: 1000, mode: ACAIA_MODE_OPEN };
   }
 }
 

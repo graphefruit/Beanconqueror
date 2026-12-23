@@ -3,6 +3,7 @@ import { TEST_TYPE_ENUM } from '../../enums/settings/refractometer';
 import { WEBHOOK_AUTH_TYPE_ENUM } from '../../enums/settings/webhookAuthType';
 import { ISettings } from '../../interfaces/settings/iSettings';
 import { DeepReadonly } from '../core/read-only';
+import { isAcaiaOpenMode } from './acaia-mode-rules';
 import { isCloudAiProvider } from './ai-provider-rules';
 import { globalScaleValueShown } from './scale-role-rules';
 import { scaleTimerOnOpen } from './settings-view-rules';
@@ -225,7 +226,6 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
     },
     {
       id: 'scale.acaiaConnectionMode',
-      requires: 'ios',
       kind: 'select',
       visible: (s) => globalScaleValueShown(s, true),
       parent: 'devices.scale',
@@ -236,7 +236,9 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
     {
       id: 'scale.acaiaHeartbeat',
       kind: 'number',
-      visible: (s) => globalScaleValueShown(s, true),
+      visible: (s) =>
+        globalScaleValueShown(s, true) &&
+        !isAcaiaOpenMode(s.bluetooth_scale_acaia_connection_mode),
       parent: 'devices.scale',
       field: 'acaia_heartbeat_command_delay',
       labelKey: 'SMART_SCALE_ACAIA_HEARTBEAT_TIMER',

@@ -141,6 +141,8 @@ const ALL_ON: Partial<ISettings> = {
   // Set differently, the two scale timer switches show on their own.
   bluetooth_scale_stop_timer_on_brew: true,
   bluetooth_scale_reset_timer_on_brew: false,
+  // A legacy Acaia connection mode shows the heartbeat slider.
+  bluetooth_scale_acaia_connection_mode: 'V1',
 };
 
 /** The webhook shows the fields of one way to sign in at a time. */
