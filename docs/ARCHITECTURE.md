@@ -1854,9 +1854,10 @@ rules, data classes, interfaces src/stores/**/*-rules.ts, src/brew-session/rules
   pauses. Without a scale the sensors move the second of the samples on, but the
   weights of a second end only with the next weight, so no sensor changes what
   becomes of them. The flow goes by as many weights as the last whole second had;
-  one in which the scale was away or silent does not count for that. It starts from
-  no weight that came together with the next one: the scale was held up with it, so
-  it is older than its time. When no more weights come, `lastAmount()` says what the
+  one in which the scale was away or silent does not count for that, and after one
+  with three weights or fewer it goes by the time. It starts from no weight that
+  came together with the next one: the scale was held up with it, so it is older
+  than its time. When no more weights come, `lastAmount()` says what the
   running second has added to the amount of the brew. A reset empties the recorder
   (`clear()`), so nothing of a brew reaches the next one. The graph component hands
   it the readings, and whoever saves, exports or edits a brew reads the graph there

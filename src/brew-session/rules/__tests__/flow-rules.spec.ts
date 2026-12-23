@@ -85,12 +85,42 @@ describe('flowOfReading', () => {
     expect(flow).toBeCloseTo(3, 10);
   });
 
-  it('is the change since the first reading before, and after a second with three or less', () => {
+  it('is the change since the first reading before, and while none is a second old', () => {
     const readings = weighed(0, 0, 0.3, 0.6, 0.9);
     for (const perSecond of [0, 1, 3]) {
       const { elapsed, flow } = flowOfReading(readings, perSecond);
       expect(elapsed).toBe(400);
       expect(flow).toBeCloseTo(2.25, 10);
+    }
+  });
+
+  it('is that also when the first second takes longer, as with a machine that reports its shot late', () => {
+    expect(flowOfReading(weighed(...rising(1), ...rising(1)), 0).elapsed).toBe(
+      1900,
+    );
+  });
+
+  it('is the change over a quarter of a second at least', () => {
+    // A second that a scale was held up in had only four of its 16 readings.
+    const readings = Array.from({ length: 10 }, (_, i) => ({
+      unixTime: i * 60,
+      smoothedWeight: i * 0.3,
+    }));
+    const { elapsed, flow } = flowOfReading(readings, 4);
+    expect(elapsed).toBe(300);
+    expect(flow).toBeCloseTo(5, 10);
+  });
+
+  it('is the change over a second after one with three readings or less', () => {
+    // Two seconds of 10 g/s, and then nothing for as long.
+    const poured = rising(1, 0).concat(rising(1, 10));
+    const readings = weighed(...poured, ...Array<number>(20).fill(20));
+    for (const perSecond of [1, 2, 3]) {
+      const flowAt = (count: number) =>
+        flowOfReading(readings.slice(0, count), perSecond);
+      expect(flowAt(20)).toEqual({ elapsed: 1000, flow: 10 });
+      expect(flowAt(25)).toEqual({ elapsed: 1000, flow: 5 });
+      expect(flowAt(40)).toEqual({ elapsed: 1000, flow: 0 });
     }
   });
 

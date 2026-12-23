@@ -198,6 +198,18 @@ describe('Brew session', () => {
       expect(toScale).toEqual([...SET_BACK, 'START', 'STOP']);
     });
 
+    it('ends as well with a scale that sends only twice a second', async () => {
+      await startEspresso();
+      // 1.5 g/s for 25 seconds, and then nothing more.
+      const readings = Array.from({ length: 80 }, (_, i) => [
+        i * 500,
+        Math.min(37.5, i * 0.75),
+      ]);
+      await driver.play({ readings });
+      expect(phase()).toBe('done');
+      expect(driver.result().brew.brew_time).toBeLessThan(31);
+    });
+
     it('runs on with the setting off', async () => {
       await startEspresso({ settings: {} });
       await driver.play(gap);

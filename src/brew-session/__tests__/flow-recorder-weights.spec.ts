@@ -544,6 +544,18 @@ describe('FlowRecorder with weights', () => {
       expect(flows()).toEqual([0, 10, 10]);
     });
 
+    for (const perSecond of [1, 2, 3]) {
+      it(`makes the flow of the last second with ${perSecond} a second as well`, () => {
+        // 2 g/s for ten seconds, and then nothing.
+        for (let i = 0; i < 15 * perSecond; i++) {
+          const ms = Math.round((i * 1000) / perSecond);
+          brew.weigh(ms, [Math.min(ms, 10_000) / 500]);
+        }
+        expect(flows()[10 * perSecond]).toBe(2);
+        expect(flows().at(-1)).toBe(0);
+      });
+    }
+
     it('makes the same flow across midnight', () => {
       use(new Date(2026, 0, 15, 23, 59, 58));
       brew.pour(0, 4, 0.2);
