@@ -1414,15 +1414,17 @@ export class CoffeeBluetoothDevicesService {
             device.setAutoTest(settings.refractometer_auto_test);
             device.setTestNumber(settings.refractometer_test_number);
 
-            const name = this.nameOf(
-              BluetoothTypes.TDS,
-              refractometerType,
-              this.getRefractometerDevice(),
-            );
-            this.uiToast.showInfoToast(
-              `${this.translate.instant('REFRACTOMETER.CONNECTED_SUCCESSFULLY')} - ${name}`,
-              false,
-            );
+            if (settings.bluetooth_devices_show_connection_messages === true) {
+              const name = this.nameOf(
+                BluetoothTypes.TDS,
+                refractometerType,
+                device,
+              );
+              this.uiToast.showInfoToast(
+                `${this.translate.instant('REFRACTOMETER.CONNECTED_SUCCESSFULLY')} - ${name}`,
+                false,
+              );
+            }
           } catch (ex) {}
         },
         () => {
