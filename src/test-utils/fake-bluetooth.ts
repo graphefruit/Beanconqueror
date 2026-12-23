@@ -61,7 +61,7 @@ interface Received {
   readonly command: string;
 }
 
-/** Commands with the milliseconds since the first of them. */
+/** Commands with the milliseconds from the beginning of the step they came in. */
 export type Told = readonly (readonly [ms: number, command: string])[];
 
 /**
@@ -70,8 +70,6 @@ export type Told = readonly (readonly [ms: number, command: string])[];
  * device is back, as the plugin does on an iPhone.
  */
 export abstract class FakeBleDevice {
-  /** What the app has told the device. */
-  public readonly received: Received[] = [];
   /** It takes no writes, although it is connected. */
   public refusesWrites = false;
   /** Called when the device comes into reach. */
@@ -81,6 +79,9 @@ export abstract class FakeBleDevice {
 
   private readonly ble = new FakeBle();
   private readonly heardOn = new Set<string>();
+  /** What the app has told the device. */
+  private readonly received: Received[] = [];
+  private stepBegan = 0;
   private connected = false;
   private asked: (() => void) | undefined;
 
@@ -109,15 +110,23 @@ export abstract class FakeBleDevice {
 
   /** What the app tells it during `step`. */
   public async toldDuring(step: () => Promise<void>): Promise<Told> {
+    this.stepBegan = Date.now();
     const { length } = this.received;
     await step();
-    const told = this.received.slice(length);
-    return told.map(({ at, command }) => [at - told[0].at, command]);
+    return this.received
+      .slice(length)
+      .map(({ at, command }) => [at - this.stepBegan, command]);
   }
 
   /** The same without the times. */
   public async commandsDuring(step: () => Promise<void>): Promise<string[]> {
     return (await this.toldDuring(step)).map(([, command]) => command);
+  }
+
+  /** What came up to now is no part of the step, which only begins here. */
+  public forgetCommands(): void {
+    this.received.splice(0);
+    this.stepBegan = Date.now();
   }
 
   public switchOff(): void {

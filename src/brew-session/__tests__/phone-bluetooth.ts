@@ -118,7 +118,7 @@ export class PhoneBluetooth {
   /** What the app told the devices as they connected is no part of a brew. */
   public forgetCommands(): void {
     Object.values(this.nearby).forEach((device: FakeBleDevice) =>
-      device.received.splice(0),
+      device.forgetCommands(),
     );
   }
 

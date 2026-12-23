@@ -30,7 +30,7 @@ describe('A scale in a brew', () => {
       return scale.toldDuring(() => openWith({ scale }, { settings }));
     };
 
-    it('is tared, stopped and set back, one after the other', async () => {
+    it('is tared at once, then stopped and set back, one after the other', async () => {
       expect(await toldOnOpening()).toEqual(SET_BACK_IN_TURN);
     });
 
@@ -109,7 +109,7 @@ describe('A scale in a brew', () => {
       };
     };
 
-    it('runs its timer along', async () => {
+    it('runs its timer along, without a delay after the tap', async () => {
       expect(await toldInSteps(new BleScale())).toEqual({
         open: SET_BACK_IN_TURN,
         start: [[0, 'START']],

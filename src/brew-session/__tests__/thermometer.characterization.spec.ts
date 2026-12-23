@@ -88,9 +88,10 @@ describe('A thermometer in a brew', () => {
       });
 
       expect(phase()).toBe('running');
+      // With its next reading, which comes after 100 ms.
       expect(told).toEqual([
-        [0, 'TARE'],
-        [50, 'START'],
+        [100, 'TARE'],
+        [150, 'START'],
       ]);
       expect(weights()[0]).toBe(0);
       expect(driver.result().waits).toEqual([]);
