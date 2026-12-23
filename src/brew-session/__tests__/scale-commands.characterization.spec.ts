@@ -1,0 +1,266 @@
+import { BluetoothTypes, ScaleType } from '../../classes/devices/types';
+import { ISettings } from '../../interfaces/settings/iSettings';
+import { Told } from '../../test-utils/fake-bluetooth';
+import { itKnownWrong, wrongToday } from '../../test-utils/known-wrong';
+import { BleScale, SCALES } from './ble-scales';
+import { BrewSessionDriver } from './brew-session-driver';
+import { SET_BACK } from './recorded-devices';
+import { useBrewWithDevices } from './use-brew-with-devices';
+
+/** SET_BACK with the time a scale gets for each command. */
+const SET_BACK_IN_TURN: Told = [
+  [0, 'TARE'],
+  [50, 'STOP'],
+  [100, 'RESET'],
+];
+
+/**
+ * What the app tells a scale from opening a brew to leaving it. The driver of
+ * the scale puts it into bytes, so it is told here what a real one would get.
+ */
+describe('A scale in a brew', () => {
+  let driver: BrewSessionDriver;
+  const { expectUnseen, openWith } = useBrewWithDevices(
+    (own) => (driver = own),
+  );
+
+  describe('that opens', () => {
+    const toldOnOpening = (settings: Partial<ISettings> = {}) => {
+      const scale = new BleScale();
+      return scale.toldDuring(() => openWith({ scale }, { settings }));
+    };
+
+    it('is tared at once, then stopped and set back, one after the other', async () => {
+      expect(await toldOnOpening()).toEqual(SET_BACK_IN_TURN);
+    });
+
+    it('gets as much time for each command as the settings say', async () => {
+      expect(await toldOnOpening({ bluetooth_command_delay: 200 })).toEqual([
+        [0, 'TARE'],
+        [200, 'STOP'],
+        [400, 'RESET'],
+      ]);
+    });
+
+    it('gets as much time as it needs itself where two scales are set up', async () => {
+      const known = (id: string) => ({
+        id,
+        name: id,
+        label: '',
+        kind: BluetoothTypes.SCALE as const,
+        type: ScaleType.EUREKAPRECISA,
+        last_connected: 0,
+        platform: 'android' as const,
+      });
+      expect(
+        await toldOnOpening({
+          known_bluetooth_devices: [known('scale'), known('other')],
+          scale_setups: [
+            { id: 'scale', role: 'filter', command_delay: 300 },
+            { id: 'other', role: 'espresso' },
+          ],
+        }),
+      ).toEqual([
+        [0, 'TARE'],
+        [300, 'STOP'],
+        [600, 'RESET'],
+      ]);
+    });
+
+    const switches: readonly [keyof ISettings, first: string, next: string][] =
+      [
+        ['bluetooth_scale_tare_on_brew', 'STOP', 'RESET'],
+        ['bluetooth_scale_stop_timer_on_brew', 'TARE', 'RESET'],
+        ['bluetooth_scale_reset_timer_on_brew', 'TARE', 'STOP'],
+      ];
+    for (const [setting, first, next] of switches) {
+      it(`is told the rest without a gap while ${setting} is off`, async () => {
+        expect(await toldOnOpening({ [setting]: false })).toEqual([
+          [0, first],
+          [50, next],
+        ]);
+      });
+    }
+
+    it('is left alone while all three are off', async () => {
+      const off = Object.fromEntries(switches.map(([key]) => [key, false]));
+      expect(await toldOnOpening(off)).toEqual([]);
+    });
+  });
+
+  describe('from the start to leaving', () => {
+    /** Runs a brew that goes on after "Done" and is reset in the end. */
+    const toldInSteps = async (scale: BleScale) => {
+      const step = (run: () => Promise<void>) =>
+        scale.toldDuring(async () => {
+          await run();
+          // Some take a command with their next reading, others get it twice.
+          await driver.wait(500);
+        });
+      return {
+        open: await step(() => openWith({ scale })),
+        start: await step(() => driver.press('start')),
+        finish: await step(() => driver.press('finish')),
+        resume: await step(() => driver.press('resume')),
+        finishAgain: await step(() => driver.press('finish')),
+        reset: await step(() => driver.press('reset')),
+        leave: await step(() => driver.leave()),
+        afterwards: await step(() => driver.wait(3000)),
+      };
+    };
+
+    it('runs its timer along, without a delay after the tap', async () => {
+      expect(await toldInSteps(new BleScale())).toEqual({
+        open: SET_BACK_IN_TURN,
+        start: [[0, 'START']],
+        finish: [[0, 'STOP']],
+        resume: [[0, 'START']],
+        finishAgain: [[0, 'STOP']],
+        reset: SET_BACK_IN_TURN,
+        leave: [[0, 'STOP']],
+        afterwards: [],
+      });
+    });
+
+    /** A matcher stands for a command that is wrong today. */
+    type Steps = Readonly<
+      Record<
+        keyof Awaited<ReturnType<typeof toldInSteps>>,
+        (string | jasmine.AsymmetricMatcher<unknown>)[]
+      >
+    >;
+    const ONCE: Steps = {
+      open: SET_BACK,
+      start: ['START'],
+      finish: ['STOP'],
+      resume: ['START'],
+      finishAgain: ['STOP'],
+      reset: SET_BACK,
+      leave: ['STOP'],
+      afterwards: [],
+    };
+    const TWICE: Steps = {
+      open: [...SET_BACK, ...SET_BACK],
+      start: ['START', 'START'],
+      finish: ['STOP', 'STOP'],
+      resume: ['START', 'START'],
+      finishAgain: ['STOP', 'STOP'],
+      reset: [...SET_BACK, ...SET_BACK],
+      leave: ['STOP', 'STOP'],
+      afterwards: [],
+    };
+    const setBackWith = (...commands: Steps['open']): Steps => ({
+      ...ONCE,
+      open: commands,
+      reset: commands,
+    });
+    const VARIA_RESET = 'is set back with a checksum that fits (variaAku)';
+    const kinds: readonly [keyof typeof SCALES, Steps][] = [
+      ['lunar', ONCE],
+      ['pyxis', ONCE],
+      ['variaAku', setBackWith('TARE', 'STOP', wrongToday(VARIA_RESET))],
+      ['decent', TWICE],
+      ['espressi', TWICE],
+      // The app knows no reset for them.
+      ['difluid', setBackWith('TARE', 'STOP')],
+      ['difluidTi', setBackWith('TARE', 'STOP')],
+    ];
+    for (const [kind, commands] of kinds) {
+      it(`is told so in its own words (${kind})`, async () => {
+        const told = await toldInSteps(new BleScale(SCALES[kind]));
+        expect(
+          Object.fromEntries(
+            Object.entries(told).map(([step, commandsOfIt]) => [
+              step,
+              commandsOfIt.map(([, command]) => command),
+            ]),
+          ),
+        ).toEqual(commands);
+      });
+    }
+
+    itKnownWrong(
+      VARIA_RESET,
+      'its last byte is 89 instead of 8A; whether the scale takes it all the same is not known',
+      async () => {
+        const scale = new BleScale(SCALES.variaAku);
+        expect(await scale.commandsDuring(() => openWith({ scale }))).toEqual(
+          SET_BACK,
+        );
+      },
+    );
+  });
+
+  describe('whose form is left while it still opens', () => {
+    let scale: BleScale;
+
+    /** Goes on between two commands, which are far apart here. */
+    beforeEach(async () => {
+      scale = new BleScale();
+      await openWith(
+        { scale },
+        { settings: { bluetooth_command_delay: 1500 }, unanswered: true },
+      );
+      expect(scale.commands).toEqual(['TARE', 'STOP']);
+      expectUnseen(jasmine.arrayContaining(['flowChange', 'Bluetooth']));
+    });
+
+    itKnownWrong(
+      'is told nothing more than to stop its timer',
+      'the rest of the commands follows as if the form were still there',
+      async () => {
+        const told = await scale.commandsDuring(async () => {
+          await driver.leave();
+          await driver.wait(5000);
+        });
+        expect(told).toEqual(['STOP']);
+      },
+    );
+
+    itKnownWrong(
+      'is let go',
+      'the app goes on listening to it, and to devices that connect',
+      async () => {
+        await driver.leave();
+        await driver.wait(5000);
+        expect(driver.running()).toEqual([]);
+      },
+    );
+  });
+
+  describe('that is edited', () => {
+    let scale: BleScale;
+    const edit = () => openWith({ scale }, { mode: 'edit' });
+
+    beforeEach(() => {
+      scale = new BleScale();
+    });
+
+    itKnownWrong(
+      'is left alone when a stored brew is opened to edit it',
+      'is tared, stopped and set back as for a new brew',
+      async () => {
+        expect(await scale.commandsDuring(edit)).toEqual([]);
+      },
+    );
+
+    itKnownWrong(
+      'is left alone when editing is left without a new recording',
+      'its timer is stopped, whoever has started it',
+      async () => {
+        await edit();
+        expect(await scale.commandsDuring(() => driver.leave())).toEqual([]);
+      },
+    );
+
+    it('runs its timer along when the brew is recorded anew', async () => {
+      await edit();
+      const told = (step: () => Promise<void>) => scale.toldDuring(step);
+
+      expect(await told(() => driver.press('reset'))).toEqual(SET_BACK_IN_TURN);
+      expect(await told(() => driver.press('start'))).toEqual([[0, 'START']]);
+      expect(await told(() => driver.press('finish'))).toEqual([[0, 'STOP']]);
+      expect(await told(() => driver.leave())).toEqual([[0, 'STOP']]);
+    });
+  });
+});

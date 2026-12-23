@@ -992,6 +992,12 @@ change that rebuilds one of them, in addition to the rules above.
   front of it (`machine-stubs.ts` and one file for each other machine), so what the stub notes down
   is what the machine would get. A new spec there begins with `useBrewSession()`
   (`use-brew-session.ts`), which hands each test its driver, opens a brew and leaves it at the end.
+  Scales and sensors come in two kinds there: `recorded-devices.ts` gives readings without a driver,
+  for tests about the recording; those in `devices` of the setup are connected by the Bluetooth service
+  of the app and speak through their real drivers (`ble-scales.ts`, `ble-sensors.ts`), for tests about
+  what a device is told, its buttons and a connection that comes and goes. These begin with
+  `useBrewWithDevices()` (`use-brew-with-devices.ts`), which opens a brew with such devices and leaves
+  it at the end.
 
 **R17. What happens after saving a brew lives in the runner.**
 

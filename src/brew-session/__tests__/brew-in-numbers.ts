@@ -80,6 +80,9 @@ export function weighed(
   return { readings: readings(seconds, shown, 100) };
 }
 
+/** A pour of 5 g a second. */
+export const STEADY_POUR = weighed(30, (second) => 5 * second);
+
 /** A pressure sensor that reports every `ms` what `bar` says for it. */
 export function pressed(
   seconds: number,

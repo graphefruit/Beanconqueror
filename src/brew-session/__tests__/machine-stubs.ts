@@ -307,6 +307,13 @@ const METICULOUS_SHOT: readonly (readonly [
   [30, 9, 2],
 ];
 
+/** A Meticulous with one profile; without a chosen one the app waits for the machine. */
+export const aMeticulous = ({ chosen = true } = {}) =>
+  new MeticulousStub({
+    profiles: { a: 'Profile' },
+    chosen: chosen ? 'a' : undefined,
+  });
+
 /** A Meticulous, which weighs with its own load cell and ends its shots itself. */
 export class MeticulousStub implements MachineStub {
   public readonly type = PREPARATION_TYPES.METICULOUS;

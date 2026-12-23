@@ -8,6 +8,7 @@ import { ISettings } from '../../interfaces/settings/iSettings';
 import { StopValues } from '../../stores/preparations/machine-rules';
 import { StopProgram } from '../../stores/preparations/stop-weight-rules';
 import { MachineStub } from './machine-stubs';
+import { NearbyDevices } from './phone-bluetooth';
 import { RecordedPressure, RecordedScale } from './recorded-devices';
 import { RenderedBrewDriver } from './rendered-brew-driver';
 
@@ -18,14 +19,21 @@ export interface Recording {
 }
 
 export interface BrewSetup {
-  /** A new brew in the form, or the page of the barista mode. */
-  readonly mode: 'form' | 'barista';
+  /** A new brew in the form, a stored one opened to edit it, or the page of the barista mode. */
+  readonly mode: 'form' | 'edit' | 'barista';
   readonly style: PREPARATION_STYLE_TYPE;
   /** What differs from a new method of that style. */
   readonly method?: Partial<IPreparation>;
+  /** A second method, for changeMethod(). */
+  readonly otherMethod?: {
+    /** By default that of the first one. */
+    readonly style?: PREPARATION_STYLE_TYPE;
+  };
   readonly machine?: MachineStub;
   readonly scale?: RecordedScale;
   readonly pressure?: RecordedPressure;
+  /** Devices the app talks to in their own bytes, where a test is about that. */
+  readonly devices?: NearbyDevices;
   /** Values of the brew before, which a new one takes over as the settings say. */
   readonly before?: Partial<IBrew>;
   /** What differs from the settings of a new installation. */
@@ -34,7 +42,7 @@ export interface BrewSetup {
   readonly inBrowser?: boolean;
   /** Grams of coffee, typed into the form before the start. */
   readonly dose?: number;
-  /** Goes on before the machine has answered, so the brew is not ready yet. */
+  /** Goes on before the machine or a device has answered, so the brew is not ready yet. */
   readonly unanswered?: boolean;
 }
 
@@ -67,6 +75,8 @@ export interface BrewResult {
   readonly messages: readonly string[];
   readonly waits: readonly string[];
   readonly said: readonly string[];
+  /** How often the phone has vibrated. */
+  readonly vibrations: number;
   /** Ids of the dialogs that were opened. */
   readonly dialogs: readonly string[];
   /** The form closed itself. */
@@ -83,8 +93,14 @@ export interface BrewSessionDriver {
   open(setup: BrewSetup): Promise<void>;
   /** What the bar at the foot of the form offers. */
   buttons(): BrewBarButtons;
+  /** Taps a button and waits as long as the app asks to. */
   press(action: BrewBarAction): Promise<void>;
-  /** Plays the readings between `from` and `to`; the clock runs with them. */
+  /** Taps a button, whatever the app then shows. */
+  tap(action: BrewBarAction): Promise<void>;
+  /**
+   * Plays the readings between `from` and `to`; the clock runs with them, and
+   * those of `devices` it has none of go on reporting what they last had.
+   */
   play(
     recording: Recording,
     part?: { readonly from?: number; readonly to?: number },
@@ -103,6 +119,16 @@ export interface BrewSessionDriver {
   /** Sets a program on that page. */
   setProgram(program: StopProgram, values: Partial<StopValues>): Promise<void>;
   closeMachinePage(): Promise<void>;
+  /** The user answers the next question of the app with no, and others with yes. */
+  refuseNextQuestion(): void;
+  /** Chooses the other method, and the first one again. */
+  changeMethod(): Promise<void>;
+  /** Closes the live view, which opens with the start; the brew goes on in the form. */
+  closeLiveView(): Promise<void>;
+  /** Taps the button that takes the concentration from the refractometer. */
+  askRefractometer(): Promise<void>;
+  /** The phone shows another app, or this one again. */
+  showApp(shown: boolean): Promise<void>;
   /**
    * Goes back, also in the middle of a brew; a question about it is answered
    * with yes. The clock and the devices go on, and so does result().

@@ -1,10 +1,13 @@
+import { Type } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { BaristaPage } from '../../app/baristamode/barista/barista.page';
 import { BrewAddComponent } from '../../app/brew/brew-add/brew-add.component';
+import { BrewEditComponent } from '../../app/brew/brew-edit/brew-edit.component';
 import { BrewFlowComponent } from '../../app/brew/brew-flow/brew-flow.component';
 import { MachineWrites } from '../../app/preparation/machine/machine-writes';
 import { MachinePage } from '../../app/preparation/machine/machine.page';
+import { PreparationModalSelectComponent } from '../../app/preparation/preparation-modal-select/preparation-modal-select.component';
 import { BrewFlow } from '../../classes/brew/brewFlow';
 import { BrewBrewingGraphComponent } from '../../components/brews/brew-brewing-graph/brew-brewing-graph.component';
 import { BrewBarAction, BrewBarButtons } from '../../interfaces/brew/brew-bar';
@@ -31,9 +34,12 @@ import {
   BrewSurroundings,
   DialogScreen,
   METHOD,
+  OTHER_METHOD,
+  STORED_BREW,
   storedData,
 } from './brew-surroundings';
 import { MachineStub } from './machine-stubs';
+import { NearbyDevices, PhoneBluetooth } from './phone-bluetooth';
 import { RecordedPressure, RecordedScale } from './recorded-devices';
 
 /** Scales and sensors report about ten times a second. */
@@ -42,20 +48,40 @@ const REPORT_EVERY_MS = 100;
 const FRAMES_TO_BUILD = 60;
 /** Taring, connecting and the first look at a machine take less. */
 const OPENING_MS = 2000;
+/** Sensors set themselves to zero a second after they connected. */
+const CONNECTING_MS = 1500;
 /** Taring, the start delay, resetting and saving take less. */
 const LONGEST_WAIT_MS = 10_000;
 /** What the app does only once after a brew was left is over by then. */
 const AFTERWARDS_MS = 6000;
 
+/** What a device tells, `ms` after the beginning of a recording. */
+interface Report {
+  readonly ms: number;
+  readonly report: () => void;
+}
+
+type BrewPage = BrewAddComponent | BrewEditComponent | BaristaPage;
+
+const PAGES: Readonly<
+  Record<BrewSetup['mode'], Type<BrewPage> & { COMPONENT_ID?: string }>
+> = {
+  form: BrewAddComponent,
+  edit: BrewEditComponent,
+  barista: BaristaPage,
+};
+
 /** Runs the brew form and the page of the barista mode as they are rendered. */
 export class RenderedBrewDriver implements BrewSessionDriver {
   private around: BrewSurroundings | undefined;
-  private fixture: ComponentFixture<BrewAddComponent | BaristaPage> | undefined;
+  private fixture: ComponentFixture<BrewPage> | undefined;
   /** Holds what is recorded, also when the view is gone. */
   private graph: BrewBrewingGraphComponent | undefined;
   private machine: MachineStub | undefined;
   private scale: RecordedScale | undefined;
   private pressure: RecordedPressure | undefined;
+  private phone: PhoneBluetooth | undefined;
+  private devices: NearbyDevices = {};
   private scaleConnected = false;
   private playedFrom = 0;
 
@@ -63,7 +89,13 @@ export class RenderedBrewDriver implements BrewSessionDriver {
   public constructor(private readonly screen?: DialogScreen) {}
 
   public async open(setup: BrewSetup): Promise<void> {
-    this.around = new BrewSurroundings(setup.inBrowser, this.screen);
+    this.devices = setup.devices ?? {};
+    this.phone = setup.devices && new PhoneBluetooth(setup.devices);
+    this.around = new BrewSurroundings({
+      inBrowser: setup.inBrowser,
+      screen: this.screen,
+      radio: this.phone,
+    });
     await this.around.setUp(storedData(setup));
     this.machine = setup.machine;
     this.machine?.install();
@@ -74,15 +106,12 @@ export class RenderedBrewDriver implements BrewSessionDriver {
     if (setup.scale) {
       await this.connectScale(setup.scale);
     }
-    if (setup.mode === 'form') {
-      // Ionic takes away what a closed dialog has shown.
-      void this.around
-        .openDialog(BrewAddComponent.COMPONENT_ID)
-        .then(() => this.fixture.destroy());
+    if (this.phone) {
+      this.phone.connect();
+      await this.wait(CONNECTING_MS);
+      this.phone.forgetCommands();
     }
-    this.fixture = TestBed.createComponent<BrewAddComponent | BaristaPage>(
-      setup.mode === 'form' ? BrewAddComponent : BaristaPage,
-    );
+    this.show(setup.mode);
     let loaded = false;
     // Round by round: a form with nothing to wait for loads within one advance().
     for (
@@ -125,7 +154,7 @@ export class RenderedBrewDriver implements BrewSessionDriver {
     };
   }
 
-  public async press(action: BrewBarAction): Promise<void> {
+  public async tap(action: BrewBarAction): Promise<void> {
     const button = this.bar().querySelector<HTMLButtonElement>(
       `[data-action="${action}"]`,
     );
@@ -136,6 +165,10 @@ export class RenderedBrewDriver implements BrewSessionDriver {
     }
     button.click();
     await advance();
+  }
+
+  public async press(action: BrewBarAction): Promise<void> {
+    await this.tap(action);
     // The message to wait covers the app, so there is no next tap before it goes.
     for (let waited = 0; this.around.busy; waited += REPORT_EVERY_MS) {
       if (waited >= LONGEST_WAIT_MS) {
@@ -151,29 +184,19 @@ export class RenderedBrewDriver implements BrewSessionDriver {
   }
 
   public async play(
-    { readings = [], pressure = [] }: Recording,
+    recording: Recording,
     { from = 0, to = Infinity }: { from?: number; to?: number } = {},
   ): Promise<void> {
     const begin = Date.now() - from;
     this.playedFrom = begin;
+    const played = this.reportsOf(recording).filter(
+      ({ ms }) => ms >= from && ms < to,
+    );
+    const last = Math.max(from, ...played.map(({ ms }) => ms));
     const reports = [
-      ...readings.map(([ms, brew]) => ({
-        ms,
-        report: () => {
-          this.scale?.put({ brew });
-          this.reportWeight();
-        },
-      })),
-      ...pressure.map(([ms, bar]) => ({
-        ms,
-        report: () => {
-          this.pressure?.put(bar);
-          this.pressure?.report();
-        },
-      })),
-    ]
-      .filter(({ ms }) => ms >= from && ms < to)
-      .sort((a, b) => a.ms - b.ms);
+      ...played,
+      ...this.reportsBeside(recording, from, to === Infinity ? last : to),
+    ].sort((a, b) => a.ms - b.ms);
     for (const { ms, report } of reports) {
       await advance(Math.max(0, begin + ms - Date.now()));
       report();
@@ -187,6 +210,8 @@ export class RenderedBrewDriver implements BrewSessionDriver {
       await advance(Math.min(REPORT_EVERY_MS, until - Date.now()));
       this.reportWeight();
       this.pressure?.report();
+      this.devices.pressure?.report();
+      this.devices.thermometer?.report();
     }
     await advance();
   }
@@ -263,11 +288,51 @@ export class RenderedBrewDriver implements BrewSessionDriver {
     await advance();
   }
 
+  public refuseNextQuestion(): void {
+    this.around.nextAnswer = 'NO';
+  }
+
+  public async changeMethod(): Promise<void> {
+    const other =
+      this.page.data.method_of_preparation === METHOD ? OTHER_METHOD : METHOD;
+    // It opens the list of methods instead of the native choice.
+    [...this.element.querySelectorAll('ion-select')]
+      .find(({ label }) => label === 'BREW_DATA_PREPARATION_METHOD')
+      .click();
+    await advance();
+    this.around.closeDialog(PreparationModalSelectComponent.COMPONENT_ID, {
+      data: { selected_values: [other] },
+    });
+    // The devices follow a moment later.
+    await this.wait(1000);
+  }
+
+  public async closeLiveView(): Promise<void> {
+    if (!this.around.closeDialog(BrewFlowComponent.COMPONENT_ID)) {
+      throw new Error('The live view is not open');
+    }
+    await advance();
+  }
+
+  public async askRefractometer(): Promise<void> {
+    // Ionic moves the name of a button into it; its symbol stays.
+    this.find(
+      'ion-button:has(ion-icon[name=beanconqueror-microscope])',
+      'button that asks the refractometer',
+    ).click();
+    await advance();
+  }
+
+  public async showApp(shown: boolean): Promise<void> {
+    await this.phone.showApp(shown);
+    await advance();
+  }
+
   public async leave(): Promise<void> {
     if (this.fixture.componentRef.hostView.destroyed) {
       return;
     }
-    if (this.page instanceof BrewAddComponent) {
+    if (!(this.page instanceof BaristaPage)) {
       // The live view lies over the form and goes first.
       this.around.closeDialog(BrewFlowComponent.COMPONENT_ID);
       this.find(
@@ -309,8 +374,12 @@ export class RenderedBrewDriver implements BrewSessionDriver {
       messages: around.messages,
       waits: around.waits,
       said: around.said,
+      vibrations: around.vibrations,
       dialogs: around.opened,
-      closed: around.closed.includes(BrewAddComponent.COMPONENT_ID),
+      closed: [
+        BrewAddComponent.COMPONENT_ID,
+        BrewEditComponent.COMPONENT_ID,
+      ].some((id) => around.closed.includes(id)),
     });
   }
 
@@ -325,7 +394,21 @@ export class RenderedBrewDriver implements BrewSessionDriver {
     }
   }
 
-  private get page(): BrewAddComponent | BaristaPage {
+  private show(mode: BrewSetup['mode']): void {
+    const page = PAGES[mode];
+    if (page.COMPONENT_ID) {
+      // Ionic takes away what a closed dialog has shown.
+      void this.around
+        .openDialog(page.COMPONENT_ID)
+        .then(() => this.fixture.destroy());
+    }
+    this.fixture = TestBed.createComponent<BrewPage>(page);
+    if (this.page instanceof BrewEditComponent) {
+      this.page.brew = this.around.db.entry<IBrew>('BREWS', STORED_BREW);
+    }
+  }
+
+  private get page(): BrewPage {
     return this.fixture.componentInstance;
   }
 
@@ -333,10 +416,52 @@ export class RenderedBrewDriver implements BrewSessionDriver {
     return this.fixture.nativeElement as HTMLElement;
   }
 
+  private reportsOf({ readings = [], pressure = [] }: Recording): Report[] {
+    const scale = this.scale ?? this.devices.scale;
+    const sensor = this.pressure ?? this.devices.pressure;
+    return [
+      ...readings.map(([ms, brew]) => ({
+        ms,
+        report: () => {
+          scale?.put({ brew });
+          this.reportWeight();
+        },
+      })),
+      ...pressure.map(([ms, bar]) => ({
+        ms,
+        report: () => {
+          sensor?.put(bar);
+          sensor?.report();
+        },
+      })),
+    ];
+  }
+
+  /** What the devices tell meanwhile, as in wait(), of which the recording has no readings. */
+  private reportsBeside(
+    { readings, pressure }: Recording,
+    from: number,
+    to: number,
+  ): Report[] {
+    const { scale, pressure: sensor, thermometer } = this.devices;
+    const beside = [
+      readings ? undefined : scale,
+      pressure ? undefined : sensor,
+      thermometer,
+    ].filter((device) => device !== undefined);
+    return beside.flatMap((device) =>
+      Array.from({ length: (to - from) / REPORT_EVERY_MS }, (_, i) => ({
+        ms: from + (i + 1) * REPORT_EVERY_MS,
+        report: () => device.report(),
+      })),
+    );
+  }
+
   private reportWeight(): void {
     if (this.scaleConnected) {
       this.scale.report();
     }
+    this.devices.scale?.report();
   }
 
   private bar(): Element {

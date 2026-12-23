@@ -20,7 +20,7 @@ const nothing = (): Weight => ({
 });
 
 /** The scale itself, which outlives a lost connection; weights in grams. */
-class Plate {
+export class Plate {
   public readonly commands: string[] = [];
   private readonly on = { vessel: 0, brew: 0, secondCell: 0 };
   private tared = { first: 0, second: 0 };
