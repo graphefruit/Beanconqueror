@@ -237,6 +237,78 @@ describe('FlowRecorder with weights', () => {
       expect(brew.chart.length('flowPerSecond')).toBe(10);
     });
 
+    it('has the same flow where a sensor reports first after it, as beside a machine that weighs', () => {
+      /** What becomes of the weights of three seconds, each of which begins with `sensor`. */
+      const recordAfter = (sensor: () => void) => {
+        use();
+        let grams = 0;
+        const weights = [0, 1, 2].flatMap((second) => {
+          brew.at(second * 1000);
+          sensor();
+          const step = (second + 1) / 10;
+          return brew.weigh(
+            second * 1000 + 5,
+            Array.from({ length: 10 }, () => (grams += step)),
+          );
+        });
+        const flows = recorder.flow.waterFlow.map(({ brew_time, value }) => [
+          brew_time,
+          value,
+        ]);
+        return { weights, flows, average: recorder.averageFlow() };
+      };
+
+      const alone = recordAfter(() => undefined);
+      expect(alone.flows.length).toBe(20);
+      const beside = () => recorder.temperature({ actual: 93, old: 93 }, true);
+      expect(recordAfter(beside)).toEqual(alone);
+    });
+
+    describe('in which the scale is lost while a sensor goes on', () => {
+      beforeEach(() => {
+        brew.pour(0, 9, 0.2);
+        brew.weigh(9000, [18, 18.2]);
+        for (let ms = 9200; ms < 14_000; ms += 100) {
+          brew.at(ms);
+          recorder.pressure({ actual: 9, old: 9 }, true);
+        }
+      });
+
+      it('takes in nothing of the one in which the scale comes back', () => {
+        const [back] = brew.weigh(14_700, [29.4, 29.6, 29.8]);
+        brew.weigh(15_000, [30]);
+        expect(back).toEqual({ weight: 29.4, isAmount: true });
+        const { waterFlow } = recorder.flow;
+        expect(waterFlow.slice(90).map(({ brew_time }) => brew_time)).toEqual([
+          '9',
+          '9',
+          '14',
+          '14',
+          '14',
+        ]);
+      });
+
+      it('leaves the brew its last weight as the amount when the scale stays away', () => {
+        expect(recorder.lastAmount()).toBe(18.2);
+      });
+
+      it('does not count as a whole one, as the one in which the scale comes back', () => {
+        brew.weigh(14_700, [29.4, 29.6, 29.8]);
+        expect(recorder.readingsPerSecond).toBe(10);
+        brew.pour(15_000, 1, 0.2, 30);
+        expect(recorder.readingsPerSecond).toBe(10);
+        // Over ten weights and the gap, and never since the start.
+        const { realtimeFlow } = recorder.flow;
+        const spans = realtimeFlow
+          .slice(92)
+          .map(({ timestampdelta }) => timestampdelta);
+        expect(Math.max(...spans)).toBeLessThan(6500);
+
+        brew.weigh(16_000, [32]);
+        expect(recorder.readingsPerSecond).toBe(10);
+      });
+    });
+
     it('makes the weight after it the amount of the brew, unless it cannot be right', () => {
       const recorded = [
         ...brew.weigh(800, [1, 2]),

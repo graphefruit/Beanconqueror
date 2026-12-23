@@ -119,6 +119,10 @@ export class FlowRecorder {
   private currentSecond: number | undefined;
   private tick = 0;
   private weightsOfSecond: number[] = [];
+  /** The second they came in. A sensor can move on from it, but only a weight ends it. */
+  private weighedSecond: number | undefined;
+  /** The scale was away for a part of that second. */
+  private isCut = false;
   /** How many weights the last whole second had, 0 before there was one. */
   private perSecond = 0;
   private amountTaken = 0;
@@ -171,13 +175,15 @@ export class FlowRecorder {
     const taken = inTenths(reading);
     const seconds = this.time.seconds();
     this.currentSecond ??= seconds;
+    this.weighedSecond ??= this.currentSecond;
     const now = this.time.now();
     const at = this.sampleTime(now);
     let isAmount = false;
-    if (seconds !== this.currentSecond) {
+    if (seconds !== this.weighedSecond) {
       isAmount = this.endSecond(at.timestamp, source);
-      this.startSecond(seconds);
+      this.weighedSecond = seconds;
     }
+    this.moveOnTo(seconds);
     if (isAmount) {
       this.amountTaken = taken.actual;
     }
@@ -355,6 +361,8 @@ export class FlowRecorder {
     this.currentSecond = undefined;
     this.tick = 0;
     this.weightsOfSecond = [];
+    this.weighedSecond = undefined;
+    this.isCut = false;
     this.perSecond = 0;
     this.amountTaken = 0;
     this.paused = 0;
@@ -367,9 +375,11 @@ export class FlowRecorder {
     this.chart.load(this.recording);
   }
 
-  private startSecond(seconds: number): void {
-    this.currentSecond = seconds;
-    this.tick = 0;
+  private moveOnTo(seconds: number): void {
+    if (seconds !== this.currentSecond) {
+      this.currentSecond = seconds;
+      this.tick = 0;
+    }
   }
 
   /**
@@ -391,12 +401,17 @@ export class FlowRecorder {
       this.add(
         'flowPerSecond',
         this.stored('waterFlow'),
-        { brew_time: String(this.currentSecond), timestamp, value },
+        { brew_time: String(this.weighedSecond), timestamp, value },
         value,
       );
       this.addToAverage(value);
     }
-    this.perSecond = count;
+    // Beside a scale no sensor gets further than to the next second.
+    const wasAway = this.currentSecond > this.weighedSecond + 1;
+    if (!wasAway && !this.isCut) {
+      this.perSecond = count;
+    }
+    this.isCut = wasAway;
     this.weightsOfSecond = [];
     return state !== 'implausible';
   }
@@ -459,8 +474,8 @@ export class FlowRecorder {
       this.time.now(),
       silent ? `${seconds}.0` : undefined,
     );
-    if (leads && seconds !== this.currentSecond) {
-      this.startSecond(seconds);
+    if (leads) {
+      this.moveOnTo(seconds);
     }
     record(at);
     this.recorded.set(true);
