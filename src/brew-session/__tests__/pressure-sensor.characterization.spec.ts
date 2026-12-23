@@ -75,6 +75,12 @@ describe('A pressure sensor in a brew', () => {
 
   const open = (setup: Partial<BrewSetup> = {}) =>
     openWith({ pressure: sensor }, { style: ESPRESSO, ...setup });
+  /** The form waits for the answer of its machine longer than the test needs. */
+  const openBesideSlowMachine = (setup: Partial<BrewSetup> = {}) => {
+    const machine = new SanremoStub();
+    machine.answersAfter = 5000;
+    return open({ machine, unanswered: true, ...setup });
+  };
   const told = (step: () => Promise<void>) => sensor.commandsDuring(step);
 
   for (const kind of Object.keys(TOLD) as (keyof typeof TOLD)[]) {
@@ -101,6 +107,25 @@ describe('A pressure sensor in a brew', () => {
       expect(await told(() => driver.wait(3000))).toEqual([]);
     });
   }
+
+  describe('is set to zero by a tap on its value', () => {
+    const moments: Record<string, () => Promise<void>> = {
+      'before the start': open,
+      'while the brew runs': async () => {
+        await open();
+        await driver.press('start');
+      },
+      'while the form still waits for its machine': () =>
+        openBesideSlowMachine(),
+      'in a stored brew that is edited': () => open({ mode: 'edit' }),
+    };
+    for (const [moment, begin] of Object.entries(moments)) {
+      it(moment, async () => {
+        await begin();
+        expect(await told(() => driver.tapPressure())).toEqual(['ZERO']);
+      });
+    }
+  });
 
   it('is turned off, 300 ms later on again and then set to zero when an espresso is chosen', async () => {
     await open({ style: POUR_OVER, otherMethod: { style: ESPRESSO } });
@@ -257,11 +282,7 @@ describe('A pressure sensor in a brew', () => {
           settings: { bluetooth_command_delay: 1500 },
           unanswered: true,
         }),
-      'waits for its machine': () => {
-        const machine = new SanremoStub();
-        machine.answersAfter = 5000;
-        return open({ machine, unanswered: true });
-      },
+      'waits for its machine': openBesideSlowMachine,
     };
     for (const [waits, openSlowly] of Object.entries(waysToWait)) {
       it(`is recorded from the start, and set to zero only then, while the form still ${waits}`, async () => {
@@ -297,14 +318,7 @@ describe('A pressure sensor in a brew', () => {
         style: PREPARATION_STYLE_TYPE,
         next: PREPARATION_STYLE_TYPE,
       ) => {
-        const machine = new SanremoStub();
-        machine.answersAfter = 5000;
-        await open({
-          style,
-          machine,
-          otherMethod: { style: next },
-          unanswered: true,
-        });
+        await openBesideSlowMachine({ style, otherMethod: { style: next } });
         sensor.put(9);
         await driver.tap('start');
         await driver.changeMethod();

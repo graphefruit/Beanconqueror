@@ -449,6 +449,16 @@ describe('BrewBrewingComponent full-screen views', () => {
       expect(form.sensor.commands).toEqual(['ZERO', 'ENABLE', 'ZERO']);
     });
 
+    it('sets the sensor to zero also while a stored brew is edited, which leaves it alone otherwise', async () => {
+      await form.open({ mode: 'edit' });
+      await form.openLiveView();
+      expect(form.sensor.commands).toEqual([]);
+
+      inLiveView('.first [role=button]').click();
+
+      expect(form.sensor.commands).toEqual(['ZERO']);
+    });
+
     it('shows and hides the curves of the graph', async () => {
       await form.open();
       await form.openLiveView();

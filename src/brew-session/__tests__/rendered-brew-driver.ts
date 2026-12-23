@@ -366,6 +366,18 @@ export class RenderedBrewDriver implements BrewSessionDriver {
     await advance();
   }
 
+  public async tapPressure(): Promise<void> {
+    const name = this.text('A11Y.ZERO_PRESSURE');
+    const button = [
+      ...this.element.querySelectorAll<HTMLElement>('[role=button]'),
+    ].find(({ textContent }) => textContent.includes(name));
+    if (!button) {
+      throw new Error('The form offers nowhere to set the pressure to zero');
+    }
+    button.click();
+    await advance();
+  }
+
   public async showApp(shown: boolean): Promise<void> {
     await this.radio.showApp(shown);
     await advance();
@@ -598,7 +610,7 @@ export class RenderedBrewDriver implements BrewSessionDriver {
     field: BrewField,
   ): Promise<HTMLInputElement | HTMLTextAreaElement> {
     const name = FIELD_NAMES[field];
-    const label = TestBed.inject(TranslateService).instant(name) as string;
+    const label = this.text(name);
     for (const input of this.element.querySelectorAll<
       HTMLIonInputElement | HTMLIonTextareaElement
     >('ion-input, ion-textarea')) {
@@ -611,6 +623,10 @@ export class RenderedBrewDriver implements BrewSessionDriver {
       }
     }
     throw new Error(`The form has no field "${label}"`);
+  }
+
+  private text(key: string): string {
+    return TestBed.inject(TranslateService).instant(key) as string;
   }
 
   private reportWeight(): void {

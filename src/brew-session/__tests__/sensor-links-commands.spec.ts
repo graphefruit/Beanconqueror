@@ -130,7 +130,10 @@ describe('SensorLinks and the sensors', () => {
     expect(brew.listeners()).toEqual([1, 0]);
   });
 
-  it('sets the pressure sensor to zero whenever asked to', () => {
+  it('sets the pressure sensor to zero whenever asked to, also before the brew opens', () => {
+    brew.links.zeroPressure();
+    expect(brew.commands()).toEqual(['ZERO']);
+
     brew.links.open();
     brew.start();
     brew.commands();

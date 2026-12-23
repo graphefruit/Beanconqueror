@@ -1333,7 +1333,8 @@ that a sensor reached the value that starts the brew, once.
 - Nothing waits for the answer to a zero. A command that the sensor refuses is
   logged, and the brew goes on.
 - A stored brew that is edited leaves the sensors alone until its reset, after which
-  it is recorded anew like a new one.
+  it is recorded anew like a new one. A tap on the pressure of an espresso sets its
+  sensor to zero all the same, as in every other moment.
 - After a reset only a sensor that starts brews is listened to. The thermometer
   starts the next one only after it was cooler than that once, or the water that is
   still hot would start it at once.

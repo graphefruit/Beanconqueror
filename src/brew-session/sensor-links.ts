@@ -154,11 +154,12 @@ export class SensorLinks {
     }
   }
 
-  /** What the sensor measures now counts as no pressure. */
+  /**
+   * What the sensor measures now counts as no pressure. Somebody asks for this, so
+   * an espresso does it also before it uses its sensors, as while it is edited.
+   */
   public zeroPressure(): void {
-    if (this.inUse) {
-      void this.tell(this.pressureSensor(), 'updateZero');
-    }
+    void this.tell(this.pressureSensor(), 'updateZero');
   }
 
   /** The clock is about to start. */
