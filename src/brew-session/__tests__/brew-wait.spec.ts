@@ -100,6 +100,47 @@ describe('Waiting for the start of a brew', () => {
           expect(brews[0].flow).toEqual(ended.flow);
         });
       }
+
+      for (const [how, start] of [
+        [
+          'by hand in the wait',
+          async () => {
+            await driver.press('waitForMachine');
+            await driver.wait(2000);
+            await driver.press('timer');
+          },
+        ],
+        ['at the scale', () => scale.pressButton(SCALE_TIMER_COMMAND.START)],
+      ] as const) {
+        it(`leaves the times alone of a timer that was started ${how} when the shot begins later`, async () => {
+          await open();
+          await start();
+          await driver.wait(2000);
+          scale.put({ brew: 2 });
+          await driver.wait(3000);
+          const times = () => {
+            const { brew_time, coffee_first_drip_time } = driver.result().brew;
+            return [brew_time, coffee_first_drip_time];
+          };
+          expect(times()).toEqual([5, 2]);
+
+          begin();
+          await driver.wait(5000);
+
+          expect(phase()).toBe('running');
+          expect(times()).toEqual([10, 2]);
+          const { flow } = driver.result();
+          const second = ({ brew_time }: { brew_time: string }) =>
+            parseInt(brew_time, 10);
+          const seconds = flow.weight.map(second);
+          expect(seconds)
+            .withContext('of one run')
+            .toEqual([...seconds].sort((a, b) => a - b));
+          expect(second(flow.pressureFlow[0]))
+            .withContext('of the first pressure')
+            .toBeGreaterThanOrEqual(5);
+        });
+      }
     });
   }
 });

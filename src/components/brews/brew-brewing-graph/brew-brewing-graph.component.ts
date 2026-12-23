@@ -1993,7 +1993,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
               'PREPARATION_DEVICE.TYPE_SANREMO_YOU.SHOT_STARTED',
             );
             hasShotStarted = true;
-            this.beginShot();
+            this.takeShotReport();
             this.changeDetectorRef.markForCheck();
           } else if (shotData.statusPhase == 0 && hasShotStarted === true) {
             //The shot has been finished
@@ -2055,7 +2055,23 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         });**/
   }
 
-  /** The machine reports its shot, or the awaited one is timed by hand: its times begin. */
+  /**
+   * The machine reports its shot: the brew begins with it. Not one whose timer
+   * was started by hand, at the app or the scale, though its shot is left to
+   * the machine: what was timed and weighed since then stays, and the values
+   * of the machine join it.
+   */
+  private takeShotReport(): void {
+    const timedByHand =
+      !this.baristamode &&
+      !this.awaitsShot() &&
+      this.whoStartsShot() === 'machine';
+    if (!timedByHand) {
+      this.beginShot();
+    }
+  }
+
+  /** The times of the brew begin, with the report of the machine or by hand in the wait for it. */
   public beginShot(): void {
     const { timer, measured } = this.brewComponent;
     const awaited = this.awaitsShot();
@@ -2134,7 +2150,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
                 'PREPARATION_DEVICE.TYPE_METICULOUS.SHOT_STARTED',
               );
               hasShotStarted = true;
-              this.beginShot();
+              this.takeShotReport();
             } else if (
               shotData.extracting === false &&
               hasShotStarted === true

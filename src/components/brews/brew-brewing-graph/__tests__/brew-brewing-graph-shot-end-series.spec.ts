@@ -2,6 +2,7 @@ import { signal } from '@angular/core';
 
 import { Subject } from 'rxjs';
 
+import { BrewMachine } from '../../../../brew-session/rules/start-rules';
 import { Brew } from '../../../../classes/brew/brew';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
 import { ScaleType } from '../../../../classes/devices/types';
@@ -36,6 +37,7 @@ describe('BrewBrewingGraphComponent shot end without the drawn graph', () => {
     preparationDevice: unknown;
     preparationDeviceConnected: jasmine.Spy;
     getPreparationDeviceType: jasmine.Spy;
+    brewMachine: () => BrewMachine | undefined;
   };
   const scale = {
     flowChange: new Subject<unknown>(),
@@ -90,6 +92,7 @@ describe('BrewBrewingGraphComponent shot end without the drawn graph', () => {
       getPreparationDeviceType: jasmine
         .createSpy('getPreparationDeviceType')
         .and.returnValue(PreparationDeviceType.NONE),
+      brewMachine: () => undefined,
     };
     component = Object.assign(
       Object.create(BrewBrewingGraphComponent.prototype),
@@ -218,6 +221,10 @@ describe('BrewBrewingGraphComponent shot end without the drawn graph', () => {
     prepDeviceEl.getPreparationDeviceType.and.returnValue(
       PreparationDeviceType.METICULOUS,
     );
+    prepDeviceEl.brewMachine = () => ({
+      type: PreparationDeviceType.METICULOUS,
+      choice: { chosenProfileId: 'evening' },
+    });
     measure([4], [2]);
     component.startFetchingDataFromMeticulous();
     await Promise.resolve();
