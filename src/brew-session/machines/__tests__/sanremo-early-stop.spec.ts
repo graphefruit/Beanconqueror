@@ -15,7 +15,8 @@ import { SanremoYOUMode } from '../../../enums/preparationDevice/sanremo/sanremo
 import { advance, settle } from '../../../test-utils/fake-clock';
 import type { MachineStopCause } from '../brew-machine';
 import type { SanremoBrewMachine } from '../sanremo';
-import { HearingBrew, hearingBrew, useSanremo } from './use-sanremo';
+import { NotedBrew } from './noted-brew';
+import { useSanremo } from './use-sanremo';
 
 const NOT_STARTED = 'PREPARATION_DEVICE.SHOT_START_FAILED';
 const SHOT_ENDED = 'PREPARATION_DEVICE.TYPE_SANREMO_YOU.SHOT_ENDED';
@@ -33,9 +34,9 @@ describe('SanremoBrewMachine, whose shot is stopped before it shows', () => {
 
   let stub: SanremoStub;
   let machine: SanremoBrewMachine;
-  let brew: HearingBrew;
+  let brew: NotedBrew;
 
-  beforeEach(() => (brew = hearingBrew()));
+  beforeEach(() => (brew = new NotedBrew()));
 
   /** The machine stands and is connected, as before the second brew of a form. */
   const connected = async (at: SanremoStub) => {
@@ -78,7 +79,7 @@ describe('SanremoBrewMachine, whose shot is stopped before it shows', () => {
       expect(received()).toEqual([START_P1, STOP_P1]);
       const [start, stop] = stub.received.map(({ at }) => at);
       expect(stop - start).toBeLessThan(1000);
-      expect(brew.reports).toEqual([...told]);
+      expect(brew.heard()).toEqual([...told]);
     });
   }
 
@@ -118,7 +119,7 @@ describe('SanremoBrewMachine, whose shot is stopped before it shows', () => {
       'confirmed',
     ]);
     expect(received()).toEqual([START_P1, STOP_P1]);
-    expect(brew.reports).toEqual([SHOT_ENDED]);
+    expect(brew.heard()).toEqual([SHOT_ENDED]);
   });
 
   describe('and that has no connection by then', () => {
@@ -157,7 +158,7 @@ describe('SanremoBrewMachine, whose shot is stopped before it shows', () => {
       giveBack();
       expect(await settle(stopped)).toBe('notConnected');
       expect(received()).toEqual(START_OF_PLACE_12);
-      expect(brew.reports).toEqual([NOT_CONFIRMED]);
+      expect(brew.heard()).toEqual([NOT_CONFIRMED]);
     });
   });
 
@@ -175,7 +176,7 @@ describe('SanremoBrewMachine, whose shot is stopped before it shows', () => {
       stub.pressProgram(1);
       await advance(5000);
       expect(received()).toEqual([]);
-      expect(brew.reports).toEqual([NOT_STARTED]);
+      expect(brew.heard()).toEqual([NOT_STARTED]);
     });
 
     it('stops it when only the answer to the start got lost', async () => {
@@ -191,7 +192,7 @@ describe('SanremoBrewMachine, whose shot is stopped before it shows', () => {
       giveBack();
       await expectAsync(settle(started)).toBeRejected();
       await settle(stopped);
-      expect(brew.reports).toEqual([NOT_STARTED]);
+      expect(brew.heard()).toEqual([NOT_STARTED]);
     });
   });
 
@@ -215,7 +216,7 @@ describe('SanremoBrewMachine, whose shot is stopped before it shows', () => {
     await advance(1000);
     stub.endShot();
     await advance(500);
-    expect(brew.reports).toEqual(['P1 started', 'ended']);
+    expect(brew.heard()).toEqual(['P1 started', 'ended']);
     expect(await lasting(machine.stop('brewOver'))).toEqual(['notRunning', 0]);
   });
 

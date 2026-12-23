@@ -1,5 +1,4 @@
 import { SanremoStub } from '../../__tests__/machine-stubs';
-import { Preparation } from '../../../classes/preparation/preparation';
 import { SanremoYOUDevice } from '../../../classes/preparationDevice/sanremo/sanremoYOUDevice';
 import { ISanremoYOUParams } from '../../../interfaces/preparationDevices/sanremoYOU/iSanremoYOUParams';
 import { UIAlert } from '../../../services/uiAlert';
@@ -10,30 +9,9 @@ import {
   useFakeClock,
 } from '../../../test-utils/fake-clock';
 import { createMockUILog } from '../../../test-utils/mock-services';
-import { MachineFrame, MachineListener } from '../brew-machine';
+import type { MachineListener } from '../brew-machine';
 import { SanremoBrewMachine, SanremoOptions } from '../sanremo';
-
-/** A brew that writes down what it hears of its machine. */
-export interface HearingBrew extends MachineListener {
-  /** All but the readings, in order. */
-  readonly reports: string[];
-  readonly frames: MachineFrame[];
-}
-
-export function hearingBrew(): HearingBrew {
-  const reports: string[] = [];
-  const frames: MachineFrame[] = [];
-  return {
-    reports,
-    frames,
-    frame: (frame) => frames.push(frame),
-    shotStarted: ({ program = 'a shot' }) => reports.push(`${program} started`),
-    shotEnded: () => reports.push('ended'),
-    unreachable: () => reports.push('unreachable'),
-    lost: () => reports.push('lost'),
-    notice: (key) => reports.push(key),
-  };
-}
+import { methodOf, NotedBrew } from './noted-brew';
 
 /** What is different from a brew in the form on a scale. */
 type Different = Partial<SanremoOptions> & {
@@ -102,9 +80,7 @@ export function useSanremo() {
   ): Promise<SanremoBrewMachine> => {
     stub = at;
     stub.install();
-    driver = new SanremoYOUDevice(undefined, {
-      connectedPreparationDevice: stub.connection,
-    } as unknown as Preparation);
+    driver = new SanremoYOUDevice(undefined, methodOf(stub));
     await driver.deviceConnected();
     const notice = (key: string) => toldBeside.push(key);
     return brewMachine(driver, stub, { notice, ...different });
@@ -112,7 +88,7 @@ export function useSanremo() {
 
   const listen = (
     machine: SanremoBrewMachine,
-    brew: MachineListener = hearingBrew(),
+    brew: MachineListener = new NotedBrew(),
     { resumed = false } = {},
   ): (() => void) => {
     const end = machine.listen(brew, resumed);

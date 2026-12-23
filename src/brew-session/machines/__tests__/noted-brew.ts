@@ -86,6 +86,25 @@ export class NotedBrew implements MachineListener {
     return this.told.filter(([, what]) => what !== 'frame');
   }
 
+  /** The same in words, without the times: "P1 started", "ended", or the key of a notice. */
+  public heard(): string[] {
+    return this.news().map(([, what, value]) => {
+      switch (what) {
+        case 'shotStarted':
+          return `${(value as ReportedShot).program ?? 'a shot'} started`;
+        case 'shotEnded':
+          return 'ended';
+        default:
+          return (value ?? what) as string;
+      }
+    });
+  }
+
+  /** Of interest is only what comes now. */
+  public forget(): void {
+    this.told.length = 0;
+  }
+
   private add(what: keyof MachineListener, value?: unknown): void {
     const ms = Date.now() - this.began;
     this.told.push(value === undefined ? [ms, what] : [ms, what, value]);

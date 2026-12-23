@@ -3,7 +3,8 @@ import { YoumodStub } from '../../__tests__/youmod-stub';
 import { SanremoYOUMode } from '../../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { advance } from '../../../test-utils/fake-clock';
 import type { SanremoBrewMachine } from '../sanremo';
-import { BARISTA, HearingBrew, hearingBrew, useSanremo } from './use-sanremo';
+import { NotedBrew } from './noted-brew';
+import { BARISTA, useSanremo } from './use-sanremo';
 
 const { LISTENING, SLOT_CONTROLLING } = SanremoYOUMode;
 
@@ -12,18 +13,18 @@ describe('SanremoBrewMachine, listened to', () => {
   const { brewAt, listen, listenTo, received, reading } = useSanremo();
 
   let stub: SanremoStub;
-  let brew: HearingBrew;
+  let brew: NotedBrew;
 
   beforeEach(() => {
     stub = new SanremoStub({ mode: LISTENING });
-    brew = hearingBrew();
+    brew = new NotedBrew();
   });
 
   /** How many readings come in the next second. */
   const readingsInASecond = async () => {
-    const { length } = brew.frames;
+    const { length } = brew.frames();
     await advance(1000);
-    return brew.frames.length - length;
+    return brew.frames().length - length;
   };
 
   it('is neither connected nor read before', async () => {
@@ -37,17 +38,17 @@ describe('SanremoBrewMachine, listened to', () => {
     await listenTo(await brewAt(stub), brew);
     await advance(2000);
     expect(reading()).toBe(1);
-    expect(brew.frames).withContext('before the shot').toEqual([]);
+    expect(brew.frames()).withContext('before the shot').toEqual([]);
 
     stub.pressProgram(2);
     await advance(10_000);
-    expect(brew.reports).toEqual(['P2 started']);
-    expect(brew.frames[0]).toEqual({
+    expect(brew.heard()).toEqual(['P2 started']);
+    expect(brew.frames()[0]).toEqual({
       pressure: 0.2,
       temperature: 93,
       water: { volume: 0, flow: 0 },
     });
-    expect(brew.frames.at(-1)).toEqual({
+    expect(brew.frames().at(-1)).toEqual({
       pressure: 9,
       temperature: 93,
       water: { volume: 19, flow: 2.5 },
@@ -62,8 +63,8 @@ describe('SanremoBrewMachine, listened to', () => {
     await advance(10_000);
     stub.endShot();
     await advance(1000);
-    expect(brew.reports).toEqual(['M started', 'ended']);
-    expect(brew.frames.at(-1).pressure).toBe(0);
+    expect(brew.heard()).toEqual(['M started', 'ended']);
+    expect(brew.frames().at(-1).pressure).toBe(0);
     expect(await readingsInASecond()).toBe(10);
 
     end();
@@ -77,7 +78,7 @@ describe('SanremoBrewMachine, listened to', () => {
     await advance(5000);
     await listenTo(machine, brew);
     await advance(1000);
-    expect(brew.reports).toEqual(['P3 started']);
+    expect(brew.heard()).toEqual(['P3 started']);
   });
 
   it('tells each shot on one connection with its own program', async () => {
@@ -88,7 +89,7 @@ describe('SanremoBrewMachine, listened to', () => {
       stub.endShot();
       await advance(1000);
     }
-    expect(brew.reports).toEqual([
+    expect(brew.heard()).toEqual([
       'P1 started',
       'ended',
       'P3 started',
@@ -107,7 +108,7 @@ describe('SanremoBrewMachine, listened to', () => {
       await advance(1000);
       end();
     }
-    expect(brew.reports).toEqual([
+    expect(brew.heard()).toEqual([
       'P1 started',
       'ended',
       'P3 started',
@@ -126,15 +127,15 @@ describe('SanremoBrewMachine, listened to', () => {
       await advance(3000);
       stub.endShot();
       await advance(1000);
-      expect(brew.reports).withContext('with the rinse').toEqual([]);
-      expect(brew.frames).withContext('with the rinse').toEqual([]);
+      expect(brew.heard()).withContext('with the rinse').toEqual([]);
+      expect(brew.frames()).withContext('with the rinse').toEqual([]);
 
       stub.pressProgram(6);
       await advance(3000);
       stub.endShot();
       await advance(1000);
-      expect(brew.reports).toEqual(paddle);
-      expect(brew.frames.length > 0).toBe(paddle.length > 0);
+      expect(brew.heard()).toEqual(paddle);
+      expect(brew.frames().length > 0).toBe(paddle.length > 0);
     });
   }
 
@@ -146,7 +147,7 @@ describe('SanremoBrewMachine, listened to', () => {
       await listenTo(machine, brew);
       await machine.start();
       await advance(3000);
-      expect(brew.reports).toEqual(['a shot started']);
+      expect(brew.heard()).toEqual(['a shot started']);
     });
   }
 
@@ -193,7 +194,7 @@ describe('SanremoBrewMachine, listened to', () => {
         .toBeTrue();
       stub.pressProgram(1);
       await advance(2000);
-      expect(brew.reports).toEqual([]);
+      expect(brew.heard()).toEqual([]);
       expect(reading()).toBe(0);
     });
 
@@ -203,16 +204,17 @@ describe('SanremoBrewMachine, listened to', () => {
       const end = listen(machine, brew);
       end();
       await advance(1000);
-      expect(brew.reports).toEqual([]);
+      expect(brew.heard()).toEqual([]);
     });
 
     it('tells nothing more once a report has ended it', async () => {
       const machine = await brewAt(stub);
-      const end = listen(machine, { ...brew, shotStarted: () => end() });
+      const end = listen(machine, brew);
+      spyOn(brew, 'shotStarted').and.callFake(() => end());
       await advance(50);
       stub.pressProgram(1);
       await advance(3000);
-      expect(brew.frames).toEqual([]);
+      expect(brew.frames()).toEqual([]);
       expect(reading()).toBe(0);
     });
   });
@@ -222,15 +224,15 @@ describe('SanremoBrewMachine, listened to', () => {
       const machine = await brewAt(stub);
       const first = brew;
       const endFirst = await listenTo(machine, brew);
-      brew = hearingBrew();
+      brew = new NotedBrew();
       await listenTo(machine, brew);
       expect(reading()).toBe(1);
 
       endFirst();
       stub.pressProgram(1);
       await advance(2000);
-      expect(first.reports).toEqual([]);
-      expect(brew.reports).toEqual(['P1 started']);
+      expect(first.heard()).toEqual([]);
+      expect(brew.heard()).toEqual(['P1 started']);
       expect(await readingsInASecond()).toBe(10);
     });
 
@@ -251,28 +253,29 @@ describe('SanremoBrewMachine, listened to', () => {
       await advance(5000);
       await listenTo(machine, brew, { resumed: true });
       expect(await readingsInASecond()).toBe(10);
-      expect(brew.reports).toEqual([]);
+      expect(brew.heard()).toEqual([]);
 
       stub.endShot();
       await advance(1000);
-      expect(brew.reports).toEqual(['ended']);
+      expect(brew.heard()).toEqual(['ended']);
     });
 
     it('is read on when the shot is over by then, and tells the next one', async () => {
       const machine = await brewAt(stub);
       await listenTo(machine, brew, { resumed: true });
       expect(await readingsInASecond()).toBe(10);
-      expect(brew.reports).toEqual([]);
+      expect(brew.heard()).toEqual([]);
 
       stub.pressProgram(2);
       await advance(1000);
-      expect(brew.reports).toEqual(['P2 started']);
+      expect(brew.heard()).toEqual(['P2 started']);
     });
   });
 
   it('tells with each look that it stands after a shot, also while its connection is away', async () => {
     let looks = 0;
-    await listenTo(await brewAt(stub), { ...brew, stands: () => looks++ });
+    Object.assign(brew, { stands: () => looks++ });
+    await listenTo(await brewAt(stub), brew);
     const looksInASecond = async () => {
       looks = 0;
       await advance(1000);
@@ -307,21 +310,21 @@ describe('SanremoBrewMachine, listened to', () => {
 
     it('tells so once, each time it breaks', async () => {
       await advance(1000);
-      expect(brew.reports).toEqual(['P1 started', 'lost']);
+      expect(brew.heard()).toEqual(['P1 started', 'lost']);
 
       stub.takeSockets();
       await advance(1000);
       expect(stub.connected).toBeTrue();
       stub.dropSocket();
       await advance(1000);
-      expect(brew.reports).toEqual(['P1 started', 'lost', 'lost']);
+      expect(brew.heard()).toEqual(['P1 started', 'lost', 'lost']);
     });
 
     it('is read on with what it measures as soon as it is back', async () => {
-      const { water } = brew.frames.at(-1);
+      const { water } = brew.frames().at(-1);
       stub.takeSockets();
       await advance(1000);
-      expect(brew.frames.at(-1).water.volume).toBeGreaterThan(water.volume);
+      expect(brew.frames().at(-1).water.volume).toBeGreaterThan(water.volume);
       expect(await readingsInASecond()).toBe(10);
     });
 
@@ -329,17 +332,17 @@ describe('SanremoBrewMachine, listened to', () => {
       expect(await readingsInASecond()).toBe(0));
 
     it('tells the next brew no shot that it showed before', async () => {
-      brew = hearingBrew();
+      brew = new NotedBrew();
       await listenTo(machine, brew);
       await advance(3000);
-      expect(brew.reports).not.toContain('P1 started');
+      expect(brew.heard()).not.toContain('P1 started');
 
       stub.endShot();
       stub.takeSockets();
       await advance(3000);
       expect(stub.connected).toBeTrue();
-      expect(brew.reports).not.toContain('P1 started');
-      expect(brew.frames).toEqual([]);
+      expect(brew.heard()).not.toContain('P1 started');
+      expect(brew.frames()).toEqual([]);
     });
 
     it('is read once it is back also by a brew that the driver never answers', async () => {
@@ -348,7 +351,7 @@ describe('SanremoBrewMachine, listened to', () => {
         while (stub.connections === connections) {
           await advance(10);
         }
-        brew = hearingBrew();
+        brew = new NotedBrew();
         listen(machine, brew);
         await advance(1000);
         expect(uncaught)
@@ -358,7 +361,7 @@ describe('SanremoBrewMachine, listened to', () => {
 
       stub.takeSockets();
       await advance(4000);
-      expect(brew.reports).toEqual(['P1 started']);
+      expect(brew.heard()).toEqual(['P1 started']);
       expect(await readingsInASecond()).toBe(10);
     });
   });
@@ -371,18 +374,18 @@ describe('SanremoBrewMachine, listened to', () => {
 
     it('tells so once, after four seconds', async () => {
       await advance(3900);
-      expect(brew.reports).toEqual([]);
+      expect(brew.heard()).toEqual([]);
       await advance(200);
-      expect(brew.reports).toEqual(['lost']);
+      expect(brew.heard()).toEqual(['lost']);
       await advance(10_000);
-      expect(brew.reports).toEqual(['lost']);
+      expect(brew.heard()).toEqual(['lost']);
     });
 
     it('tells so also when it breaks before that', async () => {
       await advance(1000);
       stub.dropSocket();
       await advance(9000);
-      expect(brew.reports).toEqual(['lost']);
+      expect(brew.heard()).toEqual(['lost']);
     });
 
     it('is heard as ever when it speaks after all', async () => {
@@ -392,7 +395,7 @@ describe('SanremoBrewMachine, listened to', () => {
       await advance(1000);
       stub.dropSocket();
       await advance(1000);
-      expect(brew.reports).toEqual(['lost', 'P1 started', 'lost']);
+      expect(brew.heard()).toEqual(['lost', 'P1 started', 'lost']);
     });
   });
 
@@ -402,14 +405,14 @@ describe('SanremoBrewMachine, listened to', () => {
       await listenTo(await brewAt(stub), brew);
     });
 
-    it('tells so', () => expect(brew.reports).toEqual(['unreachable']));
+    it('tells so', () => expect(brew.heard()).toEqual(['unreachable']));
 
     it('is read once the connection opens later', async () => {
       stub.takeSockets();
       await advance(1000);
       stub.pressProgram(1);
       await advance(1000);
-      expect(brew.reports).toContain('P1 started');
+      expect(brew.heard()).toContain('P1 started');
       expect(await readingsInASecond()).toBe(10);
     });
   });

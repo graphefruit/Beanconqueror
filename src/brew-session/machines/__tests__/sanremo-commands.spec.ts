@@ -16,7 +16,8 @@ import { SanremoYOUMode } from '../../../enums/preparationDevice/sanremo/sanremo
 import { advance, settle } from '../../../test-utils/fake-clock';
 import type { MachineStopResult } from '../brew-machine';
 import type { SanremoBrewMachine } from '../sanremo';
-import { HearingBrew, hearingBrew, useSanremo } from './use-sanremo';
+import { NotedBrew } from './noted-brew';
+import { useSanremo } from './use-sanremo';
 
 const {
   LISTENING,
@@ -37,9 +38,9 @@ const SHOT_ENDED = `${TEXT}.SHOT_ENDED`;
 describe('SanremoBrewMachine, told', () => {
   const { brewAt, listenTo, giveBack, received, beside } = useSanremo();
 
-  let brew: HearingBrew;
+  let brew: NotedBrew;
 
-  beforeEach(() => (brew = hearingBrew()));
+  beforeEach(() => (brew = new NotedBrew()));
 
   describe('to start', () => {
     for (const [mode, button] of [
@@ -95,7 +96,7 @@ describe('SanremoBrewMachine, told', () => {
       await listenTo(machine, brew);
       stub.unreachable = true;
       await expectAsync(machine.start()).toBeRejected();
-      expect(brew.reports).toEqual([NOT_STARTED]);
+      expect(brew.heard()).toEqual([NOT_STARTED]);
       expect(beside()).toEqual([]);
       expect(received()).toEqual([]);
     });
@@ -109,7 +110,7 @@ describe('SanremoBrewMachine, told', () => {
       const started = machine.start();
       end();
       await expectAsync(settle(started)).toBeRejected();
-      expect(brew.reports).toEqual([NOT_STARTED]);
+      expect(brew.heard()).toEqual([NOT_STARTED]);
     });
 
     it('tells the user that a machine without YOUmod has no places', async () => {
@@ -118,7 +119,7 @@ describe('SanremoBrewMachine, told', () => {
       );
       await listenTo(machine, brew);
       await expectAsync(machine.start()).toBeRejected();
-      expect(brew.reports).toEqual([NOT_STARTED]);
+      expect(brew.heard()).toEqual([NOT_STARTED]);
     });
 
     it('tells the user also when nobody has listened yet', async () => {
@@ -143,7 +144,7 @@ describe('SanremoBrewMachine, told', () => {
       await machine.start();
       await advance(3500);
       // Of interest is what comes now.
-      brew.reports.length = 0;
+      brew.forget();
     };
     /** What it got after the start. */
     const stops = () => received().slice(1);
@@ -152,14 +153,14 @@ describe('SanremoBrewMachine, told', () => {
       await brewing();
       expect(await settle(machine.stop('weightReached'))).toBe('confirmed');
       expect(stops()).toEqual([STOP_P1]);
-      expect(brew.reports).toEqual(['ended', SHOT_ENDED]);
+      expect(brew.heard()).toEqual(['ended', SHOT_ENDED]);
     });
 
     it('says nothing of a stop that ends the brew', async () => {
       await brewing();
       expect(await settle(machine.stop('brewOver'))).toBe('confirmed');
       expect(stops()).toEqual([STOP_P1]);
-      expect(brew.reports).toEqual(['ended']);
+      expect(brew.heard()).toEqual(['ended']);
     });
 
     it('stops a shot started at the machine by its own number', async () => {
@@ -180,7 +181,7 @@ describe('SanremoBrewMachine, told', () => {
       expect(await settle(machine.stop('weightReached'))).toBe('failed');
       await advance(10_000);
       expect(stops()).toEqual([STOP_P1, STOP_P1]);
-      expect(brew.reports).toEqual([SENT_AGAIN, NOT_CONFIRMED]);
+      expect(brew.heard()).toEqual([SENT_AGAIN, NOT_CONFIRMED]);
     });
 
     it('takes another way to YOUmod the second time', async () => {
@@ -188,7 +189,7 @@ describe('SanremoBrewMachine, told', () => {
       stub.ignoresStops = true;
       expect(await settle(machine.stop('weightReached'))).toBe('failed');
       expect(stops()).toEqual([STOP_P1, ...teaDoses(WEIGHT_STOP)]);
-      expect(brew.reports).toEqual([SENT_AGAIN, NOT_CONFIRMED]);
+      expect(brew.heard()).toEqual([SENT_AGAIN, NOT_CONFIRMED]);
     });
 
     it('is confirmed also when only the second one is taken', async () => {
@@ -199,7 +200,7 @@ describe('SanremoBrewMachine, told', () => {
       stub.ignoresStops = false;
       expect(await settle(result)).toBe('confirmed');
       expect(stops()).toEqual([STOP_P1, STOP_P1]);
-      expect(brew.reports).toEqual([SENT_AGAIN, 'ended', SHOT_ENDED]);
+      expect(brew.heard()).toEqual([SENT_AGAIN, 'ended', SHOT_ENDED]);
     });
 
     it('tells the brew that asked what became of it, also when that listens no more', async () => {
@@ -207,11 +208,11 @@ describe('SanremoBrewMachine, told', () => {
       stub.ignoresStops = true;
       const result = machine.stop('brewOver');
       endListening();
-      const next = hearingBrew();
+      const next = new NotedBrew();
       await listenTo(machine, next);
       expect(await settle(result)).toBe('failed');
-      expect(brew.reports).toEqual([SENT_AGAIN, NOT_CONFIRMED]);
-      expect(next.reports).toEqual(['P1 started']);
+      expect(brew.heard()).toEqual([SENT_AGAIN, NOT_CONFIRMED]);
+      expect(next.heard()).toEqual(['P1 started']);
       expect(beside()).toEqual([]);
     });
 
@@ -220,7 +221,7 @@ describe('SanremoBrewMachine, told', () => {
       endListening();
       stub.ignoresStops = true;
       expect(await settle(machine.stop('brewOver'))).toBe('failed');
-      expect(brew.reports).toEqual([SENT_AGAIN, NOT_CONFIRMED]);
+      expect(brew.heard()).toEqual([SENT_AGAIN, NOT_CONFIRMED]);
       expect(beside()).toEqual([]);
     });
 
@@ -229,7 +230,7 @@ describe('SanremoBrewMachine, told', () => {
       stub.dropSocket();
       expect(await settle(machine.stop('weightReached'))).toBe('sent');
       expect(stops()).toEqual([STOP_P1_OVER_HTTP]);
-      expect(brew.reports).not.toContain(SHOT_ENDED);
+      expect(brew.heard()).not.toContain(SHOT_ENDED);
     });
 
     it('stays unconfirmed when the connection breaks right after it', async () => {
@@ -238,7 +239,7 @@ describe('SanremoBrewMachine, told', () => {
       await advance(200);
       stub.dropSocket();
       expect(await settle(result)).toBe('connectionLost');
-      expect(brew.reports).toContain(NOT_CONFIRMED);
+      expect(brew.heard()).toContain(NOT_CONFIRMED);
     });
 
     describe('while the connection of a shot started at the machine is away', () => {
@@ -267,7 +268,7 @@ describe('SanremoBrewMachine, told', () => {
           'notConnected',
         );
         expect(received()).toEqual([]);
-        expect(brew.reports).toContain(NOT_CONFIRMED);
+        expect(brew.heard()).toContain(NOT_CONFIRMED);
       });
 
       it('is dropped without a word when the brew is left', async () => {
@@ -276,7 +277,7 @@ describe('SanremoBrewMachine, told', () => {
         giveBack();
         expect(await settle(result)).toBe('aborted');
         expect(received()).toEqual([]);
-        expect(brew.reports).not.toContain(NOT_CONFIRMED);
+        expect(brew.heard()).not.toContain(NOT_CONFIRMED);
       });
     });
 
@@ -291,14 +292,14 @@ describe('SanremoBrewMachine, told', () => {
       const expectNothing = async (
         answer: MachineStopResult = 'notRunning',
       ) => {
-        brew.reports.length = 0;
+        brew.forget();
         const { length } = received();
         for (const cause of ['weightReached', 'brewOver'] as const) {
           expect(await settle(machine.stop(cause))).toBe(answer);
         }
         await advance(5000);
         expect(received().length).toBe(length);
-        expect(brew.reports).toEqual([]);
+        expect(brew.heard()).toEqual([]);
       };
 
       it('sends nothing before the shot', async () => {
@@ -348,7 +349,7 @@ describe('SanremoBrewMachine, told', () => {
         'confirmed',
       ]);
       expect(stops()).toEqual([STOP_P1]);
-      expect(brew.reports).toEqual(['ended', SHOT_ENDED]);
+      expect(brew.heard()).toEqual(['ended', SHOT_ENDED]);
     });
   });
 
