@@ -259,10 +259,12 @@ UIStorage                            (src/services/uiStorage.ts)
   healthy one that iOS cannot reach at the moment, and `deleteDatabase`
   removes both alike. So a new database is only offered after two starts of
   the app in a row failed (counted in localStorage, a reload of the page is
-  no start) and while a test database can be made, and the old one is only
-  deleted when it still does not open right before. Android mostly repairs or
-  empties a damaged database by itself; the start then finds no data and
-  restores the internal backup.
+  no start) and while the storage works otherwise, and the old one is only
+  deleted when it still does not open right before. On iOS a test database
+  shows that. On Android all databases share one folder: a damaged one keeps
+  the web view from opening or deleting any of them, so a file is written for
+  the test and the folder itself is deleted
+  (`src/services/database-folder.ts`).
 - A database that could not be read is never taken for an empty one:
   - `UIStorage.get` resolves `null` for a missing value and for a failed read
     alike. Code that writes depending on what it read uses

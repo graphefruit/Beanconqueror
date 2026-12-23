@@ -72,9 +72,9 @@ export type DatabaseWay =
   | 'restart'
   /** It opens but cannot be read: a backup can be imported over it. */
   | 'choose'
-  /** Only this one does not open, start after start: a new one. */
+  /** It does not open start after start: a new one. */
   | 'renew'
-  /** No database opens, start after start: the backup can only be shared. */
+  /** The device stores nothing at all: the backup can only be shared. */
   | 'rescue';
 
 /**
@@ -84,7 +84,8 @@ export type DatabaseWay =
  */
 export function databaseWay(found: {
   readonly opens: boolean;
-  readonly othersOpen: boolean;
+  /** A database or file of its own can be made, so the storage works. */
+  readonly storageWorks: boolean;
   readonly failedStarts: number;
 }): DatabaseWay {
   if (found.opens) {
@@ -93,7 +94,7 @@ export function databaseWay(found: {
   if (found.failedStarts < 2) {
     return 'restart';
   }
-  return found.othersOpen ? 'renew' : 'rescue';
+  return found.storageWorks ? 'renew' : 'rescue';
 }
 
 /** The internal backup, as the start restores it into a new database. */

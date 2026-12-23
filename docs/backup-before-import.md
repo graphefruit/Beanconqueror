@@ -80,8 +80,8 @@ only says that the import was not successful, and asks again.
 
 A database that does not open at all takes no import, so the app does not
 offer one. The first time it only asks to start the app again. When the next
-start fails as well and another database can be made (so the storage is
-neither full nor out of reach), it offers a new one: it shows what
+start fails as well and the device still stores other things (so its storage
+is neither full nor out of reach), it offers a new one: it shows what
 `Beanconqueror.zip` holds and when it was written, and once the user agrees,
 the old database is deleted and the page loaded again. That start finds no
 data and restores `Beanconqueror.zip` by itself, also when the app was closed

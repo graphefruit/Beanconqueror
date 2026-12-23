@@ -264,7 +264,7 @@ describe('Opening the database at the start', () => {
     await expectNothingWritten();
   });
 
-  it('tries to open the database only once before it asks, as that can take seconds', async () => {
+  it('tries to open the database only once to read it and once to find what helps, as that can take seconds', async () => {
     failing = Infinity;
 
     await start();
@@ -272,7 +272,7 @@ describe('Opening the database at the start', () => {
     const openings = (indexedDB.open as jasmine.Spy).calls
       .allArgs()
       .filter(([_name]) => _name === name);
-    expect(openings.length).toBe(1);
+    expect(openings.length).toBe(2);
   });
 
   it('loads the page again also when the database opens but cannot be read', async () => {

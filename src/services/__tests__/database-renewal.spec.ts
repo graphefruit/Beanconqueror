@@ -1,7 +1,10 @@
 import { TestBed } from '@angular/core/testing';
 
+import { Platform } from '@ionic/angular';
+
 import { DATABASE_NAME } from '../../classes/angular/app-storage';
 import { createMockUILog } from '../../test-utils';
+import { DatabaseFolder } from '../database-folder';
 import { DatabaseRenewal } from '../database-renewal';
 import { UILog } from '../uiLog';
 import { ViewReload } from '../view-reload';
@@ -36,7 +39,28 @@ describe('DatabaseRenewal', () => {
   /** Which databases do not open, by name. */
   let broken: (name: string) => boolean;
   let reload: jasmine.Spy;
+  let folder: { isStorageFree: jasmine.Spy; delete: jasmine.Spy };
   let renewal: DatabaseRenewal;
+
+  function create(system: 'ios' | 'android'): void {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: DATABASE_NAME, useValue: name },
+        { provide: UILog, useValue: createMockUILog() },
+        {
+          provide: Platform,
+          useValue: { is: (_name: string) => _name === system },
+        },
+        { provide: DatabaseFolder, useValue: folder },
+        {
+          provide: ViewReload,
+          useValue: { isFirstLoad: () => firstLoad, reload },
+        },
+      ],
+    });
+    renewal = TestBed.inject(DatabaseRenewal);
+  }
 
   beforeEach(async () => {
     name = `renewal-spec-${crypto.randomUUID()}`;
@@ -50,17 +74,11 @@ describe('DatabaseRenewal', () => {
     reload = jasmine
       .createSpy('reload')
       .and.returnValue(new Promise(() => undefined));
-    TestBed.configureTestingModule({
-      providers: [
-        { provide: DATABASE_NAME, useValue: name },
-        { provide: UILog, useValue: createMockUILog() },
-        {
-          provide: ViewReload,
-          useValue: { isFirstLoad: () => firstLoad, reload },
-        },
-      ],
-    });
-    renewal = TestBed.inject(DatabaseRenewal);
+    folder = {
+      isStorageFree: jasmine.createSpy('isStorageFree').and.resolveTo(true),
+      delete: jasmine.createSpy('delete').and.resolveTo(),
+    };
+    create('ios');
   });
 
   afterEach(() => {
@@ -170,6 +188,42 @@ describe('DatabaseRenewal', () => {
       });
 
       await expectAsync(renewal.renew()).toBeRejectedWith(error);
+
+      expect(reload).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('on Android, where all databases share one folder', () => {
+    beforeEach(() => {
+      broken = () => true;
+      create('android');
+      failedStarts(2);
+    });
+
+    it('offers a new one when files can be written, although no database opens', async () => {
+      expect(await renewal.way(true)).toBe('renew');
+    });
+
+    it('offers none on a device without free storage', async () => {
+      folder.isStorageFree.and.resolveTo(false);
+
+      expect(await renewal.way(true)).toBe('rescue');
+    });
+
+    it('deletes the folder, as the web view deletes no damaged one, then loads the page again', async () => {
+      const deleteDatabase = spyOn(indexedDB, 'deleteDatabase');
+      reload.and.resolveTo();
+
+      await renewal.renew();
+
+      expect(folder.delete).toHaveBeenCalledBefore(reload);
+      expect(deleteDatabase).not.toHaveBeenCalled();
+    });
+
+    it('stays on the page when the folder cannot be deleted', async () => {
+      folder.delete.and.rejectWith(new Error('not allowed'));
+
+      await expectAsync(renewal.renew()).toBeRejectedWithError('not allowed');
 
       expect(reload).not.toHaveBeenCalled();
     });

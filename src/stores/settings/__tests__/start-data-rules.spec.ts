@@ -14,7 +14,7 @@ const FILE: StartFile = {
 
 describe('start data rules', () => {
   describe('databaseWay', () => {
-    for (const [opens, othersOpen, failedStarts, way] of [
+    for (const [opens, storageWorks, failedStarts, way] of [
       [true, true, 1, 'choose'],
       [true, false, 3, 'choose'],
       [false, true, 0, 'restart'],
@@ -24,8 +24,8 @@ describe('start data rules', () => {
       [false, true, 9, 'renew'],
       [false, false, 2, 'rescue'],
     ] as const) {
-      it(`says ${way} when it ${opens ? 'opens' : 'does not open'}, others ${othersOpen ? 'do' : 'do not'}, after ${failedStarts} failed starts`, () => {
-        expect(databaseWay({ opens, othersOpen, failedStarts })).toBe(way);
+      it(`says ${way} when it ${opens ? 'opens' : 'does not open'}, the storage ${storageWorks ? 'works' : 'does not'}, after ${failedStarts} failed starts`, () => {
+        expect(databaseWay({ opens, storageWorks, failedStarts })).toBe(way);
       });
     }
   });
