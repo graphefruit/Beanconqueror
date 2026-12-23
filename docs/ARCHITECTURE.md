@@ -1215,7 +1215,8 @@ this brew and why.
 From the start of a brew to its reset `recordingSources()` holds the suppliers,
 also when a method of another style is chosen meanwhile. A device that fails
 leaves a gap, which no other one fills; one that was missing at the start may join
-later, but never a machine.
+later, but never a machine. The temperature that a Move 2 has at the start is no
+live value: a thermometer that joins takes over from it.
 
 The brew form does not ask this rule yet: a device that it reads beside a machine
 that measures the same still writes into the same curve.

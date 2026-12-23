@@ -239,7 +239,8 @@ describe('the sources of a brew that is recorded', () => {
     espresso        METICULOUS                METICULOUS scale sensor         machine  -       machine   -            -        weight       machine           scale sensor
     espresso        METICULOUS                METICULOUS thermometer          machine  -       machine   thermometer  -        weight       machine           -
     filter          METICULOUS                METICULOUS cells                machine  -       machine   -            -        weight       machine           scale
-    espresso        MOVE2                     MOVE2 thermometer               -        -       machine   machine      -        pressure     pressure          thermometer
+    espresso        MOVE2                     MOVE2 thermometer               -        -       machine   thermometer  -        pressure     pressure          -
+    espresso        MOVE2                     thermometer                     -        -       machine   thermometer  -        temperature  -                 -
     espresso        GAGGIMATE                 GAGGIMATE scale sensor          scale    -       sensor    -            -        weight       weight            -
 
     a machine joins, or takes the place of the one before
@@ -279,6 +280,15 @@ describe('the sources of a brew that is recorded', () => {
     ).toBe('pressureSensor');
   });
 
+  it('do not go back to the temperature of the start once a thermometer measured', () => {
+    const machine = brewWith('espresso', 'MOVE2');
+    const measured = recordingSources(
+      sourcesOf(machine),
+      brewWith('espresso', 'MOVE2 thermometer'),
+    );
+    expect(recordingSources(measured, machine).temperature).toBe('thermometer');
+  });
+
   it('are again those of the start once everything is back, whatever method is chosen', () => {
     for (const brew of KINDS.flatMap(everythingFor)) {
       const start = sourcesOf(brew);
@@ -302,7 +312,14 @@ describe('the sources of a brew that is recorded', () => {
           const changed = VALUES.filter(
             (value) => sources[value] !== held[value],
           );
-          expect(changed.filter((value) => held[value] !== null)).toEqual([]);
+          // Nobody measures the temperature a Move 2 has at the start.
+          const measured =
+            held.machine === PreparationDeviceType.MOVE2 &&
+            held.temperature === 'machine' &&
+            now.thermometer;
+          expect(changed.filter((value) => held[value] !== null)).toEqual(
+            measured ? ['temperature'] : [],
+          );
           expect(changed.map((value) => sources[value])).not.toContain(
             'machine',
           );

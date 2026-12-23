@@ -108,6 +108,10 @@ export function recordingSources(
   const { kind, machine, water } = held;
   const joining = suppliersOf(kind, { ...now, machine: undefined });
   const weight = held.weight ?? joining.weight;
+  // Unlike a live value, the temperature of the start gives way to a thermometer.
+  const temperature = readingsOf(machine).includes('temperature')
+    ? held.temperature
+    : (joining.temperature ?? held.temperature);
   return sourcesFrom(
     {
       kind,
@@ -115,7 +119,7 @@ export function recordingSources(
       weight,
       secondWeight: held.secondWeight ?? onSecondCell(weight, kind, now),
       pressure: held.pressure ?? joining.pressure,
-      temperature: held.temperature ?? joining.temperature,
+      temperature,
       water,
     },
     now,
@@ -144,7 +148,7 @@ function suppliersOf(kind: BrewKind, now: ConnectedDevices): Held {
 
 /** What a machine sends while its shot runs: nothing where its shots are imported. */
 function readingsOf(
-  machine: PreparationDeviceType | undefined,
+  machine: PreparationDeviceType | null | undefined,
 ): readonly MachineReading[] {
   return (machine && MACHINE_CAPABILITIES[machine]?.live) ?? [];
 }
@@ -169,7 +173,7 @@ function supplier<D extends SourceDevice>(
 
 /**
  * The temperature a Move 2 has as the shot starts is no live value. It stands
- * for the whole shot where nothing measures the temperature all along.
+ * for the shot only until a thermometer measures one.
  */
 function startTemperatureOf(
   machine: PreparationDeviceType | undefined,
