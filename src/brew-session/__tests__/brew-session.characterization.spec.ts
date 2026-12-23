@@ -11,6 +11,7 @@ import {
   BrewSessionDriver,
   BrewSetup,
   ENDS_WHEN_DRY,
+  SAVES_ITSELF,
 } from './brew-session-driver';
 import {
   MeticulousStub,
@@ -654,18 +655,14 @@ describe('Brew session', () => {
       expect(Math.max(...flows())).toBeLessThan(2.5);
     });
 
-    itKnownWrong(
-      'is no longer read after "Done" while the coffee still drips',
-      'its pressure, temperature and water go on into the finished brew',
-      async () => {
-        await startEspresso({ machine: new SanremoStub({ stopAtWeight: 36 }) });
-        await driver.play(stopAtWeight, { to: 34_500 });
-        await driver.press('finish');
-        const { length } = driver.result().flow.pressureFlow;
-        await driver.wait(2000);
-        expect(driver.result().flow.pressureFlow.length).toBe(length);
-      },
-    );
+    it('is no longer read after "Done" while the coffee still drips', async () => {
+      await startEspresso({ machine: new SanremoStub({ stopAtWeight: 36 }) });
+      await driver.play(stopAtWeight, { to: 34_500 });
+      await driver.press('finish');
+      const { length } = driver.result().flow.pressureFlow;
+      await driver.wait(2000);
+      expect(driver.result().flow.pressureFlow.length).toBe(length);
+    });
 
     it('leaves a graph in the stored format', async () => {
       await startEspresso({ machine: new SanremoStub({ stopAtWeight: 36 }) });
@@ -1332,11 +1329,7 @@ describe('Brew session', () => {
   describe('a brew that saves itself', () => {
     beforeEach(async () => {
       await startEspresso({
-        settings: {
-          ...ENDS_WHEN_DRY,
-          brew_save_automatic_active: true,
-          brew_save_automatic_active_delay: 4,
-        },
+        settings: { ...ENDS_WHEN_DRY, ...SAVES_ITSELF },
       });
       await driver.play(gap);
       expect(driver.result().messages).toEqual(['SAVING_BREW_COUNTDOWN']);

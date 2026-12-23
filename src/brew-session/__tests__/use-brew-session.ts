@@ -33,7 +33,7 @@ export function useBrewSession(hand: (driver: BrewSessionDriver) => void) {
 
   afterEach(async () => {
     expect(await driver.close())
-      .withContext('gone wrong unseen')
+      .withContext('gone wrong unseen, or still going on')
       .toEqual(unseen);
   });
 

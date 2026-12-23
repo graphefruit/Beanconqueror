@@ -113,6 +113,22 @@ export function brewBarButtons(_input: BrewBarInput): BrewBarButtons {
   }
 }
 
+/**
+ * Whether "Save" stands in the head of the form: before the brew and while the
+ * first weight is waited for. Once the timer ran, the bar saves. In the wait
+ * for the machine it runs already, so a save would take the wait and the cup
+ * for the brew.
+ */
+export function savesInHead(
+  _buttons: Pick<BrewBarButtons, 'phase' | 'main'> | undefined,
+): boolean {
+  if (!_buttons) {
+    return true;
+  }
+  const { phase, main } = _buttons;
+  return phase === 'before' || (phase === 'waiting' && main !== 'stopWaiting');
+}
+
 /** The main button before the start. */
 function mainBefore(
   _input: BrewBarInput,

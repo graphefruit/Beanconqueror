@@ -3,6 +3,7 @@ import { signal } from '@angular/core';
 import { Subject } from 'rxjs';
 
 import type { WeighedAmount } from '../../../../brew-session/rules/measured-weight';
+import { BrewMachine } from '../../../../brew-session/rules/start-rules';
 import { Brew } from '../../../../classes/brew/brew';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
 import { ScaleType } from '../../../../classes/devices/types';
@@ -51,6 +52,7 @@ describe('BrewBrewingGraphComponent shot end', () => {
     preparationDevice: unknown;
     preparationDeviceConnected: jasmine.Spy;
     getPreparationDeviceType: jasmine.Spy;
+    brewMachine: () => BrewMachine | undefined;
   };
   let bleManager: {
     getScale: jasmine.Spy;
@@ -121,6 +123,7 @@ describe('BrewBrewingGraphComponent shot end', () => {
       getPreparationDeviceType: jasmine
         .createSpy('getPreparationDeviceType')
         .and.returnValue(PreparationDeviceType.NONE),
+      brewMachine: () => undefined,
     };
     bleManager = {
       getScale: jasmine.createSpy('getScale').and.returnValue(scale),
@@ -710,6 +713,10 @@ describe('BrewBrewingGraphComponent shot end', () => {
       prepDeviceEl.getPreparationDeviceType.and.returnValue(
         PreparationDeviceType.METICULOUS,
       );
+      prepDeviceEl.brewMachine = () => ({
+        type: PreparationDeviceType.METICULOUS,
+        choice: { chosenProfileId: 'evening' },
+      });
       timer.running = false;
       component.startFetchingDataFromMeticulous();
       await Promise.resolve();

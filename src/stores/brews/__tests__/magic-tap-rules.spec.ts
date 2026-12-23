@@ -5,48 +5,31 @@ import {
 } from '../magic-tap-rules';
 
 const UNUSED: MagicTapTimer = {
+  awaitsShot: false,
   running: false,
   started: false,
-  seconds: 0,
-  milliseconds: 0,
   flowPoints: 0,
 };
 
 describe('magic tap rules', () => {
-  it('stops a running brew', () => {
-    expect(magicTapAction({ ...UNUSED, running: true, seconds: 42 })).toBe(
-      'stop',
-    );
-  });
-
   const cases: [string, Partial<MagicTapTimer>, string][] = [
     ['starts an unused timer', {}, 'start'],
     [
-      'stops a running timer before its first second',
-      { running: true },
+      'ends no brew in the wait for the machine, only that',
+      { awaitsShot: true, running: true, started: true, flowPoints: 3 },
+      'stopWaiting',
+    ],
+    [
+      'stops a running brew, also before its first second',
+      { running: true, started: true },
       'stop',
     ],
     [
-      'leaves a finished brew alone',
-      { started: true, seconds: 42 },
-      'resetFirst',
-    ],
-    [
-      'leaves a brew alone that was stopped before its first second',
+      'leaves a finished brew alone, also one stopped before its first second',
       { started: true },
       'resetFirst',
     ],
     ['leaves a graph alone that holds values', { flowPoints: 3 }, 'resetFirst'],
-    [
-      'resets a time taken over from another brew first',
-      { seconds: 42 },
-      'resetAndStart',
-    ],
-    [
-      'resets such a time with milliseconds only',
-      { milliseconds: 250 },
-      'resetAndStart',
-    ],
   ];
   cases.forEach(([name, timer, action]) =>
     it(name, () => {

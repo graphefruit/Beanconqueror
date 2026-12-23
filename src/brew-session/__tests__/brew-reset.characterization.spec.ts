@@ -5,7 +5,11 @@ import { Settings } from '../../classes/settings/settings';
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { itKnownWrong } from '../../test-utils/known-wrong';
 import { inNumbers, weighed } from './brew-in-numbers';
-import { BrewSessionDriver, ENDS_WHEN_DRY } from './brew-session-driver';
+import {
+  BrewSessionDriver,
+  ENDS_WHEN_DRY,
+  SAVES_ITSELF,
+} from './brew-session-driver';
 import { PlugStub, SanremoStub, STOP_P1 } from './machine-stubs';
 import { RecordedScale } from './recorded-devices';
 import fastShot from './recordings/fast-shot.json';
@@ -380,11 +384,7 @@ describe('Brew session', () => {
 
     it('ends the countdown to an automatic save', async () => {
       await openEspresso({
-        settings: {
-          ...ENDS_WHEN_DRY,
-          brew_save_automatic_active: true,
-          brew_save_automatic_active_delay: 4,
-        },
+        settings: { ...ENDS_WHEN_DRY, ...SAVES_ITSELF },
       });
       await driver.press('start');
       await driver.play(fastShot);
