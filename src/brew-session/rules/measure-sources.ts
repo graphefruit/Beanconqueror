@@ -8,8 +8,8 @@ import {
 export type SourceDevice =
   'machine' | 'scale' | 'pressureSensor' | 'thermometer';
 
-/** What is connected for a brew, and what kind of brew it is. */
-export interface ConnectedForBrew {
+/** What is connected at a moment of a brew. */
+export interface ConnectedDevices {
   /** The connected machine. */
   readonly machine: PreparationDeviceType | undefined;
   /** A scale the brew may take: where there are two, a recording keeps its own. */
@@ -18,9 +18,16 @@ export interface ConnectedForBrew {
   readonly twoWeights: boolean;
   readonly pressureSensor: boolean;
   readonly thermometer: boolean;
+}
+
+/** What kind of brew it is, as far as its sources depend on it. */
+export interface BrewKind {
   readonly espresso: boolean;
   readonly barista: boolean;
 }
+
+/** What is connected before the start of a brew, and what kind of brew it is. */
+export interface ConnectedForBrew extends ConnectedDevices, BrewKind {}
 
 /** Why a brew takes nothing from a connected device. */
 export type UnusedReason =
@@ -39,6 +46,8 @@ export interface UnusedDevice {
 
 /** Who delivers each value of a brew, null where nobody does. */
 export interface MeasureSources {
+  /** What kind of brew it is; a recording keeps the one it began as. */
+  readonly kind: BrewKind;
   /** The machine that each 'machine' below stands for. */
   readonly machine: PreparationDeviceType | null;
   /** The weight and its flow. */
@@ -65,7 +74,7 @@ export interface MeasureSources {
 }
 
 /** What a recording holds; the rest follows from what is connected at the moment. */
-type Suppliers = Omit<MeasureSources, 'clock' | 'endBy' | 'unused'>;
+type Held = Omit<MeasureSources, 'clock' | 'endBy' | 'unused'>;
 
 /** The first of them that is delivered counts the time. */
 const CLOCK_ORDER = ['weight', 'pressure', 'temperature'] as const;
@@ -77,47 +86,54 @@ const CLOCK_ORDER = ['weight', 'pressure', 'temperature'] as const;
  * 0 bar, which looks like the end of the shot.
  */
 export function sourcesOf(now: ConnectedForBrew): MeasureSources {
-  return sourcesFrom(suppliersOf(now), now);
+  const { barista } = now;
+  // The barista mode makes an espresso, whatever the style of its method.
+  const kind = { espresso: now.espresso || barista, barista };
+  return sourcesFrom(suppliersOf(kind, now), now);
 }
 
 /**
  * The same while a brew is recorded, from its start to its reset. `held` is the
- * answer of sourcesOf() at the start, or the last one of this: whoever delivers
- * a value goes on with it, and leaves a gap when it fails. What was missing may
+ * answer of sourcesOf() at the start, or the last one of this. The brew stays
+ * what it began as, whatever method is chosen meanwhile, and whoever measures a
+ * value goes on with it: when it fails, it leaves a gap. What was missing may
  * join later, but never a machine, as the app follows only the one the brew
  * began with. Clock and end go by what is connected now: without the scale they
  * pass to the pressure.
  */
 export function recordingSources(
   held: MeasureSources,
-  now: ConnectedForBrew,
+  now: ConnectedDevices,
 ): MeasureSources {
-  const joining = suppliersOf({ ...now, machine: undefined });
+  const { kind, machine, water } = held;
+  const joining = suppliersOf(kind, { ...now, machine: undefined });
   const weight = held.weight ?? joining.weight;
   return sourcesFrom(
     {
-      machine: held.machine,
+      kind,
+      machine,
       weight,
-      secondWeight: held.secondWeight ?? onSecondCell(weight, now),
+      secondWeight: held.secondWeight ?? onSecondCell(weight, kind, now),
       pressure: held.pressure ?? joining.pressure,
       temperature: held.temperature ?? joining.temperature,
-      water: held.water,
+      water,
     },
     now,
   );
 }
 
-function suppliersOf(now: ConnectedForBrew): Suppliers {
+function suppliersOf(kind: BrewKind, now: ConnectedDevices): Held {
   const live = readingsOf(now.machine);
   const weight = supplier(live.includes('weight'), 'scale', now.scale);
   return {
+    kind,
     machine: followed(now.machine),
     weight,
-    secondWeight: onSecondCell(weight, now),
+    secondWeight: onSecondCell(weight, kind, now),
     pressure: supplier(
       live.includes('pressure'),
       'pressureSensor',
-      now.pressureSensor && now.espresso,
+      now.pressureSensor && kind.espresso,
     ),
     temperature:
       supplier(live.includes('temperature'), 'thermometer', now.thermometer) ??
@@ -164,18 +180,17 @@ function startTemperatureOf(
 /** An espresso has nothing on the second cell. */
 function onSecondCell(
   weight: MeasureSources['weight'],
-  { twoWeights, espresso }: ConnectedForBrew,
+  { espresso }: BrewKind,
+  { twoWeights }: ConnectedDevices,
 ): MeasureSources['secondWeight'] {
   return weight === 'scale' && twoWeights && !espresso ? 'scale' : null;
 }
 
 /** The sources with these suppliers, of which not all have to be connected now. */
-function sourcesFrom(
-  suppliers: Suppliers,
-  now: ConnectedForBrew,
-): MeasureSources {
+function sourcesFrom(held: Held, now: ConnectedDevices): MeasureSources {
+  const { espresso, barista } = held.kind;
   // Another machine does not stand in for the one the brew began with.
-  const machine = suppliers.machine === now.machine ? suppliers.machine : null;
+  const machine = held.machine === now.machine ? held.machine : null;
   const connected: Readonly<Record<SourceDevice, boolean>> = {
     machine: machine !== null,
     scale: now.scale,
@@ -184,19 +199,18 @@ function sourcesFrom(
   };
   const clock =
     CLOCK_ORDER.find((value) => {
-      const device = suppliers[value];
+      const device = held[value];
       return device !== null && connected[device];
     }) ?? null;
   return {
-    ...suppliers,
+    ...held,
     clock,
     endBy: {
-      weight:
-        now.espresso && clock === 'weight' && suppliers.weight === 'scale',
-      pressure: now.espresso && clock === 'pressure',
-      machine: endsItsShot(machine, now.barista),
+      weight: espresso && clock === 'weight' && held.weight === 'scale',
+      pressure: espresso && clock === 'pressure',
+      machine: endsItsShot(machine, barista),
     },
-    unused: unusedDevices(suppliers, now),
+    unused: unusedDevices(held, now),
   };
 }
 
@@ -217,8 +231,8 @@ function endsItsShot(
 }
 
 function unusedDevices(
-  { machine, weight, pressure, temperature }: Suppliers,
-  now: ConnectedForBrew,
+  { machine, weight, pressure, temperature }: Held,
+  now: ConnectedDevices,
 ): UnusedDevice[] {
   const unused: UnusedDevice[] = [];
   if (followed(now.machine) !== null && now.machine !== machine) {
