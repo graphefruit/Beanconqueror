@@ -50,6 +50,8 @@ import { UILog } from '../../services/uiLog';
 import { languageTag } from '../../stores/core/number-text';
 import { stepStates } from '../../stores/settings/import-sheet-rules';
 import {
+  BackupDate,
+  EntryCounts,
   START_COUNTED,
   StartAnswer,
 } from '../../stores/settings/start-data-rules';
@@ -62,6 +64,16 @@ function startTimeText(time: number, language: string): string {
     timeStyle: 'short',
     hourCycle: 'h23',
   }).format(time);
+}
+
+/** The collections with their numbers, in the order the start lists them. */
+function countRows(
+  counts: EntryCounts,
+): readonly { readonly labelKey: string; readonly count: number }[] {
+  return START_COUNTED.map(({ collection, labelKey }) => ({
+    labelKey,
+    count: counts[collection],
+  }));
 }
 
 /**
@@ -118,13 +130,18 @@ export class StartDataPageComponent {
   /** The line below the title of the comparison. */
   protected readonly backupDate = computed(() => {
     const view = this.view();
-    if (view?.kind !== 'loss' || view.date.kind === 'unknown') {
-      return undefined;
-    }
-    return {
-      date: startTimeText(view.date.time, this.language()),
-      older: view.date.older,
-    };
+    return view?.kind === 'loss' ? this.dateLine(view.date) : undefined;
+  });
+
+  /** The backup a new database starts with. */
+  protected readonly renewal = computed(() => {
+    const view = this.view();
+    return view?.kind === 'renew' && view.backup
+      ? {
+          date: this.dateLine(view.backup.date)?.date,
+          rows: countRows(view.backup.counts),
+        }
+      : undefined;
   });
 
   protected readonly steps = computed((): StepRow[] => {
@@ -151,10 +168,7 @@ export class StartDataPageComponent {
         view.asOf === undefined
           ? undefined
           : startTimeText(view.asOf, this.language()),
-      counts: START_COUNTED.map(({ collection, labelKey }) => ({
-        labelKey,
-        count: view.counts[collection],
-      })),
+      rows: countRows(view.counts),
     };
   });
 
@@ -179,6 +193,17 @@ export class StartDataPageComponent {
         });
       }
     });
+  }
+
+  private dateLine(
+    date: BackupDate,
+  ): { readonly date: string; readonly older: boolean } | undefined {
+    return date.kind === 'unknown'
+      ? undefined
+      : {
+          date: startTimeText(date.time, this.language()),
+          older: date.older,
+        };
   }
 
   protected give(answer: StartAnswer): void {

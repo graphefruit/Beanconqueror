@@ -9,6 +9,7 @@ import { StartPage } from '../../popover/start-data/start-page';
 import { FakeStartPage } from '../../test-utils/fake-start-page';
 import { createLegacyData } from '../../test-utils/legacy-data-fixture';
 import { withoutRetryDelay } from '../../test-utils/without-retry-delay';
+import { DatabaseRenewal } from '../database-renewal';
 import { EventQueueService } from '../queueService/queue-service.service';
 import { UIAlert } from '../uiAlert';
 import { UIBrewStorage } from '../uiBrewStorage';
@@ -179,6 +180,14 @@ describe('Checking the internal backup at start-up with a database that cannot b
         { provide: ModalController, useValue: { create: createModal } },
         // The page was loaded again before, and that did not help.
         { provide: ViewReload, useValue: { isFirstLoad: () => false } },
+        // It opens, so a backup can be imported over what cannot be read.
+        {
+          provide: DatabaseRenewal,
+          useValue: {
+            noteStart: () => undefined,
+            way: () => Promise.resolve('choose'),
+          },
+        },
       ],
     });
     await TestBed.inject(UIStorage).init();
@@ -230,7 +239,7 @@ describe('Checking the internal backup at start-up with a database that cannot b
     await waitUntil(() => startPage.shown.length > 0);
     await new Promise((_resolve) => setTimeout(_resolve, 20));
 
-    expect(startPage.shown).toEqual([{ kind: 'unreadable' }]);
+    expect(startPage.shown).toEqual([{ kind: 'unreadable', way: 'choose' }]);
     expect(started).toBeFalse();
     // Nothing is imported by itself.
     expect(importBackup).not.toHaveBeenCalled();

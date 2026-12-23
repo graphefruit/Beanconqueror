@@ -1,5 +1,6 @@
 import {
   backupDate,
+  databaseWay,
   lossRows,
   StartFile,
   startSteps,
@@ -12,6 +13,23 @@ const FILE: StartFile = {
 };
 
 describe('start data rules', () => {
+  describe('databaseWay', () => {
+    for (const [opens, othersOpen, failedStarts, way] of [
+      [true, true, 1, 'choose'],
+      [true, false, 3, 'choose'],
+      [false, true, 0, 'restart'],
+      [false, true, 1, 'restart'],
+      [false, false, 1, 'restart'],
+      [false, true, 2, 'renew'],
+      [false, true, 9, 'renew'],
+      [false, false, 2, 'rescue'],
+    ] as const) {
+      it(`says ${way} when it ${opens ? 'opens' : 'does not open'}, others ${othersOpen ? 'do' : 'do not'}, after ${failedStarts} failed starts`, () => {
+        expect(databaseWay({ opens, othersOpen, failedStarts })).toBe(way);
+      });
+    }
+  });
+
   describe('lossRows', () => {
     it('lists beans, brews, preparations and grinders, bold where the backup holds more', () => {
       expect(

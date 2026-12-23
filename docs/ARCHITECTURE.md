@@ -254,6 +254,15 @@ UIStorage                            (src/services/uiStorage.ts)
   answered: the start waits 15 s for the database
   (`UIStorage.getDataStateAtStart`) and then asks, instead of leaving the
   screen blank.
+- `DatabaseRenewal` (`src/services/database-renewal.ts`) decides what the
+  start offers then. The error does not tell a damaged database from a
+  healthy one that iOS cannot reach at the moment, and `deleteDatabase`
+  removes both alike. So a new database is only offered after two starts of
+  the app in a row failed (counted in localStorage, a reload of the page is
+  no start) and while a test database can be made, and the old one is only
+  deleted when it still does not open right before. Android mostly repairs or
+  empties a damaged database by itself; the start then finds no data and
+  restores the internal backup.
 - A database that could not be read is never taken for an empty one:
   - `UIStorage.get` resolves `null` for a missing value and for a failed read
     alike. Code that writes depending on what it read uses

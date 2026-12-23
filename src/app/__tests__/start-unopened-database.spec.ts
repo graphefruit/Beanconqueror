@@ -1,9 +1,13 @@
 import { TestBed } from '@angular/core/testing';
 
 import { ModalController, Platform } from '@ionic/angular';
-import { Storage, StorageConfig } from '@ionic/storage';
+import { Storage } from '@ionic/storage';
 
-import { provideAppStorage } from '../../classes/angular/app-storage';
+import {
+  DATABASE_NAME,
+  provideAppStorage,
+} from '../../classes/angular/app-storage';
+import { StartPage } from '../../popover/start-data/start-page';
 import { EventQueueService } from '../../services/queueService/queue-service.service';
 import { UIAlert } from '../../services/uiAlert';
 import { UIBrewStorage } from '../../services/uiBrewStorage';
@@ -14,6 +18,7 @@ import { UISettingsStorage } from '../../services/uiSettingsStorage';
 import { ImportNotRolledBackError, UIStorage } from '../../services/uiStorage';
 import { ViewReload } from '../../services/view-reload';
 import { createMockUILog } from '../../test-utils';
+import { FakeStartPage } from '../../test-utils/fake-start-page';
 import { createLegacyData } from '../../test-utils/legacy-data-fixture';
 import { withoutRetryDelay } from '../../test-utils/without-retry-delay';
 import { AppComponent } from '../app.component';
@@ -85,6 +90,10 @@ function refusedOpening(): IDBOpenDBRequest {
 /** A request the web view never answers, as iOS leaves it when it suspends the process of the storage. */
 const UNANSWERED = {} as IDBOpenDBRequest;
 
+/** What the internal backup holds, and when it was written. */
+const BACKUP = { brews: 5, beans: 2 };
+const BACKUP_TIME = new Date(2026, 11, 22, 21, 30).getTime();
+
 type StartEnd = 'loads the page again' | 'asks' | 'goes on';
 
 /**
@@ -100,6 +109,8 @@ describe('Opening the database at the start', () => {
   let failing: number;
   let uiStorage: UIStorage;
   let helper: UIExportImportHelper;
+  /** The page of the start; it asks and nobody answers, unless a test does. */
+  let startPage: FakeStartPage;
   /** How long the start waits for the database, in ms. */
   let answerLimit: number;
   /** Whether the app was just started, and its page not loaded again since. */
@@ -131,9 +142,15 @@ describe('Opening the database at the start', () => {
       };
     });
 
+    startPage = new FakeStartPage(() => {
+      void end('asks');
+      return undefined;
+    });
+
     TestBed.configureTestingModule({
       providers: [
         provideAppStorage(),
+        { provide: DATABASE_NAME, useValue: name },
         {
           provide: Platform,
           useValue: {
@@ -155,6 +172,7 @@ describe('Opening the database at the start', () => {
           },
         },
         { provide: ModalController, useValue: { create: () => end('asks') } },
+        { provide: StartPage, useFactory: () => startPage },
         {
           provide: ViewReload,
           useValue: {
@@ -165,29 +183,24 @@ describe('Opening the database at the start', () => {
         {
           provide: UIFileHelper,
           useValue: {
-            statInternalFile: () => Promise.resolve({}),
+            statInternalFile: () => Promise.resolve({ mtime: BACKUP_TIME }),
             readInternalFileAsText: () => Promise.reject(new Error('no file')),
             readInternalFileAsUint8Array: async () =>
               new Uint8Array(
                 await (
-                  await helper.buildExportZIP(
-                    createLegacyData({ brews: 5, beans: 2 }),
-                  )
+                  await helper.buildExportZIP(createLegacyData(BACKUP))
                 ).arrayBuffer(),
               ),
           },
         },
       ],
     });
-    const storage = TestBed.inject(Storage) as unknown as {
-      _config: StorageConfig;
-    };
-    storage._config.name = name;
     uiStorage = TestBed.inject(UIStorage);
     helper = TestBed.inject(UIExportImportHelper);
   });
 
   afterEach(async () => {
+    localStorage.removeItem('database-failed-starts');
     Object.keys(inLocalStorage(name)).forEach((key) =>
       localStorage.removeItem(key),
     );
@@ -267,6 +280,89 @@ describe('Opening the database at the start', () => {
     expect(await start()).toBe('asks');
     // Nothing waits for an answer any more, but every read is refused.
     expect(await uiStorage.getDataState()).toBe('unknown');
+  });
+
+  describe('that never opens again', () => {
+    beforeEach(() => {
+      failing = Infinity;
+      // This start and the one before.
+      localStorage.setItem('database-failed-starts', '2');
+    });
+
+    function shownKinds(): string[] {
+      return startPage.shown.map((_view) => _view.kind);
+    }
+
+    it('is deleted once the user saw what comes back and agreed, and the page is loaded again', async () => {
+      const backup = createLegacyData(BACKUP) as Record<string, unknown[]>;
+      startPage.answers = (_view) =>
+        _view.kind === 'unreadable' ? 'renew' : 'delete';
+
+      expect(await start()).toBe('loads the page again');
+
+      expect(startPage.shown).toEqual([
+        { kind: 'unreadable', way: 'renew' },
+        {
+          kind: 'renew',
+          backup: {
+            date: { kind: 'known', time: BACKUP_TIME, older: false },
+            counts: {
+              BEANS: backup['BEANS'].length,
+              BREWS: backup['BREWS'].length,
+              PREPARATION: backup['PREPARATION'].length,
+              MILL: backup['MILL'].length,
+            },
+          },
+        },
+      ]);
+      const names = (await indexedDB.databases()).map((_db) => _db.name);
+      expect(names).not.toContain(name);
+    });
+
+    it('stays as it is when the user goes back', async () => {
+      startPage.answers = (_view, _first) => {
+        if (_view.kind === 'renew') {
+          return 'next';
+        }
+        if (_first) {
+          return 'renew';
+        }
+        void end('asks');
+        return undefined;
+      };
+
+      expect(await start()).toBe('asks');
+
+      expect(shownKinds()).toEqual(['unreadable', 'renew', 'unreadable']);
+      await expectNothingWritten();
+    });
+
+    it('is said to be still there when it cannot be deleted', async () => {
+      const holding = await resultOf(openDatabase(name));
+      const said = spyOn(
+        TestBed.inject(UIAlert),
+        'showMessageWithDetails',
+      ).and.resolveTo();
+      startPage.answers = (_view, _first) => {
+        if (_view.kind === 'unreadable' && !_first) {
+          void end('asks');
+          return undefined;
+        }
+        return _view.kind === 'unreadable' ? 'renew' : 'delete';
+      };
+
+      expect(await start()).toBe('asks');
+      holding.close();
+
+      expect(said.calls.allArgs()).toEqual([
+        [
+          'START_DATA.NOT_RENEWED',
+          jasmine.any(Error),
+          'DATA_BACKUP.NOTHING_CHANGED_TITLE',
+        ],
+      ]);
+      expect(shownKinds()).toEqual(['unreadable', 'renew', 'unreadable']);
+    });
   });
 
   it('asks the user as well when the storage library finds no database at all', async () => {

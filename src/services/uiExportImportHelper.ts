@@ -32,6 +32,7 @@ import {
   backupDate,
   lossRows,
   START_COUNTED,
+  StartBackup,
   StartFile,
   StartImportOutcome,
   startSteps,
@@ -58,6 +59,7 @@ import {
   NotABackupError,
   splitExportJoinProblem,
 } from './backup-format-rules';
+import { DatabaseRenewal } from './database-renewal';
 import { appLanguageOfSystem } from './i18n/start-language-rules';
 import {
   PreImportBackupError,
@@ -178,6 +180,7 @@ export class UIExportImportHelper {
   private readonly uiLog = inject(UILog);
   private readonly platform = inject(Platform);
   private readonly viewReload = inject(ViewReload);
+  private readonly databaseRenewal = inject(DatabaseRenewal);
   private readonly uiFileHelper = inject(UIFileHelper);
   private readonly uiAlert = inject(UIAlert);
   private readonly uiSettingsStorage = inject(UISettingsStorage);
@@ -838,10 +841,59 @@ export class UIExportImportHelper {
       }
       if (answer === 'next') {
         state.current = _first;
+      } else if (answer === 'renew' || answer === 'delete') {
+        state.current = await this.__renewOnStartPage(answer, _first);
       } else {
         await this.__importOnStartPage(answer, _internal, state);
       }
       await page.show(state.current);
+    }
+  }
+
+  /**
+   * For a database that does not open any more: `renew` shows which backup
+   * comes back, `delete` deletes the database and loads the page again. That
+   * start finds no data and restores the internal backup by itself
+   * (__restoreSilently), also when the app is closed in between. Resolves
+   * the page to show next.
+   */
+  private async __renewOnStartPage(
+    _answer: 'renew' | 'delete',
+    _first: StartView,
+  ): Promise<StartView> {
+    if (_answer === 'renew') {
+      return { kind: 'renew', backup: await this.__internalBackupToRestore() };
+    }
+    try {
+      await this.databaseRenewal.renew();
+    } catch (ex) {
+      this.uiLog.error('The database could not be deleted', ex);
+      await this.__sayNothingChanged({
+        kind: 'nothingChanged',
+        messageKey: 'START_DATA.NOT_RENEWED',
+        cause: ex,
+      });
+    }
+    return _first;
+  }
+
+  /** What the start restores into an empty database, when there is something. */
+  private async __internalBackupToRestore(): Promise<StartBackup | undefined> {
+    await this.uiAlert.showLoadingSpinner();
+    try {
+      const { fileData } = await this.__getBiggerFileBackupOrAutomatic();
+      return fileData
+        ? {
+            date: backupDate(
+              await this.__internalBackupTime(),
+              undefined,
+              undefined,
+            ),
+            counts: startFileOf(fileData).counts,
+          }
+        : undefined;
+    } finally {
+      await this.uiAlert.hideLoadingSpinner();
     }
   }
 
@@ -1070,7 +1122,9 @@ export class UIExportImportHelper {
   public async checkDatabaseReadable(): Promise<void> {
     await this.__nameCompleteUnfinishedInternalBackup();
     const state = await this.uiStorage.getDataStateAtStart();
-    if (state === 'data' || state === 'empty') {
+    const usable = state === 'data' || state === 'empty';
+    this.databaseRenewal.noteStart(usable);
+    if (usable) {
       return;
     }
     if (state === 'unknown' && this.viewReload.isFirstLoad()) {
@@ -1097,7 +1151,10 @@ export class UIExportImportHelper {
       'The database could not be read, the internal backup is not imported by itself and kept as it is',
     );
     await this.__useStartLanguage(false);
-    await this.__decideOnStartPage({ kind: 'unreadable' });
+    await this.__decideOnStartPage({
+      kind: 'unreadable',
+      way: await this.databaseRenewal.way(this.uiStorage.getStorage() !== null),
+    });
   }
 
   /**
