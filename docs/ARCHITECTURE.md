@@ -1203,6 +1203,9 @@ value that starts the brew, once.
 - A pressure above 15 bar is an error of the sensor and counts as none. The brew
   takes a copy of each reading; the object that the driver emits is never changed.
 
+What the form does wrong today the links do as well, like telling the sensor to
+send in a filter brew. Their specs mark each such case with `itKnownWrong()`.
+
 ### Preparation devices (machines)
 
 A preparation method can be linked to a machine

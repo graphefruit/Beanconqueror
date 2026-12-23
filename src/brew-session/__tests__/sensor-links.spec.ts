@@ -1,5 +1,6 @@
 import { FakeThermometer } from '../../stores/devices/__tests__/fake-devices';
 import { advance, useFakeClock } from '../../test-utils/fake-clock';
+import { itKnownWrong } from '../../test-utils/known-wrong';
 import { DEVICE_SILENCE_MS } from '../rules/deviceSilenceHint';
 import type { SensorReading } from '../rules/sensor-reading';
 import type { Sensor, StartCause } from '../sensor-links';
@@ -139,10 +140,25 @@ describe('SensorLinks', () => {
         expect(brew.news()).toEqual([]);
 
         brew.reset();
-        brew.report(sensor, 9);
+        [2, 9].forEach((value) => brew.report(sensor, value));
         expect(brew.news()).toEqual([[sensor, 'reached']]);
       });
     }
+
+    itKnownWrong(
+      'waits after a reset until the temperature was lower again',
+      'while it is still hot the next brew starts at once, so nobody can reset',
+      () => {
+        brew.startsAt = { temperature: 90 };
+        brew.links.open();
+        brew.start();
+        brew.pause();
+        brew.report('temperature', 93);
+        brew.reset();
+        brew.report('temperature', 93);
+        expect(brew.news()).toEqual([]);
+      },
+    );
 
     it('goes by the settings of the moment', () => {
       brew.startsAt = { pressure: 3 };
@@ -202,6 +218,18 @@ describe('SensorLinks', () => {
       expect(brew.news()).toEqual([['temperature', { actual: 93, old: 0 }]]);
     });
 
+    itKnownWrong(
+      'leaves the next brew its sensors when that begins during it',
+      'they are taken away from it, so the rest of its curves is missing',
+      () => {
+        brew.links.open();
+        brew.start();
+        brew.reset(() => brew.start());
+        brew.report('temperature', 93);
+        expect(brew.news()).toEqual([['temperature', { actual: 93, old: 0 }]]);
+      },
+    );
+
     it('hears no more of the brew before, whose clock can still run', () => {
       brew.links.open();
       brew.start();
@@ -246,13 +274,23 @@ describe('SensorLinks', () => {
       expect(brew.news()).toEqual([]);
     });
 
-    it('goes unnoticed when it falls silent after its first reading', async () => {
+    it('is not told of when its first reading comes in time', async () => {
       await advance(DEVICE_SILENCE_MS - 1);
       brew.report('pressure', 0);
-      await advance(3 * DEVICE_SILENCE_MS);
+      await advance(1);
       expect(brew.links.silenceHint()).toBeNull();
       expect(brew.news()).toEqual([]);
     });
+
+    itKnownWrong(
+      'is told of as well when it falls silent later',
+      'only its first reading is waited for, so the brew it should start never begins',
+      async () => {
+        brew.report('pressure', 0);
+        await advance(12 * DEVICE_SILENCE_MS);
+        expect(brew.links.silenceHint()).toBe(HINT);
+      },
+    );
 
     it('does not disturb a brew that runs', async () => {
       brew.start();

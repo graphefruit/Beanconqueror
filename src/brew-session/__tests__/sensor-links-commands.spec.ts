@@ -45,12 +45,6 @@ describe('SensorLinks and the sensors', () => {
     expect(brew.commands()).toEqual(OPENED);
   });
 
-  it('leaves the pressure sensor alone when any other brew opens', () => {
-    brew.espresso = false;
-    brew.links.open();
-    expect(brew.commands()).toEqual([]);
-  });
-
   it('sets the pressure sensor to zero whenever asked to', () => {
     brew.links.open();
     brew.start();
@@ -153,13 +147,58 @@ describe('SensorLinks and the sensors', () => {
       expect(brew.commands()).toEqual(RESTARTED);
     });
 
-    it('is told to send in a filter brew as well, but not listened to', async () => {
+    itKnownWrong(
+      'stays off when a filter brew is chosen within the 300 ms',
+      'it is told to send all the same, and does so through the whole brew',
+      async () => {
+        void brew.links.connected('pressure');
+        await advance(100);
+        brew.espresso = false;
+        await brew.links.sourcesChanged();
+        await advance(RESTART_MS);
+        expect(brew.commands().at(-1)).toBe('DISABLE');
+      },
+    );
+  });
+
+  // It is not measured with the pressure.
+  describe('the pressure sensor of a filter brew', () => {
+    beforeEach(() => {
       brew.espresso = false;
       brew.startsAt = { pressure: 1 };
+      brew.links.open();
+    });
+
+    it('is left alone when the brew opens', () => {
+      expect(brew.commands()).toEqual([]);
+    });
+
+    itKnownWrong(
+      'is left alone when it connects late',
+      'it is told to send, and does so through the whole brew',
+      async () => {
+        void brew.links.connected('pressure');
+        await advance(RESTART_MS);
+        expect(brew.commands()).toEqual([]);
+      },
+    );
+
+    itKnownWrong(
+      'is left alone from the start until the brew is left',
+      'it is set to zero at the start and told to stop at the end',
+      () => {
+        brew.startsAt = {};
+        brew.start();
+        brew.links.dispose();
+        expect(brew.commands()).toEqual([]);
+      },
+    );
+
+    it('is not listened to, whenever it connects', async () => {
       void brew.links.connected('pressure');
       await advance(RESTART_MS);
-      expect(brew.commands()).toEqual(RESTARTED);
-      expect(brew.listeners()).toEqual([0, 0]);
+      brew.start();
+      expect(brew.listeners()).toEqual([0, 1]);
     });
   });
 
