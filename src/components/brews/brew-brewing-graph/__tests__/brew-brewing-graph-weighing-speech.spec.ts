@@ -2,6 +2,7 @@ import { signal } from '@angular/core';
 
 import { Subject } from 'rxjs';
 
+import type { FlowRecorder } from '../../../../brew-session/flow-recorder';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
 import { TextToSpeechService } from '../../../../services/textToSpeech/text-to-speech.service';
 import {
@@ -15,6 +16,7 @@ import { recorderWith } from './recorder-with';
 
 describe('BrewBrewingGraphComponent spoken scale weight', () => {
   let component: BrewBrewingGraphComponent;
+  let recorder: FlowRecorder;
   let textToSpeech: jasmine.SpyObj<TextToSpeechService>;
   let scale: jasmine.SpyObj<{
     getWeight: () => number;
@@ -40,6 +42,8 @@ describe('BrewBrewingGraphComponent spoken scale weight', () => {
       getPressureDevice: null,
       getTemperatureDevice: null,
     });
+    const recording = recorderWith();
+    recorder = recording.recorder;
     component = Object.assign(
       Object.create(BrewBrewingGraphComponent.prototype),
       {
@@ -47,7 +51,7 @@ describe('BrewBrewingGraphComponent spoken scale weight', () => {
         textToSpeech,
         bleManager,
         formText: new CoveredText(),
-        ...recorderWith(),
+        ...recording,
         brewComponent: {
           timer: {
             timer,
@@ -148,7 +152,7 @@ describe('BrewBrewingGraphComponent spoken scale weight', () => {
 
   it('says the shown weight while the brew runs, also when the graph froze it', async () => {
     create();
-    component['recorder'].weight(
+    recorder.weight(
       { actual: 0 },
       { style: PREPARATION_STYLE_TYPE.POUR_OVER, scaleType: undefined },
     );

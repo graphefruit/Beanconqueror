@@ -2,6 +2,7 @@ import { signal } from '@angular/core';
 
 import { Subject } from 'rxjs';
 
+import type { FlowRecorder } from '../../../../brew-session/flow-recorder';
 import { Brew } from '../../../../classes/brew/brew';
 import { ScaleType } from '../../../../classes/devices/types';
 import { Preparation } from '../../../../classes/preparation/preparation';
@@ -29,6 +30,7 @@ interface ScaleSample {
  */
 describe('BrewBrewingGraphComponent attached to the scale', () => {
   let component: BrewBrewingGraphComponent;
+  let recorder: FlowRecorder;
   let settings: Settings;
   let preparation: Preparation;
   let data: Brew;
@@ -81,6 +83,8 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
         .and.returnValue(false),
     };
 
+    const recording = recorderWith();
+    recorder = recording.recorder;
     component = Object.assign(
       Object.create(BrewBrewingGraphComponent.prototype),
       {
@@ -94,7 +98,7 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
         machineStopScriptWasTriggered: false,
         webhookFired: false,
         webhookTargetWeight: 0,
-        ...recorderWith(),
+        ...recording,
         bleManager: { getScale: () => scale },
         uiHelper: Object.create(UIHelper.prototype),
         uiLog: jasmine.createSpyObj('UILog', ['log', 'error']),
@@ -190,7 +194,7 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
     beforeEach(() => Object.assign(component, { ignoreScaleWeight: true }));
 
     it('records the last weight again with the unchanged weight of the scale', () => {
-      component['recorder'].weight(
+      recorder.weight(
         { actual: 20, old: 19, smoothed: 20.2, oldSmoothed: 19.4 },
         { style: preparation.style_type, scaleType: ScaleType.DECENT },
       );
@@ -250,7 +254,7 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
 
     it('records the last second weight again while the scale weight is ignored', () => {
       Object.assign(component, { ignoreScaleWeight: true });
-      component['recorder'].secondWeight({
+      recorder.secondWeight({
         actual: 120,
         old: 118,
         smoothed: 119,
