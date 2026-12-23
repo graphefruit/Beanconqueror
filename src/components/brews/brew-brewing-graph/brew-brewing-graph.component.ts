@@ -1311,6 +1311,9 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
   /** Someone tared the scale with its own button. */
   private scaleTared(): void {
+    if (this.showsStoredRun) {
+      return;
+    }
     this.data[weighedAmount(this.data.getPreparation().style_type)] = 0;
     this.brewComponent.publishBrewRatio();
     this.changeDetectorRef.markForCheck();

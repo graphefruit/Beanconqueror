@@ -179,6 +179,13 @@ describe('A button of the scale', () => {
     });
   }
 
+  it('that tares it leaves the amount of a stored brew that is edited', async () => {
+    await open('lunar', { mode: 'edit', style: ESPRESSO });
+    scale.pressButton('tare');
+    await driver.wait(500);
+    expect(driver.result().brew.brew_beverage_quantity).toBe(36);
+  });
+
   describe('that stops its timer', () => {
     it('ends the brew as "Done" does', async () => {
       await open('lunar');
