@@ -1518,17 +1518,25 @@ describe('Brew session', () => {
   });
 
   describe('a scale with two cells', () => {
+    let scale: RecordedScale;
+    let poured: number;
+
+    beforeEach(() => {
+      scale = new RecordedScale('scale', { twoCells: true, tareTakes: 300 });
+      poured = 0;
+    });
+
     /** 10 g of water and 8 g of coffee a second. */
-    const pour = async (seconds: number, settings?: Partial<ISettings>) => {
-      const scale = new RecordedScale('scale', { twoCells: true });
-      await start(POUR_OVER, { scale, settings });
-      for (let tenth = 1; tenth <= seconds * 10; tenth++) {
-        scale.put({ brew: tenth, secondCell: tenth * 0.8 });
+    const pour = async (seconds: number) => {
+      for (const end = poured + seconds * 10; poured < end;) {
+        poured++;
+        scale.put({ brew: poured, secondCell: poured * 0.8 });
         await driver.wait(100);
       }
     };
 
     it('weighs the water and the coffee', async () => {
+      await start(POUR_OVER, { scale });
       await pour(20);
 
       const { brew, flow } = driver.result();
@@ -1549,18 +1557,49 @@ describe('Brew session', () => {
     });
 
     it('has both stored also where the form shows neither', async () => {
-      await pour(3, {
-        manage_parameters: {
-          ...new ManageBrewParameter(),
-          brew_quantity: false,
-          brew_beverage_quantity: false,
-        },
-      });
+      const manage_parameters = {
+        ...new ManageBrewParameter(),
+        brew_quantity: false,
+        brew_beverage_quantity: false,
+      };
+      await start(POUR_OVER, { scale, settings: { manage_parameters } });
+      await pour(3);
       await driver.press('finish');
       await driver.press('save');
       const [{ brew }] = driver.result().brews;
       expect(brew.brew_quantity).toBeGreaterThan(20);
       expect(brew.brew_beverage_quantity).toBe(24);
+    });
+
+    it('takes nothing for coffee that stands on the second one before the start', async () => {
+      await driver.open({
+        mode: 'form',
+        style: POUR_OVER,
+        scale,
+        settings: { bluetooth_scale_tare_on_start_timer: false },
+      });
+      scale.put({ secondCell: 84 });
+      await driver.wait(4000);
+      await driver.press('start');
+      await driver.wait(1000);
+      expect(
+        new Set(
+          driver
+            .result()
+            .flow.realtimeFlowSecond.map(({ flow_value }) => flow_value),
+        ),
+      ).toEqual(new Set([0]));
+    });
+
+    it('smooths nothing of a brew into the next one, which it reports for a moment after the reset', async () => {
+      await start(POUR_OVER, { scale });
+      await pour(5);
+      const first = inNumbers(driver.result().flow);
+      await driver.press('finish');
+      await driver.press('reset');
+      await driver.press('start');
+      await pour(5);
+      expect(inNumbers(driver.result().flow)).toEqual(first);
     });
   });
 

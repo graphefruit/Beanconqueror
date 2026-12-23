@@ -94,9 +94,14 @@ export class BluetoothScale {
     this.doubleWeight = _doubleIt;
   }
 
+  /** The scale is empty, so what comes next is smoothed from 0 g. Its second cell can hold something all the same. */
   public resetSmoothedValue() {
     this.weight.smoothed = 0;
     this.weight.oldSmoothed = 0;
+    if (this.secondWeight?.actual <= 0) {
+      this.secondWeight.smoothed = 0;
+      this.secondWeight.oldSmoothed = 0;
+    }
   }
 
   public getSmoothedWeight(): number {
