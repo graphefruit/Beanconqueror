@@ -1,10 +1,12 @@
 import { TestBed } from '@angular/core/testing';
 
+import { LOG, XeniaStub } from '../../../../brew-session/__tests__/xenia-stub';
 import { AppClock } from '../../../../stores/core/app-clock';
 import {
   BrewSaveHarness,
   recordedFlow,
 } from '../../../../test-utils/brew-save-harness';
+import { suspendFor } from '../../../../test-utils/fake-clock';
 
 describe('A new brew saved by hand', () => {
   let world: BrewSaveHarness;
@@ -12,6 +14,8 @@ describe('A new brew saved by hand', () => {
   beforeEach(() => {
     world = new BrewSaveHarness();
   });
+
+  afterEach(() => world.close());
 
   it('is told to machine, Visualizer, Apple Health, roaster and statistics, and opens and empties packages', async () => {
     await world.start();
@@ -100,39 +104,40 @@ describe('A new brew saved by hand', () => {
   });
 
   describe('has as its time', () => {
-    const openedAt = Date.parse('2026-04-01T08:00:00Z');
     const minutes = 60_000;
-    let now: number;
+    let openedAt: number;
 
     beforeEach(async () => {
-      now = openedAt;
-      spyOn(Date, 'now').and.callFake(() => now);
       await world.start();
+      openedAt = Date.now();
       await world.openNew();
     });
 
+    /** It is so many minutes after the form was opened, and nothing happened meanwhile. */
+    const goTo = (minute: number) =>
+      suspendFor(openedAt + minute * minutes - Date.now());
     const storedAt = () => world.brews()[1].config.unix_timestamp * 1000;
 
     it('when its timer was started', async () => {
-      now = openedAt + 5 * minutes;
+      goTo(5);
       await world.startTimer();
-      now = openedAt + 9 * minutes;
+      goTo(9);
       await world.save();
 
       expect(storedAt()).toBe(openedAt + 5 * minutes);
     });
 
     it('when it was saved, where no timer ran', async () => {
-      now = openedAt + 9 * minutes;
+      goTo(9);
       await world.save();
 
       expect(storedAt()).toBe(openedAt + 9 * minutes);
     });
 
     it('the same as its caffeine and the packages it opened', async () => {
-      now = openedAt + 5 * minutes;
+      goTo(5);
       await world.startTimer();
-      now = openedAt + 9 * minutes;
+      goTo(9);
       await world.save();
 
       const startedAt = new Date(openedAt + 5 * minutes);
@@ -145,13 +150,13 @@ describe('A new brew saved by hand', () => {
 
     it('what its field shows: now, and the start once the timer runs', async () => {
       const later = async (minute: number) => {
-        now = openedAt + minute * minutes;
+        goTo(minute);
         TestBed.inject(AppClock).tick();
         return Date.parse(await world.shownTime()) - openedAt;
       };
       expect(await later(3)).toBe(3 * minutes);
 
-      now = openedAt + 5 * minutes;
+      goTo(5);
       await world.startTimer();
 
       expect(await later(7)).toBe(5 * minutes);
@@ -160,8 +165,17 @@ describe('A new brew saved by hand', () => {
 
   describe('with a Xenia that keeps a log', () => {
     const log = [{ line: 'shot' }];
-    const save = async (answer: () => Promise<Response>) => {
-      world.connectXenia(answer);
+    let machine: XeniaStub;
+
+    beforeEach(() => {
+      machine = new XeniaStub({
+        log,
+        stored: { saveLogfilesFromMachine: true },
+      });
+    });
+
+    const save = async () => {
+      world.connect(machine);
       await world.start();
       await world.openNew();
       world.record();
@@ -169,7 +183,7 @@ describe('A new brew saved by hand', () => {
     };
 
     it('has the log of the machine in its note', async () => {
-      await save(() => Promise.resolve(Response.json(log)));
+      await save();
 
       expect(world.brews()[1].note).toBe('\r\n' + JSON.stringify(log));
       expect(world.followUps().toasts).toEqual([
@@ -178,7 +192,8 @@ describe('A new brew saved by hand', () => {
     });
 
     it('is stored without the log when the machine does not answer, and says so', async () => {
-      await save(() => Promise.reject(new Error('switched off')));
+      machine.silent.add(LOG);
+      await save();
 
       expect(world.brews()[1].note).toBe('');
       expect(world.followUps().toasts).toEqual([
@@ -189,13 +204,13 @@ describe('A new brew saved by hand', () => {
     });
 
     it('is uploaded without the log', async () => {
-      await save(() => Promise.resolve(Response.json(log)));
+      await save();
 
       expect(world.uploadedNotes).toEqual(['']);
     });
 
     it('is stored once', async () => {
-      await save(() => Promise.resolve(Response.json(log)));
+      await save();
 
       expect(world.db.writes('BREWS')).toBe(1);
     });

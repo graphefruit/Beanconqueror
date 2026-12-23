@@ -303,6 +303,9 @@ export interface SurroundingsOptions {
 export class BrewSurroundings {
   /** Keys of the toasts and alerts, in order. */
   public readonly messages: string[] = [];
+  /** Those that go by themselves, and those the user has to close. */
+  public readonly toasts: string[] = [];
+  public readonly alerts: string[] = [];
   /** Keys of the messages shown while the app waits. */
   public readonly waits: string[] = [];
   /** What was announced to a screen reader. */
@@ -511,7 +514,7 @@ export class BrewSurroundings {
           ]),
       { provide: UIAlert, useValue: alert },
       { provide: UILog, useValue: log },
-      { provide: UIToast, useValue: this.toasts() },
+      { provide: UIToast, useValue: this.toast() },
       { provide: ModalController, useValue: this.modals() },
       { provide: IonModalToken, useValue: this.formDialog },
       { provide: UIFileHelper, useValue: this.disk },
@@ -590,6 +593,7 @@ export class BrewSurroundings {
     };
     const tell = (message: string) => {
       this.messages.push(message);
+      this.alerts.push(message);
       return Promise.resolve();
     };
     const ask = async (message: string) => {
@@ -609,15 +613,17 @@ export class BrewSurroundings {
       },
       presentCustomPopover: tell,
       showMessage: tell,
+      showMessageWithDetails: tell,
       showConfirm: ask,
       showConfirmWithYesNoTranslation: ask,
     };
   }
 
-  private toasts() {
+  private toast() {
     return {
       showInfoToast: (message: string) => {
         this.messages.push(message);
+        this.toasts.push(message);
         return Promise.resolve();
       },
       showAutomaticSaveTimer: (seconds: number, end?: AbortSignal) => {

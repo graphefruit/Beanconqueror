@@ -16,6 +16,8 @@ describe('An edited brew that is saved', () => {
     world.record();
   });
 
+  afterEach(() => world.close());
+
   it('is told to machine, Visualizer, roaster and statistics; its beans were used up before', async () => {
     await world.save();
 

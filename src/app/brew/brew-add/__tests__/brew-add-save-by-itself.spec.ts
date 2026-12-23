@@ -11,6 +11,8 @@ describe('A new brew that saves itself after its stop', () => {
     world.record();
   });
 
+  afterEach(() => world.close());
+
   it('is told to all that a new brew is told to, but asks nothing', async () => {
     await world.brewUntilItSavesItself();
 

@@ -7,6 +7,7 @@ import { Command, MachineStub } from './machine-stubs';
 export const OVERVIEW = '/api/v2/overview';
 export const SET_VALUES = '/api/v2/overview_single';
 export const SCRIPTS = '/api/v2/scripts/list';
+export const LOG = '/api/v2/log/messages';
 const EXECUTE = '/api/v2/scripts/execute';
 const STOP = '/api/v2/scripts/stop';
 /** What it tells it to do. */
@@ -36,6 +37,7 @@ export class XeniaStub implements MachineStub {
 
   private readonly scripts: Readonly<Record<number, string>>;
   private readonly celsius: number;
+  private readonly log: object;
   private from: number | undefined;
 
   /** `start`, `firstDrip` and `atWeight` are the scripts chosen in the brew; 0 for none. */
@@ -47,6 +49,7 @@ export class XeniaStub implements MachineStub {
     brewByWeight = false,
     celsius = 93.4,
     scripts = { 3: 'Bloom', 4: 'Long pull', 5: 'Ramp down' },
+    log = [],
     stored = {},
   }: {
     start?: number;
@@ -59,10 +62,13 @@ export class XeniaStub implements MachineStub {
     celsius?: number;
     /** Those of its owner by id, beside the two it came with. */
     scripts?: Record<number, string>;
+    /** What it has noted down of its shots. */
+    log?: object;
     stored?: Record<string, unknown>;
   } = {}) {
     this.scripts = scripts;
     this.celsius = celsius;
+    this.log = log;
     this.connection = {
       type: PreparationDeviceType.XENIA,
       url: XENIA_URL,
@@ -121,6 +127,8 @@ export class XeniaStub implements MachineStub {
           index_list: Object.keys(this.scripts).map(Number),
           title_list: Object.values(this.scripts),
         };
+      case LOG:
+        return this.log;
       default:
         return {};
     }
