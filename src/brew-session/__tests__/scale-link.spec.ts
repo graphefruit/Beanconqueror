@@ -270,6 +270,28 @@ describe('ScaleLink', () => {
     });
   });
 
+  it('has a scale that connects later smooth from its first weight on, not the one it began with', () => {
+    const smoothed: number[] = [];
+    const smoothedAlso: number[] = [];
+    link.read({
+      weight: (reading) => smoothed.push(+reading.smoothed.toFixed(2)),
+      secondWeight: (reading) =>
+        smoothedAlso.push(+reading.smoothed.toFixed(2)),
+    });
+    scale.weigh(10);
+    expect(smoothed).toEqual([3]);
+
+    connect(null);
+    const back = new RecordedScale('scale', { twoCells: true });
+    connect(back);
+    for (const grams of [100, 110]) {
+      back.put({ brew: grams, secondCell: grams / 2 });
+      back.report();
+    }
+    expect(smoothed).toEqual([3, 100, 103]);
+    expect(smoothedAlso).toEqual([50, 51.5]);
+  });
+
   describe('has the scale smooth from 0 g', () => {
     let smoothed: number[];
     /** The first of them is smoothed from 0 g: three tenths of it. */

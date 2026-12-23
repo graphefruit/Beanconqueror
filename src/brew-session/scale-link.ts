@@ -126,6 +126,8 @@ export class ScaleLink {
   private waiting = Subscription.EMPTY;
   private lastTared: BluetoothScale | undefined;
   private loadTared = false;
+  /** Whoever connects from then on has not been weighed yet, or not by this link. */
+  private looked = false;
   private doubled = false;
   private readonly disposed = new BehaviorSubject(false);
 
@@ -140,6 +142,10 @@ export class ScaleLink {
    * Reads the scale that is connected now. To call whenever one connected or
    * went; it also happens when someone begins to listen. Returns false for a
    * scale that is not read, as the recording keeps another.
+   *
+   * One that connects later, or again, is smoothed from its first weight on: a
+   * new connection knows nothing of the weights before, and from 0 g the coffee
+   * in the cup would seem to flow back.
    */
   public followScale(): boolean {
     const scale = this.options.scale();
@@ -149,8 +155,12 @@ export class ScaleLink {
       if (this.doubled) {
         source?.setDoubleWeight(true);
       }
+      if (this.looked) {
+        source?.smoothFromNextWeight();
+      }
       this.source.next(source);
     }
+    this.looked = true;
     return joins;
   }
 

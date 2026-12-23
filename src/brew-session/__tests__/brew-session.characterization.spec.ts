@@ -1114,19 +1114,15 @@ describe('Brew session', () => {
       expect(phase()).toBe('done');
       expect(brew.brew_time).toBe(37);
       expect(brew.brew_beverage_quantity).toBe(35.9);
-      // What the scale has forgotten in the gap begins with 0 g again.
-      const begunAgain = wrongToday(
-        'has no flow below zero when the scale comes back',
-      );
       expect(inNumbers(flow)).toEqual({
         readAt: [349, 1533039169],
         weightTime: [349, 1461943.82],
         weight: [349, 1318328.6],
-        weightBefore: [349, begunAgain],
-        smoothed: [349, begunAgain],
+        weightBefore: [349, 1311732.9],
+        smoothed: [349, 1302925.8],
         raw: [349, 1318328.6],
-        flow: [349, begunAgain],
-        flowPerSecond: [348, begunAgain],
+        flow: [349, 68602.094],
+        flowPerSecond: [348, 64310.338],
         pressureTime: [371, 1667953.6],
         pressure: [371, 508096.5],
         temperatureTime: [371, 1668530.89],
@@ -1137,23 +1133,27 @@ describe('Brew session', () => {
       });
     });
 
-    itKnownWrong(
-      'has no flow below zero when the scale comes back',
-      'the coffee is smoothed from 0 g again and seems to flow back',
-      async () => {
-        await interrupted(28, 29);
-        expect(least(flows())).toBe(0);
-      },
-    );
+    it('has no flow below zero when the scale comes back', async () => {
+      await interrupted(28, 29);
+      expect(least(flows())).toBe(0);
+    });
 
-    itKnownWrong(
-      'still stops the machine with more than the dose in the cup',
-      'with that flow below zero the shot counts as ended, and the machine runs on',
-      async () => {
-        await interrupted(28, 29);
+    it('still stops the machine with more than the dose in the cup', async () => {
+      await interrupted(28, 29);
+      expect(stops()).toEqual([[33060, STOP_P1]]);
+    });
+
+    for (const [from, to] of [
+      [24, 28],
+      [28, 31],
+      [31, 32],
+    ]) {
+      it(`stops the machine as without a gap also when it was away from second ${from} to ${to}`, async () => {
+        await interrupted(from, to);
         expect(stops()).toEqual([[33060, STOP_P1]]);
-      },
-    );
+        expect(driver.result().brew.brew_beverage_quantity).toBe(35.9);
+      });
+    }
 
     it('stops the machine no earlier than without the gap', async () => {
       await interrupted(28, 31, {
