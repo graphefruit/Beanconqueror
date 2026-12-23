@@ -471,34 +471,39 @@ describe('Brew session', () => {
       expect(driver.result().messages).toEqual([]);
     });
 
-    describe('when the form is left while its profile loads', () => {
-      /** What is rejected afterwards without anybody handling it. */
-      let rejected: string[];
+    for (const [how, letGo] of [
+      ['the form is left', () => driver.leave()],
+      ['another method is chosen', () => driver.changeMethod()],
+    ] as const) {
+      describe(`when ${how} while its profile loads`, () => {
+        /** What is rejected afterwards without anybody handling it. */
+        let rejected: string[];
 
-      beforeEach(async () => {
-        await open();
-        machine.loadsFor = 2000;
-        await driver.press('start');
-        await driver.leave();
-        await jasmine.spyOnGlobalErrorsAsync(async (uncaught) => {
-          await driver.wait(5000);
-          rejected = uncaught.calls.allArgs().map(String);
+        beforeEach(async () => {
+          await open({}, { otherMethod: {} });
+          machine.loadsFor = 2000;
+          await driver.press('start');
+          await letGo();
+          await jasmine.spyOnGlobalErrorsAsync(async (uncaught) => {
+            await driver.wait(5000);
+            rejected = uncaught.calls.allArgs().map(String);
+          });
         });
+
+        it('is read no more, and its connection is closed', () => {
+          expect(commands()[0]).toBe('load evening');
+          expect(machine.connections).toBe(1);
+          expect(machine.connected).toBeFalse();
+          expect(weights()).toEqual([]);
+        });
+
+        it('is not started any more', () =>
+          expect(commands()).toEqual(['load evening']));
+
+        it('is asked for nothing once the brew has given it back', () =>
+          expect(rejected).toEqual([]));
       });
-
-      it('is read no more, and its connection is closed', () => {
-        expect(commands()[0]).toBe('load evening');
-        expect(machine.connections).toBe(1);
-        expect(machine.connected).toBeFalse();
-        expect(weights()).toEqual([]);
-      });
-
-      it('is not started any more', () =>
-        expect(commands()).toEqual(['load evening']));
-
-      it('is asked for nothing once the brew has given it back', () =>
-        expect(rejected).toEqual([]));
-    });
+    }
 
     it('is left alone when the form is left in the middle of a shot', async () => {
       await start();
