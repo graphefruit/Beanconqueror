@@ -28,7 +28,6 @@ const STOPPED_AT_WEIGHT = `Stop script (Weight reached) - ${TEXT}.SCRIPT_LIST_GE
 describe('Brew session', () => {
   let driver: BrewSessionDriver;
   const {
-    expectUnseen,
     openEspresso,
     startEspresso,
     phase,

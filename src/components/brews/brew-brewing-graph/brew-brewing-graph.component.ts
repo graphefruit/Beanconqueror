@@ -1540,7 +1540,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
     const devices = !!(scale || pressureDevice || temperatureDevice);
     if (!devices && !hadData) {
-      this.awaitNextShot();
+      this.lookForNextShot();
       return;
     }
     if (devices && this.isEdit) {
@@ -1552,7 +1552,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     if (scale && setsScaleBack) {
       await this.scaleLink.setBack();
     }
-    this.awaitNextShot();
+    this.lookForNextShot();
     // A brew that began meanwhile has its devices from its start on.
     if (!this.left && !this.recording) {
       await this.showDevicesAnew();
@@ -1566,7 +1566,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
    * The barista mode looks for the next shot only once the scale is set back:
    * a machine that still ends the last one would count as the next.
    */
-  private awaitNextShot(): void {
+  private lookForNextShot(): void {
     if (
       this.baristamode &&
       !this.left &&
