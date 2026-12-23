@@ -804,7 +804,7 @@ describe('Brew session', () => {
         weight: [300, 903006],
         weightBefore: [300, 896228],
         smoothed: [300, 886339.2],
-        raw: [300, wrongToday('keeps what it weighed as the raw reading too')],
+        raw: [300, 903006],
         flow: [
           300,
           wrongToday('has no flow while the coffee stops in between'),
@@ -829,16 +829,12 @@ describe('Brew session', () => {
       },
     );
 
-    itKnownWrong(
-      'keeps what it weighed as the raw reading too',
-      'the graph says that every reading was 0 g',
-      () => {
-        const { weight } = driver.result().flow;
-        expect(weight.map((sample) => sample.not_mutated_weight)).toEqual(
-          weight.map((sample) => sample.actual_weight),
-        );
-      },
-    );
+    it('keeps what it weighed as the raw reading too', () => {
+      const { weight } = driver.result().flow;
+      expect(weight.map((sample) => sample.not_mutated_weight)).toEqual(
+        weight.map((sample) => sample.actual_weight),
+      );
+    });
 
     itKnownWrong('has a flow per second', 'its graph has none at all', () =>
       expect(driver.result().flow.waterFlow.length).toBeGreaterThan(0),

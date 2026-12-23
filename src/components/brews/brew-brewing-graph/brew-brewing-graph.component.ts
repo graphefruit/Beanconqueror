@@ -2102,6 +2102,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       old: shotData.oldWeight,
       smoothed: shotData.smoothedWeight,
       oldSmoothed: shotData.oldSmoothedWeight,
+      notMutatedWeight: shotData.weight,
     });
 
     // Override weight-based flow with Meticulous gravimetric flow if available
