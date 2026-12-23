@@ -341,14 +341,10 @@ describe('Brew session', () => {
         ]);
       });
 
-      itKnownWrong(
-        'is not started again after two seconds',
-        'the look finds no script running, and nothing stops the one it starts',
-        async () => {
-          await startWithCup({});
-          expect(commands().at(-1)).toBe(STOP_SCRIPT);
-        },
-      );
+      it('is not started again after two seconds', async () => {
+        await startWithCup({});
+        expect(commands()).toEqual([runScript(3), STOP_SCRIPT]);
+      });
 
       it('runs no script for the first drip afterwards, which the cup is as well', async () => {
         await startWithCup({ firstDrip: 4 });
@@ -470,31 +466,42 @@ describe('Brew session', () => {
       },
     );
 
-    itKnownWrong(
-      'stays stopped after a "Done" within two seconds of the start',
-      'the look after two seconds finds no script running and starts it again',
-      async () => {
-        await startEspresso({ machine: new XeniaStub() });
+    for (const [then, goesOn] of [
+      ['', () => driver.wait(0)],
+      [', though the brew goes on', () => driver.press('resume')],
+      [', though the brew was reset', () => driver.press('reset')],
+    ] as const) {
+      it(`stays stopped after a "Done" within two seconds of the start${then}`, async () => {
+        await startEspresso({ machine: new XeniaStub(), scale: undefined });
         await driver.wait(1000);
         await driver.press('finish');
+        await goesOn();
         await driver.wait(3000);
         expect(commands()).toEqual([runScript(3), STOP_SCRIPT]);
-      },
-    );
+      });
+    }
 
-    itKnownWrong(
-      'is not started again once the form is left',
-      'the look after two seconds comes all the same and starts a script that does not run',
-      async () => {
-        const machine = new XeniaStub();
-        machine.ignoresScripts = true;
-        await startEspresso({ machine });
-        await driver.wait(1000);
-        await driver.leave();
-        await driver.wait(3000);
-        expect(commands()).toEqual([runScript(3)]);
-      },
-    );
+    it('is not started again once the form is left', async () => {
+      const machine = new XeniaStub();
+      machine.ignoresScripts = true;
+      await startEspresso({ machine });
+      await driver.wait(1000);
+      await driver.leave();
+      await driver.wait(3000);
+      expect(commands()).toEqual([runScript(3)]);
+    });
+
+    it('is not started again when its answer to the look comes only after the stop', async () => {
+      const machine = new XeniaStub();
+      machine.ignoresScripts = true;
+      await startEspresso({ machine, scale: undefined });
+      await driver.wait(1900);
+      machine.answersAfter = 500;
+      await driver.wait(300);
+      await driver.press('finish');
+      await driver.wait(3000);
+      expect(commands()).toEqual([runScript(3), STOP_SCRIPT]);
+    });
 
     itKnownWrong(
       'is asked for nothing once the form is left within two seconds of the start',

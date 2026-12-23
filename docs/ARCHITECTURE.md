@@ -1389,10 +1389,11 @@ report throws the readings of the wait away and tares the scale again, as the
 cup is often put on only then. So does that of a Meticulous which the app has
 started, or could not: its shot can show long after the tap, once it has heated
 up, and the graph begins with it as the clock does. Bloom time and first drip
-taken over from the last brew stay through a wait, until this one has its own. A timer that was started
-another way stands, with "Start timer" in the wait, with the button of the scale
-or by a sensor: a report that comes later takes back nothing of what was timed
-and weighed since, and the values of the machine join it.
+taken over from the last brew stay through a wait, until this one has its own. A
+timer that was started another way stands, with "Start timer" in the wait, with
+the button of the scale or by a sensor: a report that comes later takes back
+nothing of what was timed and weighed since, and the values of the machine join
+it.
 
 Every stop of a brew ends the reading of its machine (`stopReadingMachine` of
 the graph component), whether the app told that one to stop or not: what it
@@ -1486,7 +1487,8 @@ taken the first stop, or one that somebody has started since. A Xenia and a Move
 do not tell whether they brew, and after "Done" somebody may have started them
 again by hand. So the weight stops them all the same then, but not twice at the
 same one. A Xenia runs no script any more once it was told to stop, neither for
-the weight nor for the first drip, as that would start one that stands.
+the weight nor for the first drip, as that would start one that stands. Nor does
+the look two seconds after the start, whether its script runs, start it again then.
 
 A Sanremo YOU takes only one socket client. The brew, the machine page and the
 profile screens therefore share one connection per address, held by

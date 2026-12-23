@@ -2363,6 +2363,10 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
             );
           });
 
+        // Stopped, reset or left: nothing would stop what is started by then.
+        const isOver = () =>
+          this.machineStopScriptWasTriggered ||
+          this.xeniaOverviewInterval !== reading;
         setTimeout(() => {
           prepDeviceCall.getOverview().then(
             (_jsonResp: any) => {
@@ -2370,6 +2374,9 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
                 'Check of xenia answer if script started MA_STATUS: ' +
                   _jsonResp.MA_Status,
               );
+              if (isOver()) {
+                return;
+              }
               if (_jsonResp.MA_STATUS === 3) {
                 //Great we started.
               } else {
@@ -2412,6 +2419,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         );
       }
       this.startFetchingAndSettingDataFromXenia();
+      const reading = this.xeniaOverviewInterval;
     } else if (this.machineOfBrew()) {
       this.startMachine();
     } else if (
