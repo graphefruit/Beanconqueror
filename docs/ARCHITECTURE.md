@@ -1450,9 +1450,9 @@ flowchart LR
 
 - `brewComponent` is passed as `[brewComponent]='this'` from
   `src/components/brews/brew-brewing/brew-brewing.component.html`.
-- `brewComponent` stands in 142 lines of the graph component: half of them go on
+- `brewComponent` stands in 135 lines of the graph component: half of them go on
   to the machine, a third to the timer. The machine part has it in 9 lines and
-  reads the form in 28 more through a variable (2026-12-22,
+  reads the form in 28 more through a variable (2026-12-23,
   `grep -c brewComponent <file>`). These numbers only fall: nothing new takes
   `brewComponent`.
 - All of them change the same `Brew`, a plain object: no part is told when

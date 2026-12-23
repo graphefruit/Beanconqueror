@@ -1,8 +1,15 @@
 import { SanremoYOUMode } from '../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { ISettings } from '../../interfaces/settings/iSettings';
-import { BrewSessionDriver, brewSessionDriver } from './brew-session-driver';
+import { weighed } from './brew-in-numbers';
+import {
+  BrewSessionDriver,
+  brewSessionDriver,
+  ENDS_WHEN_DRY,
+} from './brew-session-driver';
 import { SanremoStub } from './machine-stubs';
+import { RecordedScale } from './recorded-devices';
+import { STOP_SCRIPT, XeniaStub } from './xenia-stub';
 
 const SAVES_ITSELF: Partial<ISettings> = {
   brew_save_automatic_active: true,
@@ -93,5 +100,41 @@ describe('Ending a brew by the pressure of its machine', () => {
     await driver.wait(3000);
 
     expect(driver.result().shots.length).toBe(1);
+  });
+
+  it('ends the recording as well', async () => {
+    await brew();
+    machine.endShot();
+    await driver.wait(1000);
+    expect(driver.buttons().phase).toBe('done');
+    const { flow } = driver.result();
+
+    await driver.wait(3000);
+
+    expect(driver.result().flow).toEqual(flow);
+  });
+
+  it('asks a Xenia for nothing more, also when the weight had stopped it before', async () => {
+    const xenia = new XeniaStub({ grams: 34 });
+    await driver.open({
+      mode: 'form',
+      style: PREPARATION_STYLE_TYPE.ESPRESSO,
+      machine: xenia,
+      scale: new RecordedScale(),
+      settings: { ...ENDS_WHEN_DRY, pressure_threshold_stop_shot_active: true },
+    });
+    await driver.press('start');
+    // It is asked twice a second, and the rule wants a hundred values.
+    await driver.play(weighed(53, (second) => second * 0.65));
+    expect(driver.result().toMachine.at(-1)[1]).toBe(STOP_SCRIPT);
+    // The coffee cannot stand still any more; the pressure has gone.
+    await driver.disconnectScale();
+    await driver.wait(2000);
+    expect(driver.buttons().phase).toBe('done');
+    const { length } = xenia.asked;
+
+    await driver.wait(3000);
+
+    expect(xenia.asked.length).toBe(length);
   });
 });

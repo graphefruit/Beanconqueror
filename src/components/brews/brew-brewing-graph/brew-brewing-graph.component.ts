@@ -3578,8 +3578,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
       /** We just support the end by pressure if no smart scale is connected, because the smart scale will be the master **/
       if (this.hasEspressoShotEndedWithPressure()) {
-        this.brewComponent.timer?.pauseTimer('shot_ended');
-        this.changeDetectorRef.markForCheck();
+        this.endShot();
       }
     }
 
@@ -3789,28 +3788,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     );
 
     if (this.hasEspressoShotEnded()) {
-      if (
-        this.brewComponent.brewBrewingPreparationDeviceEl.preparationDeviceConnected() &&
-        this.brewComponent.brewBrewingPreparationDeviceEl.getPreparationDeviceType() ===
-          PreparationDeviceType.XENIA
-      ) {
-        this.stopFetchingAndSettingDataFromXenia();
-      }
-      if (
-        this.brewComponent.brewBrewingPreparationDeviceEl.preparationDeviceConnected() &&
-        this.brewComponent.brewBrewingPreparationDeviceEl.getPreparationDeviceType() ===
-          PreparationDeviceType.SANREMO_YOU
-      ) {
-        this.stopFetchingDataFromSanremoYOU();
-      }
-      if (
-        this.brewComponent.brewBrewingPreparationDeviceEl.preparationDeviceConnected() &&
-        this.brewComponent.brewBrewingPreparationDeviceEl.getPreparationDeviceType() ===
-          PreparationDeviceType.MOVE2
-      ) {
-        this.stopFetchingDataFromMove2();
-      }
-
       let isMeticulous = false;
 
       if (
@@ -3825,8 +3802,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       if (!isMeticulous) {
         // We have found a written weight which is above 5 grams at least
         this.__setScaleWeight(weight);
-        this.brewComponent.timer?.pauseTimer('shot_ended');
-        this.changeDetectorRef.markForCheck();
+        this.endShot();
       }
     }
 
@@ -3899,6 +3875,18 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       this.redrawGraph();
     }
     this.setUIParams();
+  }
+
+  /**
+   * The weight or the pressure says that the shot is over. The machine is read
+   * no more, as its reports would go on into the finished brew.
+   */
+  private endShot(): void {
+    this.stopFetchingAndSettingDataFromXenia();
+    this.stopFetchingDataFromSanremoYOU();
+    this.stopFetchingDataFromMove2();
+    this.brewComponent.timer?.pauseTimer('shot_ended');
+    this.changeDetectorRef.markForCheck();
   }
 
   private hasEspressoShotEnded(): boolean {
