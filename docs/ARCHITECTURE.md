@@ -1417,7 +1417,10 @@ file maps them onto Ionic's variables at the end.
   never from live regions of their own (`src/services/uiToast.ts`,
   `src/services/uiAlert.ts`). Covered by `e2e/announcements.spec.ts`.
   Info toasts stay longer while a screen reader is on (`ScreenReaderState` in
-  `src/services/a11y/screen-reader-state.service.ts`).
+  `src/services/a11y/screen-reader-state.service.ts`). Ionic keeps a page that
+  lies in another tab, below another page or under a dialog, and it goes on
+  running there: what listens to a device to say something about it stops with
+  `pageInFront()` (`src/services/a11y/page-in-front.ts`).
 - Spoken brew values: `TextToSpeechService` (iOS and Android) hands them to
   the screen reader while it is on, so its voice and rate apply and only one
   voice speaks: to VoiceOver through `ScreenReader.speak`, to TalkBack through

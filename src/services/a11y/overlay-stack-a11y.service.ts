@@ -1,4 +1,4 @@
-import { DestroyRef, DOCUMENT, inject, Service } from '@angular/core';
+import { DestroyRef, DOCUMENT, inject, Service, signal } from '@angular/core';
 
 /**
  * Ionic overlays that are modal, with the prefix of their lifecycle events
@@ -207,6 +207,10 @@ export class OverlayStackA11yService {
   /** The overlay on top whose focus guards are in place. */
   private guarded?: OverlayHost;
 
+  private readonly pageCoveredSource = signal(false);
+  /** Whether an overlay lies over the page, until it starts to close. */
+  public readonly pageCovered = this.pageCoveredSource.asReadonly();
+
   public start(): void {
     if (this.observer) {
       return;
@@ -358,6 +362,7 @@ export class OverlayStackA11yService {
     // pulling it back once it has landed outside; see the class comment.
     const top = topIndex >= 0 ? stack[topIndex] : undefined;
     const guarded = top?.shadowRoot ? top : undefined;
+    this.pageCoveredSource.set(top !== undefined);
 
     this.write(() => {
       for (const [element, saved] of [...this.concealed]) {

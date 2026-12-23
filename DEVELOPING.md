@@ -1154,6 +1154,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | An empty origin of a bean                                              | `emptyOrigin()`                                                        | `src/stores/beans/bean-origin-rules.ts`                       |
 | Focus an element Ionic has not rendered or shown yet                   | `focusWhenShown()`                                                     | `src/services/a11y/focus-when-shown.ts`                       |
 | Focus an element after the render that shows it                        | `focusAfterRender()`                                                   | `src/services/a11y/focus-when-shown.ts`                       |
+| Whether the page around a component is in front (tab, page, dialog)    | `pageInFront()`                                                        | `src/services/a11y/page-in-front.ts`                          |
 | A sentence under or above a button, said with the button               | `app-button-hint`                                                      | `src/components/ui/button-hint/`                              |
 | Suggestions while typing in a field (combobox, keys, ARIA)             | `app-typeahead`, `combobox.ts`                                         | `src/components/ui/typeahead/`                                |
 | Say how many suggestions a field shows                                 | `suggestionCountAnnouncer()`                                           | `src/services/a11y/suggestion-count.ts`                       |
