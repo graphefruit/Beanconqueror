@@ -11,7 +11,8 @@ export type BrewBarSide =
   | 'resume'
   | 'rate'
   | 'timer'
-  | 'waitForScale';
+  | 'waitForScale'
+  | 'stopWaiting';
 
 /** The main button, which fills the rest of the line. */
 export type BrewBarMain =

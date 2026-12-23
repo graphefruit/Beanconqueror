@@ -191,6 +191,16 @@ describe('BrewBarComponent', () => {
     await settle();
     expect(shown()).toBe('Beenden');
     expect(names()[2]).toBe('Warten beenden');
+
+    host().buttons.set({
+      phase: 'waiting',
+      side: ['tare', 'stopWaiting'],
+      main: 'startNow',
+    });
+    host().width.set(160);
+    await settle();
+    expect(shown()).toBe('Start');
+    expect(names()[2]).toBe('Jetzt starten');
   });
 
   it('shows the time in "Done" and says whether the weight is ignored', async () => {
@@ -236,6 +246,7 @@ describe('BrewBarComponent', () => {
     'resume',
     'timer',
     'waitForScale',
+    'stopWaiting',
   ] as const) {
     it(`moves the focus to the main button after "${side}", which goes away with its tap`, async () => {
       host().buttons.set({ phase: 'done', side: [side], main: 'save' });
@@ -300,10 +311,14 @@ describe('BrewBarComponent', () => {
     await settle();
     expect(names()).toEqual(['Auf die Waage warten']);
     buttons()[0].click();
-    host().buttons.set({ phase: 'waiting', side: [], main: 'startNow' });
+    host().buttons.set({
+      phase: 'waiting',
+      side: ['stopWaiting'],
+      main: 'startNow',
+    });
     await settle();
-    expect(names()).toEqual(['Jetzt starten']);
-    buttons()[0].click();
+    expect(names()).toEqual(['Warten beenden', 'Jetzt starten']);
+    buttons()[1].click();
     expect(host().pressed).toEqual(['waitForScale', 'startNow']);
   });
 
@@ -359,6 +374,7 @@ describe('BrewBarComponent names in the shipped texts', () => {
           'rate',
           'timer',
           'waitForScale',
+          'stopWaiting',
         ],
         main: 'save',
       });
@@ -367,7 +383,7 @@ describe('BrewBarComponent names in the shipped texts', () => {
       const sides = [
         ...(fixture.nativeElement as HTMLElement).querySelectorAll('.side'),
       ];
-      expect(sides.length).toBe(9);
+      expect(sides.length).toBe(10);
       for (const side of sides) {
         const word = side.querySelector('.word').textContent.trim();
         const name = side.getAttribute('aria-label');

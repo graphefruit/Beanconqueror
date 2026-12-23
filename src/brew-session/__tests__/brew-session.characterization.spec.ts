@@ -897,7 +897,7 @@ describe('Brew session', () => {
   });
 
   describe('waiting for the scale', () => {
-    const waitForScale = async (settings: Partial<ISettings> = {}) => {
+    const openForScale = async (settings: Partial<ISettings> = {}) => {
       await driver.open({
         mode: 'form',
         style: POUR_OVER,
@@ -908,6 +908,9 @@ describe('Brew session', () => {
         },
       });
       expect(driver.buttons().main).toBe('waitForScale');
+    };
+    const waitForScale = async (settings: Partial<ISettings> = {}) => {
+      await openForScale(settings);
       await driver.press('waitForScale');
     };
 
@@ -915,7 +918,7 @@ describe('Brew session', () => {
       await waitForScale({ brew_timer_start_delay_active: true });
       expect(driver.buttons()).toEqual({
         phase: 'waiting',
-        side: ['tare'],
+        side: ['tare', 'stopWaiting'],
         main: 'startNow',
       });
       expect(driver.result().toScale).toEqual([...SET_BACK, ...SET_BACK]);
@@ -960,6 +963,40 @@ describe('Brew session', () => {
         ...SET_BACK,
         'START',
       ]);
+    });
+
+    it('is over with "Stop waiting", which says so, and can begin anew', async () => {
+      await waitForScale();
+      await driver.press('stopWaiting');
+      expect(driver.buttons()).toEqual({
+        phase: 'before',
+        side: ['tare'],
+        main: 'waitForScale',
+      });
+      expect(driver.focused()).toBe('waitForScale');
+      expect(driver.result().said).toEqual([
+        'BREW_BAR.WAITING_FOR_SCALE_STOPPED',
+      ]);
+
+      await driver.play(filter, { to: 5000 });
+      expect(phase()).toBe('before');
+      expect(driver.result().brew.brew_time).toBe(0);
+
+      await driver.press('waitForScale');
+      await driver.play(filter, { from: 5000, to: 8000 });
+      expect(phase()).toBe('running');
+    });
+
+    it('does not begin when it is stopped while the scale is still set back', async () => {
+      await openForScale();
+      await driver.tap('waitForScale');
+      expect(driver.isCovered()).toBeTrue();
+      await driver.tap('stopWaiting');
+      await driver.wait(3000);
+
+      await driver.play(filter, { to: 5000 });
+      expect(phase()).toBe('before');
+      expect(driver.result().messages).toEqual([]);
     });
   });
 

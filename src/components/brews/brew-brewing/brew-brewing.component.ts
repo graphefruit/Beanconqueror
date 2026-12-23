@@ -765,10 +765,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
         this.startByHand(timer);
         break;
       case 'stopWaiting':
-        timer.reset(true);
-        this.announcer.announce(
-          this.translate.instant('BREW_BAR.WAITING_STOPPED'),
-        );
+        this.stopWaiting(timer);
         break;
       case 'startNow':
         this.brewBrewingGraphEl?.deattachToScaleListening();
@@ -803,10 +800,27 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     }
   }
 
+  /** The timer runs through the wait for the machine, but not through that for the first weight. */
+  private stopWaiting(_timer: BrewTimerComponent): void {
+    const forMachine = this.brewBrewingGraphEl?.awaitsShot() === true;
+    if (forMachine) {
+      _timer.reset(true);
+    } else {
+      this.endWaitForScale();
+    }
+    this.announcer.announce(
+      this.translate.instant(
+        forMachine
+          ? 'BREW_BAR.WAITING_STOPPED'
+          : 'BREW_BAR.WAITING_FOR_SCALE_STOPPED',
+      ),
+    );
+  }
+
   /**
-   * The first weight does not start the brew any more: a machine was chosen or
-   * connected whose shot begins another way, or the scale went. The wait for it
-   * has to be tapped anew.
+   * The first weight does not start the brew any more: nobody wants it to, a
+   * machine was chosen or connected whose shot begins another way, or the scale
+   * went. The wait for it has to be tapped anew.
    */
   private endWaitForScale(): void {
     this.brewBrewingGraphEl?.deattachToScaleListening();

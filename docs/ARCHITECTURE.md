@@ -1289,7 +1289,8 @@ connected or went, from the start of the form on.
 - If the settings say so, the start tares the scale and waits until that shows: 3
   readings of 0 g or less, 21 readings of anything, or 3 seconds without one.
 - There is one wait for the first weight at a time, and `waits()` says whether it goes
-  on. It ends with every start, with every reset and with the connection to the scale.
+  on. It ends with every start, with every reset, with the connection to the scale and
+  with "Stop waiting", also when that comes before the scale is ready.
 - A scale that comes back in the middle of a brew is not tared. Its new connection
   knows nothing of the weights before, so they are smoothed from its first one on.
   What came meanwhile shows as the flow of all of that time, and the machine is

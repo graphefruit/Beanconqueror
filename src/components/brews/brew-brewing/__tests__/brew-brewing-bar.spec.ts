@@ -95,6 +95,15 @@ describe('BrewBrewingComponent bar', () => {
     expect(timer.__startTimer).toHaveBeenCalledTimes(1);
   });
 
+  it('stops waiting for the scale, which the timer has no part in, and says so', () => {
+    component.barPressed('stopWaiting');
+    expect(graph.deattachToScaleListening).toHaveBeenCalledTimes(1);
+    expect(timer.reset).not.toHaveBeenCalled();
+    expect(announce).toHaveBeenCalledOnceWith(
+      'BREW_BAR.WAITING_FOR_SCALE_STOPPED',
+    );
+  });
+
   it('ignores the weight of the scale, and takes it again', () => {
     component.barPressed('ignore');
     expect(timer.ignoreScaleWeight).toHaveBeenCalledTimes(1);
