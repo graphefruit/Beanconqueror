@@ -215,6 +215,15 @@ describe('SanremoBrewMachine, told', () => {
       expect(beside()).toEqual([]);
     });
 
+    it('tells who listened last also of a stop after the end, as of a brew that was resumed', async () => {
+      await brewing();
+      endListening();
+      stub.ignoresStops = true;
+      expect(await settle(machine.stop('brewOver'))).toBe('failed');
+      expect(brew.reports).toEqual([SENT_AGAIN, NOT_CONFIRMED]);
+      expect(beside()).toEqual([]);
+    });
+
     it('goes over HTTP without a socket, where nothing confirms it', async () => {
       await brewing();
       stub.dropSocket();
