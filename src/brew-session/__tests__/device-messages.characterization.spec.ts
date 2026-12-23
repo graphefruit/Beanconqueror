@@ -131,19 +131,42 @@ describe('A device of the app', () => {
       expect(messages()).toEqual([]);
     });
 
-    itKnownWrong(
-      `stays connected in the background while a brew is recorded (${name})`,
-      'it is let go in the middle of the brew: nothing is measured, and no weight stops the machine',
-      async () => {
-        const device = make();
+    describe(`(${name}), when the app goes to the background while a brew is recorded,`, () => {
+      let device: FakeBleDevice;
+
+      beforeEach(async () => {
+        device = make();
         await openWith({ [name]: device });
         await driver.press('start');
         await driver.wait(2000);
         await driver.showApp(false);
         await driver.wait(1000);
+      });
+
+      it('stays connected, and nothing is asked for again', async () => {
         expect(device.isConnected).toBeTrue();
-      },
-    );
+        const { length } = messages();
+        await driver.showApp(true);
+        await driver.wait(1000);
+        expect(device.isConnected).toBeTrue();
+        expect(messages().length).toBe(length);
+      });
+
+      it('is found again when it is lost meanwhile', async () => {
+        await loseAndFind(device);
+        expect(device.isConnected).toBeTrue();
+      });
+
+      it('is let go once the brew is over, and asked for when the app is back', async () => {
+        await driver.press('finish');
+        await driver.wait(1000);
+        expect(device.isConnected).toBeFalse();
+
+        await driver.showApp(true);
+        await driver.wait(1000);
+        expect(device.isConnected).toBeTrue();
+      });
+    });
   }
 
   itKnownWrong(

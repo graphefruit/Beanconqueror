@@ -29,4 +29,19 @@ describe('BrewRecordings', () => {
 
     expect(recordings.any()).toBeTrue();
   });
+
+  it('tells once when the last recording has ended, unless that is taken back', () => {
+    const told: string[] = [];
+    recordings.note(newBrew, true);
+    recordings.note(baristaMode, true);
+    recordings.whenLastEnds(() => told.push('waits'));
+    recordings.whenLastEnds(() => told.push('waits no more'))();
+
+    recordings.note(newBrew, false);
+    expect(told).toEqual([]);
+    recordings.note(baristaMode, false);
+    recordings.note(baristaMode, true);
+    recordings.note(baristaMode, false);
+    expect(told).toEqual(['waits']);
+  });
 });

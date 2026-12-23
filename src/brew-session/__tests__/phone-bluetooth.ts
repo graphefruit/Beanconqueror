@@ -13,6 +13,7 @@ import { CoffeeBluetoothDevicesService } from '../../services/coffeeBluetoothDev
 import { UIHelper } from '../../services/uiHelper';
 import { UILog } from '../../services/uiLog';
 import { UISettingsStorage } from '../../services/uiSettingsStorage';
+import { BrewRecordings } from '../../stores/brews/brew-recordings';
 import { DeviceState } from '../../stores/devices/device-state';
 import { FakeBleDevice, FakeBluetooth } from '../../test-utils/fake-bluetooth';
 import { BleScale } from './ble-scales';
@@ -192,6 +193,7 @@ export class PhoneBluetooth {
         uiHelper: TestBed.inject(UIHelper),
         uiLog: TestBed.inject(UILog),
         uiSettingsStorage: TestBed.inject(UISettingsStorage),
+        recordings: TestBed.inject(BrewRecordings),
       },
     );
     // The first call loads the plugin, the last one comes after those of the app.
