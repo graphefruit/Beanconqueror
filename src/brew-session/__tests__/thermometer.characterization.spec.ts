@@ -46,13 +46,11 @@ describe('A thermometer in a brew', () => {
     await driver.press('start');
     await driver.play(STEADY_POUR, { to: 2000 });
     await driver.wait(1000);
-    const { length } = temperatures();
-    expect(length).toBeGreaterThan(8);
-    expect(weights().length).toBe(30);
+    expect([weights().length, temperatures().length]).toEqual([30, 30]);
 
     await driver.press('finish');
     await driver.wait(1000);
-    expect(temperatures().length).toBe(length);
+    expect([weights().length, temperatures().length]).toEqual([30, 30]);
   });
 
   it('is recorded on when it comes back in a brew', async () => {

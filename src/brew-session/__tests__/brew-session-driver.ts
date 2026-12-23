@@ -85,7 +85,10 @@ export interface BrewSessionDriver {
   press(action: BrewBarAction): Promise<void>;
   /** Taps a button, whatever the app then shows. */
   tap(action: BrewBarAction): Promise<void>;
-  /** Plays the readings between `from` and `to`; the clock runs with them. */
+  /**
+   * Plays the readings between `from` and `to`; the clock runs with them, and
+   * those of `devices` it has none of go on reporting what they last had.
+   */
   play(
     recording: Recording,
     part?: { readonly from?: number; readonly to?: number },

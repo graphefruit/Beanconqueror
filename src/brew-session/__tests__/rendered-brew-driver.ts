@@ -44,6 +44,12 @@ const LONGEST_WAIT_MS = 10_000;
 /** What the app does only once after a brew was left is over by then. */
 const AFTERWARDS_MS = 6000;
 
+/** What a device tells, `ms` after the beginning of a recording. */
+interface Report {
+  readonly ms: number;
+  readonly report: () => void;
+}
+
 type BrewPage = BrewAddComponent | BrewEditComponent | BaristaPage;
 
 const PAGES: Readonly<
@@ -155,29 +161,19 @@ export class RenderedBrewDriver implements BrewSessionDriver {
   }
 
   public async play(
-    { readings = [], pressure = [] }: Recording,
+    recording: Recording,
     { from = 0, to = Infinity }: { from?: number; to?: number } = {},
   ): Promise<void> {
     const begin = Date.now() - from;
     this.playedFrom = begin;
+    const played = this.reportsOf(recording).filter(
+      ({ ms }) => ms >= from && ms < to,
+    );
+    const last = Math.max(from, ...played.map(({ ms }) => ms));
     const reports = [
-      ...readings.map(([ms, brew]) => ({
-        ms,
-        report: () => {
-          (this.scale ?? this.devices.scale)?.put({ brew });
-          this.reportWeight();
-        },
-      })),
-      ...pressure.map(([ms, bar]) => ({
-        ms,
-        report: () => {
-          this.pressure?.put(bar);
-          this.pressure?.report();
-        },
-      })),
-    ]
-      .filter(({ ms }) => ms >= from && ms < to)
-      .sort((a, b) => a.ms - b.ms);
+      ...played,
+      ...this.reportsBeside(recording, from, to === Infinity ? last : to),
+    ].sort((a, b) => a.ms - b.ms);
     for (const { ms, report } of reports) {
       await advance(Math.max(0, begin + ms - Date.now()));
       report();
@@ -354,6 +350,47 @@ export class RenderedBrewDriver implements BrewSessionDriver {
     input.dispatchEvent(new Event('input'));
     input.dispatchEvent(new Event('blur'));
     await advance();
+  }
+
+  private reportsOf({ readings = [], pressure = [] }: Recording): Report[] {
+    const scale = this.scale ?? this.devices.scale;
+    const sensor = this.pressure ?? this.devices.pressure;
+    return [
+      ...readings.map(([ms, brew]) => ({
+        ms,
+        report: () => {
+          scale?.put({ brew });
+          this.reportWeight();
+        },
+      })),
+      ...pressure.map(([ms, bar]) => ({
+        ms,
+        report: () => {
+          sensor?.put(bar);
+          sensor?.report();
+        },
+      })),
+    ];
+  }
+
+  /** What the devices tell meanwhile, as in wait(), of which the recording has no readings. */
+  private reportsBeside(
+    { readings, pressure }: Recording,
+    from: number,
+    to: number,
+  ): Report[] {
+    const { scale, pressure: sensor, thermometer } = this.devices;
+    const beside = [
+      readings ? undefined : scale,
+      pressure ? undefined : sensor,
+      thermometer,
+    ].filter((device) => device !== undefined);
+    return beside.flatMap((device) =>
+      Array.from({ length: (to - from) / REPORT_EVERY_MS }, (_, i) => ({
+        ms: from + (i + 1) * REPORT_EVERY_MS,
+        report: () => device.report(),
+      })),
+    );
   }
 
   private reportWeight(): void {

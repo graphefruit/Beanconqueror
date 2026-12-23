@@ -2,6 +2,7 @@ import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyl
 import { itKnownWrong } from '../../test-utils/known-wrong';
 import { BleScale } from './ble-scales';
 import { BlePressureSensor, PRESSURE_SENSORS } from './ble-sensors';
+import { pressed } from './brew-in-numbers';
 import { BrewSessionDriver, BrewSetup } from './brew-session-driver';
 import { useBrewWithDevices } from './use-brew-with-devices';
 
@@ -112,13 +113,12 @@ describe('A pressure sensor in a brew', () => {
     });
     const { length } = scale.commands;
 
-    const toSensor = await told(async () => {
-      sensor.put(2);
-      await driver.wait(2000);
-    });
+    // One bar more every second.
+    const rising = pressed(3, (second) => second);
+    const toSensor = await told(() => driver.play(rising));
 
     expect(phase()).toBe('running');
-    expect(pressures().at(-1)).toBe(2);
+    expect(pressures().at(-1)).toBeCloseTo(2.9, 1);
     expect(toSensor).toEqual([]);
     expect(scale.commands.slice(length)).toEqual(['TARE', 'START']);
   });
