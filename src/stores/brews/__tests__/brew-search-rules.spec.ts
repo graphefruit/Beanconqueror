@@ -1,5 +1,4 @@
 import {
-  SEARCH_FACETS,
   SearchCandidate,
   searchCandidates,
   SearchFacet,
@@ -289,15 +288,13 @@ describe('brew-search-rules', () => {
   });
 
   it('looks up each value in the names once, not once per brew', () => {
-    const lookups = Object.fromEntries(
-      SEARCH_FACETS.map((facet) => [
-        facet,
-        spyOn(NAMES[facet], 'has').and.callThrough(),
-      ]),
+    const lookups = Object.entries(NAMES).map(
+      ([facet, byUuid]) =>
+        [facet, spyOn(byUuid, 'has').and.callThrough()] as const,
     );
     searchCandidates(rows(500, { bean: 'b1', mill: 'm1' }), NAMES);
-    for (const facet of SEARCH_FACETS) {
-      expect(lookups[facet].calls.count()).withContext(facet).toBeLessThan(5);
+    for (const [facet, has] of lookups) {
+      expect(has.calls.count()).withContext(facet).toBeLessThan(5);
     }
   });
 

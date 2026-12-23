@@ -1,5 +1,2 @@
-/** A translation by key and parameters, as rules take it from the page. */
-export type Translate = (
-  key: string,
-  params?: Record<string, unknown>,
-) => string;
+/** `AppText` under a second name; new rules import `AppText`. */
+export type { AppText as Translate } from '../../interfaces/i18n/appText';

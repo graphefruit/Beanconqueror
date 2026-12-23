@@ -21,16 +21,19 @@ export function localDay(seconds: number): LocalDay {
 }
 
 /**
- * A stored time in seconds as a number; undefined for none: missing, not a
- * number, not finite or not after 1970. Older versions and imports stored
- * it as text.
+ * A stored time as unix seconds; undefined for none: missing, not a number,
+ * not finite or not after 1970. Text counts as its number, and a time that
+ * would lie after the year 5138 as milliseconds.
  */
 export function storedSeconds(value: unknown): number | undefined {
-  const seconds =
+  const time =
     typeof value === 'number'
       ? value
       : typeof value === 'string' && value.trim() !== ''
         ? Number(value)
         : NaN;
-  return Number.isFinite(seconds) && seconds > 0 ? seconds : undefined;
+  if (!Number.isFinite(time) || time <= 0) {
+    return undefined;
+  }
+  return time > 1e11 ? Math.floor(time / 1000) : time;
 }

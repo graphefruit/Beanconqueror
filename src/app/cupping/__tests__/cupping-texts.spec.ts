@@ -2,10 +2,10 @@ import { TestBed } from '@angular/core/testing';
 
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
+import { ICupping } from '../../../interfaces/cupping/iCupping';
 import {
   cuppingBig,
   cuppingCell,
-  cuppingScoreText,
   groupedFlavors,
   lastWordApart,
   shownFlavors,
@@ -23,6 +23,7 @@ describe('cupping texts', () => {
       CUPPING_53: 'Süß',
       CUPPING_54: 'Brauner Zucker',
       CUSTOM_FLAVORS_AROMAS: 'Individuelle Aromen',
+      POPOVER_BREWS_OPTION_CUPPING: 'Verkosten',
       CUPPING: {
         SCORE_SHOWN: '{{score}} von 110',
         GENERAL: '{{name}} (allgemein)',
@@ -32,24 +33,20 @@ describe('cupping texts', () => {
     translate.use('de');
   });
 
+  /** The cupping as the details show it, without aromas. */
+  const cellOf = (cupping: Partial<ICupping> | undefined) =>
+    cuppingCell('Verkostung', cupping, undefined, translate, 'de');
+
   it('gives no score while nothing of the sheet is filled in', () => {
-    expect(cuppingScoreText(undefined, translate, 'de')).toBeUndefined();
+    const cell = cellOf(undefined);
+
+    expect(cell.figure).toBeUndefined();
+    expect(cell.shown).toBe('Verkosten');
   });
 
-  it('says how many features are set while not all are', () => {
-    expect(cuppingScoreText({ body: 7, flavor: 8.5 }, translate, 'de')).toBe(
-      '15,5 von 110 · 2 von 10 Merkmalen',
-    );
-  });
+  it('says how many features are set while not all are, the score apart from the rest', () => {
+    const cell = cellOf({ body: 7, flavor: 8.5 });
 
-  it('sets the number of the detail cell apart from the rest', () => {
-    const cell = cuppingCell(
-      'Verkostung',
-      { body: 7, flavor: 8.5 },
-      undefined,
-      translate,
-      'de',
-    );
     expect(cell.figure).toEqual({
       number: '15,5',
       unit: 'von 110 · 2 von 10 Merkmalen',
@@ -72,9 +69,7 @@ describe('cupping texts', () => {
         'uniformity',
       ].map((key) => [key, 8]),
     );
-    expect(cuppingScoreText(full as never, translate, 'de')).toBe(
-      '80,0 von 110',
-    );
+    expect(cellOf(full).shown).toBe('80,0 von 110');
   });
 
   it('names the aromas of the wheel with their colour', () => {

@@ -415,15 +415,6 @@ export function costValue(
   );
 }
 
-/** As `costValue`, its text. */
-export function costText(
-  cost: number,
-  language: string,
-  currency: string,
-): string {
-  return costValue(cost, language, currency).shown;
-}
-
 /**
  * What is left of a bag of `weight` grams: "927,4 g von 1.000 g", said
  * after its label "927,4 von 1.000 Gramm"; an empty bag is empty. Undefined
