@@ -2087,10 +2087,11 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   private takeMeticulousReading(shotData: MeticulousShotData): void {
-    this.__setPressureFlow({
-      actual: shotData.pressure,
-      old: shotData.pressure,
-    });
+    this.__setPressureFlow(
+      { actual: shotData.pressure, old: shotData.pressure },
+      // The weight of the same report moves the second on.
+      false,
+    );
 
     /** this.__setTemperatureFlow({
                     actual: shotData.temperature,
@@ -3536,11 +3537,16 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     }
   }
 
-  private __setPressureFlow(_pressure: SensorReading) {
-    // The end by pressure counts only without a scale, which is the master otherwise.
-    const leads = !this.smartScaleConnected();
+  private __setPressureFlow(
+    _pressure: SensorReading,
+    leads = !this.smartScaleConnected(),
+  ) {
     const pressure = this.recorder.pressure(_pressure, leads);
-    if (leads && this.hasEspressoShotEndedWithPressure()) {
+    // The end by pressure counts only without a scale, which is the master otherwise.
+    if (
+      !this.smartScaleConnected() &&
+      this.hasEspressoShotEndedWithPressure()
+    ) {
       this.endShot();
     }
     this.setActualPressureInformation(pressure);

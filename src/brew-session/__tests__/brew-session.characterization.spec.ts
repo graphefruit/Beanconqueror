@@ -797,19 +797,16 @@ describe('Brew session', () => {
       expect(brew.brew_time).toBe(30);
       expect(brew.brew_beverage_quantity).toBe(36);
       expect(brew.coffee_first_drip_time).toBe(8);
-      // Without a series for the flow per second (see 'has a flow per second').
       expect(inNumbers(flow)).toEqual({
         readAt: [300, 899990000],
-        weightTime: [300, 883989.5],
+        weightTime: [300, 877540.4],
         weight: [300, 903006],
         weightBefore: [300, 896228],
         smoothed: [300, 886339.2],
         raw: [300, 903006],
-        flow: [
-          300,
-          wrongToday('has no flow while the coffee stops in between'),
-        ],
-        pressureTime: [300, 880034.8],
+        flow: [300, 70181.667],
+        flowPerSecond: [290, 61870],
+        pressureTime: [300, 877540.4],
         pressure: [300, 330770],
       });
       expect(waits).toEqual([
@@ -836,18 +833,10 @@ describe('Brew session', () => {
       );
     });
 
-    itKnownWrong('has a flow per second', 'its graph has none at all', () =>
-      expect(driver.result().flow.waterFlow.length).toBeGreaterThan(0),
-    );
-
-    itKnownWrong(
-      'has no flow while the coffee stops in between',
-      'shows the average since the start',
-      () => {
-        // The last second of the pause, which goes from 18 to 22 seconds.
-        expect(new Set(flows().slice(210, 220))).toEqual(new Set([0]));
-      },
-    );
+    it('has no flow while the coffee stops in between', () => {
+      // The last second of the pause, which goes from 18 to 22 seconds.
+      expect(new Set(flows().slice(210, 220))).toEqual(new Set([0]));
+    });
   });
 
   describe('a webhook that switches the machine off', () => {
