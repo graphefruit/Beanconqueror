@@ -6,7 +6,6 @@ import {
   XeniaStub,
 } from '../../__tests__/xenia-stub';
 import { advance } from '../../../test-utils/fake-clock';
-import { itKnownWrong } from '../../../test-utils/known-wrong';
 import type { MachineStopCause } from '../brew-machine';
 import { FirstXeniaStub } from './first-xenia-stub';
 import { Told } from './noted-brew';
@@ -278,15 +277,11 @@ describe('XeniaBrewMachine, told what to do', () => {
       });
     }
 
-    itKnownWrong(
-      'is noted with words for a script that is gone',
-      'its name is "undefined"',
-      async () => {
-        await connect({ start: 7 });
-        await start();
-        expect(notes()).toEqual(['Start script - Script not found (7)']);
-      },
-    );
+    it('is noted with words for a script that is gone', async () => {
+      await connect({ start: 7 });
+      await start();
+      expect(notes()).toEqual(['Start script - Script not found (7)']);
+    });
   });
 
   it('runs also the first script of the machine, which has the id 1', async () => {

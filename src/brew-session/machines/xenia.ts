@@ -280,10 +280,11 @@ export class XeniaBrewMachine implements BrewMachine {
     }
   }
 
-  /** Known wrong, see the spec: without a name for a script that is gone. */
-  private nameOf(script: number): string | undefined {
+  /** Its owner can have deleted a script that the brew still names. */
+  private nameOf(script: number): string {
     return script <= LAST_GENERAL_SCRIPT
       ? this.options.nameOfGeneral(script)
-      : this.driver.scriptList.find(({ INDEX }) => INDEX === script)?.TITLE;
+      : (this.driver.scriptList.find(({ INDEX }) => INDEX === script)?.TITLE ??
+          'Script not found');
   }
 }
