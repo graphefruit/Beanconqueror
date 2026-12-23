@@ -9,21 +9,22 @@ import {
   suspendFor,
   uninstallFakeClock,
   useFakeClock,
+  useRunningClock,
   withMockClock,
 } from '../fake-clock';
 
+/** Waits for a timer after a promise step, and starts one after that. */
+async function twoSteps(log: string[]): Promise<void> {
+  await Promise.resolve();
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  log.push('first');
+  await Promise.resolve();
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  log.push('second');
+}
+
 describe('fake clock', () => {
   useFakeClock();
-
-  /** Waits for a timer after a promise step, and starts one after that. */
-  async function twoSteps(log: string[]): Promise<void> {
-    await Promise.resolve();
-    await new Promise((resolve) => setTimeout(resolve, 100));
-    log.push('first');
-    await Promise.resolve();
-    await new Promise((resolve) => setTimeout(resolve, 100));
-    log.push('second');
-  }
 
   it('runs a timer that a promise callback starts within the same advance', async () => {
     const log: string[] = [];
@@ -214,6 +215,90 @@ describe('withMockClock', () => {
   });
 });
 
+describe('useRunningClock', () => {
+  useRunningClock();
+
+  it('lets a spec await what comes after a pause of an hour', async () => {
+    const start = Date.now();
+    const log: string[] = [];
+
+    void twoSteps(log);
+    await new Promise((resolve) => setTimeout(resolve, 60 * 60 * 1000));
+
+    expect(log).toEqual(['first', 'second']);
+    expect(Date.now() - start).toBe(60 * 60 * 1000);
+  });
+
+  it('runs the timers when they are due, each with what the one before has started', async () => {
+    const start = Date.now();
+    const ran: [name: string, ms: number][] = [];
+    const note = (name: string) => ran.push([name, Date.now() - start]);
+    const interval = setInterval(() => note('interval'), 400);
+    setTimeout(() => {
+      note('timer');
+      void Promise.resolve().then(() => setTimeout(() => note('after it'), 50));
+    }, 500);
+
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    clearInterval(interval);
+
+    expect(ran).toEqual([
+      ['interval', 400],
+      ['timer', 500],
+      ['after it', 550],
+      ['interval', 800],
+    ]);
+  });
+
+  it('gives each of the timers of one moment a turn, with its promise callbacks', async () => {
+    const ran: string[] = [];
+    setTimeout(() => {
+      ran.push('first');
+      void Promise.resolve().then(() => ran.push('promise of the first'));
+      setTimeout(() => ran.push('started by the first'));
+    }, 500);
+    setTimeout(() => ran.push('second'), 500);
+
+    await new Promise((resolve) => setTimeout(resolve, 501));
+
+    expect(ran).toEqual([
+      'first',
+      'promise of the first',
+      'second',
+      'started by the first',
+    ]);
+  });
+
+  it('runs no timer that one of the same moment clears', async () => {
+    const ran: string[] = [];
+    setTimeout(() => {
+      ran.push('first');
+      clearTimeout(second);
+      clearInterval(third);
+    }, 500);
+    const second = setTimeout(() => ran.push('second'), 500);
+    const third = setInterval(() => ran.push('third'), 500);
+    setTimeout(() => ran.push('fourth'), 500);
+
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+
+    expect(ran).toEqual(['first', 'fourth']);
+  });
+
+  it('reports a timer that throws, and runs the others all the same', async () => {
+    const broken = new Error('broken timer');
+    await jasmine.spyOnGlobalErrorsAsync(async (reported) => {
+      setTimeout(() => {
+        throw broken;
+      }, 500);
+
+      await new Promise((resolve) => setTimeout(resolve, 500));
+
+      expect(reported).toHaveBeenCalledOnceWith(broken);
+    });
+  });
+});
+
 describe('uninstallFakeClock', () => {
   it('fails on a pending interval and still uninstalls the clock', async () => {
     installFakeClock();
@@ -236,6 +321,15 @@ describe('uninstallFakeClock', () => {
 
     expect(() => uninstallFakeClock()).toThrowError(
       /due in 250 ms, started at .*startsAForgottenTimer/,
+    );
+  });
+
+  it('names the place by its line in the sources', () => {
+    installFakeClock();
+    setTimeout(() => undefined, 250);
+
+    expect(() => uninstallFakeClock()).toThrowError(
+      /started at .*\/test-utils\/__tests__\/fake-clock\.spec\.ts:\d+/,
     );
   });
 

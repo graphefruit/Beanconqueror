@@ -14,6 +14,19 @@ class SwitchSectionComponent {
   public readonly on = signal(false);
 }
 
+@Component({
+  template: `<ion-checkbox (ionChange)="takeBack($event.target)"
+    >Switch</ion-checkbox
+  >`,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [IonCheckbox],
+})
+class RefusingSectionComponent {
+  public takeBack(control: HTMLIonCheckboxElement): void {
+    control.checked = false;
+  }
+}
+
 describe('SectionHarness', () => {
   let harness: SectionHarness<SwitchSectionComponent>;
 
@@ -32,5 +45,20 @@ describe('SectionHarness', () => {
 
       expect(checkbox.getAttribute('aria-checked')).toBe(String(on));
     }
+  });
+});
+
+describe('SectionHarness of a section that takes a tap back', () => {
+  it('goes on at once, though the change never shows', async () => {
+    const harness = new SectionHarness(RefusingSectionComponent);
+    harness.configure();
+    await harness.render();
+    const [checkbox] = harness.checkboxes();
+    const start = performance.now();
+
+    await harness.tap(checkbox);
+
+    expect(performance.now() - start).toBeLessThan(1000);
+    expect(checkbox.getAttribute('aria-checked')).toBe('false');
   });
 });

@@ -18,6 +18,7 @@ import { UIBrewStorage } from '../../../../services/uiBrewStorage';
 import { UIToast } from '../../../../services/uiToast';
 import { BeanCommands } from '../../../../stores/beans/bean-commands';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
+import { runFramesAtOnce } from '../../../../test-utils/frames-at-once';
 import { BeanArchivePopoverComponent } from '../bean-archive-popover.component';
 
 /** A brew as it is stored. */
@@ -35,6 +36,7 @@ describe('BeanArchivePopoverComponent', () => {
   let fixture: ComponentFixture<BeanArchivePopoverComponent>;
 
   beforeEach(() => {
+    runFramesAtOnce();
     steps = [];
     settings = signal<ISettings>(new Settings());
     // Rated 4 and 2; an unrated brew and one of another bean do not count.

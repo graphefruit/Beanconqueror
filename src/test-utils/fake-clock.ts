@@ -5,8 +5,12 @@
 
 /** When each timer of the installed clock that has not run yet is due. */
 let due = new Map<number, number>();
-/** Where each pending timer was started, to name the one a spec leaves behind. */
-let startedAt = new Map<number, string>();
+/**
+ * The stack each pending timer was started from, to name the one a spec leaves
+ * behind. It is written out only then: mapping it to the sources takes far
+ * longer than most timers do, and nearly every timer runs or is cleared.
+ */
+let startedAt = new Map<number, Error>();
 
 const MAX_FLUSH_TURNS = 1000;
 
@@ -16,24 +20,23 @@ const MAX_FLUSH_TURNS = 1000;
  * flushTimers(). Remove it with uninstallFakeClock(). Animation frames
  * stay real: Ionic renders in them, and a frame the clock drops would stop its
  * rendering for all later specs.
+ * `whenDue` gets each timer once its moment has come; by default it runs then.
  */
-export function installFakeClock(): void {
+export function installFakeClock(
+  whenDue: (timer: () => void) => void = (timer) => timer(),
+): void {
   jasmine.clock().install().mockDate();
   due = new Map();
   startedAt = new Map();
   const timers = due;
   const origins = startedAt;
-  /** The first caller outside this file. */
-  const origin = () =>
-    new Error().stack
-      ?.split('\n')
-      .slice(1)
-      .find((line) => !line.includes('/fake-clock.ts:'))
-      ?.trim()
-      .replace(/^at /, '') ?? 'unknown';
   type Schedule = (handler: () => void, delay: number) => number;
-  const setTimeout: Schedule = window.setTimeout.bind(window);
-  const setInterval: Schedule = window.setInterval.bind(window);
+  const handOver =
+    (schedule: Schedule): Schedule =>
+    (timer, delay) =>
+      schedule(() => whenDue(timer), delay);
+  const setTimeout = handOver(window.setTimeout.bind(window));
+  const setInterval = handOver(window.setInterval.bind(window));
   const clearTimeout = window.clearTimeout.bind(window);
   const clearInterval = window.clearInterval.bind(window);
 
@@ -50,7 +53,7 @@ export function installFakeClock(): void {
       }
     }, delay);
     timers.set(id, Date.now() + delay);
-    origins.set(id, origin());
+    origins.set(id, new Error());
     return id;
   }) as typeof window.setTimeout;
   window.setInterval = ((
@@ -67,7 +70,7 @@ export function installFakeClock(): void {
       handler(...args);
     }, delay);
     timers.set(id, Date.now() + delay);
-    origins.set(id, origin());
+    origins.set(id, new Error());
     return id;
   }) as typeof window.setInterval;
   window.clearTimeout = ((id?: number) =>
@@ -109,7 +112,20 @@ export function discardPendingTimers(): void {
 /** The timers that have not run yet: when each is due and where it was started. */
 export function pendingTimers(): string[] {
   return [...due].map(
-    ([id, at]) => `${at - Date.now()} ms, started at ${startedAt.get(id)}`,
+    ([id, at]) =>
+      `${at - Date.now()} ms, started at ${callerIn(startedAt.get(id))}`,
+  );
+}
+
+/** The first caller outside this file. */
+function callerIn({ stack }: Error): string {
+  return (
+    stack
+      ?.split('\n')
+      .slice(1)
+      .find((line) => !line.includes('/fake-clock.ts:'))
+      ?.trim()
+      .replace(/^at /, '') ?? 'unknown'
   );
 }
 
@@ -138,6 +154,67 @@ export function useFakeClock(): void {
 }
 
 /**
+ * Lets each pause of the app pass at once in the specs of the surrounding
+ * describe: once nothing else is left to do, the clock goes on to the next
+ * timer by itself, and Date with it. So a spec awaits what the app does after
+ * a pause without waiting for it, and the timers still run in their order.
+ * What waits for the screen, a file or the network takes as long as before, so
+ * this is not for specs in which timers and frames have to keep pace.
+ */
+export function useRunningClock(): void {
+  let stop: () => void;
+  beforeEach(() => {
+    stop = runClock();
+  });
+  afterEach(() => {
+    stop();
+    discardPendingTimers();
+    uninstallFakeClock();
+  });
+}
+
+/**
+ * Installs the fake clock and goes from timer to timer until the returned
+ * function is called. As in a browser, each timer has a turn of its own: its
+ * promise callbacks run before the next one, also when both are due at the same
+ * moment, and one that throws does not keep the others from running. jasmine's
+ * tick() runs all timers of a moment in one go. Its autoTick() would do, but
+ * Karma runs the jasmine 4.6 that karma-jasmine brings along, which has none,
+ * and not the newer one of package.json.
+ */
+function runClock(): () => void {
+  const realTimeout = window.setTimeout.bind(window);
+  const waiting: (() => void)[] = [];
+  let runs = true;
+  installFakeClock((timer) => waiting.push(timer));
+
+  async function nextTurn(): Promise<void> {
+    // The message keeps the browser from holding back a chain of timeouts.
+    await drainMicrotasks();
+    realTimeout(takeTurn);
+  }
+
+  function takeTurn(): void {
+    if (!runs) {
+      return;
+    }
+    if (waiting.length === 0 && due.size > 0) {
+      jasmine.clock().tick(Math.max(0, nextDue() - Date.now()));
+    }
+    try {
+      waiting.shift()?.();
+    } finally {
+      void nextTurn();
+    }
+  }
+
+  void nextTurn();
+  return () => {
+    runs = false;
+  };
+}
+
+/**
  * Runs one spec with the fake clock and uninstalls it, also on failure; the
  * spec's own failure takes precedence over pending timers.
  */
@@ -158,18 +235,22 @@ export function withMockClock(
 }
 
 /**
+ * What waits for the messages under way, in their order. One channel carries
+ * them all: a new one for each took longer than its message.
+ */
+const drained: (() => void)[] = [];
+const drain = new MessageChannel();
+drain.port1.onmessage = () => drained.shift()();
+
+/**
  * Resolves once every pending promise callback has run, chains of them
  * included. Waits for a message of a MessageChannel: a macrotask that
  * jasmine's clock does not hold back and that runs no timer.
  */
 export function drainMicrotasks(): Promise<void> {
   return new Promise((resolve) => {
-    const channel = new MessageChannel();
-    channel.port1.onmessage = () => {
-      channel.port1.close();
-      resolve();
-    };
-    channel.port2.postMessage(undefined);
+    drained.push(resolve);
+    drain.port2.postMessage(undefined);
   });
 }
 
@@ -178,7 +259,8 @@ const nextDue = () => Math.min(...due.values());
 /**
  * Advances the fake clock by `ms` like fakeAsync's tick(): runs each due
  * timer in turn with the promise callbacks before and after it, so a timer
- * that an awaited step starts runs in the same call. Rejects when a timer
+ * that an awaited step starts runs in the same call. Only those due at the same
+ * moment run in one go, with no callback between them. Rejects when a timer
  * throws.
  */
 export async function advance(ms = 0): Promise<void> {

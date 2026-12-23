@@ -26,6 +26,7 @@ import {
 } from '../../interfaces/changeTracking/iRestoreNote';
 import { createMockTranslateService } from '../../test-utils';
 import { failBlobReads } from '../../test-utils/fail-blob-reads';
+import { useRunningClock } from '../../test-utils/fake-clock';
 import {
   createLegacyBackup,
   LEGACY_OLD_FORMS_BEAN_UUID,
@@ -1141,6 +1142,9 @@ describe('The backup before an import of data that was just imported', () => {
 });
 
 describe('Restoring the internal backup at start-up', () => {
+  // The storage tries for two seconds before it gives up.
+  useRunningClock();
+
   /** An internal backup with more brews than the device, which looks like lost data. */
   async function internalBackupWithMoreBrews(): Promise<Uint8Array> {
     return await backupFileOf(

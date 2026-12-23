@@ -8,8 +8,13 @@ import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import en from '../../../../assets/i18n/en.json';
 import { Announcer } from '../../../../services/a11y/announcer.service';
 import { UILog } from '../../../../services/uiLog';
+import { drainMicrotasks } from '../../../../test-utils/fake-clock';
+import { runFramesAtOnce } from '../../../../test-utils/frames-at-once';
 import { BeanScanCodeSheetComponent } from '../bean-scan-code-sheet.component';
 import { SCAN_PLUGINS } from '../scan-plugins';
+
+/** More turns than Ionic takes to see a changed class and to draw again. */
+const TURNS_TO_DRAW = 10;
 
 describe('BeanScanCodeSheetComponent', () => {
   let dismiss: jasmine.Spy;
@@ -18,6 +23,7 @@ describe('BeanScanCodeSheetComponent', () => {
   let fixture: ComponentFixture<BeanScanCodeSheetComponent>;
 
   beforeEach(() => {
+    runFramesAtOnce();
     dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
     announce = jasmine.createSpy('announce').and.returnValue(true);
     read = jasmine.createSpy('read').and.resolveTo({ value: '', type: '' });
@@ -66,7 +72,9 @@ describe('BeanScanCodeSheetComponent', () => {
     await customElements.whenDefined('ion-input');
     const host = element().querySelector('ion-input');
     // Ionic sees a changed class through a MutationObserver, then draws again.
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    for (let turn = 0; turn < TURNS_TO_DRAW; turn++) {
+      await drainMicrotasks();
+    }
     return host.querySelector('input');
   }
 

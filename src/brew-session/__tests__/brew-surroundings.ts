@@ -70,6 +70,7 @@ import {
   uninstallFakeClock,
 } from '../../test-utils/fake-clock';
 import { FakeDisk } from '../../test-utils/fake-disk';
+import { runFramesAtOnce } from '../../test-utils/frames-at-once';
 import { MemoryDatabase } from '../../test-utils/memory-database';
 import { STORED_BREW, withUuid } from '../../test-utils/stored-entries';
 import { BrewPhone } from './brew-phone';
@@ -197,33 +198,6 @@ const WITHOUT_A_PART: readonly Provider[] = [
  */
 const OF_THE_APP =
   /AppClock|\/classes\/devices\/(?!common\/)|\/coffeeBluetoothDevices\//;
-
-/**
- * Runs animation frames at once instead of with the screen. The app builds the
- * brew form over several frames: waiting for real ones takes long, and how many
- * pass would change from run to run. The fake clock does not hold them back,
- * so Ionic never waits for a frame that does not come.
- */
-function runFramesAtOnce(): void {
-  const frames = new Map<number, FrameRequestCallback>();
-  // Apart from the ids of real frames, which a late cancel could hit.
-  let last = 1_000_000;
-  const channel = new MessageChannel();
-  channel.port1.onmessage = ({ data }: MessageEvent<number>) => {
-    const frame = frames.get(data);
-    frames.delete(data);
-    frame?.(performance.now());
-  };
-  spyOn(window, 'requestAnimationFrame').and.callFake((frame) => {
-    last++;
-    frames.set(last, frame);
-    channel.port2.postMessage(last);
-    return last;
-  });
-  spyOn(window, 'cancelAnimationFrame').and.callFake((id) => {
-    frames.delete(id);
-  });
-}
 
 /** Everything is recorded, but no graph is painted. */
 function paintNothing(): void {

@@ -6,11 +6,14 @@ import {
 } from '../../../../brew-session/__tests__/linked-scale';
 import { Brew } from '../../../../classes/brew/brew';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
+import { useRunningClock } from '../../../../test-utils/fake-clock';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
 import { linkSensorsOf } from './link-sensors-of';
 import { recorderWith } from './recorder-with';
 
 describe('BrewBrewingGraphComponent reset while editing', () => {
+  useRunningClock();
+
   const STORED_PATH = 'brews/brew-1_flow_profile.json';
   let component: BrewBrewingGraphComponent;
   let uiFileHelper: jasmine.SpyObj<any>;

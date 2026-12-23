@@ -1,3 +1,4 @@
+import { runFramesAtOnce } from '../../../../test-utils/frames-at-once';
 import {
   focusControl,
   focusSetting,
@@ -9,6 +10,7 @@ describe('focusSetting', () => {
   let root: HTMLElement;
 
   beforeEach(() => {
+    runFramesAtOnce();
     root = document.createElement('div');
     document.body.append(root);
   });

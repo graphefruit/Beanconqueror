@@ -37,11 +37,14 @@ import {
   createMockUIAlert,
   createMockUILog,
 } from '../../../../test-utils';
+import { useRunningClock } from '../../../../test-utils/fake-clock';
 import { FakeDisk } from '../../../../test-utils/fake-disk';
 import { BrewAddComponent } from '../brew-add.component';
 import { brewAddStubs, stub } from './brew-add-stubs';
 
 describe('BrewAddComponent finish', () => {
+  useRunningClock();
+
   const CUSTOM_DATE = '2024-01-02T03:04:05.000Z';
   let mockUIStorage: jasmine.SpyObj<UIStorage>;
   let brewStorage: UIBrewStorage;
