@@ -175,6 +175,13 @@ export function connecting(
   };
 }
 
+/** Why the app has no weight of its scale yet, in words for a test that waits for one in vain. */
+export function whyNoWeight(journal: readonly Entry[]): string {
+  return linksOf(journal).at(-1) === 'connected'
+    ? 'the scale is connected but sends nothing'
+    : 'the scale is not connected';
+}
+
 function timesWithin(
   readings: readonly Reading[],
   from: number,

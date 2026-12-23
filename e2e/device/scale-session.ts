@@ -26,10 +26,8 @@ import {
 } from './device';
 import {
   connecting,
-  linksOf,
-  longestSilence,
   ordersOf,
-  readingsOf,
+  whyNoWeight,
   type Connecting,
   type Order,
 } from './scale-evaluation';
@@ -55,9 +53,11 @@ interface PairedScale {
   /** The settings of the app, with this scale in them. */
   readonly settings: StoredSettings;
   readonly canTare: boolean;
-  /** It also sends its weight while that stays the same. */
-  readonly sendsAtRest: boolean;
 }
+
+/** One kind of scale the app knows says nothing while its weight stays the same (`ScaleType`). */
+const sendsChangesOnly = (settings: StoredSettings) =>
+  settings['scale_type'] === 'FUTULA';
 
 /** `start` starts the app and gives its page once the scale weighs; the app is closed afterwards. */
 export const test = base.extend<
@@ -69,7 +69,10 @@ export const test = base.extend<
     { scope: 'worker', timeout: 3 * 60_000 },
   ],
   start: async ({ scale }, use) => {
-    leaveOut(!scale.sendsAtRest, 'the scale only sends a weight that changes');
+    leaveOut(
+      sendsChangesOnly(scale.settings),
+      'this kind of scale only sends a weight that changes',
+    );
     let app: RunningApp | undefined;
     await use(async (settings = {}) => {
       app = await startApp({ ...scale.settings, ...settings });
@@ -116,7 +119,7 @@ export async function awaitScale(
       async () => {
         const journal = await journalSince(page, from);
         took = connecting(journal, from);
-        return took.firstReadingAfterMs ?? linksOf(journal);
+        return took.firstReadingAfterMs ?? whyNoWeight(journal);
       },
       { message: 'the app has its scale and a weight', timeout: 60_000 },
     )
@@ -153,20 +156,17 @@ async function pairScale(): Promise<PairedScale> {
     .click({ timeout: 45_000 });
   const from = await phoneTime(page);
   await page.getByRole('button', connect).click();
-  const took = await awaitScale(page, from);
-  await expect.poll(storedSetting(page, 'scale_id')).not.toBe('');
+  await expect
+    .poll(storedSetting(page, 'scale_id'), {
+      message: 'the app has connected the scale and stored it',
+      timeout: 60_000,
+    })
+    .not.toBe('');
   const settings = await storedSettings(page);
+  const took = sendsChangesOnly(settings) ? {} : await awaitScale(page, from);
   const foundAfterMs = from - search;
   report('pairing', { scale: settings['scale_type'], foundAfterMs, ...took });
-
-  await pause(3_000);
-  const now = await phoneTime(page);
-  const readings = readingsOf(await journalSince(page, now - 3_000));
-  const paired = {
-    settings,
-    canTare: await canTare(page),
-    sendsAtRest: longestSilence(readings, now - 3_000, now) < 2_000,
-  };
+  const paired = { settings, canTare: await canTare(page) };
   await closeApp(app);
   return paired;
 }

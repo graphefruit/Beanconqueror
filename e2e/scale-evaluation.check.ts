@@ -10,6 +10,7 @@ import {
   startedBefore,
   stepsOf,
   stream,
+  whyNoWeight,
   type Entry,
   type Reading,
 } from './device/scale-evaluation.ts';
@@ -131,6 +132,25 @@ describe('what happened at the scale', () => {
       connectedAfterMs: undefined,
       firstReadingAfterMs: undefined,
     });
+  });
+});
+
+describe('a scale that is waited for in vain', () => {
+  test('is connected but silent', () => {
+    assert.equal(
+      whyNoWeight(WAIT.slice(0, 2)),
+      'the scale is connected but sends nothing',
+    );
+  });
+
+  test('is not connected, or not any more', () => {
+    const away = 'the scale is not connected';
+    assert.equal(whyNoWeight([]), away);
+    assert.equal(whyNoWeight(WAIT.slice(0, 1)), away);
+    assert.equal(
+      whyNoWeight([...WAIT.slice(0, 2), { at: 25, link: 'lost' }]),
+      away,
+    );
   });
 });
 

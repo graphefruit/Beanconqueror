@@ -676,9 +676,10 @@ How it works:
 #### Device test with a scale
 
 `pnpm e2e:device scale` plays brews with a real scale. It needs a phone with Bluetooth on and,
-switched on beside it, any scale the app knows that also sends its weight while that stays the same;
-nobody has to be there. `DEVICE_SCALE` is a part of the name the scale shows in the search, so that no
-other one is connected; without it the spec is skipped. A run takes about seven minutes:
+switched on beside it, any scale the app knows; nobody has to be there. Only a Futula cannot be used,
+as it says nothing while its weight stays the same. `DEVICE_SCALE` is a part of the name the scale
+shows in the search, so that no other one is connected; without it the spec is skipped. A run takes
+about seven minutes:
 
 ```shell
 DEVICE_SCALE=lunar pnpm e2e:device scale
@@ -700,9 +701,10 @@ DEVICE_SCALE=lunar pnpm e2e:device scale --repeat-each=3 | grep '^DEVICE'     # 
   (`e2e/device/scale-watch.ts`), where the weights of every kind of scale are grams. What the app asks
   of the scale is noted there, too, so it also shows with a scale that takes no orders.
 - What this scale cannot show is left out, and a `DEVICE` line says why. "Tare" needs a scale that can
-  be tared and something on it, put there before each run, as every new brew tares it.
-- The last tests cut the connection. A scale that is connected afterwards but stays silent has to be
-  switched off and on.
+  be tared and something on it, put there before each run, as every new brew tares it. A scale that is
+  connected but sends nothing leaves nothing out: the test fails and says so.
+- Each test ends the connection by closing the app, and the last two cut it in the middle of a brew. A
+  scale that is connected again but stays silent has to be switched off and on.
 
 ## Data updates change no files
 
