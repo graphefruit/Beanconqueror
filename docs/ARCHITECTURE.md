@@ -1326,7 +1326,14 @@ The graph component makes the machine of a brew from the driver the form has
 connected, in one place for the form and the barista mode (`machineWith()`), and
 hands what it reports to the recorder, the clock and the end of the brew
 (`machineListener()`). So far it does so with a Sanremo YOU, and still asks the
-other three itself.
+other three itself. While the connection is away there are no readings, and the
+user is told so once in a brew; one that opens late is read from then on. The
+machine part of the form tells the graph before it gives a machine back
+(`givesMachineBack`), so the listening ends on a connection that is still there:
+YOUmod hears that the app holds its weight no more, and a machine that another
+screen goes on using is not recorded any longer. The barista mode stores a shot
+under the first program the machine names (`shotProgram`), as the weight and the
+lag of that one stop it.
 
 A Sanremo YOU takes only one socket client. The brew, the machine page and the
 profile screens therefore share one connection per address, held by
@@ -1543,7 +1550,7 @@ flowchart LR
 - `brewComponent` is passed as `[brewComponent]='this'` from
   `src/components/brews/brew-brewing/brew-brewing.component.html`.
 - `brewComponent` stands in 102 lines of the graph component: half of them go on
-  to the machine, a third to the timer. The machine part has it in 9 lines and
+  to the machine, a quarter to the timer. The machine part has it in 9 lines and
   reads the form in 28 more through a variable (2026-12-23,
   `grep -c brewComponent <file>`). These numbers only fall: nothing new takes
   `brewComponent`.
