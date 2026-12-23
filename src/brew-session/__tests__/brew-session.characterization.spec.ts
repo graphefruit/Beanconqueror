@@ -261,6 +261,15 @@ describe('Brew session', () => {
       expect(firstDrip()).toEqual(once(1));
     });
 
+    it('is said with the time that is kept when a tap takes it within the first second', async () => {
+      await startEspresso({ scale: undefined });
+      await driver.press('drip');
+      expect(firstDrip()).toEqual({
+        seconds: 1,
+        said: ['BREW_DATA_COFFEE_FIRST_DRIP_TIME, 0:01'],
+      });
+    });
+
     it('comes with the weight that the setting says', async () => {
       await startEspresso({
         settings: { bluetooth_scale_first_drip_threshold: 2.5 },

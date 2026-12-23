@@ -735,10 +735,16 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
         }
         break;
       case 'bloom':
-        this.announceTaken('BREW_DATA_COFFEE_BLOOMING_TIME');
+        this.announceTaken(
+          'BREW_DATA_COFFEE_BLOOMING_TIME',
+          this.data.coffee_blooming_time,
+        );
         break;
       case 'drip':
-        this.announceTaken('BREW_DATA_COFFEE_FIRST_DRIP_TIME');
+        this.announceTaken(
+          'BREW_DATA_COFFEE_FIRST_DRIP_TIME',
+          this.data.coffee_first_drip_time,
+        );
         break;
       case 'rate':
         this.focusRating();
@@ -797,9 +803,9 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   }
 
   /** "Bloom time, 0:40": the value went into its field, the button is gone. */
-  private announceTaken(_label: string): void {
+  private announceTaken(_label: string, _seconds: number): void {
     this.announcer.announce(
-      `${this.translate.instant(_label)}, ${brewBarClock(this.timer.getSeconds())}`,
+      `${this.translate.instant(_label)}, ${brewBarClock(_seconds)}`,
     );
   }
 
