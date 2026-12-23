@@ -334,11 +334,11 @@ describe('MeticulousBrewMachine', () => {
       expect(brew.told).toEqual([[20, 'awaitsShot', AWAITED]]);
     });
 
-    it('is told to be lost when it does not open', async () => {
+    it('is told when it does not open', async () => {
       made({ unreachable: true });
       listen();
       await advance(1000);
-      expect(brew.told).toEqual([[20, 'lost']]);
+      expect(brew.told).toEqual([[20, 'unreachable']]);
       expect(pendingTimers()).toEqual([]);
     });
 

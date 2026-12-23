@@ -36,9 +36,15 @@ export interface MachineListener {
    * is away, as long as it stands.
    */
   stands?(): void;
+  /**
+   * It could not be reached when the brew began to listen, so no report is to
+   * be waited for. Where its driver goes on trying, all is told as ever once it
+   * answers.
+   */
+  unreachable(): void;
   /** It answers no more, and there are no frames until it does again. */
   lost(): void;
-  /** Something the user has to know; the key of its text. */
+  /** Something the user has to know; the key of its text. It is nothing the brew has to act on. */
   notice(key: string): void;
   /**
    * It is there, and the brew waits for shotStarted(); the key of what to say

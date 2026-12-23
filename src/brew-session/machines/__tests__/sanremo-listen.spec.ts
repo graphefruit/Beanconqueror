@@ -402,11 +402,7 @@ describe('SanremoBrewMachine, listened to', () => {
       await listenTo(await brewAt(stub), brew);
     });
 
-    it('tells so', () =>
-      expect(brew.reports).toEqual([
-        'PREPARATION_DEVICE.TYPE_SANREMO_YOU.WE_COULD_NOT_CONNECT',
-        'lost',
-      ]));
+    it('tells so', () => expect(brew.reports).toEqual(['unreachable']));
 
     it('is read once the connection opens later', async () => {
       stub.takeSockets();

@@ -29,6 +29,8 @@ const {
 } = SanremoYOUMode;
 const TEXT = 'PREPARATION_DEVICE.TYPE_SANREMO_YOU';
 const NOT_CONFIRMED = `${TEXT}.STOP_NOT_CONFIRMED`;
+const AWAY_LOGGED =
+  'Brew-Brewing-Graph - SANREMO_YOU - We could not connect to websocket';
 
 /**
  * Whole brews with a Sanremo YOU on its own firmware, from the taps in the
@@ -610,9 +612,7 @@ describe('Brew session', () => {
       });
 
       it('says at the start that there is no connection, and still starts it', async () => {
-        expectUnseen([
-          'Brew-Brewing-Graph - SanremoYOU - We could not connect to websocket',
-        ]);
+        expectUnseen([AWAY_LOGGED]);
         const machine = new SanremoStub();
         await openEspresso({ machine });
         machine.dropSocket();
@@ -628,9 +628,7 @@ describe('Brew session', () => {
         let machine: SanremoStub;
 
         beforeEach(async () => {
-          expectUnseen([
-            'Brew-Brewing-Graph - SanremoYOU - We could not connect to websocket',
-          ]);
+          expectUnseen([AWAY_LOGGED]);
           machine = new SanremoStub();
           await openEspresso({ machine, scale: undefined });
           machine.dropSocket();
@@ -826,9 +824,7 @@ describe('Brew session', () => {
     });
 
     it('is recorded and stopped also when the socket opened only after the page', async () => {
-      expectUnseen([
-        'Brew-Brewing-Graph - SanremoYOU - We could not connect to websocket',
-      ]);
+      expectUnseen([AWAY_LOGGED]);
       const machine = new SanremoStub({ stored });
       machine.dropSocket();
       await openBaristaMode({ machine });

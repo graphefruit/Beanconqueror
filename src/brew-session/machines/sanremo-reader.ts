@@ -105,10 +105,7 @@ export class SanremoReader {
       return;
     }
     this.statusDue = Infinity;
-    this.listener?.notice(
-      'PREPARATION_DEVICE.TYPE_SANREMO_YOU.WE_COULD_NOT_CONNECT',
-    );
-    this.listener?.lost();
+    this.listener?.unreachable();
   }
 
   private read(): void {

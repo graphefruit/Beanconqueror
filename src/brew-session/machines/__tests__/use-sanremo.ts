@@ -29,6 +29,7 @@ export function hearingBrew(): HearingBrew {
     frame: (frame) => frames.push(frame),
     shotStarted: ({ program = 'a shot' }) => reports.push(`${program} started`),
     shotEnded: () => reports.push('ended'),
+    unreachable: () => reports.push('unreachable'),
     lost: () => reports.push('lost'),
     notice: (key) => reports.push(key),
   };

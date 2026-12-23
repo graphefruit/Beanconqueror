@@ -111,7 +111,7 @@ export class MeticulousBrewMachine implements BrewMachine {
       return;
     }
     if (!connected) {
-      listening.listener.lost();
+      listening.listener.unreachable();
       return;
     }
     if (!resumed) {

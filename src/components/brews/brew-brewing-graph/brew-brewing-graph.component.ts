@@ -203,9 +203,6 @@ import {
 const GRAPH_HEIGHT = 150;
 /** What a weight is compared with to stop the machine; 0 g stop nothing. */
 type ShotTarget = Omit<WeightStopTarget, 'program'>;
-/** What a machine that cannot be reached is told with, whichever it is. */
-const COULD_NOT_CONNECT =
-  'PREPARATION_DEVICE.TYPE_SANREMO_YOU.WE_COULD_NOT_CONNECT';
 /**
  * Start event of the scale's own button: its timer runs already, so the app
  * neither tares, nor waits for the start delay, nor starts the scale again.
@@ -1886,8 +1883,9 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   private listenToMachine(resumed = false): void {
     this.leaveMachine();
     this.shotProgram = undefined;
-    this.endListening = this.machineOfBrew()?.listen(
-      this.machineListener(resumed),
+    const machine = this.machineOfBrew();
+    this.endListening = machine?.listen(
+      this.machineListener(machine, resumed),
       resumed,
     );
   }
@@ -1899,7 +1897,10 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   /** Hands what the machine reports to the recorder, the clock and the end of the brew. */
-  private machineListener(resumed: boolean): MachineListener {
+  private machineListener(
+    machine: BrewMachine,
+    resumed: boolean,
+  ): MachineListener {
     let begun = resumed;
     let toldAway = false;
     return {
@@ -1918,8 +1919,14 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         }
       },
       frame: (frame) => {
-        this.shotProgram ??= this.machineOfBrew()?.runningShot?.()?.program;
+        this.shotProgram ??= machine.runningShot?.()?.program;
         this.takeMachineFrame(frame);
+      },
+      unreachable: () => {
+        toldAway = true;
+        // A brew of the form goes on from the tap, also when it is there later.
+        begun ||= !this.baristamode;
+        this.goOnWithoutMachine(machine.type);
       },
       lost: () => {
         // The page of the barista mode shows it between two shots.
@@ -1930,14 +1937,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
           );
         }
       },
-      notice: (key) => {
-        if (key === COULD_NOT_CONNECT) {
-          toldAway = true;
-          // A brew of the form goes on from the tap, also when it is there later.
-          begun ||= !this.baristamode;
-        }
-        this.machineNotice(key);
-      },
+      notice: (key) => this.machineNotice(key),
     };
   }
 
@@ -1997,11 +1997,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
   /** What the user has to know of the machine, also once the brew is over. */
   private machineNotice(key: string): void {
-    if (key === COULD_NOT_CONNECT) {
-      this.goOnWithoutMachine('SanremoYOU');
-    } else {
-      void this.uiToast.showInfoToast(key);
-    }
+    void this.uiToast.showInfoToast(key);
   }
 
   private startMachine(): void {
@@ -2171,7 +2167,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     );
     this.endWait();
     void this.uiAlert.showMessage(
-      COULD_NOT_CONNECT,
+      'PREPARATION_DEVICE.TYPE_SANREMO_YOU.WE_COULD_NOT_CONNECT',
       undefined,
       undefined,
       true,
