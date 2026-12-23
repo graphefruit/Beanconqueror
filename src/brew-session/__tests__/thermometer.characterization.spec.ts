@@ -61,6 +61,7 @@ describe('A thermometer in a brew', () => {
     thermometer.switchOff();
     await driver.wait(3000);
     expect(temperatures().length).toBe(20);
+    expect(driver.running()).not.toContain('temperatureChange');
 
     thermometer.switchOn();
     await driver.wait(2000);

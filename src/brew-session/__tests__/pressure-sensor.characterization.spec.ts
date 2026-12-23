@@ -206,6 +206,7 @@ describe('A pressure sensor in a brew', () => {
     await driver.wait(2000);
     sensor.switchOff();
     await driver.wait(2000);
+    expect(driver.running()).not.toContain('pressureChange');
     const { length } = pressures();
     sensor.switchOn();
     await driver.wait(6000);
