@@ -189,6 +189,34 @@ describe('Backup and export without credentials', () => {
     });
   });
 
+  it('keeps them also when another collection cannot be read, so nothing is saved before the import', async () => {
+    const device = createDeviceDatabase({
+      SETTINGS: [settingsWithSecrets('device')],
+    });
+    configure({
+      ...device.database,
+      remove: () => Promise.resolve(),
+      forEach: () => Promise.reject(new Error('damaged')),
+    });
+    const uiStorage = TestBed.inject(UIStorage);
+    await uiStorage.init();
+
+    const result = await uiStorage.import(
+      {
+        SETTINGS: [withEmptySecrets(settingsWithSecrets('device'))],
+        BREWS: [],
+      },
+      'import',
+      undefined,
+      true,
+    );
+
+    expect(result).toEqual({ BACKUP: false });
+    expect(device.data.get('SETTINGS')).toEqual([
+      jasmine.objectContaining(settingsWithSecrets('device')),
+    ]);
+  });
+
   it('still takes over the credentials contained in an older backup', async () => {
     const device = createDeviceDatabase({
       SETTINGS: [settingsWithSecrets('device')],

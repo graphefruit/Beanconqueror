@@ -50,6 +50,9 @@ function createDeviceDatabase(
       }
       let i = 0;
       for (const [key, value] of data) {
+        if (_state.unreadableKeys?.includes(key)) {
+          return unreadable();
+        }
         cb(structuredClone(value), key, i++);
       }
       return Promise.resolve();
@@ -90,7 +93,7 @@ describe('Checking the internal backup at start-up with a database that cannot b
    */
   async function startApp(
     _stored: Record<string, unknown>,
-    _state: { readable: boolean },
+    _state: { readable: boolean; unreadableKeys?: string[] },
     _backupFile?: Uint8Array,
     _chosenFiles: string[] = [],
   ) {
@@ -223,6 +226,13 @@ describe('Checking the internal backup at start-up with a database that cannot b
     return new Uint8Array(await (await helper.buildExportZIP()).arrayBuffer());
   }
 
+  /** How often the page offered the backups; it is open before that already. */
+  function timesAsked(_startPage: FakeStartPage): number {
+    return _startPage
+      .views('unreadable')
+      .filter((_view) => _view.way === 'choose').length;
+  }
+
   /** Writes the automatic backups as the app does after a change. */
   async function saveAutomaticBackups(
     _helper: UIExportImportHelper,
@@ -244,7 +254,10 @@ describe('Checking the internal backup at start-up with a database that cannot b
     await waitUntil(() => startPage.shown.length > 0);
     await new Promise((_resolve) => setTimeout(_resolve, 20));
 
-    expect(startPage.shown).toEqual([{ kind: 'unreadable', way: 'choose' }]);
+    expect(startPage.shown).toEqual([
+      { kind: 'unreadable', way: 'restart' },
+      { kind: 'unreadable', way: 'choose' },
+    ]);
     expect(started).toBeFalse();
     // Nothing is imported by itself.
     expect(importBackup).not.toHaveBeenCalled();
@@ -263,7 +276,7 @@ describe('Checking the internal backup at start-up with a database that cannot b
 
     await helper.checkDatabaseReadable();
 
-    expect(startPage.views('unreadable').length).toBe(1);
+    expect(timesAsked(startPage)).toBe(1);
     expect(importBackup).toHaveBeenCalledTimes(1);
     // The app can be used again: this start does not count as a failed one.
     expect(noteStart.calls.allArgs()).toEqual([[false], [true]]);
@@ -370,6 +383,28 @@ describe('Checking the internal backup at start-up with a database that cannot b
     expect(currentDataUnreadable).toBeTrue();
   });
 
+  it('asks as well when only the brews cannot be read, and does not take them for lost', async () => {
+    const data = {
+      ...createLegacyData({ brews: 20, beans: 4 }),
+      VERSION: [{ updatedDataVersions: ['UPDATE_1'] }],
+    };
+    const backupFile = await writeBackupFile(data);
+    const { helper, importBackup, popover, startPage } = await startApp(
+      data,
+      { readable: true, unreadableKeys: ['BREWS'] },
+      backupFile,
+      [INTERNAL_BACKUP_URI],
+    );
+
+    await helper.checkBackup();
+
+    expect(popover).not.toHaveBeenCalled();
+    expect(startPage.shown[0].kind).toBe('unreadable');
+    expect(importBackup).toHaveBeenCalledTimes(1);
+    // A backup of the current data would fail and stop the import.
+    expect(importBackup.calls.mostRecent().args[3]).toBeTrue();
+  });
+
   it('asks again when the list of backups was closed without one', async () => {
     const data = createLegacyData({ brews: 20, beans: 4 });
     const backupFile = await writeBackupFile(data);
@@ -382,7 +417,7 @@ describe('Checking the internal backup at start-up with a database that cannot b
 
     await helper.checkBackup();
 
-    expect(startPage.views('unreadable').length).toBe(2);
+    expect(timesAsked(startPage)).toBe(2);
     expect(importBackup).toHaveBeenCalledTimes(1);
   });
 
@@ -407,7 +442,7 @@ describe('Checking the internal backup at start-up with a database that cannot b
       cause,
       'DATA_BACKUP.NOTHING_CHANGED_TITLE',
     );
-    expect(startPage.views('unreadable').length).toBe(2);
+    expect(timesAsked(startPage)).toBe(2);
     expect(importBackup).toHaveBeenCalledTimes(2);
   });
 
@@ -441,7 +476,7 @@ describe('Checking the internal backup at start-up with a database that cannot b
       expect(startPage.views('failed')).toEqual([
         { kind: 'failed', messageKey: message, previous: false },
       ]);
-      expect(startPage.views('unreadable').length).toBe(2);
+      expect(timesAsked(startPage)).toBe(2);
       expect(importBackup).toHaveBeenCalledTimes(2);
     });
   }
@@ -470,7 +505,7 @@ describe('Checking the internal backup at start-up with a database that cannot b
       'ERROR_ON_FILE_READING',
       jasmine.any(Error),
     );
-    expect(startPage.views('unreadable').length).toBe(2);
+    expect(timesAsked(startPage)).toBe(2);
     expect(importBackup).toHaveBeenCalledTimes(1);
   });
 
@@ -914,6 +949,20 @@ describe('UIStorage', () => {
       );
 
       expect(await uiStorage.getDataState()).toBe('unknown');
+    });
+
+    it('is "unknown" once a collection could not be counted, until all can be read', async () => {
+      const state = { readable: true, unreadableKeys: ['BREWS'] };
+      const { uiStorage } = await createStorage(
+        { VERSION: [{ updatedDataVersions: ['UPDATE_1'] }], BREWS: [{}] },
+        state,
+      );
+
+      await expectAsync(uiStorage.hasCorruptedData()).toBeRejected();
+      expect(await uiStorage.getDataState()).toBe('unknown');
+
+      state.unreadableKeys = [];
+      expect(await uiStorage.getDataState()).toBe('data');
     });
 
     it('is "unknown" and not "empty" when the database cannot be read', async () => {

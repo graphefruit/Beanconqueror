@@ -113,6 +113,10 @@ export class StartDataPageComponent {
 
   public readonly flow = input.required<StartPageFlow>();
   protected readonly view = computed(() => this.flow().view());
+  /** Only on iOS the Files app shows the folder of the app, with photos and graphs. */
+  protected readonly rescueHintKey = inject(Platform).is('ios')
+    ? 'START_DATA.RESCUE_HINT_IOS'
+    : 'START_DATA.RESCUE_HINT';
   private readonly foot = viewChild<ElementRef<HTMLElement>>('foot');
   /** Import and keep in a fixed foot, from 200 % after the comparison. */
   protected readonly footFlows = footFlowsOf(

@@ -18,7 +18,7 @@ describe('start data rules', () => {
       ['unreadable', true, 1, 'choose'],
       ['unreadable', false, 3, 'choose'],
       ['works', true, 1, 'restart'],
-      ['works', true, 5, 'restart'],
+      ['works', true, 2, 'choose'],
       ['refused', true, 0, 'restart'],
       ['refused', true, 1, 'restart'],
       ['refused', false, 1, 'restart'],

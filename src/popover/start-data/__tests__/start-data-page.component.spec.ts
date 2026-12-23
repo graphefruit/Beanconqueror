@@ -43,12 +43,14 @@ for (const language of ['en', 'de'] as const) {
     let give: jasmine.Spy;
     let confirm: jasmine.Spy;
     let unsubscribe: jasmine.Spy;
+    let system: 'ios' | 'android';
     let t: (key: string, params?: Record<string, unknown>) => string;
 
     beforeEach(async () => {
       give = jasmine.createSpy('give');
       confirm = jasmine.createSpy('confirm').and.resolveTo('NO');
       unsubscribe = jasmine.createSpy('unsubscribe');
+      system = 'android';
       TestBed.configureTestingModule({
         imports: [StartDataPageComponent],
         providers: [
@@ -57,6 +59,7 @@ for (const language of ['en', 'de'] as const) {
           {
             provide: Platform,
             useValue: {
+              is: (_name: string) => _name === system,
               backButton: {
                 subscribeWithPriority: () => ({ unsubscribe }),
               },
@@ -452,6 +455,30 @@ for (const language of ['en', 'de'] as const) {
       );
       choose.click();
       expect(give.calls.allArgs()).toEqual([['choose']]);
+    });
+
+    it('says how to keep photos and graphs as well on iOS, where the Files app shows them', async () => {
+      system = 'ios';
+      fixture = TestBed.createComponent(StartDataPageComponent);
+      fixture.componentRef.setInput('flow', { view, give });
+
+      await show({ kind: 'unreadable', way: 'rescue' });
+
+      expect(said(button(t('CHOOSE_BACKUP')), 'aria-description')).toBe(
+        t('START_DATA.RESCUE_HINT_IOS'),
+      );
+      // The names of the folder import and of the section with it.
+      for (const key of ['FULL_IMPORT_FROM_DIRECTORY', 'SETTINGS_GROUP.DATA']) {
+        expect(t('START_DATA.RESCUE_HINT_IOS')).toContain(t(key));
+      }
+    });
+
+    it('asks to keep an older backup as well when the latest cannot be read, before the app is deleted', async () => {
+      await show({ kind: 'unreadable', way: 'rescue', backupNotRead: true });
+
+      expect(said(button(t('CHOOSE_BACKUP')), 'aria-description')).toBe(
+        `${t('START_DATA.RESCUE_NOT_READ')} ${t('START_DATA.RESCUE_HINT')}`,
+      );
     });
 
     it('shows the backup a new database starts with and what is lost, before it is deleted', async () => {

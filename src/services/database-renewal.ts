@@ -14,15 +14,24 @@ import { UILog } from './uiLog';
 import { ViewReload } from './view-reload';
 
 const FAILED_STARTS_KEY = 'database-failed-starts';
+/** Set while the folder that did not open is kept beside the new one. */
+const SET_ASIDE_KEY = 'database-set-aside';
 /** iOS can leave a request without an answer; Android needs 6 s for an error. */
 const ANSWER_LIMIT_MS = 10_000;
 
-/** What `request` gives, or its error. */
-function answerOf<T>(request: IDBRequest<T>): Promise<T> {
-  return new Promise((resolve, reject) => {
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-  });
+/** What `request` gives, its error, or a TimeLimitError with neither in time. */
+function answerOf<T>(
+  request: IDBRequest<T>,
+  message = 'No answer from the database',
+): Promise<T> {
+  return withinTime(
+    new Promise<T>((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    }),
+    ANSWER_LIMIT_MS,
+    message,
+  );
 }
 
 /**
@@ -30,7 +39,9 @@ function answerOf<T>(request: IDBRequest<T>): Promise<T> {
  * does not tell a damaged database from a healthy one that iOS cannot reach
  * at the moment, and iOS deletes both alike. So a new one is only offered
  * when the storage works otherwise and starting the app again did not help,
- * and the old one is only deleted while it still does not open.
+ * and the old one is only deleted while it still does not open. On Android
+ * its folder is only set aside, and comes back when a new one does not open
+ * either, as the cause then lies elsewhere.
  */
 @Service()
 export class DatabaseRenewal {
@@ -43,12 +54,16 @@ export class DatabaseRenewal {
 
   /**
    * Called once the start knows whether it can use the database. Counts the
-   * starts of the app that cannot, not every time its page is loaded.
+   * starts of the app that cannot, not every time its page is loaded. One
+   * that can needs no folder set aside any more.
    */
   public noteStart(_usable: boolean): void {
     try {
       if (_usable) {
         localStorage.removeItem(FAILED_STARTS_KEY);
+        if (localStorage.getItem(SET_ASIDE_KEY)) {
+          void this.deleteSetAside();
+        }
       } else if (this.viewReload.isFirstLoad()) {
         localStorage.setItem(
           FAILED_STARTS_KEY,
@@ -69,16 +84,20 @@ export class DatabaseRenewal {
           this.sharedFolder ? this.folder.isStorageFree() : this.anotherOpens(),
         ])
       : (['silent', false] as const);
+    if (answer === 'refused' && localStorage.getItem(SET_ASIDE_KEY)) {
+      await this.putBack();
+      return 'rescue';
+    }
     const found = { answer, storageWorks, failedStarts: this.failedStarts() };
     this.uiLog.info('Database - what helps', found);
     return databaseWay(found);
   }
 
   /**
-   * Deletes the database and loads the page again, which makes a new one.
-   * Only one that reports an error right before is deleted: one that opens by
+   * Takes the database away and loads the page again, which makes a new one.
+   * Only one that reports an error right before is taken: one that opens by
    * now is left alone, and only the page loaded again. Rejects when it gives
-   * no answer or could not be deleted.
+   * no answer or could not be taken away.
    */
   public async renew(): Promise<never> {
     const answer = await this.ask();
@@ -87,7 +106,7 @@ export class DatabaseRenewal {
     }
     if (answer === 'refused') {
       await (this.sharedFolder
-        ? this.folder.delete()
+        ? this.setAside()
         : this.deleteDatabase(this.databaseName));
     }
     this.uiLog.info(
@@ -96,19 +115,49 @@ export class DatabaseRenewal {
     return this.viewReload.reload();
   }
 
-  private deleteDatabase(_name: string): Promise<void> {
+  /** Noted first, so an app closed in between still puts it back. */
+  private async setAside(): Promise<void> {
+    localStorage.setItem(SET_ASIDE_KEY, '1');
+    try {
+      await this.folder.setAside();
+    } catch (ex) {
+      localStorage.removeItem(SET_ASIDE_KEY);
+      throw ex;
+    }
+  }
+
+  /** Never rejects; what fails is tried again at the next start. */
+  private async putBack(): Promise<void> {
+    try {
+      await this.folder.putBack();
+      localStorage.removeItem(SET_ASIDE_KEY);
+      this.uiLog.info(
+        'Database - a new one does not open, the old one is back',
+      );
+    } catch (ex) {
+      this.uiLog.error('Database - the old one could not be put back', ex);
+    }
+  }
+
+  /** Never rejects; what fails is tried again at the next start. */
+  private async deleteSetAside(): Promise<void> {
+    try {
+      await this.folder.deleteSetAside();
+      localStorage.removeItem(SET_ASIDE_KEY);
+    } catch (ex) {
+      this.uiLog.error('Database - the old one could not be deleted', ex);
+    }
+  }
+
+  private async deleteDatabase(_name: string): Promise<void> {
     const request = indexedDB.deleteDatabase(_name);
-    return withinTime(
-      Promise.race([
-        answerOf(request),
-        new Promise<never>((_resolve, reject) => {
-          request.onblocked = () =>
-            reject(new Error('Another connection holds the database'));
-        }),
-      ]).then(() => undefined),
-      ANSWER_LIMIT_MS,
-      'The database was not deleted in time',
-    );
+    await Promise.race([
+      answerOf(request, 'The database was not deleted in time'),
+      new Promise<never>((_resolve, reject) => {
+        request.onblocked = () =>
+          reject(new Error('Another connection holds the database'));
+      }),
+    ]);
   }
 
   private failedStarts(): number {
@@ -138,11 +187,7 @@ export class DatabaseRenewal {
     try {
       const database = await this.open(this.databaseName);
       try {
-        await withinTime(
-          this.read(database),
-          ANSWER_LIMIT_MS,
-          'No answer to a read',
-        );
+        await this.read(database);
         return 'works';
       } catch (ex) {
         this.uiLog.error('Database - opens but cannot be read', ex);
@@ -156,31 +201,26 @@ export class DatabaseRenewal {
     }
   }
 
-  /** Reads one small value of the first store, when there is one. */
+  /** Reads every value: a single one can be lost while the others are there. */
   private async read(_database: IDBDatabase): Promise<void> {
-    const [store] = _database.objectStoreNames;
-    if (store) {
-      await answerOf(
-        _database.transaction(store).objectStore(store).get('VERSION'),
-      );
+    const [name] = _database.objectStoreNames;
+    if (!name) {
+      return;
+    }
+    const store = () => _database.transaction(name).objectStore(name);
+    for (const key of await answerOf(store().getAllKeys())) {
+      await answerOf(store().get(key));
     }
   }
 
   private async open(_name: string): Promise<IDBDatabase> {
-    const request = answerOf(indexedDB.open(_name));
+    const request = indexedDB.open(_name);
     try {
-      return await withinTime(
-        request,
-        ANSWER_LIMIT_MS,
-        'No answer from the database',
-      );
+      return await answerOf(request);
     } catch (ex) {
       if (ex instanceof TimeLimitError) {
         // One that opens later would keep others from deleting it.
-        void request.then(
-          (_database) => _database.close(),
-          () => undefined,
-        );
+        request.onsuccess = () => request.result.close();
       }
       throw ex;
     }

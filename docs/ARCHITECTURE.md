@@ -265,11 +265,17 @@ UIStorage                            (src/services/uiStorage.ts)
   reload of the page is no start) and while the storage works otherwise, and
   the old one is only deleted when it reports an error once more right
   before. No answer is no error: such a database can be healthy and is never
-  deleted. On iOS a test database
-  shows that. On Android all databases share one folder: a damaged one keeps
-  the web view from opening or deleting any of them, so a file is written for
-  the test and the folder itself is deleted
-  (`src/services/database-folder.ts`).
+  deleted. On iOS a test database shows whether the storage works.
+- On Android all databases share one folder. A damaged one keeps the web view
+  from opening or deleting any of them, so a file is written for the test,
+  and `DatabaseFolder` (`src/services/database-folder.ts`) renames the folder
+  instead of deleting it. It is deleted once a start can use the new
+  database. When that one does not open either, the cause lies elsewhere, and
+  the old folder gets its name back. The plugin has to get its path through
+  the folder with the files of the app: it takes any other path for shared
+  storage and asks the user for access to photos and files up to Android 12.
+- Finding out what helps takes seconds on Android, as every error does. The
+  page is open meanwhile and offers to start the app again.
 - A database that could not be read is never taken for an empty one:
   - `UIStorage.get` resolves `null` for a missing value and for a failed read
     alike. Code that writes depending on what it read uses
@@ -294,6 +300,10 @@ UIStorage                            (src/services/uiStorage.ts)
     but shows no dialog itself. `checkDatabaseReadable`, `checkBackup` and
     `saveAutomaticBackups` neither import nor write a backup for
     `'unknown'`.
+  - One collection can be lost while `VERSION` and the others can be read.
+    `UIStorage.hasCorruptedData()` rejects then, `getDataState()` is
+    `'unknown'` until all of it can be read, and `checkBackup` asks as for a
+    database that cannot be read, instead of calling the entries lost.
   - The first refused write of a session tells the user that the change was
     not saved and to start the app again (`STORAGE_NOT_READ_NOTHING_SAVED`);
     the details are only logged.

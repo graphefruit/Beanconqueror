@@ -21,12 +21,15 @@ type Stored = Record<string, unknown>;
 
 /** No zip, but maybe with parts of one. */
 const DAMAGED = new Uint8Array([80, 75, 0, 0]);
+const WRITTEN_AT = 1_000;
 
 /**
  * What the start does with Beanconqueror.zip while the database is empty, as
  * after iOS removed it.
  */
 describe('The internal backup at a start with an empty database', () => {
+  /** What the database holds, by default nothing. */
+  let stored: Map<string, unknown>;
   /** Beanconqueror.zip: its values, `unreadable`, `damaged` or not there. */
   let zip: Stored | 'unreadable' | 'damaged' | undefined;
   /** Beanconqueror.json, which versions before the zip wrote. */
@@ -35,15 +38,25 @@ describe('The internal backup at a start with an empty database', () => {
   let written: string[];
   let helper: UIExportImportHelper;
   let importBackup: jasmine.Spy;
-  /** Writes a backup file the app never deletes. */
-  let writeDeclined: jasmine.Spy;
+  /** Copies Beanconqueror.zip to a backup file the app never deletes. */
+  let copyDeclined: jasmine.Spy;
+  /** Whether an earlier start did so already. */
+  let keptBefore: boolean;
+  /** The summary beside Beanconqueror.zip, when there is one. */
+  let summary: unknown;
+  let replaceInternalFile: jasmine.Spy;
   let say: jasmine.Spy;
 
   beforeEach(async () => {
     zip = undefined;
     oldJson = undefined;
     written = [];
-    writeDeclined = jasmine.createSpy('writeDeclined').and.resolveTo('kept');
+    stored = new Map();
+    keptBefore = false;
+    summary = undefined;
+    copyDeclined = jasmine.createSpy('copyDeclined').and.resolveTo('kept');
+    replaceInternalFile = jasmine.createSpy('replaceInternalFile');
+    replaceInternalFile.and.resolveTo();
     say = jasmine.createSpy('say').and.resolveTo();
     TestBed.configureTestingModule({
       providers: [
@@ -52,8 +65,12 @@ describe('The internal backup at a start with an empty database', () => {
           useValue: {
             create: () =>
               Promise.resolve({
-                get: () => Promise.resolve(null),
-                forEach: () => Promise.resolve(),
+                get: (_key: string) =>
+                  Promise.resolve(stored.get(_key) ?? null),
+                forEach: (_each: (value: unknown, key: string) => void) => {
+                  stored.forEach(_each);
+                  return Promise.resolve();
+                },
                 remove: () => Promise.resolve(),
                 set: (_key: string) => {
                   written.push(_key);
@@ -80,8 +97,8 @@ describe('The internal backup at a start with an empty database', () => {
           provide: PreImportBackupService,
           useValue: {
             isAvailable: () => true,
-            hasDeclinedBackupSince: () => Promise.resolve(false),
-            writeDeclined,
+            hasDeclinedBackupSince: () => Promise.resolve(keptBefore),
+            copyDeclined,
           },
         },
         {
@@ -95,8 +112,15 @@ describe('The internal backup at a start with an empty database', () => {
         {
           provide: UIFileHelper,
           useValue: {
-            statInternalFile: () => Promise.resolve(zip && {}),
-            readInternalFileAsText: () => Promise.reject(new Error('no file')),
+            statInternalFile: () =>
+              Promise.resolve(zip && { mtime: WRITTEN_AT, size: 4 }),
+            readInternalFileAsText: () =>
+              summary
+                ? Promise.resolve(JSON.stringify(summary))
+                : Promise.reject(new Error('no file')),
+            replaceInternalFileFromBlob: replaceInternalFile,
+            replaceInternalFileFromText: () => Promise.resolve(),
+            replaceFileFromBlob: () => Promise.resolve(),
             readInternalFileAsUint8Array: async () => {
               if (zip === undefined || zip === 'unreadable') {
                 throw new Error('not read');
@@ -154,23 +178,74 @@ describe('The internal backup at a start with an empty database', () => {
     expect(importBackup).not.toHaveBeenCalled();
   });
 
-  it('is kept as it is when it is damaged, before the automatic backups replace it, and the user is told', async () => {
+  for (const state of ['damaged', 'unreadable'] as const) {
+    it(`is kept as it is when it is ${state}, before the automatic backups replace it, and the user is told`, async () => {
+      zip = state;
+
+      await helper.checkBackup();
+
+      expect(copyDeclined).toHaveBeenCalledOnceWith('Beanconqueror.zip');
+      expect(say.calls.allArgs()).toEqual([
+        ['START_DATA.BACKUP_NOT_READ_KEPT', undefined],
+      ]);
+      expect(importBackup).not.toHaveBeenCalled();
+    });
+  }
+
+  it('is said to be unreadable only once, and not at every start until the next backup', async () => {
     zip = 'damaged';
+    keptBefore = true;
 
     await helper.checkBackup();
 
-    const [kept] = writeDeclined.calls.mostRecent().args as [Blob];
-    expect(new Uint8Array(await kept.arrayBuffer())).toEqual(DAMAGED);
+    expect(copyDeclined).not.toHaveBeenCalled();
+    expect(say).not.toHaveBeenCalled();
+  });
+
+  it('is left alone by the automatic backups when it could not be copied, and nobody says it is kept', async () => {
+    zip = 'damaged';
+    copyDeclined.and.rejectWith(new Error('disk full'));
+
+    await helper.checkBackup();
+    helper.allCollectionsRead();
+    stored.set('VERSION', [{ updatedDataVersions: ['UPDATE_1'] }]);
+    await helper.saveAutomaticBackups();
+
     expect(say.calls.allArgs()).toEqual([
       ['START_DATA.BACKUP_NOT_READ', undefined],
     ]);
-    expect(importBackup).not.toHaveBeenCalled();
+    expect(replaceInternalFile).not.toHaveBeenCalled();
+  });
+
+  it('is kept also at the next start, when settings are stored but its summary counts more entries', async () => {
+    zip = 'damaged';
+    stored.set('VERSION', [{ updatedDataVersions: ['UPDATE_1'] }]);
+    summary = {
+      version: 1,
+      mtime: WRITTEN_AT,
+      size: 4,
+      counts: { BEANS: 1, BREWS: 2, PREPARATION: 1, MILL: 1 },
+    };
+
+    await helper.checkBackup();
+
+    expect(copyDeclined).toHaveBeenCalledTimes(1);
+  });
+
+  it('is replaced without a word when the device holds data and nothing tells that it held more', async () => {
+    zip = 'damaged';
+    stored.set('VERSION', [{ updatedDataVersions: ['UPDATE_1'] }]);
+
+    await helper.checkBackup();
+
+    expect(copyDeclined).not.toHaveBeenCalled();
+    expect(say).not.toHaveBeenCalled();
   });
 
   it('says nothing on a new device, which has none', async () => {
     await helper.checkBackup();
 
-    expect(writeDeclined).not.toHaveBeenCalled();
+    expect(copyDeclined).not.toHaveBeenCalled();
     expect(say).not.toHaveBeenCalled();
   });
 

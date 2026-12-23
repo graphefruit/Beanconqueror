@@ -8,6 +8,7 @@ import {
   provideAppStorage,
 } from '../../classes/angular/app-storage';
 import { StartPage } from '../../popover/start-data/start-page';
+import { DatabaseRenewal } from '../../services/database-renewal';
 import { EventQueueService } from '../../services/queueService/queue-service.service';
 import { UIAlert } from '../../services/uiAlert';
 import { UIBrewStorage } from '../../services/uiBrewStorage';
@@ -17,6 +18,7 @@ import { UILog } from '../../services/uiLog';
 import { UISettingsStorage } from '../../services/uiSettingsStorage';
 import { ImportNotRolledBackError, UIStorage } from '../../services/uiStorage';
 import { ViewReload } from '../../services/view-reload';
+import { StartAnswer } from '../../stores/settings/start-data-rules';
 import { createMockUILog } from '../../test-utils';
 import { FakeStartPage } from '../../test-utils/fake-start-page';
 import { createLegacyData } from '../../test-utils/legacy-data-fixture';
@@ -148,6 +150,12 @@ describe('Opening the database at the start', () => {
       void end('asks');
       return undefined;
     });
+    const backupFile = async () =>
+      new Uint8Array(
+        await (
+          await helper.buildExportZIP(createLegacyData(BACKUP))
+        ).arrayBuffer(),
+      );
 
     TestBed.configureTestingModule({
       providers: [
@@ -188,12 +196,8 @@ describe('Opening the database at the start', () => {
           useValue: {
             statInternalFile: () => Promise.resolve({ mtime: BACKUP_TIME }),
             readInternalFileAsText: () => Promise.reject(new Error('no file')),
-            readInternalFileAsUint8Array: async () =>
-              new Uint8Array(
-                await (
-                  await helper.buildExportZIP(createLegacyData(BACKUP))
-                ).arrayBuffer(),
-              ),
+            readInternalFileAsUint8Array: backupFile,
+            readFileAsUint8Array: backupFile,
           },
         },
       ],
@@ -285,12 +289,26 @@ describe('Opening the database at the start', () => {
   it('asks without loading the page again when the database never answers', async () => {
     second = 10;
     firstLoad = true;
-    (indexedDB.open as jasmine.Spy).and.callFake((_name, _version) =>
-      _name === name ? UNANSWERED : openDatabase(_name, _version),
+    const open = (indexedDB.open as jasmine.Spy).and.callFake(
+      (_name, _version) =>
+        _name === name ? UNANSWERED : openDatabase(_name, _version),
     );
 
     expect(await start()).toBe('asks');
+    // Nor does it wait for it a second time to find what helps.
+    expect(open).toHaveBeenCalledTimes(1);
     await expectNothingWritten();
+  });
+
+  it('shows the page while it still finds out what helps, as that takes seconds on Android', async () => {
+    failing = Infinity;
+    spyOn(TestBed.inject(DatabaseRenewal), 'way').and.callFake(() =>
+      end('asks'),
+    );
+
+    expect(await start()).toBe('asks');
+
+    expect(startPage.shown).toEqual([{ kind: 'unreadable', way: 'restart' }]);
   });
 
   it('asks without loading the page again when the database opens but answers no read', async () => {
@@ -343,6 +361,7 @@ describe('Opening the database at the start', () => {
       expect(await start()).toBe('loads the page again');
 
       expect(startPage.shown).toEqual([
+        { kind: 'unreadable', way: 'restart' },
         { kind: 'unreadable', way: 'renew' },
         {
           kind: 'renew',
@@ -375,34 +394,102 @@ describe('Opening the database at the start', () => {
 
       expect(await start()).toBe('asks');
 
-      expect(shownKinds()).toEqual(['unreadable', 'renew', 'unreadable']);
+      expect(shownKinds()).toEqual([
+        'unreadable',
+        'unreadable',
+        'renew',
+        'unreadable',
+      ]);
       await expectNothingWritten();
     });
 
     it('is said to be still there when it cannot be deleted', async () => {
       const holding = await resultOf(openDatabase(name));
-      const said = spyOn(
-        TestBed.inject(UIAlert),
-        'showMessageWithDetails',
-      ).and.resolveTo();
+      const uiAlert = TestBed.inject(UIAlert);
+      const steps: unknown[] = [];
+      spyOn(uiAlert, 'showLoadingSpinner').and.callFake(async () => {
+        steps.push('spinner');
+      });
+      spyOn(uiAlert, 'hideLoadingSpinner').and.callFake(async () => {
+        steps.push('no spinner');
+      });
+      spyOn(uiAlert, 'showMessageWithDetails').and.callFake(
+        async (_message, _details) => {
+          steps.push([_message, _details]);
+        },
+      );
       startPage.answers = (_view, _first) => {
         if (_view.kind === 'unreadable' && !_first) {
-          void end('asks');
-          return undefined;
+          return 'choose';
         }
+        steps.length = 0;
         return _view.kind === 'unreadable' ? 'renew' : 'delete';
+      };
+      const list = spyOn(
+        TestBed.inject(ModalController),
+        'create',
+      ).and.callFake(() => end('asks'));
+
+      expect(await start()).toBe('asks');
+      holding.close();
+
+      expect(steps).toEqual([
+        'spinner',
+        'no spinner',
+        ['START_DATA.NOT_RENEWED', jasmine.any(Error)],
+      ]);
+      // From there the backups can be shared, importing one would fail.
+      expect(startPage.shown.at(-1)).toEqual({
+        kind: 'unreadable',
+        way: 'rescue',
+        backupNotRead: false,
+      });
+      expect(list.calls.mostRecent().args[0].componentProps).toEqual(
+        jasmine.objectContaining({ hintKey: 'START_DATA.LIST_HINT_RESCUE' }),
+      );
+    });
+
+    it('leads back to the backups after an import that failed there, not to the deletion that failed', async () => {
+      const holding = await resultOf(openDatabase(name));
+      const list = spyOn(TestBed.inject(ModalController), 'create');
+      list.and.resolveTo({
+        present: () => Promise.resolve(),
+        onWillDismiss: () => Promise.resolve({ data: { choosenURI: 'a.zip' } }),
+      } as unknown as HTMLIonModalElement);
+      spyOn(helper, 'importBackup').and.rejectWith(
+        new ImportNotRolledBackError(false),
+      );
+      const answers: StartAnswer[] = ['renew', 'delete', 'choose', 'next'];
+      startPage.answers = () => {
+        const next = answers.shift();
+        if (!next) {
+          void end('asks');
+        }
+        return next;
       };
 
       expect(await start()).toBe('asks');
       holding.close();
 
-      expect(said.calls.allArgs()).toEqual([
-        ['START_DATA.NOT_RENEWED', jasmine.any(Error)],
+      expect(startPage.shown.slice(-2)).toEqual([
+        jasmine.objectContaining({ kind: 'failed' }),
+        { kind: 'unreadable', way: 'rescue', backupNotRead: false },
       ]);
-      // From there the backups can be shared.
+    });
+
+    it('is not deleted without saying that the latest backup cannot be read either', async () => {
+      const uiFileHelper = TestBed.inject(UIFileHelper);
+      spyOn(uiFileHelper, 'readInternalFileAsUint8Array').and.resolveTo(
+        new Uint8Array([80, 75]),
+      );
+      spyOn(TestBed.inject(DatabaseRenewal), 'way').and.resolveTo('rescue');
+
+      expect(await start()).toBe('asks');
+
       expect(startPage.shown.at(-1)).toEqual({
         kind: 'unreadable',
         way: 'rescue',
+        backupNotRead: true,
       });
     });
   });
@@ -439,6 +526,18 @@ describe('Opening the database at the start', () => {
 
     expect(await ended).toBe('asks');
     await expectNothingWritten();
+  });
+
+  it('loads the page again also when the connection is lost while the entries are counted', async () => {
+    firstLoad = true;
+    await uiStorage.init();
+    spyOn(IDBObjectStore.prototype, 'openCursor').and.throwError(
+      'no connection',
+    );
+
+    void helper.checkBackup().then(() => end('goes on'));
+
+    expect(await ended).toBe('loads the page again');
   });
 
   it('leaves every read and write refused once it failed, also when the next attempt works', async () => {

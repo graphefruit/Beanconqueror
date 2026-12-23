@@ -11,11 +11,13 @@ import { UIFileHelper } from '../uiFileHelper';
 describe('DatabaseFolder', () => {
   let write: jasmine.Spy;
   let remove: jasmine.Spy;
+  let exists: jasmine.Spy;
   let folder: DatabaseFolder;
 
   beforeEach(() => {
     write = jasmine.createSpy('write').and.resolveTo();
     remove = jasmine.createSpy('remove').and.resolveTo();
+    exists = jasmine.createSpy('exists').and.resolveTo(true);
     TestBed.configureTestingModule({
       providers: [
         {
@@ -23,6 +25,7 @@ describe('DatabaseFolder', () => {
           useValue: {
             replaceInternalFileFromText: write,
             deleteInternalFile: remove,
+            fileExists: exists,
           },
         },
       ],
@@ -44,37 +47,89 @@ describe('DatabaseFolder', () => {
     expect(await folder.isStorageFree()).toBeFalse();
   });
 
-  for (const uri of [
-    'file:///data/user/0/com.beanconqueror.app/files/',
-    'file:///data/user/0/com.beanconqueror.app/files',
-  ]) {
-    it(`deletes the databases beside the files of the app at ${uri}`, async () => {
-      const getUri = spyOn(FilesystemWeb.prototype, 'getUri').and.resolveTo({
-        uri,
+  describe('of the databases', () => {
+    /** The path stays inside the folder with the files of the app for the plugin. */
+    const DATABASES =
+      'file:///data/user/0/com.beanconqueror.app/files/../app_webview/Default/IndexedDB';
+    const SET_ASIDE = `${DATABASES}-old`;
+    let getUri: jasmine.Spy;
+    /** What the plugin did, in order. */
+    let done: string[];
+    let failing: string | undefined;
+
+    beforeEach(() => {
+      done = [];
+      failing = undefined;
+      const run = (_step: string) => {
+        done.push(_step);
+        return _step === failing
+          ? Promise.reject(new Error('not allowed'))
+          : Promise.resolve();
+      };
+      getUri = spyOn(FilesystemWeb.prototype, 'getUri').and.resolveTo({
+        uri: 'file:///data/user/0/com.beanconqueror.app/files/',
       });
-      const rmdir = spyOn(FilesystemWeb.prototype, 'rmdir').and.resolveTo();
+      spyOn(FilesystemWeb.prototype, 'rmdir').and.callFake(
+        ({ path, recursive }) => run(`delete ${path} ${recursive}`),
+      );
+      spyOn(FilesystemWeb.prototype, 'rename').and.callFake(({ from, to }) =>
+        run(`rename ${from} ${to}`),
+      );
+    });
 
-      await folder.delete();
+    it('sets them aside in place of an earlier one', async () => {
+      await folder.setAside();
 
-      expect(getUri).toHaveBeenCalledOnceWith({
+      expect(getUri).toHaveBeenCalledWith({
         directory: Directory.Data,
         path: '',
       });
-      expect(rmdir).toHaveBeenCalledOnceWith({
-        path: 'file:///data/user/0/com.beanconqueror.app/app_webview/Default/IndexedDB',
-        recursive: true,
+      expect(done).toEqual([
+        `delete ${SET_ASIDE} true`,
+        `rename ${DATABASES} ${SET_ASIDE}`,
+      ]);
+    });
+
+    it('finds them also when the path of the app ends without a slash', async () => {
+      getUri.and.resolveTo({
+        uri: 'file:///data/user/0/com.beanconqueror.app/files',
       });
-    });
-  }
 
-  it('says so when they cannot be deleted', async () => {
-    spyOn(FilesystemWeb.prototype, 'getUri').and.resolveTo({
-      uri: 'file:///data/files',
-    });
-    spyOn(FilesystemWeb.prototype, 'rmdir').and.rejectWith(
-      new Error('not allowed'),
-    );
+      await folder.deleteSetAside();
 
-    await expectAsync(folder.delete()).toBeRejectedWithError('not allowed');
+      expect(done).toEqual([`delete ${SET_ASIDE} true`]);
+    });
+
+    it('sets them aside also when there is no earlier one to delete', async () => {
+      failing = `delete ${SET_ASIDE} true`;
+
+      await expectAsync(folder.setAside()).toBeResolved();
+
+      expect(done.at(-1)).toBe(`rename ${DATABASES} ${SET_ASIDE}`);
+    });
+
+    it('says so when they cannot be set aside', async () => {
+      failing = `rename ${DATABASES} ${SET_ASIDE}`;
+
+      await expectAsync(folder.setAside()).toBeRejectedWithError('not allowed');
+    });
+
+    it('puts them back in place of the new ones', async () => {
+      await folder.putBack();
+
+      expect(done).toEqual([
+        `delete ${DATABASES} true`,
+        `rename ${SET_ASIDE} ${DATABASES}`,
+      ]);
+    });
+
+    it('leaves the ones there alone when none were set aside', async () => {
+      exists.and.resolveTo(false);
+
+      await folder.putBack();
+
+      expect(exists).toHaveBeenCalledOnceWith({ path: SET_ASIDE });
+      expect(done).toEqual([]);
+    });
   });
 });

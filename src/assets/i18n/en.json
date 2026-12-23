@@ -2101,6 +2101,8 @@
         "LIST_HINT_UNREADABLE": "The current data cannot be read and so cannot be backed up first.",
         "UNREADABLE_AGAIN": "If that does not help, restart your device and check that it has free storage.",
         "RESCUE_HINT": "If that does not help either: share your backup here and keep it outside the app, for example in your cloud. Then delete the app, install it again and import the backup. Photos and graphs are not in it and are lost.",
+        "RESCUE_HINT_IOS": "If that does not help either: copy the folder \"Beanconqueror\" in the Files app to your iCloud Drive. Then delete the app, install it again and import the copied folder in the profile under \"Data & backup\" with \"Full import from directory\". That keeps photos and graphs as well. Or share your backup here and import it afterwards; photos and graphs are not in it.",
+        "RESCUE_NOT_READ": "Your latest backup cannot be read, so keep an older one as well.",
         "RENEW": "Make a new database",
         "RENEW_HINT": "You see first which backup comes back.",
         "RENEW_TITLE": "Make a new database?",
@@ -2110,9 +2112,10 @@
         "RENEW_CONFIRM": "Delete and make new",
         "IN_BACKUP": "In the backup",
         "LIST_HINT_RESCUE": "Importing works again once the database can be opened. With the share symbol you keep a backup outside the app.",
-        "BACKUP_NOT_READ": "Your latest backup could not be read, so nothing was brought back. It is kept in the list of backups.",
+        "BACKUP_NOT_READ": "Your latest backup could not be read, so nothing was brought back.",
+        "BACKUP_NOT_READ_KEPT": "Your latest backup could not be read, so nothing was brought back. It is kept in the list of backups.",
         "NOT_RENEWED": "The database could not be deleted. Close the app completely and open it again. If the database is deleted then after all, BeanConqueror brings your latest backup back.",
-        "DECLINED_HINT": "Had more entries than the device at start-up",
+        "DECLINED_HINT": "Had more entries than the device at start-up, or could not be read",
         "BEFORE_IMPORT": "Before the import"
     },
     "START_ERROR": {

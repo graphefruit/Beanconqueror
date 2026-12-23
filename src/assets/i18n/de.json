@@ -2101,6 +2101,8 @@
         "LIST_HINT_UNREADABLE": "Die aktuellen Daten können nicht gelesen und deshalb nicht vorher gesichert werden.",
         "UNREADABLE_AGAIN": "Hilft das nicht, starte dein Gerät neu und prüfe, ob noch Speicherplatz frei ist.",
         "RESCUE_HINT": "Hilft auch das nicht: Teile hier deine Sicherung und lege sie außerhalb der App ab, zum Beispiel in deiner Cloud. Lösche dann die App, installiere sie neu und importiere die Sicherung. Fotos und Graphen sind nicht darin und gehen verloren.",
+        "RESCUE_HINT_IOS": "Hilft auch das nicht: Kopiere in der Dateien-App den Ordner „Beanconqueror“ in deine iCloud Drive. Lösche dann die App, installiere sie neu und importiere den kopierten Ordner im Profil unter „Daten & Sicherung“ mit „Vollständiger Import aus Ordner“. So bleiben auch Fotos und Graphen. Oder teile hier deine Sicherung und importiere sie danach; Fotos und Graphen sind nicht darin.",
+        "RESCUE_NOT_READ": "Deine letzte Sicherung lässt sich nicht lesen. Bewahre deshalb auch eine ältere auf.",
         "RENEW": "Datenbank neu anlegen",
         "RENEW_HINT": "Du siehst zuerst, welche Sicherung dabei zurückkommt.",
         "RENEW_TITLE": "Datenbank neu anlegen?",
@@ -2110,9 +2112,10 @@
         "RENEW_CONFIRM": "Löschen und neu anlegen",
         "IN_BACKUP": "In der Sicherung",
         "LIST_HINT_RESCUE": "Importieren geht erst wieder, wenn sich die Datenbank öffnen lässt. Über das Teilen-Symbol bewahrst du eine Sicherung außerhalb der App auf.",
-        "BACKUP_NOT_READ": "Deine letzte Sicherung konnte nicht gelesen werden, deshalb wurde nichts zurückgeholt. Sie bleibt in der Liste der Sicherungen erhalten.",
+        "BACKUP_NOT_READ": "Deine letzte Sicherung konnte nicht gelesen werden, deshalb wurde nichts zurückgeholt.",
+        "BACKUP_NOT_READ_KEPT": "Deine letzte Sicherung konnte nicht gelesen werden, deshalb wurde nichts zurückgeholt. Sie bleibt in der Liste der Sicherungen erhalten.",
         "NOT_RENEWED": "Die Datenbank ließ sich nicht löschen. Beende die App ganz und öffne sie neu. Ist die Datenbank dann doch gelöscht, holt BeanConqueror deine letzte Sicherung zurück.",
-        "DECLINED_HINT": "Hatte beim Start mehr Einträge als das Gerät",
+        "DECLINED_HINT": "Hatte beim Start mehr Einträge als das Gerät oder war nicht lesbar",
         "BEFORE_IMPORT": "Vor dem Import"
     },
     "START_ERROR": {

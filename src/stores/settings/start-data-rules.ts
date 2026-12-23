@@ -81,7 +81,7 @@ export type DatabaseAnswer =
 export type DatabaseWay =
   /** Starting the app again, which mostly helps; nothing else is offered yet. */
   | 'restart'
-  /** It opens but cannot be read: a backup can be imported over it. */
+  /** It opens but cannot be read, or not by the start: a backup can be imported over it. */
   | 'choose'
   /** It does not open start after start: a new one. */
   | 'renew'
@@ -102,8 +102,12 @@ export function databaseWay(found: {
   if (found.answer === 'unreadable') {
     return 'choose';
   }
-  if (found.answer === 'works' || found.failedStarts < 2) {
+  if (found.failedStarts < 2) {
     return 'restart';
+  }
+  if (found.answer === 'works') {
+    // Read again before an import, which then saves it first.
+    return 'choose';
   }
   return found.answer === 'refused' && found.storageWorks ? 'renew' : 'rescue';
 }
@@ -139,7 +143,12 @@ export type StartView =
       readonly rows: readonly LossRow[];
       readonly date: BackupDate;
     }
-  | { readonly kind: 'unreadable'; readonly way: DatabaseWay }
+  | {
+      readonly kind: 'unreadable';
+      readonly way: DatabaseWay;
+      /** The latest backup cannot be read either, so an older one is needed. */
+      readonly backupNotRead?: boolean;
+    }
   | {
       /** Asks before the database is deleted for a new one. */
       readonly kind: 'renew';

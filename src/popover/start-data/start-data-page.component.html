@@ -72,7 +72,8 @@
               <app-button-hint class="hint" button="start-renew" [text]="'START_DATA.RENEW_HINT' | translate" />
             } @else if (view.way !== 'restart') {
               <ion-button id="start-choose" class="bq-secondary" fill="outline" (click)="give('choose')">{{ 'CHOOSE_BACKUP' | translate }}</ion-button>
-              <app-button-hint class="hint" button="start-choose" [text]="(view.way === 'rescue' ? 'START_DATA.RESCUE_HINT' : 'START_DATA.UNREADABLE_HINT') | translate" />
+              @let chooseHint = (view.way === 'rescue' ? rescueHintKey : 'START_DATA.UNREADABLE_HINT') | translate;
+              <app-button-hint class="hint" button="start-choose" [text]="view.backupNotRead ? ('START_DATA.RESCUE_NOT_READ' | translate) + ' ' + chooseHint : chooseHint" />
             }
           </div>
         }

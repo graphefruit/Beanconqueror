@@ -207,6 +207,7 @@ function createDataDirectory(
       stored.set(_path, _data);
       return Promise.resolve();
     },
+    copy: () => Promise.reject(new Error('not copied here')),
     rename: (_from, _to) => {
       const data = stored.get(_from);
       if (data === undefined) {
@@ -2026,12 +2027,13 @@ describe('The collections counted by the check at start-up', () => {
       internalBackup: await backupFileOf(stored),
     });
     device.failingReads.count = 1;
-    await device.helper.checkBackup();
+    const uiStorage = TestBed.inject(UIStorage);
+    await expectAsync(
+      uiStorage.hasCorruptedData(undefined, true),
+    ).toBeRejected();
     const reads = spyOn(device.database, 'get').and.callThrough();
 
-    expect(await TestBed.inject(UIStorage).getOrFail('BREWS')).toEqual(
-      stored.BREWS,
-    );
+    expect(await uiStorage.getOrFail('BREWS')).toEqual(stored.BREWS);
     expect(reads).toHaveBeenCalledTimes(1);
   });
 
@@ -2051,9 +2053,11 @@ describe('The collections counted by the check at start-up', () => {
       _callback(structuredClone(stored.BEANS), 'BEANS', 1);
       return Promise.reject(new Error('read failed'));
     });
-    await device.helper.checkBackup();
-    const reads = spyOn(device.database, 'get').and.callThrough();
     const uiStorage = TestBed.inject(UIStorage);
+    await expectAsync(
+      uiStorage.hasCorruptedData(undefined, true),
+    ).toBeRejectedWithError('read failed');
+    const reads = spyOn(device.database, 'get').and.callThrough();
 
     expect(await uiStorage.getOrFail('BREWS')).toEqual(stored.BREWS);
     expect(await uiStorage.getOrFail('BEANS')).toEqual(stored.BEANS);

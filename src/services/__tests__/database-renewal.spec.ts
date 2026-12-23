@@ -62,7 +62,12 @@ describe('DatabaseRenewal', () => {
   let answers: boolean;
   let open: jasmine.Spy;
   let reload: jasmine.Spy;
-  let folder: { isStorageFree: jasmine.Spy; delete: jasmine.Spy };
+  let folder: {
+    isStorageFree: jasmine.Spy;
+    setAside: jasmine.Spy;
+    putBack: jasmine.Spy;
+    deleteSetAside: jasmine.Spy;
+  };
   let renewal: DatabaseRenewal;
 
   function create(system: 'ios' | 'android'): void {
@@ -103,13 +108,16 @@ describe('DatabaseRenewal', () => {
       .and.returnValue(new Promise(() => undefined));
     folder = {
       isStorageFree: jasmine.createSpy('isStorageFree').and.resolveTo(true),
-      delete: jasmine.createSpy('delete').and.resolveTo(),
+      setAside: jasmine.createSpy('setAside').and.resolveTo(),
+      putBack: jasmine.createSpy('putBack').and.resolveTo(),
+      deleteSetAside: jasmine.createSpy('deleteSetAside').and.resolveTo(),
     };
     create('ios');
   });
 
   afterEach(() => {
     localStorage.removeItem('database-failed-starts');
+    localStorage.removeItem('database-set-aside');
     deleteDatabase(name);
   });
 
@@ -161,12 +169,40 @@ describe('DatabaseRenewal', () => {
       expect(await renewal.way(true)).toBe('choose');
     });
 
-    it('is starting the app again when it opens and can be read by now', async () => {
-      failedStarts(3);
+    it('is a backup to choose also when only one value cannot be read', async () => {
+      failedStarts(1);
+      broken = () => false;
+      await store('VERSION', []);
+      await store('BREWS', []);
+      const get: jasmine.Spy = spyOn(
+        IDBObjectStore.prototype,
+        'get',
+      ).and.callThrough();
+      get.withArgs('BREWS').and.throwError('Data lost due to missing file');
+
+      expect(await renewal.way(true)).toBe('choose');
+    });
+
+    it('is starting the app again when it opens and can be read by now, and a backup as well when that never helps', async () => {
       broken = () => false;
       await store('VERSION', []);
 
+      failedStarts(1);
       expect(await renewal.way(true)).toBe('restart');
+      failedStarts(1);
+      expect(await renewal.way(true)).toBe('choose');
+    });
+
+    it('is never a new one while it opens but answers no read', async () => {
+      withoutRetryDelay(() => 5);
+      failedStarts(3);
+      broken = () => false;
+      await store('VERSION', []);
+      spyOn(IDBObjectStore.prototype, 'get').and.returnValue(
+        {} as IDBRequest<unknown>,
+      );
+
+      expect(await renewal.way(true)).toBe('rescue');
     });
 
     it('is never a new one while it gives no answer, which can be a healthy one', async () => {
@@ -175,6 +211,18 @@ describe('DatabaseRenewal', () => {
       answers = false;
 
       expect(await renewal.way(true)).toBe('rescue');
+    });
+
+    it('holds no database that opens after nobody waits for it any more', async () => {
+      withoutRetryDelay(() => 5);
+      const close = jasmine.createSpy('close');
+      const late = { result: { close } } as unknown as IDBOpenDBRequest;
+      open.and.callFake((_name) => (_name === name ? late : refused()));
+
+      await renewal.way(true);
+      late.onsuccess(new Event('success'));
+
+      expect(close).toHaveBeenCalledTimes(1);
     });
 
     it('is not asked for again when the start got no answer already', async () => {
@@ -209,6 +257,18 @@ describe('DatabaseRenewal', () => {
 
     it('keeps one that opens by now and only loads the page again', async () => {
       broken = () => false;
+      reload.and.resolveTo();
+
+      await renewal.renew();
+
+      expect(reload).toHaveBeenCalledTimes(1);
+      expect(await names()).toContain(name);
+    });
+
+    it('keeps one that opens but cannot be read, as other values still can', async () => {
+      broken = () => false;
+      await store('VERSION', []);
+      spyOn(IDBObjectStore.prototype, 'get').and.throwError('damaged');
       reload.and.resolveTo();
 
       await renewal.renew();
@@ -287,22 +347,72 @@ describe('DatabaseRenewal', () => {
       expect(await renewal.way(true)).toBe('rescue');
     });
 
-    it('deletes the folder, as the web view deletes no damaged one, then loads the page again', async () => {
-      const deleteDatabase = spyOn(indexedDB, 'deleteDatabase');
+    it('sets the folder aside, as the web view deletes no damaged one, then loads the page again', async () => {
+      const deleteOne = spyOn(indexedDB, 'deleteDatabase');
       reload.and.resolveTo();
 
       await renewal.renew();
 
-      expect(folder.delete).toHaveBeenCalledBefore(reload);
-      expect(deleteDatabase).not.toHaveBeenCalled();
+      expect(folder.setAside).toHaveBeenCalledBefore(reload);
+      expect(deleteOne).not.toHaveBeenCalled();
+      expect(folder.deleteSetAside).not.toHaveBeenCalled();
     });
 
-    it('stays on the page when the folder cannot be deleted', async () => {
-      folder.delete.and.rejectWith(new Error('not allowed'));
+    it('deletes the folder set aside once a start works, and only then', async () => {
+      renewal.noteStart(true);
+      expect(folder.deleteSetAside).not.toHaveBeenCalled();
+
+      reload.and.resolveTo();
+      await renewal.renew();
+      renewal.noteStart(true);
+      await Promise.resolve();
+      renewal.noteStart(true);
+
+      expect(folder.deleteSetAside).toHaveBeenCalledTimes(1);
+      expect(folder.putBack).not.toHaveBeenCalled();
+    });
+
+    it('tries to delete it again at the next start when that failed', async () => {
+      reload.and.resolveTo();
+      await renewal.renew();
+      folder.deleteSetAside.and.rejectWith(new Error('busy'));
+      renewal.noteStart(true);
+      await Promise.resolve();
+      renewal.noteStart(true);
+
+      expect(folder.deleteSetAside).toHaveBeenCalledTimes(2);
+    });
+
+    it('puts it back when the new one does not open either, and offers no other new one then', async () => {
+      reload.and.resolveTo();
+      await renewal.renew();
+
+      expect(await renewal.way(true)).toBe('rescue');
+      expect(folder.putBack).toHaveBeenCalledTimes(1);
+
+      // The next start asks again, as the cause may be gone.
+      expect(await renewal.way(true)).toBe('renew');
+      expect(folder.putBack).toHaveBeenCalledTimes(1);
+    });
+
+    it('never offers another new one while the old one could not be put back', async () => {
+      reload.and.resolveTo();
+      await renewal.renew();
+      folder.putBack.and.rejectWith(new Error('busy'));
+
+      expect(await renewal.way(true)).toBe('rescue');
+      expect(await renewal.way(true)).toBe('rescue');
+      expect(folder.putBack).toHaveBeenCalledTimes(2);
+    });
+
+    it('stays on the page when the folder cannot be set aside, and then has nothing to put back', async () => {
+      folder.setAside.and.rejectWith(new Error('not allowed'));
 
       await expectAsync(renewal.renew()).toBeRejectedWithError('not allowed');
 
       expect(reload).not.toHaveBeenCalled();
+      await renewal.way(true);
+      expect(folder.putBack).not.toHaveBeenCalled();
     });
   });
 });

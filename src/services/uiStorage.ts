@@ -108,6 +108,9 @@ export class UIStorage {
    */
   private readAhead: Map<string, unknown> | undefined;
 
+  /** Not all of the stored data could be read (hasCorruptedData). */
+  private partUnreadable = false;
+
   /**
    * Never rejects, or the start would end at a white screen: without a
    * connection every read and write is refused, and the check of the
@@ -378,10 +381,19 @@ export class UIStorage {
           ? stored.value?.[0]?.updatedDataVersions
           : stored.value;
       if (entries?.length > 0) {
-        return 'data';
+        return (await this.__isPartUnreadable()) ? 'unknown' : 'data';
       }
     }
     return 'empty';
+  }
+
+  /** Whether a part that could not be read still cannot. */
+  private async __isPartUnreadable(): Promise<boolean> {
+    this.partUnreadable &&= await this.readValues().then(
+      () => false,
+      () => true,
+    );
+    return this.partUnreadable;
   }
 
   /**
@@ -414,7 +426,10 @@ export class UIStorage {
    * stored without the others they need. `_stored` are the values of
    * export() when the caller already read them; otherwise the database is
    * read, and with `_keepForFirstRead` the collections counted are kept for
-   * their first read (see readAhead).
+   * their first read (see readAhead). Rejects when one cannot be read: one
+   * can be lost while the others are there, and counted as none its entries
+   * would look deleted. The state of the data is 'unknown' from then on,
+   * until all of it can be read.
    */
   public async hasCorruptedData(
     _stored?: Record<string, unknown>,
@@ -462,17 +477,21 @@ export class UIStorage {
         }
       }
     };
-    try {
-      if (_stored) {
-        for (const [key, value] of Object.entries(_stored)) {
-          count(value, key);
-        }
-      } else {
+    if (!_stored) {
+      try {
         await this._storage.forEach(count);
-        // A value written while it was read can be the one from before.
-        if (_keepForFirstRead && writeCount === this.writeCount) {
-          this.readAhead = counted;
-        }
+      } catch (ex) {
+        this.partUnreadable = true;
+        throw ex;
+      }
+      // A value written while it was read can be the one from before.
+      if (_keepForFirstRead && writeCount === this.writeCount) {
+        this.readAhead = counted;
+      }
+    }
+    try {
+      for (const [key, value] of Object.entries(_stored ?? {})) {
+        count(value, key);
       }
       // A brew taken over from another app can have no grinder, so without any
       // grinder stored one is only lost when a brew names it.
@@ -543,7 +562,10 @@ export class UIStorage {
     const previousNote: unknown = _backup?.[LAST_RESTORE_STORAGE_KEY];
     let importData: any;
     try {
-      importData = this.__asImported(_data, _backup);
+      importData = this.__asImported(
+        _data,
+        _backup ?? (await this.__settingsAlone()),
+      );
       await this.removeDuplicateEntries(importData);
       this.__fillMissingChangeInfo(importData);
       if (previousNote !== undefined) {
@@ -792,6 +814,17 @@ export class UIStorage {
       );
       return undefined;
     }
+  }
+
+  /**
+   * The settings when not all of the data can be read: they often still can,
+   * and hold passwords and keys no backup brings back.
+   */
+  private __settingsAlone(): Promise<unknown> {
+    return this._storage.get('SETTINGS').then(
+      (SETTINGS) => ({ SETTINGS }),
+      () => undefined,
+    );
   }
 
   /**
