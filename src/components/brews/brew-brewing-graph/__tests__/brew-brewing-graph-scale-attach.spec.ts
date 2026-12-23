@@ -292,7 +292,7 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
       expect(calculateBrewByWeight).not.toHaveBeenCalled();
     });
 
-    it('stops a Move 2 once and again after the scale attached again', () => {
+    it('stops a Move 2 once, also after the scale attached again', () => {
       const stop = spyOn(component, 'triggerStopShotOnMove2' as never);
       calculateBrewByWeight.and.returnValue(true);
       connect(
@@ -308,7 +308,7 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
       component.attachToScaleWeightChange();
       weigh(32);
 
-      expect(stop).toHaveBeenCalledTimes(2);
+      expect(stop).toHaveBeenCalledTimes(1);
     });
 
     describe('with a Sanremo YOU', () => {

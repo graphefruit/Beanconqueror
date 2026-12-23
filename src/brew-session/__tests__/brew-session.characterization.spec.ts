@@ -12,6 +12,7 @@ import {
   ENDS_WHEN_DRY,
 } from './brew-session-driver';
 import {
+  MachineStub,
   MeticulousStub,
   PlugStub,
   SanremoStub,
@@ -20,6 +21,7 @@ import {
   START_P1,
   STOP_P1,
 } from './machine-stubs';
+import { MOVE2, Move2Stub } from './move2-stub';
 import { RecordedPressure, RecordedScale, SET_BACK } from './recorded-devices';
 import espresso from './recordings/espresso.json';
 import fastShot from './recordings/fast-shot.json';
@@ -31,7 +33,7 @@ import slowScale from './recordings/slow-scale.json';
 import stopAtWeight from './recordings/stop-at-weight.json';
 import { twoScales } from './two-scales';
 import { useBrewSession } from './use-brew-session';
-import { runScript, XeniaStub } from './xenia-stub';
+import { runScript, STOP_SCRIPT, XeniaStub } from './xenia-stub';
 
 const { ESPRESSO, POUR_OVER } = PREPARATION_STYLE_TYPE;
 
@@ -1072,13 +1074,12 @@ describe('Brew session', () => {
   describe('a scale that comes back', () => {
     let scale: RecordedScale;
 
-    const startShot = (settings: Partial<ISettings> = ENDS_WHEN_DRY) => {
+    const startShot = (
+      settings: Partial<ISettings> = ENDS_WHEN_DRY,
+      machine: MachineStub = new SanremoStub({ stopAtWeight: 36 }),
+    ) => {
       scale = new RecordedScale();
-      return startEspresso({
-        machine: new SanremoStub({ stopAtWeight: 36 }),
-        scale,
-        settings,
-      });
+      return startEspresso({ machine, scale, settings });
     };
     /** A shot whose scale is away between the two seconds, while the coffee flows on. */
     const interrupted = async (
@@ -1171,17 +1172,26 @@ describe('Brew session', () => {
       },
     );
 
-    it('stops the machine no second time when it comes back after the stop', async () => {
-      await startShot();
-      await driver.play(stopAtWeight, { to: 34_000 });
-      await driver.disconnectScale();
-      await driver.wait(1000);
-      await driver.connectScale(scale.connectedAgain());
-      await driver.play(stopAtWeight, { from: 35_000 });
+    const stoppedAtWeight: [string, () => MachineStub, stop: string][] = [
+      ['Sanremo YOU', () => new SanremoStub({ stopAtWeight: 36 }), STOP_P1],
+      ['Move 2', () => new Move2Stub({ stopAtWeight: 36 }), MOVE2.STOP],
+      ['Xenia', () => new XeniaStub({ grams: 34 }), STOP_SCRIPT],
+    ];
+    for (const [name, machine, stop] of stoppedAtWeight) {
+      it(`stops a ${name} no second time when it comes back after the stop`, async () => {
+        await startShot(ENDS_WHEN_DRY, machine());
+        await driver.play(stopAtWeight, { to: 34_000 });
+        const stopped = commands();
+        expect(stopped.at(-1)).toBe(stop);
+        await driver.disconnectScale();
+        await driver.wait(1000);
+        await driver.connectScale(scale.connectedAgain());
+        await driver.play(stopAtWeight, { from: 35_000 });
 
-      expect(commands()).toEqual([START_P1, STOP_P1]);
-      expect(phase()).toBe('done');
-    });
+        expect(commands()).toEqual(stopped);
+        expect(phase()).toBe('done');
+      });
+    }
 
     const TWO_SCALES: Partial<ISettings> = {
       ...ENDS_WHEN_DRY,

@@ -3098,8 +3098,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     if (scale) {
       this.deattachToWeightChange();
 
-      this.machineStopScriptWasTriggered = false;
-
       const prepDeviceConnected =
         this.brewComponent.brewBrewingPreparationDeviceEl.preparationDeviceConnected();
       let residual_lag_time = 1.35;
