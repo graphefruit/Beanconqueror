@@ -6,7 +6,7 @@ import { Plate } from './recorded-devices';
 
 type ScaleCommand = 'TARE' | 'START' | 'STOP' | 'RESET';
 /** `timer` is the one button that starts and stops. */
-type ScaleButton = 'start' | 'stop' | 'reset' | 'timer';
+export type ScaleButton = 'start' | 'stop' | 'reset' | 'timer';
 
 /** A kind of scale in its own bytes. */
 interface ScaleKind {

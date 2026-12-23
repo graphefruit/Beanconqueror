@@ -1,16 +1,11 @@
+import { SanremoYOUMode } from '../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { ISettings } from '../../interfaces/settings/iSettings';
 import { itKnownWrong } from '../../test-utils/known-wrong';
-import { BleScale, SCALES } from './ble-scales';
+import { BleScale, ScaleButton, SCALES } from './ble-scales';
 import { STEADY_POUR } from './brew-in-numbers';
 import { BrewSessionDriver, BrewSetup } from './brew-session-driver';
-import {
-  aMeticulous,
-  MachineStub,
-  SanremoStub,
-  START_P1,
-  STOP_P1,
-} from './machine-stubs';
+import { aMeticulous, SanremoStub, START_P1, STOP_P1 } from './machine-stubs';
 import { useBrewWithDevices } from './use-brew-with-devices';
 
 const { ESPRESSO } = PREPARATION_STYLE_TYPE;
@@ -33,7 +28,7 @@ describe('A button of the scale', () => {
     driver.play(STEADY_POUR, { from: from * 1000, to: to * 1000 });
 
   describe('that starts its timer', () => {
-    const kinds: readonly [keyof typeof SCALES, 'start' | 'timer'][] = [
+    const kinds: readonly [keyof typeof SCALES, ScaleButton][] = [
       ['lunar', 'start'],
       ['pyxis', 'start'],
       ['difluid', 'start'],
@@ -70,26 +65,44 @@ describe('A button of the scale', () => {
       expect(told).toEqual(['START']);
     });
 
-    const machines: readonly [string, () => MachineStub, string][] = [
-      ['a Sanremo YOU', () => new SanremoStub(), 'starts its program as well'],
-      [
-        'a Meticulous',
-        () => aMeticulous(),
-        'loads the chosen profile and starts it as well',
-      ],
-    ];
-    for (const [name, make, today] of machines) {
-      itKnownWrong(
-        `leaves the start of ${name} to the app`,
-        today,
-        async () => {
-          await open('lunar', { style: ESPRESSO, machine: make() });
-          scale.pressButton('start');
-          await driver.wait(1000);
-          expect(commands()).toEqual([]);
-        },
-      );
-    }
+    it('starts clock and recording beside a Sanremo YOU that is only recorded', async () => {
+      const machine = new SanremoStub({ mode: SanremoYOUMode.LISTENING });
+      await open('lunar', { style: ESPRESSO, machine });
+      scale.pressButton('start');
+      await driver.wait(1000);
+
+      expect(phase()).toBe('running');
+      expect(weights().length).toBe(10);
+      expect(commands()).toEqual([]);
+    });
+
+    itKnownWrong(
+      'starts clock and recording beside a Sanremo YOU, but not its program',
+      'the program starts as well',
+      async () => {
+        const machine = new SanremoStub();
+        await open('lunar', { style: ESPRESSO, machine });
+        scale.pressButton('start');
+        await driver.wait(1000);
+        expect([phase(), weights().length, commands()]).toEqual([
+          'running',
+          10,
+          [],
+        ]);
+      },
+    );
+
+    itKnownWrong(
+      'starts the clock beside a Meticulous, which weighs itself, but not its profile',
+      'the chosen profile is loaded and started as well',
+      async () => {
+        const machine = aMeticulous();
+        await open('lunar', { style: ESPRESSO, machine });
+        scale.pressButton('start');
+        await driver.wait(1000);
+        expect([phase(), commands()]).toEqual(['running', []]);
+      },
+    );
 
     itKnownWrong(
       'ends the waiting for the first weight',
@@ -177,26 +190,39 @@ describe('A button of the scale', () => {
     });
   });
 
-  for (const kind of ['decent', 'espressi'] as const) {
-    it(`that is the only one starts, pauses and resumes in turn (${kind})`, async () => {
+  const pairs: readonly [
+    kind: keyof typeof SCALES,
+    start: ScaleButton,
+    stop: ScaleButton,
+    toldToStop: readonly string[],
+  ][] = [
+    ['lunar', 'start', 'stop', ['STOP']],
+    ['pyxis', 'start', 'stop', ['STOP']],
+    // One button for both, and every command comes twice.
+    ['decent', 'timer', 'timer', ['STOP', 'STOP']],
+    ['espressi', 'timer', 'timer', ['STOP', 'STOP']],
+  ];
+  for (const [kind, start, stop, toldToStop] of pairs) {
+    it(`pauses the brew and resumes it where it stopped (${kind})`, async () => {
       await open(kind);
-      scale.pressButton('timer');
+      scale.pressButton(start);
       await pourFrom(0, 2);
       expect(phase()).toBe('running');
 
-      const pausing = await scale.commandsDuring(async () => {
-        scale.pressButton('timer');
+      const stopping = await scale.commandsDuring(async () => {
+        scale.pressButton(stop);
         await driver.wait(1000);
       });
       expect([phase(), weights().length]).toEqual(['done', 20]);
-      expect(pausing).toEqual(['STOP', 'STOP']);
+      expect(stopping).toEqual(toldToStop);
 
       const resuming = await scale.commandsDuring(async () => {
-        scale.pressButton('timer');
+        scale.pressButton(start);
         await pourFrom(2, 4);
       });
-      expect([phase(), weights().length]).toEqual(['running', 40]);
+      expect(phase()).toBe('running');
       expect(driver.result().brew.brew_time).toBe(4);
+      expect([weights().length, weights().at(-1)]).toEqual([40, 19.5]);
       expect(resuming).toEqual([]);
     });
   }
