@@ -296,6 +296,40 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
       expect(stop).toHaveBeenCalledTimes(1);
     });
 
+    it('asks for a machine that is there only after the brew began once the scale attaches again', () => {
+      component.attachToScaleWeightChange();
+      connect(
+        PreparationDeviceType.MOVE2,
+        { getResidualLagTime: () => 0.9 },
+        { stopAtWeight: 30 },
+      );
+      weigh(25);
+      expect(stopAsked()).toEqual([]);
+
+      component.attachToScaleWeightChange();
+      weigh(26);
+
+      expect(stopAsked()).toEqual([[26, 0.9, 30, true]]);
+    });
+
+    it('asks for no machine of another method that was chosen after the brew began', () => {
+      connect(
+        PreparationDeviceType.XENIA,
+        { getResidualLagTime: () => 1 },
+        { scriptStartId: 1, scriptAtWeightReachedNumber: 30 },
+      );
+      component.attachToScaleWeightChange();
+      connect(
+        PreparationDeviceType.MOVE2,
+        { getResidualLagTime: () => 0.9 },
+        { stopAtWeight: 40 },
+      );
+
+      weigh(31);
+
+      expect(stopAsked()).toEqual([]);
+    });
+
     describe('with a Sanremo YOU', () => {
       let stop: jasmine.Spy;
 

@@ -42,6 +42,20 @@ describe('Brew session', () => {
       expect(phase()).withContext('dry once more').toBe('done');
     });
 
+    it('stops a shot that somebody has started again at the weight that is set by then', async () => {
+      const machine = new SanremoStub({ stopAtWeight: 36 });
+      await openEspresso({ machine });
+      await driver.press('start');
+      await driver.play(stopAtWeight, { to: 20_000 });
+      await driver.press('finish');
+      await driver.wait(3000);
+      await driver.enter('stopWeightOfSanremo', '30');
+      await driver.press('resume');
+      machine.pressProgram(1);
+      await driver.play(stopAtWeight, { from: 20_000 });
+      expect(driver.result().toMachine.slice(2)).toEqual([[29788, STOP_P1]]);
+    });
+
     it('keeps every pause with the graph', async () => {
       await openPourOver();
       await driver.press('start');

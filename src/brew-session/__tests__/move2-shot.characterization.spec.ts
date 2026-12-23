@@ -140,6 +140,31 @@ describe('Brew session', () => {
       expect(phase()).withContext('while it still drips').toBe('running');
     });
 
+    it('is stopped at the weight it began with when another one is typed in the middle of its shot, also once the scale has come back', async () => {
+      const scale = new RecordedScale();
+      await startEspresso({
+        machine: new Move2Stub({ stopAtWeight: 36 }),
+        scale,
+      });
+      await driver.play(stopAtWeight, { to: 20_000 });
+      await driver.enter('stopWeightOfMove2', '3');
+      await driver.disconnectScale();
+      await driver.wait(1000);
+      await driver.connectScale(scale.connectedAgain());
+      await driver.play(stopAtWeight, { from: 21_000 });
+      expect(received().filter(([, command]) => command === STOP)).toEqual([
+        [33060, STOP],
+      ]);
+    });
+
+    it('is stopped at no weight any more once that is taken back in the middle of its shot', async () => {
+      await startEspresso({ machine: new Move2Stub({ stopAtWeight: 36 }) });
+      await driver.play(stopAtWeight, { to: 20_000 });
+      await driver.enter('stopWeightOfMove2', '0');
+      await driver.play(stopAtWeight, { from: 20_000 });
+      expect(commands()).toEqual([OVERWRITE_SHOT_TIME, ...MOVE2_STARTED]);
+    });
+
     it('is stopped once with "Done", and read no more', async () => {
       await startEspresso({ machine: new Move2Stub({ stopAtWeight: 36 }) });
       await driver.play(stopAtWeight, { to: 20_000 });

@@ -106,6 +106,7 @@ const FIELD_NAMES: Readonly<Record<BrewField, string>> = {
   tds: 'BREW_DATA_TDS',
   stopWeightOfSanremo: 'PREPARATION_DEVICE.TYPE_SANREMO_YOU.STOP_AT_WEIGHT',
   stopWeightOfXenia: 'PREPARATION_DEVICE.TYPE_XENIA.SCRIPT_AT_WEIGHT',
+  stopWeightOfMove2: 'PREPARATION_DEVICE.TYPE_MOVE2.STOP_AT_WEIGHT',
 };
 
 /** Runs the brew form and the page of the barista mode as they are rendered. */

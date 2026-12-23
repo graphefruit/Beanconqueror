@@ -57,7 +57,6 @@ import type {
   MachineFrame,
   MachineListener,
   MachineStopCause,
-  WeightStopTarget,
 } from '../../../brew-session/machines/brew-machine';
 import { SanremoBrewMachine } from '../../../brew-session/machines/sanremo';
 import {
@@ -83,7 +82,10 @@ import {
   MAX_RISE_BARISTA,
   scaleHasSettled,
 } from '../../../brew-session/rules/weight-filter';
-import { predictStop } from '../../../brew-session/rules/weight-stop';
+import {
+  predictStop,
+  type WeightStopTarget,
+} from '../../../brew-session/rules/weight-stop';
 import { ScaleLink } from '../../../brew-session/scale-link';
 import { Brew } from '../../../classes/brew/brew';
 import { BrewFlow } from '../../../classes/brew/brewFlow';
@@ -152,6 +154,7 @@ import {
   shotEndMinimumWeight,
 } from '../../../stores/brews/shot-end-rules';
 import { wholeSecondPauseStart } from '../../../stores/brews/timer-pause-rules';
+import { positiveDecimal } from '../../../stores/core/number-text';
 import { DeviceState } from '../../../stores/devices/device-state';
 import { sanremoBrewLag } from '../../../stores/preparations/machine-rules';
 import type { StopProgram } from '../../../stores/preparations/stop-weight-rules';
@@ -211,6 +214,17 @@ interface LastShot {
   readonly gramsPerSecond: number;
   readonly seconds: number;
   readonly millilitres: number;
+}
+
+/** The weight that stops a shot, and the machine it stops. */
+interface ShotTarget extends WeightStopTarget {
+  readonly machine: PreparationDeviceType;
+}
+
+/** What the part of a machine says of it now; null where no weight stops it. */
+function targetOf(machine: BrewMachine | undefined): ShotTarget | null {
+  const stop = machine?.weightStop();
+  return stop ? { ...stop, machine: machine.type } : null;
 }
 
 /**
@@ -420,11 +434,11 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   /** The brew went on after a pause and had a pressure before. */
   private pressurePaused = false;
   /**
-   * What the weights are compared with: null where none stops the shot,
-   * undefined until a barista shot has named its program, whose target it then
-   * keeps to its end.
+   * What the weights are compared with, once for the whole shot: null where none
+   * stops it, undefined until its machine is there and, in the barista mode, has
+   * named its program.
    */
-  private shotTarget: WeightStopTarget | null | undefined;
+  private shotTarget: ShotTarget | null | undefined;
 
   public ignoreScaleWeight = false;
 
@@ -1785,6 +1799,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.recording = true;
     // The scale of the recording stays, also when it dropped during the pause.
     this.holdScale();
+    this.holdTarget();
     const scale: BluetoothScale | null = this.scaleLink.readsConnected()
       ? this.bleManager.getScale()
       : null;
@@ -2365,6 +2380,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.recording = true;
     this.scaleLink.releaseRecording();
     this.holdScale();
+    this.holdTarget();
     this.timerTouched = true;
 
     const prepDeviceConnected =
@@ -2705,6 +2721,47 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         this.data.getPreparation().style_type ===
           PREPARATION_STYLE_TYPE.ESPRESSO,
     );
+  }
+
+  /**
+   * The shot of the form is stopped at the weight that is set now, whatever is
+   * typed while it runs. One of the barista mode gets its weight in nameShot().
+   */
+  private holdTarget(): void {
+    if (!this.baristamode) {
+      this.shotTarget = this.targetAsSet();
+    }
+  }
+
+  /** What the form says now of the shot it stops; undefined while it has no machine. */
+  private targetAsSet(): ShotTarget | null | undefined {
+    const section = this.brewComponent?.brewBrewingPreparationDeviceEl;
+    if (!section?.preparationDeviceConnected()) {
+      return undefined;
+    }
+    const machine = section.getPreparationDeviceType();
+    const { params } = this.data.preparationDeviceBrew;
+    const at = (weight: unknown, ahead: boolean): ShotTarget | null => {
+      // As long as its field has the focus, the weight is still text.
+      const grams = positiveDecimal(weight);
+      const driver = section.preparationDevice as XeniaDevice | Move2Device;
+      return grams > 0
+        ? { machine, grams, lag: driver.getResidualLagTime(), ahead }
+        : null;
+    };
+    switch (machine) {
+      case PreparationDeviceType.XENIA: {
+        const target = at(
+          params?.scriptAtWeightReachedNumber,
+          params?.brew_by_weight_active === true,
+        );
+        return target && this.isFirstXeniaScriptSet() ? target : null;
+      }
+      case PreparationDeviceType.MOVE2:
+        return at(params?.stopAtWeight, true);
+      default:
+        return targetOf(this.machineOfBrew());
+    }
   }
 
   public deattachToWeightChange() {
@@ -3080,21 +3137,15 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       return;
     }
     this.shotProgram = program;
-    this.shotTarget = machine.weightStop();
+    this.shotTarget = targetOf(machine);
     const { number } = sanremoProgramNamed(program);
     document.getElementById('statusPhase' + number)?.classList.add('active');
   }
 
   /** Works out with a weight whether the shot has to end, and stops the machine once. */
   private followWeight(grams: number): void {
-    const machine = this.machineOfBrew();
-    if (!machine) {
-      return;
-    }
     const target = this.shotTarget;
-    // In the form the stop can be taken back while the shot runs; another
-    // weight, which may be typed only in part by now, counts for the next one.
-    if (!target || (!this.baristamode && !machine.weightStop())) {
+    if (!target || !this.stillStops(target)) {
       return;
     }
     const thresholdHit = this.calculateBrewByWeight(
@@ -3105,8 +3156,25 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     );
     if (thresholdHit && this.machineStopScriptWasTriggered === false) {
       this.machineStopScriptWasTriggered = true;
-      this.stopAtWeight(grams);
+      if (target.machine === PreparationDeviceType.XENIA) {
+        this.triggerStopShotOnXenia(grams);
+      } else if (target.machine === PreparationDeviceType.MOVE2) {
+        this.triggerStopShotOnMove2(grams);
+      } else {
+        this.stopAtWeight(grams);
+      }
     }
+  }
+
+  /**
+   * In the form the stop can be taken back while the shot runs, or a method with
+   * another machine chosen. Another weight, which may be typed only in part by
+   * now, counts for the next shot.
+   */
+  private stillStops({ machine }: ShotTarget): boolean {
+    return this.baristamode
+      ? this.machineOfBrew() !== undefined
+      : this.targetAsSet()?.machine === machine;
   }
 
   private stopAtWeight(grams: number): void {
@@ -3184,38 +3252,9 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     if (scale) {
       this.deattachToWeightChange();
 
-      const prepDeviceConnected =
-        this.brewComponent.brewBrewingPreparationDeviceEl.preparationDeviceConnected();
-      let residual_lag_time = 1.35;
-      let targetWeight = 0;
-      let brewByWeightActive = false;
-      let preparationDeviceType: PreparationDeviceType;
-
-      if (prepDeviceConnected) {
-        preparationDeviceType =
-          this.brewComponent.brewBrewingPreparationDeviceEl.getPreparationDeviceType();
-        switch (preparationDeviceType) {
-          case PreparationDeviceType.XENIA:
-            const prepXeniaDeviceCall: XeniaDevice = this.brewComponent
-              .brewBrewingPreparationDeviceEl.preparationDevice as XeniaDevice;
-            residual_lag_time = prepXeniaDeviceCall.getResidualLagTime();
-            targetWeight =
-              this.data.preparationDeviceBrew.params
-                .scriptAtWeightReachedNumber;
-            brewByWeightActive =
-              this.data.preparationDeviceBrew?.params?.brew_by_weight_active;
-            break;
-          case PreparationDeviceType.MOVE2:
-            const prepMove2DeviceCall: Move2Device = this.brewComponent
-              .brewBrewingPreparationDeviceEl.preparationDevice as Move2Device;
-            residual_lag_time = prepMove2DeviceCall.getResidualLagTime();
-            targetWeight = this.data.preparationDeviceBrew.params.stopAtWeight;
-            brewByWeightActive = true;
-            break;
-        }
-      }
-      if (!this.baristamode) {
-        this.shotTarget = this.machineOfBrew()?.weightStop() ?? null;
+      if (this.shotTarget === undefined) {
+        // A machine that was not there yet when the brew began.
+        this.holdTarget();
       }
 
       const isEspressoBrew: boolean =
@@ -3232,53 +3271,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         } else {
           _val = _valChange;
         }
-        if (
-          this.brewComponent.timer?.isTimerRunning() &&
-          prepDeviceConnected &&
-          // Another method may have been chosen since.
-          this.brewComponent.brewBrewingPreparationDeviceEl.preparationDeviceConnected()
-        ) {
-          if (
-            preparationDeviceType === PreparationDeviceType.XENIA &&
-            this.data.preparationDeviceBrew.params.scriptAtWeightReachedNumber >
-              0 &&
-            this.isFirstXeniaScriptSet()
-          ) {
-            /**We call this function before the if, because we still log the data**/
-            const thresholdHit = this.calculateBrewByWeight(
-              _val.actual,
-              residual_lag_time,
-              targetWeight,
-              brewByWeightActive,
-            );
-
-            if (this.machineStopScriptWasTriggered === false) {
-              if (thresholdHit) {
-                this.machineStopScriptWasTriggered = true;
-                this.triggerStopShotOnXenia(_val.actual);
-              }
-            }
-          } else if (
-            this.brewComponent.brewBrewingPreparationDeviceEl.getPreparationDeviceType() ===
-              PreparationDeviceType.MOVE2 &&
-            targetWeight > 0
-          ) {
-            const thresholdHit = this.calculateBrewByWeight(
-              _val.actual,
-              residual_lag_time,
-              targetWeight,
-              brewByWeightActive,
-            );
-
-            if (this.machineStopScriptWasTriggered === false) {
-              if (thresholdHit) {
-                this.machineStopScriptWasTriggered = true;
-                this.triggerStopShotOnMove2(_val.actual);
-              }
-            }
-          } else {
-            this.followWeight(_val.actual);
-          }
+        if (this.brewRuns()) {
+          this.followWeight(_val.actual);
         }
 
         // Generic brew-by-weight webhook, armed at the start of a new brew

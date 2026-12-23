@@ -72,6 +72,36 @@ describe('A Sanremo YOU and the scale of its brew', () => {
       expect(driver.result().brew.brew_beverage_quantity).toBe(35.9);
     });
 
+    for (const typed of ['3', '40']) {
+      it(`stop at the weight the shot began with, though the field says ${typed} g by then`, async () => {
+        await startEspresso({ machine: machineWithTarget(), scale });
+        await driver.play(stopAtWeight, { to: 20_000 });
+        await driver.enter('stopWeightOfSanremo', typed);
+        await driver.disconnectScale();
+        await driver.wait(1000);
+        await scaleComesBack();
+        await driver.play(stopAtWeight, { from: 21_000 });
+
+        expect(received()).toEqual([
+          [0, START_P1],
+          [33060, STOP_P1],
+        ]);
+      });
+    }
+
+    it('stop at the weight the shot began with, also when the scale is there only by then', async () => {
+      await startEspresso({ machine: machineWithTarget(), scale: undefined });
+      await driver.wait(1000);
+      await driver.enter('stopWeightOfSanremo', '3');
+      await driver.connectScale(scale);
+      await driver.play(stopAtWeight, { from: 1000 });
+
+      expect(received()).toEqual([
+        [0, START_P1],
+        [33060, STOP_P1],
+      ]);
+    });
+
     it('go on waiting for the shot, with which the cup is tared', async () => {
       const machine = new SanremoStub({ mode: SanremoYOUMode.LISTENING });
       await awaitShot({ machine, scale });

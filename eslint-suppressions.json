@@ -1982,16 +1982,13 @@
       "count": 1
     },
     "complexity": {
-      "count": 5
+      "count": 4
     },
     "eqeqeq": {
       "count": 1
     },
     "max-lines-per-function": {
-      "count": 4
-    },
-    "no-case-declarations": {
-      "count": 2
+      "count": 3
     },
     "no-empty": {
       "count": 6

@@ -232,17 +232,28 @@ describe('Brew session', () => {
       expect(received()[1]).toEqual([31859, STOP_SCRIPT]);
     });
 
-    itKnownWrong(
-      'is not stopped at once when a weight is entered during the shot',
-      'every weight is compared with the 0 g that were chosen at the start',
-      async () => {
-        await startEspresso({ machine: new XeniaStub() });
-        await driver.play(stopAtWeight, { to: 10_000 });
-        await driver.enter('stopWeightOfXenia', '34');
-        await driver.play(stopAtWeight, { from: 10_000, to: 11_000 });
-        expect(commands()).toEqual([runScript(3)]);
-      },
-    );
+    it('is stopped at the weight it began with when another one is typed in the middle of its shot, also once the scale has come back', async () => {
+      const scale = new RecordedScale();
+      await startEspresso({ machine: new XeniaStub({ grams: 34 }), scale });
+      await driver.play(stopAtWeight, { to: 20_000 });
+      await driver.enter('stopWeightOfXenia', '3');
+      await driver.disconnectScale();
+      await driver.wait(1000);
+      await driver.connectScale(scale.connectedAgain());
+      await driver.play(stopAtWeight, { from: 21_000 });
+      expect(received()).toEqual([
+        [0, runScript(3)],
+        [32968, STOP_SCRIPT],
+      ]);
+    });
+
+    it('is not stopped at once when a weight is entered during the shot', async () => {
+      await startEspresso({ machine: new XeniaStub() });
+      await driver.play(stopAtWeight, { to: 10_000 });
+      await driver.enter('stopWeightOfXenia', '34');
+      await driver.play(stopAtWeight, { from: 10_000, to: 11_000 });
+      expect(commands()).toEqual([runScript(3)]);
+    });
 
     it('ends the recording with its stop when the setting is off', async () => {
       const machine = new XeniaStub({ grams: 34 });
