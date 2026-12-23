@@ -1,0 +1,183 @@
+import { BleScale } from '../../../../brew-session/__tests__/ble-scales';
+import {
+  BlePressureSensor,
+  BleThermometer,
+} from '../../../../brew-session/__tests__/ble-sensors';
+import type { BrewSessionDriver } from '../../../../brew-session/__tests__/brew-session-driver';
+import type { NearbyDevices } from '../../../../brew-session/__tests__/phone-bluetooth';
+import type { FakeBleDevice } from '../../../../test-utils/fake-bluetooth';
+import { LiveViewHarness } from '../../../../test-utils/live-view-harness';
+import { loadUplot } from '../../graph/uplot-renderer';
+
+/** Milliseconds of real time in which the browser paints. */
+const LONGEST_PAINT_MS = 2000;
+
+interface Kind {
+  readonly name: keyof NearbyDevices;
+  readonly make: () => FakeBleDevice;
+  readonly tiles: readonly string[];
+  /** The curves that a new installation shows. */
+  readonly curves: readonly string[];
+  /** What the graph listens to. */
+  readonly event: string;
+}
+
+const KINDS: readonly Kind[] = [
+  {
+    name: 'scale',
+    make: () => new BleScale(),
+    tiles: ['BREW_FLOW_WEIGHT', 'A11Y.FLOW_RATE_TILE'],
+    curves: [
+      'BREW_FLOW_WEIGHT',
+      'BREW_FLOW_WEIGHT_PER_SECOND',
+      'BREW_FLOW_WEIGHT_REALTIME',
+    ],
+    event: 'flowChange',
+  },
+  {
+    name: 'pressure',
+    make: () => new BlePressureSensor(),
+    tiles: ['BREW_PRESSURE_FLOW'],
+    curves: ['BREW_PRESSURE_FLOW'],
+    event: 'pressureChange',
+  },
+  {
+    name: 'thermometer',
+    make: () => new BleThermometer(),
+    tiles: ['BREW_TEMPERATURE_REALTIME'],
+    curves: ['BREW_TEMPERATURE_REALTIME'],
+    event: 'temperatureChange',
+  },
+];
+
+/**
+ * The form of an espresso shows what the connected devices deliver. What they
+ * are told and what is recorded of them is pinned in the brew session.
+ */
+describe('BrewBrewingComponent with devices that come and go', () => {
+  let form: LiveViewHarness;
+  let driver: BrewSessionDriver;
+
+  beforeAll(() => loadUplot());
+
+  beforeEach(() => {
+    form = new LiveViewHarness();
+    ({ driver } = form);
+  });
+
+  afterEach(async () => {
+    expect(await form.close())
+      .withContext('gone wrong unseen')
+      .toEqual([]);
+  });
+
+  /** Opens the form; sensors are heard before a brew only where they can start it. */
+  const openWith = (devices: NearbyDevices) =>
+    form.open({
+      pressure: undefined,
+      devices,
+      settings: {
+        pressure_threshold_active: true,
+        temperature_threshold_active: true,
+      },
+    });
+
+  const graph = () => document.querySelector<HTMLElement>('brew-brewing-graph');
+  const tiles = () =>
+    [...graph().querySelectorAll<HTMLIonColElement>('ion-col')].filter((tile) =>
+      tile.querySelector('ion-card'),
+    );
+  const tileNames = () =>
+    tiles().map((tile) => tile.querySelector('.visually-hidden').textContent);
+  /** The width of each tile, in twelfths of the form. */
+  const widths = () => new Set(tiles().map(({ size }) => size));
+  const chips = () => [...graph().querySelectorAll('ion-chip')];
+  const curves = () =>
+    chips()
+      .filter((chip) => chip.ariaPressed === 'true')
+      .map((chip) => chip.textContent);
+  const isDrawn = () => graph().querySelector('canvas') !== null;
+  /** A hidden graph is drawn once the browser has given it a size, for which the clock of a test does not wait. */
+  const untilDrawn = async () => {
+    const asked = performance.now();
+    while (!isDrawn() && performance.now() - asked < LONGEST_PAINT_MS) {
+      await form.settle();
+    }
+    return isDrawn();
+  };
+
+  it('shows the tiles, the curves and the graph of all that is there when it opens', async () => {
+    await openWith(
+      Object.fromEntries(KINDS.map(({ name, make }) => [name, make()])),
+    );
+    expect(tileNames()).toEqual(KINDS.flatMap((kind) => kind.tiles));
+    expect(widths()).toEqual(new Set(['3']));
+    expect(curves()).toEqual(KINDS.flatMap((kind) => kind.curves));
+    expect(await untilDrawn()).toBeTrue();
+  });
+
+  for (const { name, make, event, ...shown } of KINDS) {
+    describe(`(${name})`, () => {
+      let device: FakeBleDevice;
+
+      beforeEach(() => {
+        device = make();
+      });
+
+      it('shows those of a device that connects later', async () => {
+        device.switchOff();
+        await openWith({ [name]: device });
+        expect(tileNames()).toEqual([]);
+        expect(isDrawn()).toBeFalse();
+
+        device.switchOn();
+        await driver.wait(1000);
+
+        expect(tileNames()).toEqual(shown.tiles);
+        expect(widths()).toEqual(new Set([`${12 / shown.tiles.length}`]));
+        expect(curves()).toEqual(shown.curves);
+        expect(await untilDrawn()).toBeTrue();
+      });
+
+      it('neither shows nor hears one that goes before the brew, until it is back', async () => {
+        await openWith({ [name]: device });
+        expect(tileNames()).toEqual(shown.tiles);
+        expect(driver.running()).toContain(event);
+
+        device.switchOff();
+        await driver.wait(1000);
+        expect(tileNames()).toEqual([]);
+        expect(curves()).toEqual([]);
+        expect(driver.running()).not.toContain(event);
+
+        // The app finds it by itself.
+        device.switchOn();
+        await driver.wait(6000);
+        expect(tileNames()).toEqual(shown.tiles);
+        expect(driver.running()).toContain(event);
+      });
+    });
+  }
+
+  it('leaves the curves of a running brew as they were chosen when another device connects', async () => {
+    const thermometer = new BleThermometer();
+    thermometer.switchOff();
+    await openWith({ scale: new BleScale(), thermometer });
+    await driver.press('start');
+    await driver.closeLiveView();
+    const [weight] = chips() as HTMLElement[];
+    weight.click();
+    await form.settle();
+    const [, ...others] = KINDS[0].curves;
+    expect(curves()).toEqual(others);
+    expect(widths()).toEqual(new Set(['6']));
+
+    thermometer.switchOn();
+    await driver.wait(1000);
+
+    expect(curves()).toEqual([...others, 'BREW_TEMPERATURE_REALTIME']);
+    expect(widths())
+      .withContext('there is room for its tile')
+      .toEqual(new Set(['4']));
+  });
+});

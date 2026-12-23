@@ -200,7 +200,7 @@ describe('BrewBrewingGraphComponent shot end', () => {
     component.deattachToPressureChange();
     component.stopFetchingDataFromSanremoYOU();
     component.stopFetchingDataFromMeticulous();
-    component['scaleLink'].dispose();
+    component.scaleLink.dispose();
     jasmine.clock().uninstall();
   });
 

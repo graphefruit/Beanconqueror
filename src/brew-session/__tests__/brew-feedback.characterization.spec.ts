@@ -297,6 +297,51 @@ describe('Brew session', () => {
       });
     }
 
+    describe('the weight', () => {
+      const WEIGHT_ALONE: Partial<ISettings> = {
+        text_to_speech_active: true,
+        text_to_speech_weight: true,
+        text_to_speech_brew_time: false,
+        text_to_speech_brew_start_end: false,
+        text_to_speech_interval_rate: 1000,
+      };
+      let scale: RecordedScale;
+
+      beforeEach(() => {
+        scale = new RecordedScale();
+      });
+
+      it('begins when a scale connects, rests while it is away and goes on once it is back', async () => {
+        await openPourOver({ scale: undefined, settings: WEIGHT_ALONE });
+        scale.put({ vessel: 18.3 });
+        await driver.connectScale(scale);
+        await driver.wait(1000);
+        expect(spoken()).toEqual(['18.3']);
+
+        await driver.press('start');
+        scale.put({ brew: 20 });
+        await driver.wait(1000);
+        await driver.disconnectScale();
+        await driver.wait(3000);
+        expect(spoken()).toEqual(['18.3', '20']);
+
+        scale.put({ brew: 31.5 });
+        await driver.connectScale(scale.connectedAgain());
+        await driver.wait(1000);
+        expect(spoken()).toEqual(['18.3', '20', '31.5']);
+      });
+
+      it('is told also of a brew that the button of the scale has started', async () => {
+        await openPourOver({ scale, settings: WEIGHT_ALONE });
+        const { length } = spoken();
+        scale.pressButton(SCALE_TIMER_COMMAND.START);
+        scale.put({ brew: 42 });
+        await driver.wait(1000);
+        expect(phase()).toBe('running');
+        expect(spoken().slice(length)).toEqual(['42']);
+      });
+    });
+
     it('tells nothing of a tare', async () => {
       await openPourOver({ settings: FELT_AND_HEARD });
       await driver.press('tare');

@@ -345,7 +345,7 @@ describe('BrewBrewingGraphComponent new timer run', () => {
     }
   });
 
-  afterEach(() => component['scaleLink'].dispose());
+  afterEach(() => component.scaleLink.dispose());
 
   function drip(): [number, number] {
     return [

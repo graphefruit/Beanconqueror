@@ -1,3 +1,5 @@
+import { signal } from '@angular/core';
+
 import { config, NEVER } from 'rxjs';
 
 import {
@@ -7,6 +9,7 @@ import {
 import { Brew } from '../../../../classes/brew/brew';
 import { SCALE_TIMER_COMMAND } from '../../../../classes/devices';
 import { Preparation } from '../../../../classes/preparation/preparation';
+import { Settings } from '../../../../classes/settings/settings';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
 import { BrewBrewingComponent } from '../../brew-brewing/brew-brewing.component';
 import { FlowSeriesBuffer } from '../../graph/flow-series-buffer';
@@ -37,16 +40,23 @@ describe('BrewBrewingGraphComponent before the form has its timer', () => {
         bleManager: { attachOnEvent: () => NEVER },
         scaleLink: linkScale(scale).link,
         platform: { is: () => false },
-        settings: {},
+        uiSettingsStorage: { getSettings: () => new Settings() },
+        canvaContainer: { nativeElement: document.createElement('div') },
+        preparationStyle: signal(undefined),
         uiAlert: { showConfirm: () => Promise.resolve('YES') },
         changeDetectorRef: { markForCheck: () => undefined },
       },
     );
-    component['listenToScale']();
+    spyOn(component.data, 'getPreparation').and.returnValue(
+      Object.assign(new Preparation(), {
+        style_type: PREPARATION_STYLE_TYPE.ESPRESSO,
+      }),
+    );
+    component.ngOnInit();
   });
 
   afterEach(() => {
-    component['scaleLink'].dispose();
+    component.scaleLink.dispose();
     config.onUnhandledError = previousErrorHandler;
   });
 
@@ -67,11 +77,6 @@ describe('BrewBrewingGraphComponent before the form has its timer', () => {
       maximizeFlowGraphIsShown: true,
       choosenPreparation: { style_type: PREPARATION_STYLE_TYPE.ESPRESSO },
     });
-    spyOn(component.data, 'getPreparation').and.returnValue(
-      Object.assign(new Preparation(), {
-        style_type: PREPARATION_STYLE_TYPE.ESPRESSO,
-      }),
-    );
     Object.assign(component, {
       renderer: null,
       maximizedRenderer: renderer,

@@ -83,7 +83,7 @@ describe('BrewBrewingGraphComponent spoken scale values', () => {
 
   afterEach(() => {
     component.deattachToTextToSpeedChange();
-    component['scaleLink'].dispose();
+    component.scaleLink.dispose();
     uninstallFakeClock();
   });
 

@@ -91,7 +91,7 @@ describe('BrewBrewingGraphComponent automatic start', () => {
   });
 
   afterEach(() => {
-    component['scaleLink'].dispose();
+    component.scaleLink.dispose();
     component.deattachToPressureChange();
     component.deattachToTemperatureChange();
   });
