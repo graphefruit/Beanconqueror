@@ -1970,8 +1970,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     return (
       this.baristamode &&
       (!this.scaleLink.readsConnected() ||
-        (this.brewComponent.timer?.isTimerRunning() === true &&
-          scaleShowsShotEnd(this.flow_profile_raw.weight)))
+        (this.brewRuns() && scaleShowsShotEnd(this.flow_profile_raw.weight)))
     );
   }
 

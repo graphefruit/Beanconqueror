@@ -1,6 +1,7 @@
 import type { PreparationDeviceType } from '../../enums/preparationDevice/preparationDeviceType';
 import type { StopProgram } from '../../stores/preparations/stop-weight-rules';
 import type { ScaleReading } from '../rules/scale-reading';
+import type { WeightStopTarget as WeightToStopAt } from '../rules/weight-stop';
 
 /** What a machine measures at one moment. A value it does not send is left out. */
 export interface MachineFrame {
@@ -73,14 +74,10 @@ export type MachineStopResult =
   /** The brew was left before the stop could go out. */
   | 'aborted';
 
-/** The weight at which the app stops the shot that runs. */
-export interface WeightStopTarget {
+/** The weight at which the app stops the shot that runs, and the program it is that of. */
+export interface WeightStopTarget extends WeightToStopAt {
   readonly program: StopProgram;
   readonly grams: number;
-  /** Seconds the coffee runs on after a stop. */
-  readonly lag: number;
-  /** The stop goes out ahead of the target; else once it is reached. */
-  readonly ahead: boolean;
 }
 
 /**
