@@ -24,6 +24,7 @@ import type {
   ReportedShot,
   WeightStopTarget,
 } from './brew-machine';
+import { MachineListening } from './machine-listening';
 import {
   programOf,
   reportedShot,
@@ -75,12 +76,11 @@ const STOP_RESULT: Readonly<Record<SanremoStopResult, MachineStopResult>> = {
  */
 export class SanremoBrewMachine implements BrewMachine {
   public readonly type = PreparationDeviceType.SANREMO_YOU;
-  private endListening: (() => void) | undefined;
   /**
-   * Who listened last. What becomes of a start or a stop is told also after
-   * the end: "Done" ends the listening at once, while the stop takes seconds.
+   * The last one. What becomes of a start or a stop is told also after its
+   * end: "Done" ends the listening at once, while the stop takes seconds.
    */
-  private listener: MachineListener | undefined;
+  private listening: MachineListening | undefined;
   private readonly shotStop: SanremoStop;
 
   public constructor(
@@ -96,7 +96,7 @@ export class SanremoBrewMachine implements BrewMachine {
     if (shotStart({ type: this.type, choice }) !== 'app') {
       return;
     }
-    const told = this.listener ?? this.options;
+    const told = this.listening?.listener ?? this.options;
     const start =
       choice.selectedMode === SanremoYOUMode.SLOT_CONTROLLING
         ? this.driver.startSlot(choice.slot)
@@ -111,29 +111,19 @@ export class SanremoBrewMachine implements BrewMachine {
   }
 
   public listen(listener: MachineListener, resumed: boolean): () => void {
-    this.endListening?.();
+    const listening = MachineListening.inPlaceOf(this.listening, listener);
+    this.listening = listening;
     if (resumed) {
       this.shotStop.takeBack();
     }
-    this.listener = listener;
-    const letGo = this.driver.holdWeightStop(() => this.holdsWeight());
-    const reader = new SanremoReader(
+    listening.onEnd(this.driver.holdWeightStop(() => this.holdsWeight()));
+    new SanremoReader(
       this.driver,
-      listener,
+      listening,
       this.options.paddleCounts,
       resumed,
-    );
-    void reader.begin();
-    const end = () => {
-      // Another listener may have taken its place.
-      if (this.endListening === end) {
-        this.endListening = undefined;
-        reader.end();
-        letGo();
-      }
-    };
-    this.endListening = end;
-    return end;
+    ).begin();
+    return listening.end;
   }
 
   /** An app that only records stops nothing, also when it sees the shot. */
@@ -141,7 +131,7 @@ export class SanremoBrewMachine implements BrewMachine {
     if (this.onlyRecords()) {
       return 'notRunning';
     }
-    const told = this.listener ?? this.options;
+    const told = this.listening?.listener ?? this.options;
     const answer = await this.shotStop.send(() =>
       told.notice('PREPARATION_DEVICE.TYPE_SANREMO_YOU.STOP_IGNORED_RESENT'),
     );

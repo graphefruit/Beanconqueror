@@ -133,9 +133,9 @@ export function useSanremo() {
   const received = () => stub.received.map(({ command }) => command);
   /** What the user was told past the listeners. */
   const beside = () => toldBeside;
-  /** How many timers read the machine. */
+  /** How many timers read the machine: the driver has none that beat in a stream. */
   const reading = () =>
-    pendingTimers().filter((timer) => timer.includes('SanremoReader')).length;
+    pendingTimers().filter((timer) => timer.includes('/rxjs/')).length;
 
   return { brewAt, listen, listenTo, giveBack, received, beside, reading };
 }

@@ -1,8 +1,11 @@
+import { from, interval, startWith, switchMap, tap } from 'rxjs';
+
 import { SANREMO_PROGRAMS } from '../../classes/preparationDevice/sanremo/sanremo-programs';
 import type { SanremoShotReference } from '../../classes/preparationDevice/sanremo/sanremo-shot-reference';
 import type { SanremoYOUDevice } from '../../classes/preparationDevice/sanremo/sanremoYOUDevice';
 import type { StopProgram } from '../../stores/preparations/stop-weight-rules';
 import type { MachineListener, ReportedShot } from './brew-machine';
+import type { MachineListening } from './machine-listening';
 
 /** A status comes about three times a second; the driver keeps the last one and tells nobody. */
 const READ_EVERY_MS = 100;
@@ -52,9 +55,6 @@ export function reportedShot(driver: SanremoStatusSource): ReportedShot {
  * one on what the machine measures. It has the only timer for that.
  */
 export class SanremoReader {
-  /** Undefined once it is over: what comes then is told to nobody. */
-  private listener: MachineListener | undefined;
-  private timer: ReturnType<typeof setInterval> | undefined;
   /** With the last status; undefined before the first one of a resumed brew, which knows its shot. */
   private shotRuns: boolean | undefined;
   /** What the machine measures before its shot is no part of the brew. */
@@ -64,11 +64,10 @@ export class SanremoReader {
 
   public constructor(
     private readonly driver: SanremoStatusSource,
-    listener: MachineListener,
+    private readonly listening: MachineListening,
     private readonly paddleCounts: boolean,
     resumed: boolean,
   ) {
-    this.listener = listener;
     this.shotRuns = resumed ? undefined : false;
     this.shotSeen = resumed;
   }
@@ -77,32 +76,39 @@ export class SanremoReader {
    * Opens the connection, or joins the open one. It is read also after an
    * attempt in vain, as the driver goes on trying, and already before the
    * driver answers: it never does when an attempt that was under way fails.
+   * With an answer the beat and the wait for the first status begin anew.
    */
-  public async begin(): Promise<void> {
-    this.readFromNowOn();
-    const connected = await this.driver.connectToSocket();
-    if (!this.listener) {
+  public begin(): void {
+    this.awaitStatus();
+    const answer$ = from(this.driver.connectToSocket()).pipe(
+      tap((connected) => this.noteAnswer(connected)),
+      startWith(undefined),
+    );
+    this.listening.follow(
+      answer$.pipe(switchMap(() => interval(READ_EVERY_MS))),
+      () => this.read(),
+    );
+  }
+
+  /** Undefined once it is over, also when a report has just ended it. */
+  private get listener(): MachineListener | undefined {
+    return this.listening.ended ? undefined : this.listening.listener;
+  }
+
+  private awaitStatus(): void {
+    this.statusDue = Date.now() + FIRST_STATUS_MS;
+  }
+
+  private noteAnswer(connected: boolean): void {
+    if (connected) {
+      this.awaitStatus();
       return;
     }
-    this.readFromNowOn();
-    if (!connected) {
-      this.statusDue = Infinity;
-      this.listener.notice(
-        'PREPARATION_DEVICE.TYPE_SANREMO_YOU.WE_COULD_NOT_CONNECT',
-      );
-      this.listener?.lost();
-    }
-  }
-
-  public end(): void {
-    this.listener = undefined;
-    clearInterval(this.timer);
-  }
-
-  private readFromNowOn(): void {
-    clearInterval(this.timer);
-    this.timer = setInterval(() => this.read(), READ_EVERY_MS);
-    this.statusDue = Date.now() + FIRST_STATUS_MS;
+    this.statusDue = Infinity;
+    this.listener?.notice(
+      'PREPARATION_DEVICE.TYPE_SANREMO_YOU.WE_COULD_NOT_CONNECT',
+    );
+    this.listener?.lost();
   }
 
   private read(): void {

@@ -33,6 +33,11 @@ export class MachineListening {
     this.life.add(stream$.subscribe(take));
   }
 
+  /** Gives back with the end what was lent for it. */
+  public onEnd(giveBack: () => void): void {
+    this.life.add(giveBack);
+  }
+
   /** Takes an answer, unless it comes after the end. */
   public untilEnd<T>(take: (answer: T) => void): (answer: T) => void {
     return (answer) => {

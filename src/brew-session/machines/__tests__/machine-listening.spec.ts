@@ -50,6 +50,16 @@ describe('MachineListening', () => {
     expect(beats.observed).toBeFalse();
   });
 
+  it('gives back once what was lent for it, also when that comes after the end', () => {
+    const given: string[] = [];
+    listening.onEnd(() => given.push('lent before'));
+    expect(given).toEqual([]);
+    listening.end();
+    listening.end();
+    listening.onEnd(() => given.push('lent after'));
+    expect(given).toEqual(['lent before', 'lent after']);
+  });
+
   it('takes an answer, but none that comes after the end', () => {
     const answers: string[] = [];
     const take = listening.untilEnd((answer: string) => answers.push(answer));
