@@ -493,11 +493,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
   public textToSpeechWeightInterval: any = undefined;
 
-  private readonly iconColSize = signal(2);
-  public get graphIconColSize(): number {
-    return this.iconColSize();
-  }
-
   public espressoJustOneCup = false;
 
   constructor() {
@@ -515,15 +510,19 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       this.renderers().forEach((renderer) => renderer.setDark(dark));
     });
     let drawnMachine: PreparationDeviceType | undefined;
+    let wasUnheard = false;
     effect(() => {
       // A machine connects after the graph was drawn, e.g. once another
       // method was chosen or a brew is edited; its tiles, chips and series
-      // come with a new drawing, which a running brew must not lose.
+      // come with a new drawing, which a running brew must not lose. So do
+      // those of a scale that came back silent, with its first weight.
       const machine = this.connectedMachine();
-      if (machine === drawnMachine) {
+      const unheard = this.scaleLink.unheard();
+      if (machine === drawnMachine && unheard === wasUnheard) {
         return;
       }
       drawnMachine = machine;
+      wasUnheard = unheard;
       untracked(() => {
         if (this.brewComponent?.timer?.isTimerRunning() !== true) {
           this.redrawGraph();
@@ -693,10 +692,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       this.redrawGraph();
     }
     // If scale disconnected, sometimes the timer run but the screen was not refreshed, so maybe it helpes to detect the change.
-    setTimeout(() => {
-      this.iconColSize.set(this.tileColumns());
-      this.setUIParams();
-    }, 200);
+    setTimeout(() => this.setUIParams(), 200);
     this.brewComponent?.checkChanges();
   }
 
@@ -706,7 +702,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   // signals.
   // The web build has no Bluetooth and shows every device.
   private readonly allDevicesShown = !this.platform.is('capacitor');
-  /** One that came back into a running brew is there again with its first weight. */
+  /** One that came back silent into a brew is there again with its first weight. */
   private readonly scaleConnected = computed(
     () =>
       this.allDevicesShown ||
@@ -764,6 +760,19 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       style: this.preparationStyle(),
     }),
   );
+  /** The width of each value tile, in twelfths. */
+  private readonly tileColumns = computed(() =>
+    liveTileColumns({
+      scale: this.scaleShown(),
+      pressure: this.pressureShown(),
+      temperature: this.temperatureShown(),
+      machine: this.connectedMachine(),
+      style: this.preparationStyle(),
+    }),
+  );
+  public get graphIconColSize(): number {
+    return this.tileColumns();
+  }
   /**
    * The chips above the graph: the series the connected devices deliver and
    * the recorded custom metrics.
@@ -929,19 +938,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.sensorLinks.zeroPressure();
   }
 
-  private tileColumns(): number {
-    const machineEl = this.brewComponent?.brewBrewingPreparationDeviceEl;
-    return liveTileColumns({
-      scale: this.scaleShown(),
-      pressure: this.pressureDeviceConnected(),
-      temperature: this.temperatureDeviceConnected(),
-      machine: machineEl?.preparationDeviceConnected()
-        ? machineEl.getPreparationDeviceType()
-        : undefined,
-      style: this.data.getPreparation().style_type,
-    });
-  }
-
   private toggleGraphElementsOnBaristaMode() {
     if (this.baristamode == true) {
       if (!this.showAdvancedBarista) {
@@ -1001,7 +997,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
    * was loaded or imported, a reference chosen or a device connected.
    */
   public redrawGraph(): void {
-    this.iconColSize.set(this.tileColumns());
     this.setUIParams();
     this.recorder.redraw();
     this.referenceBuffer.load(this.reference_profile_raw);

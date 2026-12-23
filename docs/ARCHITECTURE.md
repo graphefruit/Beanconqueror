@@ -1302,11 +1302,14 @@ connected or went, from the start of the form on.
   are, in the form and in the live view, with the last reading, as those of a
   machine do. Only what needs the scale goes, and the first drip is taken by hand.
 - A scale can come back connected and send nothing, because its own program hangs. So
-  one that joins a running brew counts as away until its first weight (`unheard()`):
-  nothing is decided by a weight from before, neither the end of a brew nor what a
-  machine is told or a lag learns from it. After five seconds the brew says that the
-  scale sends nothing, and the last reading goes, as it is none of now. One that falls
-  silent without a break is not noticed: some scales only send what changes.
+  one that joins a running brew counts as away until its first weight (`unheard()`),
+  in the brews after it as well: nothing is decided by a weight from before, neither
+  the end of a brew nor what a machine is told or a lag learns from it. After five
+  seconds the brew says that the scale sends nothing, and the last reading goes, as it
+  is none of now. The 0 g with which most drivers answer a tare themselves, as with
+  each reset, are no weight of such a scale, and nobody hears them. One that falls
+  silent without a break is not noticed, and one that connects while nothing is
+  recorded counts at once: some scales only send what changes.
 
 ### Pressure sensor and thermometer of a brew
 

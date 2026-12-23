@@ -2,11 +2,14 @@ import { BrewSessionDriver, BrewSetup, Recording } from './brew-session-driver';
 import { SanremoStub } from './machine-stubs';
 import { RecordedScale } from './recorded-devices';
 import { useBrewSession } from './use-brew-session';
+import { YoumodStub } from './youmod-stub';
 
 /** What is different from a page on a machine and a scale, where P1 stops at 36 g and a shot ends once it is dry. */
 export interface BaristaSetup extends Pick<BrewSetup, 'settings' | 'pressure'> {
   /** What the app keeps of the machine: the weights and the lags of its programs. */
   readonly stored?: Record<string, unknown>;
+  /** The machine has the firmware YOUmod. */
+  readonly youmod?: boolean;
   /** `null` where none is connected. */
   readonly scale?: RecordedScale | null;
   /** The machine does not answer when the page opens. */
@@ -42,13 +45,14 @@ export function useBaristaMode(): (
 
   return async ({
     stored = { stopAtWeightP1: 36 },
+    youmod = false,
     scale = new RecordedScale(),
     machineAway = false,
     unseen = [],
     ...setup
   } = {}) => {
     expectUnseen(unseen);
-    const machine = new SanremoStub({ stored });
+    const machine = new (youmod ? YoumodStub : SanremoStub)({ stored });
     machine.unreachable = machineAway;
     await openBaristaMode({ machine, scale: scale ?? undefined, ...setup });
     const pull: OpenBarista['pull'] = async (

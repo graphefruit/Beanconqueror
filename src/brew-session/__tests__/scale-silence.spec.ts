@@ -1,10 +1,10 @@
 import { ScaleType } from '../../classes/devices/types';
 import { ISettings } from '../../interfaces/settings/iSettings';
-import { useBaristaMode } from './barista-mode';
+import { BaristaSetup, useBaristaMode } from './barista-mode';
 import { pressed, STEADY_POUR } from './brew-in-numbers';
 import { BrewSessionDriver, ENDS_WHEN_DRY } from './brew-session-driver';
 import { PlugStub } from './machine-stubs';
-import { RecordedPressure, RecordedScale } from './recorded-devices';
+import { RecordedPressure, RecordedScale, SET_BACK } from './recorded-devices';
 import stopAtWeight from './recordings/stop-at-weight.json';
 import { useBrewSession } from './use-brew-session';
 import {
@@ -55,7 +55,7 @@ describe('A scale that comes back silent', () => {
           ...settings,
         },
       });
-      await driver.press('start');
+      await driver.press(driver.buttons().main);
       await driver.play(STEADY_POUR, { to: 3000 });
       return comeBackSilent(driver, scale);
     };
@@ -111,6 +111,37 @@ describe('A scale that comes back silent', () => {
         await driver.wait(100);
         back.silent = true;
       }
+    });
+
+    it('is as good as away once that brew is reset, and says so in the next one as well', async () => {
+      const back = await pour({
+        bluetooth_scale_listening_threshold_active: true,
+      });
+      await driver.press('finish');
+      const { length: toScaleBefore } = driver.result().toScale;
+      await driver.press('reset');
+      expect(driver.buttons()).toEqual({
+        phase: 'before',
+        side: [],
+        main: 'start',
+      });
+      expect(driver.result().toScale.slice(toScaleBefore)).toEqual(SET_BACK);
+
+      const { length: saidBefore } = driver.result().said;
+      await driver.press('start');
+      await driver.wait(5000);
+      expect(isHinted()).toBeTrue();
+      expect(driver.result().said.slice(saidBefore)).toEqual([HINT]);
+
+      await driver.press('finish');
+      await driver.press('reset');
+      back.silent = false;
+      await driver.wait(100);
+      expect(driver.buttons()).toEqual({
+        phase: 'before',
+        side: ['tare'],
+        main: 'waitForScale',
+      });
     });
 
     it('keeps away what needs a weight, and the first drip can be taken by hand', async () => {
@@ -239,6 +270,52 @@ describe('A scale that comes back silent', () => {
         }),
       ]);
       expect(messages.at(-1)).toBe(SHOT_ENDED);
+    });
+
+    describe('and is as silent in the next one', () => {
+      /** The first shot has ended with its machine, and the page is ready for the next one. */
+      const endFirstShot = async (setup?: BaristaSetup) => {
+        const barista = await open(setup);
+        const { driver, machine, scale } = barista;
+        machine.pressProgram(1);
+        await driver.play(stopAtWeight, { to: 20_000 });
+        await comeBackSilent(driver, scale);
+        machine.endShot();
+        await driver.wait(3000);
+        expect(driver.result().shots.length).toBe(1);
+        return barista;
+      };
+
+      it('says so there as well and lets it end with its machine', async () => {
+        const { driver, machine } = await endFirstShot();
+        const { length } = driver.result().said;
+        machine.pressProgram(1);
+        await driver.wait(5500);
+        expect(driver.shows(HINT)).toBeTrue();
+        expect(driver.result().said.slice(length)).toEqual([HINT]);
+
+        await driver.wait(5000);
+        expect(driver.result().shots.length).toBe(1);
+        machine.endShot();
+        await driver.wait(500);
+        const { shots, messages } = driver.result();
+        expect(shots.length).toBe(2);
+        expect(shots[1].brew).toEqual(
+          jasmine.objectContaining({
+            brew_time: 10,
+            brew_beverage_quantity: 0,
+          }),
+        );
+        expect(messages.at(-1)).toBe(SHOT_ENDED);
+      });
+
+      it('leaves its own limit to a YOUmod, as nobody else would stop that one', async () => {
+        const { driver } = await endFirstShot({ youmod: true });
+        await driver.wait(10_000);
+        expect(driver.result().toMachine.map(([, command]) => command))
+          .withContext('only before the first one')
+          .toEqual(teaDoses(HOLDS_TARGET));
+      });
     });
 
     it('teaches no lag', async () => {
