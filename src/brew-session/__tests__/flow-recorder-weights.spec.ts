@@ -54,11 +54,11 @@ describe('FlowRecorder with weights', () => {
         if (effect.resetSmoothing) {
           scale.resetSmoothedValue();
         }
-        const { flow, readingsPerSecond } = recorder;
-        if (target && flow.weight.length > 0) {
+        const { accepted, now, readingsPerSecond } = recorder;
+        if (target && accepted.length > 0) {
           const { sample } = predictStop(
-            reading.actual,
-            flow.weight,
+            { weight: reading.actual, unixTime: now },
+            accepted,
             readingsPerSecond,
             { grams: target, lag: 0.9, ahead: true },
           );

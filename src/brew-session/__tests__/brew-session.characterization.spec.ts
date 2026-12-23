@@ -578,6 +578,20 @@ describe('Brew session', () => {
       expect(prediction()).toEqual({ grams: 33, flow: 2, lag: 1.5 });
     });
 
+    it('is stopped as soon as its scale sends again after it was held up, not a second later', async () => {
+      await startEspresso({ machine: new SanremoStub({ stopAtWeight: 36 }) });
+      // Of second 32, in which it would have been stopped, only the first weight comes in time.
+      const readings = stopAtWeight.readings.map(([ms, grams]) => [
+        ms > 32_669 && ms < 33_659 ? 33_659 : ms,
+        grams,
+      ]);
+      await driver.play({ readings });
+      expect(driver.result().toMachine).toEqual([
+        [0, START_P1],
+        [33659, STOP_P1],
+      ]);
+    });
+
     it('stops at no weight without a target', async () => {
       await startEspresso({ machine: new SanremoStub({ stopAtWeight: 0 }) });
       await driver.play(stopAtWeight, { to: 36_000 });
@@ -1151,7 +1165,7 @@ describe('Brew session', () => {
         temperature: [371, 6417558],
         water: [371, 3801999.3],
         waterPerSecond: [371, 140468.4],
-        predictedFlow: [348, 78822.25],
+        predictedFlow: [348, 67475.77],
       });
     });
 
@@ -1173,16 +1187,12 @@ describe('Brew session', () => {
       },
     );
 
-    itKnownWrong(
-      'stops the machine no earlier than without the gap',
-      'what came in the gap counts as the flow of one reading, so the stop comes two seconds early',
-      async () => {
-        await interrupted(28, 31, {
-          bluetooth_scale_espresso_stop_on_no_weight_change: false,
-        });
-        expect(stops()).toEqual([[33060, STOP_P1]]);
-      },
-    );
+    it('stops the machine no earlier than without the gap', async () => {
+      await interrupted(28, 31, {
+        bluetooth_scale_espresso_stop_on_no_weight_change: false,
+      });
+      expect(stops()).toEqual([[33060, STOP_P1]]);
+    });
 
     itKnownWrong(
       'still stops the machine when more than ten grams came in the gap',

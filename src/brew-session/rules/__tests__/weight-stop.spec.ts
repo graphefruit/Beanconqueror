@@ -4,32 +4,49 @@ import fastShot from '../../__tests__/recordings/fast-shot.json';
 import gap from '../../__tests__/recordings/gap.json';
 import slowScale from '../../__tests__/recordings/slow-scale.json';
 import stopAtWeight from '../../__tests__/recordings/stop-at-weight.json';
-import { itKnownWrong } from '../../../test-utils/known-wrong';
-import { predictStop, slope, type WeightStopTarget } from '../weight-stop';
+import {
+  predictStop,
+  slope,
+  type CupWeight,
+  type WeightStopTarget,
+} from '../weight-stop';
 import { inSeconds } from './in-seconds';
 
 const TARGET: WeightStopTarget = { grams: 36, lag: 0.9, ahead: true };
 /** Milliseconds from the tap until the machine of these shots reported them and the clock began. */
 const REPORTED_AFTER = 620;
 
-const recorded = (...grams: number[]) =>
-  grams.map((actual_weight) => ({ actual_weight }));
+/** Weights that came evenly, `perSecond` a second. */
+const evenly = (perSecond: number, ...grams: number[]): CupWeight[] =>
+  grams.map((weight, i) => ({ weight, unixTime: (i * 1000) / perSecond }));
+
+/** Asks with the last one of `weights`; the others are recorded already. */
+const askWith = (
+  weights: CupWeight[],
+  perSecond: number,
+  target: Partial<WeightStopTarget> = {},
+) =>
+  predictStop(weights.at(-1), weights.slice(0, -1), perSecond, {
+    ...TARGET,
+    ...target,
+  });
 
 /** Asks with each reading of a shot whether it has to end, as a brew does: before the reading is recorded. */
 function asked(recording: Recording, target: Partial<WeightStopTarget>) {
-  const before: { actual_weight: number }[] = [];
+  const before: CupWeight[] = [];
   const answers: ({ ms: number } & ReturnType<typeof predictStop>)[] = [];
   let perSecond = 0;
   for (const { ms, grams, ended } of inSeconds(recording, REPORTED_AFTER)) {
+    const weight = { weight: grams, unixTime: ms };
     if (before.length > 0) {
       const all = { ...TARGET, ...target };
       answers.push({
         ms,
-        ...predictStop(grams, before, perSecond || before.length, all),
+        ...predictStop(weight, before, perSecond || before.length, all),
       });
     }
     perSecond = ended?.length ?? perSecond;
-    before.push({ actual_weight: grams });
+    before.push(weight);
   }
   return answers;
 }
@@ -87,12 +104,8 @@ describe('predictStop', () => {
 
   describe('with three readings a second that gain a gram each', () => {
     /** At 32 g and 3 g/s. */
-    const ask = (target: Partial<WeightStopTarget>, weight = 32) =>
-      predictStop(weight, recorded(27, 28, 29, 30, 31), 3, {
-        ...TARGET,
-        lag: 0.5,
-        ...target,
-      });
+    const ask = (target: Partial<WeightStopTarget>) =>
+      askWith(evenly(3, 27, 28, 29, 30, 31, 32), 3, { lag: 0.5, ...target });
 
     it('adds what flows until the stop works to the weight', () => {
       // 32 g + 3 g/s × (0.33 s until the next reading + 0.5 s)
@@ -147,33 +160,111 @@ describe('predictStop', () => {
   });
 
   it('does not count readings from before the coffee came', () => {
-    const { sample } = predictStop(3, recorded(0, 0, 0, 1, 2), 6, TARGET);
+    const { sample } = askWith(evenly(6, 0, 0, 0, 1, 2, 3), 6);
     // A gram a reading since then; with the readings of 0 g it would be 0.63 g.
     expect(sample.average_flow_rate).toBe(6);
   });
 
   it('knows no flow from a single weight', () => {
-    expect(predictStop(12, [], 4, TARGET).sample.average_flow_rate).toBe(0);
-    expect(
-      predictStop(12, recorded(0, 0, 0), 4, TARGET).sample.average_flow_rate,
-    ).toBe(0);
+    for (const weights of [evenly(4, 12), evenly(4, 0, 0, 0, 12)]) {
+      expect(askWith(weights, 4).sample.average_flow_rate).toBe(0);
+    }
   });
 
-  itKnownWrong(
-    'goes by the last second after one with a single reading as well',
-    'takes in all weights of the brew then, so the flow is far too low and the stop late',
-    () => {
-      const steady = recorded(2, 4, 6, 8, 10, 12, 14, 16, 18, 20);
-      expect(predictStop(22, steady, 1, TARGET).sample.average_flow_rate).toBe(
-        2,
+  describe('once the scale was held up', () => {
+    /** 2 g/s, ten weights a second, up to `ms`; `came` says when one came, if at all. */
+    const poured = (
+      ms: number,
+      came: (ms: number) => number | undefined,
+    ): CupWeight[] =>
+      Array.from({ length: ms / 100 + 1 }, (_, i) => ({
+        weight: i / 5,
+        unixTime: came(i * 100),
+      })).filter(({ unixTime }) => unixTime !== undefined);
+    /** All but the first one of second 9 come with the first one of second 10, or never. */
+    const inSecond9 = (ms: number) => ms > 9000 && ms < 10_000;
+    const atOnce = (ms: number) => (inSecond9(ms) ? 10_000 : ms);
+    const lost = (ms: number) => (inSecond9(ms) ? undefined : ms);
+
+    for (const { when, weights, perSecond } of [
+      {
+        when: 'with the first reading',
+        weights: poured(10_000, lost),
+        perSecond: 10,
+      },
+      {
+        when: 'in the second after one with a single reading',
+        weights: poured(10_400, lost),
+        perSecond: 1,
+      },
+      {
+        when: 'in that second, with all that were held up',
+        weights: poured(10_400, atOnce),
+        perSecond: 1,
+      },
+      {
+        when: 'in the second after all of them',
+        weights: poured(11_200, atOnce),
+        perSecond: 19,
+      },
+      {
+        when: 'with the first reading after three seconds',
+        weights: poured(10_000, (ms) =>
+          ms > 7000 && ms < 10_000 ? undefined : ms,
+        ),
+        perSecond: 10,
+      },
+    ]) {
+      it(`goes by the time that lies between the weights, ${when}`, () => {
+        const { sample } = askWith(weights, perSecond);
+        expect(sample.average_flow_rate).toBeCloseTo(2, 1);
+        expect(sample.lag_time).toBeLessThan(0.3);
+      });
+    }
+
+    it('goes by their number again three seconds later', () => {
+      const slower = poured(13_100, lost).map((weight, i, all) =>
+        // The last one gains more than its time explains; a line through ten weights takes half of it.
+        i === all.length - 1
+          ? { ...weight, weight: weight.weight + 1 }
+          : weight,
       );
-    },
-  );
+      expect(askWith(slower, 10).sample.average_flow_rate).toBeCloseTo(2.5, 1);
+    });
+
+    it('goes by their number as well when the clock of the device was set back meanwhile', () => {
+      const setBack = poured(10_400, (ms) =>
+        ms > 10_000 ? ms - 5000 : lost(ms),
+      );
+      // By the time, all that was poured in six seconds would have come in one.
+      expect(askWith(setBack, 4).sample.average_flow_rate).toBe(0.8);
+    });
+  });
+
+  it('goes by the last second also where one has a single reading', () => {
+    const { sample } = askWith(
+      evenly(1, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20),
+      1,
+    );
+    expect(sample.average_flow_rate).toBe(2);
+    expect(sample.lag_time).toBe(1);
+  });
+
+  it('goes by the time in the second after the first one when that had a single reading', () => {
+    // 1.5 g/s from 0.9 s on; the clock of the brew has just come to second 2.
+    const weights = evenly(4, 0, 0.375, 0.75, 1.125, 1.5, 1.875);
+    expect(askWith(weights, 1).sample.average_flow_rate).toBe(1.5);
+    // None of them is a second old yet.
+    const { sample } = askWith(weights.slice(0, 4), 1);
+    expect(sample.average_flow_rate).toBe(0);
+  });
 
   it('changes none of the weights it is given', () => {
-    const before = recorded(29, 30, 31).map((weight) => Object.freeze(weight));
-    Object.freeze(before);
-    expect(() => predictStop(32, before, 3, TARGET)).not.toThrow();
+    const [last, ...before] = evenly(3, 29, 30, 31, 32)
+      .reverse()
+      .map((weight) => Object.freeze(weight));
+    Object.freeze(before.reverse());
+    expect(() => predictStop(last, before, 3, TARGET)).not.toThrow();
   });
 });
 

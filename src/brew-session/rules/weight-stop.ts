@@ -1,7 +1,9 @@
-import type {
-  IBrewByWeight,
-  IBrewWeightFlow,
-} from '../../classes/brew/brewFlow';
+import type { IBrewByWeight } from '../../classes/brew/brewFlow';
+import type { TimedWeight } from './flow-rules';
+import type { AcceptedWeight } from './weight-filter';
+
+/** A weight as the brew takes it over, and when it came. */
+export type CupWeight = AcceptedWeight & Pick<TimedWeight, 'unixTime'>;
 
 /** The weight at which a machine or the webhook has to end a shot. */
 export interface WeightStopTarget {
@@ -19,7 +21,21 @@ export type StopSample = Omit<
   'timestamp' | 'brew_time' | 'scaleType'
 >;
 
+/** How the coffee flows into the cup, in g/s, and in how many seconds the scale sends again. */
+interface Pace {
+  readonly flow: number;
+  readonly untilNextReading: number;
+}
+
 type Point = readonly [x: number, y: number];
+
+/** Milliseconds without a weight, after which a scale was held up. */
+const HELD_UP = 500;
+/**
+ * Milliseconds for which the count of a second is no measure after that: what
+ * was held up is missing in one second and counts to the next one.
+ */
+const MISCOUNTED = 3000;
 
 /**
  * Whether the shot has to end now, because the coffee in the cup and what is
@@ -29,13 +45,21 @@ type Point = readonly [x: number, y: number];
  * @param perSecond how many readings the last whole second had, or those so far
  */
 export function predictStop(
-  weight: number,
-  recorded: readonly Pick<IBrewWeightFlow, 'actual_weight'>[],
+  last: CupWeight,
+  recorded: readonly CupWeight[],
   perSecond: number,
   target: WeightStopTarget,
 ): { readonly hit: boolean; readonly sample: StopSample } {
-  const flow = flowNow(weight, recorded, perSecond);
-  const untilNextReading = +(1 / perSecond).toFixed(2);
+  const { weight } = last;
+  // A single weight a second has no course, either.
+  const byTime =
+    perSecond < 2 || wasHeldUp(last, recorded)
+      ? paceByTime(last, recorded, perSecond)
+      : undefined;
+  const { flow, untilNextReading } = byTime ?? {
+    flow: flowByCount(weight, recorded, perSecond),
+    untilNextReading: +(1 / perSecond).toFixed(2),
+  };
   const flowsOn = untilNextReading + target.lag;
   const toCome = flow * flowsOn;
   const enough = weight + toCome >= target.grams;
@@ -55,22 +79,67 @@ export function predictStop(
   };
 }
 
-/** The flow in g/s that fits the weights of the last second best. */
-function flowNow(
+/**
+ * The flow in g/s that fits the weights of the last second best, as long as
+ * they come evenly: their number stands for the time.
+ */
+function flowByCount(
   weight: number,
-  recorded: readonly Pick<IBrewWeightFlow, 'actual_weight'>[],
+  recorded: readonly CupWeight[],
   perSecond: number,
 ): number {
   const points: Point[] = [];
-  // Known wrong, see the spec: after a second with a single reading this is the whole brew.
-  recorded.slice(-(perSecond - 1)).forEach(({ actual_weight }, i) => {
+  const before = perSecond > 1 ? recorded.slice(1 - perSecond) : [];
+  before.forEach(({ weight: grams }, i) => {
     // At 0 g no coffee has reached the cup yet.
-    if (actual_weight) {
-      points.push([i, actual_weight]);
+    if (grams) {
+      points.push([i, grams]);
     }
   });
   points.push([perSecond - 1, weight]);
   return slope(points) * perSecond;
+}
+
+/** Whether nothing came from the scale for a moment, a short while ago. */
+function wasHeldUp(
+  { unixTime: now }: CupWeight,
+  recorded: readonly CupWeight[],
+): boolean {
+  let next = now;
+  for (let i = recorded.length - 1; i >= 0 && now - next < MISCOUNTED; i--) {
+    const { unixTime } = recorded[i];
+    if (next - unixTime > HELD_UP) {
+      return true;
+    }
+    next = unixTime;
+  }
+  return false;
+}
+
+/**
+ * Since the last weight that is a second old, by the time between the two.
+ * Undefined where there is none, or where the clock of the device was set back.
+ */
+function paceByTime(
+  last: CupWeight,
+  recorded: readonly CupWeight[],
+  perSecond: number,
+): Pace | undefined {
+  for (let i = recorded.length - 1; i >= 0; i--) {
+    const { weight, unixTime } = recorded[i];
+    const seconds = (last.unixTime - unixTime) / 1000;
+    if (seconds < 0) {
+      return undefined;
+    }
+    if (seconds >= 1) {
+      const between = seconds / (recorded.length - i);
+      return {
+        flow: +((last.weight - weight) / seconds).toFixed(2),
+        untilNextReading: +Math.min(1 / perSecond, between).toFixed(2),
+      };
+    }
+  }
+  return undefined;
 }
 
 /**

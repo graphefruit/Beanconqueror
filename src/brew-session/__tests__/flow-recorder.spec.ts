@@ -129,7 +129,8 @@ describe('FlowRecorder', () => {
   it('keeps what a prediction of the stop follows from, with the time of the weight that comes next', () => {
     brew.weigh(0, [30, 31, 32]);
     brew.at(300);
-    const { sample } = predictStop(33, recorder.flow.weight, 3, {
+    const { accepted, now } = recorder;
+    const { sample } = predictStop({ weight: 33, unixTime: now }, accepted, 3, {
       grams: 36,
       lag: 0.9,
       ahead: true,

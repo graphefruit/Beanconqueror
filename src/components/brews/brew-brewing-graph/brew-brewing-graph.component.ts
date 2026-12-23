@@ -3009,17 +3009,16 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     _brewByWeightActive: boolean,
     _scale: BluetoothScale,
   ): boolean {
-    const { flow, accepted, readingsPerSecond } = this.recorder;
-    if (!this.scaleHasSettled() || !(flow.realtimeFlow?.length > 0)) {
+    const { accepted, now, readingsPerSecond } = this.recorder;
+    if (!this.scaleHasSettled() || accepted.length === 0) {
       return false;
     }
-    const grams: number =
-      this.ignoreScaleWeight && accepted.length > 0
-        ? accepted[accepted.length - 1].weight
-        : _currentWeightValue;
+    const grams: number = this.ignoreScaleWeight
+      ? accepted[accepted.length - 1].weight
+      : _currentWeightValue;
     const { hit, sample } = predictStop(
-      this.uiHelper.toFixedIfNecessary(grams, 1),
-      flow.weight,
+      { weight: this.uiHelper.toFixedIfNecessary(grams, 1), unixTime: now },
+      accepted,
       readingsPerSecond,
       {
         grams: _targetWeight,

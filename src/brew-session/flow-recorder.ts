@@ -135,9 +135,14 @@ export class FlowRecorder {
     return this.recording;
   }
 
-  /** The weights the brew has taken over; filterWeight() goes by them. */
-  public get accepted(): readonly AcceptedWeight[] {
+  /** The weights the brew has taken over; filterWeight() and predictStop() go by them. */
+  public get accepted(): readonly (AcceptedWeight & TimedWeight)[] {
     return this.firstCell.accepted;
+  }
+
+  /** The time of the device as the accepted weights have it: without the pauses. */
+  public get now(): number {
+    return this.time.now() - this.paused;
   }
 
   /** How many weights the last whole second had, or those so far; predictStop() goes by it. */
