@@ -809,15 +809,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       if (this.isEdit === true && this.data.flow_profile !== '') {
         return false;
       }
-      if (
-        this.flow_profile_raw.weight.length > 0 ||
-        this.flow_profile_raw.pressureFlow.length > 0 ||
-        this.flow_profile_raw.temperatureFlow.length > 0
-      ) {
-        return false;
-      }
-
-      return true;
+      return !this.recorder.hasData();
     } catch (ex) {
       return true;
     }
