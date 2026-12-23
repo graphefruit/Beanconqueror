@@ -2,6 +2,7 @@ import { signal } from '@angular/core';
 
 import { Subject } from 'rxjs';
 
+import type { WeighedAmount } from '../../../../brew-session/rules/measured-weight';
 import { Brew } from '../../../../classes/brew/brew';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
 import { ScaleType } from '../../../../classes/devices/types';
@@ -165,6 +166,9 @@ describe('BrewBrewingGraphComponent shot end', () => {
         brewComponent: {
           timer,
           measured: new Set(),
+          takeWeighed: (amount: WeighedAmount, grams: number) => {
+            data[amount] = grams;
+          },
           choosenPreparation: preparation,
           brewBrewingPreparationDeviceEl: prepDeviceEl,
           getTime: () => Math.floor((Date.now() - shotStart) / 1000),

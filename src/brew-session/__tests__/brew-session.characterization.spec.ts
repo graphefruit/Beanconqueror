@@ -1571,6 +1571,15 @@ describe('Brew session', () => {
       expect(brew.brew_beverage_quantity).toBe(24);
     });
 
+    it('has both taken back with a reset', async () => {
+      await start(POUR_OVER, { scale });
+      await pour(3);
+      await driver.press('finish');
+      await driver.press('reset');
+      const { brew } = driver.result();
+      expect([brew.brew_quantity, brew.brew_beverage_quantity]).toEqual([0, 0]);
+    });
+
     it('takes nothing for coffee that stands on the second one before the start', async () => {
       await driver.open({
         mode: 'form',

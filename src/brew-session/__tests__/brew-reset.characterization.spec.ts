@@ -132,27 +132,31 @@ describe('Brew session', () => {
           await driver.press('reset');
         });
 
-        itKnownWrong(
-          `takes back ${amount}`,
-          'the amount of the brew that was thrown away stays, and is stored when nothing else is weighed',
-          () => {
-            expect(driver.result().brew[field]).toBe(0);
-          },
-        );
+        it(`takes back ${amount}`, async () => {
+          expect(driver.result().brew[field]).toBe(0);
+          expect(await driver.shown(shownAs)).toBe('0');
+        });
 
-        itKnownWrong(
-          `forgets that ${amount} was weighed, so that a typed amount is not stored with a method that does not show it`,
-          'it counts as weighed until the form is left, and what was weighed is stored whatever the method shows',
-          async () => {
-            await driver.enter(shownAs, '40');
-            await driver.changeMethod();
-            await driver.press('save');
-            const [{ brew: saved }] = driver.result().brews;
-            expect(saved[field]).toBe(0);
-          },
-        );
+        it(`forgets that ${amount} was weighed, so that a typed amount is not stored with a method that does not show it`, async () => {
+          await driver.enter(shownAs, '40');
+          await driver.changeMethod();
+          await driver.press('save');
+          const [{ brew: saved }] = driver.result().brews;
+          expect(saved[field]).toBe(0);
+        });
       });
     }
+
+    it('gives back the amount that was entered before the scale weighed another one', async () => {
+      await openEspresso();
+      await driver.enter('beverageQuantity', '40');
+      await driver.press('start');
+      await driver.play(fastShot);
+      expect(driver.result().brew.brew_beverage_quantity).toBe(35.7);
+
+      await driver.press('reset');
+      expect(await driver.shown('beverageQuantity')).toBe('40');
+    });
 
     describe('of a brew that has called the webhook', () => {
       let calls: number;
@@ -184,15 +188,11 @@ describe('Brew session', () => {
         await driver.press('reset');
       });
 
-      itKnownWrong(
-        'leaves the webhook its target, so that it is called for the next brew as well',
-        'the amount of the brew that was thrown away has become the target of the next one',
-        async () => {
-          await driver.press('start');
-          await driver.play(weighed(8, (second) => 4 * second));
-          expect(calls).toBe(2);
-        },
-      );
+      it('leaves the webhook its target, so that it is called for the next brew as well', async () => {
+        await driver.press('start');
+        await driver.play(weighed(8, (second) => 4 * second));
+        expect(calls).toBe(2);
+      });
     });
 
     itKnownWrong(

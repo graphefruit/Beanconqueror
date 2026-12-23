@@ -3635,8 +3635,10 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     if (!(_weight > 0)) {
       return false;
     }
-    this.brewComponent.measured.add(_amount);
-    this.data[_amount] = this.uiHelper.toFixedIfNecessary(_weight, 1);
+    this.brewComponent.takeWeighed(
+      _amount,
+      this.uiHelper.toFixedIfNecessary(_weight, 1),
+    );
     return true;
   }
 

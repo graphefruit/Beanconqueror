@@ -92,6 +92,7 @@ import {
   LagLesson,
   stoppedByWeight,
 } from '../../../brew-session/rules/lag-lesson';
+import type { WeighedAmount } from '../../../brew-session/rules/measured-weight';
 import {
   shotStart,
   StandingTime,
@@ -585,6 +586,8 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
    * also when its field is switched off.
    */
   public readonly measured = new Set<MeasuredBrewField>();
+  /** What stood there before a device weighed it, e.g. the weight the webhook stops at. */
+  private readonly beforeWeighed = new Map<WeighedAmount, number>();
 
   /** The shown fields, in the configured order, with the place of the blocks. */
   protected readonly brewFields = computed(() => {
@@ -1537,9 +1540,30 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     return false;
   }
 
+  /** Takes over what a device weighed; a reset gives back what stood there before. */
+  public takeWeighed(amount: WeighedAmount, grams: number): void {
+    if (!this.measured.has(amount)) {
+      this.beforeWeighed.set(amount, this.data[amount]);
+    }
+    this.measured.add(amount);
+    this.data[amount] = grams;
+  }
+
+  /** The brew is thrown away, and with it all that was measured of it. */
+  private forgetMeasured(): void {
+    for (const [amount, before] of this.beforeWeighed) {
+      if (this.measured.has(amount)) {
+        this.data[amount] = before;
+      }
+    }
+    this.beforeWeighed.clear();
+    this.measured.clear();
+    this.beverageTyped();
+    this.checkChanges();
+  }
+
   public bluetoothScaleSetBrewQuantityWeight() {
-    this.measured.add('brew_quantity');
-    this.data.brew_quantity = this.getActualBluetoothWeight();
+    this.takeWeighed('brew_quantity', this.getActualBluetoothWeight());
     this.speakCurrentScaleWeight(this.data.brew_quantity);
     this.checkChanges();
   }
@@ -1560,10 +1584,9 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       vesselWeight,
       this.graph()?.scaleTaredWithLoad === true,
     );
-    this.measured.add('brew_beverage_quantity');
-    this.data.brew_beverage_quantity = this.uiHelper.toFixedIfNecessary(
-      taken.quantity,
-      2,
+    this.takeWeighed(
+      'brew_beverage_quantity',
+      this.uiHelper.toFixedIfNecessary(taken.quantity, 2),
     );
     this.showBeverageNote(taken.note, vesselWeight);
     this.checkChanges();
@@ -2193,6 +2216,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   public async timerReset(_event) {
     this.endAutomaticSave();
     await this.brewBrewingGraphEl.timerReset(_event);
+    this.forgetMeasured();
     this.scaleRecording.set(false);
     this.liveViewReturns = false;
   }

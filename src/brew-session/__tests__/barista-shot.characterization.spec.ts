@@ -412,24 +412,20 @@ describe('Brew session', () => {
       },
     );
 
-    itKnownWrong(
-      'weighs nothing without a scale',
-      'keeps the weight of the shot before',
-      async () => {
-        const machine = new SanremoStub({ stored: { stopAtWeightP1: 36 } });
-        await open({ machine });
-        machine.pressProgram(1);
-        await driver.play(fastShot);
-        await driver.wait(3000);
-        await driver.disconnectScale();
-        machine.pressProgram(1);
-        await driver.wait(20_000);
-        machine.endShot();
-        await driver.wait(3000);
-        expect(
-          driver.result().shots.map(({ brew }) => brew.brew_beverage_quantity),
-        ).toEqual([35.7, 0]);
-      },
-    );
+    it('weighs nothing without a scale', async () => {
+      const machine = new SanremoStub({ stored: { stopAtWeightP1: 36 } });
+      await open({ machine });
+      machine.pressProgram(1);
+      await driver.play(fastShot);
+      await driver.wait(3000);
+      await driver.disconnectScale();
+      machine.pressProgram(1);
+      await driver.wait(20_000);
+      machine.endShot();
+      await driver.wait(3000);
+      expect(
+        driver.result().shots.map(({ brew }) => brew.brew_beverage_quantity),
+      ).toEqual([35.7, 0]);
+    });
   });
 });

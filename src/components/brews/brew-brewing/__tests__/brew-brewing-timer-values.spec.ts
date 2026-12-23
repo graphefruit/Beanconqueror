@@ -91,6 +91,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     component = Object.assign(Object.create(BrewBrewingComponent.prototype), {
       data,
       measured: new Set(),
+      beforeWeighed: new Map(),
       recordings,
       timerSeconds: signal(0),
       brewStartedAt: signal<number | undefined>(undefined),

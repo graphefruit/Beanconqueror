@@ -76,6 +76,7 @@ describe('BrewBrewingGraphComponent start button of the scale', () => {
     brewing = Object.assign(Object.create(BrewBrewingComponent.prototype), {
       data: { brew_time: 0 },
       measured: new Set(),
+      beforeWeighed: new Map(),
       settings,
       timer,
       uiAlert,
@@ -247,6 +248,8 @@ describe('BrewBrewingGraphComponent start button of the scale', () => {
 
   it('publishes the ratio of the second weight of a filter brew', () => {
     styleType = PREPARATION_STYLE_TYPE.POUR_OVER;
+    // The form and its graph have the same brew.
+    Object.assign(brewing, { data: graph.data });
 
     graph['__setScaleSecondWeight'](250);
 
