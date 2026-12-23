@@ -5,7 +5,8 @@ export type Program = Exclude<StopProgram, 'single'>;
 
 /** What the page says of the last shot. */
 export interface LastShot {
-  readonly program: Program;
+  /** Undefined where the page says that it is not known. */
+  readonly program: Program | undefined;
   readonly grams: number;
   readonly gramsPerSecond: number;
   readonly seconds: number;

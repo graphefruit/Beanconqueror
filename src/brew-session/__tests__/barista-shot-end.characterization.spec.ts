@@ -141,6 +141,7 @@ describe('A barista shot', () => {
         }),
       ]);
       expect(machine).toEqual({ ...stored, [`residualLagTime${name}`]: 0.85 });
+      expect(driver.barista.lastShot().program).toBe(name);
     });
   }
 
@@ -159,6 +160,7 @@ describe('A barista shot', () => {
       }),
     ]);
     expect(Object.keys(kept)).not.toContain('residualLagTimeP2');
+    expect(driver.barista.lastShot().program).toBe('P1');
   });
 
   it('counts twice what is in the one of two cups that is on the scale', async () => {

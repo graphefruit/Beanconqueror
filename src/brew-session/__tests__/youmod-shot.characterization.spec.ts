@@ -288,7 +288,7 @@ describe('Brew session', () => {
       ]);
     });
 
-    it('is stored under no program when it came from a place that reports none', async () => {
+    it('is stored and shown under no program when it came from a place that reports none', async () => {
       const machine = new YoumodStub({
         stored: { stopAtWeightP1: 36 },
         placeReports: 0,
@@ -298,6 +298,7 @@ describe('Brew session', () => {
       machine.pressProgram(1);
       await driver.play(fastShot);
       await driver.wait(3000);
+      expect(driver.barista.lastShot().program).toBe('P1');
       scale.put({ brew: 0 });
       machine.pressPlace();
       await driver.play(fastShot, { to: 9000 });
@@ -316,6 +317,9 @@ describe('Brew session', () => {
         ['P1', 36, 35.7],
         ['', 0, 35.7],
       ]);
+      expect(driver.barista.lastShot()).toEqual(
+        jasmine.objectContaining({ program: undefined, grams: 35.7 }),
+      );
     });
 
     it('is told nothing without a weight for any of its programs', async () => {

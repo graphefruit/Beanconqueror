@@ -725,7 +725,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
         Object.assign(component, {
           baristamode: true,
           brewBrewingPreparationDeviceEl: {
-            preparationDevice: { getActualShotData: () => undefined },
+            preparationDevice: { getActualShotData: () => ({ counterVol: 0 }) },
           },
           lastShotInformation: { emit: () => undefined },
         }),
@@ -878,7 +878,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       Object.assign(component, {
         brewBrewingPreparationDeviceEl: {
           preparationDevice: {
-            getActualShotData: () => undefined,
+            getActualShotData: () => ({ counterVol: 0 }),
           },
           setResidualLagTimeByProgram: setLag,
         },
@@ -1189,7 +1189,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
         lastShotInformation: { emit: () => undefined },
         brewBrewingPreparationDeviceEl: {
           machineEndsShot: () => true,
-          preparationDevice: { getActualShotData: () => undefined },
+          preparationDevice: { getActualShotData: () => ({ counterVol: 0 }) },
           setResidualLagTimeByProgram: () => Promise.resolve(),
         },
       });

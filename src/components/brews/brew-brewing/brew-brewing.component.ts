@@ -2055,11 +2055,13 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
 
       try {
         const shotWeight = brew.brew_beverage_quantity;
-        this.brewBrewingGraphEl.setLastShotInformation(
-          shotWeight,
-          avgFlow,
-          brew.brew_time,
-        );
+        this.brewBrewingGraphEl.setLastShotInformation({
+          program,
+          grams: shotWeight,
+          gramsPerSecond: avgFlow,
+          seconds: brew.brew_time,
+          millilitres: shotData.counterVol,
+        });
 
         const { params } = this.data.preparationDeviceBrew;
         this.lastShotInformation.emit({

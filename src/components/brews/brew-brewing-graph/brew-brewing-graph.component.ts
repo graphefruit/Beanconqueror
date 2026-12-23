@@ -101,7 +101,6 @@ import {
   Move2Params,
 } from '../../../classes/preparationDevice/move2/move2Device';
 import { sanremoProgramNamed } from '../../../classes/preparationDevice/sanremo/sanremo-programs';
-import { SanremoShotReference } from '../../../classes/preparationDevice/sanremo/sanremo-shot-reference';
 import { SanremoYOUDevice } from '../../../classes/preparationDevice/sanremo/sanremoYOUDevice';
 import { XeniaDevice } from '../../../classes/preparationDevice/xenia/xeniaDevice';
 import { triggerBrewByWeightWebhook } from '../../../classes/settings/brewByWeightWebhook';
@@ -139,7 +138,7 @@ import {
   LiveReading,
   liveViewOnStart,
 } from '../../../stores/brews/live-view-rules';
-import { sanremoShotLabel } from '../../../stores/brews/sanremo-brew-rules';
+import { sanremoShotKey } from '../../../stores/brews/sanremo-brew-rules';
 import {
   hasShotEndedByPressure,
   hasShotEndedByWeight,
@@ -198,6 +197,18 @@ import {
 
 /** Height of the graph in the brew form. */
 const GRAPH_HEIGHT = 150;
+
+/** What the page of the barista mode says of the last shot. */
+interface LastShot {
+  /** The one it is stored with; undefined for a place, which names none. */
+  readonly program: StopProgram | undefined;
+  readonly grams: number;
+  /** On average. */
+  readonly gramsPerSecond: number;
+  readonly seconds: number;
+  readonly millilitres: number;
+}
+
 /**
  * Start event of the scale's own button: its timer runs already, so the app
  * neither tares, nor waits for the start delay, nor starts the scale again.
@@ -3220,18 +3231,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     }
   }
 
-  /**
-   * A place BeanConqueror started is the shot's profile; otherwise the
-   * program the machine reports.
-   */
-  private sanremoReference(
-    device: SanremoYOUDevice,
-    program: number,
-  ): SanremoShotReference {
-    const reference = device.getShotReference();
-    return reference.kind === 'slot' ? reference : { kind: 'program', program };
-  }
-
   private triggerStopShotOnMove2(_actualScaleWeight) {
     const prepDeviceCall: Move2Device = this.brewComponent
       .brewBrewingPreparationDeviceEl.preparationDevice as Move2Device;
@@ -3852,36 +3851,22 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     return false;
   }
 
-  public setLastShotInformation(
-    shotWeight: number,
-    avgFlow: number,
-    brewtime: number,
-  ) {
+  /** The page of the barista mode shows the shot as it is stored. */
+  public setLastShotInformation(shot: LastShot): void {
+    const { program, grams, gramsPerSecond, seconds, millilitres } = shot;
     this.uiLog.log(
-      `Setting last shot information: shotWeight=${shotWeight}, avgFlow=${avgFlow}, brewtime=${brewtime}`,
+      `Setting last shot information: shotWeight=${grams}, avgFlow=${gramsPerSecond}, brewtime=${seconds}`,
     );
     try {
-      const prepDeviceCall: SanremoYOUDevice = this.brewComponent
-        ?.brewBrewingPreparationDeviceEl?.preparationDevice as SanremoYOUDevice;
-
       this.smartScaleWeightPerSecondBaristaEl.nativeElement.innerText =
-        shotWeight + 'g';
+        grams + 'g';
       this.smartScaleAvgFlowPerSecondBaristaEl.nativeElement.innerText =
-        avgFlow + ' g/s';
-      this.timerBaristaEl.nativeElement.innerText = brewtime + 's';
-      const shot = sanremoShotLabel(
-        this.sanremoReference(
-          prepDeviceCall,
-          prepDeviceCall.lastRunnedProgramm,
-        ),
-      );
+        gramsPerSecond + ' g/s';
+      this.timerBaristaEl.nativeElement.innerText = seconds + 's';
       this.lastShotEl.nativeElement.innerText = this.translate.instant(
-        shot.key,
-        shot.params,
+        sanremoShotKey(program),
       );
-
-      this.shotVolumeEl.nativeElement.innerText =
-        prepDeviceCall.getActualShotData().counterVol + 'ml';
+      this.shotVolumeEl.nativeElement.innerText = millilitres + 'ml';
 
       for (let i = 1; i < 5; i++) {
         document.getElementById('statusPhase' + i).classList.remove('active');
