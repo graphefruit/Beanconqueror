@@ -1,4 +1,5 @@
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
+import type { BrewBarAction } from '../../interfaces/brew/brew-bar';
 import type { Told } from '../../test-utils/fake-bluetooth';
 import { BleScale, SCALES } from './ble-scales';
 import { BlePressureSensor, PRESSURE_SENSORS } from './ble-sensors';
@@ -219,6 +220,32 @@ describe('A pressure sensor in a brew', () => {
     expect(driver.result().brew.brew_time).toBe(10);
     expect(pressures().length).toBeGreaterThan(length + 10);
     expect(new Set(pressures().slice(length))).toEqual(new Set([9]));
+  });
+
+  it('is listened to only while the brew runs', async () => {
+    await open();
+    const isHeard = async (action: BrewBarAction) => {
+      await driver.press(action);
+      return driver.running().includes('pressureChange');
+    };
+    expect(driver.running()).not.toContain('pressureChange');
+    expect(await isHeard('start')).toBeTrue();
+    expect(await isHeard('finish')).toBeFalse();
+    expect(await isHeard('resume')).toBeTrue();
+    expect(await isHeard('finish')).toBeFalse();
+    expect(await isHeard('reset')).toBeFalse();
+  });
+
+  it('asks for no reset when its pressure rises after the end of a brew', async () => {
+    await open({ settings: { pressure_threshold_active: true } });
+    await driver.press('start');
+    await driver.wait(2000);
+    await driver.press('finish');
+    const { messages } = driver.result();
+    sensor.put(9);
+    await driver.wait(1000);
+    expect(phase()).toBe('done');
+    expect(driver.result().messages).toEqual(messages);
   });
 
   describe('in a brew that begins before its form is ready', () => {
