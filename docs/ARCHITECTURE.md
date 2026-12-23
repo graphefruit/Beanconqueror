@@ -1291,8 +1291,9 @@ and weighed since, and the values of the machine join it.
 Every stop of a brew ends the reading of its machine (`stopReadingMachine` of
 the graph component), whether the app told that one to stop or not: what it
 reports afterwards is no part of the brew, and its next shot would begin in it.
-Only the barista mode reads on, as the report begins its next shot. "Resume"
-reads a Sanremo YOU on that the app only records, as its shot was not stopped.
+The barista mode, whose next shot begins with a report, reads the machine anew
+with its reset a second later. "Resume" reads a Sanremo YOU on that the app only
+records, as its shot was not stopped.
 
 A Sanremo YOU takes only one socket client. The brew, the machine page and the
 profile screens therefore share one connection per address, held by

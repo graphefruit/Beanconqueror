@@ -1772,10 +1772,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     // A stopped brew is shown whole.
     this.updateChart();
 
-    // Whatever the machine reports from here on is no part of the brew, also
-    // where it was told no stop, and its next shot would begin in the brew. In
-    // the barista mode that is how the next shot begins.
-    let readsOn = this.baristamode;
     // If machineStopScriptWasTriggered would be true, we would already hit the weight mark, and therefore the stop was fired, and we don't fire it twice.
     if (
       this.brewComponent?.brewBrewingPreparationDeviceEl?.preparationDeviceConnected() &&
@@ -1819,11 +1815,11 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       const prepDeviceCall: SanremoYOUDevice = this.brewComponent
         ?.brewBrewingPreparationDeviceEl?.preparationDevice as SanremoYOUDevice;
       this.stopShotOnSanremoYOU(prepDeviceCall, false);
-      readsOn = false;
     }
-    if (!readsOn) {
-      this.stopReadingMachine();
-    }
+    // Told to stop or not, the machine goes on reporting, and would report its
+    // next shot: neither belongs to a brew that is over. The barista mode reads
+    // it anew with its reset.
+    this.stopReadingMachine();
     this.sendSanremoFinalWeight();
 
     if (

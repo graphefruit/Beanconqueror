@@ -209,10 +209,15 @@ describe('Brew session', () => {
       await driver.press('resume');
       await driver.wait(3000);
 
-      // Ten times a second, and with the time of the brew, not from 0 on.
+      // Ten times a second.
       expect(pressures().length).toBeGreaterThan(length + 25);
       expect(pressures().length).toBeLessThan(length + 35);
+      // It is the same shot, which began only once.
       expect(driver.result().brew.brew_time).toBe(brew_time + 3);
+      expect(driver.result().messages).toEqual([
+        'BREW_BAR.WAITING',
+        SHOT_STARTED,
+      ]);
     });
 
     it('is sent nothing by "Resume"', async () => {
