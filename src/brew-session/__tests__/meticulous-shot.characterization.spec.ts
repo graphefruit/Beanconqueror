@@ -194,19 +194,65 @@ describe('Brew session', () => {
       expect(commands()).toEqual(['load evening', 'start']);
     });
 
-    itKnownWrong(
-      'is read on after "Resume"',
-      'its weight, flow and pressure are missing from then on',
-      async () => {
+    describe('that goes on after a pause', () => {
+      /** Pauses the brew twelve seconds after its start, for so long. */
+      const pauseFor = async (ms: number) => {
         await start();
         await driver.wait(12_000);
         await driver.press('finish');
-        const { length } = weights();
+        await driver.wait(ms);
         await driver.press('resume');
+      };
+
+      it('is read on, to the end the machine reports', async () => {
+        await pauseFor(1000);
+        const { length } = weights();
         await driver.wait(3000);
-        expect(weights().length).toBeGreaterThan(length);
-      },
-    );
+        expect(weights().length).toBe(length + 30);
+
+        await driver.wait(20_000);
+        const { brew, messages } = driver.result();
+        expect(phase()).toBe('done');
+        expect(messages).toEqual([STARTED, ENDED]);
+        expect(brew.brew_time).toBe(29);
+        expect(brew.brew_beverage_quantity).toBe(36);
+        expect(brew.coffee_first_drip_time).toBe(8);
+      });
+
+      it('runs until "Done" when its shot was over during the pause', async () => {
+        await pauseFor(30_000);
+        const { length } = weights();
+        await driver.wait(10_000);
+        expect(phase()).toBe('running');
+        expect(weights().length).toBe(length);
+        expect(driver.result().messages).toEqual([STARTED]);
+      });
+
+      it('has the name of its shot also when that begins only then', async () => {
+        await open({ chosen: '' });
+        await driver.press(driver.buttons().main);
+        await driver.press('timer');
+        await driver.wait(3000);
+        await driver.press('finish');
+        await driver.press('resume');
+        machine.brew();
+        await driver.wait(3000);
+        expect(driver.result().brew.pressure_profile).toBe('Morning');
+      });
+
+      it('takes another shot into its graph, but neither its time nor its name', async () => {
+        await pauseFor(30_000);
+        const { length } = weights();
+        machine.choose('morning');
+        machine.brew();
+        await driver.wait(5000);
+        const { brew, messages } = driver.result();
+        expect(weights().length).toBe(length + 40);
+        expect(brew.brew_time).toBeGreaterThan(12);
+        expect(brew.pressure_profile).toBe('Evening');
+        expect(messages).toEqual([STARTED]);
+      });
+    });
 
     it('is started and recorded once more in the same connection', async () => {
       await start();

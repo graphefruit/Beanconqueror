@@ -1926,10 +1926,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.leaveMachine();
     this.shotProgram = undefined;
     const machine = this.machineOfBrew();
-    if (resumed && machine?.type === PreparationDeviceType.METICULOUS) {
-      // Known wrong: it is not read on.
-      return;
-    }
     this.endListening = machine?.listen(
       this.machineListener(machine, resumed),
       resumed,
@@ -1962,7 +1958,9 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         }
       },
       shotStarted: ({ profile }, key) => {
-        if (profile !== undefined) {
+        // A brew that goes on has the name of its shot, if that showed before.
+        const named = resumed && this.recordedPressures.length > 0;
+        if (profile !== undefined && !named) {
           this.data.pressure_profile = profile;
         }
         // Another one in the same brew goes into its graph without a word.
