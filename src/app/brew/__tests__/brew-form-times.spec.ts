@@ -167,6 +167,25 @@ describe('The times of a brew', () => {
       expect((await form.save())[TIMES[field]]).toBe(7);
     });
 
+    it(`are taken with their milliseconds where those are shown: ${field}`, async () => {
+      stored.settings.brew_milliseconds = true;
+      const fields = await openNew();
+
+      await form.tap(`Start timer: ${field}`);
+      await form.wait(4300);
+      await form.tap(`Pause timer: ${field}`);
+      expect(await fields.shown(field)).toBe('0:04.300');
+      await form.wait(5000);
+      await form.tap(`Resume timer: ${field}`);
+      await form.wait(3450);
+      await form.tap(`Pause timer: ${field}`);
+
+      expect(await fields.shown(field)).toBe('0:07.750');
+      const brew = await form.save();
+      const key = TIMES[field];
+      expect([brew[key], brew[`${key}_milliseconds`]]).toEqual([7, 750]);
+    });
+
     it(`are empty again once their clock is reset: ${field}`, async () => {
       const fields = await openNew();
       await form.tap(`Start timer: ${field}`);
