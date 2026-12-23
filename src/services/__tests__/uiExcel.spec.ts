@@ -644,7 +644,7 @@ describe('UIExcel', () => {
       ]);
     });
 
-    it('reads yes and no as text in English and German and as 1 and 0', async () => {
+    it('reads yes and no as text in English and German, as 1 and 0, and a cross as yes', async () => {
       const beans = await importBeans([
         { Name: 'No', Archived: 'no', Decaffeinated: 'false' },
         { Name: 'Nein', Archived: 'Nein', Decaffeinated: ' FALSCH ' },
@@ -652,6 +652,7 @@ describe('UIExcel', () => {
         { Name: 'Yes', Archived: 'yes', Decaffeinated: 'true' },
         { Name: 'Ja', Archived: 'Ja', Decaffeinated: 'WAHR' },
         { Name: 'One', Archived: 1, Decaffeinated: '1' },
+        { Name: 'Cross', Archived: 'x', Decaffeinated: 'X' },
       ]);
 
       expect(
@@ -663,6 +664,7 @@ describe('UIExcel', () => {
         ['Yes', true, true],
         ['Ja', true, true],
         ['One', true, true],
+        ['Cross', true, true],
       ]);
       expect(issues).toEqual([]);
     });
@@ -1222,6 +1224,7 @@ describe('UIExcel', () => {
       const beans = await importGreenBeans([
         { Name: 'No', Archived: 'no', Decaffeinated: 'nein' },
         { Name: 'Yes', Archived: 'ja', Decaffeinated: 'yes' },
+        { Name: 'Cross', Archived: 'x' },
         { Name: 'Unclear', Archived: 'maybe' },
       ]);
 
@@ -1230,9 +1233,10 @@ describe('UIExcel', () => {
       ).toEqual([
         ['No', false, false],
         ['Yes', true, true],
+        ['Cross', true, false],
         ['Unclear', false, false],
       ]);
-      expect(issues).toEqual([{ row: 4, field: 'Archived' }]);
+      expect(issues).toEqual([{ row: 5, field: 'Archived' }]);
     });
 
     it('does not import the rating column', async () => {

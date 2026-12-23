@@ -13,6 +13,8 @@ describe('storedYesNo', () => {
     ['English texts for no', 'no', false],
     ['the German texts', 'ja', true],
     ['the German texts for no', 'Nein', false],
+    ['a cross, as a column is ticked by hand', 'x', true],
+    ['a large cross with spaces', ' X ', true],
     ['what Excel shows for yes', 'TRUE', true],
     ['what Excel shows for no', 'false', false],
     ['what a German Excel shows for yes', 'WAHR', true],

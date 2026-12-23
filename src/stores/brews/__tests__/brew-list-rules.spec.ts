@@ -211,7 +211,7 @@ describe('segmentOf', () => {
     const references = brewReferences(
       [
         { config: { uuid: 'done' }, finished: true },
-        { config: { uuid: 'damaged' }, finished: 'x' },
+        { config: { uuid: 'damaged' }, finished: 'maybe' },
       ],
       [],
       [],

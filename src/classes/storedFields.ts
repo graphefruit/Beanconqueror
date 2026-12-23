@@ -37,7 +37,8 @@ export function storedNumber(value: unknown): number {
 
 /**
  * What says yes and no: a cell of Excel, and what is typed as text in English
- * and German, in lower case. An empty cell is no.
+ * and German, in lower case. A cross ticks a column by hand. An empty cell is
+ * no.
  */
 const YES_NO = new Map<unknown, boolean>([
   [true, true],
@@ -47,6 +48,7 @@ const YES_NO = new Map<unknown, boolean>([
   ['wahr', true],
   ['ja', true],
   ['1', true],
+  ['x', true],
   [false, false],
   [0, false],
   [undefined, false],

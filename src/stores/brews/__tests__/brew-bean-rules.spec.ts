@@ -728,10 +728,10 @@ describe('brew bean rules', () => {
       const state = (finished: unknown) =>
         repeatBeansState({ bean: 'A', grind_weight: 18 }, () => ({ finished }));
 
-      for (const no of ['no', 'Nein', 0, null, 'x']) {
+      for (const no of ['no', 'Nein', 0, null, 'maybe']) {
         expect(state(no)).withContext(String(no)).toBe('open');
       }
-      for (const yes of ['yes', 'ja', 1]) {
+      for (const yes of ['yes', 'ja', 'x', 1]) {
         expect(state(yes)).withContext(String(yes)).toBe('archived');
       }
     });

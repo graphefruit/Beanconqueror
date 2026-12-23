@@ -90,7 +90,7 @@ describe('Bean with yes and no kept as text', () => {
   });
 
   it('is archived when the text says yes, and can be brought back', () => {
-    for (const yes of ['yes', 'true', 'ja', 1]) {
+    for (const yes of ['yes', 'true', 'ja', 'x', 1]) {
       const bean = read(yes);
       expect(bean.finished).withContext(String(yes)).toBeTrue();
       expect(segmentOf(bean)).toBe('archive');
