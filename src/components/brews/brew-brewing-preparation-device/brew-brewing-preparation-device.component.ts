@@ -9,6 +9,7 @@ import {
   Input,
   OnDestroy,
   OnInit,
+  output,
   signal,
   Type,
   viewChild,
@@ -330,6 +331,8 @@ export class BrewBrewingPreparationDeviceComponent
   @Input() public baristamode = false;
   /** The brew of the form runs. */
   public readonly brewRunning = input(false);
+  /** Comes before the machine is given back: whoever listens to it has to end that by then. */
+  public readonly givesMachineBack = output<void>();
 
   private readonly device = signal<ConnectedMachine | undefined>(undefined);
   /** Gives the Sanremo YOU lent to the profile screens back. */
@@ -1033,10 +1036,13 @@ export class BrewBrewingPreparationDeviceComponent
   }
 
   private async disconnectCurrentDevice() {
+    const device = this.device() || this.activeConnectingDevice;
+    if (device) {
+      this.givesMachineBack.emit();
+    }
     // The Sanremo YOU closes with the last of the brew and the profile screens.
     this.giveBackSanremo?.();
     this.giveBackSanremo = undefined;
-    const device = this.device() || this.activeConnectingDevice;
     if (device instanceof BluetoothPreparationDevice) {
       device.destroy();
     } else if (device instanceof MeticulousDevice) {
@@ -1358,41 +1364,36 @@ export class BrewBrewingPreparationDeviceComponent
     }
 
     await this.uiAlert.showLoadingSpinner();
-    await connectedDevice.deviceConnected().then(
-      async () => {
-        await this.uiAlert.hideLoadingSpinner();
-        this.device.set(connectedDevice);
-      },
-      async () => {
-        await this.uiAlert.hideLoadingSpinner();
-        //Not connected
-        this.uiAlert.showMessage(
-          'PREPARATION_DEVICE.TYPE_SANREMO_YOU.ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED',
-          'CARE',
-          'OK',
-          true,
-        );
-      },
+    const answers = await connectedDevice.deviceConnected().then(
+      () => true,
+      () => false,
     );
-
-    if (!this.device()) {
-      //Ignore the rest of this function
+    await this.uiAlert.hideLoadingSpinner();
+    if (this.giveBackSanremo !== held.release) {
+      // It was left, or another method was chosen, before the machine answered.
       return;
-    } else {
-      if (
-        this.baristamode === false &&
-        this.data.preparationDeviceBrew.params.selectedMode ===
-          SanremoYOUMode.SLOT_CONTROLLING
-      ) {
-        void this.loadSanremoNames();
-      }
-      if (this.baristamode === true) {
-        this.data.preparationDeviceBrew.params.selectedMode =
-          SanremoYOUMode.LISTENING_AND_CONTROLLING;
-        this.sanremoYOUModeSelected();
+    }
+    if (!answers) {
+      void this.uiAlert.showMessage(
+        'PREPARATION_DEVICE.TYPE_SANREMO_YOU.ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED',
+        'CARE',
+        'OK',
+        true,
+      );
+      return;
+    }
+    this.device.set(connectedDevice);
+    if (this.baristamode === true) {
+      this.data.preparationDeviceBrew.params.selectedMode =
+        SanremoYOUMode.LISTENING_AND_CONTROLLING;
+      this.sanremoYOUModeSelected();
 
-        this.baristaWeightsFromMachine();
-      }
+      this.baristaWeightsFromMachine();
+    } else if (
+      this.data.preparationDeviceBrew.params.selectedMode ===
+      SanremoYOUMode.SLOT_CONTROLLING
+    ) {
+      void this.loadSanremoNames();
     }
 
     return;

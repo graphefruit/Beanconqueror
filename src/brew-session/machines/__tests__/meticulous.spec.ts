@@ -1,0 +1,433 @@
+import { MeticulousStub } from '../../__tests__/machine-stubs';
+import { MeticulousDevice } from '../../../classes/preparationDevice/meticulous/meticulousDevice';
+import { MeticulousShotData } from '../../../classes/preparationDevice/meticulous/meticulousShotData';
+import {
+  advance,
+  pendingTimers,
+  useFakeClock,
+} from '../../../test-utils/fake-clock';
+import { itKnownWrong } from '../../../test-utils/known-wrong';
+import { MeticulousBrewMachine } from '../meticulous';
+import { methodOf, NotedBrew } from './noted-brew';
+
+const TEXT = 'PREPARATION_DEVICE.TYPE_METICULOUS';
+const AWAITED = `${TEXT}.PROFILE_LOADED_SHOT_STARTING`;
+const STARTED = `${TEXT}.SHOT_STARTED`;
+const ENDED = `${TEXT}.SHOT_ENDED`;
+const profiles = { morning: 'Morning', evening: 'Evening' };
+
+/** Through the real driver, on a client of the maker without a network. */
+describe('MeticulousBrewMachine', () => {
+  let stub: MeticulousStub;
+  let driver: MeticulousDevice;
+  let machine: MeticulousBrewMachine;
+  /** What is chosen in the form now. */
+  let choice: { chosenProfileId: string } | undefined;
+  let brew: NotedBrew;
+  let end: () => void;
+  /** Its own timers, beside the one with which the stub reports. */
+  let timers: () => number;
+
+  useFakeClock();
+
+  beforeEach(() => (end = () => undefined));
+
+  const made = (
+    options: Partial<ConstructorParameters<typeof MeticulousStub>[0]> = {},
+  ) => {
+    stub = new MeticulousStub({ profiles, ...options });
+    stub.install();
+    driver = new MeticulousDevice(undefined, methodOf(stub));
+    choice = { chosenProfileId: 'evening' };
+    machine = new MeticulousBrewMachine(driver, { choice: () => choice });
+  };
+  /** Connects to a machine, as the form does before a brew. */
+  const connect = async (...options: Parameters<typeof made>) => {
+    made(...options);
+    const connected = driver.connectToSocket();
+    await advance(1000);
+    await connected;
+    const others = pendingTimers().length;
+    timers = () => pendingTimers().length - others;
+  };
+  const listen = (resumed = false) => {
+    brew = new NotedBrew();
+    end = machine.listen(brew, resumed);
+  };
+  /** As a brew does on a tap, with a profile to start. */
+  const start = async () => {
+    listen();
+    await machine.start();
+    await advance();
+  };
+  const commands = () => stub.received.map(({ command }) => command);
+  const grams = () => brew.frames().map(({ weight }) => weight.actual);
+
+  afterEach(async () => {
+    end();
+    driver.disconnectSocket();
+    await advance(5000);
+    expect(pendingTimers()).withContext('left behind').toEqual([]);
+  });
+
+  describe('a shot that is started at it', () => {
+    beforeEach(() => connect());
+
+    it('is reported with its profile, its readings and its end', async () => {
+      listen();
+      await advance(2000);
+      expect(brew.told).toEqual([[0, 'awaitsShot', AWAITED]]);
+
+      stub.brew();
+      await advance(35_000);
+      expect(commands()).toEqual([]);
+      // Each change shows with the next reading.
+      expect(brew.news().slice(1)).toEqual([
+        [3100, 'shotStarted', { profile: 'Morning' }],
+        [3100, 'notice', STARTED],
+        [33_100, 'shotEnded'],
+        [33_100, 'notice', ENDED],
+      ]);
+      expect(brew.told.filter(([, what]) => what === 'frame').length).toBe(300);
+      expect([grams()[0], grams().at(-1)]).toEqual([0, 36]);
+      expect(brew.frames()[0])
+        .withContext('while nothing flows')
+        .toEqual({
+          pressure: 3,
+          weight: {
+            actual: 0,
+            old: 0,
+            smoothed: 0,
+            oldSmoothed: 0,
+            notMutatedWeight: 0,
+          },
+        });
+      expect(brew.frames()[99]).toEqual({
+        pressure: 9,
+        flow: 2,
+        weight: {
+          actual: jasmine.any(Number),
+          old: grams()[98],
+          smoothed: jasmine.any(Number),
+          oldSmoothed: brew.frames()[98].weight.smoothed,
+          notMutatedWeight: 0,
+        },
+      });
+    });
+
+    it('is reported at once when it runs already', async () => {
+      stub.brew();
+      await advance(5000);
+      listen();
+      await advance(200);
+      expect(brew.told.map(([ms, what]) => [ms, what])).toEqual([
+        [0, 'awaitsShot'],
+        [100, 'shotStarted'],
+        [100, 'notice'],
+        [100, 'frame'],
+        [200, 'frame'],
+      ]);
+    });
+
+    it('goes on through a report that does not say whether it runs', async () => {
+      stub.brew();
+      await advance(5000);
+      listen();
+      await advance(100);
+      const news = brew.news();
+      spyOn(driver, 'getActualShotData').and.returnValue(
+        Object.assign(new MeticulousShotData(), { extracting: undefined }),
+      );
+      await advance(1000);
+      expect(brew.news()).toEqual(news);
+      expect(brew.frames().length).toBe(11);
+    });
+
+    it('gives no reading once its report has ended the listening', async () => {
+      listen();
+      const { told } = brew;
+      spyOn(brew, 'shotStarted').and.callFake(() => end());
+      stub.brew();
+      await advance(5000);
+      expect(told.map(([, what]) => what)).toEqual(['awaitsShot', 'notice']);
+      expect(timers()).toBe(0);
+    });
+
+    itKnownWrong(
+      'tells what it weighs as the raw weight, too',
+      'it is always 0 g',
+      async () => {
+        stub.brew();
+        await advance(15_000);
+        listen();
+        await advance(100);
+        const [{ weight }] = brew.frames();
+        expect(weight.notMutatedWeight).toBe(weight.actual);
+      },
+    );
+  });
+
+  describe('a profile the app starts', () => {
+    it('is loaded as it is chosen by then, then started, and only then awaited', async () => {
+      await connect();
+      stub.loadsFor = 2000;
+      // A shot that runs already is not the one the app starts.
+      stub.brew();
+      await advance(3000);
+      choice.chosenProfileId = 'morning';
+      listen();
+      const started = machine.start();
+      await advance(1999);
+      expect(commands()).toEqual(['load morning']);
+      expect(brew.told).toEqual([]);
+
+      await advance(1);
+      await started;
+      expect(commands()).toEqual(['load morning', 'start']);
+      await advance(1500);
+      expect(brew.news()).toEqual([
+        [2000, 'awaitsShot', AWAITED],
+        [3100, 'shotStarted', { profile: 'Morning' }],
+        [3100, 'notice', STARTED],
+      ]);
+    });
+
+    it('is not started any more when the brew was left while it loaded', async () => {
+      await connect();
+      stub.loadsFor = 2000;
+      listen();
+      const started = machine.start();
+      await advance(1000);
+      end();
+      await advance(10_000);
+      await started;
+      expect(commands()).toEqual(['load evening']);
+      expect(brew.told).toEqual([]);
+      expect(timers()).toBe(0);
+    });
+
+    for (const none of [{ chosenProfileId: '' }, undefined]) {
+      it(`is none for ${JSON.stringify(none)}: the start only waits for the machine`, async () => {
+        await connect();
+        choice = none;
+        await start();
+        stub.brew();
+        await advance(2000);
+        expect(commands()).toEqual([]);
+        expect(brew.all('notice')).toEqual([STARTED]);
+      });
+    }
+
+    it('is started also where nobody listens', async () => {
+      await connect();
+      await machine.start();
+      expect(commands()).toEqual(['load evening', 'start']);
+      expect(timers()).toBe(0);
+    });
+
+    it('leaves the brew waiting for a shot at the machine when it cannot be started', async () => {
+      await connect();
+      spyOn(driver, 'loadProfileByID').and.rejectWith(new Error('Not found'));
+      listen();
+      await expectAsync(machine.start()).toBeRejectedWithError('Not found');
+      stub.brew();
+      await advance(2000);
+      expect(commands()).toEqual([]);
+      expect(brew.all('notice')).toEqual([STARTED]);
+    });
+
+    it('is started and reported once more in the same connection', async () => {
+      await connect();
+      const shot = async () => {
+        await start();
+        await advance(35_000);
+        return [brew.news(), grams()];
+      };
+      const first = await shot();
+      expect(await shot()).toEqual(first);
+      expect(commands()).toEqual([
+        'load evening',
+        'start',
+        'load evening',
+        'start',
+      ]);
+      expect(stub.connections).toBe(1);
+    });
+  });
+
+  it('is sent no stop, and stops at no weight', async () => {
+    await connect();
+    await start();
+    await advance(15_000);
+    expect(await machine.stop()).toBe('notRunning');
+    expect(machine.weightStop()).toBeNull();
+    expect(commands()).toEqual(['load evening', 'start']);
+  });
+
+  describe('a brew that goes on after a pause', () => {
+    beforeEach(() => connect());
+
+    /** Started and listened to for so long, then paused. */
+    const pauseAfter = async (ms: number) => {
+      await start();
+      await advance(ms);
+      end();
+    };
+
+    it('is told no second begin of its shot, but its end', async () => {
+      await pauseAfter(10_000);
+      listen(true);
+      await advance(1000);
+      expect(brew.news()).toEqual([]);
+      expect(brew.frames().length).toBe(10);
+      await advance(25_000);
+      expect(brew.news().map(([, what]) => what)).toEqual([
+        'shotEnded',
+        'notice',
+      ]);
+    });
+
+    for (const { over, ms, pause } of [
+      { over: 'before the pause', ms: 35_000, pause: 0 },
+      { over: 'during the pause', ms: 10_000, pause: 30_000 },
+    ]) {
+      it(`is told nothing of a shot that was over ${over}, but the next one`, async () => {
+        await pauseAfter(ms);
+        await advance(pause);
+        listen(true);
+        await advance(5000);
+        expect(brew.told).toEqual([]);
+        expect(timers()).toBe(1);
+
+        stub.brew();
+        await advance(2000);
+        expect(brew.news().map(([when, what]) => [when, what])).toEqual([
+          [6100, 'shotStarted'],
+          [6100, 'notice'],
+        ]);
+      });
+    }
+
+    it('is told the first shot, where it has seen none before', async () => {
+      choice = undefined;
+      await pauseAfter(5000);
+      listen(true);
+      await advance(1000);
+      expect(brew.told).toEqual([]);
+      stub.brew();
+      await advance(35_000);
+      expect(brew.news().map(([, what]) => what)).toEqual([
+        'shotStarted',
+        'notice',
+        'shotEnded',
+        'notice',
+      ]);
+    });
+  });
+
+  describe('its connection', () => {
+    it('is opened where there is none', async () => {
+      made();
+      listen();
+      await advance(1000);
+      expect(stub.connections).toBe(1);
+      expect(brew.told).toEqual([[20, 'awaitsShot', AWAITED]]);
+    });
+
+    it('is told when it does not open', async () => {
+      made({ unreachable: true });
+      listen();
+      await advance(1000);
+      expect(brew.told).toEqual([[20, 'unreachable']]);
+      expect(pendingTimers()).toEqual([]);
+    });
+
+    it('starts nothing when it opens after the end', async () => {
+      made({ connectsAfter: 5000 });
+      listen();
+      await advance(1000);
+      end();
+      stub.brew();
+      await advance(10_000);
+      expect(stub.connected).toBeTrue();
+      expect(brew.told).toEqual([]);
+    });
+
+    it('tells nothing before the first report', async () => {
+      await connect();
+      spyOn(driver, 'getActualShotData').and.returnValue(undefined);
+      listen(true);
+      await advance(1000);
+      expect(brew.told).toEqual([]);
+      expect(timers()).toBe(1);
+    });
+
+    describe('that is lost in the shot', () => {
+      beforeEach(async () => {
+        await connect();
+        await start();
+        await advance(10_000);
+        stub.loseConnection();
+      });
+
+      it('leads to the end of the shot all the same once it is back', async () => {
+        await advance(3000);
+        stub.connectAgain();
+        await advance(25_000);
+        expect(brew.news().slice(-2)).toEqual([
+          [31_100, 'shotEnded'],
+          [31_100, 'notice', ENDED],
+        ]);
+      });
+
+      itKnownWrong(
+        'brings no readings meanwhile',
+        'the last report counts on',
+        async () => {
+          const { length } = brew.frames();
+          await advance(3000);
+          expect(brew.frames().length).toBe(length);
+        },
+      );
+    });
+  });
+
+  describe('that is listened to', () => {
+    beforeEach(() => connect());
+
+    it('runs one timer until the end, and none before and after', async () => {
+      expect(timers()).toBe(0);
+      await start();
+      expect(timers()).toBe(1);
+      await advance(10_000);
+      expect(timers()).toBe(1);
+      const { length } = brew.told;
+      end();
+      expect(timers()).toBe(0);
+      await advance(5000);
+      expect(brew.told.length).toBe(length);
+    });
+
+    it('runs none once its shot has ended', async () => {
+      await start();
+      await advance(35_000);
+      expect(timers()).toBe(0);
+    });
+
+    it('is read once when it is listened to twice, by who came last', async () => {
+      stub.brew();
+      await advance(2000);
+      listen();
+      const [first, endFirst] = [brew, end];
+      listen();
+      await advance(1000);
+      expect(timers()).toBe(1);
+      expect(first.told).toEqual([]);
+      expect(brew.frames().length).toBe(10);
+
+      endFirst();
+      await advance(1000);
+      expect(brew.frames().length).toBe(20);
+    });
+  });
+});

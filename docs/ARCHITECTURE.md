@@ -150,6 +150,7 @@ layer").
 | `src/enums/`                   | Enums used by the data model and the UI                                                       |
 | `src/services/`                | Storage services (`ui*Storage.ts`), helpers (`ui*Helper.ts`), platform and feature services   |
 | `src/brew-session/`            | What will run a brew without a view ([Layers](#layers)); `session-clock.ts` counts the time   |
+| `src/brew-session/machines/`   | How a brew uses a machine (`brew-machine.ts`) and the part of each machine that does it       |
 | `src/brew-session/rules/`      | Rules of the brew views in plain TypeScript (`brewFieldLayout.ts`: which fields, which order) |
 | `src/stores/`                  | Per feature: stores, shared connections, pure `*-rules.ts`, `*-commands.ts` (the write path)  |
 | `src/pipes/`, `src/directive/` | Pipes and directives                                                                          |
@@ -1339,8 +1340,58 @@ Every stop of a brew ends the reading of its machine (`stopReadingMachine` of
 the graph component), whether the app told that one to stop or not: what it
 reports afterwards is no part of the brew, and its next shot would begin in it.
 The barista mode, whose next shot begins with a report, reads the machine anew
-with its reset a second later. "Resume" reads a Sanremo YOU on that the app only
-records, as its shot was not stopped.
+with its reset a second later, once the scale is set back. "Resume" reads a
+Sanremo YOU on; it starts nothing there and begins no time of the brew anew.
+
+What a brew needs of a machine is the same for all of them, `BrewMachine`
+(`src/brew-session/machines/brew-machine.ts`): start its shot, listen to it
+until the brew is over, stop it, and know the weight it is stopped at. For each
+machine a part in that folder does this with its driver. Who opened the driver
+releases it; the part only owns the reading, one timer while a brew listens and
+none before or after. Readings, shots and the keys of what the user has to know
+go to the listener, and what becomes of a start or a stop also after its end.
+What the brew chose at the machine, and how long its coffee runs on after a
+stop, the part asks for each time it needs it. All parts share two things. What
+runs for a brew that listens ends with it (`machine-listening.ts`). And a brew may
+ask for the stop at any time and again: it goes out once for a shot, and another
+time only when the machine may brew on after it (`shot-stop.ts`), so no caller
+keeps book of it. The Move 2 also gets it again when it came before the start was
+through, and once it or a Xenia was asked to stop, the app starts nothing of that
+shot any more. Their files are `move2.ts` and `xenia.ts`, that of the Meticulous,
+which ends its shots itself, is `meticulous.ts`.
+
+The part of the Sanremo YOU has three files: `sanremo.ts` starts it and tells
+YOUmod, its other firmware, that the app holds a weight; `sanremo-reader.ts` makes
+readings and shots of its status; `sanremo-stop.ts` stops it. The driver stops
+only a shot that the last status shows, as the same command would start a machine
+that stands. A stop asked for right after the start therefore waits for the shot,
+six seconds at most once the start is through, unless the brew goes on by then.
+And after a stop that was not confirmed, as in a break of the Wi-Fi, that status
+may be older than the end of the shot. The next stop, "Done" after one at the
+weight, waits until the machine has reported again for a moment. The brew form and
+the barista mode differ in two options: whether the paddle counts as a shot, and
+whether each program stops at a weight of its own. A third, `notice()`, tells the
+user what became of a stop while nobody has listened yet, as a brew can end on a
+machine that was chosen in the middle of it.
+
+The graph component makes the machine of a brew from the driver the form has
+connected, in one place for the form and the barista mode (`machineWith()`), and
+hands what it reports to the recorder, the clock and the end of the brew
+(`machineListener()`). So far it does so with a Sanremo YOU, and still asks the
+other three itself. At which weight the machine is stopped is only for its part to
+say (`weightStop()`); without one, nothing is worked out with the weights. While
+the connection is away there are no readings, and the user is told so once in a
+brew; one that opens late is read from then on. A brew of the form that begins
+without its machine, or loses it before the shot shows, runs on from the tap, and
+the shot that shows later begins no time anew; one that waits for the machine
+begins with its shot. The part says with a call of its own that a machine cannot
+be reached (`unreachable()`): the keys of its texts are for the user alone. The
+machine part of the form tells the graph before it gives a machine back
+(`givesMachineBack`), so the listening ends on a connection that is still there:
+YOUmod hears that the app holds its weight no more, and a machine that another
+screen goes on using is not recorded any longer. The barista mode stores a shot
+under the first program the machine names (`shotProgram`), as the weight and the
+lag of that one stop it, and its page names the last shot by the same.
 
 A Sanremo YOU takes only one socket client. The brew, the machine page and the
 profile screens therefore share one connection per address, held by
@@ -1560,7 +1611,7 @@ flowchart LR
 
 - `brewComponent` is passed as `[brewComponent]='this'` from
   `src/components/brews/brew-brewing/brew-brewing.component.html`.
-- `brewComponent` stands in 116 lines of the graph component: half of them go on
+- `brewComponent` stands in 97 lines of the graph component: half of them go on
   to the machine, a third to the timer. The machine part has it in 9 lines and
   reads the form in 28 more through a variable (2026-12-23,
   `grep -c brewComponent <file>`). These numbers only fall: nothing new takes
@@ -1789,12 +1840,13 @@ rules, data classes, interfaces src/stores/**/*-rules.ts, src/brew-session/rules
   data through `input()` and injects nothing but the `TranslatePipe`.
 - The brew session will run a brew without a screen: clock, recording, scale,
   sensors and machine. So far its folder holds the clock that the timers of the
-  brew form run on, the recorder of its graph component and its link to the
-  [scale](#scale-of-a-brew), and rules. Those of a
-  recording say which weight a brew takes over (`weight-filter.ts`), when it has
-  to stop ahead of its target weight (`weight-stop.ts`), what flows
-  (`flow-rules.ts`), which amount a weight is (`measured-weight.ts`) and when the
-  first drip is there (`first-drip.ts`). The rest still sits in the
+  brew form run on, the recorder of its graph component, its link to the
+  [scale](#scale-of-a-brew), the [machines](#preparation-devices-machines), and
+  rules. Those of a recording say which weight a brew takes over
+  (`weight-filter.ts`), when it has to stop ahead of its target weight
+  (`weight-stop.ts`), what flows (`flow-rules.ts`), which amount a weight is
+  (`measured-weight.ts`) and when the first drip is there (`first-drip.ts`). The
+  rest still sits in the
   [components of the brew form](#coupling-in-the-brew-area) and moves over step by
   step. The brew form, the barista mode and the live view will then read the
   session; it will hand measured values to whoever opened it and never write into

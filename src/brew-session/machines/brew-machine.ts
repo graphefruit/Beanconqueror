@@ -1,0 +1,136 @@
+import type { PreparationDeviceType } from '../../enums/preparationDevice/preparationDeviceType';
+import type { StopProgram } from '../../stores/preparations/stop-weight-rules';
+import type { ScaleReading } from '../rules/scale-reading';
+
+/** What a machine measures at one moment. A value it does not send is left out. */
+export interface MachineFrame {
+  /** Bar. */
+  readonly pressure?: number;
+  /** Degrees Celsius. */
+  readonly temperature?: number;
+  /** Degrees Celsius it is set to brew with; told once. */
+  readonly targetTemperature?: number;
+  /** Grams, as a scale reports them. */
+  readonly weight?: ScaleReading;
+  /** Grams per second. */
+  readonly flow?: number;
+  /** What went through it: millilitres, and millilitres per second. */
+  readonly water?: { readonly volume: number; readonly flow: number };
+}
+
+/** The shot a machine reports, as far as it says which one. */
+export interface ReportedShot {
+  readonly program?: StopProgram;
+  /** Name of the profile it brews. */
+  readonly profile?: string;
+}
+
+/** Gets what a machine does while a brew listens to it. */
+export interface MachineListener {
+  frame(frame: MachineFrame): void;
+  /** A shot began, started by the app or at the machine. */
+  shotStarted(shot: ReportedShot): void;
+  shotEnded(): void;
+  /**
+   * With each look at it from the end of a shot on, also while its connection
+   * is away, as long as it stands.
+   */
+  stands?(): void;
+  /**
+   * It could not be reached when the brew began to listen, so no report is to
+   * be waited for. Where its driver goes on trying, all is told as ever once it
+   * answers.
+   */
+  unreachable(): void;
+  /** It answers no more, and there are no frames until it does again. */
+  lost(): void;
+  /** Something the user has to know; the key of its text. It is nothing the brew has to act on. */
+  notice(key: string): void;
+  /**
+   * It is there, and the brew waits for shotStarted(); the key of what to say
+   * meanwhile.
+   */
+  awaitsShot?(key: string): void;
+  /** A line for the note of the brew, which puts its time before it: what the machine was told. */
+  note?(line: string): void;
+}
+
+/** Why the app stops a shot: its weight is reached, or the brew is over. */
+export type MachineStopCause = 'weightReached' | 'brewOver';
+
+/** What became of a stop. Only some machines confirm one, the others leave it at `sent`. */
+export type MachineStopResult =
+  | 'confirmed'
+  | 'sent'
+  | 'failed'
+  | 'notConnected'
+  | 'connectionLost'
+  /**
+   * Nothing was sent: the app cannot stop this machine, or it saw no shot,
+   * and the same command would start one.
+   */
+  | 'notRunning'
+  /** The brew was left before the stop could go out. */
+  | 'aborted';
+
+/** The weight at which the app stops the shot that runs. */
+export interface WeightStopTarget {
+  readonly program: StopProgram;
+  readonly grams: number;
+  /** Seconds the coffee runs on after a stop. */
+  readonly lag: number;
+  /** The stop goes out ahead of the target; else once it is reached. */
+  readonly ahead: boolean;
+}
+
+/**
+ * A machine as a brew uses it. It wraps the driver, which is connected and
+ * released by who opened it, owns the polling and reports through a listener.
+ * It knows no brew and no text. What a machine can do at all stands in
+ * MACHINE_CAPABILITIES.
+ */
+export interface BrewMachine {
+  readonly type: PreparationDeviceType;
+  /**
+   * Starts the shot the user chose at it. Only for a machine the app starts.
+   * Who listens by then hears what becomes of it, so a brew listens first.
+   * Rejects when the machine did not take the start; the listener has the
+   * notice for the user by then.
+   */
+  start(): Promise<void>;
+  /**
+   * Listens until the returned function is called; a connection that opens
+   * after that starts nothing. What becomes of a start or a stop is told also
+   * after the end, by notice() and note().
+   *
+   * A brew that is `resumed` reads on. It is told neither the begin of the shot
+   * it belongs to nor an end that came before; the next shot is reported as
+   * ever.
+   */
+  listen(listener: MachineListener, resumed: boolean): () => void;
+  /**
+   * Only for a machine the app stops. A brew may ask at any time, and again: a
+   * machine that stands is never started by it, and the stop of a shot goes out
+   * once. Only when the machine may brew on after it, the next call sends it
+   * again, so a brew asks once at the weight and not with each reading.
+   */
+  stop(cause: MachineStopCause): Promise<MachineStopResult>;
+  /** Null while the app stops nothing by weight. */
+  weightStop(): WeightStopTarget | null;
+  /**
+   * What a machine that reports its shots shows at this moment, also a rinse,
+   * which has no program; undefined while it stands. Who listens hears of a
+   * change only with the next look at it.
+   */
+  runningShot?(): ReportedShot | undefined;
+  /** The first drip fell, seconds into the brew. */
+  firstDrip?(seconds: number): Promise<void>;
+  /** The coffee in the cup after a shot the app stopped. */
+  finalWeight?(grams: number): void;
+}
+
+/** What a machine asks the brew each time it needs it, as it changes while the form is open. */
+export interface MachineOptions<Choice> {
+  /** What the user chose at the machine; undefined while the brew has nothing of it. */
+  readonly choice: () => Readonly<Choice> | undefined;
+}

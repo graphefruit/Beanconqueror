@@ -3,6 +3,7 @@ import { sanremoActionPath } from '../sanremo-api';
 import {
   SANREMO_LAG,
   sanremoProgramLag,
+  sanremoProgramNamed,
   sanremoProgramOfMode,
 } from '../sanremo-programs';
 
@@ -47,6 +48,13 @@ describe('sanremo-programs', () => {
         ['M', 4, 'residualLagTimeM'],
       ]);
     });
+  });
+
+  it('finds the number the machine reports by the name of a program, and none for a place', () => {
+    const numbers = (['P1', 'P2', 'P3', 'M', 'single', undefined] as const).map(
+      (program) => sanremoProgramNamed(program)?.number,
+    );
+    expect(numbers).toEqual([1, 2, 3, 4, undefined, undefined]);
   });
 
   describe('sanremoProgramLag', () => {

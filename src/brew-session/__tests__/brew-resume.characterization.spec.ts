@@ -6,6 +6,7 @@ import {
   Recording,
 } from './brew-session-driver';
 import { SanremoStub, START_P1, STOP_P1 } from './machine-stubs';
+import { RecordedPressure } from './recorded-devices';
 import filter from './recordings/filter.json';
 import gap from './recordings/gap.json';
 import stopAtWeight from './recordings/stop-at-weight.json';
@@ -132,6 +133,33 @@ describe('Brew session', () => {
         .flow.realtimeFlow.slice(50)
         .map(({ flow_value }) => rounded(flow_value));
       expect(least(flows)).toBeGreaterThan(0.5);
+    });
+
+    it('goes on after the pressure has ended an espresso, until that rises and falls once more', async () => {
+      const pressure = new RecordedPressure();
+      await openEspresso({
+        scale: undefined,
+        pressure,
+        settings: {
+          pressure_threshold_stop_shot_active: true,
+          pressure_threshold_stop_shot_bar: 1,
+        },
+      });
+      await driver.press('start');
+      const press = async (bar: number, ms: number) => {
+        pressure.put(bar);
+        await driver.wait(ms);
+      };
+      await press(9, 12_000);
+      await press(0.5, 500);
+      expect(phase()).withContext('once it fell').toBe('done');
+
+      await driver.press('resume');
+      await press(0.5, 3000);
+      expect(phase()).toBe('running');
+      await press(9, 3000);
+      await press(0.5, 500);
+      expect(phase()).toBe('done');
     });
 
     itKnownWrong(

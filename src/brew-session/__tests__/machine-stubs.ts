@@ -49,6 +49,8 @@ export const STOP_P1_OVER_HTTP = 'GET /api/action/p1/stop';
 /** What the app says about its shot. */
 export const SHOT_STARTED = 'PREPARATION_DEVICE.TYPE_SANREMO_YOU.SHOT_STARTED';
 export const SHOT_ENDED = 'PREPARATION_DEVICE.TYPE_SANREMO_YOU.SHOT_ENDED';
+/** What it says once in a brew that loses its machine. */
+export const INTERRUPTED = 'PREPARATION_DEVICE.CONNECTION_INTERRUPTED';
 
 const SANREMO_URL = 'http://sanremo.test';
 /** The module reports a changed value about three times a second. */
@@ -67,7 +69,8 @@ interface SanremoShot {
 
 /**
  * A Sanremo YOU with the standard firmware. Key 220 works as its button does:
- * it stops a shot, but starts one where none runs.
+ * it stops a shot, but starts one where none runs, also in the moment in which
+ * the machine has taken a stop and does not show it yet.
  */
 export class SanremoStub implements MachineStub {
   public readonly type = PREPARATION_TYPES.SANREMO_YOU;
@@ -80,12 +83,16 @@ export class SanremoStub implements MachineStub {
   public unreachable = false;
   /** Milliseconds until it answers over HTTP. */
   public answersAfter = 0;
+  /** Takes a socket, but reports nothing over it. */
+  public silent = false;
   /** How often a socket was opened. */
   public connections = 0;
   /** How well it hears the network, in dBm; older versions do not tell. */
   public wifiSignal: number | undefined;
 
   private takesSockets = true;
+  /** What it has reported while the network holds it back; undefined while that gets through. */
+  private heldBack: string[] | undefined;
   /** Millilitres of hot water of its tea button. */
   private hotWater = 40;
   private shot: SanremoShot | undefined;
@@ -146,8 +153,29 @@ export class SanremoStub implements MachineStub {
     this.takesSockets = true;
   }
 
+  /** The network holds back what it reports, as a weak Wi-Fi does; what it is told gets through. */
+  public holdReports(): void {
+    this.heldBack = [];
+  }
+
+  /** What was held back arrives, one report after the other, the oldest first. */
+  public releaseReports(): void {
+    const oldest = this.heldBack?.shift();
+    if (oldest === undefined || !this.socket) {
+      this.heldBack = undefined;
+      return;
+    }
+    this.tell(this.socket, oldest);
+    setTimeout(() => this.releaseReports(), 40);
+  }
+
   public get connected(): boolean {
     return this.socket?.readyState === 1;
+  }
+
+  /** It brews at this moment, whatever it reports. */
+  public get brews(): boolean {
+    return this.running() !== undefined;
   }
 
   private async answer(path: string): Promise<Response> {
@@ -189,6 +217,10 @@ export class SanremoStub implements MachineStub {
 
   private openSocket(): WebSocket {
     this.connections++;
+    if (this.heldBack) {
+      // It is lost with the connection it was sent on.
+      this.heldBack = [];
+    }
     const socket: Socket = {
       readyState: 0,
       send: (data) => this.take(data as string),
@@ -231,7 +263,8 @@ export class SanremoStub implements MachineStub {
   }
 
   protected pressButton(program: number): void {
-    if (this.running()) {
+    // One that has taken its stop stands already, though it shows that only later.
+    if (this.running()?.until === Infinity) {
       this.end(SANREMO_STOP_MS);
     } else {
       this.start(program, SANREMO_START_MS);
@@ -273,23 +306,30 @@ export class SanremoStub implements MachineStub {
     const seconds = shot ? (Date.now() - shot.from) / 1000 : 0;
     const flow = shot ? Math.min(25, Math.round(seconds * 5)) : 0;
     this.volume += (flow * SANREMO_FRAME_MS) / 1000;
+    const status = JSON.stringify({
+      wifiSignal: this.wifiSignal,
+      status: 1,
+      groupStatus: shot?.program ?? 0,
+      statusPhase: shot ? 1 : 0,
+      counterVol: Math.round(this.volume),
+      realtimeFlow: flow,
+      pumpPress: shot ? Math.min(90, Math.round(seconds * 30)) : 0,
+      tempBoilerCoffe: 93,
+      doses: this.doses(),
+    });
+    if (this.heldBack) {
+      this.heldBack.push(status);
+    } else if (!this.silent) {
+      this.tell(socket, status);
+    }
+    setTimeout(() => this.report(socket), SANREMO_FRAME_MS);
+  }
+
+  private tell(socket: Partial<WebSocket>, data: string): void {
     socket.onmessage?.call(
       socket as WebSocket,
-      new MessageEvent('message', {
-        data: JSON.stringify({
-          wifiSignal: this.wifiSignal,
-          status: 1,
-          groupStatus: shot?.program ?? 0,
-          statusPhase: shot ? 1 : 0,
-          counterVol: Math.round(this.volume),
-          realtimeFlow: flow,
-          pumpPress: shot ? Math.min(90, Math.round(seconds * 30)) : 0,
-          tempBoilerCoffe: 93,
-          doses: this.doses(),
-        }),
-      }),
+      new MessageEvent('message', { data }),
     );
-    setTimeout(() => this.report(socket), SANREMO_FRAME_MS);
   }
 }
 

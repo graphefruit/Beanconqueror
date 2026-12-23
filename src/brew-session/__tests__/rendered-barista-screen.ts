@@ -11,12 +11,14 @@ import { findElement } from './find-element';
 
 /** In the order of the numbers the machine reports, which start with 1. */
 const PROGRAMS: readonly Program[] = ['P1', 'P2', 'P3', 'M'];
-const PROGRAM_OF_NAME: Readonly<Record<string, Program>> = {
-  'SANREMO_BREW.PROGRAM_P1': 'P1',
-  'SANREMO_BREW.PROGRAM_P2': 'P2',
-  'SANREMO_BREW.PROGRAM_P3': 'P3',
-  'SANREMO_BREW.PROGRAM_MANUAL': 'M',
-};
+/** What the page calls them; before the first shot it has none of these names. */
+const PROGRAM_OF_NAME = new Map<string, Program | undefined>([
+  ['SANREMO_BREW.PROGRAM_P1', 'P1'],
+  ['SANREMO_BREW.PROGRAM_P2', 'P2'],
+  ['SANREMO_BREW.PROGRAM_P3', 'P3'],
+  ['SANREMO_BREW.PROGRAM_MANUAL', 'M'],
+  ['SANREMO_BREW.PROGRAM_UNKNOWN', undefined],
+]);
 /** Longer than a long press takes, and than the app waits for the click of the lifted finger. */
 const LONG_PRESS_MS = 600;
 
@@ -100,9 +102,8 @@ export class RenderedBaristaScreen implements BaristaScreen {
       '.brew-information-panel-barista',
       'panel of the last shot',
     );
-    const program =
-      PROGRAM_OF_NAME[panel.querySelector('h2 ion-chip').textContent.trim()];
-    if (!program) {
+    const name = panel.querySelector('h2 ion-chip').textContent.trim();
+    if (!PROGRAM_OF_NAME.has(name)) {
       return undefined;
     }
     const value = (name: string) =>
@@ -115,7 +116,7 @@ export class RenderedBaristaScreen implements BaristaScreen {
           .querySelector('div').textContent,
       );
     return {
-      program,
+      program: PROGRAM_OF_NAME.get(name),
       grams: value('BREW_FLOW_WEIGHT'),
       gramsPerSecond: value('A11Y.FLOW_RATE_TILE'),
       seconds: value('BREW_DATA_TIME'),

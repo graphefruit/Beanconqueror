@@ -28,9 +28,11 @@ describe('BrewBrewingGraphComponent final weight to YOUmod', () => {
       .createSpy('stopActualShot')
       .and.resolveTo('confirmed');
     sendYoumodFinalWeight = jasmine.createSpy('sendYoumodFinalWeight');
+    const reference = { kind: 'program', program: 1 };
     const device = {
       stopActualShot,
       sendYoumodFinalWeight,
+      getShotReference: () => reference,
     } as unknown as SanremoYOUDevice;
     scale = new SayingScale();
     params = { selectedMode: SanremoYOUMode.PROFILE_P1_CONTROLLING };

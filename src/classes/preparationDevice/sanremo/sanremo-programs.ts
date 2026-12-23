@@ -60,6 +60,13 @@ export function sanremoProgramOfMode(
   return SANREMO_PROGRAMS.find((entry) => entry.mode === mode);
 }
 
+/** The entry of a program; undefined for a place, which is none of them. */
+export function sanremoProgramNamed(
+  program: StopProgram | undefined,
+): SanremoProgram | undefined {
+  return SANREMO_PROGRAMS.find((entry) => entry.program === program);
+}
+
 /**
  * The lag the machine uses for the program it reports by number: the stored
  * value, whatever it holds, or the fallback when there is none.

@@ -1,9 +1,13 @@
-import { sanremoProgramOfMode } from '../../classes/preparationDevice/sanremo/sanremo-programs';
+import {
+  sanremoProgramNamed,
+  sanremoProgramOfMode,
+} from '../../classes/preparationDevice/sanremo/sanremo-programs';
 import type { SanremoShotReference } from '../../classes/preparationDevice/sanremo/sanremo-shot-reference';
 import type { ChoiceOption } from '../../components/ui/choice-sheet/choice-sheet.component';
 import { SanremoYOUMode } from '../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import type { BrewBarLabel } from '../../interfaces/brew/brew-bar';
 import type { ISanremoYOUParams } from '../../interfaces/preparationDevices/sanremoYOU/iSanremoYOUParams';
+import type { StopProgram } from '../preparations/stop-weight-rules';
 import { SanremoSlotRecord, slotOccupant } from '../sanremo/slot-journal-rules';
 
 /** Rules of the Sanremo YOU group of a brew, as pure functions. */
@@ -19,14 +23,6 @@ const PROGRAM_KEY: Readonly<Partial<Record<SanremoYOUMode, string>>> = {
   [SanremoYOUMode.MANUAL_CONTROLLING]: 'SANREMO_BREW.PROGRAM_MANUAL',
   [SanremoYOUMode.SLOT_CONTROLLING]: 'SANREMO_BREW.PROGRAM_PLACE',
 };
-
-/** groupStatus 1–4 as the text of its program. */
-const GROUP_PROGRAM_KEY = [
-  'SANREMO_BREW.PROGRAM_P1',
-  'SANREMO_BREW.PROGRAM_P2',
-  'SANREMO_BREW.PROGRAM_P3',
-  'SANREMO_BREW.PROGRAM_MANUAL',
-];
 
 /** The app starts the shot, instead of only recording it. */
 export function sanremoControls(mode: SanremoYOUMode | undefined): boolean {
@@ -171,23 +167,12 @@ export function sanremoStartLabel(
   };
 }
 
-/** What a shot ran: its program, its place, or "program unknown". */
-export function sanremoShotLabel(reference: SanremoShotReference): {
-  readonly key: string;
-  readonly params?: { readonly place: number };
-} {
-  switch (reference.kind) {
-    case 'slot':
-      return { key: 'SANREMO_BREW.PLACE', params: { place: reference.slot } };
-    case 'program':
-      return {
-        key:
-          GROUP_PROGRAM_KEY[reference.program - 1] ??
-          'SANREMO_BREW.PROGRAM_UNKNOWN',
-      };
-    default:
-      return { key: 'SANREMO_BREW.PROGRAM_UNKNOWN' };
-  }
+/** What the barista mode calls the program that a shot is stored with; for a place there is none. */
+export function sanremoShotKey(program: StopProgram | undefined): string {
+  return (
+    PROGRAM_KEY[sanremoProgramNamed(program)?.mode] ??
+    'SANREMO_BREW.PROGRAM_UNKNOWN'
+  );
 }
 
 /**
