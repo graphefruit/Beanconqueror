@@ -1,9 +1,6 @@
 import { TimeLimitError, withinTime } from '../withinTime';
 
 describe('withinTime', () => {
-  beforeEach(() => jasmine.clock().install());
-  afterEach(() => jasmine.clock().uninstall());
-
   it('gives what the work gives, and rejects as it rejects', async () => {
     await expectAsync(
       withinTime(Promise.resolve('done'), 100, 'too late'),
@@ -14,7 +11,6 @@ describe('withinTime', () => {
   });
 
   it('counts the time the app runs: a pause, after which a timer is overdue, costs a second at most', async () => {
-    jasmine.clock().uninstall();
     const waits: { ms: number; end: () => void }[] = [];
     spyOn(window, 'setTimeout').and.callFake(((_end: () => void, _ms: number) =>
       waits.push({ ms: _ms, end: _end })) as typeof window.setTimeout);
@@ -32,10 +28,10 @@ describe('withinTime', () => {
 
     expect(waits.map(({ ms }) => ms)).toEqual([1_000, 1_000, 1_000]);
     expect(ended).toHaveBeenCalledTimes(1);
-    jasmine.clock().install();
   });
 
   it('waits for the work no longer than allowed', async () => {
+    jasmine.clock().install();
     let ended: unknown;
     const waiting = withinTime(
       new Promise(() => undefined),
@@ -49,5 +45,6 @@ describe('withinTime', () => {
     jasmine.clock().tick(1);
     await waiting;
     expect(ended).toEqual(new TimeLimitError('too late'));
+    jasmine.clock().uninstall();
   });
 });
