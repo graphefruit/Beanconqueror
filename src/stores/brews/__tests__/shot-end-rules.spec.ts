@@ -149,6 +149,20 @@ describe('shot end rules', () => {
       ).toBeTrue();
     });
 
+    it('keeps running after a pause until the pressure has risen and fallen again', () => {
+      const RESUMED = { ...RULE, before: 101 };
+      const shot = [...repeat(9, 100), 2];
+      expect(
+        hasShotEndedByPressure(pressures(...shot, 2), RESUMED),
+      ).toBeFalse();
+      expect(
+        hasShotEndedByPressure(pressures(...shot, 2, 9), RESUMED),
+      ).toBeFalse();
+      expect(
+        hasShotEndedByPressure(pressures(...shot, 2, 9, 2), RESUMED),
+      ).toBeTrue();
+    });
+
     it('keeps running when the pressure never reached 1 bar', () => {
       expect(
         hasShotEndedByPressure(pressures(...repeat(0.5, 100)), RULE),

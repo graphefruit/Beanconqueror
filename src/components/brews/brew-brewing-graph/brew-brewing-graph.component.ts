@@ -401,6 +401,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     | undefined;
   /** Ends the listening to that machine. */
   private endListening: (() => void) | undefined;
+  /** How many pressures were recorded when the brew last went on after a pause. */
+  private pressuresBefore = 0;
   /** What the weights are compared with since the scale was attached. */
   private shotTarget: ShotTarget | undefined;
 
@@ -1570,6 +1572,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
   private async resetRecording(): Promise<void> {
     this.awaitsShot.set(false);
+    this.pressuresBefore = 0;
     this.machineStopScriptWasTriggered = false;
     this.recording = false;
     this.recordingScale = undefined;
@@ -1796,6 +1799,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
   public async timerResumed(_event) {
     this.recorder.closePause();
+    this.pressuresBefore = this.flow_profile_raw.pressureFlow.length;
     this.machineStopScriptWasTriggered = false;
     this.recording = true;
     // The scale of the recording stays, also when it dropped during the pause.
@@ -3713,6 +3717,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       active: this.settings.pressure_threshold_stop_shot_active,
       thresholdBar: this.settings.pressure_threshold_stop_shot_bar,
       brewTime: this.data.brew_time,
+      before: this.pressuresBefore,
     });
   }
 

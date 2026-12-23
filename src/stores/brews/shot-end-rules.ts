@@ -68,8 +68,14 @@ export interface ShotEndByPressure {
   active: boolean;
   thresholdBar: number;
   brewTime: number;
+  /** How many values there were when the brew last went on after a pause. */
+  before?: number;
 }
 
+/**
+ * The pressure has to rise before its fall ends the shot. After a pause it has
+ * to rise above the threshold again, or the brew could not go on.
+ */
 export function hasShotEndedByPressure(
   pressures: readonly IBrewPressureFlow[],
   rule: ShotEndByPressure,
@@ -77,9 +83,12 @@ export function hasShotEndedByPressure(
   if (rule.active === false || pressures.length < 100 || rule.brewTime <= 10) {
     return false;
   }
+  const { before = 0, thresholdBar } = rule;
+  const rose = (bar: number) =>
+    bar >= 1 && (before === 0 || bar > thresholdBar);
   return (
-    pressures.some((p) => p.actual_pressure >= 1) &&
-    pressures[pressures.length - 1].actual_pressure <= rule.thresholdBar
+    pressures[pressures.length - 1].actual_pressure <= thresholdBar &&
+    pressures.some((p, i) => i >= before && rose(p.actual_pressure))
   );
 }
 
