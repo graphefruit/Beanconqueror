@@ -2974,7 +2974,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     _residualLagTime: number,
     _targetWeight: number,
     _brewByWeightActive: boolean,
-    _scale: BluetoothScale,
   ): boolean {
     const { accepted, now, readingsPerSecond } = this.recorder;
     if (!this.scaleHasSettled() || accepted.length === 0) {
@@ -2993,7 +2992,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         ahead: _brewByWeightActive,
       },
     );
-    this.recorder.prediction(sample, _scale.getScaleType());
+    this.recorder.prediction(sample, this.scaleLink.type());
     return hit;
   }
 
@@ -3061,7 +3060,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   /** Works out with a weight whether the shot has to end, and stops the machine once. */
-  private followWeight(grams: number, scale: BluetoothScale): void {
+  private followWeight(grams: number): void {
     const machine = this.machineOfBrew();
     if (!machine) {
       return;
@@ -3080,7 +3079,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       target.lag,
       target.grams,
       target.ahead,
-      scale,
     );
     if (thresholdHit && this.machineStopScriptWasTriggered === false) {
       this.machineStopScriptWasTriggered = true;
@@ -3230,7 +3228,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
               residual_lag_time,
               targetWeight,
               brewByWeightActive,
-              scale,
             );
 
             if (this.machineStopScriptWasTriggered === false) {
@@ -3249,7 +3246,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
               residual_lag_time,
               targetWeight,
               brewByWeightActive,
-              scale,
             );
 
             if (this.machineStopScriptWasTriggered === false) {
@@ -3259,7 +3255,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
               }
             }
           } else {
-            this.followWeight(_val.actual, scale);
+            this.followWeight(_val.actual);
           }
         }
 
@@ -3286,7 +3282,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
               webhookLag(cfg),
               this.webhookTargetWeight,
               true,
-              scale,
             );
           } else {
             webhookThresholdHit = _val.actual >= this.webhookTargetWeight;

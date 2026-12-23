@@ -110,10 +110,7 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
     data.preparationDeviceBrew = { type, params };
   }
 
-  const stopAsked = () =>
-    (calculateBrewByWeight.calls.allArgs() as unknown[][]).map((args) =>
-      args.slice(0, 4),
-    );
+  const stopAsked = () => calculateBrewByWeight.calls.allArgs() as unknown[][];
 
   it('doubles the weight only for one cup of an espresso', () => {
     const recorded = (
