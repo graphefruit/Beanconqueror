@@ -8,6 +8,7 @@ import { SanremoStub } from '../../../../brew-session/__tests__/machine-stubs';
 import type { NearbyDevices } from '../../../../brew-session/__tests__/phone-bluetooth';
 import type { FakeBleDevice } from '../../../../test-utils/fake-bluetooth';
 import { LiveViewHarness } from '../../../../test-utils/live-view-harness';
+import { buttonsIn } from '../../../../test-utils/tap';
 import { loadUplot } from '../../graph/uplot-renderer';
 
 /** Milliseconds of real time in which the browser paints. */
@@ -179,6 +180,86 @@ describe('BrewBrewingComponent with devices that come and go', () => {
     expect(tileNames()).toEqual(KINDS[0].tiles);
     expect(widths()).toEqual(new Set(['6']));
     expect(await untilDrawn()).toBeTrue();
+  });
+
+  describe('a scale that is lost in the middle of a brew', () => {
+    let scale: BleScale;
+    /** The tile with the weight, as it was before. */
+    let weight: HTMLIonColElement;
+
+    const line = () => document.querySelector('.recording-row');
+    const inLiveView = (value: string) =>
+      form.liveView.querySelector(`[data-value=${value}]`)?.textContent;
+    const fromScale = () =>
+      buttonsIn(document.body)
+        .map(({ name }) => name)
+        .filter((name) => name.endsWith('_FROM_SCALE'));
+    /** The app looks for it for some seconds before it connects it anew. */
+    const findAgain = async () => {
+      scale.switchOn();
+      await driver.wait(6000);
+    };
+
+    beforeEach(async () => {
+      scale = new BleScale();
+      await openWith({ scale });
+      await driver.press('start');
+      scale.put({ brew: 12 });
+      await driver.wait(2000);
+      [weight] = tiles();
+    });
+
+    afterEach(findAgain);
+
+    it('leaves its tiles with the last reading, its curves and the line about the recording where they are', async () => {
+      await driver.closeLiveView();
+      const expectAsBefore = () => {
+        expect(tiles()[0]).withContext('not built anew').toBe(weight);
+        expect(weight.textContent).toContain('12 g');
+        expect(tileNames()).toEqual(KINDS[0].tiles);
+        expect(widths()).toEqual(new Set(['6']));
+        expect(curves()).toEqual(KINDS[0].curves);
+        expect(line()).not.toBeNull();
+      };
+      expectAsBefore();
+
+      scale.switchOff();
+      await driver.wait(3000);
+      expectAsBefore();
+
+      await findAgain();
+      expectAsBefore();
+    });
+
+    it('leaves the weight and the flow in the live view', async () => {
+      expect(inLiveView('weight')).toBe('12.0');
+      scale.switchOff();
+      await driver.wait(3000);
+      expect(inLiveView('weight')).toBe('12.0');
+      expect(inLiveView('flow')).toBeDefined();
+    });
+
+    it('takes along what only works with it, and the first drip can be taken by hand', async () => {
+      await driver.closeLiveView();
+      expect(driver.buttons().side).toEqual(['tare', 'bloom']);
+      expect(fromScale().length).toBeGreaterThan(0);
+
+      scale.switchOff();
+      await driver.wait(1000);
+
+      expect(driver.buttons().side).toEqual(['bloom', 'drip']);
+      expect(fromScale()).toEqual([]);
+    });
+
+    it('is shown no more once the brew is over', async () => {
+      await driver.closeLiveView();
+      scale.switchOff();
+      await driver.wait(1000);
+      await driver.press('finish');
+      await driver.wait(1000);
+      expect(tileNames()).toEqual([]);
+      expect(curves()).toEqual([]);
+    });
   });
 
   it('leaves the curves of a running brew as they were chosen when another device connects', async () => {

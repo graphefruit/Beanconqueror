@@ -271,6 +271,43 @@ describe('ScaleLink', () => {
     });
   });
 
+  describe('knows whether a scale takes part in the recording', () => {
+    /** Whether one does, and whether it weighs on two cells. */
+    const facts = () => [link.inRecording(), link.twoWeights()];
+
+    beforeEach(() => begin(new SayingScale('scale', { twoCells: true })));
+
+    it('also once it is lost, until the release', () => {
+      expect(facts())
+        .withContext('before the recording')
+        .toEqual([false, true]);
+      link.holdForRecording();
+      connect(null);
+      expect(facts()).toEqual([true, true]);
+
+      link.releaseRecording();
+      expect(facts()).toEqual([false, false]);
+    });
+
+    it('as soon as one joins that connects later', () => {
+      connect(null);
+      link.holdForRecording();
+      expect(facts()).toEqual([false, false]);
+
+      connect(scale);
+      connect(null);
+      expect(facts()).toEqual([true, false]);
+    });
+
+    it('which none does that it does not read', () => {
+      app.twoScales = true;
+      connect(null);
+      link.holdForRecording();
+      expect(connect(scale)).toBeFalse();
+      expect(link.inRecording()).toBeFalse();
+    });
+  });
+
   it('has a scale that connects later smooth from its first weight on, not the one it began with', () => {
     const smoothed: number[] = [];
     const smoothedAlso: number[] = [];

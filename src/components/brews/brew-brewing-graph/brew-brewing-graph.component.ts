@@ -58,7 +58,10 @@ import {
   SilentDevice,
 } from '../../../brew-session/rules/deviceSilenceHint';
 import { firstDripReached } from '../../../brew-session/rules/first-drip';
-import { endsShot } from '../../../brew-session/rules/machine-capabilities';
+import {
+  endsShot,
+  MACHINE_CAPABILITIES,
+} from '../../../brew-session/rules/machine-capabilities';
 import {
   amountOnSecondCell,
   weighedAmount,
@@ -630,8 +633,17 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   // signals.
   // The web build has no Bluetooth and shows every device.
   private readonly allDevicesShown = !this.platform.is('capacitor');
-  private readonly scaleShown = computed(
+  private readonly scaleConnected = computed(
     () => this.allDevicesShown || this.deviceState.scaleConnected(),
+  );
+  /**
+   * The one of a running brew keeps its tiles and curves while it is away, as
+   * the machine below: its values go on once it is back.
+   */
+  private readonly scaleShown = computed(
+    () =>
+      this.scaleConnected() ||
+      (this.brewRunning() && this.scaleLink.inRecording()),
   );
   private readonly pressureShown = computed(
     () => this.allDevicesShown || this.deviceState.pressureConnected(),
@@ -658,7 +670,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   private readonly awaitedSeries = computed(() =>
     awaitedLiveSeries({
       scale: this.scaleShown(),
-      scaleTwoWeights: this.scaleLink.twoWeights(),
+      scaleTwoWeights: this.scaleShown() && this.scaleLink.twoWeights(),
       pressure: this.pressureShown(),
       temperature: this.temperatureShown(),
       machine: this.connectedMachine(),
@@ -676,6 +688,10 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     }),
   );
   public get uiSmartScaleConnected(): boolean {
+    return this.scaleConnected();
+  }
+  /** Also while the scale of a running brew is away. */
+  public get uiSmartScaleShown(): boolean {
     return this.scaleShown();
   }
   public get uiSmartScaleSupportsTaring(): boolean {
@@ -700,7 +716,11 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.preparationStyle.set(this.data?.getPreparation()?.style_type);
     const awaited = this.awaitedSeries();
     this.renderers().forEach((renderer) => renderer.setAwaited(awaited));
-    this.brewComponent?.weightDelivered?.set(awaited.has('weight'));
+    // While the scale is away, too, nothing but a tap takes the first drip.
+    const machine = MACHINE_CAPABILITIES[this.connectedMachine()];
+    this.brewComponent?.weightDelivered?.set(
+      this.scaleConnected() || machine?.live.includes('weight') === true,
+    );
   }
 
   /** Loads the reference the brew was made against; see loadReference. */
@@ -775,7 +795,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   public shallFlowProfileBeHidden(): boolean {
     try {
       if (
-        this.uiSmartScaleConnected === true ||
+        this.uiSmartScaleShown === true ||
         this.uiTemperatureConnected === true ||
         (this.uiPressureConnected === true &&
           this.brewComponent.choosenPreparation?.style_type ===
@@ -835,7 +855,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   private tileColumns(): number {
     const machineEl = this.brewComponent?.brewBrewingPreparationDeviceEl;
     return liveTileColumns({
-      scale: this.smartScaleConnected(),
+      scale: this.scaleShown(),
       pressure: this.pressureDeviceConnected(),
       temperature: this.temperatureDeviceConnected(),
       machine: machineEl?.preparationDeviceConnected()

@@ -102,10 +102,15 @@ export class ScaleLink {
     () =>
       this.readsConnected() && this.options.scale()?.supportsTaring === true,
   );
+  /** While none is there, of the one that takes part in the recording. */
   public readonly twoWeights = computed(
-    () => this.options.scale()?.supportsTwoWeights === true,
+    () =>
+      (this.options.scale() ?? this.lastOfRecording())?.supportsTwoWeights ===
+      true,
   );
   public readonly type = computed(() => this.options.scale()?.getScaleType());
+  /** The recording has read a scale, which can be away by now. */
+  public readonly inRecording = computed(() => !!this.lastOfRecording());
 
   /** The scale it reads: the connected one, but none while a recording keeps another. */
   private readonly source = new BehaviorSubject<BluetoothScale | null>(null);
@@ -127,6 +132,8 @@ export class ScaleLink {
   private readonly recordingScale = signal<string | null | undefined>(
     undefined,
   );
+  /** The connection it read last since the recording began. */
+  private readonly lastOfRecording = signal<BluetoothScale | null>(null);
   private waiting = Subscription.EMPTY;
   private lastTared: BluetoothScale | undefined;
   private loadTared = false;
@@ -162,6 +169,9 @@ export class ScaleLink {
       }
       this.source.next(source);
     }
+    if (source && this.recordingScale() !== undefined) {
+      this.lastOfRecording.set(source);
+    }
     this.looked = true;
   }
 
@@ -194,6 +204,7 @@ export class ScaleLink {
   public releaseRecording(): void {
     this.waiting.unsubscribe();
     this.recordingScale.set(undefined);
+    this.lastOfRecording.set(null);
     this.doubled = false;
     this.followScale();
   }

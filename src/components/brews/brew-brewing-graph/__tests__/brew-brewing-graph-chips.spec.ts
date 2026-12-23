@@ -251,7 +251,15 @@ describe('BrewBrewingGraphComponent chips', () => {
 
     state.setScale(new FakeScale());
     chooseStyle(PREPARATION_STYLE_TYPE.ESPRESSO);
+    expect(weightDelivered()).toBeTrue();
 
+    state.setScale(null);
+    connectMachine(PreparationDeviceType.SANREMO_YOU);
+    chooseStyle(PREPARATION_STYLE_TYPE.ESPRESSO);
+    expect(weightDelivered()).toBeFalse();
+
+    connectMachine(PreparationDeviceType.METICULOUS);
+    chooseStyle(PREPARATION_STYLE_TYPE.ESPRESSO);
     expect(weightDelivered()).toBeTrue();
   });
 

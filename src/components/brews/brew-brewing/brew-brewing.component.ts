@@ -834,7 +834,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   private readonly liveDevices = computed<LiveDevices>(() => {
     const graph = this.graph();
     return {
-      scale: graph?.uiSmartScaleConnected === true,
+      scale: graph?.uiSmartScaleShown === true,
       pressure: graph?.uiPressureConnected === true,
       temperature: graph?.uiTemperatureConnected === true,
       machine: graph?.uiPreparationDeviceType ?? null,
