@@ -1326,6 +1326,8 @@ that a sensor reached the value that starts the brew, once.
   begun with a zero.
 - Nothing waits for the answer to a zero. A command that the sensor refuses is
   logged, and the brew goes on.
+- A stored brew that is edited leaves the sensors alone until its reset, after which
+  it is recorded anew like a new one.
 - After a reset only a sensor that starts brews is listened to.
 - A brew can begin before its form is ready and before a reset is through, as both
   set the scale back first. It has its sensors from its start on, and keeps them when

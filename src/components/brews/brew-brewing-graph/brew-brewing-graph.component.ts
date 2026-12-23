@@ -553,7 +553,9 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       this.showScale();
       isSomethingConnected = true;
     }
-    this.sensorLinks.open();
+    if (!this.isEdit) {
+      this.sensorLinks.open();
+    }
     if (
       (this.pressureDeviceConnected() &&
         this.data.getPreparation().style_type ===
@@ -1442,6 +1444,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       this.deviceState.pressureConnected() ||
       this.deviceState.temperatureConnected();
     if (!devices && !hadData) {
+      this.sensorLinks.reset();
       this.lookForNextShot();
       return;
     }

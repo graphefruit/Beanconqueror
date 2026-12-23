@@ -86,7 +86,7 @@ export class SensorLinks {
   public readonly silenceHint = this.shownHint.asReadonly();
 
   private readonly listening: Partial<Record<Sensor, Subscription>> = {};
-  /** The brew uses its sensors: it has opened, or began before that. */
+  /** The brew uses its sensors: it has opened, began before that or was reset. */
   private inUse = false;
   /** What isSource() said of the pressure sensor when that began or at the last sourcesChanged(). */
   private pressureIsSource = false;
@@ -101,7 +101,8 @@ export class SensorLinks {
   /**
    * The brew opens, with the sensors that are connected. Setting back its other
    * devices takes a while: one that began before that has its sensors already,
-   * and keeps them.
+   * and keeps them. Not to be called for a stored brew: until its reset, after
+   * which it is recorded anew, it leaves the sensors alone.
    */
   public open(): void {
     if (this.use()) {
@@ -110,7 +111,7 @@ export class SensorLinks {
   }
 
   /**
-   * A sensor connected; open() takes those that did so before it. A pressure
+   * A sensor connected; a brew that does not use them yet takes it later. A pressure
    * sensor is told to stop and then to send, and is set to zero a second later.
    * Resolves once it is to send or there is nothing left to tell. What still
    * waits when the brew is left never resolves.

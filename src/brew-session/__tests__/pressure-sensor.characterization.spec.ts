@@ -1,6 +1,5 @@
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import type { Told } from '../../test-utils/fake-bluetooth';
-import { itKnownWrong } from '../../test-utils/known-wrong';
 import { BleScale, SCALES } from './ble-scales';
 import { BlePressureSensor, PRESSURE_SENSORS } from './ble-sensors';
 import { pressed } from './brew-in-numbers';
@@ -315,17 +314,62 @@ describe('A pressure sensor in a brew', () => {
     expect(sensor.commands.at(-1)).toBe('OFF');
   });
 
-  itKnownWrong(
-    'is left alone when a stored brew is edited',
-    'is set to zero, turned on and, at the end, off as for a new brew',
-    async () => {
+  describe('in a stored brew that is edited', () => {
+    const edit = (setup: Partial<BrewSetup> = {}) =>
+      open({
+        mode: 'edit',
+        settings: { pressure_threshold_active: true },
+        ...setup,
+      });
+
+    it('is left alone', async () => {
       const editing = await told(async () => {
-        await open({ mode: 'edit' });
+        await edit();
         await driver.leave();
       });
       expect(editing).toEqual([]);
-    },
-  );
+    });
+
+    it('is left alone also when it comes back or another method is chosen, whatever its pressure is', async () => {
+      const editing = await told(async () => {
+        await edit({ otherMethod: { style: POUR_OVER } });
+        await driver.changeMethod();
+        await driver.changeMethod();
+        sensor.switchOff();
+        await driver.wait(1000);
+        sensor.switchOn();
+        sensor.put(9);
+        await driver.wait(6000);
+      });
+      expect(sensor.isConnected).toBeTrue();
+      expect(editing).toEqual([]);
+      expect(phase()).not.toBe('running');
+    });
+
+    for (const connects of ['before', 'after'] as const) {
+      it(`measures it once that is recorded anew, and starts that (connected ${connects} the reset)`, async () => {
+        const isThere = connects === 'before';
+        if (!isThere) {
+          sensor.switchOff();
+        }
+        await edit();
+        const joining = await told(async () => {
+          await driver.press('reset');
+          sensor.switchOn();
+          await driver.wait(2000);
+        });
+        expect(joining).toEqual(
+          isThere ? ['ZERO', 'ON'] : JOINING.map(([, command]) => command),
+        );
+
+        sensor.put(9);
+        await driver.wait(3000);
+        expect(phase()).toBe('running');
+        expect(pressures().at(-1)).toBeCloseTo(9, 1);
+        expect(await told(() => driver.leave())).toEqual(['OFF']);
+      });
+    }
+  });
 
   it('is left alone by a filter brew, which is not measured with it', async () => {
     const brewing = await told(async () => {

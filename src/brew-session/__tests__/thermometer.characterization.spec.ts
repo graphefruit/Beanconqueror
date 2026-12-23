@@ -129,20 +129,17 @@ describe('A thermometer in a brew', () => {
     );
   });
 
-  itKnownWrong(
-    'starts nothing when a stored brew is edited, however hot it is',
-    'the app wants to start that brew and asks to reset its time first',
-    async () => {
-      await openWith(
-        { thermometer },
-        { mode: 'edit', settings: STARTS_WHEN_HOT },
-      );
-      const { messages } = driver.result();
-      thermometer.put(95);
-      await driver.wait(2000);
-      expect(driver.result().messages).toEqual(messages);
-    },
-  );
+  it('starts nothing when a stored brew is edited, however hot it is', async () => {
+    await openWith(
+      { thermometer },
+      { mode: 'edit', settings: STARTS_WHEN_HOT },
+    );
+    const { messages } = driver.result();
+    thermometer.put(95);
+    await driver.wait(2000);
+    expect(driver.result().messages).toEqual(messages);
+    expect(driver.running()).not.toContain('temperatureChange');
+  });
 
   itKnownWrong(
     'leaves the app waiting for the first weight when it connects',
