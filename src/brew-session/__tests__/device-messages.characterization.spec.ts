@@ -1,4 +1,3 @@
-import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { ISettings } from '../../interfaces/settings/iSettings';
 import { FakeBleDevice } from '../../test-utils/fake-bluetooth';
 import { itKnownWrong } from '../../test-utils/known-wrong';
@@ -8,11 +7,9 @@ import {
   BleRefractometer,
   BleThermometer,
 } from './ble-sensors';
-import { BrewSessionDriver, BrewSetup } from './brew-session-driver';
+import { BrewSessionDriver } from './brew-session-driver';
 import { NearbyDevices } from './phone-bluetooth';
-import { withDriver } from './with-driver';
-
-const { POUR_OVER } = PREPARATION_STYLE_TYPE;
+import { useBrewWithDevices } from './use-brew-with-devices';
 
 interface Kind {
   readonly name: keyof NearbyDevices;
@@ -59,10 +56,8 @@ const MEASURING = KINDS.filter(({ name }) => name !== 'refractometer');
 /** What the app says when a device comes or goes, and which ones it keeps in the background. */
 describe('A device of the app', () => {
   let driver: BrewSessionDriver;
-  withDriver((made) => (driver = made));
+  const { openWith } = useBrewWithDevices((own) => (driver = own));
 
-  const open = (devices: NearbyDevices, setup: Partial<BrewSetup> = {}) =>
-    driver.open({ mode: 'form', style: POUR_OVER, devices, ...setup });
   const messages = () => driver.result().messages;
   /** It is switched off and, some seconds later, on again; the app finds it by itself. */
   const loseAndFind = async (device: FakeBleDevice) => {
@@ -83,7 +78,7 @@ describe('A device of the app', () => {
       it('is said to be connected, by its name, and to be lost', async () => {
         const { id, name: called } = device.peripheral;
         const connected = `${key}.CONNECTED_SUCCESSFULLY - ${called} / ${id}`;
-        await open({ [name]: device });
+        await openWith({ [name]: device });
         expect(messages()).toEqual([connected]);
 
         await loseAndFind(device);
@@ -95,7 +90,7 @@ describe('A device of the app', () => {
       });
 
       it('is let go in the background without a word, and asked for again', async () => {
-        await open({ [name]: device });
+        await openWith({ [name]: device });
         const { length } = messages();
 
         await driver.showApp(false);
@@ -109,7 +104,7 @@ describe('A device of the app', () => {
       });
 
       it(`stays connected in the background with ${staysConnected}`, async () => {
-        await open(
+        await openWith(
           { [name]: device },
           { settings: { [staysConnected]: true } },
         );
@@ -130,7 +125,7 @@ describe('A device of the app', () => {
   for (const { name, make } of MEASURING) {
     it(`comes and goes without a word while the messages are off (${name})`, async () => {
       const device = make();
-      await open({ [name]: device }, { settings: SILENT });
+      await openWith({ [name]: device }, { settings: SILENT });
       await loseAndFind(device);
       expect(device.isConnected).toBeTrue();
       expect(messages()).toEqual([]);
@@ -141,7 +136,7 @@ describe('A device of the app', () => {
       'it is let go in the middle of the brew: nothing is measured, and no weight stops the machine',
       async () => {
         const device = make();
-        await open({ [name]: device });
+        await openWith({ [name]: device });
         await driver.press('start');
         await driver.wait(2000);
         await driver.showApp(false);
@@ -156,14 +151,14 @@ describe('A device of the app', () => {
     'it is said to be connected all the same',
     async () => {
       const refractometer = new BleRefractometer();
-      await open({ refractometer }, { settings: SILENT });
+      await openWith({ refractometer }, { settings: SILENT });
       expect(messages()).toEqual([]);
     },
   );
 
   it('goes without a word while the messages are off (refractometer)', async () => {
     const refractometer = new BleRefractometer();
-    await open({ refractometer }, { settings: SILENT });
+    await openWith({ refractometer }, { settings: SILENT });
     const { length } = messages();
     refractometer.switchOff();
     await driver.wait(1000);

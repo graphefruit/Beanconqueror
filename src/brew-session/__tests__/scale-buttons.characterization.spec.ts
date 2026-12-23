@@ -2,47 +2,35 @@ import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyl
 import { ISettings } from '../../interfaces/settings/iSettings';
 import { itKnownWrong } from '../../test-utils/known-wrong';
 import { BleScale, SCALES } from './ble-scales';
-import { weighed } from './brew-in-numbers';
+import { STEADY_POUR } from './brew-in-numbers';
 import { BrewSessionDriver, BrewSetup } from './brew-session-driver';
 import {
+  aMeticulous,
   MachineStub,
-  MeticulousStub,
   SanremoStub,
   START_P1,
   STOP_P1,
 } from './machine-stubs';
-import { withDriver } from './with-driver';
+import { useBrewWithDevices } from './use-brew-with-devices';
 
-const { ESPRESSO, POUR_OVER } = PREPARATION_STYLE_TYPE;
-
-/** 5 g of water a second, which the scale shows ten times a second. */
-const pour = weighed(30, (second) => 5 * second);
+const { ESPRESSO } = PREPARATION_STYLE_TYPE;
 
 /** What the buttons of a scale do to the brew that is open; the scale sends its own bytes. */
 describe('A button of the scale', () => {
   let driver: BrewSessionDriver;
-  withDriver((made) => (driver = made));
+  const { openWith, phase, commands, weights } = useBrewWithDevices(
+    (own) => (driver = own),
+  );
 
   let scale: BleScale;
 
-  const open = async (
-    kind: keyof typeof SCALES,
-    setup: Partial<BrewSetup> = {},
-  ) => {
+  const open = (kind: keyof typeof SCALES, setup: Partial<BrewSetup> = {}) => {
     scale = new BleScale(SCALES[kind]);
-    await driver.open({
-      mode: 'form',
-      style: POUR_OVER,
-      devices: { scale },
-      ...setup,
-    });
+    return openWith({ scale }, setup);
   };
-  const phase = () => driver.buttons().phase;
-  const recorded = () =>
-    driver.result().flow.weight.map(({ actual_weight }) => actual_weight);
   /** Pours while the clock runs from one second to the other. */
   const pourFrom = (from: number, to: number) =>
-    driver.play(pour, { from: from * 1000, to: to * 1000 });
+    driver.play(STEADY_POUR, { from: from * 1000, to: to * 1000 });
 
   describe('that starts its timer', () => {
     const kinds: readonly [keyof typeof SCALES, 'start' | 'timer'][] = [
@@ -62,7 +50,7 @@ describe('A button of the scale', () => {
 
         expect(phase()).toBe('running');
         expect(driver.result().brew.brew_time).toBe(3);
-        expect(recorded().at(-1)).toBe(14.5);
+        expect(weights().at(-1)).toBe(14.5);
         expect(told).toEqual([]);
       });
     }
@@ -78,7 +66,7 @@ describe('A button of the scale', () => {
 
       expect(phase()).toBe('running');
       expect(driver.result().brew.brew_time).toBe(4);
-      expect(recorded().length).toBe(40);
+      expect(weights().length).toBe(40);
       expect(told).toEqual(['START']);
     });
 
@@ -86,7 +74,7 @@ describe('A button of the scale', () => {
       ['a Sanremo YOU', () => new SanremoStub(), 'starts its program as well'],
       [
         'a Meticulous',
-        () => new MeticulousStub({ profiles: { a: 'Profile' }, chosen: 'a' }),
+        () => aMeticulous(),
         'loads the chosen profile and starts it as well',
       ],
     ];
@@ -98,7 +86,7 @@ describe('A button of the scale', () => {
           await open('lunar', { style: ESPRESSO, machine: make() });
           scale.pressButton('start');
           await driver.wait(1000);
-          expect(driver.result().toMachine).toEqual([]);
+          expect(commands()).toEqual([]);
         },
       );
     }
@@ -135,7 +123,7 @@ describe('A button of the scale', () => {
       });
 
       expect(phase()).toBe('done');
-      expect(recorded().length).toBe(30);
+      expect(weights().length).toBe(30);
       expect(told).toEqual(['STOP']);
     });
 
@@ -173,10 +161,7 @@ describe('A button of the scale', () => {
       await driver.press('finish');
       await driver.answerSaveCountdown('cancel');
       const { messages, toMachine, vibrations } = driver.result();
-      expect(toMachine.map(([, command]) => command)).toEqual([
-        START_P1,
-        STOP_P1,
-      ]);
+      expect(commands()).toEqual([START_P1, STOP_P1]);
       expect(vibrations).toBe(1);
 
       const told = await scale.commandsDuring(async () => {
@@ -203,14 +188,14 @@ describe('A button of the scale', () => {
         scale.pressButton('timer');
         await driver.wait(1000);
       });
-      expect([phase(), recorded().length]).toEqual(['done', 20]);
+      expect([phase(), weights().length]).toEqual(['done', 20]);
       expect(pausing).toEqual(['STOP', 'STOP']);
 
       const resuming = await scale.commandsDuring(async () => {
         scale.pressButton('timer');
         await pourFrom(2, 4);
       });
-      expect([phase(), recorded().length]).toEqual(['running', 40]);
+      expect([phase(), weights().length]).toEqual(['running', 40]);
       expect(driver.result().brew.brew_time).toBe(4);
       expect(resuming).toEqual([]);
     });
@@ -249,7 +234,7 @@ describe('A button of the scale', () => {
       expect(lastQuestion()).toBe(QUESTION);
       expect(phase()).toBe('running');
       expect(driver.result().brew.brew_time).toBe(6);
-      expect(recorded().length).toBe(60);
+      expect(weights().length).toBe(60);
       expect(told).toEqual([]);
     });
 

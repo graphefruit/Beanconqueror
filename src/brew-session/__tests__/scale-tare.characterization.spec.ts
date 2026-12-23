@@ -1,33 +1,14 @@
-import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { ISettings } from '../../interfaces/settings/iSettings';
 import { BleScale, SCALES } from './ble-scales';
-import { BrewSessionDriver, BrewSetup } from './brew-session-driver';
-import { withDriver } from './with-driver';
-
-const { POUR_OVER } = PREPARATION_STYLE_TYPE;
+import { BrewSessionDriver } from './brew-session-driver';
+import { useBrewWithDevices } from './use-brew-with-devices';
 
 /** When a scale is tared around the start, how long the app waits for it, and the tare in the bar. */
 describe('The tare of a scale', () => {
   let driver: BrewSessionDriver;
-  withDriver((made) => (driver = made));
-
-  const open = (scale: BleScale, setup: Partial<BrewSetup> = {}) =>
-    driver.open({
-      mode: 'form',
-      style: POUR_OVER,
-      devices: { scale },
-      ...setup,
-    });
-  /** Opens a brew and puts a cup of 250 g on the scale. */
-  const openWithCup = async (
-    scale: BleScale,
-    settings: Partial<ISettings> = {},
-  ) => {
-    await open(scale, { settings });
-    scale.put({ vessel: 250 });
-    await driver.wait(300);
-  };
-  const phase = () => driver.buttons().phase;
+  const { openWith, openWithCup, phase, weights } = useBrewWithDevices(
+    (own) => (driver = own),
+  );
 
   describe('before the start', () => {
     it('takes the cup off, so the brew begins with 0 g', async () => {
@@ -38,14 +19,12 @@ describe('The tare of a scale', () => {
 
       expect(told).toEqual(['TARE', 'START']);
       expect(driver.result().waits.length).toBe(1);
-      expect(
-        driver.result().flow.weight.map(({ actual_weight }) => actual_weight),
-      ).toEqual(Array<number>(10).fill(0));
+      expect(weights()).toEqual(Array<number>(10).fill(0));
     });
 
     it('is left out when nothing is on it', async () => {
       const scale = new BleScale();
-      await open(scale);
+      await openWith({ scale });
       expect(await scale.commandsDuring(() => driver.press('start'))).toEqual([
         'START',
       ]);
@@ -54,7 +33,9 @@ describe('The tare of a scale', () => {
 
     it('is left out while bluetooth_scale_tare_on_start_timer is off', async () => {
       const scale = new BleScale();
-      await openWithCup(scale, { bluetooth_scale_tare_on_start_timer: false });
+      await openWithCup(scale, {
+        settings: { bluetooth_scale_tare_on_start_timer: false },
+      });
       expect(await scale.commandsDuring(() => driver.press('start'))).toEqual([
         'START',
       ]);
@@ -101,7 +82,7 @@ describe('The tare of a scale', () => {
   it('may show late with a Varia AKU before the first weight is waited for: the cup starts no brew', async () => {
     const scale = new BleScale(SCALES.variaAku, { tareTakes: 800 });
     await openWithCup(scale, {
-      bluetooth_scale_listening_threshold_active: true,
+      settings: { bluetooth_scale_listening_threshold_active: true },
     });
     await driver.press('waitForScale');
     await driver.wait(2000);
@@ -120,7 +101,7 @@ describe('The tare of a scale', () => {
 
     it('is sent once for each tap, before, in and after the brew', async () => {
       const scale = new BleScale();
-      await open(scale);
+      await openWith({ scale });
       const tare = () => scale.commandsDuring(() => driver.press('tare'));
 
       expect(await tare()).toEqual(['TARE']);
@@ -132,7 +113,7 @@ describe('The tare of a scale', () => {
 
     it('is felt once, while those of the app are not', async () => {
       const scale = new BleScale();
-      await openWithCup(scale, FELT);
+      await openWithCup(scale, { settings: FELT });
       await driver.press('start');
       expect(scale.commands.filter((name) => name === 'TARE').length).toBe(2);
       expect(driver.result().vibrations).toBe(0);
@@ -143,9 +124,10 @@ describe('The tare of a scale', () => {
 
     for (const setting of Object.keys(FELT)) {
       it(`is not felt while ${setting} is off`, async () => {
-        await open(new BleScale(), {
-          settings: { ...FELT, [setting]: false },
-        });
+        await openWith(
+          { scale: new BleScale() },
+          { settings: { ...FELT, [setting]: false } },
+        );
         await driver.press('tare');
         expect(driver.result().vibrations).toBe(0);
       });

@@ -3,7 +3,7 @@ import { itKnownWrong } from '../../test-utils/known-wrong';
 import { BleScale } from './ble-scales';
 import { BlePressureSensor, PRESSURE_SENSORS } from './ble-sensors';
 import { BrewSessionDriver, BrewSetup } from './brew-session-driver';
-import { withDriver } from './with-driver';
+import { useBrewWithDevices } from './use-brew-with-devices';
 
 const { ESPRESSO, POUR_OVER } = PREPARATION_STYLE_TYPE;
 
@@ -52,7 +52,9 @@ const TOLD: Readonly<Record<keyof typeof PRESSURE_SENSORS, Steps>> = {
  */
 describe('A pressure sensor in a brew', () => {
   let driver: BrewSessionDriver;
-  withDriver((made) => (driver = made));
+  const { openWith, openWithCup, phase, pressures } = useBrewWithDevices(
+    (own) => (driver = own),
+  );
 
   let sensor: BlePressureSensor;
 
@@ -61,18 +63,8 @@ describe('A pressure sensor in a brew', () => {
   });
 
   const open = (setup: Partial<BrewSetup> = {}) =>
-    driver.open({
-      mode: 'form',
-      style: ESPRESSO,
-      devices: { pressure: sensor },
-      ...setup,
-    });
+    openWith({ pressure: sensor }, { style: ESPRESSO, ...setup });
   const told = (step: () => Promise<void>) => sensor.commandsDuring(step);
-  const phase = () => driver.buttons().phase;
-  const bars = () =>
-    driver
-      .result()
-      .flow.pressureFlow.map(({ actual_pressure }) => actual_pressure);
 
   for (const kind of Object.keys(TOLD) as (keyof typeof TOLD)[]) {
     it(`is told what it understands from opening to leaving (${kind})`, async () => {
@@ -81,7 +73,7 @@ describe('A pressure sensor in a brew', () => {
       const starting = await told(() => driver.press('start'));
       sensor.put(9);
       await driver.wait(1000);
-      expect(bars().at(-1)).toBeCloseTo(9, 1);
+      expect(pressures().at(-1)).toBeCloseTo(9, 1);
       await driver.press('finish');
 
       const steps: Steps = {
@@ -113,12 +105,11 @@ describe('A pressure sensor in a brew', () => {
 
   it('is not set to zero when its pressure starts the brew, for which the scale is tared', async () => {
     const scale = new BleScale();
-    await open({
+    await openWithCup(scale, {
+      style: ESPRESSO,
       devices: { pressure: sensor, scale },
       settings: { pressure_threshold_active: true },
     });
-    scale.put({ vessel: 90 });
-    await driver.wait(300);
     const { length } = scale.commands;
 
     const toSensor = await told(async () => {
@@ -127,7 +118,7 @@ describe('A pressure sensor in a brew', () => {
     });
 
     expect(phase()).toBe('running');
-    expect(bars().at(-1)).toBe(2);
+    expect(pressures().at(-1)).toBe(2);
     expect(toSensor).toEqual([]);
     expect(scale.commands.slice(length)).toEqual(['TARE', 'START']);
   });
@@ -169,14 +160,14 @@ describe('A pressure sensor in a brew', () => {
     await driver.wait(2000);
     sensor.switchOff();
     await driver.wait(2000);
-    const { length } = bars();
+    const { length } = pressures();
     sensor.switchOn();
     await driver.wait(6000);
 
     expect(phase()).toBe('running');
     expect(driver.result().brew.brew_time).toBe(10);
-    expect(bars().length).toBeGreaterThan(length + 10);
-    expect(new Set(bars().slice(length))).toEqual(new Set([9]));
+    expect(pressures().length).toBeGreaterThan(length + 10);
+    expect(new Set(pressures().slice(length))).toEqual(new Set([9]));
   });
 
   itKnownWrong(

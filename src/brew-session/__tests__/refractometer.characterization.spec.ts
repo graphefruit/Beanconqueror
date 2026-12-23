@@ -1,17 +1,14 @@
 import { Settings } from '../../classes/settings/settings';
-import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { TEST_TYPE_ENUM } from '../../enums/settings/refractometer';
 import { ISettings } from '../../interfaces/settings/iSettings';
 import { BleRefractometer } from './ble-sensors';
 import { BrewSessionDriver } from './brew-session-driver';
-import { withDriver } from './with-driver';
-
-const { POUR_OVER } = PREPARATION_STYLE_TYPE;
+import { useBrewWithDevices } from './use-brew-with-devices';
 
 /** The settings of a refractometer, which the app hands on to the device. */
 describe('A refractometer that connects', () => {
   let driver: BrewSessionDriver;
-  withDriver((made) => (driver = made));
+  const { openWith } = useBrewWithDevices((own) => (driver = own));
 
   let refractometer: BleRefractometer;
 
@@ -22,17 +19,17 @@ describe('A refractometer that connects', () => {
 
   /** Opens a brew that shows the concentration; the refractometer connects then. */
   const connect = async (settings: Partial<ISettings> = {}) => {
-    await driver.open({
-      mode: 'form',
-      style: POUR_OVER,
-      devices: { refractometer },
-      settings: {
-        manage_parameters: Object.assign(new Settings().manage_parameters, {
-          tds: true,
-        }),
-        ...settings,
+    await openWith(
+      { refractometer },
+      {
+        settings: {
+          manage_parameters: Object.assign(new Settings().manage_parameters, {
+            tds: true,
+          }),
+          ...settings,
+        },
       },
-    });
+    );
     refractometer.switchOn();
     await driver.wait(1000);
   };

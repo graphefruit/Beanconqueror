@@ -1,14 +1,11 @@
 import { BluetoothTypes, ScaleType } from '../../classes/devices/types';
-import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { ISettings } from '../../interfaces/settings/iSettings';
 import { Told } from '../../test-utils/fake-bluetooth';
 import { itKnownWrong } from '../../test-utils/known-wrong';
 import { BleScale, SCALES } from './ble-scales';
-import { BrewSessionDriver, BrewSetup } from './brew-session-driver';
+import { BrewSessionDriver } from './brew-session-driver';
 import { SET_BACK } from './recorded-devices';
-import { withDriver } from './with-driver';
-
-const { POUR_OVER } = PREPARATION_STYLE_TYPE;
+import { useBrewWithDevices } from './use-brew-with-devices';
 
 /** SET_BACK with the time a scale gets for each command. */
 const SET_BACK_IN_TURN: Told = [
@@ -23,27 +20,14 @@ const SET_BACK_IN_TURN: Told = [
  */
 describe('A scale in a brew', () => {
   let driver: BrewSessionDriver;
-  let leftBehind: string[] | jasmine.ArrayContaining<string>;
-  withDriver(
-    (made) => {
-      driver = made;
-      leftBehind = [];
-    },
-    () => leftBehind,
+  const { expectUnseen, openWith } = useBrewWithDevices(
+    (own) => (driver = own),
   );
-
-  const open = (scale: BleScale, setup: Partial<BrewSetup> = {}) =>
-    driver.open({
-      mode: 'form',
-      style: POUR_OVER,
-      devices: { scale },
-      ...setup,
-    });
 
   describe('that opens', () => {
     const toldOnOpening = (settings: Partial<ISettings> = {}) => {
       const scale = new BleScale();
-      return scale.toldDuring(() => open(scale, { settings }));
+      return scale.toldDuring(() => openWith({ scale }, { settings }));
     };
 
     it('is tared, stopped and set back, one after the other', async () => {
@@ -114,7 +98,7 @@ describe('A scale in a brew', () => {
           await driver.wait(500);
         });
       return {
-        open: await step(() => open(scale)),
+        open: await step(() => openWith({ scale })),
         start: await step(() => driver.press('start')),
         finish: await step(() => driver.press('finish')),
         resume: await step(() => driver.press('resume')),
@@ -188,12 +172,12 @@ describe('A scale in a brew', () => {
     /** Goes on between two commands, which are far apart here. */
     beforeEach(async () => {
       scale = new BleScale();
-      await open(scale, {
-        settings: { bluetooth_command_delay: 1500 },
-        unanswered: true,
-      });
+      await openWith(
+        { scale },
+        { settings: { bluetooth_command_delay: 1500 }, unanswered: true },
+      );
       expect(scale.commands).toEqual(['TARE', 'STOP']);
-      leftBehind = jasmine.arrayContaining(['flowChange', 'Bluetooth']);
+      expectUnseen(jasmine.arrayContaining(['flowChange', 'Bluetooth']));
     });
 
     itKnownWrong(
@@ -221,7 +205,7 @@ describe('A scale in a brew', () => {
 
   describe('that is edited', () => {
     let scale: BleScale;
-    const edit = () => open(scale, { mode: 'edit' });
+    const edit = () => openWith({ scale }, { mode: 'edit' });
 
     beforeEach(() => {
       scale = new BleScale();

@@ -4,9 +4,9 @@ import { ISettings } from '../../interfaces/settings/iSettings';
 import { itKnownWrong } from '../../test-utils/known-wrong';
 import { BlePressureSensor, BleThermometer } from './ble-sensors';
 import { BrewSessionDriver } from './brew-session-driver';
-import { MachineStub, MeticulousStub, SanremoStub } from './machine-stubs';
+import { aMeticulous, MachineStub, SanremoStub } from './machine-stubs';
 import { NearbyDevices } from './phone-bluetooth';
-import { withDriver } from './with-driver';
+import { useBrewWithDevices } from './use-brew-with-devices';
 
 const { ESPRESSO } = PREPARATION_STYLE_TYPE;
 
@@ -16,19 +16,19 @@ const CELSIUS = 60;
 
 type Machines = readonly [name: string, make: () => MachineStub][];
 
-const meticulous = (chosen?: string) =>
-  new MeticulousStub({ profiles: { a: 'Profile' }, chosen });
-
 const STARTED_BY_THE_APP: Machines = [
   ['a Sanremo YOU', () => new SanremoStub()],
-  ['a Meticulous', () => meticulous('a')],
+  ['a Meticulous', () => aMeticulous()],
 ];
 const STARTED_BY_HAND: Machines = [
   [
     'a Sanremo YOU that is only recorded',
     () => new SanremoStub({ mode: SanremoYOUMode.LISTENING }),
   ],
-  ['a Meticulous without a chosen profile', () => meticulous()],
+  [
+    'a Meticulous without a chosen profile',
+    () => aMeticulous({ chosen: false }),
+  ],
 ];
 
 /**
@@ -37,7 +37,8 @@ const STARTED_BY_HAND: Machines = [
  */
 describe('A sensor beside', () => {
   let driver: BrewSessionDriver;
-  withDriver((made) => (driver = made));
+  const { openWith, phase, commands, pressures, temperatures } =
+    useBrewWithDevices((own) => (driver = own));
 
   let pressure: BlePressureSensor;
   let thermometer: BleThermometer;
@@ -51,9 +52,7 @@ describe('A sensor beside', () => {
     machine: MachineStub,
     devices: NearbyDevices,
     settings: Partial<ISettings> = {},
-  ) =>
-    driver.open({ mode: 'form', style: ESPRESSO, machine, devices, settings });
-  const told = () => driver.result().toMachine.map(([, command]) => command);
+  ) => openWith(devices, { style: ESPRESSO, machine, settings });
 
   for (const [name, make] of [...STARTED_BY_THE_APP, ...STARTED_BY_HAND]) {
     itKnownWrong(
@@ -63,7 +62,7 @@ describe('A sensor beside', () => {
         await open(make(), { pressure }, { pressure_threshold_active: true });
         pressure.put(BAR);
         await driver.wait(3000);
-        expect([driver.buttons().phase, told()]).toEqual(['before', []]);
+        expect([phase(), commands()]).toEqual(['before', []]);
       },
     );
   }
@@ -88,11 +87,7 @@ describe('A sensor beside', () => {
         await driver.press('start');
         pressure.put(BAR);
         await driver.wait(5000);
-        expect(
-          driver
-            .result()
-            .flow.pressureFlow.map(({ actual_pressure }) => actual_pressure),
-        ).not.toContain(BAR);
+        expect(pressures()).not.toContain(BAR);
       },
     );
 
@@ -107,7 +102,7 @@ describe('A sensor beside', () => {
         );
         thermometer.put(95);
         await driver.wait(3000);
-        expect(told()).toEqual([]);
+        expect(commands()).toEqual([]);
       },
     );
   }
@@ -120,13 +115,7 @@ describe('A sensor beside', () => {
       thermometer.put(CELSIUS);
       await driver.press('start');
       await driver.wait(5000);
-      expect(
-        driver
-          .result()
-          .flow.temperatureFlow.map(
-            ({ actual_temperature }) => actual_temperature,
-          ),
-      ).not.toContain(CELSIUS);
+      expect(temperatures()).not.toContain(CELSIUS);
     },
   );
 });
