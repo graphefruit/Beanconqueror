@@ -5,10 +5,8 @@ import { RecordedScale } from '../../../../brew-session/__tests__/recorded-devic
 import { SanremoYOUMode } from '../../../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
 import type { ISettings } from '../../../../interfaces/settings/iSettings';
-import {
-  buttonsIn,
-  LiveViewHarness,
-} from '../../../../test-utils/live-view-harness';
+import { LiveViewHarness } from '../../../../test-utils/live-view-harness';
+import { buttonsIn, tap } from '../../../../test-utils/tap';
 import { BrewTimerComponent } from '../../../brew-timer/brew-timer.component';
 import { BrewBrewingGraphComponent } from '../../brew-brewing-graph/brew-brewing-graph.component';
 import { loadUplot } from '../../graph/uplot-renderer';
@@ -440,14 +438,13 @@ describe('BrewBrewingComponent full-screen views', () => {
       await form.openLargeControls();
     });
 
-    const buttons = () =>
-      buttonsIn(form.largeControls.querySelector('#informationContainer'));
-
+    const controls = (): HTMLElement =>
+      form.largeControls.querySelector('#informationContainer');
     const names = (): string[] =>
-      [...buttons().keys()].map((name) => name.replace('A11Y.', ''));
+      buttonsIn(controls()).map(({ name }) => name.replace('A11Y.', ''));
 
-    async function tap(name: string): Promise<void> {
-      buttons().get(`A11Y.${name}`).click();
+    async function tapControl(name: string): Promise<void> {
+      tap(controls(), `A11Y.${name}`);
       await form.settle();
     }
 
@@ -455,30 +452,30 @@ describe('BrewBrewingComponent full-screen views', () => {
       const takes = ['SET_BLOOM_TIME', 'SET_FIRST_DRIP_TIME'];
       expect(names()).toEqual(['START_TIMER']);
 
-      await tap('START_TIMER');
+      await tapControl('START_TIMER');
       expect(phase()).toBe('running');
       await driver.wait(12_000);
       expect(names()).toEqual([...takes, 'PAUSE_TIMER']);
 
-      await tap('PAUSE_TIMER');
+      await tapControl('PAUSE_TIMER');
       expect(phase()).toBe('done');
       expect(names()).toEqual(['RESET_TIMER', 'RESUME_TIMER']);
 
-      await tap('RESUME_TIMER');
+      await tapControl('RESUME_TIMER');
       expect(phase()).toBe('running');
 
-      await tap('PAUSE_TIMER');
-      await tap('RESET_TIMER');
+      await tapControl('PAUSE_TIMER');
+      await tapControl('RESET_TIMER');
       expect(driver.result().brew.brew_time).toBe(0);
       expect(names()).toEqual(['START_TIMER']);
     });
 
     it('take the bloom and the first drip time, each once and without a word', async () => {
-      await tap('START_TIMER');
+      await tapControl('START_TIMER');
       await driver.wait(8000);
-      await tap('SET_BLOOM_TIME');
+      await tapControl('SET_BLOOM_TIME');
       await driver.wait(4000);
-      await tap('SET_FIRST_DRIP_TIME');
+      await tapControl('SET_FIRST_DRIP_TIME');
 
       const { brew } = driver.result();
       expect(brew.coffee_blooming_time).toBe(8);
