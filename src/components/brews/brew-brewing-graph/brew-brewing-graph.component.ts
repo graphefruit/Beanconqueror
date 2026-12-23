@@ -150,10 +150,7 @@ import {
 import { wholeSecondPauseStart } from '../../../stores/brews/timer-pause-rules';
 import { DeviceState } from '../../../stores/devices/device-state';
 import { sanremoBrewLag } from '../../../stores/preparations/machine-rules';
-import {
-  brewStopProgram,
-  type StopProgram,
-} from '../../../stores/preparations/stop-weight-rules';
+import type { StopProgram } from '../../../stores/preparations/stop-weight-rules';
 import {
   differentRoles,
   readSetups,
@@ -201,8 +198,6 @@ import {
 
 /** Height of the graph in the brew form. */
 const GRAPH_HEIGHT = 150;
-/** What a weight is compared with to stop the machine; 0 g stop nothing. */
-type ShotTarget = Omit<WeightStopTarget, 'program'>;
 /**
  * Start event of the scale's own button: its timer runs already, so the app
  * neither tares, nor waits for the start delay, nor starts the scale again.
@@ -407,8 +402,11 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   private toldMachineAway = false;
   /** How many pressures were recorded when the brew last went on after a pause. */
   private pressuresBefore = 0;
-  /** What the weights are compared with since the scale was attached. */
-  private shotTarget: ShotTarget | undefined;
+  /**
+   * What the weights are compared with since the scale was attached: null where
+   * none stops the shot, undefined until a barista shot has named its program.
+   */
+  private shotTarget: WeightStopTarget | null | undefined;
 
   public ignoreScaleWeight = false;
 
@@ -1852,7 +1850,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         return new SanremoBrewMachine(driver as SanremoYOUDevice, {
           choice: () =>
             this.data.preparationDeviceBrew?.params as ISanremoYOUParams,
-          lag: (program) => this.sanremoLag(program),
+          lag: (program) =>
+            this.sanremoLag(driver as SanremoYOUDevice, program),
           scaleConnected: () => this.smartScaleConnected(),
           paddleCounts: !this.baristamode,
           weightPerProgram: this.baristamode,
@@ -1867,14 +1866,12 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
    * Seconds the coffee runs on after a stop: for a new brew those set for the
    * program on the page of the machine, in the barista mode those it learned.
    */
-  private sanremoLag(program: StopProgram | undefined): number {
+  private sanremoLag(driver: SanremoYOUDevice, program: StopProgram): number {
     const learned = this.baristamode
       ? SANREMO_PROGRAMS.find((entry) => entry.program === program)
       : undefined;
     return learned
-      ? (
-          this.usedMachine.driver as SanremoYOUDevice
-        ).getResidualLagTimeByProgram(learned.number)
+      ? driver.getResidualLagTimeByProgram(learned.number)
       : sanremoBrewLag(
           this.data.getPreparation().connectedPreparationDevice.customParams ??
             {},
@@ -3142,38 +3139,14 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     }
   }
 
-  /** The target a brew of the form starts with. That of the barista mode comes with the program that runs. */
-  private targetOfBrew(): ShotTarget | undefined {
-    const machine = this.machineOfBrew();
-    if (!machine || this.baristamode) {
-      return undefined;
-    }
-    const { selectedMode } = this.data.preparationDeviceBrew.params;
-    return this.targetOf(machine, brewStopProgram(machine.type, selectedMode));
-  }
-
-  /** Where no weight stops the shot, its flow is worked out and kept with the brew all the same. */
-  private targetOf(
-    machine: BrewMachine,
-    program: StopProgram | undefined,
-  ): ShotTarget {
-    return (
-      machine.weightStop() ?? {
-        grams: 0,
-        lag: this.sanremoLag(program),
-        ahead: true,
-      }
-    );
-  }
-
   /** Each program of the barista mode has a weight of its own, once the machine names the one that runs. */
   private takeTargetOfProgram(machine: BrewMachine): void {
     const program = machine.runningShot?.()?.program;
     if (!program) {
       return;
     }
-    this.shotTarget = this.targetOf(machine, program);
-    this.baristaModeTargetWeight = this.shotTarget.grams;
+    this.shotTarget = machine.weightStop();
+    this.baristaModeTargetWeight = this.shotTarget?.grams ?? 0;
     const { number } = SANREMO_PROGRAMS.find(
       (entry) => entry.program === program,
     );
@@ -3190,7 +3163,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     ) {
       return;
     }
-    if (this.baristamode && !this.shotTarget) {
+    if (this.shotTarget === undefined) {
       this.takeTargetOfProgram(machine);
     }
     const target = this.shotTarget;
@@ -3204,12 +3177,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       target.ahead,
       scale,
     );
-    //Don't stop the machine when the target weight is 0
-    if (
-      thresholdHit &&
-      target.grams > 0 &&
-      this.machineStopScriptWasTriggered === false
-    ) {
+    if (thresholdHit && this.machineStopScriptWasTriggered === false) {
       this.machineStopScriptWasTriggered = true;
       this.stopAtWeight(grams);
     }
@@ -3340,7 +3308,9 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
             break;
         }
       }
-      this.shotTarget = this.targetOfBrew();
+      this.shotTarget = this.baristamode
+        ? undefined
+        : (this.machineOfBrew()?.weightStop() ?? null);
 
       if (
         this.espressoJustOneCup === true &&

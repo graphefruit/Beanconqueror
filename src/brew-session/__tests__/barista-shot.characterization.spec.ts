@@ -225,6 +225,12 @@ describe('Brew session', () => {
       expect(machine).toEqual({ residualLagTimeM: 2 });
     });
 
+    it('works out no stop for a program without a target', async () => {
+      const [{ flow }] = (await withoutTarget()).shots;
+      expect(flow.weight.length).toBeGreaterThan(100);
+      expect(flow.brewbyweight).toEqual([]);
+    });
+
     it('works out no stop as long as the machine names no program', async () => {
       await open({
         machine: new SanremoStub({ stored: { stopAtWeightP1: 36 } }),

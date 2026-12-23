@@ -93,6 +93,14 @@ describe('Brew session', () => {
       });
     });
 
+    it('has no stop worked out for it without a weight to stop at', async () => {
+      await startEspresso({ machine: new SanremoStub() });
+      await driver.play(stopAtWeight, { to: 20_000 });
+      const { flow } = driver.result();
+      expect(flow.weight.length).toBeGreaterThan(190);
+      expect(flow.brewbyweight).toEqual([]);
+    });
+
     it('is stopped once with "Done", confirmed without a word, and read no more', async () => {
       await startEspresso({ machine: new SanremoStub({ stopAtWeight: 36 }) });
       await driver.play(stopAtWeight, { to: 20_000 });
