@@ -49,7 +49,7 @@ const LONGEST_WAIT_MS = 10_000;
 /** What the app does only once after a brew was left is over by then. */
 const AFTERWARDS_MS = 6000;
 
-/** What each field is called: by its label, or by the text that names it. */
+/** What each field is called: by its label, or by the id of the text that names it. */
 const FIELD_NAMES: Readonly<Record<BrewField, string>> = {
   dose: 'BREW_DATA_GRIND_WEIGHT',
   grindSize: 'BREW_DATA_GRIND_SIZE',
@@ -58,6 +58,8 @@ const FIELD_NAMES: Readonly<Record<BrewField, string>> = {
   time: 'BREW_DATA_TIME',
   bloomTime: 'BREW_DATA_COFFEE_BLOOMING_TIME',
   firstDrip: 'BREW_DATA_COFFEE_FIRST_DRIP_TIME',
+  waterQuantity: 'brew_quantity',
+  beverageQuantity: 'brew_beverage_quantity',
   tds: 'BREW_DATA_TDS',
 };
 
@@ -79,7 +81,7 @@ export class RenderedBrewDriver implements BrewSessionDriver {
     if (setup.voiceOver) {
       this.around.speakEnglish();
     }
-    this.machine = setup.machine ?? setup.otherMachine;
+    this.machine = setup.machine ?? setup.otherMethod?.machine;
     this.machine?.install();
     this.pressure = setup.pressure;
     if (this.pressure) {
@@ -134,9 +136,7 @@ export class RenderedBrewDriver implements BrewSessionDriver {
   }
 
   public async tap(action: BrewBarAction): Promise<void> {
-    const button = this.bar().querySelector<HTMLButtonElement>(
-      `[data-action="${action}"]`,
-    );
+    const button = this.button(action);
     if (!button) {
       throw new Error(
         `The bar offers no "${action}": ${JSON.stringify(this.buttons())}`,
@@ -407,6 +407,14 @@ export class RenderedBrewDriver implements BrewSessionDriver {
     if (this.scaleConnected) {
       this.scale.report();
     }
+  }
+
+  /** "Save" stands at the top before a brew and in the bar after it, the others always in the bar. */
+  private button(action: BrewBarAction): HTMLElement | null {
+    const inBar = `app-brew-bar [data-action="${action}"]`;
+    return this.element.querySelector<HTMLElement>(
+      action === 'save' ? `${inBar}, .head-save` : inBar,
+    );
   }
 
   private bar(): Element {

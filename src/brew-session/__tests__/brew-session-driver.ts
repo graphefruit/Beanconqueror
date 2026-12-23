@@ -3,6 +3,7 @@ import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyl
 import { BrewBarAction, BrewBarButtons } from '../../interfaces/brew/brew-bar';
 import { IBaristamodeBrew } from '../../interfaces/brew/iBaristamodeBrew';
 import { IBrew } from '../../interfaces/brew/iBrew';
+import { IManageBrewParameter } from '../../interfaces/parameter/iManageBrewParameter';
 import { ISettings } from '../../interfaces/settings/iSettings';
 import { MachineStub } from './machine-stubs';
 import { RecordedPressure, RecordedScale } from './recorded-devices';
@@ -23,6 +24,8 @@ export type BrewField =
   | 'time'
   | 'bloomTime'
   | 'firstDrip'
+  | 'waterQuantity'
+  | 'beverageQuantity'
   | 'tds';
 
 export interface BrewSetup {
@@ -30,8 +33,11 @@ export interface BrewSetup {
   readonly mode: 'form' | 'barista';
   readonly style: PREPARATION_STYLE_TYPE;
   readonly machine?: MachineStub;
-  /** Connected to a second method, for changeMethod(). */
-  readonly otherMachine?: MachineStub;
+  /** A second method, for changeMethod(), with its machine and the fields that are switched off for it. */
+  readonly otherMethod?: {
+    readonly machine?: MachineStub;
+    readonly hides?: readonly (keyof IManageBrewParameter)[];
+  };
   readonly scale?: RecordedScale;
   readonly pressure?: RecordedPressure;
   /** Values of the brew before, which a new one takes over as the settings say. */
@@ -102,7 +108,7 @@ export interface BrewSessionDriver {
   open(setup: BrewSetup): Promise<void>;
   /** What the bar at the foot of the form offers. */
   buttons(): BrewBarButtons;
-  /** Taps a button and waits as long as the app asks to. */
+  /** Taps a button, "Save" also at the top of the form, and waits as long as the app asks to. */
   press(action: BrewBarAction): Promise<void>;
   /** Taps a button, whatever the app then shows. */
   tap(action: BrewBarAction): Promise<void>;

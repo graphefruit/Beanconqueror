@@ -20,7 +20,7 @@ describe('Brew session', () => {
       const machine = new XeniaStub();
       machine.answersAfter = 3000;
       const scale = new RecordedScale();
-      await driver.open(anEspresso({ scale, otherMachine: machine }));
+      await driver.open(anEspresso({ scale, otherMethod: { machine } }));
       await driver.changeMethod();
       // The message that the machine is looked for covers the app, not the scale.
       scale.pressButton(SCALE_TIMER_COMMAND.START);

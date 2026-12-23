@@ -110,23 +110,27 @@ describe('Brew session', () => {
       );
     });
 
-    for (const { brew, amount, open, field } of [
+    for (const { brew, amount, open, field, shownAs } of [
       {
         brew: 'pour-over',
         amount: 'the water',
         open: aPourOver,
         field: 'brew_quantity',
+        shownAs: 'waterQuantity',
       },
       {
         brew: 'espresso',
         amount: 'the coffee',
         open: anEspresso,
         field: 'brew_beverage_quantity',
+        shownAs: 'beverageQuantity',
       },
     ] as const) {
       describe(`of a weighed ${brew}`, () => {
         beforeEach(async () => {
-          await driver.open(open({ settings: {} }));
+          await driver.open(
+            open({ settings: {}, otherMethod: { hides: [field] } }),
+          );
           await driver.press('start');
           await driver.play(fastShot);
           await driver.press('finish');
@@ -139,6 +143,18 @@ describe('Brew session', () => {
           'the amount of the brew that was thrown away stays, and is stored when nothing else is weighed',
           () => {
             expect(driver.result().brew[field]).toBe(0);
+          },
+        );
+
+        itKnownWrong(
+          `forgets that ${amount} was weighed, so that a typed amount is not stored with a method that does not show it`,
+          'it counts as weighed until the form is left, and what was weighed is stored whatever the method shows',
+          async () => {
+            await driver.enter(shownAs, '40');
+            await driver.changeMethod();
+            await driver.press('save');
+            const [{ brew: saved }] = driver.result().brews;
+            expect(saved[field]).toBe(0);
           },
         );
       });

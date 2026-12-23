@@ -92,25 +92,27 @@ function stored<T extends { config: { uuid: string } }>(
   return jsonCopy(entry);
 }
 
-/** A method of the style, with the machine that is connected to it. */
+/** A method of the style with its machine; what it hides is switched off for this method alone. */
 function storedMethod(
   uuid: string,
   style: PREPARATION_STYLE_TYPE,
-  machine: MachineStub | undefined,
+  { machine, hides }: BrewSetup['otherMethod'],
 ): Preparation {
   const entry: Preparation = Object.assign(new Preparation(), {
     name: uuid,
     style_type: style,
     type: machine?.type ?? PREPARATION_TYPES.CUSTOM_PREPARATION,
+    use_custom_parameters: hides !== undefined,
   });
+  hides?.forEach((field) => (entry.manage_parameters[field] = false));
   Object.assign(entry.connectedPreparationDevice, machine?.connection);
   return stored(entry, uuid);
 }
 
 /** The database of someone with one bean, one grinder and a method or two. */
 export function storedData(setup: BrewSetup): Record<string, unknown[]> {
-  const { style, otherMachine } = setup;
-  const machine = setup.machine ?? otherMachine;
+  const { style, otherMethod } = setup;
+  const machine = setup.machine ?? otherMethod?.machine;
   const settings = Object.assign(
     new Settings(),
     { scale_id: 'scale' },
@@ -130,10 +132,8 @@ export function storedData(setup: BrewSetup): Record<string, unknown[]> {
     BEANS: [stored(Object.assign(new Bean(), { name: 'Bean' }), 'bean')],
     MILL: [stored(Object.assign(new Mill(), { name: 'Grinder' }), 'mill')],
     PREPARATION: [
-      storedMethod(METHOD, style, setup.machine),
-      ...(otherMachine
-        ? [storedMethod(OTHER_METHOD, style, otherMachine)]
-        : []),
+      storedMethod(METHOD, style, { machine: setup.machine }),
+      ...(otherMethod ? [storedMethod(OTHER_METHOD, style, otherMethod)] : []),
     ],
     BREWS:
       (machine || setup.before) && setup.mode === 'form'
