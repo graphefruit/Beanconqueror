@@ -173,6 +173,25 @@ describe('A pressure sensor in a brew', () => {
   });
 
   itKnownWrong(
+    'is recorded from the start also while the form still sets a scale back',
+    'the app lets go of it once that is done and takes no pressure of the brew',
+    async () => {
+      await openWith(
+        { pressure: sensor, scale: new BleScale() },
+        {
+          style: ESPRESSO,
+          settings: { bluetooth_command_delay: 1500 },
+          unanswered: true,
+        },
+      );
+      await driver.press('start');
+      sensor.put(9);
+      await driver.wait(5000);
+      expect(pressures().length).toBe(50);
+    },
+  );
+
+  itKnownWrong(
     'is not set to zero under pressure when it comes back in a brew',
     'it sets itself to zero a second after each connection, so the rest of the curve is too low',
     async () => {

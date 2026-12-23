@@ -20,7 +20,7 @@ const SET_BACK_IN_TURN: Told = [
  */
 describe('A scale in a brew', () => {
   let driver: BrewSessionDriver;
-  const { expectUnseen, openWith } = useBrewWithDevices(
+  const { expectUnseen, openWith, weights } = useBrewWithDevices(
     (own) => (driver = own),
   );
 
@@ -224,6 +224,37 @@ describe('A scale in a brew', () => {
         await driver.leave();
         await driver.wait(5000);
         expect(driver.running()).toEqual([]);
+      },
+    );
+  });
+
+  describe('whose brew is started while the form still sets it back', () => {
+    let scale: BleScale;
+
+    beforeEach(async () => {
+      scale = new BleScale();
+      await openWith(
+        { scale },
+        { settings: { bluetooth_command_delay: 1500 }, unanswered: true },
+      );
+      expect(scale.commands).toEqual(['TARE', 'STOP']);
+    });
+
+    it('is recorded from the start', async () => {
+      await driver.press('start');
+      await driver.wait(5000);
+      expect(weights().length).toBe(50);
+    });
+
+    itKnownWrong(
+      'runs its timer along',
+      'the last of the commands that set it back comes after the start, so its timer begins anew',
+      async () => {
+        const told = await scale.commandsDuring(async () => {
+          await driver.press('start');
+          await driver.wait(5000);
+        });
+        expect(told).toEqual(['START']);
       },
     );
   });

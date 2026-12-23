@@ -69,6 +69,21 @@ describe('A thermometer in a brew', () => {
     expect(driver.result().brew.brew_time).toBe(7);
   });
 
+  itKnownWrong(
+    'is recorded on where the brew began while the form still set a scale back',
+    'the app lets go of it once that is done',
+    async () => {
+      await openWith(
+        { thermometer, scale: new BleScale() },
+        { settings: { bluetooth_command_delay: 1500 }, unanswered: true },
+      );
+      thermometer.put(94);
+      await driver.press('start');
+      await driver.wait(5000);
+      expect(temperatures().length).toBe(50);
+    },
+  );
+
   describe('that starts the brew', () => {
     it('does so once it is hot enough, with the scale tared before', async () => {
       const scale = new BleScale();
