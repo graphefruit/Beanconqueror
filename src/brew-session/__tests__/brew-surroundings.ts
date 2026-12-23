@@ -69,7 +69,6 @@ import {
 import { MemoryDatabase } from '../../test-utils/memory-database';
 import { BrewPhone } from './brew-phone';
 import type { BrewSetup } from './brew-session-driver';
-import { MachineStub } from './machine-stubs';
 
 /** Every brew starts on the same morning, so none runs over midnight. */
 const MORNING = new Date(2026, 0, 15, 8, 0, 0);
