@@ -1268,6 +1268,8 @@ settings put before a start ends with the form as well. The link gets the
 connected scale as the signal of `DeviceState`, and has to be told when a scale
 connected or went, from the start of the form on.
 
+- One link is one scale; the weight of a second one in use at the same time would go
+  to `secondWeight()` of the recorder.
 - However many listen, there is one subscription at the scale. A reading goes from
   one listener to the next in the order in which they were added: the barista
   page, the recording, then the view, which shows the flow of this very reading.
