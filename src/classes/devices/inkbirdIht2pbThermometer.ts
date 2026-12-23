@@ -12,9 +12,10 @@ declare var ble: any;
  * reference decoder: https://github.com/quittung/iht2pb):
  * https://github.com/Bluetooth-Devices/inkbird-ble
  *
- * The device supports up to 3 probes. We report probe 1 as the
- * primary temperature; probes 2 and 3 are parsed and logged but
- * not yet surfaced through the TemperatureDevice interface.
+ * The device supports up to 3 probes: probe 1 is the built-in sensor in the
+ * device body, probes 2 and 3 are the wired sockets. All three are parsed and
+ * a wired probe is reported in preference to the built-in one, because a user
+ * who plugs in a probe wants to measure something other than the device body.
  *
  * BLE topology:
  *   Service:  0000ffe0-0000-1000-8000-00805f9b34fb
@@ -35,10 +36,11 @@ declare var ble: any;
  *   0x02 = probe 1,  0x04 = probe 2,  0x06 = probe 3
  *   payload: signed 16-bit big-endian, units = tenths of °C
  *
- * Device identification: advertises as "Ink@IHT-2PB#<suffix>" or similar.
+ * Device identification: matched on the "IHT-2PB" model substring. Units have
+ * been seen as "Ink@IHT-2PB#<suffix>" and without the vendor prefix.
  */
 export class InkbirdIht2pbThermometer extends TemperatureDevice {
-  public static readonly DEVICE_NAME_PREFIX = 'ink@iht-2pb';
+  public static readonly DEVICE_NAME_MATCH = 'iht-2pb';
   public static readonly SERVICE_UUID = '0000ffe0-0000-1000-8000-00805f9b34fb';
   public static readonly NOTIFY_CHAR_UUID =
     '0000ffe4-0000-1000-8000-00805f9b34fb';
@@ -72,6 +74,22 @@ export class InkbirdIht2pbThermometer extends TemperatureDevice {
     0x06: 3,
   };
 
+  /**
+   * Which probe to report when several are reporting at once. Wired probes
+   * (2, 3) outrank the built-in sensor (1) — see reportSelectedProbe().
+   */
+  private static readonly PROBE_PRIORITY: readonly number[] = [2, 3, 1];
+
+  /** Plausible range for a connected probe, in °C. */
+  private static readonly MIN_PLAUSIBLE_C = -40;
+  private static readonly MAX_PLAUSIBLE_C = 300;
+
+  /** Most recent plausible reading per probe number. */
+  private readonly lastProbeReadings = new Map<number, number>();
+
+  /** Probe currently being reported, for log noise reduction only. */
+  private reportedProbe: number | undefined;
+
   private logger: Logger;
 
   constructor(data: PeripheralData) {
@@ -80,12 +98,17 @@ export class InkbirdIht2pbThermometer extends TemperatureDevice {
     this.connect();
   }
 
+  /**
+   * Matches on the model substring rather than an exact prefix: units have
+   * been seen advertising with and without the "Ink@" vendor prefix, and a
+   * strict prefix match makes those invisible to the scanner.
+   */
   public static test(device: any): boolean {
-    return (
+    return !!(
       device?.name &&
       device.name
         .toLowerCase()
-        .startsWith(InkbirdIht2pbThermometer.DEVICE_NAME_PREFIX)
+        .includes(InkbirdIht2pbThermometer.DEVICE_NAME_MATCH)
     );
   }
 
@@ -180,13 +203,60 @@ export class InkbirdIht2pbThermometer extends TemperatureDevice {
 
         this.logger.log(`IHT-2PB probe ${probeNum}: ${tempC}°C`);
 
-        if (probeNum === 1) {
-          this.setTemperature(tempC, data);
+        if (InkbirdIht2pbThermometer.isPlausibleTemperature(tempC)) {
+          this.lastProbeReadings.set(probeNum, tempC);
+        } else {
+          // Out-of-range reading means the socket is empty or the probe was
+          // unplugged, so stop treating that probe as a candidate.
+          this.lastProbeReadings.delete(probeNum);
         }
+
+        this.reportSelectedProbe(probeNum, data);
       }
 
       i = checksumIdx + 1;
     }
+  }
+
+  /**
+   * A plugged-in probe reads roughly ambient-to-boiling for brewing use. An
+   * empty socket reports a wildly out-of-range value, so anything outside this
+   * window is treated as "no probe" rather than a temperature.
+   */
+  private static isPlausibleTemperature(tempC: number): boolean {
+    return (
+      Number.isFinite(tempC) &&
+      tempC > InkbirdIht2pbThermometer.MIN_PLAUSIBLE_C &&
+      tempC < InkbirdIht2pbThermometer.MAX_PLAUSIBLE_C
+    );
+  }
+
+  /**
+   * Reports the externally wired probe when one is connected, falling back to
+   * the device's built-in probe otherwise.
+   *
+   * Probe 1 (command 0x02) is the unit's fixed internal sensor; probes 2 and 3
+   * are the wired sockets. Users attach a probe precisely because they want to
+   * measure something other than the device body, so a connected wired probe
+   * always wins. Previously only probe 1 was ever reported, which made the
+   * wired probes appear not to work at all (#1219).
+   *
+   * Only forwards the reading when the frame just parsed belongs to the
+   * selected probe, so a value is never re-reported on another probe's frame.
+   */
+  private reportSelectedProbe(probeNum: number, raw: Uint8Array): void {
+    const selected = InkbirdIht2pbThermometer.PROBE_PRIORITY.find((candidate) =>
+      this.lastProbeReadings.has(candidate),
+    );
+    if (selected === undefined || selected !== probeNum) {
+      return;
+    }
+
+    if (selected !== this.reportedProbe) {
+      this.logger.log(`IHT-2PB reporting probe ${selected}`);
+      this.reportedProbe = selected;
+    }
+    this.setTemperature(this.lastProbeReadings.get(selected), raw);
   }
 
   private detachNotification(): void {
