@@ -19,6 +19,10 @@ describe('AppComponent in the background', () => {
   let recordings: BrewRecordings;
   let bleManager: Record<string, jasmine.Spy>;
   let readStorage: jasmine.Spy;
+  /** What the Bluetooth service is told: while the app counts as active, it looks for a device that is lost. */
+  let isActive: boolean;
+  /** The same at the moment the scale was let go of. */
+  let wasActive: boolean | undefined;
   let platform: 'android' | 'ios';
   let hidden: jasmine.Spy;
 
@@ -52,6 +56,9 @@ describe('AppComponent in the background', () => {
       ]),
       scaleTarget: jasmine.createSpy('scaleTarget').and.returnValue('scale'),
     };
+    isActive = true;
+    wasActive = undefined;
+    bleManager['disconnect'].and.callFake(() => (wasActive = isActive));
     const settings = Object.assign(new Settings(), {
       scale_id: 'scale',
       pressure_id: 'pressure',
@@ -61,7 +68,9 @@ describe('AppComponent in the background', () => {
       bleManager,
       recordings,
       platform: { is: (name: string) => name === platform },
-      uiHelper: { setActualAppState: () => undefined },
+      uiHelper: {
+        setActualAppState: (active: boolean) => (isActive = active),
+      },
       uiLog: { log: () => undefined },
       uiSettingsStorage: { getSettings: () => settings },
       uiStorage: { get: readStorage },
@@ -85,8 +94,10 @@ describe('AppComponent in the background', () => {
   it('lets go of its devices at once without a brew, and asks for them when it is back', () => {
     show(false);
     expect(letGoOf()).toEqual([1, 1, 1]);
+    expect(wasActive).withContext('they go on purpose').toBeFalse();
     show(true);
     expect(askedFor()).toEqual([1, 1, 1]);
+    expect(isActive).toBeTrue();
   });
 
   it('lets go of those of a brew once it is over, also when it was sent there twice', async () => {
@@ -94,10 +105,12 @@ describe('AppComponent in the background', () => {
     show(false);
     show(false);
     expect(letGoOf()).toEqual([0, 0, 0]);
+    expect(isActive).withContext('a lost one is looked for').toBeTrue();
 
     recordings.note(brew, false);
     await advance(STOPPED_MS);
     expect(letGoOf()).toEqual([1, 1, 1]);
+    expect(wasActive).withContext('they go on purpose').toBeFalse();
     show(true);
     expect(askedFor()).toEqual([1, 1, 1]);
   });

@@ -51,6 +51,10 @@ export class UIHelper {
     this.resolveAppReady = resolve;
   });
 
+  /**
+   * False from the moment the app in the background lets go of its devices, which
+   * is only after a brew that is recorded: until then a lost one is looked for.
+   */
   private appStateIsActive: boolean = true;
 
   public static generateUUID(): string {

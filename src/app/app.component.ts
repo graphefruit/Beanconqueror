@@ -842,7 +842,7 @@ export class AppComponent implements AfterViewInit {
   }
 
   /** What measures a brew, each by its own "stay connected". */
-  private __letGoOfDevices(): void {
+  private letGoOfDevices(): void {
     // Tells the Bluetooth service that they go on purpose.
     this.uiHelper.setActualAppState(false);
     const settings: Settings = this.uiSettingsStorage.getSettings();
@@ -868,7 +868,7 @@ export class AppComponent implements AfterViewInit {
     }
   }
 
-  private __askForDevices(): void {
+  private askForDevices(): void {
     const settings: Settings = this.uiSettingsStorage.getSettings();
     this.__resumeScale();
     if (settings.pressure_stay_connected === false) {
@@ -884,11 +884,11 @@ export class AppComponent implements AfterViewInit {
    * measured, and no weight stops the machine. On Android a dialog of the system
    * is enough to put the app into the background.
    */
-  private __letGoOfDevicesAfterBrew(): void {
+  private letGoOfDevicesAfterBrew(): void {
     this.stopKeepingDevices?.();
     this.stopKeepingDevices = undefined;
     if (!this.recordings.any()) {
-      this.__letGoOfDevices();
+      this.letGoOfDevices();
       return;
     }
     this.stopKeepingDevices = this.recordings.whenLastEnds(() => {
@@ -898,7 +898,7 @@ export class AppComponent implements AfterViewInit {
         this.bleManager.scaleTarget(),
       );
       const stopped = setTimeout(
-        () => this.__letGoOfDevicesAfterBrew(),
+        () => this.letGoOfDevicesAfterBrew(),
         commandDelay + COMMAND_RESERVE_MS,
       );
       this.stopKeepingDevices = () => clearTimeout(stopped);
@@ -907,7 +907,7 @@ export class AppComponent implements AfterViewInit {
 
   private __attachOnDevicePause() {
     App.addListener('pause', async () => {
-      this.__letGoOfDevicesAfterBrew();
+      this.letGoOfDevicesAfterBrew();
 
       const settings: Settings = this.uiSettingsStorage.getSettings();
       if (settings.refractometer_stay_connected === false) {
@@ -932,7 +932,7 @@ export class AppComponent implements AfterViewInit {
       this.uiHelper.setActualAppState(true);
       this.uiLog.log('App resumed');
       if (!stopKeeping) {
-        this.__askForDevices();
+        this.askForDevices();
       }
       const settings: Settings = this.uiSettingsStorage.getSettings();
       if (settings.refractometer_stay_connected === false) {
