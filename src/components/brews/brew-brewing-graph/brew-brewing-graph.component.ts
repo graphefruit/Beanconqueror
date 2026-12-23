@@ -2256,8 +2256,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       _event === 'AUTO_START_PRESSURE' ||
       _event === 'AUTO_START_TEMPERATURE' ||
       _event === SCALE_BUTTON ||
-      this.settings.bluetooth_scale_tare_on_start_timer !== true ||
-      !this.scaleLink.canTare()
+      !this.canTareAtStart()
     ) {
       return true;
     }
@@ -2854,10 +2853,17 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
    * there once the scale has had its time for the command.
    */
   private tareAtStart(): Promise<boolean> {
-    const tares =
+    return this.canTareAtStart() && this.scaleLink.weight() !== 0
+      ? this.scaleLink.tare()
+      : Promise.resolve(true);
+  }
+
+  /** The setting is on, and there is a scale that can. */
+  private canTareAtStart(): boolean {
+    return (
       this.settings.bluetooth_scale_tare_on_start_timer === true &&
-      this.scaleLink.weight() !== 0;
-    return tares ? this.scaleLink.tare() : Promise.resolve(true);
+      this.scaleLink.canTare()
+    );
   }
 
   /**

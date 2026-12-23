@@ -4,6 +4,7 @@ import { BleScale, SCALES } from './ble-scales';
 import { BlePressureSensor, BleThermometer } from './ble-sensors';
 import { BrewSessionDriver } from './brew-session-driver';
 import { SanremoStub } from './machine-stubs';
+import { RecordedPressure, RecordedScale } from './recorded-devices';
 import { useBrewWithDevices } from './use-brew-with-devices';
 
 /** When a scale is tared around the start, how long the app waits for it, and the tare in the bar. */
@@ -167,6 +168,29 @@ describe('The tare of a scale', () => {
         });
       }
     }
+  });
+
+  it('is not asked for before such a start either where there is none', async () => {
+    const scale = new RecordedScale();
+    scale.supportsTaring = false;
+    const pressure = new RecordedPressure();
+    await driver.open({
+      mode: 'form',
+      style: PREPARATION_STYLE_TYPE.ESPRESSO,
+      scale,
+      pressure,
+      settings: {
+        pressure_threshold_active: true,
+        bluetooth_scale_tare_on_brew: false,
+      },
+    });
+    scale.put({ vessel: 250 });
+    await driver.wait(300);
+    pressure.put(3);
+    await driver.wait(1000);
+
+    expect(phase()).toBe('running');
+    expect(scale.commands).toEqual(['STOP', 'RESET', 'START']);
   });
 
   it('may show late with a Varia AKU before the first weight is waited for: the cup starts no brew', async () => {
