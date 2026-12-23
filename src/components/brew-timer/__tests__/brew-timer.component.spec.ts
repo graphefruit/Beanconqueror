@@ -384,6 +384,27 @@ describe('BrewTimerComponent', () => {
     await stop();
   });
 
+  it('tells the form of each stop once, however often the brew is ended', async () => {
+    await open(false);
+    const timer = fixture.componentInstance;
+    const stops: string[] = [];
+    timer.timerPaused.subscribe((by: string) => stops.push(by));
+
+    press('start');
+    await settle(2);
+    press('finish');
+    // The machine reports its end after the tap, and goes on doing so.
+    timer.pauseTimer('shot_ended');
+    timer.pauseTimer('shot_ended');
+    expect(stops).toEqual(['click']);
+
+    press('resume');
+    await settle(2);
+    timer.pauseTimer('shot_ended');
+    expect(stops).toEqual(['click', 'shot_ended']);
+    await stop();
+  });
+
   it('goes on from a time set in its dialog, after a pause and while it runs', async () => {
     await open(false);
     press('start');

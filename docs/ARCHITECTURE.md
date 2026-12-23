@@ -1466,6 +1466,10 @@ flowchart LR
   reading, the stop, the first drip and a handle for the graph. The maximised
   controls get the timer and the bar. What runs a brew later hands them the
   same, and the views stay as they are.
+- A brew ends once, however often that is reported: a machine goes on telling
+  that its shot is over, also after "Done". The timer passes on a stop only while
+  it runs. The countdown of a brew that saves itself, the live view, the shots of
+  the barista mode, the voice and the vibration rely on that (`brew-end.spec.ts`).
 - The live view goes back to the form after every stop: "Done", a device or the
   machine. A brew that is about to save itself keeps it until it is saved, and
   so does the barista mode, which has no form to go back to. It comes in again

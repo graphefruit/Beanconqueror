@@ -2,6 +2,7 @@ import type { LiveBrew } from '../../../../app/brew/brew-flow/live-brew';
 import type { BrewSessionDriver } from '../../../../brew-session/__tests__/brew-session-driver';
 import { SanremoStub } from '../../../../brew-session/__tests__/machine-stubs';
 import { RecordedScale } from '../../../../brew-session/__tests__/recorded-devices';
+import { SanremoYOUMode } from '../../../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
 import type { ISettings } from '../../../../interfaces/settings/iSettings';
 import {
@@ -228,6 +229,29 @@ describe('BrewBrewingComponent full-screen views', () => {
       await form.openLiveView();
 
       expect(form.liveView).not.toBeNull();
+    });
+
+    it('stays when it is opened after "Done", and the machine ends its shot only then', async () => {
+      const machine = new SanremoStub({ mode: SanremoYOUMode.LISTENING });
+      await form.open({
+        pressure: undefined,
+        machine,
+        settings: {
+          ...settings,
+          bluetooth_scale_maximize_on_start_timer: false,
+        },
+      });
+      await driver.press(driver.buttons().main);
+      machine.pressProgram(1);
+      await driver.wait(15_000);
+      await driver.press('finish');
+      await form.openLiveView();
+
+      machine.endShot();
+      await driver.wait(1000);
+
+      expect(form.liveView).not.toBeNull();
+      expect(said()).toEqual([]);
     });
 
     it('stays in the barista mode, which goes on with the next shot', async () => {
