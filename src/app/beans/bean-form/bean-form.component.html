@@ -195,7 +195,9 @@
           [mix]="draft().beanMix"
           [green]="green()"
           [set]="beanFields()"
+          [recognised]="recognisedOrigin()"
           (originsChange)="setOrigins($event)"
+          (mixChange)="set('beanMix', $event)"
         />
       }
       @case ('row') {

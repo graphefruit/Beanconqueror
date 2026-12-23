@@ -157,8 +157,15 @@ export class BeanOriginsComponent {
   private readonly shown = computed<readonly IBeanInformation[]>(() =>
     this.origins().length > 0 ? this.origins() : [{} as IBeanInformation],
   );
-  /** Chosen by a tap; until then several origins show as rows, one stays open. */
-  private readonly chosenOpen = signal<ReadonlySet<number> | null>(null);
+  /**
+   * Chosen by a tap; until then several origins show as rows, one stays open.
+   * Like all that is held per index it starts anew with another mix, which
+   * may be chosen in the other part of the page.
+   */
+  private readonly chosenOpen = linkedSignal<
+    string,
+    ReadonlySet<number> | null
+  >({ source: () => this.mix(), computation: () => null });
   private readonly opened = computed(
     () => this.chosenOpen() ?? new Set(this.origins().length > 1 ? [] : [0]),
   );
@@ -166,9 +173,10 @@ export class BeanOriginsComponent {
    * The places of the fields of each origin with its details open, as they
    * were on opening: a detail typed into keeps its place until they close.
    */
-  private readonly detailsOpened = signal<ReadonlyMap<number, OriginLayout>>(
-    new Map(),
-  );
+  private readonly detailsOpened = linkedSignal<
+    string,
+    ReadonlyMap<number, OriginLayout>
+  >({ source: () => this.mix(), computation: () => new Map() });
   /**
    * What was typed into a number, shown while it says the number stored: the
    * form has these parts twice, and the other one may have removed or copied

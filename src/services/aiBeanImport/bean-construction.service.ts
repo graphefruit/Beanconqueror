@@ -48,11 +48,6 @@ export function constructBeanFromExtractedData(
   bean.beanMix = originFields.beanMix;
   bean.bean_information = originFields.bean_information;
 
-  // Ensure at least one bean_information entry
-  if (bean.bean_information.length === 0) {
-    bean.bean_information = [createEmptyBeanInformation()];
-  }
-
   // Final validation
   const validated = validateBean(bean);
 

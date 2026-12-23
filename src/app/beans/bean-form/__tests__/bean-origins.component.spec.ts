@@ -81,7 +81,11 @@ describe('BeanOriginsComponent', () => {
       field.dispatchEvent(new Event('input', { bubbles: true }));
       await render();
     };
-    return { element, render, click, type };
+    const set = (changed: Record<string, unknown>) =>
+      Object.entries(changed).forEach(([name, value]) =>
+        fixture.componentRef.setInput(name, value),
+      );
+    return { element, render, click, type, set };
   }
 
   const labels = (element: HTMLElement) =>
@@ -113,6 +117,25 @@ describe('BeanOriginsComponent', () => {
       'Farm',
       'Farmer',
     ]);
+  });
+
+  it('opens and folds anew once another part of the page changed the mix', async () => {
+    const { element, render, click, set } = await show({
+      part: 'origins',
+      origins: [KENYA],
+      mix: 'BLEND',
+    });
+    await click('Add another origin');
+    await click('More details');
+
+    set({ mix: 'SINGLE_ORIGIN', origins: [KENYA] });
+    await render();
+    set({ mix: 'BLEND' });
+    await render();
+    // The one origin that is left is open, and the next one starts folded.
+    expect(labels(element)).toContain('Country');
+    await click('Add another origin');
+    expect(labels(element)).not.toContain('Elevation');
   });
 
   it('keeps a detail typed into in its place until the details close', async () => {

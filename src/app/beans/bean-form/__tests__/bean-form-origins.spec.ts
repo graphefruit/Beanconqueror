@@ -223,7 +223,11 @@ describe('BeanFormComponent with the mix and the origins switched one by one', (
 
   afterEach(() => element.remove());
 
-  async function open(mix: boolean, origins: boolean): Promise<void> {
+  async function open(
+    mix: boolean,
+    origins: boolean,
+    inputs?: Record<string, unknown>,
+  ): Promise<void> {
     const entry = {
       name: 'Kiambu',
       config: { uuid: 'kiambu', unix_timestamp: 1 },
@@ -235,9 +239,9 @@ describe('BeanFormComponent with the mix and the origins switched one by one', (
     settings.bean_manage_parameters.beanMix = mix;
     settings.bean_manage_parameters.bean_information = origins;
     harness.form.settings.set(settings);
-    ({ page, element, render } = await harness.open({
-      bean: ingestBean(JSON.stringify(entry)),
-    }));
+    ({ page, element, render } = await harness.open(
+      inputs ?? { bean: ingestBean(JSON.stringify(entry)) },
+    ));
     await BeanPageHarness.unfold(element, render);
   }
 
@@ -273,4 +277,35 @@ describe('BeanFormComponent with the mix and the origins switched one by one', (
     expect(stored.beanMix).toBe('BLEND' as IBean['beanMix']);
     expect(stored.bean_information[0].country).toBe('Kenya');
   });
+
+  for (const origins of [true, false]) {
+    const place = origins ? 'their group' : '"More fields"';
+
+    it(`keeps two origins without a mix as a blend when asked to in ${place}`, async () => {
+      const template = {
+        name: 'House blend',
+        bean_information: [{ country: 'Brazil' }, { country: 'Kenya' }],
+      } as IBean;
+      await open(true, origins, { template });
+
+      element
+        .querySelector<HTMLElement>('app-bean-origins .offer button')
+        .click();
+      await render();
+
+      expect(page.draft().beanMix).toBe('BLEND' as IBean['beanMix']);
+      expect(element.querySelector('app-bean-origins .offer')).toBeNull();
+    });
+
+    it(`marks what an import recognised of an origin in ${place}`, async () => {
+      const template = {
+        name: 'Kiambu',
+        bean_information: [{ country: 'Kenya', region: 'Kiambu' }],
+      } as IBean;
+      await open(true, origins, { template, recognised: true });
+
+      const marks = element.querySelectorAll('.origin app-recognised-mark');
+      expect(marks.length).toBe(2);
+    });
+  }
 });
