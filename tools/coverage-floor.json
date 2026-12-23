@@ -55,7 +55,6 @@
   "src/main.ts": 55,
   "src/popover/datetime-popover/datetime-popover.component.ts": 98,
   "src/services/aiBeanImport/camera-ocr.service.ts": 9,
-  "src/services/coffeeBluetoothDevices/coffee-bluetooth-devices.service.ts": 259,
   "src/services/serverCommunication/server-communication.service.ts": 16,
   "src/services/uiBaristamodeBrewStorage.ts": 18,
   "src/services/uiGraphHelper.ts": 20,
