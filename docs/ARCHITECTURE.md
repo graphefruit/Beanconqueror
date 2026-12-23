@@ -1304,36 +1304,47 @@ releases it; the part only owns the reading, one timer while a brew listens and
 none before or after. Readings, shots and the keys of what the user has to know
 go to the listener, and what becomes of a start or a stop also after its end.
 What the brew chose at the machine, and how long its coffee runs on after a
-stop, the part asks for each time it needs it. The first part is that of the
-Sanremo YOU: `sanremo.ts` starts it and tells YOUmod, its other firmware, that
-the app holds a weight; `sanremo-reader.ts` makes readings and shots of its
-status; `sanremo-stop.ts` stops it. The driver stops only a shot that the machine
-shows, as the same command would start one that stands. A stop asked for right
-after the start therefore waits for the shot, six seconds at most once the start
-is through, unless the brew goes on by then. The brew form and the barista mode
-differ in two options: whether the paddle counts as a shot, and whether each
-program stops at a weight of its own. A third, `notice()`, tells the user what
-became of a stop while nobody has listened yet, as a brew can end on a machine
-that was chosen in the middle of it.
+stop, the part asks for each time it needs it. All parts share two things. What
+runs for a brew that listens ends with it (`machine-listening.ts`). And a brew may
+ask for the stop at any time and again: it goes out once for a shot, and another
+time only when the machine may brew on after it (`shot-stop.ts`), so no caller
+keeps book of it. The Move 2 also gets it again when it came before the start was
+through, and once it or a Xenia was asked to stop, the app starts nothing of that
+shot any more. Their files are `move2.ts` and `xenia.ts`, that of the Meticulous,
+which ends its shots itself, is `meticulous.ts`.
 
-A Meticulous, a Move 2 and a Xenia have their file beside it (`meticulous.ts`,
-`move2.ts`, `xenia.ts`). They read with one timer as well, which runs only while a
-brew listens (`machine-listening.ts`). A stop of theirs goes out once, and again
-only after one that failed or that came before the start was through. Once it is
-asked for, the app starts nothing of that shot any more (`shot-stop.ts`).
+The part of the Sanremo YOU has three files: `sanremo.ts` starts it and tells
+YOUmod, its other firmware, that the app holds a weight; `sanremo-reader.ts` makes
+readings and shots of its status; `sanremo-stop.ts` stops it. The driver stops
+only a shot that the last status shows, as the same command would start a machine
+that stands. A stop asked for right after the start therefore waits for the shot,
+six seconds at most once the start is through, unless the brew goes on by then.
+And after a stop that was not confirmed, as in a break of the Wi-Fi, that status
+may be older than the end of the shot. The next stop, "Done" after one at the
+weight, waits until the machine has reported again for a moment. The brew form and
+the barista mode differ in two options: whether the paddle counts as a shot, and
+whether each program stops at a weight of its own. A third, `notice()`, tells the
+user what became of a stop while nobody has listened yet, as a brew can end on a
+machine that was chosen in the middle of it.
 
 The graph component makes the machine of a brew from the driver the form has
 connected, in one place for the form and the barista mode (`machineWith()`), and
 hands what it reports to the recorder, the clock and the end of the brew
 (`machineListener()`). So far it does so with a Sanremo YOU, and still asks the
-other three itself. While the connection is away there are no readings, and the
-user is told so once in a brew; one that opens late is read from then on. The
+other three itself. At which weight the machine is stopped is only for its part to
+say (`weightStop()`); without one, nothing is worked out with the weights. While
+the connection is away there are no readings, and the user is told so once in a
+brew; one that opens late is read from then on. A brew of the form that begins
+without its machine, or loses it before the shot shows, runs on from the tap, and
+the shot that shows later begins no time anew; one that waits for the machine
+begins with its shot. The part says with a call of its own that a machine cannot
+be reached (`unreachable()`): the keys of its texts are for the user alone. The
 machine part of the form tells the graph before it gives a machine back
 (`givesMachineBack`), so the listening ends on a connection that is still there:
 YOUmod hears that the app holds its weight no more, and a machine that another
 screen goes on using is not recorded any longer. The barista mode stores a shot
 under the first program the machine names (`shotProgram`), as the weight and the
-lag of that one stop it.
+lag of that one stop it, and its page names the last shot by the same.
 
 A Sanremo YOU takes only one socket client. The brew, the machine page and the
 profile screens therefore share one connection per address, held by
@@ -1549,7 +1560,7 @@ flowchart LR
 
 - `brewComponent` is passed as `[brewComponent]='this'` from
   `src/components/brews/brew-brewing/brew-brewing.component.html`.
-- `brewComponent` stands in 102 lines of the graph component: half of them go on
+- `brewComponent` stands in 101 lines of the graph component: half of them go on
   to the machine, a quarter to the timer. The machine part has it in 9 lines and
   reads the form in 28 more through a variable (2026-12-23,
   `grep -c brewComponent <file>`). These numbers only fall: nothing new takes
