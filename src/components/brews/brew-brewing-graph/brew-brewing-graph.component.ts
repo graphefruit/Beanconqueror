@@ -329,13 +329,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
    */
   private readonly liveBuffer = new FlowSeriesBuffer();
   private readonly recorder = new FlowRecorder(
-    {
-      clock: () => ({
-        seconds: this.brewComponent.getTime(),
-        milliseconds: this.data.brew_time_milliseconds,
-      }),
-      now: () => Date.now(),
-    },
+    { seconds: () => this.brewComponent.getTime(), now: () => Date.now() },
     this.liveBuffer,
   );
   /** Whether there is a weight, pressure or temperature curve, so the form shows its download. */

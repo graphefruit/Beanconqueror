@@ -3,7 +3,7 @@ import { computed } from '@angular/core';
 import { BrewFlow } from '../../classes/brew/brewFlow';
 import { ScaleType } from '../../classes/devices/types';
 import { advance, useFakeClock } from '../../test-utils/fake-clock';
-import { itKnownWrong, wrongToday } from '../../test-utils/known-wrong';
+import { itKnownWrong } from '../../test-utils/known-wrong';
 import { FlowRecorder } from '../flow-recorder';
 import { predictStop } from '../rules/weight-stop';
 import {
@@ -94,7 +94,7 @@ describe('FlowRecorder', () => {
       const { waterDispensed, waterDispensedFlowSecond } = recorder.flow;
       const at = {
         timestamp: '08:00:02.500',
-        brew_time: wrongToday('dates it as the pressure of the same moment'),
+        brew_time: '2.0',
       };
       expect(waterDispensed).toEqual([{ ...at, actual: 41.24, old: 41.236 }]);
       expect(waterDispensedFlowSecond).toEqual([
@@ -103,18 +103,27 @@ describe('FlowRecorder', () => {
       expect(drawnFrom(brew.chart)).toEqual(drawnOf(recorder.flow));
     });
 
-    itKnownWrong(
-      'dates it as the pressure of the same moment',
-      'with what comes after the second alone, so with 0.0 as a rule',
-      () => {
-        brew.clock = { seconds: 12, milliseconds: 400 };
-        recorder.pressure(always(9), true);
-        recorder.water(40, 2);
-        expect(times(recorder.flow.waterDispensed)).toEqual(
-          times(recorder.flow.pressureFlow),
-        );
-      },
-    );
+    for (const [leads, where] of [
+      [false, 'beside a scale'],
+      [true, 'where the pressure moves the second on'],
+    ] as const) {
+      it(`dates it as the pressure it comes with, ${where}`, () => {
+        for (const ms of [800, 900, 1000, 1100]) {
+          if (leads) {
+            brew.at(ms);
+          } else {
+            brew.weigh(ms, [ms / 100]);
+          }
+          recorder.pressure(always(9), leads);
+          recorder.temperature(always(93), leads);
+          recorder.water(ms / 100, 2);
+        }
+        const { pressureFlow, waterDispensed, waterDispensedFlowSecond } =
+          recorder.flow;
+        expect(times(waterDispensed)).toEqual(times(pressureFlow));
+        expect(times(waterDispensedFlowSecond)).toEqual(times(pressureFlow));
+      });
+    }
   });
 
   it('keeps what a prediction of the stop follows from, with the time of the weight that comes next', () => {

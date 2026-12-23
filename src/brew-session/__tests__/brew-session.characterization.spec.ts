@@ -676,9 +676,6 @@ describe('Brew session', () => {
           ]),
         );
       const timestamp = jasmine.stringMatching(/^08:00:3\d\.\d{3}$/);
-      const timeOfWater = wrongToday(
-        'dates its water as its pressure of the same moment',
-      );
       expect({
         weight: sampleOf(flow.weight),
         realtimeFlow: sampleOf(flow.realtimeFlow),
@@ -720,13 +717,13 @@ describe('Brew session', () => {
         },
         waterDispensed: {
           timestamp,
-          brew_time: timeOfWater,
+          brew_time: '29.10',
           actual: 69.5,
           old: 69.5,
         },
         waterDispensedFlowSecond: {
           timestamp,
-          brew_time: timeOfWater,
+          brew_time: '29.10',
           actual: 2.5,
           old: 2.5,
         },
@@ -747,18 +744,24 @@ describe('Brew session', () => {
       });
     });
 
-    itKnownWrong(
-      'dates its water as its pressure of the same moment',
-      'the second of the brew is always 0.0',
-      async () => {
-        await startEspresso({ machine: new SanremoStub({ stopAtWeight: 36 }) });
+    for (const [scale, where] of [
+      [() => new RecordedScale(), 'on a scale'],
+      [() => undefined, 'without a scale'],
+    ] as const) {
+      it(`dates its water as its pressure of the same moment, ${where}`, async () => {
+        await startEspresso({
+          machine: new SanremoStub({ stopAtWeight: 36 }),
+          scale: scale(),
+        });
         await driver.play(stopAtWeight, { to: 20_000 });
-        const { flow } = driver.result();
-        expect(flow.waterDispensed.at(-1).brew_time).toBe(
-          flow.pressureFlow.at(-1).brew_time,
-        );
-      },
-    );
+        const { pressureFlow, waterDispensed, waterDispensedFlowSecond } =
+          driver.result().flow;
+        const times = (series: readonly { brew_time: string }[]) =>
+          series.map(({ brew_time }) => brew_time);
+        expect(times(waterDispensed)).toEqual(times(pressureFlow));
+        expect(times(waterDispensedFlowSecond)).toEqual(times(pressureFlow));
+      });
+    }
   });
 
   describe('a Meticulous', () => {

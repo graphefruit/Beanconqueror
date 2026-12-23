@@ -8,7 +8,6 @@ import {
   type WeightSource,
 } from '../flow-recorder';
 import type { ScaleReading } from '../rules/scale-reading';
-import type { ClockTime } from '../rules/timer-status';
 
 export const ESPRESSO: WeightSource = {
   style: PREPARATION_STYLE_TYPE.ESPRESSO,
@@ -51,13 +50,13 @@ export class RecorderByHand {
   /** How often the recorder has asked for the time of the brew or of the device. */
   public timesAsked = 0;
   public now: number;
-  public clock: ClockTime;
+  public seconds: number;
   public readonly chart = new FlowSeriesBuffer();
   public readonly recorder = new FlowRecorder(
     {
-      clock: () => {
+      seconds: () => {
         this.timesAsked++;
-        return this.clock;
+        return this.seconds;
       },
       now: () => {
         this.timesAsked++;
@@ -74,7 +73,7 @@ export class RecorderByHand {
   /** The brew runs for `ms`; its clock shows whole seconds. */
   public at(ms: number): void {
     this.now = this.startedAt + ms;
-    this.clock = { seconds: Math.floor(ms / 1000), milliseconds: 0 };
+    this.seconds = Math.floor(ms / 1000);
   }
 
   /** The time goes on, but the clock of the brew does not. */

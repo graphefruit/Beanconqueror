@@ -11,10 +11,7 @@ import { FlowSeriesBuffer } from '../../graph/flow-series-buffer';
 export function recorderWith(flow = new BrewFlow(), seconds = () => 0) {
   const liveBuffer = new FlowSeriesBuffer();
   const recorder = new FlowRecorder(
-    {
-      clock: () => ({ seconds: seconds(), milliseconds: 0 }),
-      now: () => Date.now(),
-    },
+    { seconds, now: () => Date.now() },
     liveBuffer,
   );
   recorder.load(flow);

@@ -15,14 +15,13 @@ import {
   type TimedWeight,
 } from './rules/flow-rules';
 import { inTenths, type ScaleReading } from './rules/scale-reading';
-import type { ClockTime } from './rules/timer-status';
 import type { AcceptedWeight, WeightFilter } from './rules/weight-filter';
 import type { StopSample } from './rules/weight-stop';
 
 /** Where the recorder gets the time from: it reads no clock of its own. */
 export interface RecorderTime {
-  /** What the clock of the brew shows. */
-  readonly clock: () => ClockTime;
+  /** The seconds that the clock of the brew shows. */
+  readonly seconds: () => number;
   /** The time of the device in milliseconds, as Date.now() gives it. */
   readonly now: () => number;
 }
@@ -152,7 +151,7 @@ export class FlowRecorder {
     source: WeightSource,
   ): RecordedWeight {
     const taken = inTenths(reading);
-    const { seconds } = this.time.clock();
+    const seconds = this.time.seconds();
     this.currentSecond ??= seconds;
     const now = this.time.now();
     const at = this.sampleTime(now);
@@ -171,7 +170,7 @@ export class FlowRecorder {
   /** Records a weight of the second cell of the scale and returns it as it is stored. */
   public secondWeight(reading: Partial<ScaleReading>): number {
     const taken = inTenths(reading);
-    this.currentSecond ??= this.time.clock().seconds;
+    this.currentSecond ??= this.time.seconds();
     const now = this.time.now();
     this.addWeight(this.secondCell, taken, now, this.sampleTime(now));
     return taken.actual;
@@ -244,16 +243,20 @@ export class FlowRecorder {
     return temperature;
   }
 
-  /** Records the water that has run through a machine: ml since its start, and ml/s. */
+  /**
+   * Records the water that has run through a machine: ml since its start, and
+   * ml/s. It counts to the second of the pressure, which it comes with.
+   */
   public water(volume: number, flow: number): void {
-    const { milliseconds } = this.time.clock();
-    const at = {
-      timestamp: timeOfDay(this.time.now()),
-      // Known wrong, see the spec: only what comes after the second.
-      brew_time: (milliseconds / 1000).toFixed(1),
+    this.currentSecond ??= this.time.seconds();
+    const at = this.sampleTime(this.time.now());
+    const pressure = this.recording.pressureFlow?.at(-1);
+    const withPressure = {
+      ...at,
+      brew_time: pressure?.brew_time ?? at.brew_time,
     };
-    this.addWater('waterDispensed', volume, at);
-    this.addWater('waterDispensedFlowSecond', flow, at);
+    this.addWater('waterDispensed', volume, withPressure);
+    this.addWater('waterDispensedFlowSecond', flow, withPressure);
   }
 
   /** Keeps what predictStop() worked out for a weight, which is recorded after it. */
@@ -410,7 +413,7 @@ export class FlowRecorder {
 
   /** Where a sensor moves the second on, its own sample still counts to the one before. */
   private ofSensor(leads: boolean, record: (at: SampleTime) => void): void {
-    const { seconds } = this.time.clock();
+    const seconds = this.time.seconds();
     this.currentSecond ??= seconds;
     const at = this.sampleTime(this.time.now());
     if (leads && seconds !== this.currentSecond) {
