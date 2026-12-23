@@ -1328,7 +1328,9 @@ that a sensor reached the value that starts the brew, once.
   logged, and the brew goes on.
 - A stored brew that is edited leaves the sensors alone until its reset, after which
   it is recorded anew like a new one.
-- After a reset only a sensor that starts brews is listened to.
+- After a reset only a sensor that starts brews is listened to. The thermometer
+  starts the next one only after it was cooler than that once, or the water that is
+  still hot would start it at once.
 - A brew can begin before its form is ready and before a reset is through, as both
   set the scale back first. It has its sensors from its start on, and keeps them when
   the rest is done: the pressure sensor is set to zero with that start and no more.

@@ -145,20 +145,51 @@ describe('SensorLinks', () => {
       });
     }
 
-    itKnownWrong(
-      'waits after a reset until the temperature was lower again',
-      'while it is still hot the next brew starts at once, so nobody can reset',
-      () => {
+    describe('that the temperature starts anew', () => {
+      const celsius = (...values: number[]) =>
+        values.forEach((value) => brew.report('temperature', value));
+
+      beforeEach(() => {
         brew.startsAt = { temperature: 90 };
         brew.links.open();
-        brew.start();
+      });
+
+      it('waits after a reset until it was lower again', () => {
+        celsius(90);
+        brew.start('temperature');
+        celsius(80, 93);
         brew.pause();
-        brew.report('temperature', 93);
         brew.reset();
-        brew.report('temperature', 93);
+        brew.news();
+
+        celsius(93, NaN, 90);
         expect(brew.news()).toEqual([]);
-      },
-    );
+        celsius(89.9, 90);
+        expect(brew.news()).toEqual([['temperature', 'reached']]);
+      });
+
+      it('waits also while the reset of a brew that ran is not through', () => {
+        brew.start();
+        brew.reset(() => celsius(93));
+        celsius(93);
+        expect(brew.news()).toEqual([]);
+
+        brew.start();
+        brew.reset(() => celsius(80));
+        celsius(93);
+        expect(brew.news()).toEqual([]);
+      });
+
+      it('waits also with a thermometer that connects after the reset', () => {
+        brew.reset();
+        brew.links.disconnected('temperature');
+        void brew.links.connected('temperature');
+        celsius(93);
+        expect(brew.news()).toEqual([]);
+        celsius(80, 93);
+        expect(brew.news()).toEqual([['temperature', 'reached']]);
+      });
+    });
 
     it('goes by the settings of the moment', () => {
       brew.startsAt = { pressure: 3 };

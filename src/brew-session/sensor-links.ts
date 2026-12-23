@@ -90,6 +90,8 @@ export class SensorLinks {
   private inUse = false;
   /** What isSource() said of the pressure sensor when that began or at the last sourcesChanged(). */
   private pressureIsSource = false;
+  /** Those that start no brew until they have measured less than what starts one. */
+  private readonly mustFall = new Set<Sensor>();
   /** Closed once the brew was left; that ends what still waits. */
   private readonly life = new Subscription();
 
@@ -160,6 +162,8 @@ export class SensorLinks {
   public start(cause: StartCause): void {
     const startsAt = this.options.startsAt();
     const isZeroed = this.use();
+    // It may be hot still when the brew is reset, also while the clock runs.
+    this.mustFall.add('temperature');
     // Where the pressure starts brews it may be there already, and the wait for
     // the first weight has begun with a zero.
     if (
@@ -194,6 +198,7 @@ export class SensorLinks {
    */
   public reset(): void {
     this.use();
+    this.mustFall.add('temperature');
     SENSORS.forEach((sensor) => this.join(sensor));
   }
 
@@ -332,7 +337,12 @@ export class SensorLinks {
         return;
       }
       const startsAt = this.options.startsAt()[sensor];
-      if (!reached && startsAt !== undefined && reading.actual >= startsAt) {
+      if (startsAt === undefined || reached) {
+        return;
+      }
+      if (reading.actual < startsAt) {
+        this.mustFall.delete(sensor);
+      } else if (reading.actual >= startsAt && !this.mustFall.has(sensor)) {
         reached = true;
         this.listener.reached(sensor);
       }
