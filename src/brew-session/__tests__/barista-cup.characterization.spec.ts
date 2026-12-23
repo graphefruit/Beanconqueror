@@ -103,6 +103,20 @@ describe('The cup of a barista shot', () => {
     });
   }
 
+  it('is tared before the brew hears the reading that shows it is lifted', async () => {
+    const barista = await open();
+    const weights = () =>
+      barista.driver
+        .result()
+        .flow.weight.map(({ actual_weight }) => actual_weight);
+    await runUntil(barista, 2);
+    const { length } = weights();
+    barista.scale.put({ vessel: -50 });
+    await barista.driver.wait(600);
+    // The app answers the fourth reading with a tare, from which the scale counts from 0 g at once.
+    expect(weights().slice(length)).toEqual([-50, -50, -50, 0, -50, 0, 0]);
+  });
+
   it('is left alone before and after a shot, so the scale can weigh something else', async () => {
     const barista = await open();
     const { driver, scale, pull } = barista;

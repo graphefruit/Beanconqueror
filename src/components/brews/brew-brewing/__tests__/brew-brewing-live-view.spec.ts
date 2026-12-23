@@ -1,4 +1,5 @@
 import type { LiveBrew } from '../../../../app/brew/brew-flow/live-brew';
+import { weighed } from '../../../../brew-session/__tests__/brew-in-numbers';
 import type { BrewSessionDriver } from '../../../../brew-session/__tests__/brew-session-driver';
 import { SanremoStub } from '../../../../brew-session/__tests__/machine-stubs';
 import { RecordedScale } from '../../../../brew-session/__tests__/recorded-devices';
@@ -142,6 +143,57 @@ describe('BrewBrewingComponent full-screen views', () => {
       form.send(6);
 
       expect(form.recorded()).toEqual([1, 2, 3, 4, 5, 6]);
+    });
+  });
+
+  describe('the live view of a brew on a scale', () => {
+    /** Faster and faster, so no weight has the flow of the one before. */
+    const POUR = weighed(10, (second) => 2 * second ** 2);
+    let scale: RecordedScale;
+
+    /** The weight and the flow of each reading in half a second, as they are shown and as they are recorded. */
+    async function pourFrom(second: number): Promise<void> {
+      for (let ms = second * 1000; ms < second * 1000 + 500; ms += 100) {
+        await driver.play(POUR, { from: ms, to: ms + 100 });
+        const { weight, realtimeFlow } = driver.result().flow;
+        const shown = (value: string) =>
+          Number(inLiveView(`[data-value=${value}]`).textContent);
+        expect(shown('weight')).toBe(weight.at(-1).actual_weight);
+        expect(
+          Math.abs(shown('flow') - realtimeFlow.at(-1).flow_value),
+        ).toBeLessThan(0.06);
+        expect(realtimeFlow.at(-1).flow_value - realtimeFlow.at(-2).flow_value)
+          .withContext('another flow than the one before')
+          .toBeGreaterThan(0.12);
+      }
+    }
+
+    beforeEach(async () => {
+      scale = new RecordedScale();
+      await form.open({
+        style: PREPARATION_STYLE_TYPE.POUR_OVER,
+        pressure: undefined,
+        scale,
+      });
+      await driver.press('start');
+      await driver.play(POUR, { to: 3000 });
+    });
+
+    it('shows each weight with the flow that it makes', () => pourFrom(3));
+
+    it('shows it so after a pause', async () => {
+      await driver.press('finish');
+      await driver.press('resume');
+      await form.settle();
+      await driver.play(POUR, { from: 3000, to: 5000 });
+      await pourFrom(5);
+    });
+
+    it('shows it so once the scale is back', async () => {
+      await driver.disconnectScale();
+      await driver.connectScale(scale.connectedAgain());
+      await driver.play(POUR, { from: 3000, to: 6000 });
+      await pourFrom(6);
     });
   });
 
