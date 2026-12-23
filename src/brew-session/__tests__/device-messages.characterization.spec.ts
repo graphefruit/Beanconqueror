@@ -1,7 +1,7 @@
 import { ISettings } from '../../interfaces/settings/iSettings';
 import { FakeBleDevice } from '../../test-utils/fake-bluetooth';
 import { itKnownWrong } from '../../test-utils/known-wrong';
-import { BleScale } from './ble-scales';
+import { BleScale, SCALES } from './ble-scales';
 import {
   BlePressureSensor,
   BleRefractometer,
@@ -168,6 +168,43 @@ describe('A device of the app', () => {
       });
     });
   }
+
+  describe('(scale), when a brew ends in the background,', () => {
+    // The timer ticks once more at the end where it counts milliseconds.
+    for (const brew_milliseconds of [false, true]) {
+      // Each takes a command in its own time: at once, with its next reading,
+      // a quarter of a second after the one before, or twice.
+      for (const kind of ['eureka', 'lunar', 'pyxis', 'decent'] as const) {
+        it(`stops its timer before it is let go (${kind}, ${brew_milliseconds ? 'with' : 'without'} milliseconds)`, async () => {
+          const scale = new BleScale(SCALES[kind]);
+          await openWith({ scale }, { settings: { brew_milliseconds } });
+          await driver.press('start');
+          await driver.wait(2000);
+          await driver.showApp(false);
+
+          const told = await scale.commandsDuring(async () => {
+            await driver.press('finish');
+            await driver.wait(2000);
+          });
+
+          expect(new Set(told)).toEqual(new Set(['STOP']));
+          expect(scale.isConnected).toBeFalse();
+        });
+      }
+    }
+
+    it('gets as much time for that as it needs for a command', async () => {
+      const scale = new BleScale();
+      await openWith({ scale }, { settings: { bluetooth_command_delay: 600 } });
+      await driver.press('start');
+      await driver.showApp(false);
+      await driver.press('finish');
+      await driver.wait(600);
+      expect(scale.isConnected).toBeTrue();
+      await driver.wait(1000);
+      expect(scale.isConnected).toBeFalse();
+    });
+  });
 
   itKnownWrong(
     'connects without a word while the messages are off (refractometer)',

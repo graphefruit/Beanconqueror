@@ -1252,7 +1252,7 @@ In the background the app lets go of its devices and connects them again when it
 back, unless the setting of a device keeps it (`bluetooth_scale_stay_connected`,
 `pressure_stay_connected`, …). Scale, pressure sensor and thermometer stay as long
 as a brew is recorded (`BrewRecordings`), as without them nothing is measured and no
-weight stops the machine.
+weight stops the machine, and then until the scale has stopped its timer.
 
 ### Scale of a brew
 

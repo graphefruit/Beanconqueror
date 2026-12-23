@@ -126,6 +126,11 @@ register();
 
 /** After this a start view that is still loading counts as failed. */
 const STARTUP_VIEW_TIMEOUT_MS = 15000;
+/**
+ * What a scale can still need after its time for a command: some take one only
+ * with their next reading, others get it twice.
+ */
+const COMMAND_RESERVE_MS = 500;
 
 @Component({
   selector: 'app-root',
@@ -887,8 +892,16 @@ export class AppComponent implements AfterViewInit {
       return;
     }
     this.stopKeepingDevices = this.recordings.whenLastEnds(() => {
-      this.stopKeepingDevices = undefined;
-      this.__letGoOfDevices();
+      // The scale is told to stop its timer just then; another brew may begin meanwhile.
+      const { commandDelay } = setupValues(
+        this.uiSettingsStorage.getSettings(),
+        this.bleManager.scaleTarget(),
+      );
+      const stopped = setTimeout(
+        () => this.__letGoOfDevicesAfterBrew(),
+        commandDelay + COMMAND_RESERVE_MS,
+      );
+      this.stopKeepingDevices = () => clearTimeout(stopped);
     });
   }
 

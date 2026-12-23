@@ -2,9 +2,16 @@ import { App } from '@capacitor/app';
 
 import { Settings } from '../../classes/settings/settings';
 import { BrewRecordings } from '../../stores/brews/brew-recordings';
+import {
+  advance,
+  installFakeClock,
+  uninstallFakeClock,
+} from '../../test-utils/fake-clock';
 import { AppComponent } from '../app.component';
 
 const DEVICES = ['', 'PressureDevice', 'TemperatureDevice'];
+/** By then every scale has stopped its timer. */
+const STOPPED_MS = 2000;
 
 /** What the app does with its devices and its database while another one is in front. */
 describe('AppComponent in the background', () => {
@@ -67,9 +74,13 @@ describe('AppComponent in the background', () => {
     app.__attachOnDevicePause();
     app.__attachOnDeviceResume();
     await App.addListener('pause', () => undefined);
+    installFakeClock();
   });
 
-  afterEach(() => App.removeAllListeners());
+  afterEach(async () => {
+    uninstallFakeClock();
+    await App.removeAllListeners();
+  });
 
   it('lets go of its devices at once without a brew, and asks for them when it is back', () => {
     show(false);
@@ -78,25 +89,54 @@ describe('AppComponent in the background', () => {
     expect(askedFor()).toEqual([1, 1, 1]);
   });
 
-  it('lets go of those of a brew once it is over, also when it was sent there twice', () => {
+  it('lets go of those of a brew once it is over, also when it was sent there twice', async () => {
     recordings.note(brew, true);
     show(false);
     show(false);
     expect(letGoOf()).toEqual([0, 0, 0]);
 
     recordings.note(brew, false);
+    await advance(STOPPED_MS);
     expect(letGoOf()).toEqual([1, 1, 1]);
     show(true);
     expect(askedFor()).toEqual([1, 1, 1]);
   });
 
-  it('keeps those of a brew that is over only when the app is back', () => {
+  it('keeps those of a brew that is over only when the app is back', async () => {
     recordings.note(brew, true);
     show(false);
     show(true);
     recordings.note(brew, false);
+    await advance(STOPPED_MS);
     expect(letGoOf()).toEqual([0, 0, 0]);
     expect(askedFor()).toEqual([0, 0, 0]);
+  });
+
+  describe('while the scale of a brew that is over still stops its timer', () => {
+    beforeEach(() => {
+      recordings.note(brew, true);
+      show(false);
+      recordings.note(brew, false);
+      expect(letGoOf()).toEqual([0, 0, 0]);
+    });
+
+    it('keeps its devices when it is back by then', async () => {
+      show(true);
+      await advance(STOPPED_MS);
+      expect(letGoOf()).toEqual([0, 0, 0]);
+      expect(askedFor()).toEqual([0, 0, 0]);
+    });
+
+    it('keeps them for another brew that begins, until that is over', async () => {
+      const another = {};
+      recordings.note(another, true);
+      await advance(STOPPED_MS);
+      expect(letGoOf()).toEqual([0, 0, 0]);
+
+      recordings.note(another, false);
+      await advance(STOPPED_MS);
+      expect(letGoOf()).toEqual([1, 1, 1]);
+    });
   });
 
   it('reads from its database when it is back on an iPhone, which breaks the connection to it', () => {
