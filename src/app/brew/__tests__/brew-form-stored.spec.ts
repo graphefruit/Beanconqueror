@@ -1,8 +1,18 @@
 import { pick } from 'lodash';
 
-import { MeticulousStub } from '../../../brew-session/__tests__/machine-stubs';
+import {
+  MachineStub,
+  MeticulousStub,
+  SanremoStub,
+  START_P1,
+  STOP_P1,
+} from '../../../brew-session/__tests__/machine-stubs';
 import { RecordedScale } from '../../../brew-session/__tests__/recorded-devices';
-import { XeniaStub } from '../../../brew-session/__tests__/xenia-stub';
+import {
+  runScript,
+  STOP_SCRIPT,
+  XeniaStub,
+} from '../../../brew-session/__tests__/xenia-stub';
 import { Brew } from '../../../classes/brew/brew';
 import { BrewFlow } from '../../../classes/brew/brewFlow';
 import { BREW_QUANTITY_TYPES_ENUM } from '../../../enums/brews/brewQuantityTypes';
@@ -83,6 +93,21 @@ const SHOWN = {
 };
 const MADE_AT = new Date(2026, 0, 3, 6, 45, 12).getTime() / 1000;
 const ESPRESSO: Partial<Brew> = { ...FULL, method_of_preparation: 'Lever' };
+
+/** Machines that brew an espresso, and what each is told from its start to "Done". */
+const MACHINES: readonly [string, () => MachineStub, readonly string[]][] = [
+  ['a Sanremo YOU', () => new SanremoStub(), [START_P1, STOP_P1]],
+  ['a Xenia', () => new XeniaStub(), [runScript(3), STOP_SCRIPT]],
+  [
+    'a Meticulous',
+    () =>
+      new MeticulousStub({
+        profiles: { classic: 'Classic' },
+        chosen: 'classic',
+      }),
+    ['load classic', 'start'],
+  ],
+];
 
 /** A brew as it is stored, without the notes on when it was written. */
 function plain(brew: IBrew): IBrew {
@@ -308,4 +333,24 @@ describe('A stored brew in the form', () => {
     const { weight } = form.file(brew.flow_profile) as BrewFlow;
     expect(weight.at(-1).actual_weight).toBe(8);
   });
+
+  for (const [name, connected, commands] of MACHINES) {
+    it(`starts its machine and has the new pressure once it is recorded anew: ${name}`, async () => {
+      const machine = connected();
+      connectMachine(stored, 'Lever', machine);
+      const brewed = { ...ESPRESSO, ...madeWith(machine) };
+      await edit(brewed, () => machine.install());
+
+      await form.recordAnew();
+      expect(machine.received).toEqual([]);
+      await form.tap('Start timer');
+      await form.wait(10_000);
+      await form.tap('Done');
+
+      const brew = await form.save();
+      expect(machine.received.map(({ command }) => command)).toEqual(commands);
+      const { pressureFlow } = form.file(brew.flow_profile) as BrewFlow;
+      expect(pressureFlow.at(-1).actual_pressure).toBe(9);
+    });
+  }
 });
