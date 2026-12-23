@@ -31,7 +31,6 @@
   "src/classes/devices/felicitaScale.ts",
   "src/classes/devices/futulaScale.ts",
   "src/classes/devices/geisingerThermometer.ts",
-  "src/classes/devices/index.ts",
   "src/classes/devices/inkbirdIbbqThermometer.ts",
   "src/classes/devices/inkbirdIht2pbThermometer.ts",
   "src/classes/devices/inkbirdInt11IBThermometer.ts",

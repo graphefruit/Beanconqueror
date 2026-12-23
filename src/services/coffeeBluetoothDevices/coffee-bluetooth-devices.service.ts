@@ -4,27 +4,14 @@ import { Capacitor } from '@capacitor/core';
 import { TranslateService } from '@ngx-translate/core';
 import { Observable, Subject } from 'rxjs';
 
-import { BasicGrillThermometer } from 'src/classes/devices/basicGrillThermometer';
-import { BlackcoffeeScale } from 'src/classes/devices/blackcoffeeScale';
 import { BluetoothScale } from 'src/classes/devices/bluetoothDevice';
-import { BookooScale } from 'src/classes/devices/bokooScale';
-import { BookooPressure } from 'src/classes/devices/bookooPressure';
 import { Logger } from 'src/classes/devices/common/logger';
-import { DifluidMicrobalance } from 'src/classes/devices/difluidMicrobalance';
-import { DiFluidR2Refractometer } from 'src/classes/devices/difluidR2Refractometer';
-import { ETITemperature } from 'src/classes/devices/etiTemperature';
-import { MeaterThermometer } from 'src/classes/devices/meaterThermometer';
 import { PressureDevice } from 'src/classes/devices/pressureBluetoothDevice';
-import { PrsPressure } from 'src/classes/devices/prsPressure';
 import { RefractometerDevice } from 'src/classes/devices/refractometerBluetoothDevice';
-import { SmartchefScale } from 'src/classes/devices/smartchefScale';
 import { TemperatureDevice } from 'src/classes/devices/temperatureBluetoothDevice';
-import { TimemoreBasicScale } from 'src/classes/devices/timemoreBasicScale';
-import { TimemoreDotScale } from 'src/classes/devices/timemoreDotScale';
-import { TimemoreScale } from 'src/classes/devices/timemoreScale';
-import { WeighMyBruScale } from 'src/classes/devices/weighMyBruScale';
 import {
   BluetoothTypes,
+  deviceTypeOf,
   MachineType,
   makeDevice,
   makePressureDevice,
@@ -36,33 +23,7 @@ import {
   sleep,
   TemperatureType,
 } from '../../classes/devices';
-import { ArgosThermometer } from '../../classes/devices/argosThermometer';
 import { PeripheralData } from '../../classes/devices/ble.types';
-import { CoffeeSensorPressure } from '../../classes/devices/coffeeSensorPressure';
-import { CoffeeSensorTemperature } from '../../classes/devices/coffeeSensorTemperature';
-import { CombustionThermometer } from '../../classes/devices/combustionThermometer';
-import { DecentScale } from '../../classes/devices/decentScale';
-import { DifluidMicrobalanceTi } from '../../classes/devices/difluidMicrobalanceTi';
-import { DiyPythonCoffeeScale } from '../../classes/devices/diyPythonCoffeeScale';
-import { DiyRustCoffeeScale } from '../../classes/devices/diyRustCoffeeScale';
-import { EmberThermometer } from '../../classes/devices/emberThermometer';
-import { EspressiScale } from '../../classes/devices/espressiScale';
-import { EurekaPrecisaScale } from '../../classes/devices/eurekaPrecisaScale';
-import { FelicitaScale } from '../../classes/devices/felicitaScale';
-import { FutulaScale } from '../../classes/devices/futulaScale';
-import { GeisingerThermometer } from '../../classes/devices/geisingerThermometer';
-import { InkbirdIbbqThermometer } from '../../classes/devices/inkbirdIbbqThermometer';
-import { InkbirdIht2pbThermometer } from '../../classes/devices/inkbirdIht2pbThermometer';
-import { InkbirdInt11IBThermometer } from '../../classes/devices/inkbirdInt11IBThermometer';
-import { InkbirdInt11PBThermometer } from '../../classes/devices/inkbirdInt11PBThermometer';
-import { InkbirdTnt11BThermometer } from '../../classes/devices/inkbirdTnt11BThermometer';
-import { JimmyScale } from '../../classes/devices/jimmyScale';
-import { LunarScale } from '../../classes/devices/lunarScale';
-import { PopsiclePressure } from '../../classes/devices/popsiclePressure';
-import { SkaleScale } from '../../classes/devices/skale';
-import { TransducerDirectPressure } from '../../classes/devices/transducerDirectPressure';
-import { VariaAkuScale } from '../../classes/devices/variaAku';
-import { WeighMasterScale } from '../../classes/devices/weighMasterScale';
 import { Move2Device } from '../../classes/preparationDevice/move2/move2Device';
 import BLUETOOTH_TRACKING from '../../data/tracking/bluetoothTracking';
 import { KnownDeviceKind } from '../../interfaces/settings/iKnownBluetoothDevice';
@@ -613,31 +574,18 @@ export class CoffeeBluetoothDevicesService {
       const foundDevices = [];
       const scanTimeout = this.scanAllBluetoothDevicesAndPassBack(
         (scanDevice) => {
-          let type;
-          if (_searchingType === BluetoothTypes.SCALE) {
-            type = this.getScaleDeviceType(scanDevice);
-          } else if (_searchingType === BluetoothTypes.PRESSURE) {
-            type = this.getPressureDeviceType(scanDevice);
-          } else if (_searchingType === BluetoothTypes.TEMPERATURE) {
-            type = this.getTemperatureDeviceType(scanDevice);
-          } else if (_searchingType === BluetoothTypes.TDS) {
-            type = this.getRefractometerDeviceType(scanDevice);
-          } else if (_searchingType === BluetoothTypes.MACHINE) {
-            type = this.getMachineDeviceType(scanDevice);
-          }
-
-          if (type) {
-            if (scanDevice && scanDevice.name) {
-              type.name = scanDevice.name;
-            } else {
-              type.name = '';
-            }
-            if (foundDevices.indexOf(type.id) === -1) {
-              foundDevices.push(type.id);
-              subscriber.next(type);
-
-              this.logger.log('Supported device found ' + type.type);
-            }
+          const type =
+            _searchingType === BluetoothTypes.MACHINE
+              ? Move2Device.test(scanDevice) && MachineType.MOVE2
+              : deviceTypeOf(_searchingType, scanDevice);
+          if (type && !foundDevices.includes(scanDevice.id)) {
+            foundDevices.push(scanDevice.id);
+            subscriber.next({
+              id: scanDevice.id,
+              type,
+              name: scanDevice.name || '',
+            });
+            this.logger.log('Supported device found ' + type);
           }
         },
         (_devices: Array<any>) => {
@@ -1088,265 +1036,6 @@ export class CoffeeBluetoothDevicesService {
     } catch (ex) {
       return 0;
     }
-  }
-
-  public getScaleDeviceType(deviceScale) {
-    if (DecentScale.test(deviceScale)) {
-      this.logger.log('BleManager - We found a decent scale');
-      return { id: deviceScale.id, type: ScaleType.DECENT };
-    }
-    if (EspressiScale.test(deviceScale)) {
-      this.logger.log('BleManager - We found a espressiscale scale');
-      return { id: deviceScale.id, type: ScaleType.ESPRESSI };
-    }
-    if (LunarScale.test(deviceScale)) {
-      this.logger.log('BleManager - We found a lunar/acaia scale');
-      return { id: deviceScale.id, type: ScaleType.LUNAR };
-    }
-    if (JimmyScale.test(deviceScale)) {
-      this.logger.log('BleManager - We found a jimmy scale');
-      return { id: deviceScale.id, type: ScaleType.JIMMY };
-    }
-    if (FelicitaScale.test(deviceScale)) {
-      this.logger.log('BleManager - We found a felicita scale');
-      return { id: deviceScale.id, type: ScaleType.FELICITA };
-    }
-    if (FutulaScale.test(deviceScale)) {
-      this.logger.log('BleManager - We found a futula scale');
-      return { id: deviceScale.id, type: ScaleType.FUTULA };
-    }
-    if (EurekaPrecisaScale.test(deviceScale)) {
-      this.logger.log('BleManager - We found a eureka scale');
-      return { id: deviceScale.id, type: ScaleType.EUREKAPRECISA };
-    }
-    if (SkaleScale.test(deviceScale)) {
-      this.logger.log('BleManager - We found a skale scale');
-      return { id: deviceScale.id, type: ScaleType.SKALE };
-    }
-    if (SmartchefScale.test(deviceScale)) {
-      this.logger.log('BleManager - We found a smartchef scale');
-      return { id: deviceScale.id, type: ScaleType.SMARTCHEF };
-    }
-    if (DifluidMicrobalance.test(deviceScale)) {
-      this.logger.log('BleManager - We found a difluid scale');
-      return {
-        id: deviceScale.id,
-        type: ScaleType.DIFLUIDMICROBALANCE,
-      };
-    }
-    if (DifluidMicrobalanceTi.test(deviceScale)) {
-      this.logger.log('BleManager - We found a difluid ti scale');
-      return {
-        id: deviceScale.id,
-        type: ScaleType.DIFLUIDMICROBALANCETI,
-      };
-    }
-    if (BlackcoffeeScale.test(deviceScale)) {
-      this.logger.log('BleManager - We found a blackcoffee scale');
-      return { id: deviceScale.id, type: ScaleType.BLACKCOFFEE };
-    }
-    if (DiyPythonCoffeeScale.test(deviceScale)) {
-      this.logger.log('BleManager - We found a diy python coffee scale');
-      return {
-        id: deviceScale.id,
-        type: ScaleType.DIYPYTHONCOFFEESCALE,
-      };
-    }
-    if (DiyRustCoffeeScale.test(deviceScale)) {
-      this.logger.log('BleManager - We found a diy rust coffee scale');
-      return {
-        id: deviceScale.id,
-        type: ScaleType.DIYRUSTCOFFEESCALE,
-      };
-    }
-    if (BookooScale.test(deviceScale)) {
-      this.logger.log('BleManager - We found a Bokoo scale');
-      return {
-        id: deviceScale.id,
-        type: ScaleType.BOKOOSCALE,
-      };
-    }
-    if (TimemoreScale.test(deviceScale)) {
-      this.logger.log('BleManager - We found a Timemore scale');
-      return {
-        id: deviceScale.id,
-        type: ScaleType.TIMEMORESCALE,
-      };
-    }
-    if (TimemoreBasicScale.test(deviceScale)) {
-      this.logger.log('BleManager - We found a Timemore Basic scale');
-      return {
-        id: deviceScale.id,
-        type: ScaleType.TIMEMORE_BASIC,
-      };
-    }
-    if (TimemoreDotScale.test(deviceScale)) {
-      this.logger.log('BleManager - We found a Timemore Dot scale');
-      return {
-        id: deviceScale.id,
-        type: ScaleType.TIMEMORE_DOT,
-      };
-    }
-    if (VariaAkuScale.test(deviceScale)) {
-      this.logger.log('BleManager - We found a Varia AKU scale');
-      return {
-        id: deviceScale.id,
-        type: ScaleType.VARIA_AKU,
-      };
-    }
-    if (WeighMyBruScale.test(deviceScale)) {
-      this.logger.log('BleManager - We found a WeighMyBru scale');
-      return {
-        id: deviceScale.id,
-        type: ScaleType.WEIGHMYBRUSCALE,
-      };
-    }
-    if (WeighMasterScale.test(deviceScale)) {
-      this.logger.log('BleManager - We found a WeighMaster scale');
-      return {
-        id: deviceScale.id,
-        type: ScaleType.WEIGHMASTER,
-      };
-    }
-
-    return undefined;
-  }
-
-  public getPressureDeviceType(devicePressure) {
-    if (PopsiclePressure.test(devicePressure)) {
-      this.logger.log('BleManager - We found a popsicle pressure device ');
-      return { id: devicePressure.id, type: PressureType.POPSICLE };
-    } else if (TransducerDirectPressure.test(devicePressure)) {
-      this.logger.log(
-        'BleManager - We found a Transducer Direct pressure device ',
-      );
-      return { id: devicePressure.id, type: PressureType.DIRECT };
-    } else if (PrsPressure.test(devicePressure)) {
-      this.logger.log('BleManager - We found a PRS Direct pressure device ');
-      return { id: devicePressure.id, type: PressureType.PRS };
-    } else if (BookooPressure.test(devicePressure)) {
-      this.logger.log('BleManager - We found a Bokoo pressure device ');
-      return {
-        id: devicePressure.id,
-        type: PressureType.BOKOOPRESSURE,
-      };
-    } else if (CoffeeSensorPressure.test(devicePressure)) {
-      this.logger.log('BleManager - We found a CoffeeSensor pressure device ');
-      return {
-        id: devicePressure.id,
-        type: PressureType.COFFEESENSOR,
-      };
-    }
-
-    return undefined;
-  }
-
-  public getTemperatureDeviceType(deviceTemperature) {
-    if (ETITemperature.test(deviceTemperature)) {
-      this.logger.log('BleManager - We found a ETI Ltd Thermometer device ');
-      return { id: deviceTemperature.id, type: TemperatureType.ETI };
-    } else if (BasicGrillThermometer.test(deviceTemperature)) {
-      this.logger.log(
-        'BleManager - We found a Basic Grill Thermometer device ',
-      );
-      return {
-        id: deviceTemperature.id,
-        type: TemperatureType.BASICGRILL,
-      };
-    } else if (MeaterThermometer.test(deviceTemperature)) {
-      this.logger.log(
-        'BleManager - We found a Meater Grill Thermometer device ',
-      );
-      return {
-        id: deviceTemperature.id,
-        type: TemperatureType.MEATER,
-      };
-    } else if (CombustionThermometer.test(deviceTemperature)) {
-      this.logger.log(
-        'BleManager - We found a Combustion Grill Thermometer device ',
-      );
-      return {
-        id: deviceTemperature.id,
-        type: TemperatureType.COMBUSTION,
-      };
-    } else if (ArgosThermometer.test(deviceTemperature)) {
-      this.logger.log('BleManager - We found a Argos Thermometer device ');
-      return {
-        id: deviceTemperature.id,
-        type: TemperatureType.ARGOS,
-      };
-    } else if (GeisingerThermometer.test(deviceTemperature)) {
-      this.logger.log('BleManager - We found a Geisinger Thermometer device ');
-      return {
-        id: deviceTemperature.id,
-        type: TemperatureType.GEISINGER,
-      };
-    } else if (CoffeeSensorTemperature.test(deviceTemperature)) {
-      this.logger.log(
-        'BleManager - We found a CoffeeSensor temperature device ',
-      );
-      return {
-        id: deviceTemperature.id,
-        type: TemperatureType.COFFEESENSOR,
-      };
-    } else if (EmberThermometer.test(deviceTemperature)) {
-      this.logger.log('BleManager - We found an Ember Thermometer device ');
-      return {
-        id: deviceTemperature.id,
-        type: TemperatureType.EMBER,
-      };
-    } else if (InkbirdInt11IBThermometer.test(deviceTemperature)) {
-      this.logger.log('BleManager - We found an INKBIRD INT-11I-B device ');
-      return {
-        id: deviceTemperature.id,
-        type: TemperatureType.INKBIRD_INT11IB,
-      };
-    } else if (InkbirdInt11PBThermometer.test(deviceTemperature)) {
-      this.logger.log('BleManager - We found an INKBIRD INT-11P-B device ');
-      return {
-        id: deviceTemperature.id,
-        type: TemperatureType.INKBIRD_INT11PB,
-      };
-    } else if (InkbirdIht2pbThermometer.test(deviceTemperature)) {
-      this.logger.log('BleManager - We found an INKBIRD IHT-2PB device ');
-      return {
-        id: deviceTemperature.id,
-        type: TemperatureType.INKBIRD_IHT2PB,
-      };
-    } else if (InkbirdIbbqThermometer.test(deviceTemperature)) {
-      this.logger.log('BleManager - We found an INKBIRD iBBQ device ');
-      return {
-        id: deviceTemperature.id,
-        type: TemperatureType.INKBIRD_IBBQ,
-      };
-    } else if (InkbirdTnt11BThermometer.test(deviceTemperature)) {
-      this.logger.log(
-        'BleManager - We found an INKBIRD TNT-11-B (BG-BT1W) device ',
-      );
-      return {
-        id: deviceTemperature.id,
-        type: TemperatureType.INKBIRD_TNT11B,
-      };
-    }
-
-    return undefined;
-  }
-  public getRefractometerDeviceType(deviceRefractometer) {
-    if (DiFluidR2Refractometer.test(deviceRefractometer)) {
-      this.logger.log('BleManager - We found a Difluid R2 device ');
-      return { id: deviceRefractometer.id, type: RefractometerType.R2 };
-    }
-
-    return undefined;
-  }
-
-  public getMachineDeviceType(deviceMachine) {
-    if (Move2Device.test(deviceMachine)) {
-      this.logger.log('BleManager - We found a MOVE2 device ');
-      return { id: deviceMachine.id, type: MachineType.MOVE2 };
-    }
-
-    return undefined;
   }
 
   public async autoConnectScale(

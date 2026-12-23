@@ -1339,11 +1339,6 @@
       "count": 1
     }
   },
-  "src/classes/devices/index.ts": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "src/classes/devices/inkbirdIbbqThermometer.ts": {
     "@typescript-eslint/no-empty-function": {
       "count": 4
@@ -2605,11 +2600,8 @@
     "@typescript-eslint/no-misused-promises": {
       "count": 10
     },
-    "complexity": {
-      "count": 1
-    },
     "max-lines-per-function": {
-      "count": 9
+      "count": 7
     },
     "no-async-promise-executor": {
       "count": 6

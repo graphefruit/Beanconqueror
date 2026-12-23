@@ -1,7 +1,7 @@
 import { ArgosThermometer } from './argosThermometer';
 import { BasicGrillThermometer } from './basicGrillThermometer';
 import { BlackcoffeeScale } from './blackcoffeeScale';
-import { PeripheralData } from './ble.types';
+import { LimitedPeripheralData, PeripheralData } from './ble.types';
 import { BluetoothScale } from './bluetoothDevice';
 import { BookooScale } from './bokooScale';
 import { BookooPressure } from './bookooPressure';
@@ -41,6 +41,7 @@ import { TimemoreDotScale } from './timemoreDotScale';
 import { TimemoreScale } from './timemoreScale';
 import { TransducerDirectPressure } from './transducerDirectPressure';
 import {
+  BluetoothTypes,
   PressureType,
   RefractometerType,
   ScaleType,
@@ -61,118 +62,136 @@ export {
   TemperatureType,
 } from './types';
 
+/** The class of a device, which also knows whether an advertised one is its own. */
+interface DeviceClass<T, D> {
+  new (data: PeripheralData, type: T): D;
+  test(device: LimitedPeripheralData): unknown;
+}
+
+/**
+ * The devices of a kind, each with the type it is stored as. The search asks
+ * them in this order and takes the first that knows the device: the name
+ * "Microbalance Ti" fits two.
+ *
+ * Built when asked for, not on load: the settings import this file and some
+ * devices the settings, so a class can still be missing then.
+ */
+type Devices<T, D> = readonly (readonly [T, DeviceClass<T, D>])[];
+
+const scales = (): Devices<ScaleType, BluetoothScale> => [
+  [ScaleType.DECENT, DecentScale],
+  [ScaleType.ESPRESSI, EspressiScale],
+  [ScaleType.LUNAR, LunarScale],
+  [ScaleType.JIMMY, JimmyScale],
+  [ScaleType.FELICITA, FelicitaScale],
+  [ScaleType.FUTULA, FutulaScale],
+  [ScaleType.EUREKAPRECISA, EurekaPrecisaScale],
+  [ScaleType.SKALE, SkaleScale],
+  [ScaleType.SMARTCHEF, SmartchefScale],
+  [ScaleType.DIFLUIDMICROBALANCE, DifluidMicrobalance],
+  [ScaleType.DIFLUIDMICROBALANCETI, DifluidMicrobalanceTi],
+  [ScaleType.BLACKCOFFEE, BlackcoffeeScale],
+  [ScaleType.DIYPYTHONCOFFEESCALE, DiyPythonCoffeeScale],
+  [ScaleType.DIYRUSTCOFFEESCALE, DiyRustCoffeeScale],
+  [ScaleType.BOKOOSCALE, BookooScale],
+  [ScaleType.TIMEMORESCALE, TimemoreScale],
+  [ScaleType.TIMEMORE_BASIC, TimemoreBasicScale],
+  [ScaleType.TIMEMORE_DOT, TimemoreDotScale],
+  [ScaleType.VARIA_AKU, VariaAkuScale],
+  [ScaleType.WEIGHMYBRUSCALE, WeighMyBruScale],
+  [ScaleType.WEIGHMASTER, WeighMasterScale],
+];
+
+const pressureDevices = (): Devices<PressureType, PressureDevice> => [
+  [PressureType.POPSICLE, PopsiclePressure],
+  [PressureType.DIRECT, TransducerDirectPressure],
+  [PressureType.PRS, PrsPressure],
+  [PressureType.BOKOOPRESSURE, BookooPressure],
+  [PressureType.COFFEESENSOR, CoffeeSensorPressure],
+];
+
+const temperatureDevices = (): Devices<TemperatureType, TemperatureDevice> => [
+  [TemperatureType.ETI, ETITemperature],
+  [TemperatureType.BASICGRILL, BasicGrillThermometer],
+  [TemperatureType.MEATER, MeaterThermometer],
+  [TemperatureType.COMBUSTION, CombustionThermometer],
+  [TemperatureType.ARGOS, ArgosThermometer],
+  [TemperatureType.GEISINGER, GeisingerThermometer],
+  [TemperatureType.COFFEESENSOR, CoffeeSensorTemperature],
+  [TemperatureType.EMBER, EmberThermometer],
+  [TemperatureType.INKBIRD_INT11IB, InkbirdInt11IBThermometer],
+  [TemperatureType.INKBIRD_INT11PB, InkbirdInt11PBThermometer],
+  [TemperatureType.INKBIRD_IHT2PB, InkbirdIht2pbThermometer],
+  [TemperatureType.INKBIRD_IBBQ, InkbirdIbbqThermometer],
+  [TemperatureType.INKBIRD_TNT11B, InkbirdTnt11BThermometer],
+];
+
+const refractometers = (): Devices<RefractometerType, RefractometerDevice> => [
+  [RefractometerType.R2, DiFluidR2Refractometer],
+];
+
+function typeIn<T, D>(
+  devices: Devices<T, D>,
+  advertised: LimitedPeripheralData,
+): T | undefined {
+  return devices.find(([, device]) => device.test(advertised))?.[0];
+}
+
+function make<T, D>(
+  devices: Devices<T, D>,
+  type: T,
+  data: PeripheralData,
+): D | null {
+  const found = devices.find(([of]) => of === type);
+  return found ? new found[1](data, type) : null;
+}
+
+/**
+ * The type of an advertised device when it is one of `kind`. Machines are
+ * preparation devices and not among these.
+ */
+export function deviceTypeOf(
+  kind: BluetoothTypes,
+  advertised: LimitedPeripheralData,
+): ScaleType | PressureType | TemperatureType | RefractometerType | undefined {
+  switch (kind) {
+    case BluetoothTypes.SCALE:
+      return typeIn(scales(), advertised);
+    case BluetoothTypes.PRESSURE:
+      return typeIn(pressureDevices(), advertised);
+    case BluetoothTypes.TEMPERATURE:
+      return typeIn(temperatureDevices(), advertised);
+    case BluetoothTypes.TDS:
+      return typeIn(refractometers(), advertised);
+    default:
+      return undefined;
+  }
+}
+
 export function makeDevice(
   type: ScaleType,
   data: PeripheralData,
 ): BluetoothScale | null {
-  switch (type) {
-    case ScaleType.DECENT:
-      return new DecentScale(data, type);
-    case ScaleType.LUNAR:
-      return new LunarScale(data, type);
-    case ScaleType.JIMMY:
-      return new JimmyScale(data, type);
-    case ScaleType.FELICITA:
-      return new FelicitaScale(data, type);
-    case ScaleType.FUTULA:
-      return new FutulaScale(data, type);
-    case ScaleType.EUREKAPRECISA:
-      return new EurekaPrecisaScale(data, type);
-    case ScaleType.SKALE:
-      return new SkaleScale(data, type);
-    case ScaleType.SMARTCHEF:
-      return new SmartchefScale(data, type);
-    case ScaleType.DIFLUIDMICROBALANCE:
-      return new DifluidMicrobalance(data, type);
-    case ScaleType.DIFLUIDMICROBALANCETI:
-      return new DifluidMicrobalanceTi(data, type);
-    case ScaleType.BLACKCOFFEE:
-      return new BlackcoffeeScale(data, type);
-    case ScaleType.DIYPYTHONCOFFEESCALE:
-      return new DiyPythonCoffeeScale(data, type);
-    case ScaleType.DIYRUSTCOFFEESCALE:
-      return new DiyRustCoffeeScale(data, type);
-    case ScaleType.BOKOOSCALE:
-      return new BookooScale(data, type);
-    case ScaleType.TIMEMORESCALE:
-      return new TimemoreScale(data, type);
-    case ScaleType.TIMEMORE_BASIC:
-      return new TimemoreBasicScale(data, type);
-    case ScaleType.TIMEMORE_DOT:
-      return new TimemoreDotScale(data, type);
-    case ScaleType.VARIA_AKU:
-      return new VariaAkuScale(data, type);
-    case ScaleType.ESPRESSI:
-      return new EspressiScale(data, type);
-    case ScaleType.WEIGHMYBRUSCALE:
-      return new WeighMyBruScale(data, type);
-    case ScaleType.WEIGHMASTER:
-      return new WeighMasterScale(data, type);
-    default:
-      return null;
-  }
+  return make(scales(), type, data);
 }
 
 export function makePressureDevice(
   type: PressureType,
   data: PeripheralData,
 ): PressureDevice | null {
-  switch (type) {
-    case PressureType.POPSICLE:
-      return new PopsiclePressure(data);
-    case PressureType.DIRECT:
-      return new TransducerDirectPressure(data);
-    case PressureType.PRS:
-      return new PrsPressure(data);
-    case PressureType.BOKOOPRESSURE:
-      return new BookooPressure(data);
-    case PressureType.COFFEESENSOR:
-      return new CoffeeSensorPressure(data);
-    default:
-      return null;
-  }
+  return make(pressureDevices(), type, data);
 }
 
 export function makeTemperatureDevice(
   type: TemperatureType,
   data: PeripheralData,
 ): TemperatureDevice | null {
-  switch (type) {
-    case TemperatureType.ETI:
-      return new ETITemperature(data);
-    case TemperatureType.BASICGRILL:
-      return new BasicGrillThermometer(data);
-    case TemperatureType.MEATER:
-      return new MeaterThermometer(data);
-    case TemperatureType.COMBUSTION:
-      return new CombustionThermometer(data);
-    case TemperatureType.ARGOS:
-      return new ArgosThermometer(data);
-    case TemperatureType.GEISINGER:
-      return new GeisingerThermometer(data);
-    case TemperatureType.COFFEESENSOR:
-      return new CoffeeSensorTemperature(data);
-    case TemperatureType.EMBER:
-      return new EmberThermometer(data);
-    case TemperatureType.INKBIRD_INT11IB:
-      return new InkbirdInt11IBThermometer(data);
-    case TemperatureType.INKBIRD_INT11PB:
-      return new InkbirdInt11PBThermometer(data);
-    case TemperatureType.INKBIRD_IHT2PB:
-      return new InkbirdIht2pbThermometer(data);
-    case TemperatureType.INKBIRD_IBBQ:
-      return new InkbirdIbbqThermometer(data);
-    case TemperatureType.INKBIRD_TNT11B:
-      return new InkbirdTnt11BThermometer(data);
-    default:
-      return null;
-  }
+  return make(temperatureDevices(), type, data);
 }
 
 export function makeRefractometerDevice(
   type: RefractometerType,
   data: PeripheralData,
 ): RefractometerDevice | null {
-  if (type === RefractometerType.R2) return new DiFluidR2Refractometer(data);
-  return null;
+  return make(refractometers(), type, data);
 }
