@@ -1,0 +1,89 @@
+import type { MachineStub } from '../../__tests__/machine-stubs';
+import de from '../../../assets/i18n/de.json';
+import en from '../../../assets/i18n/en.json';
+import type { Preparation } from '../../../classes/preparation/preparation';
+import type {
+  MachineFrame,
+  MachineListener,
+  ReportedShot,
+} from '../brew-machine';
+
+/** The method that is connected to the machine, as far as a driver reads it. */
+export function methodOf(machine: MachineStub): Preparation {
+  return {
+    connectedPreparationDevice: machine.connection,
+  } as unknown as Preparation;
+}
+
+/** Fails for a key that has no text in one of the languages the app is written in. */
+function requireText(key: string): void {
+  for (const texts of [en, de]) {
+    const text = key
+      .split('.')
+      .reduce<unknown>(
+        (part, name) => (part as Record<string, unknown>)?.[name],
+        texts,
+      );
+    if (typeof text !== 'string') {
+      throw new Error(`There is no text for "${key}"`);
+    }
+  }
+}
+
+/** What a machine told: [ms since the brew began to listen, the kind, its value]. */
+export type Told = readonly unknown[];
+
+/** A brew that only notes down what its machine tells it. */
+export class NotedBrew implements MachineListener {
+  public readonly told: Told[] = [];
+  private readonly began = Date.now();
+
+  public frame(frame: MachineFrame): void {
+    this.add('frame', frame);
+  }
+
+  public shotStarted(shot: ReportedShot): void {
+    this.add('shotStarted', shot);
+  }
+
+  public shotEnded(): void {
+    this.add('shotEnded');
+  }
+
+  public lost(): void {
+    this.add('lost');
+  }
+
+  public notice(key: string): void {
+    requireText(key);
+    this.add('notice', key);
+  }
+
+  public awaitsShot(key: string): void {
+    requireText(key);
+    this.add('awaitsShot', key);
+  }
+
+  public note(line: string): void {
+    this.add('note', line);
+  }
+
+  public frames(): MachineFrame[] {
+    return this.all('frame');
+  }
+
+  /** The values of all it was told of one kind. */
+  public all(kind: keyof MachineListener): unknown[] {
+    return this.told.filter(([, what]) => what === kind).map((told) => told[2]);
+  }
+
+  /** Everything but the readings. */
+  public news(): Told[] {
+    return this.told.filter(([, what]) => what !== 'frame');
+  }
+
+  private add(what: keyof MachineListener, value?: unknown): void {
+    const ms = Date.now() - this.began;
+    this.told.push(value === undefined ? [ms, what] : [ms, what, value]);
+  }
+}

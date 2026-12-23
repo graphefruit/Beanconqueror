@@ -104,6 +104,7 @@ const FIELD_NAMES: Readonly<Record<BrewField, string>> = {
   waterQuantity: 'brew_quantity',
   beverageQuantity: 'brew_beverage_quantity',
   tds: 'BREW_DATA_TDS',
+  stopWeightOfXenia: 'PREPARATION_DEVICE.TYPE_XENIA.SCRIPT_AT_WEIGHT',
 };
 
 /** Runs the brew form and the page of the barista mode as they are rendered. */

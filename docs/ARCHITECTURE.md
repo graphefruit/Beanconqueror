@@ -1301,8 +1301,14 @@ is through, unless the brew goes on by then. The brew form and the barista mode
 differ in two options: whether the paddle counts as a shot, and whether each
 program stops at a weight of its own. A third, `notice()`, tells the user what
 became of a stop while nobody has listened yet, as a brew can end on a machine
-that was chosen in the middle of it. Nothing uses the part yet, the brew form
-still asks the driver itself.
+that was chosen in the middle of it.
+
+A Meticulous, a Move 2 and a Xenia have their file beside it (`meticulous.ts`,
+`move2.ts`, `xenia.ts`). They read with one timer as well, which runs only while a
+brew listens (`machine-listening.ts`). A stop of theirs goes out once, and again
+only after one that failed or that came before the start was through. Once it is
+asked for, the app starts nothing of that shot any more (`shot-stop.ts`). Nothing
+uses these parts yet, the brew form still asks the drivers itself.
 
 A Sanremo YOU takes only one socket client. The brew, the machine page and the
 profile screens therefore share one connection per address, held by
@@ -1745,8 +1751,8 @@ rules, data classes, interfaces src/stores/**/*-rules.ts, src/brew-session/rules
   data through `input()` and injects nothing but the `TranslatePipe`.
 - The brew session will run a brew without a screen: clock, recording, scale,
   sensors and machine. So far its folder holds the clock that the timers of the
-  brew form run on, the recorder of its graph component, the first
-  [machine](#preparation-devices-machines), and rules. Those of a recording say
+  brew form run on, the recorder of its graph component, the
+  [machines](#preparation-devices-machines), and rules. Those of a recording say
   which weight a brew takes over (`weight-filter.ts`), when it has to stop ahead
   of its target weight (`weight-stop.ts`), what flows (`flow-rules.ts`), which
   amount a weight is (`measured-weight.ts`) and when the first drip is there

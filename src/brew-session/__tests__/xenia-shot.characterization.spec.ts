@@ -1,6 +1,6 @@
 import { itKnownWrong } from '../../test-utils/known-wrong';
 import { inNumbers } from './brew-in-numbers';
-import { BrewSessionDriver } from './brew-session-driver';
+import { BrewSessionDriver, ENDS_WHEN_DRY } from './brew-session-driver';
 import { RecordedScale } from './recorded-devices';
 import gap from './recordings/gap.json';
 import stopAtWeight from './recordings/stop-at-weight.json';
@@ -233,6 +233,18 @@ describe('Brew session', () => {
       expect(received()[1]).toEqual([31859, STOP_SCRIPT]);
     });
 
+    itKnownWrong(
+      'is not stopped at once when a weight is entered during the shot',
+      'every weight is compared with the 0 g that were chosen at the start',
+      async () => {
+        await startEspresso({ machine: new XeniaStub() });
+        await driver.play(stopAtWeight, { to: 10_000 });
+        await driver.enter('stopWeightOfXenia', '34');
+        await driver.play(stopAtWeight, { from: 10_000, to: 11_000 });
+        expect(commands()).toEqual([runScript(3)]);
+      },
+    );
+
     it('ends the recording with its stop when the setting is off', async () => {
       const machine = new XeniaStub({ grams: 34 });
       await startEspresso({ machine, settings: {} });
@@ -285,6 +297,49 @@ describe('Brew session', () => {
           const { length } = machine.asked;
           await driver.wait(2000);
           expect(machine.asked.length).toBe(length);
+        },
+      );
+    });
+
+    describe('that is stopped at once, as nobody tared the cup', () => {
+      const startWithCup = async (chosen: { firstDrip?: number }) => {
+        const scale = new RecordedScale();
+        await openEspresso({
+          machine: new XeniaStub({ grams: 34, ...chosen }),
+          scale,
+          settings: {
+            ...ENDS_WHEN_DRY,
+            bluetooth_scale_tare_on_start_timer: false,
+          },
+        });
+        scale.put({ vessel: 40 });
+        await driver.press('start');
+        await driver.wait(3000);
+      };
+
+      it('gets the start and then the stop', async () => {
+        await startWithCup({});
+        expect(received().slice(0, 2)).toEqual([
+          [0, runScript(3)],
+          [200, STOP_SCRIPT],
+        ]);
+      });
+
+      itKnownWrong(
+        'is not started again after two seconds',
+        'the look finds no script running, and nothing stops the one it starts',
+        async () => {
+          await startWithCup({});
+          expect(commands().at(-1)).toBe(STOP_SCRIPT);
+        },
+      );
+
+      itKnownWrong(
+        'runs no script for the first drip afterwards',
+        'the cup is the first drip as well, with each weight of the first second',
+        async () => {
+          await startWithCup({ firstDrip: 4 });
+          expect(commands().at(-1)).toBe(STOP_SCRIPT);
         },
       );
     });
