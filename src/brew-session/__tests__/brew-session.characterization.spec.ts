@@ -990,20 +990,16 @@ describe('Brew session', () => {
       expect(phase()).toBe('running');
     });
 
-    itKnownWrong(
-      'counts again after a reset',
-      'is ignored in the next brew too, which then records nothing',
-      async () => {
-        await start(POUR_OVER, { settings });
-        await driver.play(filter, { to: 5000 });
-        await driver.press('ignore');
-        await driver.press('finish');
-        await driver.press('reset');
-        await driver.press('start');
-        await driver.play(filter, { to: 5000 });
-        expect(driver.result().flow.weight.length).toBeGreaterThan(0);
-      },
-    );
+    it('counts again after a reset', async () => {
+      await start(POUR_OVER, { settings });
+      await driver.play(filter, { to: 5000 });
+      await driver.press('ignore');
+      await driver.press('finish');
+      await driver.press('reset');
+      await driver.press('start');
+      await driver.play(filter, { to: 5000 });
+      expect(driver.result().flow.weight.length).toBeGreaterThan(0);
+    });
 
     itKnownWrong(
       'ends no espresso',
