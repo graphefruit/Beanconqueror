@@ -1364,41 +1364,36 @@ export class BrewBrewingPreparationDeviceComponent
     }
 
     await this.uiAlert.showLoadingSpinner();
-    await connectedDevice.deviceConnected().then(
-      async () => {
-        await this.uiAlert.hideLoadingSpinner();
-        this.device.set(connectedDevice);
-      },
-      async () => {
-        await this.uiAlert.hideLoadingSpinner();
-        //Not connected
-        this.uiAlert.showMessage(
-          'PREPARATION_DEVICE.TYPE_SANREMO_YOU.ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED',
-          'CARE',
-          'OK',
-          true,
-        );
-      },
+    const answers = await connectedDevice.deviceConnected().then(
+      () => true,
+      () => false,
     );
-
-    if (!this.device()) {
-      //Ignore the rest of this function
+    await this.uiAlert.hideLoadingSpinner();
+    if (this.giveBackSanremo !== held.release) {
+      // It was left, or another method was chosen, before the machine answered.
       return;
-    } else {
-      if (
-        this.baristamode === false &&
-        this.data.preparationDeviceBrew.params.selectedMode ===
-          SanremoYOUMode.SLOT_CONTROLLING
-      ) {
-        void this.loadSanremoNames();
-      }
-      if (this.baristamode === true) {
-        this.data.preparationDeviceBrew.params.selectedMode =
-          SanremoYOUMode.LISTENING_AND_CONTROLLING;
-        this.sanremoYOUModeSelected();
+    }
+    if (!answers) {
+      void this.uiAlert.showMessage(
+        'PREPARATION_DEVICE.TYPE_SANREMO_YOU.ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED',
+        'CARE',
+        'OK',
+        true,
+      );
+      return;
+    }
+    this.device.set(connectedDevice);
+    if (this.baristamode === true) {
+      this.data.preparationDeviceBrew.params.selectedMode =
+        SanremoYOUMode.LISTENING_AND_CONTROLLING;
+      this.sanremoYOUModeSelected();
 
-        this.baristaWeightsFromMachine();
-      }
+      this.baristaWeightsFromMachine();
+    } else if (
+      this.data.preparationDeviceBrew.params.selectedMode ===
+      SanremoYOUMode.SLOT_CONTROLLING
+    ) {
+      void this.loadSanremoNames();
     }
 
     return;

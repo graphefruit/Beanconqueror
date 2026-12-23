@@ -829,12 +829,10 @@ describe('Brew session', () => {
       ]);
     });
 
-    itKnownWrong(
-      'leaves the machine alone when its answer comes after the page was left',
-      'opens a socket that nobody closes and reads it for ever',
-      async () => {
+    describe('that nobody waits for any more', () => {
+      it('leaves the machine alone when its answer comes after the page was left', async () => {
         expectUnseen(
-          jasmine.arrayContaining([jasmine.stringContaining('SanremoReader')]),
+          wrongToday('lets the brew use no other device afterwards'),
         );
         const machine = new SanremoStub({ stored });
         machine.answersAfter = 5000;
@@ -842,7 +840,37 @@ describe('Brew session', () => {
         await driver.leave();
         await driver.wait(10_000);
         expect(machine.connections).toBe(0);
-      },
-    );
+        expect(received()).toEqual([]);
+      });
+
+      it('says nothing of a machine that does not answer after the page was left', async () => {
+        expectUnseen(
+          wrongToday('lets the brew use no other device afterwards'),
+        );
+        const machine = new SanremoStub({ stored });
+        machine.answersAfter = 5000;
+        machine.unreachable = true;
+        await openBaristaMode({ machine, unanswered: true });
+        await driver.leave();
+        await driver.wait(10_000);
+        expect(driver.result().messages).toEqual([]);
+      });
+
+      it('is not read on the connection that the page of the machine keeps', async () => {
+        const machine = new SanremoStub({ stored });
+        await openBaristaMode({ machine });
+        const leaveScreen = driver.shareMachine();
+        machine.pressProgram(1);
+        await driver.play(stopAtWeight, { to: 10_000 });
+        await driver.leave();
+        const left = driver.result();
+        await driver.wait(5000);
+        expect(machine.connected).toBeTrue();
+        expect(driver.result().flow).toEqual(left.flow);
+        leaveScreen();
+        await driver.wait(2000);
+        expect(driver.running()).toEqual([]);
+      });
+    });
   });
 });
