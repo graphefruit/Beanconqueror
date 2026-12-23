@@ -1326,7 +1326,8 @@ that a sensor reached the value that starts the brew, once.
   stop it. A brew that is not measured with the pressure tells its sensor nothing.
 - No sensor sets itself to zero, not even once it has connected: under the pressure
   of a brew that runs, all it measures from then on would be too low. One that comes
-  back in the middle of a brew keeps the zero it has.
+  in the middle of a brew keeps the zero it has until the reset. It gets its own then,
+  as no start sets it to zero where the pressure starts brews.
 - The start sets it to zero again. It does not where the pressure starts brews, as
   that may be there already, nor after the wait for the first weight, which has
   begun with a zero.

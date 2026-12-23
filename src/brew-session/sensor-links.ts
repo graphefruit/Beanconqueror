@@ -90,6 +90,8 @@ export class SensorLinks {
   private inUse = false;
   /** The pressure sensor was told to send, or would have been if there were one. */
   private pressureIsOn = false;
+  /** It was to be set to zero after it had connected, but a brew ran. */
+  private zeroIsDue = false;
   /** Those that start no brew until they have measured less than what starts one. */
   private readonly mustFall = new Set<Sensor>();
   /** Closed once the brew was left; that ends what still waits. */
@@ -115,9 +117,9 @@ export class SensorLinks {
 
   /**
    * A sensor connected; a brew that does not use them yet takes it later. A pressure
-   * sensor is told to stop and then to send, and is set to zero a second later.
-   * Resolves once it is to send or there is nothing left to tell. What still
-   * waits when the brew is left never resolves.
+   * sensor is told to stop and then to send, and is set to zero a second later, or
+   * with the reset of the brew that runs then. Resolves once it is to send or there
+   * is nothing left to tell. What still waits when the brew is left never resolves.
    */
   public async connected(sensor: Sensor): Promise<void> {
     if (!this.inUse) {
@@ -159,6 +161,7 @@ export class SensorLinks {
    * an espresso does it also before it uses its sensors, as while it is edited.
    */
   public zeroPressure(): void {
+    this.zeroIsDue = false;
     void this.tell(this.pressureSensor(), 'updateZero');
   }
 
@@ -203,6 +206,7 @@ export class SensorLinks {
   public reset(): void {
     this.use();
     this.mustFall.add('temperature');
+    this.zeroWhereDue();
     SENSORS.forEach((sensor) => this.join(sensor));
   }
 
@@ -286,10 +290,17 @@ export class SensorLinks {
     this.join('pressure');
   }
 
-  /** Not under the pressure of a brew that runs, which would count as none from then on. */
   private async zeroOnceSettled(sensor: PressureSensor): Promise<void> {
     await this.wait(SETTLE_MS);
-    if (!this.options.running() && this.pressureSensor() === sensor) {
+    if (this.pressureSensor() === sensor) {
+      this.zeroIsDue = true;
+      this.zeroWhereDue();
+    }
+  }
+
+  /** Not under the pressure of a brew that runs, which would count as none from then on. */
+  private zeroWhereDue(): void {
+    if (this.zeroIsDue && !this.options.running()) {
       this.zeroPressure();
     }
   }

@@ -247,6 +247,20 @@ describe('A pressure sensor in a brew', () => {
     expect(new Set(pressures().slice(length))).toEqual(new Set([9]));
   });
 
+  it('that connects in a brew is set to zero with the reset, as its pressure can start the next one', async () => {
+    sensor.switchOff();
+    await open({ settings: { pressure_threshold_active: true } });
+    await driver.press('start');
+    const joining = await told(async () => {
+      sensor.switchOn();
+      await driver.wait(3000);
+      await driver.press('finish');
+    });
+    expect(joining).toEqual(['OFF', 'ON']);
+    expect(await told(() => driver.press('reset'))).toEqual(['ZERO']);
+    expect(phase()).toBe('before');
+  });
+
   it('is listened to only while the brew runs', async () => {
     await open();
     const isHeard = async (action: BrewBarAction) => {

@@ -233,6 +233,40 @@ describe('SensorLinks and the sensors', () => {
       expect(brew.commands()).toEqual([]);
     });
 
+    describe('and was not set to zero, as a brew ran by then,', () => {
+      beforeEach(async () => {
+        brew.startsAt = { pressure: 1 };
+        brew.start();
+        void brew.links.connected('pressure');
+        await advance(SETTLE_MS);
+        expect(brew.commands()).toEqual(RESTARTED);
+      });
+
+      it('is set to zero once with the reset, before it can start the next one', () => {
+        brew.pause();
+        brew.reset(() => expect(brew.commands()).toEqual([]));
+        expect(brew.commands()).toEqual(['ZERO']);
+        expect(brew.listeners()).toEqual([1, 0]);
+        brew.reset();
+        expect(brew.commands()).toEqual([]);
+      });
+
+      it('is not where the next one has begun before that reset is through', () => {
+        brew.reset(() => brew.start('pressure'));
+        expect(brew.commands()).toEqual([]);
+        brew.pause();
+        brew.reset();
+        expect(brew.commands()).toEqual(['ZERO']);
+      });
+
+      it('is not when somebody has asked for it meanwhile', () => {
+        brew.links.zeroPressure();
+        brew.commands();
+        brew.reset();
+        expect(brew.commands()).toEqual([]);
+      });
+    });
+
     it('is told no more when it goes within the 300 ms', async () => {
       const { sensor } = brew;
       void brew.links.connected('pressure');
