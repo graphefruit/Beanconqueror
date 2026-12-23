@@ -1,0 +1,20 @@
+/** What a pressure sensor or a thermometer reports at once: the value and the one before it. */
+export interface SensorReading {
+  readonly actual: number;
+  readonly old: number;
+}
+
+/** In bar. No espresso machine gets there. */
+const HIGHEST_PRESSURE = 15;
+
+/**
+ * A pressure as a brew takes it: one that no machine reaches, like the 451 bar
+ * a sensor reports now and then, is an error and counts as none. The value
+ * before it stays as it was reported.
+ */
+export function plausiblePressure({
+  actual,
+  old,
+}: SensorReading): SensorReading {
+  return { actual: actual > HIGHEST_PRESSURE ? 0 : actual, old };
+}
