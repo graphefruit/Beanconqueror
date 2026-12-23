@@ -2786,18 +2786,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     }
 
     this.sensorLinks.dispose();
-
-    if (
-      this.brewComponent?.brewBrewingPreparationDeviceEl?.preparationDeviceConnected() &&
-      this.brewComponent?.brewBrewingPreparationDeviceEl?.getPreparationDeviceType() ===
-        PreparationDeviceType.MOVE2
-    ) {
-      try {
-        const prepDeviceCall: Move2Device = this.brewComponent
-          .brewBrewingPreparationDeviceEl.preparationDevice as Move2Device;
-        prepDeviceCall.destroy();
-      } catch (ex) {}
-    }
   }
 
   public ngOnDestroy() {

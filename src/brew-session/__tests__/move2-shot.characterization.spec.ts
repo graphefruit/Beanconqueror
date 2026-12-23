@@ -1,3 +1,4 @@
+import { Move2Device } from '../../classes/preparationDevice/move2/move2Device';
 import { itKnownWrong } from '../../test-utils/known-wrong';
 import { inNumbers } from './brew-in-numbers';
 import { BrewSessionDriver } from './brew-session-driver';
@@ -449,6 +450,21 @@ describe('Brew session', () => {
         },
       );
     });
+
+    for (const [when, begins] of [
+      ['before a brew', () => driver.wait(0)],
+      ['in the middle of a shot', () => driver.press('start')],
+    ] as const) {
+      it(`is let go once when the form is left ${when}`, async () => {
+        const letGo = spyOn(Move2Device.prototype, 'destroy').and.callThrough();
+        await openEspresso({ machine: new Move2Stub() });
+        await begins();
+        await driver.leave();
+        await driver.wait(3000);
+        expect(letGo).toHaveBeenCalledTimes(1);
+        expect(commands().at(-1)).toBe(LEAVE_SHOT_TIME);
+      });
+    }
 
     it('is let go, not stopped, when the form is left in the middle of a shot', async () => {
       const machine = new Move2Stub({ stopAtWeight: 36 });
