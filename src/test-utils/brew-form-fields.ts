@@ -1,7 +1,7 @@
 import { accessibleName } from './accessible-name';
 import { advance } from './fake-clock';
 import { tap } from './tap';
-import { typeInto } from './type-into';
+import { typeInto, typeText } from './type-into';
 
 /** What the fields need of the app around the form. */
 export interface AroundTheForm {
@@ -95,11 +95,7 @@ export class BrewFormFields {
 
   /** Types a text in place of what the field holds, and leaves the field. */
   public async type(name: string, text: string): Promise<void> {
-    const input = await inputOf(await this.changeable(name));
-    input.dispatchEvent(new FocusEvent('focus'));
-    input.value = text;
-    input.dispatchEvent(new Event('input', { bubbles: true }));
-    input.dispatchEvent(new FocusEvent('blur'));
+    typeText(await inputOf(await this.changeable(name)), text);
     await advance();
   }
 
