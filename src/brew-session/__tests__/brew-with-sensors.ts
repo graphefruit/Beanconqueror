@@ -9,6 +9,8 @@ export const OPENED = ['ZERO', 'ENABLE'];
 export const RESTARTED = ['DISABLE', 'ENABLE'];
 /** The time between these two. */
 export const RESTART_MS = 300;
+/** The time from the connection until it is set to zero. */
+export const SETTLE_MS = 1000;
 
 /**
  * A brew as SensorLinks sees it: two connected sensors, a clock that runs or

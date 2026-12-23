@@ -1307,16 +1307,20 @@ and is reset, and when a sensor connected or went. It gets the readings while th
 clock of the brew runs. Before that it only hears that a sensor reached the value
 that starts the brew, once.
 
-| Sensor                      | Set to zero                                            | Told to send and to stop                     |
-| --------------------------- | ------------------------------------------------------ | -------------------------------------------- |
-| PRS                         | When told, and by its driver 1 s after each connection | Its driver starts and ends the notifications |
-| Popsicle, Transducer Direct | When told, and by its driver 1 s after each connection | Not possible, it sends while it is connected |
-| Bookoo                      | Not possible, and its driver never answers             | With a command each                          |
-| CoffeeSensor                | Not possible                                           | Not possible, it sends while it is connected |
+| Sensor                      | Set to zero                                | Told to send and to stop                     |
+| --------------------------- | ------------------------------------------ | -------------------------------------------- |
+| PRS                         | When told                                  | Its driver starts and ends the notifications |
+| Popsicle, Transducer Direct | When told                                  | Not possible, it sends while it is connected |
+| Bookoo                      | Not possible, and its driver never answers | With a command each                          |
+| CoffeeSensor                | Not possible                               | Not possible, it sends while it is connected |
 
 - An espresso that opens sets its sensor to zero and has it send. A sensor that
-  connects later, or for which an espresso is chosen, is told to stop and 300 ms
-  later to send. Another method and leaving the brew stop it.
+  connects later, or for which an espresso is chosen, is told to stop, 300 ms later
+  to send, and is set to zero after a second. Another method and leaving the brew
+  stop it.
+- No sensor sets itself to zero, not even once it has connected: under the pressure
+  of a brew that runs, all it measures from then on would be too low. One that comes
+  back in the middle of a brew keeps the zero it has.
 - The start sets it to zero again. It does not where the pressure starts brews, as
   that may be there already, nor after the wait for the first weight, which has
   begun with a zero.

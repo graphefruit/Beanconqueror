@@ -68,7 +68,7 @@ const REPORT_EVERY_MS = 100;
 const FRAMES_TO_BUILD = 60;
 /** Taring, connecting and the first look at a machine take less. */
 const OPENING_MS = 2000;
-/** Sensors set themselves to zero a second after they connected. */
+/** A PRS reads its battery a second after it connected. */
 const CONNECTING_MS = 1500;
 /** Taring, the start delay, resetting and saving take less. */
 const LONGEST_WAIT_MS = 10_000;

@@ -1,4 +1,5 @@
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
+import type { Told } from '../../test-utils/fake-bluetooth';
 import { itKnownWrong } from '../../test-utils/known-wrong';
 import { BleScale, SCALES } from './ble-scales';
 import { BlePressureSensor, PRESSURE_SENSORS } from './ble-sensors';
@@ -17,11 +18,13 @@ type Steps = Readonly<
 >;
 
 /** A sensor that sends as long as it is connected can at most be set to zero. */
-const NEVER_TURNED_OFF = {
-  reset: [] as string[],
-  toFilter: [] as string[],
-  toEspresso: [] as string[],
-  leave: [] as string[],
+const ALWAYS_SENDS = {
+  open: ['ZERO'],
+  start: ['ZERO'],
+  reset: [],
+  toFilter: [],
+  toEspresso: ['ZERO'],
+  leave: [],
 };
 const TOLD: Readonly<Record<keyof typeof PRESSURE_SENSORS, Steps>> = {
   prs: {
@@ -29,7 +32,7 @@ const TOLD: Readonly<Record<keyof typeof PRESSURE_SENSORS, Steps>> = {
     start: ['ZERO'],
     reset: [],
     toFilter: ['OFF'],
-    toEspresso: ['OFF', 'ON'],
+    toEspresso: ['OFF', 'ON', 'ZERO'],
     leave: ['OFF'],
   },
   // Cannot be set to zero.
@@ -41,10 +44,17 @@ const TOLD: Readonly<Record<keyof typeof PRESSURE_SENSORS, Steps>> = {
     toEspresso: ['OFF', 'ON'],
     leave: ['OFF'],
   },
-  popsicle: { open: ['ZERO'], start: ['ZERO'], ...NEVER_TURNED_OFF },
-  transducer: { open: ['ZERO'], start: ['ZERO'], ...NEVER_TURNED_OFF },
-  coffeeSensor: { open: [], start: [], ...NEVER_TURNED_OFF },
+  popsicle: ALWAYS_SENDS,
+  transducer: ALWAYS_SENDS,
+  coffeeSensor: { ...ALWAYS_SENDS, open: [], start: [], toEspresso: [] },
 };
+
+/** What a sensor is told, and when, that the brew takes its pressure from now on. */
+const JOINING: Told = [
+  [0, 'OFF'],
+  [300, 'ON'],
+  [1000, 'ZERO'],
+];
 
 /**
  * When the app sets a pressure sensor to zero, turns it on and turns it off.
@@ -92,12 +102,11 @@ describe('A pressure sensor in a brew', () => {
     });
   }
 
-  it('is turned off and, 300 ms later, on again when an espresso is chosen', async () => {
+  it('is turned off, 300 ms later on again and then set to zero when an espresso is chosen', async () => {
     await open({ style: POUR_OVER, otherMethod: { style: ESPRESSO } });
-    expect(await sensor.toldDuring(() => driver.changeMethod())).toEqual([
-      [0, 'OFF'],
-      [300, 'ON'],
-    ]);
+    expect(await sensor.toldDuring(() => driver.changeMethod())).toEqual(
+      JOINING,
+    );
   });
 
   it('is not set to zero by a tap on "Start" while its pressure may start the brew as well', async () => {
@@ -185,18 +194,14 @@ describe('A pressure sensor in a brew', () => {
     expect(messages).not.toContain('SMART_SCALE_LISTENING_STARTED');
   });
 
-  it('joins a form that is open already, and sets itself to zero', async () => {
+  it('joins a form that is open already, and is set to zero', async () => {
     sensor.switchOff();
     await open();
     const joining = await sensor.toldDuring(async () => {
       sensor.switchOn();
       await driver.wait(2000);
     });
-    expect(joining).toEqual([
-      [0, 'OFF'],
-      [300, 'ON'],
-      [1000, 'ZERO'],
-    ]);
+    expect(joining).toEqual(JOINING);
   });
 
   it('is recorded on when it comes back in a brew', async () => {
@@ -236,10 +241,9 @@ describe('A pressure sensor in a brew', () => {
     },
   );
 
-  itKnownWrong(
-    'is not set to zero under pressure when it comes back in a brew',
-    'it sets itself to zero a second after each connection, so the rest of the curve is too low',
-    async () => {
+  for (const kind of ['prs', 'popsicle', 'transducer'] as const) {
+    it(`is not set to zero under pressure when it comes back in a brew (${kind})`, async () => {
+      sensor = new BlePressureSensor(PRESSURE_SENSORS[kind]);
       await open();
       await driver.press('start');
       sensor.put(9);
@@ -251,8 +255,8 @@ describe('A pressure sensor in a brew', () => {
         await driver.wait(6000);
       });
       expect(back).not.toContain('ZERO');
-    },
-  );
+    });
+  }
 
   it('stays off after a brew with its live view was left', async () => {
     await open();
@@ -282,9 +286,7 @@ describe('A pressure sensor in a brew', () => {
     await driver.wait(100);
     await driver.leave();
     await driver.wait(2000);
-    expect(sensor.commands.filter((command) => command !== 'ZERO').at(-1)).toBe(
-      'OFF',
-    );
+    expect(sensor.commands.at(-1)).toBe('OFF');
   });
 
   itKnownWrong(

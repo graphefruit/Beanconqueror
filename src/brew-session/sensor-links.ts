@@ -17,6 +17,8 @@ const SENSORS: readonly Sensor[] = ['pressure', 'temperature'];
 
 /** A PRS and a Bookoo that connect are told to stop first, and this much later to send. */
 const RESTART_MS = 300;
+/** A sensor that has just connected gets this long until it is set to zero. */
+const SETTLE_MS = 1000;
 
 /** What is logged when a pressure sensor does not take one of its commands. */
 const REFUSED = {
@@ -113,8 +115,9 @@ export class SensorLinks {
 
   /**
    * A sensor connected while the brew is open; a pressure sensor is told to stop
-   * and then to send. Resolves once that is done or there is nothing left to
-   * tell. What still waits when the brew is left never resolves.
+   * and then to send, and is set to zero a second later. Resolves once it is to
+   * send or there is nothing left to tell. What still waits when the brew is left
+   * never resolves.
    */
   public async connected(sensor: Sensor): Promise<void> {
     if (sensor === 'pressure') {
@@ -227,6 +230,7 @@ export class SensorLinks {
     if (!sensor) {
       return;
     }
+    void this.zeroOnceSettled(sensor);
     this.detach('pressure');
     await this.tell(sensor, 'disableValueTransmission');
     await this.wait(RESTART_MS);
@@ -236,6 +240,18 @@ export class SensorLinks {
     }
     void this.tell(sensor, 'enableValueTransmission');
     this.join('pressure');
+  }
+
+  /** Not under the pressure of a brew that runs, which would count as none from then on. */
+  private async zeroOnceSettled(sensor: PressureSensor): Promise<void> {
+    await this.wait(SETTLE_MS);
+    if (
+      !this.options.running() &&
+      this.options.isSource('pressure') &&
+      this.pressureSensor() === sensor
+    ) {
+      this.zeroPressure();
+    }
   }
 
   /** Never resolves once the brew was left. */

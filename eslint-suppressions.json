@@ -1426,7 +1426,7 @@
   },
   "src/classes/devices/popsiclePressure.ts": {
     "@typescript-eslint/no-empty-function": {
-      "count": 4
+      "count": 3
     },
     "@typescript-eslint/no-explicit-any": {
       "count": 5
@@ -1460,7 +1460,7 @@
   },
   "src/classes/devices/prsPressure.ts": {
     "@typescript-eslint/no-empty-function": {
-      "count": 4
+      "count": 3
     },
     "@typescript-eslint/no-explicit-any": {
       "count": 7
@@ -1602,7 +1602,7 @@
   },
   "src/classes/devices/transducerDirectPressure.ts": {
     "@typescript-eslint/no-empty-function": {
-      "count": 4
+      "count": 3
     },
     "@typescript-eslint/no-explicit-any": {
       "count": 6

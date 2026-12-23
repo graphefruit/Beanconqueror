@@ -45,6 +45,10 @@ export abstract class PressureDevice {
     this.pressureParentLogger = new Logger();
   }
 
+  /**
+   * Does not set the sensor to zero: only the brew knows whether one runs, and
+   * under its pressure everything it measures from then on would be too low.
+   */
   public abstract connect(): void;
   public abstract disconnect(): void;
   public abstract updateZero(): Promise<void>;

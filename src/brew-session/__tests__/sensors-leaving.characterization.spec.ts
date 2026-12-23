@@ -107,8 +107,7 @@ describe('A brew with sensors that is left', () => {
           await driver.wait(10_000);
         });
 
-        // Some set themselves to zero once they have connected, with or without a brew.
-        expect(told.filter((command) => command !== 'ZERO')).toEqual([]);
+        expect(told).toEqual([]);
         expect(driver.running()).toEqual([]);
         expect(driver.result().said).toEqual(left.said);
         expect(driver.result().flow).toEqual(left.flow);

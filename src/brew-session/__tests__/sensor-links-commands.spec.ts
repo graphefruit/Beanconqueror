@@ -9,6 +9,7 @@ import {
   OPENED,
   RESTART_MS,
   RESTARTED,
+  SETTLE_MS,
 } from './brew-with-sensors';
 import { RecordedPressure } from './recorded-devices';
 
@@ -83,10 +84,11 @@ describe('SensorLinks and the sensors', () => {
       const answer = answerLater();
       let sends = false;
       void brew.links.connected('pressure').then(() => (sends = true));
-      await advance(2000);
+      await advance(SETTLE_MS - 1);
+      expect(brew.commands()).toEqual([]);
       answer();
       await advance(RESTART_MS - 1);
-      expect(brew.commands()).toEqual([]);
+      expect(brew.commands()).toEqual(['ZERO']);
       expect(sends).toBeFalse();
 
       await advance(1);
@@ -127,13 +129,30 @@ describe('SensorLinks and the sensors', () => {
       ]);
     });
 
+    it('is set to zero a second after it connected', async () => {
+      void brew.links.connected('pressure');
+      await advance(SETTLE_MS - 1);
+      expect(brew.commands()).toEqual(RESTARTED);
+      await advance(1);
+      expect(brew.commands()).toEqual(['ZERO']);
+    });
+
+    it('is not set to zero under the pressure of a brew that runs by then', async () => {
+      void brew.links.connected('pressure');
+      await advance(SETTLE_MS - 1);
+      brew.start();
+      brew.commands();
+      await advance(1);
+      expect(brew.commands()).toEqual([]);
+    });
+
     it('is told no more when it goes within the 300 ms', async () => {
       const { sensor } = brew;
       void brew.links.connected('pressure');
       await advance(100);
       brew.links.disconnected('pressure');
       brew.sensor = null;
-      await advance(RESTART_MS);
+      await advance(SETTLE_MS);
       expect(sensor.commands).toEqual(['DISABLE']);
     });
 
@@ -142,9 +161,18 @@ describe('SensorLinks and the sensors', () => {
       void brew.links.connected('pressure');
       await advance(100);
       comeAnew();
-      await advance(RESTART_MS);
+      await advance(SETTLE_MS - 1);
       expect(sensor.commands).toEqual(['DISABLE']);
       expect(brew.commands()).toEqual(RESTARTED);
+    });
+
+    it('is not set to zero for a filter brew that is chosen within the second', async () => {
+      void brew.links.connected('pressure');
+      await advance(SETTLE_MS - 1);
+      brew.espresso = false;
+      await brew.links.sourcesChanged();
+      await advance(1);
+      expect(brew.commands()).not.toContain('ZERO');
     });
 
     itKnownWrong(
@@ -237,6 +265,10 @@ describe('SensorLinks and the sensors', () => {
       expect(brew.commands()).toEqual(['ENABLE']);
       expect(sends).toBeTrue();
       expect(brew.listeners()).toEqual([1, 0]);
+
+      // Nobody else does so once it has connected.
+      await advance(SETTLE_MS - RESTART_MS);
+      expect(brew.commands()).toEqual(['ZERO']);
     });
 
     it('tells it so once, and nothing when it counts as before', async () => {
@@ -301,8 +333,7 @@ describe('SensorLinks and the sensors', () => {
           brew.links.open();
           brew.start();
           void brew.links.connected('pressure');
-          // Some set themselves to zero a second after they connected.
-          await advance(1000);
+          await advance(SETTLE_MS);
           expect(brew.news()).toEqual([...refusals[type]]);
 
           sensor.pressureChange.emit({ actual: 9, old: 0, date: new Date() });
