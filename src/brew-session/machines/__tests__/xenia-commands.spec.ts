@@ -278,6 +278,15 @@ describe('XeniaBrewMachine, told what to do', () => {
     );
   });
 
+  it('runs also the first script of the machine, which has the id 1', async () => {
+    await connect({ start: 1, firstDrip: 1, atWeight: 1, grams: 34 });
+    await start();
+    await xenia.machine.firstDrip();
+    await xenia.machine.stop('weightReached');
+    expect(commands()).toEqual([runScript(1), runScript(1), runScript(1)]);
+    expect(notes().at(-1)).toBe('Weight reached script - general 1 (1)');
+  });
+
   describe('its script for the first drip', () => {
     it('is told to have failed, and noted all the same', async () => {
       await connect({ firstDrip: 4 });
@@ -301,13 +310,25 @@ describe('XeniaBrewMachine, told what to do', () => {
       expect(notes().length).toBe(1);
     });
 
-    it('does not run once the shot was stopped', async () => {
+    it('does not run once the shot was stopped, also when the brew goes on', async () => {
       await connect({ firstDrip: 4, grams: 34 });
       await start();
       await xenia.machine.stop('weightReached');
       await xenia.machine.firstDrip();
-      expect(commands()).toEqual([runScript(3), STOP_SCRIPT]);
       expect(notes().length).toBe(2);
+      for (let pause = 0; pause < 2; pause++) {
+        listen(true);
+        await xenia.machine.firstDrip();
+      }
+      expect(commands()).toEqual([runScript(3), STOP_SCRIPT]);
+    });
+
+    it('runs after a pause in which the machine was told nothing', async () => {
+      await connect({ firstDrip: 4 });
+      await start();
+      listen(true);
+      await xenia.machine.firstDrip();
+      expect(commands()).toEqual([runScript(3), runScript(4)]);
     });
 
     itKnownWrong(
@@ -338,6 +359,20 @@ describe('XeniaBrewMachine, told what to do', () => {
       listen(true);
       await xenia.machine.stop('brewOver');
       expect(commands()).toEqual([runScript(3), STOP_SCRIPT, STOP_SCRIPT]);
+    });
+
+    it('is no script any more for a brew that goes on after it, until the next start', async () => {
+      await connect({ atWeight: 5, grams: 34 });
+      await start();
+      await xenia.machine.stop('brewOver');
+      listen(true);
+      expect(await xenia.machine.stop('weightReached')).toBe('sent');
+      expect(commands()).toEqual([runScript(3), STOP_SCRIPT, STOP_SCRIPT]);
+
+      xenia.stub.received.length = 0;
+      await start();
+      await xenia.machine.stop('weightReached');
+      expect(commands()).toEqual([runScript(3), runScript(5)]);
     });
 
     for (const { stop, cause, options, path, notice, note } of [

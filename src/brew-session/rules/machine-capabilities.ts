@@ -97,6 +97,15 @@ export function endsShot(
 }
 
 /**
+ * Whether the app stops it as well where the coffee has stopped flowing before its
+ * weight. Known wrong, see the whole brews with them: a Sanremo YOU and a Move 2
+ * that the app controls run on, and only the recording ends.
+ */
+export function isStoppedWhenDry(type: PreparationDeviceType): boolean {
+  return type === PreparationDeviceType.XENIA;
+}
+
+/**
  * Whether its shots end by themselves alone, as the app cannot stop them. A
  * brew ends with the end that such a machine reports, and not with a weight
  * that stands still: the profile may only pause the coffee.

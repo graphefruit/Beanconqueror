@@ -377,19 +377,15 @@ describe('Brew session', () => {
       expect(commands()).toEqual([STOP_SCRIPT]);
     });
 
-    itKnownWrong(
-      'is read no more once another method is chosen in the middle of its shot',
-      'it goes on being asked, and its values go into the brew of that method',
-      async () => {
-        const machine = new XeniaStub();
-        await startEspresso({ machine, otherMethod: {} });
-        await driver.wait(5000);
-        await driver.changeMethod();
-        const { length } = machine.asked;
-        await driver.wait(2000);
-        expect(machine.asked.length).toBe(length);
-      },
-    );
+    it('is read no more once another method is chosen in the middle of its shot', async () => {
+      const machine = new XeniaStub();
+      await startEspresso({ machine, otherMethod: {} });
+      await driver.wait(5000);
+      await driver.changeMethod();
+      const { length } = machine.asked;
+      await driver.wait(2000);
+      expect(machine.asked.length).toBe(length);
+    });
 
     it('is noted after what was written before, with milliseconds where the app shows them', async () => {
       await openEspresso({
@@ -538,35 +534,27 @@ describe('Brew session', () => {
       expect(commands()).toEqual([runScript(3), STOP_SCRIPT]);
     });
 
-    itKnownWrong(
-      'is asked for nothing once the form is left within two seconds of the start',
-      'the looks after two and two and a half seconds come all the same',
-      async () => {
-        const machine = new XeniaStub();
-        await startEspresso({ machine });
-        await driver.wait(1000);
-        await driver.leave();
-        const { length } = machine.asked;
-        await driver.wait(5000);
-        expect(machine.asked.length).toBe(length);
-      },
-    );
+    it('is asked for nothing once the form is left within two seconds of the start', async () => {
+      const machine = new XeniaStub();
+      await startEspresso({ machine });
+      await driver.wait(1000);
+      await driver.leave();
+      const { length } = machine.asked;
+      await driver.wait(5000);
+      expect(machine.asked.length).toBe(length);
+    });
 
-    itKnownWrong(
-      'adds nothing to a finished brew with an answer that comes late',
-      'its values are added whenever they come',
-      async () => {
-        const machine = new XeniaStub();
-        await startEspresso({ machine });
-        await driver.wait(5000);
-        machine.answersAfter = 300;
-        await driver.wait(500);
-        await driver.press('finish');
-        const before = pressures().length;
-        await driver.wait(2000);
-        expect(pressures().length).toBe(before);
-      },
-    );
+    it('adds nothing to a finished brew with an answer that comes late', async () => {
+      const machine = new XeniaStub();
+      await startEspresso({ machine });
+      await driver.wait(5000);
+      machine.answersAfter = 300;
+      await driver.wait(500);
+      await driver.press('finish');
+      const before = pressures().length;
+      await driver.wait(2000);
+      expect(pressures().length).toBe(before);
+    });
 
     it('is left alone, and not stopped, when the form is left in the middle of a shot', async () => {
       const machine = new XeniaStub({ firstDrip: 4, grams: 34 });

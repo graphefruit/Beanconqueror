@@ -75,6 +75,8 @@ export class XeniaBrewMachine implements BrewMachine {
   private beat$: Observable<number> | undefined;
   /** The stop, or the script in its place. */
   private shotStop = new ShotStop();
+  /** It was told to stop before the brew went on, so it may stand since then. */
+  private mayStand = false;
 
   constructor(
     private readonly driver: XeniaDriver,
@@ -92,6 +94,7 @@ export class XeniaBrewMachine implements BrewMachine {
     }
     const { listening } = this;
     this.shotStop = new ShotStop();
+    this.mayStand = false;
     listening?.follow(
       this.beat$.pipe(elementAt(LOOK_BEAT)),
       () => void this.startAgain(listening),
@@ -102,6 +105,7 @@ export class XeniaBrewMachine implements BrewMachine {
   public listen(listener: MachineListener, resumed: boolean): () => void {
     const listening = MachineListening.inPlaceOf(this.listening, listener);
     this.listening = listening;
+    this.mayStand = resumed && (this.mayStand || this.shotStop.asked);
     this.shotStop = new ShotStop();
     // At once, but after a start in the same turn: its script goes out first.
     const beat$ = timer(0, BEAT_MS).pipe(share());
@@ -149,9 +153,9 @@ export class XeniaBrewMachine implements BrewMachine {
     return shotStart({ type: this.type, choice: this.choice() }) === 'app';
   }
 
-  /** A script that comes after the stop would start the machine once more, and nothing would stop it. */
+  /** A script that comes after a stop would start the machine once more, and nothing would stop it. */
   private mayRunScripts(): boolean {
-    return this.isStartedByApp() && !this.shotStop.asked;
+    return this.isStartedByApp() && !this.shotStop.asked && !this.mayStand;
   }
 
   private read(listening: MachineListening): void {
@@ -203,7 +207,11 @@ export class XeniaBrewMachine implements BrewMachine {
   private async sendStop(cause: MachineStopCause): Promise<MachineStopResult> {
     const { scriptAtWeightReachedId } = this.choice();
     try {
-      if (cause === 'weightReached' && scriptAtWeightReachedId > 0) {
+      if (
+        cause === 'weightReached' &&
+        scriptAtWeightReachedId > 0 &&
+        !this.mayStand
+      ) {
         await this.run('Weight reached script', scriptAtWeightReachedId);
       } else {
         await this.give(

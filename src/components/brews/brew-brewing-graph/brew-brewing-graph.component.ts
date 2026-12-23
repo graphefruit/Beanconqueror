@@ -60,6 +60,10 @@ import { Move2BrewMachine } from '../../../brew-session/machines/move2';
 import { SanremoBrewMachine } from '../../../brew-session/machines/sanremo';
 import { mayBrewOn } from '../../../brew-session/machines/shot-stop';
 import {
+  XeniaBrewMachine,
+  type XeniaChoice,
+} from '../../../brew-session/machines/xenia';
+import {
   DEVICE_SILENCE_MS,
   deviceSilenceHint,
   SilentDevice,
@@ -68,6 +72,7 @@ import { firstDripReached } from '../../../brew-session/rules/first-drip';
 import {
   endsByItself,
   endsShot,
+  isStoppedWhenDry,
   MACHINE_CAPABILITIES,
 } from '../../../brew-session/rules/machine-capabilities';
 import {
@@ -429,7 +434,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   private graphSizes: ResizeObserver | null = null;
 
   private graphTimerTest: any = undefined;
-  private xeniaOverviewInterval: any = undefined;
   /** What machineOfBrew() made last, and for which driver. */
   private usedMachine:
     | { readonly driver: object; readonly machine: BrewMachine | undefined }
@@ -647,15 +651,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     ) {
       isSomethingConnected = true;
     }
-    const prepDeviceType =
-      this.brewComponent?.brewBrewingPreparationDeviceEl?.getPreparationDeviceType();
-    if (
-      this.brewComponent?.brewBrewingPreparationDeviceEl?.preparationDeviceConnected() &&
-      (prepDeviceType === PreparationDeviceType.METICULOUS ||
-        prepDeviceType === PreparationDeviceType.XENIA ||
-        prepDeviceType === PreparationDeviceType.SANREMO_YOU ||
-        prepDeviceType === PreparationDeviceType.MOVE2)
-    ) {
+    if (this.machineOfBrew()) {
       isSomethingConnected = true;
     }
     if (isSomethingConnected === true || this.smartScaleConnected()) {
@@ -1544,7 +1540,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     const hadData = this.recorder.hasData();
     this.clearRecording();
 
-    this.stopReadingMachine();
+    this.leaveMachine();
 
     const devices =
       !!this.bleManager.getScale() ||
@@ -1648,38 +1644,11 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     // A stopped brew is shown whole.
     this.updateChart();
 
-    // If machineStopScriptWasTriggered would be true, we would already hit the weight mark, and therefore the stop was fired, and we don't fire it twice.
-    if (
-      this.brewComponent?.brewBrewingPreparationDeviceEl?.preparationDeviceConnected() &&
-      this.brewComponent?.brewBrewingPreparationDeviceEl?.getPreparationDeviceType() ===
-        PreparationDeviceType.XENIA &&
-      this.machineStopScriptWasTriggered === false
-    ) {
-      this.machineStopScriptWasTriggered = true;
-      // If the event is not xenia, we pressed buttons, if the event was triggerd by xenia, timer already stopped.
-      // If we press pause, stop scripts.
-      this.uiLog.log(`Xenia Script - Pause button pressed, stop script`);
-      const prepDeviceCall: XeniaDevice = this.brewComponent
-        ?.brewBrewingPreparationDeviceEl?.preparationDevice as XeniaDevice;
-      prepDeviceCall.stopScript().catch((_msg) => {
-        this.uiToast.showInfoToast(
-          'PREPARATION_DEVICE.TYPE_XENIA.SCRIPT_STOP_FAILED',
-        );
-        this.uiLog.log('We could not stop script - manual triggered: ' + _msg);
-      });
-      this.writeExecutionTimeToNotes(
-        'Stop script (Pause button)',
-        0,
-        this.translate.instant(
-          'PREPARATION_DEVICE.TYPE_XENIA.SCRIPT_LIST_GENERAL_STOP',
-        ),
-      );
-    }
     this.pauseMachine(_event);
     // Told to stop or not, the machine goes on reporting, and would report its
     // next shot: neither belongs to a brew that is over. The barista mode reads
     // it anew with its reset.
-    this.stopReadingMachine();
+    this.leaveMachine();
 
     if (!this.platform.is('capacitor')) {
       window.clearInterval(this.graphTimerTest);
@@ -1722,7 +1691,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
   /**
    * The machine of the brew, made anew when the form connects another one.
-   * Undefined without one, and for one this component still asks itself.
+   * Undefined without one, and for one whose shots are only imported.
    */
   private machineOfBrew(): BrewMachine | undefined {
     const section = this.brewComponent?.brewBrewingPreparationDeviceEl;
@@ -1758,6 +1727,14 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
           choice: () =>
             this.data.preparationDeviceBrew?.params as IMeticulousParams,
         });
+      case PreparationDeviceType.XENIA:
+        return new XeniaBrewMachine(driver as XeniaDevice, {
+          choice: () => this.data.preparationDeviceBrew?.params as XeniaChoice,
+          nameOfGeneral: (script) =>
+            this.translate.instant(
+              'PREPARATION_DEVICE.TYPE_XENIA.SCRIPT_LIST_GENERAL_' + script,
+            ) as string,
+        });
       case PreparationDeviceType.MOVE2:
         return new Move2BrewMachine(driver as Move2Device, {
           choice: () => this.data.preparationDeviceBrew?.params as Move2Params,
@@ -1791,7 +1768,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       this.machineListener(machine, resumed),
       resumed,
     );
-    if (resumed && machine?.type === PreparationDeviceType.MOVE2) {
+    if (resumed && machine && !MACHINE_CAPABILITIES[machine.type].reportsShot) {
       // Known wrong, see the spec: it is not read on. Only its stop can go out again.
       this.leaveMachine();
     }
@@ -1873,6 +1850,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       },
       lost,
       notice: (key) => this.machineNotice(key),
+      note: (line) => this.writeExecutionTimeToNotes(line),
     };
   }
 
@@ -1924,6 +1902,9 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
   private takeMachineFrame(frame: MachineFrame): void {
     const { pressure, temperature, water, weight, flow } = frame;
+    if (frame.targetTemperature !== undefined) {
+      this.data.brew_temperature = frame.targetTemperature;
+    }
     if (pressure !== undefined) {
       this.__setPressureFlow(
         { actual: pressure, old: pressure },
@@ -1993,7 +1974,10 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     // Known wrong, see the spec: where a machine does not tell whether it brews,
     // the stop at the weight counts as taken, also when it did not get through.
     const wasTold = this.machineStopScriptWasTriggered && !machine.runningShot;
-    if (!wasTold && _event !== MACHINE_STOPPED && _event !== 'shot_ended') {
+    const needsNoStop =
+      _event === MACHINE_STOPPED ||
+      (_event === 'shot_ended' && !isStoppedWhenDry(machine.type));
+    if (!wasTold && !needsNoStop) {
       this.machineStopScriptWasTriggered = true;
       this.stopMachine('brewOver');
     }
@@ -2087,66 +2071,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       undefined,
       true,
     );
-  }
-
-  public startFetchingAndSettingDataFromXenia() {
-    const prepDeviceCall: XeniaDevice = this.brewComponent
-      ?.brewBrewingPreparationDeviceEl?.preparationDevice as XeniaDevice;
-
-    this.stopFetchingAndSettingDataFromXenia();
-
-    const setTempAndPressure = () => {
-      const temp = prepDeviceCall.getTemperature();
-      const press = prepDeviceCall.getPressure();
-      this.__setPressureFlow({ actual: press, old: press });
-      this.__setTemperatureFlow({ actual: temp, old: temp });
-    };
-    /**
-     * This doesn't need to be awaited, we get the data from the device when it happens.
-     * When we would await it we would maybe build in very big lag potential
-     */
-    prepDeviceCall.fetchPressureAndTemperature(() => {
-      // before we start the interval, we fetch the data once to overwrite, and set them.
-      setTempAndPressure();
-    });
-    setTimeout(() => {
-      // Give the machine some time :)
-      // After discussion with Holger we set this to 1s to give the machine more time
-      prepDeviceCall.fetchAndSetDeviceTemperature(() => {
-        try {
-          const temp = prepDeviceCall.getDevicetemperature();
-          if (temp > 70) {
-            this.data.brew_temperature = this.uiHelper.toFixedIfNecessary(
-              temp,
-              2,
-            );
-          }
-        } catch (ex) {}
-      });
-    }, 2500);
-
-    this.xeniaOverviewInterval = setInterval(async () => {
-      try {
-        // We don't use the callback function to make sure we don't have to many performance issues
-        prepDeviceCall.fetchPressureAndTemperature(() => {
-          //before we start the interval, we fetch the data once to overwrite, and set them.
-          setTempAndPressure();
-        });
-      } catch (ex) {}
-    }, 500);
-  }
-
-  public stopFetchingAndSettingDataFromXenia() {
-    if (this.xeniaOverviewInterval !== undefined) {
-      clearInterval(this.xeniaOverviewInterval);
-      this.xeniaOverviewInterval = undefined;
-    }
-  }
-
-  /** Ends the reading of the machine, whichever it is. */
-  private stopReadingMachine(): void {
-    this.stopFetchingAndSettingDataFromXenia();
-    this.leaveMachine();
   }
 
   /**
@@ -2310,82 +2234,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       }
     }
     this.sensorLinks.start(STARTED_BY[_event] ?? 'button');
-    if (
-      this.brewComponent?.brewBrewingPreparationDeviceEl?.preparationDeviceConnected() &&
-      this.brewComponent?.brewBrewingPreparationDeviceEl?.getPreparationDeviceType() ===
-        PreparationDeviceType.XENIA
-    ) {
-      if (this.whoStartsShot() === 'app') {
-        this.uiLog.log(`Xenia Script - Script start -  Trigger script`);
-        const prepDeviceCall: XeniaDevice = this.brewComponent
-          .brewBrewingPreparationDeviceEl.preparationDevice as XeniaDevice;
-        prepDeviceCall
-          .startScript(this.data.preparationDeviceBrew.params.scriptStartId)
-          .catch((_msg) => {
-            this.uiLog.log('We could not start script: ' + _msg);
-            this.uiToast.showInfoToast(
-              'PREPARATION_DEVICE.TYPE_XENIA.SCRIPT_START_FAILED',
-            );
-          });
-
-        // Stopped, reset or left: nothing would stop what is started by then.
-        const isOver = () =>
-          this.machineStopScriptWasTriggered ||
-          this.xeniaOverviewInterval !== reading;
-        setTimeout(() => {
-          prepDeviceCall.getOverview().then(
-            (_jsonResp: any) => {
-              this.uiLog.log(
-                'Check of xenia answer if script started MA_STATUS: ' +
-                  _jsonResp.MA_Status,
-              );
-              if (isOver()) {
-                return;
-              }
-              if (_jsonResp.MA_STATUS === 3) {
-                //Great we started.
-              } else {
-                //Oh no... lets try it again
-                this.uiToast.showInfoToast(
-                  'PREPARATION_DEVICE.TYPE_XENIA.SCRIPT_START_RETRY',
-                );
-                prepDeviceCall
-                  .startScript(
-                    this.data.preparationDeviceBrew.params.scriptStartId,
-                  )
-                  .catch((_msg) => {
-                    this.uiLog.log('We could not start script: ' + _msg);
-                    this.uiToast.showInfoToast(
-                      'PREPARATION_DEVICE.TYPE_XENIA.SCRIPT_START_FAILED',
-                    );
-                  });
-                try {
-                  this.writeExecutionTimeToNotes(
-                    'Start script - again',
-                    this.data.preparationDeviceBrew.params.scriptStartId,
-                    this.getScriptName(
-                      this.data.preparationDeviceBrew.params.scriptStartId,
-                    ),
-                  );
-                } catch (ex) {}
-              }
-            },
-            () => {
-              //Error... ignore
-            },
-          );
-        }, 2000);
-        this.writeExecutionTimeToNotes(
-          'Start script',
-          this.data.preparationDeviceBrew.params.scriptStartId,
-          this.getScriptName(
-            this.data.preparationDeviceBrew.params.scriptStartId,
-          ),
-        );
-      }
-      this.startFetchingAndSettingDataFromXenia();
-      const reading = this.xeniaOverviewInterval;
-    } else if (this.machineOfBrew()) {
+    if (this.machineOfBrew()) {
       this.startMachine();
     }
   }
@@ -2478,21 +2327,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     if (!section?.preparationDeviceConnected()) {
       return undefined;
     }
-    if (section.getPreparationDeviceType() !== PreparationDeviceType.XENIA) {
-      return targetOf(this.machineOfBrew());
-    }
-    const { params } = this.data.preparationDeviceBrew;
-    // As long as its field has the focus, the weight is still text.
-    const grams = positiveDecimal(params?.scriptAtWeightReachedNumber);
-    const driver = section.preparationDevice as XeniaDevice;
-    return grams > 0 && this.isFirstXeniaScriptSet()
-      ? {
-          machine: PreparationDeviceType.XENIA,
-          grams,
-          lag: driver.getResidualLagTime(),
-          ahead: params?.brew_by_weight_active === true,
-        }
-      : null;
+    return targetOf(this.machineOfBrew());
   }
 
   public deattachToWeightChange() {
@@ -2734,64 +2569,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     return hit;
   }
 
-  private triggerStopShotOnXenia(_actualScaleWeight) {
-    const prepDeviceCall: XeniaDevice = this.brewComponent
-      .brewBrewingPreparationDeviceEl.preparationDevice as XeniaDevice;
-    if (
-      this.data.preparationDeviceBrew.params.scriptAtWeightReachedId > 0 &&
-      // A script would start a machine that stands since its stop.
-      !this.toldToStopBefore
-    ) {
-      this.uiLog.log(
-        `Xenia Script - Weight Reached: ${_actualScaleWeight} - Trigger custom script`,
-      );
-      prepDeviceCall
-        .startScript(
-          this.data.preparationDeviceBrew.params.scriptAtWeightReachedId,
-        )
-        .catch((_msg) => {
-          this.stoppedAt = 0;
-          this.uiToast.showInfoToast(
-            'PREPARATION_DEVICE.TYPE_XENIA.SCRIPT_START_FAILED',
-          );
-          this.uiLog.log('We could not start script at weight: ' + _msg);
-        });
-      this.writeExecutionTimeToNotes(
-        'Weight reached script',
-        this.data.preparationDeviceBrew.params.scriptAtWeightReachedId,
-        this.getScriptName(
-          this.data.preparationDeviceBrew.params.scriptAtWeightReachedId,
-        ),
-      );
-    } else {
-      this.uiLog.log(`Xenia Script - Weight Reached - Trigger stop script`);
-      prepDeviceCall.stopScript().catch((_msg) => {
-        this.stoppedAt = 0;
-        this.uiToast.showInfoToast(
-          'PREPARATION_DEVICE.TYPE_XENIA.SCRIPT_STOP_FAILED',
-        );
-        this.uiLog.log('We could not stop script at weight: ' + _msg);
-      });
-      this.writeExecutionTimeToNotes(
-        'Stop script (Weight reached)',
-        0,
-        this.translate.instant(
-          'PREPARATION_DEVICE.TYPE_XENIA.SCRIPT_LIST_GENERAL_STOP',
-        ),
-      );
-    }
-
-    // This will be just called once, we stopped the shot and now we check if we directly shall stop or not
-    if (
-      this.settings.bluetooth_scale_espresso_stop_on_no_weight_change === false
-    ) {
-      this.stopFetchingAndSettingDataFromXenia();
-      this.brewComponent.timer?.pauseTimer('xenia');
-    } else {
-      // We weight for the normal "setFlow" to stop the detection of the graph, there then aswell is the stop fetch of the xenia triggered.
-    }
-  }
-
   /**
    * A barista shot is the first program its machine names, and with that it has
    * the weight and the lag that stop it. Another one that somebody begins in the
@@ -2823,11 +2600,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     if (thresholdHit && this.stopIsDue(target)) {
       this.machineStopScriptWasTriggered = true;
       this.stoppedAt = target.grams;
-      if (target.machine === PreparationDeviceType.XENIA) {
-        this.triggerStopShotOnXenia(grams);
-      } else {
-        this.stopAtWeight(grams);
-      }
+      this.stopAtWeight(grams);
     }
   }
 
@@ -3013,7 +2786,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.deattachToFlowChange();
     this.deattachToTextToSpeedChange();
     this.scaleLink.dispose();
-    this.stopReadingMachine();
+    this.leaveMachine();
 
     if (this.settings?.text_to_speech_active) {
       this.textToSpeech.end();
@@ -3192,7 +2965,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
    * brew.
    */
   private endShot(): void {
-    this.stopReadingMachine();
+    this.leaveMachine();
     this.brewComponent.timer?.pauseTimer('shot_ended');
     this.changeDetectorRef.markForCheck();
   }
@@ -3269,50 +3042,15 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.ignoreScaleWeight = false;
   }
 
-  private getScriptName(_index: number) {
-    try {
-      if (_index <= 2) {
-        return this.translate.instant(
-          'PREPARATION_DEVICE.TYPE_XENIA.SCRIPT_LIST_GENERAL_' + _index,
-        );
-      } else {
-        const prepDeviceCall: XeniaDevice = this.brewComponent
-          .brewBrewingPreparationDeviceEl.preparationDevice as XeniaDevice;
-        for (const script of prepDeviceCall?.scriptList) {
-          if (script.INDEX === _index) {
-            return script.TITLE;
-          }
-        }
-      }
-    } catch (ex) {
-      return 'Script not found';
-    }
-  }
-
-  private writeExecutionTimeToNotes(
-    _message: string,
-    _scriptId: number,
-    _scriptName: string,
-  ) {
-    let timestamp: string = this.data.brew_time + '';
-    if (this.settings.brew_milliseconds) {
-      timestamp = timestamp + '.' + this.data.brew_time_milliseconds;
-    }
-    const scriptInformation =
-      timestamp +
-      ': ' +
-      _message +
-      ' - ' +
-      _scriptName +
-      ' (' +
-      _scriptId +
-      ')';
-
-    if (this.data.note !== '') {
-      this.data.note = this.data.note + '\r\n' + scriptInformation;
-    } else {
-      this.data.note = scriptInformation;
-    }
+  /** A line about the machine, with the time of the brew it belongs to. */
+  private writeExecutionTimeToNotes(line: string): void {
+    this.uiLog.log(`The machine is told: ${line}`);
+    const { brew_time, brew_time_milliseconds, note } = this.data;
+    const time = this.settings.brew_milliseconds
+      ? `${brew_time}.${brew_time_milliseconds}`
+      : `${brew_time}`;
+    const before = note === '' ? '' : `${note}\r\n`;
+    this.data.note = `${before}${time}: ${line}`;
   }
 
   public async chooseGraphToSetAsReference() {
@@ -3353,56 +3091,13 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     }
   }
 
-  public setFirstDripFromMachine() {
-    if (
-      this.brewComponent?.brewBrewingPreparationDeviceEl?.preparationDeviceConnected() &&
-      this.brewComponent?.brewBrewingPreparationDeviceEl?.getPreparationDeviceType() ===
-        PreparationDeviceType.XENIA &&
-      this.data.preparationDeviceBrew.params.scriptAtFirstDripId > 0
-    ) {
-      if (
-        this.isFirstXeniaScriptSet() &&
-        // Once it was told to stop, a script would start it again.
-        !this.machineStopScriptWasTriggered &&
-        !this.toldToStopBefore
-      ) {
-        this.uiLog.log(
-          `Xenia Script - Script at first drip -  Trigger custom script`,
-        );
-        const prepDeviceCall: XeniaDevice = this.brewComponent
-          .brewBrewingPreparationDeviceEl.preparationDevice as XeniaDevice;
-        prepDeviceCall
-          .startScript(
-            this.data.preparationDeviceBrew.params.scriptAtFirstDripId,
-          )
-          .catch((_msg) => {
-            this.uiToast.showInfoToast(
-              'PREPARATION_DEVICE.TYPE_XENIA.SCRIPT_START_FAILED',
-            );
-            this.uiLog.log('We could not start script at first drip: ' + _msg);
-          });
-        this.writeExecutionTimeToNotes(
-          'First drip script',
-          this.data.preparationDeviceBrew.params.scriptAtFirstDripId,
-          this.getScriptName(
-            this.data.preparationDeviceBrew.params.scriptAtFirstDripId,
-          ),
-        );
-      }
-    }
-  }
-
-  public isFirstXeniaScriptSet() {
-    if (
-      this.brewComponent?.brewBrewingPreparationDeviceEl?.preparationDeviceConnected() &&
-      this.brewComponent?.brewBrewingPreparationDeviceEl?.getPreparationDeviceType() ===
-        PreparationDeviceType.XENIA
-    ) {
-      if (this.data.preparationDeviceBrew.params.scriptStartId > 0) {
-        return true;
-      }
-    }
-    return false;
+  /** The first drip fell, for which a machine can have a script. */
+  public setFirstDripFromMachine(): void {
+    this.machineOfBrew()
+      ?.firstDrip?.(this.data.coffee_first_drip_time)
+      .catch((error) =>
+        this.uiLog.log(`The machine did not take the first drip: ${error}`),
+      );
   }
 
   /** The page of the barista mode shows the shot as it is stored. */

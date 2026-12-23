@@ -649,7 +649,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       await settle();
     }
 
-    for (const by of ['click', 'shot_ended', 'xenia', 'machine_stopped']) {
+    for (const by of ['click', 'shot_ended', 'machine_stopped']) {
       it(`saves after the delay set, whatever stopped the brew: ${by}`, async () => {
         await stop(by);
 

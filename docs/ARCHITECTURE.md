@@ -1395,8 +1395,8 @@ the button of the scale or by a sensor: a report that comes later takes back
 nothing of what was timed and weighed since, and the values of the machine join
 it.
 
-Every stop of a brew ends the reading of its machine (`stopReadingMachine` of
-the graph component), whether the app told that one to stop or not: what it
+Every stop of a brew ends the reading of its machine (`leaveMachine()` of the
+graph component), whether the app told that one to stop or not: what it
 reports afterwards is no part of the brew, and its next shot would begin in it.
 The barista mode, whose next shot begins with a report, reads the machine anew
 with its reset a second later, once the scale is set back. "Resume" reads a
@@ -1451,9 +1451,9 @@ refuses a start the driver keeps to itself.
 The graph component makes the machine of a brew from the driver the form has
 connected, in one place for the form and the barista mode (`machineWith()`), and
 hands what it reports to the recorder, the clock and the end of the brew
-(`machineListener()`). A Xenia it still asks itself. At which weight the machine
-is stopped is only for its part to say (`weightStop()`); without one, nothing is
-worked out with the weights. While the connection is away there are no readings, and the user is told
+(`machineListener()`). At which weight the machine is stopped is only for its part
+to say (`weightStop()`); without one, nothing is worked out with the weights. A
+machine whose shots are only imported has no part. While the connection is away there are no readings, and the user is told
 so once in a brew; one that opens late is read from then on. A brew of the form
 that begins without its machine, or loses it before the shot shows, runs on from
 the tap, and the shot that shows later begins no time anew; one that waits for the
