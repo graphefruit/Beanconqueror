@@ -67,15 +67,8 @@ describe('FlowRecorder with weights', () => {
         }
         recorder.weight(reading, source);
       });
-      recorder.begin();
       const begin = brew.now;
-      let reported = reportedAfter === 0;
       for (const [ms, grams] of readings) {
-        if (!reported && ms >= reportedAfter) {
-          reported = true;
-          brew.now = begin + reportedAfter;
-          recorder.begin();
-        }
         brew.at(Math.max(0, ms - reportedAfter));
         brew.now = begin + ms;
         scale.put({ brew: grams });
@@ -118,7 +111,6 @@ describe('FlowRecorder with weights', () => {
 
   describe('a weight', () => {
     it('is stored in tenths of a gram, and its flow with it', () => {
-      recorder.begin();
       brew.weigh(0, [1]);
       brew.at(100);
       const recorded = recorder.weight(
@@ -200,7 +192,6 @@ describe('FlowRecorder with weights', () => {
       flow.realtimeFlow = watched(flow.realtimeFlow);
       flow.waterFlow = watched(flow.waterFlow);
       recorder.load(flow);
-      recorder.begin();
       const ofTenSeconds = (from: number) => {
         read = 0;
         brew.timesAsked = 0;
@@ -231,7 +222,6 @@ describe('FlowRecorder with weights', () => {
     });
 
     it('has the flow of all its weights, once it is over', () => {
-      recorder.begin();
       brew.pour(0, 1, 0.5);
       expect(recorder.flow.waterFlow).toEqual([]);
 
@@ -282,7 +272,6 @@ describe('FlowRecorder with weights', () => {
         [POUR_OVER, false],
       ] as const) {
         recorder.clear();
-        recorder.begin();
         brew.weigh(0, [1, 1.1, 1.2, 1.3]);
         brew.weigh(1000, [1.4], source);
         expect(recorder.flow.waterFlow[0].value > 0).toBe(flowing);
@@ -292,7 +281,6 @@ describe('FlowRecorder with weights', () => {
 
   describe('a flow that the machine measured', () => {
     it('replaces the one of the last weight: stored, drawn and in the flow of the second', () => {
-      recorder.begin();
       for (const ms of [0, 100, 200]) {
         brew.weigh(ms, [ms / 100]);
         recorder.overrideFlow(2.5);
@@ -315,7 +303,6 @@ describe('FlowRecorder with weights', () => {
 
   describe('a second cell', () => {
     it('has series of its own, with a flow over as many readings as the first cell has in a second', () => {
-      recorder.begin();
       for (let ms = 0; ms < 2000; ms += 100) {
         brew.weigh(ms, [ms / 100]);
         const recorded = recorder.secondWeight(steady(ms / 200 + 0.04));
@@ -413,74 +400,39 @@ describe('FlowRecorder with weights', () => {
   });
 
   describe('the time between two weights', () => {
-    /**
-     * The flows of a brew of 2 g/s that is paused after `ms` and goes on from
-     * the whole seconds of its clock, as in the brew form.
-     */
-    const flowsWithPauseAfter = (ms: number) => {
-      const pour = (from: number, to: number) => {
-        for (let at = from; at < to; at += 100) {
-          brew.weigh(at, [at / 500]);
-        }
-      };
-      recorder.begin();
-      pour(0, ms);
-      brew.at(ms);
-      const { seconds } = brew.clock;
-      recorder.openPause(seconds);
-      brew.pauseFor(10_000);
-      recorder.closePause();
-      recorder.begin(seconds);
-      pour(ms, ms + 2000);
-      return [...new Set(flows().slice(10))];
-    };
-
-    it('leaves out a pause that the brew goes on after', () => {
-      expect(flowsWithPauseAfter(2000)).toEqual([2]);
-    });
-
-    for (const [ms, today] of [
-      [2500, 'half a second is missing there, so 4.5 g/s flow'],
-      [2900, 'no time is left there, so the flow is endless'],
-      [2950, 'the next weight comes before the last ones, so 17 g/s flow back'],
-    ] as const) {
-      itKnownWrong(`leaves out a pause after ${ms} ms, too`, today, () =>
-        expect(flowsWithPauseAfter(ms)).toEqual([2]),
-      );
+    // Anywhere in a second: after its first weight, between two and at its end.
+    for (const ms of [2000, 2500, 2900, 2950]) {
+      it(`leaves out a pause after ${ms} ms`, () => {
+        const pour = (from: number, to: number) => {
+          for (let at = from; at < to; at += 100) {
+            brew.weigh(at, [at / 500]);
+          }
+        };
+        pour(0, ms);
+        brew.at(ms);
+        recorder.openPause(2);
+        brew.pauseFor(10_000);
+        recorder.closePause();
+        pour(ms, ms + 2000);
+        expect(new Set(flows().slice(10))).toEqual(new Set([2]));
+      });
     }
 
-    it('begins at 0 with an old brew that is stored without its time', () => {
-      brew.at(5000);
-      recorder.begin(null);
-      brew.weigh(5000, [1, 2]);
-      expect(recorder.flow.realtimeFlow[1].timestampdelta).toBe(100);
+    it('makes a flow also where the brew began without a device and the scale came later', () => {
+      brew.weigh(2000, [0, 1, 2]);
+      expect(flows()).toEqual([0, 10, 10]);
     });
 
-    itKnownWrong(
-      'makes a flow where the brew began without a device and the scale came later, too',
-      'all weights come at once then, and every change is an endless flow',
-      () => {
-        brew.weigh(2000, [0, 1, 2]);
-        expect(flows()).toEqual([0, 10, 10]);
-      },
-    );
-
-    itKnownWrong(
-      'makes the same flow across midnight',
-      'those after it come a day later, so nothing flows for a second',
-      () => {
-        use(new Date(2026, 0, 15, 23, 59, 58));
-        recorder.begin();
-        brew.pour(0, 4, 0.2);
-        expect(flows().slice(10)).toEqual(Array(30).fill(2));
-      },
-    );
+    it('makes the same flow across midnight', () => {
+      use(new Date(2026, 0, 15, 23, 59, 58));
+      brew.pour(0, 4, 0.2);
+      expect(flows().slice(10)).toEqual(Array(30).fill(2));
+    });
   });
 
   describe('the average flow', () => {
     it('is that of the stored graph all along the brew', () => {
       expect(recorder.averageFlow()).toBe(0);
-      recorder.begin();
       let grams = 0;
       for (let second = 0; second < 30; second++) {
         // It is poured every other second.
@@ -511,7 +463,6 @@ describe('FlowRecorder with weights', () => {
       recorder.load(flow);
       expect(recorder.averageFlow()).toBe(3);
 
-      recorder.begin();
       brew.pour(0, 2, 0.5);
       expect(recorder.averageFlow()).toBe(averageScaleFlow(flow.waterFlow));
       expect(recorder.averageFlow()).toBeGreaterThan(3);

@@ -116,8 +116,8 @@ export class FlowRecorder {
   /** How many weights the last whole second had, 0 before there was one. */
   private perSecond = 0;
 
-  /** When the brew would have begun, had it never been paused. */
-  private startedAt: number | undefined;
+  /** The milliseconds in which the clock of the brew stood still. */
+  private paused = 0;
   private openedPause:
     { readonly start: number; readonly at: number } | undefined;
   /** The flow per second wherever something flowed, for its average. */
@@ -141,17 +141,6 @@ export class FlowRecorder {
   /** How many weights the last whole second had, or those so far; predictStop() goes by it. */
   public get readingsPerSecond(): number {
     return this.perSecond || this.firstCell.accepted.length;
-  }
-
-  /**
-   * The brew starts, or goes on after a pause, which then does not count as
-   * time between two weights. Known wrong, see the spec: the brew form hands in
-   * whole seconds, so what the brew had run of the last one is missing there.
-   *
-   * @param offset the seconds it has already run
-   */
-  public begin(offset = 0): void {
-    this.startedAt = this.time.now() - (offset > 0 ? offset * 1000 : 0);
   }
 
   /**
@@ -290,9 +279,11 @@ export class FlowRecorder {
       return;
     }
     const { start, at } = this.openedPause;
-    const pause = { start, duration: (this.time.now() - at) / 1000 };
+    const paused = this.time.now() - at;
+    const pause = { start, duration: paused / 1000 };
     (this.recording.pauses ??= []).push(pause);
     this.chart.addPause(pause);
+    this.paused += paused;
     this.openedPause = undefined;
   }
 
@@ -338,10 +329,7 @@ export class FlowRecorder {
     this.perSecond = 0;
   }
 
-  /**
-   * Forgets all that was recorded and drawn: the next sample is the first of
-   * another brew. The start noted by begin() stays, as begin() may come before.
-   */
+  /** Forgets all that was recorded and drawn: the next sample is the first of another brew. */
   public clear(): void {
     this.dropReadings();
     this.openedPause = undefined;
@@ -400,7 +388,8 @@ export class FlowRecorder {
     const { actual, old, smoothed, oldSmoothed, notMutatedWeight } = reading;
     cell.last = reading;
     cell.accepted.push({
-      unixTime: this.timeInBrew(now),
+      // Without the pauses, which are no time between two weights.
+      unixTime: now - this.paused,
       weight: actual,
       smoothedWeight: smoothed,
     });
@@ -432,15 +421,6 @@ export class FlowRecorder {
       } as IBrewWeightFlow,
       actual,
     );
-  }
-
-  /**
-   * When a weight came, for the time between two of them. Known wrong, see the
-   * spec: before begin() all come at once, and after midnight a day later.
-   */
-  private timeInBrew(now: number): number {
-    const day = new Date(now).setHours(0, 0, 0, 0);
-    return this.startedAt === undefined ? day : day + now - this.startedAt;
   }
 
   /** Where a sensor moves the second on, its own sample still counts to the one before. */

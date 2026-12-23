@@ -191,7 +191,6 @@ describe('FlowRecorder', () => {
     /** The graph of another brew. */
     const stored = () => {
       const other = new RecorderByHand();
-      other.recorder.begin();
       other.weigh(0, [0, 1, 2]);
       return other.recorder.flow;
     };
@@ -242,7 +241,6 @@ describe('FlowRecorder', () => {
   describe('with a brew after another', () => {
     /** A second and a half with everything there is to record, and a pause that is still open. */
     const record = () => {
-      recorder.begin();
       for (let ms = 0; ms < 1500; ms += 100) {
         brew.weigh(ms, [ms / 100]);
         recorder.secondWeight(steady(ms / 200));
@@ -277,11 +275,10 @@ describe('FlowRecorder', () => {
       expect(drawnFrom(brew.chart)).toEqual(drawn);
     });
 
-    it('keeps the start that was noted before it was cleared, as when a machine was waited for', () => {
+    it('counts nothing from before it was cleared, as when a machine was waited for', () => {
       // The cup is put on the scale in the wait.
       brew.weigh(0, [0, 200]);
       brew.at(5000);
-      recorder.begin();
       recorder.clear();
 
       brew.weigh(5000, [0, 1, 2]);
@@ -363,7 +360,6 @@ describe('FlowRecorder', () => {
     useFakeClock();
 
     it('does nothing: no timer runs, it asks for no time and has nothing drawn', async () => {
-      recorder.begin();
       brew.pour(0, 2, 0.5);
       recorder.openPause(2);
       const flow = structuredClone(recorder.flow);

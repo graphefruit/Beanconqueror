@@ -1831,7 +1831,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       if (scale && _event !== SCALE_BUTTON) {
         scale.setTimer(SCALE_TIMER_COMMAND.START);
       }
-      this.recorder.begin(this.data.brew_time);
 
       if (scale) {
         this.attachToScaleWeightChange();
@@ -1992,7 +1991,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       this.clearFirstDrip();
     }
     this.rearmFirstDrip();
-    this.recorder.begin();
     this.data.brew_time = 0;
     this.data.brew_time_milliseconds = 0;
     timer?.initTimer(false);
@@ -2371,7 +2369,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       let flow = 0;
       let pressure = 0;
       let temperature = 0;
-      this.recorder.begin();
 
       weight = 0;
       const genRand = (min, max, decimalPlaces) => {
@@ -2464,8 +2461,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         /**We don't need the enableValueTransmission here, because we do it on the connect pressure, more reliable**/
         //pressureDevice.enableValueTransmission();
       }
-
-      this.recorder.begin();
 
       this.updateChart();
 

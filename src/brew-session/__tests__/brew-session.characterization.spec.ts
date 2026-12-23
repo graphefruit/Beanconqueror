@@ -631,6 +631,12 @@ describe('Brew session', () => {
       expect(flow.weight.at(-1).actual_weight).toBe(34.3);
     });
 
+    it('has no peak in the flow when its report comes between two weights', async () => {
+      await startEspresso({ machine: new SanremoStub() });
+      await driver.play(weighed(3, (second) => 2 * second));
+      expect(Math.max(...flows())).toBeLessThan(2.5);
+    });
+
     itKnownWrong(
       'takes the weight at the stop as the amount when the setting is off',
       'keeps the weight of up to a second before',
@@ -1264,17 +1270,13 @@ describe('Brew session', () => {
     expect(toScale).toEqual(['START', 'STOP']);
   });
 
-  itKnownWrong(
-    'has a flow when the scale connects only after the start',
-    'with every change of the weight it is endless, as a brew that starts without a device notes no start for the time of its readings',
-    async () => {
-      await start(POUR_OVER, { scale: undefined });
-      await driver.wait(2000);
-      await driver.connectScale(new RecordedScale());
-      await driver.play(filter, { to: 3000 });
-      expect(flows().every(Number.isFinite)).toBeTrue();
-    },
-  );
+  it('has a flow also when the scale connects only after the start', async () => {
+    await start(POUR_OVER, { scale: undefined });
+    await driver.wait(2000);
+    await driver.connectScale(new RecordedScale());
+    await driver.play(filter, { to: 3000 });
+    expect(flows().every(Number.isFinite)).toBeTrue();
+  });
 
   describe('something put on the scale', () => {
     const play = async (style: PREPARATION_STYLE_TYPE) => {

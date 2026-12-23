@@ -128,10 +128,6 @@ describe('BrewBrewingGraphComponent shot end', () => {
         .and.returnValue(pressureDevice),
     };
 
-    const recorded = recorderWith(new BrewFlow(), () =>
-      Math.floor((Date.now() - shotStart) / 1000),
-    );
-    recorded.recorder.begin();
     component = Object.assign(
       Object.create(BrewBrewingGraphComponent.prototype),
       {
@@ -146,7 +142,9 @@ describe('BrewBrewingGraphComponent shot end', () => {
         machineStopScriptWasTriggered: false,
         webhookFired: false,
         webhookTargetWeight: 0,
-        ...recorded,
+        ...recorderWith(new BrewFlow(), () =>
+          Math.floor((Date.now() - shotStart) / 1000),
+        ),
         silenceTimers: { scale: undefined, pressure: undefined },
         silenceHints: { scale: signal(null), pressure: signal(null) },
         platform: { is: () => isCapacitor },

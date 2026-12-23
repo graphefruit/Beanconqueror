@@ -1739,7 +1739,8 @@ rules, data classes, interfaces src/stores/**/*-rules.ts, src/brew-session/rules
   a `ChartSink` to be drawn; the `FlowSeriesBuffer` of the graph is one. A reading
   costs the same however long the brew runs, and only the first one changes a
   signal (`hasData`). The recorder has no timer and no subscription and is told
-  the time. The graph component hands it the readings, and whoever saves, exports
+  the time; between two weights that is the time of the device without the
+  pauses. The graph component hands it the readings, and whoever saves, exports
   or edits a brew reads the graph there as `flow_profile_raw`; nobody else writes
   into it.
 - What that folder imports is limited already, so that a brew can be tested

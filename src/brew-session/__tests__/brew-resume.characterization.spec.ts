@@ -113,33 +113,29 @@ describe('Brew session', () => {
       );
     });
 
-    itKnownWrong(
-      'does not end an espresso that was paused in the middle of a second',
-      'the time it had run of that second is missing between the weights, so coffee seems to flow back',
-      async () => {
-        // On a scale with five weights a second, whose flow is worked out over
-        // four fifths of one. More than the dose is in the cup by then.
-        const coffee: Recording = {
-          readings: weighed(25, (second) => 1.5 * second).readings.filter(
-            (_, tenth) => tenth % 2 === 0,
-          ),
-        };
-        await openEspresso();
-        await driver.press('start');
-        await driver.play(coffee, { to: 21_900 });
-        await driver.press('finish');
-        await driver.wait(8000);
-        await driver.press('resume');
-        await driver.play(coffee, { from: 21_900 });
+    it('does not end an espresso that was paused in the middle of a second', async () => {
+      // On a scale with five weights a second, whose flow is worked out over
+      // four fifths of one. More than the dose is in the cup by then.
+      const coffee: Recording = {
+        readings: weighed(25, (second) => 1.5 * second).readings.filter(
+          (_, tenth) => tenth % 2 === 0,
+        ),
+      };
+      await openEspresso();
+      await driver.press('start');
+      await driver.play(coffee, { to: 21_900 });
+      await driver.press('finish');
+      await driver.wait(8000);
+      await driver.press('resume');
+      await driver.play(coffee, { from: 21_900 });
 
-        expect(phase()).toBe('running');
-        const flows = driver
-          .result()
-          .flow.realtimeFlow.slice(50)
-          .map(({ flow_value }) => rounded(flow_value));
-        expect(least(flows)).toBeGreaterThan(0.5);
-      },
-    );
+      expect(phase()).toBe('running');
+      const flows = driver
+        .result()
+        .flow.realtimeFlow.slice(50)
+        .map(({ flow_value }) => rounded(flow_value));
+      expect(least(flows)).toBeGreaterThan(0.5);
+    });
 
     itKnownWrong(
       'gives the coffee time to flow again after an espresso has ended by itself',
