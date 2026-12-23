@@ -1805,9 +1805,9 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.toldToStopBefore ||= this.machineStopScriptWasTriggered;
     this.machineStopScriptWasTriggered = false;
     this.recording = true;
+    this.holdTarget();
     // The scale of the recording stays, also when it dropped during the pause.
     this.holdScale();
-    this.holdTarget();
     const scale: BluetoothScale | null = this.scaleLink.readsConnected()
       ? this.bleManager.getScale()
       : null;
@@ -2388,9 +2388,9 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     }
     this.forgetStops();
     this.recording = true;
+    this.holdTarget();
     this.scaleLink.releaseRecording();
     this.holdScale();
-    this.holdTarget();
     this.timerTouched = true;
 
     const prepDeviceConnected =
