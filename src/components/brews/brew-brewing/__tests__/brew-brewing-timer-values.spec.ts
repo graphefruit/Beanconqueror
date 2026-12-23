@@ -649,7 +649,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       await settle();
     }
 
-    for (const by of ['click', 'shot_ended', 'xenia', 'sanremo_you']) {
+    for (const by of ['click', 'shot_ended', 'xenia', 'machine_stopped']) {
       it(`saves after the delay set, whatever stopped the brew: ${by}`, async () => {
         await stop(by);
 
@@ -752,13 +752,13 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       );
 
       it('does not save', async () => {
-        await stop('sanremo_you');
+        await stop('machine_stopped');
 
         expect(showAutomaticSaveTimer).not.toHaveBeenCalled();
       });
 
       it('leaves the live view open for the next shot', async () => {
-        await stop('sanremo_you');
+        await stop('machine_stopped');
 
         expect(stopped).not.toHaveBeenCalled();
       });

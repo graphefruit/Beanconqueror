@@ -30,6 +30,11 @@ export type Move2Driver = Pick<
   | 'getResidualLagTime'
 >;
 
+export interface Move2Options extends MachineOptions<Move2Params> {
+  /** Out of reach, the driver keeps the values from before. */
+  readonly inReach: () => boolean;
+}
+
 /**
  * A Move 2. The app starts and stops its shots, as it reports none of them,
  * and reads its pressure.
@@ -46,7 +51,7 @@ export class Move2BrewMachine implements BrewMachine {
 
   constructor(
     private readonly driver: Move2Driver,
-    private readonly options: MachineOptions<Move2Params>,
+    private readonly options: Move2Options,
   ) {}
 
   public async start(): Promise<void> {
@@ -94,6 +99,9 @@ export class Move2BrewMachine implements BrewMachine {
   }
 
   private read(listener: MachineListener): void {
+    if (!this.options.inReach()) {
+      return;
+    }
     this.startTemperature ??= this.driver.getTemperature();
     listener.frame({
       // Before its first report it counts as 0 bar.

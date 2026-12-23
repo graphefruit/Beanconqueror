@@ -8,7 +8,6 @@ import {
   pendingTimers,
   useFakeClock,
 } from '../../../test-utils/fake-clock';
-import { itKnownWrong } from '../../../test-utils/known-wrong';
 import type { MachineStopCause } from '../brew-machine';
 import { Move2BrewMachine } from '../move2';
 import { methodOf, NotedBrew } from './noted-brew';
@@ -25,6 +24,8 @@ describe('Move2BrewMachine', () => {
   let machine: Move2BrewMachine;
   /** What is chosen in the form now. */
   let choice: Move2Params | undefined;
+  /** What the form knows of the connection. */
+  let isInReach: boolean;
   let brew: NotedBrew;
   let end: () => void;
 
@@ -38,12 +39,28 @@ describe('Move2BrewMachine', () => {
   ) => {
     stub = new Move2Stub(options);
     stub.install();
-    driver = new Move2Device(undefined, methodOf(stub));
-    void driver.connect();
+    make();
+    connectDriver();
     await advance(1000);
     stub.received.length = 0;
     choice = { ...stub.brewParams } as unknown as Move2Params;
-    machine = new Move2BrewMachine(driver, { choice: () => choice });
+  };
+  const make = () => {
+    driver = new Move2Device(undefined, methodOf(stub));
+    machine = new Move2BrewMachine(driver, {
+      choice: () => choice,
+      inReach: () => isInReach,
+    });
+  };
+  /** As the form does, which its driver tells of each connection and of each loss. */
+  const connectDriver = () => {
+    isInReach = false;
+    void driver.connect(
+      () => (isInReach = true),
+      undefined,
+      undefined,
+      () => (isInReach = false),
+    );
   };
   const listen = (resumed = false) => {
     brew = new NotedBrew();
@@ -156,13 +173,13 @@ describe('Move2BrewMachine', () => {
     it('begin with 0 bar and without a temperature before its first report', async () => {
       stub = new Move2Stub();
       stub.install();
-      driver = new Move2Device(undefined, methodOf(stub));
-      machine = new Move2BrewMachine(driver, { choice: () => choice });
+      make();
+      isInReach = true;
       listen();
       await advance(100);
       expect(brew.frames()).toEqual([{ pressure: 0 }]);
 
-      void driver.connect();
+      connectDriver();
       await advance(1000);
       expect(brew.frames().at(-1)).toEqual({ pressure: 0, temperature: 93 });
     });
@@ -375,15 +392,11 @@ describe('Move2BrewMachine', () => {
       expect(commands().at(-1)).toBe(MOVE2.STOP);
     });
 
-    itKnownWrong(
-      'tells no pressure meanwhile',
-      'it goes on with the last one before the loss',
-      async () => {
-        const { length } = brew.frames();
-        await advance(1000);
-        expect(brew.frames().length).toBe(length);
-      },
-    );
+    it('tells no pressure meanwhile', async () => {
+      const { length } = brew.frames();
+      await advance(1000);
+      expect(brew.frames().length).toBe(length);
+    });
   });
 
   describe('that is listened to', () => {

@@ -24,7 +24,6 @@ const {
 describe('Brew session', () => {
   let driver: BrewSessionDriver;
   const {
-    expectUnseen,
     openEspresso,
     startEspresso,
     phase,
@@ -197,7 +196,12 @@ describe('Brew session', () => {
         await driver.wait(2000);
       });
 
-      it('is recorded until then', () => expect(phase()).toBe('done'));
+      it('is recorded until then, and read no more', async () => {
+        expect(phase()).toBe('done');
+        const { length } = pressures();
+        await driver.wait(2000);
+        expect(pressures().length).toBe(length);
+      });
 
       itKnownWrong(
         'is stopped',
@@ -371,7 +375,6 @@ describe('Brew session', () => {
       });
 
       it('says that a stop at the weight did not get through', async () => {
-        expectUnseen(['MOVE2 - stop command could not be written']);
         const machine = new Move2Stub({ stopAtWeight: 36 });
         await startEspresso({ machine });
         await driver.play(stopAtWeight, { to: 30_000 });
@@ -388,7 +391,6 @@ describe('Brew session', () => {
         'is stopped with "Done" after a stop at the weight that did not get through',
         'the stop counts as sent, so the tap sends none and says nothing',
         async () => {
-          expectUnseen(['MOVE2 - stop command could not be written']);
           const machine = new Move2Stub({ stopAtWeight: 36 });
           await startEspresso({ machine });
           await driver.play(stopAtWeight, { to: 33_000 });

@@ -278,7 +278,7 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
     });
 
     it('stops a Move 2 once, also after the scale attached again', () => {
-      const stop = spyOn(component, 'triggerStopShotOnMove2' as never);
+      const stop = spyOn(component, 'stopAtWeight' as never);
       calculateBrewByWeight.and.returnValue(true);
       connect(
         PreparationDeviceType.MOVE2,

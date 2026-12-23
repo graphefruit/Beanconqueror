@@ -8,7 +8,10 @@ import type { ScaleLink } from '../../../../brew-session/scale-link';
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
 import { SanremoYOUDevice } from '../../../../classes/preparationDevice/sanremo/sanremoYOUDevice';
 import { SanremoYOUMode } from '../../../../enums/preparationDevice/sanremo/sanremoYOUMode';
-import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
+import {
+  BrewBrewingGraphComponent,
+  MACHINE_STOPPED,
+} from '../brew-brewing-graph.component';
 import { linkSensorsOf } from './link-sensors-of';
 import { recorderWith } from './recorder-with';
 
@@ -85,7 +88,7 @@ describe('BrewBrewingGraphComponent final weight to YOUmod', () => {
 
   it('hands over the weight the scale handler that stopped the shot records after the pause', async () => {
     component.machineStopScriptWasTriggered = true;
-    const paused = component.timerPaused('sanremo_you');
+    const paused = component.timerPaused(MACHINE_STOPPED);
     (
       component as unknown as { data: { brew_beverage_quantity: number } }
     ).data.brew_beverage_quantity = 38.1;
@@ -101,7 +104,7 @@ describe('BrewBrewingGraphComponent final weight to YOUmod', () => {
     expect(sendYoumodFinalWeight).toHaveBeenCalledOnceWith(36.2);
   });
 
-  for (const event of ['sanremo_you', 'shot_ended']) {
+  for (const event of [MACHINE_STOPPED, 'shot_ended']) {
     it(`hands over the recorded weight when the weight stop ended the shot (${event})`, async () => {
       component.machineStopScriptWasTriggered = true;
       await pause(event);

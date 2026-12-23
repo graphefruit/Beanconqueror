@@ -241,7 +241,6 @@ describe('Brew session', () => {
       }
 
       it('as a Move 2 that was out of reach for the stop', async () => {
-        expectUnseen(['MOVE2 - stop command could not be written']);
         const machine = new Move2Stub({ stopAtWeight: 36 });
         await openEspresso({ machine, settings: {} });
         await driver.press('start');

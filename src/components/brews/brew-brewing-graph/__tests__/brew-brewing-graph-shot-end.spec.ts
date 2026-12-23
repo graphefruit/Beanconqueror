@@ -3,6 +3,7 @@ import { signal } from '@angular/core';
 import { Subject } from 'rxjs';
 
 import { linkScale } from '../../../../brew-session/__tests__/linked-scale';
+import type { MachineFrame } from '../../../../brew-session/machines/brew-machine';
 import type { WeighedAmount } from '../../../../brew-session/rules/measured-weight';
 import type { ChosenMachine } from '../../../../brew-session/rules/start-rules';
 import { Brew } from '../../../../classes/brew/brew';
@@ -18,7 +19,10 @@ import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparati
 import { UIBrewHelper } from '../../../../services/uiBrewHelper';
 import { UIHelper } from '../../../../services/uiHelper';
 import { FlowSeriesBuffer } from '../../graph/flow-series-buffer';
-import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
+import {
+  BrewBrewingGraphComponent,
+  MACHINE_STOPPED,
+} from '../brew-brewing-graph.component';
 import { recorderWith } from './recorder-with';
 
 interface ScaleSample {
@@ -77,6 +81,7 @@ describe('BrewBrewingGraphComponent shot end', () => {
     component as unknown as {
       liveBuffer: FlowSeriesBuffer;
       flow_profile_raw: BrewFlow;
+      takeMachineFrame(frame: MachineFrame): void;
     };
 
   beforeEach(() => {
@@ -212,18 +217,12 @@ describe('BrewBrewingGraphComponent shot end', () => {
   }
   const weigh = (...weights: number[]) => weighEvery(SAMPLE_MS, weights);
 
-  /** What a Move 2 shows, which is asked for its pressure with each sample. */
+  /** What a machine shows that is asked for its pressure with each sample. */
   function press(...bars: number[]): void {
-    let bar: number;
-    prepDeviceEl.preparationDevice = {
-      getPressure: () => bar,
-      getTemperature: () => undefined,
-    };
-    component.startFetchingDataFromMove2();
-    for (bar of bars) {
+    for (const pressure of bars) {
       nextTick();
+      internals().takeMachineFrame({ pressure });
     }
-    component.stopFetchingDataFromMove2();
   }
 
   const repeat = (value: number, count: number) =>
@@ -396,7 +395,7 @@ describe('BrewBrewingGraphComponent shot end', () => {
       const pausedBySanremo = () =>
         timer.pauseTimer.calls
           .allArgs()
-          .some(([reason]) => reason === 'sanremo_you');
+          .some(([reason]) => reason === MACHINE_STOPPED);
 
       beforeEach(async () => {
         timer.running = false;
@@ -650,37 +649,6 @@ describe('BrewBrewingGraphComponent shot end', () => {
       expect(stopFetchingXenia).toHaveBeenCalled();
       expect(shotEnded()).toBeTrue();
       expect(xenia.stopScript).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('with a Move 2', () => {
-    let move2: { getResidualLagTime: () => number };
-    let stopFetchingMove2: jasmine.Spy;
-
-    beforeEach(() => {
-      move2 = { getResidualLagTime: () => 0.9 };
-      prepDeviceEl.preparationDevice = move2;
-      prepDeviceEl.preparationDeviceConnected.and.returnValue(true);
-      prepDeviceEl.getPreparationDeviceType.and.returnValue(
-        PreparationDeviceType.MOVE2,
-      );
-      data.preparationDeviceBrew = {
-        type: PreparationDeviceType.MOVE2,
-        params: { stopAtWeight: 0 },
-      };
-      stopFetchingMove2 = spyOn(
-        component,
-        'stopFetchingDataFromMove2',
-      ).and.callThrough();
-    });
-
-    it('stops polling the machine and the timer when the shot ends by weight', () => {
-      component.attachToScaleWeightChange();
-
-      weigh(...repeat(0, 60), ...rise(0, 36), ...repeat(36, 12));
-
-      expect(stopFetchingMove2).toHaveBeenCalled();
-      expect(shotEnded()).toBeTrue();
     });
   });
 });
