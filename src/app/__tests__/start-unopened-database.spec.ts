@@ -100,8 +100,8 @@ describe('Opening the database at the start', () => {
   let failing: number;
   let uiStorage: UIStorage;
   let helper: UIExportImportHelper;
-  /** How long the start waits for the database, in ms. */
-  let answerLimit: number;
+  /** How long a second lasts in which the start waits for the database, in ms. */
+  let second: number;
   let system: 'ios' | 'android';
   /** Whether the app was just started, and its page not loaded again since. */
   let firstLoad: boolean;
@@ -110,8 +110,8 @@ describe('Opening the database at the start', () => {
   let end: (_with: StartEnd) => Promise<never>;
 
   beforeEach(async () => {
-    answerLimit = 15_000;
-    withoutRetryDelay(() => answerLimit);
+    second = 1_000;
+    withoutRetryDelay(() => second);
     system = 'ios';
     firstLoad = false;
     // One of its own for each test: the library remembers a database it
@@ -270,7 +270,7 @@ describe('Opening the database at the start', () => {
   });
 
   it('asks without loading the page again when the database never answers', async () => {
-    answerLimit = 200;
+    second = 10;
     firstLoad = true;
     (indexedDB.open as jasmine.Spy).and.callFake((_name, _version) =>
       _name === name ? UNANSWERED : openDatabase(_name, _version),
@@ -281,7 +281,7 @@ describe('Opening the database at the start', () => {
   });
 
   it('asks without loading the page again when the database opens but answers no read', async () => {
-    answerLimit = 200;
+    second = 10;
     firstLoad = true;
     spyOn(IDBObjectStore.prototype, 'get').and.returnValue(
       {} as IDBRequest<unknown>,

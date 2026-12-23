@@ -1,9 +1,9 @@
 /**
  * UIStorage waits 100 ms before it reads again, up to 20 times; the tests
- * do not wait. `_answerLimit` tells how long, in ms, the start waits for an
- * answer of the database instead of 15 s.
+ * do not wait. `_second` tells how many ms a second takes in which the start
+ * waits for an answer of the database.
  */
-export function withoutRetryDelay(_answerLimit?: () => number): void {
+export function withoutRetryDelay(_second?: () => number): void {
   const original = window.setTimeout.bind(window) as (
     _handler: () => void,
     _ms?: number,
@@ -16,9 +16,6 @@ export function withoutRetryDelay(_answerLimit?: () => number): void {
       _handler();
       return 0;
     }
-    return original(
-      _handler,
-      _ms === 15_000 && _answerLimit ? _answerLimit() : _ms,
-    );
+    return original(_handler, _ms === 1_000 && _second ? _second() : _ms);
   }) as typeof window.setTimeout);
 }
