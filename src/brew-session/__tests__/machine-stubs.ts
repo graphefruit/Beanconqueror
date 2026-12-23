@@ -377,7 +377,8 @@ export class MeticulousStub implements MachineStub {
 
   private readonly profiles: readonly { id: string; name: string }[];
   private readonly connectsAfter: number;
-  private readonly unreachable: boolean;
+  private readonly flowTold: 0 | null | undefined;
+  private unreachable: boolean;
   /** The profile the machine would brew with now. */
   private loaded: { id: string; name: string };
   /** Those of the connection that is open. */
@@ -392,6 +393,7 @@ export class MeticulousStub implements MachineStub {
     chosen = '',
     connectsAfter = 20,
     unreachable = false,
+    flowTold,
   }: {
     /** Names by id; the first one is loaded when the app connects. */
     profiles: Record<string, string>;
@@ -401,9 +403,12 @@ export class MeticulousStub implements MachineStub {
     connectsAfter?: number;
     /** Nobody is at its address. */
     unreachable?: boolean;
+    /** What it tells in place of the flow, where it does not measure that. */
+    flowTold?: 0 | null;
   }) {
     this.connectsAfter = connectsAfter;
     this.unreachable = unreachable;
+    this.flowTold = flowTold;
     this.profiles = Object.entries(profiles).map(([id, name]) => ({
       id,
       name,
@@ -447,7 +452,7 @@ export class MeticulousStub implements MachineStub {
       data: this.profiles,
     } as unknown as Awaited<ReturnType<Api['listProfiles']>>);
     spyOn(Api.prototype, 'loadProfileByID').and.callFake(async (id) => {
-      this.received.push({ at: Date.now(), command: `load ${id}` });
+      await this.receive(`load ${id}`);
       if (this.loadsFor > 0) {
         await new Promise((resolve) => setTimeout(resolve, this.loadsFor));
       }
@@ -459,13 +464,13 @@ export class MeticulousStub implements MachineStub {
         ReturnType<Api['loadProfileByID']>
       >;
     });
-    spyOn(Api.prototype, 'executeAction').and.callFake((action) => {
-      this.received.push({ at: Date.now(), command: action });
+    spyOn(Api.prototype, 'executeAction').and.callFake(async (action) => {
+      await this.receive(action);
       if (this.failing.has('start')) {
-        return Promise.reject(new Error('Request failed with status code 409'));
+        throw new Error('Request failed with status code 409');
       }
       this.brew();
-      return Promise.resolve({} as Awaited<ReturnType<Api['executeAction']>>);
+      return {} as Awaited<ReturnType<Api['executeAction']>>;
     });
   }
 
@@ -497,6 +502,13 @@ export class MeticulousStub implements MachineStub {
     this.listeners?.get('connect_error')?.(new Error('xhr poll error'));
   }
 
+  /** It is switched off, and the client has looked for it in vain. */
+  public goAway(): void {
+    this.unreachable = true;
+    this.loseConnection();
+    this.stayAway();
+  }
+
   /** Someone chooses a profile at the machine. */
   public choose(id: string): void {
     this.loaded = this.profiles.find((profile) => profile.id === id);
@@ -506,6 +518,14 @@ export class MeticulousStub implements MachineStub {
   public brew(): void {
     this.from = Date.now() + 1000;
     this.grams = 0;
+  }
+
+  private receive(command: string): Promise<void> {
+    if (this.unreachable) {
+      return Promise.reject(new Error('Network Error'));
+    }
+    this.received.push({ at: Date.now(), command });
+    return Promise.resolve();
   }
 
   /** One status, and the next one a moment later while the connection lasts. */
@@ -531,7 +551,7 @@ export class MeticulousStub implements MachineStub {
         p: bar,
         f: flow,
         w: Math.round(this.grams * 10) / 10,
-        g: flow,
+        g: this.flowTold === undefined ? flow : this.flowTold,
         t: 92,
       },
     });

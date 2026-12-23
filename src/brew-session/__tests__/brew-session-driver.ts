@@ -7,6 +7,7 @@ import { IBrew } from '../../interfaces/brew/iBrew';
 import { IManageBrewParameter } from '../../interfaces/parameter/iManageBrewParameter';
 import { IPreparation } from '../../interfaces/preparation/iPreparation';
 import { ISettings } from '../../interfaces/settings/iSettings';
+import type { LiveReading } from '../../stores/brews/live-view-rules';
 import { StopValues } from '../../stores/preparations/machine-rules';
 import { StopProgram } from '../../stores/preparations/stop-weight-rules';
 import { BaristaScreen } from './barista-screen';
@@ -108,6 +109,8 @@ export interface BrewResult {
   readonly brew: Readonly<IBrew>;
   /** What is recorded of it so far, in the format of the graph files. */
   readonly flow: BrewFlow;
+  /** The last of each value that the live view was given. */
+  readonly live: LiveReading;
   readonly brews: readonly SavedBrew<IBrew>[];
   readonly shots: readonly SavedBrew<IBaristamodeBrew>[];
   /** The stored settings of the machine, with the lags it learned. */
