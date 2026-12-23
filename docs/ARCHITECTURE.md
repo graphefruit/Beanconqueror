@@ -150,6 +150,7 @@ layer").
 | `src/enums/`                   | Enums used by the data model and the UI                                                       |
 | `src/services/`                | Storage services (`ui*Storage.ts`), helpers (`ui*Helper.ts`), platform and feature services   |
 | `src/brew-session/`            | What will run a brew without a view ([Layers](#layers)); `session-clock.ts` counts the time   |
+| `src/brew-session/machines/`   | How a brew uses a machine (`brew-machine.ts`) and the part of each machine that does it       |
 | `src/brew-session/rules/`      | Rules of the brew views in plain TypeScript (`brewFieldLayout.ts`: which fields, which order) |
 | `src/stores/`                  | Per feature: stores, shared connections, pure `*-rules.ts`, `*-commands.ts` (the write path)  |
 | `src/pipes/`, `src/directive/` | Pipes and directives                                                                          |
@@ -1282,6 +1283,27 @@ report throws the readings of the wait away and tares the scale again, as the
 cup is often put on only then. Bloom time and first drip taken over from the
 last brew stay through it, until this one has its own.
 
+What a brew needs of a machine is the same for all of them, `BrewMachine`
+(`src/brew-session/machines/brew-machine.ts`): start its shot, listen to it
+until the brew is over, stop it, and know the weight it is stopped at. For each
+machine a part in that folder does this with its driver. Who opened the driver
+releases it; the part only owns the reading, one timer while a brew listens and
+none before or after. Readings, shots and the keys of what the user has to know
+go to the listener, and what becomes of a start or a stop also after its end.
+What the brew chose at the machine, and how long its coffee runs on after a
+stop, the part asks for each time it needs it. The first part is that of the
+Sanremo YOU: `sanremo.ts` starts it and tells YOUmod, its other firmware, that
+the app holds a weight; `sanremo-reader.ts` makes readings and shots of its
+status; `sanremo-stop.ts` stops it. The driver stops only a shot that the machine
+shows, as the same command would start one that stands. A stop asked for right
+after the start therefore waits for the shot, six seconds at most once the start
+is through, unless the brew goes on by then. The brew form and the barista mode
+differ in two options: whether the paddle counts as a shot, and whether each
+program stops at a weight of its own. A third, `notice()`, tells the user what
+became of a stop while nobody has listened yet, as a brew can end on a machine
+that was chosen in the middle of it. Nothing uses the part yet, the brew form
+still asks the driver itself.
+
 A Sanremo YOU takes only one socket client. The brew, the machine page and the
 profile screens therefore share one connection per address, held by
 `SanremoMachines` (`src/stores/sanremo/sanremo-machines.service.ts`) until the
@@ -1723,11 +1745,12 @@ rules, data classes, interfaces src/stores/**/*-rules.ts, src/brew-session/rules
   data through `input()` and injects nothing but the `TranslatePipe`.
 - The brew session will run a brew without a screen: clock, recording, scale,
   sensors and machine. So far its folder holds the clock that the timers of the
-  brew form run on, the recorder of its graph component, and rules. Those of a
-  recording say which weight a brew takes over (`weight-filter.ts`), when it has
-  to stop ahead of its target weight (`weight-stop.ts`), what flows
-  (`flow-rules.ts`), which amount a weight is (`measured-weight.ts`) and when the
-  first drip is there (`first-drip.ts`). The rest still sits in the
+  brew form run on, the recorder of its graph component, the first
+  [machine](#preparation-devices-machines), and rules. Those of a recording say
+  which weight a brew takes over (`weight-filter.ts`), when it has to stop ahead
+  of its target weight (`weight-stop.ts`), what flows (`flow-rules.ts`), which
+  amount a weight is (`measured-weight.ts`) and when the first drip is there
+  (`first-drip.ts`). The rest still sits in the
   [components of the brew form](#coupling-in-the-brew-area) and moves over step by
   step. The brew form, the barista mode and the live view will then read the
   session; it will hand measured values to whoever opened it and never write into

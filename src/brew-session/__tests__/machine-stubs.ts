@@ -80,6 +80,8 @@ export class SanremoStub implements MachineStub {
   public unreachable = false;
   /** Milliseconds until it answers over HTTP. */
   public answersAfter = 0;
+  /** Takes a socket, but reports nothing over it. */
+  public silent = false;
   /** How often a socket was opened. */
   public connections = 0;
   /** How well it hears the network, in dBm; older versions do not tell. */
@@ -273,7 +275,8 @@ export class SanremoStub implements MachineStub {
     const seconds = shot ? (Date.now() - shot.from) / 1000 : 0;
     const flow = shot ? Math.min(25, Math.round(seconds * 5)) : 0;
     this.volume += (flow * SANREMO_FRAME_MS) / 1000;
-    socket.onmessage?.call(
+    const listener = this.silent ? undefined : socket.onmessage;
+    listener?.call(
       socket as WebSocket,
       new MessageEvent('message', {
         data: JSON.stringify({
