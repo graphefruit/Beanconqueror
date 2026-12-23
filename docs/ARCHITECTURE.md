@@ -279,8 +279,9 @@ UIStorage                            (src/services/uiStorage.ts)
     `saveAutomaticBackups` neither import nor write a backup for
     `'unknown'`.
   - One collection can be lost while `VERSION` and the others can be read.
-    `UIStorage.hasCorruptedData()` rejects then, and `checkBackup` asks as
-    for a database that cannot be read, instead of calling the entries lost.
+    `UIStorage.hasCorruptedData()` rejects then, `getDataState()` is
+    `'unknown'` until all of it can be read, and `checkBackup` asks as for a
+    database that cannot be read, instead of calling the entries lost.
   - The first refused write of a session tells the user that the change was
     not saved and to start the app again (`STORAGE_NOT_READ_NOTHING_SAVED`);
     the details are only logged.

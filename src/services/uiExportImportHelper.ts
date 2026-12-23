@@ -835,7 +835,7 @@ export class UIExportImportHelper {
           parsedJSON,
           'import',
           uri.substring(uri.lastIndexOf('/') + 1),
-          await this.uiStorage.isUnreadable(),
+          (await this.uiStorage.getDataState()) === 'unknown',
         );
         if (result?.BACKUP === false) {
           this.uiLog.log('Imported the backup chosen at start-up');

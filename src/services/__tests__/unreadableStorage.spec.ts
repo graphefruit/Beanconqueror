@@ -862,6 +862,20 @@ describe('UIStorage', () => {
       expect(await uiStorage.getDataState()).toBe('unknown');
     });
 
+    it('is "unknown" once a collection could not be counted, until all can be read', async () => {
+      const state = { readable: true, unreadableKeys: ['BREWS'] };
+      const { uiStorage } = await createStorage(
+        { VERSION: [{ updatedDataVersions: ['UPDATE_1'] }], BREWS: [{}] },
+        state,
+      );
+
+      await expectAsync(uiStorage.hasCorruptedData()).toBeRejected();
+      expect(await uiStorage.getDataState()).toBe('unknown');
+
+      state.unreadableKeys = [];
+      expect(await uiStorage.getDataState()).toBe('data');
+    });
+
     it('is "unknown" and not "empty" when the database cannot be read', async () => {
       const { uiStorage, log } = await createStorage(
         { VERSION: [{ updatedDataVersions: ['UPDATE_1'] }] },

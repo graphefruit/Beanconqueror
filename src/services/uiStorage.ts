@@ -107,6 +107,9 @@ export class UIStorage {
    */
   private readAhead: Map<string, unknown> | undefined;
 
+  /** Not all of the stored data could be read (hasCorruptedData). */
+  private partUnreadable = false;
+
   /**
    * Never rejects, or the start would end at a white screen: without a
    * connection every read and write is refused, and the check of the
@@ -377,24 +380,21 @@ export class UIStorage {
           ? stored.value?.[0]?.updatedDataVersions
           : stored.value;
       if (entries?.length > 0) {
-        return 'data';
+        return (await this.__isPartUnreadable()) ? 'unknown' : 'data';
       }
     }
     return 'empty';
   }
 
-  /**
-   * Whether the stored data, or a part of it, cannot be read, also not with
-   * the attempts of getDataState(): then no backup of it can be written.
-   */
-  public async isUnreadable(): Promise<boolean> {
-    return (
-      (await this.getDataState()) === 'unknown' ||
-      (await this.readValues().then(
+  /** Whether a part that could not be read still cannot. */
+  private async __isPartUnreadable(): Promise<boolean> {
+    if (this.partUnreadable) {
+      this.partUnreadable = await this.readValues().then(
         () => false,
         () => true,
-      ))
-    );
+      );
+    }
+    return this.partUnreadable;
   }
 
   /**
@@ -429,7 +429,8 @@ export class UIStorage {
    * read, and with `_keepForFirstRead` the collections counted are kept for
    * their first read (see readAhead). Rejects when one cannot be read: one
    * can be lost while the others are there, and counted as none its entries
-   * would look deleted.
+   * would look deleted. The state of the data is 'unknown' from then on,
+   * until all of it can be read.
    */
   public async hasCorruptedData(
     _stored?: Record<string, unknown>,
@@ -478,7 +479,12 @@ export class UIStorage {
       }
     };
     if (!_stored) {
-      await this._storage.forEach(count);
+      try {
+        await this._storage.forEach(count);
+      } catch (ex) {
+        this.partUnreadable = true;
+        throw ex;
+      }
       // A value written while it was read can be the one from before.
       if (_keepForFirstRead && writeCount === this.writeCount) {
         this.readAhead = counted;
