@@ -152,7 +152,7 @@ export class BrewFormFields {
 
   /** Picks date and time in the picker of the phone, or closes it without. */
   public async pickDate(name: string, date: Date | undefined): Promise<void> {
-    const input = await inputOf(await this.find(name));
+    const input = await inputOf(await this.changeable(name));
     const phone = window as { cordova?: object };
     const { cordova } = phone;
     phone.cordova = {
@@ -172,7 +172,7 @@ export class BrewFormFields {
 
   /** Moves the rating step by step, as with a keyboard; 'none' is below its scale. */
   public async rate(rating: number | 'none'): Promise<void> {
-    const range = (await this.find('Rating')) as HTMLIonRangeElement;
+    const range = (await this.changeable('Rating')) as HTMLIonRangeElement;
     const knob = range.shadowRoot.querySelector('[role=slider]');
     const wanted = rating === 'none' ? NO_RATING : rating;
     const value = () => range.value as number;
@@ -273,8 +273,12 @@ function inputOf(
   ).getInputElement();
 }
 
+/** By itself or with the row it stands in. */
 function isLocked(field: HTMLElement): boolean {
-  return field.closest('ion-item')?.disabled === true;
+  return (
+    (field as HTMLIonInputElement).disabled ||
+    field.closest('ion-item')?.disabled === true
+  );
 }
 
 function optionsOf(field: HTMLElement): HTMLIonSelectOptionElement[] {

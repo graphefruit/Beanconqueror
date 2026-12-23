@@ -12,7 +12,9 @@ function buttonName(button: HTMLElement): string {
  */
 export function tap(host: HTMLElement, name: string): void {
   const buttons = [
-    ...host.querySelectorAll<HTMLElement>('button, ion-button'),
+    ...host.querySelectorAll<HTMLButtonElement | HTMLIonButtonElement>(
+      'button, ion-button',
+    ),
   ].map((button) => ({ button, name: buttonName(button) }));
   const found =
     buttons.find((candidate) => candidate.name === name) ??
@@ -20,6 +22,10 @@ export function tap(host: HTMLElement, name: string): void {
   if (!found) {
     const names = buttons.map((candidate) => candidate.name).join(', ');
     throw new Error(`There is no button "${name}", only ${names}`);
+  }
+  // click() on an ion-button reaches the app although it is disabled.
+  if (found.button.disabled) {
+    throw new Error(`The button "${found.name}" is disabled`);
   }
   found.button.click();
 }

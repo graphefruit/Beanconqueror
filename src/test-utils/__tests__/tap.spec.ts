@@ -32,4 +32,19 @@ describe('tap', () => {
       'There is no button "Reset", only Save as a copy, Save, Done 0:24',
     );
   });
+
+  for (const kind of ['button', 'ion-button'] as const) {
+    it(`takes no button that is disabled: ${kind}`, () => {
+      const button = document.createElement(kind);
+      button.ariaLabel = 'Start';
+      button.disabled = true;
+      button.addEventListener('click', () => tapped.push('Start'));
+      host.append(button);
+
+      expect(() => tap(host, 'Start')).toThrowError(
+        'The button "Start" is disabled',
+      );
+      expect(tapped).toEqual([]);
+    });
+  }
 });
