@@ -2552,21 +2552,17 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       this.changeDetectorRef.markForCheck();
 
       await this.uiAlert.hideLoadingSpinner();
-      if (!open) {
+      // One that connected meanwhile was not tared; the bar offers the wait anew.
+      const sameScale = this.bleManager.getScale() === scale;
+      if (!open || !sameScale || this.brewRuns()) {
         return;
       }
 
       this.uiToast.showInfoToast('SMART_SCALE_LISTENING_STARTED');
-      // As before, one that connected meanwhile is not waited at.
-      if (this.bleManager.getScale() === scale) {
-        this.endScaleWait = this.scaleLink.waitFor(
-          () =>
-            this.brewRuns()
-              ? 0
-              : this.settings.bluetooth_scale_listening_threshold_start,
-          () => void this.autoStart('AUTO_LISTEN_SCALE'),
-        );
-      }
+      this.endScaleWait = this.scaleLink.waitFor(
+        () => this.settings.bluetooth_scale_listening_threshold_start,
+        () => void this.autoStart('AUTO_LISTEN_SCALE'),
+      );
     }
   }
 

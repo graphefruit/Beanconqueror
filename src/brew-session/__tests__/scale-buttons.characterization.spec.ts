@@ -24,6 +24,13 @@ describe('A button of the scale', () => {
     scale = new BleScale(SCALES[kind]);
     return openWith({ scale }, setup);
   };
+  /** The app waits for the first weight to start the brew. */
+  const waitForScale = async () => {
+    await open('lunar', {
+      settings: { bluetooth_scale_listening_threshold_active: true },
+    });
+    await driver.press('waitForScale');
+  };
   /** Pours while the clock runs from one second to the other. */
   const pourFrom = (from: number, to: number) =>
     driver.play(STEADY_POUR, { from: from * 1000, to: to * 1000 });
@@ -140,24 +147,17 @@ describe('A button of the scale', () => {
       },
     );
 
-    itKnownWrong(
-      'ends the waiting for the first weight',
-      'the app goes on listening, so after the next reset a cup on the scale starts a brew nobody asked for',
-      async () => {
-        await open('lunar', {
-          settings: { bluetooth_scale_listening_threshold_active: true },
-        });
-        await driver.press('waitForScale');
-        scale.pressButton('start');
-        await driver.wait(1000);
-        await driver.press('finish');
-        await driver.press('reset');
+    it('ends the waiting for the first weight', async () => {
+      await waitForScale();
+      scale.pressButton('start');
+      await driver.wait(1000);
+      await driver.press('finish');
+      await driver.press('reset');
 
-        scale.put({ vessel: 250 });
-        await driver.wait(1000);
-        expect(phase()).toBe('before');
-      },
-    );
+      scale.put({ vessel: 250 });
+      await driver.wait(1000);
+      expect(phase()).toBe('before');
+    });
   });
 
   for (const kind of ['lunar', 'pyxis'] as const) {
@@ -281,6 +281,17 @@ describe('A button of the scale', () => {
       expect(resuming).toEqual([]);
     });
   }
+
+  it('that sets its timer back ends the waiting for the first weight with a yes', async () => {
+    await waitForScale();
+    scale.pressButton('reset');
+    await driver.wait(1000);
+
+    scale.put({ vessel: 250 });
+    await driver.wait(1000);
+    expect(driver.buttons().main).toBe('waitForScale');
+    expect(phase()).toBe('before');
+  });
 
   describe('that sets its timer back', () => {
     beforeEach(async () => {

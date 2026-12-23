@@ -156,6 +156,7 @@ export class ScaleLink {
    * began without a scale takes the one that is there when it goes on.
    */
   public holdForRecording(): void {
+    this.waiting.unsubscribe();
     this.recordingScale ??=
       this.options.scale()?.device_id ?? (this.options.awaitedScale() || null);
     this.followScale();
@@ -173,6 +174,7 @@ export class ScaleLink {
    * after its commands.
    */
   public releaseRecording(): void {
+    this.waiting.unsubscribe();
     this.recordingScale = undefined;
     this.doubled = false;
     this.followScale();
@@ -293,11 +295,9 @@ export class ScaleLink {
    * a gram. `grams` is asked with each reading; while it gives none, no weight
    * counts.
    *
-   * There is one wait at a time. It ends with the next one, with the connection
-   * to the scale, or with the returned function, but not yet when something else
-   * starts the brew or resets it. Something can also start the brew just before
-   * the wait begins. So `grams` has to give none while the brew runs, or its
-   * first drops would start it a second time.
+   * There is one wait at a time. It ends with the next one, with whatever starts
+   * the brew or resets it, with the connection to the scale, or with the returned
+   * function. Whoever calls it asks before whether the brew runs already.
    */
   public waitFor(grams: () => number, then: () => void): () => void {
     this.followScale();

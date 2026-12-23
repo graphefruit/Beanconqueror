@@ -1,7 +1,6 @@
 import { SCALE_TIMER_COMMAND } from '../../classes/devices/bluetoothDevice';
 import { ScaleType } from '../../classes/devices/types';
 import { advance, useFakeClock } from '../../test-utils/fake-clock';
-import { itKnownWrong } from '../../test-utils/known-wrong';
 import type { ScaleLink } from '../scale-link';
 import {
   answerOf,
@@ -281,15 +280,11 @@ describe('ScaleLink', () => {
       ['something else starts the brew', () => link.holdForRecording()],
       ['the brew is reset', () => link.releaseRecording()],
     ] as const) {
-      itKnownWrong(
-        `until ${whatEndsIt}`,
-        'it goes on as in the graph, so a later weight can start a brew nobody asked for',
-        () => {
-          happen();
-          scale.weigh(10);
-          expect(starts).toBe(0);
-        },
-      );
+      it(`until ${whatEndsIt}`, () => {
+        happen();
+        scale.weigh(10);
+        expect(starts).toBe(0);
+      });
     }
   });
 

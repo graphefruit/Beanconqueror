@@ -1,6 +1,6 @@
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { itKnownWrong } from '../../test-utils/known-wrong';
-import { BleScale } from './ble-scales';
+import { BleScale, SCALES } from './ble-scales';
 import { BlePressureSensor, PRESSURE_SENSORS } from './ble-sensors';
 import { pressed } from './brew-in-numbers';
 import { BrewSessionDriver, BrewSetup } from './brew-session-driver';
@@ -139,6 +139,29 @@ describe('A pressure sensor in a brew', () => {
 
     expect(phase()).toBe('running');
     expect([waiting, starting]).toEqual([['ZERO'], []]);
+  });
+
+  it('starts the brew before the app waits for the first weight, which it then waits for no more', async () => {
+    // The app gives it time after the tare, in which the pressure can come.
+    const scale = new BleScale(SCALES.variaAku);
+    await open({
+      devices: { pressure: sensor, scale },
+      settings: {
+        bluetooth_scale_listening_threshold_active: true,
+        pressure_threshold_active: true,
+      },
+    });
+    await driver.tap('waitForScale');
+    await driver.wait(500);
+    sensor.put(9);
+    await driver.wait(1000);
+    scale.put({ brew: 20 });
+    await driver.wait(2000);
+
+    const { brew, messages } = driver.result();
+    expect(phase()).toBe('running');
+    expect(brew.brew_time).toBe(2);
+    expect(messages).not.toContain('SMART_SCALE_LISTENING_STARTED');
   });
 
   it('joins a form that is open already, and sets itself to zero', async () => {
