@@ -1852,7 +1852,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
             this.data.preparationDeviceBrew?.params as ISanremoYOUParams,
           lag: (program) =>
             this.sanremoLag(driver as SanremoYOUDevice, program),
-          scaleConnected: () => this.smartScaleConnected(),
+          scaleConnected: () => this.scaleLink.readsConnected(),
           paddleCounts: !this.baristamode,
           weightPerProgram: this.baristamode,
           notice: (key) => this.machineNotice(key),
@@ -1965,19 +1965,20 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
   /**
    * Whether a shot of the barista mode is over, now that the machine stands.
-   * Without a scale its timer would run on for ever.
+   * Without its scale, though another one may be there, its timer would run on
+   * for ever and take in the next shot.
    */
   private isOverWithMachine(): boolean {
     return (
       this.baristamode &&
-      (!this.smartScaleConnected() ||
+      (!this.scaleLink.readsConnected() ||
         (this.brewComponent.timer?.isTimerRunning() === true &&
           scaleShowsShotEnd(this.flow_profile_raw.weight)))
     );
   }
 
   private endBaristaShot(): void {
-    const weighed = this.smartScaleConnected();
+    const weighed = this.scaleLink.readsConnected();
     this.brewComponent.timer?.pauseTimer('sanremo_you');
     this.leaveMachine();
     this.updateChart();
@@ -2034,7 +2035,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       this.machineStopScriptWasTriggered = true;
       this.stopMachine('brewOver');
     }
-    if (this.machineStopScriptWasTriggered && this.smartScaleConnected()) {
+    if (this.machineStopScriptWasTriggered && this.scaleLink.readsConnected()) {
       // The scale handler that paused the timer records its weight only after this.
       setTimeout(
         () => machine.finalWeight?.(this.data.brew_beverage_quantity),

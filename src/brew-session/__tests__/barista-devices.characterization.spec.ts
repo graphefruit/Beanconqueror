@@ -63,6 +63,31 @@ describe('A barista shot', () => {
       expect(other.commands).toEqual([]);
     });
 
+    it('ends with the machine also when another one has connected, which weighs the next shot', async () => {
+      const { driver, machine } = await open({
+        settings: twoScales({ espresso: 'scale', filter: 'other' }),
+      });
+      machine.pressProgram(1);
+      await driver.play(stopAtWeight, { to: 20_000 });
+      const last = driver.result().flow.weight.at(-1).actual_weight;
+      await driver.disconnectScale();
+      await driver.connectScale(new RecordedScale('other'));
+      await driver.wait(20_000);
+      expect(driver.result().shots).toEqual([]);
+      machine.endShot();
+      await driver.wait(3000);
+      expect(driver.result().shots.map(({ brew }) => brew)).toEqual([
+        jasmine.objectContaining({
+          brew_time: 39,
+          brew_beverage_quantity: last,
+        }),
+      ]);
+
+      machine.pressProgram(1);
+      await driver.play(stopAtWeight);
+      expect(driver.result().toMachine).toEqual([[33060, STOP_P1]]);
+    });
+
     it('goes on untared once it is back, and is stopped once at its weight', async () => {
       const { driver, machine, scale } = await open();
       machine.pressProgram(1);

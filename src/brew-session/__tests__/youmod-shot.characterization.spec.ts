@@ -1,6 +1,6 @@
 import { SanremoYOUMode } from '../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { itKnownWrong } from '../../test-utils/known-wrong';
-import { BrewSessionDriver } from './brew-session-driver';
+import { BrewSessionDriver, ENDS_WHEN_DRY } from './brew-session-driver';
 import {
   SanremoStub,
   SHOT_ENDED,
@@ -11,6 +11,7 @@ import {
 import { RecordedScale } from './recorded-devices';
 import fastShot from './recordings/fast-shot.json';
 import stopAtWeight from './recordings/stop-at-weight.json';
+import { twoScales } from './two-scales';
 import { useBrewSession } from './use-brew-session';
 import {
   ESCAPE,
@@ -204,6 +205,40 @@ describe('Brew session', () => {
       await driver.leave();
       await driver.wait(3000);
       expect(commands()).toEqual([START_P1, HOLD, LET_GO]);
+    });
+
+    describe('whose scale is lost while another one connects, which the brew does not read', () => {
+      const changeScale = async () => {
+        await driver.disconnectScale();
+        await driver.connectScale(new RecordedScale('other'));
+      };
+      const start = (machine: YoumodStub) =>
+        startEspresso({
+          machine,
+          settings: {
+            ...ENDS_WHEN_DRY,
+            ...twoScales({ espresso: 'scale', filter: 'other' }),
+          },
+        });
+
+      it('is not told that the app holds a weight', async () => {
+        const machine = new YoumodStub({ stopAtWeight: 36 });
+        await start(machine);
+        await driver.wait(10_000);
+        await changeScale();
+        machine.endShot();
+        await driver.wait(10_000);
+        expect(commands()).toEqual([START_P1]);
+      });
+
+      it('is told no weight of the cup', async () => {
+        await start(new YoumodStub({ stopAtWeight: 36 }));
+        await driver.play(stopAtWeight, { to: 34_500 });
+        await changeScale();
+        await driver.press('finish');
+        await driver.wait(5000);
+        expect(commands()).toEqual([START_P1, STOP_P1, HOLD, LET_GO]);
+      });
     });
 
     it('is told nothing at all when the app only records', async () => {

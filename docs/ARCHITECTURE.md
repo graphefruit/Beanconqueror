@@ -1275,7 +1275,8 @@ report of a Sanremo YOU in the barista mode asks the scale itself whether it sho
   page, the recording, then the view, which shows the flow of this very reading.
 - Where two scales are set up, only that of the recording is read until the reset.
   Another one that connects meanwhile is neither read nor told anything, and is
-  left as it is by the reset.
+  left as it is by the reset. For what a Sanremo YOU is told, and for the end of a
+  barista shot, that is the same as no scale (`readsConnected()`).
 - After each command the link waits the command delay of the connected scale. When
   a new brew opens and when a brew is reset, the scale is tared, then its timer is
   stopped and set to zero; for the opening the settings can leave out each of the

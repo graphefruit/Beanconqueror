@@ -20,6 +20,7 @@ describe('BrewBrewingGraphComponent final weight to YOUmod', () => {
   let stopActualShot: jasmine.Spy;
   let sendYoumodFinalWeight: jasmine.Spy;
   let scale: SayingScale | undefined;
+  let linked: ReturnType<typeof linkScale>;
   let params: { selectedMode: SanremoYOUMode };
 
   beforeEach(() => {
@@ -35,6 +36,7 @@ describe('BrewBrewingGraphComponent final weight to YOUmod', () => {
       getShotReference: () => reference,
     } as unknown as SanremoYOUDevice;
     scale = new SayingScale();
+    linked = linkScale(scale);
     params = { selectedMode: SanremoYOUMode.PROFILE_P1_CONTROLLING };
     component = Object.assign(
       Object.create(BrewBrewingGraphComponent.prototype) as object,
@@ -56,7 +58,7 @@ describe('BrewBrewingGraphComponent final weight to YOUmod', () => {
           brew_beverage_quantity: 36.2,
         },
         platform: { is: () => true },
-        scaleLink: linkScale(scale).link,
+        scaleLink: linked.link,
         bleManager: {
           getScale: () => scale,
           getPressureDevice: () => undefined,
@@ -122,6 +124,7 @@ describe('BrewBrewingGraphComponent final weight to YOUmod', () => {
 
   it('hands over nothing without a scale', async () => {
     scale = undefined;
+    linked.connect(null);
     await pause(undefined);
     expect(stopActualShot).toHaveBeenCalled();
     expect(sendYoumodFinalWeight).not.toHaveBeenCalled();
