@@ -385,7 +385,7 @@ describe('webhookLearns', () => {
   const shot = {
     webhook: { active: true, predictiveMode: true },
     baristaMode: false,
-    machineConnected: false,
+    machineEnds: false,
     frames: 12,
   };
 
@@ -399,7 +399,7 @@ describe('webhookLearns', () => {
 
   it('learns nothing when the app stops a machine itself', () => {
     // Then the frames are those of the machine, not of the webhook.
-    expect(webhookLearns({ ...shot, machineConnected: true })).toBeFalse();
+    expect(webhookLearns({ ...shot, machineEnds: true })).toBeFalse();
   });
 
   it('learns nothing without predictive mode, webhook or frames', () => {
@@ -451,7 +451,7 @@ describe('webhookTarget', () => {
       defaultTargetWeight: 36,
     },
     baristaMode: false,
-    machineConnected: false,
+    machineEnds: false,
     quantity: 0,
   };
 
@@ -468,8 +468,8 @@ describe('webhookTarget', () => {
     expect(webhookTarget({ ...brew, baristaMode: true, quantity: 40 })).toBe(0);
   });
 
-  it('stays out while the app controls a connected machine', () => {
-    expect(webhookTarget({ ...brew, machineConnected: true })).toBe(0);
+  it('stays out while the machine ends the shot', () => {
+    expect(webhookTarget({ ...brew, machineEnds: true })).toBe(0);
   });
 
   it('stays out when switched off, without an address or a weight', () => {

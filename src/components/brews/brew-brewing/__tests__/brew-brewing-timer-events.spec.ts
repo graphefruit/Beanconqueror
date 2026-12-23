@@ -35,6 +35,7 @@ describe('BrewBrewingComponent timer events', () => {
     timer.getSeconds.and.returnValue(27);
     graph = jasmine.createSpyObj('BrewBrewingGraphComponent', [
       'timerStarted',
+      'awaitsShot',
       'timerResumed',
       'startListeningToScaleChange',
       'ignoreWeightClicked',

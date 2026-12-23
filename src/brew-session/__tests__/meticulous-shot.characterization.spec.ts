@@ -259,17 +259,11 @@ describe('Brew session', () => {
         expect(weights()).toEqual([]);
       });
 
-      itKnownWrong(
-        'is not started any more',
-        'once the profile is loaded it begins a shot that nobody records',
-        () => expect(commands()).toEqual(['load evening']),
-      );
+      it('is not started any more', () =>
+        expect(commands()).toEqual(['load evening']));
 
-      itKnownWrong(
-        'is asked for nothing once the brew has given it back',
-        'the brew reaches for it after the start and fails unseen',
-        () => expect(rejected).toEqual([]),
-      );
+      it('is asked for nothing once the brew has given it back', () =>
+        expect(rejected).toEqual([]));
     });
 
     it('is left alone when the form is left in the middle of a shot', async () => {

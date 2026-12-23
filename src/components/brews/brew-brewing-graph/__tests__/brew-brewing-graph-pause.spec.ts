@@ -1,3 +1,5 @@
+import { signal } from '@angular/core';
+
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
 import { FlowSeriesBuffer } from '../../graph/flow-series-buffer';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
@@ -26,6 +28,7 @@ describe('BrewBrewingGraphComponent timer pause', () => {
     component = Object.assign(
       Object.create(BrewBrewingGraphComponent.prototype),
       {
+        awaitsShot: signal(false),
         recording: true,
         flow_profile_raw: new BrewFlow(),
         liveBuffer: new FlowSeriesBuffer(),

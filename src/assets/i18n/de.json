@@ -59,6 +59,14 @@
         "RESUME": "Fortsetzen",
         "START": "Start",
         "START_NOW": "Jetzt starten",
+        "WAIT_FOR_MACHINE": "Auf die Maschine warten",
+        "WAIT_FOR_MACHINE_SPOKEN": "Auf die Maschine warten, {{machine}}",
+        "WAIT_SHORT": "Warten",
+        "STOP_WAITING": "Warten beenden",
+        "STOP_WAITING_SHORT": "Beenden",
+        "WAITING": "Starte den Bezug jetzt an der Maschine",
+        "WAITING_STOPPED": "Es wird nicht mehr auf die Maschine gewartet",
+        "TIMER_STARTED": "Timer gestartet",
         "FINISH": "Fertig"
     },
     "SHOT_IMPORT": {
@@ -4487,6 +4495,10 @@
         "PLACE_OWN": "eigener Platz, startet nur aus der App",
         "PLACE_SENT": "aus BeanConqueror geladen",
         "PLACE_UNKNOWN": "nicht bekannt, Laden nicht beendet",
+        "START_PROGRAM": "Start {{program}}",
+        "START_PROGRAM_SPOKEN": "Start, {{program}}",
+        "START_MANUAL": "Start manuell",
+        "START_MANUAL_SPOKEN": "Start, manuell",
         "START_PLACE": "Start Platz {{place}}",
         "START_PLACE_SPOKEN": "Start, Platz {{place}}",
         "START_PLACE_NAMED_SPOKEN": "Start, Platz {{place}}, {{name}}"
@@ -4500,6 +4512,7 @@
         "FLOW": "Fluss",
         "IGNORED": "ignoriert",
         "WAITING": "wartet auf {{weight}} g",
+        "WAITING_MACHINE": "wartet auf die Maschine",
         "FROM": "von {{source}}",
         "STARTED": "Aufnahme gestartet",
         "STOPPED": "Aufnahme beendet, {{time}}",

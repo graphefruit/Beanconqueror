@@ -1,6 +1,8 @@
+import { sanremoProgramOfMode } from '../../classes/preparationDevice/sanremo/sanremo-programs';
 import type { SanremoShotReference } from '../../classes/preparationDevice/sanremo/sanremo-shot-reference';
 import type { ChoiceOption } from '../../components/ui/choice-sheet/choice-sheet.component';
 import { SanremoYOUMode } from '../../enums/preparationDevice/sanremo/sanremoYOUMode';
+import type { BrewBarLabel } from '../../interfaces/brew/brew-bar';
 import type { ISanremoYOUParams } from '../../interfaces/preparationDevices/sanremoYOU/iSanremoYOUParams';
 import { SanremoSlotRecord, slotOccupant } from '../sanremo/slot-journal-rules';
 
@@ -133,18 +135,30 @@ export function sanremoPlaceName(
   return slotOccupant(slots, place - 1, builtinNames).name || undefined;
 }
 
-/** "Start Platz 12" for a place, said with its profile; the plain start otherwise. */
+/**
+ * "Start P1", "Start manual", or "Start place 12", said with its profile. The
+ * plain start for a place not chosen yet and where the app starts nothing.
+ */
 export function sanremoStartLabel(
   mode: SanremoYOUMode | undefined,
   place: number | undefined,
   name: string | undefined,
-):
-  | {
-      readonly key: string;
-      readonly spokenKey: string;
-      readonly params: { readonly place: number; readonly name?: string };
-    }
-  | undefined {
+): BrewBarLabel | undefined {
+  if (mode === SanremoYOUMode.MANUAL_CONTROLLING) {
+    return {
+      key: 'SANREMO_BREW.START_MANUAL',
+      spokenKey: 'SANREMO_BREW.START_MANUAL_SPOKEN',
+      params: {},
+    };
+  }
+  const program = sanremoProgramOfMode(mode)?.program;
+  if (program) {
+    return {
+      key: 'SANREMO_BREW.START_PROGRAM',
+      spokenKey: 'SANREMO_BREW.START_PROGRAM_SPOKEN',
+      params: { program },
+    };
+  }
   if (mode !== SanremoYOUMode.SLOT_CONTROLLING || place === undefined) {
     return undefined;
   }

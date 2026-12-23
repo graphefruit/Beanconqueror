@@ -1,5 +1,5 @@
 import { PreparationDeviceType } from '../../../enums/preparationDevice/preparationDeviceType';
-import { MACHINE_CAPABILITIES } from '../machine-capabilities';
+import { endsShot, MACHINE_CAPABILITIES } from '../machine-capabilities';
 
 const { NONE, SANREMO_YOU, METICULOUS, XENIA, MOVE2, GAGGIUINO, GAGGIMATE } =
   PreparationDeviceType;
@@ -77,5 +77,21 @@ describe('machine capabilities', () => {
       SANREMO_YOU,
       MOVE2,
     ]);
+  });
+
+  it('leaves the end of a shot open only without a machine and where it is imported', () => {
+    const ended = Object.values(PreparationDeviceType).filter((type) =>
+      endsShot(type, true),
+    );
+    expect(ended).toEqual([XENIA, METICULOUS, SANREMO_YOU, MOVE2]);
+    expect(endsShot(undefined, true)).toBeFalse();
+  });
+
+  it('counts only on a Move 2 out of reach, which connects again by itself', () => {
+    expect(machinesThat(({ reconnects }) => reconnects)).toEqual([MOVE2]);
+    const ended = Object.values(PreparationDeviceType).filter((type) =>
+      endsShot(type, false),
+    );
+    expect(ended).toEqual([MOVE2]);
   });
 });

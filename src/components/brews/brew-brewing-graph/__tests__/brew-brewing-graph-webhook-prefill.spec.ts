@@ -68,6 +68,19 @@ describe('BrewBrewingGraphComponent prefill of the webhook', () => {
     expect(data.brew_beverage_quantity).toBe(0);
   });
 
+  for (const type of [
+    PreparationDeviceType.GAGGIMATE,
+    PreparationDeviceType.GAGGIUINO,
+  ]) {
+    it(`fills the weight for a ${type}, whose shot only the webhook stops`, () => {
+      preparation.connectedPreparationDevice.type = type;
+
+      component.ngOnInit();
+
+      expect(data.brew_beverage_quantity).toBe(36);
+    });
+  }
+
   it('leaves a brew of a method whose machine the app stops alone', () => {
     preparation.connectedPreparationDevice.type =
       PreparationDeviceType.SANREMO_YOU;

@@ -1,3 +1,5 @@
+import { signal } from '@angular/core';
+
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
 import { SanremoYOUDevice } from '../../../../classes/preparationDevice/sanremo/sanremoYOUDevice';
 import { SanremoYOUMode } from '../../../../enums/preparationDevice/sanremo/sanremoYOUMode';
@@ -28,6 +30,7 @@ describe('BrewBrewingGraphComponent final weight to YOUmod', () => {
     component = Object.assign(
       Object.create(BrewBrewingGraphComponent.prototype) as object,
       {
+        awaitsShot: signal(false),
         baristamode: false,
         machineStopScriptWasTriggered: false,
         brewComponent: {

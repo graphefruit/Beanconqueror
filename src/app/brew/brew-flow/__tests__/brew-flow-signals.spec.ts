@@ -245,6 +245,36 @@ describe('BrewFlowComponent from signals', () => {
     expect(text('[data-value=waiting]')).toBe('LIVE.WAITING');
   });
 
+  it('waits for the machine in the place of the time', () => {
+    brew.connect({ scale: true });
+    brew.bar.buttons.set({
+      phase: 'waiting',
+      side: ['timer'],
+      main: 'stopWaiting',
+    });
+    fixture.detectChanges();
+
+    expect(values()).toEqual(['weight', 'waiting', 'flow']);
+    expect(text('[data-value=waiting]')).toBe('LIVE.WAITING_MACHINE');
+  });
+
+  it('counts no time since the first drip while it waits, as that is of the last brew', async () => {
+    brew.firstDripAt = 6;
+    brew.connect({ scale: true });
+    brew.bar.buttons.set({
+      phase: 'waiting',
+      side: ['timer'],
+      main: 'stopWaiting',
+    });
+    await fixture.componentInstance.ionViewDidEnter();
+    fixture.detectChanges();
+    expect(values()).toEqual(['weight', 'waiting', 'flow']);
+
+    brew.bar.buttons.set({ phase: 'running', side: [], main: 'finish' });
+    fixture.detectChanges();
+    expect(values()).toEqual(['weight', 'flow', 'dripTime']);
+  });
+
   it('marks the weight while the scale weight is ignored', () => {
     brew.connect({ scale: true });
     brew.bar.ignored.set(true);

@@ -50,7 +50,10 @@ import {
   meticulousLoader,
   ShotLoader,
 } from '../../../app/brew/brew-import-sheet/shot-loaders';
-import { MACHINE_CAPABILITIES } from '../../../brew-session/rules/machine-capabilities';
+import {
+  endsShot,
+  MACHINE_CAPABILITIES,
+} from '../../../brew-session/rules/machine-capabilities';
 import { BrewMachine } from '../../../brew-session/rules/start-rules';
 import { Bean } from '../../../classes/bean/bean';
 import { Brew } from '../../../classes/brew/brew';
@@ -331,7 +334,8 @@ export class BrewBrewingPreparationDeviceComponent
   /**
    * The machine's target values of the brew. It is the brew's own object, so
    * that the form writes into the brew; code that changes it outside a
-   * template event publishes it again with publishTargets().
+   * template event publishes it again with publishTargets(), and so does a
+   * field that the bar follows.
    */
   protected readonly targets = computed(
     () => {
@@ -349,12 +353,17 @@ export class BrewBrewingPreparationDeviceComponent
   public get preparationDevice(): ConnectedMachine | undefined {
     return this.device();
   }
-  /** The same machine as the rules of the start take it. */
-  public readonly brewMachine = computed<BrewMachine | undefined>(() =>
-    this.device()
-      ? { type: this.shownMachine().type, choice: this.targets() ?? {} }
-      : undefined,
-  );
+  /**
+   * The connected machine as the rules of the start take it: the bar offers
+   * the start and the graph runs it from the same one.
+   */
+  public readonly brewMachine = computed<BrewMachine | undefined>(() => {
+    // Always read, as it tells when the plain settings of the brew change.
+    const choice = this.targets() ?? {};
+    return this.device() && this.preparationDeviceConnected()
+      ? { type: this.shownMachine().type, choice }
+      : undefined;
+  });
 
   protected readonly xenia = computed(() => this.deviceOf(XeniaDevice));
   protected readonly meticulous = computed(() =>
@@ -411,7 +420,7 @@ export class BrewBrewingPreparationDeviceComponent
       placeDetailKey: sanremoPlaceDetailKey(place ?? 0, this.sanremoSlots()),
     };
   });
-  /** "Start Platz 12" for the timer of the form; none for a key or another machine. */
+  /** What the bar calls the start of a Sanremo YOU; none for another machine. */
   public readonly sanremoStart = computed(() => {
     const group = this.sanremoGroup();
     return sanremoStartLabel(
@@ -566,7 +575,7 @@ export class BrewBrewingPreparationDeviceComponent
     );
   }
 
-  private publishTargets(): void {
+  protected publishTargets(): void {
     this.targetsVersion.update((version) => version + 1);
   }
 
@@ -1738,6 +1747,14 @@ export class BrewBrewingPreparationDeviceComponent
     return preparationDeviceConnected(
       this.preparationDevice,
       this.data.preparationDeviceBrew.type,
+    );
+  }
+
+  /** The app or the machine of this brew ends the shot. */
+  public machineEndsShot(): boolean {
+    return endsShot(
+      this.getDataPreparationDeviceType(),
+      this.preparationDeviceConnected(),
     );
   }
 

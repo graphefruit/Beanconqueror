@@ -1,3 +1,5 @@
+import { signal } from '@angular/core';
+
 import { Subject } from 'rxjs';
 
 import { makePressureDevice, PressureType } from '../../../../classes/devices';
@@ -32,6 +34,7 @@ describe('BrewBrewingGraphComponent pressure device on preparation change', () =
     component = Object.assign(
       Object.create(BrewBrewingGraphComponent.prototype),
       {
+        awaitsShot: signal(false),
         bleManager,
         // The browser reports every device as connected to preview the graph.
         platform: { is: () => false },
@@ -184,6 +187,7 @@ describe('BrewBrewingGraphComponent live tiles', () => {
     const component: BrewBrewingGraphComponent = Object.assign(
       Object.create(BrewBrewingGraphComponent.prototype),
       {
+        awaitsShot: signal(false),
         readings: new Subject(),
         formText: new CoveredText(),
         pressureEl: { nativeElement: pressure },

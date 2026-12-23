@@ -1,3 +1,5 @@
+import { signal } from '@angular/core';
+
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
 import { TextToSpeechService } from '../../../../services/textToSpeech/text-to-speech.service';
 import {
@@ -30,6 +32,7 @@ describe('BrewBrewingGraphComponent spoken scale values', () => {
     component = Object.assign(
       Object.create(BrewBrewingGraphComponent.prototype),
       {
+        awaitsShot: signal(false),
         textToSpeech,
         bleManager,
         brewComponent: {},

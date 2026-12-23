@@ -81,9 +81,15 @@ export function startTriggers(input: StartInput): StartTriggers {
   };
 }
 
-/** The time a brew shows before its start, and what would record it. */
+/** The time a brew shows before its start: whose it is, and what would record the brew. */
 export interface StandingTime {
   readonly seconds: number;
+  /** It is stored with the brew, which is edited. */
+  readonly stored: boolean;
+  /** The timer counted it in this brew, or an imported shot brought it. */
+  readonly measured: boolean;
+  /** Someone entered it in this brew. */
+  readonly entered: boolean;
   /** A scale, a pressure sensor or a thermometer is connected. */
   readonly device: boolean;
   /** The connected machine. */
@@ -91,20 +97,27 @@ export interface StandingTime {
 }
 
 /**
- * Who records the brew from 0 on, so that its clock cannot go on from the
- * time it shows: that has to be reset first. Without them only the clock runs,
- * and it does go on.
+ * What the start does with the time shown: the clock goes on from it, it makes
+ * way for one that begins at 0, or it has to be reset first, because a device
+ * or the machine records the brew from 0 on.
  */
-export function startLockedBy({
-  seconds,
-  device,
-  machine,
-}: StandingTime): 'device' | 'machine' | undefined {
-  if (!(seconds > 0)) {
-    return undefined;
+export type TimeAtStart =
+  'goesOn' | 'makesWay' | 'lockedByDevice' | 'lockedByMachine';
+
+/** Only a time of the last brew is given up without a word. */
+export function timeAtStart(time: StandingTime): TimeAtStart {
+  if (!(time.seconds > 0)) {
+    return 'goesOn';
   }
-  if (device) {
-    return 'device';
+  if (!time.stored && !time.measured && !time.entered) {
+    return 'makesWay';
   }
-  return machine === PreparationDeviceType.METICULOUS ? 'machine' : undefined;
+  if (time.device) {
+    return 'lockedByDevice';
+  }
+  // A machine that weighs stands in for the scale. The other machines have
+  // never asked for a reset, though a Sanremo YOU sets the clock to 0 as well.
+  return MACHINE_CAPABILITIES[time.machine]?.live.includes('weight')
+    ? 'lockedByMachine'
+    : 'goesOn';
 }

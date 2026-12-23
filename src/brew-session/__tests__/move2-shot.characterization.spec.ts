@@ -1,7 +1,7 @@
 import { itKnownWrong, wrongToday } from '../../test-utils/known-wrong';
 import { inNumbers } from './brew-in-numbers';
 import { BrewSessionDriver } from './brew-session-driver';
-import { MOVE2, Move2Stub } from './move2-stub';
+import { MOVE2, MOVE2_STARTED, Move2Stub } from './move2-stub';
 import { RecordedScale } from './recorded-devices';
 import gap from './recordings/gap.json';
 import stopAtWeight from './recordings/stop-at-weight.json';
@@ -13,12 +13,9 @@ const {
   STOP,
   PREINFUSION,
   REMOTE_PREINFUSION,
-  NO_REMOTE_PREINFUSION,
   OVERWRITE_SHOT_TIME,
   LEAVE_SHOT_TIME,
 } = MOVE2;
-/** What each start without a pause of its own consists of. */
-const STARTED = [WAKE_UP, PREINFUSION, NO_REMOTE_PREINFUSION, START];
 
 /**
  * Whole brews with a Move 2, from the taps in the form to the registers of
@@ -50,7 +47,7 @@ describe('Brew session', () => {
 
     it('is woken up and started with a tap, without a pause of its own', async () => {
       await startEspresso({ machine: new Move2Stub() });
-      expect(commands()).toEqual([OVERWRITE_SHOT_TIME, ...STARTED]);
+      expect(commands()).toEqual([OVERWRITE_SHOT_TIME, ...MOVE2_STARTED]);
       expect(driver.result().messages).toEqual([]);
     });
 
@@ -101,7 +98,7 @@ describe('Brew session', () => {
 
       const { brew, flow, toMachine, messages } = driver.result();
       expect(toMachine.at(-1)).toEqual([33060, STOP]);
-      expect(commands()).toEqual([OVERWRITE_SHOT_TIME, ...STARTED, STOP]);
+      expect(commands()).toEqual([OVERWRITE_SHOT_TIME, ...MOVE2_STARTED, STOP]);
       expect(messages).toEqual(['PREPARATION_DEVICE.TYPE_MOVE2.SHOT_ENDED']);
       expect(phase()).toBe('done');
       expect(brew.brew_time).toBe(37);
@@ -139,7 +136,7 @@ describe('Brew session', () => {
     it('is stopped at no weight without a target', async () => {
       await startEspresso({ machine: new Move2Stub() });
       await driver.play(stopAtWeight, { to: 36_000 });
-      expect(commands()).toEqual([OVERWRITE_SHOT_TIME, ...STARTED]);
+      expect(commands()).toEqual([OVERWRITE_SHOT_TIME, ...MOVE2_STARTED]);
       expect(phase()).withContext('while it still drips').toBe('running');
     });
 
@@ -150,7 +147,7 @@ describe('Brew session', () => {
       const { length } = pressures();
       await driver.wait(3000);
 
-      expect(commands()).toEqual([OVERWRITE_SHOT_TIME, ...STARTED, STOP]);
+      expect(commands()).toEqual([OVERWRITE_SHOT_TIME, ...MOVE2_STARTED, STOP]);
       expect(driver.result().messages).toEqual([]);
       expect(pressures().length).toBe(length);
     });
@@ -180,7 +177,7 @@ describe('Brew session', () => {
       itKnownWrong(
         'is stopped',
         'only the recording ends, and the machine runs on',
-        () => expect(commands().slice(1)).toEqual([...STARTED, STOP]),
+        () => expect(commands().slice(1)).toEqual([...MOVE2_STARTED, STOP]),
       );
     });
 
@@ -190,7 +187,7 @@ describe('Brew session', () => {
       await driver.press('finish');
       await driver.press('resume');
       await driver.wait(2000);
-      expect(commands()).toEqual([OVERWRITE_SHOT_TIME, ...STARTED, STOP]);
+      expect(commands()).toEqual([OVERWRITE_SHOT_TIME, ...MOVE2_STARTED, STOP]);
     });
 
     itKnownWrong(
@@ -226,9 +223,9 @@ describe('Brew session', () => {
       expect(second.toMachine.at(-1)).toEqual([33060, STOP]);
       expect(commands()).toEqual([
         OVERWRITE_SHOT_TIME,
-        ...STARTED,
+        ...MOVE2_STARTED,
         STOP,
-        ...STARTED,
+        ...MOVE2_STARTED,
         STOP,
       ]);
       expect(machine.connects).toBe(1);
@@ -331,7 +328,7 @@ describe('Brew session', () => {
         expect(driver.result().messages).toEqual([
           'PREPARATION_DEVICE.SHOT_STOP_FAILED',
         ]);
-        expect(commands()).toEqual([OVERWRITE_SHOT_TIME, ...STARTED]);
+        expect(commands()).toEqual([OVERWRITE_SHOT_TIME, ...MOVE2_STARTED]);
       });
 
       itKnownWrong(
@@ -400,7 +397,7 @@ describe('Brew session', () => {
       const left = driver.result();
       expect(commands()).toEqual([
         OVERWRITE_SHOT_TIME,
-        ...STARTED,
+        ...MOVE2_STARTED,
         LEAVE_SHOT_TIME,
       ]);
 

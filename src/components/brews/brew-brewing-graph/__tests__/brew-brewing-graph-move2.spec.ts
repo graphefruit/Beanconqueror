@@ -130,6 +130,8 @@ describe('BrewBrewingGraphComponent with a Move 2', () => {
       },
       preparationDeviceConnected: () => true,
       getPreparationDeviceType: () => PreparationDeviceType.MOVE2,
+      brewMachine: () => ({ type: PreparationDeviceType.MOVE2, choice: {} }),
+      machineEndsShot: () => true,
     };
     graph.brewComponent = {
       timer: { isTimerRunning: () => false },

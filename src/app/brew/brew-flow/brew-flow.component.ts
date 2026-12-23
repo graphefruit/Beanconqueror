@@ -172,7 +172,11 @@ export class BrewFlowComponent implements OnInit, OnDestroy {
   );
 
   protected readonly measureRow = computed(() =>
-    liveMeasureRow(this.brew().devices(), this.dripTaken()),
+    liveMeasureRow(
+      this.brew().devices(),
+      // Until the shot begins the brew can have the first drip of the last one.
+      this.dripTaken() && this.waitingFor() === undefined,
+    ),
   );
 
   /** What a screen reader says after each value: its device, always. */
@@ -200,16 +204,21 @@ export class BrewFlowComponent implements OnInit, OnDestroy {
       .join(' · ');
   });
 
-  /** "Waiting for 0.5 g" in the place of the time while the timer waits. */
+  /** "Waiting for 0.5 g", or for the machine, in the place of the time. */
   protected readonly waitingFor = computed(() => {
-    if (this.brew().bar.buttons().phase !== 'waiting') {
+    const buttons = this.brew().bar.buttons();
+    if (buttons.phase !== 'waiting') {
       return undefined;
     }
-    return numberText(
+    if (buttons.main === 'stopWaiting') {
+      return this.translate.instant('LIVE.WAITING_MACHINE') as string;
+    }
+    const weight = numberText(
       this.settings.bluetooth_scale_listening_threshold_start,
       this.language(),
       { max: 1, min: 1 },
     );
+    return this.translate.instant('LIVE.WAITING', { weight }) as string;
   });
 
   constructor() {

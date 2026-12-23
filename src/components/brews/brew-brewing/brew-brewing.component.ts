@@ -88,7 +88,13 @@ import {
   graphDeviceStep,
 } from '../../../brew-session/rules/graphDeviceStep';
 import { nextResidualLag } from '../../../brew-session/rules/lag-lesson';
-import { startLockedBy } from '../../../brew-session/rules/start-rules';
+import {
+  shotStart,
+  StandingTime,
+  startTriggers,
+  TimeAtStart,
+  timeAtStart,
+} from '../../../brew-session/rules/start-rules';
 import {
   brewStart,
   NEW_TIMER_STATUS,
@@ -265,7 +271,7 @@ const TIMER_BAR_ACTIONS: Partial<
   Record<BrewBarAction, (_timer: BrewTimerComponent) => void>
 > = {
   start: (_timer) => _timer.__startTimer(undefined),
-  timer: (_timer) => _timer.__startTimer(undefined),
+  waitForMachine: (_timer) => _timer.__startTimer(undefined),
   waitForScale: (_timer) => _timer.startListening(),
   finish: (_timer) => _timer.pauseTimer('click'),
   resume: (_timer) => _timer.__resumeTimer(),
@@ -279,10 +285,11 @@ const TIMER_BAR_ACTIONS: Partial<
 export const STOP_TO_SAVE = 'save';
 
 /** Why the time shown has to be reset before the start, by who records the brew. */
-const START_LOCKED = {
-  device: 'BREW_CANT_START_BECAUSE_TIMER_NOT_RESETTED_DESCRIPTION',
-  machine: 'BREW_CANT_START_BECAUSE_TIMER_NOT_RESETTED_GENERAL_DESCRIPTION',
-} as const;
+const START_LOCKED: Partial<Record<TimeAtStart, string>> = {
+  lockedByDevice: 'BREW_CANT_START_BECAUSE_TIMER_NOT_RESETTED_DESCRIPTION',
+  lockedByMachine:
+    'BREW_CANT_START_BECAUSE_TIMER_NOT_RESETTED_GENERAL_DESCRIPTION',
+};
 
 /** Fields built per frame when the form opens, see buildNextFields. */
 const FIELDS_PER_FRAME = 2;
@@ -673,6 +680,32 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   private readonly ratingRange = viewChild('ratingRange', { read: ElementRef });
   /** Whole seconds of the timer, so the bar renders once a second. */
   private readonly timerSeconds = signal(0);
+  /** How the bar offers the start, by who starts the brew: a tap, the machine or the scale. */
+  private readonly offeredStart = computed(() => {
+    const graph = this.graph();
+    const section = this.preparationDeviceSection();
+    const machine = section?.brewMachine();
+    const shot = shotStart(machine);
+    const triggers = startTriggers({
+      shot,
+      barista: this.baristamode,
+      espresso: this.espresso(),
+      devices: {
+        scale: graph?.uiSmartScaleConnected === true,
+        pressureSensor: graph?.uiPressureConnected === true,
+        thermometer: graph?.uiTemperatureConnected === true,
+      },
+      settings: this.layoutSettings(),
+    });
+    return {
+      waitsForScale: triggers.weight,
+      waitsForMachine:
+        shot === 'machine'
+          ? (this.translate.instant(MACHINE_TYPE_KEYS[machine.type]) as string)
+          : undefined,
+      startLabel: shot === 'app' ? section.sanremoStart() : undefined,
+    };
+  });
   /** The buttons of the bar "Brewing" of the add and edit form. */
   public readonly barButtons = computed(() => {
     const timer = this.brewTimer();
@@ -680,18 +713,16 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     const graph = this.graph();
     const scale = graph?.uiSmartScaleConnected === true;
     const autoStart =
-      this.settings?.bluetooth_scale_listening_threshold_active === true;
-    const startLabel = this.preparationDeviceSection()?.sanremoStart();
+      this.layoutSettings().bluetooth_scale_listening_threshold_active === true;
     return brewBarButtons({
       started: status.started,
       running: status.running,
       hasTime: status.hasTime,
       listening: scale && autoStart && timer?.showListeningButton === false,
+      awaitsShot: graph?.awaitsShot() === true,
       scale,
       canTare: graph?.uiSmartScaleSupportsTaring === true,
-      autoStart,
-      machine: !!startLabel,
-      startLabel,
+      ...this.offeredStart(),
       ignoreOffered:
         this.settings?.bluetooth_scale_ignore_weight_button_active === true,
       bloom: timer?.showBloomTimer === true,
@@ -719,6 +750,15 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     }
     TIMER_BAR_ACTIONS[_action]?.(timer);
     switch (_action) {
+      case 'timer':
+        this.startByHand(timer);
+        break;
+      case 'stopWaiting':
+        timer.reset(true);
+        this.announcer.announce(
+          this.translate.instant('BREW_BAR.WAITING_STOPPED'),
+        );
+        break;
       case 'startNow':
         this.brewBrewingGraphEl?.deattachToScaleListening();
         timer.__startTimer(undefined);
@@ -749,6 +789,17 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       case 'rate':
         this.focusRating();
         break;
+    }
+  }
+
+  /** The timer beside an import, or for a machine that does not report its shot. */
+  private startByHand(_timer: BrewTimerComponent): void {
+    const graph = this.brewBrewingGraphEl;
+    if (graph?.awaitsShot()) {
+      graph.beginShot();
+      this.announcer.announce(this.translate.instant('BREW_BAR.TIMER_STARTED'));
+    } else {
+      _timer.__startTimer(undefined);
     }
   }
 
@@ -1632,6 +1683,13 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     }
     this.brewBrewingGraphEl.timerStarted(_event);
     this.scaleRecording.set(true);
+    if (!this.brewBrewingGraphEl.awaitsShot()) {
+      this.feelStart();
+    }
+  }
+
+  /** The brew began: with the tap, or with the report of the machine. */
+  protected feelStart(): void {
     if (
       this.settings.haptic_feedback_active &&
       this.settings.haptic_feedback_brew_started
@@ -1652,6 +1710,9 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       this.data.coffee_blooming_time_milliseconds,
     );
   }
+
+  /** The time of this brew was entered in the dialog of its timer. */
+  protected brewTimeEntered = false;
 
   public brewTimeTicked(_event): void {
     const seconds = this.timer?.getSeconds() ?? 0;
@@ -1689,7 +1750,8 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   private speakBrewTime() {
     if (
       !this.timer?.isTimerRunning() ||
-      !spokenBrewValues(this.settings).time
+      !spokenBrewValues(this.settings).time ||
+      this.brewBrewingGraphEl?.awaitsShot()
     ) {
       this.spokenTimeStep = undefined;
       return;
@@ -1745,28 +1807,31 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     }
   }
 
-  /** The time shown has to be reset before this brew can start. */
-  private startLocked(): 'device' | 'machine' | undefined {
+  private standingTime(): StandingTime {
     const graph = this.brewBrewingGraphEl;
-    const section = this.brewBrewingPreparationDeviceEl;
-    return startLockedBy({
+    return {
       seconds: this.data.brew_time,
+      stored: this.isEdit,
+      measured: this.measured.has('brew_time'),
+      entered: this.brewTimeEntered,
       device:
         graph.smartScaleConnected() ||
         graph.pressureDeviceConnected() ||
         graph.temperatureDeviceConnected() ||
         !this.platform.is('capacitor'),
-      machine: section?.preparationDeviceConnected()
-        ? section.getPreparationDeviceType()
-        : undefined,
-    });
+      machine: this.brewBrewingPreparationDeviceEl?.brewMachine()?.type,
+    };
   }
 
   private async startPressed(_event) {
-    const lockedBy = this.startLocked();
-    if (lockedBy) {
+    const time = timeAtStart(this.standingTime());
+    if (time === 'makesWay') {
+      this.timer.resetWithoutEmit(false);
+    }
+    const locked = START_LOCKED[time];
+    if (locked) {
       this.uiAlert.showMessage(
-        START_LOCKED[lockedBy],
+        locked,
         'BREW_CANT_START_BECAUSE_TIMER_NOT_RESETTED_TITLE',
         undefined,
         true,
@@ -2058,9 +2123,8 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       !webhookLearns({
         webhook: webhookCfg,
         baristaMode: this.baristamode,
-        machineConnected:
-          this.brewBrewingPreparationDeviceEl?.preparationDeviceConnected() ??
-          false,
+        machineEnds:
+          this.brewBrewingPreparationDeviceEl?.machineEndsShot() ?? false,
         frames: flow?.brewbyweight?.length ?? 0,
       })
     ) {

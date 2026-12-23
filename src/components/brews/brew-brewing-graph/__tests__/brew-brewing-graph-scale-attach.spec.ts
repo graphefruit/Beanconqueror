@@ -46,6 +46,7 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
     preparationDevice: unknown;
     preparationDeviceConnected: jasmine.Spy;
     getPreparationDeviceType: jasmine.Spy;
+    machineEndsShot: jasmine.Spy;
   };
   let setFlowProfile: jasmine.Spy;
   let setFlowSecondProfile: jasmine.Spy;
@@ -75,11 +76,15 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
       getPreparationDeviceType: jasmine
         .createSpy('getPreparationDeviceType')
         .and.returnValue(PreparationDeviceType.NONE),
+      machineEndsShot: jasmine
+        .createSpy('machineEndsShot')
+        .and.returnValue(false),
     };
 
     component = Object.assign(
       Object.create(BrewBrewingGraphComponent.prototype),
       {
+        awaitsShot: signal(false),
         data,
         settings,
         baristamode: false,
@@ -575,9 +580,9 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
       expect(component['webhookFired']).toBeFalse();
     });
 
-    it('does not call when a machine the app controls connects after the scale', async () => {
+    it('does not call when a machine that ends the shot connects after the scale', async () => {
       component.attachToScaleWeightChange();
-      prepDeviceEl.preparationDeviceConnected.and.returnValue(true);
+      prepDeviceEl.machineEndsShot.and.returnValue(true);
 
       weigh(40);
       await settle();
@@ -586,9 +591,10 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
       expect(fetchSpy).not.toHaveBeenCalled();
     });
 
-    it('does not call while the app controls a connected machine', async () => {
+    it('does not call while a connected machine ends the shot', async () => {
       // Armed before the machine connected, e.g. a scale reconnecting mid-shot.
       connect(PreparationDeviceType.METICULOUS, {}, {});
+      prepDeviceEl.machineEndsShot.and.returnValue(true);
       component.attachToScaleWeightChange();
 
       weigh(40);

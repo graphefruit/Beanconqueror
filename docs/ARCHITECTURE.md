@@ -1266,7 +1266,21 @@ whether the app can stop it, and whether its shots are only imported. A new
 machine gets its line there, and new code asks the table instead of comparing
 the type. Who starts a brew follows from it in `start-rules.ts` beside it: the
 app, a machine that reports the shot started at it, or else a tap or a device
-next to the machine (`shotStart()`, `startTriggers()`).
+next to the machine (`shotStart()`, `startTriggers()`). The bar of the brew form
+takes its main button from there and the graph component the start itself, both
+from the same machine (`brewMachine` of the machine part). `endsShot()` tells
+the brew-by-weight webhook whether the app or the machine ends the shot without
+it. `timeAtStart()` says what the start does with a time the brew already shows:
+one of this brew has to be reset first where a device records it, one taken over
+from the last brew makes way for 0.
+
+While the app waits for the machine (`awaitsShot` of the graph component), the
+timer runs from the tap on and the weights are recorded, so nothing is lost
+when the report never comes. Until then no weight or pressure ends the brew, no
+first drip and no amount is taken and nothing says that the brew began. The
+report throws the readings of the wait away and tares the scale again, as the
+cup is often put on only then. Bloom time and first drip taken over from the
+last brew stay through it, until this one has its own.
 
 A Sanremo YOU takes only one socket client. The brew, the machine page and the
 profile screens therefore share one connection per address, held by
@@ -1447,8 +1461,8 @@ The brew form and its parts reference each other directly, up and down the
 
 ```mermaid
 flowchart LR
-    Form[BrewBrewingComponent<br/>brew form, 2500 lines]
-    Graph[BrewBrewingGraphComponent<br/>graph, recording, scale and machine control, 4300 lines]
+    Form[BrewBrewingComponent<br/>brew form, 2600 lines]
+    Graph[BrewBrewingGraphComponent<br/>graph, recording, scale and machine control, 4400 lines]
     Dev[BrewBrewingPreparationDeviceComponent<br/>machine of the brew, 1800 lines]
     Timer[BrewTimerComponent<br/>timer of the brew]
     Flow[BrewFlowComponent<br/>live view, a modal]
@@ -1466,7 +1480,7 @@ flowchart LR
 
 - `brewComponent` is passed as `[brewComponent]='this'` from
   `src/components/brews/brew-brewing/brew-brewing.component.html`.
-- `brewComponent` stands in 132 lines of the graph component: half of them go on
+- `brewComponent` stands in 130 lines of the graph component: half of them go on
   to the machine, a third to the timer. The machine part has it in 9 lines and
   reads the form in 28 more through a variable (2026-12-23,
   `grep -c brewComponent <file>`). These numbers only fall: nothing new takes

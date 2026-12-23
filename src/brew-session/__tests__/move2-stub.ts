@@ -19,6 +19,13 @@ export const MOVE2 = {
   OVERWRITE_SHOT_TIME: 'overwrite shot time=1',
   LEAVE_SHOT_TIME: 'overwrite shot time=0',
 } as const;
+/** What each start without a pause of its own consists of. */
+export const MOVE2_STARTED: readonly string[] = [
+  MOVE2.WAKE_UP,
+  MOVE2.PREINFUSION,
+  MOVE2.NO_REMOTE_PREINFUSION,
+  MOVE2.START,
+];
 
 const PRESSURE = Move2Device.PRESSURE_CHAR_UUID;
 const TEMPERATURE = Move2Device.TEMPERATURE_CHAR_UUID;

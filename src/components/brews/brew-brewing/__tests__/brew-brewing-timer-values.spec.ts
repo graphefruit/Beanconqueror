@@ -35,6 +35,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
   let graph: {
     timerStartPressed: jasmine.Spy;
     timerStarted: jasmine.Spy;
+    awaitsShot: () => boolean;
     timerPaused: jasmine.Spy;
     timerTicked: jasmine.Spy;
     setFirstDripFromMachine: jasmine.Spy;
@@ -62,6 +63,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     graph = {
       timerStartPressed: jasmine.createSpy('timerStartPressed'),
       timerStarted: jasmine.createSpy('timerStarted'),
+      awaitsShot: () => false,
       timerPaused: jasmine.createSpy('timerPaused'),
       timerTicked: jasmine.createSpy('timerTicked'),
       setFirstDripFromMachine: jasmine.createSpy('setFirstDripFromMachine'),
@@ -351,8 +353,14 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     const startTimer = () =>
       (component.timer as unknown as { startTimer: jasmine.Spy }).startTimer;
 
+    /** The timer has counted 25 seconds of this brew. */
     beforeEach(() => {
-      data.brew_time = 25;
+      component.timer = {
+        ...timerField(25, 0),
+        isTimerRunning: () => true,
+      } as unknown as BrewBrewingComponent['timer'];
+      component.brewTimeTicked(undefined);
+      component.timer.isTimerRunning = () => false;
     });
 
     const blockedWith = () =>
@@ -394,8 +402,10 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     it('gives the general hint with a Meticulous connected', async () => {
       Object.assign(component, {
         brewBrewingPreparationDeviceEl: {
-          preparationDeviceConnected: () => true,
-          getPreparationDeviceType: () => PreparationDeviceType.METICULOUS,
+          brewMachine: () => ({
+            type: PreparationDeviceType.METICULOUS,
+            choice: {},
+          }),
         },
       });
 
@@ -413,6 +423,40 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       expect(showMessage).not.toHaveBeenCalled();
       expect(graph.timerStartPressed).toHaveBeenCalled();
       expect(startTimer()).toHaveBeenCalled();
+    });
+
+    describe('that no timer of this brew has counted', () => {
+      let resetWithoutEmit: jasmine.Spy;
+
+      beforeEach(() => {
+        resetWithoutEmit = jasmine
+          .createSpy('resetWithoutEmit')
+          .and.callFake(() => (data.brew_time = 0));
+        component.measured.clear();
+        Object.assign(component, {
+          timer: { ...timerField(25, 0), resetWithoutEmit },
+        });
+        graph.smartScaleConnected.and.returnValue(true);
+      });
+
+      it('starts at 0 when it is that of the last brew', async () => {
+        await component.timerStartPressed('AUTO_START_PRESSURE');
+
+        expect(resetWithoutEmit).toHaveBeenCalledOnceWith(false);
+        expect(showMessage).not.toHaveBeenCalled();
+        expect(startTimer()).toHaveBeenCalled();
+      });
+
+      it('asks to reset it when it is stored with an edited brew', async () => {
+        component.isEdit = true;
+
+        await component.timerStartPressed(undefined);
+
+        expect(blockedWith()).toBe(
+          'BREW_CANT_START_BECAUSE_TIMER_NOT_RESETTED_DESCRIPTION',
+        );
+        expect(resetWithoutEmit).not.toHaveBeenCalled();
+      });
     });
 
     it('starts a reset timer also with a scale connected', async () => {
@@ -479,13 +523,11 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       { actual_weight: 37 },
     ] as never;
     graph.flow_profile_raw = flow;
-    // A new brew the webhook stopped: no machine the app stops itself.
+    // A new brew the webhook stopped: no machine ends it.
     Object.assign(component, {
       baristamode: false,
       uiSettingsStorage: { saveSettings },
-      brewBrewingPreparationDeviceEl: {
-        preparationDeviceConnected: () => false,
-      },
+      brewBrewingPreparationDeviceEl: { machineEndsShot: () => false },
     });
   }
 
@@ -987,7 +1029,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
         baristamode: true,
         lastShotInformation: { emit: () => undefined },
         brewBrewingPreparationDeviceEl: {
-          preparationDeviceConnected: () => true,
+          machineEndsShot: () => true,
           preparationDevice: {
             lastRunnedProgramm: 1,
             getActualShotData: () => undefined,
@@ -1003,11 +1045,9 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       expect(saveSettings).not.toHaveBeenCalled();
     });
 
-    it('learns nothing when the app stopped a machine itself', async () => {
+    it('learns nothing when the machine ended the shot', async () => {
       Object.assign(component, {
-        brewBrewingPreparationDeviceEl: {
-          preparationDeviceConnected: () => true,
-        },
+        brewBrewingPreparationDeviceEl: { machineEndsShot: () => true },
       });
 
       await component.timerPaused(undefined);

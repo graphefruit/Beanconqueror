@@ -12,7 +12,7 @@
         <ion-item lines="inset">
           <ion-select cancelText="{{'CANCEL' | translate}}" okText="{{'CHOOSE' | translate}}" [label]="'PREPARATION_DEVICE.TYPE_XENIA.PRESS_START_SCRIPT' | translate" label-placement="stacked"
                       [interfaceOptions]="customXeniaOptions"
-                      [(ngModel)]="params.scriptStartId"
+                      [(ngModel)]="params.scriptStartId" (ngModelChange)="publishTargets()"
                       (ionChange)='checkXeniaScripts()'
                       [placeholder]="'BREW.PLACE_HOLDER.BREW_DATA_PREPARATION_METHOD' | translate">
             <ion-select-option [value]="0">
@@ -105,7 +105,7 @@
           <ion-select cancelText="{{'CANCEL' | translate}}" okText="{{'CHOOSE' | translate}}" [label]="'PREPARATION_DEVICE.TYPE_METICULOUS.CHOOSE_PROFILE' | translate"
                       label-placement="stacked"
                       [interfaceOptions]="customXeniaOptions"
-                      [(ngModel)]="params.chosenProfileId"
+                      [(ngModel)]="params.chosenProfileId" (ngModelChange)="publishTargets()"
                       [placeholder]="'BREW.PLACE_HOLDER.BREW_DATA_PREPARATION_METHOD' | translate">
             <ion-select-option [value]="''">
               {{ "PREPARATION_DEVICE.TYPE_METICULOUS.NO_PROFILE" | translate }}

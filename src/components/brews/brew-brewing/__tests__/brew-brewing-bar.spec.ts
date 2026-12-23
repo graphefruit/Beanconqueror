@@ -23,7 +23,11 @@ describe('BrewBrewingComponent bar', () => {
     bloomTime: () => void;
     dripTime: () => void;
   }>;
-  let graph: jasmine.SpyObj<{ deattachToScaleListening: () => void }>;
+  let graph: jasmine.SpyObj<{
+    deattachToScaleListening: () => void;
+    awaitsShot: () => boolean;
+    beginShot: () => void;
+  }>;
   let announce: jasmine.Spy;
   const ignored = signal(false);
   const range = signal<{ nativeElement: HTMLElement } | undefined>(undefined);
@@ -46,6 +50,8 @@ describe('BrewBrewingComponent bar', () => {
     timer.dripTime.and.callFake(() => (data.coffee_first_drip_time = 52));
     graph = jasmine.createSpyObj('BrewBrewingGraphComponent', [
       'deattachToScaleListening',
+      'awaitsShot',
+      'beginShot',
     ]);
     announce = jasmine.createSpy('announce');
     ignored.set(false);
@@ -149,6 +155,20 @@ describe('BrewBrewingComponent bar', () => {
 
     component.barPressed('timer');
     expect(timer.__startTimer).toHaveBeenCalledTimes(1);
+  });
+
+  it('times a shot by hand that the machine does not report, and stops waiting for it', () => {
+    graph.awaitsShot.and.returnValue(true);
+
+    component.barPressed('timer');
+    expect(graph.beginShot).toHaveBeenCalledTimes(1);
+    expect(timer.__startTimer).not.toHaveBeenCalled();
+    expect(announce).toHaveBeenCalledOnceWith('BREW_BAR.TIMER_STARTED');
+
+    announce.calls.reset();
+    component.barPressed('stopWaiting');
+    expect(timer.reset).toHaveBeenCalledOnceWith(true);
+    expect(announce).toHaveBeenCalledOnceWith('BREW_BAR.WAITING_STOPPED');
   });
 
   it('opens the import also without a timer', () => {

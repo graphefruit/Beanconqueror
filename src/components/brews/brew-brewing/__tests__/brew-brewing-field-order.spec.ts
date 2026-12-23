@@ -116,6 +116,7 @@ class BrewBrewingGraphStubComponent implements OnDestroy {
   public readonly preparationChanged = jasmine.createSpy('preparationChanged');
   public readonly hasFlowProfile = signal(false);
   public readonly deviceSilenceHints = signal<string[]>([]);
+  public readonly awaitsShot = signal(false);
   public flow_profile_raw = {
     weight: [],
     pressureFlow: [],

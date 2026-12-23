@@ -54,7 +54,7 @@
     @if(scaleRowShown()) {
       <brew-scale-row [started]="scaleRecording()" />
     }
-    <brew-brewing-graph #brewBrewingGraphEl [isEdit]='isEdit' [brewRunning]="running" [brewComponent]='this' [data]='data' />
+    <brew-brewing-graph #brewBrewingGraphEl [isEdit]='isEdit' [brewRunning]="running" [brewComponent]='this' [data]='data' (shotBegan)="feelStart()" />
     <!-- The timer records the brew with the devices; without the field "Time" it stays here. -->
     @if(!brewTimeShown()) {
       <ng-container [ngTemplateOutlet]="brewTimer" />
@@ -468,7 +468,8 @@
                 (timerResumed)="timerResumed($event)" (timerPaused)="timerPaused($event)" (timerReset)="timerReset($event)"
                 (ignoreWeight)="ignoreWeightClicked()"
                 (unignoreWeight)="unignoreWeightClicked()"
-                (tareScale)="tareScale($event)" [initialSeconds]="data.brew_time" [initialMilliseconds]="data.brew_time_milliseconds"
+                (tareScale)="tareScale($event)" (timeEntered)="brewTimeEntered = true"
+                [initialSeconds]="data.brew_time" [initialMilliseconds]="data.brew_time_milliseconds"
                 [bloomTimerVisible]="bloomTimerShown()" [dripTimerVisible]="dripTimerShown()"
                 label="{{'BREW_DATA_TIME' | translate}}" />
     @if(graphHidden) {

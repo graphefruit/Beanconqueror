@@ -42,10 +42,10 @@ function offers(timer: BrewTimerComponent): string[] {
     running: status.running,
     hasTime: status.hasTime,
     listening: autoStart && !timer.showListeningButton,
+    awaitsShot: false,
     scale: autoStart || ignoreOffered,
     canTare: false,
-    autoStart,
-    machine: false,
+    waitsForScale: autoStart,
     ignoreOffered,
     bloom: timer.showBloomTimer,
     drip: timer.showDripTimer,
@@ -422,6 +422,26 @@ describe('BrewTimerComponent', () => {
     await pick(20);
     await settle(3);
     expect(fixture.componentInstance.getSeconds()).toBe(23);
+    await stop();
+  });
+
+  it('tells the form of a time entered in its dialog, and of no other', async () => {
+    await open(false);
+    const timer = fixture.componentInstance;
+    const entered = jasmine.createSpy('timeEntered');
+    timer.timeEntered.subscribe(entered);
+
+    press('start');
+    await settle(3);
+    press('finish');
+    press('reset');
+    // As the form does with an imported shot.
+    timer.setTime(28);
+    timer.changeEvent();
+    expect(entered).not.toHaveBeenCalled();
+
+    await pick(75);
+    expect(entered).toHaveBeenCalledTimes(1);
     await stop();
   });
 

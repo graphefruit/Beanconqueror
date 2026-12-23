@@ -4,10 +4,12 @@ import { MachineChoice } from '../machine-capabilities';
 import {
   ShotStart,
   shotStart,
+  StandingTime,
   StartInput,
-  startLockedBy,
   StartTriggers,
   startTriggers,
+  TimeAtStart,
+  timeAtStart,
 } from '../start-rules';
 
 const { NONE, SANREMO_YOU, METICULOUS, XENIA, MOVE2, GAGGIUINO, GAGGIMATE } =
@@ -161,29 +163,66 @@ describe('start rules', () => {
     });
   });
 
-  describe('startLockedBy', () => {
-    const STANDING = { seconds: 25, device: false, machine: undefined };
+  describe('timeAtStart', () => {
+    const OF_LAST_BREW: StandingTime = {
+      seconds: 25,
+      stored: false,
+      measured: false,
+      entered: false,
+      device: false,
+      machine: undefined,
+    };
+    const recorders: readonly [
+      name: string,
+      recorder: Partial<StandingTime>,
+      own: TimeAtStart,
+    ][] = [
+      ['only the clock', {}, 'goesOn'],
+      ['a scale or a sensor', { device: true }, 'lockedByDevice'],
+      ['a Meticulous', { machine: METICULOUS }, 'lockedByMachine'],
+      [
+        'a scale beside a Meticulous',
+        { device: true, machine: METICULOUS },
+        'lockedByDevice',
+      ],
+      ['a Sanremo YOU', { machine: SANREMO_YOU }, 'goesOn'],
+      ['a Xenia', { machine: XENIA }, 'goesOn'],
+      ['a Move 2', { machine: MOVE2 }, 'goesOn'],
+      ['a GaggiMate', { machine: GAGGIMATE }, 'goesOn'],
+    ];
 
-    it('goes on from the time of a brew that only the clock counts', () => {
-      expect(startLockedBy(STANDING)).toBeUndefined();
-      expect(startLockedBy({ ...STANDING, machine: MOVE2 })).toBeUndefined();
+    for (const [name, recorder, own] of recorders) {
+      it(`is "${own}" for a time of this brew that ${name} records`, () => {
+        for (const origin of ['stored', 'measured', 'entered'] as const) {
+          expect(timeAtStart({ ...OF_LAST_BREW, ...recorder, [origin]: true }))
+            .withContext(origin)
+            .toBe(own);
+        }
+      });
+    }
+
+    it('gives up a time of the last brew, whoever records this one', () => {
+      for (const [name, recorder] of recorders) {
+        expect(timeAtStart({ ...OF_LAST_BREW, ...recorder }))
+          .withContext(name)
+          .toBe('makesWay');
+      }
     });
 
-    it('asks to reset it first with a device or a Meticulous', () => {
-      expect(startLockedBy({ ...STANDING, device: true })).toBe('device');
-      expect(startLockedBy({ ...STANDING, machine: METICULOUS })).toBe(
-        'machine',
-      );
-      expect(
-        startLockedBy({ ...STANDING, device: true, machine: METICULOUS }),
-      ).toBe('device');
-    });
-
-    it('starts a brew without a time at once', () => {
-      for (const seconds of [0, undefined]) {
-        expect(
-          startLockedBy({ seconds, device: true, machine: METICULOUS }),
-        ).toBeUndefined();
+    it('starts without a time at once, whoever records the brew', () => {
+      for (const [name, recorder] of recorders) {
+        for (const seconds of [0, undefined]) {
+          expect(
+            timeAtStart({
+              ...OF_LAST_BREW,
+              ...recorder,
+              measured: true,
+              seconds,
+            }),
+          )
+            .withContext(name)
+            .toBe('goesOn');
+        }
       }
     });
   });

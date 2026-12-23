@@ -1982,7 +1982,7 @@
       "count": 13
     },
     "@typescript-eslint/no-floating-promises": {
-      "count": 40
+      "count": 39
     },
     "@typescript-eslint/no-misused-promises": {
       "count": 2
@@ -1997,7 +1997,7 @@
       "count": 3
     },
     "max-lines-per-function": {
-      "count": 13
+      "count": 11
     },
     "no-async-promise-executor": {
       "count": 1
@@ -2006,7 +2006,7 @@
       "count": 3
     },
     "no-empty": {
-      "count": 9
+      "count": 7
     },
     "no-unsafe-optional-chaining": {
       "count": 1

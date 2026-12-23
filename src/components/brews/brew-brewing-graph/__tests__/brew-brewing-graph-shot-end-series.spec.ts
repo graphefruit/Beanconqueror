@@ -1,3 +1,5 @@
+import { signal } from '@angular/core';
+
 import { Subject } from 'rxjs';
 
 import { Brew } from '../../../../classes/brew/brew';
@@ -92,6 +94,7 @@ describe('BrewBrewingGraphComponent shot end without the drawn graph', () => {
     component = Object.assign(
       Object.create(BrewBrewingGraphComponent.prototype),
       {
+        awaitsShot: signal(false),
         data,
         settings,
         baristamode: false,
@@ -116,6 +119,7 @@ describe('BrewBrewingGraphComponent shot end without the drawn graph', () => {
         ]),
         brewComponent: {
           timer,
+          measured: new Set(),
           brewBrewingPreparationDeviceEl: prepDeviceEl,
         },
       },

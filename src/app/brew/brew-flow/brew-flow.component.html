@@ -30,8 +30,8 @@
             }
           </p>
         }
-        @if (waitingFor(); as weight) {
-          <p class="cell waiting" data-value="waiting">{{ 'LIVE.WAITING' | translate: { weight } }}</p>
+        @if (waitingFor(); as waiting) {
+          <p class="cell waiting" data-value="waiting">{{ waiting }}</p>
         } @else {
           <p class="cell big time">
             <span class="visually-hidden">{{ 'BREW_DATA_TIME' | translate }}</span>

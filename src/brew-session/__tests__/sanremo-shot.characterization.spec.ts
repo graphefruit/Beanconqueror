@@ -448,26 +448,17 @@ describe('Brew session', () => {
         expect(machine.connections).toBe(1);
       });
 
-      itKnownWrong(
-        'is read no more by a brew that was left while the socket opened',
-        'the reading begins once it is open and never ends',
-        async () => {
-          expectUnseen(
-            jasmine.arrayContaining([
-              jasmine.stringContaining('brew-brewing-graph.component'),
-            ]),
-          );
-          const machine = new SanremoStub();
-          await openEspresso({ machine });
-          const leaveScreen = driver.shareMachine();
-          await driver.press('start');
-          await driver.leave();
-          await driver.wait(1000);
-          leaveScreen();
-          await driver.wait(2000);
-          expect(driver.running()).toEqual([]);
-        },
-      );
+      it('is read no more by a brew that was left while the socket opened', async () => {
+        const machine = new SanremoStub();
+        await openEspresso({ machine });
+        const leaveScreen = driver.shareMachine();
+        await driver.press('start');
+        await driver.leave();
+        await driver.wait(1000);
+        leaveScreen();
+        await driver.wait(2000);
+        expect(driver.running()).toEqual([]);
+      });
     });
 
     describe('that has not answered yet when the form is left', () => {

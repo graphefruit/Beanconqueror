@@ -277,18 +277,54 @@ describe('BrewBrewingPreparationDeviceComponent - connecting the machine', () =>
       expect(component.uiPreparationDeviceType).toBe(kind.type);
       expect(showMessage).not.toHaveBeenCalled();
       // The app follows no shot of these two.
-      expect(component.importOffered()).toBe(
-        [
-          PreparationDeviceType.GAGGIUINO,
-          PreparationDeviceType.GAGGIMATE,
-        ].includes(kind.type),
-      );
+      const imported = [
+        PreparationDeviceType.GAGGIUINO,
+        PreparationDeviceType.GAGGIMATE,
+      ].includes(kind.type);
+      expect(component.importOffered()).toBe(imported);
+      expect(component.machineEndsShot()).toBe(!imported);
 
       await component.ngOnDestroy();
 
       expect(component.importOffered()).toBeFalse();
     });
   }
+
+  it('is the machine of the start while it is connected, with what the brew chose at it', async () => {
+    expect(component.brewMachine()).toBeUndefined();
+
+    await connect(
+      PreparationDeviceType.SANREMO_YOU,
+      machine(SanremoYOUDevice, {
+        deviceConnected: () => Promise.resolve(true),
+        disconnectSocket: () => undefined,
+      }),
+    );
+    expect(component.brewMachine()).toEqual({
+      type: PreparationDeviceType.SANREMO_YOU,
+      choice: component.data.preparationDeviceBrew.params,
+    });
+
+    await component.ngOnDestroy();
+    expect(component.brewMachine()).toBeUndefined();
+  });
+
+  it('is no machine of the start for an edited brew that was made without it', async () => {
+    component.isEdit = true;
+    await connect(
+      PreparationDeviceType.XENIA,
+      machine(XeniaDevice, {
+        deviceConnected: () => Promise.resolve(true),
+        getScripts: () => Promise.resolve([]),
+        mapScriptsAndSaveTemp: () => undefined,
+        scriptList: [],
+      }),
+    );
+
+    expect(component.preparationDevice).toBeDefined();
+    expect(component.preparationDeviceConnected()).toBeFalse();
+    expect(component.brewMachine()).toBeUndefined();
+  });
 
   it('reports a Sanremo YOU that cannot be reached and counts it as not connected', async () => {
     await connect(
@@ -307,6 +343,7 @@ describe('BrewBrewingPreparationDeviceComponent - connecting the machine', () =>
     expect(component.preparationDevice).toBeUndefined();
     expect(component.uiPreparationDeviceConnected).toBeFalse();
     expect(component.uiHasAPreparationDeviceSet).toBeTrue();
+    expect(component.machineEndsShot()).toBeFalse();
   });
 
   for (const reachable of [true, false]) {
@@ -396,6 +433,9 @@ describe('BrewBrewingPreparationDeviceComponent - connecting the machine', () =>
     );
     expect(component.preparationDevice).toBeUndefined();
     expect(component.uiPreparationDeviceConnected).toBeFalse();
+    expect(component.machineEndsShot())
+      .withContext('still the machine of the brew')
+      .toBeTrue();
   });
 
   describe('target values', () => {

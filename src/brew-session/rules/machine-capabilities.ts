@@ -23,6 +23,11 @@ export interface MachineCapabilities {
   /** Whether "Start" in the app starts its shot. */
   readonly startedByApp: (choice: MachineChoice) => boolean;
   readonly stoppedByApp: boolean;
+  /**
+   * Its driver goes on trying after a first connection in vain, also in the
+   * middle of a shot: out of reach it is still the machine of the brew.
+   */
+  readonly reconnects: boolean;
   /** The app follows none of its shots and takes them over afterwards. */
   readonly importOnly: boolean;
 }
@@ -32,6 +37,7 @@ const IMPORT_ONLY: MachineCapabilities = {
   reportsShot: false,
   startedByApp: () => false,
   stoppedByApp: false,
+  reconnects: false,
   importOnly: true,
 };
 
@@ -44,6 +50,7 @@ export const MACHINE_CAPABILITIES: Readonly<
     reportsShot: true,
     startedByApp: ({ selectedMode }) => sanremoControls(selectedMode),
     stoppedByApp: true,
+    reconnects: false,
     importOnly: false,
   },
   // Ends each shot itself, by its profile.
@@ -52,6 +59,7 @@ export const MACHINE_CAPABILITIES: Readonly<
     reportsShot: true,
     startedByApp: ({ chosenProfileId }) => !!chosenProfileId,
     stoppedByApp: false,
+    reconnects: false,
     importOnly: false,
   },
   [PreparationDeviceType.XENIA]: {
@@ -59,6 +67,7 @@ export const MACHINE_CAPABILITIES: Readonly<
     reportsShot: false,
     startedByApp: ({ scriptStartId }) => scriptStartId > 0,
     stoppedByApp: true,
+    reconnects: false,
     importOnly: false,
   },
   // Its temperature counts only at the start: it drops while water leaves the boiler.
@@ -67,8 +76,22 @@ export const MACHINE_CAPABILITIES: Readonly<
     reportsShot: false,
     startedByApp: () => true,
     stoppedByApp: true,
+    reconnects: true,
     importOnly: false,
   },
   [PreparationDeviceType.GAGGIUINO]: IMPORT_ONLY,
   [PreparationDeviceType.GAGGIMATE]: IMPORT_ONLY,
 };
+
+/** Whether the app stops the shot of a brew at its machine, or follows it to its own end. */
+export function endsShot(
+  type: PreparationDeviceType | undefined,
+  connected: boolean,
+): boolean {
+  const machine = type && MACHINE_CAPABILITIES[type];
+  return (
+    !!machine &&
+    (connected || machine.reconnects) &&
+    (machine.stoppedByApp || machine.reportsShot)
+  );
+}

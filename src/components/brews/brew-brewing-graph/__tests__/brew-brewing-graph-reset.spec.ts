@@ -49,6 +49,7 @@ describe('BrewBrewingGraphComponent reset while editing', () => {
     component = Object.assign(
       Object.create(BrewBrewingGraphComponent.prototype),
       {
+        awaitsShot: signal(false),
         isEdit: true,
         data,
         flow_profile_raw: recordedFlow(),
@@ -125,8 +126,10 @@ describe('BrewBrewingGraphComponent reset while editing', () => {
   });
 
   it('clears blooming and first drip, also in barista mode without a scale', async () => {
-    const bloomingField = jasmine.createSpyObj('TimerComponent', ['setTime']);
-    const firstDripField = jasmine.createSpyObj('TimerComponent', ['setTime']);
+    const bloomingField = jasmine.createSpyObj('TimerComponent', ['initTimer']);
+    const firstDripField = jasmine.createSpyObj('TimerComponent', [
+      'initTimer',
+    ]);
     Object.assign(component, {
       baristamode: true,
       brewComponent: {
@@ -145,7 +148,7 @@ describe('BrewBrewingGraphComponent reset while editing', () => {
     expect(component.data.coffee_blooming_time_milliseconds).toBe(0);
     expect(component.data.coffee_first_drip_time).toBe(0);
     expect(component.data.coffee_first_drip_time_milliseconds).toBe(0);
-    expect(bloomingField.setTime).toHaveBeenCalledOnceWith(0, 0);
-    expect(firstDripField.setTime).toHaveBeenCalledOnceWith(0, 0);
+    expect(bloomingField.initTimer).toHaveBeenCalledTimes(1);
+    expect(firstDripField.initTimer).toHaveBeenCalledTimes(1);
   });
 });
