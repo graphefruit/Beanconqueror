@@ -1266,9 +1266,7 @@ after it. What can be awaited there says whether the brew is still open: where i
 is not, nothing may start any more, least of all a machine. The delay that the
 settings put before a start ends with the form as well. The link gets the
 connected scale as the signal of `DeviceState`, and has to be told when a scale
-connected or went, from the start of the form on. One thing still passes it by: the
-report of a Sanremo YOU in the barista mode asks the scale itself whether it shows
-0 g, until that machine has moved to the session.
+connected or went, from the start of the form on.
 
 - However many listen, there is one subscription at the scale. A reading goes from
   one listener to the next in the order in which they were added: the barista

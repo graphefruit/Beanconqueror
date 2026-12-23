@@ -309,9 +309,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   // Set before the first check, so the machine signal below is tracked.
   @Input() public brewComponent: BrewBrewingComponent;
   /**
-   * Reads the scale and tells it what to do. Nothing else in a brew does, but for
-   * the weight that the report of a Sanremo YOU still asks for. The page of the
-   * barista mode listens here too.
+   * Reads the scale and tells it what to do; nothing else in a brew does. The page
+   * of the barista mode listens here too.
    */
   public readonly scaleLink = new ScaleLink({
     scale: this.deviceState.scale,
@@ -1948,12 +1947,9 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   private shotReported(): void {
-    const scale: BluetoothScale | null = this.baristamode
-      ? this.bleManager.getScale()
-      : null;
-    if (scale && scale.getWeight() !== 0) {
+    if (this.baristamode && this.scaleLink.weight() !== 0) {
       //Just tare if the scale is not zero yet.
-      this.appTares(scale);
+      void this.scaleLink.tare();
     }
     void this.uiAlert.hideLoadingSpinner();
     void this.uiToast.showInfoToast(
@@ -2687,11 +2683,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     if (!this.showsStoredRun) {
       void this.scaleLink.timer(SCALE_TIMER_COMMAND.STOP);
     }
-  }
-
-  /** The link knows the scale itself. */
-  public appTares(_scale?: BluetoothScale): void {
-    void this.scaleLink.tare();
   }
 
   public deattachToWeightChange() {
