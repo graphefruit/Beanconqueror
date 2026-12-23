@@ -624,6 +624,69 @@ describe('Brew session', () => {
         expect(commands()).toEqual([START_P1]);
       });
 
+      it('leaves the time to a brew that began while the driver looked for it, which then never says whether it is there', async () => {
+        const machine = new SanremoStub();
+        await openEspresso({ machine, scale: undefined });
+        const leaveScreen = driver.shareMachine();
+        await driver.wait(1000);
+        machine.dropSocket();
+        const { connections } = machine;
+        await jasmine.spyOnGlobalErrorsAsync(async (uncaught) => {
+          while (machine.connections === connections) {
+            await driver.wait(10);
+          }
+          await driver.press('start');
+          await driver.wait(6000);
+          expect(uncaught)
+            .withContext('as the attempt it waits for has failed')
+            .toHaveBeenCalledTimes(1);
+        });
+        await driver.press('bloom');
+        machine.takeSockets();
+        await driver.wait(4000);
+
+        expect(pressures().length).toBeGreaterThan(0);
+        const { brew, messages } = driver.result();
+        expect(brew.brew_time).toBe(10);
+        expect(brew.coffee_blooming_time).toBe(6);
+        expect(messages).toEqual([INTERRUPTED]);
+        leaveScreen();
+      });
+
+      it('leaves it also to one whose shot does not show yet by then', async () => {
+        const machine = new SanremoStub();
+        await startEspresso({ machine, scale: undefined });
+        await driver.wait(200);
+        machine.dropSocket();
+        await driver.wait(3000);
+        machine.takeSockets();
+        await driver.wait(3800);
+
+        expect(pressures().length).toBeGreaterThan(0);
+        expect(driver.result().brew.brew_time).toBe(7);
+        expect(driver.result().messages).toEqual([INTERRUPTED]);
+      });
+
+      it('begins the brew that waits for it with its shot all the same', async () => {
+        const machine = new SanremoStub({ mode: LISTENING });
+        await awaitShot({ machine, scale: undefined });
+        await driver.wait(1000);
+        machine.dropSocket();
+        await driver.wait(1000);
+        machine.takeSockets();
+        await driver.wait(3000);
+        machine.pressProgram(2);
+        await driver.wait(4000);
+
+        expect(phase()).toBe('running');
+        expect(driver.result().brew.brew_time).toBe(3);
+        expect(driver.result().messages).toEqual([
+          'BREW_BAR.WAITING',
+          INTERRUPTED,
+          SHOT_STARTED,
+        ]);
+      });
+
       describe('before the start, and is there again during the shot', () => {
         let machine: SanremoStub;
 

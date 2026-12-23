@@ -1903,6 +1903,11 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   ): MachineListener {
     let begun = resumed;
     let toldAway = false;
+    // Without its machine a brew of the form that runs goes on from the tap,
+    // also when the machine is there later. One that waits begins with its shot.
+    const goOnFromTap = () => {
+      begun ||= !this.baristamode && !this.awaitsShot();
+    };
     return {
       shotStarted: () => {
         // Another one in the same brew goes into its graph without a word.
@@ -1924,9 +1929,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       },
       unreachable: () => {
         toldAway = true;
-        // A brew of the form goes on from the tap, also when it is there later.
-        begun ||= !this.baristamode;
         this.goOnWithoutMachine(machine.type);
+        goOnFromTap();
       },
       lost: () => {
         // The page of the barista mode shows it between two shots.
@@ -1936,6 +1940,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
             'PREPARATION_DEVICE.CONNECTION_INTERRUPTED',
           );
         }
+        goOnFromTap();
       },
       notice: (key) => this.machineNotice(key),
     };
