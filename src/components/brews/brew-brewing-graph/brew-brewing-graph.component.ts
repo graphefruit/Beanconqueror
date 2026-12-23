@@ -166,7 +166,6 @@ import {
   shotEndMinimumWeight,
 } from '../../../stores/brews/shot-end-rules';
 import { wholeSecondPauseStart } from '../../../stores/brews/timer-pause-rules';
-import { positiveDecimal } from '../../../stores/core/number-text';
 import { DeviceState } from '../../../stores/devices/device-state';
 import { sanremoBrewLag } from '../../../stores/preparations/machine-rules';
 import type { StopProgram } from '../../../stores/preparations/stop-weight-rules';
