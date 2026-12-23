@@ -1340,6 +1340,8 @@ that a sensor reached the value that starts the brew, once.
 - A brew can begin before its form is ready and before a reset is through, as both
   set the scale back first. It has its sensors from its start on, and keeps them when
   the rest is done: the pressure sensor is set to zero with that start and no more.
+  Where another method was chosen while the form still waited for its machine, the
+  pressure sensor follows it once the form is ready, or with a reset before that.
 - A pressure above 15 bar is an error of the sensor and counts as none. The brew
   takes a copy of each reading; the object that the driver emits is never changed.
 

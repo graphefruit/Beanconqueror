@@ -291,6 +291,39 @@ describe('A pressure sensor in a brew', () => {
         expect(pressures().length).toBeGreaterThan(70);
       });
     }
+
+    describe('and is given another method while the form still waits for its machine', () => {
+      const begin = async (
+        style: PREPARATION_STYLE_TYPE,
+        next: PREPARATION_STYLE_TYPE,
+      ) => {
+        const machine = new SanremoStub();
+        machine.answersAfter = 5000;
+        await open({
+          style,
+          machine,
+          otherMethod: { style: next },
+          unanswered: true,
+        });
+        sensor.put(9);
+        await driver.tap('start');
+        await driver.changeMethod();
+      };
+
+      it('is recorded once the form is ready for an espresso', async () => {
+        await begin(POUR_OVER, ESPRESSO);
+        expect(await told(() => driver.wait(8000))).toEqual(['OFF', 'ON']);
+        expect(pressures().length).toBeGreaterThan(20);
+      });
+
+      it('is turned off then for a filter brew', async () => {
+        await begin(ESPRESSO, POUR_OVER);
+        expect(await told(() => driver.wait(8000))).toEqual(['OFF']);
+        const { length } = pressures();
+        await driver.wait(1000);
+        expect(pressures().length).toBe(length);
+      });
+    });
   });
 
   for (const kind of ['prs', 'popsicle', 'transducer'] as const) {

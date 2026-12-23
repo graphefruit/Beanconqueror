@@ -75,6 +75,52 @@ describe('SensorLinks and the sensors', () => {
       brew.links.open();
       expect(brew.listeners()).toEqual([0, 0]);
     });
+
+    it('turns the pressure sensor off once it opens when a filter brew was chosen meanwhile', () => {
+      brew.commands();
+      brew.espresso = false;
+      brew.links.open();
+      expect(brew.commands()).toEqual(['DISABLE']);
+      expect(brew.listeners()).toEqual([0, 1]);
+    });
+  });
+
+  describe('in a filter brew that begins before it opens, for which an espresso is chosen then', () => {
+    beforeEach(() => {
+      brew.espresso = false;
+      brew.start();
+      brew.espresso = true;
+    });
+
+    const isMeasured = () => {
+      brew.report('pressure', 9);
+      return brew.news().length > 0;
+    };
+
+    it('turns the pressure sensor on once it opens, and measures the brew with it', async () => {
+      brew.links.open();
+      await advance(RESTART_MS);
+      expect(brew.commands()).toEqual(RESTARTED);
+      expect(isMeasured()).toBeTrue();
+    });
+
+    it('does so with the next brew already where that begins before it opens as well', async () => {
+      brew.pause();
+      brew.reset();
+      brew.start();
+      await advance(RESTART_MS);
+      expect(brew.commands()).toEqual(['DISABLE', 'ZERO', 'ENABLE']);
+      expect(isMeasured()).toBeTrue();
+    });
+
+    it('turns one on that connects then, no second time once it opens, and off when it is left', async () => {
+      comeAnew();
+      await advance(RESTART_MS);
+      expect(brew.commands()).toEqual(RESTARTED);
+      brew.links.open();
+      brew.links.dispose();
+      expect(brew.commands()).toEqual(['DISABLE']);
+    });
   });
 
   it('uses the sensors of a brew that is reset before it opens', () => {

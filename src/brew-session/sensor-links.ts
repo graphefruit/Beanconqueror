@@ -88,8 +88,8 @@ export class SensorLinks {
   private readonly listening: Partial<Record<Sensor, Subscription>> = {};
   /** The brew uses its sensors: it has opened, began before that or was reset. */
   private inUse = false;
-  /** What isSource() said of the pressure sensor when that began or at the last sourcesChanged(). */
-  private pressureIsSource = false;
+  /** The pressure sensor was told to send, or would have been if there were one. */
+  private pressureIsOn = false;
   /** Those that start no brew until they have measured less than what starts one. */
   private readonly mustFall = new Set<Sensor>();
   /** Closed once the brew was left; that ends what still waits. */
@@ -103,8 +103,9 @@ export class SensorLinks {
   /**
    * The brew opens, with the sensors that are connected. Setting back its other
    * devices takes a while: one that began before that has its sensors already,
-   * and keeps them. Not to be called for a stored brew: until its reset, after
-   * which it is recorded anew, it leaves the sensors alone.
+   * and keeps them, unless another method was chosen in between. Not to be called
+   * for a stored brew: until its reset, after which it is recorded anew, it leaves
+   * the sensors alone.
    */
   public open(): void {
     if (this.use()) {
@@ -135,27 +136,29 @@ export class SensorLinks {
 
   /**
    * To call when isSource() may answer otherwise, as after another method was
-   * chosen: the pressure sensor is switched on or off, once for each change.
-   * Resolves as connected() does.
+   * chosen: the pressure sensor is switched on or off, once for each change. A
+   * thermometer, which every brew has taken its temperature from so far, would
+   * follow only with the next start, resume or reset. Resolves as connected() does.
    */
   public async sourcesChanged(): Promise<void> {
     const isSource = this.options.isSource('pressure');
-    if (!this.inUse || isSource === this.pressureIsSource) {
+    if (!this.inUse || isSource === this.pressureIsOn) {
       return;
     }
+    this.pressureIsOn = isSource;
     if (isSource) {
-      this.pressureIsSource = true;
       await this.restartPressure();
     } else {
       this.detach('pressure');
-      void this.tell(this.pressureSensor(), 'disableValueTransmission');
-      this.pressureIsSource = false;
+      this.turnPressureOff();
     }
   }
 
   /** What the sensor measures now counts as no pressure. */
   public zeroPressure(): void {
-    void this.tell(this.pressureSensor(), 'updateZero');
+    if (this.inUse) {
+      void this.tell(this.pressureSensor(), 'updateZero');
+    }
   }
 
   /** The clock is about to start. */
@@ -205,18 +208,24 @@ export class SensorLinks {
   /** The brew is left: nothing goes on, and the pressure sensor saves its battery. */
   public dispose(): void {
     SENSORS.forEach((sensor) => this.detach(sensor));
-    // Before the end of its life, after which it is told nothing any more.
-    void this.tell(this.pressureSensor(), 'disableValueTransmission');
+    if (this.pressureIsOn) {
+      this.turnPressureOff();
+    }
     this.life.unsubscribe();
   }
 
-  /** Returns true the first time: the pressure sensor of an espresso is set to zero then, and sends. */
+  /**
+   * Returns true the first time: the pressure sensor of an espresso is set to zero
+   * then, and sends. Later it only follows a method that was chosen before the
+   * form was ready, of which nobody tells the links.
+   */
   private use(): boolean {
     if (this.inUse) {
+      void this.sourcesChanged();
       return false;
     }
     this.inUse = true;
-    this.pressureIsSource = this.options.isSource('pressure');
+    this.pressureIsOn = this.options.isSource('pressure');
     this.zeroPressure();
     void this.tell(this.pressureSensor(), 'enableValueTransmission');
     return true;
@@ -224,20 +233,33 @@ export class SensorLinks {
 
   /** The one the brew is measured with: none for a filter brew, nor once it was left. */
   private pressureSensor(): PressureSensor | null {
-    return this.pressureIsSource && !this.life.closed
-      ? this.options.pressureSensor()
-      : null;
+    return this.takes('pressure') ? this.options.pressureSensor() : null;
   }
 
   private thermometer(): Thermometer | null {
-    return this.life.closed ? null : this.options.thermometer();
+    return this.takes('temperature') ? this.options.thermometer() : null;
   }
 
-  /** A Bookoo never answers a zero, and a sensor that is just going away refuses every command. */
+  private takes(sensor: Sensor): boolean {
+    return !this.life.closed && this.options.isSource(sensor);
+  }
+
+  /** Also where the brew takes its value no more. */
+  private turnPressureOff(): void {
+    void this.tell(this.options.pressureSensor(), 'disableValueTransmission');
+  }
+
+  /**
+   * Nothing once the brew was left. A Bookoo never answers a zero, and a sensor
+   * that is just going away refuses every command.
+   */
   private async tell(
     sensor: PressureSensor | null,
     command: keyof typeof REFUSED,
   ): Promise<void> {
+    if (this.life.closed) {
+      return;
+    }
     try {
       await sensor?.[command]();
     } catch (error) {
@@ -250,6 +272,7 @@ export class SensorLinks {
     if (!sensor) {
       return;
     }
+    this.pressureIsOn = true;
     void this.zeroOnceSettled(sensor);
     this.detach('pressure');
     await this.tell(sensor, 'disableValueTransmission');
@@ -295,12 +318,10 @@ export class SensorLinks {
 
   private attach(sensor: Sensor): void {
     this.detach(sensor);
-    if (this.options.isSource(sensor)) {
-      this.listening[sensor] =
-        sensor === 'pressure'
-          ? this.listenToPressure(this.pressureSensor())
-          : this.listenToTemperature(this.thermometer());
-    }
+    this.listening[sensor] =
+      sensor === 'pressure'
+        ? this.listenToPressure(this.pressureSensor())
+        : this.listenToTemperature(this.thermometer());
   }
 
   private listenToPressure(
