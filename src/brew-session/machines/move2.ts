@@ -62,6 +62,12 @@ export class Move2BrewMachine implements BrewMachine {
       listener.notice('PREPARATION_DEVICE.SHOT_START_FAILED');
       throw error;
     }
+    if (this.shotStop.asked) {
+      // A start is several writes, and the last of them begins the shot: a stop
+      // that came meanwhile was too early.
+      this.shotStop = new ShotStop();
+      await this.stop('brewOver');
+    }
   }
 
   public listen(listener: MachineListener, resumed: boolean): () => void {

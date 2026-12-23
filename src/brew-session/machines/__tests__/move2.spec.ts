@@ -54,6 +54,14 @@ describe('Move2BrewMachine', () => {
     listen();
     await machine.start();
   };
+  /** From now on each write takes so long until it has reached the machine. */
+  const writeSlowly = (ms: number) => {
+    const { ble } = window as unknown as {
+      ble: { write: (...args: unknown[]) => void };
+    };
+    const write = ble.write;
+    ble.write = (...args) => void setTimeout(() => write(...args), ms);
+  };
   const commands = () => stub.received.map(({ command }) => command);
   const pressures = () => brew.frames().map(({ pressure }) => pressure);
   const temperatures = () =>
@@ -198,6 +206,7 @@ describe('Move2BrewMachine', () => {
 
       // Another start, and a brew that goes on, can each be stopped again.
       await machine.start();
+      expect(commands().at(-1)).toBe(MOVE2.START);
       await machine.stop('brewOver');
       expect(stops()).toBe(2);
       listen(true);
@@ -233,6 +242,84 @@ describe('Move2BrewMachine', () => {
     it('is sent also where nobody listens', async () => {
       expect(await machine.stop('brewOver')).toBe('sent');
       expect(stops()).toBe(1);
+    });
+
+    describe('that comes amid the writes of the start', () => {
+      let started: Promise<void>;
+
+      beforeEach(async () => {
+        writeSlowly(100);
+        listen();
+        started = machine.start();
+        await advance(250);
+        expect(commands()).toEqual([MOVE2.WAKE_UP, MOVE2.PREINFUSION]);
+      });
+
+      it('goes out at once, and again after the last of them, which begins the shot', async () => {
+        const stopped = machine.stop('weightReached');
+        end();
+        await advance(1000);
+        await started;
+        expect(await stopped).toBe('sent');
+        expect(commands().slice(2)).toEqual([
+          MOVE2.NO_REMOTE_PREINFUSION,
+          MOVE2.STOP,
+          MOVE2.START,
+          MOVE2.STOP,
+        ]);
+        expect(brew.all('notice')).toEqual([ENDED]);
+
+        void machine.stop('brewOver');
+        await advance(1000);
+        expect(stops()).toBe(2);
+      });
+
+      it('goes out after them also when it failed before', async () => {
+        const stop = spyOn(driver, 'stopShot').and.rejectWith();
+        const stopped = machine.stop('brewOver');
+        await advance(10);
+        expect(await stopped).toBe('failed');
+        stop.and.callThrough();
+        await advance(1000);
+        expect(commands().slice(-2)).toEqual([MOVE2.START, MOVE2.STOP]);
+        expect(brew.all('notice')).toEqual([STOP_FAILED]);
+      });
+
+      it('is told when it fails after them', async () => {
+        void machine.stop('brewOver');
+        await advance(150);
+        expect(commands().at(-1)).toBe(MOVE2.START);
+        stub.refuseCommands();
+        await advance(1000);
+        await started;
+        expect(brew.all('notice')).toEqual([STOP_FAILED]);
+      });
+
+      it('does not follow a start the machine did not take', async () => {
+        void machine.stop('brewOver');
+        await advance(100);
+        expect(commands().at(-1)).toBe(MOVE2.STOP);
+        stub.refuseCommands();
+        const refused = expectAsync(started).toBeRejectedWithError(
+          'Failed to write start command',
+        );
+        await advance(1000);
+        await refused;
+        expect(brew.all('notice')).toEqual([START_FAILED]);
+      });
+
+      for (const { does, goOn } of [
+        { does: 'goes on', goOn: () => listen(true) },
+        { does: 'is started anew', goOn: () => void start() },
+      ]) {
+        it(`goes out no second time when the brew ${does} meanwhile`, async () => {
+          void machine.stop('brewOver');
+          goOn();
+          await advance(1000);
+          expect(commands().at(-1)).toBe(MOVE2.START);
+          expect(stops()).toBe(1);
+        });
+      }
     });
   });
 
