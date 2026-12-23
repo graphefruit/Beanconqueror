@@ -166,24 +166,15 @@ describe('FlowRecorder', () => {
       expect(recorder.flow.pauses.length).toBe(1);
     });
 
-    it('drops the kept and the open one with a reset, and nothing else', () => {
-      brew.weigh(0, [1]);
+    it('drops the kept and the open one of a brew without a device once it is cleared', () => {
       pauseFor(1000, 1);
       recorder.openPause(2);
 
-      recorder.dropPauses();
+      recorder.clear();
       recorder.closePause();
 
       expect('pauses' in recorder.flow).toBeFalse();
-      expect(recorder.flow.weight.length).toBe(1);
-      expect(drawnFrom(brew.chart)).toEqual(drawnOf(recorder.flow));
-    });
-
-    it('has nothing drawn anew by a reset that finds none', () => {
-      brew.weigh(0, [1]);
-      const { version } = brew.chart;
-      recorder.dropPauses();
-      expect(brew.chart.version).toBe(version);
+      expect(brew.chart.pauses).toEqual([]);
     });
   });
 
@@ -287,32 +278,18 @@ describe('FlowRecorder', () => {
       ).toEqual([0, 100, 200]);
     });
 
-    it('has a graph of its own after a reset; the one before stays drawn until it is told to draw anew', () => {
+    it('leaves the graph of the brew before to whoever still has it', () => {
       record();
       const before = recorder.flow;
-      recorder.dropReadings();
-      expectNothingRecorded();
-      expect(before.weight.length).toBe(15);
-      expect(brew.chart.length('weight')).toBe(15);
-
-      recorder.redraw();
-      expect(brew.chart.seriesIds()).toEqual([]);
+      const kept = structuredClone(before);
+      recorder.clear();
+      record();
+      expect(structuredClone(before)).toEqual(kept);
     });
-
-    itKnownWrong(
-      'starts anew after a reset, too',
-      'its graph begins with the last second of the brew before, which only then ends',
-      () => {
-        const first = record();
-        recorder.dropPauses();
-        recorder.dropReadings();
-        expect(record()).toEqual(first);
-      },
-    );
   });
 
   describe('says whether it has data', () => {
-    it('with a weight, a pressure or a temperature, until a reset', () => {
+    it('with a weight, a pressure or a temperature, until it is cleared', () => {
       for (const add of [
         () => recorder.weight(steady(0), POUR_OVER),
         () => recorder.pressure(always(0), true),
@@ -321,7 +298,7 @@ describe('FlowRecorder', () => {
         expect(recorder.hasData()).toBeFalse();
         add();
         expect(recorder.hasData()).toBeTrue();
-        recorder.dropReadings();
+        recorder.clear();
       }
     });
 
@@ -338,7 +315,7 @@ describe('FlowRecorder', () => {
 
       recorder.pressure(always(9), true);
       const { flow } = recorder;
-      recorder.dropReadings();
+      recorder.clear();
       recorder.load(flow);
       expect(recorder.hasData()).toBeTrue();
     });

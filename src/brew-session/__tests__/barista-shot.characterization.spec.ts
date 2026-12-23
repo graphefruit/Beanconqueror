@@ -1,4 +1,4 @@
-import { itKnownWrong, wrongToday } from '../../test-utils/known-wrong';
+import { itKnownWrong } from '../../test-utils/known-wrong';
 import { inNumbers, least, weighed } from './brew-in-numbers';
 import {
   BrewSessionDriver,
@@ -89,12 +89,6 @@ describe('Brew session', () => {
           stopped_by_weight: true,
         }),
       ]);
-      const ofTheShotBefore = wrongToday(
-        'leaves nothing of the shot before in the next one',
-      );
-      const lateSecond = wrongToday(
-        'starts the next shot with the first second',
-      );
       expect(shots.map(({ flow }) => inNumbers(flow))).toEqual([
         {
           readAt: [376, 1764653564],
@@ -115,16 +109,16 @@ describe('Brew session', () => {
         },
         {
           readAt: [108, 41773756],
-          weightTime: [108, lateSecond],
+          weightTime: [108, 38525.1],
           weight: [108, 157665.7],
           weightBefore: [108, 155914],
           smoothed: [108, 153372.5],
           raw: [108, 157665.7],
-          flow: [108, ofTheShotBefore],
-          flowPerSecond: ofTheShotBefore,
-          pressureTime: [107, lateSecond],
+          flow: [108, 19822.819],
+          flowPerSecond: [101, 17169.668],
+          pressureTime: [107, 38008.76],
           pressure: [107, 37938],
-          temperatureTime: [107, lateSecond],
+          temperatureTime: [107, 38008.76],
           temperature: [107, 537354],
           water: [107, 67065.3],
           waterPerSecond: [107, 9855.9],
@@ -336,8 +330,7 @@ describe('Brew session', () => {
       ).toEqual([['P1', 8]]);
     });
 
-    /** The graph of the second of two shots in a row. */
-    const nextShot = async () => {
+    it('leaves nothing of itself in the graph of the next one', async () => {
       const machine = new SanremoStub({ stored: { stopAtWeightP1: 36 } });
       await open({ machine });
       for (let shot = 0; shot < 2; shot++) {
@@ -346,26 +339,17 @@ describe('Brew session', () => {
         await driver.play(fastShot);
         await driver.wait(3000);
       }
-      return driver.result().shots[1].flow;
-    };
-
-    itKnownWrong(
-      'leaves nothing of the shot before in the next one',
-      'its graph begins with the flow of the last second before',
-      async () => {
-        const { waterFlow } = await nextShot();
-        expect(waterFlow[0].brew_time).toBe('0');
-      },
-    );
-
-    itKnownWrong(
-      'starts the next shot with the first second',
-      'its first reading still has the last second of the shot before',
-      async () => {
-        const { weight } = await nextShot();
-        expect(weight[0].brew_time).toBe('0.0');
-      },
-    );
+      const [first, second] = driver.result().shots.map(({ flow }) => {
+        const {
+          weightTime,
+          smoothed,
+          flow: flows,
+          flowPerSecond,
+        } = inNumbers(flow);
+        return { weightTime, smoothed, flows, flowPerSecond };
+      });
+      expect(second).toEqual(first);
+    });
 
     itKnownWrong(
       'has no flow below zero when the scale takes a moment to tare the cup',

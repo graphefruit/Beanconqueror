@@ -383,12 +383,12 @@ describe('FlowRecorder with weights', () => {
       ]);
     });
 
-    it('is none before there was one, nor after a reset', () => {
+    it('is none before there was one, nor once it is cleared', () => {
       expect(recorder.heldWeight(sent)).toBeUndefined();
 
       recorder.weight(before, POUR_OVER);
       recorder.secondWeight(before);
-      recorder.dropReadings();
+      recorder.clear();
       expect(recorder.heldWeight(sent)).toBeUndefined();
       expect(recorder.heldSecondWeight(sent)).toBeUndefined();
     });

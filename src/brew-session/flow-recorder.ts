@@ -128,7 +128,7 @@ export class FlowRecorder {
     private readonly chart: ChartSink,
   ) {}
 
-  /** The graph so far, in the format of its file; another object after load() and a reset. */
+  /** The graph so far, in the format of its file; another object after load() and clear(). */
   public get flow(): BrewFlow {
     return this.recording;
   }
@@ -308,39 +308,23 @@ export class FlowRecorder {
     }
   }
 
-  /** A reset keeps a graph without samples, but its pauses belong to the run before. */
-  public dropPauses(): void {
-    this.openedPause = undefined;
-    if (this.recording.pauses) {
-      delete this.recording.pauses;
-      this.redraw();
-    }
-  }
-
-  /**
-   * Empties the graph on a reset. Known wrong, see the spec: the second and its
-   * weights stay, so the next brew begins with them. That is what clear() is for.
-   */
-  public dropReadings(): void {
+  /** Forgets all that was recorded and drawn: the next sample is the first of another brew. */
+  public clear(): void {
     this.load(new BrewFlow());
     for (const cell of [this.firstCell, this.secondCell]) {
       cell.accepted = [];
       cell.last = undefined;
     }
-    this.perSecond = 0;
-  }
-
-  /** Forgets all that was recorded and drawn: the next sample is the first of another brew. */
-  public clear(): void {
-    this.dropReadings();
-    this.openedPause = undefined;
     this.currentSecond = undefined;
     this.tick = 0;
     this.weightsOfSecond = [];
+    this.perSecond = 0;
+    this.paused = 0;
+    this.openedPause = undefined;
     this.redraw();
   }
 
-  /** Has the whole graph drawn anew; load() and dropReadings() leave that to their caller. */
+  /** Has the whole graph drawn anew; load() leaves that to its caller. */
   public redraw(): void {
     this.chart.load(this.recording);
   }

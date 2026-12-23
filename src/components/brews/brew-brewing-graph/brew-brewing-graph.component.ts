@@ -1557,7 +1557,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
   private async resetRecording(): Promise<void> {
     this.awaitsShot.set(false);
-    this.recorder.dropPauses();
     this.machineStopScriptWasTriggered = false;
     this.recording = false;
     this.recordingScale = undefined;
@@ -1640,7 +1639,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         }
       }
 
-      this.recorder.dropReadings();
+      this.recorder.clear();
 
       // We just initialize flow chart for the pressure sensor when the type is espresso
       if (
@@ -1655,19 +1654,18 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       // Give the buttons a bit of time, 100ms won't be an issue for user flow
       await sleep(200);
       await this.uiAlert.hideLoadingSpinner();
-    } else if (
-      this.flow_profile_raw?.weight.length > 0 ||
-      this.flow_profile_raw?.pressureFlow.length > 0 ||
-      this.flow_profile_raw?.temperatureFlow.length > 0
-    ) {
+    } else if (this.recorder.hasData()) {
       await this.uiAlert.showLoadingSpinner();
       // The pressure or weight went down and we need to reset the graph now still
-      this.recorder.dropReadings();
+      this.recorder.clear();
       this.redrawGraph();
 
       // Give the buttons a bit of time, 100ms won't be an issue for user flow
       await sleep(200);
       await this.uiAlert.hideLoadingSpinner();
+    } else {
+      // A timer without a device records nothing but its pauses.
+      this.recorder.clear();
     }
   }
 

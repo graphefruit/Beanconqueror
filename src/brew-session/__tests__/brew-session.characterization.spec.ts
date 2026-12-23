@@ -1565,19 +1565,14 @@ describe('Brew session', () => {
   });
 
   describe('a reset', () => {
-    let before: ReturnType<typeof inNumbers>;
-
-    beforeEach(async () => {
+    it('sets the scale back and empties the times and the graph for the next brew', async () => {
       const scale = new RecordedScale();
       await startEspresso({ scale });
       await driver.play(fastShot);
       expect(phase()).toBe('done');
-      before = inNumbers(driver.result().flow);
       scale.put({ brew: 0 });
       await driver.press('reset');
-    });
 
-    it('sets the scale back and empties the times and the graph for the next brew', async () => {
       const { brew, flow, toScale } = driver.result();
       expect(phase()).toBe('before');
       expect([brew.brew_time, brew.coffee_first_drip_time]).toEqual([0, 0]);
@@ -1588,42 +1583,17 @@ describe('Brew session', () => {
       await driver.play(gap);
       expect(phase()).toBe('done');
       expect(driver.result().brew.brew_beverage_quantity).toBe(36.2);
+      // As the same shot has it without one before.
       expect(inNumbers(driver.result().flow)).toEqual({
         readAt: [290, 969657869],
-        weightTime: [
-          290,
-          wrongToday('starts the next brew with the first second'),
-        ],
+        weightTime: [290, 947463.2],
         weight: [290, 902912.5],
         weightBefore: [290, 896524.5],
         smoothed: [290, 887773.1],
         raw: [290, 902912.5],
         flow: [290, 59838.082],
-        flowPerSecond: wrongToday(
-          'leaves nothing of the brew before in the next one',
-        ),
+        flowPerSecond: [284, 59572.415],
       });
     });
-
-    itKnownWrong(
-      'leaves nothing of the brew before in the next one',
-      'its graph begins with the flows of the last second before the reset',
-      async () => {
-        await driver.press('start');
-        await driver.play(fastShot);
-        const { flowPerSecond } = inNumbers(driver.result().flow);
-        expect(flowPerSecond).toEqual(before.flowPerSecond);
-      },
-    );
-
-    itKnownWrong(
-      'starts the next brew with the first second',
-      'its first reading still has the last second of the brew before',
-      async () => {
-        await driver.press('start');
-        await driver.play(gap, { to: 3000 });
-        expect(driver.result().flow.weight[0].brew_time).toBe('0.0');
-      },
-    );
   });
 });
