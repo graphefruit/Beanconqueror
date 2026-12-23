@@ -437,11 +437,19 @@ export class FlowRecorder {
     );
   }
 
-  /** Where a sensor moves the second on, its own sample still counts to the one before. */
+  /**
+   * Where a sensor moves the second on, its own sample still counts to the one
+   * before. A scale does that with its next weight; one that has fallen silent
+   * does not, and the sample goes by the clock.
+   */
   private ofSensor(leads: boolean, record: (at: SampleTime) => void): void {
     const seconds = this.time.seconds();
     this.currentSecond ??= seconds;
-    const at = this.sampleTime(this.time.now());
+    const silent = !leads && seconds > this.currentSecond + 1;
+    const at = this.sampleTime(
+      this.time.now(),
+      silent ? `${seconds}.0` : undefined,
+    );
     if (leads && seconds !== this.currentSecond) {
       this.startSecond(seconds);
     }
@@ -484,11 +492,11 @@ export class FlowRecorder {
     }
   }
 
-  private sampleTime(now: number): SampleTime {
-    return {
-      timestamp: timeOfDay(now),
-      brew_time: `${this.currentSecond}.${this.tick}`,
-    };
+  private sampleTime(
+    now: number,
+    brew_time = `${this.currentSecond}.${this.tick}`,
+  ): SampleTime {
+    return { timestamp: timeOfDay(now), brew_time };
   }
 }
 

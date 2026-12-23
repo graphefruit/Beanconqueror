@@ -84,6 +84,22 @@ describe('FlowRecorder', () => {
       brew.weigh(1600, [3]);
       expect(times(recorder.flow.waterFlow)).toEqual(['0', '0']);
     });
+
+    it('goes by the clock once the scale has been silent for a second, until it reports again', () => {
+      brew.weigh(800, [1, 2]);
+      for (const ms of [1900, 2000, 3500]) {
+        brew.at(ms);
+        recorder.pressure(always(9), false);
+        recorder.water(ms / 100, 2);
+      }
+      brew.weigh(3600, [3]);
+      recorder.pressure(always(9), false);
+
+      const { pressureFlow, waterDispensed, waterFlow } = recorder.flow;
+      expect(times(pressureFlow)).toEqual(['0.2', '2.0', '3.0', '3.1']);
+      expect(times(waterDispensed)).toEqual(['0.2', '2.0', '3.0']);
+      expect(times(waterFlow)).withContext('second 0').toEqual(['0', '0']);
+    });
   });
 
   describe('with the water of a machine', () => {

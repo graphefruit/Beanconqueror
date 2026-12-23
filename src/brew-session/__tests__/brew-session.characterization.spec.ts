@@ -430,30 +430,21 @@ describe('Brew session', () => {
         raw: [269, 745185.7],
         flow: [269, 52351.846],
         flowPerSecond: [266, 51765.604],
-        pressureTime: [
-          252,
-          wrongToday(
-            'dates the pressure by the clock when the scale falls silent',
-          ),
-        ],
+        pressureTime: [252, 677107.28],
         pressure: [252, 165493.12],
       });
     });
 
-    itKnownWrong(
-      'dates the pressure by the clock when the scale falls silent',
-      'keeps the second of the last weight',
-      async () => {
-        await open(ESPRESSO, new RecordedScale());
-        await driver.play({
-          pressure: espresso.pressure.filter(([ms]) => ms < 10_000),
-          readings: espresso.readings.filter(([ms]) => ms < 5000),
-        });
-        const { brew, flow } = driver.result();
-        const [second] = flow.pressureFlow.at(-1).brew_time.split('.');
-        expect(Number(second)).toBe(brew.brew_time);
-      },
-    );
+    it('dates the pressure by the clock when the scale falls silent', async () => {
+      await open(ESPRESSO, new RecordedScale());
+      await driver.play({
+        pressure: espresso.pressure.filter(([ms]) => ms < 10_000),
+        readings: espresso.readings.filter(([ms]) => ms < 5000),
+      });
+      const { brew, flow } = driver.result();
+      const [second] = flow.pressureFlow.at(-1).brew_time.split('.');
+      expect(Number(second)).toBe(brew.brew_time);
+    });
 
     it('neither starts nor records a pour-over', async () => {
       await open(POUR_OVER);
