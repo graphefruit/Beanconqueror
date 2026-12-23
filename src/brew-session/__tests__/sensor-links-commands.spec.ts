@@ -2,7 +2,6 @@ import { makePressureDevice, PressureType } from '../../classes/devices';
 import { FakeThermometer } from '../../stores/devices/__tests__/fake-devices';
 import { FakeBle } from '../../test-utils/fake-ble';
 import { advance, useFakeClock } from '../../test-utils/fake-clock';
-import { itKnownWrong } from '../../test-utils/known-wrong';
 import { DEVICE_SILENCE_MS } from '../rules/deviceSilenceHint';
 import {
   BrewWithSensors,
@@ -236,26 +235,31 @@ describe('SensorLinks and the sensors', () => {
       expect(brew.commands()).toEqual([]);
     });
 
-    itKnownWrong(
-      'is left alone when it connects late',
-      'it is told to send, and does so through the whole brew',
-      async () => {
-        void brew.links.connected('pressure');
-        await advance(RESTART_MS);
-        expect(brew.commands()).toEqual([]);
-      },
-    );
+    it('is left alone when it connects late', async () => {
+      void brew.links.connected('pressure');
+      await advance(SETTLE_MS);
+      expect(brew.commands()).toEqual([]);
+    });
 
-    itKnownWrong(
-      'is left alone from the start until the brew is left',
-      'it is set to zero at the start and told to stop at the end',
-      () => {
-        brew.startsAt = {};
-        brew.start();
-        brew.links.dispose();
-        expect(brew.commands()).toEqual([]);
-      },
-    );
+    it('is left alone from the start until the brew is left', () => {
+      brew.startsAt = {};
+      brew.links.zeroPressure();
+      brew.start();
+      brew.reset();
+      brew.links.dispose();
+      expect(brew.commands()).toEqual([]);
+    });
+
+    it('is turned off once when it was an espresso before', async () => {
+      brew.espresso = true;
+      void brew.links.sourcesChanged();
+      await advance(SETTLE_MS);
+      brew.commands();
+      brew.espresso = false;
+      await brew.links.sourcesChanged();
+      brew.links.dispose();
+      expect(brew.commands()).toEqual(['DISABLE']);
+    });
 
     it('is not listened to, whenever it connects', async () => {
       void brew.links.connected('pressure');

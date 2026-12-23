@@ -50,7 +50,10 @@ export interface SensorLinksOptions {
   /** The sensor that is connected now. A brew can begin without one and get it later. */
   readonly pressureSensor: () => PressureSensor | null;
   readonly thermometer: () => Thermometer | null;
-  /** Whether the brew takes the value from this sensor, once it is connected. */
+  /**
+   * Whether the brew takes the value from this sensor, once it is connected.
+   * A pressure sensor that it does not take it from is told nothing.
+   */
   readonly isSource: (sensor: Sensor) => boolean;
   /** Whether the clock of the brew runs. */
   readonly running: () => boolean;
@@ -137,12 +140,13 @@ export class SensorLinks {
     if (!this.inUse || isSource === this.pressureIsSource) {
       return;
     }
-    this.pressureIsSource = isSource;
     if (isSource) {
+      this.pressureIsSource = true;
       await this.restartPressure();
     } else {
       this.detach('pressure');
       void this.tell(this.pressureSensor(), 'disableValueTransmission');
+      this.pressureIsSource = false;
     }
   }
 
@@ -207,15 +211,16 @@ export class SensorLinks {
     }
     this.inUse = true;
     this.pressureIsSource = this.options.isSource('pressure');
-    if (this.pressureIsSource) {
-      this.zeroPressure();
-      void this.tell(this.pressureSensor(), 'enableValueTransmission');
-    }
+    this.zeroPressure();
+    void this.tell(this.pressureSensor(), 'enableValueTransmission');
     return true;
   }
 
+  /** The one the brew is measured with: none for a filter brew, nor once it was left. */
   private pressureSensor(): PressureSensor | null {
-    return this.life.closed ? null : this.options.pressureSensor();
+    return this.pressureIsSource && !this.life.closed
+      ? this.options.pressureSensor()
+      : null;
   }
 
   private thermometer(): Thermometer | null {
@@ -243,8 +248,8 @@ export class SensorLinks {
     this.detach('pressure');
     await this.tell(sensor, 'disableValueTransmission');
     await this.wait(RESTART_MS);
-    if (!this.pressureIsSource || this.pressureSensor() !== sensor) {
-      // Another method was chosen meanwhile, or it went away, or another one came.
+    if (this.pressureSensor() !== sensor) {
+      // It went away meanwhile, another one came, or another method was chosen.
       return;
     }
     void this.tell(sensor, 'enableValueTransmission');
@@ -254,11 +259,7 @@ export class SensorLinks {
   /** Not under the pressure of a brew that runs, which would count as none from then on. */
   private async zeroOnceSettled(sensor: PressureSensor): Promise<void> {
     await this.wait(SETTLE_MS);
-    if (
-      !this.options.running() &&
-      this.options.isSource('pressure') &&
-      this.pressureSensor() === sensor
-    ) {
+    if (!this.options.running() && this.pressureSensor() === sensor) {
       this.zeroPressure();
     }
   }

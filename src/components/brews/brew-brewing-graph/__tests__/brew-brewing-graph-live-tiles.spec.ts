@@ -1,5 +1,6 @@
 import { Subject } from 'rxjs';
 
+import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
 import type { LiveReading } from '../../../../stores/brews/live-view-rules';
 import { FakePressure } from '../../../../stores/devices/__tests__/fake-devices';
 import { DeviceState } from '../../../../stores/devices/device-state';
@@ -26,9 +27,17 @@ describe('BrewBrewingGraphComponent live tiles', () => {
         pressureEl: { nativeElement: tile },
         readings,
         uiLog: { error: (...error: unknown[]) => logged.push(...error) },
+        data: {
+          getPreparation: () => ({
+            style_type: PREPARATION_STYLE_TYPE.ESPRESSO,
+          }),
+        },
+        settings: {},
+        brewComponent: { timer: { isTimerRunning: () => false } },
       },
     );
     devices = linkSensorsOf(component);
+    component['sensorLinks'].open();
   });
 
   describe('pressure', () => {

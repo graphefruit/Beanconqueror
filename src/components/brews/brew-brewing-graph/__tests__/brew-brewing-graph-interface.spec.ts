@@ -321,7 +321,7 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
       const sensor = new FakePressure();
       TestBed.inject(DeviceState).setPressureDevice(sensor);
       timerRunning = true;
-      await component.timerResumed(undefined);
+      component['sensorLinks'].start('button');
       sensor.pressureChange.emit({ actual: 9, old: 0, date: new Date() });
 
       await draw();
@@ -776,6 +776,7 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
       new Error('write failed'),
     );
     TestBed.inject(DeviceState).setPressureDevice(sensor);
+    component['sensorLinks'].open();
 
     component.ngOnDestroy();
     // By then the browser has reported what nobody caught.

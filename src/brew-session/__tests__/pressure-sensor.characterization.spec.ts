@@ -327,23 +327,36 @@ describe('A pressure sensor in a brew', () => {
     },
   );
 
-  it('is left alone when the form of a filter brew opens', async () => {
-    expect(await told(() => open({ style: POUR_OVER }))).toEqual([]);
+  it('is left alone by a filter brew, which is not measured with it', async () => {
+    const brewing = await told(async () => {
+      await open({ style: POUR_OVER });
+      await driver.press('start');
+      await driver.press('finish');
+      await driver.press('reset');
+      await driver.leave();
+    });
+    expect(brewing).toEqual([]);
   });
 
-  itKnownWrong(
-    'is left alone by a filter brew, which is not measured with it',
-    'is set to zero at the start and turned off at the end',
-    async () => {
-      await open({ style: POUR_OVER });
-      const brewing = await told(async () => {
-        await driver.press('start');
-        await driver.press('finish');
-        await driver.leave();
-      });
-      expect(brewing).toEqual([]);
-    },
-  );
+  it('is left alone by a filter brew also when it connects late, and when that waits for the first weight', async () => {
+    const scale = new BleScale();
+    sensor.switchOff();
+    await open({
+      style: POUR_OVER,
+      devices: { pressure: sensor, scale },
+      settings: { bluetooth_scale_listening_threshold_active: true },
+    });
+    const brewing = await told(async () => {
+      sensor.switchOn();
+      await driver.wait(2000);
+      await driver.press('waitForScale');
+      scale.put({ brew: 1 });
+      await driver.wait(1000);
+    });
+    expect(phase()).toBe('running');
+    expect(sensor.isConnected).toBeTrue();
+    expect(brewing).toEqual([]);
+  });
 
   it('may refuse the command to set it to zero, and the brew goes on', async () => {
     expectUnseen(['Pressure device - set to zero failed undefined']);

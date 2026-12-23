@@ -1317,7 +1317,7 @@ that a sensor reached the value that starts the brew, once.
 - An espresso that opens sets its sensor to zero and has it send. A sensor that
   connects later, or for which an espresso is chosen, is told to stop, 300 ms later
   to send, and is set to zero after a second. Another method and leaving the brew
-  stop it.
+  stop it. A brew that is not measured with the pressure tells its sensor nothing.
 - No sensor sets itself to zero, not even once it has connected: under the pressure
   of a brew that runs, all it measures from then on would be too low. One that comes
   back in the middle of a brew keeps the zero it has.
@@ -1332,9 +1332,6 @@ that a sensor reached the value that starts the brew, once.
   the rest is done: the pressure sensor is set to zero with that start and no more.
 - A pressure above 15 bar is an error of the sensor and counts as none. The brew
   takes a copy of each reading; the object that the driver emits is never changed.
-
-What the form does wrong today the links do as well, like telling the sensor to
-send in a filter brew. Their specs mark each such case with `itKnownWrong()`.
 
 ### Preparation devices (machines)
 
