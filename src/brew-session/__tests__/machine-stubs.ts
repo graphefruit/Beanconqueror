@@ -372,11 +372,12 @@ export class MeticulousStub implements MachineStub {
   public readonly failing = new Set<'load' | 'start'>();
   /** Milliseconds until a profile is loaded. */
   public loadsFor = 0;
+  /** Milliseconds until an attempt to connect is over, also one in vain. */
+  public connectsAfter: number;
   /** How often the app opened a connection. */
   public connections = 0;
 
   private readonly profiles: readonly { id: string; name: string }[];
-  private readonly connectsAfter: number;
   private readonly flowTold: 0 | null | undefined;
   private unreachable: boolean;
   /** The profile the machine would brew with now. */
@@ -384,6 +385,7 @@ export class MeticulousStub implements MachineStub {
   /** Those of the connection that is open. */
   private listeners: MeticulousListeners | undefined;
   private socket: { disconnected: boolean } | undefined;
+  private attempt: ReturnType<typeof setTimeout> | undefined;
   private nextStatus: ReturnType<typeof setTimeout> | undefined;
   private from: number | undefined;
   private grams = 0;
@@ -399,7 +401,6 @@ export class MeticulousStub implements MachineStub {
     profiles: Record<string, string>;
     /** The profile the brew starts; without one the app waits for the machine. */
     chosen?: string;
-    /** Milliseconds until a connection is there. */
     connectsAfter?: number;
     /** Nobody is at its address. */
     unreachable?: boolean;
@@ -431,10 +432,7 @@ export class MeticulousStub implements MachineStub {
           listeners.set(event, listener),
       };
       this.socket = socket;
-      setTimeout(() => {
-        if (this.listeners !== listeners) {
-          return;
-        }
+      this.attempt = setTimeout(() => {
         if (this.unreachable) {
           this.stayAway();
         } else {
@@ -444,6 +442,7 @@ export class MeticulousStub implements MachineStub {
       }, this.connectsAfter);
     });
     spyOn(Api.prototype, 'disconnectSocket').and.callFake(() => {
+      clearTimeout(this.attempt);
       clearTimeout(this.nextStatus);
       this.socket = undefined;
       this.listeners = undefined;

@@ -1336,7 +1336,9 @@ already that the app waits for it. Its driver keeps the last report and gives a
 lost connection up after one attempt. So a report counts for half a second only,
 four seconds of a shot without a new one count as a lost connection, and as long
 as a brew listens the machine is looked for at once and then every three seconds.
-That the machine refuses a start the driver keeps to itself.
+Such an attempt may still be open when the next brew begins. The driver says yes to
+that one at once, so what counts is whether it is connected. That the machine
+refuses a start the driver keeps to itself.
 
 The graph component makes the machine of a brew from the driver the form has
 connected, in one place for the form and the barista mode (`machineWith()`), and

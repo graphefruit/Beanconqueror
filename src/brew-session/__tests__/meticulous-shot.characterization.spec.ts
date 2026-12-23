@@ -9,6 +9,7 @@ import { useBrewSession } from './use-brew-session';
 const TEXT = 'PREPARATION_DEVICE.TYPE_METICULOUS';
 const STARTED = `${TEXT}.SHOT_STARTED`;
 const ENDED = `${TEXT}.SHOT_ENDED`;
+const OUT_OF_REACH = 'PREPARATION_DEVICE.TYPE_SANREMO_YOU.WE_COULD_NOT_CONNECT';
 
 /**
  * Whole brews with a Meticulous, which ends its shots itself. What one shot
@@ -418,13 +419,41 @@ describe('Brew session', () => {
       await driver.press('start');
       await driver.wait(3000);
       const { brew, messages } = driver.result();
-      expect(messages).toEqual([
-        `${TEXT}.PROFILE_NOT_LOADED`,
-        'PREPARATION_DEVICE.TYPE_SANREMO_YOU.WE_COULD_NOT_CONNECT',
-      ]);
+      expect(messages).toEqual([`${TEXT}.PROFILE_NOT_LOADED`, OUT_OF_REACH]);
       expect(commands()).toEqual([]);
       expect(phase()).toBe('running');
       expect(brew.brew_time).toBe(3);
+    });
+
+    describe('that the app still looks for when a brew waits for its shot anew', () => {
+      beforeEach(async () => {
+        expectUnseen([jasmine.stringContaining('could not connect')]);
+        await open({ chosen: '' });
+        await driver.press('waitForMachine');
+        // Nobody answers at the address of one that is switched off.
+        machine.connectsAfter = 5000;
+        machine.goAway();
+        await driver.wait(1000);
+        await driver.press('stopWaiting');
+        await driver.press('waitForMachine');
+      });
+
+      it('is said to be out of reach, and the brew waits no longer', async () => {
+        await driver.wait(3000);
+        const { brew, messages } = driver.result();
+        expect(messages.slice(2)).toEqual(['BREW_BAR.WAITING', OUT_OF_REACH]);
+        expect(phase()).toBe('running');
+        expect(brew.brew_time).toBe(3);
+      });
+
+      it('is recorded into the brew all the same once it was found', async () => {
+        machine.comeBack();
+        await driver.wait(5000);
+        machine.brew();
+        await driver.wait(4000);
+        expect(weights().length).toBe(30);
+        expect(driver.result().brew.brew_time).toBe(9);
+      });
     });
 
     it('gives the app free again when the scale stops the clock before its shot shows', async () => {

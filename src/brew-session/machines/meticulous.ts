@@ -94,7 +94,9 @@ export class MeticulousBrewMachine implements BrewMachine {
     listening: MachineListening,
     resumed: boolean,
   ): Promise<void> {
-    const connected = await this.driver.connectToSocket();
+    // The driver says yes at once while an attempt from before is still open.
+    const connected =
+      (await this.driver.connectToSocket()) && this.driver.isConnected();
     // A shot that runs while the profile still loads is not the one of the
     // brew. After a start that failed one may still be started at the machine.
     const started = connected && (await this.isStarted());

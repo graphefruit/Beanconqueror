@@ -430,6 +430,37 @@ describe('MeticulousBrewMachine', () => {
       ]);
     });
 
+    describe('while the attempt of a brew before is still open', () => {
+      /** Listens for a second, and then for the next brew. */
+      const listenAnew = async () => {
+        listen();
+        await advance(1000);
+        end();
+        listen();
+      };
+
+      it('is told not to open, and not to be lost a moment later', async () => {
+        made({ unreachable: true, connectsAfter: 5000 });
+        await listenAnew();
+        await advance(3000);
+        expect(brew.told).toEqual([[0, 'unreachable']]);
+        expect(stub.connections).toBe(1);
+      });
+
+      it('brings the next shot once that attempt has found it', async () => {
+        made({ connectsAfter: 5000 });
+        await listenAnew();
+        await advance(5000);
+        stub.brew();
+        await advance(2000);
+        expect(brew.news()).toEqual([
+          [0, 'unreachable'],
+          [6100, 'shotStarted', { profile: 'Morning' }, STARTED],
+        ]);
+        expect(stub.connections).toBe(1);
+      });
+    });
+
     it('is told at once when it does not open, though a request for the profile hangs', async () => {
       made({ unreachable: true });
       spyOn(driver, 'loadProfileByID').and.returnValue(
