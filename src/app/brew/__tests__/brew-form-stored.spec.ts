@@ -330,6 +330,23 @@ describe('A stored brew in the form', () => {
     );
   });
 
+  it('starts nothing at its Xenia when the time of its first drip is changed', async () => {
+    const machine = new XeniaStub({ firstDrip: 4 });
+    connectMachine(stored, 'Lever', machine);
+    await edit({ ...madeWith(machine), note: 'Sweet' }, () =>
+      machine.install(),
+    );
+
+    await form.fields.setTime('First drip time', '0:09');
+    const { coffee_first_drip_time, note } = await form.save();
+
+    expect(machine.received).toEqual([]);
+    expect({ coffee_first_drip_time, note }).toEqual({
+      coffee_first_drip_time: 9,
+      note: 'Sweet',
+    });
+  });
+
   it('has the time and the weight of a new recording once it is recorded anew', async () => {
     const scale = new RecordedScale();
     await edit(ESPRESSO, () => form.connect(scale));
