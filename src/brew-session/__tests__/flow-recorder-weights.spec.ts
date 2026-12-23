@@ -376,25 +376,39 @@ describe('FlowRecorder with weights', () => {
 
     it('is the last one again, beside what the scale really sent', () => {
       recorder.weight(before, POUR_OVER);
-      expect(recorder.ignoredSecondWeight(sent)).toBeUndefined();
+      expect(recorder.heldSecondWeight(sent)).toBeUndefined();
       recorder.secondWeight({ ...before, actual: 7 });
 
       const again = { ...before, notMutatedWeight: 80 };
-      expect(recorder.ignoredWeight(sent)).toEqual(again);
-      expect(recorder.ignoredSecondWeight(sent)).toEqual({
-        ...again,
-        actual: 7,
-      });
+      expect(recorder.heldWeight(sent)).toEqual(again);
+      expect(recorder.heldSecondWeight(sent)).toEqual({ ...again, actual: 7 });
+    });
+
+    it('is recorded only once it is handed in like any other', () => {
+      recorder.weight(before, POUR_OVER);
+      const held = recorder.heldWeight(sent);
+      expect(recorder.flow.weight.length).toBe(1);
+
+      recorder.weight(held, POUR_OVER);
+      expect(
+        recorder.flow.weight.map(({ actual_weight, not_mutated_weight }) => [
+          actual_weight,
+          not_mutated_weight,
+        ]),
+      ).toEqual([
+        [12, 12.1],
+        [12, 80],
+      ]);
     });
 
     it('is none before there was one, nor after a reset', () => {
-      expect(recorder.ignoredWeight(sent)).toBeUndefined();
+      expect(recorder.heldWeight(sent)).toBeUndefined();
 
       recorder.weight(before, POUR_OVER);
       recorder.secondWeight(before);
       recorder.dropReadings();
-      expect(recorder.ignoredWeight(sent)).toBeUndefined();
-      expect(recorder.ignoredSecondWeight(sent)).toBeUndefined();
+      expect(recorder.heldWeight(sent)).toBeUndefined();
+      expect(recorder.heldSecondWeight(sent)).toBeUndefined();
     });
   });
 

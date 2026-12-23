@@ -188,16 +188,18 @@ export class FlowRecorder {
   }
 
   /**
-   * What to record while the user ignores the scale: the last weight again,
-   * beside what the scale really sent. Undefined as long as there is none.
+   * What to hand to weight() while the user ignores the scale: the last weight
+   * again, beside what the scale really sent. Records nothing by itself;
+   * undefined as long as there is no weight.
    */
-  public ignoredWeight(
+  public heldWeight(
     sent: Partial<ScaleReading>,
   ): Partial<ScaleReading> | undefined {
     return lastAgain(this.firstCell, sent);
   }
 
-  public ignoredSecondWeight(
+  /** The same for secondWeight(). */
+  public heldSecondWeight(
     sent: Partial<ScaleReading>,
   ): Partial<ScaleReading> | undefined {
     return lastAgain(this.secondCell, sent);
