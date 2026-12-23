@@ -45,7 +45,7 @@ import {
 } from 'ionicons/icons';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { filter, Subject, Subscription } from 'rxjs';
+import { Subject, Subscription } from 'rxjs';
 
 import { BrewChooseGraphReferenceComponent } from '../../../app/brew/brew-choose-graph-reference/brew-choose-graph-reference.component';
 import {
@@ -586,49 +586,49 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
     this.bluetoothSubscription = this.bleManager
       .attachOnEvent()
-      .pipe(
-        filter(
-          (_type) =>
-            _type !== CoffeeBluetoothServiceEvent.CONNECTED_SCALE ||
-            this.scaleLink.followScale(),
-        ),
-      )
-      .subscribe((_type) => {
-        let connectTriggered = false;
+      .subscribe((event) => this.deviceCameOrWent(event));
+  }
 
-        if (_type === CoffeeBluetoothServiceEvent.CONNECTED_SCALE) {
-          connectTriggered = true;
-        } else if (_type === CoffeeBluetoothServiceEvent.CONNECTED_PRESSURE) {
-          connectTriggered = true;
-          this.__connectPressureDevice(false);
-        } else if (
-          _type === CoffeeBluetoothServiceEvent.DISCONNECTED_PRESSURE
-        ) {
-          this.deattachToPressureChange();
-        } else if (
-          _type === CoffeeBluetoothServiceEvent.CONNECTED_TEMPERATURE
-        ) {
-          connectTriggered = true;
-          this.__connectTemperatureDevice(false);
-        } else if (
-          _type === CoffeeBluetoothServiceEvent.DISCONNECTED_TEMPERATURE
-        ) {
-          this.deattachToTemperatureChange();
+  private deviceCameOrWent(event: CoffeeBluetoothServiceEvent): void {
+    switch (event) {
+      case CoffeeBluetoothServiceEvent.CONNECTED_SCALE:
+        if (this.scaleLink.readsConnected()) {
+          this.showDevices(true);
         }
+        break;
+      case CoffeeBluetoothServiceEvent.DISCONNECTED_SCALE:
+        this.showDevices(false);
+        break;
+      case CoffeeBluetoothServiceEvent.CONNECTED_PRESSURE:
+        void this.__connectPressureDevice(false);
+        this.showDevices(true);
+        break;
+      case CoffeeBluetoothServiceEvent.CONNECTED_TEMPERATURE:
+        void this.__connectTemperatureDevice(false);
+        this.showDevices(true);
+        break;
+      case CoffeeBluetoothServiceEvent.DISCONNECTED_PRESSURE:
+        this.deattachToPressureChange();
+        this.showDevices(false);
+        break;
+      case CoffeeBluetoothServiceEvent.DISCONNECTED_TEMPERATURE:
+        this.deattachToTemperatureChange();
+        this.showDevices(false);
+        break;
+    }
+  }
 
-        if (connectTriggered) {
-          //Always initialize new as long as the timer is not running
-          if (this.brewComponent.timer?.isTimerRunning() !== true) {
-            this.redrawGraph();
-          }
-        }
-        // If scale disconnected, sometimes the timer run but the screen was not refreshed, so maybe it helpes to detect the change.
-        setTimeout(() => {
-          this.iconColSize.set(this.tileColumns());
-          this.setUIParams();
-        }, 200);
-        this.brewComponent?.checkChanges();
-      });
+  /** The tiles, the axes and the form follow a device that `came` or went. */
+  private showDevices(came: boolean): void {
+    if (came && !this.brewRuns()) {
+      this.redrawGraph();
+    }
+    // If scale disconnected, sometimes the timer run but the screen was not refreshed, so maybe it helpes to detect the change.
+    setTimeout(() => {
+      this.iconColSize.set(this.tileColumns());
+      this.setUIParams();
+    }, 200);
+    this.brewComponent?.checkChanges();
   }
 
   // Known from the first render: the form swaps its header buttons once a
@@ -749,17 +749,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
    */
   private get showsStoredRun(): boolean {
     return this.isEdit && !this.timerTouched;
-  }
-
-  /** With two scales a recording keeps the scale it began with. */
-  private scaleJoins(): boolean {
-    const joins = this.scaleLink.followScale();
-    if (!joins) {
-      this.uiLog.log(
-        'Brew - A scale other than the one of the recording connected, it is not used',
-      );
-    }
-    return joins;
   }
 
   public smartScaleConnected() {
@@ -1314,7 +1303,11 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
   /** One that comes to a brew is left as it is: the coffee can be on it already. */
   private scaleCame(): void {
-    if (!this.scaleJoins()) {
+    this.scaleLink.followScale();
+    if (!this.scaleLink.readsConnected()) {
+      this.uiLog.log(
+        'Brew - A scale other than the one of the recording connected, it is not used',
+      );
       return;
     }
     this.deattachToWeightChange();
@@ -1504,7 +1497,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     // From its release on, another scale can be heard, too. That one had no part
     // in the brew, so it is not set back.
     this.deattachToWeightChange();
-    const setsScaleBack = this.scaleLink.followScale();
+    const setsScaleBack = this.scaleLink.readsConnected();
     this.scaleLink.releaseRecording();
     this.timerTouched = true;
     // At once: the next brew can begin while the devices are still set back.
@@ -1528,7 +1521,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       this.data.flow_profile = '';
     }
     await this.uiAlert.showLoadingSpinner();
-    if (scale && setsScaleBack) {
+    if (setsScaleBack) {
       await this.scaleLink.setBack();
     }
     this.lookForNextShot();
@@ -1739,7 +1732,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.recording = true;
     // The scale of the recording stays, also when it dropped during the pause.
     this.scaleLink.holdForRecording();
-    const scale: BluetoothScale | null = this.scaleJoins()
+    const scale: BluetoothScale | null = this.scaleLink.readsConnected()
       ? this.bleManager.getScale()
       : null;
     const pressureDevice: PressureDevice = this.bleManager.getPressureDevice();

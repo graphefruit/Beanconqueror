@@ -1973,7 +1973,7 @@
       "count": 7
     },
     "@typescript-eslint/no-floating-promises": {
-      "count": 31
+      "count": 29
     },
     "@typescript-eslint/no-misused-promises": {
       "count": 1
@@ -1988,7 +1988,7 @@
       "count": 3
     },
     "max-lines-per-function": {
-      "count": 8
+      "count": 7
     },
     "no-case-declarations": {
       "count": 3

@@ -31,10 +31,11 @@ export function linkScale(first: BluetoothScale | null) {
     link,
     app,
     heard,
-    /** Connects a scale, or loses it with `null`, and tells the link. */
+    /** Connects a scale, or loses it with `null`, and tells the link; returns whether that one is read. */
     connect: (next: BluetoothScale | null) => {
       connected.set(next);
-      return link.followScale();
+      link.followScale();
+      return link.readsConnected();
     },
     /** Notes each weight with the name of who heard it. */
     listen: (name: string, more: ScaleListener = {}) =>

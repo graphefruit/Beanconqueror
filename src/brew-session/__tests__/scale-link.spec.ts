@@ -39,22 +39,23 @@ describe('ScaleLink', () => {
   it('knows whether a scale is there, what it can do and what it shows', () => {
     const facts = () => [
       link.connected(),
+      link.readsConnected(),
       link.canTare(),
       link.twoWeights(),
       link.type(),
       link.weight(),
     ];
     scale.weigh(12.3);
-    expect(facts()).toEqual([true, true, false, ScaleType.DECENT, 12.3]);
+    expect(facts()).toEqual([true, true, true, false, ScaleType.DECENT, 12.3]);
 
     const type = ScaleType.BLACKCOFFEE;
     const other = new SayingScale('other', { twoCells: true, type });
     other.supportsTaring = false;
     connect(other);
-    expect(facts()).toEqual([true, false, true, type, 0]);
+    expect(facts()).toEqual([true, true, false, true, type, 0]);
 
     connect(null);
-    expect(facts()).toEqual([false, false, false, undefined, 0]);
+    expect(facts()).toEqual([false, false, false, false, undefined, 0]);
   });
 
   describe('hands a reading on', () => {
@@ -130,7 +131,7 @@ describe('ScaleLink', () => {
 
       expect(connect(scale)).toBeTrue();
       scale.weigh(2);
-      expect(connect(null)).toBeTrue();
+      expect(connect(null)).toBeFalse();
       scale.weigh(3);
       const again = new SayingScale();
       connect(again);

@@ -91,13 +91,17 @@ const ALL_STEPS: SetBackSteps = {
  * there is no brew left to go on with.
  */
 export class ScaleLink {
-  // All four of the connected scale, also while the recording keeps another,
-  // which is only told nothing.
+  // All of the connected scale, also while the recording keeps another.
   public readonly connected = computed(() => !!this.options.scale());
-  public readonly canTare = computed(() => {
+  /** It is read and told something, which one that the recording does not keep is not. */
+  public readonly readsConnected = computed(() => {
     const scale = this.options.scale();
-    return scale?.supportsTaring === true && this.joins(scale);
+    return !!scale && this.joins(scale);
   });
+  public readonly canTare = computed(
+    () =>
+      this.readsConnected() && this.options.scale()?.supportsTaring === true,
+  );
   public readonly twoWeights = computed(
     () => this.options.scale()?.supportsTwoWeights === true,
   );
@@ -139,18 +143,16 @@ export class ScaleLink {
   }
 
   /**
-   * Reads the scale that is connected now. To call whenever one connected or
-   * went; it also happens when someone begins to listen. Returns false for a
-   * scale that is not read, as the recording keeps another.
+   * Reads the scale that is connected now, where readsConnected() says so. To
+   * call whenever one connected or went; it also happens when someone begins to
+   * listen.
    *
    * One that connects later, or again, is smoothed from its first weight on: a
    * new connection knows nothing of the weights before, and from 0 g the coffee
    * in the cup would seem to flow back.
    */
-  public followScale(): boolean {
-    const scale = this.options.scale();
-    const joins = !scale || this.joins(scale);
-    const source = joins ? scale : null;
+  public followScale(): void {
+    const source = this.readsConnected() ? this.options.scale() : null;
     if (source !== this.source.value) {
       if (this.doubled) {
         source?.setDoubleWeight(true);
@@ -161,7 +163,6 @@ export class ScaleLink {
       this.source.next(source);
     }
     this.looked = true;
-    return joins;
   }
 
   /**
