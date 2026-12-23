@@ -68,6 +68,7 @@ describe('BrewAddComponent leaving the form', () => {
       timer: { isTimerRunning: () => timerRunning },
       brewBrewingGraphEl: {
         flow_profile_raw: { weight: [], pressureFlow: [], temperatureFlow: [] },
+        stopScaleTimer: () => undefined,
       },
     } as unknown as BrewAddComponent['brewBrewing'];
   });

@@ -24,11 +24,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import moment from 'moment';
 
 import { Brew } from '../../../classes/brew/brew';
-import {
-  BluetoothScale,
-  SCALE_TIMER_COMMAND,
-  sleep,
-} from '../../../classes/devices';
+import { sleep } from '../../../classes/devices';
 import { Settings } from '../../../classes/settings/settings';
 import { BrewBrewingComponent } from '../../../components/brews/brew-brewing/brew-brewing.component';
 import { BrewDeviceChipComponent } from '../../../components/brews/brew-device-chip/brew-device-chip.component';
@@ -39,7 +35,6 @@ import { BrewBarComponent } from '../../../components/ui/brew-bar/brew-bar.compo
 import BREW_TRACKING from '../../../data/tracking/brewTracking';
 import { BrewBarAction } from '../../../interfaces/brew/brew-bar';
 import { IBrew } from '../../../interfaces/brew/iBrew';
-import { CoffeeBluetoothDevicesService } from '../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { injectDiscardGuard } from '../../../services/discardGuard/discard-guard';
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIHelper } from '../../../services/uiHelper';
@@ -84,7 +79,6 @@ export class BrewEditComponent implements OnInit {
   private readonly saveRunner = inject(BrewSaveRunner);
   private readonly uiAnalytics = inject(UIAnalytics);
   private readonly uiSettingsStorage = inject(UISettingsStorage);
-  private readonly bleManager = inject(CoffeeBluetoothDevicesService);
   private readonly uiImage = inject(UIImage);
 
   public static readonly COMPONENT_ID: string = 'brew-edit';
@@ -183,10 +177,7 @@ export class BrewEditComponent implements OnInit {
     );
   }
   private stopScaleTimer() {
-    const scale: BluetoothScale = this.bleManager.getScale();
-    if (scale) {
-      scale.setTimer(SCALE_TIMER_COMMAND.STOP);
-    }
+    this.brewBrewing?.brewBrewingGraphEl?.stopScaleTimer();
   }
 
   public updateBrew(): Promise<void> {

@@ -2,6 +2,8 @@ import { signal } from '@angular/core';
 
 import { Subject } from 'rxjs';
 
+import { linkScale } from '../../../../brew-session/__tests__/linked-scale';
+import { RecordedScale } from '../../../../brew-session/__tests__/recorded-devices';
 import { DEVICE_SILENCE_MS } from '../../../../brew-session/rules/deviceSilenceHint';
 import { ScaleType } from '../../../../classes/devices';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
@@ -14,18 +16,20 @@ import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
 
 describe('BrewBrewingGraphComponent hint on a silent device', () => {
   let component: BrewBrewingGraphComponent;
-  let flow: Subject<unknown>;
+  let scale: RecordedScale;
   let pressure: Subject<{ actual: number }>;
-  let scaleType: ScaleType;
   let timerRunning: boolean;
   let announce: jasmine.Spy;
   let warn: jasmine.Spy;
 
+  const connect = (type: ScaleType) => {
+    scale = new RecordedScale('LUNAR-123', { type });
+    Object.assign(component, { scaleLink: linkScale(scale).link });
+  };
+
   beforeEach(() => {
     installFakeClock();
-    flow = new Subject();
     pressure = new Subject();
-    scaleType = ScaleType.LUNAR;
     timerRunning = false;
     announce = jasmine.createSpy('announce');
     warn = jasmine.createSpy('warn');
@@ -33,12 +37,7 @@ describe('BrewBrewingGraphComponent hint on a silent device', () => {
       Object.create(BrewBrewingGraphComponent.prototype),
       {
         bleManager: {
-          getScale: () => ({
-            device_name: 'LUNAR-123',
-            supportsTwoWeights: false,
-            flowChange: flow,
-            getScaleType: () => scaleType,
-          }),
+          getScale: () => scale,
           getPressureDevice: () => ({
             device_name: 'PRS',
             pressureChange: pressure,
@@ -65,6 +64,7 @@ describe('BrewBrewingGraphComponent hint on a silent device', () => {
       },
     );
     spyOn(component, 'setActualSmartInformation').and.stub();
+    connect(ScaleType.LUNAR);
   });
 
   afterEach(() => uninstallFakeClock());
@@ -88,7 +88,7 @@ describe('BrewBrewingGraphComponent hint on a silent device', () => {
   });
 
   it('asks to load a Futula scale', async () => {
-    scaleType = ScaleType.FUTULA;
+    connect(ScaleType.FUTULA);
     component.attachToFlowChange();
     await advance(DEVICE_SILENCE_MS);
 
@@ -97,7 +97,7 @@ describe('BrewBrewingGraphComponent hint on a silent device', () => {
 
   it('stays quiet when the scale sends a value', async () => {
     component.attachToFlowChange();
-    flow.next({});
+    scale.report();
     await advance(DEVICE_SILENCE_MS);
 
     expect(hints()).toEqual([null, null]);
@@ -107,7 +107,7 @@ describe('BrewBrewingGraphComponent hint on a silent device', () => {
   it('removes the hint silently with the first value', async () => {
     component.attachToFlowChange();
     await advance(DEVICE_SILENCE_MS);
-    flow.next({});
+    scale.report();
 
     expect(hints()[0]).toBeNull();
     expect(announce).toHaveBeenCalledTimes(1);

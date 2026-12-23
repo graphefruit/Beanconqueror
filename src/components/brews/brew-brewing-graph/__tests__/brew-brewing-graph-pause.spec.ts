@@ -1,5 +1,6 @@
 import { signal } from '@angular/core';
 
+import { linkScale } from '../../../../brew-session/__tests__/linked-scale';
 import { FlowSeriesBuffer } from '../../graph/flow-series-buffer';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
 import { recorderWith } from './recorder-with';
@@ -21,7 +22,6 @@ describe('BrewBrewingGraphComponent timer pause', () => {
     spyOn(Date, 'now').and.callFake(() => now);
     const bleManager = jasmine.createSpyObj('CoffeeBluetoothDevicesService', {
       getScale: null,
-      scaleTarget: '',
       getPressureDevice: null,
       getTemperatureDevice: null,
     });
@@ -32,6 +32,7 @@ describe('BrewBrewingGraphComponent timer pause', () => {
         recording: true,
         ...recorderWith(),
         bleManager,
+        scaleLink: linkScale(null).link,
         settings: { brew_milliseconds: true },
         platform: { is: () => true },
         // The brew's time, as the form writes it on every tick of the timer.

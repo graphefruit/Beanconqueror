@@ -1,5 +1,9 @@
-import { config, Subject } from 'rxjs';
+import { config } from 'rxjs';
 
+import {
+  linkScale,
+  SayingScale,
+} from '../../../../brew-session/__tests__/linked-scale';
 import { Brew } from '../../../../classes/brew/brew';
 import { SCALE_TIMER_COMMAND } from '../../../../classes/devices';
 import { Preparation } from '../../../../classes/preparation/preparation';
@@ -10,7 +14,7 @@ import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
 
 describe('BrewBrewingGraphComponent without the brew time parameter', () => {
   let component: BrewBrewingGraphComponent;
-  let timerEvent: Subject<unknown>;
+  let scale: SayingScale;
   let unhandledErrors: unknown[];
   let previousErrorHandler: typeof config.onUnhandledError;
 
@@ -20,8 +24,7 @@ describe('BrewBrewingGraphComponent without the brew time parameter', () => {
     previousErrorHandler = config.onUnhandledError;
     config.onUnhandledError = (error) => unhandledErrors.push(error);
 
-    timerEvent = new Subject();
-    const scale = { timerEvent, tareEvent: new Subject() };
+    scale = new SayingScale();
     component = Object.assign(
       Object.create(BrewBrewingGraphComponent.prototype),
       {
@@ -32,19 +35,14 @@ describe('BrewBrewingGraphComponent without the brew time parameter', () => {
           { timer: undefined },
         ),
         bleManager: { getScale: () => scale },
+        scaleLink: linkScale(scale).link,
         platform: { is: () => false },
         settings: {},
         uiAlert: { showConfirm: () => Promise.resolve('YES') },
         changeDetectorRef: { markForCheck: () => undefined },
       },
     );
-    for (const method of [
-      'deattachToWeightChange',
-      'deattachToScaleEvents',
-      'attachToFlowChange',
-    ] as const) {
-      spyOn(component, method).and.stub();
-    }
+    spyOn(component, 'attachToFlowChange').and.stub();
     await component['__connectSmartScale'](false);
   });
 
@@ -53,10 +51,10 @@ describe('BrewBrewingGraphComponent without the brew time parameter', () => {
   });
 
   it('ignores the timer buttons of the scale', async () => {
-    timerEvent.next({ command: SCALE_TIMER_COMMAND.START });
-    timerEvent.next({ command: SCALE_TIMER_COMMAND.STOP });
-    timerEvent.next({ command: SCALE_TIMER_COMMAND.RESET });
-    timerEvent.next(undefined);
+    scale.pressButton(SCALE_TIMER_COMMAND.START);
+    scale.pressButton(SCALE_TIMER_COMMAND.STOP);
+    scale.pressButton(SCALE_TIMER_COMMAND.RESET);
+    scale.pressButton(null);
     // RxJS reports handler errors and the reset dialog answers asynchronously.
     await new Promise((resolve) => setTimeout(resolve));
 

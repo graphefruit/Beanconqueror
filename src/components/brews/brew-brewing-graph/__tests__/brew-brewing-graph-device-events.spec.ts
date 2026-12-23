@@ -2,6 +2,7 @@ import { signal } from '@angular/core';
 
 import { Subject } from 'rxjs';
 
+import { linkScale } from '../../../../brew-session/__tests__/linked-scale';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
 import { CoffeeBluetoothServiceEvent } from '../../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
@@ -32,7 +33,6 @@ describe('BrewBrewingGraphComponent device events', () => {
     'deattachToWeightChange',
     'deattachToFlowChange',
     'deattachToTextToSpeedChange',
-    'deattachToScaleEvents',
     'deattachToPressureChange',
     'deattachToTemperatureChange',
   ] as const;
@@ -59,6 +59,7 @@ describe('BrewBrewingGraphComponent device events', () => {
         ...recorderWith(),
         data: { getPreparation: () => ({ style_type: style }) },
         bleManager: { attachOnEvent: () => events },
+        scaleLink: linkScale(null).link,
         brewComponent: {
           timer: { isTimerRunning: () => timerRunning },
           checkChanges,
@@ -137,19 +138,12 @@ describe('BrewBrewingGraphComponent device events', () => {
     expect(spy('redrawGraph')).not.toHaveBeenCalled();
   });
 
-  it('lets go of every listener of a scale that went away', async () => {
+  it('says no weight any more of a scale that went away, and leaves the drawing', async () => {
     await start();
 
     events.next(CoffeeBluetoothServiceEvent.DISCONNECTED_SCALE);
 
-    for (const method of [
-      'deattachToWeightChange',
-      'deattachToFlowChange',
-      'deattachToTextToSpeedChange',
-      'deattachToScaleEvents',
-    ]) {
-      expect(spy(method)).withContext(method).toHaveBeenCalledTimes(1);
-    }
+    expect(spy('deattachToTextToSpeedChange')).toHaveBeenCalledTimes(1);
     expect(spy('redrawGraph')).not.toHaveBeenCalled();
   });
 
@@ -161,7 +155,7 @@ describe('BrewBrewingGraphComponent device events', () => {
 
     expect(spy('deattachToPressureChange')).toHaveBeenCalledTimes(1);
     expect(spy('deattachToTemperatureChange')).toHaveBeenCalledTimes(1);
-    expect(spy('deattachToScaleEvents')).not.toHaveBeenCalled();
+    expect(spy('deattachToTextToSpeedChange')).not.toHaveBeenCalled();
   });
 
   it('updates the tiles shortly after a device event', async () => {

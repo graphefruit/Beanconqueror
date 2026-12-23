@@ -1250,25 +1250,15 @@ after start.
 
 ### Scale of a brew
 
-`ScaleLink` (`src/brew-session/scale-link.ts`) is to be the one place that reads
-the scale while a brew is open, and that tells it what to do. Nothing uses it yet:
-the graph of the brew form still does this itself, with the same commands at the
-same times. The link differs from the graph in this:
-
-- The wait for a tare always ends. In the graph a start waits for ever when the
-  scale falls silent after a first reading.
-- There is one wait for the first weight at a time. In the graph a second tap
-  leaves the first wait behind, and nobody can end that one any more.
-- Whoever listens hears the scale that is connected now. In the graph a recording
-  can stay with a connection that is gone, when the scale comes back while the form
-  still opens.
-- Once the brew is left, nobody hears the scale and no command goes out any more.
-  In the graph those of a brew that is just opening go on.
-
-Whoever runs the brew makes the link when it opens and disposes of it when it is
-left. The timer of the scale has to be stopped before that, not after it. The link
-gets the connected scale as the signal of `DeviceState`, and has to be told when a
-scale connected or went.
+`ScaleLink` (`src/brew-session/scale-link.ts`) is the one place that reads the
+scale while a brew is open, and that tells it what to do. The graph component
+makes it with the form and disposes of it when that is left; from then on nobody
+hears the scale and no command goes out any more, also when a scale connects or
+goes at that moment. So the timer of the scale has to be stopped before that, not
+after it. What can be awaited there says whether the brew is still open: where it
+is not, nothing may start any more, least of all a machine. The link gets the
+connected scale as the signal of `DeviceState`, and has to be told when a scale
+connected or went.
 
 - However many listen, there is one subscription at the scale. A reading goes from
   one listener to the next in the order in which they were added: the barista
@@ -1280,10 +1270,10 @@ scale connected or went.
   and set to zero; for the opening the settings can leave out each of the three.
 - If the settings say so, the start tares the scale and waits until that shows: 3
   readings of 0 g or less, 21 readings of anything, or 3 seconds without one.
-- The wait for the first weight ends with the connection to the scale, but as in
-  the graph neither when something else starts the brew nor with a reset. The specs
-  mark that with `itKnownWrong()`. So whoever waits lets no weight count while the
-  brew runs.
+- There is one wait for the first weight at a time. It ends with the connection to
+  the scale, but neither when something else starts the brew nor with a reset. The
+  specs mark that with `itKnownWrong()`. So whoever waits lets no weight count
+  while the brew runs.
 
 ### Preparation devices (machines)
 
@@ -1515,7 +1505,7 @@ The brew form and its parts reference each other directly, up and down the
 ```mermaid
 flowchart LR
     Form[BrewBrewingComponent<br/>brew form, 2600 lines]
-    Graph[BrewBrewingGraphComponent<br/>graph, scale and machine control, 3900 lines]
+    Graph[BrewBrewingGraphComponent<br/>graph, scale and machine control, 3800 lines]
     Dev[BrewBrewingPreparationDeviceComponent<br/>machine of the brew, 1800 lines]
     Timer[BrewTimerComponent<br/>timer of the brew]
     Flow[BrewFlowComponent<br/>live view, a modal]
@@ -1533,7 +1523,7 @@ flowchart LR
 
 - `brewComponent` is passed as `[brewComponent]='this'` from
   `src/components/brews/brew-brewing/brew-brewing.component.html`.
-- `brewComponent` stands in 123 lines of the graph component: half of them go on
+- `brewComponent` stands in 122 lines of the graph component: half of them go on
   to the machine, a third to the timer. The machine part has it in 9 lines and
   reads the form in 28 more through a variable (2026-12-23,
   `grep -c brewComponent <file>`). These numbers only fall: nothing new takes
@@ -1760,8 +1750,8 @@ rules, data classes, interfaces src/stores/**/*-rules.ts, src/brew-session/rules
   data through `input()` and injects nothing but the `TranslatePipe`.
 - The brew session will run a brew without a screen: clock, recording, scale,
   sensors and machine. So far its folder holds the clock that the timers of the
-  brew form run on, the recorder of its graph component, the link to the
-  [scale](#scale-of-a-brew), which nothing uses yet, and rules. Those of a
+  brew form run on, the recorder of its graph component and its link to the
+  [scale](#scale-of-a-brew), and rules. Those of a
   recording say which weight a brew takes over (`weight-filter.ts`), when it has
   to stop ahead of its target weight (`weight-stop.ts`), what flows
   (`flow-rules.ts`), which amount a weight is (`measured-weight.ts`) and when the

@@ -1,5 +1,9 @@
 import { signal } from '@angular/core';
 
+import {
+  linkScale,
+  SayingScale,
+} from '../../../../brew-session/__tests__/linked-scale';
 import { Brew } from '../../../../classes/brew/brew';
 import { Preparation } from '../../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
@@ -273,11 +277,6 @@ describe('BrewBrewingGraphComponent new timer run', () => {
   let data: Brew;
   let form: FakeRenderer;
   let initTimer: jasmine.Spy;
-  let scale: jasmine.SpyObj<{
-    tare(): void;
-    setTimer(): void;
-    getWeight(): number;
-  }>;
   let style: PREPARATION_STYLE_TYPE;
 
   beforeEach(() => {
@@ -288,11 +287,7 @@ describe('BrewBrewingGraphComponent new timer run', () => {
     spyOn(data, 'getPreparation').and.callFake(() =>
       Object.assign(new Preparation(), { style_type: style }),
     );
-    scale = jasmine.createSpyObj('BluetoothScale', {
-      tare: undefined,
-      setTimer: undefined,
-      getWeight: 0,
-    });
+    const scale = new SayingScale();
     form = new FakeRenderer();
     initTimer = jasmine.createSpy('initTimer');
     component = Object.assign(
@@ -322,6 +317,7 @@ describe('BrewBrewingGraphComponent new timer run', () => {
           showLoadingSpinner: Promise.resolve(),
           hideLoadingSpinner: Promise.resolve(),
         }),
+        scaleLink: linkScale(scale).link,
         bleManager: jasmine.createSpyObj('CoffeeBluetoothDevicesService', {
           getScale: scale,
           getPressureDevice: null,
@@ -348,6 +344,8 @@ describe('BrewBrewingGraphComponent new timer run', () => {
       spyOn(component, method).and.stub();
     }
   });
+
+  afterEach(() => component['scaleLink'].dispose());
 
   function drip(): [number, number] {
     return [

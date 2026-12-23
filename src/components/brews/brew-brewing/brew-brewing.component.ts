@@ -1873,7 +1873,10 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       );
       return;
     }
-    await this.brewBrewingGraphEl.timerStartPressed(_event);
+    const open = await this.brewBrewingGraphEl.timerStartPressed(_event);
+    if (!open) {
+      return;
+    }
 
     if (
       _event !== 'AUTO_LISTEN_SCALE' &&
@@ -2199,12 +2202,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   public async tareScale(_event) {
     const scale: BluetoothScale = this.bleManager.getScale();
     if (scale) {
-      const graph = this.graph();
-      if (graph) {
-        graph.appTares(scale);
-      } else {
-        void scale.tare();
-      }
+      this.graph()?.appTares(scale);
       this.beanScaleTakes = NO_BEAN_SCALE_TAKES;
       this.beanScaleHint = undefined;
       if (

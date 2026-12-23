@@ -1,6 +1,5 @@
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { ISettings } from '../../interfaces/settings/iSettings';
-import { itKnownWrong } from '../../test-utils/known-wrong';
 import { BleScale, SCALES } from './ble-scales';
 import { BlePressureSensor, BleThermometer } from './ble-sensors';
 import { BrewSessionDriver } from './brew-session-driver';
@@ -10,7 +9,7 @@ import { useBrewWithDevices } from './use-brew-with-devices';
 /** When a scale is tared around the start, how long the app waits for it, and the tare in the bar. */
 describe('The tare of a scale', () => {
   let driver: BrewSessionDriver;
-  const { expectUnseen, openWith, openWithCup, phase, commands, weights } =
+  const { openWith, openWithCup, phase, commands, weights } =
     useBrewWithDevices((own) => (driver = own));
 
   describe('before the start', () => {
@@ -118,16 +117,9 @@ describe('The tare of a scale', () => {
       );
     });
 
-    itKnownWrong(
-      'lets nothing start any more when the scale has fallen silent',
-      'the app gives up the wait after three seconds and starts the machine',
-      async () => {
-        expectUnseen(jasmine.any(Array));
-        expect(await leaveWhileItTares({ silent: true })).toEqual(
-          NOTHING_STARTS,
-        );
-      },
-    );
+    it('lets nothing start any more when the scale has fallen silent', async () => {
+      expect(await leaveWhileItTares({ silent: true })).toEqual(NOTHING_STARTS);
+    });
   });
 
   describe('before a start that a device gives', () => {

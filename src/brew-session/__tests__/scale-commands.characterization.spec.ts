@@ -202,24 +202,20 @@ describe('A scale in a brew', () => {
         { settings: { bluetooth_command_delay: 1500 }, unanswered: true },
       );
       expect(scale.commands).toEqual(['TARE', 'STOP']);
-      expectUnseen(jasmine.arrayContaining(['flowChange', 'Bluetooth']));
+      expectUnseen(['Bluetooth']);
+    });
+
+    it('is told nothing more than to stop its timer', async () => {
+      const told = await scale.commandsDuring(async () => {
+        await driver.leave();
+        await driver.wait(5000);
+      });
+      expect(told).toEqual(['STOP']);
     });
 
     itKnownWrong(
-      'is told nothing more than to stop its timer',
-      'the rest of the commands follows as if the form were still there',
-      async () => {
-        const told = await scale.commandsDuring(async () => {
-          await driver.leave();
-          await driver.wait(5000);
-        });
-        expect(told).toEqual(['STOP']);
-      },
-    );
-
-    itKnownWrong(
       'is let go',
-      'the app goes on listening to it, and to devices that connect',
+      'the app goes on listening to devices that connect',
       async () => {
         await driver.leave();
         await driver.wait(5000);

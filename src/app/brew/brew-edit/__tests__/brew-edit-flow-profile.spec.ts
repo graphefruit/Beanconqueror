@@ -39,7 +39,7 @@ describe('BrewEditComponent flow profile file', () => {
   let uiAlert: jasmine.SpyObj<
     Pick<UIAlert, 'showMessage' | 'showMessageWithDetails'>
   >;
-  let graph: { flow_profile_raw: BrewFlow };
+  let graph: { flow_profile_raw: BrewFlow; stopScaleTimer: () => void };
   /** What happened to the brew and its files, in its order. */
   let calls: string[];
   let storedFlowProfile: string | undefined;
@@ -71,6 +71,7 @@ describe('BrewEditComponent flow profile file', () => {
 
     graph = {
       flow_profile_raw: _storedPath === '' ? new BrewFlow() : recordedFlow(),
+      stopScaleTimer: () => undefined,
     };
     brewBrewing = {
       brewBrewingGraphEl: graph,

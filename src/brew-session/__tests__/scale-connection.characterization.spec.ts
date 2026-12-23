@@ -1,4 +1,3 @@
-import { itKnownWrong } from '../../test-utils/known-wrong';
 import { BleScale } from './ble-scales';
 import { STEADY_POUR } from './brew-in-numbers';
 import { BrewSessionDriver } from './brew-session-driver';
@@ -73,18 +72,20 @@ describe('The connection of a scale', () => {
       expect(phase()).toBe('running');
     });
 
-    itKnownWrong(
-      'holds up the start for no more than some seconds when it falls silent after the tare',
-      'after a first reading the app waits for the next one without end, and takes no other start',
-      async () => {
-        await openWithCup(scale);
+    it('holds up the start for three seconds more when it falls silent after the tare', async () => {
+      await openWithCup(scale);
+      const told = await scale.toldDuring(async () => {
         await driver.tap('start');
         await driver.wait(100);
         scale.silent = true;
         await driver.wait(10_000);
-        expect(phase()).toBe('running');
-      },
-    );
+      });
+      expect(told).toEqual([
+        [0, 'TARE'],
+        [3100, 'START'],
+      ]);
+      expect(phase()).toBe('running');
+    });
 
     it('stops neither the clock nor the recording: it goes on with the next one', async () => {
       await start();

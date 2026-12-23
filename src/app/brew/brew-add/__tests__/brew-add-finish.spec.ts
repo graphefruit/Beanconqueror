@@ -177,6 +177,7 @@ describe('BrewAddComponent finish', () => {
           temperatureFlow: [],
         },
         reference_profile_raw: { weight: [2] },
+        stopScaleTimer: () => undefined,
       },
     };
   });

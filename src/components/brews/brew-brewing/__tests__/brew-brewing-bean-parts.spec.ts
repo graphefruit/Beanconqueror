@@ -179,11 +179,11 @@ describe('BrewBrewingComponent with several beans', () => {
     });
 
     it('starts the next bean from 0 once the app tared the scale', async () => {
-      const tare = jasmine.createSpy('tare');
+      const tare = jasmine.createSpy('appTares');
       const form = component();
       takePart(form, 0, 9);
 
-      Object.assign(scale, { tare });
+      Object.assign(form, { graph: () => ({ appTares: tare }) });
       await form.tareScale(undefined);
       takePart(form, 1, 18);
 

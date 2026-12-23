@@ -28,11 +28,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Bean } from '../../../classes/bean/bean';
 import { Brew } from '../../../classes/brew/brew';
 import { BrewFlow } from '../../../classes/brew/brewFlow';
-import {
-  BluetoothScale,
-  SCALE_TIMER_COMMAND,
-  sleep,
-} from '../../../classes/devices';
+import { sleep } from '../../../classes/devices';
 import { Preparation } from '../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../classes/preparationDevice';
 import { XeniaDevice } from '../../../classes/preparationDevice/xenia/xeniaDevice';
@@ -435,10 +431,7 @@ export class BrewAddComponent implements OnDestroy {
   }
 
   private stopScaleTimer() {
-    const scale: BluetoothScale = this.bleManager.getScale();
-    if (scale) {
-      scale.setTimer(SCALE_TIMER_COMMAND.STOP);
-    }
+    this.brewBrewing?.brewBrewingGraphEl?.stopScaleTimer();
   }
 
   public finish(_automaticSave: boolean = false): Promise<void> {

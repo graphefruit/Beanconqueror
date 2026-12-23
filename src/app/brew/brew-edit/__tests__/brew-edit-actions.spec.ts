@@ -5,10 +5,8 @@ import { ModalController, Platform } from '@ionic/angular';
 
 import { Brew } from '../../../../classes/brew/brew';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
-import { SCALE_TIMER_COMMAND } from '../../../../classes/devices';
 import { Settings } from '../../../../classes/settings/settings';
 import { BrewTrackingService } from '../../../../services/brewTracking/brew-tracking.service';
-import { CoffeeBluetoothDevicesService } from '../../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { UIAlert } from '../../../../services/uiAlert';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
 import { UIBrewStorage } from '../../../../services/uiBrewStorage';
@@ -45,7 +43,7 @@ describe('BrewEditComponent around saving', () => {
     deleteAddedPhotos: jasmine.Spy;
     deleteRemovedPhotos: jasmine.Spy;
   };
-  let scale: { setTimer: jasmine.Spy } | null;
+  let stopScaleTimer: jasmine.Spy;
   let component: BrewEditComponent;
   let timerRunning: boolean;
   let pauseTimer: jasmine.Spy;
@@ -53,7 +51,7 @@ describe('BrewEditComponent around saving', () => {
 
   beforeEach(() => {
     settings = new Settings();
-    scale = null;
+    stopScaleTimer = jasmine.createSpy('stopScaleTimer');
     timerRunning = false;
     modalController = jasmine.createSpyObj('ModalController', [
       'dismiss',
@@ -83,7 +81,6 @@ describe('BrewEditComponent around saving', () => {
         stub(UIAlert, uiAlert),
         stub(UIHelper, uiHelper),
         stub(UIImage, uiImage),
-        stub(CoffeeBluetoothDevicesService, { getScale: () => scale }),
         stub(UIBrewStorage, {
           getByUUID: (): undefined => undefined,
           update: jasmine.createSpy('update').and.resolveTo(true),
@@ -122,7 +119,7 @@ describe('BrewEditComponent around saving', () => {
     brewBrewing = {
       barPressed: jasmine.createSpy('barPressed'),
       customCreationDate: new Date(1700000000 * 1000).toISOString(),
-      brewBrewingGraphEl: { flow_profile_raw: new BrewFlow() },
+      brewBrewingGraphEl: { flow_profile_raw: new BrewFlow(), stopScaleTimer },
       timer: { isTimerRunning: () => timerRunning, pauseTimer },
     };
     component.brewBrewing = brewBrewing as never;
@@ -177,12 +174,10 @@ describe('BrewEditComponent around saving', () => {
     expect(uiHelper.deviceAllowSleepAgain).not.toHaveBeenCalled();
   });
 
-  it('stops the timer of a connected scale when leaving', () => {
-    scale = { setTimer: jasmine.createSpy('setTimer') };
-
+  it('stops the timer of the scale when leaving', () => {
     component.dismiss();
 
-    expect(scale.setTimer).toHaveBeenCalledOnceWith(SCALE_TIMER_COMMAND.STOP);
+    expect(stopScaleTimer).toHaveBeenCalledTimes(1);
     expect(modalController.dismiss).toHaveBeenCalledOnceWith(
       { dismissed: true },
       undefined,

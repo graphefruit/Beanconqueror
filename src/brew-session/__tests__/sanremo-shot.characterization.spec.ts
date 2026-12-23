@@ -1,5 +1,5 @@
 import { SanremoYOUMode } from '../../enums/preparationDevice/sanremo/sanremoYOUMode';
-import { itKnownWrong, wrongToday } from '../../test-utils/known-wrong';
+import { itKnownWrong } from '../../test-utils/known-wrong';
 import { inNumbers } from './brew-in-numbers';
 import { BrewSessionDriver } from './brew-session-driver';
 import {
@@ -463,9 +463,7 @@ describe('Brew session', () => {
 
     describe('that has not answered yet when the form is left', () => {
       it('is connected to no more', async () => {
-        expectUnseen(
-          wrongToday('lets the brew use no other device afterwards'),
-        );
+        expectUnseen(['Bluetooth']);
         const machine = new SanremoStub();
         machine.answersAfter = 5000;
         await openEspresso({ machine, unanswered: true, dose: undefined });
@@ -475,20 +473,16 @@ describe('Brew session', () => {
         expect(received()).toEqual([]);
       });
 
-      itKnownWrong(
-        'lets the brew use no other device afterwards',
-        'the scale is set back once the machine has answered, and listened to for ever',
-        async () => {
-          expectUnseen(jasmine.arrayContaining(['flowChange', 'Bluetooth']));
-          const machine = new SanremoStub();
-          machine.answersAfter = 5000;
-          await openEspresso({ machine, unanswered: true, dose: undefined });
-          await driver.leave();
-          const left = driver.result().toScale;
-          await driver.wait(10_000);
-          expect(driver.result().toScale).toEqual(left);
-        },
-      );
+      it('lets the brew use no scale afterwards', async () => {
+        expectUnseen(['Bluetooth']);
+        const machine = new SanremoStub();
+        machine.answersAfter = 5000;
+        await openEspresso({ machine, unanswered: true, dose: undefined });
+        await driver.leave();
+        const left = driver.result().toScale;
+        await driver.wait(10_000);
+        expect(driver.result().toScale).toEqual(left);
+      });
 
       it('is read no more when its socket opens late', async () => {
         const machine = new SanremoStub();

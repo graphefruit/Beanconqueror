@@ -392,9 +392,9 @@ describe('Brew session', () => {
 
     itKnownWrong(
       'is asked for nothing more when the form is left before it has answered',
-      'the brew goes on with its scripts, sets the scale back and listens to it for ever',
+      'the brew goes on with its scripts',
       async () => {
-        expectUnseen(jasmine.arrayContaining(['flowChange', 'Bluetooth']));
+        expectUnseen(['Bluetooth']);
         const machine = new XeniaStub();
         machine.answersAfter = 5000;
         await openEspresso({ machine, unanswered: true, dose: undefined });

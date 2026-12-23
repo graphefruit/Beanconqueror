@@ -2,6 +2,11 @@ import { signal } from '@angular/core';
 
 import { Subject } from 'rxjs';
 
+import {
+  DELAY,
+  linkScale,
+  SayingScale,
+} from '../../../../brew-session/__tests__/linked-scale';
 import { Settings } from '../../../../classes/settings/settings';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
 import { UIHelper } from '../../../../services/uiHelper';
@@ -20,21 +25,13 @@ describe('BrewBrewingGraphComponent automatic start', () => {
   let uiLog: jasmine.SpyObj<{ error: (...args: unknown[]) => void }>;
   let running: boolean;
 
-  const flowChange = new Subject<{ actual: number }>();
   const pressureChange = new Subject<{ actual: number; old: number }>();
   const temperatureChange = new Subject<{ actual: number; old: number }>();
-  let scaleWeight: number;
-  const scale = {
-    flowChange,
-    getWeight: () => scaleWeight,
-    getScaleType: () => undefined,
-    tare: jasmine.createSpy('tare'),
-  };
+  let scale: SayingScale;
 
   beforeEach(() => {
     running = false;
-    scaleWeight = 0;
-    scale.tare.calls.reset();
+    scale = new SayingScale();
     settings = new Settings();
     settings.bluetooth_scale_listening_threshold_start = 1;
     settings.pressure_threshold_active = true;
@@ -42,7 +39,6 @@ describe('BrewBrewingGraphComponent automatic start', () => {
     settings.temperature_threshold_active = true;
     settings.temperature_threshold_temp = 80;
     settings.bluetooth_scale_tare_on_start_timer = true;
-    settings.bluetooth_command_delay = 0;
 
     timerStartPressed = jasmine
       .createSpy('timerStartPressed')
@@ -61,6 +57,7 @@ describe('BrewBrewingGraphComponent automatic start', () => {
             style_type: PREPARATION_STYLE_TYPE.ESPRESSO,
           }),
         },
+        scaleLink: linkScale(scale).link,
         bleManager: {
           getScale: () => scale,
           getPressureDevice: () => ({ pressureChange, updateZero: () => 0 }),
@@ -94,20 +91,21 @@ describe('BrewBrewingGraphComponent automatic start', () => {
   });
 
   afterEach(() => {
-    component.deattachToScaleListening();
+    component['scaleLink'].dispose();
     component.deattachToPressureChange();
     component.deattachToTemperatureChange();
   });
 
-  const settle = () => new Promise((resolve) => setTimeout(resolve));
+  const settle = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms));
+  /** The scale has had its time for a command by then. */
+  const afterCommand = () => settle(2 * DELAY);
 
   it('starts once when the scale reaches the threshold', async () => {
     await component.startListeningToScaleChange(undefined);
-    flowChange.next({ actual: 0.4 });
+    scale.weigh(0.4);
     expect(timerStartPressed).not.toHaveBeenCalled();
 
-    flowChange.next({ actual: 1.2 });
-    flowChange.next({ actual: 2 });
+    scale.weigh(1.2, 2);
     await settle();
 
     expect(timerStartPressed).toHaveBeenCalledOnceWith('AUTO_LISTEN_SCALE');
@@ -141,7 +139,7 @@ describe('BrewBrewingGraphComponent automatic start', () => {
     await component.startListeningToScaleChange(undefined);
     markForCheck.calls.reset();
 
-    flowChange.next({ actual: 5 });
+    scale.weigh(5);
     await settle();
     expect(markForCheck).not.toHaveBeenCalled();
 
@@ -151,31 +149,31 @@ describe('BrewBrewingGraphComponent automatic start', () => {
   });
 
   it('starts on pressure, tares the scale and stops listening to it', async () => {
-    scaleWeight = 3;
     await component.startListeningToScaleChange(undefined);
+    scale.weigh(0.3);
     component.attachToPressureChange();
 
     pressureChange.next({ actual: 1.5, old: 0 });
     pressureChange.next({ actual: 2, old: 1.5 });
-    flowChange.next({ actual: 5 });
+    scale.weigh(5);
     await settle();
 
-    expect(scale.tare).toHaveBeenCalledTimes(1);
+    expect(scale.commands).toEqual(['TARE']);
     expect(timerStartPressed).toHaveBeenCalledOnceWith('AUTO_START_PRESSURE');
     expect(markForCheck).toHaveBeenCalled();
   });
 
   it('starts on temperature after taring a loaded scale', async () => {
-    scaleWeight = 3;
+    scale.weigh(3);
     component.attachToTemperatureChange();
 
     temperatureChange.next({ actual: 70, old: 0 });
     expect(timerStartPressed).not.toHaveBeenCalled();
     temperatureChange.next({ actual: 85, old: 70 });
     temperatureChange.next({ actual: 90, old: 85 });
-    await settle();
+    await afterCommand();
 
-    expect(scale.tare).toHaveBeenCalledTimes(1);
+    expect(scale.commands).toEqual(['TARE']);
     expect(timerStartPressed).toHaveBeenCalledOnceWith(
       'AUTO_START_TEMPERATURE',
     );

@@ -657,7 +657,7 @@
       "count": 5
     },
     "@typescript-eslint/no-floating-promises": {
-      "count": 3
+      "count": 2
     },
     "@typescript-eslint/no-unsafe-return": {
       "count": 1
@@ -724,7 +724,7 @@
       "count": 2
     },
     "@typescript-eslint/no-floating-promises": {
-      "count": 2
+      "count": 1
     },
     "no-var": {
       "count": 1
@@ -1960,7 +1960,7 @@
   },
   "src/components/brews/brew-brewing-graph/__tests__/brew-brewing-graph-reset.spec.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 5
+      "count": 4
     }
   },
   "src/components/brews/brew-brewing-graph/__tests__/brew-brewing-graph-stop-shot.spec.ts": {
@@ -1982,10 +1982,10 @@
       "count": 7
     },
     "@typescript-eslint/no-floating-promises": {
-      "count": 39
+      "count": 32
     },
     "@typescript-eslint/no-misused-promises": {
-      "count": 2
+      "count": 1
     },
     "@typescript-eslint/no-unsafe-return": {
       "count": 1
@@ -1997,10 +1997,7 @@
       "count": 3
     },
     "max-lines-per-function": {
-      "count": 10
-    },
-    "no-async-promise-executor": {
-      "count": 1
+      "count": 9
     },
     "no-case-declarations": {
       "count": 3

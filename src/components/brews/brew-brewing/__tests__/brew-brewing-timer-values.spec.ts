@@ -69,7 +69,9 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     recordings = new BrewRecordings();
     stopped = jasmine.createSpy('stopped');
     graph = {
-      timerStartPressed: jasmine.createSpy('timerStartPressed'),
+      timerStartPressed: jasmine
+        .createSpy('timerStartPressed')
+        .and.resolveTo(true),
       timerStarted: jasmine.createSpy('timerStarted'),
       awaitsShot: () => false,
       timerPaused: jasmine.createSpy('timerPaused'),
