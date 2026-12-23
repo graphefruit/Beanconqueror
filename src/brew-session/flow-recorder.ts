@@ -171,6 +171,7 @@ export class FlowRecorder {
   /** Records a weight of the second cell of the scale and returns it as it is stored. */
   public secondWeight(reading: Partial<ScaleReading>): number {
     const taken = inTenths(reading);
+    this.currentSecond ??= this.time.clock().seconds;
     const now = this.time.now();
     this.addWeight(this.secondCell, taken, now, this.sampleTime(now));
     return taken.actual;

@@ -1,7 +1,6 @@
 import { BrewFlow } from '../../classes/brew/brewFlow';
 import { ScaleType } from '../../classes/devices/types';
 import { averageScaleFlow } from '../../stores/brews/flow-stats-rules';
-import { itKnownWrong } from '../../test-utils/known-wrong';
 import { FlowRecorder, type WeightSource } from '../flow-recorder';
 import type { ScaleReading } from '../rules/scale-reading';
 import { filterWeight, MAX_RISE } from '../rules/weight-filter';
@@ -341,14 +340,10 @@ describe('FlowRecorder with weights', () => {
       expect(recorder.flow.weightSecond[0].brew_time).toBe('0.1');
     });
 
-    itKnownWrong(
-      'is dated by the clock when it reports before anything else',
-      'only the first cell and the sensors look at the clock, so it is stored with "undefined.0"',
-      () => {
-        recorder.secondWeight(steady(1));
-        expect(recorder.flow.weightSecond[0].brew_time).toBe('0.0');
-      },
-    );
+    it('is dated by the clock when it reports before anything else', () => {
+      recorder.secondWeight(steady(1));
+      expect(recorder.flow.weightSecond[0].brew_time).toBe('0.0');
+    });
   });
 
   describe('a weight that the user ignores', () => {
