@@ -90,7 +90,7 @@ export class RenderedBrewDriver implements BrewSessionDriver {
       await advance();
     }
     await this.wait(OPENING_MS);
-    if (!loaded) {
+    if (!loaded && !setup.unanswered) {
       throw new Error('The brew was not ready in time');
     }
     this.graph = this.page.brewBrewing.brewBrewingGraphEl;
@@ -194,6 +194,10 @@ export class RenderedBrewDriver implements BrewSessionDriver {
     await advance();
   }
 
+  public shareMachine(): () => void {
+    return this.around.shareMachine();
+  }
+
   public async connectScale(scale: RecordedScale): Promise<void> {
     this.scale = scale;
     this.scaleConnected = true;
@@ -269,6 +273,7 @@ export class RenderedBrewDriver implements BrewSessionDriver {
       await advance(AFTERWARDS_MS);
       return [...this.around.errors, ...this.running()];
     } finally {
+      this.machine?.uninstall?.();
       this.around.tearDown();
     }
   }

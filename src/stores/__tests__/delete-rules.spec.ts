@@ -1,9 +1,7 @@
 import {
   beansRoastedFrom,
   brewsDeletedWith,
-  deleteBeanQuestion,
   deleteBeanSheet,
-  deleteQuestion,
   StoredEntry,
   uuidsWhere,
 } from '../delete-rules';
@@ -63,40 +61,6 @@ describe('delete rules', () => {
     });
   }
 
-  for (const [count, key] of [
-    [0, 'DELETE_BEAN_QUESTION_NONE'],
-    [1, 'DELETE_BEAN_QUESTION_ONE'],
-    [2, 'DELETE_BEAN_QUESTION_OTHER'],
-    [30000, 'DELETE_BEAN_QUESTION_OTHER'],
-  ] as const) {
-    it(`asks with ${key} for ${count} brews`, () => {
-      expect(deleteQuestion('DELETE_BEAN_QUESTION', count, 'en')).toBe(key);
-    });
-  }
-
-  it('chooses the plural form of the language', () => {
-    expect(deleteQuestion('DELETE_BEAN_QUESTION', 22, 'pl')).toBe(
-      'DELETE_BEAN_QUESTION_FEW',
-    );
-    expect(deleteQuestion('DELETE_BEAN_QUESTION', 5, 'ru')).toBe(
-      'DELETE_BEAN_QUESTION_MANY',
-    );
-  });
-
-  it('asks without brews with _NONE, also where 0 counts as one', () => {
-    expect(deleteQuestion('DELETE_BEAN_QUESTION', 0, 'fr')).toBe(
-      'DELETE_BEAN_QUESTION_NONE',
-    );
-  });
-
-  it('asks for a bean in the plural form of the language', () => {
-    expect(
-      deleteBeanQuestion('DELETE_BEAN_QUESTION', { deleted: 2, kept: 2 }, 'ru'),
-    ).toEqual([
-      { key: 'DELETE_BEAN_QUESTION_FEW', params: { count: 2 } },
-      { key: 'DELETE_BEAN_KEEPS_BREWS_FEW', params: { count: 2 } },
-    ]);
-  });
   describe('the delete sheet of a bean', () => {
     it('counts the brews that go along, without a sentence about others', () => {
       expect(deleteBeanSheet({ deleted: 3, kept: 0 }, 'en')).toEqual({

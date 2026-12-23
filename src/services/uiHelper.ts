@@ -1,7 +1,5 @@
 import { inject, Service } from '@angular/core';
 
-import { Platform } from '@ionic/angular';
-
 import { Clipboard } from '@capacitor/clipboard';
 import moment from 'moment';
 
@@ -22,8 +20,6 @@ import 'moment/locale/cs';
 import 'moment/locale/ja';
 import 'moment/locale/fa';
 
-import { DomSanitizer } from '@angular/platform-browser';
-
 import { KeepAwake } from '@capacitor-community/keep-awake';
 import { AppLauncher } from '@capacitor/app-launcher';
 
@@ -43,8 +39,6 @@ moment.updateLocale('fa', { postformat: (text: string) => text });
  */
 @Service()
 export class UIHelper {
-  private readonly platform = inject(Platform);
-  private readonly sanitizer = inject(DomSanitizer);
   private readonly uiFileHelper = inject(UIFileHelper);
   private readonly uiLog = inject(UILog);
   private readonly uiAlert = inject(UIAlert);
@@ -76,15 +70,6 @@ export class UIHelper {
   public isActualAppStateActive() {
     return this.appStateIsActive;
   }
-
-  public static jsonToArray = function (json) {
-    const str = JSON.stringify(json, null, 0);
-    const ret = new Uint8Array(str.length);
-    for (let i = 0; i < str.length; i++) {
-      ret[i] = str.charCodeAt(i);
-    }
-    return ret;
-  };
 
   public static getUnixTimestamp(): number {
     return StorageClass.getUnixTimestamp();
@@ -158,10 +143,6 @@ export class UIHelper {
     return selectedLocale;
   }
 
-  public isToday(_unix: number): boolean {
-    return moment.unix(moment().unix()).isSame(moment.unix(_unix), 'd');
-  }
-
   public formateDatestr(_unix: string, _format?: string): string {
     let format: string =
       this.getSettingsStorageInstance().getSettings().date_format +
@@ -170,16 +151,6 @@ export class UIHelper {
       format = _format;
     }
     return moment(_unix).format(format);
-  }
-
-  public formatTimeNumber(_time: number | string, _format?: string): string {
-    let format: string =
-      this.getSettingsStorageInstance().getSettings().date_format +
-      ', HH:mm:ss';
-    if (_format) {
-      format = _format;
-    }
-    return moment(_time).format(format);
   }
 
   public toFixedIfNecessary(value, dp) {
@@ -227,10 +198,6 @@ export class UIHelper {
     timeDifference.HOURS = now.diff(toDiff, 'hours');
     timeDifference.DAYS = now.diff(toDiff, 'days');
     return timeDifference;
-  }
-
-  public async attachOnPlatformReady(): Promise<any> {
-    return this.platform.ready();
   }
 
   /**

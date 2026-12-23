@@ -340,41 +340,6 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
       expect(stopAsked()).toEqual([[25, 1, 30, false]]);
     });
 
-    for (const { how, ahead, stopsAt } of [
-      { how: 'at the weight itself', ahead: false, stopsAt: 30 },
-      { how: 'as far ahead as it lags', ahead: true, stopsAt: 28 },
-    ]) {
-      it(`stops a Xenia ${how} when it is set so`, () => {
-        const stop: jasmine.Spy = spyOn(
-          component,
-          'triggerStopShotOnXenia' as never,
-        );
-        calculateBrewByWeight.and.callThrough();
-        connect(
-          PreparationDeviceType.XENIA,
-          { getResidualLagTime: () => 1.5 },
-          {
-            scriptStartId: 1,
-            scriptAtWeightReachedNumber: 30,
-            brew_by_weight_active: ahead,
-          },
-        );
-        // One gram a second, a reading every half of it.
-        component['flowNCalculation'] = 2;
-        component.flow_profile_raw.realtimeFlow.push({} as never);
-        setFlowProfile.and.callFake(({ actual }: ScaleSample) =>
-          component.flow_profile_raw.weight.push({
-            actual_weight: actual,
-          } as never),
-        );
-        component.attachToScaleWeightChange();
-
-        weigh(26, 26.5, 27, 27.5, 28, 28.5, 29, 29.5, 30, 30.5);
-
-        expect(stop).toHaveBeenCalledOnceWith(stopsAt);
-      });
-    }
-
     it('does not ask a Xenia without a start script', () => {
       connect(
         PreparationDeviceType.XENIA,

@@ -496,6 +496,18 @@ describe('StatisticStore', () => {
     expect(store.charts['beans.country']()).not.toBe(first);
   });
 
+  it('groups the brews by day only once when a page is entered again', () => {
+    store.brewDays();
+    const unix = spyOn(moment, 'unix').and.callThrough();
+
+    jasmine.clock().tick(60_000);
+    range.enter('/statistic');
+    store.brewDays();
+
+    expect(store.now()).toBe(at('2026-03-15T12:01:00'));
+    expect(unix).not.toHaveBeenCalledWith(at('2026-03-10T10:00:00'));
+  });
+
   it('knows since when all time counts on each page, and the highest rating of a bean', () => {
     expect(store.since()).toEqual(
       jasmine.objectContaining({

@@ -1,5 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import {
+  DestroyRef,
   EnvironmentProviders,
   EventEmitter,
   Provider,
@@ -54,6 +55,7 @@ import { UIWaterStorage } from '../../services/uiWaterStorage';
 import { VisualizerService } from '../../services/visualizerService/visualizer-service.service';
 import { jsonCopy } from '../../stores/core/read-only';
 import { DeviceState } from '../../stores/devices/device-state';
+import { SanremoMachines } from '../../stores/sanremo/sanremo-machines.service';
 import {
   discardPendingTimers,
   installFakeClock,
@@ -339,6 +341,18 @@ export class BrewSurroundings {
     this.bluetooth.next(CoffeeBluetoothServiceEvent.CONNECTED_PRESSURE);
   }
 
+  /** Another screen uses the Sanremo YOU of the method until the returned function is called. */
+  public shareMachine(): () => void {
+    let leave: () => void;
+    const screen = {
+      onDestroy: (end: () => void) => {
+        leave = end;
+      },
+    } as unknown as DestroyRef;
+    TestBed.inject(SanremoMachines).use(METHOD, screen);
+    return leave;
+  }
+
   private async readStorages(): Promise<void> {
     const settings = await this.read(UISettingsStorage);
     await settings.storageReady();
@@ -468,6 +482,8 @@ export class BrewSurroundings {
       },
       showMessage: tell,
       showConfirm: (message: string) => tell(message).then(() => 'YES'),
+      showConfirmWithYesNoTranslation: (message: string) =>
+        tell(message).then(() => 'YES'),
     };
   }
 

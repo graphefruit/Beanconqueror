@@ -147,30 +147,6 @@ describe('TextNormalizationService', () => {
       });
     });
   });
-
-  // --- normalizeAll ---
-  // normalizeAll chains: normalizeNumbers → normalizeElevation → normalizeCase.
-  // Weight extraction is intentionally separate (extractWeight) since it returns
-  // a parsed number, not normalized text.
-
-  const normalizeAllCases = [
-    {
-      input: 'FINCA EL PARAÍSO\n1.850 m.ü.M.\n250g',
-      expectedFragments: ['Finca el Paraíso', '1850 MASL', '250g'],
-      desc: 'case + thousand sep + elevation unit + weight preserved',
-    },
-  ];
-
-  describe('normalizeAll', () => {
-    normalizeAllCases.forEach(({ input, expectedFragments, desc }) => {
-      it(`should normalize: ${desc}`, () => {
-        const result = service.normalizeAll(input);
-        for (const fragment of expectedFragments) {
-          expect(result).toContain(fragment);
-        }
-      });
-    });
-  });
 });
 
 // =============================================================================

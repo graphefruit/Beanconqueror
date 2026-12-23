@@ -1,4 +1,5 @@
 import { IGrindScale } from '../../interfaces/mill/iMill';
+import { storedSeconds } from '../core/local-day';
 import { field, isStoredObject } from '../core/stored-entry-fields';
 import { burrIdOfBrew, BurrMill } from './burr-rules';
 import { grindScaleOf, parseGrind } from './grind-scale';
@@ -8,19 +9,12 @@ import { grindScaleOf, parseGrind } from './grind-scale';
  * brew is read, never changed.
  */
 
-/**
- * The time of a stored brew in unix seconds. Some old brews carry
- * milliseconds; a brew without a time counts as the oldest.
- */
+/** The time of a stored brew in unix seconds; one without a time counts as the oldest. */
 export function brewSeconds(brew: Record<string, unknown>): number {
   const config = field(brew, 'config', null) as {
     unix_timestamp?: unknown;
   } | null;
-  const at = config?.unix_timestamp;
-  if (typeof at !== 'number' || !Number.isFinite(at)) {
-    return 0;
-  }
-  return at > 1e11 ? Math.floor(at / 1000) : at;
+  return storedSeconds(config?.unix_timestamp) ?? 0;
 }
 
 /** A brew that ranks as one of the best of a grinder. */

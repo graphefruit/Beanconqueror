@@ -114,7 +114,7 @@ describe('MillCommands', () => {
     form.attachments = [];
     form.config.created_at = 1;
 
-    expect(await commands.edit(form)).toBeTrue();
+    expect(await commands.edit('a', form)).toBeTrue();
 
     const mill = storedOne('a');
     expect([mill.name, mill.note, mill.attachments]).toEqual([
@@ -137,23 +137,18 @@ describe('MillCommands', () => {
 
   it('stores nothing for a grinder that is not stored', async () => {
     const writes = db.writes('MILL');
-    const form = new Mill();
-    form.config.uuid = 'x';
 
     expect(await commands.archive('x')).toBeFalse();
-    expect(await commands.edit(form)).toBeFalse();
+    expect(await commands.edit('x', { name: 'Lost' })).toBeFalse();
 
     expect(db.writes('MILL')).toBe(writes);
   });
 
   it('leaves the grinders as they were when they could not be saved', async () => {
     db.failingWrites.add('MILL');
-    const form = new Mill();
-    form.initializeByObject(JSON.parse(JSON.stringify(storedOne('a'))));
-    form.name = 'Lost';
 
     expect(await commands.archive('a')).toBeFalse();
-    expect(await commands.edit(form)).toBeFalse();
+    expect(await commands.edit('a', { name: 'Lost' })).toBeFalse();
     expect(await commands.add(new Mill())).toBeFalse();
 
     expect(storage.getByUUID('a').finished).toBeFalse();
@@ -162,19 +157,10 @@ describe('MillCommands', () => {
     expect(stored().length).toBe(4);
   });
 
-  function formOf(uuid: string, fields: Partial<IMill> = {}): Mill {
-    const form = new Mill();
-    form.initializeByObject(JSON.parse(JSON.stringify(storedOne(uuid))));
-    Object.assign(form, fields);
-    return form;
-  }
-
   it('stores another scale of a grinder as the form has it', async () => {
-    await commands.edit(formOf('a', { grind_scale: CLICKS }));
+    await commands.edit('a', { grind_scale: CLICKS });
 
-    expect(
-      await commands.edit(formOf('a', { grind_scale: RED_CLIX })),
-    ).toBeTrue();
+    expect(await commands.edit('a', { grind_scale: RED_CLIX })).toBeTrue();
 
     expect(storedOne('a').grind_scale).toEqual(RED_CLIX);
   });
@@ -198,9 +184,9 @@ describe('MillCommands', () => {
         archived: false,
       },
     ];
-    await commands.edit(formOf('a', { burrs }));
+    await commands.edit('a', { burrs });
 
-    await commands.edit(formOf('a', { burrs: [] }));
+    await commands.edit('a', { burrs: [] });
 
     expect(storedOne('a').burrs.map((burr) => burr.config.uuid)).toEqual([
       'a',
@@ -326,22 +312,20 @@ describe('MillCommands', () => {
 
     it('makes a new grinder for burrs that came from none', async () => {
       const uuid = 'rc';
-      await commands.edit(
-        formOf('a', {
-          burrs: [
-            {
-              config: { uuid: 'a', unix_timestamp: 1 },
-              name: 'Original',
-              archived: false,
-            },
-            {
-              config: { uuid, unix_timestamp: 2 },
-              name: 'Red Clix',
-              archived: false,
-            },
-          ],
-        }),
-      );
+      await commands.edit('a', {
+        burrs: [
+          {
+            config: { uuid: 'a', unix_timestamp: 1 },
+            name: 'Original',
+            archived: false,
+          },
+          {
+            config: { uuid, unix_timestamp: 2 },
+            name: 'Red Clix',
+            archived: false,
+          },
+        ],
+      });
       db.values.set('BREWS', [
         {
           config: { uuid: 'b1', unix_timestamp: 1_700_000_100 },

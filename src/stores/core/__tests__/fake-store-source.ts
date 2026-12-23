@@ -59,10 +59,13 @@ export class FakeStoreSource implements StoreSource {
     this.events.next({ type: 'REINITIALIZE' });
   }
 
-  /** A change as legacy code makes it: new array content, then the event. */
-  public change(entries: unknown[]): void {
+  /**
+   * A change as legacy code makes it: new array content, then the event,
+   * which names the changed entries when `uuids` are given.
+   */
+  public change(entries: unknown[], uuids?: string[]): void {
     this.entries = entries;
-    this.events.next({ type: 'UPDATE' });
+    this.events.next(uuids ? { type: 'UPDATE', uuids } : { type: 'UPDATE' });
   }
 
   /** Like `StorageClass.applyChanges`, without change info and journal. */
@@ -99,7 +102,16 @@ export class FakeStoreSource implements StoreSource {
     if (this.failSaves) {
       return { saved: false, added: [] };
     }
-    this.change([...entries, ...added]);
+    this.change(
+      [...entries, ...added],
+      [
+        ...((changes.update ?? []) as StoredEntry[]).map(
+          (entry) => entry.config.uuid,
+        ),
+        ...(changes.remove ?? []),
+        ...added.map((entry) => entry.config.uuid),
+      ],
+    );
     return { saved: true, added: copy(added) };
   }
 }

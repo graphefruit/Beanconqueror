@@ -484,15 +484,4 @@ export class TextNormalizationService {
   public extractWeight(text: string): number | null {
     return parseWeightToGrams(text);
   }
-
-  /**
-   * Apply all normalizations to OCR text.
-   */
-  public normalizeAll(text: string): string {
-    let result = text;
-    result = this.normalizeNumbers(result);
-    result = this.normalizeElevation(result);
-    result = this.normalizeCase(result);
-    return result;
-  }
 }

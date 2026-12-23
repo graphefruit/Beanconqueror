@@ -181,7 +181,11 @@ async function idsOn(
     },
     ...STORAGES.map((token) => ({
       provide: token,
-      useValue: { getAllEntries: () => [], attachOnEvent: () => NEVER },
+      useValue: {
+        getAllEntries: () => [],
+        getRawEntries: () => [],
+        attachOnEvent: () => NEVER,
+      },
     })),
     ...UNUSED.map((token) => ({ provide: token, useValue: anything() })),
     { provide: CurrencyService, useValue: { getCurrencies: () => ({}) } },

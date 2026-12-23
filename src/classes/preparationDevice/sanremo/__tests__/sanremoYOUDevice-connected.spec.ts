@@ -1,4 +1,5 @@
 import { UILog } from '../../../../services/uiLog';
+import { spyOnHttpRequests } from '../../../../test-utils/http-requests';
 import { Preparation } from '../../../preparation/preparation';
 import { SanremoYOUDevice } from '../sanremoYOUDevice';
 
@@ -30,6 +31,16 @@ describe('SanremoYOUDevice connection check', () => {
     expect(String(fetch.calls.mostRecent().args[0])).toContain(
       'http://192.168.1.20/api/runtime',
     );
+  });
+
+  it('waits five seconds for the machine, so that one that is off does not hold the form up', async () => {
+    const request = await spyOnHttpRequests();
+    answer(200);
+    await device.deviceConnected();
+    await device.isMachineTurnedOn();
+    expect(
+      request.calls.allArgs().map(([{ connectTimeout }]) => connectTimeout),
+    ).toEqual([5000, 5000]);
   });
 
   it('tells a reachable machine that is switched off from one that is on', async () => {

@@ -9,7 +9,6 @@ import { itKnownWrong, wrongToday } from '../../test-utils/known-wrong';
 import { inNumbers, least, pressed, rounded, weighed } from './brew-in-numbers';
 import {
   BrewSessionDriver,
-  brewSessionDriver,
   BrewSetup,
   ENDS_WHEN_DRY,
 } from './brew-session-driver';
@@ -31,6 +30,7 @@ import lateStop from './recordings/late-stop.json';
 import loadPutOn from './recordings/load-put-on.json';
 import slowScale from './recordings/slow-scale.json';
 import stopAtWeight from './recordings/stop-at-weight.json';
+import { useBrewSession } from './use-brew-session';
 import { runScript, XeniaStub } from './xenia-stub';
 
 const { ESPRESSO, POUR_OVER } = PREPARATION_STYLE_TYPE;
@@ -44,19 +44,9 @@ const { ESPRESSO, POUR_OVER } = PREPARATION_STYLE_TYPE;
  */
 describe('Brew session', () => {
   let driver: BrewSessionDriver;
-  /** What goes wrong without a word to the user: nothing, unless the spec is about it. */
-  let unseen: (string | jasmine.AsymmetricMatcher<string>)[];
-
-  beforeEach(() => {
-    driver = brewSessionDriver();
-    unseen = [];
-  });
-
-  afterEach(async () => {
-    expect(await driver.close())
-      .withContext('gone wrong unseen')
-      .toEqual(unseen);
-  });
+  const { expectUnseen, startEspresso, phase } = useBrewSession(
+    (own) => (driver = own),
+  );
 
   /** Opens the form on a scale and taps "Start"; `setup` says what is different. */
   const start = async (
@@ -71,11 +61,6 @@ describe('Brew session', () => {
     });
     await driver.press('start');
   };
-  /** An espresso of 18 g, which ends once it is dry unless the settings say otherwise. */
-  const startEspresso = (setup: Parameters<typeof start>[1] = {}) =>
-    start(ESPRESSO, { dose: 18, settings: ENDS_WHEN_DRY, ...setup });
-
-  const phase = () => driver.buttons().phase;
   /** The flow with each reading, in grams a second. */
   const flows = () =>
     driver.result().flow.realtimeFlow.map(({ flow_value }) => flow_value);
@@ -580,10 +565,10 @@ describe('Brew session', () => {
 
     it('stops at no weight without a target', async () => {
       await startEspresso({ machine: new SanremoStub({ stopAtWeight: 0 }) });
-      await driver.play(stopAtWeight);
+      await driver.play(stopAtWeight, { to: 36_000 });
 
       expect(driver.result().toMachine).toEqual([[0, START_P1]]);
-      expect(phase()).withContext('ended by the scale').toBe('done');
+      expect(phase()).withContext('while it still drips').toBe('running');
     });
 
     it('is sent nothing when the app only records, and starts the clock itself', async () => {
@@ -605,7 +590,7 @@ describe('Brew session', () => {
     });
 
     it('is sent the stop once more when it goes on brewing, but no third time', async () => {
-      unseen = [jasmine.stringContaining('Stop not confirmed')];
+      expectUnseen([jasmine.stringContaining('Stop not confirmed')]);
       const machine = new SanremoStub({ stopAtWeight: 40 });
       machine.ignoresStops = true;
       await startEspresso({ machine });

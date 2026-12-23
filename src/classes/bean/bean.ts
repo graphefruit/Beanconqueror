@@ -187,15 +187,15 @@ export class Bean implements IBean {
     this.weight = storedNumber(this.weight);
     this.cost = storedNumber(this.cost);
     // Origins of old backups hold the same null and number forms. Fields an
-    // origin lacks stay missing, so that saving writes back what was stored.
+    // origin lacks stay missing, so that saving writes back what was stored;
+    // one stored as null itself, as 8.x could, lacks all of them.
     if (Array.isArray(beanObj.bean_information)) {
-      this.bean_information = beanObj.bean_information.map((origin) =>
-        origin
-          ? (storedFields(
-              createEmptyBeanInformation(),
-              origin,
-            ) as Partial<IBeanInformation> as IBeanInformation)
-          : origin,
+      this.bean_information = beanObj.bean_information.map(
+        (origin) =>
+          storedFields(
+            createEmptyBeanInformation(),
+            origin,
+          ) as Partial<IBeanInformation> as IBeanInformation,
       );
     }
 
@@ -331,16 +331,6 @@ export class Bean implements IBean {
 
   public getLastUsed(): number {
     return UIBeanHelper.getInstance().getLastBrewAt(this.config.uuid) ?? -1;
-  }
-
-  /**
-   * Get the calculated bean age for this brew
-   */
-  public getCalculatedBeanAge(): number {
-    const roastingDate = moment(this.roastingDate);
-    const brewTime = moment.unix(moment().unix());
-
-    return brewTime.diff(roastingDate, 'days');
   }
 
   public isSelfRoasted(): boolean {

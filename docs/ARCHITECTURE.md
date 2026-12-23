@@ -590,12 +590,15 @@ new code ◀─signal── CollectionStore      entries
 - `CollectionStore` (`src/stores/core/collection-store.ts`) knows a
   collection only through `StoreSource`, the three methods above.
 - Every event of the collection, whatever its type and whoever wrote, makes
-  the next read compare all stored entries with the previous ones by their
+  the next read compare stored entries with the previous ones by their
   `JSON.stringify` text. An entry whose text is known keeps its object, so
   `===` tells whether an entry changed; several events before a read cost one
-  comparison. A change that legacy code makes in place, without saving, shows
-  up with the next event of the collection, which is also when it reaches the
-  disk.
+  comparison. When the events name their entries, only those and stored
+  objects the store has not seen are compared; an event without uuids (a
+  backfill, an import, a deletion) has all of them compared. A change that
+  legacy code makes in place, without saving, shows up with the next event
+  that names the entry or names none, so whoever changes a stored object says
+  so with its uuid.
 - Entries are plain data, typed `DeepReadonly<T>` and, in dev mode only, deep
   frozen (`src/stores/core/read-only.ts`). A bean passes through `new Bean()`
   and `initializeByObject`, so it has the same defaults as the instances of
@@ -640,7 +643,7 @@ new code ◀─signal── CollectionStore      entries
   and `grind_weight`/`bean_weight_in` the total dose, `bean_parts` adds the
   share of each bean only from two beans on. Readers that need the beans of
   a brew or the grams of one ask `src/stores/brews/brew-bean-rules.ts`
-  (`beanUuidsOfBrew`, `doseOfBeanInBrew`), not `bean`; those rules read data
+  (`beanUuidsOfBrew`, `beanPartsOfBrew`), not `bean`; those rules read data
   that a version without parts changed so that `bean` and the totals win.
   Writers save through `normalizeBeanParts`; deleting a bean keeps the brews
   that have another bean (`brewsAfterDeletedBeans`), in the same save as the
@@ -795,8 +798,9 @@ new code ◀─signal── CollectionStore      entries
   `PreparationCommands.saveTool`, into the stored method and without the
   form's other changes, and deletes one through `deleteTool`: the brews of
   the method lose the tool as stored (`brewsWithoutTool`), nothing else of
-  them changes. Sorting the tools changes the form's copy, which its "Save"
-  stores. The tool chooser (`preparation-tool-modal-select`, opened only by
+  them changes. Sorting the tools stores their order alone (`sortTools`), so
+  one deleted since the dialog opened stays deleted. The tool chooser
+  (`preparation-tool-modal-select`, opened only by
   `appEntityPicker="preparation-tool"`) reads the store and returns the
   tools in their stored order. The custom parameters dialog
   (`preparation-custom-parameters`) edits a copy of the entry; it and its
@@ -1023,24 +1027,34 @@ flowchart LR
 `VERSION` entry (`Version.pushUpdatedDataVersion`) and does not run again. If
 `__updateDataVersion()` returns `false` or throws, nothing is recorded and the
 migration runs again on the next start (`__checkUpdateForDataVersion`); the
-migrations after it do not run at this start, so they always run in order.
+migrations after it do not run at this start, so they always run in order. A
+backup imported without a `VERSION` entry is from before there was one: none is
+done on its data, so all of them run, whatever the installation had run before.
 
 A migration is not recorded when one of its writes was not stored
 (`__stored`): it stops at that write and runs again at the next start. That
 holds for every migration that comes to the same result when it runs again
-on data it changed in part. Three would not: `UPDATE_4` (iOS) moves the files
-of an entry before it writes the entry, so a second run could no longer find
-them; `UPDATE_5` stores the settings first and leaves out the preparations
-once the settings carry the new order; `UPDATE_15` multiplies the crack times
-of every bean by 60, also of beans already converted. They go on with the
-other entries, only log how many writes were not stored (`__logNotStored`)
-and are recorded all the same, as before. Running again also means that the
+on data it changed in part, `UPDATE_15` included: it turns crack times below 60
+from minutes into seconds and leaves greater ones, which are in seconds already
+(`crackInSeconds()`). Two would repair nothing by running again: `UPDATE_5`
+stores the settings first and leaves out the preparations once the settings
+carry the new order; with `UPDATE_4` (iOS) an entry that was not stored keeps a
+name under which its photo is found as well. They go on with the other entries,
+only log how many writes were not stored (`__logNotStored`) and are recorded all
+the same, as before. Any migration runs again when the app was closed before it
+was recorded or when `VERSION` was lost. Running again also means that the
 settings migrations reset filters and sorts again, `UPDATE_8` asks for the
 analytics consent again and `UPDATE_6` and `UPDATE_9` set the tools and the
 repeat parameters of the preparations again, also when the user changed them
 between the two starts. When
 `UIStorage.getDataState()` is `'empty'` and a migration is pending, a loading
 spinner is shown while they run; with existing data they run without it.
+
+`UPDATE_4` moved the photos of iOS from the data directory into the documents
+directory. The file plugin takes both for the same folder, so nothing moves any
+more. The update stores the name a photo has in that folder and never its
+`file://` address: the app looks for every stored photo inside the folder and
+does not find it under an address.
 
 `UPDATE_16` fills in the change info of all stored entries and stores the user
 profile of existing installations
@@ -1227,7 +1241,9 @@ connects, reconnects and holds at most one device per type:
 | `TDS`                   | DiFluid R2 refractometer (`RefractometerType`)                  | `makeRefractometerDevice()` |
 
 Types and factories: `src/classes/devices/types.ts`, `src/classes/devices/index.ts`;
-one driver class per device in `src/classes/devices/`. The ids of the paired
+one driver class per device in `src/classes/devices/`. `index.ts` lists each type with
+its class once, in the order the search asks them (`deviceTypeOf()`): a new device needs
+its type, its class and one line there. The ids of the paired
 devices are settings (`scale_id`, `pressure_id`, `temperature_id`,
 `refractometer_id`); `AppComponent.__initApp()` reconnects them three seconds
 after start.

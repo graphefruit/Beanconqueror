@@ -2,6 +2,7 @@ import { inject, Service } from '@angular/core';
 
 import { IWater } from '../../interfaces/water/iWater';
 import { finishedAs } from '../core/collection-store';
+import { jsonCopy } from '../core/read-only';
 import { withNewCover } from '../photo-rules';
 import { WaterStore } from './water.store';
 
@@ -20,14 +21,15 @@ export class WaterCommands {
   }
 
   /**
-   * Stores what the form changed. The change info stays the stored one and
-   * is counted up by the storage.
+   * Writes the fields the form changed onto the water as it is stored now, so
+   * a change made elsewhere since the form opened stays. The change info
+   * stays the stored one and is counted up by the storage.
    */
-  public edit(water: IWater): Promise<boolean> {
-    const fields: Partial<IWater> = JSON.parse(JSON.stringify(water)) as IWater;
-    delete fields.config;
-    return this.waters.update(water.config.uuid, (stored) => {
-      Object.assign(stored, fields);
+  public edit(uuid: string, fields: Partial<IWater>): Promise<boolean> {
+    const changed = jsonCopy(fields);
+    delete changed.config;
+    return this.waters.update(uuid, (stored) => {
+      Object.assign(stored, changed);
     });
   }
 

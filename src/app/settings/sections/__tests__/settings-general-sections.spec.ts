@@ -151,10 +151,10 @@ describe('settings sections of the general tab', () => {
 
   describe('visualizer', () => {
     let harness: SectionHarness<SettingsVisualizerComponent>;
-    let brews: {
+    let brews: ({
       flow_profile: string;
-      customInformation: { visualizer_id: string };
-    }[];
+      customInformation?: { visualizer_id: string };
+    } | null)[];
     const brewEvents = new Subject<void>();
     const visualizer = jasmine.createSpyObj<VisualizerService>(
       'VisualizerService',
@@ -174,6 +174,7 @@ describe('settings sections of the general tab', () => {
           provide: UIBrewStorage,
           useValue: {
             getAllEntries: () => brews,
+            getRawEntries: () => brews,
             attachOnEvent: () => brewEvents.asObservable(),
           },
         },
@@ -194,6 +195,24 @@ describe('settings sections of the general tab', () => {
     function brewsToUpload(): string {
       return harness.element.querySelector('ion-note')?.textContent.trim();
     }
+
+    it('counts the stored brews without building a brew of each', async () => {
+      brews.push({ flow_profile: 'c' });
+      const storage = TestBed.inject(UIBrewStorage);
+      spyOn(storage, 'getAllEntries').and.throwError('builds every brew');
+      brewEvents.next();
+      await harness.settle();
+
+      expect(brewsToUpload()).toBe('3');
+    });
+
+    it('counts past a stored brew that is no object', async () => {
+      brews.push(null);
+      brewEvents.next();
+      await harness.settle();
+
+      expect(brewsToUpload()).toBe('2');
+    });
 
     it('offers to upload the brews visualizer.coffee does not have', async () => {
       expect(brewsToUpload()).toBe('2');

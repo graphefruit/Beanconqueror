@@ -1,9 +1,9 @@
 import { BEAN_MIX_ENUM } from '../../enums/beans/mix';
 import { IBeanInformation } from '../../interfaces/bean/iBeanInformation';
+import { AppText } from '../../interfaces/i18n/appText';
 import { numberText, positiveDecimal } from '../core/number-text';
 import { pluralKey } from '../core/plural-key';
 import { DeepReadonly } from '../core/read-only';
-import { Translate } from '../core/translate';
 import { hasSortInformation, isBlendMix } from './bean-form-rules';
 
 /**
@@ -54,7 +54,7 @@ export function mixChange<T extends Origin>(
 export function originRemoveQuestion(
   removed: readonly Origin[],
   language: string,
-  t: Translate,
+  t: AppText,
 ): { readonly question: string; readonly names: readonly string[] } {
   const count = removed.length;
   return {
@@ -108,7 +108,7 @@ export function originShares(
   mix: string | undefined,
   origins: readonly Origin[],
   language: string,
-  t: Translate,
+  t: AppText,
 ): string[] | undefined {
   const given = origins.filter((origin) => share(origin) > 0).length;
   if (!isBlendMix(mix) || given === 0) {
@@ -170,7 +170,7 @@ export function offerBlendText(
   mix: string | undefined,
   origins: readonly Origin[],
   language: string,
-  t: Translate,
+  t: AppText,
 ): string | undefined {
   const count = origins.length;
   return !isBlendMix(mix) && count > 1

@@ -8,6 +8,7 @@ import { TranslateService } from '@ngx-translate/core';
 
 import { FAILED_DATA_UPDATE_STORAGE_KEY } from '../../classes/changeTracking/localStorageKeys';
 import { StorageClass } from '../../classes/storageClass';
+import { Version } from '../../classes/version/iVersion';
 import { hasLegacyVessel } from '../../stores/vessels/vessel-migration-rules';
 import {
   createLegacyBackup,
@@ -16,6 +17,7 @@ import {
   lostEntryFields,
 } from '../../test-utils/legacy-data-fixture';
 import { createMockTranslateService } from '../../test-utils/mock-services';
+import { DATA_UPDATES } from '../dataUpdates/data-update-rules';
 import { DeletionJournalService } from '../deletionJournal/deletion-journal.service';
 import { DeviceIdentityService } from '../deviceIdentity/device-identity.service';
 import { EventQueueService } from '../queueService/queue-service.service';
@@ -149,6 +151,7 @@ async function startInstallation(
         useValue: {
           showLoadingSpinner: () => Promise.resolve(),
           hideLoadingSpinner: () => Promise.resolve(),
+          setLoadingSpinnerMessage: () => undefined,
           isLoadingSpinnerShown: () => false,
           showConfirmWithYesNoTranslation: () => Promise.resolve('NO'),
         },
@@ -264,6 +267,82 @@ describe('The data updates after an import of an 8.x backup', () => {
       }[]
     ).find((_brew) => _brew.config.uuid === LEGACY_OLD_FORMS_BREW_UUID);
     expect(stored?.vessel).toBe(vessels[0].config.uuid);
+  });
+});
+
+describe('The data updates without the list of the done ones, on an iPhone', () => {
+  beforeEach(() => {
+    spyOn(
+      StorageClass.prototype as unknown as {
+        showAlertSafely: () => Promise<void>;
+      },
+      'showAlertSafely',
+    ).and.resolveTo();
+    // The file plugin takes the two directories of UPDATE_4 for the same
+    // folder there. It holds the photos, so moving one changes nothing.
+    spyOn(FilesystemWeb.prototype, 'rename').and.resolveTo();
+    spyOn(FilesystemWeb.prototype, 'getUri').and.callFake(({ path }) =>
+      Promise.resolve({ uri: `file:///var/mobile/Documents/${path}` }),
+    );
+  });
+
+  it('all run after the import of a backup that has none, although this installation has done them', async () => {
+    const device = await startInstallation(
+      createLegacyData({ brews: 1, beans: 1, dataUpdatesDone: 20 }),
+      jasmine.createSpy('backup').and.resolveTo(true),
+    );
+    // Its beans keep their photo and their origin in fields of their own.
+    const backup = createLegacyData({ brews: 1, beans: 1 });
+    Object.assign(backup.BEANS[0], {
+      filePath: '/photo_old.jpg',
+      attachments: [],
+      country: 'Kenya',
+      variety: 'SL28',
+      processing: 'Washed',
+      bean_information: [],
+    });
+    // A file from before there was the list, as it is prepared for the import.
+    backup.VERSION = [];
+
+    await TestBed.inject(UIStorage).import(backup);
+    for (const type of STORAGES) {
+      await TestBed.inject<StorageClass>(type).reinitializeStorage();
+    }
+    await TestBed.inject(UIUpdate).checkUpdate(true);
+
+    const [bean] = device.data.get('BEANS') as {
+      attachments: string[];
+      bean_information: unknown;
+    }[];
+    expect(bean.attachments).toEqual(['photo_old.jpg']);
+    expect(bean.bean_information).toEqual([
+      { country: 'Kenya', variety: 'SL28', processing: 'Washed' },
+    ]);
+    const [version] = device.data.get('VERSION') as Version[];
+    expect(version.updatedDataVersions).toEqual([...DATA_UPDATES]);
+    // This installation has shown them.
+    expect(version.alreadyDisplayedVersions).toEqual(['8.8.0']);
+  });
+
+  it('leave every photo a name the app finds at a start that lost the list', async () => {
+    const withPhotos = ['BREWS', 'MILL', 'PREPARATION', 'BEANS'];
+    const legacy = createLegacyData({ brews: 1, beans: 1, dataUpdatesDone: 0 });
+    for (const key of withPhotos) {
+      legacy[key][0].attachments = ['photo_x.jpg', '/photo_y.jpg'];
+    }
+    const device = await startInstallation(
+      legacy,
+      jasmine.createSpy('backup').and.resolveTo(true),
+    );
+
+    await TestBed.inject(UIUpdate).checkUpdate();
+
+    for (const key of withPhotos) {
+      const [entry] = device.data.get(key) as { attachments: string[] }[];
+      expect(entry.attachments)
+        .withContext(key)
+        .toEqual(['photo_x.jpg', 'photo_y.jpg']);
+    }
   });
 });
 
