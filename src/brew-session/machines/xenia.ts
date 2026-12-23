@@ -23,6 +23,8 @@ const BEAT_MS = 500;
 const LOOK_BEAT = 4;
 /** That with which it asks for the temperature the machine is set to: after 2.5 s, to give it time. */
 const TARGET_TEMPERATURE_BEAT = 5;
+/** With so many beats after its last value, four seconds, its connection counts as lost. */
+const BEATS_UNTIL_LOST = 8;
 /** A machine that is set to no more than this is not set to brew. */
 const STANDBY_CELSIUS = 70;
 /** What a Xenia that runs a script gives as its MA_STATUS. */
@@ -86,6 +88,8 @@ export class XeniaBrewMachine implements BrewMachine {
   private mayStand = false;
   /** The brew has told of the first drip of the shot. */
   private hasDripped = false;
+  /** Beats since its last value. */
+  private quietFor = 0;
 
   constructor(
     private readonly driver: XeniaDriver,
@@ -119,6 +123,7 @@ export class XeniaBrewMachine implements BrewMachine {
     } else {
       this.expectShot();
     }
+    this.quietFor = 0;
     // At once, but after a start in the same turn: its script goes out first.
     const beat$ = timer(0, BEAT_MS).pipe(share());
     this.beat$ = beat$;
@@ -184,11 +189,16 @@ export class XeniaBrewMachine implements BrewMachine {
   }
 
   private read(listening: MachineListening): void {
+    this.quietFor++;
+    if (this.quietFor === BEATS_UNTIL_LOST) {
+      listening.current?.lost();
+    }
     void this.driver.fetchPressureAndTemperature(
       listening.untilEnd(() => {
         const pressure = told(this.driver.getPressure());
         const temperature = told(this.driver.getTemperature());
         if (pressure !== undefined || temperature !== undefined) {
+          this.quietFor = 0;
           listening.listener.frame({
             ...(pressure !== undefined && { pressure }),
             ...(temperature !== undefined && { temperature }),

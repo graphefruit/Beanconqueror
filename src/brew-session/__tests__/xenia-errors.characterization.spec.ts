@@ -1,5 +1,6 @@
 import { itKnownWrong } from '../../test-utils/known-wrong';
 import { BrewSessionDriver } from './brew-session-driver';
+import { INTERRUPTED } from './machine-stubs';
 import stopAtWeight from './recordings/stop-at-weight.json';
 import { useBrewSession } from './use-brew-session';
 import {
@@ -263,6 +264,20 @@ describe('Brew session', () => {
         machine.failing.delete(OVERVIEW);
         await driver.wait(1000);
         expect(pressures().slice(length)).toEqual([5.5, 6]);
+      });
+
+      it('is said to be away once when that lasts longer than four seconds, and the brew runs on', async () => {
+        const machine = new XeniaStub();
+        await startEspresso({ machine });
+        await driver.wait(3000);
+        for (let away = 0; away < 2; away++) {
+          machine.failing.add(OVERVIEW);
+          await driver.wait(6000);
+          machine.failing.delete(OVERVIEW);
+          await driver.wait(2000);
+        }
+        expect(driver.result().messages).toEqual([INTERRUPTED]);
+        expect(phase()).toBe('running');
       });
 
       it('is not started a second time after two seconds', async () => {

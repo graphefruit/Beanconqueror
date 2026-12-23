@@ -45,6 +45,26 @@ describe('XeniaBrewMachine, listened to', () => {
       expect(xenia.brew.frames().slice(length)).toEqual([]);
     });
 
+    for (const way of ['silent', 'failing'] as const) {
+      it(`say once that it is lost when none has come for four seconds (${way})`, async () => {
+        await connect();
+        await start();
+        await advance(3000);
+        xenia.brew.forget();
+        xenia.stub[way].add(OVERVIEW);
+        await advance(3500);
+        expect(xenia.brew.told).toEqual([]);
+        await advance(10_000);
+        expect(xenia.brew.told).toEqual([[7000, 'lost']]);
+
+        xenia.stub[way].delete(OVERVIEW);
+        await advance(1000);
+        xenia.stub[way].add(OVERVIEW);
+        await advance(10_000);
+        expect(xenia.brew.all('lost').length).toBe(2);
+      });
+    }
+
     it('leave out what an answer lacks', async () => {
       await connect();
       const answer = (values: object) =>
