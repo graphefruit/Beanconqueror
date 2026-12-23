@@ -4,6 +4,7 @@ import {
   EventEmitter,
   Provider,
   provideZonelessChangeDetection,
+  reflectComponentType,
   signal,
   Type,
 } from '@angular/core';
@@ -249,14 +250,14 @@ export class BrewSurroundings {
   public busy = false;
   /** How the user answers a question of the app. */
   public answer: 'YES' | 'NO' = 'YES';
-  /** The form in its dialog. */
-  public form: Element | undefined;
 
   private readonly bluetooth = new Subject<CoffeeBluetoothServiceEvent>();
   /** Every device the app was connected to. */
   private readonly devices = new Set<BluetoothScale | PressureDevice>();
   /** What waits for the end of each dialog that is open, that of the form first. */
   private readonly dialogs = new Map<string, (result: object) => void>();
+  /** What each dialog shows, or has shown, in the order they were opened. */
+  private readonly shown: { id: string; content: Element }[] = [];
   /** The dialog around the form, as far as the form knows it. */
   private readonly formDialog = new EventTarget() as HTMLIonModalElement;
   private answerCountdown: (role: string) => void = nothing;
@@ -310,8 +311,9 @@ export class BrewSurroundings {
     uninstallFakeClock();
   }
 
-  /** Shows a dialog; resolves once it is closed. */
-  public openDialog(id: string): Promise<object> {
+  /** Shows `content` in a dialog; resolves once that is closed. */
+  public openDialog(id: string, content: Element): Promise<object> {
+    this.shown.push({ id, content });
     return new Promise((resolve) => this.dialogs.set(id, resolve));
   }
 
@@ -523,9 +525,16 @@ export class BrewSurroundings {
 
   private modals() {
     return {
-      create: ({ id = '' }: { id?: string }) => {
+      create: ({
+        component,
+        id = '',
+      }: {
+        component: Type<unknown>;
+        id?: string;
+      }) => {
         this.opened.push(id);
-        const closed = this.openDialog(id);
+        const { selector } = reflectComponentType(component);
+        const closed = this.openDialog(id, document.createElement(selector));
         return Promise.resolve({ present: done, onWillDismiss: () => closed });
       },
       dismiss: (data: unknown, role: string | undefined, id = '') => {
@@ -536,11 +545,27 @@ export class BrewSurroundings {
         this.closed.push(id);
         return Promise.resolve(true);
       },
-      getTop: () =>
-        Promise.resolve({
-          querySelector: () => (this.dialogs.size === 1 ? this.form : null),
-        }),
+      getTop: () => Promise.resolve(this.topDialog()),
     };
+  }
+
+  /**
+   * The dialog on top, with what the app looks at of it. As with Ionic, one
+   * that closes is still on top until its content has left the page.
+   */
+  private topDialog() {
+    const top = this.shown
+      .filter(({ id, content }) => this.dialogs.has(id) || content.isConnected)
+      .at(-1);
+    return (
+      top && {
+        id: top.id,
+        querySelector: (selector: string) =>
+          top.content.matches(selector)
+            ? top.content
+            : top.content.querySelector(selector),
+      }
+    );
   }
 
   private fileHelper() {

@@ -89,6 +89,8 @@ export class RenderedBrewDriver implements BrewSessionDriver {
     }
     this.fixture = TestBed.createComponent<BrewAddComponent | BaristaPage>(
       setup.mode === 'form' ? BrewAddComponent : BaristaPage,
+      // The app looks for the form by its tag.
+      { inferTagName: true },
     );
     if (this.page instanceof BrewAddComponent) {
       this.showInDialog(this.page, setup);
@@ -357,11 +359,12 @@ export class RenderedBrewDriver implements BrewSessionDriver {
     { compareWith }: BrewSetup,
   ): void {
     form.brew_flow_preset = compareWith;
-    this.around.form = this.element;
-    void this.around.openDialog(BrewAddComponent.COMPONENT_ID).then(() => {
-      form.ionViewWillLeave();
-      this.fixture.destroy();
-    });
+    void this.around
+      .openDialog(BrewAddComponent.COMPONENT_ID, this.element)
+      .then(() => {
+        form.ionViewWillLeave();
+        this.fixture.destroy();
+      });
     form.ionViewDidEnter();
   }
 
