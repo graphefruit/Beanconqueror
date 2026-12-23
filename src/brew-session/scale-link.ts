@@ -166,9 +166,15 @@ export class ScaleLink {
     }
   }
 
-  /** The recording is gone: whichever scale is connected is read. */
+  /**
+   * The recording is gone: whichever scale is connected is read. The double
+   * weight of one of two cups does not pass to another scale. That of the
+   * recording keeps it until doubleWeight() ends it, which a reset does only
+   * after its commands.
+   */
   public releaseRecording(): void {
     this.recordingScale = undefined;
+    this.doubled = false;
     this.followScale();
   }
 
@@ -304,8 +310,8 @@ export class ScaleLink {
   }
 
   /**
-   * For one of two cups on the scale: from the next reading on everyone hears
-   * twice the weight, also once the scale has come back.
+   * For one of two cups on the scale of the recording: from the next reading on
+   * everyone hears twice the weight, also once the scale has come back.
    */
   public doubleWeight(doubled: boolean): void {
     this.doubled = doubled;

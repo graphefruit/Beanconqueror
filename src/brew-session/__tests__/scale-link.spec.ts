@@ -302,18 +302,46 @@ describe('ScaleLink', () => {
     });
   });
 
-  it('weighs one of two cups twice for everyone, also once the scale is back', () => {
-    listen('view');
-    scale.weigh(10);
-    link.doubleWeight(true);
-    scale.weigh(10);
-    connect(null);
-    const again = new SayingScale();
-    connect(again);
-    again.weigh(11);
-    link.doubleWeight(false);
-    again.weigh(11);
-    expect(heard).toEqual(['view 10', 'view 20', 'view 22', 'view 11']);
+  describe('weighs one of two cups twice', () => {
+    beforeEach(() => {
+      listen('view');
+    });
+
+    it('for everyone, also once the scale is back', () => {
+      scale.weigh(10);
+      link.doubleWeight(true);
+      scale.weigh(10);
+      connect(null);
+      const again = new SayingScale();
+      connect(again);
+      again.weigh(11);
+      link.doubleWeight(false);
+      again.weigh(11);
+      expect(heard).toEqual(['view 10', 'view 20', 'view 22', 'view 11']);
+    });
+
+    it('for the recording only: not at a scale that is read once it is released', () => {
+      app.twoScales = true;
+      link.holdForRecording();
+      link.doubleWeight(true);
+      const other = new SayingScale('other');
+      connect(other);
+
+      link.releaseRecording();
+      other.weigh(10);
+      expect(heard).toEqual(['view 10']);
+      expect(link.weight()).toBe(10);
+    });
+
+    it('at the scale of the recording until it is told otherwise, also after the release', () => {
+      link.holdForRecording();
+      link.doubleWeight(true);
+      link.releaseRecording();
+      scale.weigh(10);
+      link.doubleWeight(false);
+      scale.weigh(10);
+      expect(heard).toEqual(['view 20', 'view 10']);
+    });
   });
 
   describe('tells of a silent scale', () => {
