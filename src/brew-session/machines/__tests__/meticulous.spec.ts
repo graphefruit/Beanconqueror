@@ -143,6 +143,16 @@ describe('MeticulousBrewMachine', () => {
       expect(brew.frames().length).toBe(11);
     });
 
+    it('gives no reading once its report has ended the listening', async () => {
+      listen();
+      const { told } = brew;
+      spyOn(brew, 'shotStarted').and.callFake(() => end());
+      stub.brew();
+      await advance(5000);
+      expect(told.map(([, what]) => what)).toEqual(['awaitsShot', 'notice']);
+      expect(timers()).toBe(0);
+    });
+
     itKnownWrong(
       'tells what it weighs as the raw weight, too',
       'it is always 0 g',

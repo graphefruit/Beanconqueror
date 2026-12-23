@@ -129,7 +129,7 @@ export class MeticulousBrewMachine implements BrewMachine {
       return;
     }
     this.noteShot(listening, shot);
-    if (this.shotRuns) {
+    if (this.shotRuns && !listening.ended) {
       listening.listener.frame(frameOf(shot));
     }
   }
