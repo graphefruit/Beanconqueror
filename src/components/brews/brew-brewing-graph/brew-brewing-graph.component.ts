@@ -820,7 +820,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       return true;
     }
 
-    return !!this.bleManager.getTemperatureDevice();
+    return this.deviceState.temperatureConnected();
   }
 
   public pressureDeviceConnected() {
@@ -828,7 +828,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       return true;
     }
 
-    return !!this.bleManager.getPressureDevice();
+    return this.deviceState.pressureConnected();
   }
 
   public shallFlowProfileBeHidden(): boolean {
@@ -985,13 +985,13 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       live,
       {
         pressure:
-          (!!this.bleManager.getPressureDevice() &&
+          (this.deviceState.pressureConnected() &&
             this.getPreparation().style_type ===
               PREPARATION_STYLE_TYPE.ESPRESSO) ||
           machine ||
           browser,
         temperature:
-          !!this.bleManager.getTemperatureDevice() || machine || browser,
+          this.deviceState.temperatureConnected() || machine || browser,
       },
     );
     const defs = [...live, ...references];

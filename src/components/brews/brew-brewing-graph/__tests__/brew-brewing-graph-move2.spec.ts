@@ -89,8 +89,6 @@ describe('BrewBrewingGraphComponent with a Move 2', () => {
         stub(CoffeeBluetoothDevicesService, {
           getScale: () => null,
           scaleTarget: () => '',
-          getPressureDevice: () => null,
-          getTemperatureDevice: () => null,
         }),
         ...[
           BrewUsageStore,

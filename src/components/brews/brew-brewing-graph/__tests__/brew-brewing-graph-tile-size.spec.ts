@@ -10,8 +10,6 @@ import { recorderWith } from './recorder-with';
 
 interface Devices {
   scale?: boolean;
-  pressure?: boolean;
-  temperature?: boolean;
   machine?: PreparationDeviceType;
   espresso?: boolean;
 }
@@ -33,8 +31,6 @@ describe('BrewBrewingGraphComponent graph visibility', () => {
       platform: { is: () => true },
       bleManager: {
         getScale: () => (_devices.scale ? {} : null),
-        getPressureDevice: () => (_devices.pressure ? {} : null),
-        getTemperatureDevice: () => (_devices.temperature ? {} : null),
       },
       brewComponent: {
         brewBrewingPreparationDeviceEl: {

@@ -208,8 +208,6 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
           useValue: {
             getScale: () => undefined,
             scaleTarget: () => '',
-            getPressureDevice: () => undefined,
-            getTemperatureDevice: () => undefined,
             attachOnEvent: () => NEVER,
           },
         },
