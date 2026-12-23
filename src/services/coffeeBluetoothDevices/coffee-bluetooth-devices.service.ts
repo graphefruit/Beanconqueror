@@ -940,6 +940,8 @@ export class CoffeeBluetoothDevicesService {
   ): Promise<boolean> {
     return new Promise<boolean>(async (resolve, reject) => {
       try {
+        // Nothing else ends the reading of a polled thermometer that is let go.
+        this.temperatureDevice?.disconnect();
         await ble.withPromises.disconnect(deviceId);
         this.temperatureDevice = null;
         if (show_toast) {

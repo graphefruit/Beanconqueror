@@ -12,7 +12,7 @@ describe('archiveListRows', () => {
     archive: [grinder('Zassenhaus'), grinder('Comandante MK3')],
   };
 
-  it('ends the current grinders with the row of the archive (V5 T10)', () => {
+  it('ends the current grinders with the row of the archive', () => {
     expect(archiveListRows(lists, 'open', '', true)).toEqual([
       card(lists.open[0]),
       card(lists.open[1]),
@@ -32,7 +32,7 @@ describe('archiveListRows', () => {
     expect(kinds(archiveListRows(lists, 'open', 'zass', false))).toEqual([]);
   });
 
-  it('finds archived grinders, too, under their own head (V5-11)', () => {
+  it('finds archived grinders, too, under their own head', () => {
     expect(archiveListRows(lists, 'open', 'coman', true)).toEqual([
       card(lists.open[0]),
       { kind: 'archiveHead', key: 'archive-head', count: 1 },

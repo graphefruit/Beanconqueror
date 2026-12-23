@@ -2,6 +2,7 @@ import { signal } from '@angular/core';
 
 import { TranslateService } from '@ngx-translate/core';
 
+import { Brew } from '../../../../classes/brew/brew';
 import { BrewBrewingComponent } from '../brew-brewing.component';
 
 /**
@@ -21,7 +22,6 @@ describe('BrewBrewingComponent bar', () => {
     unignoreScaleWeight: () => void;
     bloomTime: () => void;
     dripTime: () => void;
-    getSeconds: () => number;
   }>;
   let graph: jasmine.SpyObj<{ deattachToScaleListening: () => void }>;
   let announce: jasmine.Spy;
@@ -40,9 +40,10 @@ describe('BrewBrewingComponent bar', () => {
       'unignoreScaleWeight',
       'bloomTime',
       'dripTime',
-      'getSeconds',
     ]);
-    timer.getSeconds.and.returnValue(40);
+    const data = {} as Brew;
+    timer.bloomTime.and.callFake(() => (data.coffee_blooming_time = 40));
+    timer.dripTime.and.callFake(() => (data.coffee_first_drip_time = 52));
     graph = jasmine.createSpyObj('BrewBrewingGraphComponent', [
       'deattachToScaleListening',
     ]);
@@ -50,6 +51,7 @@ describe('BrewBrewingComponent bar', () => {
     ignored.set(false);
     range.set(undefined);
     component = Object.assign(Object.create(BrewBrewingComponent.prototype), {
+      data,
       timer,
       brewBrewingGraphEl: graph,
       announcer: { announce },
@@ -115,7 +117,7 @@ describe('BrewBrewingComponent bar', () => {
 
     component.barPressed('drip');
     expect(timer.dripTime).toHaveBeenCalledTimes(1);
-    expect(announce).toHaveBeenCalledWith('Erster Kaffeetropfen, 0:40');
+    expect(announce).toHaveBeenCalledWith('Erster Kaffeetropfen, 0:52');
   });
 
   it('takes the focus to the rating', () => {

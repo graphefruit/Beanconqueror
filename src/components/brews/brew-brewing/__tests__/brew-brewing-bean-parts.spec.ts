@@ -10,6 +10,7 @@ import { Settings } from '../../../../classes/settings/settings';
 import { IBean } from '../../../../interfaces/bean/iBean';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
 import { NO_SCALE_TAKES } from '../../../../stores/brews/brew-bean-scale-rules';
+import { prefillIndex } from '../../../../stores/brews/brew-prefill-index';
 import { BeanPartScaleHint } from '../../brew-bean-parts/brew-bean-parts.component';
 import { BrewBrewingComponent } from '../brew-brewing.component';
 
@@ -294,8 +295,9 @@ describe('BrewBrewingComponent with several beans', () => {
       return component({
         settings,
         getPreparation: () => ({ use_custom_parameters: false }),
-        uiPreparationStorage: { getByUUID: () => undefined },
+        preparations: () => [],
         millStore: { entries: () => [] },
+        prefill: { index: () => prefillIndex([]) },
         uiBeanStorage: {
           getByUUID: (_uuid: string) => beans[_uuid],
         },

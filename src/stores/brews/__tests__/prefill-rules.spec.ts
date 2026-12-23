@@ -1,11 +1,10 @@
+import { BurrMill, burrUses, installedBurr } from '../../mills/burr-rules';
+import { beanAsGroup, prefillIndex } from '../brew-prefill-index';
 import {
-  beanAsGroup,
+  burrInMill,
   grindChain,
   GrindChoice,
-  GrindField,
-  millChangeFill,
-  newestBrew,
-  prefillIndex,
+  newestWith,
 } from '../prefill-rules';
 
 let counter = 0;
@@ -43,9 +42,22 @@ const ESPRESSO_ON_NICHE = {
 function chain(
   brews: readonly unknown[],
   choice: GrindChoice = ESPRESSO_ON_NICHE,
-  options = {},
 ) {
-  return grindChain(prefillIndex(brews), choice, options);
+  return grindChain(prefillIndex(brews), choice);
+}
+
+/** The brews as a list that counts how often one is taken out of it. */
+function counted(brews: readonly unknown[]) {
+  let taken = 0;
+  const list = new Proxy(brews, {
+    get(target, key) {
+      if (/^\d+$/.test(String(key))) {
+        taken++;
+      }
+      return Reflect.get(target, key) as unknown;
+    },
+  });
+  return { list, read: () => taken };
 }
 
 describe('grindChain', () => {
@@ -160,18 +172,6 @@ describe('grindChain', () => {
     ).toBe('14');
   });
 
-  it('keeps the fields the user set and leaves them out', () => {
-    const touched = new Set<GrindField>(['grind_size', 'mill_timer']);
-
-    const prefill = chain(
-      [brew({ at: 1, grind: '14', speed: 800 })],
-      ESPRESSO_ON_NICHE,
-      { touched },
-    );
-
-    expect(Object.keys(prefill)).toEqual(['mill_speed']);
-  });
-
   it('has no group stage for a brew without a bean', () => {
     const brews = [
       brew({ at: 2, bean: '', grind: '11' }),
@@ -223,22 +223,23 @@ describe('grindChain', () => {
     ).toBeUndefined();
   });
 
-  it('indexes 30,000 brews in one pass and answers a change within a few milliseconds', () => {
-    const brews = Array.from({ length: 30_000 }, (_, i) =>
-      brew({
-        at: 1_600_000_000 + i * 60,
-        bean: `bean${i % 400}`,
-        mill: `mill${i % 4}`,
-        prep: `prep${i % 7}`,
-        grind: String(i % 30),
-        speed: i % 3 === 0 ? 900 : 0,
-      }),
+  it('reads each of 30,000 brews once for the index and none for a change', () => {
+    const { list, read } = counted(
+      Array.from({ length: 30_000 }, (_, i) =>
+        brew({
+          at: 1_600_000_000 + i * 60,
+          bean: `bean${i % 400}`,
+          mill: `mill${i % 4}`,
+          prep: `prep${i % 7}`,
+          grind: String(i % 30),
+          speed: i % 3 === 0 ? 900 : 0,
+        }),
+      ),
     );
 
-    let started = performance.now();
-    const index = prefillIndex(brews);
-    const indexing = performance.now() - started;
-    started = performance.now();
+    const index = prefillIndex(list);
+    expect(read()).toBe(30_000);
+
     for (let i = 0; i < 100; i++) {
       grindChain(index, {
         group: `bean${i}`,
@@ -246,139 +247,75 @@ describe('grindChain', () => {
         preparation: `prep${i % 7}`,
       });
     }
-    const perChange = (performance.now() - started) / 100;
-
-    expect(indexing).toBeLessThan(150);
-    expect(perChange).toBeLessThan(2);
+    expect(read()).toBe(30_000);
   });
 });
 
-describe('millChangeFill', () => {
-  const ON_COMANDANTE = { ...ESPRESSO_ON_NICHE, mill: 'comandante' };
+describe('burrInMill', () => {
+  const df64 = (...burrs: string[]): BurrMill => ({
+    config: { uuid: 'df64', unix_timestamp: 1 },
+    burrs: burrs.map((uuid) => ({
+      config: { uuid, unix_timestamp: 1 },
+      name: uuid,
+      archived: false,
+    })),
+  });
 
-  it('takes the grind of the new grinder, not that of the grinder before', () => {
+  it('is what the pages of the grinder call installed', () => {
+    const mill = df64('df64', 'ssp', 'mizen');
     const brews = [
-      brew({ at: 1, grind: '14', speed: 900, timer: 12 }),
-      brew({ at: 2, mill: 'comandante', grind: '22' }),
+      brew({ at: 1_700_000_000, mill: 'df64', burr: 'ssp' }),
+      brew({ at: 1_700_000_100, mill: 'df64' }),
+      brew({ at: 1_600_000_000_000, mill: 'df64', burr: 'mizen' }),
+      brew({ at: 1_800_000_000, mill: 'niche', burr: 'ssp' }),
     ];
 
-    const fill = millChangeFill(prefillIndex(brews), ON_COMANDANTE);
-
-    expect(fill).toEqual({
-      grind_size: '22',
-      grindRule: 'group-mill-preparation',
-      mill_speed: 0,
-      mill_timer: { mill_timer: 0, mill_timer_milliseconds: 0 },
-    });
+    for (const some of [[], brews.slice(0, 1), brews.slice(0, 2), brews]) {
+      expect(burrInMill(mill, () => prefillIndex(some))).toBe(
+        installedBurr(mill, burrUses(some, mill)).config.uuid,
+      );
+    }
+    expect(burrInMill(mill, () => prefillIndex(brews))).toBe('df64');
   });
 
-  it('empties the fields when the new grinder has no value', () => {
-    const fill = millChangeFill(
-      prefillIndex([brew({ at: 1, grind: '14', speed: 900 })]),
-      ON_COMANDANTE,
-    );
+  it('asks for no brew where there is no choice of burrs', () => {
+    const index = jasmine.createSpy('index');
 
-    expect(fill.grind_size).toBe('');
-    expect(fill.grindRule).toBeUndefined();
-    expect(fill.mill_speed).toBe(0);
-  });
-
-  it('names the grinder rule when only another bean was ground with it', () => {
-    const fill = millChangeFill(
-      prefillIndex([
-        brew({ at: 1, mill: 'comandante', bean: 'x', grind: '20' }),
-      ]),
-      ON_COMANDANTE,
-    );
-
-    expect(fill.grind_size).toBe('20');
-    expect(fill.grindRule).toBe('mill-preparation');
-  });
-
-  it('follows the burrs', () => {
-    const brews = [
-      brew({ at: 1, grind: '14' }),
-      brew({ at: 2, burr: 'ssp', grind: '38.5' }),
-    ];
-    const index = prefillIndex(brews);
-
-    expect(
-      millChangeFill(index, { ...ESPRESSO_ON_NICHE, burr: 'ssp' }).grind_size,
-    ).toBe('38.5');
-    expect(millChangeFill(index, ESPRESSO_ON_NICHE).grind_size).toBe('14');
-  });
-
-  it('leaves the fields the user touched', () => {
-    const fill = millChangeFill(
-      prefillIndex([brew({ at: 1, mill: 'comandante', grind: '22' })]),
-      ON_COMANDANTE,
-      { touched: new Set<GrindField>(['grind_size', 'mill_timer']) },
-    );
-
-    expect('grind_size' in fill).toBeFalse();
-    expect('mill_timer' in fill).toBeFalse();
-    expect(fill.mill_speed).toBe(0);
-  });
-
-  it('lets only the grind size follow when a brew is repeated', () => {
-    const fill = millChangeFill(
-      prefillIndex([
-        brew({ at: 1, mill: 'comandante', grind: '22', speed: 600 }),
-      ]),
-      ON_COMANDANTE,
-      { repeat: true },
-    );
-
-    expect(fill).toEqual({
-      grind_size: '22',
-      grindRule: 'group-mill-preparation',
-    });
+    expect(burrInMill(df64('ssp'), index)).toBe('ssp');
+    expect(burrInMill(df64(), index)).toBeUndefined();
+    expect(index).not.toHaveBeenCalled();
   });
 });
 
-describe('newestBrew', () => {
-  const at = (uuid: string, unix_timestamp: number, prep = 'espresso') => ({
-    uuid,
-    prep,
-    config: { unix_timestamp },
-  });
+describe('newestWith', () => {
+  const brews = [
+    brew({ at: 1, prep: 'v60' }),
+    brew({ at: 3, prep: 'v60', bean: 'x' }),
+    brew({ at: 2, prep: 'espresso' }),
+  ];
+  const [ofBean, ofAnother] = brews;
+  const index = prefillIndex(brews);
 
-  it('compares old millisecond times with second times', () => {
-    // 2019 in milliseconds is older than 2024 in seconds.
-    const brews = [at('old-ms', 1_560_000_000_000), at('new-s', 1_710_000_000)];
-    expect(newestBrew(brews)?.uuid).toBe('new-s');
-    expect(newestBrew([...brews].reverse())?.uuid).toBe('new-s');
+  it('finds the newest brew of the bean with the preparation, though another bean was brewed later', () => {
     expect(
-      newestBrew([
-        at('older-s', 1_500_000_000),
-        at('newer-ms', 1_710_000_000_000),
-      ])?.uuid,
-    ).toBe('newer-ms');
+      newestWith(index, { group: 'chelbesa', preparation: 'v60' }),
+    ).toEqual({ brew: ofBean, at: 1, rule: 'group-preparation' });
   });
 
-  it('takes only brews matching the predicate', () => {
-    const brews = [
-      at('filter', 1_710_000_300, 'v60'),
-      at('espresso', 1_710_000_000),
-      at('older', 1_700_000_000),
-    ];
-    expect(newestBrew(brews, (brew) => brew.prep === 'espresso')?.uuid).toBe(
-      'espresso',
+  it('falls back to the newest brew with the preparation', () => {
+    const newest = { brew: ofAnother, at: 3, rule: 'preparation' as const };
+
+    expect(newestWith(index, { group: 'new', preparation: 'v60' })).toEqual(
+      newest,
     );
-    expect(newestBrew(brews, () => false)).toBeUndefined();
-    expect(newestBrew([])).toBeUndefined();
-  });
-
-  it('keeps the brew stored first of the same time and leaves the order', () => {
-    const brews = [at('first', 1_710_000_000), at('second', 1_710_000_000)];
-    expect(newestBrew(brews)?.uuid).toBe('first');
-    expect(brews.map((brew) => brew.uuid)).toEqual(['first', 'second']);
-  });
-
-  it('counts a brew without a time as the oldest', () => {
-    expect(newestBrew([at('none', Number.NaN), at('dated', 1_000)])?.uuid).toBe(
-      'dated',
+    expect(newestWith(index, { group: '', preparation: 'v60' })).toEqual(
+      newest,
     );
-    expect(newestBrew([at('none', Number.NaN)])?.uuid).toBe('none');
+  });
+
+  it('finds none with a preparation that was never used', () => {
+    expect(
+      newestWith(index, { group: 'chelbesa', preparation: 'aeropress' }),
+    ).toBeUndefined();
   });
 });

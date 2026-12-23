@@ -322,6 +322,37 @@ describe('UIAnalytics keeps the sync device id out of what it sends', () => {
     }
   });
 
+  /** The first request of an app that started on `_path` with `_referrer`. */
+  async function requestStartedOn(
+    _path: string,
+    _referrer: string,
+  ): Promise<string> {
+    const { href } = location;
+    spyOnProperty(document, 'referrer').and.returnValue(_referrer);
+    history.replaceState(null, '', _path);
+    await analytics.initializeTracking();
+    history.replaceState(null, '', href);
+    analytics.trackEvent('MILL', 'ADD');
+    const [request] = await sentRequests(1);
+    return request;
+  }
+
+  it('sends the address the app started on', async () => {
+    expect(await requestStartedOn('/', '')).toContain(
+      `&url=${location.origin}/&uid=`,
+    );
+  });
+
+  it('sends no id of an entry when the app was reloaded on its page', async () => {
+    const page = '/home/profile/mills/f47ac10b-58cc-4372-a567-0e02b2c3d479';
+    // Chromium takes a page that reloads itself for its own referrer.
+    const request = await requestStartedOn(page, location.origin + page);
+
+    const sentAs = `${location.origin}/home/profile/mills/:uuid`;
+    expect(request).toContain(`&url=${sentAs}&`);
+    expect(request).toContain(`&urlref=${sentAs}&`);
+  });
+
   it('sends nothing without consent', async () => {
     analytics.disableTracking();
 

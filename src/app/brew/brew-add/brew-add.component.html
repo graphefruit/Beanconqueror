@@ -19,9 +19,9 @@
   }
 </ion-content>
 <!-- From the signal of the form, a frame after it (barShown). -->
-@if(barShown() && showFooter() && brewForm(); as form) {
+@if(barShown() && footerShown() && brewForm(); as form) {
 <ion-footer class="ion-no-border">
   <app-brew-bar [buttons]="form.barButtons()" [clock]="form.barClock()" [ignored]="form.barIgnored()"
-                [startLabel]="form.preparationDeviceSection()?.sanremoStart()" (pressed)="barPressed($event)" />
+                (pressed)="barPressed($event)" />
 </ion-footer>
 }

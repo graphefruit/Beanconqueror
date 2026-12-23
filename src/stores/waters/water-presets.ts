@@ -42,7 +42,7 @@ const T = WATER_TYPES;
 /**
  * The profiles of the makers as the app has always filled them in. Values
  * a maker gives no number for are left to the form, which keeps every
- * mineral in mg/l (V4 K3).
+ * mineral in mg/l.
  */
 export const WATER_PRESETS: readonly WaterPreset[] = [
   tww(

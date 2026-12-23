@@ -1,8 +1,11 @@
 import Api from '@meticulous-home/espresso-api';
 
 import { PreparationDeviceType } from '../../classes/preparationDevice';
+import { Settings } from '../../classes/settings/settings';
 import { SanremoYOUMode } from '../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { PREPARATION_TYPES } from '../../enums/preparations/preparationTypes';
+import { BrewByWeightWebhookConfig } from '../../interfaces/settings/iSettings';
+import { answerAt, jsonResponse } from './fake-network';
 
 /** A command with the time it reached the machine. */
 export interface Command {
@@ -85,12 +88,7 @@ export class SanremoStub implements MachineStub {
   }
 
   public install(): void {
-    const network = window.fetch.bind(window);
-    spyOn(window, 'fetch').and.callFake((url, init) =>
-      typeof url === 'string' && url.startsWith(SANREMO_URL)
-        ? this.answer(url)
-        : network(url, init),
-    );
+    answerAt(SANREMO_URL, (path) => this.answer(path));
     const open = () => this.openSocket();
     // Called with `new`, which an arrow function does not take.
     spyOn(window, 'WebSocket').and.callFake(function () {
@@ -108,8 +106,7 @@ export class SanremoStub implements MachineStub {
     this.end(0);
   }
 
-  private answer(url: string): Promise<Response> {
-    const path = url.slice(SANREMO_URL.length);
+  private answer(path: string): Promise<Response> {
     const [, button, action] = /^\/api\/action\/(\w+)\/(\w+)$/.exec(path) ?? [];
     if (action) {
       this.note(`GET ${path}`);
@@ -120,14 +117,7 @@ export class SanremoStub implements MachineStub {
         this.end(SANREMO_STOP_MS);
       }
     }
-    // Not a real Response, whose body is read over several tasks.
-    return Promise.resolve({
-      ok: true,
-      status: 200,
-      url,
-      headers: new Headers({ 'content-type': 'application/json' }),
-      json: () => Promise.resolve({ status: 1, result: true }),
-    } as Response);
+    return Promise.resolve(jsonResponse({ status: 1, result: true }));
   }
 
   private openSocket(): WebSocket {
@@ -353,5 +343,33 @@ export class MeticulousStub implements MachineStub {
       },
     });
     setTimeout(() => this.report(listeners), METICULOUS_STATUS_MS);
+  }
+}
+
+/**
+ * A plug that a webhook switches off once the weight is enough, for a machine
+ * the app cannot stop itself.
+ */
+export class PlugStub {
+  /** How often the app called it. */
+  public calls = 0;
+  /** The webhook as it is stored; it looks ahead by the lag it learned. */
+  public readonly webhook: BrewByWeightWebhookConfig;
+
+  public constructor(targetWeight: number) {
+    this.webhook = {
+      ...new Settings().brew_by_weight_webhook,
+      active: true,
+      predictiveMode: true,
+      url: 'http://plug.test/off',
+      defaultTargetWeight: targetWeight,
+    };
+  }
+
+  public install(): void {
+    answerAt(this.webhook.url, () => {
+      this.calls++;
+      return Promise.resolve(jsonResponse({}));
+    });
   }
 }

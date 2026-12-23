@@ -1,6 +1,7 @@
 import moment from 'moment';
 
 import {
+  brewStart,
   ClockState,
   clockTimeOf,
   NEW_TIMER_STATUS,
@@ -8,6 +9,7 @@ import {
   timerDisplayFormat,
   timerDisplayTime,
   timerStatus,
+  timerText,
 } from '../timer-status';
 
 describe('timer status', () => {
@@ -98,6 +100,56 @@ describe('timerDisplayFormat', () => {
     expect(timerDisplayFormat(false, withMilliseconds(3))).toBe('m:ss.SSS');
     expect(timerDisplayFormat(false, withMilliseconds(2))).toBe('m:ss.SS');
     expect(timerDisplayFormat(true, withMilliseconds(1))).toBe('H:mm:ss.S');
+  });
+});
+
+describe('timerText', () => {
+  const text = (seconds: number, milliseconds = 0, digits?: number) =>
+    timerText(
+      { seconds, milliseconds },
+      {
+        brew_milliseconds: digits !== undefined,
+        brew_milliseconds_leading_digits: digits ?? 3,
+      },
+    );
+
+  it('is the time in minutes and seconds, and in hours from one hour on', () => {
+    expect(text(7)).toBe('0:07');
+    expect(text(3599)).toBe('59:59');
+    expect(text(3605)).toBe('1:00:05');
+  });
+
+  it('has the milliseconds only where the settings show them, with their digits', () => {
+    expect(text(65, 48)).toBe('1:05');
+    expect(text(65, 48, 3)).toBe('1:05.048');
+    expect(text(65, 480, 1)).toBe('1:05.4');
+  });
+
+  it('keeps the milliseconds of a time chosen in the dialog', () => {
+    expect(text(8.29, 0, 3)).toBe('0:08.290');
+  });
+
+  it('is zero for a time an old brew lacks', () => {
+    expect(text(undefined, undefined)).toBe('0:00');
+    expect(text(null, null, 3)).toBe('0:00.000');
+  });
+});
+
+describe('the start of a brew', () => {
+  it('is the one of its timer, also when that goes on from a time it was given', () => {
+    expect(brewStart(undefined, { seconds: 0, beganAt: 100 })).toBe(100);
+    expect(brewStart(undefined, { seconds: 30, beganAt: 100 })).toBe(100);
+  });
+
+  it('stays while the timer counts, and when it is rendered anew and goes on', () => {
+    expect(brewStart(100, { seconds: 30, beganAt: 100 })).toBe(100);
+    expect(brewStart(100, { seconds: 30, beganAt: undefined })).toBe(100);
+    expect(brewStart(100, { seconds: 31, beganAt: 500 })).toBe(100);
+  });
+
+  it('is gone once the timer is reset, and new when a machine starts it over', () => {
+    expect(brewStart(100, { seconds: 0, beganAt: undefined })).toBeUndefined();
+    expect(brewStart(100, { seconds: 0, beganAt: 500 })).toBe(500);
   });
 });
 

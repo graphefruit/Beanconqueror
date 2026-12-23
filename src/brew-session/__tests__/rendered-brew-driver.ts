@@ -9,7 +9,9 @@ import { BrewBarAction, BrewBarButtons } from '../../interfaces/brew/brew-bar';
 import { IBaristamodeBrew } from '../../interfaces/brew/iBaristamodeBrew';
 import { IBrew } from '../../interfaces/brew/iBrew';
 import { IPreparation } from '../../interfaces/preparation/iPreparation';
-import { advance } from '../../test-utils/fake-clock';
+import { ISettings } from '../../interfaces/settings/iSettings';
+import { advance, drainMicrotasks } from '../../test-utils/fake-clock';
+import { typeInto } from '../../test-utils/type-into';
 import type {
   BrewResult,
   BrewSessionDriver,
@@ -17,7 +19,12 @@ import type {
   Recording,
   SavedBrew,
 } from './brew-session-driver';
-import { BrewSurroundings, METHOD, storedData } from './brew-surroundings';
+import {
+  BrewSurroundings,
+  DialogScreen,
+  METHOD,
+  storedData,
+} from './brew-surroundings';
 import { MachineStub } from './machine-stubs';
 import { RecordedPressure, RecordedScale } from './recorded-devices';
 
@@ -44,8 +51,11 @@ export class RenderedBrewDriver implements BrewSessionDriver {
   private scaleConnected = false;
   private playedFrom = 0;
 
+  /** Without a `screen` no dialog is shown and no graph painted. */
+  public constructor(private readonly screen?: DialogScreen) {}
+
   public async open(setup: BrewSetup): Promise<void> {
-    this.around = new BrewSurroundings(setup.inBrowser);
+    this.around = new BrewSurroundings(setup.inBrowser, this.screen);
     await this.around.setUp(storedData(setup));
     this.machine = setup.machine;
     this.machine?.install();
@@ -66,13 +76,18 @@ export class RenderedBrewDriver implements BrewSessionDriver {
       setup.mode === 'form' ? BrewAddComponent : BaristaPage,
     );
     let loaded = false;
-    let watched = false;
+    // Round by round: a form with nothing to wait for loads within one advance().
+    for (
+      let round = 0;
+      !this.page.brewBrewing && round < FRAMES_TO_BUILD;
+      round++
+    ) {
+      jasmine.clock().tick(0);
+      await drainMicrotasks();
+    }
+    this.page.brewBrewing?.loaded.subscribe(() => (loaded = true));
     for (let frame = 0; frame < FRAMES_TO_BUILD; frame++) {
       await advance();
-      if (!watched && this.page.brewBrewing) {
-        watched = true;
-        this.page.brewBrewing.loaded.subscribe(() => (loaded = true));
-      }
     }
     await this.wait(OPENING_MS);
     if (!loaded) {
@@ -80,7 +95,12 @@ export class RenderedBrewDriver implements BrewSessionDriver {
     }
     this.graph = this.page.brewBrewing.brewBrewingGraphEl;
     if (setup.dose !== undefined) {
-      await this.type('BREW_DATA_GRIND_WEIGHT', setup.dose);
+      await typeInto(
+        this.element,
+        'BREW_DATA_GRIND_WEIGHT',
+        String(setup.dose),
+      );
+      await advance();
     }
     this.playedFrom = Date.now();
   }
@@ -163,6 +183,17 @@ export class RenderedBrewDriver implements BrewSessionDriver {
     await advance();
   }
 
+  public async enterFirstDrip(seconds: number): Promise<void> {
+    this.find(
+      '[label-id=brewFirstDripTime] ion-input',
+      'field for the time of the first drip',
+    ).click();
+    await advance();
+    const displayingTime = new Date(2026, 0, 15, 0, 0, seconds).toISOString();
+    this.around.closeDialog('datetime-popover', { data: { displayingTime } });
+    await advance();
+  }
+
   public async connectScale(scale: RecordedScale): Promise<void> {
     this.scale = scale;
     this.scaleConnected = true;
@@ -218,6 +249,7 @@ export class RenderedBrewDriver implements BrewSessionDriver {
         .map((shot) => this.withFlow(shot)),
       machine: around.db.entry<IPreparation>('PREPARATION', METHOD)
         .connectedPreparationDevice.customParams as Record<string, unknown>,
+      settings: around.db.entry<ISettings>('SETTINGS'),
       toScale: this.scale?.commands ?? [],
       toSensor: this.pressure?.commands ?? [],
       toMachine: (this.machine?.received ?? []).map(
@@ -247,21 +279,6 @@ export class RenderedBrewDriver implements BrewSessionDriver {
 
   private get element(): HTMLElement {
     return this.fixture.nativeElement as HTMLElement;
-  }
-
-  /** Types a number into a field of the form and leaves it. */
-  private async type(label: string, value: number): Promise<void> {
-    const field = [...this.element.querySelectorAll('ion-input')].find(
-      (input) => input.label === label,
-    );
-    if (!field) {
-      throw new Error(`The form has no field "${label}"`);
-    }
-    const input = await field.getInputElement();
-    input.value = String(value);
-    input.dispatchEvent(new Event('input'));
-    input.dispatchEvent(new Event('blur'));
-    await advance();
   }
 
   private reportWeight(): void {

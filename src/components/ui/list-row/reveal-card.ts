@@ -1,6 +1,6 @@
 import type { IonContent } from '@ionic/angular';
 
-/** Room the floating "+" takes at the end of a list (V5 T4). */
+/** Room the floating "+" takes at the end of a list. */
 const ADD_ROOM_PX = 88;
 
 /** Below the top of the list, the top of an opened card stays this far. */
@@ -12,7 +12,7 @@ interface Edges {
 }
 
 /**
- * How far a list scrolls up once a card opens (V5 T1): until the card ends
+ * How far a list scrolls up once a card opens: until the card ends
  * above the room of the "+", but never so far that its top leaves the view.
  */
 export function revealDistance(card: Edges, view: Edges): number {

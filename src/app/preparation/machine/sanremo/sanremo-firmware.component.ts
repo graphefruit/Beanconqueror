@@ -19,7 +19,7 @@ import {
 let nextId = 0;
 
 /**
- * The firmware of a Sanremo YOU (concept K9, bqFirmwareRows): Standard or
+ * The firmware of a Sanremo YOU: Standard or
  * Custom as radios, and below them whether YOUmod has reported. Used on the
  * machine page and in the last step of the wizard.
  */

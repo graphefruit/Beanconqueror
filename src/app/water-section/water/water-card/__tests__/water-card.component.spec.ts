@@ -109,7 +109,7 @@ describe('WaterCardComponent', () => {
     translate.use('de');
   });
 
-  it('names hardness, alkalinity and brews below the name (V5 3.2)', async () => {
+  it('names hardness, alkalinity and brews below the name', async () => {
     usage.set(new Map([['w1', { brews: 1312, lastBrew: {} }]]));
     await show(
       tap({
@@ -138,7 +138,7 @@ describe('WaterCardComponent', () => {
     };
   }
 
-  it('always shows a tile, hidden from screen readers (V5-12 b)', async () => {
+  it('always shows a tile, hidden from screen readers', async () => {
     await show(tap({ type: WATER_TYPES.CUSTOM_WATER }));
 
     expect(
@@ -242,7 +242,7 @@ describe('WaterCardComponent', () => {
     expect(toggled).toHaveBeenCalledTimes(1);
   });
 
-  it('offers restoring in place of the details on an archived card (V4 K3)', async () => {
+  it('offers restoring in place of the details on an archived card', async () => {
     await show(tap({ finished: true }), true);
     const action = jasmine.createSpy('action');
     fixture.componentInstance.action.subscribe(action);

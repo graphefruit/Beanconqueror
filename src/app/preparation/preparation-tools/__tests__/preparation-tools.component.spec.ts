@@ -151,7 +151,7 @@ describe('PreparationToolsComponent', () => {
     expect(rows()).toContain('Old filter 0 brews');
   });
 
-  it('offers a search from 9 accessories on, archived ones included, which finds them in every state (V4 K9 §5)', async () => {
+  it('offers a search from 9 accessories on, archived ones included, which finds them in every state', async () => {
     const tools = (count: number) =>
       Array.from({ length: count }, (_, at) =>
         tool(`Filter ${at + 1}`, `t${at + 1}`, at === 0),

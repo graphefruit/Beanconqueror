@@ -1,0 +1,20 @@
+{
+  "e2e/bean-freeze.spec.ts": 1,
+  "e2e/bean-photo.spec.ts": 1,
+  "src/app/equipment/equipment-list-page.ts": 11,
+  "src/app/profile/devices/devices-overview.component.ts": 1,
+  "src/app/profile/devices/known-devices-all.component.ts": 1,
+  "src/app/profile/devices/scale-setup.component.ts": 1,
+  "src/app/water-section/water/__tests__/water.page.spec.ts": 13,
+  "src/app/water-section/water/water-form/water-form.component.scss": 7,
+  "src/components/brews/brew-brewing/brew-brewing.component.ts": 2,
+  "src/components/ui/archive-row/__tests__/archive-row.component.spec.ts": 1,
+  "src/components/ui/archive-row/archive-row.component.scss": 2,
+  "src/components/ui/sheet-head/sheet-head.component.ts": 2,
+  "src/services/uiToast.ts": 3,
+  "src/stores/brews/brew-bar-rules.ts": 2,
+  "src/stores/brews/brew-card-rules.ts": 2,
+  "src/stores/core/card-field-rules.ts": 1,
+  "src/stores/preparations/stop-weight-rules.ts": 1,
+  "src/theme/_bq-blocks.scss": 19
+}

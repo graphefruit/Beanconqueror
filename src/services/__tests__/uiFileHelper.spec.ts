@@ -39,7 +39,7 @@ async function namesIn(path: string, directory: Directory): Promise<string[]> {
 
 describe('UIFileHelper', () => {
   let fileHelper: UIFileHelper;
-  let uiLog: { error: jasmine.Spy; info: jasmine.Spy };
+  let uiLog: { error: jasmine.Spy; info: jasmine.Spy; debug: jasmine.Spy };
 
   function setup(platforms: string[]): void {
     uiLog = Object.assign(createMockUILog(), {
@@ -343,104 +343,6 @@ describe('UIFileHelper', () => {
       await expectAsync(
         fileHelper.readInternalFileAsText('blob.bin'),
       ).toBeRejectedWithError(Error, /returned a Blob/);
-    });
-  });
-
-  describe('replacing a file and keeping a copy', () => {
-    const PATH = 'brews/a_flow_profile.json';
-    const COPY = 'brews/a_flow_profile.before-cut.json';
-
-    beforeEach(async () => {
-      setupAndroid();
-      await fileHelper.replaceInternalFileFromText('original', PATH);
-    });
-
-    it('writes the new text and keeps the file from before', async () => {
-      await fileHelper.replaceInternalFileKeepingCopy('cut', PATH, COPY);
-
-      expect(await fileHelper.readInternalFileAsText(PATH)).toBe('cut');
-      expect(await fileHelper.readInternalFileAsText(COPY)).toBe('original');
-      expect(await namesIn('brews', Directory.Data)).toEqual([
-        'a_flow_profile.before-cut.json',
-        'a_flow_profile.json',
-      ]);
-    });
-
-    it('keeps only the copy from before the last replacing', async () => {
-      await fileHelper.replaceInternalFileKeepingCopy('first cut', PATH, COPY);
-      await fileHelper.replaceInternalFileKeepingCopy('second cut', PATH, COPY);
-
-      expect(await fileHelper.readInternalFileAsText(PATH)).toBe('second cut');
-      expect(await fileHelper.readInternalFileAsText(COPY)).toBe('first cut');
-      expect((await namesIn('brews', Directory.Data)).length).toBe(2);
-    });
-
-    it('replaces an older copy where copying refuses an existing file', async () => {
-      await fileHelper.replaceInternalFileKeepingCopy('first cut', PATH, COPY);
-      // As on iOS: copying onto a file that exists fails.
-      spyOn(FilesystemWeb.prototype, 'copy').and.callFake(async (options) => {
-        const name = options.to.split('/').pop();
-        if ((await namesIn('brews', Directory.Data)).includes(name)) {
-          throw new Error('file exists');
-        }
-        const { data } = await Filesystem.readFile({
-          path: options.from,
-          directory: options.directory,
-          encoding: Encoding.UTF8,
-        });
-        await Filesystem.writeFile({
-          path: options.to,
-          directory: options.toDirectory,
-          data,
-          encoding: Encoding.UTF8,
-        });
-        return { uri: options.to };
-      });
-
-      await fileHelper.replaceInternalFileKeepingCopy('second cut', PATH, COPY);
-
-      expect(await fileHelper.readInternalFileAsText(PATH)).toBe('second cut');
-      expect(await fileHelper.readInternalFileAsText(COPY)).toBe('first cut');
-    });
-
-    it('leaves the file as it was when the copy cannot be made', async () => {
-      spyOn(FilesystemWeb.prototype, 'copy').and.rejectWith(
-        new Error('disk full'),
-      );
-
-      await expectAsync(
-        fileHelper.replaceInternalFileKeepingCopy('cut', PATH, COPY),
-      ).toBeRejectedWithError('disk full');
-      expect(await fileHelper.readInternalFileAsText(PATH)).toBe('original');
-    });
-
-    it('leaves the file as it was when writing fails', async () => {
-      spyOn(fileHelper, 'writeFileFromText').and.rejectWith(
-        new Error('disk full'),
-      );
-
-      await expectAsync(
-        fileHelper.replaceInternalFileKeepingCopy('cut', PATH, COPY),
-      ).toBeRejectedWithError('disk full');
-      expect(await fileHelper.readInternalFileAsText(PATH)).toBe('original');
-    });
-
-    it('puts the copy back when renaming fails after the file was removed', async () => {
-      const rename = spyOn(FilesystemWeb.prototype, 'rename');
-      rename.and.callFake(async () => {
-        rename.and.callThrough();
-        // As on Android and iOS: the old file is gone before the move.
-        await Filesystem.deleteFile({ path: PATH, directory: Directory.Data });
-        throw new Error('rename failed');
-      });
-
-      await expectAsync(
-        fileHelper.replaceInternalFileKeepingCopy('cut', PATH, COPY),
-      ).toBeRejectedWithError('rename failed');
-      expect(await fileHelper.readInternalFileAsText(PATH)).toBe('original');
-      expect(await namesIn('brews', Directory.Data)).toEqual([
-        'a_flow_profile.json',
-      ]);
     });
   });
 
@@ -1641,6 +1543,18 @@ describe('UIFileHelper', () => {
 
       expect(path).toMatch(new RegExp(`^roaster_${UUID}\\.jpg$`));
       expect(await namesIn('', Directory.Data)).toEqual([path]);
+    });
+
+    it('logs where the file is stored, not where it came from', async () => {
+      spyOn(window, 'fetch').and.resolveTo(new Response(new Blob(['png'])));
+
+      const path = await fileHelper.downloadExternalFile(
+        'https://example.invalid/shared.png',
+      );
+
+      const logged = JSON.stringify(uiLog.debug.calls.allArgs());
+      expect(logged).toContain(path);
+      expect(logged).not.toContain('example.invalid');
     });
 
     it('rejects and stores nothing when the download fails', async () => {

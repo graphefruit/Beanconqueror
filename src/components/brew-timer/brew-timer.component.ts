@@ -264,8 +264,16 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
     this.tareScale.emit();
   }
 
+  /**
+   * Stops the timer and tells the form why. One that stands is not stopped
+   * again: a machine goes on reporting its end, also after a tap on "Done",
+   * and each report would count as another end of the brew.
+   */
   public pauseTimer(_type = 'click', _event = null): void {
     this.__preventEventClickOnIos(_event);
+    if (!this.isTimerRunning()) {
+      return;
+    }
     this.clock.pause();
     this.timerPaused.emit(_type);
     this.changeEvent();
@@ -320,6 +328,10 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
   }
   public getMilliseconds(): number {
     return this.clock.now().milliseconds;
+  }
+  /** When it was first started since its last reset. */
+  public beganAt(): number | undefined {
+    return this.clock.beganAt();
   }
 
   public reset(_resetButtons: boolean = true, _event = null) {

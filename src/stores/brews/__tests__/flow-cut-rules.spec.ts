@@ -3,9 +3,9 @@ import { BrewFlow } from '../../../classes/brew/brewFlow';
 import { MeticulousDevice } from '../../../classes/preparationDevice/meticulous/meticulousDevice';
 import {
   applyFlowCut,
-  beforeCutPathOf,
   calculateCutBounds,
   cutPreviewWeight,
+  flowCutFields,
   FlowCutSave,
   performFlowCut,
 } from '../flow-cut-rules';
@@ -309,11 +309,32 @@ describe('flow cut rules', () => {
     expect(brew.brew_beverage_quantity).toBe(0);
   });
 
-  it('names the copy from before the cut beside the flow profile', () => {
-    expect(beforeCutPathOf('brews/abc_flow_profile.json')).toBe(
-      'brews/abc_flow_profile.before-cut.json',
-    );
-    expect(beforeCutPathOf('brews/abc')).toBe('brews/abc.before-cut.json');
+  it('is taken back with the values from before it, each quantity its own', () => {
+    const brew = {
+      brew_time: 30,
+      brew_time_milliseconds: 500,
+      brew_beverage_quantity: 40,
+      brew_quantity: 250,
+      coffee_first_drip_time: 6,
+      coffee_first_drip_time_milliseconds: 0,
+      coffee_blooming_time: 3,
+      coffee_blooming_time_milliseconds: 0,
+    };
+    const whole = { ...brew };
+    const before = flowCutFields(brew);
+
+    applyFlowCut(brew, {
+      flowProfile: new BrewFlow(),
+      brew_time: 10,
+      brew_time_milliseconds: 0,
+      finalWeight: 20,
+      coffee_first_drip_time: 2,
+      coffee_blooming_time: 0,
+    });
+    expect(brew).not.toEqual(whole);
+    Object.assign(brew, before);
+
+    expect(brew).toEqual(whole);
   });
 });
 

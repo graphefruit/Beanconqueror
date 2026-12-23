@@ -29,7 +29,7 @@ import { provideSettingsEditor } from '../../../parameter/custom-parameter-edito
 import { CardLevelSheetComponent } from '../../../ui/card-level-sheet/card-level-sheet.component';
 import { BeanCardLevelsComponent } from '../bean-card-levels.component';
 
-/** The six values of the card as delivered from V5 on, the age in compact. */
+/** The six values of the card as delivered since the redesign, the age in compact. */
 const SIX: readonly BeanCardKey[] = [
   'roaster',
   'country',

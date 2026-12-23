@@ -19,6 +19,7 @@ function timerField(seconds: number, milliseconds: number) {
     getMilliseconds: () => milliseconds,
     setTime: jasmine.createSpy('setTime'),
     isTimerRunning: () => false,
+    beganAt: (): number | undefined => undefined,
     startTimer: jasmine.createSpy('startTimer'),
   };
 }
@@ -36,7 +37,6 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     timerStarted: jasmine.Spy;
     timerPaused: jasmine.Spy;
     timerTicked: jasmine.Spy;
-    coffeeFirstDripTimeChanged: jasmine.Spy;
     setFirstDripFromMachine: jasmine.Spy;
     smartScaleConnected: jasmine.Spy;
     pressureDeviceConnected: jasmine.Spy;
@@ -46,6 +46,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     flow_profile_raw: BrewFlow;
   };
   let showMessage: jasmine.Spy;
+  let stopped: jasmine.Spy;
   let isCapacitor: boolean;
   let recordings: BrewRecordings;
 
@@ -57,14 +58,12 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     isCapacitor = true;
     showMessage = jasmine.createSpy('showMessage');
     recordings = new BrewRecordings();
+    stopped = jasmine.createSpy('stopped');
     graph = {
       timerStartPressed: jasmine.createSpy('timerStartPressed'),
       timerStarted: jasmine.createSpy('timerStarted'),
       timerPaused: jasmine.createSpy('timerPaused'),
       timerTicked: jasmine.createSpy('timerTicked'),
-      coffeeFirstDripTimeChanged: jasmine.createSpy(
-        'coffeeFirstDripTimeChanged',
-      ),
       setFirstDripFromMachine: jasmine.createSpy('setFirstDripFromMachine'),
       smartScaleConnected: jasmine
         .createSpy('smartScaleConnected')
@@ -84,6 +83,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       measured: new Set(),
       recordings,
       timerSeconds: signal(0),
+      brewStartedAt: signal<number | undefined>(undefined),
       settings,
       touchedGrind: new Set(),
       baristamode: false,
@@ -93,7 +93,8 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       uiLog: jasmine.createSpyObj('UILog', ['log', 'error']),
       platform: { is: () => isCapacitor },
       timer: timerField(0, 0),
-      brewTimerTickedSubject: { next: () => undefined },
+      timeTicked: { next: () => undefined },
+      stopped: { next: stopped },
       scaleRecording: signal(false),
       graph: () => graph,
       beverageNote: signal(''),
@@ -615,21 +616,56 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       expect(showAutomaticSaveTimer).not.toHaveBeenCalled();
     });
 
-    it('does not save in barista mode', async () => {
-      Object.assign(component, {
-        baristamode: true,
-        brewBrewingPreparationDeviceEl: {
-          preparationDevice: {
-            lastRunnedProgramm: 1,
-            getActualShotData: () => undefined,
+    it('tells the live view of the stop unless it saves', async () => {
+      await stop('click');
+      await countdownRunsOut();
+      expect(stopped).not.toHaveBeenCalled();
+
+      await stop('click');
+      close('cancel');
+      await settle();
+      expect(stopped).toHaveBeenCalledTimes(1);
+
+      settings.brew_save_automatic_active = false;
+      await stop('click');
+      expect(stopped).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not tell it of a stop while an earlier one counts down, or when the brew is saved by hand', async () => {
+      await stop('shot_ended');
+      await stop('shot_ended');
+      expect(stopped).not.toHaveBeenCalled();
+
+      await countdownRunsOut();
+      await stop(STOP_TO_SAVE);
+      expect(stopped).not.toHaveBeenCalled();
+    });
+
+    describe('in barista mode', () => {
+      beforeEach(() =>
+        Object.assign(component, {
+          baristamode: true,
+          brewBrewingPreparationDeviceEl: {
+            preparationDevice: {
+              lastRunnedProgramm: 1,
+              getActualShotData: () => undefined,
+            },
           },
-        },
-        lastShotInformation: { emit: () => undefined },
+          lastShotInformation: { emit: () => undefined },
+        }),
+      );
+
+      it('does not save', async () => {
+        await stop('sanremo_you');
+
+        expect(showAutomaticSaveTimer).not.toHaveBeenCalled();
       });
 
-      await stop('sanremo_you');
+      it('leaves the live view open for the next shot', async () => {
+        await stop('sanremo_you');
 
-      expect(showAutomaticSaveTimer).not.toHaveBeenCalled();
+        expect(stopped).not.toHaveBeenCalled();
+      });
     });
 
     it('counts nothing down while a stored brew is edited', async () => {
@@ -660,6 +696,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
         expect(end.aborted).toBeTrue();
         await countdownRunsOut();
         expect(saved).not.toHaveBeenCalled();
+        expect(stopped).not.toHaveBeenCalled();
 
         await stop('click');
         await countdownRunsOut();

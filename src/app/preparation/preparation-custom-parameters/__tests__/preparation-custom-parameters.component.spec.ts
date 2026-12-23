@@ -387,7 +387,7 @@ describe('PreparationCustomParametersComponent', () => {
     const { fixture, tabs } = await render(storedMethod(true));
 
     expect(tabs()).toEqual([en.FIELDS_TAB_FORM, en.FIELDS_TAB_CARD]);
-    // Two columns across the page, each of a readable width (V5 T9 frame 15).
+    // Two columns across the page, each of a readable width.
     expect((fixture.nativeElement as HTMLElement).classList).toContain(
       'bq-page--wide',
     );

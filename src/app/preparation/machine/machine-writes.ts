@@ -11,6 +11,7 @@ import {
   forgottenConnection,
   StopEntry,
   StopValues,
+  withParams,
   withStop,
 } from '../../../stores/preparations/machine-rules';
 import { PreparationCommands } from '../../../stores/preparations/preparation-commands';
@@ -56,13 +57,9 @@ export class MachineWrites {
     param: string,
     value: unknown,
   ): Promise<boolean> {
-    return this.connection(preparation, (device) => ({
-      ...device,
-      customParams: {
-        ...(device.customParams as Record<string, unknown>),
-        [param]: value,
-      },
-    }));
+    return this.connection(preparation, (device) =>
+      withParams(device, { [param]: value }),
+    );
   }
 
   /**

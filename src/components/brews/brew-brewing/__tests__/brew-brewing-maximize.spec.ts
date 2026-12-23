@@ -1,5 +1,7 @@
 import { signal } from '@angular/core';
 
+import { Subject } from 'rxjs';
+
 import { BrewBrewingComponent } from '../brew-brewing.component';
 
 describe('BrewBrewingComponent maximized graph', () => {
@@ -8,8 +10,8 @@ describe('BrewBrewingComponent maximized graph', () => {
     const modal = {
       present: jasmine.createSpy('present').and.resolveTo(),
       onWillDismiss: () =>
-        new Promise<void>((resolve) => {
-          close = resolve;
+        new Promise((resolve) => {
+          close = () => resolve({});
         }),
     };
     const modalController = jasmine.createSpyObj('ModalController', {
@@ -21,6 +23,7 @@ describe('BrewBrewingComponent maximized graph', () => {
         modalController,
         maximizeFlowGraphIsShown: false,
         liveOpen: signal(false),
+        stopped: new Subject<void>(),
         brewBrewingGraphEl: { closeMaximized: () => undefined },
         brewRatio: signal('1 / ?'),
         language: () => 'de',
@@ -45,8 +48,8 @@ describe('BrewBrewingComponent maximized graph', () => {
     const modal = {
       present: jasmine.createSpy('present').and.resolveTo(),
       onWillDismiss: () =>
-        new Promise<void>((resolve) => {
-          willDismiss = resolve;
+        new Promise((resolve) => {
+          willDismiss = () => resolve({});
         }),
     };
     const closeMaximized = jasmine.createSpy('closeMaximized');
@@ -58,6 +61,7 @@ describe('BrewBrewingComponent maximized graph', () => {
         }),
         maximizeFlowGraphIsShown: false,
         liveOpen: signal(false),
+        stopped: new Subject<void>(),
         brewBrewingGraphEl: { closeMaximized },
         brewRatio: signal('1 / ?'),
         language: () => 'de',

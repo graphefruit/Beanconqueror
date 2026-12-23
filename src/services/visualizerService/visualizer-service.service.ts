@@ -11,18 +11,18 @@ import { storedOrReported } from '../../classes/storedOrReported';
 import { Visualizer } from '../../classes/visualizer/visualizer';
 import { BaristamodeBrewCommands } from '../../stores/baristamode/baristamode-brew-commands';
 import { BrewCommands } from '../../stores/brews/brew-commands';
+import { FlowFiles } from '../../stores/brews/flow-files';
 import { shownBurrName } from '../../stores/mills/burr-rules';
 import { BrewBeanNames } from '../brewBeanNames/brew-bean-names';
 import { UIAlert } from '../uiAlert';
 import { UIBrewHelper } from '../uiBrewHelper';
-import { UIFileHelper } from '../uiFileHelper';
 import { UILog } from '../uiLog';
 import { UISettingsStorage } from '../uiSettingsStorage';
 import { UIToast } from '../uiToast';
 
 @Service()
 export class VisualizerService {
-  private readonly uiFileHelper = inject(UIFileHelper);
+  private readonly flowFiles = inject(FlowFiles);
   private readonly uiToast = inject(UIToast);
   private readonly brewCommands = inject(BrewCommands);
   private readonly baristamodeBrewCommands = inject(BaristamodeBrewCommands);
@@ -36,9 +36,7 @@ export class VisualizerService {
     _brew: Brew | BaristamodeBrew,
   ): Promise<BrewFlow> {
     try {
-      const jsonParsed = await this.uiFileHelper.readInternalJSONFile(
-        _brew.flow_profile,
-      );
+      const jsonParsed = await this.flowFiles.read(_brew.flow_profile);
 
       const brewFlow: BrewFlow = new BrewFlow();
       Object.assign(brewFlow, jsonParsed);
@@ -66,7 +64,7 @@ export class VisualizerService {
           code: _shareCode,
           with_data: '1',
         });
-      this.uiLog.info('Get SHOT-Data from visualizer ', url);
+      this.uiLog.info('Get SHOT-Data from visualizer');
 
       const result = await fetch(url);
       const responseJSON = await result.json();

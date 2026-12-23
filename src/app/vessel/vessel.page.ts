@@ -53,8 +53,7 @@ import { VesselMenu, VESSELS_ROUTE } from './vessel-menu';
 type VesselEntry = DeepReadonly<IVessel>;
 
 /**
- * The vessels in the list pattern of the equipment (`EquipmentListPage`,
- * V5 T13): the current ones, ending with the row of the archive, a search,
+ * The vessels in the list pattern of the equipment (`EquipmentListPage`): the current ones, ending with the row of the archive, a search,
  * the card of each vessel and on a wide tablet its detail beside the list.
  * Besides the sorts of every list it has a custom sort, kept in the
  * settings, which the vessel chooser of the brew form follows.

@@ -4,6 +4,7 @@ import { Brew } from '../../../../classes/brew/brew';
 import { Preparation } from '../../../../classes/preparation/preparation';
 import { Settings } from '../../../../classes/settings/settings';
 import { Vessel } from '../../../../classes/vessel/vessel';
+import { prefillIndex } from '../../../../stores/brews/brew-prefill-index';
 import { BrewBrewingGraphComponent } from '../../brew-brewing-graph/brew-brewing-graph.component';
 import { BrewBrewingComponent } from '../brew-brewing.component';
 
@@ -24,7 +25,7 @@ interface VesselView {
 }
 
 /**
- * The vessel in the brew form (V5 T13): the beverage quantity from the scale
+ * The vessel in the brew form: the beverage quantity from the scale
  * less the vessel unless the app tared with it on the scale, the vessel a new
  * brew takes for its method, and a vessel chosen by hand.
  */
@@ -96,7 +97,8 @@ describe('BrewBrewingComponent vessel', () => {
       vesselStore: { entries: () => vessels },
       uiBeanStorage: { getByUUID: () => undefined },
       millStore: { entries: () => [] },
-      uiPreparationStorage: { getByUUID: () => undefined },
+      prefill: { index: () => prefillIndex([]) },
+      preparations: () => [],
     });
     spyOn(component, 'checkChanges').and.stub();
     spyOn(component, 'setChoosenPreparation').and.stub();

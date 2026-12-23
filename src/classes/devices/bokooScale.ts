@@ -4,6 +4,9 @@ import { Logger } from './common/logger';
 import { ScaleType } from './types';
 
 declare var ble: any;
+
+const WEIGHT_MESSAGE = 0x0b;
+
 export class BookooScale extends BluetoothScale {
   public static DEVICE_NAME = 'bookoo_sc';
   public static SERVICE_UUID = '0FFE';
@@ -121,8 +124,12 @@ export class BookooScale extends BluetoothScale {
   }
 
   private async parseStatusUpdate(bookooRawStatus: Uint8Array) {
-    if (bookooRawStatus.length === 20) {
-      this.batteryLevel = bookooRawStatus[13];
+    // The Ultra sends its mode and its dose as 20 bytes too, with zeros for weight and battery.
+    if (
+      bookooRawStatus.length === 20 &&
+      bookooRawStatus[1] === WEIGHT_MESSAGE
+    ) {
+      this.setBattery(bookooRawStatus[13]);
       let weight =
         (bookooRawStatus[7] << 16) +
         (bookooRawStatus[8] << 8) +

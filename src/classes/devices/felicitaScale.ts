@@ -28,7 +28,6 @@ export class FelicitaScale extends BluetoothScale {
   // Class Members
 
   public scaleUnit = FELICITA_GRAM_UNIT;
-  public override batteryLevel: number;
   protected override weight: Weight = {
     actual: 0,
     old: 0,
@@ -40,7 +39,6 @@ export class FelicitaScale extends BluetoothScale {
 
   constructor(data: PeripheralData, type: ScaleType) {
     super(data, type);
-    this.batteryLevel = 0;
     this.scaleUnit = FELICITA_GRAM_UNIT;
     this.logger = new Logger('FelicitaScale');
 
@@ -182,8 +180,9 @@ export class FelicitaScale extends BluetoothScale {
       this.scaleUnit =
         this.getScaleUnitFromFelicitaRawStatus(felicitaRawStatus);
 
-      this.batteryLevel =
-        this.getBatteryPercentageFromFelicitaRawStatus(felicitaRawStatus);
+      this.setBattery(
+        this.getBatteryPercentageFromFelicitaRawStatus(felicitaRawStatus),
+      );
     } else {
       this.logger.log(
         'Bluetooth incoming statusUpdate is malformed, we should probably throw an error here...',

@@ -15,6 +15,7 @@ import {
 } from './brew-session-driver';
 import {
   MeticulousStub,
+  PlugStub,
   SanremoStub,
   SHOT_ENDED,
   SHOT_STARTED,
@@ -258,6 +259,15 @@ describe('Brew session', () => {
       await startEspresso();
       await driver.play(coffee);
       expect(firstDrip()).toEqual(once(1));
+    });
+
+    it('is said with the time that is kept when a tap takes it within the first second', async () => {
+      await startEspresso({ scale: undefined });
+      await driver.press('drip');
+      expect(firstDrip()).toEqual({
+        seconds: 1,
+        said: ['BREW_DATA_COFFEE_FIRST_DRIP_TIME, 0:01'],
+      });
     });
 
     it('comes with the weight that the setting says', async () => {
@@ -827,6 +837,38 @@ describe('Brew session', () => {
         expect(new Set(flows().slice(210, 220))).toEqual(new Set([0]));
       },
     );
+  });
+
+  describe('a webhook that switches the machine off', () => {
+    let plug: PlugStub;
+
+    beforeEach(async () => {
+      plug = new PlugStub(34);
+      plug.install();
+      await startEspresso({
+        settings: { ...ENDS_WHEN_DRY, brew_by_weight_webhook: plug.webhook },
+      });
+      await driver.play(stopAtWeight);
+    });
+
+    it('is called once ahead of the target, and learns its lag from the shot', () => {
+      const { brew, flow, settings } = driver.result();
+      expect(phase()).toBe('done');
+      expect(plug.calls).toBe(1);
+      expect(flow.brewbyweight.at(-1)).toEqual(
+        jasmine.objectContaining({
+          target_weight: 34,
+          actual_scale_weight: 33,
+          residual_lag_time: 0.5,
+          calc_exceeds_weight: true,
+        }),
+      );
+      expect(brew.brew_beverage_quantity).toBe(35.9);
+      expect(settings.brew_by_weight_webhook).toEqual({
+        ...plug.webhook,
+        learnedLagTime: 0.95,
+      });
+    });
   });
 
   describe('waiting for the scale', () => {

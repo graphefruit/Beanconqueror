@@ -74,7 +74,7 @@ import { SettingsStore } from '../../stores/settings/settings.store';
 type BeanEntry = DeepReadonly<IBean>;
 
 /**
- * The sheet "More actions" of a bean (V5 T2), of "…" on its card and of a
+ * The sheet "More actions" of a bean, of "…" on its card and of a
  * long press on it: the entries of `beanMenu`, and the one picked carried
  * out. Legacy dialogs get a copy of the stored bean taken when the action
  * starts, which they may change.

@@ -22,6 +22,8 @@ import { UIPreparationHelper } from '../../../../services/uiPreparationHelper';
 import { UIPreparationStorage } from '../../../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
 import { UIToast } from '../../../../services/uiToast';
+import { prefillIndex } from '../../../../stores/brews/brew-prefill-index';
+import { BrewPrefillStore } from '../../../../stores/brews/brew-prefill.store';
 import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
 import { SanremoMachines } from '../../../../stores/sanremo/sanremo-machines.service';
 import { BrewBrewingComponent } from '../../brew-brewing/brew-brewing.component';
@@ -114,6 +116,10 @@ describe('BrewBrewingPreparationDeviceComponent - stop of a new brew', () => {
         {
           provide: UIBrewStorage,
           useValue: { getAllEntries: () => lastBrews },
+        },
+        {
+          provide: BrewPrefillStore,
+          useValue: { index: () => prefillIndex(lastBrews) },
         },
         {
           provide: BrewUsageStore,

@@ -15,7 +15,7 @@ import { PAGE_TITLES } from '../statistic-view';
 import { StatisticSectionComponent } from './statistic-section.component';
 
 /**
- * A page of the statistics on its own (V5 T11): its title, "‹ Statistics"
+ * A page of the statistics on its own: its title, "‹ Statistics"
  * back to the overview, and its content.
  */
 @Component({

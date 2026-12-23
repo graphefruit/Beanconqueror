@@ -16,6 +16,8 @@ import { UIPreparationHelper } from '../../../../services/uiPreparationHelper';
 import { UIPreparationStorage } from '../../../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
 import { UIToast } from '../../../../services/uiToast';
+import { prefillIndex } from '../../../../stores/brews/brew-prefill-index';
+import { BrewPrefillStore } from '../../../../stores/brews/brew-prefill.store';
 import { SanremoMachines } from '../../../../stores/sanremo/sanremo-machines.service';
 import { BrewBrewingComponent } from '../../brew-brewing/brew-brewing.component';
 import { BrewBrewingPreparationDeviceComponent } from '../brew-brewing-preparation-device.component';
@@ -85,6 +87,10 @@ describe('BrewBrewingPreparationDeviceComponent - settings of the last brew with
     TestBed.configureTestingModule({
       providers: [
         { provide: UIBrewStorage, useValue: { getAllEntries: () => brews } },
+        {
+          provide: BrewPrefillStore,
+          useValue: { index: () => prefillIndex(brews) },
+        },
         { provide: UIHelper, useValue: { cloneData } },
         {
           provide: UIAlert,
@@ -314,6 +320,32 @@ describe('BrewBrewingPreparationDeviceComponent - settings of the last brew with
       expect(template.preparationDeviceBrew.params).toEqual({
         chosenProfileId: 'template',
       });
+    });
+  }
+
+  for (const { from, repeated } of [
+    { from: 'that is repeated', repeated: true },
+    { from: 'that was the last one', repeated: false },
+  ]) {
+    it(`leaves an imported shot with the brew ${from}`, async () => {
+      const source = brew('9', PreparationDeviceType.METICULOUS, 'own', 500);
+      Object.assign(source.preparationDeviceBrew.params, {
+        shotId: 'a1',
+        shotTimestamp: 1_790_000_000,
+      });
+      brews.push(source);
+
+      await (
+        component as unknown as Presetting
+      ).instanceMeticulousPreparationDevice(
+        meticulous,
+        repeated ? source : undefined,
+      );
+
+      const { type, params } = component.data.preparationDeviceBrew;
+      expect(type).toBe(PreparationDeviceType.METICULOUS);
+      expect(params).toEqual({ chosenProfileId: 'own' });
+      expect(source.preparationDeviceBrew.params.shotId).toBe('a1');
     });
   }
 

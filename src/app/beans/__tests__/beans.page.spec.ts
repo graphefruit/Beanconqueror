@@ -940,6 +940,23 @@ describe('BeansPage', () => {
       expect(intentHandler.handleQRCodeLink).toHaveBeenCalledOnceWith(LINK);
     });
 
+    it('tracks only the kind of a scanned code that is not of a roaster', async () => {
+      const shared =
+        'https://beanconqueror.com/app/userbean/?shareUserBean0=Q29mZmVl';
+
+      await scanEnding({ kind: 'scanned', link: shared });
+
+      expect(trackEvent).toHaveBeenCalledWith(
+        'QR',
+        'SCANNED_LINK',
+        'sharedBean',
+      );
+      expect(JSON.stringify(trackEvent.calls.allArgs())).not.toContain(
+        'Q29mZmVl',
+      );
+      expect(intentHandler.handleQRCodeLink).toHaveBeenCalledOnceWith(shared);
+    });
+
     it('loads a typed code without tracking its content', async () => {
       await scanEnding({ kind: 'typed', link: LINK });
 

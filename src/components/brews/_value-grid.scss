@@ -2,7 +2,7 @@
 // (brewFieldGroups), for its :host. Its cells carry buttons beside the
 // value, so two columns need 30em.
 @mixin cards {
-  // Ground coffee, water and brew temperature side by side (V5 T6 point 4):
+  // Ground coffee, water and brew temperature side by side:
   // two columns where a value keeps room beside its buttons, one column on
   // narrow screens and with large text. The values one step smaller.
   .value-grid {

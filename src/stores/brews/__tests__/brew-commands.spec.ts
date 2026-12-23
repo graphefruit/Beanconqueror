@@ -1,9 +1,13 @@
 import { TestBed } from '@angular/core/testing';
 
+import { Platform } from '@ionic/angular';
+
 import { Brew } from '../../../classes/brew/brew';
 import { BrewFlow } from '../../../classes/brew/brewFlow';
 import { IBrew } from '../../../interfaces/brew/iBrew';
 import { UIBrewStorage } from '../../../services/uiBrewStorage';
+import { UIFileHelper } from '../../../services/uiFileHelper';
+import { FakeDisk } from '../../../test-utils/fake-disk';
 import { MemoryDatabase } from '../../../test-utils/memory-database';
 import { StoreHub } from '../../core/store-hub';
 import { BrewCommands } from '../brew-commands';
@@ -22,6 +26,7 @@ function storedBrew(uuid: string, fields: Partial<IBrew> = {}): IBrew {
 
 describe('BrewCommands', () => {
   let db: MemoryDatabase;
+  let disk: FakeDisk;
   let storage: UIBrewStorage;
   let commands: BrewCommands;
 
@@ -32,7 +37,14 @@ describe('BrewCommands', () => {
   beforeEach(async () => {
     spyOn(Date, 'now').and.returnValue(NOW);
     db = new MemoryDatabase();
-    TestBed.configureTestingModule({ providers: db.providers() });
+    disk = new FakeDisk();
+    TestBed.configureTestingModule({
+      providers: [
+        ...db.providers(),
+        { provide: UIFileHelper, useValue: disk },
+        { provide: Platform, useValue: { is: () => true } },
+      ],
+    });
     db.values.set('BREWS', [
       storedBrew('a', { bean: 'bean', note: 'old', rating: 2 }),
       storedBrew('former', { bean: 'bean', best_brew: true }),
@@ -116,6 +128,18 @@ describe('BrewCommands', () => {
     expect(storedOne('a').favourite).toBeTrue();
   });
 
+  it('keeps the visualizer id that a brew got while it was edited, and gives it to the edited one', async () => {
+    const edited = storage.getEntryByUUID('a');
+    edited.note = 'edited';
+    await commands.setVisualizerId('a', 'shot-1');
+
+    expect(await commands.update(edited)).toBeTrue();
+
+    expect(storedOne('a').note).toBe('edited');
+    expect(storedOne('a').customInformation.visualizer_id).toBe('shot-1');
+    expect(edited.customInformation.visualizer_id).toBe('shot-1');
+  });
+
   it('marks the best brew and takes the mark off the former one of its bean with one save', async () => {
     const writes = db.writes('BREWS');
 
@@ -165,33 +189,60 @@ describe('BrewCommands', () => {
     expect([a.note, a.rating, a.config.rev]).toEqual(['old', 2, 4]);
   });
 
-  it('stores the times and weight of a cut flow profile', async () => {
-    db.values.set('BREWS', [storedBrew('a', { brew_beverage_quantity: 40 })]);
-    await storage.initializeStorage();
-
-    expect(
-      await commands.cutFlow('a', {
+  describe('cutting a flow profile', () => {
+    const path = 'brews/a_flow_profile.json';
+    const before = {
+      brew_time: 30,
+      brew_time_milliseconds: 0,
+      brew_beverage_quantity: 40,
+      brew_quantity: 0,
+    };
+    const cut = () =>
+      commands.cutFlow('a', path, {
         flowProfile: new BrewFlow(),
         brew_time: 25,
         brew_time_milliseconds: 300,
         finalWeight: 36,
-      }),
-    ).toBeTrue();
+      });
 
-    expect(storedOne('a').brew_time).toBe(25);
-    expect(storedOne('a').brew_time_milliseconds).toBe(300);
-    expect(storedOne('a').brew_beverage_quantity).toBe(36);
+    beforeEach(async () => {
+      db.values.set('BREWS', [storedBrew('a', { ...before, note: 'old' })]);
+      await storage.initializeStorage();
+      disk.files.set(path, 'whole');
+    });
+
+    it('stores it with the times and weight of the brew', async () => {
+      expect(await cut()).toBeTrue();
+
+      expect(storedOne('a').brew_time).toBe(25);
+      expect(storedOne('a').brew_time_milliseconds).toBe(300);
+      expect(storedOne('a').brew_beverage_quantity).toBe(36);
+      expect([...disk.files]).toEqual([[path, JSON.stringify(new BrewFlow())]]);
+    });
+
+    it('takes the times and weight back when it cannot take its place', async () => {
+      disk.refuses = (action) => action === 'move';
+
+      expect(await cut()).toBeFalse();
+
+      expect(storedOne('a')).toEqual(jasmine.objectContaining(before));
+      expect(storedOne('a').note).toBe('old');
+      expect([...disk.files]).toEqual([[path, 'whole']]);
+    });
   });
 
   it('stores a repeated brew as a new one', async () => {
     const copy = new Brew();
     copy.bean = 'bean';
 
-    expect(await commands.repeat(copy)).toBeTrue();
+    const { entry, saved } = await commands.add(copy);
+
+    expect(saved).toBeTrue();
 
     expect(stored().length).toBe(4);
     expect(stored()[3].bean).toBe('bean');
     expect(stored()[3].config.uuid).toMatch(/.+/);
+    expect(entry.config.uuid).toBe(stored()[3].config.uuid);
   });
 
   /**
@@ -234,12 +285,12 @@ describe('BrewCommands', () => {
     const copy = new Brew();
     copy.bean = 'bean';
 
-    const repeated = commands.repeat(copy);
+    const repeated = commands.add(copy);
     await new Promise((resolve) => setTimeout(resolve));
     running.finish();
     await running.done;
 
-    expect(await repeated).toBeTrue();
+    expect((await repeated).saved).toBeTrue();
     expect(stored().length).toBe(2);
     expect(stored()[0].config.uuid).toBe('imported');
     expect(stored()[1].bean).toBe('bean');
@@ -269,7 +320,6 @@ describe('BrewCommands', () => {
         { custom_flavors: ['lost'], predefined_flavors: {} },
       ),
     ).toBeFalse();
-    expect(await commands.repeat(new Brew())).toBeFalse();
     expect((await commands.add(new Brew())).saved).toBeFalse();
     const edited = storage.getEntryByUUID('a');
     edited.note = 'lost';

@@ -85,7 +85,7 @@ sequenceDiagram
 ```
 
 Routes wait for this: every top-level route carries the `appReady` resolver,
-which resolves once `UIHelper.isBeanconqurorAppReady()` sees the ready flag
+which waits for the promise of `UIHelper.isBeanconqurorAppReady()`
 (`src/app/app.routes.ts`, `src/services/uiHelper.ts`). Code that runs outside a
 route (services, quick actions) waits on the same promise.
 
@@ -330,13 +330,28 @@ writes:
   the one of the collection, or `STORAGE_SAVE_FAILED` from the form when it
   stayed silent. A brew form keeps the uuid of its brew for the next try, so
   the flow profile files are written again under the same names.
-- A brew form stays open for an error before the brew is stored as well, and
-  reports it with its technical cause (`BREW_NOT_SAVED`). A graph that could
-  not be written never keeps the brew from being stored; the user is told
-  once it is (`BREW_GRAPH_NOT_SAVED`). What follows the stored brew (photos,
-  machine, upload, opening date, statistics) runs step by step through
-  `afterSaving()` (`src/stores/brews/brew-save-runner.ts`): a step that fails
-  is logged, the others run and the form closes.
+- Both brew forms save through `BrewSaveRunner`
+  (`src/stores/brews/brew-save-runner.ts`); a form only hands over what it
+  holds and how it closes. When its save fails, the user is told to free
+  storage and to save again before closing the app: the form hands that text
+  to the collection (`failedMessage`), as the general one asks to close the
+  app, which would lose the brew. The form stays open for an error before the
+  brew is stored as well, which is reported with its technical cause
+  (`BREW_NOT_SAVED`). A new brew is stored from a copy, so a failed try leaves
+  nothing of itself in the form. It is stored once: the log of a machine that
+  keeps one is read before, for five seconds at most, and goes into the note;
+  the steps that follow get the note without it. Its time is the one that was
+  chosen or imported, else the start of its timer, and without a timer the time
+  of saving (`savedBrewUnix()`); its caffeine and the packages it opens get the
+  same. A graph that could not be written never keeps the brew from being
+  stored, and an edited one keeps its former graph; the user is told once it is
+  stored (`BREW_GRAPH_NOT_SAVED`). What follows
+  the stored brew (photos, machine, upload, opening date, statistics) is listed
+  for each way of saving in `src/stores/brews/brew-follow-ups.ts`, the quick
+  repeat of the card included: a step that fails is logged, the others run and
+  the form closes. The upload of a new brew then goes on without its form. An
+  edited brew replaces the stored one as a whole, but for the id that upload got
+  from Visualizer meanwhile (`BrewCommands.update()`).
 - `applyChanges({ update, remove, add })` is the one way to write several
   entries of a collection with a single save: it replaces, removes and adds,
   in this order, and stores all of it or nothing. `updateMany(entries)`,
@@ -544,6 +559,10 @@ start and returns it as a `Settings` instance through `getSettings()`
 `Settings.user` is the user profile (`src/interfaces/settings/iUserProfile.ts`);
 new installations start in the beginner mode, stored settings without a
 profile load with the advanced mode (`Settings.normalizeUserProfile`).
+What else a new installation starts with, e.g. that a new brew takes over the
+last one, is named in `newInstallationSettings`
+(`src/stores/settings/settings-rules.ts`), never in a default of the classes:
+those also reach stored settings that lack a field, and new preparations.
 Settings that hold credentials are listed in
 `src/classes/settings/settingsSecrets.ts` (see backups).
 
@@ -603,9 +622,10 @@ new code ◀─signal── CollectionStore      entries
   The brew card, the rating dialog, the cut in the brew details and the
   Visualizer upload write through `BrewCommands`
   (`src/stores/brews/brew-commands.ts`: repeat, favourite, best brew,
-  rating, Visualizer id, cut flow profile). Each command changes a copy of
-  the brew as it is stored when it runs, never the brew on the screen, and
-  resolves whether it was saved; the callers show their toast only then.
+  rating, Visualizer id, cut flow profile with its file). Each command changes
+  a copy of the brew as it is stored when it runs, never the brew on the
+  screen, and resolves whether it was saved; the callers show their toast only
+  then.
   The list and the Home tab follow the change through the storage event, not
   through `brewAction`; so do the brews of a bean, method, grinder, water or
   vessel (`associated-brews`), which show the same cards as the list
@@ -630,6 +650,26 @@ new code ◀─signal── CollectionStore      entries
   and statistic facts keep `beans` only for a brew of several, built once;
   filter, search and ratings read it, so a filter pass creates nothing per
   row. Legacy code with brew instances asks `Brew.getBeans()`.
+- A brew while it is prepared is a draft (`src/stores/brews/brew-draft.ts`):
+  plain values, and per field where the value comes from – an earlier brew
+  with the rule that found it, the user, or a device. One table names what a
+  brew stores of each field, so an amount goes with its unit and a time with
+  its milliseconds.
+  `brew-draft-rules.ts` says what a brew takes over from an earlier one (a new
+  brew, "Brew" at a method or a bean, "Repeat" and the repeat without the form
+  in `UIBrewHelper`) and what saving empties because its form does not show
+  it. `brew-draft-change-rules.ts` says what follows another bean, method or
+  grinder: every field with its value before and after, a suggestion for a
+  value of the user, and undo. The brew form uses it for the grinder; bean and
+  method wait for a form that shows what changed.
+  These rules look earlier brews up in the index of `BrewPrefillStore`
+  (`brew-prefill-index.ts`): the newest brew of all, per method, per bean and
+  method and per kind of machine, the newest grind settings per grinder, burrs
+  and method, with and without the bean, and when the burrs of each grinder
+  were used last. It is built in one pass after each change of the brews; a
+  form that opens and every other choice only look values up in it. The stop a
+  new brew starts with is `newBrewStop`
+  (`src/stores/preparations/stop-weight-rules.ts`).
 - The statistics (`src/stores/statistics/statistic.store.ts`) have one
   `computed` per number and per chart, keyed by the fixed card ids of
   `statistic-card-rules.ts`; a page reads only the cards it shows, so a card
@@ -673,12 +713,21 @@ new code ◀─signal── CollectionStore      entries
   The brew form picks the grinder with `withBurrs`: from two active burrs
   on, the chooser lists a row "Grinder – Burrs" per burrs (`burrChoices`)
   and hands the burrs back in `millBurr`. Choosing a grinder or burrs for a
-  new brew sets grind size, speed and timer from `millChangeFill`
-  (`prefill-rules.ts`, read from the brews of that grinder), leaves the
-  fields the user has changed or that are hidden, lets only the grind size
-  follow when a brew is repeated, and announces the result once; an edited
-  brew keeps its values. No UI file but the app start imports
-  `UIMillStorage` (ESLint).
+  new brew sets grind size, speed and timer by `changeMill`
+  (`brew-draft-change-rules.ts`), leaves the fields the user has changed or
+  that are hidden, lets only the grind size follow when a brew is repeated,
+  and announces the result once; an edited brew keeps its values. A brew that
+  takes its grinder over from an earlier one (`takenMill` in
+  `brew-draft-mill-rules.ts`) gets it with burrs: a new brew with those that
+  are in it now, the ones used, added or installed last (`burrInMill`), a
+  repeated one with those of the brew it repeats, unless they are archived.
+  Without burrs it gets the installed ones when it is saved. Grind size, speed
+  and timer only count for the grinder and the burrs they were used with: a
+  brew that gets others takes the last ones used with these (`fittingGrind`),
+  else none, and a repeated brew keeps its speed and timer. The repeat without
+  the form leaves the grind size empty then, as nobody would see that of
+  another brew before it is saved.
+  No UI file but the app start imports `UIMillStorage` (ESLint).
 - `RoastingMachineStore` (`src/stores/roasting-machines/roasting-machine.store.ts`)
   holds the roasting machines; their page, cards, details, edit form and the
   chooser (`roasting-machine-modal-select`, opened only by
@@ -787,10 +836,9 @@ new code ◀─signal── CollectionStore      entries
   (`Graph.getGraphPath()`), because brews that use it as reference and the
   import read it there. Adding stores the graph, writes the file under its
   new uuid and saves the path; a failure takes the graph back. Editing
-  replaces the file in place and keeps the one from before beside it until
-  the graph is saved, and moves it back when that save fails. Deleting
-  removes the entry first, then its file. The browser build has no file system and stores no
-  profile file.
+  replaces the file with the save ([files](#files-on-the-file-system)). Deleting
+  removes the entry first, then its file. The browser build has no file system
+  and stores no profile file.
 - The tasting dialog of a brew or bean (`brew-cupping`) hands its cupping and
   aromas to `cupping-radar`, `cupping-flavors` and the aroma picker as inputs
   and takes changes back from their outputs. Score, radar axes, the aroma
@@ -813,15 +861,29 @@ Android, `src/services/uiFileHelper.ts`). The database only stores the path.
   (`UIImage.deleteRemovedPhotos()`); when the save fails the file stays and
   the entry in memory is the one from before.
 - Flow profiles (scale, pressure and temperature readings of a brew):
-  `brews/<uuid>_flow_profile.json`, written by
-  `src/components/brews/brew-brewing/brew-brewing.component.ts`; imported
-  reference graphs live under `importedGraph/` (`Brew.getGraphPath()` in
-  `src/classes/brew/brew.ts`). The file is written before the brew is stored.
-  Where the brew already has one, the new one is written beside it as
-  `brews/<uuid>_flow_profile.new.json`: it takes its place once the brew is
-  stored and is deleted when that fails, so a failed save leaves brew and
-  graph as they were. When only the move fails, the brew still names the
-  former file, and the next save writes the new one again.
+  `brews/<uuid>_flow_profile.json`, written through `FlowFiles`
+  (`src/stores/brews/flow-files.ts`); imported reference graphs live under
+  `importedGraph/` (`Brew.getGraphPath()` in `src/classes/brew/brew.ts`). The
+  file is written before the brew is stored.
+- A stored graph is replaced in one way, `FlowFiles.replace()`: when a brew is
+  edited, when its graph is cut and in the graph library. The new file is
+  written beside the former one (`<uuid>_flow_profile.new.json`), then the
+  entry is stored, and only then the new file takes the place of the former;
+  so a failed save leaves entry and graph as they were. The file plugin deletes
+  the file at the target before it moves one there. That is why the former
+  graph steps aside first (`<uuid>_flow_profile.former.json`): it comes back
+  where the new one does not arrive, and is deleted last. An edited brew is
+  stored all the same then, and the user is told (`BREW_GRAPH_NOT_SAVED`); a
+  cut, and an edit in the graph library, is taken back: its command
+  (`BrewCommands.cutFlow()`, `GraphCommands.edit()`) keeps the values that it
+  replaces in the stored entry. Where that fails too, the log says so.
+- When the app ends between those two moves, or the former graph cannot come
+  back, no file is left at the path. `FlowFiles.read()`, through which the app
+  reads every graph, and the next `replace()` move one there first: the new
+  graph after the app ended, since its entry is stored by then, else the former
+  one. That is why a new graph that is given up is deleted at once. `read()`
+  waits while a graph is replaced, because a card reads its graph again as soon
+  as the entry is stored.
 
 `AttachmentManifestService`
 (`src/services/attachmentManifest/attachment-manifest.service.ts`) keeps a
@@ -1181,6 +1243,15 @@ form uses them through
 `src/components/brews/brew-brewing-preparation-device/`; shots can also be
 imported from Meticulous, Gaggiuino and Gaggimate (`src/app/brew/brew-modal-import-shot-*`).
 
+What the app can do with each of them stands in one table, `MACHINE_CAPABILITIES`
+(`src/brew-session/rules/machine-capabilities.ts`): the values it sends while a
+shot runs, whether it reports its shot, when "Start" in the app starts it,
+whether the app can stop it, and whether its shots are only imported. A new
+machine gets its line there, and new code asks the table instead of comparing
+the type. Who starts a brew follows from it in `start-rules.ts` beside it: the
+app, a machine that reports the shot started at it, or else a tap or a device
+next to the machine (`shotStart()`, `startTriggers()`).
+
 A Sanremo YOU takes only one socket client. The brew, the machine page and the
 profile screens therefore share one connection per address, held by
 `SanremoMachines` (`src/stores/sanremo/sanremo-machines.service.ts`) until the
@@ -1362,29 +1433,26 @@ The brew form and its parts reference each other directly, up and down the
 flowchart LR
     Form[BrewBrewingComponent<br/>brew form, 2500 lines]
     Graph[BrewBrewingGraphComponent<br/>graph, recording, scale and machine control, 4300 lines]
-    Dev[BrewBrewingPreparationDeviceComponent<br/>machine of the brew, 1700 lines]
+    Dev[BrewBrewingPreparationDeviceComponent<br/>machine of the brew, 1800 lines]
     Timer[BrewTimerComponent<br/>timer of the brew]
     Flow[BrewFlowComponent<br/>live view, a modal]
     Max[BrewMaximizeControlsComponent<br/>maximised controls, a modal]
     Form -- "@ViewChild" --> Graph
     Form -- "@ViewChild" --> Dev
     Form -- "@ViewChild" --> Timer
-    Form -- "opens" --> Flow
-    Form -- "opens" --> Max
+    Form -- "opens with a LiveBrew" --> Flow
+    Form -- "opens with its timer and bar" --> Max
     Graph -- "@Input brewComponent" --> Form
     Dev -- "@Input brewComponent" --> Form
-    Flow -- "@Input brewComponent" --> Form
-    Max -- "@Input brewComponent" --> Form
     Graph -. "brewComponent.brewBrewingPreparationDeviceEl" .-> Dev
     Graph -. "brewComponent.timer" .-> Timer
 ```
 
 - `brewComponent` is passed as `[brewComponent]='this'` from
-  `src/components/brews/brew-brewing/brew-brewing.component.html` and as a modal
-  prop from `brew-brewing.component.ts`.
-- `brewComponent` stands in 148 lines of the graph component: half of them go on
-  to the machine, a third to the timer. The machine part has it in 10 lines and
-  reads the form in 28 more through a variable (2026-12-22,
+  `src/components/brews/brew-brewing/brew-brewing.component.html`.
+- `brewComponent` stands in 132 lines of the graph component: half of them go on
+  to the machine, a third to the timer. The machine part has it in 9 lines and
+  reads the form in 28 more through a variable (2026-12-23,
   `grep -c brewComponent <file>`). These numbers only fall: nothing new takes
   `brewComponent`.
 - All of them change the same `Brew`, a plain object: no part is told when
@@ -1392,6 +1460,24 @@ flowchart LR
   therefore change together.
 - The brew details show a recorded graph without the form
   (`BrewGraphViewComponent`, `src/components/brews/graph/`).
+- The two full-screen views know neither the form nor its parts. The live view
+  gets a `LiveBrew` (`src/app/brew/brew-flow/live-brew.ts`): the bar with its
+  actions, the timer, what is connected and who delivers each value, each
+  reading, the stop, the first drip and a handle for the graph. The maximised
+  controls get the timer and the bar. What runs a brew later hands them the
+  same, and the views stay as they are.
+- A brew ends once, however often that is reported: a machine goes on telling
+  that its shot is over, also after "Done". The timer passes on a stop only while
+  it runs. The countdown of a brew that saves itself, the live view, the shots of
+  the barista mode, the voice and the vibration rely on that (`brew-end.spec.ts`).
+- The live view goes back to the form after every stop: "Done", a device or the
+  machine. A brew that is about to save itself keeps it until it is saved, and
+  so does the barista mode, which has no form to go back to. It comes in again
+  when the brew goes on, e.g. after a pause at the scale, but not after "Done",
+  with which the user chose the form.
+- The live view draws the graph a second time from the same buffers, and the
+  graph it covers rests, so only one of them paints. A reading goes into the
+  record and the buffers whatever is open (`brew-brewing-live-view.spec.ts`).
 - The behaviour is pinned before it is restructured. Whole brews are pinned by
   unit tests in `src/brew-session/__tests__/`: recorded readings of the devices
   and taps go in, and the brew, its graph, the commands to scale and machine and
@@ -1702,8 +1788,13 @@ list only shrinks:
 - `pnpm check:ratchets` (in CI) fails an entry that `feature/redesign` did not
   list where the branch left it.
 
-`WRITE_OLD_CODE=1 pnpm test:coverage` rewrites the list from the run; review
-the diff, it may only remove lines. Only code under `src/` is checked: the test
+`tools/coverage-floor.json` holds how many statements of each old file may lack
+a test, so new code in an old file is measured as well. The numbers only fall.
+They started with room for the branches that were open then; once those are
+merged, a run with `WRITE_OLD_CODE=1` lowers them to what is there.
+
+`WRITE_OLD_CODE=1 pnpm test:coverage` rewrites both files from the run; review
+the diff, it may only remove lines and lower numbers. Only code under `src/` is checked: the test
 build instruments nothing else, so the test tooling in `e2e/` and `tools/` is
 outside this rule.
 
@@ -1716,6 +1807,7 @@ has about 7,000 brews and 600 beans, so the data sets have 7,000 brews and
 migrations have all run, change info included). `pnpm e2e:perf` checks app start, the brew
 list (open and scroll 300 screens), search, the bean list, statistics, export and
 import in an emulated Pixel 2 XL with 4x CPU throttling against
-`e2e/perf/budgets.ts`. How to run it and how to measure the same flows on the
-device is described in `DEVELOPING.md`. Opening the brew form is not covered
-yet.
+`e2e/perf/budgets.ts`. Opening the brew form has a budget too; changing its
+preparation or grinder and the start that opens the live view are measured
+without one so far. How to run it and how to measure the same flows on the
+device is described in `DEVELOPING.md`.

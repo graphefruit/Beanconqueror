@@ -1,13 +1,11 @@
 import { inject, Service } from '@angular/core';
 
-import { Platform } from '@ionic/angular';
-
 import { BrewFlow } from '../../classes/brew/brewFlow';
 import { storedOrReported } from '../../classes/storedOrReported';
 import { IGraph } from '../../interfaces/graph/iGraph';
 import type { UIAlert } from '../../services/uiAlert';
-import { UIFileHelper } from '../../services/uiFileHelper';
 import { UILog } from '../../services/uiLog';
+import { FlowFiles, GraphReplacement } from '../brews/flow-files';
 import { DeepReadonly } from '../core/read-only';
 import { GraphStore, toLegacyGraph } from './graph.store';
 
@@ -16,6 +14,13 @@ import { GraphStore, toLegacyGraph } from './graph.store';
  * the profile file could not be written and nothing was stored.
  */
 export type GraphSave = 'saved' | 'profileNotSaved' | 'notSaved';
+
+const GRAPH_SAVES: Readonly<Record<GraphReplacement, GraphSave>> = {
+  replaced: 'saved',
+  notStored: 'notSaved',
+  notWritten: 'profileNotSaved',
+  notReplaced: 'profileNotSaved',
+};
 
 /**
  * Runs a save of a graph and resolves whether it was stored. When it was
@@ -50,13 +55,13 @@ export async function graphSavedOrReported(
  * `graphs/<uuid>_flow_profile.json` (`Graph.getGraphPath()`): brews that use
  * the graph as reference and the import read it there, not from
  * `flow_profile`. When a save fails, the stored graph and its profile are as
- * they were. Asking, toasts and tracking stay with the caller.
+ * they were; the log says where the graph could not be taken back. Asking,
+ * toasts and tracking stay with the caller.
  */
 @Service()
 export class GraphCommands {
   private readonly graphs = inject(GraphStore);
-  private readonly uiFileHelper = inject(UIFileHelper);
-  private readonly platform = inject(Platform);
+  private readonly flowFiles = inject(FlowFiles);
   private readonly uiLog = inject(UILog);
 
   /**
@@ -72,18 +77,18 @@ export class GraphCommands {
     if (uuid === undefined) {
       return 'notSaved';
     }
-    // The browser build has no file system; its forms show a bundled profile.
-    if (!this.platform.is('capacitor')) {
-      return 'saved';
-    }
     entry.config.uuid = uuid;
-    const path = entry.getGraphPath();
+    let path: string;
     try {
-      await this.writeProfile(path, flow);
+      path = await this.flowFiles.write(entry.getGraphPath(), flow);
     } catch (ex) {
       this.uiLog.error('Graph - Add - flow profile not saved', ex);
       await this.takeBack(uuid);
       return 'profileNotSaved';
+    }
+    // The browser build has no file system; its forms show a bundled profile.
+    if (path === '') {
+      return 'saved';
     }
     if (
       await this.graphs.update(uuid, (stored) => {
@@ -93,66 +98,45 @@ export class GraphCommands {
       return 'saved';
     }
     if (await this.takeBack(uuid)) {
-      await this.deleteProfile(path);
+      await this.flowFiles.delete(path);
     }
     return 'notSaved';
   }
 
   /**
    * Stores name and note of the form, and `flow` as the new profile when
-   * given. The file from before is kept beside it until the graph is saved
-   * and moved back when that save fails, so brews that use the graph as
-   * reference never lose their curve. The change info stays the stored one
+   * given. Until the graph is saved its profile stays, so brews that use it as
+   * reference never lose their curve; where the new profile then cannot take
+   * its place, name and note go back too. The change info stays the stored one
    * and is counted up by the storage.
    */
   public async edit(graph: IGraph, flow?: BrewFlow): Promise<GraphSave> {
     const { name, note } = graph;
-    const uuid = graph.config.uuid;
-    if (flow === undefined || !this.platform.is('capacitor')) {
-      const saved = await this.graphs.update(uuid, (stored) => {
-        Object.assign(stored, { name, note });
+    const { uuid } = graph.config;
+    let before: Pick<IGraph, 'name' | 'note' | 'flow_profile'>;
+    const store = (path = '') =>
+      this.graphs.update(uuid, (stored) => {
+        const { flow_profile } = stored;
+        before = { name: stored.name, note: stored.note, flow_profile };
+        Object.assign(stored, {
+          name,
+          note,
+          flow_profile: path || flow_profile,
+        });
       });
-      return saved ? 'saved' : 'notSaved';
+    if (flow === undefined) {
+      return (await store()) ? 'saved' : 'notSaved';
     }
-    const path = toLegacyGraph(graph).getGraphPath();
-    const copyPath = path.replace(/\.json$/, '.before-edit.json');
-    let hadFile: boolean;
-    try {
-      hadFile = (await this.uiFileHelper.statInternalFile(path)) !== undefined;
-      if (hadFile) {
-        await this.uiFileHelper.replaceInternalFileKeepingCopy(
-          JSON.stringify(flow),
-          path,
-          copyPath,
-        );
-      } else {
-        await this.writeProfile(path, flow);
-      }
-    } catch (ex) {
-      this.uiLog.error('Graph - Edit - flow profile not saved', ex);
-      return 'profileNotSaved';
-    }
-    const saved = await this.graphs.update(uuid, (stored) => {
-      Object.assign(stored, { name, note, flow_profile: path });
-    });
-    try {
-      if (saved) {
-        if (hadFile) {
-          await this.uiFileHelper.deleteInternalFile(copyPath);
-        }
-      } else if (hadFile) {
-        // A move, not a copy: it needs no space on a full disk.
-        await this.uiFileHelper.renameInternalFile(copyPath, path);
-      } else {
-        await this.uiFileHelper.deleteInternalFile(path);
-      }
-    } catch (ex) {
-      this.uiLog.error(
-        'Graph - Edit - flow profile from before not restored',
-        ex,
-      );
-    }
-    return saved ? 'saved' : 'notSaved';
+    const profile = await this.flowFiles.replace(
+      toLegacyGraph(graph).getGraphPath(),
+      flow,
+      store,
+      () =>
+        this.graphs.update(uuid, (stored) => {
+          Object.assign(stored, before);
+        }),
+    );
+    return GRAPH_SAVES[profile];
   }
 
   public archive(uuid: string): Promise<boolean> {
@@ -177,16 +161,8 @@ export class GraphCommands {
     if (!gone && !(await this.graphs.remove(uuid))) {
       return false;
     }
-    await this.deleteProfile(graph.flow_profile);
+    await this.flowFiles.delete(graph.flow_profile);
     return true;
-  }
-
-  /** Replaces the file whole, so a crash keeps the one from before. */
-  private writeProfile(path: string, flow: BrewFlow): Promise<void> {
-    return this.uiFileHelper.replaceInternalFileFromText(
-      JSON.stringify(flow),
-      path,
-    );
   }
 
   /** Removes a graph just added; resolves whether it is gone. */
@@ -196,17 +172,5 @@ export class GraphCommands {
     }
     this.uiLog.error('Graph - Add - graph without its profile not taken back');
     return false;
-  }
-
-  private async deleteProfile(path: string | undefined): Promise<void> {
-    if (!path) {
-      return;
-    }
-    try {
-      await this.uiFileHelper.deleteInternalFile(path);
-    } catch (ex) {
-      // After an import the path can be stored without the file.
-      this.uiLog.warn('Graph - flow profile file not deleted', ex);
-    }
   }
 }

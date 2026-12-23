@@ -52,6 +52,8 @@ export interface BrewResult {
   readonly shots: readonly SavedBrew<IBaristamodeBrew>[];
   /** The stored settings of the machine, with the lags it learned. */
   readonly machine: Readonly<Record<string, unknown>>;
+  /** The stored settings of the app, with the lag its webhook learned. */
+  readonly settings: Readonly<ISettings>;
   readonly toScale: readonly string[];
   readonly toSensor: readonly string[];
   /** Commands with the time since the recording played last began. */
@@ -83,6 +85,8 @@ export interface BrewSessionDriver {
   ): Promise<void>;
   /** Lets time pass; connected devices go on reporting what they last had. */
   wait(ms: number): Promise<void>;
+  /** Enters the time of the first drip into its field of the form. */
+  enterFirstDrip(seconds: number): Promise<void>;
   connectScale(scale: RecordedScale): Promise<void>;
   disconnectScale(): Promise<void>;
   answerSaveCountdown(role: 'cancel' | 'save'): Promise<void>;

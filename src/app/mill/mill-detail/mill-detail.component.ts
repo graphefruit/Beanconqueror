@@ -92,7 +92,7 @@ interface FieldRow {
         }
       </button>
     } @else {
-      <!-- Without a photo the drawing on sand, never dark (V5 T10 §6). -->
+      <!-- Without a photo the drawing on sand, never dark. -->
       <span class="art bq-illu bq-illu--76" aria-hidden="true"
         ><ion-icon [name]="illustration()"
       /></span>
@@ -206,7 +206,7 @@ export class MillDetailComponent {
     }),
   );
 
-  /** What the grinder is (V5 T10): its kind, the installed burrs or where it went. */
+  /** What the grinder is: its kind, the installed burrs or where it went. */
   protected readonly meta = computed(() => {
     const mill = this.mill();
     const into = isArchived(mill)
