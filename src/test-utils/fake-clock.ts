@@ -5,8 +5,12 @@
 
 /** When each timer of the installed clock that has not run yet is due. */
 let due = new Map<number, number>();
-/** Where each pending timer was started, to name the one a spec leaves behind. */
-let startedAt = new Map<number, string>();
+/**
+ * The stack each pending timer was started from, to name the one a spec leaves
+ * behind. It is written out only then: mapping it to the sources takes far
+ * longer than most timers do, and nearly every timer runs or is cleared.
+ */
+let startedAt = new Map<number, Error>();
 
 const MAX_FLUSH_TURNS = 1000;
 
@@ -23,14 +27,6 @@ export function installFakeClock(): void {
   startedAt = new Map();
   const timers = due;
   const origins = startedAt;
-  /** The first caller outside this file. */
-  const origin = () =>
-    new Error().stack
-      ?.split('\n')
-      .slice(1)
-      .find((line) => !line.includes('/fake-clock.ts:'))
-      ?.trim()
-      .replace(/^at /, '') ?? 'unknown';
   type Schedule = (handler: () => void, delay: number) => number;
   const setTimeout: Schedule = window.setTimeout.bind(window);
   const setInterval: Schedule = window.setInterval.bind(window);
@@ -50,7 +46,7 @@ export function installFakeClock(): void {
       }
     }, delay);
     timers.set(id, Date.now() + delay);
-    origins.set(id, origin());
+    origins.set(id, new Error());
     return id;
   }) as typeof window.setTimeout;
   window.setInterval = ((
@@ -67,7 +63,7 @@ export function installFakeClock(): void {
       handler(...args);
     }, delay);
     timers.set(id, Date.now() + delay);
-    origins.set(id, origin());
+    origins.set(id, new Error());
     return id;
   }) as typeof window.setInterval;
   window.clearTimeout = ((id?: number) =>
@@ -109,7 +105,20 @@ export function discardPendingTimers(): void {
 /** The timers that have not run yet: when each is due and where it was started. */
 export function pendingTimers(): string[] {
   return [...due].map(
-    ([id, at]) => `${at - Date.now()} ms, started at ${startedAt.get(id)}`,
+    ([id, at]) =>
+      `${at - Date.now()} ms, started at ${callerIn(startedAt.get(id))}`,
+  );
+}
+
+/** The first caller outside this file. */
+function callerIn({ stack }: Error): string {
+  return (
+    stack
+      ?.split('\n')
+      .slice(1)
+      .find((line) => !line.includes('/fake-clock.ts:'))
+      ?.trim()
+      .replace(/^at /, '') ?? 'unknown'
   );
 }
 
