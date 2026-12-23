@@ -245,8 +245,10 @@ test('a brew that waits for the first weight starts with it, not before', async 
   ).toBeLessThan(AT_ONCE_MS);
 });
 
-for (const commandDelay of [50, 1_000]) {
-  test(`a form that is left tells the scale nothing more, ${commandDelay} ms between two orders`, async ({
+// With the 50 ms of a new installation the scale has all its orders before the form has closed. With
+// these some are still due then. 1,000 ms is the most that the settings offer.
+for (const commandDelay of [500, 1_000]) {
+  test(`a form that is left tells the scale nothing more once it is gone, ${commandDelay} ms between two orders`, async ({
     start,
   }) => {
     const page = await start({ bluetooth_command_delay: commandDelay });
@@ -258,6 +260,7 @@ for (const commandDelay of [50, 1_000]) {
       await pause(3 * commandDelay + 1_000);
       const journal = await journalSince(page, left);
       const after = journal.filter(({ at }) => at >= gone);
+      // While it closes its brew is still open, so what the scale is told then is only printed.
       report('left', {
         orders,
         goneAfterMs: gone - left,
