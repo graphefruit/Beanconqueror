@@ -5,6 +5,10 @@ import {
   SayingScale,
 } from '../../../../brew-session/__tests__/linked-scale';
 import type { FlowRecorder } from '../../../../brew-session/flow-recorder';
+import type {
+  BrewMachine,
+  MachineListener,
+} from '../../../../brew-session/machines/brew-machine';
 import { Brew } from '../../../../classes/brew/brew';
 import { ScaleType } from '../../../../classes/devices/types';
 import { Preparation } from '../../../../classes/preparation/preparation';
@@ -377,14 +381,25 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
           },
         );
         Object.assign(component, { baristamode: true });
-        // The graph marks the running program in the page; without these
-        // elements its silent catch would end the step early.
+        component.scaleLink.holdForRecording();
         for (const program of [1, 2, 3, 4]) {
           const phase = document.createElement('div');
           phase.id = 'statusPhase' + program;
           document.body.appendChild(phase);
         }
       });
+
+      /** The machine tells what it brews, as it does all the time in a shot. */
+      const report = () => {
+        const graph = component as unknown as {
+          machineOfBrew(): BrewMachine;
+          machineListener(
+            machine: BrewMachine,
+            resumed: boolean,
+          ): MachineListener;
+        };
+        graph.machineListener(graph.machineOfBrew(), false).frame({});
+      };
 
       afterEach(() => {
         for (const program of [1, 2, 3, 4]) {
@@ -401,6 +416,7 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
         it(`takes target and lag time of program ${program}`, () => {
           groupStatus = program;
           component.attachToScaleWeightChange();
+          report();
 
           weigh(25);
 
@@ -419,6 +435,7 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
         groupStatus = 1;
         reference = { kind: 'slot', slot: 12 };
         component.attachToScaleWeightChange();
+        report();
 
         weigh(25);
 
@@ -429,6 +446,7 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
       it('asks for nothing while no program runs', () => {
         groupStatus = 0;
         component.attachToScaleWeightChange();
+        report();
 
         weigh(25);
 
@@ -436,13 +454,15 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
         expect(component.baristaModeTargetWeight).toBeUndefined();
       });
 
-      it('forgets the program of the shot before when it attaches again', () => {
-        groupStatus = 1;
-        Object.assign(component, { shotTarget: { grams: 48 } });
-        component.attachToScaleWeightChange();
+      it('keeps the program that began the shot when it attaches again while another one runs', () => {
+        for (groupStatus of [1, 2]) {
+          component.attachToScaleWeightChange();
+          report();
+        }
 
         weigh(25);
 
+        expect(stopAsked()).toEqual([[25, 0.1, 36, true]]);
         expect(component.baristaModeTargetWeight).toBe(36);
       });
     });

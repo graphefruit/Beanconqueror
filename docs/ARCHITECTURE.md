@@ -1395,6 +1395,12 @@ screen goes on using is not recorded any longer. The barista mode stores a shot
 under the first program the machine names (`shotProgram`), as the weight and the
 lag of that one stop it, and its page names the last shot by the same.
 
+Which shot of the barista mode it is, and so what stops it, is settled once, with
+the first report that names a program (`nameShot()`), also while there is no
+scale. Both stay until the reset, whatever somebody begins at the machine
+meanwhile and whether or not the scale breaks off: the shot is stored under the
+program whose weight and lag have stopped it, and teaches that one its lag.
+
 A Sanremo YOU takes only one socket client. The brew, the machine page and the
 profile screens therefore share one connection per address, held by
 `SanremoMachines` (`src/stores/sanremo/sanremo-machines.service.ts`) until the

@@ -420,8 +420,9 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   /** The brew went on after a pause and had a pressure before. */
   private pressurePaused = false;
   /**
-   * What the weights are compared with since the scale was attached: null where
-   * none stops the shot, undefined until a barista shot has named its program.
+   * What the weights are compared with: null where none stops the shot,
+   * undefined until a barista shot has named its program, whose target it then
+   * keeps to its end.
    */
   private shotTarget: WeightStopTarget | null | undefined;
 
@@ -509,10 +510,13 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
   /**
    * Grams at which the program of a barista shot is stopped, 0 for one without
-   * a weight; undefined until the machine names it, and in the form.
+   * a weight; undefined until the machine names it, for a shot that has no
+   * scale, and in the form.
    */
   public get baristaModeTargetWeight(): number | undefined {
-    return this.baristamode && this.shotTarget !== undefined
+    return this.baristamode &&
+      this.shotTarget !== undefined &&
+      this.scaleLink.inRecording()
       ? (this.shotTarget?.grams ?? 0)
       : undefined;
   }
@@ -1569,6 +1573,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   private async resetRecording(): Promise<void> {
     this.awaitsShot.set(false);
     this.machineStopScriptWasTriggered = false;
+    this.shotProgram = undefined;
+    this.shotTarget = undefined;
     this.toldMachineAway = false;
     this.recording = false;
     // From its release on, another scale can be heard, too. That one had no part
@@ -1881,7 +1887,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   /** A brew that is `resumed` reads on: neither the machine nor its times begin anew. */
   private listenToMachine(resumed = false): void {
     this.leaveMachine();
-    this.shotProgram = undefined;
     const machine = this.machineOfBrew();
     this.endListening = machine?.listen(
       this.machineListener(machine, resumed),
@@ -1923,7 +1928,9 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         }
       },
       frame: (frame) => {
-        this.shotProgram ??= machine.runningShot?.()?.program;
+        if (this.baristamode) {
+          this.nameShot(machine);
+        }
         this.takeMachineFrame(frame);
       },
       unreachable: () => {
@@ -3062,12 +3069,17 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     }
   }
 
-  /** Each program of the barista mode has a weight of its own, once the machine names the one that runs. */
-  private takeTargetOfProgram(machine: BrewMachine): void {
+  /**
+   * A barista shot is the first program its machine names, and with that it has
+   * the weight and the lag that stop it. Another one that somebody begins in the
+   * same recording changes nothing of it.
+   */
+  private nameShot(machine: BrewMachine): void {
     const program = machine.runningShot?.()?.program;
-    if (!program) {
+    if (this.shotProgram || !program) {
       return;
     }
+    this.shotProgram = program;
     this.shotTarget = machine.weightStop();
     const { number } = sanremoProgramNamed(program);
     document.getElementById('statusPhase' + number)?.classList.add('active');
@@ -3078,9 +3090,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     const machine = this.machineOfBrew();
     if (!machine) {
       return;
-    }
-    if (this.shotTarget === undefined) {
-      this.takeTargetOfProgram(machine);
     }
     const target = this.shotTarget;
     // In the form the stop can be taken back while the shot runs; another
@@ -3205,9 +3214,9 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
             break;
         }
       }
-      this.shotTarget = this.baristamode
-        ? undefined
-        : (this.machineOfBrew()?.weightStop() ?? null);
+      if (!this.baristamode) {
+        this.shotTarget = this.machineOfBrew()?.weightStop() ?? null;
+      }
 
       const isEspressoBrew: boolean =
         this.data.getPreparation().style_type ===
