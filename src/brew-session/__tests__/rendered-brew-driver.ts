@@ -13,6 +13,7 @@ import { ISettings } from '../../interfaces/settings/iSettings';
 import { advance, drainMicrotasks } from '../../test-utils/fake-clock';
 import { typeInto } from '../../test-utils/type-into';
 import type {
+  BrewField,
   BrewResult,
   BrewSessionDriver,
   BrewSetup,
@@ -33,6 +34,12 @@ const OPENING_MS = 2000;
 const LONGEST_WAIT_MS = 10_000;
 /** What the app does only once after a brew was left is over by then. */
 const AFTERWARDS_MS = 6000;
+
+/** What each field is called. */
+const FIELD_NAMES: Readonly<Record<BrewField, string>> = {
+  dose: 'BREW_DATA_GRIND_WEIGHT',
+  stopWeightOfXenia: 'PREPARATION_DEVICE.TYPE_XENIA.SCRIPT_AT_WEIGHT',
+};
 
 /** Runs the brew form and the page of the barista mode as they are rendered. */
 export class RenderedBrewDriver implements BrewSessionDriver {
@@ -87,12 +94,7 @@ export class RenderedBrewDriver implements BrewSessionDriver {
     }
     this.graph = this.page.brewBrewing.brewBrewingGraphEl;
     if (setup.dose !== undefined) {
-      await typeInto(
-        this.element,
-        'BREW_DATA_GRIND_WEIGHT',
-        String(setup.dose),
-      );
-      await advance();
+      await this.enter('dose', String(setup.dose));
     }
     this.playedFrom = Date.now();
   }
@@ -132,6 +134,11 @@ export class RenderedBrewDriver implements BrewSessionDriver {
     if (action === 'save') {
       await this.wait(1000);
     }
+  }
+
+  public async enter(field: BrewField, text: string): Promise<void> {
+    await typeInto(this.element, FIELD_NAMES[field], text);
+    await advance();
   }
 
   public async play(

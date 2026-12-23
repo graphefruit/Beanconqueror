@@ -14,6 +14,9 @@ export interface Recording {
   readonly pressure?: readonly (readonly number[])[];
 }
 
+/** A field of the form that a test fills in. */
+export type BrewField = 'dose' | 'stopWeightOfXenia';
+
 export interface BrewSetup {
   /** A new brew in the form, or the page of the barista mode. */
   readonly mode: 'form' | 'barista';
@@ -77,6 +80,8 @@ export interface BrewSessionDriver {
   /** What the bar at the foot of the form offers. */
   buttons(): BrewBarButtons;
   press(action: BrewBarAction): Promise<void>;
+  /** Types into a field of the form and leaves it. */
+  enter(field: BrewField, text: string): Promise<void>;
   /** Plays the readings between `from` and `to`; the clock runs with them. */
   play(
     recording: Recording,

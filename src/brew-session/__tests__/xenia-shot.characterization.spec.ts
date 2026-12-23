@@ -208,6 +208,18 @@ describe('Brew session', () => {
       expect(received()[1]).toEqual([31859, STOP_SCRIPT]);
     });
 
+    itKnownWrong(
+      'is not stopped at once when a weight is entered during the shot',
+      'every weight is compared with the 0 g that were chosen at the start',
+      async () => {
+        await startEspresso({ machine: new XeniaStub() });
+        await driver.play(stopAtWeight, { to: 10_000 });
+        await driver.enter('stopWeightOfXenia', '34');
+        await driver.play(stopAtWeight, { from: 10_000, to: 11_000 });
+        expect(commands()).toEqual([runScript(3)]);
+      },
+    );
+
     it('ends the recording with its stop when the setting is off', async () => {
       const machine = new XeniaStub({ grams: 34 });
       await startEspresso({ machine, settings: {} });
