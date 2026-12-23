@@ -16,6 +16,7 @@ import {
   type StopProgram,
 } from '../../stores/preparations/stop-weight-rules';
 import { shotStart } from '../rules/start-rules';
+import type { WeightStopTarget } from '../rules/weight-stop';
 import type {
   BrewMachine,
   MachineListener,
@@ -23,7 +24,6 @@ import type {
   MachineStopCause,
   MachineStopResult,
   ReportedShot,
-  WeightStopTarget,
 } from './brew-machine';
 import { MachineListening } from './machine-listening';
 import {
@@ -201,7 +201,7 @@ export class SanremoBrewMachine implements BrewMachine {
     // As long as its field has the focus, the weight is still text.
     const grams = positiveDecimal(weight);
     return grams > 0
-      ? { program, grams, lag: this.options.lag(program), ahead: true }
+      ? { grams, lag: this.options.lag(program), ahead: true }
       : null;
   }
 

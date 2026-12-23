@@ -6,13 +6,13 @@ import type { IXeniaParams } from '../../interfaces/preparationDevices/iXeniaPar
 import { positiveDecimal } from '../../stores/core/number-text';
 import { roundedNumber } from '../../stores/core/rounded-number';
 import { shotStart } from '../rules/start-rules';
+import type { WeightStopTarget } from '../rules/weight-stop';
 import type {
   BrewMachine,
   MachineListener,
   MachineOptions,
   MachineStopCause,
   MachineStopResult,
-  WeightStopTarget,
 } from './brew-machine';
 import { MachineListening } from './machine-listening';
 import { ShotStop } from './shot-stop';
@@ -126,7 +126,6 @@ export class XeniaBrewMachine implements BrewMachine {
     const grams = positiveDecimal(scriptAtWeightReachedNumber);
     return grams > 0 && this.isStartedByApp()
       ? {
-          program: 'single',
           grams,
           lag: this.driver.getResidualLagTime(),
           ahead: brew_by_weight_active === true,

@@ -56,7 +56,7 @@ import {
   endsShot,
   MACHINE_CAPABILITIES,
 } from '../../../brew-session/rules/machine-capabilities';
-import { BrewMachine } from '../../../brew-session/rules/start-rules';
+import type { ChosenMachine } from '../../../brew-session/rules/start-rules';
 import { Bean } from '../../../classes/bean/bean';
 import { Brew } from '../../../classes/brew/brew';
 import { BrewFlow } from '../../../classes/brew/brewFlow';
@@ -372,7 +372,7 @@ export class BrewBrewingPreparationDeviceComponent
    * The connected machine as the rules of the start take it: the bar offers
    * the start and the graph runs it from the same one.
    */
-  public readonly brewMachine = computed<BrewMachine | undefined>(() => {
+  public readonly brewMachine = computed<ChosenMachine | undefined>(() => {
     // Always read, as it tells when the plain settings of the brew change.
     const choice = this.targets() ?? {};
     return this.device() && this.preparationDeviceConnected()

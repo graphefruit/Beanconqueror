@@ -4,7 +4,7 @@ import { Subject } from 'rxjs';
 
 import { linkScale } from '../../../../brew-session/__tests__/linked-scale';
 import type { WeighedAmount } from '../../../../brew-session/rules/measured-weight';
-import { BrewMachine } from '../../../../brew-session/rules/start-rules';
+import type { ChosenMachine } from '../../../../brew-session/rules/start-rules';
 import { Brew } from '../../../../classes/brew/brew';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
 import { BluetoothScale } from '../../../../classes/devices/bluetoothDevice';
@@ -54,7 +54,7 @@ describe('BrewBrewingGraphComponent shot end', () => {
     preparationDevice: unknown;
     preparationDeviceConnected: jasmine.Spy;
     getPreparationDeviceType: jasmine.Spy;
-    brewMachine: () => BrewMachine | undefined;
+    brewMachine: () => ChosenMachine | undefined;
     machine: () => { connected: boolean };
   };
   let bleManager: { getScale: jasmine.Spy };

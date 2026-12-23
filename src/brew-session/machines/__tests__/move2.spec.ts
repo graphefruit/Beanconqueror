@@ -341,7 +341,6 @@ describe('Move2BrewMachine', () => {
       expect(machine.weightStop()).toBeNull();
       choice.stopAtWeight = 36;
       expect(machine.weightStop()).toEqual({
-        program: 'single',
         grams: 36,
         lag: 0.9,
         ahead: true,

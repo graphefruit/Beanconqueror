@@ -1,7 +1,7 @@
 import type { PreparationDeviceType } from '../../enums/preparationDevice/preparationDeviceType';
 import type { StopProgram } from '../../stores/preparations/stop-weight-rules';
 import type { ScaleReading } from '../rules/scale-reading';
-import type { WeightStopTarget as WeightToStopAt } from '../rules/weight-stop';
+import type { WeightStopTarget } from '../rules/weight-stop';
 
 /** What a machine measures at one moment. A value it does not send is left out. */
 export interface MachineFrame {
@@ -77,12 +77,6 @@ export type MachineStopResult =
   /** The brew was left before the stop could go out. */
   | 'aborted';
 
-/** The weight at which the app stops the shot that runs, and the program it is that of. */
-export interface WeightStopTarget extends WeightToStopAt {
-  readonly program: StopProgram;
-  readonly grams: number;
-}
-
 /**
  * A machine as a brew uses it. It wraps the driver, which is connected and
  * released by who opened it, owns the polling and reports through a listener.
@@ -115,7 +109,7 @@ export interface BrewMachine {
    * again, so a brew asks once at the weight and not with each reading.
    */
   stop(cause: MachineStopCause): Promise<MachineStopResult>;
-  /** Null while the app stops nothing by weight. */
+  /** That of the shot that runs; null while the app stops nothing by weight. */
   weightStop(): WeightStopTarget | null;
   /**
    * What a machine that reports its shots shows at this moment, also a rinse,

@@ -7,13 +7,13 @@ import type {
 import { PreparationDeviceType } from '../../enums/preparationDevice/preparationDeviceType';
 import { positiveDecimal } from '../../stores/core/number-text';
 import { roundedNumber } from '../../stores/core/rounded-number';
+import type { WeightStopTarget } from '../rules/weight-stop';
 import type {
   BrewMachine,
   MachineListener,
   MachineOptions,
   MachineStopCause,
   MachineStopResult,
-  WeightStopTarget,
 } from './brew-machine';
 import { MachineListening } from './machine-listening';
 import { ShotStop } from './shot-stop';
@@ -86,7 +86,6 @@ export class Move2BrewMachine implements BrewMachine {
     const grams = positiveDecimal(this.options.choice()?.stopAtWeight);
     return grams > 0
       ? {
-          program: 'single',
           grams,
           lag: this.driver.getResidualLagTime(),
           ahead: true,

@@ -404,7 +404,7 @@ describe('XeniaBrewMachine, told what to do', () => {
   });
 
   describe('its weight', () => {
-    const TARGET = { program: 'single', grams: 34, lag: 1.35 } as const;
+    const TARGET = { grams: 34, lag: 1.35 };
 
     beforeEach(() => connect({ grams: 34 }));
 
