@@ -187,6 +187,17 @@ describe('XeniaBrewMachine, told what to do', () => {
       expect(notices()).toEqual([]);
     });
 
+    it('is not repeated when the look after two seconds gets an error for an answer', async () => {
+      await connect();
+      xenia.stub.ignoresScripts = true;
+      await start();
+      await advance(1900);
+      xenia.stub.failing.add(OVERVIEW);
+      await advance(5000);
+      expect(commands()).toEqual([runScript(3)]);
+      expect(notices()).toEqual([]);
+    });
+
     it('takes the scripts as they are chosen by then', async () => {
       await connect({ firstDrip: 4 });
       xenia.stub.ignoresScripts = true;

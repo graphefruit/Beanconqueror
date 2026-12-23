@@ -62,6 +62,13 @@ export interface XeniaOptions extends MachineOptions<XeniaChoice> {
   readonly nameOfGeneral: (script: number | 'STOP') => string;
 }
 
+/** To a hundredth; undefined where an answer lacks it, as one with an error lacks everything. */
+function told(value: unknown): number | undefined {
+  return value === undefined || value === null
+    ? undefined
+    : roundedNumber(value, 2);
+}
+
 /**
  * A Xenia, which brews by scripts: the app runs one at the start, one at the
  * first drip and one at the weight, or stops the one that runs. It reports no
@@ -178,13 +185,16 @@ export class XeniaBrewMachine implements BrewMachine {
 
   private read(listening: MachineListening): void {
     void this.driver.fetchPressureAndTemperature(
-      listening.untilEnd(() =>
-        listening.listener.frame({
-          // Known wrong, see the spec: what an answer lacks counts as 0.
-          pressure: roundedNumber(this.driver.getPressure(), 2),
-          temperature: roundedNumber(this.driver.getTemperature(), 2),
-        }),
-      ),
+      listening.untilEnd(() => {
+        const pressure = told(this.driver.getPressure());
+        const temperature = told(this.driver.getTemperature());
+        if (pressure !== undefined || temperature !== undefined) {
+          listening.listener.frame({
+            ...(pressure !== undefined && { pressure }),
+            ...(temperature !== undefined && { temperature }),
+          });
+        }
+      }),
     );
   }
 
@@ -208,6 +218,8 @@ export class XeniaBrewMachine implements BrewMachine {
         MA_STATUS?: number;
       };
       if (
+        // An answer that is an error lacks it, and says nothing about the script.
+        MA_STATUS !== undefined &&
         MA_STATUS !== RUNS_SCRIPT &&
         !listening.ended &&
         this.mayRunScripts()

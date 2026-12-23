@@ -1,7 +1,6 @@
 import { jsonResponse } from '../../__tests__/fake-network';
 import { OVERVIEW, runScript } from '../../__tests__/xenia-stub';
 import { advance, pendingTimers } from '../../../test-utils/fake-clock';
-import { itKnownWrong } from '../../../test-utils/known-wrong';
 import { useXenia } from './use-xenia';
 
 /** How a brew hears of its Xenia: what it measures, and for how long. */
@@ -36,19 +35,32 @@ describe('XeniaBrewMachine, listened to', () => {
       expect(notices()).toEqual([]);
     });
 
-    itKnownWrong(
-      'stop while it answers with an error',
-      'each such answer counts as 0 bar and 0 degrees',
-      async () => {
-        await connect();
-        await start();
-        await advance(3000);
-        const { length } = xenia.brew.frames();
-        xenia.stub.failing.add(OVERVIEW);
-        await advance(2000);
-        expect(xenia.brew.frames().slice(length)).toEqual([]);
-      },
-    );
+    it('stop while it answers with an error', async () => {
+      await connect();
+      await start();
+      await advance(3000);
+      const { length } = xenia.brew.frames();
+      xenia.stub.failing.add(OVERVIEW);
+      await advance(2000);
+      expect(xenia.brew.frames().slice(length)).toEqual([]);
+    });
+
+    it('leave out what an answer lacks', async () => {
+      await connect();
+      const answer = (values: object) =>
+        (window.fetch as jasmine.Spy).and.callFake(() =>
+          Promise.resolve(jsonResponse(values)),
+        );
+      answer({ PU_SENS_PRESS: 0, BG_SENS_TEMP_A: null });
+      listen();
+      await advance();
+      answer({ BG_SENS_TEMP_A: 92.7 });
+      await advance(500);
+      expect(xenia.brew.frames()).toEqual([
+        { pressure: 0 },
+        { temperature: 92.7 },
+      ]);
+    });
 
     for (const { celsius, told } of [
       { celsius: 70, told: [] },

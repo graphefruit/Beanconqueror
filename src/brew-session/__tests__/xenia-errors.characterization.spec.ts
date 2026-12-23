@@ -249,35 +249,31 @@ describe('Brew session', () => {
     });
 
     describe('that answers with an error when it is read', () => {
-      itKnownWrong(
-        'gives no values meanwhile',
-        'each such answer counts as 0 bar and 0 degrees',
-        async () => {
-          const machine = new XeniaStub();
-          await startEspresso({ machine, scale: undefined });
-          await driver.wait(3000);
-          const { length } = pressures();
-          machine.failing.add(OVERVIEW);
-          await driver.wait(2000);
-          expect({
-            bar: pressures().slice(length),
-            celsius: temperatures().slice(length),
-          }).toEqual({ bar: [], celsius: [] });
-        },
-      );
+      it('gives no values meanwhile, and goes on with them after that', async () => {
+        const machine = new XeniaStub();
+        await startEspresso({ machine, scale: undefined });
+        await driver.wait(3000);
+        const { length } = pressures();
+        machine.failing.add(OVERVIEW);
+        await driver.wait(2000);
+        expect({
+          bar: pressures().slice(length),
+          celsius: temperatures().slice(length),
+        }).toEqual({ bar: [], celsius: [] });
+        machine.failing.delete(OVERVIEW);
+        await driver.wait(1000);
+        expect(pressures().slice(length)).toEqual([5.5, 6]);
+      });
 
-      itKnownWrong(
-        'is not started a second time after two seconds',
-        'an answer without its state counts as a script that does not run',
-        async () => {
-          const machine = new XeniaStub();
-          await startEspresso({ machine });
-          await driver.wait(1900);
-          machine.failing.add(OVERVIEW);
-          await driver.wait(2000);
-          expect(commands()).toEqual([runScript(3)]);
-        },
-      );
+      it('is not started a second time after two seconds', async () => {
+        const machine = new XeniaStub();
+        await startEspresso({ machine });
+        await driver.wait(1900);
+        machine.failing.add(OVERVIEW);
+        await driver.wait(2000);
+        expect(commands()).toEqual([runScript(3)]);
+        expect(driver.result().messages).toEqual([]);
+      });
 
       it('keeps its scripts to itself, and the form opens all the same', async () => {
         const machine = new XeniaStub({ start: 2 });
