@@ -689,6 +689,8 @@ DEVICE_SCALE=lunar pnpm e2e:device scale --repeat-each=3 | grep '^DEVICE'     # 
 
 - The scale is searched and connected in the settings, as a user does it. Each test then starts the
   app anew, with fresh data and the settings it needs, so it also runs alone.
+- A run plays one build, `DEVICE_BUILDS=release` the release build. To compare two, run it once with
+  each: `DEVICE_APK_DEBUG` and `DEVICE_APK_RELEASE` name their files.
 - It fails where something is not as it has to be: without a brew the scale stays connected and is read;
   a brew stores each reading with its weight and time, also when the connection breaks and while the
   app is in the background; the last weight stays readable while the scale is gone; the stored brew has

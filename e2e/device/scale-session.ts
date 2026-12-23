@@ -144,6 +144,7 @@ export async function openForm(
 
 /** Installs the app and connects the scale in its settings. */
 async function pairScale(): Promise<PairedScale> {
+  expect(BUILDS, 'DEVICE_BUILDS names the one build to play').toHaveLength(1);
   await installApp(APKS[BUILDS[0]]);
   const app = await startApp({});
   const { page } = app;
