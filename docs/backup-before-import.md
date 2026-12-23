@@ -57,7 +57,8 @@ backups would otherwise replace it with the stored data within seconds of the
 next change, so the next start can offer the restore again. The automatic
 backup of the day is still written.
 
-When the database could not be read at start-up, it is not taken for an
+When the database could not be read at start-up, also after the app loaded
+its page again once, it is not taken for an
 empty one: nothing is imported by itself and the start does not go on. The
 app asks to close it and start it again, which mostly helps, or to choose a
 backup (see "Going back"); `Beanconqueror.zip` comes first, as it normally

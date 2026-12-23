@@ -12,6 +12,7 @@ import { UIFileHelper } from '../../services/uiFileHelper';
 import { UILog } from '../../services/uiLog';
 import { UISettingsStorage } from '../../services/uiSettingsStorage';
 import { ImportNotRolledBackError, UIStorage } from '../../services/uiStorage';
+import { ViewReload } from '../../services/view-reload';
 import { createMockUILog } from '../../test-utils';
 import { createLegacyData } from '../../test-utils/legacy-data-fixture';
 import { withoutRetryDelay } from '../../test-utils/without-retry-delay';
@@ -81,6 +82,11 @@ function refusedOpening(): IDBOpenDBRequest {
   return request;
 }
 
+/** A request the web view never answers, as iOS leaves it when it suspends the process of the storage. */
+const UNANSWERED = {} as IDBOpenDBRequest;
+
+type StartEnd = 'loads the page again' | 'asks' | 'goes on';
+
 /**
  * With the real storage library, as it decides what a database that cannot
  * be opened looks like to the app.
@@ -94,12 +100,18 @@ describe('Opening the database at the start', () => {
   let failing: number;
   let uiStorage: UIStorage;
   let helper: UIExportImportHelper;
-  /** What the start comes to first: a question to the user or its next step. */
-  let ended: Promise<'asks' | 'goes on'>;
-  let end: (_with: 'asks' | 'goes on') => Promise<never>;
+  /** How long the start waits for the database, in ms. */
+  let answerLimit: number;
+  /** Whether the app was just started, and its page not loaded again since. */
+  let firstLoad: boolean;
+  /** What the start comes to first: the page again, a question to the user or its next step. */
+  let ended: Promise<StartEnd>;
+  let end: (_with: StartEnd) => Promise<never>;
 
   beforeEach(async () => {
-    withoutRetryDelay();
+    answerLimit = 15_000;
+    withoutRetryDelay(() => answerLimit);
+    firstLoad = false;
     // One of its own for each test: the library remembers a database it
     // could not open until the page is loaded again.
     name = `start-spec-${crypto.randomUUID()}`;
@@ -144,6 +156,13 @@ describe('Opening the database at the start', () => {
         },
         { provide: ModalController, useValue: { create: () => end('asks') } },
         {
+          provide: ViewReload,
+          useValue: {
+            isFirstLoad: () => firstLoad,
+            reload: () => end('loads the page again'),
+          },
+        },
+        {
           provide: UIFileHelper,
           useValue: {
             statInternalFile: () => Promise.resolve({}),
@@ -176,7 +195,7 @@ describe('Opening the database at the start', () => {
   });
 
   /** The start up to its first step after the check of the database. */
-  function start(): Promise<'asks' | 'goes on'> {
+  function start(): Promise<StartEnd> {
     const component = Object.assign(Object.create(AppComponent.prototype), {
       platform: TestBed.inject(Platform),
       uiLog: TestBed.inject(UILog),
@@ -211,6 +230,44 @@ describe('Opening the database at the start', () => {
       await expectNothingWritten();
     });
   }
+
+  it('loads the page again before it asks, as that mostly helps on iOS, and writes nothing', async () => {
+    firstLoad = true;
+    failing = Infinity;
+
+    expect(await start()).toBe('loads the page again');
+    await expectNothingWritten();
+  });
+
+  it('loads the page again also when the database opens but cannot be read', async () => {
+    firstLoad = true;
+    spyOn(IDBObjectStore.prototype, 'get').and.throwError('no connection');
+
+    expect(await start()).toBe('loads the page again');
+  });
+
+  it('asks without loading the page again when the database never answers', async () => {
+    answerLimit = 200;
+    firstLoad = true;
+    (indexedDB.open as jasmine.Spy).and.callFake((_name, _version) =>
+      _name === name ? UNANSWERED : openDatabase(_name, _version),
+    );
+
+    expect(await start()).toBe('asks');
+    await expectNothingWritten();
+  });
+
+  it('asks without loading the page again when the database opens but answers no read', async () => {
+    answerLimit = 200;
+    firstLoad = true;
+    spyOn(IDBObjectStore.prototype, 'get').and.returnValue(
+      {} as IDBRequest<unknown>,
+    );
+
+    expect(await start()).toBe('asks');
+    // Nothing waits for an answer any more, but every read is refused.
+    expect(await uiStorage.getDataState()).toBe('unknown');
+  });
 
   it('asks the user as well when the storage library finds no database at all', async () => {
     spyOn(TestBed.inject(Storage), 'create').and.rejectWith(

@@ -246,6 +246,14 @@ UIStorage                            (src/services/uiStorage.ts)
   also when the database opens later: the library keeps the attempt that
   failed. A web view without IndexedDB (iOS in Lockdown Mode) keeps the data
   in localStorage.
+- iOS can end the process that stores the database, and the page then never
+  reaches it again (`Connection to Indexed Database server lost`). When the
+  database reports an error at start-up, `checkDatabaseReadable` therefore
+  loads the page again once (`src/services/view-reload.ts`) before it asks
+  the user. iOS can also suspend that process, and then no request is ever
+  answered: the start waits 15 s for the database
+  (`UIStorage.getDataStateAtStart`) and then asks, instead of leaving the
+  screen blank.
 - A database that could not be read is never taken for an empty one:
   - `UIStorage.get` resolves `null` for a missing value and for a failed read
     alike. Code that writes depending on what it read uses

@@ -20,6 +20,7 @@ import {
 } from '../classes/changeTracking/localStorageKeys';
 import { withImportedUserProfile } from '../classes/settings/importedUserProfile';
 import { withDeviceSettingsSecrets } from '../classes/settings/settingsSecrets';
+import { TimeLimitError, withinTime } from '../classes/withinTime';
 import { AppEventType } from '../enums/appEvent/appEvent';
 import {
   IRestoreNote,
@@ -32,6 +33,12 @@ import {
 import { withDeviceScaleSetups } from '../stores/settings/scale-role-rules';
 import { EventQueueService } from './queueService/queue-service.service';
 import { UILog } from './uiLog';
+
+/**
+ * How long the start waits for an answer of the database. iOS can suspend the
+ * process that stores it, and then a request is never answered.
+ */
+const ANSWER_LIMIT_MS = 15_000;
 
 /** Values read from the database, see UIStorage.readValues(). */
 export interface StoredValues {
@@ -77,6 +84,9 @@ export class UIStorage {
 
   private _storage: Storage | null = null;
 
+  /** Set when the database gave no answer in time; it is not asked again. */
+  private unanswered = false;
+
   /**
    * Counted up before and after every write, so values read while it stayed
    * the same are still the stored ones (see readValues).
@@ -98,8 +108,13 @@ export class UIStorage {
   public async init() {
     try {
       // If using, define drivers here: await this.storage.defineDriver(/*...*/);
-      this._storage = await this.storage.create();
+      this._storage = await withinTime(
+        this.storage.create(),
+        ANSWER_LIMIT_MS,
+        'No answer from the database',
+      );
     } catch (ex) {
+      this.unanswered = ex instanceof TimeLimitError;
       this.uiLog.error('UIStorage - Could not connect', ex);
     }
   }
@@ -113,11 +128,14 @@ export class UIStorage {
    * the one before. A database that could not be opened at the start stays
    * refused until the page is loaded again, also when it opens here: the
    * library then fails on the attempt it kept from before, and no read or
-   * write reaches the new connection.
+   * write reaches the new connection. One that gave no answer is not asked
+   * again: the next read would wait without end.
    */
   private async reinitializeStorage() {
     this.uiLog.log('UIStorage - ReinitializeStorage');
-    await this.init();
+    if (!this.unanswered) {
+      await this.init();
+    }
   }
 
   public async set(_key: string, _val: any): Promise<boolean> {
@@ -355,6 +373,32 @@ export class UIStorage {
       }
     }
     return 'empty';
+  }
+
+  /**
+   * getDataState() for the start, which has no message on the screen yet and
+   * so waits for no answer without end. A database that gives none is
+   * 'unanswered': every read and write is refused then, until the page is
+   * loaded again. One that was not opened is 'unknown' without more attempts,
+   * as the library keeps refusing it.
+   */
+  public async getDataStateAtStart(): Promise<
+    'data' | 'empty' | 'unknown' | 'unanswered'
+  > {
+    if (this._storage) {
+      try {
+        return await withinTime(
+          this.getDataState(),
+          ANSWER_LIMIT_MS,
+          'No answer from the database',
+        );
+      } catch (ex) {
+        this.unanswered = ex instanceof TimeLimitError;
+        this._storage = null;
+        this.uiLog.error('UIStorage - Data state - could not be told', ex);
+      }
+    }
+    return this.unanswered ? 'unanswered' : 'unknown';
   }
 
   /**

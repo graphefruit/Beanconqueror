@@ -59,6 +59,7 @@ import {
   StoredValues,
   UIStorage,
 } from './uiStorage';
+import { ViewReload } from './view-reload';
 
 const EXPORT_MAIN_FILE_NAME = 'Beanconqueror.json';
 const INTERNAL_BACKUP_ZIP = 'Beanconqueror.zip';
@@ -115,6 +116,7 @@ export class UIExportImportHelper {
   private readonly uiBrewStorage = inject(UIBrewStorage);
   private readonly modalController = inject(ModalController);
   private readonly preImportBackup = inject(PreImportBackupService);
+  private readonly viewReload = inject(ViewReload);
   // Resolved on use: it brings in every storage, which most users of this
   // helper never need.
   private readonly injector = inject(Injector);
@@ -751,15 +753,28 @@ export class UIExportImportHelper {
    * be read is not taken for an empty one (see
    * __importChosenBackupOfUnreadableDatabase).
    *
+   * iOS sometimes ends the process that stores the database, and this page
+   * then never reaches it again: the page is loaded again once before anybody
+   * is asked, which mostly helps. Not when the database gave no answer at
+   * all, as the next page would only wait for it as well.
+   *
    * Before that, and so before anything reads the internal backup or a
    * change can start an automatic backup, a complete internal backup that
    * did not get its name is given it.
    */
   public async checkDatabaseReadable(): Promise<void> {
     await this.__nameCompleteUnfinishedInternalBackup();
-    if ((await this.uiStorage.getDataState()) === 'unknown') {
-      await this.__importChosenBackupOfUnreadableDatabase();
+    const state = await this.uiStorage.getDataStateAtStart();
+    if (state === 'data' || state === 'empty') {
+      return;
     }
+    if (state === 'unknown' && this.viewReload.isFirstLoad()) {
+      this.uiLog.error(
+        'The database could not be read, the page is loaded again once',
+      );
+      await this.viewReload.reload();
+    }
+    await this.__importChosenBackupOfUnreadableDatabase();
   }
 
   /**

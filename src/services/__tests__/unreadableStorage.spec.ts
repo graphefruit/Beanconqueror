@@ -17,6 +17,7 @@ import { UILog } from '../uiLog';
 import { UISettingsStorage } from '../uiSettingsStorage';
 import { ImportNotRolledBackError, UIStorage } from '../uiStorage';
 import { UiVersionStorage } from '../uiVersionStorage';
+import { ViewReload } from '../view-reload';
 
 /**
  * A database as the app sees it. `readable: false` is a database that
@@ -173,6 +174,8 @@ describe('Checking the internal backup at start-up with a database that cannot b
           useValue: { getRawEntries: () => [{}] },
         },
         { provide: ModalController, useValue: { create: createModal } },
+        // The page was loaded again before, and that did not help.
+        { provide: ViewReload, useValue: { isFirstLoad: () => false } },
       ],
     });
     await TestBed.inject(UIStorage).init();
