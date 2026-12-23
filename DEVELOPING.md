@@ -1099,6 +1099,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Record a brew: its graph as it is stored and drawn, average flow       | `FlowRecorder`: `weight()`, `pressure()` …, `averageFlow()`            | `src/brew-session/flow-recorder.ts`                           |
 | What a reading of the scale means: weight, flow, amount, stop, drip    | `filterWeight()`, `flowOfReading()`, `predictStop()` …                 | `src/brew-session/rules/`                                     |
 | Read the scale of a brew, tare it, run its timer, wait for a weight    | `ScaleLink`: `read()`, `tare()`, `setBack()`, `settleAtZero()` …       | `src/brew-session/scale-link.ts`                              |
+| Read the pressure sensor and the thermometer of a brew; zero, on, off  | `SensorLinks`: `open()`, `connected()`, `start()`, `zeroPressure()` …  | `src/brew-session/sensor-links.ts`                            |
 | Count the time of a brew or one of its steps (start, pause, resume)    | `SessionClock`: `status()`, `seconds()`, `ticks$`, `now()`/`elapsed()` | `src/brew-session/session-clock.ts`                           |
 | When a brew was started                                                | `SessionClock.beganAt()`, kept over a new timer with `brewStart()`     | `src/brew-session/`                                           |
 | The time of a timer as shown, milliseconds as the settings say         | `timerText()`                                                          | `src/brew-session/rules/timer-status.ts`                      |

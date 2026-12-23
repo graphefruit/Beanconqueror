@@ -1295,6 +1295,42 @@ report of a Sanremo YOU in the barista mode asks the scale itself whether it sho
   are, in the form and in the live view, with the last reading, as those of a
   machine do. Only what needs the scale goes, and the first drip is taken by hand.
 
+### Pressure sensor and thermometer of a brew
+
+`SensorLinks` (`src/brew-session/sensor-links.ts`) is to be the one place that
+reads both while a brew is open, and that tells the pressure sensor what to do.
+Nothing uses it yet: the graph of the brew form still does this itself, with the
+same commands at the same times.
+
+Whoever runs the brew tells the links when it opens, starts, pauses, goes on, is
+reset and is left, and when a sensor connected or went. It gets the readings while
+the clock of the brew runs. Before that it only hears that a sensor reached the
+value that starts the brew, once.
+
+| Sensor                      | Set to zero                                            | Told to send and to stop                     |
+| --------------------------- | ------------------------------------------------------ | -------------------------------------------- |
+| PRS                         | When told, and by its driver 1 s after each connection | Its driver starts and ends the notifications |
+| Popsicle, Transducer Direct | When told, and by its driver 1 s after each connection | Not possible, it sends while it is connected |
+| Bookoo                      | Not possible, and its driver never answers             | With a command each                          |
+| CoffeeSensor                | Not possible                                           | Not possible, it sends while it is connected |
+
+- An espresso that opens sets its sensor to zero and has it send. A sensor that
+  connects later, or for which an espresso is chosen, is told to stop and 300 ms
+  later to send. Another method and leaving the brew stop it.
+- The start sets it to zero again. It does not where the pressure starts brews, as
+  that may be there already, nor after the wait for the first weight, which has
+  begun with a zero.
+- Nothing waits for the answer to a zero. A command that the sensor refuses is
+  logged, and the brew goes on.
+- After a reset only a sensor that starts brews is listened to. The links are told of
+  it once the scale is set back, with the sensors that were connected when it began:
+  one that connected meanwhile may be recorded for the next brew already.
+- A pressure above 15 bar is an error of the sensor and counts as none. The brew
+  takes a copy of each reading; the object that the driver emits is never changed.
+
+What the form does wrong today the links do as well, like telling the sensor to
+send in a filter brew. Their specs mark each such case with `itKnownWrong()`.
+
 ### Preparation devices (machines)
 
 A preparation method can be linked to a machine
@@ -1794,11 +1830,13 @@ rules, data classes, interfaces src/stores/**/*-rules.ts, src/brew-session/rules
   recording say which weight a brew takes over (`weight-filter.ts`), when it has
   to stop ahead of its target weight (`weight-stop.ts`), what flows
   (`flow-rules.ts`), which amount a weight is (`measured-weight.ts`) and when the
-  first drip is there (`first-drip.ts`). The rest still sits in the
-  [components of the brew form](#coupling-in-the-brew-area) and moves over step by
-  step. The brew form, the barista mode and the live view will then read the
-  session; it will hand measured values to whoever opened it and never write into
-  a `Brew`.
+  first drip is there (`first-drip.ts`). The links to
+  [pressure sensor and thermometer](#pressure-sensor-and-thermometer-of-a-brew)
+  (`sensor-links.ts`) are there as well, but not in use yet. The rest still sits
+  in the [components of the brew form](#coupling-in-the-brew-area) and moves over
+  step by step. The brew form, the barista mode and the live view will then read
+  the session; it will hand measured values to whoever opened it and never write
+  into a `Brew`.
 - The recorder (`src/brew-session/flow-recorder.ts`) owns the graph of a brew in
   its stored format and what has to be remembered from one reading to the next,
   such as the weights of the running second. A weight comes to it after the filter
