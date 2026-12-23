@@ -1248,6 +1248,12 @@ devices are settings (`scale_id`, `pressure_id`, `temperature_id`,
 `refractometer_id`); `AppComponent.__initApp()` reconnects them three seconds
 after start.
 
+In the background the app lets go of its devices and connects them again when it is
+back, unless the setting of a device keeps it (`bluetooth_scale_stay_connected`,
+`pressure_stay_connected`, …). Scale, pressure sensor and thermometer stay as long
+as a brew is recorded (`BrewRecordings`), as without them nothing is measured and no
+weight stops the machine.
+
 ### Scale of a brew
 
 `ScaleLink` (`src/brew-session/scale-link.ts`) is the one place that reads the
@@ -1258,22 +1264,30 @@ goes at that moment. So the timer of the scale has to be stopped before that, no
 after it. What can be awaited there says whether the brew is still open: where it
 is not, nothing may start any more, least of all a machine. The link gets the
 connected scale as the signal of `DeviceState`, and has to be told when a scale
-connected or went.
+connected or went, from the start of the form on.
 
 - However many listen, there is one subscription at the scale. A reading goes from
   one listener to the next in the order in which they were added: the barista
   page, the recording, then the view, which shows the flow of this very reading.
 - Where two scales are set up, only that of the recording is read until the reset.
-  Another one that connects meanwhile is not used.
+  Another one that connects meanwhile is neither read nor told anything, and is
+  left as it is by the reset.
 - After each command the link waits the command delay of the connected scale. When
-  a brew opens and when it is reset, the scale is tared, then its timer is stopped
-  and set to zero; for the opening the settings can leave out each of the three.
+  a new brew opens and when a brew is reset, the scale is tared, then its timer is
+  stopped and set to zero; for the opening the settings can leave out each of the
+  three. A stored brew that is edited uses the scale only after a reset.
+- A brew can begin before all of that is done. It drops the commands that are still
+  due. The reset clears what was recorded at once, so nothing of the new brew is
+  lost when the devices are ready. The barista mode looks for the next shot only
+  after the commands: a machine that takes a moment to stop would count as one.
 - If the settings say so, the start tares the scale and waits until that shows: 3
   readings of 0 g or less, 21 readings of anything, or 3 seconds without one.
-- There is one wait for the first weight at a time. It ends with the connection to
-  the scale, but neither when something else starts the brew nor with a reset. The
-  specs mark that with `itKnownWrong()`. So whoever waits lets no weight count
-  while the brew runs.
+- There is one wait for the first weight at a time. It ends with every start, with
+  every reset and with the connection to the scale.
+- A scale that comes back in the middle of a brew is not tared. Its new connection
+  knows nothing of the weights before, so they are smoothed from its first one on.
+  What came meanwhile shows as the flow of all of that time, and the machine is
+  stopped at the same moment as without the gap, but never a second time.
 
 ### Preparation devices (machines)
 

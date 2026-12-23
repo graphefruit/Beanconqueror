@@ -1159,7 +1159,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Suggestions while typing in a field (combobox, keys, ARIA)             | `app-typeahead`, `combobox.ts`                                         | `src/components/ui/typeahead/`                                |
 | Say how many suggestions a field shows                                 | `suggestionCountAnnouncer()`                                           | `src/services/a11y/suggestion-count.ts`                       |
 | Count values across entries, without blanks                            | `countValues()`                                                        | `src/stores/core/count-values.ts`                             |
-| Whether a brew is recorded right now, in whichever form                | `BrewRecordings`: `note()`, `any()`                                    | `src/stores/brews/brew-recordings.ts`                         |
+| Whether a brew is recorded right now, in whichever form                | `BrewRecordings`: `note()`, `any()`, `whenLastEnds()`                  | `src/stores/brews/brew-recordings.ts`                         |
 
 The language as a signal (`appLanguage()`) and translated texts (`appText()`) live in
 `src/services/i18n/app-language.ts`. Never pass the raw app language (`zh_TW`, `pt_BR`) to
