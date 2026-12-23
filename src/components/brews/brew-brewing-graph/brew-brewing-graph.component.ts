@@ -1746,6 +1746,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         return new Move2BrewMachine(driver as Move2Device, {
           choice: () => this.data.preparationDeviceBrew?.params as Move2Params,
           inReach: () => section.machine().connected === true,
+          notice: (key) => this.machineNotice(key),
         });
       default:
         return undefined;

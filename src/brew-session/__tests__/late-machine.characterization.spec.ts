@@ -5,7 +5,7 @@ import { GaggiuinoDevice } from '../../classes/preparationDevice/gaggiuino/gaggi
 import { itKnownWrong } from '../../test-utils/known-wrong';
 import { BrewSessionDriver } from './brew-session-driver';
 import { aMeticulous, SanremoStub } from './machine-stubs';
-import { Move2Stub } from './move2-stub';
+import { MOVE2, Move2Stub } from './move2-stub';
 import { RecordedScale } from './recorded-devices';
 import stopAtWeight from './recordings/stop-at-weight.json';
 import { importedMachineStub } from './silent-machine-stubs';
@@ -102,6 +102,32 @@ describe('Brew session', () => {
       expect(driver.isCovered()).toBeFalse();
     });
   }
+
+  describe('a Move 2 that is chosen in the middle of a brew', () => {
+    let machine: Move2Stub;
+
+    beforeEach(async () => {
+      machine = new Move2Stub({ stopAtWeight: 36 });
+      await openEspresso({ otherMethod: { machine } });
+      await driver.press('start');
+      await driver.changeMethod();
+      expect(phase()).toBe('running');
+    });
+
+    it('is stopped with "Done", for somebody can have started it', async () => {
+      await driver.press('finish');
+      expect(commands().at(-1)).toBe(MOVE2.STOP);
+      expect(driver.result().messages).toEqual([]);
+    });
+
+    it('is said not to have taken the stop', async () => {
+      machine.refuseCommands();
+      await driver.press('finish');
+      expect(driver.result().messages).toEqual([
+        'PREPARATION_DEVICE.SHOT_STOP_FAILED',
+      ]);
+    });
+  });
 
   describe('a Xenia that answers only once the timer runs', () => {
     beforeEach(async () => {

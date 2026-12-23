@@ -128,3 +128,9 @@ export interface MachineOptions<Choice> {
   /** What the user chose at the machine; undefined while the brew has nothing of it. */
   readonly choice: () => Readonly<Choice> | undefined;
 }
+
+/** The same for a machine on which a brew can end that was begun with another method. */
+export interface LateMachineOptions<Choice> extends MachineOptions<Choice> {
+  /** Gets what becomes of a start or a stop as long as nobody has listened yet. */
+  readonly notice: MachineListener['notice'];
+}

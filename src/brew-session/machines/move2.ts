@@ -10,8 +10,8 @@ import { roundedNumber } from '../../stores/core/rounded-number';
 import type { WeightStopTarget } from '../rules/weight-stop';
 import type {
   BrewMachine,
+  LateMachineOptions,
   MachineListener,
-  MachineOptions,
   MachineStopCause,
   MachineStopResult,
 } from './brew-machine';
@@ -30,7 +30,7 @@ export type Move2Driver = Pick<
   | 'getResidualLagTime'
 >;
 
-export interface Move2Options extends MachineOptions<Move2Params> {
+export interface Move2Options extends LateMachineOptions<Move2Params> {
   /** Out of reach, the driver keeps the values from before. */
   readonly inReach: () => boolean;
 }
@@ -57,12 +57,12 @@ export class Move2BrewMachine implements BrewMachine {
   ) {}
 
   public async start(): Promise<void> {
-    const listener = this.listening?.listener;
+    const told = this.listening?.listener ?? this.options;
     this.shotStop = new ShotStop();
     try {
       await this.driver.startShot(this.options.choice());
     } catch (error) {
-      listener?.notice('PREPARATION_DEVICE.SHOT_START_FAILED');
+      told.notice('PREPARATION_DEVICE.SHOT_START_FAILED');
       throw error;
     }
     if (this.shotStop.asked) {
@@ -121,15 +121,15 @@ export class Move2BrewMachine implements BrewMachine {
   }
 
   private async sendStop(cause: MachineStopCause): Promise<MachineStopResult> {
-    const listener = this.listening?.listener;
+    const told = this.listening?.listener ?? this.options;
     try {
       await this.driver.stopShot();
     } catch {
-      listener?.notice('PREPARATION_DEVICE.SHOT_STOP_FAILED');
+      told.notice('PREPARATION_DEVICE.SHOT_STOP_FAILED');
       return 'failed';
     }
     if (cause === 'weightReached') {
-      listener?.notice('PREPARATION_DEVICE.TYPE_MOVE2.SHOT_ENDED');
+      told.notice('PREPARATION_DEVICE.TYPE_MOVE2.SHOT_ENDED');
     }
     return 'sent';
   }

@@ -19,8 +19,8 @@ import { shotStart } from '../rules/start-rules';
 import type { WeightStopTarget } from '../rules/weight-stop';
 import type {
   BrewMachine,
+  LateMachineOptions,
   MachineListener,
-  MachineOptions,
   MachineStopCause,
   MachineStopResult,
   ReportedShot,
@@ -45,7 +45,7 @@ export type SanremoDriver = SanremoStatusSource &
   >;
 
 /** What a Sanremo YOU needs of the brew besides its choice. */
-export interface SanremoOptions extends MachineOptions<ISanremoYOUParams> {
+export interface SanremoOptions extends LateMachineOptions<ISanremoYOUParams> {
   /** Seconds the coffee runs on after a stop of this program; `single` is a place. */
   readonly lag: (program: StopProgram) => number;
   readonly scaleConnected: () => boolean;
@@ -53,11 +53,6 @@ export interface SanremoOptions extends MachineOptions<ISanremoYOUParams> {
   readonly paddleCounts: boolean;
   /** Each program stops at a weight of its own; else one weight holds for all. */
   readonly weightPerProgram: boolean;
-  /**
-   * Gets what becomes of a start or a stop as long as nobody has listened yet:
-   * a brew can end on a machine that was chosen in the middle of it.
-   */
-  readonly notice: MachineListener['notice'];
 }
 
 const STOP_RESULT: Readonly<Record<SanremoStopResult, MachineStopResult>> = {

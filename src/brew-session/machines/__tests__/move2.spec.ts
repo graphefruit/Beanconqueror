@@ -26,6 +26,8 @@ describe('Move2BrewMachine', () => {
   let choice: Move2Params | undefined;
   /** What the form knows of the connection. */
   let isInReach: boolean;
+  /** What was said while nobody had listened yet. */
+  let saidBeside: string[];
   let brew: NotedBrew;
   let end: () => void;
 
@@ -47,9 +49,11 @@ describe('Move2BrewMachine', () => {
   };
   const make = () => {
     driver = new Move2Device(undefined, methodOf(stub));
+    saidBeside = [];
     machine = new Move2BrewMachine(driver, {
       choice: () => choice,
       inReach: () => isInReach,
+      notice: (key) => saidBeside.push(key),
     });
   };
   /** As the form does, which its driver tells of each connection and of each loss. */
@@ -127,15 +131,17 @@ describe('Move2BrewMachine', () => {
       expect(machine.weightStop()).toBeNull();
     });
 
-    it('goes out also where nobody listens', async () => {
+    it('goes out also where nobody has listened yet, and the brew hears of it all the same', async () => {
       await connect();
       await machine.start();
       expect(commands().at(-1)).toBe(MOVE2.START);
+      expect(saidBeside).toEqual([]);
 
       stub.refuseCommands();
       await expectAsync(machine.start()).toBeRejectedWithError(
         'Failed to write wake up command',
       );
+      expect(saidBeside).toEqual([START_FAILED]);
     });
 
     it('is told to have failed, also when the brew was left meanwhile', async () => {
@@ -267,9 +273,13 @@ describe('Move2BrewMachine', () => {
       expect(brew.all('notice')).toEqual([STOP_FAILED, STOP_FAILED]);
     });
 
-    it('is sent also where nobody listens', async () => {
-      expect(await machine.stop('brewOver')).toBe('sent');
+    it('goes out also where nobody has listened yet, and the brew hears of it all the same', async () => {
+      stub.refuseCommands();
+      expect(await machine.stop('brewOver')).toBe('failed');
+      stub.takeCommands();
+      expect(await machine.stop('weightReached')).toBe('sent');
       expect(stops()).toBe(1);
+      expect(saidBeside).toEqual([STOP_FAILED, ENDED]);
     });
 
     describe('that comes amid the writes of the start', () => {
