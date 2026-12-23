@@ -1,3 +1,4 @@
+import type { SanremoShotReference } from '../../classes/preparationDevice/sanremo/sanremo-shot-reference';
 import type {
   SanremoStopResult,
   SanremoYOUDevice,
@@ -83,6 +84,8 @@ export class SanremoBrewMachine implements BrewMachine {
    */
   private listening: MachineListening | undefined;
   private shotStop = new ShotStop();
+  /** The shot that was shown when its stop was asked for. */
+  private stoppedShot: SanremoShotReference | undefined;
   private readonly safeStop: SanremoStop;
 
   public constructor(
@@ -130,11 +133,20 @@ export class SanremoBrewMachine implements BrewMachine {
     return listening.end;
   }
 
-  /** An app that only records stops nothing, also when it sees the shot. */
+  /**
+   * An app that only records stops nothing, also when it sees the shot. One
+   * that someone starts at the machine in the same brew gets a stop of its own.
+   */
   public stop(cause: MachineStopCause): Promise<MachineStopResult> {
-    return this.onlyRecords()
-      ? Promise.resolve('notRunning')
-      : this.shotStop.ask(() => this.sendStop(cause));
+    if (this.onlyRecords()) {
+      return Promise.resolve('notRunning');
+    }
+    const shot = this.driver.getShotReference();
+    if (shot !== this.stoppedShot) {
+      this.stoppedShot = shot;
+      this.shotStop = new ShotStop();
+    }
+    return this.shotStop.ask(() => this.sendStop(cause));
   }
 
   public weightStop(): WeightStopTarget | null {

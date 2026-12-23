@@ -147,6 +147,20 @@ describe('Brew session', () => {
       expect(driver.result().messages).toEqual([SHOT_STARTED]);
     });
 
+    it('is stopped by "Done" also in another shot, which was started at it after the stop at the weight', async () => {
+      const machine = new SanremoStub({ stopAtWeight: 36 });
+      await startEspresso({ machine });
+      await driver.play(stopAtWeight, { to: 35_500 });
+      expect(commands()).toEqual([START_P1, STOP_P1]);
+      machine.pressProgram(2);
+      await driver.play(stopAtWeight, { from: 35_500, to: 36_500 });
+      await driver.press('finish');
+      await driver.wait(3000);
+
+      expect(commands()).toEqual([START_P1, STOP_P1, stopOf(2)]);
+      expect(machine.brews).toBeFalse();
+    });
+
     it('is recorded until the coffee is dry when its program ends by itself, and sent no stop', async () => {
       const machine = new SanremoStub({ stopAtWeight: 60 });
       await startEspresso({ machine });
