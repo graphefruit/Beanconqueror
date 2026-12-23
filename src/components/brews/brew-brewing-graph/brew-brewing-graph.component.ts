@@ -2680,7 +2680,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
           this.noteSilence(
             'scale',
             scale.device_name,
-            this.scaleLink.type() === ScaleType.FUTULA,
+            scale.getScaleType() === ScaleType.FUTULA,
           ),
       });
     }
