@@ -1,0 +1,390 @@
+import { SanremoYOUMode } from '../../enums/preparationDevice/sanremo/sanremoYOUMode';
+import { ISettings } from '../../interfaces/settings/iSettings';
+import { BleScale } from './ble-scales';
+import { BrewSessionDriver, ENDS_WHEN_DRY } from './brew-session-driver';
+import {
+  SanremoStub,
+  SHOT_ENDED,
+  SHOT_STARTED,
+  START_P1,
+  STOP_P1,
+} from './machine-stubs';
+import { RecordedScale, SET_BACK } from './recorded-devices';
+import fastShot from './recordings/fast-shot.json';
+import lateStop from './recordings/late-stop.json';
+import stopAtWeight from './recordings/stop-at-weight.json';
+import { useBrewSession } from './use-brew-session';
+
+/** Its scale needs so long for each command that a brew can begin while it is still set back. */
+const SLOW_SCALE: Partial<ISettings> = {
+  ...ENDS_WHEN_DRY,
+  bluetooth_command_delay: 1500,
+};
+const MAY_IGNORE_WEIGHT: Partial<ISettings> = {
+  ...ENDS_WHEN_DRY,
+  bluetooth_scale_ignore_weight_button_active: true,
+};
+
+/**
+ * Whole brews in which something happens at the machine and at the scale at the
+ * same time. What each of the two does by itself is in the specs about them.
+ */
+describe('A Sanremo YOU and the scale of its brew', () => {
+  let driver: BrewSessionDriver;
+  let scale: RecordedScale;
+  const {
+    expectUnseen,
+    openBaristaMode,
+    openEspresso,
+    startEspresso,
+    awaitShot,
+    phase,
+    received,
+    commands,
+    pressures,
+  } = useBrewSession((own) => (driver = own));
+
+  beforeEach(() => {
+    scale = new RecordedScale();
+  });
+
+  /** One that stops P1 at 36 g, in the form and in the barista mode. */
+  const machineWithTarget = () =>
+    new SanremoStub({ stopAtWeight: 36, stored: { stopAtWeightP1: 36 } });
+  const scaleComesBack = () => driver.connectScale(scale.connectedAgain());
+  const shots = () => driver.result().shots.map(({ brew }) => brew);
+
+  describe('when the scale goes and comes back', () => {
+    it('stop once at the weight, also when that happens between the tap and the shot', async () => {
+      await startEspresso({ machine: machineWithTarget(), scale });
+      await driver.disconnectScale();
+      await driver.wait(1000);
+      await scaleComesBack();
+      await driver.play(stopAtWeight, { from: 1000 });
+
+      expect(received()).toEqual([
+        [0, START_P1],
+        [33060, STOP_P1],
+      ]);
+      expect(driver.result().messages).toEqual([SHOT_STARTED, SHOT_ENDED]);
+      expect(phase()).toBe('done');
+      expect(driver.result().brew.brew_beverage_quantity).toBe(35.9);
+    });
+
+    it('go on waiting for the shot, with which the cup is tared', async () => {
+      const machine = new SanremoStub({ mode: SanremoYOUMode.LISTENING });
+      await awaitShot({ machine, scale });
+      scale.put({ vessel: 250 });
+      await driver.wait(1000);
+      await driver.disconnectScale();
+      await driver.wait(1000);
+      await scaleComesBack();
+      await driver.wait(1000);
+      expect(phase()).toBe('waiting');
+
+      machine.pressProgram(1);
+      await driver.play(stopAtWeight);
+      const { brew, toScale } = driver.result();
+      expect(brew.brew_time).toBe(37);
+      expect(brew.brew_beverage_quantity).toBe(35.9);
+      expect(toScale).toEqual([...SET_BACK, 'START', 'TARE', 'STOP']);
+      expect(commands()).toEqual([]);
+    });
+
+    it('send no third stop to a shot that runs on after two, until "Done"', async () => {
+      expectUnseen([jasmine.stringContaining('Stop not confirmed')]);
+      const machine = machineWithTarget();
+      machine.ignoresStops = true;
+      await startEspresso({ machine, scale });
+      await driver.play(lateStop, { to: 49_800 });
+      expect(commands()).toEqual([START_P1, STOP_P1, STOP_P1]);
+
+      await driver.disconnectScale();
+      await driver.wait(500);
+      await scaleComesBack();
+      await driver.play(lateStop, { from: 50_300, to: 51_500 });
+      expect(commands().length).toBe(3);
+
+      machine.ignoresStops = false;
+      await driver.press('finish');
+      await driver.wait(3000);
+      expect(commands().length).toBe(4);
+      expect(machine.brews).toBeFalse();
+    });
+
+    it('store a barista shot once whose coffee still drips after the stop', async () => {
+      const machine = machineWithTarget();
+      await openBaristaMode({ machine, scale });
+      machine.pressProgram(1);
+      await driver.play(stopAtWeight, { to: 34_000 });
+      expect(commands()).toEqual([STOP_P1]);
+      await driver.disconnectScale();
+      await scaleComesBack();
+      await driver.play(stopAtWeight, { from: 34_000 });
+      await driver.wait(4000);
+
+      expect(commands()).toEqual([STOP_P1]);
+      expect(shots()).toEqual([
+        jasmine.objectContaining({
+          pressure_profile: 'P1',
+          desired_beverage_quantity: 36,
+          stopped_by_weight: true,
+        }),
+      ]);
+    });
+
+    it('weigh the barista shot after one that followed within a second and had no scale', async () => {
+      const machine = machineWithTarget();
+      await openBaristaMode({ machine, scale });
+      machine.pressProgram(1);
+      await driver.play(fastShot);
+      await driver.wait(300);
+      await driver.disconnectScale();
+      machine.pressProgram(1);
+      await driver.wait(10_000);
+      machine.endShot();
+      await driver.wait(3000);
+
+      await scaleComesBack();
+      scale.put({ brew: 0 });
+      await driver.wait(300);
+      machine.pressProgram(1);
+      await driver.play(fastShot);
+      await driver.wait(3000);
+
+      expect(
+        shots().map(({ brew_time, brew_beverage_quantity }) => [
+          brew_time,
+          brew_beverage_quantity,
+        ]),
+      ).toEqual([
+        [10, 35.7],
+        [9, 0],
+        [10, 35.7],
+      ]);
+      expect(commands()).toEqual([STOP_P1, STOP_P1]);
+    });
+  });
+
+  describe('while the scale is still set back', () => {
+    const setup = () => ({
+      machine: machineWithTarget(),
+      scale,
+      settings: SLOW_SCALE,
+      unanswered: true,
+    });
+    const openForm = async () => {
+      const opening = setup();
+      await openEspresso(opening);
+      expect(driver.result().toScale).toEqual(['TARE', 'STOP']);
+      return opening.machine;
+    };
+    const doneRightAfterStart = async () => {
+      await driver.press('start');
+      await driver.wait(100);
+      await driver.press('finish');
+    };
+
+    it('are both started and stopped by a "Done" right after "Start"', async () => {
+      const machine = await openForm();
+      await doneRightAfterStart();
+      await driver.wait(8000);
+
+      expect(commands()).toEqual([START_P1, STOP_P1]);
+      expect(machine.brews).toBeFalse();
+      expect(pressures()).toEqual([]);
+      const { toScale, messages } = driver.result();
+      expect(toScale).toEqual(['TARE', 'STOP', 'START', 'STOP']);
+      expect(messages).toEqual([]);
+
+      await driver.press('reset');
+      await driver.press('start');
+      await driver.play(stopAtWeight);
+      expect(received().slice(-2)).toEqual([
+        [0, START_P1],
+        [33060, STOP_P1],
+      ]);
+    });
+
+    it('are left with a machine that stands when the form is left right after that', async () => {
+      const machine = await openForm();
+      await doneRightAfterStart();
+      await driver.leave();
+      const { toScale } = driver.result();
+      await driver.wait(8000);
+
+      expect(commands().length).toBe(2);
+      expect(machine.brews).toBeFalse();
+      expect(driver.result().toScale).toEqual(toScale);
+      expect(driver.running()).toEqual([]);
+      expect(driver.isCovered()).toBeFalse();
+    });
+
+    it('weigh and stop a barista shot that begins by then', async () => {
+      const opening = setup();
+      await openBaristaMode(opening);
+      opening.machine.pressProgram(1);
+      await driver.play(stopAtWeight);
+      expect(received()).toEqual([[33060, STOP_P1]]);
+      expect(driver.result().toScale)
+        .withContext('without the last command of the opening')
+        .toEqual(['TARE', 'STOP', 'START', 'STOP']);
+
+      await driver.wait(6000);
+      expect(shots().length).toBe(1);
+      expect(driver.result().toScale.slice(4)).toEqual(SET_BACK);
+    });
+  });
+
+  describe('when the brew is left', () => {
+    it('start nothing any more while the scale is tared for the start', async () => {
+      scale = new RecordedScale('scale', { tareTakes: 2000 });
+      await openEspresso({ machine: machineWithTarget(), scale });
+      scale.put({ vessel: 250 });
+      await driver.wait(300);
+      await driver.tap('start');
+      await driver.wait(300);
+      await driver.leave();
+      await driver.wait(10_000);
+
+      expect(commands()).toEqual([]);
+      expect(driver.running()).toEqual([]);
+      expect(driver.isCovered()).toBeFalse();
+    });
+
+    for (const [place, open] of [
+      ['form', openEspresso],
+      ['page of the barista mode', openBaristaMode],
+    ] as const) {
+      it(`are left alone while both still connect (${place})`, async () => {
+        const machine = machineWithTarget();
+        machine.answersAfter = 5000;
+        await open({
+          machine,
+          scale: undefined,
+          unanswered: true,
+          dose: undefined,
+        });
+        await driver.leave();
+        await driver.connectScale(scale);
+        scale.put({ vessel: 250 });
+        await driver.wait(10_000);
+
+        expect(scale.commands).toEqual([]);
+        expect(machine.connections).toBe(0);
+        expect(driver.running()).toEqual([]);
+        expect(driver.isCovered()).toBeFalse();
+      });
+    }
+
+    it('are left alone within the second after a barista shot, and so is the next one', async () => {
+      const machine = machineWithTarget();
+      await openBaristaMode({ machine, scale });
+      machine.pressProgram(1);
+      await driver.play(fastShot);
+      await driver.wait(300);
+      await driver.leave();
+      const left = driver.result();
+      machine.pressProgram(1);
+      await driver.wait(5000);
+
+      expect(driver.result()).toEqual(left);
+      expect(driver.running()).toEqual([]);
+      expect(driver.isCovered()).toBeFalse();
+    });
+  });
+
+  describe('with a weight that is ignored', () => {
+    it('stop as soon as it counts again and is enough', async () => {
+      await startEspresso({
+        machine: machineWithTarget(),
+        scale,
+        settings: MAY_IGNORE_WEIGHT,
+      });
+      await driver.play(stopAtWeight, { to: 30_000 });
+      await driver.press('ignore');
+      await driver.play(stopAtWeight, { from: 30_000, to: 34_000 });
+      expect(commands()).toEqual([START_P1]);
+
+      await driver.press('ignore');
+      await driver.play(stopAtWeight, { from: 34_000 });
+      expect(commands()).toEqual([START_P1, STOP_P1]);
+      expect(phase()).toBe('done');
+    });
+
+    it('stop at the weight of the next brew', async () => {
+      await startEspresso({
+        machine: machineWithTarget(),
+        scale,
+        settings: MAY_IGNORE_WEIGHT,
+      });
+      await driver.play(stopAtWeight, { to: 10_000 });
+      await driver.press('ignore');
+      await driver.play(stopAtWeight, { from: 10_000, to: 20_000 });
+      await driver.press('finish');
+      await driver.wait(2000);
+      scale.put({ brew: 0 });
+      await driver.press('reset');
+      await driver.press('start');
+      await driver.play(stopAtWeight);
+
+      expect(received().slice(-2)).toEqual([
+        [0, START_P1],
+        [33060, STOP_P1],
+      ]);
+      expect(phase()).toBe('done');
+    });
+  });
+
+  describe('while the app is in the background', () => {
+    let radioScale: BleScale;
+    const reachable = () => ({
+      scale: undefined,
+      devices: { scale: radioScale },
+    });
+
+    beforeEach(() => {
+      radioScale = new BleScale();
+    });
+
+    it('stop at the weight, and the scale is let go only after the brew', async () => {
+      await startEspresso({ machine: machineWithTarget(), ...reachable() });
+      await driver.play(stopAtWeight, { to: 20_000 });
+      await driver.showApp(false);
+      await driver.play(stopAtWeight, { from: 20_000 });
+
+      expect(received()).toEqual([
+        [0, START_P1],
+        [33060, STOP_P1],
+      ]);
+      expect(phase()).toBe('done');
+      expect(driver.result().brew.brew_beverage_quantity).toBe(35.9);
+      expect(radioScale.isConnected).toBeTrue();
+      await driver.wait(1000);
+      expect(radioScale.isConnected).toBeFalse();
+    });
+
+    it('stop a barista shot, and the next one once the app is back', async () => {
+      const machine = machineWithTarget();
+      await openBaristaMode({ machine, ...reachable() });
+      machine.pressProgram(1);
+      await driver.play(stopAtWeight, { to: 20_000 });
+      await driver.showApp(false);
+      await driver.play(stopAtWeight, { from: 20_000 });
+      expect(received()).toEqual([[33060, STOP_P1]]);
+      await driver.wait(3000);
+      expect(radioScale.isConnected).toBeFalse();
+
+      await driver.showApp(true);
+      await driver.wait(3000);
+      radioScale.put({ brew: 0 });
+      machine.pressProgram(1);
+      await driver.play(fastShot);
+      await driver.wait(3000);
+      expect(commands()).toEqual([STOP_P1, STOP_P1]);
+      expect(
+        shots().map(({ brew_beverage_quantity }) => brew_beverage_quantity),
+      ).toEqual([35.9, 35.7]);
+    });
+  });
+});
