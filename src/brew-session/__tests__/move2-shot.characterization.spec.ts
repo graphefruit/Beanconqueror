@@ -247,19 +247,20 @@ describe('Brew session', () => {
       expect(commands()).toEqual([OVERWRITE_SHOT_TIME, ...MOVE2_STARTED, STOP]);
     });
 
-    itKnownWrong(
-      'is read on after "Resume"',
-      'its pressure and temperature are missing from then on',
-      async () => {
-        await startEspresso({ machine: new Move2Stub() });
-        await driver.wait(5000);
-        await driver.press('finish');
-        const { length } = pressures();
-        await driver.press('resume');
-        await driver.wait(2000);
-        expect(pressures().length).toBe(length + 20);
-      },
-    );
+    it('is read on after "Resume", with the temperature from before its shot', async () => {
+      await startEspresso({ machine: new Move2Stub() });
+      await driver.wait(5000);
+      await driver.press('finish');
+      const { length } = pressures();
+      await driver.press('resume');
+      await driver.wait(2000);
+      expect(pressures().length).toBe(length + 20);
+      expect(new Set(temperatures())).toEqual(new Set([93]));
+
+      await driver.press('finish');
+      await driver.wait(2000);
+      expect(pressures().length).toBe(length + 20);
+    });
 
     it('brews twice in one connection, each time from its own temperature', async () => {
       const machine = new Move2Stub({ stopAtWeight: 36 });

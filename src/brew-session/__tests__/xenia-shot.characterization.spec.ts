@@ -417,19 +417,25 @@ describe('Brew session', () => {
       expect(commands()).toEqual([runScript(3), STOP_SCRIPT]);
     });
 
-    itKnownWrong(
-      'is read on after "Resume"',
-      'its pressure and temperature are missing from then on',
-      async () => {
-        await startEspresso({ machine: new XeniaStub() });
-        await driver.wait(5000);
-        await driver.press('finish');
-        const before = pressures().length;
-        await driver.press('resume');
-        await driver.wait(2000);
-        expect(pressures().length).toBeGreaterThan(before);
-      },
-    );
+    it('is read on after "Resume", twice a second and with no other question', async () => {
+      const machine = new XeniaStub();
+      await startEspresso({ machine });
+      await driver.wait(5200);
+      await driver.press('finish');
+      const { length } = pressures();
+      machine.asked.length = 0;
+      const tapped = Date.now();
+      await driver.press('resume');
+      await driver.wait(3000);
+      expect(asked(machine, tapped)).toEqual(
+        [0, 500, 1000, 1500, 2000, 2500, 3000].map((ms) => [ms, OVERVIEW]),
+      );
+      expect(pressures().length).toBe(length + 7);
+
+      await driver.press('finish');
+      await driver.wait(2000);
+      expect(machine.asked.length).toBe(7);
+    });
 
     it('brews twice, each time with its scripts', async () => {
       const machine = new XeniaStub({ firstDrip: 4, grams: 34 });

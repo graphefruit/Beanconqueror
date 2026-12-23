@@ -1399,9 +1399,8 @@ Every stop of a brew ends the reading of its machine (`leaveMachine()` of the
 graph component), whether the app told that one to stop or not: what it
 reports afterwards is no part of the brew, and its next shot would begin in it.
 The barista mode, whose next shot begins with a report, reads the machine anew
-with its reset a second later, once the scale is set back. "Resume" reads a
-Sanremo YOU and a Meticulous on; it starts nothing there and begins no time of
-the brew anew.
+with its reset a second later, once the scale is set back. "Resume" reads the
+machine on; it starts nothing there and begins no time of the brew anew.
 
 What a brew needs of a machine is the same for all of them, `BrewMachine`
 (`src/brew-session/machines/brew-machine.ts`): start its shot, listen to it

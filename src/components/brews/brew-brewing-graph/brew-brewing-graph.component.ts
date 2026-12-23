@@ -1768,10 +1768,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       this.machineListener(machine, resumed),
       resumed,
     );
-    if (resumed && machine && !MACHINE_CAPABILITIES[machine.type].reportsShot) {
-      // Known wrong, see the spec: it is not read on. Only its stop can go out again.
-      this.leaveMachine();
-    }
   }
 
   /** From then on the brew takes nothing more of what the machine reports. */
