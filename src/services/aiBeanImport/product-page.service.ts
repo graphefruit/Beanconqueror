@@ -77,20 +77,35 @@ async function load(
   url: string,
   redirects = MAX_REDIRECTS,
 ): Promise<HttpResponse> {
-  const response = await CapacitorHttp.get({
-    url,
-    responseType: 'arraybuffer',
-    connectTimeout: TIMEOUT_MS,
-    readTimeout: TIMEOUT_MS,
-    // Shops refuse the name of the native client.
-    headers: { 'User-Agent': navigator.userAgent },
-  });
+  const response = await request(url);
   const location = header(response, 'location');
   if (response.status < 300 || response.status > 399 || !location) {
     return response;
   }
   const next = productPageUrl(new URL(location, url).href);
   return next && redirects > 0 ? load(next, redirects - 1) : response;
+}
+
+/**
+ * Sends the native client's own headers first: spoofing a browser User-Agent
+ * from a non-browser TLS stack triggers Cloudflare 403 on Shopify shops.
+ * Falls back once to the browser User-Agent if a shop refuses the native client.
+ */
+async function request(url: string): Promise<HttpResponse> {
+  const options = {
+    url,
+    responseType: 'arraybuffer' as const,
+    connectTimeout: TIMEOUT_MS,
+    readTimeout: TIMEOUT_MS,
+  };
+  const response = await CapacitorHttp.get(options);
+  if (response.status !== 403) {
+    return response;
+  }
+  return CapacitorHttp.get({
+    ...options,
+    headers: { 'User-Agent': navigator.userAgent },
+  });
 }
 
 function header(response: HttpResponse, name: string): string {

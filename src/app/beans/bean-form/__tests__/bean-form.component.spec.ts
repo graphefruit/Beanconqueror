@@ -763,10 +763,6 @@ describe('BeanFormComponent', () => {
       'unreadable',
       'The website could not be read. All details come from the bag.',
     ],
-    [
-      'otherCoffee',
-      'The website shows a different coffee. Apart from the link, all details come from the bag.',
-    ],
   ] as const) {
     it(`says what the import made of the product page: ${result}`, async () => {
       const { element } = await harness.open({

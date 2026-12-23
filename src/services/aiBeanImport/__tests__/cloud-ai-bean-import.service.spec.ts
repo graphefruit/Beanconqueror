@@ -151,15 +151,6 @@ describe('CloudAIBeanImportService', () => {
       expect(extractAllFields).not.toHaveBeenCalled();
     });
 
-    it('says when the page is about another coffee', async () => {
-      extractFromLabelAndPage.and.resolveTo({
-        bean: new Bean(),
-        page: 'otherCoffee',
-      });
-
-      expect((await run()).page).toBe('otherCoffee');
-    });
-
     it('goes on with the label alone when the page cannot be read', async () => {
       readPage.and.resolveTo(undefined);
 

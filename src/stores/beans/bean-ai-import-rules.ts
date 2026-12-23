@@ -7,7 +7,7 @@ export const AI_IMPORT_MAX_PHOTOS = 4;
 export type AiImportStage = 'read' | 'page' | 'language' | 'analyse';
 
 /** What came of the product page given with the photos. */
-export type ProductPageResult = 'read' | 'unreadable' | 'otherCoffee';
+export type ProductPageResult = 'read' | 'unreadable';
 
 /** Why the AI import stopped, from the answer of the provider or the device. */
 export type AiImportProblem =

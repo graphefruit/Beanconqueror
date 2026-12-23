@@ -69,8 +69,7 @@ export class CloudFieldExtractionService {
 
   /**
    * Extract the fields from the label and the product page in one request.
-   * A page about another coffee does not count, nor does one the model left
-   * out of its answer.
+   * A page the model left out of its answer does not count.
    */
   public async extractFromLabelAndPage(
     ocrText: string,
@@ -92,16 +91,14 @@ export class CloudFieldExtractionService {
       // Fields without their source: the date may be one of the page.
       delete label.topLevel.roastingDate;
     }
-    const otherCoffee =
-      answer.same_coffee === false || answer.same_coffee === 'false';
-    const website = otherCoffee ? undefined : answer.website;
+    const website = answer.website;
     const read = website !== null && typeof website === 'object';
     const { topLevel, origin } = read
       ? mergeBeanSources(label, this.mapSource(website))
       : label;
     return {
       bean: constructBeanFromExtractedData(topLevel, origin),
-      page: otherCoffee ? 'otherCoffee' : read ? 'read' : 'unreadable',
+      page: read ? 'read' : 'unreadable',
     };
   }
 

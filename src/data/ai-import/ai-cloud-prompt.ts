@@ -94,14 +94,12 @@ Do not answer with one object of the structure above, but with one for each sour
 
 {
   "label": { all fields, from the OCR TEXT only },
-  "website": { all fields, from the WEBSITE TEXT only },
-  "same_coffee": true or false
+  "website": { all fields, from the WEBSITE TEXT only }
 }
 
 - Never copy a value from one source to the other. Use "NOT_FOUND" for what a source does not say itself, also for "decaffeinated".
 - "website"."weight": "NOT_FOUND" if the page offers several sizes.
-- "website"."roasting_date": always "NOT_FOUND".
-- "same_coffee": false only if the two sources clearly describe different coffees, e.g. another name and another origin. Another language, bag size or spelling is still the same coffee. If unsure, true.`;
+- "website"."roasting_date": always "NOT_FOUND".`;
 
   return withAppendix(basePrompt, promptAppendix);
 }

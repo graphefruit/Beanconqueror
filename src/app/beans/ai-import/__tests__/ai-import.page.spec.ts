@@ -517,7 +517,7 @@ describe('AiImportPage', () => {
       }
 
       it('hands its address to the cloud and the bean, with what came of it', async () => {
-        pageResult = 'otherCoffee';
+        pageResult = 'read';
         await open(['a.jpg']);
         type('roaster.example/kiambu');
 
@@ -533,14 +533,14 @@ describe('AiImportPage', () => {
             bean,
             photos: ['a.jpg'],
             photoCount: 1,
-            page: 'otherCoffee',
+            page: 'read',
           },
           'done',
           AiImportPage.COMPONENT_ID,
         );
       });
 
-      for (const result of ['read', 'unreadable', 'otherCoffee'] as const) {
+      for (const result of ['read', 'unreadable'] as const) {
         it(`keeps the typed address over one read from the label when the page is ${result}`, async () => {
           pageResult = result;
           bean.url = 'https://label.example/';

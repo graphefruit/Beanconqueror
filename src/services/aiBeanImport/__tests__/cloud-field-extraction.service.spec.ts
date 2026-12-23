@@ -774,7 +774,7 @@ describe('CloudFieldExtractionService', () => {
       ]);
     });
 
-    it('counts the label alone when the page is about another coffee', async () => {
+    it('still merges the page even if the model flags same_coffee false', async () => {
       mockFetchWithBeanJson({ label, website, same_coffee: false });
 
       const { bean, page } = await service.extractFromLabelAndPage(
@@ -782,9 +782,9 @@ describe('CloudFieldExtractionService', () => {
         'page text',
       );
 
-      expect(page).toBe('otherCoffee');
-      expect(bean.aromatics).toBe('');
-      expect(bean.bean_information[0].country).toBe('');
+      expect(page).toBe('read');
+      expect(bean.aromatics).toBe('Plum');
+      expect(bean.bean_information[0].country).toBe('Kenya');
     });
 
     it('takes an answer without the two sources as the label, but not its date', async () => {

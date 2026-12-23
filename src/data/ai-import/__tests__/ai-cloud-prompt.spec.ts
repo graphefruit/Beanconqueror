@@ -133,7 +133,7 @@ describe('Cloud Bean Import Prompt', () => {
       expect(prompt).toContain('LARGE: Kiambu');
       expect(prompt).toContain('"label"');
       expect(prompt).toContain('"website"');
-      expect(prompt).toContain('"same_coffee"');
+      expect(prompt).not.toContain('"same_coffee"');
     });
 
     it('does not let the page end its own section', () => {

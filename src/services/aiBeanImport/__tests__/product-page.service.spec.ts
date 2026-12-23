@@ -53,15 +53,33 @@ describe('ProductPageService', () => {
     expect(JSON.stringify(log.calls.allArgs())).not.toMatch(/roaster|secret/);
   });
 
-  it('reads the text of the page', async () => {
+  it('reads the text of the page without spoofing a browser user agent', async () => {
     get.and.resolveTo(response(PAGE));
 
     expect(await service.read(URL)).toBe(STORY);
     expect(get.calls.mostRecent().args[0]).toBe(URL);
+    const headers = new Headers(get.calls.mostRecent().args[1]?.headers);
+    expect(headers.get('User-Agent')).toBeNull();
     expect(log.calls.allArgs()).toEqual([
       ['[Product page] reading'],
       [`[Product page] read: ${STORY.length} characters`],
     ]);
+  });
+
+  it('retries once with the browser user agent when a shop answers 403', async () => {
+    get.and.returnValues(
+      Promise.resolve(response('Forbidden', 'text/html', 403)),
+      Promise.resolve(response(PAGE)),
+    );
+
+    expect(await service.read(URL)).toBe(STORY);
+    expect(get).toHaveBeenCalledTimes(2);
+    expect(
+      new Headers(get.calls.argsFor(0)[1]?.headers).get('User-Agent'),
+    ).toBeNull();
+    expect(
+      new Headers(get.calls.argsFor(1)[1]?.headers).get('User-Agent'),
+    ).toBe(navigator.userAgent);
   });
 
   it('reads the origin of a shop page', async () => {
