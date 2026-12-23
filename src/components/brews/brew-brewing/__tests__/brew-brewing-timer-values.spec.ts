@@ -303,6 +303,23 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     });
   });
 
+  it('forgets a brew at once, as the next one can weigh while the devices are still set back', async () => {
+    let devicesSetBack: () => void;
+    Object.assign(graph, {
+      timerReset: () =>
+        new Promise<void>((resolve) => (devicesSetBack = resolve)),
+    });
+    component.takeWeighed('brew_quantity', 250);
+
+    const reset = component.timerReset('');
+    expect(data.brew_quantity).toBe(0);
+    component.takeWeighed('brew_quantity', 3);
+    devicesSetBack();
+    await reset;
+
+    expect(data.brew_quantity).toBe(3);
+  });
+
   describe('beverage quantity calculator', () => {
     let dismissedWith: unknown;
     let create: jasmine.Spy;

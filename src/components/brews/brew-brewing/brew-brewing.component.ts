@@ -2216,10 +2216,12 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
 
   public async timerReset(_event) {
     this.endAutomaticSave();
-    await this.brewBrewingGraphEl.timerReset(_event);
+    const reset = this.brewBrewingGraphEl.timerReset(_event);
+    // Not after it: the next brew can begin while the devices are still set back.
     this.forgetMeasured();
     this.scaleRecording.set(false);
     this.liveViewReturns = false;
+    await reset;
   }
 
   public temperatureTimeChanged(_event): void {

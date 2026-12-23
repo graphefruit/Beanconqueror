@@ -229,18 +229,19 @@ export class ScaleLink {
 
   /**
    * What the scale is told when a brew opens and when it is reset, one after
-   * the other. One that connects in the middle of it is left as it is.
+   * the other. One that connects in the middle of it is left as it is, and a
+   * recording that begins meanwhile, or runs already, is not disturbed.
    */
   public async setBack(steps = ALL_STEPS): Promise<boolean> {
     const scale = this.options.scale();
-    if (steps.tare) {
-      await this.tell(scale, 'TARE');
-    }
-    if (steps.stopTimer) {
-      await this.tell(scale, SCALE_TIMER_COMMAND.STOP);
-    }
-    if (steps.resetTimer) {
-      await this.tell(scale, SCALE_TIMER_COMMAND.RESET);
+    for (const [wanted, command] of [
+      [steps.tare, 'TARE'],
+      [steps.stopTimer, SCALE_TIMER_COMMAND.STOP],
+      [steps.resetTimer, SCALE_TIMER_COMMAND.RESET],
+    ] as const) {
+      if (wanted && this.recordingScale === undefined) {
+        await this.tell(scale, command);
+      }
     }
     return !this.disposed.value;
   }

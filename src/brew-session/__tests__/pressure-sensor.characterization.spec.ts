@@ -164,6 +164,28 @@ describe('A pressure sensor in a brew', () => {
     expect(messages).not.toContain('SMART_SCALE_LISTENING_STARTED');
   });
 
+  it('starts a brew that goes on also while the app still makes ready to wait for the first weight', async () => {
+    const scale = new BleScale();
+    await open({
+      devices: { pressure: sensor, scale },
+      settings: {
+        bluetooth_command_delay: 500,
+        bluetooth_scale_listening_threshold_active: true,
+        pressure_threshold_active: true,
+      },
+    });
+    await driver.tap('waitForScale');
+    await driver.wait(700);
+    sensor.put(9);
+    await driver.wait(5000);
+
+    const { brew, messages } = driver.result();
+    expect(phase()).toBe('running');
+    expect(brew.brew_time).toBe(4);
+    expect(pressures().length).toBeGreaterThan(40);
+    expect(messages).not.toContain('SMART_SCALE_LISTENING_STARTED');
+  });
+
   it('joins a form that is open already, and sets itself to zero', async () => {
     sensor.switchOff();
     await open();

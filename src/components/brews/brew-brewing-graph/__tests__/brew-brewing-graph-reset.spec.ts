@@ -59,6 +59,7 @@ describe('BrewBrewingGraphComponent reset while editing', () => {
         uiFileHelper,
         bleManager,
         scaleLink: link,
+        connectedMachine: () => undefined,
         brewComponent: {},
         settings: {},
         uiAlert: jasmine.createSpyObj('UIAlert', {

@@ -185,7 +185,7 @@ describe('A barista shot', () => {
       machine.pressProgram(1);
       await driver.play(stopAtWeight, { to: 20_000 });
       scale.pressButton(SCALE_TIMER_COMMAND.STOP);
-      await driver.wait(5000);
+      await driver.wait(10_000);
       return driver.result();
     };
 
@@ -194,13 +194,9 @@ describe('A barista shot', () => {
       expect(toMachine).toEqual([[20_000, STOP_P1]]);
     });
 
-    itKnownWrong(
-      'is stored once',
-      'the machine takes a moment to stop, which counts as another shot',
-      async () => {
-        expect((await stoppedAtTheScale()).shots.length).toBe(1);
-      },
-    );
+    it('is stored once', async () => {
+      expect((await stoppedAtTheScale()).shots.length).toBe(1);
+    });
   });
 
   itKnownWrong(

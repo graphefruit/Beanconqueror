@@ -112,6 +112,20 @@ describe('ScaleLink', () => {
       expect(scale.commands).toEqual([STOP, 'TARE', RESET]);
     });
 
+    it('only until a recording begins, and not at all while one runs', async () => {
+      const all = answerOf(link.setBack());
+      link.holdForRecording();
+      await advance(DELAY);
+      expect(all.given).toBeTrue();
+      void link.setBack();
+      expect(scale.commands).toEqual(['TARE']);
+
+      link.releaseRecording();
+      void link.setBack({ tare: false, stopTimer: false, resetTimer: true });
+      expect(scale.commands).toEqual(['TARE', RESET]);
+      await advance(DELAY);
+    });
+
     it('and no other one that connects meanwhile', async () => {
       const all = answerOf(link.setBack());
       const other = new SayingScale('other');

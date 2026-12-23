@@ -1504,6 +1504,9 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.deattachToWeightChange();
     this.scaleLink.releaseRecording();
     this.timerTouched = true;
+    // At once: the next brew can begin while the devices are still set back.
+    const hadData = this.recorder.hasData();
+    this.recorder.clear();
     const scale: BluetoothScale = this.bleManager.getScale();
     const pressureDevice: PressureDevice = this.bleManager.getPressureDevice();
     const temperatureDevice: TemperatureDevice =
@@ -1520,88 +1523,93 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         this.stopFetchingDataFromMeticulous();
       } else if (deviceType === PreparationDeviceType.SANREMO_YOU) {
         this.stopFetchingDataFromSanremoYOU();
-
-        if (this.baristamode) {
-          this.startFetchingDataFromSanremoYOU();
-        }
       } else if (deviceType === PreparationDeviceType.MOVE2) {
         this.stopFetchingDataFromMove2();
       }
     }
 
-    if (scale || pressureDevice || temperatureDevice) {
-      await this.uiAlert.showLoadingSpinner();
-      if (scale) {
-        if (!(await this.scaleLink.setBack())) {
-          await this.uiAlert.hideLoadingSpinner();
-          return;
-        }
-
-        // 551 - Always attach to flow change, even when reset is triggerd
-        this.attachToFlowChange();
-        this.attachToTextToSpeechChange();
-      }
-
-      if (pressureDevice) {
-        /**for the PRS and the bookoo, we maybe just resetted the timer,
-         *  because of preset, and we still want that the values keep sending,
-         *  therefore we don't use disableValueTransmission here
-         *  pressureDevice.disableValueTransmission();
-         *  **/
-
-        this.deattachToPressureChange();
-        if (this.settings.pressure_threshold_active === true) {
-          // After attaching attach again
-          this.attachToPressureChange();
-        }
-      }
-
-      if (temperatureDevice) {
-        this.deattachToTemperatureChange();
-        if (this.settings.temperature_threshold_active === true) {
-          // After attaching attach again
-          this.attachToTemperatureChange();
-        }
-      }
-
-      if (this.isEdit) {
-        // The file of the stored brew stays until the brew is saved, so
-        // that leaving the form without saving keeps its graph.
-        this.data.flow_profile = '';
-
-        //Check if we have an reference flow, and when reset, preset it again
-        if (this.data.reference_flow_profile) {
-          await this.readReferenceFlowProfile(this.data);
-        }
-      }
-
-      this.recorder.clear();
-
-      // We just initialize flow chart for the pressure sensor when the type is espresso
-      if (
-        scale ||
-        temperatureDevice ||
-        (pressureDevice &&
-          this.data.getPreparation().style_type ===
-            PREPARATION_STYLE_TYPE.ESPRESSO)
-      ) {
-        this.redrawGraph();
-      }
+    const devices = !!(scale || pressureDevice || temperatureDevice);
+    if (!devices && !hadData) {
+      this.awaitNextShot();
+      return;
+    }
+    if (devices && this.isEdit) {
+      // The file of the stored brew stays until the brew is saved, so
+      // that leaving the form without saving keeps its graph.
+      this.data.flow_profile = '';
+    }
+    await this.uiAlert.showLoadingSpinner();
+    if (scale) {
+      await this.scaleLink.setBack();
+    }
+    this.awaitNextShot();
+    // A brew that began meanwhile has its devices from its start on.
+    if (!this.left && !this.recording) {
+      await this.showDevicesAnew();
       // Give the buttons a bit of time, 100ms won't be an issue for user flow
       await sleep(200);
-      await this.uiAlert.hideLoadingSpinner();
-    } else if (this.recorder.hasData()) {
-      await this.uiAlert.showLoadingSpinner();
-      // The pressure or weight went down and we need to reset the graph now still
-      this.recorder.clear();
+    }
+    await this.uiAlert.hideLoadingSpinner();
+  }
+
+  /**
+   * The barista mode looks for the next shot only once the scale is set back:
+   * a machine that still ends the last one would count as the next.
+   */
+  private awaitNextShot(): void {
+    if (
+      this.baristamode &&
+      !this.left &&
+      this.connectedMachine() === PreparationDeviceType.SANREMO_YOU
+    ) {
+      this.startFetchingDataFromSanremoYOU();
+    }
+  }
+
+  /** The scale is shown all the time; a sensor only where it can start the next brew. */
+  private async showDevicesAnew(): Promise<void> {
+    const pressureDevice: PressureDevice = this.bleManager.getPressureDevice();
+    const temperatureDevice: TemperatureDevice =
+      this.bleManager.getTemperatureDevice();
+    // 551 - Always attach to flow change, even when reset is triggerd
+    this.attachToFlowChange();
+    this.attachToTextToSpeechChange();
+
+    if (pressureDevice) {
+      /**for the PRS and the bookoo, we maybe just resetted the timer,
+       *  because of preset, and we still want that the values keep sending,
+       *  therefore we don't use disableValueTransmission here
+       *  pressureDevice.disableValueTransmission();
+       *  **/
+
+      this.deattachToPressureChange();
+      if (this.settings.pressure_threshold_active === true) {
+        // After attaching attach again
+        this.attachToPressureChange();
+      }
+    }
+
+    if (temperatureDevice) {
+      this.deattachToTemperatureChange();
+      if (this.settings.temperature_threshold_active === true) {
+        // After attaching attach again
+        this.attachToTemperatureChange();
+      }
+    }
+
+    //Check if we have an reference flow, and when reset, preset it again
+    if (this.isEdit && this.data.reference_flow_profile) {
+      await this.readReferenceFlowProfile(this.data);
+    }
+
+    // We just initialize flow chart for the pressure sensor when the type is espresso
+    if (
+      this.bleManager.getScale() ||
+      temperatureDevice ||
+      !pressureDevice ||
+      this.data.getPreparation().style_type === PREPARATION_STYLE_TYPE.ESPRESSO
+    ) {
       this.redrawGraph();
-
-      // Give the buttons a bit of time, 100ms won't be an issue for user flow
-      await sleep(200);
-      await this.uiAlert.hideLoadingSpinner();
-    } else {
-      // A timer without a device records nothing but its pauses.
-      this.recorder.clear();
     }
   }
 
@@ -2544,8 +2552,10 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         this.clearBloomingTime();
         this.clearFirstDrip();
       }
-      await this.resetRecording();
-      await this.brewComponent.timer?.resetWithoutEmit(false);
+      const reset = this.resetRecording();
+      // Not after it: a sensor can start the brew before the scale is set back.
+      this.brewComponent.timer?.resetWithoutEmit(false);
+      await reset;
 
       const open = await this.scaleLink.untilTareShows();
 
