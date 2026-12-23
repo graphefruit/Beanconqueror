@@ -3406,14 +3406,18 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
                 } catch (ex) {}
               }
             }
-            /**We call this function before the if, because we still log the data**/
-            const thresholdHit = this.calculateBrewByWeight(
-              _val.actual,
-              residual_lag_time,
-              targetWeight,
-              brewByWeightActive,
-              scale,
-            );
+            // The barista mode has a weight for each program, so there is
+            // nothing to work out as long as the machine names none.
+            const thresholdHit =
+              (!this.baristamode ||
+                this.baristaModeTargetWeight !== undefined) &&
+              this.calculateBrewByWeight(
+                _val.actual,
+                residual_lag_time,
+                targetWeight,
+                brewByWeightActive,
+                scale,
+              );
             if (this.machineStopScriptWasTriggered === false) {
               //Don't stop the machine when the target weight is 0
               if (thresholdHit && targetWeight > 0) {

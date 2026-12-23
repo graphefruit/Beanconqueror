@@ -487,20 +487,16 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
         weigh(25);
 
         expect(component.baristaModeTargetWeight).toBeUndefined();
-        expect(stopAsked()).toEqual([[25, 0.1, undefined, true]]);
+        expect(stopAsked()).toEqual([]);
       });
 
-      it('keeps the target and lag of the device while no program runs', () => {
-        // The one lag the brew form always had.
-        preparation.connectedPreparationDevice.customParams = {
-          residualLagTime: 1.1,
-        };
+      it('asks for nothing while no program runs', () => {
         groupStatus = 0;
         component.attachToScaleWeightChange();
 
         weigh(25);
 
-        expect(stopAsked()).toEqual([[25, 1.1, 50, true]]);
+        expect(stopAsked()).toEqual([]);
         expect(component.baristaModeTargetWeight).toBeUndefined();
       });
 

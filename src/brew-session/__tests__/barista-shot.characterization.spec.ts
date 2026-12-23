@@ -1,3 +1,4 @@
+import { SCALE_TIMER_COMMAND } from '../../classes/devices/bluetoothDevice';
 import { itKnownWrong } from '../../test-utils/known-wrong';
 import { inNumbers, least, weighed } from './brew-in-numbers';
 import {
@@ -222,6 +223,19 @@ describe('Brew session', () => {
       const { machine } = await withoutTarget({ residualLagTimeM: 2 });
 
       expect(machine).toEqual({ residualLagTimeM: 2 });
+    });
+
+    it('works out no stop as long as the machine names no program', async () => {
+      await open({
+        machine: new SanremoStub({ stored: { stopAtWeightP1: 36 } }),
+      });
+      // The button of the scale starts the recording without a shot.
+      scale.pressButton(SCALE_TIMER_COMMAND.START);
+      await driver.play(weighed(20, (second) => 2 * second));
+      const { flow, toMachine } = driver.result();
+      expect(flow.weight.length).toBeGreaterThan(190);
+      expect(flow.brewbyweight).toEqual([]);
+      expect(toMachine).toEqual([]);
     });
 
     it('is stopped by no weight in its first six seconds', async () => {
