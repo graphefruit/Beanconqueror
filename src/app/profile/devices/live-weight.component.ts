@@ -45,9 +45,11 @@ const START = 'DEVICES.LIVE.START_REACHED';
         <p class="weight">
           {{ 'DEVICES.LIVE.WEIGHT' | translate: { weight: shown() } }}
         </p>
-        <ion-button fill="outline" size="small" (click)="tare()">
-          {{ 'A11Y.TARE_SCALE' | translate }}
-        </ion-button>
+        @if (canTare()) {
+          <ion-button fill="outline" size="small" (click)="tare()">
+            {{ 'A11Y.TARE_SCALE' | translate }}
+          </ion-button>
+        }
         <ion-button fill="clear" size="small" (click)="announce()">
           {{ 'DEVICES.LIVE.ANNOUNCE_WEIGHT_BUTTON' | translate }}
         </ion-button>
@@ -147,6 +149,10 @@ export class LiveWeightComponent {
 
   protected readonly start = START;
   protected readonly connected = this.deviceState.scaleConnected;
+  /** Some scales only send their weight and take no command. */
+  protected readonly canTare = computed(
+    () => this.deviceState.scale()?.supportsTaring === true,
+  );
 
   private readonly weight = signal(0);
   protected readonly reachedText = signal('');

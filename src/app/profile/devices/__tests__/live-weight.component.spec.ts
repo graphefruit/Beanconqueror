@@ -80,6 +80,10 @@ describe('LiveWeightComponent', () => {
 
   const shown = (part: string) =>
     harness.element.querySelector(part)?.textContent.trim();
+  const buttons = () =>
+    [...harness.element.querySelectorAll('ion-button')].map((button) =>
+      button.textContent.trim(),
+    );
 
   it('says nothing and stops listening while another tab is in front, and shows the weight again on coming back', async () => {
     await tell('ionViewWillLeave', 'ionViewDidLeave');
@@ -116,5 +120,17 @@ describe('LiveWeightComponent', () => {
 
     expect(shown('.weight')).toBe('0.5 g');
     expect(announce).toHaveBeenCalledOnceWith('First drip detected from 0.2 g');
+  });
+
+  it('offers to tare only a scale that can be tared', async () => {
+    expect(buttons()).toEqual(['Tare scale', 'Announce']);
+
+    const untareable = new LoadedScale();
+    untareable.supportsTaring = false;
+    TestBed.inject(DeviceState).setScale(untareable);
+    await harness.settle();
+
+    expect(shown('.weight')).toBe('0.0 g');
+    expect(buttons()).toEqual(['Announce']);
   });
 });
