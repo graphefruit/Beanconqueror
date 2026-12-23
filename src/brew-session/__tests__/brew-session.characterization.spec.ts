@@ -211,6 +211,21 @@ describe('Brew session', () => {
       expect(driver.result().flow.weight.length).toBe(61);
     });
 
+    it('goes on with its flow when a scale that was held up sends the readings of a second at once', async () => {
+      await startEspresso();
+      // Four a second and 1.5 g/s, more than the dose by then.
+      const readings = Array.from({ length: 100 }, (_, i) => {
+        const ms = i * 250;
+        const late = ms >= 20_000 && ms < 20_900;
+        return [late ? 20_900 : ms, Math.round(ms * 0.015) / 10];
+      });
+      await driver.play({ readings });
+      expect(phase()).toBe('running');
+      const dripping = flows().slice(50);
+      expect(least(dripping)).toBeGreaterThan(0.5);
+      expect(Math.max(...dripping)).toBeLessThan(4);
+    });
+
     it('smooths what comes after an empty scale from 0 g, not from what lay on it', async () => {
       await startEspresso({ settings: {} });
       const emptied = [20, 20, 20, 20, 20, 0, 3];

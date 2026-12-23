@@ -28,6 +28,12 @@ const MOST = 100;
 const WRONG_FLOW = 70;
 /** So many readings of a second without a change, and nothing is being poured. */
 const STANDSTILLS = 5;
+/**
+ * Milliseconds that lie between two weights to work a flow out of. Readings
+ * that a scale was held up with come at once or nearly so, and what flowed in a
+ * second would have flowed in no time.
+ */
+const LEAST_SPAN = 250;
 
 /**
  * The flow with the last of the readings: the change of the smoothed weight over
@@ -40,15 +46,19 @@ export function flowOfReading(
   perSecond: number,
 ): { readonly elapsed: number; readonly flow: number } {
   const count = perSecond > 3 ? perSecond : readings.length;
-  const before = readings[readings.length - count];
-  if (!before) {
+  const last = readings[readings.length - 1];
+  let i = readings.length - count;
+  while (i > 0 && Math.abs(last.unixTime - readings[i].unixTime) < LEAST_SPAN) {
+    i--;
+  }
+  const before = readings[i];
+  if (!before || before.unixTime === last.unixTime) {
     // A second cell or a new brew has not had that many readings yet.
     return { elapsed: 0, flow: 0 };
   }
-  const last = readings[readings.length - 1];
   const elapsed = last.unixTime - before.unixTime;
   const flow = (last.smoothedWeight - before.smoothedWeight) * (1000 / elapsed);
-  return { elapsed, flow: Number.isNaN(flow) ? 0 : flow };
+  return { elapsed, flow };
 }
 
 /** What the readings of one second say, by the weights they had. */

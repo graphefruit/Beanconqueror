@@ -111,18 +111,34 @@ describe('flowOfReading', () => {
     });
   });
 
-  itKnownWrong(
-    'is not endless when a scale that was held up sends its readings all at once',
-    'no time lies between them, and the change is divided by it',
-    () => {
-      const atOnce = weighed(1, 2, 3, 4).map((reading) => ({
-        ...reading,
-        unixTime: 2000,
-      }));
-      const { flow } = flowOfReading([...weighed(0), ...atOnce], 4);
-      expect(Number.isFinite(flow)).toBeTrue();
-    },
-  );
+  describe('with readings that a scale was held up with and sends at once', () => {
+    /** 2 g/s until they stop after half a second; the five that are missing come `apart` ms after each other. */
+    const heldUp = (apart: number): TimedWeight[] => [
+      ...weighed(0, 0.2, 0.4, 0.6, 0.8),
+      ...[1, 1.2, 1.4, 1.6, 1.8].map((smoothedWeight, i) => ({
+        smoothedWeight,
+        unixTime: 900 + i * apart,
+      })),
+    ];
+
+    for (const apart of [0, 1, 20]) {
+      it(`goes by the time since the last one before them, ${apart} ms apart`, () => {
+        const readings = heldUp(apart);
+        for (let count = 6; count <= readings.length; count++) {
+          const { flow } = flowOfReading(readings.slice(0, count), 4);
+          expect(flow).toBeGreaterThan(0.3);
+          expect(flow).toBeLessThan(2.1);
+        }
+        expect(flowOfReading(readings, 4).elapsed).toBe(500 + 4 * apart);
+      });
+    }
+
+    it('is 0 as long as there is none before them', () => {
+      const [, , , , , ...atOnce] = heldUp(0);
+      expect(flowOfReading(atOnce, 0)).toEqual({ elapsed: 0, flow: 0 });
+      expect(flowOfReading(atOnce, 4)).toEqual({ elapsed: 0, flow: 0 });
+    });
+  });
 
   itKnownWrong(
     'has no peak of 70 g/s or more from a single wrong reading of a pour-over',
