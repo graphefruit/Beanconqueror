@@ -806,13 +806,9 @@ describe('Brew session', () => {
       ]);
     });
 
-    itKnownWrong(
-      'names the profile it brewed with',
-      'names the one that was loaded when the app connected',
-      () => {
-        expect(driver.result().brew.pressure_profile).toBe('Evening');
-      },
-    );
+    it('names the profile it brewed with', () => {
+      expect(driver.result().brew.pressure_profile).toBe('Evening');
+    });
 
     it('keeps what it weighed as the raw reading too', () => {
       const { weight } = driver.result().flow;

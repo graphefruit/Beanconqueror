@@ -243,6 +243,13 @@ describe('MeticulousBrewMachine', () => {
       expect(brew.all('shotStarted')).toEqual([{ profile: 'Morning' }]);
     });
 
+    it('is reported with its own name, not with that of the one before it', async () => {
+      await connect();
+      await start();
+      await advance(2000);
+      expect(brew.all('shotStarted')).toEqual([{ profile: 'Evening' }]);
+    });
+
     it('is started and reported once more in the same connection', async () => {
       await connect();
       const shot = async () => {

@@ -260,11 +260,8 @@ describe('Brew session', () => {
         expect(inNumbers(flow).weight).toEqual([300, 903006]);
       });
 
-      itKnownWrong(
-        'gives the brew the name of that profile',
-        'the name stays that of the profile that was loaded when the app connected',
-        () => expect(driver.result().brew.pressure_profile).toBe('Evening'),
-      );
+      it('gives the brew the name of that profile', () =>
+        expect(driver.result().brew.pressure_profile).toBe('Evening'));
     });
 
     describe('whose connection is lost during the shot', () => {
