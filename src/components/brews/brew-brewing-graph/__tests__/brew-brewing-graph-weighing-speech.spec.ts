@@ -11,6 +11,7 @@ import {
 } from '../../../../test-utils/fake-clock';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
 import { CoveredText } from '../covered-text';
+import { recorderWith } from './recorder-with';
 
 describe('BrewBrewingGraphComponent spoken scale weight', () => {
   let component: BrewBrewingGraphComponent;
@@ -46,7 +47,7 @@ describe('BrewBrewingGraphComponent spoken scale weight', () => {
         textToSpeech,
         bleManager,
         formText: new CoveredText(),
-        flowProfileShown: signal(false),
+        ...recorderWith(),
         brewComponent: {
           timer: {
             timer,
@@ -66,7 +67,6 @@ describe('BrewBrewingGraphComponent spoken scale weight', () => {
             style_type: PREPARATION_STYLE_TYPE.POUR_OVER,
           }),
         },
-        flowProfileTempAll: [],
         settings: {
           language: 'de',
           bluetooth_command_delay: 0,
@@ -148,7 +148,10 @@ describe('BrewBrewingGraphComponent spoken scale weight', () => {
 
   it('says the shown weight while the brew runs, also when the graph froze it', async () => {
     create();
-    Object.assign(component, { flowProfileTempAll: [{ weight: 0 }] });
+    component['recorder'].weight(
+      { actual: 0 },
+      { style: PREPARATION_STYLE_TYPE.POUR_OVER, scaleType: undefined },
+    );
     scale.getWeight.and.returnValue(60.24);
     void component.timerStarted(undefined);
     timer.hasStarted = true;

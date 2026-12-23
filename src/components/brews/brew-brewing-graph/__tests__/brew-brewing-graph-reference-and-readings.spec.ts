@@ -3,6 +3,7 @@ import { BrewFlow } from '../../../../classes/brew/brewFlow';
 import { ReferenceGraph } from '../../../../classes/brew/referenceGraph';
 import { REFERENCE_GRAPH_TYPE } from '../../../../enums/brews/referenceGraphType';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
+import { recorderWith } from './recorder-with';
 
 const toFixedIfNecessary = (value: number, digits: number): number =>
   +Number(value).toFixed(digits);
@@ -96,7 +97,7 @@ describe('BrewBrewingGraphComponent live readings', () => {
     component = Object.assign(
       Object.create(BrewBrewingGraphComponent.prototype),
       {
-        flow_profile_raw: new BrewFlow(),
+        ...recorderWith(),
         uiHelper: { toFixedIfNecessary },
         bleManager: { getScale: () => scale },
       },

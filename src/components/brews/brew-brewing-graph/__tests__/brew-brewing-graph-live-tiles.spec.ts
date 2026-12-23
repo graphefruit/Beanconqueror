@@ -1,11 +1,10 @@
 import { Subject } from 'rxjs';
 
-import { BrewFlow } from '../../../../classes/brew/brewFlow';
 import type { LiveReading } from '../../../../stores/brews/live-view-rules';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
 import { CoveredText } from '../covered-text';
 
-/** The average flow and the live pressure tile above the graph. */
+/** The live pressure tile above the graph. */
 describe('BrewBrewingGraphComponent live tiles', () => {
   let component: BrewBrewingGraphComponent;
   let tile: HTMLElement;
@@ -23,7 +22,6 @@ describe('BrewBrewingGraphComponent live tiles', () => {
     component = Object.assign(
       Object.create(BrewBrewingGraphComponent.prototype),
       {
-        flow_profile_raw: new BrewFlow(),
         formText: new CoveredText(),
         pressureEl: { nativeElement: tile },
         readings,
@@ -31,25 +29,6 @@ describe('BrewBrewingGraphComponent live tiles', () => {
         pressureDeviceConnected: () => connected,
       },
     );
-  });
-
-  describe('average flow', () => {
-    const withFlows = (...values: number[]) => {
-      const internals = component as unknown as { flow_profile_raw: BrewFlow };
-      internals.flow_profile_raw.waterFlow = values.map((value) => ({
-        value,
-      })) as never;
-      return component.getAvgFlow();
-    };
-
-    it('is the mean of the flows per second above 0', () => {
-      expect(withFlows(0, 2, 0, 4, 3, 0)).toBe(3);
-    });
-
-    it('is 0 without any flow above 0', () => {
-      expect(withFlows()).toBe(0);
-      expect(withFlows(0, 0, -1)).toBe(0);
-    });
   });
 
   describe('pressure', () => {

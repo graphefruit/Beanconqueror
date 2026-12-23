@@ -16,6 +16,7 @@ import { UIBrewHelper } from '../../../../services/uiBrewHelper';
 import { UIHelper } from '../../../../services/uiHelper';
 import { FlowSeriesBuffer } from '../../graph/flow-series-buffer';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
+import { recorderWith } from './recorder-with';
 
 interface ScaleSample {
   actual: number;
@@ -127,6 +128,10 @@ describe('BrewBrewingGraphComponent shot end', () => {
         .and.returnValue(pressureDevice),
     };
 
+    const recorded = recorderWith(new BrewFlow(), () =>
+      Math.floor((Date.now() - shotStart) / 1000),
+    );
+    recorded.recorder.begin();
     component = Object.assign(
       Object.create(BrewBrewingGraphComponent.prototype),
       {
@@ -141,16 +146,7 @@ describe('BrewBrewingGraphComponent shot end', () => {
         machineStopScriptWasTriggered: false,
         webhookFired: false,
         webhookTargetWeight: 0,
-        flow_profile_raw: new BrewFlow(),
-        flowProfileShown: signal(false),
-        liveBuffer: new FlowSeriesBuffer(),
-        flowProfileArr: [],
-        flowProfileArrObjs: [],
-        flowProfileTempAll: [],
-        flowTime: undefined,
-        flowSecondTick: 0,
-        flowNCalculation: 0,
-        startingFlowTime: shotStart,
+        ...recorded,
         silenceTimers: { scale: undefined, pressure: undefined },
         silenceHints: { scale: signal(null), pressure: signal(null) },
         platform: { is: () => isCapacitor },

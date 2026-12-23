@@ -1,6 +1,7 @@
 import { BluetoothTypes, ScaleType } from '../../../../classes/devices';
 import { Settings } from '../../../../classes/settings/settings';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
+import { recorderWith } from './recorder-with';
 
 const E = 'AA:BB:CC:DD:EE:0E';
 const F = 'AA:BB:CC:DD:EE:0F';
@@ -41,6 +42,7 @@ describe('BrewBrewingGraphComponent and the scale of the recording', () => {
     graph = Object.assign(Object.create(BrewBrewingGraphComponent.prototype), {
       settings,
       recordingScale: undefined,
+      ...recorderWith(),
       bleManager: {
         getScale: () => connected,
         scaleTarget: () => wanted,

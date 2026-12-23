@@ -1,9 +1,10 @@
-import { signal, type WritableSignal } from '@angular/core';
+import { signal } from '@angular/core';
 
 import { Brew } from '../../../../classes/brew/brew';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
 import { SCALE_TIMER_COMMAND } from '../../../../classes/devices';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
+import { recorderWith } from './recorder-with';
 
 describe('BrewBrewingGraphComponent reset while editing', () => {
   const STORED_PATH = 'brews/brew-1_flow_profile.json';
@@ -13,7 +14,6 @@ describe('BrewBrewingGraphComponent reset while editing', () => {
   let scale: jasmine.SpyObj<any>;
   let readReference: jasmine.Spy;
   let redrawGraph: jasmine.Spy;
-  let flowProfileShown: WritableSignal<boolean>;
 
   function recordedFlow(): BrewFlow {
     const flow = new BrewFlow();
@@ -41,7 +41,6 @@ describe('BrewBrewingGraphComponent reset while editing', () => {
       'getWeight',
     ]);
 
-    flowProfileShown = signal(true);
     const data = new Brew();
     data.config.uuid = 'brew-1';
     data.flow_profile = STORED_PATH;
@@ -52,8 +51,7 @@ describe('BrewBrewingGraphComponent reset while editing', () => {
         awaitsShot: signal(false),
         isEdit: true,
         data,
-        flow_profile_raw: recordedFlow(),
-        flowProfileShown,
+        ...recorderWith(recordedFlow()),
         uiFileHelper,
         bleManager,
         brewComponent: {},
@@ -90,7 +88,7 @@ describe('BrewBrewingGraphComponent reset while editing', () => {
     expect(component.data.flow_profile).toBe('');
     expect(component.flow_profile_raw).toEqual(new BrewFlow());
     expect(redrawGraph).toHaveBeenCalledOnceWith();
-    expect(flowProfileShown()).toBeFalse();
+    expect(component.hasFlowProfile()).toBeFalse();
   });
 
   it('tares the scale and stops and resets its timer', async () => {

@@ -6,6 +6,7 @@ import { PreparationDeviceType } from '../../../../classes/preparationDevice';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
 import type { Box, ChartAnnotation } from '../../graph/brew-chart-port';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
+import { recorderWith } from './recorder-with';
 
 const TEXTS: Record<string, string> = {
   BREW_DATA_COFFEE_FIRST_DRIP_TIME: 'First drip time',
@@ -311,7 +312,7 @@ describe('BrewBrewingGraphComponent new timer run', () => {
         },
         isEdit: false,
         baristamode: false,
-        flowProfileShown: signal(false),
+        ...recorderWith(),
         platform: { is: () => true },
         settings: { bluetooth_command_delay: 0 },
         textToSpeech: jasmine.createSpyObj('TextToSpeechService', [

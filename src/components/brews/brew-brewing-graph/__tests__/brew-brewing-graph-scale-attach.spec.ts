@@ -3,7 +3,6 @@ import { signal } from '@angular/core';
 import { Subject } from 'rxjs';
 
 import { Brew } from '../../../../classes/brew/brew';
-import { BrewFlow } from '../../../../classes/brew/brewFlow';
 import { ScaleType } from '../../../../classes/devices/types';
 import { Preparation } from '../../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
@@ -13,6 +12,7 @@ import { SanremoYOUMode } from '../../../../enums/preparationDevice/sanremo/sanr
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
 import { UIHelper } from '../../../../services/uiHelper';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
+import { recorderWith } from './recorder-with';
 
 interface ScaleSample {
   actual: number;
@@ -94,10 +94,7 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
         machineStopScriptWasTriggered: false,
         webhookFired: false,
         webhookTargetWeight: 0,
-        flow_profile_raw: new BrewFlow(),
-        flowProfileShown: signal(false),
-        flowProfileTempAll: [],
-        flowProfileSecondTempAll: [],
+        ...recorderWith(),
         bleManager: { getScale: () => scale },
         uiHelper: Object.create(UIHelper.prototype),
         uiLog: jasmine.createSpyObj('UILog', ['log', 'error']),
@@ -193,12 +190,10 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
     beforeEach(() => Object.assign(component, { ignoreScaleWeight: true }));
 
     it('records the last weight again with the unchanged weight of the scale', () => {
-      component['flowProfileTempAll'].push({
-        weight: 20,
-        oldWeight: 19,
-        smoothedWeight: 20.2,
-        oldSmoothedWeight: 19.4,
-      });
+      component['recorder'].weight(
+        { actual: 20, old: 19, smoothed: 20.2, oldSmoothed: 19.4 },
+        { style: preparation.style_type, scaleType: ScaleType.DECENT },
+      );
       component.attachToScaleWeightChange();
 
       weigh(50);
@@ -255,11 +250,11 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
 
     it('records the last second weight again while the scale weight is ignored', () => {
       Object.assign(component, { ignoreScaleWeight: true });
-      component['flowProfileSecondTempAll'].push({
-        weight: 120,
-        oldWeight: 118,
-        smoothedWeight: 119,
-        oldSmoothedWeight: 117,
+      component['recorder'].secondWeight({
+        actual: 120,
+        old: 118,
+        smoothed: 119,
+        oldSmoothed: 117,
       });
       component.attachToScaleWeightChange();
 

@@ -45,32 +45,26 @@ import {
 } from 'ionicons/icons';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import moment from 'moment/moment';
 import { filter, Subject, Subscription } from 'rxjs';
 
 import { BrewChooseGraphReferenceComponent } from '../../../app/brew/brew-choose-graph-reference/brew-choose-graph-reference.component';
+import {
+  FlowRecorder,
+  type SensorReading,
+} from '../../../brew-session/flow-recorder';
 import {
   DEVICE_SILENCE_MS,
   deviceSilenceHint,
   SilentDevice,
 } from '../../../brew-session/rules/deviceSilenceHint';
 import { firstDripReached } from '../../../brew-session/rules/first-drip';
-import {
-  flowOfReading,
-  flowOfSecond,
-  secondState,
-  type TimedWeight,
-} from '../../../brew-session/rules/flow-rules';
 import { endsShot } from '../../../brew-session/rules/machine-capabilities';
 import {
   amountOnSecondCell,
   weighedAmount,
   type WeighedAmount,
 } from '../../../brew-session/rules/measured-weight';
-import {
-  inTenths,
-  type ScaleReading,
-} from '../../../brew-session/rules/scale-reading';
+import type { ScaleReading } from '../../../brew-session/rules/scale-reading';
 import { ShotStart, shotStart } from '../../../brew-session/rules/start-rules';
 import {
   filterWeight,
@@ -80,14 +74,7 @@ import {
 } from '../../../brew-session/rules/weight-filter';
 import { predictStop } from '../../../brew-session/rules/weight-stop';
 import { Brew } from '../../../classes/brew/brew';
-import {
-  BrewFlow,
-  IBrewPressureFlow,
-  IBrewRealtimeWaterFlow,
-  IBrewTemperatureFlow,
-  IBrewWaterFlow,
-  IBrewWeightFlow,
-} from '../../../classes/brew/brewFlow';
+import { BrewFlow } from '../../../classes/brew/brewFlow';
 import { ReferenceGraph } from '../../../classes/brew/referenceGraph';
 import {
   BluetoothScale,
@@ -139,7 +126,6 @@ import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import { UIToast } from '../../../services/uiToast';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import { firstDripDetected } from '../../../stores/brews/brew-visibility-rules';
-import { averageScaleFlow } from '../../../stores/brews/flow-stats-rules';
 import {
   LiveReading,
   liveViewOnStart,
@@ -337,14 +323,23 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
   public scaleFlowSecondSubscription: Subscription = undefined;
 
-  public flow_profile_raw: BrewFlow = new BrewFlow();
-  private readonly flowProfileShown = signal(false);
   /**
-   * Whether flow_profile_raw holds a weight, pressure or temperature curve.
-   * It is set where the profile changes, also after reading the stored one,
-   * so the form shows its download.
+   * What the graph draws, from the start, so a reading before the graph is
+   * shown is kept. The recorder writes it beside the recording that is saved.
    */
-  public readonly hasFlowProfile = this.flowProfileShown.asReadonly();
+  private readonly liveBuffer = new FlowSeriesBuffer();
+  private readonly recorder = new FlowRecorder(
+    {
+      clock: () => ({
+        seconds: this.brewComponent.getTime(),
+        milliseconds: this.data.brew_time_milliseconds,
+      }),
+      now: () => Date.now(),
+    },
+    this.liveBuffer,
+  );
+  /** Whether there is a weight, pressure or temperature curve, so the form shows its download. */
+  public readonly hasFlowProfile = this.recorder.hasData;
   public reference_profile_raw: BrewFlow = new BrewFlow();
 
   public pressureDeviceSubscription: Subscription = undefined;
@@ -354,21 +349,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   private scaleListeningSubscription: Subscription = undefined;
   private scaleStartTareListeningSubscription: Subscription = undefined;
 
-  private flowProfileArr = [];
-  private flowProfileArrObjs = [];
-  private flowProfileTempAll = [];
-  private flowProfileSecondTempAll = [];
-
-  private flowTime: number = undefined;
-  private flowSecondTick = 0;
-  private flowNCalculation = 0;
-  private startingFlowTime: number = undefined;
-
-  /**
-   * What the graph draws, from the start, so a reading before the graph is
-   * shown is kept. flow_profile_raw stays what is saved; this only mirrors it.
-   */
-  private readonly liveBuffer = new FlowSeriesBuffer();
   private readonly referenceBuffer = new FlowSeriesBuffer();
   private renderer: UplotRenderer | null = null;
   private marks: readonly ChartAnnotation[] = [];
@@ -398,8 +378,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   private recording = false;
   /** The scale the recording began with until its reset: undefined before, null for none. */
   private recordingScale: string | null | undefined = undefined;
-  /** The timer seconds and the clock time of the running pause, kept once the timer runs again. */
-  private openPause: { start: number; at: number } | null = null;
   private graphSizes: ResizeObserver | null = null;
 
   private graphTimerTest: any = undefined;
@@ -497,6 +475,11 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         }
       });
     });
+  }
+
+  /** What is recorded so far, in the format of the graph files. */
+  public get flow_profile_raw(): BrewFlow {
+    return this.recorder.flow;
   }
 
   public ngOnInit() {
@@ -845,15 +828,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     }
   }
 
-  private noteFlowProfile(): void {
-    const flow = this.flow_profile_raw;
-    this.flowProfileShown.set(
-      flow.weight.length > 0 ||
-        flow.pressureFlow.length > 0 ||
-        flow.temperatureFlow.length > 0,
-    );
-  }
-
   public getPreparation(): Preparation {
     return this.data.getPreparation();
   }
@@ -941,8 +915,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
   /** Shows a shot imported from a machine in place of what was recorded. */
   public showShot(flow: BrewFlow): void {
-    this.flow_profile_raw = flow;
-    this.noteFlowProfile();
+    this.recorder.load(flow);
     this.redrawGraph();
   }
 
@@ -953,7 +926,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   public redrawGraph(): void {
     this.iconColSize.set(this.tileColumns());
     this.setUIParams();
-    this.liveBuffer.load(this.flow_profile_raw);
+    this.recorder.redraw();
     this.referenceBuffer.load(this.reference_profile_raw);
     this.setUpSeries();
     void this.mountGraph();
@@ -1584,7 +1557,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
   private async resetRecording(): Promise<void> {
     this.awaitsShot.set(false);
-    this.dropTimerPauses();
+    this.recorder.dropPauses();
     this.machineStopScriptWasTriggered = false;
     this.recording = false;
     this.recordingScale = undefined;
@@ -1667,7 +1640,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         }
       }
 
-      this.dropReadings();
+      this.recorder.dropReadings();
 
       // We just initialize flow chart for the pressure sensor when the type is espresso
       if (
@@ -1689,7 +1662,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     ) {
       await this.uiAlert.showLoadingSpinner();
       // The pressure or weight went down and we need to reset the graph now still
-      this.dropReadings();
+      this.recorder.dropReadings();
       this.redrawGraph();
 
       // Give the buttons a bit of time, 100ms won't be an issue for user flow
@@ -1698,49 +1671,17 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     }
   }
 
-  private dropReadings(): void {
-    this.flow_profile_raw = new BrewFlow();
-    this.noteFlowProfile();
-    this.flowProfileTempAll = [];
-    this.flowProfileSecondTempAll = [];
-    this.flowNCalculation = 0;
-  }
-
   /** The timer pauses at the brew's current time; the graph's clock runs on. */
   private openTimerPause(): void {
     const second = this.data?.brew_time || 0;
-    this.openPause = {
-      start: this.settings?.brew_milliseconds
+    this.recorder.openPause(
+      this.settings?.brew_milliseconds
         ? second + (this.data?.brew_time_milliseconds || 0) / 1000
         : wholeSecondPauseStart(second, [
             this.data?.coffee_blooming_time,
             this.data?.coffee_first_drip_time,
           ]),
-      at: Date.now(),
-    };
-  }
-
-  /** Keeps the pause with the graph once the timer runs again. */
-  private closeTimerPause(): void {
-    if (!this.openPause || !this.flow_profile_raw) {
-      return;
-    }
-    const pause = {
-      start: this.openPause.start,
-      duration: (Date.now() - this.openPause.at) / 1000,
-    };
-    (this.flow_profile_raw.pauses ??= []).push(pause);
-    this.liveBuffer.addPause(pause);
-    this.openPause = null;
-  }
-
-  /** A graph without samples is kept on reset; its pauses belong to the run before. */
-  private dropTimerPauses(): void {
-    this.openPause = null;
-    if (this.flow_profile_raw?.pauses) {
-      delete this.flow_profile_raw.pauses;
-      this.liveBuffer.load(this.flow_profile_raw);
-    }
+    );
   }
 
   public async timerPaused(_event) {
@@ -1872,7 +1813,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   public async timerResumed(_event) {
-    this.closeTimerPause();
+    this.recorder.closePause();
     this.machineStopScriptWasTriggered = false;
     this.recording = true;
     // The scale of the recording stays, also when it dropped during the pause.
@@ -1890,15 +1831,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       if (scale && _event !== SCALE_BUTTON) {
         scale.setTimer(SCALE_TIMER_COMMAND.START);
       }
-      this.startingFlowTime = Date.now();
-
-      // IF brewtime has some seconds, we add this to the delay directly.
-      if (this.data.brew_time > 0) {
-        this.startingFlowTime = moment()
-          .subtract('seconds', this.data.brew_time)
-          .toDate()
-          .getTime();
-      }
+      this.recorder.begin(this.data.brew_time);
 
       if (scale) {
         this.attachToScaleWeightChange();
@@ -2024,17 +1957,10 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
             this.__setTemperatureFlow({ actual: temp, old: temp });
             const waterDispensed =
               prepDeviceCall.getActualShotData().counterVol;
-            this.__setWaterDispensedFlow({
-              actual: waterDispensed,
-              old: waterDispensed,
-            });
-
-            const realtimeFlowSecond =
-              prepDeviceCall.getActualShotData().realtimeFlow;
-            this.__setWaterDispensedFlowSecond({
-              actual: realtimeFlowSecond,
-              old: realtimeFlowSecond,
-            });
+            this.recorder.water(
+              waterDispensed,
+              prepDeviceCall.getActualShotData().realtimeFlow,
+            );
           }
         }, 100);
       } else {
@@ -2066,7 +1992,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       this.clearFirstDrip();
     }
     this.rearmFirstDrip();
-    this.startingFlowTime = Date.now();
+    this.recorder.begin();
     this.data.brew_time = 0;
     this.data.brew_time_milliseconds = 0;
     timer?.initTimer(false);
@@ -2091,13 +2017,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
   /** The cup put on the scale in the wait is no coffee, and the graph begins with the shot. */
   private dropReadingsOfWait(): void {
-    this.dropReadings();
-    this.liveBuffer.clear();
-    // The first reading would still count to the last second of the wait.
-    this.flowTime = undefined;
-    this.flowSecondTick = 0;
-    this.flowProfileArr = [];
-    this.flowProfileArrObjs = [];
+    this.recorder.clear();
     this.tareAtStart();
   }
 
@@ -2195,14 +2115,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     // Override weight-based flow with Meticulous gravimetric flow if available
     const flow = machineFlow(shotData.gravimetric_flow);
     if (flow !== undefined) {
-      const lastRealtimeFlow =
-        this.flow_profile_raw.realtimeFlow[
-          this.flow_profile_raw.realtimeFlow.length - 1
-        ];
-      if (lastRealtimeFlow) {
-        lastRealtimeFlow.flow_value = flow;
-        this.liveBuffer.replaceLast('realtimeFlow', flow);
-      }
+      this.recorder.overrideFlow(flow);
     }
 
     //this.__setMachineWeightFlow({ actual: shotData.weight, old: shotData.weight,smoothed:100,oldSmoothed:100 });
@@ -2458,7 +2371,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       let flow = 0;
       let pressure = 0;
       let temperature = 0;
-      this.startingFlowTime = Date.now();
+      this.recorder.begin();
 
       weight = 0;
       const genRand = (min, max, decimalPlaces) => {
@@ -2552,7 +2465,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         //pressureDevice.enableValueTransmission();
       }
 
-      this.startingFlowTime = Date.now();
+      this.recorder.begin();
 
       this.updateChart();
 
@@ -2706,7 +2619,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   public getAvgFlow(): number {
-    return averageScaleFlow(this.flow_profile_raw.waterFlow);
+    return this.recorder.averageFlow();
   }
 
   public async startListeningToScaleChange($event) {
@@ -3081,7 +2994,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   ): ScaleReading {
     const { reading, effect } = filterWeight(
       _scaleChange,
-      this.flowProfileTempAll,
+      this.recorder.accepted,
       {
         style: _styleType,
         scaleType: this.bleManager.getScale()?.getScaleType(),
@@ -3107,31 +3020,25 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     _brewByWeightActive: boolean,
     _scale: BluetoothScale,
   ): boolean {
-    const { weight, realtimeFlow, brewbyweight } = this.flow_profile_raw;
-    if (!this.scaleHasSettled() || !(realtimeFlow?.length > 0)) {
+    const { flow, accepted, readingsPerSecond } = this.recorder;
+    if (!this.scaleHasSettled() || !(flow.realtimeFlow?.length > 0)) {
       return false;
     }
-    const accepted = this.flowProfileTempAll;
     const grams: number =
       this.ignoreScaleWeight && accepted.length > 0
         ? accepted[accepted.length - 1].weight
         : _currentWeightValue;
     const { hit, sample } = predictStop(
       this.uiHelper.toFixedIfNecessary(grams, 1),
-      weight,
-      this.flowNCalculation || accepted.length,
+      flow.weight,
+      readingsPerSecond,
       {
         grams: _targetWeight,
         lag: _residualLagTime,
         ahead: _brewByWeightActive,
       },
     );
-    brewbyweight.push({
-      timestamp: this.uiHelper.getActualTimeWithMilliseconds(),
-      brew_time: this.flowTime + '.' + this.flowSecondTick,
-      ...sample,
-      scaleType: _scale.getScaleType(),
-    });
+    this.recorder.prediction(sample, _scale.getScaleType());
     return hit;
   }
 
@@ -3547,17 +3454,9 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         if (this.ignoreScaleWeight === false) {
           this.__setFlowProfile(_val);
         } else {
-          if (this.flowProfileTempAll.length > 0) {
-            const oldFlowProfileTemp =
-              this.flowProfileTempAll[this.flowProfileTempAll.length - 1];
-            const passVal = {
-              actual: oldFlowProfileTemp.weight,
-              old: oldFlowProfileTemp.oldWeight,
-              smoothed: oldFlowProfileTemp.smoothedWeight,
-              oldSmoothed: oldFlowProfileTemp.oldSmoothedWeight,
-              notMutatedWeight: _val.notMutatedWeight,
-            };
-            this.__setFlowProfile(passVal);
+          const held = this.recorder.heldWeight(_val);
+          if (held) {
+            this.__setFlowProfile(held);
           }
         }
       });
@@ -3573,19 +3472,9 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
             if (this.ignoreScaleWeight === false) {
               this.__setFlowSecondProfile(_val);
             } else {
-              if (this.flowProfileSecondTempAll.length > 0) {
-                const oldFlowProfileTemp =
-                  this.flowProfileSecondTempAll[
-                    this.flowProfileSecondTempAll.length - 1
-                  ];
-                const passVal = {
-                  actual: oldFlowProfileTemp.weight,
-                  old: oldFlowProfileTemp.oldWeight,
-                  smoothed: oldFlowProfileTemp.smoothedWeight,
-                  oldSmoothed: oldFlowProfileTemp.oldSmoothedWeight,
-                  notMutatedWeight: _val.notMutatedWeight,
-                };
-                this.__setFlowSecondProfile(passVal);
+              const held = this.recorder.heldSecondWeight(_val);
+              if (held) {
+                this.__setFlowSecondProfile(held);
               }
             }
           },
@@ -3652,239 +3541,45 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       'brews/' + this.data.config.uuid + '_flow_profile.json',
     );
     if (flow) {
-      this.flow_profile_raw = flow;
-      this.noteFlowProfile();
+      this.recorder.load(flow);
     } else {
       void this.uiToast.showInfoToast('BREW_GRAPH_NOT_READ');
     }
   }
 
-  private __setPressureFlow(_pressure: any) {
-    // Nothing for storing etc. is done here actually
-    const actual: number = this.uiHelper.toFixedIfNecessary(
-      _pressure.actual,
-      2,
-    );
-    const old: number = this.uiHelper.toFixedIfNecessary(_pressure.old, 2);
-
-    // If no smartscale is connected, the set pressure flow needs to be the master to set flowtime and flowtime seconds, else we just retrieve from the scale.
-    const isSmartScaleConnected = this.smartScaleConnected();
-    if (this.flowTime === undefined) {
-      this.flowTime = this.brewComponent.getTime();
-      this.flowSecondTick = 0;
+  private __setPressureFlow(_pressure: SensorReading) {
+    // The end by pressure counts only without a scale, which is the master otherwise.
+    const leads = !this.smartScaleConnected();
+    const pressure = this.recorder.pressure(_pressure, leads);
+    if (leads && this.hasEspressoShotEndedWithPressure()) {
+      this.endShot();
     }
-
-    const pressureObj = {
-      actual: actual,
-      old: old,
-      flowTime: this.flowTime,
-      flowTimeSecond: this.flowTime + '.' + this.flowSecondTick,
-    };
-
-    if (!isSmartScaleConnected) {
-      if (this.flowTime !== this.brewComponent.getTime()) {
-        this.flowTime = this.brewComponent.getTime();
-        this.flowSecondTick = 0;
-      }
-    }
-
-    this.pushPressureProfile(
-      pressureObj.flowTimeSecond,
-      pressureObj.actual,
-      pressureObj.old,
-    );
-
-    if (!isSmartScaleConnected) {
-      this.flowSecondTick++;
-
-      /** We just support the end by pressure if no smart scale is connected, because the smart scale will be the master **/
-      if (this.hasEspressoShotEndedWithPressure()) {
-        this.endShot();
-      }
-    }
-
-    this.setActualPressureInformation(pressureObj.actual);
+    this.setActualPressureInformation(pressure);
   }
 
-  private __setWaterDispensedFlow(_waterDispensed: any) {
-    const actual: number = this.uiHelper.toFixedIfNecessary(
-      _waterDispensed.actual,
-      2,
+  private __setTemperatureFlow(_temperature: SensorReading) {
+    this.setActualTemperatureInformation(
+      this.recorder.temperature(_temperature, !this.smartScaleConnected()),
     );
-
-    const flowTimeSecond = (this.data.brew_time_milliseconds / 1000).toFixed(1);
-
-    this.pushWaterDispensedProfile(flowTimeSecond, actual, _waterDispensed.old);
-  }
-
-  private __setWaterDispensedFlowSecond(_waterDispensedRealtime: any) {
-    const actual: number = this.uiHelper.toFixedIfNecessary(
-      _waterDispensedRealtime.actual,
-      2,
-    );
-
-    const flowTimeSecond = (this.data.brew_time_milliseconds / 1000).toFixed(1);
-
-    this.pushWaterDispensedFlowSecondProfile(
-      flowTimeSecond,
-      actual,
-      _waterDispensedRealtime.old,
-    );
-  }
-
-  private __setTemperatureFlow(_temperature: any) {
-    // Nothing for storing etc. is done here actually
-    const actual: number = this.uiHelper.toFixedIfNecessary(
-      _temperature.actual,
-      2,
-    );
-    const old: number = this.uiHelper.toFixedIfNecessary(_temperature.old, 2);
-
-    // If no smartscale is connected, the set temperature flow needs to be the master to set flowtime and flowtime seconds, else we just retrieve from the scale.
-    const isSmartScaleConnected = this.smartScaleConnected();
-    if (this.flowTime === undefined) {
-      this.flowTime = this.brewComponent.getTime();
-      this.flowSecondTick = 0;
-    }
-
-    const temperatureObj = {
-      actual: actual,
-      old: old,
-      flowTime: this.flowTime,
-      flowTimeSecond: this.flowTime + '.' + this.flowSecondTick,
-    };
-
-    if (!isSmartScaleConnected) {
-      if (this.flowTime !== this.brewComponent.getTime()) {
-        this.flowTime = this.brewComponent.getTime();
-        this.flowSecondTick = 0;
-      }
-    }
-
-    this.pushTemperatureProfile(
-      temperatureObj.flowTimeSecond,
-      temperatureObj.actual,
-      temperatureObj.old,
-    );
-
-    if (!isSmartScaleConnected) {
-      this.flowSecondTick++;
-    }
-
-    this.setActualTemperatureInformation(temperatureObj.actual);
-  }
-
-  /** A reading as the brew keeps it, with its second and the time of the clock. */
-  private takenOver(_scaleChange: Partial<ScaleReading>) {
-    const { actual, old, smoothed, oldSmoothed, notMutatedWeight } =
-      inTenths(_scaleChange);
-    return {
-      unixTime: moment(new Date())
-        .startOf('day')
-        .add('milliseconds', Date.now() - this.startingFlowTime)
-        .toDate()
-        .getTime(),
-      weight: actual,
-      oldWeight: old,
-      smoothedWeight: smoothed,
-      oldSmoothedWeight: oldSmoothed,
-      flowTime: this.flowTime,
-      flowTimeSecond: this.flowTime + '.' + this.flowSecondTick,
-      flowTimestamp: this.uiHelper.getActualTimeWithMilliseconds(),
-      notMutatedWeight,
-    };
-  }
-
-  /** The flow with the last of the readings, of either cell of the scale. */
-  private realtimeFlowOf(
-    _readings: readonly (TimedWeight & {
-      flowTimeSecond: string;
-      flowTimestamp: string;
-    })[],
-  ): IBrewRealtimeWaterFlow {
-    const last = _readings[_readings.length - 1];
-    const { elapsed, flow } = flowOfReading(_readings, this.flowNCalculation);
-    return {
-      brew_time: last.flowTimeSecond,
-      timestamp: last.flowTimestamp,
-      smoothed_weight: last.smoothedWeight,
-      timestampdelta: elapsed,
-      flow_value: flow,
-    };
   }
 
   private __setFlowProfile(_scaleChange: Partial<ScaleReading>) {
-    if (this.flowTime === undefined) {
-      this.flowTime = this.brewComponent.getTime();
-    }
     const prep = this.brewComponent.choosenPreparation;
-    const flowObj = this.takenOver(_scaleChange);
-    const { weight } = flowObj;
-
-    this.flowProfileTempAll.push(flowObj);
-
-    if (this.flowTime !== this.brewComponent.getTime()) {
-      // Old solution: We wait for 10 entries,
-      // New solution: We wait for the new second, even when their are just 8 entries.
-      const state = secondState(
-        this.flowProfileArr,
-        prep.style_type,
-        this.bleManager.getScale()?.getScaleType(),
-      );
-      const actualFlowValue =
-        state === 'flowing'
-          ? flowOfSecond(
-              this.flow_profile_raw.realtimeFlow,
-              this.flowProfileArr.length,
-            )
-          : 0;
-
-      for (const item of this.flowProfileArrObjs) {
-        const waterFlow: IBrewWaterFlow = {} as IBrewWaterFlow;
-
-        waterFlow.brew_time = this.flowTime.toString();
-        waterFlow.timestamp = flowObj.flowTimestamp;
-        waterFlow.value = actualFlowValue;
-        this.flow_profile_raw.waterFlow.push(waterFlow);
-        this.liveBuffer.appendSample(
-          'flowPerSecond',
-          waterFlow,
-          actualFlowValue,
-        );
-      }
-
-      if (state !== 'implausible') {
-        this.__setScaleWeight(weight);
-      }
-
-      // Reset
-      this.flowTime = this.brewComponent.getTime();
-      this.flowSecondTick = 0;
-
-      this.flowNCalculation = this.flowProfileArr.length;
-
-      this.flowProfileArr = [];
-      this.flowProfileArrObjs = [];
+    const { weight, isAmount } = this.recorder.weight(_scaleChange, {
+      style: prep.style_type,
+      scaleType: this.bleManager.getScale()?.getScaleType(),
+    });
+    if (isAmount) {
+      this.__setScaleWeight(weight);
     }
-
-    this.flowProfileArr.push(weight);
-    this.flowProfileArrObjs.push(flowObj);
-
-    const realtimeWaterFlow = this.realtimeFlowOf(this.flowProfileTempAll);
-    this.flow_profile_raw.realtimeFlow.push(realtimeWaterFlow);
-    this.liveBuffer.appendSample(
-      'realtimeFlow',
-      realtimeWaterFlow,
-      realtimeWaterFlow.flow_value,
-    );
 
     if (
       !this.awaitsShot() &&
       firstDripReached({
         style: prep.style_type,
-        weight: flowObj.weight,
+        weight,
         threshold: this.settings.bluetooth_scale_first_drip_threshold,
-        seconds: this.flowTime,
+        seconds: this.brewComponent.getTime(),
         firstDripSec: this.data.coffee_first_drip_time,
         fieldShown: () =>
           this.uiBrewHelper.fieldVisible(
@@ -3898,16 +3593,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       this.brewComponent.firstDripDetected();
       this.changeDetectorRef.markForCheck();
     }
-
-    this.pushFlowProfile(
-      flowObj.flowTimestamp,
-      flowObj.flowTimeSecond,
-      flowObj.weight,
-      flowObj.oldWeight,
-      flowObj.smoothedWeight,
-      flowObj.oldSmoothedWeight,
-      flowObj.notMutatedWeight,
-    );
 
     if (this.hasEspressoShotEnded()) {
       let isMeticulous = false;
@@ -3927,34 +3612,10 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         this.endShot();
       }
     }
-
-    this.flowSecondTick = this.flowSecondTick + 1;
   }
 
   private __setFlowSecondProfile(_scaleChange: Partial<ScaleReading>) {
-    const flowObj = this.takenOver(_scaleChange);
-    this.flowProfileSecondTempAll.push(flowObj);
-
-    const realtimeWaterFlow = this.realtimeFlowOf(
-      this.flowProfileSecondTempAll,
-    );
-    this.flow_profile_raw.realtimeFlowSecond.push(realtimeWaterFlow);
-    this.liveBuffer.appendSample(
-      'realtimeFlowSecond',
-      realtimeWaterFlow,
-      realtimeWaterFlow.flow_value,
-    );
-
-    this.pushFlowProfileSecond(
-      flowObj.flowTimestamp,
-      flowObj.flowTimeSecond,
-      flowObj.weight,
-      flowObj.oldWeight,
-      flowObj.smoothedWeight,
-      flowObj.oldSmoothedWeight,
-      flowObj.notMutatedWeight,
-    );
-    this.__setScaleSecondWeight(flowObj.weight);
+    this.__setScaleSecondWeight(this.recorder.secondWeight(_scaleChange));
   }
 
   private __setScaleWeight(_weight: number) {
@@ -4078,129 +3739,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       thresholdBar: this.settings.pressure_threshold_stop_shot_bar,
       brewTime: this.data.brew_time,
     });
-  }
-
-  private pushFlowProfile(
-    _timestamp: string,
-    _brewTime: string,
-    _actualWeight: number,
-    _oldWeight: number,
-    _actualSmoothedWeight: number,
-    _oldSmoothedWeight: number,
-    _notMutatedWeight: number,
-  ) {
-    const brewFlow: IBrewWeightFlow = {} as IBrewWeightFlow;
-    brewFlow.timestamp = _timestamp;
-    brewFlow.brew_time = _brewTime;
-    brewFlow.actual_weight = _actualWeight;
-    brewFlow.old_weight = _oldWeight;
-    brewFlow.actual_smoothed_weight = _actualSmoothedWeight;
-    brewFlow.old_smoothed_weight = _oldSmoothedWeight;
-    brewFlow.not_mutated_weight = _notMutatedWeight;
-    this.flow_profile_raw.weight.push(brewFlow);
-    this.noteFlowProfile();
-    this.liveBuffer.appendSample('weight', brewFlow, _actualWeight);
-  }
-
-  private pushFlowProfileSecond(
-    _timestamp: string,
-    _brewTime: string,
-    _actualWeight: number,
-    _oldWeight: number,
-    _actualSmoothedWeight: number,
-    _oldSmoothedWeight: number,
-    _notMutatedWeight: number,
-  ) {
-    const brewFlow: IBrewWeightFlow = {} as IBrewWeightFlow;
-    brewFlow.timestamp = _timestamp;
-    brewFlow.brew_time = _brewTime;
-    brewFlow.actual_weight = _actualWeight;
-    brewFlow.old_weight = _oldWeight;
-    brewFlow.actual_smoothed_weight = _actualSmoothedWeight;
-    brewFlow.old_smoothed_weight = _oldSmoothedWeight;
-    brewFlow.not_mutated_weight = _notMutatedWeight;
-    this.flow_profile_raw.weightSecond.push(brewFlow);
-    this.liveBuffer.appendSample('weightSecond', brewFlow, _actualWeight);
-  }
-
-  private pushWaterDispensedProfile(
-    _brewTime: string,
-    _actual: number,
-    _old: number,
-  ) {
-    if (!this.flow_profile_raw.waterDispensed) {
-      this.flow_profile_raw.waterDispensed = [];
-    }
-    const waterDispensedFlow: any = {};
-    waterDispensedFlow.timestamp =
-      this.uiHelper.getActualTimeWithMilliseconds();
-    waterDispensedFlow.brew_time = _brewTime;
-    waterDispensedFlow.actual = _actual;
-    waterDispensedFlow.old = _old;
-
-    this.flow_profile_raw.waterDispensed.push(waterDispensedFlow);
-    this.liveBuffer.appendSample('waterDispensed', waterDispensedFlow, _actual);
-  }
-
-  private pushWaterDispensedFlowSecondProfile(
-    _brewTime: string,
-    _actual: number,
-    _old: number,
-  ) {
-    if (!this.flow_profile_raw.waterDispensedFlowSecond) {
-      this.flow_profile_raw.waterDispensedFlowSecond = [];
-    }
-    const waterDispensedFlowSecond: any = {};
-    waterDispensedFlowSecond.timestamp =
-      this.uiHelper.getActualTimeWithMilliseconds();
-    waterDispensedFlowSecond.brew_time = _brewTime;
-    waterDispensedFlowSecond.actual = _actual;
-    waterDispensedFlowSecond.old = _old;
-
-    this.flow_profile_raw.waterDispensedFlowSecond.push(
-      waterDispensedFlowSecond,
-    );
-    this.liveBuffer.appendSample(
-      'waterDispensedFlowSecond',
-      waterDispensedFlowSecond,
-      _actual,
-    );
-  }
-
-  private pushPressureProfile(
-    _brewTime: string,
-    _actualPressure: number,
-    _oldPressure: number,
-  ) {
-    const pressureFlow: IBrewPressureFlow = {} as IBrewPressureFlow;
-    pressureFlow.timestamp = this.uiHelper.getActualTimeWithMilliseconds();
-    pressureFlow.brew_time = _brewTime;
-    pressureFlow.actual_pressure = _actualPressure;
-    pressureFlow.old_pressure = _oldPressure;
-
-    this.flow_profile_raw.pressureFlow.push(pressureFlow);
-    this.noteFlowProfile();
-    this.liveBuffer.appendSample('pressure', pressureFlow, _actualPressure);
-  }
-
-  private pushTemperatureProfile(
-    _brewTime: string,
-    _actualTemperature: number,
-    _oldTemperature: number,
-  ) {
-    const temperatureFlow: IBrewTemperatureFlow = {} as IBrewTemperatureFlow;
-    temperatureFlow.timestamp = this.uiHelper.getActualTimeWithMilliseconds();
-    temperatureFlow.brew_time = _brewTime;
-    temperatureFlow.actual_temperature = _actualTemperature;
-    temperatureFlow.old_temperature = _oldTemperature;
-
-    this.flow_profile_raw.temperatureFlow.push(temperatureFlow);
-    this.noteFlowProfile();
-    this.liveBuffer.appendSample(
-      'temperature',
-      temperatureFlow,
-      _actualTemperature,
-    );
   }
 
   /** Back in its own container the graph has the form's width and height. */

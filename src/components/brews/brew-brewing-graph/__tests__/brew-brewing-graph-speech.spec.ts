@@ -8,6 +8,7 @@ import {
   uninstallFakeClock,
 } from '../../../../test-utils/fake-clock';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
+import { recorderWith } from './recorder-with';
 
 describe('BrewBrewingGraphComponent spoken scale values', () => {
   let component: BrewBrewingGraphComponent;
@@ -42,7 +43,7 @@ describe('BrewBrewingGraphComponent spoken scale values', () => {
           brew_time: 12,
           getPreparation: () => ({ style_type: styleType }),
         },
-        flowProfileTempAll: [],
+        ...recorderWith(),
         settings: {
           text_to_speech_active: true,
           text_to_speech_weight: true,

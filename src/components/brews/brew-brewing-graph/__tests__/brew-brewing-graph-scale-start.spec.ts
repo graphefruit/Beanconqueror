@@ -6,6 +6,7 @@ import { SCALE_TIMER_COMMAND } from '../../../../classes/devices';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
 import { BrewBrewingComponent } from '../../brew-brewing/brew-brewing.component';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
+import { recorderWith } from './recorder-with';
 
 describe('BrewBrewingGraphComponent start button of the scale', () => {
   let graph: BrewBrewingGraphComponent;
@@ -81,6 +82,7 @@ describe('BrewBrewingGraphComponent start button of the scale', () => {
       scaleRecording: signal(false),
     });
     graph = Object.assign(Object.create(BrewBrewingGraphComponent.prototype), {
+      ...recorderWith(),
       awaitsShot: signal(false),
       brewComponent: brewing,
       bleManager: {

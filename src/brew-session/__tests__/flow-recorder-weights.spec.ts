@@ -496,6 +496,14 @@ describe('FlowRecorder with weights', () => {
       expect(recorder.averageFlow()).toBeGreaterThan(1);
     });
 
+    it('is 0 where nothing flowed, whatever flowed back', () => {
+      const flow = new BrewFlow();
+      const file = [{ value: 0 }, { value: 0 }, { value: -1 }];
+      flow.waterFlow = file as BrewFlow['waterFlow'];
+      recorder.load(flow);
+      expect(recorder.averageFlow()).toBe(0);
+    });
+
     it('goes on from a graph that is loaded, whatever its file holds', () => {
       const flow = new BrewFlow();
       const file = [{ value: 2 }, null, { value: '7' }, {}, { value: 4 }];

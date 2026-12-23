@@ -137,10 +137,6 @@ describe('BrewBrewingGraphComponent devices on the first render', () => {
     state.setScale(new FakeScale());
     const component = create();
     Object.assign(component, {
-      uiHelper: {
-        toFixedIfNecessary: (value: number) => value,
-        getActualTimeWithMilliseconds: () => 0,
-      },
       brewComponent: { getTime: () => 0 },
       data: {
         getPreparation: () => ({ style_type: PREPARATION_STYLE_TYPE.ESPRESSO }),

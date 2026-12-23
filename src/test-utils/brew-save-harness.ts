@@ -239,7 +239,7 @@ export class BrewSaveHarness {
   /** Puts a graph into the open form, as a connected scale does. */
   public record(flow = recordedFlow()): void {
     const { brewBrewing } = this.fixture.componentInstance;
-    brewBrewing.brewBrewingGraphEl.flow_profile_raw = flow;
+    brewBrewing.brewBrewingGraphEl.showShot(flow);
   }
 
   /** The time in the field "Creation Date", ISO. */

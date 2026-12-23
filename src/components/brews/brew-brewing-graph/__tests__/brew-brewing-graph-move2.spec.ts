@@ -85,10 +85,7 @@ describe('BrewBrewingGraphComponent with a Move 2', () => {
         stub(TranslateService, { instant: (key: string) => key }),
         stub(UILog, jasmine.createSpyObj('UILog', ['log', 'error'])),
         stub(UIToast, { showInfoToast }),
-        stub(UIHelper, {
-          toFixedIfNecessary: (value: number) => value,
-          getActualTimeWithMilliseconds: () => '08:00:00.000',
-        }),
+        stub(UIHelper, { toFixedIfNecessary: (value: number) => value }),
         stub(CoffeeBluetoothDevicesService, {
           getScale: () => null,
           scaleTarget: () => '',

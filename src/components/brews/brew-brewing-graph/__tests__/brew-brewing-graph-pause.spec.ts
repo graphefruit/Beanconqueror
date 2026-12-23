@@ -1,8 +1,8 @@
 import { signal } from '@angular/core';
 
-import { BrewFlow } from '../../../../classes/brew/brewFlow';
 import { FlowSeriesBuffer } from '../../graph/flow-series-buffer';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
+import { recorderWith } from './recorder-with';
 
 /** A paused timer: the graph's clock runs on, so the pause is kept with the brew. */
 describe('BrewBrewingGraphComponent timer pause', () => {
@@ -30,8 +30,7 @@ describe('BrewBrewingGraphComponent timer pause', () => {
       {
         awaitsShot: signal(false),
         recording: true,
-        flow_profile_raw: new BrewFlow(),
-        liveBuffer: new FlowSeriesBuffer(),
+        ...recorderWith(),
         bleManager,
         settings: { brew_milliseconds: true },
         platform: { is: () => true },

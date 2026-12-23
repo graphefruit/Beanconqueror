@@ -6,6 +6,7 @@ import { Preparation } from '../../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
+import { recorderWith } from './recorder-with';
 
 interface Devices {
   scale?: boolean;
@@ -48,12 +49,12 @@ describe('BrewBrewingGraphComponent graph visibility', () => {
     const hiddenFor = (
       _isEdit: boolean,
       _flowProfile: string,
-      _raw: BrewFlow | undefined,
+      _raw: BrewFlow,
     ): boolean => {
       const component = create({});
       Object.assign(component, {
         isEdit: _isEdit,
-        flow_profile_raw: _raw,
+        ...recorderWith(_raw),
         scaleShown: signal(false),
         temperatureShown: signal(false),
         pressureShown: signal(false),
@@ -78,10 +79,6 @@ describe('BrewBrewingGraphComponent graph visibility', () => {
       const raw = new BrewFlow();
       raw.temperatureFlow.push({} as never);
       expect(hiddenFor(false, '', raw)).toBeFalse();
-    });
-
-    it('stays hidden when the recorded values are not readable', () => {
-      expect(hiddenFor(false, '', undefined)).toBeTrue();
     });
   });
 });

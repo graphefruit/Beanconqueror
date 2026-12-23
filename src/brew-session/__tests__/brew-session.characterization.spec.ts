@@ -1515,29 +1515,50 @@ describe('Brew session', () => {
     expect([phase(), recorded()]).toEqual(['before', 0]);
   });
 
-  it('weighs the water and the coffee with the two cells of a scale', async () => {
-    const scale = new RecordedScale('scale', { twoCells: true });
-    await start(POUR_OVER, { scale });
-    // 10 g of water and 8 g of coffee a second.
-    for (let tenth = 1; tenth <= 200; tenth++) {
-      scale.put({ brew: tenth, secondCell: tenth * 0.8 });
-      await driver.wait(100);
-    }
+  describe('a scale with two cells', () => {
+    /** 10 g of water and 8 g of coffee a second. */
+    const pour = async (seconds: number, settings?: Partial<ISettings>) => {
+      const scale = new RecordedScale('scale', { twoCells: true });
+      await start(POUR_OVER, { scale, settings });
+      for (let tenth = 1; tenth <= seconds * 10; tenth++) {
+        scale.put({ brew: tenth, secondCell: tenth * 0.8 });
+        await driver.wait(100);
+      }
+    };
 
-    const { brew, flow } = driver.result();
-    expect(brew.brew_quantity).toBe(200);
-    expect(brew.brew_beverage_quantity).toBe(160);
-    expect(inNumbers(flow)).toEqual({
-      readAt: [200, 266660000],
-      weightTime: [200, 258571.45],
-      weight: [200, 2686700],
-      weightBefore: [200, 2666600],
-      smoothed: [200, 2640484.5],
-      raw: [200, 2686700],
-      flow: [200, 200821.057],
-      flowPerSecond: [199, 198764.286],
-      secondWeight: [200, 2149360],
-      secondFlow: [200, 160647.536],
+    it('weighs the water and the coffee', async () => {
+      await pour(20);
+
+      const { brew, flow } = driver.result();
+      expect(brew.brew_quantity).toBe(200);
+      expect(brew.brew_beverage_quantity).toBe(160);
+      expect(inNumbers(flow)).toEqual({
+        readAt: [200, 266660000],
+        weightTime: [200, 258571.45],
+        weight: [200, 2686700],
+        weightBefore: [200, 2666600],
+        smoothed: [200, 2640484.5],
+        raw: [200, 2686700],
+        flow: [200, 200821.057],
+        flowPerSecond: [199, 198764.286],
+        secondWeight: [200, 2149360],
+        secondFlow: [200, 160647.536],
+      });
+    });
+
+    it('has both stored also where the form shows neither', async () => {
+      await pour(3, {
+        manage_parameters: {
+          ...new ManageBrewParameter(),
+          brew_quantity: false,
+          brew_beverage_quantity: false,
+        },
+      });
+      await driver.press('finish');
+      await driver.press('save');
+      const [{ brew }] = driver.result().brews;
+      expect(brew.brew_quantity).toBeGreaterThan(20);
+      expect(brew.brew_beverage_quantity).toBe(24);
     });
   });
 

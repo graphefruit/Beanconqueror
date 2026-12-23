@@ -4,6 +4,7 @@ import { BrewFlow } from '../../../../classes/brew/brewFlow';
 import type { LiveReading } from '../../../../stores/brews/live-view-rules';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
 import { CoveredText } from '../covered-text';
+import { recorderWith } from './recorder-with';
 
 describe('BrewBrewingGraphComponent live values of the scale', () => {
   let graph: BrewBrewingGraphComponent;
@@ -30,7 +31,7 @@ describe('BrewBrewingGraphComponent live values of the scale', () => {
     graph = Object.assign(Object.create(BrewBrewingGraphComponent.prototype), {
       formText: new CoveredText(),
       baristamode: false,
-      flow_profile_raw: flow,
+      ...recorderWith(flow),
       data: { grind_weight: 18 },
       uiHelper: {
         toFixedIfNecessary: (value: number, digits: number) =>
