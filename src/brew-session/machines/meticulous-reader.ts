@@ -10,11 +10,28 @@ import type { MachineListening } from './machine-listening';
 /** It reports about as often; the driver keeps the last report and tells nobody. */
 const READ_EVERY_MS = 100;
 
+/** A report counts for so many looks, half a second, as the next one does not come on the dot. */
+const LOOKS_PER_REPORT = 5;
+
+/** A shot that brings nothing new for so many looks, four seconds, has lost its connection. */
+const LOOKS_UNTIL_LOST = 40;
+
 /** What is read of the driver. */
 export type MeticulousReportSource = Pick<
   MeticulousDevice,
-  'connectToSocket' | 'getActualShotData'
+  'connectToSocket' | 'isConnected' | 'getActualShotData'
 >;
+
+/** What tells a report from the one before. While a shot runs, at least its time does. */
+const VALUES = [
+  'shotTime',
+  'extracting',
+  'loaded_profile',
+  'pressure',
+  'flow',
+  'weight',
+  'gravimetric_flow',
+] as const;
 
 /** What the driver holds now. It goes on changing that object, so a brew gets one of its own. */
 function frameOf(shot: MeticulousShotData): MachineFrame {
@@ -34,21 +51,36 @@ function frameOf(shot: MeticulousShotData): MachineFrame {
 
 /**
  * Reads a Meticulous for one listener: tells it each shot, and what the machine
- * measures while one runs. It has the only timer for that.
+ * measures while one runs. The driver holds the last report also while its
+ * connection is away, so that counts only as long as it can be true. It has the
+ * only timer for that.
  */
 export class MeticulousReader {
-  /** At the last look; undefined before the first one of a resumed brew, which knows its shot. */
-  private shotRuns: boolean | undefined;
+  /**
+   * With the last report; undefined while a brew that goes on has yet to learn
+   * whether its shot still runs.
+   */
+  private shotRuns: boolean | undefined = false;
+  /** What the driver held at the last look, in the order of VALUES. */
+  private last: readonly unknown[] = [];
+  /** Looks since there was a new report. */
+  private quietFor = 0;
+  /** The listener knows that nothing comes any more. */
+  private toldLost = false;
 
   public constructor(
     private readonly driver: MeticulousReportSource,
     private readonly listening: MachineListening,
-    resumed: boolean,
-  ) {
-    this.shotRuns = resumed ? undefined : false;
-  }
+    private readonly resumed: boolean,
+  ) {}
 
   public begin(): void {
+    // From before: it says neither that a shot begins nor that one runs now.
+    const held = this.driver.getActualShotData();
+    this.noteReport(held);
+    if (this.resumed && held?.extracting) {
+      this.shotRuns = undefined;
+    }
     this.listening.follow(interval(READ_EVERY_MS), () => this.read());
   }
 
@@ -58,14 +90,40 @@ export class MeticulousReader {
   }
 
   private read(): void {
-    const shot = this.driver.getActualShotData();
-    if (!shot) {
-      // It has reported nothing since the app connected.
-      return;
+    const report = this.driver.getActualShotData();
+    if (this.noteReport(report)) {
+      this.quietFor = 0;
+      this.toldLost = false;
+      this.noteShot(report);
+    } else {
+      this.quietFor++;
+      this.noteSilence(report);
     }
-    this.noteShot(shot);
-    if (this.shotRuns) {
-      this.listener?.frame(frameOf(shot));
+    if (this.shotRuns && this.quietFor < LOOKS_PER_REPORT) {
+      this.listener?.frame(frameOf(report));
+    }
+  }
+
+  /** Whether it is another one than at the last look: the driver writes each into the same object. */
+  private noteReport(report: MeticulousShotData | undefined): boolean {
+    const values = VALUES.map((value) => report?.[value]);
+    const isNew = values.some((value, i) => value !== this.last[i]);
+    this.last = values;
+    return isNew;
+  }
+
+  /**
+   * The driver knows of a lost connection only once it has looked for the
+   * machine again in vain. A shot that brings nothing new tells it as well; a
+   * machine that stands may report the same all the time.
+   */
+  private noteSilence(report: MeticulousShotData | undefined): void {
+    const isLost =
+      !this.driver.isConnected() ||
+      (report?.extracting && this.quietFor >= LOOKS_UNTIL_LOST);
+    if (isLost && !this.toldLost) {
+      this.toldLost = true;
+      this.listener?.lost();
     }
   }
 

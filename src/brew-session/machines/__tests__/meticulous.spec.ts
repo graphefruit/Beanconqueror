@@ -8,7 +8,6 @@ import {
   pendingTimers,
   useFakeClock,
 } from '../../../test-utils/fake-clock';
-import { itKnownWrong } from '../../../test-utils/known-wrong';
 import { MeticulousBrewMachine } from '../meticulous';
 import { methodOf, NotedBrew } from './noted-brew';
 
@@ -136,8 +135,11 @@ describe('MeticulousBrewMachine', () => {
       listen();
       await advance(100);
       const news = brew.news();
-      spyOn(driver, 'getActualShotData').and.returnValue(
-        Object.assign(new MeticulousShotData(), { extracting: undefined }),
+      spyOn(driver, 'getActualShotData').and.callFake(() =>
+        Object.assign(new MeticulousShotData(), {
+          extracting: undefined,
+          shotTime: Date.now(),
+        }),
       );
       await advance(1000);
       expect(brew.news()).toEqual(news);
@@ -364,6 +366,18 @@ describe('MeticulousBrewMachine', () => {
       });
     }
 
+    it('is told nothing of a shot that was over while its connection was away', async () => {
+      await start();
+      await advance(10_000);
+      stub.loseConnection();
+      end();
+      await advance(30_000);
+      listen(true);
+      stub.connectAgain();
+      await advance(5000);
+      expect(brew.told).toEqual([]);
+    });
+
     it('is told the first shot, where it has seen none before', async () => {
       choice = undefined;
       await pauseAfter(5000);
@@ -446,15 +460,61 @@ describe('MeticulousBrewMachine', () => {
         ]);
       });
 
-      itKnownWrong(
-        'brings no readings meanwhile',
-        'the last report counts on',
-        async () => {
-          const { length } = brew.frames();
-          await advance(3000);
-          expect(brew.frames().length).toBe(length);
-        },
-      );
+      it('brings its last report for half a second, then no readings any more', async () => {
+        const last = brew.frames().at(-1);
+        brew.forget();
+        await advance(3000);
+        expect(brew.told).toEqual(
+          [10_100, 10_200, 10_300, 10_400].map((ms) => [ms, 'frame', last]),
+        );
+      });
+
+      it('is told once nothing new has come for four seconds, and again the next time', async () => {
+        brew.forget();
+        await advance(10_000);
+        expect(brew.news()).toEqual([[14_000, 'lost']]);
+
+        stub.connectAgain();
+        await advance(1000);
+        stub.loseConnection();
+        await advance(10_000);
+        expect(brew.news()).toEqual([
+          [14_000, 'lost'],
+          [25_100, 'lost'],
+        ]);
+      });
+
+      it('is told at once when the driver has given it up', async () => {
+        stub.goAway();
+        brew.forget();
+        await advance(10_000);
+        expect(brew.news()).toEqual([[10_100, 'lost']]);
+      });
+
+      it('makes no shot of the last report for the next brew', async () => {
+        end();
+        listen();
+        await advance(3000);
+        expect(brew.told).toEqual([[0, 'awaitsShot', AWAITED]]);
+        await advance(2000);
+        expect(brew.news().at(-1)).toEqual([4000, 'lost']);
+      });
+    });
+
+    it('is not told to be lost while it stands and reports the same all the time', async () => {
+      await connect();
+      listen();
+      await advance(60_000);
+      expect(brew.told).toEqual([[0, 'awaitsShot', AWAITED]]);
+    });
+
+    it('is told while the brew waits once the driver has given it up', async () => {
+      await connect();
+      listen();
+      await advance(2000);
+      stub.goAway();
+      await advance(1000);
+      expect(brew.news().slice(1)).toEqual([[2100, 'lost']]);
     });
   });
 

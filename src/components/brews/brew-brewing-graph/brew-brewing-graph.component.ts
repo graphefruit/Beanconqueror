@@ -1954,14 +1954,18 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     resumed: boolean,
   ): MachineListener {
     let begun = resumed;
+    let awaited = false;
     const lost = () => {
+      this.uncover();
       this.tellMachineAway();
       // A brew of the form that runs goes on from the tap, also when the machine
-      // is there later. One that waits begins with its shot all the same.
-      begun ||= !this.baristamode && !this.awaitsShot();
+      // is there later. One that waits begins with its shot all the same, and so
+      // does one whose machine takes its time to begin.
+      begun ||= !this.baristamode && !this.awaitsShot() && !awaited;
     };
     return {
       awaitsShot: (key) => {
+        awaited = true;
         // In a wait for the machine the bar says so.
         if (!this.awaitsShot()) {
           this.cover = this.uiAlert.showLoadingSpinner(key);

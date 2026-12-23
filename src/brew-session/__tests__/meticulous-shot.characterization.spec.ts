@@ -2,7 +2,7 @@ import { SCALE_TIMER_COMMAND } from '../../classes/devices/bluetoothDevice';
 import { itKnownWrong } from '../../test-utils/known-wrong';
 import { inNumbers, least, rounded } from './brew-in-numbers';
 import { BrewSessionDriver } from './brew-session-driver';
-import { MeticulousStub } from './machine-stubs';
+import { INTERRUPTED, MeticulousStub } from './machine-stubs';
 import { RecordedScale } from './recorded-devices';
 import { useBrewSession } from './use-brew-session';
 
@@ -342,25 +342,53 @@ describe('Brew session', () => {
         expect(machine.connections).toBe(1);
       });
 
-      itKnownWrong(
-        'adds nothing to the graph meanwhile',
-        'its last report counts on',
-        async () => {
-          const { length } = weights();
-          await driver.wait(3000);
-          expect(weights().length).toBe(length);
-        },
-      );
+      it('adds half a second of its last report to the graph, and nothing after that', async () => {
+        const { length } = weights();
+        await driver.wait(500);
+        expect(weights().length).toBe(length + 4);
+        await driver.wait(3000);
+        expect(weights().length).toBe(length + 4);
+      });
 
-      itKnownWrong(
-        'is told to be lost when it is not found again',
-        'the brew runs on with the last report until a tap, and says nothing',
-        async () => {
-          machine.stayAway();
+      for (const [how, away] of [
+        ['nothing comes any more', () => undefined],
+        ['it is not found again', () => machine.goAway()],
+      ] as const) {
+        it(`is said to be away once when ${how}, and the brew runs on`, async () => {
+          away();
           await driver.wait(60_000);
-          expect(driver.result().messages.length).toBeGreaterThan(1);
-        },
-      );
+          expect(driver.result().messages).toEqual([STARTED, INTERRUPTED]);
+          expect(phase()).toBe('running');
+        });
+      }
+
+      it('begins no shot with its last report when the next brew waits for one', async () => {
+        await driver.press('finish');
+        await driver.press('reset');
+        await driver.tap('start');
+        await driver.wait(3000);
+        expect(driver.result().messages).toEqual([STARTED]);
+        expect(weights()).toEqual([]);
+      });
+    });
+
+    describe('that is lost before its shot shows', () => {
+      beforeEach(async () => {
+        await open();
+        // It heats up first.
+        machine.failing.add('start');
+        await driver.tap('start');
+        await driver.wait(5000);
+        machine.goAway();
+        await driver.wait(1000);
+      });
+
+      it('no longer covers the app with the message that its shot starts soon', async () => {
+        expect(driver.result().messages).toEqual([INTERRUPTED]);
+        // The end of the brew would take it away as well.
+        await driver.press('bloom');
+        expect(phase()).toBe('running');
+      });
     });
 
     it('is said to be out of reach when it is away by the time the app starts it', async () => {
