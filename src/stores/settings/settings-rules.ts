@@ -11,6 +11,7 @@ import {
 } from '../../interfaces/settings/iSettings';
 import { newInstallBrewOrder } from '../brews/brew-field-order-rules';
 import { DeepReadonly, toPlainData } from '../core/read-only';
+import { isStoredObject } from '../core/stored-entry-fields';
 
 /**
  * The language of the settings as stored, an array of one settings entry;
@@ -326,14 +327,16 @@ export function forgottenDevice(type: BluetoothTypes): SettingsPatch {
   }
 }
 
-/** Brews with a graph that visualizer.coffee does not have yet. */
-export function notUploadedToVisualizer<
-  B extends {
-    readonly flow_profile?: string;
-    readonly customInformation?: { readonly visualizer_id?: string };
-  },
->(brews: readonly B[]): B[] {
-  return brews.filter(
-    (brew) => brew.flow_profile && !brew.customInformation.visualizer_id,
-  );
+/**
+ * Brews with a graph that visualizer.coffee does not have yet. Stored brews
+ * may be damaged or lack the custom information.
+ */
+export function notUploadedToVisualizer<B>(brews: readonly B[]): B[] {
+  return brews.filter((brew) => {
+    if (!isStoredObject(brew) || !brew.flow_profile) {
+      return false;
+    }
+    const info = brew.customInformation;
+    return !(isStoredObject(info) && info.visualizer_id);
+  });
 }

@@ -86,7 +86,7 @@ export class SettingsVisualizerComponent {
   );
   protected readonly brewsToUpload = computed(() => {
     this.brewsChanged();
-    return notUploadedToVisualizer(this.uiBrewStorage.getAllEntries()).length;
+    return notUploadedToVisualizer(this.uiBrewStorage.getRawEntries()).length;
   });
 
   public constructor() {

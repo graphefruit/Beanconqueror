@@ -564,12 +564,15 @@ new code ◀─signal── CollectionStore      entries
 - `CollectionStore` (`src/stores/core/collection-store.ts`) knows a
   collection only through `StoreSource`, the three methods above.
 - Every event of the collection, whatever its type and whoever wrote, makes
-  the next read compare all stored entries with the previous ones by their
+  the next read compare stored entries with the previous ones by their
   `JSON.stringify` text. An entry whose text is known keeps its object, so
   `===` tells whether an entry changed; several events before a read cost one
-  comparison. A change that legacy code makes in place, without saving, shows
-  up with the next event of the collection, which is also when it reaches the
-  disk.
+  comparison. When the events name their entries, only those and stored
+  objects the store has not seen are compared; an event without uuids (a
+  backfill, an import, a deletion) has all of them compared. A change that
+  legacy code makes in place, without saving, shows up with the next event
+  that names the entry or names none, so whoever changes a stored object says
+  so with its uuid.
 - Entries are plain data, typed `DeepReadonly<T>` and, in dev mode only, deep
   frozen (`src/stores/core/read-only.ts`). A bean passes through `new Bean()`
   and `initializeByObject`, so it has the same defaults as the instances of
