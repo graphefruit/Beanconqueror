@@ -41,6 +41,12 @@ import { UILog } from './uiLog';
  */
 const ANSWER_LIMIT_MS = 15_000;
 
+/**
+ * Attempts of the start to read the database, too few to connect anew. That
+ * alone can take six seconds on Android, and the screen is still blank.
+ */
+const ATTEMPTS_AT_START = 10;
+
 /** Values read from the database, see UIStorage.readValues(). */
 export interface StoredValues {
   values: any;
@@ -276,12 +282,13 @@ export class UIStorage {
 
   /**
    * Reads again while it fails, connecting to the database anew after 11
-   * attempts. After 20 attempts the database dialog is shown, unless
+   * attempts. After `_attempts` the database dialog is shown, unless
    * `_showIssue` is false and the caller decides what to show.
    */
   private async __getWithRetries(
     _key: string,
     _showIssue = true,
+    _attempts = 20,
   ): Promise<{ read: boolean; value: any }> {
     let whileCounter = 0;
     while (true) {
@@ -310,11 +317,9 @@ export class UIStorage {
               _key +
               ' we try to reconnect to the database and hopefully fix all issues',
           );
-        } else if (whileCounter >= 20) {
+        } else if (whileCounter >= _attempts) {
           this.uiLog.error(
-            'UIStorage - Get Key - ' +
-              _key +
-              ' we stop to try getting data now 20 attempts are enough - show error',
+            `UIStorage - Get Key - ${_key} we stop to try getting data now ${_attempts} attempts are enough - show error`,
           );
           if (_showIssue) {
             await this.displayIOSIndexedDBIssue();
@@ -353,14 +358,16 @@ export class UIStorage {
    * be of a very old app while the entries are stored; the collections are
    * only read then, as they can be large.
    *
-   * Read with the attempts of get(). A database that still could not be
-   * read is 'unknown' and never taken for an empty one: the entries can
-   * still be stored. Every caller has to decide what it leaves alone and
-   * what it shows then.
+   * Read with the attempts of get(), or `_attempts`. A database that still
+   * could not be read is 'unknown' and never taken for an empty one: the
+   * entries can still be stored. Every caller has to decide what it leaves
+   * alone and what it shows then.
    */
-  public async getDataState(): Promise<'data' | 'empty' | 'unknown'> {
+  public async getDataState(
+    _attempts?: number,
+  ): Promise<'data' | 'empty' | 'unknown'> {
     for (const key of ['VERSION', 'BREWS', 'BEANS', 'PREPARATION', 'MILL']) {
-      const stored = await this.__getWithRetries(key, false);
+      const stored = await this.__getWithRetries(key, false, _attempts);
       if (!stored.read) {
         this.uiLog.error('UIStorage - Data state - could not be read');
         return 'unknown';
@@ -388,7 +395,7 @@ export class UIStorage {
     if (this._storage) {
       try {
         return await withinTime(
-          this.getDataState(),
+          this.getDataState(ATTEMPTS_AT_START),
           ANSWER_LIMIT_MS,
           'No answer from the database',
         );

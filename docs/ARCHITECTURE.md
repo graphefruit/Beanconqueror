@@ -249,8 +249,8 @@ UIStorage                            (src/services/uiStorage.ts)
 - iOS can end the process that stores the database, and the page then never
   reaches it again (`Connection to Indexed Database server lost`). When the
   database reports an error at start-up, `checkDatabaseReadable` therefore
-  loads the page again once (`src/services/view-reload.ts`) before it asks
-  the user. iOS can also suspend that process, and then no request is ever
+  loads the page again once on iOS (`src/services/view-reload.ts`) before it
+  asks the user. iOS can also suspend that process, and then no request is ever
   answered: the start waits 15 s for the database
   (`UIStorage.getDataStateAtStart`) and then asks, instead of leaving the
   screen blank.
