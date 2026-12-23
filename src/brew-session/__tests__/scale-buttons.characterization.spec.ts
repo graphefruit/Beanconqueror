@@ -6,7 +6,9 @@ import { BleScale, ScaleButton, SCALES } from './ble-scales';
 import { STEADY_POUR } from './brew-in-numbers';
 import { BrewSessionDriver, BrewSetup } from './brew-session-driver';
 import { aMeticulous, SanremoStub, START_P1, STOP_P1 } from './machine-stubs';
+import { Move2Stub } from './move2-stub';
 import { useBrewWithDevices } from './use-brew-with-devices';
+import { XeniaStub } from './xenia-stub';
 
 const { ESPRESSO } = PREPARATION_STYLE_TYPE;
 
@@ -77,21 +79,27 @@ describe('A button of the scale', () => {
       expect(commands()).toEqual([]);
     });
 
-    itKnownWrong(
-      'starts clock and recording beside a Sanremo YOU, but not its program',
-      'the program starts as well',
-      async () => {
-        const machine = new SanremoStub();
-        await open('lunar', { style: ESPRESSO, machine });
-        scale.pressButton('start');
-        await driver.wait(1000);
-        expect([phase(), weights().length, commands()]).toEqual([
-          'running',
-          10,
-          [],
-        ]);
-      },
-    );
+    for (const [name, make, what] of [
+      ['a Sanremo YOU', () => new SanremoStub(), 'program'],
+      ['a Xenia', () => new XeniaStub(), 'script'],
+      ['a Move 2', () => new Move2Stub(), 'shot'],
+    ] as const) {
+      itKnownWrong(
+        `starts clock and recording beside ${name}, but not its ${what}`,
+        'that starts as well',
+        async () => {
+          await open('lunar', { style: ESPRESSO, machine: make() });
+          const told = commands();
+          scale.pressButton('start');
+          await driver.wait(1000);
+          expect([phase(), weights().length, commands()]).toEqual([
+            'running',
+            10,
+            told,
+          ]);
+        },
+      );
+    }
 
     itKnownWrong(
       'starts the clock beside a Meticulous, which weighs itself, but not its profile',
