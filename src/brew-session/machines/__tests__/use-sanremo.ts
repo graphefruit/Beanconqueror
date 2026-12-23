@@ -52,7 +52,7 @@ function brewMachine(
       ...(stub.brewParams as unknown as ISanremoYOUParams),
       ...params,
     }),
-    customParams: () => stub.connection.customParams,
+    lag: () => 0.9,
     scaleConnected: () => true,
     paddleCounts: true,
     weightPerProgram: false,

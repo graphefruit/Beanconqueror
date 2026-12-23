@@ -1,4 +1,3 @@
-import { sanremoProgramLag } from '../../classes/preparationDevice/sanremo/sanremo-programs';
 import type {
   SanremoStopResult,
   SanremoYOUDevice,
@@ -11,7 +10,6 @@ import {
   sanremoWeightStopArmed,
 } from '../../stores/brews/sanremo-brew-rules';
 import { positiveDecimal } from '../../stores/core/number-text';
-import { sanremoBrewLag } from '../../stores/preparations/machine-rules';
 import {
   brewStopProgram,
   type StopProgram,
@@ -46,8 +44,8 @@ export type SanremoDriver = SanremoStatusSource &
 export interface SanremoOptions {
   /** Mode, place and weights the user chose; undefined while the brew has none. */
   readonly choice: () => Readonly<ISanremoYOUParams> | undefined;
-  /** What the machine page stores, the lags among it. */
-  readonly customParams: () => Readonly<Record<string, unknown>>;
+  /** Seconds the coffee runs on after a stop of this program; `single` is a place. */
+  readonly lag: (program: StopProgram) => number;
   readonly scaleConnected: () => boolean;
   /** A shot with the paddle counts like one of a program. */
   readonly paddleCounts: boolean;
@@ -152,33 +150,30 @@ export class SanremoBrewMachine implements BrewMachine {
     if (!choice || choice.selectedMode === SanremoYOUMode.LISTENING) {
       return null;
     }
-    return this.options.weightPerProgram
-      ? this.stopOfRunningProgram(choice)
-      : this.stopOfBrew(choice);
+    if (!this.options.weightPerProgram) {
+      const program = brewStopProgram(this.type, choice.selectedMode);
+      // A place is none of the programs. It counts as that of a machine without any.
+      return this.stopAt(choice.stopAtWeight, program ?? 'single');
+    }
+    const target = sanremoProgramTarget(shotNow(this.driver), choice);
+    return target
+      ? this.stopAt(target.targetWeight, programOf(target.program))
+      : null;
   }
 
   public finalWeight(grams: number): void {
     this.driver.sendYoumodFinalWeight(grams);
   }
 
-  private stopOfBrew({
-    selectedMode,
-    stopAtWeight,
-  }: Readonly<ISanremoYOUParams>): WeightStopTarget | null {
-    const program = brewStopProgram(this.type, selectedMode);
-    const lag = sanremoBrewLag(this.options.customParams(), program);
-    return stopAt(stopAtWeight, program, lag);
-  }
-
-  private stopOfRunningProgram(
-    choice: Readonly<ISanremoYOUParams>,
+  private stopAt(
+    weight: unknown,
+    program: StopProgram,
   ): WeightStopTarget | null {
-    const target = sanremoProgramTarget(shotNow(this.driver), choice);
-    if (!target) {
-      return null;
-    }
-    const lag = sanremoProgramLag(this.options.customParams(), target.program);
-    return stopAt(target.targetWeight, programOf(target.program), lag);
+    // As long as its field has the focus, the weight is still text.
+    const grams = positiveDecimal(weight);
+    return grams > 0
+      ? { program, grams, lag: this.options.lag(program), ahead: true }
+      : null;
   }
 
   /** YOUmod gives up its own limit for a shot only while this is true. */
@@ -197,19 +192,6 @@ export class SanremoBrewMachine implements BrewMachine {
       })
     );
   }
-}
-
-/** A place is none of the programs. Its stop is that of a machine without any, with the one lag of all brews. */
-function stopAt(
-  weight: unknown,
-  program: StopProgram | undefined,
-  lag: number,
-): WeightStopTarget | null {
-  // As long as its field has the focus, the weight is still text.
-  const grams = positiveDecimal(weight);
-  return grams > 0
-    ? { program: program ?? 'single', grams, lag, ahead: true }
-    : null;
 }
 
 /** What the user has to know of a stop: that the shot is over, or that it may run on. */

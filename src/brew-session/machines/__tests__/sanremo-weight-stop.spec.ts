@@ -7,6 +7,7 @@ import {
 } from '../../__tests__/youmod-stub';
 import { SanremoYOUMode } from '../../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import type { ISanremoYOUParams } from '../../../interfaces/preparationDevices/sanremoYOU/iSanremoYOUParams';
+import type { StopProgram } from '../../../stores/preparations/stop-weight-rules';
 import { advance } from '../../../test-utils/fake-clock';
 import type { WeightStopTarget } from '../brew-machine';
 import { BARISTA, useSanremo } from './use-sanremo';
@@ -16,9 +17,10 @@ const {
   LISTENING_AND_CONTROLLING,
   PROFILE_P1_CONTROLLING,
   PROFILE_P2_CONTROLLING,
-  MANUAL_CONTROLLING,
   SLOT_CONTROLLING,
 } = SanremoYOUMode;
+const LAGS = { P1: 0.1, P2: 0.2, P3: 0.3, M: 0.4, single: 1.2 };
+const lag = (program: StopProgram) => LAGS[program];
 const [HOLD] = teaDoses(HOLDS_TARGET);
 const [LET_GO] = teaDoses(HOLDS_NO_TARGET);
 
@@ -27,26 +29,18 @@ describe('SanremoBrewMachine, stopped at a weight', () => {
   const { brewAt, listen, listenTo, giveBack, received } = useSanremo();
 
   describe('that holds for the whole brew', () => {
-    /** As the machine page keeps them: the lag of all brews, and that of P2. */
-    const stored = { residualLagTime: 1.2, brewResidualLagTimeP2: 0.4 };
-
     const cases: readonly [
       name: string,
       params: Partial<ISanremoYOUParams>,
       target: WeightStopTarget | null,
     ][] = [
       [
-        'of a program with its own lag',
+        'of the program it chose, with the lag of that',
         { selectedMode: PROFILE_P2_CONTROLLING, stopAtWeight: 36 },
-        { program: 'P2', grams: 36, lag: 0.4, ahead: true },
+        { program: 'P2', grams: 36, lag: 0.2, ahead: true },
       ],
       [
-        'of a program without one, with the lag of all brews',
-        { selectedMode: MANUAL_CONTROLLING, stopAtWeight: 40 },
-        { program: 'M', grams: 40, lag: 1.2, ahead: true },
-      ],
-      [
-        'of a place, which is no program',
+        'of a place, which counts as the program of a machine without any',
         { selectedMode: SLOT_CONTROLLING, slot: 12, stopAtWeight: 36 },
         { program: 'single', grams: 36, lag: 1.2, ahead: true },
       ],
@@ -56,7 +50,7 @@ describe('SanremoBrewMachine, stopped at a weight', () => {
           selectedMode: PROFILE_P1_CONTROLLING,
           stopAtWeight: '36.5' as unknown as number,
         },
-        { program: 'P1', grams: 36.5, lag: 1.2, ahead: true },
+        { program: 'P1', grams: 36.5, lag: 0.1, ahead: true },
       ],
       [
         'of 0 g, which is none',
@@ -71,7 +65,7 @@ describe('SanremoBrewMachine, stopped at a weight', () => {
     ];
     for (const [name, params, target] of cases) {
       it(`is the one ${name}`, async () => {
-        const machine = await brewAt(new SanremoStub({ stored }), { params });
+        const machine = await brewAt(new SanremoStub(), { params, lag });
         expect(machine.weightStop()).toEqual(target);
       });
     }
@@ -86,14 +80,14 @@ describe('SanremoBrewMachine, stopped at a weight', () => {
     it('follows what is chosen, also whatever program runs', async () => {
       const params = { stopAtWeight: 36 };
       const stub = new SanremoStub();
-      const machine = await brewAt(stub, { params });
+      const machine = await brewAt(stub, { params, lag });
       await listenTo(machine);
       stub.pressProgram(3);
       await advance(1000);
       expect(machine.weightStop()).toEqual({
         program: 'P1',
         grams: 36,
-        lag: 0.9,
+        lag: 0.1,
         ahead: true,
       });
       params.stopAtWeight = 30;
@@ -109,11 +103,9 @@ describe('SanremoBrewMachine, stopped at a weight', () => {
       stopAtWeightP3: 0,
       stopAtWeightM: 36,
     };
-    const stored = { residualLagTimeP2: 0.55 };
-
     it('is that of the program that runs, and only while it does', async () => {
-      const stub = new SanremoStub({ stored });
-      const machine = await brewAt(stub, { ...BARISTA, params });
+      const stub = new SanremoStub();
+      const machine = await brewAt(stub, { ...BARISTA, params, lag });
       await listenTo(machine);
       const targets: Record<number, WeightStopTarget | null> = {};
       for (const program of [1, 2, 3, 4] as const) {
@@ -125,10 +117,10 @@ describe('SanremoBrewMachine, stopped at a weight', () => {
         await advance(1000);
       }
       expect(targets).toEqual({
-        1: { program: 'P1', grams: 30, lag: 0.9, ahead: true },
-        2: { program: 'P2', grams: 32, lag: 0.55, ahead: true },
+        1: { program: 'P1', grams: 30, lag: 0.1, ahead: true },
+        2: { program: 'P2', grams: 32, lag: 0.2, ahead: true },
         3: null,
-        4: { program: 'M', grams: 36, lag: 0.9, ahead: true },
+        4: { program: 'M', grams: 36, lag: 0.4, ahead: true },
       });
     });
 
