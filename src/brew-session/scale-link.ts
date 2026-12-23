@@ -1,0 +1,365 @@
+import { computed, type Signal } from '@angular/core';
+
+import {
+  timer as after,
+  BehaviorSubject,
+  EMPTY,
+  filter,
+  firstValueFrom,
+  lastValueFrom,
+  map,
+  merge,
+  scan,
+  share,
+  skip,
+  Subscription,
+  switchMap,
+  take,
+  takeUntil,
+  takeWhile,
+  timeout,
+  type Observable,
+} from 'rxjs';
+
+import {
+  SCALE_TIMER_COMMAND,
+  type BluetoothScale,
+} from '../classes/devices/bluetoothDevice';
+import { ScaleType } from '../classes/devices/types';
+import { roundedNumber } from '../stores/core/rounded-number';
+import { scaleJoinsRecording } from '../stores/settings/scale-role-rules';
+import { DEVICE_SILENCE_MS } from './rules/deviceSilenceHint';
+import type { ScaleReading } from './rules/scale-reading';
+import type { ScaleEffect } from './rules/weight-filter';
+
+/** Readings of 0 g or less that say a tare has worked. */
+const ZERO_READINGS = 3;
+/** With that many readings a brew starts even if the scale still shows the cup. */
+const MOST_READINGS = 21;
+/** So it does when the scale falls silent: some report only what changes. */
+const LONGEST_SILENCE_MS = 3000;
+/** A Varia AKU still shows the cup once it has taken the commands after a tare. */
+const VARIA_TARE_MS = 500;
+
+/** What a link asks the app; never while it is made, as the settings can come later. */
+export interface ScaleLinkOptions {
+  /** The connected scale, null for none. */
+  readonly scale: Signal<BluetoothScale | null>;
+  /** The id of the scale the app looks for while none is connected, '' for none. */
+  readonly awaitedScale: () => string;
+  /** Two scales are set up, so another one can connect in the middle of a brew. */
+  readonly twoScales: () => boolean;
+  /** Milliseconds a scale needs for a command; '' stands for one that is gone. */
+  readonly commandDelay: (scaleId: string) => number;
+}
+
+/** What someone wants to hear of the scale. */
+export interface ScaleListener {
+  readonly weight?: (reading: ScaleReading) => void;
+  /** Of the second cell, which few scales have. */
+  readonly secondWeight?: (reading: ScaleReading) => void;
+  /** A button of its timer; null where one button starts and stops. */
+  readonly button?: (command: SCALE_TIMER_COMMAND | null) => void;
+  /** Someone tared it with its own button. */
+  readonly tared?: () => void;
+  /** It is there, but has sent no weight within DEVICE_SILENCE_MS. */
+  readonly silent?: () => void;
+}
+
+/** Which of its commands setBack() sends. */
+export interface SetBackSteps {
+  readonly tare: boolean;
+  readonly stopTimer: boolean;
+  readonly resetTimer: boolean;
+}
+
+const ALL_STEPS: SetBackSteps = {
+  tare: true,
+  stopTimer: true,
+  resetTimer: true,
+};
+
+/**
+ * The scale of a brew: while the brew is open nothing else reads it or tells
+ * it something. The link outlasts a lost connection, so whoever listens hears
+ * the scale again once it is back.
+ *
+ * What can be awaited here resolves to false once the link is disposed of:
+ * there is no brew left to go on with.
+ */
+export class ScaleLink {
+  // All four of the connected scale, also while the recording keeps another.
+  public readonly connected = computed(() => !!this.options.scale());
+  public readonly canTare = computed(
+    () => this.options.scale()?.supportsTaring === true,
+  );
+  public readonly twoWeights = computed(
+    () => this.options.scale()?.supportsTwoWeights === true,
+  );
+  public readonly type = computed(() => this.options.scale()?.getScaleType());
+
+  /** The scale it reads: the connected one, but none while a recording keeps another. */
+  private readonly source = new BehaviorSubject<BluetoothScale | null>(null);
+  private readonly weight$ = this.fromSource((scale) => scale.flowChange);
+  private readonly secondWeight$ = this.fromSource(
+    (scale) => scale.flowSecondChange,
+  );
+  private readonly button$ = this.fromSource((scale) =>
+    scale.timerEvent.pipe(map((event) => event?.command ?? null)),
+  );
+  private readonly tared$ = this.fromSource((scale) => scale.tareEvent);
+  private readonly silent$ = this.fromSource(() =>
+    after(DEVICE_SILENCE_MS).pipe(takeUntil(this.weight$)),
+  );
+  /** As in scaleJoinsRecording(): undefined without a recording, null for one without a scale. */
+  private recordingScale: string | null | undefined;
+  private lastTared: BluetoothScale | undefined;
+  private loadTared = false;
+  private doubled = false;
+  private readonly disposed = new BehaviorSubject(false);
+
+  constructor(private readonly options: ScaleLinkOptions) {}
+
+  /** The app tared the scale with something on it, so a vessel there no longer weighs in. */
+  public get taredWithLoad(): boolean {
+    return this.loadTared;
+  }
+
+  /**
+   * Reads the scale that is connected now. To call whenever one connected or
+   * went; it also happens when someone begins to listen. Returns false for a
+   * scale that is not read, as the recording keeps another.
+   */
+  public followScale(): boolean {
+    const scale = this.options.scale();
+    const joins = !scale || this.joins(scale);
+    const source = joins ? scale : null;
+    if (source !== this.source.value) {
+      if (this.doubled) {
+        source?.setDoubleWeight(true);
+      }
+      this.source.next(source);
+    }
+    return joins;
+  }
+
+  /**
+   * To call when a recording starts and each time it goes on. Where two scales
+   * are set up, only that of the recording is read until its release; one that
+   * began without a scale takes the one that is there when it goes on.
+   */
+  public holdForRecording(): void {
+    this.recordingScale ??=
+      this.options.scale()?.device_id ?? (this.options.awaitedScale() || null);
+    this.followScale();
+    const scale = this.source.value;
+    // The smoothed weight of an empty scale can still be that of what lay on it.
+    if (scale && scale.getWeight() <= 0) {
+      scale.resetSmoothedValue();
+    }
+  }
+
+  /** The recording is gone: whichever scale is connected is read. */
+  public releaseRecording(): void {
+    this.recordingScale = undefined;
+    this.followScale();
+  }
+
+  /**
+   * Tells the listener what it asks for, until the returned function is called.
+   *
+   * A reading goes from one listener to the next in the order they were added,
+   * waitFor() and settleAtZero() among them. Whoever is added by a reading hears
+   * the next one; whoever is ended by it does not hear it any more. The brew
+   * relies on this order:
+   * - The barista page is the first, so that all others hear the 0 g of its tare
+   *   before the reading it answers with that tare.
+   * - Before a brew the view follows, and then who waits for a weight.
+   * - In a brew the recording follows, and then the view, which shows the flow
+   *   of this very reading: with every recording that begins, the view has to be
+   *   added anew behind it.
+   */
+  public read(listener: ScaleListener): () => void {
+    this.followScale();
+    const listening = new Subscription();
+    const pass = <T>(stream: Observable<T>, on?: (told: T) => void) => {
+      if (on) {
+        listening.add(stream.subscribe(on));
+      }
+    };
+    pass(this.weight$, listener.weight);
+    pass(this.secondWeight$, listener.secondWeight);
+    pass(this.button$, listener.button);
+    pass(this.tared$, listener.tared);
+    pass(this.silent$, listener.silent);
+    return () => listening.unsubscribe();
+  }
+
+  /** What the connected scale shows now, 0 g without one; no signal. */
+  public weight(): number {
+    return this.options.scale()?.getWeight() ?? 0;
+  }
+
+  public tare(): Promise<boolean> {
+    return this.tell(this.options.scale(), 'TARE');
+  }
+
+  public timer(command: SCALE_TIMER_COMMAND): Promise<boolean> {
+    const scale = this.options.scale();
+    // Of another scale than that of the recording only the start is kept back.
+    const told =
+      command !== SCALE_TIMER_COMMAND.START || (scale && this.joins(scale));
+    return this.tell(told ? scale : null, command);
+  }
+
+  /**
+   * What the scale is told when a brew opens and when it is reset, one after
+   * the other. One that connects in the middle of it is left as it is.
+   */
+  public async setBack(steps = ALL_STEPS): Promise<boolean> {
+    const scale = this.options.scale();
+    if (steps.tare) {
+      await this.tell(scale, 'TARE');
+    }
+    if (steps.stopTimer) {
+      await this.tell(scale, SCALE_TIMER_COMMAND.STOP);
+    }
+    if (steps.resetTimer) {
+      await this.tell(scale, SCALE_TIMER_COMMAND.RESET);
+    }
+    return !this.disposed.value;
+  }
+
+  /**
+   * Tares the scale and waits until that shows, so that a brew begins at 0 g.
+   * The wait always ends.
+   */
+  public async settleAtZero(): Promise<boolean> {
+    this.followScale();
+    const scale = this.options.scale();
+    await this.tell(scale, 'TARE');
+    await lastValueFrom(
+      this.weight$.pipe(
+        // One that connects meanwhile was not told to tare.
+        filter(() => this.source.value === scale),
+        scan(
+          ({ readings, zeros }, { actual }) => ({
+            readings: readings + 1,
+            zeros: roundedNumber(actual, 1) <= 0 ? zeros + 1 : zeros,
+          }),
+          { readings: 0, zeros: 0 },
+        ),
+        takeWhile(
+          ({ readings, zeros }) =>
+            zeros < ZERO_READINGS && readings < MOST_READINGS,
+        ),
+        timeout({ each: LONGEST_SILENCE_MS, with: () => EMPTY }),
+      ),
+      { defaultValue: undefined },
+    );
+    return !this.disposed.value;
+  }
+
+  /** Waits until the last tare should show in the readings, in time for waitFor(). */
+  public async untilTareShows(): Promise<boolean> {
+    if (this.lastTared?.getScaleType() === ScaleType.VARIA_AKU) {
+      await this.pause(this.commandDelay() + VARIA_TARE_MS);
+    }
+    return !this.disposed.value;
+  }
+
+  /**
+   * Calls `then` once with the first reading of at least `grams`, to a tenth of
+   * a gram. `grams` is asked with each reading; while it gives none, no weight
+   * counts. The wait ends with the connection to the scale, or before with the
+   * returned function.
+   */
+  public waitFor(grams: () => number, then: () => void): () => void {
+    this.followScale();
+    const waiting = this.weight$
+      .pipe(
+        filter(({ actual }) => {
+          const least = grams();
+          return !!least && roundedNumber(actual, 1) >= least;
+        }),
+        take(1),
+        takeUntil(this.source.pipe(skip(1))),
+      )
+      .subscribe(() => then());
+    return () => waiting.unsubscribe();
+  }
+
+  /**
+   * For one of two cups on the scale: from the next reading on everyone hears
+   * twice the weight, also once the scale has come back.
+   */
+  public doubleWeight(doubled: boolean): void {
+    this.doubled = doubled;
+    this.source.value?.setDoubleWeight(doubled);
+  }
+
+  /** Does at the scale what the filter wants done there before the next reading. */
+  public apply({ resetSmoothing }: ScaleEffect): void {
+    if (resetSmoothing) {
+      this.source.value?.resetSmoothedValue();
+    }
+  }
+
+  /**
+   * Ends the link for good, by whoever made it: nobody hears the scale any
+   * more, it is told nothing, and whoever waits goes on at once.
+   */
+  public dispose(): void {
+    this.doubleWeight(false);
+    this.disposed.next(true);
+    // Lets go of the scale first, which the end of the stream alone would not.
+    this.source.next(null);
+    this.source.complete();
+  }
+
+  private joins(scale: BluetoothScale): boolean {
+    return scaleJoinsRecording(
+      this.recordingScale,
+      scale.device_id,
+      this.options.twoScales(),
+    );
+  }
+
+  /** What the scale reports: one subscription there, however many listen here. */
+  private fromSource<T>(
+    from: (scale: BluetoothScale) => Observable<T>,
+  ): Observable<T> {
+    return this.source.pipe(
+      switchMap((scale) => (scale ? from(scale) : EMPTY)),
+      share(),
+    );
+  }
+
+  /** Sends a command at once, and then gives the scale its time for it. */
+  private async tell(
+    scale: BluetoothScale | null,
+    command: SCALE_TIMER_COMMAND | 'TARE',
+  ): Promise<boolean> {
+    if (scale && !this.disposed.value) {
+      if (command === 'TARE') {
+        this.lastTared = scale;
+        this.loadTared ||= scale.getWeight() > 0;
+        void scale.tare();
+      } else {
+        void scale.setTimer(command);
+      }
+    }
+    await this.pause(this.commandDelay());
+    return !this.disposed.value;
+  }
+
+  private commandDelay(): number {
+    return this.options.commandDelay(this.options.scale()?.device_id ?? '');
+  }
+
+  private async pause(ms: number): Promise<void> {
+    await firstValueFrom(
+      merge(this.disposed.pipe(filter((over) => over)), after(ms)),
+    );
+  }
+}

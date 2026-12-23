@@ -1,0 +1,400 @@
+import { SCALE_TIMER_COMMAND } from '../../classes/devices/bluetoothDevice';
+import { ScaleType } from '../../classes/devices/types';
+import { advance, useFakeClock } from '../../test-utils/fake-clock';
+import { DEVICE_SILENCE_MS } from '../rules/deviceSilenceHint';
+import type { ScaleLink, ScaleListener } from '../scale-link';
+import {
+  DELAY,
+  linkScale,
+  listenersOf,
+  NOBODY,
+  SayingScale,
+} from './linked-scale';
+import { RecordedScale } from './recorded-devices';
+
+const { START, STOP, RESET } = SCALE_TIMER_COMMAND;
+
+/** What the link tells of its scale; what it tells the scale is in scale-link-commands.spec.ts. */
+describe('ScaleLink', () => {
+  useFakeClock();
+
+  let scale: SayingScale;
+  let link: ScaleLink;
+  let app: ReturnType<typeof linkScale>['app'];
+  let heard: string[];
+  let connect: ReturnType<typeof linkScale>['connect'];
+  let listen: ReturnType<typeof linkScale>['listen'];
+
+  const begin = (first: SayingScale | null) =>
+    ({ link, app, heard, connect, listen } = linkScale(first));
+
+  beforeEach(() => {
+    scale = new SayingScale();
+    begin(scale);
+  });
+
+  // The fake clock fails a test that leaves something waiting.
+  afterEach(() => link.dispose());
+
+  it('knows whether a scale is there, what it can do and what it shows', () => {
+    const facts = () => [
+      link.connected(),
+      link.canTare(),
+      link.twoWeights(),
+      link.type(),
+      link.weight(),
+    ];
+    scale.weigh(12.3);
+    expect(facts()).toEqual([true, true, false, ScaleType.DECENT, 12.3]);
+
+    const type = ScaleType.BLACKCOFFEE;
+    const other = new SayingScale('other', { twoCells: true, type });
+    other.supportsTaring = false;
+    connect(other);
+    expect(facts()).toEqual([true, false, true, type, 0]);
+
+    connect(null);
+    expect(facts()).toEqual([false, false, false, undefined, 0]);
+  });
+
+  describe('hands a reading on', () => {
+    it('to each listener as far as it asks, until it has heard enough', () => {
+      const cells = new RecordedScale('scale', { twoCells: true });
+      connect(cells);
+      const seen: unknown[] = [];
+      const ends = [
+        link.read({
+          weight: (reading) => seen.push(reading),
+          secondWeight: ({ actual }) => seen.push(`second ${actual}`),
+        }),
+        link.read({
+          button: (command) => seen.push(command),
+          tared: () => seen.push('tared'),
+        }),
+      ];
+      const use = () => {
+        cells.put({ brew: 20, secondCell: 8 });
+        cells.report();
+        [START, STOP, RESET, null].forEach((button) =>
+          cells.pressButton(button),
+        );
+        cells.tareEvent.emit(undefined);
+      };
+
+      use();
+      expect(seen).toEqual([
+        jasmine.objectContaining({
+          actual: 20,
+          old: 0,
+          smoothed: 6,
+          oldSmoothed: 0,
+          notMutatedWeight: 20,
+        }),
+        'second 8',
+        START,
+        STOP,
+        RESET,
+        null,
+        'tared',
+      ]);
+
+      ends.forEach((end) => end());
+      use();
+      expect(seen.length).toBe(7);
+    });
+
+    it('from one subscription at the scale, and none when nobody listens', () => {
+      const all: ScaleListener = {
+        weight: () => undefined,
+        secondWeight: () => undefined,
+        button: () => undefined,
+        tared: () => undefined,
+        silent: () => undefined,
+      };
+      const ends = [link.read(all), link.read(all), listen('view')];
+      expect(listenersOf(scale)).toEqual({
+        weight: 1,
+        secondWeight: 1,
+        button: 1,
+        tared: 1,
+      });
+
+      ends.forEach((end) => end());
+      expect(listenersOf(scale)).toEqual(NOBODY);
+    });
+
+    it('to who listened before the scale came, and again once it is back', () => {
+      begin(null);
+      listen('view');
+      scale.weigh(1);
+
+      expect(connect(scale)).toBeTrue();
+      scale.weigh(2);
+      expect(connect(null)).toBeTrue();
+      scale.weigh(3);
+      const again = new SayingScale();
+      connect(again);
+      // A connection can be told of twice.
+      connect(again);
+      scale.weigh(4);
+      again.weigh(5);
+
+      expect(heard).toEqual(['view 2', 'view 5']);
+      expect(listenersOf(scale)).toEqual(NOBODY);
+    });
+
+    it('from one listener to the next in the order they were added', async () => {
+      const endView = listen('view');
+      link.waitFor(
+        () => 5,
+        () => heard.push('starts'),
+      );
+      const settling = link.settleAtZero();
+      await advance(DELAY);
+      scale.weigh(5);
+      expect(heard).toEqual(['view 0', 'view 5', 'starts']);
+
+      // The brew has begun: the view shows the flow the recording makes of a reading.
+      heard.length = 0;
+      listen('recording');
+      endView();
+      listen('view');
+      scale.weigh(6);
+      expect(heard).toEqual(['recording 6', 'view 6']);
+
+      link.dispose();
+      await settling;
+    });
+
+    it('to nobody who is added by it, nor to who is ended by it', () => {
+      listen('first', {
+        weight: ({ actual }) => {
+          heard.push(`first ${actual}`);
+          endSecond();
+          listen('third');
+        },
+      });
+      const endSecond = listen('second');
+
+      scale.weigh(1, 2);
+      expect(heard).toEqual(['first 1', 'first 2', 'third 2']);
+    });
+
+    it('after the 0 g of a tare that one listener answers it with', async () => {
+      listen('page', {
+        weight: ({ actual }) => {
+          heard.push(`page ${actual}`);
+          if (actual > 0) {
+            void link.tare();
+          }
+        },
+      });
+      listen('view');
+      scale.weigh(200);
+
+      expect(heard).toEqual(['page 200', 'page 0', 'view 0', 'view 200']);
+      await advance(DELAY);
+    });
+
+    it('to the others as well when one of them fails', async () => {
+      listen('view', {
+        weight: () => {
+          throw new Error('no graph');
+        },
+      });
+      listen('recording');
+      scale.weigh(1);
+
+      expect(heard).toEqual(['recording 1']);
+      // The error is reported on its own.
+      await expectAsync(advance()).toBeRejectedWithError('no graph');
+    });
+  });
+
+  describe('keeps the scale of a recording', () => {
+    let other: SayingScale;
+
+    beforeEach(() => {
+      other = new SayingScale('other');
+      app.twoScales = true;
+      listen('view');
+    });
+
+    it('over a loss and a pause where two are set up, until it is released', () => {
+      link.holdForRecording();
+      connect(null);
+
+      expect(connect(other)).toBeFalse();
+      link.holdForRecording();
+      other.weigh(1);
+      expect(heard).toEqual([]);
+
+      const back = new SayingScale('SCALE');
+      expect(connect(back)).toBeTrue();
+      back.weigh(2);
+      expect(connect(other)).toBeFalse();
+      back.weigh(3);
+      expect(heard).toEqual(['view 2']);
+
+      link.releaseRecording();
+      other.weigh(4);
+      expect(heard).toEqual(['view 2', 'view 4']);
+    });
+
+    it('not where only one is set up: every one that connects is read', () => {
+      app.twoScales = false;
+      link.holdForRecording();
+      expect(connect(other)).toBeTrue();
+      other.weigh(1);
+      expect(heard).toEqual(['view 1']);
+    });
+
+    it('also when it began without one, until it goes on after a pause', () => {
+      connect(null);
+      link.holdForRecording();
+      expect(connect(scale)).toBeFalse();
+      scale.weigh(1);
+
+      link.holdForRecording();
+      scale.weigh(2);
+      expect(heard).toEqual(['view 2']);
+      expect(connect(other)).toBeFalse();
+    });
+
+    it('that the app still looked for when it began', () => {
+      app.awaited = 'other';
+      connect(null);
+      link.holdForRecording();
+      expect(connect(scale)).toBeFalse();
+      expect(connect(other)).toBeTrue();
+    });
+  });
+
+  describe('has the scale smooth from 0 g', () => {
+    let smoothed: number[];
+    /** The first of them is smoothed from 0 g: three tenths of it. */
+    const smoothedOf = (...weights: number[]) => {
+      smoothed = [];
+      scale.weigh(...weights);
+      return smoothed.map((grams) => +grams.toFixed(2));
+    };
+
+    beforeEach(() => {
+      link.read({ weight: (reading) => smoothed.push(reading.smoothed) });
+    });
+
+    it('when a recording begins or goes on with nothing on it, else from what lies there', () => {
+      expect(smoothedOf(100, 0)).toEqual([30, 21]);
+      link.holdForRecording();
+      expect(smoothedOf(10)).toEqual([3]);
+      link.holdForRecording();
+      expect(smoothedOf(10)).toEqual([5.1]);
+    });
+
+    it('when the filter asks for it', () => {
+      link.read({
+        weight: ({ actual }) => link.apply({ resetSmoothing: actual === 0 }),
+      });
+      expect(smoothedOf(100, 0, 10)).toEqual([30, 21, 3]);
+
+      connect(null);
+      expect(() => link.apply({ resetSmoothing: true })).not.toThrow();
+    });
+  });
+
+  it('weighs one of two cups twice for everyone, also once the scale is back', () => {
+    listen('view');
+    scale.weigh(10);
+    link.doubleWeight(true);
+    scale.weigh(10);
+    connect(null);
+    const again = new SayingScale();
+    connect(again);
+    again.weigh(11);
+    link.doubleWeight(false);
+    again.weigh(11);
+    expect(heard).toEqual(['view 10', 'view 20', 'view 22', 'view 11']);
+  });
+
+  describe('tells of a silent scale', () => {
+    const silences = () => heard.filter((entry) => entry === 'silent').length;
+    const watchSilence = () =>
+      listen('view', { silent: () => heard.push('silent') });
+
+    it('once, five seconds after someone began to listen', async () => {
+      await advance(3000);
+      watchSilence();
+      await advance(DEVICE_SILENCE_MS - 1);
+      expect(silences()).toBe(0);
+      await advance(1 + 2 * DEVICE_SILENCE_MS);
+      expect(silences()).toBe(1);
+    });
+
+    it('not when it has sent a weight, nor who listens no longer', async () => {
+      const end = watchSilence();
+      await advance(DEVICE_SILENCE_MS - 1);
+      scale.weigh(0);
+      await advance(DEVICE_SILENCE_MS);
+      expect(silences()).toBe(0);
+
+      end();
+      watchSilence()();
+      await advance(DEVICE_SILENCE_MS);
+      expect(silences()).toBe(0);
+    });
+
+    it('with each connection anew, and never without one', async () => {
+      begin(null);
+      watchSilence();
+      await advance(DEVICE_SILENCE_MS);
+      connect(scale);
+      await advance(DEVICE_SILENCE_MS - 1);
+      connect(null);
+      await advance(DEVICE_SILENCE_MS);
+      expect(silences()).toBe(0);
+
+      connect(new SayingScale());
+      await advance(DEVICE_SILENCE_MS);
+      expect(silences()).toBe(1);
+    });
+  });
+
+  it('says and hears nothing more once it is disposed of, whatever connects', async () => {
+    const listenToAll = () => {
+      link.read({
+        weight: () => heard.push('weight'),
+        secondWeight: () => heard.push('second weight'),
+        button: () => heard.push('button'),
+        tared: () => heard.push('tared'),
+        silent: () => heard.push('silent'),
+      });
+      link.waitFor(
+        () => 1,
+        () => heard.push('starts'),
+      );
+    };
+    const use = (used: SayingScale) => {
+      used.weigh(10);
+      used.pressButton(null);
+      used.tareEvent.emit(undefined);
+    };
+    listenToAll();
+    link.doubleWeight(true);
+
+    link.dispose();
+    link.dispose();
+
+    use(scale);
+    expect(scale.getWeight()).withContext('no longer doubled').toBe(10);
+    expect(listenersOf(scale)).toEqual(NOBODY);
+
+    const next = new SayingScale('scale', { twoCells: true });
+    connect(next);
+    link.holdForRecording();
+    listenToAll();
+    use(next);
+    await advance(DEVICE_SILENCE_MS);
+    expect(heard).toEqual([]);
+    expect(listenersOf(next)).toEqual(NOBODY);
+  });
+});
