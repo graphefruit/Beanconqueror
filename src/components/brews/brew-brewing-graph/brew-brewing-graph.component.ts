@@ -1830,6 +1830,9 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         this.attachToTemperatureChange();
       }
     }
+    if (!this.baristamode) {
+      this.listenToMachine(true);
+    }
     this.updateChart();
   }
 
@@ -1903,11 +1906,12 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         );
   }
 
-  private listenToMachine(): void {
+  /** A brew that is `resumed` reads on: neither the machine nor its times begin anew. */
+  private listenToMachine(resumed = false): void {
     this.leaveMachine();
     this.endListening = this.machineOfBrew()?.listen(
-      this.machineListener(),
-      false,
+      this.machineListener(resumed),
+      resumed,
     );
   }
 
@@ -1918,9 +1922,9 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   /** Hands what the machine reports to the recorder, the clock and the end of the brew. */
-  private machineListener(): MachineListener {
+  private machineListener(resumed: boolean): MachineListener {
     let shotRuns = false;
-    let begun = false;
+    let begun = resumed;
     return {
       shotStarted: () => {
         shotRuns = true;

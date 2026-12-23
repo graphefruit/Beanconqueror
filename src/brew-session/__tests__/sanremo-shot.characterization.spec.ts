@@ -238,19 +238,70 @@ describe('Brew session', () => {
       expect(commands()).toEqual([START_P1, STOP_P1]);
     });
 
-    itKnownWrong(
-      'is read on after "Resume"',
-      'its pressure, temperature and water are missing from then on',
-      async () => {
-        await startEspresso({ machine: new SanremoStub(), scale: undefined });
-        await driver.wait(5000);
-        await driver.press('finish');
-        const { length } = pressures();
-        await driver.press('resume');
-        await driver.wait(2000);
-        expect(pressures().length).toBeGreaterThan(length);
-      },
-    );
+    it('is read on after "Resume"', async () => {
+      await startEspresso({ machine: new SanremoStub(), scale: undefined });
+      await driver.wait(5000);
+      await driver.press('finish');
+      const { length } = pressures();
+      await driver.press('resume');
+      await driver.wait(2000);
+      expect(pressures().length).toBeGreaterThan(length);
+    });
+
+    it('begins no time anew after "Resume", also with another shot', async () => {
+      const machine = new SanremoStub();
+      await startEspresso({ machine });
+      await driver.play(stopAtWeight, { to: 4000 });
+      await driver.press('bloom');
+      await driver.play(stopAtWeight, { from: 4000, to: 20_000 });
+      await driver.press('finish');
+      await driver.wait(3000);
+      const { brew } = driver.result();
+      expect(brew.brew_time).toBe(19);
+      expect(brew.coffee_blooming_time).toBe(3);
+      expect(brew.coffee_first_drip_time).toBeGreaterThan(3);
+
+      await driver.press('resume');
+      machine.pressProgram(2);
+      await driver.play(stopAtWeight, { from: 20_000, to: 25_000 });
+      const { brew: resumed, messages } = driver.result();
+      expect(resumed.brew_time).toBe(24);
+      expect(resumed.coffee_blooming_time).toBe(brew.coffee_blooming_time);
+      expect(resumed.coffee_first_drip_time).toBe(brew.coffee_first_drip_time);
+      expect(pressures().at(-1)).toBeGreaterThan(0);
+      expect(messages).toEqual([SHOT_STARTED]);
+    });
+
+    it('brews on when "Resume" takes back a "Done" from before it shows its shot', async () => {
+      const machine = new SanremoStub();
+      await openEspresso({ machine, scale: undefined });
+      const leaveScreen = driver.shareMachine();
+      await driver.wait(1000);
+      await driver.press('start');
+      await driver.wait(100);
+      await driver.press('finish');
+      await driver.press('resume');
+      await driver.wait(5000);
+      expect(commands()).toEqual([START_P1]);
+      expect(pressures().at(-1)).toBeGreaterThan(0);
+      leaveScreen();
+    });
+
+    it('does not end the brew with its pressure right after "Resume"', async () => {
+      const machine = new SanremoStub();
+      await startEspresso({
+        machine,
+        scale: undefined,
+        settings: { pressure_threshold_stop_shot_active: true },
+      });
+      await driver.wait(15_000);
+      machine.endShot();
+      await driver.wait(1000);
+      expect(phase()).toBe('done');
+      await driver.press('resume');
+      await driver.wait(3000);
+      expect(phase()).toBe('running');
+    });
 
     it('brews twice over one socket, each time with its program', async () => {
       const machine = new SanremoStub({ stopAtWeight: 36 });
