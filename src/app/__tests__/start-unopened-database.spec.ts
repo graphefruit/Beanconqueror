@@ -102,6 +102,7 @@ describe('Opening the database at the start', () => {
   let helper: UIExportImportHelper;
   /** How long the start waits for the database, in ms. */
   let answerLimit: number;
+  let system: 'ios' | 'android';
   /** Whether the app was just started, and its page not loaded again since. */
   let firstLoad: boolean;
   /** What the start comes to first: the page again, a question to the user or its next step. */
@@ -111,6 +112,7 @@ describe('Opening the database at the start', () => {
   beforeEach(async () => {
     answerLimit = 15_000;
     withoutRetryDelay(() => answerLimit);
+    system = 'ios';
     firstLoad = false;
     // One of its own for each test: the library remembers a database it
     // could not open until the page is loaded again.
@@ -138,7 +140,8 @@ describe('Opening the database at the start', () => {
           provide: Platform,
           useValue: {
             ready: () => Promise.resolve(),
-            is: (_platform: string) => _platform === 'capacitor',
+            is: (_platform: string) =>
+              _platform === 'capacitor' || _platform === system,
           },
         },
         { provide: UILog, useValue: createMockUILog() },
@@ -237,6 +240,26 @@ describe('Opening the database at the start', () => {
 
     expect(await start()).toBe('loads the page again');
     await expectNothingWritten();
+  });
+
+  it('asks at once on Android, where another page reaches the same database', async () => {
+    system = 'android';
+    firstLoad = true;
+    failing = Infinity;
+
+    expect(await start()).toBe('asks');
+    await expectNothingWritten();
+  });
+
+  it('tries to open the database only once before it asks, as that can take seconds', async () => {
+    failing = Infinity;
+
+    await start();
+
+    const openings = (indexedDB.open as jasmine.Spy).calls
+      .allArgs()
+      .filter(([_name]) => _name === name);
+    expect(openings.length).toBe(1);
   });
 
   it('loads the page again also when the database opens but cannot be read', async () => {

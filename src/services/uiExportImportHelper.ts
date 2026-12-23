@@ -754,9 +754,9 @@ export class UIExportImportHelper {
    * __importChosenBackupOfUnreadableDatabase).
    *
    * iOS sometimes ends the process that stores the database, and this page
-   * then never reaches it again: the page is loaded again once before anybody
-   * is asked, which mostly helps. Not when the database gave no answer at
-   * all, as the next page would only wait for it as well.
+   * then never reaches it again: there the page is loaded again once before
+   * anybody is asked, which mostly helps. Not when the database gave no
+   * answer at all, as the next page would only wait for it as well.
    *
    * Before that, and so before anything reads the internal backup or a
    * change can start an automatic backup, a complete internal backup that
@@ -768,7 +768,11 @@ export class UIExportImportHelper {
     if (state === 'data' || state === 'empty') {
       return;
     }
-    if (state === 'unknown' && this.viewReload.isFirstLoad()) {
+    if (
+      state === 'unknown' &&
+      this.platform.is('ios') &&
+      this.viewReload.isFirstLoad()
+    ) {
       this.uiLog.error(
         'The database could not be read, the page is loaded again once',
       );
