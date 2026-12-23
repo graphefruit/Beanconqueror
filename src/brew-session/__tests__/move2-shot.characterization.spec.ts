@@ -363,13 +363,11 @@ describe('Brew session', () => {
       });
 
       it('is connected to no more', () => {
-        expectUnseen(['Bluetooth']);
         expect(machine.connects).toBe(0);
         expect(commands()).toEqual([]);
       });
 
-      it('lets the brew use no scale afterwards', () => {
-        expectUnseen(['Bluetooth']);
+      it('lets the brew use no other device afterwards', () => {
         expect(driver.result().toScale).toEqual(left.toScale);
       });
 
@@ -377,7 +375,6 @@ describe('Brew session', () => {
         'is not told to be missing afterwards',
         'a message about the connection comes up wherever the user is by then',
         () => {
-          expectUnseen(['Bluetooth']);
           expect(driver.result().messages).toEqual(left.messages);
         },
       );

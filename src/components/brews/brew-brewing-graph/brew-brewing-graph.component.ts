@@ -371,6 +371,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   private graphHeight = GRAPH_HEIGHT;
   /** From the start of the timer until its pause; the timer itself runs a moment later. */
   private recording = false;
+  /** The form was left: what was still waited for goes no further. */
+  private left = false;
   private graphSizes: ResizeObserver | null = null;
 
   private graphTimerTest: any = undefined;
@@ -515,14 +517,24 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
           await this.readReferenceFlowProfile(this.data);
         }
 
+        if (this.left) {
+          return;
+        }
         this.redrawGraph();
       }
     }
 
+    // The form asks for this only once its machine has answered.
+    if (this.left) {
+      return;
+    }
     this.toggleGraphElementsOnBaristaMode();
     let isSomethingConnected = false;
     if (this.smartScaleConnected()) {
       await this.__connectSmartScale(true);
+      if (this.left) {
+        return;
+      }
       isSomethingConnected = true;
     }
     if (
@@ -3311,6 +3323,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   public destroy() {
+    this.left = true;
     if (this.bluetoothSubscription) {
       this.bluetoothSubscription.unsubscribe();
       this.bluetoothSubscription = undefined;

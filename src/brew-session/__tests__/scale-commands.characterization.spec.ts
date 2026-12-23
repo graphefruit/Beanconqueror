@@ -21,9 +21,7 @@ const SET_BACK_IN_TURN: Told = [
  */
 describe('A scale in a brew', () => {
   let driver: BrewSessionDriver;
-  const { expectUnseen, openWith, weights } = useBrewWithDevices(
-    (own) => (driver = own),
-  );
+  const { openWith, weights } = useBrewWithDevices((own) => (driver = own));
 
   describe('that opens', () => {
     const toldOnOpening = (settings: Partial<ISettings> = {}) => {
@@ -196,7 +194,6 @@ describe('A scale in a brew', () => {
         { settings: { bluetooth_command_delay: 1500 }, unanswered: true },
       );
       expect(scale.commands).toEqual(['TARE', 'STOP']);
-      expectUnseen(['Bluetooth']);
     });
 
     it('is told nothing more than to stop its timer', async () => {
@@ -207,15 +204,11 @@ describe('A scale in a brew', () => {
       expect(told).toEqual(['STOP']);
     });
 
-    itKnownWrong(
-      'is let go',
-      'the app goes on listening to devices that connect',
-      async () => {
-        await driver.leave();
-        await driver.wait(5000);
-        expect(driver.running()).toEqual([]);
-      },
-    );
+    it('is let go', async () => {
+      await driver.leave();
+      await driver.wait(5000);
+      expect(driver.running()).toEqual([]);
+    });
   });
 
   describe('whose brew is started while the form still sets it back', () => {

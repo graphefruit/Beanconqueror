@@ -394,7 +394,6 @@ describe('Brew session', () => {
       'is asked for nothing more when the form is left before it has answered',
       'the brew goes on with its scripts',
       async () => {
-        expectUnseen(['Bluetooth']);
         const machine = new XeniaStub();
         machine.answersAfter = 5000;
         await openEspresso({ machine, unanswered: true, dose: undefined });

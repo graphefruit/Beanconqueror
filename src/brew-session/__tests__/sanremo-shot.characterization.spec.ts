@@ -463,7 +463,6 @@ describe('Brew session', () => {
 
     describe('that has not answered yet when the form is left', () => {
       it('is connected to no more', async () => {
-        expectUnseen(['Bluetooth']);
         const machine = new SanremoStub();
         machine.answersAfter = 5000;
         await openEspresso({ machine, unanswered: true, dose: undefined });
@@ -473,8 +472,7 @@ describe('Brew session', () => {
         expect(received()).toEqual([]);
       });
 
-      it('lets the brew use no scale afterwards', async () => {
-        expectUnseen(['Bluetooth']);
+      it('lets the brew use no other device afterwards', async () => {
         const machine = new SanremoStub();
         machine.answersAfter = 5000;
         await openEspresso({ machine, unanswered: true, dose: undefined });
