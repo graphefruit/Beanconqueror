@@ -335,6 +335,8 @@ describe('Opening the database at the start', () => {
 
     it('is deleted once the user saw what comes back and agreed, and the page is loaded again', async () => {
       const backup = createLegacyData(BACKUP) as Record<string, unknown[]>;
+      // The start restores no identical copies, so the page counts none.
+      await uiStorage.removeDuplicateEntries(backup);
       startPage.answers = (_view) =>
         _view.kind === 'unreadable' ? 'renew' : 'delete';
 
