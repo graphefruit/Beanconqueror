@@ -45,7 +45,7 @@ export const BARISTA = { paddleCounts: false, weightPerProgram: true } as const;
 function brewMachine(
   driver: SanremoYOUDevice,
   stub: SanremoStub,
-  { params, ...options }: Different,
+  { params, ...options }: Different & Pick<SanremoOptions, 'notice'>,
 ): SanremoBrewMachine {
   return new SanremoBrewMachine(driver, {
     choice: () => ({
@@ -56,7 +56,6 @@ function brewMachine(
     scaleConnected: () => true,
     paddleCounts: true,
     weightPerProgram: false,
-    notice: () => undefined,
     ...options,
   });
 }
@@ -70,11 +69,13 @@ export function useSanremo() {
   let stub: SanremoStub;
   let driver: SanremoYOUDevice;
   let ends: (() => void)[];
+  let toldBeside: string[];
 
   useFakeClock();
 
   beforeEach(() => {
     ends = [];
+    toldBeside = [];
     jasmine.clock().mockDate(new Date(2026, 0, 15, 8, 0, 0));
     spyOn(UILog, 'getInstance').and.returnValue(createMockUILog());
     spyOn(UIAlert, 'getInstance').and.returnValue({
@@ -104,7 +105,8 @@ export function useSanremo() {
       connectedPreparationDevice: stub.connection,
     } as unknown as Preparation);
     await driver.deviceConnected();
-    return brewMachine(driver, stub, different);
+    const notice = (key: string) => toldBeside.push(key);
+    return brewMachine(driver, stub, { notice, ...different });
   };
 
   const listen = (
@@ -129,9 +131,11 @@ export function useSanremo() {
   const giveBack = () => driver.disconnectSocket();
   /** The commands the machine got, in order. */
   const received = () => stub.received.map(({ command }) => command);
+  /** What the user was told past the listeners. */
+  const beside = () => toldBeside;
   /** How many timers read the machine. */
   const reading = () =>
     pendingTimers().filter((timer) => timer.includes('SanremoReader')).length;
 
-  return { brewAt, listen, listenTo, giveBack, received, reading };
+  return { brewAt, listen, listenTo, giveBack, received, beside, reading };
 }
