@@ -82,6 +82,16 @@ describe('pageInFront', () => {
     expect(told()).toEqual([true, false]);
   });
 
+  it('counts a page as not in front while the phone is locked or shows another app', () => {
+    const hidden = spyOnProperty(document, 'hidden').and.returnValue(true);
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(told()).toEqual([true, false]);
+
+    hidden.and.returnValue(false);
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(told()).toEqual([true, false, true]);
+  });
+
   it('counts a page under a dialog as not in front', async () => {
     pageCovered.set(true);
     await fixture.whenStable();

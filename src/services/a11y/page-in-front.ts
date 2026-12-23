@@ -16,10 +16,10 @@ import { OverlayStackA11yService } from './overlay-stack-a11y.service';
 
 /**
  * Whether the page around the component can be seen: it is in front in its
- * tab, the tab is the one shown, and no dialog lies over it. Ionic keeps a
- * page that is not, so what still runs there has to stop by itself. Tells how
- * it stands, then every change. For a component of a page, not of a dialog;
- * call in an injection context.
+ * tab, the tab is the one shown, no dialog lies over it, and the phone is not
+ * locked and shows no other app. Ionic keeps a page that is not, so what still
+ * runs there has to stop by itself. Tells how it stands, then every change.
+ * For a component of a page, not of a dialog; call in an injection context.
  *
  * An observable, as a signal would tell too late: Ionic takes a page that
  * leaves out of change detection, and no effect of it runs until it is back.
@@ -39,8 +39,14 @@ export function pageInFront(): Observable<boolean> {
     told('ionViewDidLeave').pipe(map(() => false)),
   ).pipe(startWith(true));
   const covered = toObservable(inject(OverlayStackA11yService).pageCovered);
-  return combineLatest([entered, covered]).pipe(
-    map(([isEntered, isCovered]) => isEntered && !isCovered),
+  const appShown = fromEvent(document, 'visibilitychange').pipe(
+    startWith(undefined),
+    map(() => !document.hidden),
+  );
+  return combineLatest([entered, covered, appShown]).pipe(
+    map(
+      ([isEntered, isCovered, isShown]) => isEntered && !isCovered && isShown,
+    ),
     distinctUntilChanged(),
   );
 }
