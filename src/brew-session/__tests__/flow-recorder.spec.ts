@@ -277,6 +277,19 @@ describe('FlowRecorder', () => {
       expect(drawnFrom(brew.chart)).toEqual(drawn);
     });
 
+    it('keeps the start that was noted before it was cleared, as when a machine was waited for', () => {
+      // The cup is put on the scale in the wait.
+      brew.weigh(0, [0, 200]);
+      brew.at(5000);
+      recorder.begin();
+      recorder.clear();
+
+      brew.weigh(5000, [0, 1, 2]);
+      expect(
+        recorder.flow.realtimeFlow.map(({ timestampdelta }) => timestampdelta),
+      ).toEqual([0, 100, 200]);
+    });
+
     it('has a graph of its own after a reset; the one before stays drawn until it is told to draw anew', () => {
       record();
       const before = recorder.flow;

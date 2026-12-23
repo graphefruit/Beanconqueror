@@ -338,7 +338,10 @@ export class FlowRecorder {
     this.perSecond = 0;
   }
 
-  /** Forgets all that was recorded and drawn: the next sample is the first of another brew. */
+  /**
+   * Forgets all that was recorded and drawn: the next sample is the first of
+   * another brew. The start noted by begin() stays, as begin() may come before.
+   */
   public clear(): void {
     this.dropReadings();
     this.openedPause = undefined;
