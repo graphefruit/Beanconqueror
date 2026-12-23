@@ -3,6 +3,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 
+import { TranslateService } from '@ngx-translate/core';
+
 import { BaristaPage } from '../../app/baristamode/barista/barista.page';
 import { BrewAddComponent } from '../../app/brew/brew-add/brew-add.component';
 import { BrewEditComponent } from '../../app/brew/brew-edit/brew-edit.component';
@@ -11,28 +13,37 @@ import { MachineWrites } from '../../app/preparation/machine/machine-writes';
 import { MachinePage } from '../../app/preparation/machine/machine.page';
 import { PreparationModalSelectComponent } from '../../app/preparation/preparation-modal-select/preparation-modal-select.component';
 import { BrewFlow } from '../../classes/brew/brewFlow';
+import { sleep } from '../../classes/devices';
 import { BrewBrewingGraphComponent } from '../../components/brews/brew-brewing-graph/brew-brewing-graph.component';
+import { REFERENCE_GRAPH_TYPE } from '../../enums/brews/referenceGraphType';
 import { BrewBarAction, BrewBarButtons } from '../../interfaces/brew/brew-bar';
 import { IBaristamodeBrew } from '../../interfaces/brew/iBaristamodeBrew';
 import { IBrew } from '../../interfaces/brew/iBrew';
 import { IPreparation } from '../../interfaces/preparation/iPreparation';
 import { ISettings } from '../../interfaces/settings/iSettings';
 import { BluetoothDeviceChooserPopoverComponent } from '../../popover/bluetooth-device-chooser-popover/bluetooth-device-chooser-popover.component';
+import { IntentHandlerService } from '../../services/intentHandler/intent-handler.service';
+import { UIHelper } from '../../services/uiHelper';
 import {
   stopEntries,
   StopValues,
 } from '../../stores/preparations/machine-rules';
 import { PreparationStore } from '../../stores/preparations/preparation.store';
 import { StopProgram } from '../../stores/preparations/stop-weight-rules';
-import { advance, drainMicrotasks } from '../../test-utils/fake-clock';
-import { typeInto } from '../../test-utils/type-into';
+import {
+  advance,
+  drainMicrotasks,
+  suspendFor,
+} from '../../test-utils/fake-clock';
 import type { BaristaScreen } from './barista-screen';
 import type {
+  BrewField,
   BrewResult,
   BrewSessionDriver,
   BrewSetup,
   Recording,
   SavedBrew,
+  TimeField,
 } from './brew-session-driver';
 import {
   BARISTA_PAGE,
@@ -80,6 +91,20 @@ const FORMS: Readonly<
   edit: BrewEditComponent,
 };
 
+/** What each field is called: by its label, or by the id of the text that names it. */
+const FIELD_NAMES: Readonly<Record<BrewField, string>> = {
+  dose: 'BREW_DATA_GRIND_WEIGHT',
+  grindSize: 'BREW_DATA_GRIND_SIZE',
+  temperature: 'BREW_DATA_BREW_TEMPERATURE',
+  note: 'note',
+  time: 'BREW_DATA_TIME',
+  bloomTime: 'BREW_DATA_COFFEE_BLOOMING_TIME',
+  firstDrip: 'BREW_DATA_COFFEE_FIRST_DRIP_TIME',
+  waterQuantity: 'brew_quantity',
+  beverageQuantity: 'brew_beverage_quantity',
+  tds: 'BREW_DATA_TDS',
+};
+
 /** Runs the brew form and the page of the barista mode as they are rendered. */
 export class RenderedBrewDriver implements BrewSessionDriver {
   private around: BrewSurroundings | undefined;
@@ -105,59 +130,20 @@ export class RenderedBrewDriver implements BrewSessionDriver {
   }
 
   public async open(setup: BrewSetup): Promise<void> {
-    this.devices = setup.devices ?? {};
-    this.radio = setup.devices && new PhoneBluetooth(setup.devices);
-    this.around = new BrewSurroundings({
-      inBrowser: setup.inBrowser,
-      screen: this.screen,
-      radio: this.radio,
-    });
-    await this.around.setUp(storedData(setup));
-    this.machine = setup.machine;
-    this.machine?.install();
-    this.pressure = setup.pressure;
-    if (this.pressure) {
-      this.around.setPressure(this.pressure);
-    }
-    if (setup.scale) {
-      await this.connectScale(setup.scale);
-    }
-    if (this.radio) {
-      this.radio.connect();
-      await this.wait(CONNECTING_MS);
-      this.radio.forgetCommands();
-    }
+    await this.surround(setup);
+    await this.connectDevices(setup);
     if (setup.mode === 'barista') {
       await this.goToPage();
     } else {
-      this.showForm(setup.mode);
+      this.showForm(setup.mode, setup);
     }
-    let loaded = false;
-    // Round by round: a form with nothing to wait for loads within one advance().
-    for (
-      let round = 0;
-      !this.page.brewBrewing && round < FRAMES_TO_BUILD;
-      round++
-    ) {
-      jasmine.clock().tick(0);
-      await drainMicrotasks();
-    }
-    this.page.brewBrewing?.loaded.subscribe(() => (loaded = true));
-    for (let frame = 0; frame < FRAMES_TO_BUILD; frame++) {
-      await advance();
-    }
-    await this.wait(OPENING_MS);
-    if (!loaded && !setup.unanswered) {
+    const ready = await this.untilReady();
+    if (!ready && !setup.unanswered) {
       throw new Error('The brew was not ready in time');
     }
     this.graph = this.page.brewBrewing.brewBrewingGraphEl;
     if (setup.dose !== undefined) {
-      await typeInto(
-        this.element,
-        'BREW_DATA_GRIND_WEIGHT',
-        String(setup.dose),
-      );
-      await advance();
+      await this.enter('dose', String(setup.dose));
     }
     this.playedFrom = Date.now();
   }
@@ -175,32 +161,53 @@ export class RenderedBrewDriver implements BrewSessionDriver {
   }
 
   public async tap(action: BrewBarAction): Promise<void> {
-    const button = this.bar().querySelector<HTMLButtonElement>(
-      `[data-action="${action}"]`,
-    );
+    const button = this.button(action);
     if (!button) {
       throw new Error(
         `The bar offers no "${action}": ${JSON.stringify(this.buttons())}`,
       );
     }
+    // As the browser and a screen reader do with a button that is tapped.
+    button.focus();
     button.click();
     await advance();
   }
 
   public async press(action: BrewBarAction): Promise<void> {
     await this.tap(action);
-    // The message to wait covers the app, so there is no next tap before it goes.
-    for (let waited = 0; this.around.busy; waited += REPORT_EVERY_MS) {
-      if (waited >= LONGEST_WAIT_MS) {
-        throw new Error(
-          `The app still shows "${this.around.waits.at(-1)}" after "${action}"`,
-        );
-      }
-      await this.wait(REPORT_EVERY_MS);
-    }
+    await this.untilFree(`"${action}"`);
     if (action === 'save') {
       await this.wait(1000);
     }
+  }
+
+  public focused(): BrewBarAction | undefined {
+    const { activeElement } = document;
+    return this.bar().contains(activeElement)
+      ? (activeElement.getAttribute('data-action') as BrewBarAction)
+      : undefined;
+  }
+
+  public async enter(field: BrewField, text: string): Promise<void> {
+    const input = await this.field(field);
+    input.value = text;
+    input.dispatchEvent(new Event('input'));
+    input.dispatchEvent(new Event('blur'));
+    await advance();
+  }
+
+  public async enterTime(field: TimeField, seconds: number): Promise<void> {
+    (await this.field(field)).click();
+    await advance();
+    const displayingTime = new Date(2026, 0, 15, 0, 0, seconds).toISOString();
+    this.around.closeDialog('datetime-popover', { data: { displayingTime } });
+    await advance();
+  }
+
+  public async shown(field: BrewField): Promise<string> {
+    // The time of the brew is written into its field half a second after a reset.
+    await advance(500);
+    return (await this.field(field)).value;
   }
 
   public async play(
@@ -236,14 +243,8 @@ export class RenderedBrewDriver implements BrewSessionDriver {
     await advance();
   }
 
-  public async enterFirstDrip(seconds: number): Promise<void> {
-    this.find(
-      '[label-id=brewFirstDripTime] ion-input',
-      'field for the time of the first drip',
-    ).click();
-    await advance();
-    const displayingTime = new Date(2026, 0, 15, 0, 0, seconds).toISOString();
-    this.around.closeDialog('datetime-popover', { data: { displayingTime } });
+  public async sleep(ms: number): Promise<void> {
+    suspendFor(ms);
     await advance();
   }
 
@@ -328,6 +329,23 @@ export class RenderedBrewDriver implements BrewSessionDriver {
     });
     // The devices follow a moment later.
     await this.wait(1000);
+  }
+
+  public async magicTap(): Promise<void> {
+    window.dispatchEvent(new Event('voiceOverMagicTap'));
+    await advance();
+    await this.untilFree('the double tap with two fingers');
+  }
+
+  public async pressBack(): Promise<void> {
+    await this.around.pressBack();
+    await advance();
+  }
+
+  public async openLink(link: string): Promise<void> {
+    TestBed.inject(UIHelper).setAppReady(1);
+    TestBed.inject(IntentHandlerService).openLink(link);
+    await advance();
   }
 
   public async closeLiveView(): Promise<void> {
@@ -431,20 +449,85 @@ export class RenderedBrewDriver implements BrewSessionDriver {
     }
   }
 
-  private showForm(mode: 'form' | 'edit'): void {
-    const form = FORMS[mode];
-    this.fixture = TestBed.createComponent<BrewForm>(form);
-    this.page = this.fixture.componentInstance;
-    this.element = this.fixture.nativeElement as HTMLElement;
-    if (this.page instanceof BrewEditComponent) {
-      this.page.brew = this.around.db.entry<IBrew>('BREWS', STORED_BREW);
+  private async surround(setup: BrewSetup): Promise<void> {
+    this.devices = setup.devices ?? {};
+    this.radio = setup.devices && new PhoneBluetooth(setup.devices);
+    this.around = new BrewSurroundings({
+      inBrowser: setup.inBrowser,
+      voiceOver: setup.voiceOver,
+      screen: this.screen,
+      radio: this.radio,
+    });
+    await this.around.setUp(storedData(setup));
+    if (setup.voiceOver) {
+      this.around.speakEnglish();
     }
-    // Ionic takes away what a closed dialog has shown.
-    void this.around
-      .openDialog(form.COMPONENT_ID)
-      .then(() => this.fixture.destroy());
+    this.machine = setup.machine ?? setup.otherMethod?.machine;
+    this.machine?.install();
   }
 
+  private async connectDevices({ scale, pressure }: BrewSetup): Promise<void> {
+    this.pressure = pressure;
+    if (pressure) {
+      this.around.setPressure(pressure);
+    }
+    if (scale) {
+      await this.connectScale(scale);
+    }
+    if (this.radio) {
+      this.radio.connect();
+      await this.wait(CONNECTING_MS);
+      this.radio.forgetCommands();
+    }
+  }
+
+  /** Lets the page build itself and connect its machine; resolves whether the brew was ready by then. */
+  private async untilReady(): Promise<boolean> {
+    let loaded = false;
+    // Round by round: a form with nothing to wait for loads within one advance().
+    for (
+      let round = 0;
+      !this.page.brewBrewing && round < FRAMES_TO_BUILD;
+      round++
+    ) {
+      jasmine.clock().tick(0);
+      await drainMicrotasks();
+    }
+    this.page.brewBrewing?.loaded.subscribe(() => (loaded = true));
+    for (let frame = 0; frame < FRAMES_TO_BUILD; frame++) {
+      await advance();
+    }
+    await this.wait(OPENING_MS);
+    return loaded;
+  }
+
+  private showForm(
+    mode: 'form' | 'edit',
+    { compareWith, closingTakes = 0 }: BrewSetup,
+  ): void {
+    const { COMPONENT_ID } = FORMS[mode];
+    // The app looks for the form by its tag.
+    this.fixture = TestBed.createComponent<BrewForm>(FORMS[mode], {
+      inferTagName: true,
+    });
+    const form = this.fixture.componentInstance;
+    this.page = form;
+    this.element = this.fixture.nativeElement as HTMLElement;
+    if (form instanceof BrewEditComponent) {
+      form.brew = this.around.db.entry<IBrew>('BREWS', STORED_BREW);
+    } else {
+      form.brew_flow_preset = compareWith;
+    }
+    // Ionic tells the content of a dialog, and takes it away once that is closed.
+    void this.around.openDialog(COMPONENT_ID, this.element).then(async () => {
+      form.ionViewWillLeave();
+      if (closingTakes > 0) {
+        await sleep(closingTakes);
+      }
+      this.fixture.destroy();
+    });
+    form.ionViewDidEnter();
+  }
   private async goToPage(): Promise<void> {
     const harness = await RouterTestingHarness.create();
     this.page = await harness.navigateByUrl(BARISTA_PAGE, BaristaPage);
@@ -492,11 +575,50 @@ export class RenderedBrewDriver implements BrewSessionDriver {
     );
   }
 
+  /** The message to wait covers the app, so there is no next tap before it goes. */
+  private async untilFree(after: string): Promise<void> {
+    for (let waited = 0; this.around.busy; waited += REPORT_EVERY_MS) {
+      if (waited >= LONGEST_WAIT_MS) {
+        throw new Error(
+          `The app still shows "${this.around.waits.at(-1)}" after ${after}`,
+        );
+      }
+      await this.wait(REPORT_EVERY_MS);
+    }
+  }
+
+  private async field(
+    field: BrewField,
+  ): Promise<HTMLInputElement | HTMLTextAreaElement> {
+    const name = FIELD_NAMES[field];
+    const label = TestBed.inject(TranslateService).instant(name) as string;
+    for (const input of this.element.querySelectorAll<
+      HTMLIonInputElement | HTMLIonTextareaElement
+    >('ion-input, ion-textarea')) {
+      const native = await input.getInputElement();
+      if (
+        input.label === label ||
+        native.getAttribute('aria-labelledby') === name
+      ) {
+        return native;
+      }
+    }
+    throw new Error(`The form has no field "${label}"`);
+  }
+
   private reportWeight(): void {
     if (this.scaleConnected) {
       this.scale.report();
     }
     this.devices.scale?.report();
+  }
+
+  /** "Save" stands at the top before a brew and in the bar after it, the others always in the bar. */
+  private button(action: BrewBarAction): HTMLElement | null {
+    const inBar = `app-brew-bar [data-action="${action}"]`;
+    return this.element.querySelector<HTMLElement>(
+      action === 'save' ? `${inBar}, .head-save` : inBar,
+    );
   }
 
   private bar(): Element {
@@ -521,11 +643,23 @@ export class RenderedBrewDriver implements BrewSessionDriver {
     return findElement(this.element, selector, what);
   }
 
-  private withFlow<T extends { flow_profile: string }>(brew: T): SavedBrew<T> {
-    const file = this.around.files.get(brew.flow_profile);
+  private withFlow<
+    T extends Pick<IBrew, 'flow_profile'> &
+      Partial<Pick<IBrew, 'reference_flow_profile'>>,
+  >(brew: T): SavedBrew<T> {
+    const { flow_profile, reference_flow_profile: reference } = brew;
     return {
       brew,
-      flow: file === undefined ? undefined : (JSON.parse(file) as BrewFlow),
+      flow: this.graphIn(flow_profile),
+      comparedWith:
+        reference?.type === REFERENCE_GRAPH_TYPE.IMPORTED_GRAPH
+          ? this.graphIn(`importedGraph/${reference.uuid}_flow_profile.json`)
+          : undefined,
     };
+  }
+
+  private graphIn(path: string): BrewFlow | undefined {
+    const file = this.around.files.get(path);
+    return file === undefined ? undefined : (JSON.parse(file) as BrewFlow);
   }
 }

@@ -140,7 +140,7 @@ describe('Brew session', () => {
           machine: new XeniaStub({ firstDrip: 4 }),
           scale: undefined,
         });
-        await driver.enterFirstDrip(8);
+        await driver.enterTime('firstDrip', 8);
       });
 
       it('leaves that time in the brew', () =>

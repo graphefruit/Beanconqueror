@@ -6,6 +6,7 @@ import {
   installFakeClock,
   pendingTimers,
   settle,
+  suspendFor,
   uninstallFakeClock,
   useFakeClock,
   withMockClock,
@@ -44,6 +45,21 @@ describe('fake clock', () => {
 
     expect(seenAt - start).toBe(300);
     expect(Date.now() - start).toBe(1000);
+  });
+
+  it('goes on while it is suspended, but each timer waits as long as before', async () => {
+    const start = Date.now();
+    let seenAt = 0;
+    setTimeout(() => (seenAt = Date.now()), 300);
+    await advance(200);
+
+    suspendFor(5000);
+    expect(Date.now() - start).toBe(5200);
+
+    await advance(99);
+    expect(seenAt).toBe(0);
+    await advance(1);
+    expect(seenAt - start).toBe(5300);
   });
 
   it('runs no timer that was cleared', async () => {

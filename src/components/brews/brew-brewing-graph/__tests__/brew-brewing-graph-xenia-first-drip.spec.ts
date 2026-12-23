@@ -166,7 +166,7 @@ describe('The time of the first drip entered beside a Xenia', () => {
   it('corrects the time and does not run the script of its button once more', async () => {
     await start();
     await driver.press('drip');
-    await driver.enterFirstDrip(5);
+    await driver.enterTime('firstDrip', 5);
 
     expect(told()).toEqual([runScript(3), runScript(4)]);
     const { brew } = driver.result();
@@ -180,14 +180,14 @@ describe('The time of the first drip entered beside a Xenia', () => {
   it('starts nothing at the machine once the brew is over', async () => {
     await start();
     await driver.press('finish');
-    await driver.enterFirstDrip(5);
+    await driver.enterTime('firstDrip', 5);
 
     expect(told()).toEqual([runScript(3), STOP_SCRIPT]);
     expect(driver.result().brew.coffee_first_drip_time).toBe(5);
   });
 
   it('starts nothing at the machine without a brew', async () => {
-    await driver.enterFirstDrip(8);
+    await driver.enterTime('firstDrip', 8);
 
     expect(told()).toEqual([]);
     const { brew } = driver.result();

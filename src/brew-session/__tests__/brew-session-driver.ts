@@ -3,6 +3,7 @@ import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyl
 import { BrewBarAction, BrewBarButtons } from '../../interfaces/brew/brew-bar';
 import { IBaristamodeBrew } from '../../interfaces/brew/iBaristamodeBrew';
 import { IBrew } from '../../interfaces/brew/iBrew';
+import { IManageBrewParameter } from '../../interfaces/parameter/iManageBrewParameter';
 import { IPreparation } from '../../interfaces/preparation/iPreparation';
 import { ISettings } from '../../interfaces/settings/iSettings';
 import { StopValues } from '../../stores/preparations/machine-rules';
@@ -19,32 +20,54 @@ export interface Recording {
   readonly pressure?: readonly (readonly number[])[];
 }
 
+/** A field of the form that a test fills in or reads. */
+export type BrewField =
+  | 'dose'
+  | 'grindSize'
+  | 'temperature'
+  | 'note'
+  | 'time'
+  | 'bloomTime'
+  | 'firstDrip'
+  | 'waterQuantity'
+  | 'beverageQuantity'
+  | 'tds';
+export type TimeField = Extract<BrewField, 'time' | 'bloomTime' | 'firstDrip'>;
+
 export interface BrewSetup {
   /** A new brew in the form, a stored one opened to edit it, or the page of the barista mode. */
   readonly mode: 'form' | 'edit' | 'barista';
   readonly style: PREPARATION_STYLE_TYPE;
   /** What differs from a new method of that style. */
   readonly method?: Partial<IPreparation>;
-  /** A second method, for changeMethod(). */
+  readonly machine?: MachineStub;
+  /** A second method, for changeMethod(), with its machine and the fields that are switched off for it. */
   readonly otherMethod?: {
     /** By default that of the first one. */
     readonly style?: PREPARATION_STYLE_TYPE;
+    readonly machine?: MachineStub;
+    readonly hides?: readonly (keyof IManageBrewParameter)[];
   };
-  readonly machine?: MachineStub;
   readonly scale?: RecordedScale;
   readonly pressure?: RecordedPressure;
   /** Devices the app talks to in their own bytes, where a test is about that. */
   readonly devices?: NearbyDevices;
   /** Values of the brew before, which a new one takes over as the settings say. */
   readonly before?: Partial<IBrew>;
+  /** A graph to compare with, as a link to a shot on Visualizer brings it. */
+  readonly compareWith?: BrewFlow;
   /** What differs from the settings of a new installation. */
   readonly settings?: Partial<ISettings>;
   /** The app runs in a browser, where it makes readings up in place of the devices. */
   readonly inBrowser?: boolean;
+  /** The app runs on an iPhone with VoiceOver, and in English: what is said are its texts, not their keys. */
+  readonly voiceOver?: boolean;
   /** Grams of coffee, typed into the form before the start. */
   readonly dose?: number;
   /** Goes on before the machine or a device has answered, so the brew is not ready yet. */
   readonly unanswered?: boolean;
+  /** Milliseconds in which the form still moves out of sight once it is left; without them it is gone at once. */
+  readonly closingTakes?: number;
 }
 
 /** "Stop when the weight no longer changes" is on, so an espresso ends once it is dry. */
@@ -56,6 +79,8 @@ export interface SavedBrew<T> {
   readonly brew: T;
   /** Its graph, read from the file the brew names; undefined without one. */
   readonly flow: BrewFlow | undefined;
+  /** The graph it was compared with, where that is stored with it. */
+  readonly comparedWith: BrewFlow | undefined;
 }
 
 export interface BrewResult {
@@ -77,8 +102,9 @@ export interface BrewResult {
   readonly toMachine: readonly (readonly [ms: number, command: string])[];
   readonly messages: readonly string[];
   readonly waits: readonly string[];
+  /** What a screen reader was told while the focus stayed where it was. */
   readonly said: readonly string[];
-  /** What the phone said aloud. */
+  /** What the phone said aloud: the values of the brew, and what VoiceOver is given to say. */
   readonly spoken: readonly string[];
   /** How often the phone has vibrated. */
   readonly vibrations: number;
@@ -104,10 +130,20 @@ export interface BrewSessionDriver {
   open(setup: BrewSetup): Promise<void>;
   /** What the bar at the foot of the form offers. */
   buttons(): BrewBarButtons;
-  /** Taps a button and waits as long as the app asks to. */
+  /** Taps a button, "Save" also at the top of the form, and waits as long as the app asks to. */
   press(action: BrewBarAction): Promise<void>;
   /** Taps a button, whatever the app then shows. */
   tap(action: BrewBarAction): Promise<void>;
+  /** The button of the bar that has the focus of the keyboard and of a screen reader. */
+  focused(): BrewBarAction | undefined;
+  /** Types into a field of the form and leaves it. */
+  enter(field: BrewField, text: string): Promise<void>;
+  /** Picks a time in the dialog of its field. */
+  enterTime(field: TimeField, seconds: number): Promise<void>;
+  /** What a field shows. */
+  shown(field: BrewField): Promise<string>;
+  /** Chooses the other method, or the first one again, whose machine then has a second to connect. */
+  changeMethod(): Promise<void>;
   /**
    * Plays the readings between `from` and `to`; the clock runs with them, and
    * those of `devices` it has none of go on reporting what they last had.
@@ -118,8 +154,8 @@ export interface BrewSessionDriver {
   ): Promise<void>;
   /** Lets time pass; connected devices go on reporting what they last had. */
   wait(ms: number): Promise<void>;
-  /** Enters the time of the first drip into its field of the form. */
-  enterFirstDrip(seconds: number): Promise<void>;
+  /** The system holds the app in the background: the time goes on, but no timer runs and no device is heard. */
+  sleep(ms: number): Promise<void>;
   /** Another screen uses the machine beside the brew, as its page does, until the returned function is called. */
   shareMachine(): () => void;
   /** Waits for one of the messages that the app has to load before it can show them. */
@@ -139,14 +175,18 @@ export interface BrewSessionDriver {
   failStoring(what: 'shots' | 'graphs'): void;
   /** The phone is that slow to store something from now on. */
   storeSlowly(ms: number): void;
-  /** Chooses the other method, and the first one again. */
-  changeMethod(): Promise<void>;
   /** Closes the live view, which opens with the start; the brew goes on in the form. */
   closeLiveView(): Promise<void>;
   /** Taps the button that takes the concentration from the refractometer. */
   askRefractometer(): Promise<void>;
   /** The phone shows another app, or this one again. */
   showApp(shown: boolean): Promise<void>;
+  /** Taps twice with two fingers, which VoiceOver hands to the app. */
+  magicTap(): Promise<void>;
+  /** Presses the back button of the phone. */
+  pressBack(): Promise<void>;
+  /** The system opens the app with a link, as from an NFC tag or the widget. */
+  openLink(link: string): Promise<void>;
   /**
    * Goes back, also in the middle of a brew. What the app asks before it is
    * answered as answerQuestions() says, and with a "no" the user stays. The

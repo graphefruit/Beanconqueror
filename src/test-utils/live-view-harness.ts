@@ -13,6 +13,7 @@ import type {
 import type {
   DialogOptions,
   DialogScreen,
+  DrawnDialog,
 } from '../brew-session/__tests__/brew-surroundings';
 import { RecordedPressure } from '../brew-session/__tests__/recorded-devices';
 import { RenderedBrewDriver } from '../brew-session/__tests__/rendered-brew-driver';
@@ -45,10 +46,17 @@ class Screen implements DialogScreen {
   public readonly shown: DialogOptions[] = [];
   private readonly views = new Map<string, ComponentRef<unknown>>();
 
-  public async show(dialog: DialogOptions): Promise<void> {
+  public show(dialog: DialogOptions): DrawnDialog {
     this.shown.push(dialog);
     const view = this.render(dialog);
     this.views.set(dialog.id, view);
+    return {
+      content: view.location.nativeElement as HTMLElement,
+      entered: this.enter(view),
+    };
+  }
+
+  private async enter(view: ComponentRef<unknown>): Promise<void> {
     await this.entering;
     // Ionic lays a view out while it comes in; its graph has no width before.
     await drainMicrotasks();

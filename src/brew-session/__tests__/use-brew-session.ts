@@ -7,7 +7,7 @@ import {
 } from './brew-session-driver';
 import { RecordedScale } from './recorded-devices';
 
-/** What is different from an espresso on a scale that ends once it is dry. */
+/** What is different from what a function that opens a brew says of it. */
 type Different = Omit<Partial<BrewSetup>, 'mode' | 'style'>;
 
 /** What close() tells of a brew: these lines, or whatever the matcher takes. */
@@ -40,9 +40,15 @@ export function useBrewSession(hand: (driver: BrewSessionDriver) => void) {
   const expectUnseen = (what: Unseen) => {
     unseen = what;
   };
+  const own = () => driver;
 
+  return { expectUnseen, ...waysToOpen(own), ...readings(own) };
+}
+
+/** What the specs open, most of them on a scale. */
+function waysToOpen(driver: () => BrewSessionDriver) {
   const open = (setup: Pick<BrewSetup, 'mode'> & Different) =>
-    driver.open({
+    driver().open({
       style: PREPARATION_STYLE_TYPE.ESPRESSO,
       scale: new RecordedScale(),
       settings: ENDS_WHEN_DRY,
@@ -51,42 +57,50 @@ export function useBrewSession(hand: (driver: BrewSessionDriver) => void) {
   /** Opens the page of the barista mode. */
   const openBaristaMode = (setup: Different = {}) =>
     open({ mode: 'barista', ...setup });
-  /** Opens the form for an espresso of 18 g. */
+  /** Opens the form for an espresso of 18 g, which ends once it is dry. */
   const openEspresso = (setup: Different = {}) =>
     open({ mode: 'form', dose: 18, ...setup });
   const startEspresso = async (setup: Different = {}) => {
     await openEspresso(setup);
-    await driver.press('start');
+    await driver().press('start');
   };
   /** As startEspresso(), but the shot is started at the machine: taps whatever the main button offers for that. */
   const awaitShot = async (setup: Different) => {
     await openEspresso(setup);
-    await driver.press(driver.buttons().main);
+    await driver().press(driver().buttons().main);
   };
-
-  const phase = () => driver.buttons().phase;
-  /** What the machine got, with the time since the recording played last began. */
-  const received = () => driver.result().toMachine;
-  const commands = () => received().map(([, command]) => command);
-  const pressures = () =>
-    driver
-      .result()
-      .flow.pressureFlow.map(({ actual_pressure }) => actual_pressure);
-  const temperatures = () =>
-    driver
-      .result()
-      .flow.temperatureFlow.map(({ actual_temperature }) => actual_temperature);
+  /** Opens the form for a pour-over, which only a tap ends. */
+  const openPourOver = (setup: Different = {}) =>
+    driver().open({
+      mode: 'form',
+      style: PREPARATION_STYLE_TYPE.POUR_OVER,
+      scale: new RecordedScale(),
+      ...setup,
+    });
 
   return {
-    expectUnseen,
     openBaristaMode,
     openEspresso,
     startEspresso,
     awaitShot,
-    phase,
-    received,
-    commands,
-    pressures,
-    temperatures,
+    openPourOver,
   };
+}
+
+/** What the specs read most of a brew. */
+function readings(driver: () => BrewSessionDriver) {
+  const phase = () => driver().buttons().phase;
+  /** What the machine got, with the time since the recording played last began. */
+  const received = () => driver().result().toMachine;
+  const commands = () => received().map(([, command]) => command);
+  const pressures = () =>
+    driver()
+      .result()
+      .flow.pressureFlow.map(({ actual_pressure }) => actual_pressure);
+  const temperatures = () =>
+    driver()
+      .result()
+      .flow.temperatureFlow.map(({ actual_temperature }) => actual_temperature);
+
+  return { phase, received, commands, pressures, temperatures };
 }
