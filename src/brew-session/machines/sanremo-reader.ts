@@ -7,6 +7,12 @@ import type { MachineListener } from './brew-machine';
 /** A status comes about three times a second; the driver keeps the last one and tells nobody. */
 const READ_EVERY_MS = 100;
 
+/**
+ * How long a connection may stay silent after it opened. The driver gives one
+ * up after as long, but only one that has spoken.
+ */
+const FIRST_STATUS_MS = 4000;
+
 /** The group reports a program as 1 to 4. What is above is none: 5 is a rinse, 6 the paddle. */
 const LAST_PROGRAM = 4;
 const PADDLE = 6;
@@ -45,8 +51,8 @@ export class SanremoReader {
   private shotRuns: boolean | undefined;
   /** What the machine measures before its shot is no part of the brew. */
   private shotSeen: boolean;
-  /** The connection has brought a status. */
-  private answers = false;
+  /** From then on a connection without a status is lost; Infinity once that was told. */
+  private statusDue = Infinity;
 
   public constructor(
     private readonly driver: SanremoStatusSource,
@@ -66,6 +72,7 @@ export class SanremoReader {
       return;
     }
     if (connected) {
+      this.statusDue = Date.now() + FIRST_STATUS_MS;
       this.timer = setInterval(() => this.read(), READ_EVERY_MS);
       return;
     }
@@ -96,11 +103,15 @@ export class SanremoReader {
     }
   }
 
-  /** Tells once that the connection broke. Its last status counts on until the next one comes. */
+  /**
+   * Tells once that the connection broke, or that it opened and stays silent.
+   * Its last status counts on until the next one comes.
+   */
   private noteConnection(): void {
-    const answered = this.answers;
-    this.answers = this.driver.hasStatus();
-    if (answered && !this.answers) {
+    if (this.driver.hasStatus()) {
+      this.statusDue = 0;
+    } else if (Date.now() >= this.statusDue) {
+      this.statusDue = Infinity;
       this.listener?.lost();
     }
   }

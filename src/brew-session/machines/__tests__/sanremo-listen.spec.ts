@@ -274,6 +274,39 @@ describe('SanremoBrewMachine, listened to', () => {
     );
   });
 
+  describe('whose connection opens and brings nothing', () => {
+    beforeEach(async () => {
+      stub.silent = true;
+      await listenTo(await brewAt(stub), brew);
+    });
+
+    it('tells so once, after four seconds', async () => {
+      await advance(3900);
+      expect(brew.reports).toEqual([]);
+      await advance(200);
+      expect(brew.reports).toEqual(['lost']);
+      await advance(10_000);
+      expect(brew.reports).toEqual(['lost']);
+    });
+
+    it('tells so also when it breaks before that', async () => {
+      await advance(1000);
+      stub.dropSocket();
+      await advance(9000);
+      expect(brew.reports).toEqual(['lost']);
+    });
+
+    it('is heard as ever when it speaks after all', async () => {
+      await advance(5000);
+      stub.silent = false;
+      stub.pressProgram(1);
+      await advance(1000);
+      stub.dropSocket();
+      await advance(1000);
+      expect(brew.reports).toEqual(['lost', 'P1 started', 'lost']);
+    });
+  });
+
   describe('when its connection does not open', () => {
     beforeEach(async () => {
       stub.dropSocket();
