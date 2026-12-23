@@ -151,6 +151,7 @@ layer").
 | `src/services/`                | Storage services (`ui*Storage.ts`), helpers (`ui*Helper.ts`), platform and feature services   |
 | `src/brew-session/`            | What will run a brew without a view ([Layers](#layers)); `session-clock.ts` counts the time   |
 | `src/brew-session/rules/`      | Rules of the brew views in plain TypeScript (`brewFieldLayout.ts`: which fields, which order) |
+| `src/brew-session/machines/`   | How a brew starts, reads and stops each machine ([Devices](#preparation-devices-machines))    |
 | `src/stores/`                  | Per feature: stores, shared connections, pure `*-rules.ts`, `*-commands.ts` (the write path)  |
 | `src/pipes/`, `src/directive/` | Pipes and directives                                                                          |
 | `src/data/`                    | Static data (cupping flavors, default graph colors, tracking names)                           |
@@ -1207,6 +1208,18 @@ the type. Who starts a brew follows from it in `start-rules.ts` beside it: the
 app, a machine that reports the shot started at it, or else a tap or a device
 next to the machine (`shotStart()`, `startTriggers()`).
 
+What a brew does with a machine is the same for all of them, `BrewMachine`
+(`src/brew-session/machines/brew-machine.ts`): listen to it until the brew is
+over, start it, stop it. A Meticulous, a Move 2 and a Xenia have their file beside
+it (`meticulous.ts`, `move2.ts`, `xenia.ts`). Each wraps the driver it is given;
+who connected the driver releases it. It owns the one timer the machine is read
+with, which runs only while a brew listens (`machine-listening.ts`), and tells the
+brew the readings, the begin and the end of a shot, and what the user has to know
+as keys of texts. What becomes of a brew then is not its business, and what the
+user chose at the machine it asks for each time it needs it. The brew form does
+not use these parts yet: its graph component still reads and stops the machines
+itself.
+
 A Sanremo YOU takes only one socket client. The brew, the machine page and the
 profile screens therefore share one connection per address, held by
 `SanremoMachines` (`src/stores/sanremo/sanremo-machines.service.ts`) until the
@@ -1616,12 +1629,12 @@ rules, data classes, interfaces src/stores/**/*-rules.ts, src/brew-session/rules
 - A page reads stores and writes through commands; a building block gets its
   data through `input()` and injects nothing but the `TranslatePipe`.
 - The brew session will run a brew without a screen: clock, recording, scale,
-  sensors and machine. So far its folder holds rules and the clock that the
-  timers of the brew form run on; the rest still sits in the
-  [components of the brew form](#coupling-in-the-brew-area) and moves over step
-  by step. The brew form, the barista mode and the live view will then read the
-  session; it will hand measured values to whoever opened it and never write into
-  a `Brew`.
+  sensors and machine. So far its folder holds rules, the clock that the timers
+  of the brew form run on and three of the machines, which nothing uses yet; the
+  rest still sits in the [components of the brew form](#coupling-in-the-brew-area)
+  and moves over step by step. The brew form, the barista mode and the live view
+  will then read the session; it will hand measured values to whoever opened it
+  and never write into a `Brew`.
 - What that folder imports is limited already, so that a brew can be tested
   without a DOM: no screen, no component and no native plugin, and of the
   packages only `rxjs`, `moment` and the signals of Angular. The service that
