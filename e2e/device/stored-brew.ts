@@ -1,12 +1,12 @@
 import type { Page } from '@playwright/test';
 
-import type { FirstBrewData } from '../support/first-brew';
-import { readStoredValue } from '../support/stored-values';
+import { storedBrews } from '../support/brew-list';
+import type { SyntheticBrew } from '../support/synthetic-data';
 import type { Reading } from './scale-evaluation';
 
 /** A brew as it lies on the phone: its entry in the database and its graph from the file. */
 export interface StoredBrew {
-  readonly entry: FirstBrewData['BREWS'][number];
+  readonly entry: SyntheticBrew;
   readonly weights: Reading[];
   /** The weights as the scale smooths them, which the flow is worked out from. */
   readonly smoothed: Reading[];
@@ -16,8 +16,10 @@ export interface StoredBrew {
 
 /** The brew that was saved last. */
 export async function lastBrew(page: Page): Promise<StoredBrew> {
-  const brews = await readStoredValue<StoredBrew['entry'][]>(page, 'BREWS');
-  const entry = brews!.at(-1)!;
+  const entry = (await storedBrews(page)).at(-1);
+  if (!entry?.flow_profile) {
+    throw new Error('The last brew was stored without a graph');
+  }
   return { entry, ...(await page.evaluate(readGraph, entry.flow_profile)) };
 }
 
