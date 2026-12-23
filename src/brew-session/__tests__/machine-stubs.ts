@@ -82,6 +82,8 @@ export class SanremoStub implements MachineStub {
   public answersAfter = 0;
   /** How often a socket was opened. */
   public connections = 0;
+  /** How well it hears the network, in dBm; older versions do not tell. */
+  public wifiSignal: number | undefined;
 
   private takesSockets = true;
   /** Millilitres of hot water of its tea button. */
@@ -275,6 +277,7 @@ export class SanremoStub implements MachineStub {
       socket as WebSocket,
       new MessageEvent('message', {
         data: JSON.stringify({
+          wifiSignal: this.wifiSignal,
           status: 1,
           groupStatus: shot?.program ?? 0,
           statusPhase: shot ? 1 : 0,

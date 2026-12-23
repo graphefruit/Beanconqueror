@@ -8,7 +8,7 @@ import {
   Type,
 } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap } from '@angular/router';
+import { provideRouter, Routes } from '@angular/router';
 
 import { ModalController, NavController, Platform } from '@ionic/angular';
 import { addIcons } from 'ionicons';
@@ -16,6 +16,8 @@ import { addIcons } from 'ionicons';
 import { provideTranslateService } from '@ngx-translate/core';
 import { EMPTY, Subject, Subscription } from 'rxjs';
 
+import { routes as appRoutes } from '../../app/app.routes';
+import { routes as baristamodeRoutes } from '../../app/baristamode/baristamode.routes';
 import { Bean } from '../../classes/bean/bean';
 import { Brew, BrewInstanceHelper } from '../../classes/brew/brew';
 import { BluetoothScale } from '../../classes/devices/bluetoothDevice';
@@ -27,14 +29,13 @@ import { StorageClass } from '../../classes/storageClass';
 import { UplotRenderer } from '../../components/brews/graph/uplot-renderer';
 import { PREPARATION_TYPES } from '../../enums/preparations/preparationTypes';
 import { beanconquerorIcons } from '../../generated/icon-registry';
+import { IBaristamodeBrew } from '../../interfaces/brew/iBaristamodeBrew';
 import { Announcer } from '../../services/a11y/announcer.service';
 import { BrewTrackingService } from '../../services/brewTracking/brew-tracking.service';
 import {
   CoffeeBluetoothDevicesService,
   CoffeeBluetoothServiceEvent,
 } from '../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
-import { HapticService } from '../../services/hapticService/haptic.service';
-import { TextToSpeechService } from '../../services/textToSpeech/text-to-speech.service';
 import { ThemeService } from '../../services/theme/theme.service';
 import { UIAlert } from '../../services/uiAlert';
 import { UIAnalytics } from '../../services/uiAnalytics';
@@ -62,6 +63,7 @@ import {
   uninstallFakeClock,
 } from '../../test-utils/fake-clock';
 import { MemoryDatabase } from '../../test-utils/memory-database';
+import { BrewPhone } from './brew-phone';
 import type { BrewSetup } from './brew-session-driver';
 import { heardEvents, knownDevices, PhoneBluetooth } from './phone-bluetooth';
 
@@ -72,6 +74,24 @@ export const METHOD = 'method';
 /** The uuid of the method to change to, and of the brew that can be edited. */
 export const OTHER_METHOD = 'other method';
 export const STORED_BREW = 'stored';
+
+/** Where the page of the barista mode is, and the page its user came from. */
+export const BARISTA_PAGE = '/baristamode/barista';
+export const PAGE_BEFORE = '/home/profile';
+/**
+ * The barista mode with the routes and the guards it has in the app, so what
+ * the app asks before it is left is asked here too. The tabs around its page
+ * are not there, and the page before is empty.
+ */
+const ROUTES: Routes = [
+  {
+    path: 'baristamode',
+    canDeactivate: appRoutes.find(({ path }) => path === 'baristamode')
+      .canDeactivate,
+    children: baristamodeRoutes,
+  },
+  { path: 'home/profile', children: [] },
+];
 
 const BLANK_ICON =
   'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg"/>';
@@ -160,15 +180,6 @@ function storedBrew(): Brew {
 const WITHOUT_A_PART: readonly Provider[] = [
   { provide: HttpClient, useValue: {} },
   { provide: NavController, useValue: {} },
-  {
-    provide: TextToSpeechService,
-    useValue: {
-      speak: nothing,
-      speakInFull: nothing,
-      speakTime: nothing,
-      end: nothing,
-    },
-  },
   { provide: ThemeService, useValue: { dark: signal(false) } },
   {
     provide: UIAnalytics,
@@ -177,7 +188,6 @@ const WITHOUT_A_PART: readonly Provider[] = [
   { provide: BrewTrackingService, useValue: { trackBrew: nothing } },
   { provide: UIHealthKit, useValue: {} },
   { provide: UIImage, useValue: { deleteAddedPhotos: nothing } },
-  { provide: VisualizerService, useValue: {} },
 ];
 
 /**
@@ -291,14 +301,19 @@ export class BrewSurroundings {
   public readonly closed: string[] = [];
   /** What was logged as an error. */
   public readonly errors: string[] = [];
+  /** The ids of the scales the app looked for by itself. */
+  public readonly scalesLookedFor: string[] = [];
+  /** The uuids of the shots sent to Visualizer. */
+  public readonly uploads: string[] = [];
   public readonly files = new Map<string, string>();
   public readonly db = new MemoryDatabase();
+  public readonly phone = new BrewPhone();
   /** A message to wait is shown. */
   public busy = false;
-  /** How often the phone has vibrated. */
-  public vibrations = 0;
-  /** How the user answers the next question of the app; after it with yes again. */
-  public nextAnswer: 'YES' | 'NO' = 'YES';
+  /** How the user answers a question of the app. */
+  public answer: 'YES' | 'NO' = 'YES';
+  /** The phone has no room for another file. */
+  public filesFail = false;
 
   private readonly bluetooth = new Subject<CoffeeBluetoothServiceEvent>();
   /** Every device the app was connected to. */
@@ -439,6 +454,7 @@ export class BrewSurroundings {
       ...database,
       provideZonelessChangeDetection(),
       provideTranslateService(),
+      provideRouter(ROUTES),
       ...(this.options.radio
         ? []
         : [
@@ -448,22 +464,20 @@ export class BrewSurroundings {
               deps: [DeviceState],
             },
           ]),
-      {
-        provide: HapticService,
-        useValue: { vibrate: () => ++this.vibrations },
-      },
       { provide: UIAlert, useValue: alert },
       { provide: UILog, useValue: log },
       { provide: UIToast, useValue: this.toasts() },
       { provide: ModalController, useValue: this.modals() },
       { provide: UIFileHelper, useValue: this.fileHelper() },
       { provide: Announcer, useValue: this.announcer() },
-      ...this.phone(),
+      { provide: VisualizerService, useValue: this.visualizer() },
+      ...this.phone.providers(),
+      ...this.platform(),
       ...WITHOUT_A_PART,
     ];
   }
 
-  private phone(): Provider[] {
+  private platform(): Provider[] {
     const names = this.options.inBrowser
       ? ['mobileweb']
       : ['capacitor', 'android'];
@@ -478,11 +492,16 @@ export class BrewSurroundings {
           backButton: { subscribeWithPriority: () => new Subscription() },
         },
       },
-      {
-        provide: ActivatedRoute,
-        useValue: { snapshot: { queryParamMap: convertToParamMap({}) } },
-      },
     ];
+  }
+
+  private visualizer() {
+    return {
+      uploadBaristamodeBrewToVisualizer: ({ config }: IBaristamodeBrew) => {
+        this.uploads.push(config.uuid);
+        return Promise.resolve();
+      },
+    };
   }
 
   private announcer() {
@@ -500,7 +519,10 @@ export class BrewSurroundings {
       getTemperatureDevice: () => state.temperatureDevice() ?? undefined,
       getRefractometerDevice: () => undefined,
       scaleTarget: () => '',
-      connectScale: () => Promise.resolve('connected'),
+      connectScale: (id: string) => {
+        this.scalesLookedFor.push(id);
+        return Promise.resolve('connected');
+      },
     };
   }
 
@@ -528,9 +550,7 @@ export class BrewSurroundings {
     };
     const ask = async (message: string) => {
       await tell(message);
-      const answer = this.nextAnswer;
-      this.nextAnswer = 'YES';
-      return answer;
+      return this.answer;
     };
     return {
       showLoadingSpinner: wait,
@@ -595,6 +615,9 @@ export class BrewSurroundings {
   private fileHelper() {
     return {
       replaceInternalFileFromText: (text: string, path: string) => {
+        if (this.filesFail) {
+          return Promise.reject(new Error('no space left'));
+        }
         this.files.set(path, text);
         return Promise.resolve();
       },

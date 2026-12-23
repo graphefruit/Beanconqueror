@@ -7,6 +7,7 @@ import { IPreparation } from '../../interfaces/preparation/iPreparation';
 import { ISettings } from '../../interfaces/settings/iSettings';
 import { StopValues } from '../../stores/preparations/machine-rules';
 import { StopProgram } from '../../stores/preparations/stop-weight-rules';
+import { BaristaScreen } from './barista-screen';
 import { MachineStub } from './machine-stubs';
 import { NearbyDevices } from './phone-bluetooth';
 import { RecordedPressure, RecordedScale } from './recorded-devices';
@@ -69,14 +70,22 @@ export interface BrewResult {
   /** The stored settings of the app, with the lag its webhook learned. */
   readonly settings: Readonly<ISettings>;
   readonly toScale: readonly string[];
+  /** The ids of the scales the app looked for by itself. */
+  readonly scalesLookedFor: readonly string[];
   readonly toSensor: readonly string[];
   /** Commands with the time since the recording played last began. */
   readonly toMachine: readonly (readonly [ms: number, command: string])[];
   readonly messages: readonly string[];
   readonly waits: readonly string[];
   readonly said: readonly string[];
+  /** What the phone said aloud. */
+  readonly spoken: readonly string[];
   /** How often the phone has vibrated. */
   readonly vibrations: number;
+  /** The app keeps the screen on. */
+  readonly screenStaysOn: boolean;
+  /** The uuids of the shots sent to Visualizer. */
+  readonly uploads: readonly string[];
   /** Ids of the dialogs that were opened. */
   readonly dialogs: readonly string[];
   /** The form closed itself. */
@@ -90,6 +99,8 @@ export interface BrewResult {
  * the parts that run the brew are built anew; only the driver changes.
  */
 export interface BrewSessionDriver {
+  /** The page of the barista mode, where that is open. */
+  readonly barista: BaristaScreen;
   open(setup: BrewSetup): Promise<void>;
   /** What the bar at the foot of the form offers. */
   buttons(): BrewBarButtons;
@@ -111,16 +122,23 @@ export interface BrewSessionDriver {
   enterFirstDrip(seconds: number): Promise<void>;
   /** Another screen uses the machine beside the brew, as its page does, until the returned function is called. */
   shareMachine(): () => void;
+  /** Waits for one of the messages that the app has to load before it can show them. */
+  waitForMessage(message: string): Promise<void>;
+  /** A search for a scale that the app has opened closes with it. */
   connectScale(scale: RecordedScale): Promise<void>;
   disconnectScale(): Promise<void>;
   answerSaveCountdown(role: 'cancel' | 'save'): Promise<void>;
+  /** How the user answers what the app asks from now on; "yes" before that. */
+  answerQuestions(answer: 'yes' | 'no'): void;
   /** Opens the page of the machine over the barista mode, also over a running shot. */
   openMachinePage(): Promise<void>;
   /** Sets a program on that page. */
   setProgram(program: StopProgram, values: Partial<StopValues>): Promise<void>;
   closeMachinePage(): Promise<void>;
-  /** The user answers the next question of the app with no, and others with yes. */
-  refuseNextQuestion(): void;
+  /** The phone has no room left for the shots, or for the files with their graphs. */
+  failStoring(what: 'shots' | 'graphs'): void;
+  /** The phone is that slow to store something from now on. */
+  storeSlowly(ms: number): void;
   /** Chooses the other method, and the first one again. */
   changeMethod(): Promise<void>;
   /** Closes the live view, which opens with the start; the brew goes on in the form. */
@@ -130,8 +148,9 @@ export interface BrewSessionDriver {
   /** The phone shows another app, or this one again. */
   showApp(shown: boolean): Promise<void>;
   /**
-   * Goes back, also in the middle of a brew; a question about it is answered
-   * with yes. The clock and the devices go on, and so does result().
+   * Goes back, also in the middle of a brew. What the app asks before it is
+   * answered as answerQuestions() says, and with a "no" the user stays. The
+   * clock and the devices go on, and so does result().
    */
   leave(): Promise<void>;
   /**

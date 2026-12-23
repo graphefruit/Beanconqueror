@@ -112,6 +112,11 @@ export class RecordedScale extends FakeScale {
     }
   }
 
+  /** Someone tares it with its own button, which most scales do not tell. */
+  public tareByHand(): void {
+    this.plate.tare();
+  }
+
   /** A button of the scale; `null` for a scale whose one button starts and stops. */
   public pressButton(command: SCALE_TIMER_COMMAND | null): void {
     this.timerEvent.emit(

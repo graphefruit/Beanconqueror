@@ -254,7 +254,7 @@ describe('A button of the scale', () => {
     });
 
     it('asks in the middle of a brew, which goes on with a no', async () => {
-      driver.refuseNextQuestion();
+      driver.answerQuestions('no');
       const told = await pressReset();
       await pourFrom(4, 6);
 
@@ -281,7 +281,7 @@ describe('A button of the scale', () => {
       await driver.press('finish');
       await driver.wait(200);
       const { brew, flow } = driver.result();
-      driver.refuseNextQuestion();
+      driver.answerQuestions('no');
       const told = await pressReset();
 
       expect(lastQuestion()).toBe(QUESTION);

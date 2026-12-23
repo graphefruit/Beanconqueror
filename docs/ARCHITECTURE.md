@@ -1311,6 +1311,11 @@ starting from the one its recording says it ran with
 the webhook learns is one field of the settings, written through
 `SettingsCommands`.
 
+What the machine screen does is pinned by whole shots in
+`src/brew-session/__tests__/barista-*.characterization.spec.ts`. They reach it
+only through a driver, so they stay when the screen is built anew
+(rule R16 in [DEVELOPING.md](../DEVELOPING.md#rebuilding-brews-and-beans)).
+
 ### Limits in the browser
 
 The browser build runs as Capacitor's `web` platform, so every

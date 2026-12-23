@@ -986,8 +986,9 @@ change that rebuilds one of them, in addition to the rules above.
   fields; they cannot survive a rebuild and would hide what changed.
 - Enforced by: review; the rebuild change shows the pinning specs green before and after. For brewing
   they are in `src/brew-session/__tests__`: recorded readings and taps go through a driver. Its
-  contract is `brew-session-driver.ts`; `rendered-brew-driver.ts` is the driver of the rendered form
-  and page. A rebuild brings a driver of its own and changes neither the contract nor the tests.
+  contract is `brew-session-driver.ts`, with `barista-screen.ts` for what the page of the barista
+  mode shows; `rendered-brew-driver.ts` is the driver of the rendered form and page. A rebuild brings
+  a driver of its own and changes neither the contract nor the tests.
   A machine in them is a stub of the network or of Bluetooth with the real driver of the app in
   front of it (`machine-stubs.ts` and one file for each other machine), so what the stub notes down
   is what the machine would get. A new spec there begins with `useBrewSession()`
@@ -996,8 +997,8 @@ change that rebuilds one of them, in addition to the rules above.
   for tests about the recording; those in `devices` of the setup are connected by the Bluetooth service
   of the app and speak through their real drivers (`ble-scales.ts`, `ble-sensors.ts`), for tests about
   what a device is told, its buttons and a connection that comes and goes. These begin with
-  `useBrewWithDevices()` (`use-brew-with-devices.ts`), which opens a brew with such devices and leaves
-  it at the end.
+  `useBrewWithDevices()` (`use-brew-with-devices.ts`), which opens a brew with such devices, and those
+  about the page of the barista mode with `useBaristaMode()` (`barista-mode.ts`).
 
 **R17. What happens after saving a brew lives in the runner.**
 
