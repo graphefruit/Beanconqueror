@@ -1183,24 +1183,38 @@ describe('Brew session', () => {
       expect(phase()).toBe('done');
     });
 
+    const known = (id: string): IKnownBluetoothDevice => ({
+      id,
+      name: id,
+      label: '',
+      kind: BluetoothTypes.SCALE,
+      type: ScaleType.DECENT,
+      last_connected: 0,
+      platform: 'android',
+    });
+    const TWO_SCALES: Partial<ISettings> = {
+      ...ENDS_WHEN_DRY,
+      scale_setups: [
+        { id: 'scale', role: 'espresso' },
+        { id: 'other', role: 'filter' },
+      ],
+      known_bluetooth_devices: [known('scale'), known('other')],
+    };
+
+    it('is the one the app looked for when the brew began, where two are set up', async () => {
+      await start(ESPRESSO, { scale: undefined, settings: TWO_SCALES });
+      await driver.connectScale(new RecordedScale('other'));
+      await driver.play(stopAtWeight, { to: 3000 });
+      expect(driver.result().flow.weight).toEqual([]);
+
+      await driver.disconnectScale();
+      await driver.connectScale(new RecordedScale('scale'));
+      await driver.play(stopAtWeight, { from: 3000, to: 6000 });
+      expect(driver.result().flow.weight.length).toBeGreaterThan(0);
+    });
+
     it('is not replaced by another one where two are set up', async () => {
-      const known = (id: string): IKnownBluetoothDevice => ({
-        id,
-        name: id,
-        label: '',
-        kind: BluetoothTypes.SCALE,
-        type: ScaleType.DECENT,
-        last_connected: 0,
-        platform: 'android',
-      });
-      await startShot({
-        ...ENDS_WHEN_DRY,
-        scale_setups: [
-          { id: 'scale', role: 'espresso' },
-          { id: 'other', role: 'filter' },
-        ],
-        known_bluetooth_devices: [known('scale'), known('other')],
-      });
+      await startShot(TWO_SCALES);
       await driver.play(stopAtWeight, { to: 20_000 });
       await driver.disconnectScale();
       const { length } = driver.result().flow.weight;

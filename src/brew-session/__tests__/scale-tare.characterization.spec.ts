@@ -1,14 +1,17 @@
+import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { ISettings } from '../../interfaces/settings/iSettings';
+import { itKnownWrong } from '../../test-utils/known-wrong';
 import { BleScale, SCALES } from './ble-scales';
+import { BlePressureSensor, BleThermometer } from './ble-sensors';
 import { BrewSessionDriver } from './brew-session-driver';
+import { SanremoStub } from './machine-stubs';
 import { useBrewWithDevices } from './use-brew-with-devices';
 
 /** When a scale is tared around the start, how long the app waits for it, and the tare in the bar. */
 describe('The tare of a scale', () => {
   let driver: BrewSessionDriver;
-  const { openWith, openWithCup, phase, weights } = useBrewWithDevices(
-    (own) => (driver = own),
-  );
+  const { expectUnseen, openWith, openWithCup, phase, commands, weights } =
+    useBrewWithDevices((own) => (driver = own));
 
   describe('before the start', () => {
     it('takes the cup off, so the brew begins with 0 g', async () => {
@@ -29,6 +32,17 @@ describe('The tare of a scale', () => {
         'START',
       ]);
       expect(driver.result().waits).toEqual([]);
+    });
+
+    it('is sent as well when the scale shows less than nothing', async () => {
+      const scale = new BleScale();
+      await openWith({ scale });
+      scale.put({ vessel: -2 });
+      await driver.wait(300);
+      expect(await scale.commandsDuring(() => driver.press('start'))).toEqual([
+        'TARE',
+        'START',
+      ]);
     });
 
     it('is left out while bluetooth_scale_tare_on_start_timer is off', async () => {
@@ -77,6 +91,90 @@ describe('The tare of a scale', () => {
       expect(driver.result().brew.brew_quantity).toBe(250);
       expect(scale.commands).toEqual([]);
     });
+  });
+
+  describe('that is waited for when the form is left', () => {
+    /** What the scale and the machine are told from then on, and what still goes on. */
+    const leaveWhileItTares = async ({ silent }: { silent: boolean }) => {
+      const scale = new BleScale(SCALES.eureka, { tareTakes: 3000 });
+      await openWithCup(scale, {
+        style: PREPARATION_STYLE_TYPE.ESPRESSO,
+        machine: new SanremoStub(),
+      });
+      scale.silent = silent;
+      await driver.tap('start');
+      await driver.wait(200);
+      const told = await scale.commandsDuring(async () => {
+        await driver.leave();
+        await driver.wait(6000);
+      });
+      return { told, toMachine: commands(), running: driver.running() };
+    };
+    const NOTHING_STARTS = { told: ['STOP'], toMachine: [], running: [] };
+
+    it('lets nothing start any more', async () => {
+      expect(await leaveWhileItTares({ silent: false })).toEqual(
+        NOTHING_STARTS,
+      );
+    });
+
+    itKnownWrong(
+      'lets nothing start any more when the scale has fallen silent',
+      'the app gives up the wait after three seconds and starts the machine',
+      async () => {
+        expectUnseen(jasmine.any(Array));
+        expect(await leaveWhileItTares({ silent: true })).toEqual(
+          NOTHING_STARTS,
+        );
+      },
+    );
+  });
+
+  describe('before a start that a device gives', () => {
+    /** Opens the brew on the scale and lets the device start it, once something lies on it. */
+    const byPressure = async (scale: BleScale, put: () => Promise<void>) => {
+      const pressure = new BlePressureSensor();
+      await openWith(
+        { scale, pressure },
+        {
+          style: PREPARATION_STYLE_TYPE.ESPRESSO,
+          settings: { pressure_threshold_active: true },
+        },
+      );
+      await put();
+      pressure.put(3);
+    };
+    const byTemperature = async (scale: BleScale, put: () => Promise<void>) => {
+      const thermometer = new BleThermometer();
+      await openWith(
+        { scale, thermometer },
+        { settings: { temperature_threshold_active: true } },
+      );
+      await put();
+      thermometer.put(95);
+    };
+
+    for (const [what, start] of [
+      ['pressure', byPressure],
+      ['temperature', byTemperature],
+    ] as const) {
+      for (const { grams, commands } of [
+        { grams: 250, commands: ['TARE', 'START'] },
+        { grams: 0, commands: ['START'] },
+        { grams: -1.5, commands: ['TARE', 'START'] },
+      ]) {
+        it(`is ${commands.length > 1 ? 'sent' : 'left out'} when the ${what} rises while the scale shows ${grams} g`, async () => {
+          const scale = new BleScale();
+          await start(scale, async () => {
+            scale.put({ vessel: grams });
+            await driver.wait(300);
+          });
+          const told = await scale.commandsDuring(() => driver.wait(2000));
+          expect(phase()).toBe('running');
+          expect(told).toEqual(commands);
+        });
+      }
+    }
   });
 
   it('may show late with a Varia AKU before the first weight is waited for: the cup starts no brew', async () => {

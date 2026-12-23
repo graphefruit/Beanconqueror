@@ -6,7 +6,7 @@ import { Plate } from './recorded-devices';
 
 type ScaleCommand = 'TARE' | 'START' | 'STOP' | 'RESET';
 /** `timer` is the one button that starts and stops. */
-export type ScaleButton = 'start' | 'stop' | 'reset' | 'timer';
+export type ScaleButton = 'tare' | 'start' | 'stop' | 'reset' | 'timer';
 
 /** A kind of scale in its own bytes. */
 interface ScaleKind {
@@ -171,6 +171,7 @@ export const SCALES = {
     besides: /^(EF DD (00|0B|0C) |00 01$)/,
     weight: (grams) => acaiaEvent(5, ...acaiaWeight(grams)),
     buttons: {
+      tare: acaiaEvent(8, 0, 5, ...acaiaWeight(0)),
       start: acaiaEvent(8, 8, 5, ...acaiaWeight(0)),
       stop: acaiaEvent(8, 10, 7, ...NO_TIME, ...acaiaWeight(0)),
       reset: acaiaEvent(8, 9, 7, ...NO_TIME, ...acaiaWeight(0)),
@@ -200,6 +201,7 @@ export const SCALES = {
     besides: /^EF DD (06|0B|0C) /,
     weight: (grams) => acaiaEvent(5, ...acaiaWeight(grams)),
     buttons: {
+      tare: acaiaEvent(8, 0),
       start: acaiaEvent(8, 8),
       stop: acaiaEvent(8, 10),
       reset: acaiaEvent(8, 9),
