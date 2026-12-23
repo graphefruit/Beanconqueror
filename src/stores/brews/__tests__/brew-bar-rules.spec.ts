@@ -3,6 +3,7 @@ import {
   brewBarClock,
   BrewBarInput,
   brewBarPhase,
+  savesInHead,
 } from '../brew-bar-rules';
 
 const NEW_BREW: BrewBarInput = {
@@ -36,6 +37,40 @@ describe('brew bar rules', () => {
       );
       expect(brewBarPhase({ ...NEW_BREW, ...RUNNING })).toBe('running');
       expect(brewBarPhase({ ...NEW_BREW, ...DONE })).toBe('done');
+    });
+  });
+
+  describe('savesInHead', () => {
+    const states: readonly [
+      name: string,
+      input: Partial<BrewBarInput>,
+      saves: boolean,
+    ][] = [
+      ['before the brew', {}, true],
+      [
+        'in the wait for the scale, while the timer stands',
+        { ...SCALE, waitsForScale: true, listening: true },
+        true,
+      ],
+      [
+        'in the wait for the machine, through which the timer runs',
+        { ...RUNNING, waitsForMachine: 'Meticulous', awaitsShot: true },
+        false,
+      ],
+      ['in the brew', RUNNING, false],
+      ['after it, as the bar saves then', DONE, false],
+      ['after an import, as the bar saves then', { imported: true }, false],
+    ];
+    for (const [name, input, saves] of states) {
+      it(`is ${saves} ${name}`, () => {
+        expect(savesInHead(brewBarButtons({ ...NEW_BREW, ...input }))).toBe(
+          saves,
+        );
+      });
+    }
+
+    it('is true until the form is there', () => {
+      expect(savesInHead(undefined)).toBeTrue();
     });
   });
 

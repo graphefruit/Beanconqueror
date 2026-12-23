@@ -67,6 +67,7 @@ import { UIImage } from '../../../services/uiImage';
 import { UILog } from '../../../services/uiLog';
 import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
+import { savesInHead } from '../../../stores/brews/brew-bar-rules';
 import { SavedBrew } from '../../../stores/brews/brew-follow-ups';
 import {
   brewFormChanged,
@@ -149,10 +150,9 @@ export class BrewAddComponent implements OnDestroy {
     read: BrewBrewingComponent,
   });
   /** "Save" stands in the head before the brew; once the timer ran, the bar saves. */
-  protected readonly headSave = computed(() => {
-    const phase = this.brewForm()?.barButtons().phase ?? 'before';
-    return phase === 'before' || phase === 'waiting';
-  });
+  protected readonly headSave = computed(() =>
+    savesInHead(this.brewForm()?.barButtons()),
+  );
 
   protected barPressed(_action: BrewBarAction): void {
     if (_action === 'save') {

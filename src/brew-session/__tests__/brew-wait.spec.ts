@@ -1,6 +1,7 @@
 import { SCALE_TIMER_COMMAND } from '../../classes/devices/bluetoothDevice';
 import { Settings } from '../../classes/settings/settings';
 import { SanremoYOUMode } from '../../enums/preparationDevice/sanremo/sanremoYOUMode';
+import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { IBrew } from '../../interfaces/brew/iBrew';
 import { ISettings } from '../../interfaces/settings/iSettings';
 import { BrewSessionDriver, SAVES_ITSELF } from './brew-session-driver';
@@ -152,6 +153,39 @@ describe('Waiting for the start of a brew', () => {
             .toBeGreaterThanOrEqual(5);
         });
       }
+    });
+  }
+
+  for (const mode of ['form', 'edit'] as const) {
+    it(`takes no "Save" at a machine, whose wait is no brew yet, but does once that is over (${mode})`, async () => {
+      const amount = { brew_beverage_quantity: 36 };
+      const scale = new RecordedScale();
+      await driver.open({
+        mode,
+        style: PREPARATION_STYLE_TYPE.ESPRESSO,
+        machine: new SanremoStub({ mode: SanremoYOUMode.LISTENING }),
+        scale,
+        before: amount,
+        settings: TAKES_OVER,
+      });
+      if (mode === 'edit') {
+        // Its time has to go before a scale records it anew.
+        await driver.press('reset');
+      }
+      await driver.press('waitForMachine');
+      scale.put({ vessel: 150 });
+      await driver.wait(3000);
+      await expectAsync(driver.tap('save')).toBeRejectedWithError(
+        /offers no "save"/,
+      );
+
+      await driver.press('stopWaiting');
+      await driver.press('save');
+      const [{ brew, flow }] = driver.result().brews;
+      expect(brew).toEqual(
+        jasmine.objectContaining({ ...amount, brew_time: 0 }),
+      );
+      expect(flow).toBeUndefined();
     });
   }
 
