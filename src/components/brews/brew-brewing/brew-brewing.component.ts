@@ -1983,6 +1983,16 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
         prepSanremoDeviceCall.lastRunnedProgramm;
       const shotData: SanremoShotData =
         prepSanremoDeviceCall.getActualShotData();
+      // Before the lag is stored: that can take longer than the second after
+      // which the brew is reset for the next shot.
+      const brew = this.uiHelper.cloneData(this.data);
+      const flowProfile = this.uiHelper.cloneData(
+        this.brewBrewingGraphEl.flow_profile_raw,
+      );
+      const avgFlow = this.uiHelper.toFixedIfNecessary(
+        this.brewBrewingGraphEl.getAvgFlow(),
+        2,
+      );
       try {
         const lesson = this.takeLagLesson();
         if (lesson && lesson.lag !== lesson.used) {
@@ -1999,16 +2009,11 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       }
 
       try {
-        const shotWeight = this.data.brew_beverage_quantity;
-        const avgFlow = this.uiHelper.toFixedIfNecessary(
-          this.brewBrewingGraphEl.getAvgFlow(),
-          2,
-        );
-
+        const shotWeight = brew.brew_beverage_quantity;
         this.brewBrewingGraphEl.setLastShotInformation(
           shotWeight,
           avgFlow,
-          this.data.brew_time,
+          brew.brew_time,
         );
 
         let desired_beverage_quantity: number = 0;
@@ -2034,10 +2039,8 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
         this.lastShotInformation.emit({
           shotWeight: shotWeight,
           avgFlow: avgFlow,
-          brew: this.uiHelper.cloneData(this.data),
-          flowProfile: this.uiHelper.cloneData(
-            this.brewBrewingGraphEl.flow_profile_raw,
-          ),
+          brew,
+          flowProfile,
           shotData: shotData,
           desiredWeight: desired_beverage_quantity,
           usedProfile: usedProfile,

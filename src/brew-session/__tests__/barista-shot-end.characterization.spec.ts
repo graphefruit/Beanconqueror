@@ -245,24 +245,21 @@ describe('A barista shot', () => {
       expect(messages).toContain('BARISTAMODE_SHOT_GRAPH_NOT_SAVED');
     });
 
-    itKnownWrong(
-      'is stored whole when that takes its time',
-      'everything is set back for the next shot after a second, so its time is 0 and its graph is empty',
-      async () => {
-        const { driver, pull } = await open();
-        driver.storeSlowly(1500);
-        await pull(1, fastShot);
-        await driver.wait(5000);
-        expect(
-          driver
-            .result()
-            .shots.map(({ brew, flow }) => [
-              brew.brew_time,
-              flow?.weight.length,
-            ]),
-        ).toEqual([[10, 108]]);
-      },
-    );
+    it('is stored whole when that takes longer than until everything is set back for the next one', async () => {
+      const { driver, pull } = await open();
+      driver.storeSlowly(1500);
+      await pull(1, fastShot);
+      await driver.wait(5000);
+      expect(
+        driver
+          .result()
+          .shots.map(({ brew, flow }) => [
+            brew.brew_time,
+            brew.brew_beverage_quantity,
+            flow?.weight.length,
+          ]),
+      ).toEqual([[10, 35.7, 108]]);
+    });
   });
 
   describe('that follows another one', () => {
