@@ -4,7 +4,7 @@ import type { MeticulousDevice } from '../../classes/preparationDevice/meticulou
 import type { MeticulousShotData } from '../../classes/preparationDevice/meticulous/meticulousShotData';
 import { machineFlow } from '../../stores/brews/shot-end-rules';
 import { roundedNumber } from '../../stores/core/rounded-number';
-import type { MachineFrame, MachineListener } from './brew-machine';
+import type { MachineFrame } from './brew-machine';
 import type { MachineListening } from './machine-listening';
 
 /** It reports about as often; the driver keeps the last report and tells nobody. */
@@ -91,11 +91,6 @@ export class MeticulousReader {
     this.listening.follow(interval(READ_EVERY_MS), () => this.read());
   }
 
-  /** Undefined once it is over, also when a report has just ended it. */
-  private get listener(): MachineListener | undefined {
-    return this.listening.ended ? undefined : this.listening.listener;
-  }
-
   private read(): void {
     this.keepConnected();
     const report = this.driver.getActualShotData();
@@ -108,7 +103,7 @@ export class MeticulousReader {
       this.noteSilence(report);
     }
     if (this.shotRuns && this.quietFor < LOOKS_PER_REPORT) {
-      this.listener?.frame(frameOf(report));
+      this.listening.current?.frame(frameOf(report));
     }
   }
 
@@ -149,7 +144,7 @@ export class MeticulousReader {
       (report?.extracting && this.quietFor >= LOOKS_UNTIL_LOST);
     if (isLost && !this.toldLost) {
       this.toldLost = true;
-      this.listener?.lost();
+      this.listening.current?.lost();
     }
   }
 
@@ -159,7 +154,7 @@ export class MeticulousReader {
     if (before === undefined || before === this.shotRuns) {
       return;
     }
-    const { listener, listening } = this;
+    const listener = this.listening.current;
     if (this.shotRuns) {
       listener?.shotStarted(
         { profile: loaded_profile },
@@ -167,7 +162,7 @@ export class MeticulousReader {
       );
       return;
     }
-    listening.end();
+    this.listening.end();
     listener?.shotEnded();
     listener?.notice('PREPARATION_DEVICE.TYPE_METICULOUS.SHOT_ENDED');
   }

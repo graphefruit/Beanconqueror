@@ -4,7 +4,7 @@ import { SANREMO_PROGRAMS } from '../../classes/preparationDevice/sanremo/sanrem
 import type { SanremoShotReference } from '../../classes/preparationDevice/sanremo/sanremo-shot-reference';
 import type { SanremoYOUDevice } from '../../classes/preparationDevice/sanremo/sanremoYOUDevice';
 import type { StopProgram } from '../../stores/preparations/stop-weight-rules';
-import type { MachineListener, ReportedShot } from './brew-machine';
+import type { ReportedShot } from './brew-machine';
 import type { MachineListening } from './machine-listening';
 
 /** A status comes about three times a second; the driver keeps the last one and tells nobody. */
@@ -90,11 +90,6 @@ export class SanremoReader {
     );
   }
 
-  /** Undefined once it is over, also when a report has just ended it. */
-  private get listener(): MachineListener | undefined {
-    return this.listening.ended ? undefined : this.listening.listener;
-  }
-
   private awaitStatus(): void {
     this.statusDue = Date.now() + FIRST_STATUS_MS;
   }
@@ -105,7 +100,7 @@ export class SanremoReader {
       return;
     }
     this.statusDue = Infinity;
-    this.listener?.unreachable();
+    this.listening.current?.unreachable();
   }
 
   private read(): void {
@@ -121,10 +116,10 @@ export class SanremoReader {
       this.noteShot(status.statusPhase !== 0);
     }
     if (this.shotSeen && this.shotRuns === false) {
-      this.listener?.stands?.();
+      this.listening.current?.stands?.();
     }
     if (this.shotSeen && status) {
-      this.listener?.frame({
+      this.listening.current?.frame({
         pressure: status.pumpPress,
         temperature: status.tempBoilerCoffe,
         water: { volume: status.counterVol, flow: status.realtimeFlow },
@@ -138,7 +133,7 @@ export class SanremoReader {
       this.statusDue = 0;
     } else if (Date.now() >= this.statusDue) {
       this.statusDue = Infinity;
-      this.listener?.lost();
+      this.listening.current?.lost();
     }
   }
 
@@ -156,11 +151,11 @@ export class SanremoReader {
       return;
     }
     if (!runs) {
-      this.listener?.shotEnded();
+      this.listening.current?.shotEnded();
       return;
     }
     this.shotSeen = true;
-    this.listener?.shotStarted(
+    this.listening.current?.shotStarted(
       reportedShot(this.driver),
       'PREPARATION_DEVICE.TYPE_SANREMO_YOU.SHOT_STARTED',
     );

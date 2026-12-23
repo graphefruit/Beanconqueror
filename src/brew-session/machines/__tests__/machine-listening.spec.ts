@@ -18,6 +18,12 @@ describe('MachineListening', () => {
     expect(listening.listener).toBe(brew);
   });
 
+  it('has nobody to tell anything after the end', () => {
+    expect(listening.current).toBe(brew);
+    listening.end();
+    expect(listening.current).toBeUndefined();
+  });
+
   it('ends once, on whichever call', () => {
     const { end } = listening;
     expect(listening.ended).toBeFalse();
