@@ -298,6 +298,17 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
 
       expect(data.brew_quantity).toBe(356.4);
     });
+
+    it('leaves what was weighed with a tap when only an entered time is reset, as no brew is thrown away', async () => {
+      Object.assign(graph, { timerReset: () => Promise.resolve() });
+      component.bluetoothScaleSetBrewQuantityWeight();
+
+      await component.timerReset(undefined);
+
+      expect(data.brew_quantity).toBe(356.4);
+      // Saving keeps it, also where its field is not shown.
+      expect(component.measured.has('brew_quantity')).toBeTrue();
+    });
   });
 
   describe('beverage quantity calculator', () => {

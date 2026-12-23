@@ -432,6 +432,22 @@ describe('Starting a brew', () => {
         expect(driver.result().brew.brew_time).toBe(0);
       });
 
+      it('leaves a concentration as it was entered, also when a time is entered and reset after "Stop waiting"', async () => {
+        const { manage_parameters } = new Settings();
+        manage_parameters.tds = true;
+        await open({ machine, settings: { manage_parameters } });
+        await driver.enter('tds', '9.5');
+        await driver.press('waitForMachine');
+        await driver.wait(3000);
+
+        await driver.press('stopWaiting');
+        expect(await driver.shown('tds')).toBe('9.5');
+
+        await driver.enterTime('time', 28);
+        await driver.press('reset');
+        expect(await driver.shown('tds')).toBe('9.5');
+      });
+
       it('can be timed by hand when the machine does not report it', async () => {
         await waitForIt();
         await driver.wait(5000);

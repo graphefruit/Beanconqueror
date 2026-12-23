@@ -1562,9 +1562,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
         this.data[amount] = this.measured.get(amount);
       }
     }
-    if (this.measured.has('brew_time')) {
-      this.data.tds = 0;
-    }
+    this.data.tds = 0;
     this.measured.clear();
     this.beverageTyped();
     this.checkChanges();
@@ -2223,8 +2221,14 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
 
   public async timerReset(_event) {
     this.endAutomaticSave();
+    if (this.brewBrewingGraphEl.awaitsShot()) {
+      // The timer ran, but no brew.
+      this.measured.delete('brew_time');
+    }
     await this.brewBrewingGraphEl.timerReset(_event);
-    this.forgetMeasured();
+    if (this.measured.has('brew_time')) {
+      this.forgetMeasured();
+    }
     this.scaleRecording.set(false);
     this.liveViewReturns = false;
   }
