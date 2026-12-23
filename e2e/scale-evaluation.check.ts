@@ -7,7 +7,7 @@ import {
   lastAtZero,
   longestSilence,
   recordingFaults,
-  startedBefore,
+  startAfterWeight,
   stepsOf,
   stream,
   whyNoWeight,
@@ -117,10 +117,17 @@ describe('what happened at the scale', () => {
     ]);
   });
 
+  test('tells how long after the first weight a brew began', () => {
+    assert.equal(startAfterWeight(WAIT, 2), 1);
+    const late: Entry[] = [...WAIT.slice(0, 6), { at: 400, order: 'START' }];
+    assert.equal(startAfterWeight(late, 2), 340);
+  });
+
   test('tells a start with a weight from one without', () => {
-    assert.equal(startedBefore(WAIT, 2), false);
-    assert.equal(startedBefore(WAIT, 5.1), true);
-    assert.equal(startedBefore(WAIT.slice(0, 5), 2), false);
+    assert.equal(startAfterWeight(WAIT, 5.1), undefined);
+    assert.equal(startAfterWeight(WAIT, 50), undefined);
+    assert.equal(startAfterWeight(WAIT.slice(0, 5), 2), undefined);
+    assert.equal(startAfterWeight(WAIT.slice(0, 6), 2), undefined);
   });
 
   test('tells how long the connection and the first weight took', () => {

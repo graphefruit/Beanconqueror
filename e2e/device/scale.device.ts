@@ -17,7 +17,7 @@ import {
   ordersOf,
   readingsOf,
   recordingFaults,
-  startedBefore,
+  startAfterWeight,
   stepsOf,
   stream,
   tenths,
@@ -63,6 +63,8 @@ const MOST_SILENCE_MS = 1_500;
 const SAID_TO_BE_SILENT_MS = 5_000;
 /** Some drivers leave that much time between two orders. */
 const BETWEEN_ORDERS_MS = 250;
+/** What answers a reading later than that may as well have waited for the next one. */
+const AT_ONCE_MS = 100;
 
 /** An espresso ends without a tap once nothing flows any more. */
 const ESPRESSO = {
@@ -218,12 +220,15 @@ test('a brew that waits for the first weight starts with it, not before', async 
     bluetooth_scale_listening_threshold_start: least,
   });
   await openForm(page);
+  // The app takes for coffee what lies on the scale, and a wrong weight as some send it now and then.
+  await pour(page, 0);
+  const from = await phoneTime(page);
   await page.getByRole('button', { name: 'Start listening to scale' }).click();
   await expect(toast(page, 'Now listening to the scale')).toBeVisible();
-  const from = await phoneTime(page);
   await pause(10_000);
-  // Now and then a scale sends a wrong weight, which the app takes for coffee as well.
-  expect(startedBefore(await journalSince(page, from), least)).toBe(false);
+  const atRest = await journalSince(page, from);
+  expect(readingsOf(atRest).length, 'readings of 0 g').toBeGreaterThan(5);
+  expect(ordersOf(atRest), 'orders at 0 g').not.toContain('START');
 
   await pour(page, 5);
   await expect(page.getByRole('button', DONE)).toBeVisible();
@@ -232,10 +237,12 @@ test('a brew that waits for the first weight starts with it, not before', async 
   await saveWhole(page);
 
   const journal = await journalSince(page, from);
-  const [started] = timesOf(journal, 'START');
-  const first = readingsOf(journal).find(({ grams }) => grams >= least)!;
-  report('first weight', { startedAfterMs: started - first.at });
-  expect(startedBefore(journal, least)).toBe(false);
+  const startedAfterMs = startAfterWeight(journal, least);
+  report('first weight', { startedAfterMs });
+  expect(
+    startedAfterMs,
+    'milliseconds from the first weight to the start',
+  ).toBeLessThan(AT_ONCE_MS);
 });
 
 for (const commandDelay of [50, 1_000]) {

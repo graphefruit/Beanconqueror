@@ -101,20 +101,23 @@ export function recordingFaults(
   return faults;
 }
 
-/** Whether the brew began although no reading had reached `grams` before. */
-export function startedBefore(
+/**
+ * Milliseconds from the first reading of at least `grams` to the start of the brew. Missing when no
+ * brew began, and when one began before any reading was that heavy.
+ */
+export function startAfterWeight(
   journal: readonly Entry[],
   grams: number,
-): boolean {
-  for (const entry of journal) {
-    if ('grams' in entry && entry.grams >= grams) {
-      return false;
-    }
-    if ('order' in entry && entry.order === 'START') {
-      return true;
-    }
-  }
-  return false;
+): number | undefined {
+  const weighed = journal.findIndex(
+    (entry) => 'grams' in entry && entry.grams >= grams,
+  );
+  const started = journal.findIndex(
+    (entry) => 'order' in entry && entry.order === 'START',
+  );
+  return weighed >= 0 && weighed < started
+    ? journal[started].at - journal[weighed].at
+    : undefined;
 }
 
 /** The readings from which on the scale shows nothing but 0 g, give or take half a gram. */
