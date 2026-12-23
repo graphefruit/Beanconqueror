@@ -1,4 +1,4 @@
-// A value to enter (V4 K3): its name on the start side, a short field and
+// A value to enter: its name on the start side, a short field and
 // its unit at the end. Used by the water form and the calculators, each in
 // its own stylesheet (@use), so the rows keep their look in unit tests too.
 
@@ -32,8 +32,8 @@
   align-items: center;
   gap: var(--bq-space-1);
 
-  // A short field of 72 at 100 % (V4 K3), the number 600 at its end before
-  // the unit (V4 C2). Ionic's input takes text-align and weight from here.
+  // A short field of 72 at 100 %, the number 600 at its end before
+  // the unit. Ionic's input takes text-align and weight from here.
   ion-input {
     width: 4.5em;
     font-weight: 600;

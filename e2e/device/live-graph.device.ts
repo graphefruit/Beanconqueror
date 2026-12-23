@@ -39,7 +39,8 @@ import {
  * needed and the runs on different phones get the same load. The app feeds it only where Ionic
  * does not see Capacitor, so the test removes `capacitor` from the platforms Ionic detected at
  * start-up (`window.Ionic.platforms`, read by every `Platform.is`) before it opens the brew form.
- * The rest of the app stays native, and the app is closed afterwards.
+ * The rest of the app stays native, and the app is closed afterwards. A brew that is saved is saved
+ * with Capacitor again, so its graph goes into a file as for a user.
  *
  * Also the start that opens the live view by itself and the way back into the form after a brew of
  * `LIVE_GRAPH.windowMs` (e2e/perf/live-start.ts), without and with milliseconds. These brews are

@@ -1,9 +1,8 @@
-import type { IBrewByWeight } from '../../classes/brew/brewFlow';
-import { PreparationDeviceType } from '../../classes/preparationDevice';
 import {
   SANREMO_LAG,
   SANREMO_PROGRAMS,
 } from '../../classes/preparationDevice/sanremo/sanremo-programs';
+import { PreparationDeviceType } from '../../enums/preparationDevice/preparationDeviceType';
 import { IConnectedPreparationDevice } from '../../interfaces/preparationDevices/iConnectedPreparationDevice';
 import { ISettings } from '../../interfaces/settings/iSettings';
 import { numberText } from '../core/number-text';
@@ -36,7 +35,7 @@ import {
 type Connection = DeepReadonly<IConnectedPreparationDevice>;
 type Params = Record<string, unknown>;
 
-/** The machines in the order the wizard offers them (concept K9 V3, frame 10). */
+/** The machines in the order the wizard offers them. */
 const MACHINES: readonly PreparationDeviceType[] = [
   PreparationDeviceType.SANREMO_YOU,
   PreparationDeviceType.MOVE2,
@@ -156,11 +155,9 @@ export function connectionFor(
 export function disconnectedConnection(
   device: Connection,
 ): IConnectedPreparationDevice {
-  const kept = jsonCopy(device as IConnectedPreparationDevice);
   return {
-    ...kept,
+    ...withParams(device, { machine: device.type }),
     type: PreparationDeviceType.NONE,
-    customParams: { ...(kept.customParams as Params), machine: device.type },
   };
 }
 
@@ -237,7 +234,7 @@ export function machinePageSections(
     link,
     address: link !== 'bluetooth',
     stop: stopModes(type).length > 0,
-    // The Sanremo YOU keeps temperatures and schedule itself (concept K9 V4).
+    // The Sanremo YOU keeps temperatures and schedule itself.
     foot:
       type === PreparationDeviceType.SANREMO_YOU
         ? 'SANREMO_MACHINE_THIS_DEVICE'
@@ -403,6 +400,16 @@ export function lagEntries(
   }
 }
 
+/** The connection with these settings of the machine; all others stay. */
+export function withParams(
+  device: Connection,
+  settings: Readonly<Params>,
+): IConnectedPreparationDevice {
+  const changed = jsonCopy(device as IConnectedPreparationDevice);
+  changed.customParams = { ...(changed.customParams as Params), ...settings };
+  return changed;
+}
+
 /**
  * The connection with one lag set, to two decimals; a program lag also with
  * when (unix seconds), as its shots before tell nothing about the new value.
@@ -413,15 +420,12 @@ export function withLag(
   seconds: number,
   setAt: number,
 ): IConnectedPreparationDevice {
-  const changed = jsonCopy(device as IConnectedPreparationDevice);
-  changed.customParams = {
-    ...(changed.customParams as Params),
+  return withParams(device, {
     [param]: Math.round(seconds * 100) / 100,
     ...(SANREMO_PROGRAMS.some((program) => program.lagParam === param) && {
       [setAtParam(param)]: setAt,
     }),
-  };
-  return changed;
+  });
 }
 
 /** One program of a machine in one mode: where it stops, with its lag. */
@@ -479,25 +483,17 @@ export function withStop(
   setAt: number,
 ): IConnectedPreparationDevice | undefined {
   let changed: IConnectedPreparationDevice | undefined;
-  const params = () => (changed ?? device).customParams as Params;
   const weight = Math.round(Math.max(0, values.weight) * 10) / 10;
   if (weight !== stop.weight) {
-    changed = {
-      ...jsonCopy(device as IConnectedPreparationDevice),
-      customParams: { ...params(), [stop.weightParam]: weight },
-    };
+    changed = withParams(device, { [stop.weightParam]: weight });
   }
   if (
     values.brewByWeight !== undefined &&
     values.brewByWeight !== stop.brewByWeight
   ) {
-    changed = {
-      ...jsonCopy(changed ?? (device as IConnectedPreparationDevice)),
-      customParams: {
-        ...params(),
-        [XENIA_BREW_BY_WEIGHT_PARAM]: values.brewByWeight,
-      },
-    };
+    changed = withParams(changed ?? device, {
+      [XENIA_BREW_BY_WEIGHT_PARAM]: values.brewByWeight,
+    });
   }
   if (Math.round(values.lag * 100) !== Math.round(stop.lag.seconds * 100)) {
     changed = withLag(changed ?? device, stop.lag.param, values.lag, setAt);
@@ -575,48 +571,4 @@ export function deviceRowView(
  */
 export function powerOutdated(power: MachinePower, reached: boolean): boolean {
   return reached ? power === 'offline' : power === 'on' || power === 'off';
-}
-
-const MIN_LAG = 0.1;
-const MAX_LAG = 2.0;
-const LAG_STEP = 0.05;
-/** How far one shot moves the lag towards its ideal value. */
-const LAG_SMOOTHING = 0.5;
-/** Below this flow (g/s) at the stop the miss says nothing about the lag. */
-const MIN_LAG_FLOW = 0.1;
-
-/**
- * The lag after a shot the weight stopped: half way to the lag that would
- * have hit the target, between 0.1 and 2 s, in steps of 0.05 s. A shot
- * stopped by hand (no frame that exceeded the weight) or with almost no flow
- * at the stop keeps `currentLag`. `finalWeight` is the cup; by default the
- * last frame, which a machine writes after its stop too.
- */
-export function nextResidualLag(
-  history: {
-    readonly brewbyweight: readonly Pick<
-      IBrewByWeight,
-      | 'calc_exceeds_weight'
-      | 'average_flow_rate'
-      | 'target_weight'
-      | 'actual_scale_weight'
-    >[];
-  },
-  currentLag: number,
-  finalWeight?: number,
-): number {
-  const frames = history.brewbyweight;
-  const trigger = frames.find((frame) => frame.calc_exceeds_weight === true);
-  if (!trigger) {
-    return currentLag;
-  }
-  const flow = trigger.average_flow_rate;
-  if (!flow || flow < MIN_LAG_FLOW) {
-    return currentLag;
-  }
-  const cup = finalWeight ?? frames[frames.length - 1].actual_scale_weight;
-  const idealLag = currentLag + (cup - trigger.target_weight) / flow;
-  const smoothed = currentLag * (1 - LAG_SMOOTHING) + idealLag * LAG_SMOOTHING;
-  const clamped = Math.min(MAX_LAG, Math.max(MIN_LAG, smoothed));
-  return parseFloat((Math.round(clamped / LAG_STEP) * LAG_STEP).toFixed(2));
 }

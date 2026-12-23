@@ -39,7 +39,7 @@ export function lagDots(misses: readonly number[]): LagDot[] {
 }
 
 /**
- * The lag of a machine (V4 12.13): its value and state as the title, where
+ * The lag of a machine: its value and state as the title, where
  * it comes from, how the last ten shots hit their target with the same as a
  * sentence, and what can be done. All texts come translated; a part without
  * text is left out.

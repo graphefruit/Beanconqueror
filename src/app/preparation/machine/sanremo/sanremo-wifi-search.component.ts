@@ -38,8 +38,7 @@ interface Found {
 type Mode = 'search' | 'nothing' | 'manual';
 
 /**
- * Step 2 of the wizard for a Sanremo YOU (concept K9, k9-sr-suche,
- * k9-sr-suche-ios, k9-sr-nichts): the Wi-Fi of the phone is searched, the
+ * Step 2 of the wizard for a Sanremo YOU: the Wi-Fi of the phone is searched, the
  * machines found are listed as they answer, and when none answers the
  * address is typed by hand. The wizard's main button calls `act`.
  */

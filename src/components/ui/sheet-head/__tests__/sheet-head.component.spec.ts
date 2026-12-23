@@ -23,7 +23,7 @@ describe('SheetHeadComponent', () => {
     expect(title.textContent).toBe('Leitungswasser gefiltert');
     expect(title.getAttribute('tabindex')).toBe('-1');
     expect(close.getAttribute('aria-label')).toBe('Schließen');
-    // 17, at most 24 at large text (V5 T2: a head of at most 96 at 200 %).
+    // 17, at most 24 at large text (a head of at most 96 at 200 %).
     document.body.appendChild(element);
     expect(getComputedStyle(title).fontSize).toBe('17px');
     document.documentElement.style.fontSize = '32px';

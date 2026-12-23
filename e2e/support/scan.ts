@@ -7,7 +7,7 @@ import { NativeError } from './native';
 import { openTab } from './navigation';
 
 /**
- * "Scan pack" (K12) in the browser: the camera and the NFC plugin are faked
+ * "Scan pack" in the browser: the camera and the NFC plugin are faked
  * at the plugin boundary, the platform comes from the user agent.
  */
 

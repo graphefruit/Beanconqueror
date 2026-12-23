@@ -58,7 +58,7 @@ interface Calculator {
   ) => readonly CalculatorResult[];
 }
 
-/** Said once typing rests that long, not after every digit (V5 T14). */
+/** Said once typing rests that long, not after every digit. */
 const SAY_AFTER_MS = 1000;
 
 const NONE = '–';
@@ -141,7 +141,7 @@ const CALCULATORS: Readonly<Record<CalculatorKind, Calculator>> = {
 };
 
 /**
- * A calculator of the profile (V5 T14): two values with their units, the
+ * A calculator of the profile: two values with their units, the
  * result below them, which follows the typing, and a sentence on where the
  * values come from. The route says which calculator (`data.kind`).
  */

@@ -1,9 +1,9 @@
-import { PreparationDeviceType } from '../../classes/preparationDevice';
 import { GaggimateParams } from '../../classes/preparationDevice/gaggimate/gaggimateDevice';
 import { MeticulousParams } from '../../classes/preparationDevice/meticulous/meticulousDevice';
 import { Move2Params } from '../../classes/preparationDevice/move2/move2Device';
 import { SanremoYOUParams } from '../../classes/preparationDevice/sanremo/sanremoYOUDevice';
 import { XeniaParams } from '../../classes/preparationDevice/xenia/xeniaDevice';
+import { PreparationDeviceType } from '../../enums/preparationDevice/preparationDeviceType';
 import { IConnectedPreparationDevice } from '../../interfaces/preparationDevices/iConnectedPreparationDevice';
 import { DeepReadonly, jsonCopy } from '../core/read-only';
 

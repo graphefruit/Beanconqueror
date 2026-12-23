@@ -133,6 +133,29 @@ describe('LunarScale', () => {
       expect(scale.battery()).toBe(100);
     });
 
+    it('reads the battery of a legacy scale that follows the weight or the timer in one message', async () => {
+      await connect('PYXIS-1A2B', SHORT_1820_CHARACTERISTICS);
+      const weights: number[] = [];
+      scale.weightChange.subscribe((event) => weights.push(event.actual));
+
+      // The vector "weight_and_battery" of the Acaia SDK.
+      ble.notify(
+        frame(
+          0x0c,
+          [0x0a, 0x05, 0x1a, 0x00, 0x00, 0x00, 0x01, 0x00, 0x06, 0x55],
+        ),
+      );
+      await settle(100);
+      expect(scale.battery()).toBe(85);
+      expect(weights).toEqual([2.6]);
+
+      ble.notify(frame(0x0c, [0x07, 0x07, 0x00, 0x05, 0x02, 0x06, 0x54]));
+      ble.notify(frame(0x0c, [0x08, 0x05, 0x1b, 0x00, 0x00, 0x00, 0x01, 0x00]));
+      await settle(100);
+      expect(scale.battery()).toBe(84);
+      expect(weights).toEqual([2.6, 2.7]);
+    });
+
     it('reads the battery of a scale on the open protocol', async () => {
       await connect('UMBRA-1A2B', FE40_CHARACTERISTICS);
 

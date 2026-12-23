@@ -199,8 +199,6 @@ const PLURAL_FORMS = ['_ONE', '_TWO', '_FEW', '_MANY', '_OTHER'];
  */
 const KEY_COMPOSERS: Readonly<Record<string, readonly string[]>> = {
   pluralKey: PLURAL_FORMS,
-  deleteQuestion: ['_NONE', ...PLURAL_FORMS],
-  deleteBeanQuestion: ['_NONE', ...PLURAL_FORMS],
   countLine: PLURAL_FORMS.map((form) => `_COUNT${form}`),
   countKey: PLURAL_FORMS,
 };
@@ -287,8 +285,8 @@ function keysUsed(source: string): [string, boolean][] {
 /** Groups the app reads as a whole at run time, not key by key. */
 const READ_AS_GROUP = ['AI_IMPORT_PROMPT_EXAMPLES.', 'AI_IMPORT_LANG_DETECT.'];
 
-/** A plural form or the `_NONE` of deleteQuestion, chosen at run time. */
-const FORM_ENDING = /_(?:NONE|ONE|TWO|FEW|MANY|OTHER)$/;
+/** A plural form, chosen at run time. */
+const FORM_ENDING = /_(?:ONE|TWO|FEW|MANY|OTHER)$/;
 
 /**
  * Whether `code` can show `key`: written out, without its form ending, or put

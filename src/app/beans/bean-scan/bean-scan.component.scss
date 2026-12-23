@@ -1,10 +1,10 @@
 @use '../../../theme/bq-mode-colours' as mode;
 
-// "Scan pack" (K12) stays dark like the system camera, in light mode too. The
+// "Scan pack" stays dark like the system camera, in light mode too. The
 // camera lies behind the page (toBack); the page dims it around the finder,
 // which stays clear. Head, NFC row and foot keep their place; only the middle
 // scrolls at large text sizes. A problem takes the place of the camera and
-// follows the mode like any page (V4 errHTML).
+// follows the mode like any page.
 :host {
   --bq-warn: #{mode.$warn-dark};
   // Dark enough that the amber hint keeps 4.5:1 over a white pack.
@@ -44,7 +44,7 @@ ion-toolbar {
   }
 }
 
-// The camera's title stands beside × (V4 camhd); a problem's is centred.
+// The camera's title stands beside ×; a problem's is centred.
 :host(:not(.scan-problem)) ion-title {
   padding-inline-start: var(--bq-space-1);
   text-align: start;
@@ -147,7 +147,7 @@ ion-content:not(.covered):has(.stage:not(:has(.finder))) {
 .blocked p {
   // Positioned like the finder, so its shadow does not dim the text.
   position: relative;
-  // As wide as the finder above it, like the frame of K12.
+  // As wide as the finder above it.
   max-width: 16rem;
   margin: 0;
   font-size: var(--bq-type-body);
@@ -177,7 +177,7 @@ ion-footer {
   background: var(--scan-bar);
 }
 
-// Light outlines on the camera (V4 camfoot): not as heavy as the ink default.
+// Light outlines on the camera: not as heavy as the ink default.
 ion-footer ion-button.bq-secondary {
   --border-color: #{rgba(mode.$cream-200, 0.6)};
 }
@@ -257,7 +257,7 @@ ion-footer ion-button.bq-secondary {
   }
 }
 
-// A code that does not go on (V4 errHTML): icon on a round tile, sentence,
+// A code that does not go on: icon on a round tile, sentence,
 // the ways on below each other, as wide as their words.
 .problem {
   display: flex;

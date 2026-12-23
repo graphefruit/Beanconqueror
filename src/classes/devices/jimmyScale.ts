@@ -18,6 +18,13 @@ enum JimmyMode {
   ESPRESSO_3 = 0x06,
 }
 
+const NEXT_UNIT = [0x0b, 0x00];
+const NEXT_MODE = [0x04, 0x00];
+/** Time for the scale to tell its new state before the next command. */
+const TOGGLE_WAIT_MS = 250;
+/** More than the scale has modes, so it gives up only on one that tells no state. */
+const MAX_TOGGLES = 20;
+
 export class JimmyScale extends BluetoothScale {
   public static SERVICE_UUID = '06c31822-8682-4744-9211-febc93e3bece';
   public static WRITE_CHAR_UUID = '06c31823-8682-4744-9211-febc93e3bece';
@@ -31,6 +38,7 @@ export class JimmyScale extends BluetoothScale {
   };
   private unit?: JimmyUnit = undefined;
   private mode?: JimmyMode = undefined;
+  private connected = true;
 
   constructor(data: PeripheralData, type: ScaleType) {
     super(data, type);
@@ -46,8 +54,12 @@ export class JimmyScale extends BluetoothScale {
   public override async connect() {
     await this.attachNotification();
     await sleep(500);
-    await this.setUnit(JimmyUnit.GRAMM);
-    await this.setMode(JimmyMode.SCALE_ONLY);
+    await this.toggleUntil(() => this.unit === JimmyUnit.GRAMM, NEXT_UNIT);
+    await this.toggleUntil(() => this.mode === JimmyMode.SCALE_ONLY, NEXT_MODE);
+  }
+
+  public override disconnectTriggered(): void {
+    this.connected = false;
   }
 
   public override async tare() {
@@ -140,27 +152,14 @@ export class JimmyScale extends BluetoothScale {
     }
   }
 
-  private async toggleUnit() {
-    const toggleUnit = [0x0b, 0x00];
-    await this.write(toggleUnit);
-  }
-
-  private async toggleMode() {
-    const toggleMode = [0x04, 0x00];
-    await this.write(toggleMode);
-  }
-
-  private async setUnit(unit: JimmyUnit) {
-    if (this.unit !== unit) {
-      await this.toggleUnit();
-      await setTimeout(() => this.setUnit(unit), 250);
-    }
-  }
-
-  private async setMode(mode: JimmyMode) {
-    if (this.mode !== mode) {
-      await this.toggleMode();
-      await setTimeout(() => this.setMode(mode), 250);
+  /** The scale can only step on, so it steps until its status shows what is wanted. */
+  private async toggleUntil(
+    reached: () => boolean,
+    next: number[],
+  ): Promise<void> {
+    for (let i = 0; i < MAX_TOGGLES && this.connected && !reached(); i++) {
+      await this.write(next);
+      await sleep(TOGGLE_WAIT_MS);
     }
   }
 }

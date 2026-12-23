@@ -26,6 +26,7 @@ export class PrsPressure extends PressureDevice {
   public connect() {
     setTimeout(() => {
       this.updateZero().catch(() => {});
+      void this.readBattery();
     }, 1000);
   }
 
@@ -102,6 +103,8 @@ export class PrsPressure extends PressureDevice {
   }
   public disableValueTransmission(): Promise<void> {
     this.deattachNotification();
+    // Its protocol only lets the battery be read; after a brew the read disturbs no pressure.
+    void this.readBattery();
     return Promise.resolve();
   }
 }

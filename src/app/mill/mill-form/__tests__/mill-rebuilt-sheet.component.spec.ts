@@ -110,7 +110,7 @@ describe('MillRebuiltSheetComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     expect(element().querySelectorAll('ion-input').length).toBe(2);
-    // Fields of V4: each is labelled by the name shown above its box.
+    // Redesigned fields: each is labelled by the name shown above its box.
     expect(
       [...element().querySelectorAll('ion-input.bq-field')].map((input) => {
         const id =

@@ -97,6 +97,7 @@ export class BookooPressure extends PressureDevice {
           const val = (pressureData[4] << 8) + pressureData[5];
           const actualPressure = this.toFixedIfNecessary(val, 1);
           this.setPressure(actualPressure / 100, _data, val);
+          this.setBattery(pressureData[6]);
         }
       },
       (_data: any) => {

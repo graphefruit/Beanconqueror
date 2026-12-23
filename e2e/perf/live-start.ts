@@ -29,6 +29,8 @@ type OnThermometer = (device: typeof THERMOMETER) => void;
 
 /** What the page notes, see `plugInThermometer`, `recordReadings` and `saveAndCountReadings`. */
 interface LiveStartWindow extends PerfWindow {
+  /** What every `Platform.is` of the app reads. */
+  Ionic: { platforms: string[] };
   __thermometerConnected?: boolean;
   __readings: {
     /** When the simulation sent its readings. */
@@ -210,12 +212,15 @@ function drawnReadings(
 }
 
 /**
- * Saves the brew from the form and counts its readings. The flow profile is looked at as the app
- * turns it into the text of its file, because without Capacitor there is no file to read.
+ * Saves the brew from the form and counts its readings, as the app turns them into the text of the
+ * graph file. The app writes such a file only with Capacitor, which the simulation has to do
+ * without, so Ionic gets to see it for the save.
  */
 export async function saveAndCountReadings(page: Page): Promise<ReadingCount> {
   await page.evaluate(() => {
-    const { __readings: readings } = window as unknown as LiveStartWindow;
+    const { Ionic: ionic, __readings: readings } =
+      window as unknown as LiveStartWindow;
+    ionic.platforms.push('capacitor');
     type Line = 'weight' | 'pressureFlow' | 'temperatureFlow';
     const stringify = JSON.stringify;
     JSON.stringify = ((...args: Parameters<typeof stringify>) => {

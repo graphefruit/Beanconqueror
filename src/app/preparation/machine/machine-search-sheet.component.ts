@@ -17,7 +17,7 @@ import { closeMachineSheet } from './machine-sheet';
 import { SanremoWifiSearchComponent } from './sanremo/sanremo-wifi-search.component';
 
 /**
- * "Find machine" (concept K9, k9-sr-weg): a Sanremo YOU that no longer
+ * "Find machine": a Sanremo YOU that no longer
  * answers is searched in the Wi-Fi, as in the wizard. Answers the new
  * address; the page changes only that, so the learned lags stay.
  */

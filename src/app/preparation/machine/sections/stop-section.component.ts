@@ -23,7 +23,7 @@ import { SanremoMachines } from '../../../../stores/sanremo/sanremo-machines.ser
 import { MachineStops, ShownStop } from '../machine-stops';
 
 /**
- * "Stop at weight" of a machine the app stops itself (V5 T7, Lars 07.12.):
+ * "Stop at weight" of a machine the app stops itself:
  * the barista mode and new brews apart, each program a row with its weight
  * and lag that opens its sheet; for new brews also what they start from.
  * A Sanremo YOU adds the way to the statistics of its barista mode.
@@ -83,7 +83,7 @@ import { MachineStops, ShownStop } from '../machine-stops';
               </span>
               <span class="m-value">{{ stop.texts.value }}</span>
               @if (stop.texts.warn) {
-                <!-- A line of its own, set off as in the sheet (V5 T7). -->
+                <!-- A line of its own, set off as in the sheet. -->
                 <span class="m-value m-warn"
                   ><ion-icon name="warning-outline" aria-hidden="true" />{{
                     stop.texts.warn
@@ -103,7 +103,7 @@ import { MachineStops, ShownStop } from '../machine-stops';
         <div class="m-card m-gap">
           <button type="button" class="m-navrow" (click)="openStatistics()">
             <span class="m-texts">
-              <!-- Under "Barista mode", only "Statistics" (V5 T7). -->
+              <!-- Under "Barista mode", only "Statistics". -->
               <span class="m-label"
                 >{{
                   (apart ? 'NAV_STATISTICS' : 'BARISTAMODE_STATISTICS.TITLE')

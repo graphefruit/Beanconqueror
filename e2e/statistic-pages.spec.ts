@@ -20,7 +20,7 @@ import { readStoredValue } from './support/stored-values';
 import { liveAnnouncer } from './support/toast';
 
 /**
- * The statistics as an overview with five pages (concept V5): the choice of the available beans,
+ * The statistics as an overview with five pages: the choice of the available beans,
  * which the app keeps, the sheet of the period by keyboard, the table behind a chart and
  * customizing a page. The data set is in `support/statistics.ts`; the clock stands at
  * 15 March 2026.

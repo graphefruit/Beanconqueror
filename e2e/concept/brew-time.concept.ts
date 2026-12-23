@@ -39,7 +39,7 @@ const FRAME_FIELD: Targets = {
 
 const timeItem = (page: Page) =>
   page.locator('brew-timer ion-item').filter({ visible: true }).first();
-const timeField = (page: Page) => brewField(page, 'Time');
+const timeField = (page: Page) => brewField(page, 'Brew time');
 
 async function start(
   page: Page,

@@ -1,6 +1,6 @@
 import { EquipmentUsage, lastUseOf } from './brew-usage-rules';
 
-/** The sorts every list of equipment offers (V4 C6). */
+/** The sorts every list of equipment offers. */
 export type UsageSort = 'lastUsed' | 'name' | 'brews';
 
 interface Named {

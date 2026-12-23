@@ -1,4 +1,4 @@
-// Blocks of the machine screens on the V4 grid (concept K9, machineFrame):
+// Blocks of the machine screens on the spacing grid:
 // page edge --bq-gutter, rows inside --bq-card-pad, 12 between cards, section
 // titles from _bq-blocks.scss. Used by the page, its sections, the sheets and
 // the wizard, each in its own encapsulated styles.
@@ -66,7 +66,7 @@
     color: var(--bq-text-secondary);
   }
 
-  // Greyed out as in V4 (bq.css): the name in the secondary colour keeps its
+  // Greyed out: the name in the secondary colour keeps its
   // contrast; only the arrow fades. The value says why.
   &[aria-disabled='true'] {
     cursor: default;
@@ -128,7 +128,7 @@
     min-width: min(100%, 10em);
   }
 
-  // Switch on in coral (V4 F9), as the app's toggle is.
+  // Switch on in coral, as the app's toggle is.
   ion-toggle {
     width: 100%;
   }

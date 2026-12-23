@@ -79,7 +79,7 @@ const ALL = '';
 
 /**
  * "Grind size per bean and preparation" of the grinder detail:
- * chips per preparation, a row per bean as text, no slider (V5 T10): its
+ * chips per preparation, a row per bean as text, no slider: its
  * most used setting, its range and that of the best brew; a heading per
  * burrs, each read in its own scale. A row opens the brews it sums up. Below, the three best brews.
  * Computed when the detail opens, from the brews of the grinder only.

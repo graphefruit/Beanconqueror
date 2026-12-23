@@ -1,6 +1,6 @@
 @use 'machine' as *;
 
-// Bar of a machine page (concept K9 machineFrame): only the way back, 44
+// Bar of a machine page: only the way back, 44
 // square in a bar of 52; the title stands in the content.
 .bar {
   display: flex;
@@ -37,7 +37,7 @@ ion-content {
   --padding-bottom: var(--bq-space-4);
 }
 
-// On a tablet the page is the detail column of the concept (k14 "breit"):
+// On a tablet the page is the detail column beside the list:
 // the app's centred column, as wide as a pane, with the page's own gutters.
 :host-context(.bq-tablet) {
   --bq-content-max-width: var(--bq-pane-max-width);

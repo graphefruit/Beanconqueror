@@ -115,8 +115,6 @@ export const CUPPING_FEATURES = CUPPING_VALUES.filter(
   (value): value is CuppingFeature => value !== 'cuppers_correction',
 );
 export const CUPPING_MAX = 10;
-/** Highest score: ten features and the correction, each up to 10. */
-export const CUPPING_MAX_SCORE = 110;
 /** − and + move a value by half a point. */
 export const CUPPING_STEP = 0.5;
 /** Where − and + take a feature that is not set yet. */

@@ -214,7 +214,7 @@ describe('millPickSections', () => {
     query: '',
   };
 
-  it('puts the grinders last used with the method on top, the rest below by use (V4 K10 frame 16)', () => {
+  it('puts the grinders last used with the method on top, the rest below by use', () => {
     const sections = millPickSections(
       { open, archive },
       new Map([

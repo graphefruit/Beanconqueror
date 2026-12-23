@@ -38,7 +38,7 @@ const MACHINE_STATE_KEYS = {
 } as const;
 
 /**
- * The card of a method (V5 T10): its picture, name and in one line its style,
+ * The card of a method: its picture, name and in one line its style,
  * or its machine with the state the menu learned, its brews and last use.
  * Opened, its tools follow, then Edit · Brew (Barista, Restore) · "…" as
  * the last line. A long press opens the sheet of "…" as well. Screen readers
@@ -173,7 +173,7 @@ export class PreparationCardComponent {
   });
 
   /**
-   * One line beside the tile (V5 T10): "Pourover · 412 brews · today"; the
+   * One line beside the tile: "Pourover · 412 brews · today"; the
    * list row breaks it only between whole parts.
    */
   protected readonly subtitle = computed((): string[] =>
