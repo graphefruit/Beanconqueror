@@ -116,6 +116,74 @@ describe('flowOfReading', () => {
     });
   });
 
+  describe('with an even flow of 2 g/s whose readings do not all come in time', () => {
+    /** A scale that measures `perSecond` times a second; `comes` says when it is heard of what it measured at `ms`. */
+    const poured = (
+      perSecond: number,
+      comes: (ms: number, i: number) => number,
+    ): TimedWeight[] => {
+      let unixTime = 0;
+      return Array.from({ length: perSecond * 8 }, (_, i) => {
+        const ms = (i * 1000) / perSecond;
+        unixTime = Math.max(unixTime, comes(ms, i));
+        return { unixTime, smoothedWeight: ms / 500 };
+      });
+    };
+    /** The highest flow that is worked out from the second second on. */
+    const highest = (readings: readonly TimedWeight[], perSecond: number) =>
+      Math.max(
+        ...readings
+          .map((_, i) => flowOfReading(readings.slice(0, i + 1), perSecond))
+          .slice(perSecond)
+          .map(({ flow }) => flow),
+      );
+
+    for (const [apart, silence] of [
+      [0, 300],
+      [0, 1200],
+      [1, 1200],
+      [20, 1200],
+      [20, 3000],
+    ]) {
+      it(`has no peak after a scale was held up for ${silence} ms and sends ${apart} ms apart`, () => {
+        const readings = poured(10, (ms) => {
+          const late = ms > 3000 && ms < 3000 + silence;
+          return late ? 3000 + silence + ((ms - 3100) / 100) * apart : ms;
+        });
+        expect(highest(readings, 10)).toBeLessThan(2.1);
+      });
+    }
+
+    it('has no peaks with a scale that sends six readings a second in bundles', () => {
+      // Now and then one comes only just before the next one.
+      const readings = poured(6, (ms, i) => (i % 7 === 2 ? ms + 145 : ms));
+      expect(highest(readings, 6)).toBeLessThan(2.1);
+    });
+
+    it('goes by all readings of a scale that sends them faster than others', () => {
+      const { elapsed, flow } = flowOfReading(
+        poured(40, (ms) => ms),
+        40,
+      );
+      expect(elapsed).toBe(975);
+      expect(flow).toBeCloseTo(2, 10);
+    });
+  });
+
+  it('is 0 while nothing but readings that came together is there', () => {
+    const [first, second] = [0, 31].map((unixTime) => ({
+      unixTime,
+      smoothedWeight: -unixTime / 310,
+    }));
+    expect(flowOfReading([first, second], 0)).toEqual({ elapsed: 0, flow: 0 });
+    // Only the first of them was held up.
+    const third = { unixTime: 131, smoothedWeight: -0.1 };
+    expect(flowOfReading([first, second, third], 0)).toEqual({
+      elapsed: 100,
+      flow: 0,
+    });
+  });
+
   describe('with readings that a scale was held up with and sends at once', () => {
     /** 2 g/s until they stop after half a second; the five that are missing come `apart` ms after each other. */
     const heldUp = (apart: number): TimedWeight[] => [

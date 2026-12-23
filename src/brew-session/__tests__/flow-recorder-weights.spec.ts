@@ -84,8 +84,8 @@ describe('FlowRecorder with weights', () => {
         weightBefore: [1492, 641294325.5],
         smoothed: [1492, 640782822],
         raw: [1492, 641674654.5],
-        flow: [1492, 3839734.274],
-        flowPerSecond: [1488, 3624195.125],
+        flow: [1492, 3839668.261],
+        flowPerSecond: [1488, 3624112.995],
       });
       expect(drawnFrom(brew.chart)).toEqual(drawnOf(recorder.flow));
     });
