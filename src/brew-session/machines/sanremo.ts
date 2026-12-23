@@ -18,6 +18,7 @@ import { shotStart } from '../rules/start-rules';
 import type {
   BrewMachine,
   MachineListener,
+  MachineOptions,
   MachineStopCause,
   MachineStopResult,
   WeightStopTarget,
@@ -40,10 +41,8 @@ export type SanremoDriver = SanremoStatusSource &
     | 'sendYoumodFinalWeight'
   >;
 
-/** What changes while the form is open is asked for each time it is needed. */
-export interface SanremoOptions {
-  /** Mode, place and weights the user chose; undefined while the brew has none. */
-  readonly choice: () => Readonly<ISanremoYOUParams> | undefined;
+/** What a Sanremo YOU needs of the brew besides its choice. */
+export interface SanremoOptions extends MachineOptions<ISanremoYOUParams> {
   /** Seconds the coffee runs on after a stop of this program; `single` is a place. */
   readonly lag: (program: StopProgram) => number;
   readonly scaleConnected: () => boolean;

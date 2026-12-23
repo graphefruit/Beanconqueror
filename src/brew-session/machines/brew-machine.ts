@@ -8,6 +8,8 @@ export interface MachineFrame {
   readonly pressure?: number;
   /** Degrees Celsius. */
   readonly temperature?: number;
+  /** Degrees Celsius it is set to brew with; told once. */
+  readonly targetTemperature?: number;
   /** Grams, as a scale reports them. */
   readonly weight?: ScaleReading;
   /** Grams per second. */
@@ -33,6 +35,13 @@ export interface MachineListener {
   lost(): void;
   /** Something the user has to know; the key of its text. */
   notice(key: string): void;
+  /**
+   * It is there, and the brew waits for shotStarted(); the key of what to say
+   * meanwhile.
+   */
+  awaitsShot?(key: string): void;
+  /** A line for the note of the brew, which puts its time before it: what the machine was told. */
+  note?(line: string): void;
 }
 
 /** Why the app stops a shot: its weight is reached, or the brew is over. */
@@ -45,7 +54,10 @@ export type MachineStopResult =
   | 'failed'
   | 'notConnected'
   | 'connectionLost'
-  /** No shot was seen, so nothing was sent: the same command would start one. */
+  /**
+   * Nothing was sent: the app cannot stop this machine, or it saw no shot,
+   * and the same command would start one.
+   */
   | 'notRunning'
   /** The brew was left before the stop could go out. */
   | 'aborted';
@@ -68,15 +80,27 @@ export interface WeightStopTarget {
  */
 export interface BrewMachine {
   readonly type: PreparationDeviceType;
-  /** Starts the shot the user chose at it. Only for a machine the app starts. */
+  /**
+   * Starts the shot the user chose at it. Only for a machine the app starts.
+   * Who listens by then hears what becomes of it, so a brew listens first.
+   * Rejects when the machine did not take the start; the listener has the
+   * notice for the user by then.
+   */
   start(): Promise<void>;
   /**
    * Listens until the returned function is called; a connection that opens
-   * after that starts nothing. A brew that is `resumed` reads on: the shot it
-   * belongs to is not reported again.
+   * after that starts nothing. What becomes of a start or a stop is told also
+   * after the end, by notice() and note().
+   *
+   * A brew that is `resumed` reads on. It is told neither the begin of the shot
+   * it belongs to nor an end that came before; the next shot is reported as
+   * ever.
    */
   listen(listener: MachineListener, resumed: boolean): () => void;
-  /** Only for a machine the app stops. */
+  /**
+   * Only for a machine the app stops. After one that failed the next call sends
+   * it again: a brew asks for it once at the weight, not with each reading.
+   */
   stop(cause: MachineStopCause): Promise<MachineStopResult>;
   /** Null while the app stops nothing by weight. */
   weightStop(): WeightStopTarget | null;
@@ -84,4 +108,10 @@ export interface BrewMachine {
   firstDrip?(seconds: number): Promise<void>;
   /** The coffee in the cup after a shot the app stopped. */
   finalWeight?(grams: number): void;
+}
+
+/** What a machine asks the brew each time it needs it, as it changes while the form is open. */
+export interface MachineOptions<Choice> {
+  /** What the user chose at the machine; undefined while the brew has nothing of it. */
+  readonly choice: () => Readonly<Choice> | undefined;
 }
