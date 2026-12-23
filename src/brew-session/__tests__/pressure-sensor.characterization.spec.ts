@@ -53,9 +53,8 @@ const TOLD: Readonly<Record<keyof typeof PRESSURE_SENSORS, Steps>> = {
  */
 describe('A pressure sensor in a brew', () => {
   let driver: BrewSessionDriver;
-  const { openWith, openWithCup, phase, pressures } = useBrewWithDevices(
-    (own) => (driver = own),
-  );
+  const { openWith, openWithCup, phase, pressures, expectUnseen } =
+    useBrewWithDevices((own) => (driver = own));
 
   let sensor: BlePressureSensor;
 
@@ -321,19 +320,19 @@ describe('A pressure sensor in a brew', () => {
     },
   );
 
-  itKnownWrong(
-    'may refuse the command to set it to zero',
-    'the failed write becomes an error that nobody handles',
-    async () => {
-      await open();
-      sensor.refusesWrites = true;
-      const unhandled: string[] = [];
-      await jasmine.spyOnGlobalErrorsAsync(async (uncaught) => {
-        await driver.press('start');
-        await driver.wait(1000);
-        unhandled.push(...uncaught.calls.allArgs().map(String));
-      });
-      expect(unhandled).toEqual([]);
-    },
-  );
+  it('may refuse the command to set it to zero, and the brew goes on', async () => {
+    expectUnseen(['Pressure device - set to zero failed undefined']);
+    await open();
+    sensor.refusesWrites = true;
+    const unhandled: string[] = [];
+    await jasmine.spyOnGlobalErrorsAsync(async (uncaught) => {
+      await driver.press('start');
+      sensor.put(9);
+      await driver.wait(1000);
+      unhandled.push(...uncaught.calls.allArgs().map(String));
+    });
+    expect(unhandled).toEqual([]);
+    expect(phase()).toBe('running');
+    expect(pressures().at(-1)).toBeCloseTo(9, 1);
+  });
 });

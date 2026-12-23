@@ -10,7 +10,7 @@ describe('BrewBrewingGraphComponent live tiles', () => {
   let tile: HTMLElement;
   let readings: Subject<LiveReading>;
   let pressureDevice: { updateZero: jasmine.Spy } | undefined;
-  let connected: boolean;
+  let logged: unknown[];
 
   beforeEach(() => {
     tile = document.createElement('div');
@@ -18,7 +18,7 @@ describe('BrewBrewingGraphComponent live tiles', () => {
     pressureDevice = {
       updateZero: jasmine.createSpy('updateZero').and.resolveTo(),
     };
-    connected = true;
+    logged = [];
     component = Object.assign(
       Object.create(BrewBrewingGraphComponent.prototype),
       {
@@ -26,7 +26,7 @@ describe('BrewBrewingGraphComponent live tiles', () => {
         pressureEl: { nativeElement: tile },
         readings,
         bleManager: { getPressureDevice: () => pressureDevice },
-        pressureDeviceConnected: () => connected,
+        uiLog: { error: (...error: unknown[]) => logged.push(...error) },
       },
     );
   });
@@ -55,17 +55,19 @@ describe('BrewBrewingGraphComponent live tiles', () => {
     });
 
     it('does nothing on a tap without a connected pressure sensor', () => {
-      connected = false;
-
-      component.resetPressure();
-
-      expect(pressureDevice.updateZero).not.toHaveBeenCalled();
-    });
-
-    it('carries on when the sensor cannot be set to zero', () => {
-      pressureDevice.updateZero.and.throwError('gone');
+      pressureDevice = undefined;
 
       expect(() => component.resetPressure()).not.toThrow();
+    });
+
+    it('carries on when the sensor cannot be set to zero', async () => {
+      const gone = new Error('gone');
+      pressureDevice.updateZero.and.rejectWith(gone);
+
+      component.resetPressure();
+      await Promise.resolve();
+
+      expect(logged).toEqual(['Pressure device - set to zero failed', gone]);
     });
   });
 });

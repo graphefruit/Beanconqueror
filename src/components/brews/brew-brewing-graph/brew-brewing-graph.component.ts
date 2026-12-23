@@ -844,13 +844,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   public resetPressure() {
-    if (this.pressureDeviceConnected()) {
-      const pressureDevice: PressureDevice =
-        this.bleManager.getPressureDevice();
-      try {
-        pressureDevice.updateZero();
-      } catch (ex) {}
-    }
+    void this.zeroPressureSensor(this.bleManager.getPressureDevice());
   }
 
   private tileColumns(): number {
@@ -1212,7 +1206,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         }
       }
       if (_firstStart) {
-        pressureDevice.updateZero();
+        void this.zeroPressureSensor(pressureDevice);
       }
       pressureDevice.enableValueTransmission().catch((ex) => {
         this.uiLog.error('Pressure device - enable transmission failed', ex);
@@ -1227,6 +1221,15 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       }
 
       this.changeDetectorRef.markForCheck();
+    }
+  }
+
+  /** Not to be waited for: a Bookoo never answers. */
+  private async zeroPressureSensor(sensor: PressureDevice): Promise<void> {
+    try {
+      await sensor?.updateZero();
+    } catch (ex) {
+      this.uiLog.error('Pressure device - set to zero failed', ex);
     }
   }
 
@@ -2396,7 +2399,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         _event !== 'AUTO_LISTEN_SCALE'
       ) {
         // Just update to zero if there is no threshold active
-        pressureDevice.updateZero();
+        void this.zeroPressureSensor(pressureDevice);
       }
       if (pressureDevice) {
         /**We don't need the enableValueTransmission here, because we do it on the connect pressure, more reliable**/
@@ -2565,12 +2568,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       this.deattachToScaleListening();
       await this.uiAlert.showLoadingSpinner();
 
-      const pressureDevice: PressureDevice =
-        this.bleManager.getPressureDevice();
-      if (pressureDevice) {
-        // Just update to zero if there is no threshold active
-        pressureDevice.updateZero();
-      }
+      void this.zeroPressureSensor(this.bleManager.getPressureDevice());
 
       // Times taken over from the last brew stay until this one takes its own;
       // those of an edited brew belong to the run this one replaces.
