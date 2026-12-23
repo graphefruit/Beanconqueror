@@ -1093,6 +1093,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Month name, time of day in the app language                            | `monthText()`, `timeText()`                                            | `src/stores/core/value-text.ts`                               |
 | The current time for ages and "today" (ticks, resumes, new day)        | `AppClock`: `now()`, `today()`, `take()`                               | `src/stores/core/app-clock.ts`                                |
 | The average and the highest flow of a brew, the average while it runs  | `averageFlow()`, `peakFlow()`, `averageScaleFlow()`                    | `src/stores/brews/flow-stats-rules.ts`                        |
+| Record a brew: its graph as it is stored and drawn, average flow       | `FlowRecorder`: `weight()`, `pressure()` …, `averageFlow()`            | `src/brew-session/flow-recorder.ts`                           |
 | What a reading of the scale means: weight, flow, amount, stop, drip    | `filterWeight()`, `flowOfReading()`, `predictStop()` …                 | `src/brew-session/rules/`                                     |
 | Count the time of a brew or one of its steps (start, pause, resume)    | `SessionClock`: `status()`, `seconds()`, `ticks$`, `now()`/`elapsed()` | `src/brew-session/session-clock.ts`                           |
 | When a brew was started                                                | `SessionClock.beganAt()`, kept over a new timer with `brewStart()`     | `src/brew-session/`                                           |
