@@ -563,7 +563,7 @@ export class UIExportImportHelper {
       }
       const dataState = await this.uiStorage.getDataState();
       if (dataState === 'unknown') {
-        await this.__importChosenBackupOfUnreadableDatabase();
+        await this.__reloadOrAskAboutUnreadableDatabase();
         return;
       }
       const hasData = dataState === 'data';
@@ -575,10 +575,16 @@ export class UIExportImportHelper {
         : this.__getBiggerFileBackupOrAutomatic();
       let actualUIStorageDataObj;
       if (hasData) {
-        actualUIStorageDataObj = await this.uiStorage.hasCorruptedData(
-          undefined,
-          true,
-        );
+        try {
+          actualUIStorageDataObj = await this.uiStorage.hasCorruptedData(
+            undefined,
+            true,
+          );
+        } catch (ex) {
+          this.uiLog.error('Not all of the stored data could be read', ex);
+          await this.__reloadOrAskAboutUnreadableDatabase();
+          return;
+        }
       }
       if (
         hasData &&
@@ -770,14 +776,16 @@ export class UIExportImportHelper {
   public async checkDatabaseReadable(): Promise<void> {
     await this.__nameCompleteUnfinishedInternalBackup();
     const state = await this.uiStorage.getDataStateAtStart();
-    if (state === 'data' || state === 'empty') {
-      return;
+    if (state === 'unknown') {
+      await this.__reloadOrAskAboutUnreadableDatabase();
+    } else if (state === 'unanswered') {
+      await this.__importChosenBackupOfUnreadableDatabase();
     }
-    if (
-      state === 'unknown' &&
-      this.platform.is('ios') &&
-      this.viewReload.isFirstLoad()
-    ) {
+  }
+
+  /** For a database that reports an error (see checkDatabaseReadable). */
+  private async __reloadOrAskAboutUnreadableDatabase(): Promise<void> {
+    if (this.platform.is('ios') && this.viewReload.isFirstLoad()) {
       this.uiLog.error(
         'The database could not be read, the page is loaded again once',
       );
@@ -827,7 +835,7 @@ export class UIExportImportHelper {
           parsedJSON,
           'import',
           uri.substring(uri.lastIndexOf('/') + 1),
-          (await this.uiStorage.getDataState()) === 'unknown',
+          await this.uiStorage.isUnreadable(),
         );
         if (result?.BACKUP === false) {
           this.uiLog.log('Imported the backup chosen at start-up');

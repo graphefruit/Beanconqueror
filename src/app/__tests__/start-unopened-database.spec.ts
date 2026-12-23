@@ -326,6 +326,18 @@ describe('Opening the database at the start', () => {
     await expectNothingWritten();
   });
 
+  it('loads the page again also when the connection is lost while the entries are counted', async () => {
+    firstLoad = true;
+    await uiStorage.init();
+    spyOn(IDBObjectStore.prototype, 'openCursor').and.throwError(
+      'no connection',
+    );
+
+    void helper.checkBackup().then(() => end('goes on'));
+
+    expect(await ended).toBe('loads the page again');
+  });
+
   it('leaves every read and write refused once it failed, also when the next attempt works', async () => {
     failing = 1;
     // No dialog to wait for after the attempts of a read or write.

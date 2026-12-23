@@ -384,6 +384,20 @@ export class UIStorage {
   }
 
   /**
+   * Whether the stored data, or a part of it, cannot be read, also not with
+   * the attempts of getDataState(): then no backup of it can be written.
+   */
+  public async isUnreadable(): Promise<boolean> {
+    return (
+      (await this.getDataState()) === 'unknown' ||
+      (await this.readValues().then(
+        () => false,
+        () => true,
+      ))
+    );
+  }
+
+  /**
    * getDataState() for the start, which has no message on the screen yet and
    * so waits for no answer without end. A database that gives none is
    * 'unanswered': every read and write is refused then, until the page is
@@ -413,7 +427,9 @@ export class UIStorage {
    * stored without the others they need. `_stored` are the values of
    * export() when the caller already read them; otherwise the database is
    * read, and with `_keepForFirstRead` the collections counted are kept for
-   * their first read (see readAhead).
+   * their first read (see readAhead). Rejects when one cannot be read: one
+   * can be lost while the others are there, and counted as none its entries
+   * would look deleted.
    */
   public async hasCorruptedData(
     _stored?: Record<string, unknown>,
@@ -461,17 +477,16 @@ export class UIStorage {
         }
       }
     };
+    if (!_stored) {
+      await this._storage.forEach(count);
+      // A value written while it was read can be the one from before.
+      if (_keepForFirstRead && writeCount === this.writeCount) {
+        this.readAhead = counted;
+      }
+    }
     try {
-      if (_stored) {
-        for (const [key, value] of Object.entries(_stored)) {
-          count(value, key);
-        }
-      } else {
-        await this._storage.forEach(count);
-        // A value written while it was read can be the one from before.
-        if (_keepForFirstRead && writeCount === this.writeCount) {
-          this.readAhead = counted;
-        }
+      for (const [key, value] of Object.entries(_stored ?? {})) {
+        count(value, key);
       }
       // A brew taken over from another app can have no grinder, so without any
       // grinder stored one is only lost when a brew names it.

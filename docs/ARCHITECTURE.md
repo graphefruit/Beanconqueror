@@ -278,6 +278,9 @@ UIStorage                            (src/services/uiStorage.ts)
     but shows no dialog itself. `checkDatabaseReadable`, `checkBackup` and
     `saveAutomaticBackups` neither import nor write a backup for
     `'unknown'`.
+  - One collection can be lost while `VERSION` and the others can be read.
+    `UIStorage.hasCorruptedData()` rejects then, and `checkBackup` asks as
+    for a database that cannot be read, instead of calling the entries lost.
   - The first refused write of a session tells the user that the change was
     not saved and to start the app again (`STORAGE_NOT_READ_NOTHING_SAVED`);
     the details are only logged.

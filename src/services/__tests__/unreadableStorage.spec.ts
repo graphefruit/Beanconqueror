@@ -47,6 +47,9 @@ function createDeviceDatabase(
       }
       let i = 0;
       for (const [key, value] of data) {
+        if (_state.unreadableKeys?.includes(key)) {
+          return unreadable();
+        }
         cb(structuredClone(value), key, i++);
       }
       return Promise.resolve();
@@ -82,7 +85,7 @@ describe('Checking the internal backup at start-up with a database that cannot b
    */
   async function startApp(
     _stored: Record<string, unknown>,
-    _state: { readable: boolean },
+    _state: { readable: boolean; unreadableKeys?: string[] },
     _backupFile?: Uint8Array,
     _chosenFiles: string[] = [],
   ) {
@@ -347,6 +350,29 @@ describe('Checking the internal backup at start-up with a database that cannot b
     expect(source).toBe('import');
     expect(fileName).toBe('Beanconqueror.zip');
     expect(currentDataUnreadable).toBeTrue();
+  });
+
+  it('asks as well when only the brews cannot be read, and does not take them for lost', async () => {
+    const data = {
+      ...createLegacyData({ brews: 20, beans: 4 }),
+      VERSION: [{ updatedDataVersions: ['UPDATE_1'] }],
+    };
+    const backupFile = await writeBackupFile(data);
+    const { helper, importBackup, popover, showIOSIndexedDBIssues } =
+      await startApp(
+        data,
+        { readable: true, unreadableKeys: ['BREWS'] },
+        backupFile,
+        [INTERNAL_BACKUP_URI],
+      );
+
+    await helper.checkBackup();
+
+    expect(popover).not.toHaveBeenCalled();
+    expect(showIOSIndexedDBIssues).toHaveBeenCalledTimes(1);
+    expect(importBackup).toHaveBeenCalledTimes(1);
+    // A backup of the current data would fail and stop the import.
+    expect(importBackup.calls.mostRecent().args[3]).toBeTrue();
   });
 
   it('asks again when the list of backups was closed without one', async () => {
