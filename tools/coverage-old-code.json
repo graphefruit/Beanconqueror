@@ -15,7 +15,6 @@
   "src/classes/devices/bookooPressure.ts",
   "src/classes/devices/coffeeSensorTemperature.ts",
   "src/classes/devices/combustionThermometer.ts",
-  "src/classes/devices/difluidMicrobalanceTi.ts",
   "src/classes/devices/difluidR2Refractometer.ts",
   "src/classes/devices/diyPythonCoffeeScale.ts",
   "src/classes/devices/diyRustCoffeeScale.ts",

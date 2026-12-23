@@ -62,6 +62,30 @@ const DECENT_COMMANDS: ScaleKind['commands'] = {
 };
 const DECENT_BUTTONS = { timer: [0x03, 0xaa, 0x02, 0x01, 0, 0, 0] };
 
+/**
+ * A DiFluid reports the start of its timer, also when the app has started it.
+ * The app has a driver for each of the two models, which speak alike and know
+ * no reset.
+ */
+const DIFLUID: Omit<ScaleKind, 'type' | 'name'> = {
+  commands: {
+    TARE: /^DF DF 03 02 01 01 C5$/,
+    START: /^DF DF 03 02 01 00 C4$/,
+    STOP: /^DF DF 03 01 01 00 C3$/,
+  },
+  besides: /^DF DF (01|03 05) /,
+  weight: (grams) => [
+    0xdf,
+    0xdf,
+    0x03,
+    0x00,
+    0x0d,
+    ...bytesOf(tenths(grams), 4),
+    ...zeros(10),
+  ],
+  buttons: { start: [0xdf, 0xdf, 0x03, 0x02, 0x01, 0x02, 0xc6] },
+};
+
 export const SCALES = {
   /** A scale with a timer that takes each command once and reports no button. */
   eureka: {
@@ -107,7 +131,7 @@ export const SCALES = {
     weight: decentWeight,
     buttons: DECENT_BUTTONS,
   },
-  /** Shows a tare later than others. */
+  /** Shows a tare later than others. The last byte of a command is the XOR of the three before it. */
   variaAku: {
     type: ScaleType.VARIA_AKU,
     name: 'Varia AKU',
@@ -115,33 +139,23 @@ export const SCALES = {
       TARE: /^FA 82 01 01 82$/,
       START: /^FA 88 01 01 88$/,
       STOP: /^FA 89 01 01 89$/,
-      RESET: /^FA 8A 01 01 89$/,
+      // The app sends 89 as the last byte, see scale-commands.characterization.spec.ts.
+      RESET: /^FA 8A 01 01 8A$/,
     },
     weight: (grams) => {
       const [top, high, low] = bytesOf(Math.abs(Math.round(grams * 100)), 3);
       return [0xfa, 0x01, 0x03, (grams < 0 ? 0x10 : 0) | top, high, low, 0];
     },
   },
-  /** Reports the start of its timer, also when the app has started it; it cannot be reset. */
   difluid: {
     type: ScaleType.DIFLUIDMICROBALANCE,
     name: 'Microbalance',
-    commands: {
-      TARE: /^DF DF 03 02 01 01 C5$/,
-      START: /^DF DF 03 02 01 00 C4$/,
-      STOP: /^DF DF 03 01 01 00 C3$/,
-    },
-    besides: /^DF DF (01|03 05) /,
-    weight: (grams) => [
-      0xdf,
-      0xdf,
-      0x03,
-      0x00,
-      0x0d,
-      ...bytesOf(tenths(grams), 4),
-      ...zeros(10),
-    ],
-    buttons: { start: [0xdf, 0xdf, 0x03, 0x02, 0x01, 0x02, 0xc6] },
+    ...DIFLUID,
+  },
+  difluidTi: {
+    type: ScaleType.DIFLUIDMICROBALANCETI,
+    name: 'Mb Ti',
+    ...DIFLUID,
   },
   /** Reports each of its buttons, and takes a command only with its next reading. */
   lunar: {

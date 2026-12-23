@@ -1,7 +1,7 @@
 import { BluetoothTypes, ScaleType } from '../../classes/devices/types';
 import { ISettings } from '../../interfaces/settings/iSettings';
 import { Told } from '../../test-utils/fake-bluetooth';
-import { itKnownWrong } from '../../test-utils/known-wrong';
+import { itKnownWrong, wrongToday } from '../../test-utils/known-wrong';
 import { BleScale, SCALES } from './ble-scales';
 import { BrewSessionDriver } from './brew-session-driver';
 import { SET_BACK } from './recorded-devices';
@@ -122,7 +122,14 @@ describe('A scale in a brew', () => {
       });
     });
 
-    const ONCE = {
+    /** A matcher stands for a command that is wrong today. */
+    type Steps = Readonly<
+      Record<
+        keyof Awaited<ReturnType<typeof toldInSteps>>,
+        (string | jasmine.AsymmetricMatcher<unknown>)[]
+      >
+    >;
+    const ONCE: Steps = {
       open: SET_BACK,
       start: ['START'],
       finish: ['STOP'],
@@ -130,9 +137,9 @@ describe('A scale in a brew', () => {
       finishAgain: ['STOP'],
       reset: SET_BACK,
       leave: ['STOP'],
-      afterwards: [] as string[],
+      afterwards: [],
     };
-    const TWICE = {
+    const TWICE: Steps = {
       open: [...SET_BACK, ...SET_BACK],
       start: ['START', 'START'],
       finish: ['STOP', 'STOP'],
@@ -140,16 +147,23 @@ describe('A scale in a brew', () => {
       finishAgain: ['STOP', 'STOP'],
       reset: [...SET_BACK, ...SET_BACK],
       leave: ['STOP', 'STOP'],
-      afterwards: [] as string[],
+      afterwards: [],
     };
-    const kinds: readonly [keyof typeof SCALES, typeof ONCE][] = [
+    const setBackWith = (...commands: Steps['open']): Steps => ({
+      ...ONCE,
+      open: commands,
+      reset: commands,
+    });
+    const VARIA_RESET = 'is set back with a checksum that fits (variaAku)';
+    const kinds: readonly [keyof typeof SCALES, Steps][] = [
       ['lunar', ONCE],
       ['pyxis', ONCE],
-      ['variaAku', ONCE],
+      ['variaAku', setBackWith('TARE', 'STOP', wrongToday(VARIA_RESET))],
       ['decent', TWICE],
       ['espressi', TWICE],
-      // Its timer cannot be reset.
-      ['difluid', { ...ONCE, open: ['TARE', 'STOP'], reset: ['TARE', 'STOP'] }],
+      // The app knows no reset for them.
+      ['difluid', setBackWith('TARE', 'STOP')],
+      ['difluidTi', setBackWith('TARE', 'STOP')],
     ];
     for (const [kind, commands] of kinds) {
       it(`is told so in its own words (${kind})`, async () => {
@@ -164,6 +178,17 @@ describe('A scale in a brew', () => {
         ).toEqual(commands);
       });
     }
+
+    itKnownWrong(
+      VARIA_RESET,
+      'its last byte is 89 instead of 8A; whether the scale takes it all the same is not known',
+      async () => {
+        const scale = new BleScale(SCALES.variaAku);
+        expect(await scale.commandsDuring(() => openWith({ scale }))).toEqual(
+          SET_BACK,
+        );
+      },
+    );
   });
 
   describe('whose form is left while it still opens', () => {

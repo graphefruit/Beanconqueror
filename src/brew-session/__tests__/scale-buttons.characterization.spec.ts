@@ -32,6 +32,7 @@ describe('A button of the scale', () => {
       ['lunar', 'start'],
       ['pyxis', 'start'],
       ['difluid', 'start'],
+      ['difluidTi', 'start'],
       ['decent', 'timer'],
       ['espressi', 'timer'],
     ];
