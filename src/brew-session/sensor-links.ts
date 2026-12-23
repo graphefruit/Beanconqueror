@@ -81,7 +81,7 @@ export class SensorLinks {
   public readonly silenceHint = this.shownHint.asReadonly();
 
   private readonly listening: Partial<Record<Sensor, Subscription>> = {};
-  /** The answer of isSource() by which the pressure sensor was last switched on or off. */
+  /** What isSource() said of the pressure sensor at the last open() or sourcesChanged(). */
   private pressureIsSource: boolean | undefined;
   /** Closed once the brew was left; that ends what still waits. */
   private readonly life = new Subscription();
@@ -112,8 +112,9 @@ export class SensorLinks {
   }
 
   /**
-   * A sensor connected while the brew is open. Resolves once it was told to
-   * send, and never when the brew is left before that.
+   * A sensor connected while the brew is open; a pressure sensor is told to stop
+   * and then to send. Resolves once that is done or there is nothing left to
+   * tell. What still waits when the brew is left never resolves.
    */
   public async connected(sensor: Sensor): Promise<void> {
     if (sensor === 'pressure') {

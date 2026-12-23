@@ -1,8 +1,7 @@
+import type { Pressure } from '../../classes/devices/pressureBluetoothDevice';
+
 /** What a pressure sensor or a thermometer reports at once: the value and the one before it. */
-export interface SensorReading {
-  readonly actual: number;
-  readonly old: number;
-}
+export type SensorReading = Readonly<Pressure>;
 
 /** In bar. No espresso machine gets there. */
 const HIGHEST_PRESSURE = 15;
