@@ -1946,11 +1946,11 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       begun ||= !this.baristamode && !this.awaitsShot();
     };
     return {
-      shotStarted: () => {
+      shotStarted: (_shot, key) => {
         // Another one in the same brew goes into its graph without a word.
         if (!begun) {
           begun = true;
-          this.shotReported();
+          this.shotReported(key);
         }
       },
       // The brew runs on: the coffee still drips.
@@ -1986,7 +1986,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     }
   }
 
-  private shotReported(): void {
+  private shotReported(key: string): void {
     const scale: BluetoothScale | null = this.baristamode
       ? this.bleManager.getScale()
       : null;
@@ -1995,9 +1995,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       this.appTares(scale);
     }
     void this.uiAlert.hideLoadingSpinner();
-    void this.uiToast.showInfoToast(
-      'PREPARATION_DEVICE.TYPE_SANREMO_YOU.SHOT_STARTED',
-    );
+    this.machineNotice(key);
     this.takeShotReport();
     this.changeDetectorRef.markForCheck();
   }

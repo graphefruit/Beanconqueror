@@ -83,8 +83,7 @@ describe('MeticulousBrewMachine', () => {
       expect(commands()).toEqual([]);
       // Each change shows with the next reading.
       expect(brew.news().slice(1)).toEqual([
-        [3100, 'shotStarted', { profile: 'Morning' }],
-        [3100, 'notice', STARTED],
+        [3100, 'shotStarted', { profile: 'Morning' }, STARTED],
         [33_100, 'shotEnded'],
         [33_100, 'notice', ENDED],
       ]);
@@ -123,7 +122,6 @@ describe('MeticulousBrewMachine', () => {
       expect(brew.told.map(([ms, what]) => [ms, what])).toEqual([
         [0, 'awaitsShot'],
         [100, 'shotStarted'],
-        [100, 'notice'],
         [100, 'frame'],
         [200, 'frame'],
       ]);
@@ -149,7 +147,7 @@ describe('MeticulousBrewMachine', () => {
       spyOn(brew, 'shotStarted').and.callFake(() => end());
       stub.brew();
       await advance(5000);
-      expect(told.map(([, what]) => what)).toEqual(['awaitsShot', 'notice']);
+      expect(told.map(([, what]) => what)).toEqual(['awaitsShot']);
       expect(timers()).toBe(0);
     });
 
@@ -184,8 +182,7 @@ describe('MeticulousBrewMachine', () => {
       await advance(1500);
       expect(brew.news()).toEqual([
         [2000, 'awaitsShot', AWAITED],
-        [3100, 'shotStarted', { profile: 'Morning' }],
-        [3100, 'notice', STARTED],
+        [3100, 'shotStarted', { profile: 'Morning' }, STARTED],
       ]);
     });
 
@@ -211,7 +208,7 @@ describe('MeticulousBrewMachine', () => {
         stub.brew();
         await advance(2000);
         expect(commands()).toEqual([]);
-        expect(brew.all('notice')).toEqual([STARTED]);
+        expect(brew.all('shotStarted')).toEqual([{ profile: 'Morning' }]);
       });
     }
 
@@ -230,7 +227,7 @@ describe('MeticulousBrewMachine', () => {
       stub.brew();
       await advance(2000);
       expect(commands()).toEqual([]);
-      expect(brew.all('notice')).toEqual([STARTED]);
+      expect(brew.all('shotStarted')).toEqual([{ profile: 'Morning' }]);
     });
 
     it('is started and reported once more in the same connection', async () => {
@@ -300,7 +297,6 @@ describe('MeticulousBrewMachine', () => {
         await advance(2000);
         expect(brew.news().map(([when, what]) => [when, what])).toEqual([
           [6100, 'shotStarted'],
-          [6100, 'notice'],
         ]);
       });
     }
@@ -315,7 +311,6 @@ describe('MeticulousBrewMachine', () => {
       await advance(35_000);
       expect(brew.news().map(([, what]) => what)).toEqual([
         'shotStarted',
-        'notice',
         'shotEnded',
         'notice',
       ]);

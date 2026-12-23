@@ -160,6 +160,9 @@ export class SanremoReader {
       return;
     }
     this.shotSeen = true;
-    this.listener?.shotStarted(reportedShot(this.driver));
+    this.listener?.shotStarted(
+      reportedShot(this.driver),
+      'PREPARATION_DEVICE.TYPE_SANREMO_YOU.SHOT_STARTED',
+    );
   }
 }

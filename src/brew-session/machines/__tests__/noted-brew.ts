@@ -30,7 +30,7 @@ function requireText(key: string): void {
   }
 }
 
-/** What a machine told: [ms since the brew began to listen, the kind, its value]. */
+/** What a machine told: [ms since the brew began to listen, the kind, its values]. */
 export type Told = readonly unknown[];
 
 /** A brew that only notes down what its machine tells it. */
@@ -42,8 +42,9 @@ export class NotedBrew implements MachineListener {
     this.add('frame', frame);
   }
 
-  public shotStarted(shot: ReportedShot): void {
-    this.add('shotStarted', shot);
+  public shotStarted(shot: ReportedShot, key: string): void {
+    requireText(key);
+    this.add('shotStarted', shot, key);
   }
 
   public shotEnded(): void {
@@ -76,7 +77,7 @@ export class NotedBrew implements MachineListener {
     return this.all('frame');
   }
 
-  /** The values of all it was told of one kind. */
+  /** The first value of all it was told of one kind. */
   public all(kind: keyof MachineListener): unknown[] {
     return this.told.filter(([, what]) => what === kind).map((told) => told[2]);
   }
@@ -105,8 +106,7 @@ export class NotedBrew implements MachineListener {
     this.told.length = 0;
   }
 
-  private add(what: keyof MachineListener, value?: unknown): void {
-    const ms = Date.now() - this.began;
-    this.told.push(value === undefined ? [ms, what] : [ms, what, value]);
+  private add(what: keyof MachineListener, ...values: unknown[]): void {
+    this.told.push([Date.now() - this.began, what, ...values]);
   }
 }

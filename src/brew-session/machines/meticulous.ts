@@ -143,8 +143,10 @@ export class MeticulousBrewMachine implements BrewMachine {
       return;
     }
     if (this.shotRuns) {
-      listener.shotStarted({ profile: loaded_profile });
-      listener.notice('PREPARATION_DEVICE.TYPE_METICULOUS.SHOT_STARTED');
+      listener.shotStarted(
+        { profile: loaded_profile },
+        'PREPARATION_DEVICE.TYPE_METICULOUS.SHOT_STARTED',
+      );
     } else {
       end();
       listener.shotEnded();

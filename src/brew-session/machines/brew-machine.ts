@@ -28,8 +28,11 @@ export interface ReportedShot {
 /** Gets what a machine does while a brew listens to it. */
 export interface MachineListener {
   frame(frame: MachineFrame): void;
-  /** A shot began, started by the app or at the machine. */
-  shotStarted(shot: ReportedShot): void;
+  /**
+   * A shot began, started by the app or at the machine; the key of what to say
+   * where the brew begins with it.
+   */
+  shotStarted(shot: ReportedShot, key: string): void;
   shotEnded(): void;
   /**
    * With each look at it from the end of a shot on, also while its connection
