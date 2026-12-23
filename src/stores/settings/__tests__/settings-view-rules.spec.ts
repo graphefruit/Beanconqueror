@@ -301,16 +301,28 @@ describe('settings view rules', () => {
       expect(startAxes(brews, true).weight).toBe(42);
     });
 
-    it('ends on an even number, so the middle that the live view shows is a whole one', () => {
-      const weightAfter = (grams: number) =>
-        startAxes(
-          [1, 2, 3].map((at) => brew(at, { brew_quantity: grams })),
+    it('has a whole number in its middle, which the live view shows too, wherever it begins', () => {
+      const weightAxis = (grams: number, lower = 0) => {
+        const settings = plain({
+          graph_weight: {
+            FILTER: { lower, upper: 300 },
+            ESPRESSO: { lower: 0, upper: 50 },
+          },
+        });
+        const brews = [1, 2, 3].map((at) => brew(at, { brew_quantity: grams }));
+        const { upper } = withStartAxes(
+          settings,
           false,
-        ).weight;
+          startAxes(brews, false),
+        ).graph_weight.FILTER;
+        return [(lower + upper) / 2, upper];
+      };
       // 275 and 13.2 with the 10 %; 40 × 1.1 is even already.
-      expect(weightAfter(250)).toBe(276);
-      expect(weightAfter(12)).toBe(14);
-      expect(weightAfter(40)).toBe(44);
+      expect(weightAxis(250)).toEqual([138, 276]);
+      expect(weightAxis(12)).toEqual([7, 14]);
+      expect(weightAxis(40)).toEqual([22, 44]);
+      expect(weightAxis(250, 25)).toEqual([150, 275]);
+      expect(weightAxis(250, 30)).toEqual([153, 276]);
     });
 
     it('leaves an axis to the setting with fewer than three values', () => {

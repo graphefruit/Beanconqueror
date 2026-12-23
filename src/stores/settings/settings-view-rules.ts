@@ -275,7 +275,7 @@ export const START_AXES_MIN_BREWS = 3;
 const START_AXES_ROOM = 1.1;
 
 export interface StartAxes {
-  /** Upper end of the weight axis, in grams. */
+  /** What the weight axis has to hold, in grams. */
   readonly weight?: number;
 }
 
@@ -323,11 +323,9 @@ function axisFrom(
   if (values.length < START_AXES_MIN_BREWS) {
     return undefined;
   }
-  // The second largest keeps a forgotten timer out of the axis. The live view
-  // also writes the middle, so the end is even: 276 with 138, not 275 with 137.5.
+  // The second largest keeps a forgotten timer out of the axis.
   // Rounded first, so 300 × 1.1 (330.00000000000006) gives 330.
-  const middle = +((values[1] * START_AXES_ROOM) / 2).toFixed(6);
-  return Math.ceil(middle) * 2;
+  return Math.ceil(+(values[1] * START_AXES_ROOM).toFixed(6));
 }
 
 /**
@@ -385,11 +383,14 @@ export function withStartAxes<T extends DeepReadonly<LiveAxisSettings>>(
   if (axes.weight <= weight.lower) {
     return settings;
   }
+  // The live view also writes the middle. An even length makes it a whole
+  // number: 276 with 138, not 275 with 137.5.
+  const length = Math.ceil((axes.weight - weight.lower) / 2) * 2;
   return {
     ...settings,
     graph_weight: {
       ...settings.graph_weight,
-      [key]: { ...weight, upper: axes.weight },
+      [key]: { ...weight, upper: weight.lower + length },
     },
   };
 }

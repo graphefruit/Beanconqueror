@@ -210,20 +210,26 @@ export function growthRule(
 }
 
 /**
- * Where a grown axis may end, the same in every power of ten. From 1 to 999
- * such an end and its half, the middle of the live axis, have three digits at
- * most, as many as have room beside the plot.
+ * How long a grown axis may be, the same in every power of ten. From 1 to 999
+ * such a length and its half have three digits at most, as many as have room
+ * beside the plot. So have the end and the middle that the live view writes,
+ * unless the settings begin the axis higher than it is long.
  */
-const READABLE_ENDS = [
+const READABLE_LENGTHS = [
   1, 1.2, 1.4, 1.6, 1.8, 2, 2.5, 3, 3.5, 4, 4.5, 5, 6, 7, 8, 9, 10,
 ];
 
-/** The first readable end from `value` on, which is above 0. */
-function readableEnd(value: number): number {
-  const power = 10 ** Math.floor(Math.log10(value));
-  const end = READABLE_ENDS.find((each) => each * power >= value) ?? 10;
+/**
+ * The first end from `value` on that is a readable length above `lower`, or
+ * above 0 where the axis begins below it.
+ */
+function readableEnd(lower: number, value: number): number {
+  const start = Math.max(0, lower);
+  const power = 10 ** Math.floor(Math.log10(value - start));
+  const length =
+    READABLE_LENGTHS.find((each) => each * power >= value - start) ?? 10;
   // Two digits say it all; more come from the multiplication.
-  return Number((end * power).toPrecision(2));
+  return start + Number((length * power).toPrecision(2));
 }
 
 function growUp(
@@ -252,7 +258,7 @@ function growUp(
   // Asked before it is rounded: an axis that grew to the rounded end would also
   // grow for a value that still has its headroom, so more often.
   return value >= upper - tolerance && value + headroom > upper
-    ? [lower, readableEnd(value + headroom)]
+    ? [lower, readableEnd(lower, value + headroom)]
     : range;
 }
 

@@ -229,19 +229,46 @@ describe('axis scales', () => {
       expect(growScale([0, 50], extent(56), espressoWeight)).toEqual([0, 70]);
     });
 
+    /** Which of the axes from `lower`, once grown for `value`, the live view could not write well. */
+    function crooked(
+      axes: readonly (readonly [lower: number, value: number])[],
+      rule: GrowthRule,
+    ): string[] {
+      const { factor } = rule as FactorRule;
+      const text = new Intl.NumberFormat('en-US');
+      const short = (value: number) =>
+        text.format(value).replace(/\D/g, '').length <= 3;
+      return axes.flatMap(([lower, value]) => {
+        const [, top] = growScale([lower, value], extent(value), rule);
+        const middle = (lower + top) / 2;
+        const more = (top - lower) / (value * factor - lower);
+        return short(top) && short(middle) && more >= 1 && more <= 1.25
+          ? []
+          : [`${value} g from ${lower}: ${middle} and ${top}`];
+      });
+    }
+
     it('gives top and middle three digits at most, with little room above value × factor', () => {
-      const digits = (value: number) =>
-        new Intl.NumberFormat('en-US').format(value).replace(/\D/g, '').length;
-      const crooked: string[] = [];
-      for (let tenths = 10; tenths < 7000; tenths++) {
-        const value = tenths / 10;
-        const [, top] = growScale([0, value], extent(value), espressoWeight);
-        const more = top / (value * 1.25);
-        if (digits(top) > 3 || digits(top / 2) > 3 || more < 1 || more > 1.25) {
-          crooked.push(`${value} g: ${top}, middle ${top / 2}`);
+      const axes = Array.from(
+        { length: 6990 },
+        (_, n) => [0, (n + 10) / 10] as const,
+      );
+      expect(crooked(axes, espressoWeight).slice(0, 3)).toEqual([]);
+    });
+
+    it('does so above a lower end that the user has set, too', () => {
+      const filterWeight = growthRule('weight', FILTER);
+      const grown = growScale([25, 300], extent(295), filterWeight);
+      // 250 in the middle; with an end of 450 it would be 237.5.
+      expect(grown).toEqual([25, 475]);
+
+      const axes: [number, number][] = [];
+      for (let lower = 1; lower <= 100; lower++) {
+        for (let value = 2 * lower + 10; value < 450; value++) {
+          axes.push([lower, value]);
         }
       }
-      expect(crooked.slice(0, 3)).toEqual([]);
+      expect(crooked(axes, filterWeight).slice(0, 3)).toEqual([]);
     });
 
     for (const [axisId, style, start, end] of [
