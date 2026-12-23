@@ -10,14 +10,34 @@ import {
   initialLiveRange,
   mergeExtents,
   visibleRange,
+  type GrowthRule,
+  type Range,
 } from '../axis-scale';
 import type { SeriesDef } from '../series-def';
+
+type FactorRule = Extract<GrowthRule, { kind: 'factor' }>;
 
 const ESPRESSO = PREPARATION_STYLE_TYPE.ESPRESSO;
 const FILTER = PREPARATION_STYLE_TYPE.POUR_OVER;
 
 function extent(...values: number[]) {
   return extentOf(values);
+}
+
+/** How often an axis from 0 to `start` has grown after each of the readings. */
+function growths(
+  grow: (range: Range, value: number) => Range,
+  start: number,
+  readings: readonly number[],
+): number[] {
+  let range: Range = [0, start];
+  let count = 0;
+  return readings.map((value) => {
+    const next = grow(range, value);
+    count += next === range ? 0 : 1;
+    range = next;
+    return count;
+  });
 }
 
 describe('axis scales', () => {
@@ -195,14 +215,63 @@ describe('axis scales', () => {
       expect(growScale(range, extent(500), null)).toBe(range);
     });
 
-    it('moves the top to value × factor once a value comes within the tolerance', () => {
-      expect(growScale([0, 50], extent(49), espressoWeight)).toEqual([
-        0, 61.25,
-      ]);
+    it('moves the top to a readable number from value × factor on once a value comes within the tolerance', () => {
+      // Without the rounding 61.25, 12.125, 442.5 and 2.5575.
+      expect(growScale([0, 50], extent(49), espressoWeight)).toEqual([0, 70]);
+      expect(growScale([0, 10], extent(9.7), espressoWeight)).toEqual([0, 14]);
       expect(
         growScale([0, 300], extent(295), growthRule('weight', FILTER)),
-      ).toEqual([0, 442.5]);
+      ).toEqual([0, 450]);
+      expect(
+        growScale([0, 2.5], extent(2.046), growthRule('flow', ESPRESSO)),
+      ).toEqual([0, 3]);
+      // 56 × 1.25 is one already.
+      expect(growScale([0, 50], extent(56), espressoWeight)).toEqual([0, 70]);
     });
+
+    it('gives top and middle three digits at most, with little room above value × factor', () => {
+      const digits = (value: number) =>
+        new Intl.NumberFormat('en-US').format(value).replace(/\D/g, '').length;
+      const crooked: string[] = [];
+      for (let tenths = 10; tenths < 7000; tenths++) {
+        const value = tenths / 10;
+        const [, top] = growScale([0, value], extent(value), espressoWeight);
+        const more = top / (value * 1.25);
+        if (digits(top) > 3 || digits(top / 2) > 3 || more < 1 || more > 1.25) {
+          crooked.push(`${value} g: ${top}, middle ${top / 2}`);
+        }
+      }
+      expect(crooked.slice(0, 3)).toEqual([]);
+    });
+
+    for (const [axisId, style, start, end] of [
+      ['weight', ESPRESSO, 10, 90],
+      ['weight', ESPRESSO, 40, 90],
+      ['weight', FILTER, 14, 900],
+      ['weight', FILTER, 275, 900],
+      ['flow', ESPRESSO, 2.5, 12],
+      ['flow', FILTER, 20, 60],
+    ] as const) {
+      it(`grows no more often than to value × factor alone (${axisId} from ${start})`, () => {
+        const rule = growthRule(axisId, style) as FactorRule;
+        const bare = (range: Range, value: number): Range =>
+          value >= range[1] - rule.tolerance && value * rule.factor > range[1]
+            ? [range[0], value * rule.factor]
+            : range;
+        const rounded = (range: Range, value: number): Range =>
+          growScale(range, extent(value), rule);
+        for (const sway of [0, end / 100]) {
+          const readings = Array.from(
+            { length: 1000 },
+            (_, n) => (end * n) / 1000 + sway * Math.sin(n),
+          );
+          const before = growths(bare, start, readings);
+          const now = growths(rounded, start, readings);
+          expect(now.at(-1)).toBeGreaterThan(0);
+          expect(now.filter((count, n) => count > before[n])).toEqual([]);
+        }
+      });
+    }
 
     it('never shrinks', () => {
       const grown = growScale([0, 50], extent(60), espressoWeight);

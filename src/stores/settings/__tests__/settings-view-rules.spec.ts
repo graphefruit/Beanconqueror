@@ -301,6 +301,18 @@ describe('settings view rules', () => {
       expect(startAxes(brews, true).weight).toBe(42);
     });
 
+    it('ends on an even number, so the middle that the live view shows is a whole one', () => {
+      const weightAfter = (grams: number) =>
+        startAxes(
+          [1, 2, 3].map((at) => brew(at, { brew_quantity: grams })),
+          false,
+        ).weight;
+      // 275 and 13.2 with the 10 %; 40 × 1.1 is even already.
+      expect(weightAfter(250)).toBe(276);
+      expect(weightAfter(12)).toBe(14);
+      expect(weightAfter(40)).toBe(44);
+    });
+
     it('leaves an axis to the setting with fewer than three values', () => {
       const brews = [
         brew(1, { brew_quantity: 250, brew_time: 0 }),

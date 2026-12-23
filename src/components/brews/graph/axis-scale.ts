@@ -178,9 +178,9 @@ export function fittedRange(
 
 /**
  * How a live axis grows. `factor`: once a value comes within `tolerance` of
- * the upper bound, the bound moves to value × factor. `ceil`: a value above
- * the bound moves it to the next whole number above value + 1 (pressure).
- * null: the axis keeps its range (temperature).
+ * the upper bound, the bound moves to the first readable end from value ×
+ * factor on. `ceil`: a value above the bound moves it to the next whole number
+ * above value + 1 (pressure). null: the axis keeps its range (temperature).
  */
 export type GrowthRule =
   | { kind: 'factor'; factor: number; tolerance: number }
@@ -209,6 +209,23 @@ export function growthRule(
   return { kind: 'factor', factor, tolerance: 1 };
 }
 
+/**
+ * Where a grown axis may end, the same in every power of ten. From 1 to 999
+ * such an end and its half, the middle of the live axis, have three digits at
+ * most, as many as have room beside the plot.
+ */
+const READABLE_ENDS = [
+  1, 1.2, 1.4, 1.6, 1.8, 2, 2.5, 3, 3.5, 4, 4.5, 5, 6, 7, 8, 9, 10,
+];
+
+/** The first readable end from `value` on, which is above 0. */
+function readableEnd(value: number): number {
+  const power = 10 ** Math.floor(Math.log10(value));
+  const end = READABLE_ENDS.find((each) => each * power >= value) ?? 10;
+  // Two digits say it all; more come from the multiplication.
+  return Number((end * power).toPrecision(2));
+}
+
 function growUp(
   range: Range,
   value: number,
@@ -232,13 +249,11 @@ function growUp(
     }
     return next[0] === lower && next[1] === upper ? range : next;
   }
-  if (value >= upper - tolerance) {
-    // The bound has to end up above the value, which a bare multiplication
-    // does not guarantee near zero.
-    const nextUpper = Math.max(upper, value + headroom);
-    return nextUpper === upper ? range : [lower, nextUpper];
-  }
-  return range;
+  // Asked before it is rounded: an axis that grew to the rounded end would also
+  // grow for a value that still has its headroom, so more often.
+  return value >= upper - tolerance && value + headroom > upper
+    ? [lower, readableEnd(value + headroom)]
+    : range;
 }
 
 /**
