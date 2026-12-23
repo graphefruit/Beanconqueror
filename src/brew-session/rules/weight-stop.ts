@@ -29,18 +29,19 @@ interface Pace {
 
 type Point = readonly [x: number, y: number];
 
-/** Milliseconds without a weight, after which a scale was held up. */
+/** Milliseconds without a weight after which a scale counts as held up. */
 const HELD_UP = 500;
 /**
- * Milliseconds for which the count of a second is no measure after that: what
- * was held up is missing in one second and counts to the next one.
+ * Milliseconds after that in which the number of weights in a second says
+ * nothing: those that were held up are missing in one second and come with the
+ * next one.
  */
 const MISCOUNTED = 3000;
 
 /**
  * Whether the shot has to end now, because the coffee in the cup and what is
- * still on its way are enough. Asked before `weight` is recorded: `recorded`
- * ends with the weight before it.
+ * still on its way are enough. Asked before the weight `last` is recorded:
+ * `recorded` ends with the one before it.
  *
  * @param perSecond how many readings the last whole second had, or those so far
  */
@@ -51,7 +52,7 @@ export function predictStop(
   target: WeightStopTarget,
 ): { readonly hit: boolean; readonly sample: StopSample } {
   const { weight } = last;
-  // A single weight a second has no course, either.
+  // One weight a second makes no line, either.
   const byTime =
     perSecond < 2 || wasHeldUp(last, recorded)
       ? paceByTime(last, recorded, perSecond)

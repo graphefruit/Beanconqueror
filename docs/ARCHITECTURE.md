@@ -1740,9 +1740,11 @@ rules, data classes, interfaces src/stores/**/*-rules.ts, src/brew-session/rules
   costs the same however long the brew runs, and only the first one changes a
   signal (`hasData`). The recorder has no timer and no subscription and is told
   the time; between two weights that is the time of the device without the
-  pauses. The graph component hands it the readings, and whoever saves, exports
-  or edits a brew reads the graph there as `flow_profile_raw`; nobody else writes
-  into it.
+  pauses. When no more weights come, `lastAmount()` says what the running second
+  has added to the amount of the brew. A reset empties the recorder (`clear()`),
+  so nothing of a brew reaches the next one. The graph component hands it the
+  readings, and whoever saves, exports or edits a brew reads the graph there as
+  `flow_profile_raw`; nobody else writes into it.
 - What that folder imports is limited already, so that a brew can be tested
   without a DOM: no screen, no component and no native plugin, and of the
   packages only `rxjs`, `moment` and the signals of Angular. The service that
