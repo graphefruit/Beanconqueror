@@ -1,4 +1,5 @@
 import { BREW_QUANTITY_TYPES_ENUM } from '../../../enums/brews/brewQuantityTypes';
+import { PreparationDeviceType } from '../../../enums/preparationDevice/preparationDeviceType';
 import { BurrMill } from '../../mills/burr-rules';
 import {
   BrewDraft,
@@ -20,6 +21,7 @@ import {
   PrefillSwitches,
   startsFromEarlierBrew,
   takenFields,
+  takenMachine,
   valuesOfBrew,
   writeValues,
 } from '../brew-draft-rules';
@@ -291,6 +293,33 @@ describe('valuesOfBrew', () => {
         config: { uuid: 'old' },
       }),
     ).toEqual({ ...EMPTY_VALUES, grind_size: '14', grind_weight: 18 });
+  });
+});
+
+describe('takenMachine', () => {
+  const { METICULOUS, XENIA } = PreparationDeviceType;
+
+  it('leaves the imported shot with its brew and takes the rest', () => {
+    const machine = {
+      type: METICULOUS,
+      params: { chosenProfileId: 'own', shotId: 'a1', shotTimestamp: 100 },
+    };
+
+    expect(takenMachine(machine)).toEqual({
+      type: METICULOUS,
+      params: { chosenProfileId: 'own' },
+    });
+    expect(machine.params.shotId).toBe('a1');
+  });
+
+  // The form gives a brew new settings only where it finds none.
+  it('makes up no settings for a brew that was stored without', () => {
+    for (const params of [undefined, null]) {
+      expect(takenMachine({ type: XENIA, params })).toEqual({
+        type: XENIA,
+        params,
+      });
+    }
   });
 });
 

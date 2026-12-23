@@ -105,6 +105,7 @@ import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import { UIToast } from '../../../services/uiToast';
 import { hasBeanParts } from '../../../stores/brews/brew-bean-rules';
+import { takenMachine } from '../../../stores/brews/brew-draft-rules';
 import { BrewPrefillStore } from '../../../stores/brews/brew-prefill.store';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import {
@@ -1031,9 +1032,7 @@ export class BrewBrewingPreparationDeviceComponent
       .byMachine.get(type);
     return (
       newest &&
-      (this.uiHelper.cloneData(
-        newest.brew.preparationDeviceBrew,
-      ) as PreparationDeviceBrew)
+      takenMachine(this.uiHelper.cloneData(newest.brew.preparationDeviceBrew))
     );
   }
 
@@ -1209,8 +1208,8 @@ export class BrewBrewingPreparationDeviceComponent
           _brew?.preparationDeviceBrew.params
         ) {
           // A copy: the form changes them, and the brew belongs to the storage
-          this.data.preparationDeviceBrew.params = this.uiHelper.cloneData(
-            _brew.preparationDeviceBrew.params,
+          this.data.preparationDeviceBrew = takenMachine(
+            this.uiHelper.cloneData(_brew.preparationDeviceBrew),
           );
         } else {
           /** Just if we don't have a chosenProfile find one :)**/

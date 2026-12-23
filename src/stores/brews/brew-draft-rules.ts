@@ -1,6 +1,7 @@
-import { isEqual, pick } from 'lodash';
+import { isEqual, omit, pick } from 'lodash';
 
 import { storedFields } from '../../classes/storedFields';
+import type { IPreparationDeviceBrew } from '../../interfaces/brew/iPreparationDeviceBrew';
 import type { IBrewParameter } from '../../interfaces/parameter/iBrewParameter';
 import type { IManageBrewParameter } from '../../interfaces/parameter/iManageBrewParameter';
 import { jsonCopy } from '../core/read-only';
@@ -195,6 +196,21 @@ export function emptied(field: DraftField): Partial<DraftValues> {
 export function valuesOfBrew(brew: object): DraftValues {
   const stored = pick(storedFields(EMPTY_VALUES, brew), ALL_KEYS);
   return { ...EMPTY_VALUES, ...(stored as Partial<DraftValues>) };
+}
+
+/**
+ * What a brew takes over of the machine settings of another one: all but the
+ * shot that was imported into that one. With its id the machine would get the
+ * notes of this brew for it, and the shot would still count as imported once
+ * its own brew is deleted.
+ */
+export function takenMachine(
+  machine: IPreparationDeviceBrew,
+): IPreparationDeviceBrew {
+  return {
+    ...machine,
+    params: machine.params && omit(machine.params, 'shotId', 'shotTimestamp'),
+  };
 }
 
 /** Writes `values` into a brew; parts and burrs are only stored when it has them. */

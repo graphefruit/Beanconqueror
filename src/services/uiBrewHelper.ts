@@ -32,6 +32,7 @@ import { repeatBeansState } from '../stores/brews/brew-bean-rules';
 import {
   draftFrom,
   emptiedOnSave,
+  takenMachine,
   writeValues,
 } from '../stores/brews/brew-draft-rules';
 import { BrewNarrowing } from '../stores/brews/brew-list-rules';
@@ -285,13 +286,9 @@ export class UIBrewHelper {
       _brewToCopy.preparationDeviceBrew.type &&
       _brewToCopy.preparationDeviceBrew.type !== PreparationDeviceType.NONE
     ) {
-      repeatBrew.preparationDeviceBrew = this.uiHelper.cloneData(
-        _brewToCopy.preparationDeviceBrew,
+      repeatBrew.preparationDeviceBrew = takenMachine(
+        this.uiHelper.cloneData(_brewToCopy.preparationDeviceBrew),
       );
-      // The shot stays with the brew it was imported into: the machine would
-      // get the notes of the repeated brew for it.
-      delete repeatBrew.preparationDeviceBrew.params?.shotId;
-      delete repeatBrew.preparationDeviceBrew.params?.shotTimestamp;
     }
 
     return repeatBrew;
