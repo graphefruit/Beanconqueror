@@ -114,7 +114,7 @@ import { ReferenceGraph } from '../../../classes/brew/referenceGraph';
 import { BluetoothScale, sleep } from '../../../classes/devices';
 import { Mill } from '../../../classes/mill/mill';
 import { Preparation } from '../../../classes/preparation/preparation';
-import { SANREMO_PROGRAMS } from '../../../classes/preparationDevice/sanremo/sanremo-programs';
+import { sanremoProgramNamed } from '../../../classes/preparationDevice/sanremo/sanremo-programs';
 import { SanremoShotData } from '../../../classes/preparationDevice/sanremo/sanremoShotData';
 import { SanremoYOUDevice } from '../../../classes/preparationDevice/sanremo/sanremoYOUDevice';
 import { Settings } from '../../../classes/settings/settings';
@@ -2045,7 +2045,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
             `[BBW] Auto-adjusting Lag Time from ${lesson.used} to ${lesson.lag}`,
           );
           await this.brewBrewingPreparationDeviceEl.setResidualLagTimeByProgram(
-            SANREMO_PROGRAMS.find((entry) => entry.program === program).number,
+            sanremoProgramNamed(program).number,
             lesson,
           );
         }

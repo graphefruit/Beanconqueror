@@ -100,7 +100,7 @@ import {
   Move2Device,
   Move2Params,
 } from '../../../classes/preparationDevice/move2/move2Device';
-import { SANREMO_PROGRAMS } from '../../../classes/preparationDevice/sanremo/sanremo-programs';
+import { sanremoProgramNamed } from '../../../classes/preparationDevice/sanremo/sanremo-programs';
 import { SanremoShotReference } from '../../../classes/preparationDevice/sanremo/sanremo-shot-reference';
 import { SanremoYOUDevice } from '../../../classes/preparationDevice/sanremo/sanremoYOUDevice';
 import { XeniaDevice } from '../../../classes/preparationDevice/xenia/xeniaDevice';
@@ -1867,9 +1867,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
    * program on the page of the machine, in the barista mode those it learned.
    */
   private sanremoLag(driver: SanremoYOUDevice, program: StopProgram): number {
-    const learned = this.baristamode
-      ? SANREMO_PROGRAMS.find((entry) => entry.program === program)
-      : undefined;
+    const learned = this.baristamode ? sanremoProgramNamed(program) : undefined;
     return learned
       ? driver.getResidualLagTimeByProgram(learned.number)
       : sanremoBrewLag(
@@ -3147,9 +3145,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     }
     this.shotTarget = machine.weightStop();
     this.baristaModeTargetWeight = this.shotTarget?.grams ?? 0;
-    const { number } = SANREMO_PROGRAMS.find(
-      (entry) => entry.program === program,
-    );
+    const { number } = sanremoProgramNamed(program);
     document.getElementById('statusPhase' + number)?.classList.add('active');
   }
 
