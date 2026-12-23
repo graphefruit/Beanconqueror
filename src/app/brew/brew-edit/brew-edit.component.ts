@@ -54,6 +54,7 @@ import {
 } from '../../../stores/brews/brew-form-rules';
 import { BrewSaveRunner } from '../../../stores/brews/brew-save-runner';
 import { SettingsPopoverBluetoothActionsComponent } from '../../settings/settings-popover-bluetooth-actions/settings-popover-bluetooth-actions.component';
+import { injectFooterShown } from '../brew-footer';
 
 declare var window;
 
@@ -107,8 +108,9 @@ export class BrewEditComponent implements OnInit {
   }
   public data: Brew = new Brew();
   public settings: Settings;
-  /** The keyboard covers the footer, so it goes while the keyboard is shown. */
-  public readonly showFooter = signal(true);
+  protected readonly footerShown = injectFooterShown(
+    () => this.brewForm()?.barButtons().phase,
+  );
   private readonly formStart = signal<BrewFormState | undefined>(undefined);
   /** Until the form has filled itself in, it is marked busy. */
   public readonly filling = computed(() => this.formStart() === undefined);
@@ -126,15 +128,6 @@ export class BrewEditComponent implements OnInit {
   constructor() {
     this.settings = this.uiSettingsStorage.getSettings();
     // Moved from ionViewDidEnter, because of Ionic issues with ion-range
-  }
-
-  @HostListener('window:keyboardWillShow')
-  public hideFooter() {
-    this.showFooter.set(false);
-  }
-  @HostListener('window:keyboardWillHide')
-  public showFooterAgain() {
-    this.showFooter.set(true);
   }
 
   public ionViewDidEnter(): void {

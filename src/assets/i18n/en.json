@@ -4509,6 +4509,7 @@
         "WAITING": "waiting for {{weight}} g",
         "FROM": "from {{source}}",
         "STARTED": "Recording started",
+        "STOPPED": "Recording stopped, {{time}}",
         "FIRST_DRIP": "First drip detected",
         "WEIGHT_IGNORED": "Scale weight is ignored, the timer keeps running",
         "WEIGHT_TAKEN": "Scale weight is taken again",

@@ -209,6 +209,21 @@ function useBlankIcons(): () => void {
   return () => names.forEach((name) => registered().delete(name));
 }
 
+/** What the app opens a dialog with. */
+export interface DialogOptions {
+  readonly component: Type<unknown>;
+  readonly id?: string;
+  readonly componentProps?: Readonly<Record<string, unknown>>;
+}
+
+/** Shows the dialogs, for a test that looks at them. */
+export interface DialogScreen {
+  /** Resolves once the dialog has come in. */
+  show(dialog: DialogOptions): Promise<void>;
+  /** The dialog was closed; it may be one that this screen does not show. */
+  hide(id: string): void;
+}
+
 /**
  * The app around a brew: the real storages, stores and commands on a database
  * in memory, Bluetooth without a radio, and messages, dialogs and files that
@@ -240,15 +255,23 @@ export class BrewSurroundings {
   private removeIcons: () => void = nothing;
   private readonly cacheSubscriptions: Subscription[] = [];
 
-  /** `inBrowser`: the build that runs without the plugins of a phone. */
-  public constructor(private readonly inBrowser = false) {}
+  /**
+   * `inBrowser`: the build that runs without the plugins of a phone. On a
+   * `screen` the dialogs are shown and the graphs painted.
+   */
+  public constructor(
+    private readonly inBrowser = false,
+    private readonly screen?: DialogScreen,
+  ) {}
 
   /** Installs the clock and reads the entries `stored` under each key. */
   public async setUp(stored: Record<string, unknown[]>): Promise<void> {
     installFakeClock();
     jasmine.clock().mockDate(MORNING);
     runFramesAtOnce();
-    paintNothing();
+    if (!this.screen) {
+      paintNothing();
+    }
     this.removeIcons = useBlankIcons();
     BrewInstanceHelper.setEntryAmountBackToZero();
     TestBed.configureTestingModule({ providers: this.providers() });
@@ -288,6 +311,7 @@ export class BrewSurroundings {
   public closeDialog(id: string, result: object = {}): boolean {
     const close = this.dialogs.get(id);
     close?.(result);
+    this.screen?.hide(id);
     return this.dialogs.delete(id);
   }
 
@@ -470,10 +494,14 @@ export class BrewSurroundings {
 
   private modals() {
     return {
-      create: ({ id = '' }: { id?: string }) => {
+      create: (dialog: DialogOptions) => {
+        const { id = '' } = dialog;
         this.opened.push(id);
         const closed = this.openDialog(id);
-        return Promise.resolve({ present: done, onWillDismiss: () => closed });
+        return Promise.resolve({
+          present: () => this.screen?.show(dialog) ?? done(),
+          onWillDismiss: () => closed,
+        });
       },
       dismiss: (data: unknown, role: string | undefined, id = '') => {
         if (!this.closeDialog(id, { data, role })) {

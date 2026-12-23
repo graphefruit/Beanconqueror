@@ -2,7 +2,7 @@ import { SCALE_TIMER_COMMAND } from '../../../../classes/devices';
 import { SettingsPopoverBluetoothActionsComponent } from '../../../settings/settings-popover-bluetooth-actions/settings-popover-bluetooth-actions.component';
 import { BrewAddComponent } from '../brew-add.component';
 
-/** Bar, keyboard, screen, scale and leaving around a new brew. */
+/** Bar, screen, scale and leaving around a new brew. */
 describe('BrewAddComponent around the brew', () => {
   let component: BrewAddComponent;
   let brewing: { barPressed: jasmine.Spy; endAutomaticSave: jasmine.Spy };
@@ -47,18 +47,6 @@ describe('BrewAddComponent around the brew', () => {
 
     expect(brewing.barPressed).toHaveBeenCalledOnceWith('pause');
     expect(finish).toHaveBeenCalledOnceWith();
-  });
-
-  it('hides the footer while the keyboard is shown', () => {
-    const shown: boolean[] = [];
-    Object.assign(component, {
-      showFooter: { set: (v: boolean) => shown.push(v) },
-    });
-
-    component.hideFooter();
-    component.showFooterAgain();
-
-    expect(shown).toEqual([false, true]);
   });
 
   it('lets the screen sleep again when leaving with the wake lock on', () => {

@@ -1462,9 +1462,15 @@ flowchart LR
   (`BrewGraphViewComponent`, `src/components/brews/graph/`).
 - The two full-screen views know neither the form nor its parts. The live view
   gets a `LiveBrew` (`src/app/brew/brew-flow/live-brew.ts`): the bar with its
-  actions, the timer, the connected devices, each reading, the first drip and a
-  handle for the graph. The maximised controls get the timer and the bar. What
-  runs a brew later hands them the same, and the views stay as they are.
+  actions, the timer, what is connected and who delivers each value, each
+  reading, the stop, the first drip and a handle for the graph. The maximised
+  controls get the timer and the bar. What runs a brew later hands them the
+  same, and the views stay as they are.
+- The live view goes back to the form after every stop: "Done", a device or the
+  machine. A brew that is about to save itself keeps it until it is saved, and
+  so does the barista mode, which has no form to go back to. It comes in again
+  when the brew goes on, e.g. after a pause at the scale, but not after "Done",
+  with which the user chose the form.
 - The live view draws the graph a second time from the same buffers, and the
   graph it covers rests, so only one of them paints. A reading goes into the
   record and the buffers whatever is open (`brew-brewing-live-view.spec.ts`).

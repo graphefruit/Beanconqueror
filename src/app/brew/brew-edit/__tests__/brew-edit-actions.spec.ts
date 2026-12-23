@@ -26,7 +26,7 @@ import { stub } from '../../brew-add/__tests__/brew-add-stubs';
 import { BrewEditComponent } from '../brew-edit.component';
 import { brewEditStubs } from './brew-edit-stubs';
 
-/** What the edit form does around saving: bar, keyboard, screen, scale, leaving. */
+/** What the edit form does around saving: bar, screen, scale, leaving. */
 describe('BrewEditComponent around saving', () => {
   let settings: Settings;
   let modalController: { dismiss: jasmine.Spy; create: jasmine.Spy };
@@ -155,14 +155,6 @@ describe('BrewEditComponent around saving', () => {
     expect(storage.update).toHaveBeenCalledTimes(1);
     expect(storage.update.calls.mostRecent().args[0]).toBe(component.data);
     expect(brewBrewing.barPressed).toHaveBeenCalledTimes(1);
-  });
-
-  it('hides the footer while the keyboard is shown', () => {
-    component.hideFooter();
-    expect(component.showFooter()).toBeFalse();
-
-    component.showFooterAgain();
-    expect(component.showFooter()).toBeTrue();
   });
 
   it('keeps the screen awake while editing when the setting asks for it', () => {

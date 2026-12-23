@@ -733,9 +733,6 @@
   "src/app/brew/brew-flow/brew-flow.component.ts": {
     "@angular-eslint/prefer-signals": {
       "count": 4
-    },
-    "@typescript-eslint/no-floating-promises": {
-      "count": 1
     }
   },
   "src/app/brew/brew-maximize-controls/brew-maximize-controls.component.ts": {

@@ -70,6 +70,7 @@ import type {
   LiveTimer,
 } from '../../../app/brew/brew-flow/live-brew';
 import { BrewMaximizeControlsComponent } from '../../../app/brew/brew-maximize-controls/brew-maximize-controls.component';
+import { MACHINE_TYPE_KEYS } from '../../../app/profile/devices/devices';
 import { VesselFieldComponent } from '../../../app/vessel/vessel-field/vessel-field.component';
 import { VesselWording } from '../../../app/vessel/vessel-wording';
 import {
@@ -197,6 +198,7 @@ import {
 import {
   LiveDevices,
   liveRecordingRow,
+  liveSources,
 } from '../../../stores/brews/live-view-rules';
 import {
   BrewRule,
@@ -210,6 +212,7 @@ import {
 import { AppClock } from '../../../stores/core/app-clock';
 import { rangePin } from '../../../stores/core/number-text';
 import { DeepReadonly } from '../../../stores/core/read-only';
+import { DeviceState } from '../../../stores/devices/device-state';
 import { activeBurrs, showsBurrChoice } from '../../../stores/mills/burr-rules';
 import { MillStore } from '../../../stores/mills/mill.store';
 import { styleOf } from '../../../stores/preparations/preparation-type-rules';
@@ -359,6 +362,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   private readonly uiBeanStorage = inject(UIBeanStorage);
   private readonly uiWaterStorage = inject(UIWaterStorage);
   private readonly bleManager = inject(CoffeeBluetoothDevicesService);
+  private readonly deviceState = inject(DeviceState);
   readonly uiHelper = inject(UIHelper);
   private readonly modalCtrl = inject(ModalController);
   private readonly uiAnalytics = inject(UIAnalytics);
@@ -476,9 +480,13 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     }),
     ticks$: this.timeTicked.asObservable(),
   };
+  /** The brew stopped and goes on in the form: it is not about to save itself. */
+  private readonly stopped = new Subject<void>();
   public maximizeFlowGraphIsShown: boolean = false;
   /** The live view is open; the form shows no second live picture then. */
   public readonly liveOpen = signal(false);
+  /** It closed because the brew stopped, so it comes back when the brew goes on. */
+  private liveViewReturns = false;
 
   public readonly storedPressureProfiles = (): string[] =>
     storedBrewTexts(this.uiBrewStorage.getAllEntries(), 'pressure_profile');
@@ -748,6 +756,18 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       machine: graph?.uiPreparationDeviceType ?? null,
       espresso: this.espresso(),
     };
+  });
+  /** Who delivers each value, by name. */
+  private readonly valueSources = computed(() => {
+    const devices = this.liveDevices();
+    return liveSources(devices, {
+      scale: this.deviceState.scale()?.device_name,
+      pressure: this.deviceState.pressureDevice()?.device_name,
+      temperature: this.deviceState.temperatureDevice()?.device_name,
+      machine: devices.machine
+        ? (this.translate.instant(MACHINE_TYPE_KEYS[devices.machine]) as string)
+        : undefined,
+    });
   });
 
   /**
@@ -1120,11 +1140,12 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     });
 
     await modal.present();
-    await modal.onWillDismiss();
+    const { role } = await modal.onWillDismiss();
     // Also when the automatic save closes the view by its id: the form shows through its leave animation.
     this.brewBrewingGraphEl?.closeMaximized();
     this.maximizeFlowGraphIsShown = false;
     this.liveOpen.set(false);
+    this.liveViewReturns = role === BrewFlowComponent.STOPPED;
   }
 
   /** The brew for the live view, which gets nothing else of the form. */
@@ -1140,8 +1161,10 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       },
       timer: this.liveTimer,
       devices: this.liveDevices,
+      sources: this.valueSources,
       faults: graph.deviceSilenceHints,
       readings$: graph.readings$,
+      stopped$: this.stopped.asObservable(),
       firstDrip: {
         seconds: () => this.data.coffee_first_drip_time,
         button: graph.firstDripButton,
@@ -1809,6 +1832,9 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   public async timerResumedPressed(_event) {
     await this.timerResumed(_event);
     this.timer.resumeTimer();
+    if (this.liveViewReturns) {
+      void this.maximizeFlowGraph();
+    }
   }
 
   public async timerResumed(_event) {
@@ -1828,20 +1854,38 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     // Before the first wait: what ends the countdown can come while the
     // devices still stop.
     const countdown = this.claimCountdown(_event);
+    let ranOut: boolean;
     try {
       await this.followStop(_event);
-      if (!countdown || !(await this.countDown(countdown.signal))) {
-        return;
-      }
+      ranOut = !!countdown && (await this.countDown(countdown.signal));
     } finally {
       if (this.savingCountdown === countdown) {
         this.savingCountdown = undefined;
       }
     }
-    // Not awaited: a view that does not close must not hold back the save.
-    void this.closeIfOpen(BrewFlowComponent.COMPONENT_ID);
-    void this.closeIfOpen(BrewMaximizeControlsComponent.COMPONENT_ID);
-    this.automaticSave.emit();
+    if (ranOut) {
+      // Not awaited: a view that does not close must not hold back the save.
+      void this.closeIfOpen(BrewFlowComponent.COMPONENT_ID);
+      void this.closeIfOpen(BrewMaximizeControlsComponent.COMPONENT_ID);
+      this.automaticSave.emit();
+    } else if (this.waitsInForm(_event, countdown?.signal)) {
+      this.stopped.next();
+    }
+  }
+
+  /**
+   * Whether a brew that stopped goes on in the form. Not one that is saved, by
+   * hand or by the countdown of a stop before, nor one that went on or was
+   * reset during its own countdown. The barista mode goes on with the next
+   * shot, so its live view stays.
+   */
+  private waitsInForm(_stop: unknown, _countdown?: AbortSignal): boolean {
+    return (
+      !this.baristamode &&
+      _stop !== STOP_TO_SAVE &&
+      !this.savingCountdown &&
+      !_countdown?.aborted
+    );
   }
 
   /** The devices stop, the lag is learned and the barista mode gets its shot. */
@@ -2056,6 +2100,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     this.endAutomaticSave();
     await this.brewBrewingGraphEl.timerReset(_event);
     this.scaleRecording.set(false);
+    this.liveViewReturns = false;
   }
 
   public temperatureTimeChanged(_event): void {

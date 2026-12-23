@@ -4509,6 +4509,7 @@
         "WAITING": "wartet auf {{weight}} g",
         "FROM": "von {{source}}",
         "STARTED": "Aufnahme gestartet",
+        "STOPPED": "Aufnahme beendet, {{time}}",
         "FIRST_DRIP": "Erster Tropfen erkannt",
         "WEIGHT_IGNORED": "Gewicht der Waage wird ignoriert, Timer läuft weiter",
         "WEIGHT_TAKEN": "Gewicht der Waage wird wieder übernommen",

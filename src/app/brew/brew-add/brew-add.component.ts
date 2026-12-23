@@ -85,6 +85,7 @@ import { millLists } from '../../../stores/mills/mill-rules';
 import { MillStore } from '../../../stores/mills/mill.store';
 import { firstOfList } from '../../../stores/preparations/preparation-list-rules';
 import { SettingsPopoverBluetoothActionsComponent } from '../../settings/settings-popover-bluetooth-actions/settings-popover-bluetooth-actions.component';
+import { injectFooterShown } from '../brew-footer';
 
 @Component({
   selector: 'brew-add',
@@ -166,8 +167,9 @@ export class BrewAddComponent implements OnDestroy {
   /** From the save on, until it failed: the brew is neither saved twice nor given up. */
   private readonly saving = signal(false);
 
-  /** The keyboard covers the footer, so it goes while the keyboard is shown. */
-  public readonly showFooter = signal(true);
+  protected readonly footerShown = injectFooterShown(
+    () => this.brewForm()?.barButtons().phase,
+  );
   private formStart: BrewFormState | undefined;
   private enteredWhileLoading = false;
   private readonly discardGuard = injectDiscardGuard({
@@ -218,14 +220,6 @@ export class BrewAddComponent implements OnDestroy {
       cancelAnimationFrame(frame);
       clearTimeout(task);
     });
-  }
-  @HostListener('window:keyboardWillShow')
-  public hideFooter() {
-    this.showFooter.set(false);
-  }
-  @HostListener('window:keyboardWillHide')
-  public showFooterAgain() {
-    this.showFooter.set(true);
   }
 
   public ionViewDidEnter(): void {

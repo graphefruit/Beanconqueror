@@ -100,6 +100,18 @@ function maximizedGraph(page: Page) {
   };
 }
 
+/**
+ * Opens the live view and waits until it lies over the form: only then are the
+ * buttons of the form hidden, so that a button both have is found once.
+ */
+async function openLiveView(page: Page) {
+  await page.getByRole('button', { name: 'Maximize flow graph' }).click();
+  await expect(
+    page.getByRole('button', { name: 'Back to the brew' }),
+  ).toBeVisible();
+  return maximizedGraph(page);
+}
+
 /** "Done · 0:24", the main button of the bar "Brewing" while the timer runs. */
 const DONE = /^Done\b/;
 
@@ -113,6 +125,36 @@ async function startTimer(
 ): Promise<void> {
   await page.getByRole('button', { name: 'Start timer' }).click();
   await expect(page.getByRole('button', { name: running })).toBeVisible();
+}
+
+/**
+ * A device ends the brew, as a machine does that reports the end of its shot.
+ * The browser has no such device, so the timer is stopped as the graph would
+ * stop it, through Angular's development hooks.
+ */
+async function endByDevice(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const { ng } = window as unknown as {
+      ng: { getComponent(element: Element): unknown };
+    };
+    const timer = ng.getComponent(document.querySelector('brew-timer')!) as {
+      pauseTimer(reason: string): void;
+    };
+    timer.pauseTimer('shot_ended');
+  });
+}
+
+/**
+ * The keyboard of a phone opens: the page gets that much less height, and
+ * Capacitor tells it. The browser has none, so both are done here.
+ */
+async function openKeyboard(page: Page, height = 335): Promise<void> {
+  const tell = (event: string) =>
+    page.evaluate((name) => window.dispatchEvent(new Event(name)), event);
+  const screen = page.viewportSize()!;
+  await tell('keyboardWillShow');
+  await page.setViewportSize({ ...screen, height: screen.height - height });
+  await tell('keyboardDidShow');
 }
 
 // Untitled, so that the tests keep their names.
@@ -365,18 +407,43 @@ test.describe(() => {
     await expect(timeField(page)).toHaveValue(shown);
   });
 
+  test('"Done" stays above the open keyboard while the brew runs, and the field above it', async ({
+    page,
+  }) => {
+    await openAddBrew(page);
+    await startTimer(page);
+    const notes = brewField(page, 'Notes');
+    // Into the lower part of the screen, where the keyboard will open.
+    await notes.evaluate((element) => element.scrollIntoView({ block: 'end' }));
+    await notes.click();
+
+    await openKeyboard(page);
+
+    const done = page.getByRole('button', { name: DONE });
+    await expect(done).toBeInViewport({ ratio: 1 });
+    await expect
+      .poll(async () => {
+        const [field, button] = [
+          await notes.boundingBox(),
+          await done.boundingBox(),
+        ];
+        return field!.y + field!.height <= button!.y;
+      })
+      .toBe(true);
+    await expect(notes).toBeFocused();
+    await done.click();
+    await expect(
+      page.getByRole('button', { name: 'Resume timer' }),
+    ).toBeVisible();
+  });
+
   test('the live view starts the brew, shows its values and goes back to the form after "Done"', async ({
     page,
   }) => {
     await openAddBrew(page);
-    await page.getByRole('button', { name: 'Maximize flow graph' }).click();
-    const graph = maximizedGraph(page);
-    await expect(
-      page.getByRole('button', { name: 'Back to the brew' }),
-    ).toBeVisible();
+    const graph = await openLiveView(page);
     await expect(graph.weight).toHaveText('–');
 
-    // The page behind the live view is hidden, so these are its buttons.
     await startTimer(page);
     await tick(page, 5);
     await expectAboutText(graph.time, 5);
@@ -392,6 +459,38 @@ test.describe(() => {
     await expect(graph.view).toHaveCount(0);
     // The form shows the time the brew stopped at.
     await expect(timeField(page)).toHaveValue(about(seconds(pausedTime)));
+  });
+
+  test('the live view goes back to the form also when a device ends the brew, and comes back when it goes on', async ({
+    page,
+  }) => {
+    await openAddBrew(page);
+    const { view, time } = await openLiveView(page);
+    await startTimer(page);
+    await tick(page, 24);
+    await expectAboutText(time, 24);
+
+    await endByDevice(page);
+
+    await expect(view).toHaveCount(0);
+    await expect(
+      page.getByRole('button', { name: 'Resume timer' }),
+    ).toBeVisible();
+    const stoppedAt = await expectAbout(timeField(page), 24);
+    // Nobody tapped, so a screen reader says why the view is gone.
+    await expect(
+      page.getByText(`Recording stopped, ${stoppedAt}`),
+    ).toBeAttached();
+
+    await page.getByRole('button', { name: 'Resume timer' }).click();
+    await expect(
+      page.getByRole('button', { name: 'Back to the brew' }),
+    ).toBeVisible();
+    // The clock ran on while the view came in, so only the least time is known.
+    await tick(page, 5);
+    await expect
+      .poll(async () => seconds((await time.textContent()) ?? ''))
+      .toBeGreaterThanOrEqual(seconds(stoppedAt) + 5);
   });
 });
 
