@@ -1,0 +1,354 @@
+import { makePressureDevice, PressureType } from '../../classes/devices';
+import { FakeThermometer } from '../../stores/devices/__tests__/fake-devices';
+import { FakeBle } from '../../test-utils/fake-ble';
+import { advance, useFakeClock } from '../../test-utils/fake-clock';
+import { itKnownWrong } from '../../test-utils/known-wrong';
+import { DEVICE_SILENCE_MS } from '../rules/deviceSilenceHint';
+import {
+  BrewWithSensors,
+  OPENED,
+  RESTART_MS,
+  RESTARTED,
+} from './brew-with-sensors';
+import { RecordedPressure } from './recorded-devices';
+
+/** How sensors come into a brew and leave it, and what the pressure sensor is told. */
+describe('SensorLinks and the sensors', () => {
+  let brew: BrewWithSensors;
+
+  useFakeClock();
+
+  beforeEach(() => (brew = new BrewWithSensors()));
+
+  // The fake clock fails a test that leaves a timer behind.
+  afterEach(() => brew.links.dispose());
+
+  /** The same sensors on new connections, or others. */
+  function comeAnew(): void {
+    brew.sensor = new RecordedPressure();
+    brew.thermometer = new FakeThermometer();
+    void brew.links.connected('pressure');
+    void brew.links.connected('temperature');
+  }
+
+  /** Holds back the answer to the command to stop until the returned function is called. */
+  function answerLater(): () => void {
+    let answer: () => void;
+    spyOn(brew.sensor, 'disableValueTransmission').and.returnValue(
+      new Promise((resolve) => (answer = resolve)),
+    );
+    return () => answer();
+  }
+
+  it('sets the pressure sensor of an espresso to zero and has it send', () => {
+    brew.links.open();
+    expect(brew.commands()).toEqual(OPENED);
+  });
+
+  it('leaves the pressure sensor alone when any other brew opens', () => {
+    brew.espresso = false;
+    brew.links.open();
+    expect(brew.commands()).toEqual([]);
+  });
+
+  it('sets the pressure sensor to zero whenever asked to', () => {
+    brew.links.open();
+    brew.start();
+    brew.commands();
+    brew.links.zeroPressure();
+    expect(brew.commands()).toEqual(['ZERO']);
+  });
+
+  it('does without sensors', async () => {
+    brew.sensor = null;
+    brew.thermometer = null;
+    brew.startsAt = { pressure: 1, temperature: 90 };
+    brew.links.open();
+    brew.start();
+    brew.pause();
+    brew.resume();
+    brew.reset();
+    brew.links.zeroPressure();
+    await brew.links.connected('pressure');
+    await brew.links.connected('temperature');
+    brew.espresso = false;
+    await brew.links.sourcesChanged();
+    brew.espresso = true;
+    await brew.links.sourcesChanged();
+    expect(() => brew.links.dispose()).not.toThrow();
+    expect(brew.news()).toEqual([]);
+  });
+
+  describe('a sensor that connects while the brew is open', () => {
+    beforeEach(() => {
+      brew.links.open();
+      brew.commands();
+    });
+
+    it('is told to stop, and 300 ms after its answer to send', async () => {
+      const answer = answerLater();
+      let sends = false;
+      void brew.links.connected('pressure').then(() => (sends = true));
+      await advance(2000);
+      answer();
+      await advance(RESTART_MS - 1);
+      expect(brew.commands()).toEqual([]);
+      expect(sends).toBeFalse();
+
+      await advance(1);
+      expect(brew.commands()).toEqual(['ENABLE']);
+      expect(sends).toBeTrue();
+    });
+
+    it('is recorded by the brew that runs, the pressure once it is told to send', async () => {
+      brew.start();
+      const before = brew.sensor;
+      comeAnew();
+      expect(before.pressureChange.observed).toBeFalse();
+      expect(brew.listeners()).toEqual([0, 1]);
+
+      await advance(RESTART_MS);
+      expect(brew.commands()).toEqual(RESTARTED);
+      brew.report('pressure', 9);
+      brew.report('temperature', 93);
+      expect(brew.news()).toEqual([
+        ['pressure', { actual: 9, old: 0 }],
+        ['temperature', { actual: 93, old: 0 }],
+      ]);
+    });
+
+    it('starts the brew where its value does, and is not listened to where it does not', async () => {
+      comeAnew();
+      await advance(RESTART_MS);
+      expect(brew.listeners()).toEqual([0, 0]);
+
+      brew.startsAt = { pressure: 1, temperature: 90 };
+      comeAnew();
+      await advance(RESTART_MS);
+      brew.report('pressure', 1);
+      brew.report('temperature', 90);
+      expect(brew.news()).toEqual([
+        ['pressure', 'reached'],
+        ['temperature', 'reached'],
+      ]);
+    });
+
+    it('is told no more when it goes within the 300 ms', async () => {
+      const { sensor } = brew;
+      void brew.links.connected('pressure');
+      await advance(100);
+      brew.links.disconnected('pressure');
+      brew.sensor = null;
+      await advance(RESTART_MS);
+      expect(sensor.commands).toEqual(['DISABLE']);
+    });
+
+    it('is told no more when another one comes within the 300 ms', async () => {
+      const { sensor } = brew;
+      void brew.links.connected('pressure');
+      await advance(100);
+      comeAnew();
+      await advance(RESTART_MS);
+      expect(sensor.commands).toEqual(['DISABLE']);
+      expect(brew.commands()).toEqual(RESTARTED);
+    });
+
+    it('is told to send in a filter brew as well, but not listened to', async () => {
+      brew.espresso = false;
+      brew.startsAt = { pressure: 1 };
+      void brew.links.connected('pressure');
+      await advance(RESTART_MS);
+      expect(brew.commands()).toEqual(RESTARTED);
+      expect(brew.listeners()).toEqual([0, 0]);
+    });
+  });
+
+  it('hears no more of a sensor that went away', () => {
+    brew.links.open();
+    brew.start();
+    brew.links.disconnected('pressure');
+    expect(brew.listeners()).toEqual([0, 1]);
+    brew.links.disconnected('temperature');
+    expect(brew.listeners()).toEqual([0, 0]);
+  });
+
+  describe('when another method is chosen', () => {
+    it('turns the pressure sensor off for a filter brew, and listens to it no more', async () => {
+      brew.startsAt = { pressure: 1, temperature: 90 };
+      brew.links.open();
+      brew.commands();
+      brew.espresso = false;
+      await brew.links.sourcesChanged();
+      expect(brew.commands()).toEqual(['DISABLE']);
+      expect(brew.listeners()).toEqual([0, 1]);
+    });
+
+    it('turns it on for an espresso as one that connects', async () => {
+      brew.espresso = false;
+      brew.startsAt = { pressure: 1 };
+      brew.links.open();
+      brew.espresso = true;
+      let sends = false;
+      void brew.links.sourcesChanged().then(() => (sends = true));
+      await advance(RESTART_MS - 1);
+      expect(brew.commands()).toEqual(['DISABLE']);
+      expect(sends).toBeFalse();
+
+      await advance(1);
+      expect(brew.commands()).toEqual(['ENABLE']);
+      expect(sends).toBeTrue();
+      expect(brew.listeners()).toEqual([1, 0]);
+    });
+
+    it('tells it so once, and nothing when it counts as before', async () => {
+      brew.links.open();
+      brew.commands();
+      await brew.links.sourcesChanged();
+      expect(brew.commands()).toEqual([]);
+
+      brew.espresso = false;
+      await brew.links.sourcesChanged();
+      await brew.links.sourcesChanged();
+      expect(brew.commands()).toEqual(['DISABLE']);
+    });
+  });
+
+  describe('a command that is not taken', () => {
+    const ZERO = 'Pressure device - set to zero failed';
+    const ON = 'Pressure device - enable transmission failed';
+    const OFF = 'Pressure device - disable transmission failed';
+
+    it('is not waited for when a sensor never says that it is at zero', () => {
+      spyOn(brew.sensor, 'updateZero').and.returnValue(
+        new Promise(() => undefined),
+      );
+      brew.links.open();
+      brew.start();
+      brew.report('pressure', 9);
+      expect(brew.commands()).toEqual(['ENABLE']);
+      expect(brew.news()).toEqual([['pressure', { actual: 9, old: 0 }]]);
+    });
+
+    // What each driver makes of a sensor that refuses to be set to zero, to stop and to send.
+    const refusals: Record<PressureType, readonly string[]> = {
+      [PressureType.PRS]: [ZERO, ZERO],
+      [PressureType.POPSICLE]: [ZERO, ZERO],
+      [PressureType.DIRECT]: [ZERO, ZERO],
+      [PressureType.BOKOOPRESSURE]: [ON, OFF, ON],
+      [PressureType.COFFEESENSOR]: [],
+    };
+    describe('by a real driver', () => {
+      const ble = new FakeBle();
+
+      beforeEach(() => {
+        ble.install();
+        const refuse = (...args: unknown[]) => (args[5] as () => void)();
+        Object.assign((window as unknown as { ble: object }).ble, {
+          write: refuse,
+          writeWithoutResponse: refuse,
+        });
+      });
+
+      afterEach(() => ble.uninstall());
+
+      for (const type of Object.values(PressureType)) {
+        it(`is told of, and the brew goes on (${type})`, async () => {
+          const sensor = makePressureDevice(type, {
+            id: 'AA:BB',
+            name: 'Sensor',
+            rssi: -50,
+          } as never);
+          brew = new BrewWithSensors(() => sensor);
+          brew.links.open();
+          brew.start();
+          void brew.links.connected('pressure');
+          // Some set themselves to zero a second after they connected.
+          await advance(1000);
+          expect(brew.news()).toEqual([...refusals[type]]);
+
+          sensor.pressureChange.emit({ actual: 9, old: 0, date: new Date() });
+          expect(brew.news()).toEqual([['pressure', { actual: 9, old: 0 }]]);
+        });
+      }
+    });
+  });
+
+  describe('once the brew was left', () => {
+    it('turns the pressure sensor off, and nothing goes on whatever comes', async () => {
+      brew.startsAt = { pressure: 1, temperature: 90 };
+      brew.links.open();
+      brew.start();
+      brew.commands();
+      brew.links.dispose();
+      expect(brew.commands()).toEqual(['DISABLE']);
+
+      brew.links.open();
+      brew.start();
+      brew.resume();
+      brew.reset();
+      brew.links.zeroPressure();
+      void brew.links.connected('pressure');
+      void brew.links.connected('temperature');
+      brew.espresso = false;
+      void brew.links.sourcesChanged();
+      brew.espresso = true;
+      void brew.links.sourcesChanged();
+      await advance(2 * DEVICE_SILENCE_MS);
+      expect(brew.commands()).toEqual([]);
+      expect(brew.listeners()).toEqual([0, 0]);
+      expect(brew.news()).toEqual([]);
+    });
+
+    it('tells a sensor that was just connecting nothing more than to stop', async () => {
+      brew.links.open();
+      brew.commands();
+      let sends = false;
+      void brew.links.connected('pressure').then(() => (sends = true));
+      await advance(100);
+      brew.links.dispose();
+      await advance(1000);
+      expect(brew.commands()).toEqual(['DISABLE', 'DISABLE']);
+      expect(sends).toBeFalse();
+    });
+
+    it('does nothing more with an answer that comes too late', async () => {
+      brew.links.open();
+      brew.commands();
+      const answer = answerLater();
+      void brew.links.connected('pressure');
+      brew.links.dispose();
+      answer();
+      await advance(1000);
+      expect(brew.commands()).toEqual([]);
+    });
+
+    it('takes back the hint about a silent sensor, and gives none later', async () => {
+      brew.startsAt = { pressure: 1 };
+      brew.links.open();
+      await advance(DEVICE_SILENCE_MS);
+      expect(brew.links.silenceHint()).not.toBeNull();
+      brew.links.dispose();
+      expect(brew.links.silenceHint()).toBeNull();
+
+      brew = new BrewWithSensors();
+      brew.startsAt = { pressure: 1 };
+      brew.links.open();
+      await advance(1000);
+      brew.links.dispose();
+      await advance(DEVICE_SILENCE_MS);
+      expect(brew.news()).toEqual([]);
+    });
+
+    itKnownWrong(
+      'turns the pressure sensor off once',
+      'the form and its graph both leave the brew, and it is told each time',
+      () => {
+        brew.links.open();
+        brew.commands();
+        brew.links.dispose();
+        brew.links.dispose();
+        expect(brew.commands()).toEqual(['DISABLE']);
+      },
+    );
+  });
+});

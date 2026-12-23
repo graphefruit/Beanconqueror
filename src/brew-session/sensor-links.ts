@@ -1,0 +1,317 @@
+import { signal } from '@angular/core';
+
+import { Subscription, timer } from 'rxjs';
+
+import type { PressureDevice } from '../classes/devices/pressureBluetoothDevice';
+import type { TemperatureDevice } from '../classes/devices/temperatureBluetoothDevice';
+import {
+  DEVICE_SILENCE_MS,
+  deviceSilenceHint,
+} from './rules/deviceSilenceHint';
+import { plausiblePressure, type SensorReading } from './rules/sensor-reading';
+
+/** The two sensors of a brew, by what they measure. */
+export type Sensor = 'pressure' | 'temperature';
+
+const SENSORS: readonly Sensor[] = ['pressure', 'temperature'];
+
+/** A PRS and a Bookoo that connect are told to stop first, and this much later to send. */
+const RESTART_MS = 300;
+
+/** What is logged when a pressure sensor does not take one of its commands. */
+const REFUSED = {
+  updateZero: 'Pressure device - set to zero failed',
+  enableValueTransmission: 'Pressure device - enable transmission failed',
+  disableValueTransmission: 'Pressure device - disable transmission failed',
+} as const;
+
+/** What a brew needs of a connected pressure sensor. */
+export type PressureSensor = Pick<
+  PressureDevice,
+  keyof typeof REFUSED | 'device_name' | 'pressureChange'
+>;
+
+/** What a brew needs of a connected thermometer. */
+export type Thermometer = Pick<TemperatureDevice, 'temperatureChange'>;
+
+/** What started a brew. */
+export type StartCause =
+  | 'button'
+  | 'scaleWeight'
+  | 'scaleButton'
+  | 'pressure'
+  | 'temperature'
+  | 'machine';
+
+/** What the links ask each time they need it, so that none of it is kept twice. */
+export interface SensorLinksOptions {
+  /** The sensor that is connected now. A brew can begin without one and get it later. */
+  readonly pressureSensor: () => PressureSensor | null;
+  readonly thermometer: () => Thermometer | null;
+  /** Whether the brew takes the value from this sensor, once it is connected. */
+  readonly isSource: (sensor: Sensor) => boolean;
+  /** Whether the clock of the brew runs. */
+  readonly running: () => boolean;
+  /** The value from which on a sensor starts the brew; undefined where it starts none. */
+  readonly startsAt: () => Readonly<Partial<Record<Sensor, number>>>;
+}
+
+/** Whoever runs the brew. */
+export interface SensorListener {
+  /** A reading while the clock runs. */
+  pressure(reading: SensorReading): void;
+  temperature(reading: SensorReading): void;
+  /** While the clock stands, a sensor reached the value from which on it starts the brew. */
+  reached(sensor: Sensor): void;
+  /** The pressure sensor is connected but sends nothing. `hint` is the key of what to say. */
+  silent(hint: string, sensorName: string): void;
+  /** For the log: the pressure sensor did not take a command. The brew goes on all the same. */
+  failed(message: string, error: unknown): void;
+}
+
+/**
+ * The pressure sensor and the thermometer of an open brew. This is the one place
+ * that reads them, and that tells the pressure sensor to set itself to zero, to
+ * send and to stop. Both can connect, go and come back at any time. Whoever
+ * opened the brew says what happens to it.
+ */
+export class SensorLinks {
+  private readonly shownHint = signal<string | null>(null);
+  /** The key of the hint while the pressure sensor is connected and has sent nothing yet. */
+  public readonly silenceHint = this.shownHint.asReadonly();
+
+  private readonly listening: Partial<Record<Sensor, Subscription>> = {};
+  /** The answer of isSource() by which the pressure sensor was last switched on or off. */
+  private pressureIsSource: boolean | undefined;
+  /** Closed once the brew was left; that ends what still waits. */
+  private readonly life = new Subscription();
+
+  constructor(
+    private readonly options: SensorLinksOptions,
+    private readonly listener: SensorListener,
+  ) {}
+
+  /** The brew opens, with the sensors that are connected. */
+  public open(): void {
+    this.pressureIsSource = this.options.isSource('pressure');
+    if (this.pressureIsSource) {
+      const sensor = this.pressureSensor();
+      void this.tell(sensor, 'updateZero');
+      void this.tell(sensor, 'enableValueTransmission');
+    }
+    this.reset();
+  }
+
+  /**
+   * A sensor connected while the brew is open. Resolves once it was told to
+   * send, and never when the brew is left before that.
+   */
+  public async connected(sensor: Sensor): Promise<void> {
+    if (sensor === 'pressure') {
+      await this.restartPressure();
+    } else if (this.thermometer()) {
+      this.detach(sensor);
+      this.join(sensor);
+    }
+  }
+
+  public disconnected(sensor: Sensor): void {
+    this.detach(sensor);
+  }
+
+  /**
+   * To call when isSource() may answer otherwise, as after another method was
+   * chosen: the pressure sensor is switched on or off, once for each change.
+   * Resolves as connected() does.
+   */
+  public async sourcesChanged(): Promise<void> {
+    const isSource = this.options.isSource('pressure');
+    if (isSource === this.pressureIsSource) {
+      return;
+    }
+    this.pressureIsSource = isSource;
+    if (isSource) {
+      await this.restartPressure();
+    } else {
+      this.detach('pressure');
+      void this.tell(this.pressureSensor(), 'disableValueTransmission');
+    }
+  }
+
+  /** What the sensor measures now counts as no pressure. */
+  public zeroPressure(): void {
+    void this.tell(this.pressureSensor(), 'updateZero');
+  }
+
+  /** The clock is about to start. */
+  public start(cause: StartCause): void {
+    const startsAt = this.options.startsAt();
+    // Where the pressure starts brews it may be there already, and the wait for
+    // the first weight has begun with a zero.
+    if (startsAt.pressure === undefined && cause !== 'scaleWeight') {
+      this.zeroPressure();
+    }
+    for (const sensor of this.connectedSensors()) {
+      // The one that started the brew is listened to already.
+      if (startsAt[sensor] === undefined || cause !== sensor) {
+        this.attach(sensor);
+      }
+    }
+  }
+
+  /** The clock stands. */
+  public pause(): void {
+    this.connectedSensors().forEach((sensor) => this.detach(sensor));
+  }
+
+  /** The clock is about to go on. */
+  public resume(): void {
+    this.connectedSensors().forEach((sensor) => this.attach(sensor));
+  }
+
+  /** The brew is before its start again: only what starts it is listened to. */
+  public reset(): void {
+    const startsAt = this.options.startsAt();
+    for (const sensor of this.connectedSensors()) {
+      this.detach(sensor);
+      if (startsAt[sensor] !== undefined) {
+        this.attach(sensor);
+      }
+    }
+  }
+
+  /** The brew is left: nothing goes on, and the pressure sensor saves its battery. */
+  public dispose(): void {
+    SENSORS.forEach((sensor) => this.detach(sensor));
+    this.life.unsubscribe();
+    void this.tell(this.options.pressureSensor(), 'disableValueTransmission');
+  }
+
+  private pressureSensor(): PressureSensor | null {
+    return this.life.closed ? null : this.options.pressureSensor();
+  }
+
+  private thermometer(): Thermometer | null {
+    return this.life.closed ? null : this.options.thermometer();
+  }
+
+  private connectedSensors(): readonly Sensor[] {
+    const devices = {
+      pressure: this.pressureSensor(),
+      temperature: this.thermometer(),
+    };
+    return SENSORS.filter((sensor) => devices[sensor]);
+  }
+
+  /** A Bookoo never answers a zero, and a sensor that is just going away refuses every command. */
+  private async tell(
+    sensor: PressureSensor | null,
+    command: keyof typeof REFUSED,
+  ): Promise<void> {
+    try {
+      await sensor?.[command]();
+    } catch (error) {
+      this.listener.failed(REFUSED[command], error);
+    }
+  }
+
+  private async restartPressure(): Promise<void> {
+    const sensor = this.pressureSensor();
+    if (!sensor) {
+      return;
+    }
+    this.detach('pressure');
+    await this.tell(sensor, 'disableValueTransmission');
+    await this.wait(RESTART_MS);
+    if (this.pressureSensor() !== sensor) {
+      // It went away meanwhile, or another one came.
+      return;
+    }
+    void this.tell(sensor, 'enableValueTransmission');
+    this.join('pressure');
+  }
+
+  /** Never resolves once the brew was left. */
+  private wait(ms: number): Promise<void> {
+    return new Promise((resolve) => {
+      this.life.add(timer(ms).subscribe(() => resolve()));
+    });
+  }
+
+  /** A sensor that comes late is listened to while the clock runs, or where it starts the brew. */
+  private join(sensor: Sensor): void {
+    if (
+      this.options.running() ||
+      this.options.startsAt()[sensor] !== undefined
+    ) {
+      this.attach(sensor);
+    }
+  }
+
+  private detach(sensor: Sensor): void {
+    this.listening[sensor]?.unsubscribe();
+  }
+
+  private attach(sensor: Sensor): void {
+    this.detach(sensor);
+    if (this.options.isSource(sensor)) {
+      this.listening[sensor] =
+        sensor === 'pressure'
+          ? this.listenToPressure(this.pressureSensor())
+          : this.listenToTemperature(this.thermometer());
+    }
+  }
+
+  private listenToPressure(sensor: PressureSensor): Subscription {
+    const take = this.taking('pressure');
+    const silence = this.watchSilence(sensor.device_name);
+    const listening = sensor.pressureChange.subscribe((reported) => {
+      silence.unsubscribe();
+      take(plausiblePressure(reported));
+    });
+    listening.add(silence);
+    return listening;
+  }
+
+  private listenToTemperature(sensor: Thermometer): Subscription {
+    const take = this.taking('temperature');
+    return sensor.temperatureChange.subscribe(({ actual, old }) =>
+      take({ actual, old }),
+    );
+  }
+
+  /** What becomes of the readings of a sensor from now on. They start the brew once at most. */
+  private taking(sensor: Sensor): (reading: SensorReading) => void {
+    let reached = false;
+    return (reading) => {
+      if (this.options.running()) {
+        this.listener[sensor](reading);
+        return;
+      }
+      const startsAt = this.options.startsAt()[sensor];
+      if (!reached && startsAt !== undefined && reading.actual >= startsAt) {
+        reached = true;
+        this.listener.reached(sensor);
+      }
+    };
+  }
+
+  /** Shows a hint when no reading comes in time. To be ended by the first one, which takes it back. */
+  private watchSilence(sensorName: string): Subscription {
+    const late = timer(DEVICE_SILENCE_MS).subscribe(() => {
+      const hint = deviceSilenceHint({
+        device: 'pressure',
+        sendsOnlyOnChange: false,
+        timerRunning: this.options.running(),
+      });
+      if (hint !== null) {
+        this.shownHint.set(hint);
+        this.listener.silent(hint, sensorName);
+      }
+    });
+    return new Subscription(() => {
+      late.unsubscribe();
+      this.shownHint.set(null);
+    });
+  }
+}

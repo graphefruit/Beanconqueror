@@ -1,0 +1,249 @@
+import { advance, useFakeClock } from '../../test-utils/fake-clock';
+import { DEVICE_SILENCE_MS } from '../rules/deviceSilenceHint';
+import type { SensorReading } from '../rules/sensor-reading';
+import type { Sensor, StartCause } from '../sensor-links';
+import { BrewWithSensors, RESTART_MS } from './brew-with-sensors';
+
+/** What a brew hears of its sensors; the commands to them are in sensor-links-commands.spec.ts. */
+describe('SensorLinks', () => {
+  const SENSORS: readonly Sensor[] = ['pressure', 'temperature'];
+
+  let brew: BrewWithSensors;
+
+  useFakeClock();
+
+  beforeEach(() => (brew = new BrewWithSensors()));
+
+  // The fake clock fails a test that leaves a timer behind.
+  afterEach(() => brew.links.dispose());
+
+  it('hands on the readings of both sensors while the clock runs, and only then', () => {
+    const both = () => {
+      brew.report('pressure', 8.42, 8.4);
+      brew.report('temperature', 93.5, 93);
+      return brew.news();
+    };
+    const recorded = [
+      ['pressure', { actual: 8.42, old: 8.4 }],
+      ['temperature', { actual: 93.5, old: 93 }],
+    ];
+    brew.links.open();
+    expect(both()).toEqual([]);
+    brew.start();
+    expect(both()).toEqual(recorded);
+    brew.pause();
+    expect(both()).toEqual([]);
+    brew.resume();
+    expect(both()).toEqual(recorded);
+    brew.reset();
+    expect(both()).toEqual([]);
+  });
+
+  it('listens to each sensor once, and not at all while nothing comes of it', async () => {
+    brew.links.open();
+    expect(brew.listeners()).toEqual([0, 0]);
+
+    brew.start();
+    brew.resume();
+    void brew.links.connected('pressure');
+    void brew.links.connected('temperature');
+    await advance(RESTART_MS);
+    expect(brew.listeners()).toEqual([1, 1]);
+
+    brew.pause();
+    expect(brew.listeners()).toEqual([0, 0]);
+    brew.resume();
+    brew.reset();
+    expect(brew.listeners()).toEqual([0, 0]);
+  });
+
+  it('takes the temperature of every brew, but the pressure of an espresso only', () => {
+    brew.espresso = false;
+    brew.links.open();
+    brew.start();
+    brew.report('pressure', 9);
+    brew.report('temperature', 93);
+    expect(brew.news()).toEqual([['temperature', { actual: 93, old: 0 }]]);
+  });
+
+  it('takes a pressure above 15 bar as none, and leaves the reading of the driver as it is', () => {
+    const others: number[] = [];
+    brew.links.open();
+    brew.start();
+    // It hears each reading after the brew did.
+    brew.sensor.pressureChange.subscribe(({ actual }) => others.push(actual));
+
+    brew.report('pressure', 451, 9);
+    brew.report('pressure', 9, 451);
+
+    expect(brew.news()).toEqual([
+      ['pressure', { actual: 0, old: 9 }],
+      ['pressure', { actual: 9, old: 451 }],
+    ]);
+    expect(others).toEqual([451, 9]);
+  });
+
+  it('hands on readings of its own, not those of the drivers', () => {
+    const reported: SensorReading[] = [];
+    brew.links.open();
+    brew.start();
+    brew.sensor.pressureChange.subscribe((reading) => reported.push(reading));
+    brew.thermometer.temperatureChange.subscribe((reading) =>
+      reported.push(reading),
+    );
+
+    SENSORS.forEach((sensor) => brew.report(sensor, 9));
+
+    const taken = brew.news() as [Sensor, SensorReading][];
+    taken.forEach(([, reading], i) => expect(reading).not.toBe(reported[i]));
+  });
+
+  describe('before the start', () => {
+    for (const sensor of SENSORS) {
+      it(`says once that the ${sensor} reached what starts the brew`, () => {
+        brew.startsAt = { [sensor]: 3 };
+        brew.links.open();
+        brew.report(sensor, 2.99);
+        expect(brew.news()).toEqual([]);
+
+        [3, 4, 2, 5].forEach((value) => brew.report(sensor, value));
+        expect(brew.news()).toEqual([[sensor, 'reached']]);
+      });
+
+      it(`goes on listening once the ${sensor} started the brew`, () => {
+        brew.startsAt = { [sensor]: 3 };
+        brew.links.open();
+        const listener = () => [
+          ...brew.sensor.pressureChange.observers,
+          ...brew.thermometer.temperatureChange.observers,
+        ];
+        const [before] = listener();
+        brew.report(sensor, 3);
+        brew.start(sensor);
+        brew.report(sensor, 4);
+
+        expect(listener()).toContain(before);
+        expect(brew.news()).toEqual([
+          [sensor, 'reached'],
+          [sensor, { actual: 4, old: 0 }],
+        ]);
+      });
+
+      it(`waits for the ${sensor} again after a reset, but not in a pause`, () => {
+        brew.startsAt = { [sensor]: 3 };
+        brew.links.open();
+        brew.start();
+        brew.pause();
+        brew.report(sensor, 9);
+        expect(brew.news()).toEqual([]);
+
+        brew.reset();
+        brew.report(sensor, 9);
+        expect(brew.news()).toEqual([[sensor, 'reached']]);
+      });
+    }
+
+    it('goes by the settings of the moment', () => {
+      brew.startsAt = { pressure: 3 };
+      brew.links.open();
+      brew.startsAt = { pressure: 5 };
+      brew.report('pressure', 4);
+      brew.startsAt = {};
+      brew.report('pressure', 6);
+      expect(brew.news()).toEqual([]);
+    });
+
+    it('starts nothing by a pressure above 15 bar, nor a filter brew by any', () => {
+      brew.startsAt = { pressure: 0.5 };
+      brew.links.open();
+      brew.report('pressure', 451);
+      brew.espresso = false;
+      brew.reset();
+      brew.report('pressure', 9);
+      expect(brew.news()).toEqual([]);
+    });
+
+    const zeroed: [StartCause, number | undefined, string[]][] = [
+      ['button', undefined, ['ZERO']],
+      ['scaleButton', undefined, ['ZERO']],
+      ['temperature', undefined, ['ZERO']],
+      ['machine', undefined, ['ZERO']],
+      // The app did so when it began to wait for that weight.
+      ['scaleWeight', undefined, []],
+      // The pressure may be there already.
+      ['button', 0.5, []],
+      ['pressure', 0.5, []],
+    ];
+    for (const [cause, pressure, expected] of zeroed) {
+      const where = pressure === undefined ? '' : ', where pressure starts one';
+      it(`${expected.length > 0 ? 'sets' : 'does not set'} the pressure sensor to zero for a start by ${cause}${where}`, () => {
+        brew.startsAt = { pressure };
+        brew.links.open();
+        brew.commands();
+        brew.start(cause);
+        expect(brew.commands()).toEqual(expected);
+      });
+    }
+  });
+
+  describe('a pressure sensor that sends nothing', () => {
+    const HINT = 'DEVICE_SILENCE_HINT.PRESSURE';
+
+    beforeEach(() => {
+      brew.startsAt = { pressure: 1 };
+      brew.links.open();
+    });
+
+    it('is told of once, by its name, with a hint that stays until its first reading', async () => {
+      await advance(DEVICE_SILENCE_MS - 1);
+      expect(brew.links.silenceHint()).toBeNull();
+
+      await advance(1);
+      // The hint is there already when the brew hears of it.
+      expect(brew.news()).toEqual([[HINT, 'Fake pressure', HINT]]);
+
+      await advance(3 * DEVICE_SILENCE_MS);
+      expect(brew.links.silenceHint()).toBe(HINT);
+      brew.report('pressure', 0);
+      expect(brew.links.silenceHint()).toBeNull();
+      expect(brew.news()).toEqual([]);
+    });
+
+    it('goes unnoticed when it falls silent after its first reading', async () => {
+      await advance(DEVICE_SILENCE_MS - 1);
+      brew.report('pressure', 0);
+      await advance(3 * DEVICE_SILENCE_MS);
+      expect(brew.links.silenceHint()).toBeNull();
+      expect(brew.news()).toEqual([]);
+    });
+
+    it('does not disturb a brew that runs', async () => {
+      brew.start();
+      await advance(3 * DEVICE_SILENCE_MS);
+      expect(brew.links.silenceHint()).toBeNull();
+      expect(brew.news()).toEqual([]);
+    });
+
+    it('is no matter to a filter brew, nor where the pressure starts no brew', async () => {
+      brew.espresso = false;
+      brew.reset();
+      await advance(DEVICE_SILENCE_MS);
+      brew.espresso = true;
+      brew.startsAt = {};
+      brew.reset();
+      await advance(DEVICE_SILENCE_MS);
+      expect(brew.news()).toEqual([]);
+    });
+
+    it('takes the hint along when it goes, and is told of anew once it is back', async () => {
+      await advance(DEVICE_SILENCE_MS);
+      brew.links.disconnected('pressure');
+      expect(brew.links.silenceHint()).toBeNull();
+
+      void brew.links.connected('pressure');
+      await advance(RESTART_MS + DEVICE_SILENCE_MS);
+      expect(brew.links.silenceHint()).toBe(HINT);
+      expect(brew.news().length).toBe(2);
+    });
+  });
+});
