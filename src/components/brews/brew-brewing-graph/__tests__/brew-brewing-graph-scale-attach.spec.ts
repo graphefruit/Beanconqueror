@@ -92,7 +92,6 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
         data,
         settings,
         baristamode: false,
-        baristaModeTargetWeight: undefined,
         ignoreScaleWeight: false,
         espressoJustOneCup: false,
         machineStopScriptWasTriggered: false,
@@ -522,7 +521,7 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
 
       it('forgets the program of the shot before when it attaches again', () => {
         groupStatus = 1;
-        Object.assign(component, { baristaModeTargetWeight: 48 });
+        Object.assign(component, { shotTarget: { grams: 48 } });
         component.attachToScaleWeightChange();
 
         weigh(25);

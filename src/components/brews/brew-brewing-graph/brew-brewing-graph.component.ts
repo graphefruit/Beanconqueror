@@ -323,7 +323,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   @Input() public baristamode = false;
   /** The brew of the form runs. */
   public readonly brewRunning = input(false);
-  public baristaModeTargetWeight: number = undefined;
   /**
    * The one a shot of the barista mode is stored with: the first the machine
    * names, as its weight and its lag stop the shot. For a place it names none.
@@ -502,6 +501,16 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         }
       });
     });
+  }
+
+  /**
+   * Grams at which the program of a barista shot is stopped, 0 for one without
+   * a weight; undefined until the machine names it, and in the form.
+   */
+  public get baristaModeTargetWeight(): number | undefined {
+    return this.baristamode && this.shotTarget !== undefined
+      ? (this.shotTarget?.grams ?? 0)
+      : undefined;
   }
 
   /** What is recorded so far, in the format of the graph files. */
@@ -1028,9 +1037,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
           ? undefined
           : !!this.brewComponent?.brewBrewingPreparationDeviceEl?.preparationDeviceConnected() &&
             this.machineEndsShot(),
-      programTarget: this.baristamode
-        ? this.baristaModeTargetWeight
-        : undefined,
+      programTarget: this.baristaModeTargetWeight,
       webhookTarget: this.webhookTargetWeight,
       firstDripTappable: !!this.brewComponent?.brewFirstDripTime,
     });
@@ -3155,7 +3162,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       return;
     }
     this.shotTarget = machine.weightStop();
-    this.baristaModeTargetWeight = this.shotTarget?.grams ?? 0;
     const { number } = sanremoProgramNamed(program);
     document.getElementById('statusPhase' + number)?.classList.add('active');
   }
@@ -3274,7 +3280,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         this.brewComponent.brewBrewingPreparationDeviceEl.preparationDeviceConnected();
       let residual_lag_time = 1.35;
       let targetWeight = 0;
-      this.baristaModeTargetWeight = undefined;
       let brewByWeightActive = false;
       let preparationDeviceType: PreparationDeviceType;
 
