@@ -249,6 +249,54 @@ describe('useRunningClock', () => {
       ['interval', 800],
     ]);
   });
+
+  it('gives each of the timers of one moment a turn, with its promise callbacks', async () => {
+    const ran: string[] = [];
+    setTimeout(() => {
+      ran.push('first');
+      void Promise.resolve().then(() => ran.push('promise of the first'));
+      setTimeout(() => ran.push('started by the first'));
+    }, 500);
+    setTimeout(() => ran.push('second'), 500);
+
+    await new Promise((resolve) => setTimeout(resolve, 501));
+
+    expect(ran).toEqual([
+      'first',
+      'promise of the first',
+      'second',
+      'started by the first',
+    ]);
+  });
+
+  it('runs no timer that one of the same moment clears', async () => {
+    const ran: string[] = [];
+    setTimeout(() => {
+      ran.push('first');
+      clearTimeout(second);
+      clearInterval(third);
+    }, 500);
+    const second = setTimeout(() => ran.push('second'), 500);
+    const third = setInterval(() => ran.push('third'), 500);
+    setTimeout(() => ran.push('fourth'), 500);
+
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+
+    expect(ran).toEqual(['first', 'fourth']);
+  });
+
+  it('reports a timer that throws, and runs the others all the same', async () => {
+    const broken = new Error('broken timer');
+    await jasmine.spyOnGlobalErrorsAsync(async (reported) => {
+      setTimeout(() => {
+        throw broken;
+      }, 500);
+
+      await new Promise((resolve) => setTimeout(resolve, 500));
+
+      expect(reported).toHaveBeenCalledOnceWith(broken);
+    });
+  });
 });
 
 describe('uninstallFakeClock', () => {

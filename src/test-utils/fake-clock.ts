@@ -20,16 +20,23 @@ const MAX_FLUSH_TURNS = 1000;
  * flushTimers(). Remove it with uninstallFakeClock(). Animation frames
  * stay real: Ionic renders in them, and a frame the clock drops would stop its
  * rendering for all later specs.
+ * `whenDue` gets each timer once its moment has come; by default it runs then.
  */
-export function installFakeClock(): void {
+export function installFakeClock(
+  whenDue: (timer: () => void) => void = (timer) => timer(),
+): void {
   jasmine.clock().install().mockDate();
   due = new Map();
   startedAt = new Map();
   const timers = due;
   const origins = startedAt;
   type Schedule = (handler: () => void, delay: number) => number;
-  const setTimeout: Schedule = window.setTimeout.bind(window);
-  const setInterval: Schedule = window.setInterval.bind(window);
+  const handOver =
+    (schedule: Schedule): Schedule =>
+    (timer, delay) =>
+      schedule(() => whenDue(timer), delay);
+  const setTimeout = handOver(window.setTimeout.bind(window));
+  const setInterval = handOver(window.setInterval.bind(window));
   const clearTimeout = window.clearTimeout.bind(window);
   const clearInterval = window.clearInterval.bind(window);
 
@@ -157,9 +164,7 @@ export function useFakeClock(): void {
 export function useRunningClock(): void {
   let stop: () => void;
   beforeEach(() => {
-    const realTimeout = window.setTimeout.bind(window);
-    installFakeClock();
-    stop = runClock(realTimeout);
+    stop = runClock();
   });
   afterEach(() => {
     stop();
@@ -168,19 +173,42 @@ export function useRunningClock(): void {
   });
 }
 
-/** Goes from timer to timer until the returned function is called. */
-function runClock(realTimeout: typeof window.setTimeout): () => void {
+/**
+ * Installs the fake clock and goes from timer to timer until the returned
+ * function is called. As in a browser, each timer has a turn of its own: its
+ * promise callbacks run before the next one, also when both are due at the same
+ * moment, and one that throws does not keep the others from running. jasmine's
+ * tick() runs all timers of a moment in one go. Its autoTick() would do, but
+ * Karma runs the jasmine 4.6 that karma-jasmine brings along, which has none,
+ * and not the newer one of package.json.
+ */
+function runClock(): () => void {
+  const realTimeout = window.setTimeout.bind(window);
+  const waiting: (() => void)[] = [];
   let runs = true;
-  void (async () => {
-    while (runs) {
-      // The message keeps the browser from holding back a chain of timeouts.
-      await drainMicrotasks();
-      await new Promise((resolve) => realTimeout(resolve));
-      if (runs && due.size > 0) {
-        jasmine.clock().tick(Math.max(0, nextDue() - Date.now()));
-      }
+  installFakeClock((timer) => waiting.push(timer));
+
+  async function nextTurn(): Promise<void> {
+    // The message keeps the browser from holding back a chain of timeouts.
+    await drainMicrotasks();
+    realTimeout(takeTurn);
+  }
+
+  function takeTurn(): void {
+    if (!runs) {
+      return;
     }
-  })();
+    if (waiting.length === 0 && due.size > 0) {
+      jasmine.clock().tick(Math.max(0, nextDue() - Date.now()));
+    }
+    try {
+      waiting.shift()?.();
+    } finally {
+      void nextTurn();
+    }
+  }
+
+  void nextTurn();
   return () => {
     runs = false;
   };
@@ -231,7 +259,8 @@ const nextDue = () => Math.min(...due.values());
 /**
  * Advances the fake clock by `ms` like fakeAsync's tick(): runs each due
  * timer in turn with the promise callbacks before and after it, so a timer
- * that an awaited step starts runs in the same call. Rejects when a timer
+ * that an awaited step starts runs in the same call. Only those due at the same
+ * moment run in one go, with no callback between them. Rejects when a timer
  * throws.
  */
 export async function advance(ms = 0): Promise<void> {
