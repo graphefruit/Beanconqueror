@@ -328,6 +328,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   /** The brew of the form runs. */
   public readonly brewRunning = input(false);
   public baristaModeTargetWeight: number = undefined;
+  /** That of the shot that runs or ran last, once the machine names one; it names none for a place. */
+  public shotProgram: StopProgram | undefined;
   /**
    * This flag will toggle graph and the timer to be displayed.
    */
@@ -1918,6 +1920,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   /** A brew that is `resumed` reads on: neither the machine nor its times begin anew. */
   private listenToMachine(resumed = false): void {
     this.leaveMachine();
+    this.shotProgram = undefined;
     this.endListening = this.machineOfBrew()?.listen(
       this.machineListener(resumed),
       resumed,
@@ -1949,7 +1952,10 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
           this.endBaristaShot();
         }
       },
-      frame: (frame) => this.takeMachineFrame(frame),
+      frame: (frame) => {
+        this.shotProgram ??= this.machineOfBrew()?.runningShot?.()?.program;
+        this.takeMachineFrame(frame);
+      },
       lost: () => {
         // The page of the barista mode shows it between two shots.
         if (!toldAway && this.recording) {

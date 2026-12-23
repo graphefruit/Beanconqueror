@@ -8,6 +8,8 @@ import {
   START_P1,
   STOP_P1,
 } from './machine-stubs';
+import { RecordedScale } from './recorded-devices';
+import fastShot from './recordings/fast-shot.json';
 import stopAtWeight from './recordings/stop-at-weight.json';
 import { useBrewSession } from './use-brew-session';
 import {
@@ -271,6 +273,36 @@ describe('Brew session', () => {
       expect(received().slice(3 + length)).toEqual([
         [39898, HOLD],
         [46648, HOLD],
+      ]);
+    });
+
+    it('is stored under no program when it came from a place that reports none', async () => {
+      const machine = new YoumodStub({
+        stored: { stopAtWeightP1: 36 },
+        placeReports: 0,
+      });
+      const scale = new RecordedScale();
+      await openBaristaMode({ machine, scale });
+      machine.pressProgram(1);
+      await driver.play(fastShot);
+      await driver.wait(3000);
+      scale.put({ brew: 0 });
+      machine.pressPlace();
+      await driver.play(fastShot, { to: 9000 });
+      machine.endShot();
+      await driver.play(fastShot, { from: 9000 });
+      await driver.wait(3000);
+      expect(
+        driver
+          .result()
+          .shots.map(({ brew }) => [
+            brew.pressure_profile,
+            brew.desired_beverage_quantity,
+            brew.brew_beverage_quantity,
+          ]),
+      ).toEqual([
+        ['P1', 36, 35.7],
+        ['', 0, 35.7],
       ]);
     });
 

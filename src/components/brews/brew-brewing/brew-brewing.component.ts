@@ -111,6 +111,7 @@ import { ReferenceGraph } from '../../../classes/brew/referenceGraph';
 import { BluetoothScale, sleep } from '../../../classes/devices';
 import { Mill } from '../../../classes/mill/mill';
 import { Preparation } from '../../../classes/preparation/preparation';
+import { SANREMO_PROGRAMS } from '../../../classes/preparationDevice/sanremo/sanremo-programs';
 import { SanremoShotData } from '../../../classes/preparationDevice/sanremo/sanremoShotData';
 import { SanremoYOUDevice } from '../../../classes/preparationDevice/sanremo/sanremoYOUDevice';
 import { Settings } from '../../../classes/settings/settings';
@@ -228,6 +229,7 @@ import { activeBurrs, showsBurrChoice } from '../../../stores/mills/burr-rules';
 import { MillStore } from '../../../stores/mills/mill.store';
 import { styleOf } from '../../../stores/preparations/preparation-type-rules';
 import { PreparationStore } from '../../../stores/preparations/preparation.store';
+import { stopWeightParam } from '../../../stores/preparations/stop-weight-rules';
 import {
   brewScaleStyle,
   differentRoles,
@@ -2005,8 +2007,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       const prepSanremoDeviceCall: SanremoYOUDevice = this
         .brewBrewingPreparationDeviceEl.preparationDevice as SanremoYOUDevice;
 
-      const lastRunnedProgramm: number =
-        prepSanremoDeviceCall.lastRunnedProgramm;
+      const program = this.brewBrewingGraphEl.shotProgram;
       const shotData: SanremoShotData =
         prepSanremoDeviceCall.getActualShotData();
       // Before the lag is stored: that can take longer than the second after
@@ -2021,12 +2022,12 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       );
       try {
         const lesson = this.takeLagLesson();
-        if (lesson && lesson.lag !== lesson.used) {
+        if (program && lesson && lesson.lag !== lesson.used) {
           this.uiLog.log(
             `[BBW] Auto-adjusting Lag Time from ${lesson.used} to ${lesson.lag}`,
           );
           await this.brewBrewingPreparationDeviceEl.setResidualLagTimeByProgram(
-            lastRunnedProgramm,
+            SANREMO_PROGRAMS.find((entry) => entry.program === program).number,
             lesson,
           );
         }
@@ -2042,34 +2043,17 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
           brew.brew_time,
         );
 
-        let desired_beverage_quantity: number = 0;
-        let usedProfile: string = '';
-        if (prepSanremoDeviceCall.lastRunnedProgramm === 1) {
-          usedProfile = 'P1';
-          desired_beverage_quantity =
-            this.data.preparationDeviceBrew.params.stopAtWeightP1;
-        } else if (prepSanremoDeviceCall.lastRunnedProgramm === 2) {
-          usedProfile = 'P2';
-          desired_beverage_quantity =
-            this.data.preparationDeviceBrew.params.stopAtWeightP2;
-        } else if (prepSanremoDeviceCall.lastRunnedProgramm === 3) {
-          usedProfile = 'P3';
-          desired_beverage_quantity =
-            this.data.preparationDeviceBrew.params.stopAtWeightP3;
-        } else if (prepSanremoDeviceCall.lastRunnedProgramm === 4) {
-          usedProfile = 'M';
-          desired_beverage_quantity =
-            this.data.preparationDeviceBrew.params.stopAtWeightM;
-        }
-
+        const { params } = this.data.preparationDeviceBrew;
         this.lastShotInformation.emit({
           shotWeight: shotWeight,
           avgFlow: avgFlow,
           brew,
           flowProfile,
           shotData: shotData,
-          desiredWeight: desired_beverage_quantity,
-          usedProfile: usedProfile,
+          desiredWeight: program
+            ? params[stopWeightParam('barista', program)]
+            : 0,
+          usedProfile: program ?? '',
         });
       } catch (error) {
         this.uiLog.error('Last shot information could not be handed on', error);

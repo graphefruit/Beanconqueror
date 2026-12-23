@@ -15,6 +15,7 @@ import { ISettings } from '../../../../interfaces/settings/iSettings';
 import { UIHelper } from '../../../../services/uiHelper';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
 import { BrewRecordings } from '../../../../stores/brews/brew-recordings';
+import type { StopProgram } from '../../../../stores/preparations/stop-weight-rules';
 import { SettingsCommands } from '../../../../stores/settings/settings-commands';
 import { useFakeClock } from '../../../../test-utils/fake-clock';
 import { MemoryDatabase } from '../../../../test-utils/memory-database';
@@ -53,6 +54,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     getAvgFlow: () => number;
     setLastShotInformation: () => void;
     flow_profile_raw: BrewFlow;
+    shotProgram?: StopProgram;
   };
   let showMessage: jasmine.Spy;
   let stopped: jasmine.Spy;
@@ -713,10 +715,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
         Object.assign(component, {
           baristamode: true,
           brewBrewingPreparationDeviceEl: {
-            preparationDevice: {
-              lastRunnedProgramm: 1,
-              getActualShotData: () => undefined,
-            },
+            preparationDevice: { getActualShotData: () => undefined },
           },
           lastShotInformation: { emit: () => undefined },
         }),
@@ -869,12 +868,12 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       Object.assign(component, {
         brewBrewingPreparationDeviceEl: {
           preparationDevice: {
-            lastRunnedProgramm: 2,
             getActualShotData: () => undefined,
           },
           setResidualLagTimeByProgram: setLag,
         },
       });
+      graph.shotProgram = 'P2';
       const flow = new BrewFlow();
       flow.weight = [{ actual_weight: shot.finalWeight } as never];
       flow.brewbyweight = [
@@ -1180,10 +1179,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
         lastShotInformation: { emit: () => undefined },
         brewBrewingPreparationDeviceEl: {
           machineEndsShot: () => true,
-          preparationDevice: {
-            lastRunnedProgramm: 1,
-            getActualShotData: () => undefined,
-          },
+          preparationDevice: { getActualShotData: () => undefined },
           setResidualLagTimeByProgram: () => Promise.resolve(),
         },
       });
