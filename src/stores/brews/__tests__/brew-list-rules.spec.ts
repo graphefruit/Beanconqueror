@@ -3,6 +3,7 @@ import { Settings } from '../../../classes/settings/settings';
 import { BREW_SORT_AFTER } from '../../../enums/brews/brewSortAfter';
 import { BREW_SORT_ORDER } from '../../../enums/brews/brewSortOrder';
 import { IBrewPageFilter } from '../../../interfaces/brew/iBrewPageFilter';
+import { foldSearchText } from '../../../services/beanSortFilterHelper/fold-search-text';
 import { jsonCopy } from '../../core/read-only';
 import {
   BREW_FIELD_DEFAULTS,
@@ -473,6 +474,35 @@ describe('search', () => {
     expect(search(rows, '', references)).toBe(rows);
   });
 
+  it('finds a text whatever its accents, as the suggestions of the search do', () => {
+    const accented = toListRows([
+      stored('note', { note: 'Crème brûlée', bean: 'other' }),
+      stored('plain', { note: 'creme', bean: 'other' }),
+      stored('type', { coffee_type: 'Café crème', bean: 'other' }),
+      stored('bean', { bean: 'accents' }),
+      stored('prep', { bean: 'other', method_of_preparation: 'kännchen' }),
+    ]);
+    const named = brewReferences(
+      [
+        {
+          config: { uuid: 'accents' },
+          name: 'Café Central',
+          roaster: 'Rösterei Nørd',
+          finished: false,
+        },
+      ],
+      [],
+      [{ config: { uuid: 'kännchen' }, name: 'Kännchen', finished: false }],
+    );
+    const hits = (text: string) => uuids(search(accented, text, named));
+
+    expect(hits('creme')).toEqual(['note', 'plain', 'type']);
+    expect(hits('crème')).toEqual(['note', 'plain', 'type']);
+    expect(hits('cafe')).toEqual(['type', 'bean']);
+    expect(hits('rosterei')).toEqual(['bean']);
+    expect(hits('kannchen')).toEqual(['prep']);
+  });
+
   it('finds the same brews as a look at each brew and its references', () => {
     const many = toListRows(
       Array.from({ length: 300 }, (_, index) =>
@@ -488,8 +518,9 @@ describe('search', () => {
         }),
       ),
     );
-    const oneByOne = (text: string) =>
-      many.filter((entry) => {
+    const oneByOne = (typed: string) => {
+      const text = foldSearchText(typed);
+      return many.filter((entry) => {
         const texts = (
           byUuid: ReadonlyMap<string, { search: readonly string[] }>,
           uuid: unknown,
@@ -498,14 +529,15 @@ describe('search', () => {
             .get(uuid as string)
             ?.search.some((value) => value.includes(text)) ?? false;
         return (
-          entry.note.includes(text) ||
-          entry.coffeeType.includes(text) ||
+          foldSearchText(entry.note).includes(text) ||
+          foldSearchText(entry.coffeeType).includes(text) ||
           texts(references.preparations, entry.method_of_preparation) ||
           (entry.beans ?? [entry.bean]).some((bean) =>
             texts(references.beans, bean),
           )
         );
       });
+    };
     for (const text of [
       'e',
       'ke',

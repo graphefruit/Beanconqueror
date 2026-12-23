@@ -3,6 +3,7 @@ import { BREW_SORT_ORDER } from '../../enums/brews/brewSortOrder';
 import { IBrewPageFilter } from '../../interfaces/brew/iBrewPageFilter';
 import { IBrewPageSort } from '../../interfaces/brew/iBrewPageSort';
 import { IGrindScale } from '../../interfaces/mill/iMill';
+import { foldSearchText } from '../../services/beanSortFilterHelper/fold-search-text';
 import { isArchived } from '../core/archive-rules';
 import { LocalDay, localDay, storedSeconds } from '../core/local-day';
 import { DeepReadonly } from '../core/read-only';
@@ -59,7 +60,7 @@ export interface BrewReference {
   readonly finished: unknown;
   /** The name in upper case, for the sort. */
   readonly sortName: string;
-  /** The texts the search looks in, in lower case. */
+  /** The texts the search looks in, folded for it. */
   readonly search: readonly string[];
 }
 
@@ -95,10 +96,10 @@ function text(value: unknown): string {
   return typeof value === 'string' ? value : '';
 }
 
-function lower(values: readonly unknown[]): string[] {
+function folded(values: readonly unknown[]): string[] {
   return values
     .filter((value): value is string => typeof value === 'string')
-    .map((value) => value.toLowerCase());
+    .map(foldSearchText);
 }
 
 /**
@@ -131,7 +132,7 @@ function describeEquipment(entry: StoredReference): BrewReference {
   return {
     finished: entry.finished,
     sortName: text(entry.name).toUpperCase(),
-    search: lower([entry.name]),
+    search: folded([entry.name]),
   };
 }
 
@@ -144,7 +145,7 @@ export function brewReferences(
     beans: firstByUuid(beans, (bean) => ({
       finished: bean.finished,
       sortName: text(bean.name).toUpperCase(),
-      search: lower([
+      search: folded([
         bean.name,
         bean.roaster,
         ...beanInformation(bean).flatMap((information) =>
@@ -417,9 +418,24 @@ export function filterAndSort(
 }
 
 /**
+ * The note and coffee type of a row, folded by the first search: folding those
+ * of 30,000 brews would hold up a list nobody searches.
+ */
+const rowTexts = new WeakMap<BrewListRow, string>();
+
+function rowText(row: BrewListRow): string {
+  let text = rowTexts.get(row);
+  if (text === undefined) {
+    text = foldSearchText(`${row.note}\n${row.coffeeType}`);
+    rowTexts.set(row, text);
+  }
+  return text;
+}
+
+/**
  * The rows whose note, coffee type, preparation method, bean name, roaster
- * or bean origin contains `searchText`, which is in lower case; of a brew of
- * several beans each bean counts.
+ * or bean origin contains `searchText`, whatever its case and accents; of a
+ * brew of several beans each bean counts.
  */
 export function search(
   rows: readonly BrewListRow[],
@@ -429,12 +445,13 @@ export function search(
   if (!searchText) {
     return rows;
   }
+  const wanted = foldSearchText(searchText);
   // Beans and methods are few against the brews: each is looked at once per
   // search, not once per brew.
   const found = (byUuid: ReadonlyMap<string, BrewReference>) => {
     const uuids = new Set<unknown>();
     for (const [uuid, reference] of byUuid) {
-      if (reference.search.some((value) => value.includes(searchText))) {
+      if (reference.search.some((value) => value.includes(wanted))) {
         uuids.add(uuid);
       }
     }
@@ -444,12 +461,11 @@ export function search(
   const beans = found(references.beans);
   return rows.filter(
     (row) =>
-      row.note.includes(searchText) ||
       preparations.has(row.method_of_preparation) ||
       (row.beans
         ? row.beans.some((_bean) => beans.has(_bean))
         : beans.has(row.bean)) ||
-      row.coffeeType.includes(searchText),
+      rowText(row).includes(wanted),
   );
 }
 
