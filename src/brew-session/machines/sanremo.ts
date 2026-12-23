@@ -33,6 +33,7 @@ import {
   type SanremoStatusSource,
 } from './sanremo-reader';
 import { SanremoStop, type SanremoStopDriver } from './sanremo-stop';
+import { mayBrewOn, ShotStop } from './shot-stop';
 
 /** What a brew needs of the driver. */
 export type SanremoDriver = SanremoStatusSource &
@@ -81,13 +82,14 @@ export class SanremoBrewMachine implements BrewMachine {
    * end: "Done" ends the listening at once, while the stop takes seconds.
    */
   private listening: MachineListening | undefined;
-  private readonly shotStop: SanremoStop;
+  private shotStop = new ShotStop();
+  private readonly safeStop: SanremoStop;
 
   public constructor(
     private readonly driver: SanremoDriver,
     private readonly options: SanremoOptions,
   ) {
-    this.shotStop = new SanremoStop(driver);
+    this.safeStop = new SanremoStop(driver);
   }
 
   /** Rejects when the machine did not take it, after the user was told so. */
@@ -96,12 +98,13 @@ export class SanremoBrewMachine implements BrewMachine {
     if (shotStart({ type: this.type, choice }) !== 'app') {
       return;
     }
+    this.shotStop = new ShotStop();
     const told = this.listening?.listener ?? this.options;
     const start =
       choice.selectedMode === SanremoYOUMode.SLOT_CONTROLLING
         ? this.driver.startSlot(choice.slot)
         : this.driver.startShot(choice.selectedMode);
-    this.shotStop.expectShot(start);
+    this.safeStop.expectShot(start);
     try {
       await start;
     } catch (error) {
@@ -113,8 +116,9 @@ export class SanremoBrewMachine implements BrewMachine {
   public listen(listener: MachineListener, resumed: boolean): () => void {
     const listening = MachineListening.inPlaceOf(this.listening, listener);
     this.listening = listening;
+    this.shotStop = new ShotStop();
     if (resumed) {
-      this.shotStop.takeBack();
+      this.safeStop.takeBack();
     }
     listening.onEnd(this.driver.holdWeightStop(() => this.holdsWeight()));
     new SanremoReader(
@@ -127,20 +131,10 @@ export class SanremoBrewMachine implements BrewMachine {
   }
 
   /** An app that only records stops nothing, also when it sees the shot. */
-  public async stop(cause: MachineStopCause): Promise<MachineStopResult> {
-    if (this.onlyRecords()) {
-      return 'notRunning';
-    }
-    const told = this.listening?.listener ?? this.options;
-    const answer = await this.shotStop.send(() =>
-      told.notice('PREPARATION_DEVICE.TYPE_SANREMO_YOU.STOP_IGNORED_RESENT'),
-    );
-    const result = STOP_RESULT[answer];
-    const notice = stopNotice(result, cause);
-    if (notice) {
-      told.notice(notice);
-    }
-    return result;
+  public stop(cause: MachineStopCause): Promise<MachineStopResult> {
+    return this.onlyRecords()
+      ? Promise.resolve('notRunning')
+      : this.shotStop.ask(() => this.sendStop(cause));
   }
 
   public weightStop(): WeightStopTarget | null {
@@ -173,6 +167,19 @@ export class SanremoBrewMachine implements BrewMachine {
 
   private onlyRecords(): boolean {
     return this.options.choice()?.selectedMode === SanremoYOUMode.LISTENING;
+  }
+
+  private async sendStop(cause: MachineStopCause): Promise<MachineStopResult> {
+    const told = this.listening?.listener ?? this.options;
+    const answer = await this.safeStop.send(() =>
+      told.notice('PREPARATION_DEVICE.TYPE_SANREMO_YOU.STOP_IGNORED_RESENT'),
+    );
+    const result = STOP_RESULT[answer];
+    const notice = stopNotice(result, cause);
+    if (notice) {
+      told.notice(notice);
+    }
+    return result;
   }
 
   private stopAt(
@@ -209,16 +216,10 @@ function stopNotice(
   result: MachineStopResult,
   cause: MachineStopCause,
 ): string | undefined {
-  switch (result) {
-    case 'confirmed':
-      return cause === 'weightReached'
-        ? 'PREPARATION_DEVICE.TYPE_SANREMO_YOU.SHOT_ENDED'
-        : undefined;
-    case 'failed':
-    case 'notConnected':
-    case 'connectionLost':
-      return 'PREPARATION_DEVICE.TYPE_SANREMO_YOU.STOP_NOT_CONFIRMED';
-    default:
-      return undefined;
+  if (mayBrewOn(result)) {
+    return 'PREPARATION_DEVICE.TYPE_SANREMO_YOU.STOP_NOT_CONFIRMED';
   }
+  return result === 'confirmed' && cause === 'weightReached'
+    ? 'PREPARATION_DEVICE.TYPE_SANREMO_YOU.SHOT_ENDED'
+    : undefined;
 }

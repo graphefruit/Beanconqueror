@@ -97,6 +97,14 @@ describe('SanremoBrewMachine, whose stop is asked for once more', () => {
     expect(notices()).toEqual([NOT_CONFIRMED, NOT_CONFIRMED]);
   });
 
+  it('is said once not to have confirmed a stop that was asked for twice by then', async () => {
+    const stops = [machine.stop('weightReached'), machine.stop('brewOver')];
+    stub.silent = true;
+    expect(await settle(Promise.all(stops))).toEqual(['failed', 'failed']);
+    expect(received()).toEqual([START_P1, STOP_P1]);
+    expect(brew.reports).toEqual([NOT_CONFIRMED]);
+  });
+
   it('is sent nothing once it is given back, and the user hears of it', async () => {
     await stopInSilence();
     const again = machine.stop('brewOver');

@@ -1,8 +1,17 @@
 import type { MachineStopResult } from './brew-machine';
 
+/** Whether a stop did not get through, or nobody knows: the machine may brew on. */
+export function mayBrewOn(result: MachineStopResult): boolean {
+  return (
+    result === 'failed' ||
+    result === 'notConnected' ||
+    result === 'connectionLost'
+  );
+}
+
 /**
- * The stop of one shot, for a machine that confirms none: it goes out once,
- * and again only after one that failed.
+ * The stop of one shot: it goes out once, and again only when the machine may
+ * brew on after it.
  */
 export class ShotStop {
   private sent: Promise<MachineStopResult> | undefined;
@@ -22,7 +31,7 @@ export class ShotStop {
   ): Promise<MachineStopResult> {
     this.wanted = true;
     this.sent ??= send().then((result) => {
-      if (result === 'failed') {
+      if (mayBrewOn(result)) {
         this.sent = undefined;
       }
       return result;

@@ -31,17 +31,33 @@ describe('ShotStop', () => {
     expect(send).toHaveBeenCalledTimes(1);
   });
 
-  it('goes out again after one that failed, but not after one that got through', async () => {
-    send.and.returnValues(
-      Promise.resolve('failed'),
-      Promise.resolve('failed'),
-      Promise.resolve('sent'),
-    );
-    expect(await stop.ask(send)).toBe('failed');
-    expect(stop.asked).withContext('although it failed').toBeTrue();
-    expect(await stop.ask(send)).toBe('failed');
-    expect(await stop.ask(send)).toBe('sent');
-    expect(await stop.ask(send)).toBe('sent');
-    expect(send).toHaveBeenCalledTimes(3);
-  });
+  for (const result of ['failed', 'notConnected', 'connectionLost'] as const) {
+    it(`goes out again after "${result}", as the machine may brew on`, async () => {
+      send.and.returnValues(
+        Promise.resolve(result),
+        Promise.resolve(result),
+        Promise.resolve('sent'),
+      );
+      expect(await stop.ask(send)).toBe(result);
+      expect(stop.asked).withContext('although it failed').toBeTrue();
+      expect(await stop.ask(send)).toBe(result);
+      expect(await stop.ask(send)).toBe('sent');
+      expect(await stop.ask(send)).toBe('sent');
+      expect(send).toHaveBeenCalledTimes(3);
+    });
+  }
+
+  for (const result of [
+    'confirmed',
+    'sent',
+    'notRunning',
+    'aborted',
+  ] as const) {
+    it(`does not go out again after "${result}"`, async () => {
+      send.and.resolveTo(result);
+      expect(await stop.ask(send)).toBe(result);
+      expect(await stop.ask(send)).toBe(result);
+      expect(send).toHaveBeenCalledTimes(1);
+    });
+  }
 });

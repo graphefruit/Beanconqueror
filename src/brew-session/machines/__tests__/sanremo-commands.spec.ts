@@ -14,6 +14,7 @@ import {
 } from '../../__tests__/youmod-stub';
 import { SanremoYOUMode } from '../../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { advance, settle } from '../../../test-utils/fake-clock';
+import type { MachineStopResult } from '../brew-machine';
 import type { SanremoBrewMachine } from '../sanremo';
 import { HearingBrew, hearingBrew, useSanremo } from './use-sanremo';
 
@@ -287,11 +288,13 @@ describe('SanremoBrewMachine, told', () => {
     });
 
     describe('while it stands, which would start it', () => {
-      const expectNothing = async () => {
+      const expectNothing = async (
+        answer: MachineStopResult = 'notRunning',
+      ) => {
         brew.reports.length = 0;
         const { length } = received();
         for (const cause of ['weightReached', 'brewOver'] as const) {
-          expect(await settle(machine.stop(cause))).toBe('notRunning');
+          expect(await settle(machine.stop(cause))).toBe(answer);
         }
         await advance(5000);
         expect(received().length).toBe(length);
@@ -312,10 +315,10 @@ describe('SanremoBrewMachine, told', () => {
         await expectNothing();
       });
 
-      it('sends nothing after its own stop', async () => {
+      it('sends nothing after its own stop, and says what became of that', async () => {
         await brewing();
         await settle(machine.stop('weightReached'));
-        await expectNothing();
+        await expectNothing('confirmed');
       });
 
       it('sends nothing into a rinse', async () => {

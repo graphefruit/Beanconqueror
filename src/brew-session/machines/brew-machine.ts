@@ -103,8 +103,10 @@ export interface BrewMachine {
    */
   listen(listener: MachineListener, resumed: boolean): () => void;
   /**
-   * Only for a machine the app stops. After one that failed the next call sends
-   * it again: a brew asks for it once at the weight, not with each reading.
+   * Only for a machine the app stops. A brew may ask at any time, and again: a
+   * machine that stands is never started by it, and the stop of a shot goes out
+   * once. Only when the machine may brew on after it, the next call sends it
+   * again, so a brew asks once at the weight and not with each reading.
    */
   stop(cause: MachineStopCause): Promise<MachineStopResult>;
   /** Null while the app stops nothing by weight. */
