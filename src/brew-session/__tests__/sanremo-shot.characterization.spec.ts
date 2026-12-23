@@ -388,6 +388,23 @@ describe('Brew session', () => {
       expect(commands()).toEqual([START_P1]);
     });
 
+    it('is read no more once another method is chosen, also while another screen uses it', async () => {
+      await openEspresso({
+        machine: new SanremoStub(),
+        scale: undefined,
+        otherMethod: {},
+      });
+      const leaveScreen = driver.shareMachine();
+      await driver.press('start');
+      await driver.wait(5000);
+      await driver.changeMethod();
+      const { length } = pressures();
+      await driver.wait(3000);
+      expect(pressures().length).toBe(length);
+      expect(phase()).toBe('running');
+      leaveScreen();
+    });
+
     it('says when a start does not get through', async () => {
       expectUnseen([
         'SanremoYOUDevice: /api/action/p1/start failed: UNREACHABLE: Failed to fetch',

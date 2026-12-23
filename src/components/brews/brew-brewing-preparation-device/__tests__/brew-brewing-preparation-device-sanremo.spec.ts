@@ -294,10 +294,14 @@ describe('BrewBrewingPreparationDeviceComponent - Sanremo group', () => {
   it('shares the machine with the profile screens and gives it back instead of closing it', async () => {
     expect(hold).toHaveBeenCalledTimes(1);
     expect(giveBack).not.toHaveBeenCalled();
+    const told = jasmine.createSpy('givesMachineBack');
+    component.givesMachineBack.subscribe(told);
 
     await component.ngOnDestroy();
     await component.ngOnDestroy();
 
+    expect(told).toHaveBeenCalledTimes(1);
+    expect(told).toHaveBeenCalledBefore(giveBack);
     expect(giveBack).toHaveBeenCalledTimes(1);
     expect(disconnectSocket).not.toHaveBeenCalled();
   });

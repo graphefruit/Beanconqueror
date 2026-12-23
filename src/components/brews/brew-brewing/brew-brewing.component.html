@@ -24,7 +24,7 @@
   @for(group of groups().before; track $index) {
     <ng-container [ngTemplateOutlet]="fieldCard" [ngTemplateOutletContext]="{group: group}" />
   }
-  <brew-brewing-preparation-device #brewBrewingPreparationDeviceEl [isEdit]='isEdit' [brewRunning]="running" [brewComponent]='this' [data]='data' />
+  <brew-brewing-preparation-device #brewBrewingPreparationDeviceEl [isEdit]='isEdit' [brewRunning]="running" [brewComponent]='this' [data]='data' (givesMachineBack)="brewBrewingGraphEl.leaveMachine()" />
   <!-- Named without a heading: the form has no heading but its title. Named around the card: Ionic moves the
        aria-label of an ion-card into its shadow root, where it names nothing. Hidden, not removed, while it shows
        nothing: the graph keeps the devices. -->
@@ -67,7 +67,7 @@
   }
 }
 @if(choosenPreparation && baristamode === true) {
-  <brew-brewing-preparation-device #brewBrewingPreparationDeviceEl [isEdit]='isEdit' [baristamode]="baristamode" [brewRunning]="running" [brewComponent]='this' [data]='data' />
+  <brew-brewing-preparation-device #brewBrewingPreparationDeviceEl [isEdit]='isEdit' [baristamode]="baristamode" [brewRunning]="running" [brewComponent]='this' [data]='data' (givesMachineBack)="brewBrewingGraphEl.leaveMachine()" />
   <!-- The scale for espresso: "not found" shows here too. -->
   @if(!isEdit) {
     <brew-scale-row [started]="scaleRecording()" />

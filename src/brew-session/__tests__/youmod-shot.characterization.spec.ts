@@ -194,6 +194,18 @@ describe('Brew session', () => {
       });
     });
 
+    it('is told that the app lets go when the form is left after the shot', async () => {
+      const machine = new YoumodStub({ stopAtWeight: 36 });
+      await startEspresso({ machine });
+      await driver.wait(10_000);
+      machine.endShot();
+      await driver.wait(2000);
+      expect(commands()).toEqual([START_P1, HOLD]);
+      await driver.leave();
+      await driver.wait(3000);
+      expect(commands()).toEqual([START_P1, HOLD, LET_GO]);
+    });
+
     it('is told nothing at all when the app only records', async () => {
       const machine = new YoumodStub({ mode: LISTENING, stopAtWeight: 36 });
       await awaitShot({ machine });
@@ -313,17 +325,13 @@ describe('Brew session', () => {
       expect(received()).toEqual([]);
     });
 
-    itKnownWrong(
-      'is told that the app lets go when the page is left',
-      'the connection ends first, so it counts on the app for another twenty seconds',
-      async () => {
-        const machine = new YoumodStub({ stored: { stopAtWeightP1: 36 } });
-        await openBaristaMode({ machine });
-        await driver.wait(3000);
-        await driver.leave();
-        await driver.wait(3000);
-        expect(commands()).toEqual([HOLD, LET_GO]);
-      },
-    );
+    it('is told that the app lets go when the page is left', async () => {
+      const machine = new YoumodStub({ stored: { stopAtWeightP1: 36 } });
+      await openBaristaMode({ machine });
+      await driver.wait(3000);
+      await driver.leave();
+      await driver.wait(3000);
+      expect(commands()).toEqual([HOLD, LET_GO]);
+    });
   });
 });

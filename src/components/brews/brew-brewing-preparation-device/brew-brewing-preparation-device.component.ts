@@ -9,6 +9,7 @@ import {
   Input,
   OnDestroy,
   OnInit,
+  output,
   signal,
   Type,
   viewChild,
@@ -330,6 +331,8 @@ export class BrewBrewingPreparationDeviceComponent
   @Input() public baristamode = false;
   /** The brew of the form runs. */
   public readonly brewRunning = input(false);
+  /** Comes before the machine is given back: whoever listens to it has to end that by then. */
+  public readonly givesMachineBack = output<void>();
 
   private readonly device = signal<ConnectedMachine | undefined>(undefined);
   /** Gives the Sanremo YOU lent to the profile screens back. */
@@ -1033,10 +1036,13 @@ export class BrewBrewingPreparationDeviceComponent
   }
 
   private async disconnectCurrentDevice() {
+    const device = this.device() || this.activeConnectingDevice;
+    if (device) {
+      this.givesMachineBack.emit();
+    }
     // The Sanremo YOU closes with the last of the brew and the profile screens.
     this.giveBackSanremo?.();
     this.giveBackSanremo = undefined;
-    const device = this.device() || this.activeConnectingDevice;
     if (device instanceof BluetoothPreparationDevice) {
       device.destroy();
     } else if (device instanceof MeticulousDevice) {
