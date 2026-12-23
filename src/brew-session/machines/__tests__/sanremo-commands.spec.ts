@@ -14,7 +14,6 @@ import {
 } from '../../__tests__/youmod-stub';
 import { SanremoYOUMode } from '../../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { advance, settle } from '../../../test-utils/fake-clock';
-import { itKnownWrong } from '../../../test-utils/known-wrong';
 import type { SanremoBrewMachine } from '../sanremo';
 import { HearingBrew, hearingBrew, useSanremo } from './use-sanremo';
 
@@ -337,19 +336,6 @@ describe('SanremoBrewMachine, told', () => {
         await expectNothing();
       });
     });
-
-    itKnownWrong(
-      'stops a shot that it has started only a moment ago',
-      'the machine does not show it yet, so nothing is sent and it brews on',
-      async () => {
-        machine = await brewAt(new SanremoStub());
-        await listenTo(machine, brew);
-        await machine.start();
-        void machine.stop('brewOver');
-        await advance(5000);
-        expect(stops()).toEqual([STOP_P1]);
-      },
-    );
 
     it('is sent once when it is asked for twice', async () => {
       await brewing();

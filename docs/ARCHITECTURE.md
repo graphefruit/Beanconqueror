@@ -1217,14 +1217,17 @@ none before or after. Readings, shots and the keys of what the user has to know
 go to the listener, and what becomes of a start or a stop also after its end.
 What the brew chose at the machine, and how long its coffee runs on after a
 stop, the part asks for each time it needs it. The first part is that of the
-Sanremo YOU: `sanremo.ts` starts and stops it and tells YOUmod, its other
-firmware, that the app holds a weight; `sanremo-reader.ts` makes readings and
-shots of its status. The brew form and the barista mode differ in two options:
-whether the paddle counts as a shot, and whether each program stops at a weight
-of its own. A third, `notice()`, tells the user what became of a stop while
-nobody has listened yet, as a brew can end on a machine that was chosen in the
-middle of it. Nothing uses the part yet, the brew form still asks the driver
-itself.
+Sanremo YOU: `sanremo.ts` starts it and tells YOUmod, its other firmware, that
+the app holds a weight; `sanremo-reader.ts` makes readings and shots of its
+status; `sanremo-stop.ts` stops it. The driver stops only a shot that the machine
+shows, as the same command would start one that stands. A stop asked for right
+after the start therefore waits for the shot, six seconds at most once the start
+is through, unless the brew goes on by then. The brew form and the barista mode
+differ in two options: whether the paddle counts as a shot, and whether each
+program stops at a weight of its own. A third, `notice()`, tells the user what
+became of a stop while nobody has listened yet, as a brew can end on a machine
+that was chosen in the middle of it. Nothing uses the part yet, the brew form
+still asks the driver itself.
 
 A Sanremo YOU takes only one socket client. The brew, the machine page and the
 profile screens therefore share one connection per address, held by

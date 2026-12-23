@@ -29,16 +29,14 @@ import {
   shotNow,
   type SanremoStatusSource,
 } from './sanremo-reader';
+import { SanremoStop, type SanremoStopDriver } from './sanremo-stop';
 
 /** What a brew needs of the driver. */
 export type SanremoDriver = SanremoStatusSource &
+  SanremoStopDriver &
   Pick<
     SanremoYOUDevice,
-    | 'startShot'
-    | 'startSlot'
-    | 'stopActualShot'
-    | 'holdWeightStop'
-    | 'sendYoumodFinalWeight'
+    'startShot' | 'startSlot' | 'holdWeightStop' | 'sendYoumodFinalWeight'
   >;
 
 /** What a Sanremo YOU needs of the brew besides its choice. */
@@ -81,11 +79,14 @@ export class SanremoBrewMachine implements BrewMachine {
    * the end: "Done" ends the listening at once, while the stop takes seconds.
    */
   private listener: MachineListener | undefined;
+  private readonly shotStop: SanremoStop;
 
   public constructor(
     private readonly driver: SanremoDriver,
     private readonly options: SanremoOptions,
-  ) {}
+  ) {
+    this.shotStop = new SanremoStop(driver);
+  }
 
   /** Rejects when the machine did not take it, after the user was told so. */
   public async start(): Promise<void> {
@@ -94,10 +95,13 @@ export class SanremoBrewMachine implements BrewMachine {
       return;
     }
     const told = this.listener ?? this.options;
-    try {
-      await (choice.selectedMode === SanremoYOUMode.SLOT_CONTROLLING
+    const start =
+      choice.selectedMode === SanremoYOUMode.SLOT_CONTROLLING
         ? this.driver.startSlot(choice.slot)
-        : this.driver.startShot(choice.selectedMode));
+        : this.driver.startShot(choice.selectedMode);
+    this.shotStop.expectShot(start);
+    try {
+      await start;
     } catch (error) {
       told.notice('PREPARATION_DEVICE.SHOT_START_FAILED');
       throw error;
@@ -106,6 +110,7 @@ export class SanremoBrewMachine implements BrewMachine {
 
   public listen(listener: MachineListener, resumed: boolean): () => void {
     this.endListening?.();
+    this.shotStop.takeBack();
     this.listener = listener;
     const letGo = this.driver.holdWeightStop(() => this.holdsWeight());
     const reader = new SanremoReader(
@@ -127,16 +132,13 @@ export class SanremoBrewMachine implements BrewMachine {
     return end;
   }
 
-  /**
-   * The driver sends nothing to a machine that stands, as the same command
-   * would start it. An app that only records stops nothing either.
-   */
+  /** An app that only records stops nothing, also when it sees the shot. */
   public async stop(cause: MachineStopCause): Promise<MachineStopResult> {
     if (this.options.choice()?.selectedMode === SanremoYOUMode.LISTENING) {
       return 'notRunning';
     }
     const told = this.listener ?? this.options;
-    const answer = await this.driver.stopActualShot(() =>
+    const answer = await this.shotStop.send(() =>
       told.notice('PREPARATION_DEVICE.TYPE_SANREMO_YOU.STOP_IGNORED_RESENT'),
     );
     const result = STOP_RESULT[answer];
