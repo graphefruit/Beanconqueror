@@ -1591,14 +1591,23 @@ rules, data classes, interfaces src/stores/**/*-rules.ts, src/brew-session/rules
   data through `input()` and injects nothing but the `TranslatePipe`.
 - The brew session will run a brew without a screen: clock, recording, scale,
   sensors and machine. So far its folder holds the clock that the timers of the
-  brew form run on, and rules. Those of a recording say which weight a brew takes
-  over (`weight-filter.ts`), when it has to stop ahead of its target weight
-  (`weight-stop.ts`), what flows (`flow-rules.ts`), which amount a weight is
-  (`measured-weight.ts`) and when the first drip is there (`first-drip.ts`). The
-  rest still sits in the [components of the brew form](#coupling-in-the-brew-area)
-  and moves over step by step. The brew form, the barista mode and the live view
-  will then read the session; it will hand measured values to whoever opened it
-  and never write into a `Brew`.
+  brew form run on, the recorder, which nothing uses yet, and rules. Those of a
+  recording say which weight a brew takes over (`weight-filter.ts`), when it has
+  to stop ahead of its target weight (`weight-stop.ts`), what flows
+  (`flow-rules.ts`), which amount a weight is (`measured-weight.ts`) and when the
+  first drip is there (`first-drip.ts`). The rest still sits in the
+  [components of the brew form](#coupling-in-the-brew-area) and moves over step by
+  step. The brew form, the barista mode and the live view will then read the
+  session; it will hand measured values to whoever opened it and never write into
+  a `Brew`.
+- The recorder (`src/brew-session/flow-recorder.ts`) owns the graph of a brew in
+  its stored format and what has to be remembered from one reading to the next,
+  such as the weights of the running second. A weight comes to it after the filter
+  and the prediction of the stop. It stores each sample and hands the same one to
+  a `ChartSink` to be drawn; the `FlowSeriesBuffer` of the graph is one. A reading
+  costs the same however long the brew runs and writes no signal. The recorder has
+  no timer and no subscription and is told the time. Until the graph component
+  records through it, both do the same, known errors included.
 - What that folder imports is limited already, so that a brew can be tested
   without a DOM: no screen, no component and no native plugin, and of the
   packages only `rxjs`, `moment` and the signals of Angular. The service that
