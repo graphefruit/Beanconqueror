@@ -180,6 +180,26 @@ describe('BrewBrewingGraphComponent automatic start', () => {
     expect(markForCheck).toHaveBeenCalled();
   });
 
+  it('says after the tare for a tap that there is no brew when it is left while the message about it goes', async () => {
+    Object.assign(component, {
+      uiAlert: {
+        showLoadingSpinner: () => Promise.resolve(),
+        hideLoadingSpinner: () => {
+          component.destroy();
+          return Promise.resolve();
+        },
+      },
+    });
+    Object.assign(component.brewComponent, { checkChanges: () => undefined });
+    scale.weigh(250);
+
+    const open = component.timerStartPressed(undefined);
+    await afterCommand();
+    scale.weigh(0, 0, 0);
+
+    expect(await open).toBeFalse();
+  });
+
   it('leaves a running brew alone', async () => {
     running = true;
     component.attachToTemperatureChange();

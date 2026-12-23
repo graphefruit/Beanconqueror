@@ -1262,7 +1262,8 @@ makes it with the form and disposes of it when that is left; from then on nobody
 hears the scale and no command goes out any more, also when a scale connects or
 goes at that moment. So the timer of the scale has to be stopped before that, not
 after it. What can be awaited there says whether the brew is still open: where it
-is not, nothing may start any more, least of all a machine. The link gets the
+is not, nothing may start any more, least of all a machine. The delay that the
+settings put before a start ends with the form as well. The link gets the
 connected scale as the signal of `DeviceState`, and has to be told when a scale
 connected or went, from the start of the form on.
 

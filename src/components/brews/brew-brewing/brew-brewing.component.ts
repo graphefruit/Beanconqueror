@@ -57,7 +57,15 @@ import {
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import moment from 'moment';
 import { NgxStarsComponent, NgxStarsModule } from 'ngx-stars';
-import { Subject, Subscription } from 'rxjs';
+import {
+  interval,
+  lastValueFrom,
+  map,
+  Subject,
+  Subscription,
+  takeWhile,
+  tap,
+} from 'rxjs';
 
 import { BrewPopoverExtractionComponent } from 'src/app/brew/brew-popover-extraction/brew-popover-extraction.component';
 import { RefractometerDevice } from 'src/classes/devices/refractometerBluetoothDevice';
@@ -1896,11 +1904,11 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       _event !== 'AUTO_LISTEN_SCALE' &&
       _event !== 'AUTO_START_PRESSURE' &&
       _event !== 'AUTO_START_TEMPERATURE' &&
-      _event !== SCALE_BUTTON
+      _event !== SCALE_BUTTON &&
+      this.settings.brew_timer_start_delay_active &&
+      !(await this.startDelay())
     ) {
-      if (this.settings.brew_timer_start_delay_active) {
-        await this.startDelay();
-      }
+      return;
     }
 
     /** We need to do check changes, because the resolve with the timer start delay, destroys the angualr focus, so the graph does not update anymore when you come from the Detail-Repeat view (Don't ask me why) **/
@@ -1910,31 +1918,30 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     this.timer.startTimer();
   }
 
-  /** Counts the seconds down that the settings put before the start. */
-  private startDelay(): Promise<void> {
-    return new Promise((resolve) => {
-      let delayCounter = this.settings.brew_timer_start_delay_time;
-      this.uiAlert.showLoadingSpinner(
-        this.translate.instant('STARTING_IN', {
-          time: delayCounter,
-        }),
-      );
-      const delayIntv = setInterval(() => {
-        delayCounter = delayCounter - 1;
-        if (delayCounter <= 0) {
-          this.uiAlert.hideLoadingSpinner();
-          clearInterval(delayIntv);
-          resolve();
-        } else {
-          this.uiAlert.setLoadingSpinnerMessage(
-            this.translate.instant('STARTING_IN', {
-              time: delayCounter,
-            }),
-            false,
-          );
-        }
-      }, 1000);
-    });
+  /**
+   * Counts the seconds down that the settings put before the start, no longer
+   * than the form is there. Resolves whether it still is.
+   */
+  private async startDelay(): Promise<boolean> {
+    const seconds = this.settings.brew_timer_start_delay_time;
+    const startingIn = (time: number) =>
+      this.translate.instant('STARTING_IN', { time }) as string;
+    const shown = this.uiAlert.showLoadingSpinner(startingIn(seconds));
+    await lastValueFrom(
+      interval(1000).pipe(
+        map((passed) => seconds - 1 - passed),
+        takeWhile((left) => left > 0),
+        tap((left) =>
+          this.uiAlert.setLoadingSpinnerMessage(startingIn(left), false),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      ),
+      { defaultValue: undefined },
+    );
+    // A message that is still coming in cannot be hidden.
+    await shown;
+    void this.uiAlert.hideLoadingSpinner();
+    return !this.destroyRef.destroyed;
   }
 
   /**

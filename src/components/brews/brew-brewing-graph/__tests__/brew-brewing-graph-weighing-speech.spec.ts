@@ -275,11 +275,12 @@ describe('BrewBrewingGraphComponent spoken scale weight', () => {
     expect(said()).toEqual(['18,3']);
   });
 
-  it('ends with the component', async () => {
+  it('ends with the component, which no start brings back', async () => {
     create();
     component.attachToTextToSpeechChange();
 
     component.ngOnDestroy();
+    void component.timerStarted(undefined);
     await advance(5000);
 
     expect(textToSpeech.speak.calls.count()).toBe(0);

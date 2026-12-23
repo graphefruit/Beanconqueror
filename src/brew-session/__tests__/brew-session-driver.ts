@@ -216,6 +216,8 @@ export interface BrewSessionDriver {
    * events the app listens to. Nothing a few seconds after leaving.
    */
   running(): readonly string[];
+  /** A message to wait covers the app. */
+  isCovered(): boolean;
   /** What has come out up to now. */
   result(): BrewResult;
   /**

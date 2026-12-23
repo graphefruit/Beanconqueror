@@ -1,8 +1,18 @@
+import { ISettings } from '../../interfaces/settings/iSettings';
 import { STEADY_POUR } from './brew-in-numbers';
 import { BrewSessionDriver } from './brew-session-driver';
 import { SanremoStub } from './machine-stubs';
-import { RecordedScale } from './recorded-devices';
+import { RecordedPressure, RecordedScale } from './recorded-devices';
 import { useBrewSession } from './use-brew-session';
+
+/** The phone says and lets feel all that it can of a brew. */
+const HEARD_AND_FELT: Partial<ISettings> = {
+  text_to_speech_active: true,
+  text_to_speech_weight: true,
+  text_to_speech_brew_start_end: true,
+  haptic_feedback_active: true,
+  haptic_feedback_brew_started: true,
+};
 
 /**
  * What the app lets go of with a brew. A scale can come or go just then, and
@@ -11,7 +21,7 @@ import { useBrewSession } from './use-brew-session';
 describe('A brew that is left', () => {
   let driver: BrewSessionDriver;
   let scale: RecordedScale;
-  const { openBaristaMode, openPourOver } = useBrewSession(
+  const { openBaristaMode, openEspresso, openPourOver } = useBrewSession(
     (own) => (driver = own),
   );
 
@@ -43,6 +53,19 @@ describe('A brew that is left', () => {
       await driver.wait(300);
       await driver.tap('start');
       await driver.wait(300);
+    },
+    'while the delay before its start counts down': async () => {
+      await openEspresso({
+        scale,
+        pressure: new RecordedPressure(),
+        settings: {
+          ...HEARD_AND_FELT,
+          brew_timer_start_delay_active: true,
+          brew_timer_start_delay_time: 3,
+        },
+      });
+      await driver.tap('start');
+      await driver.wait(1000);
     },
     'while it waits for the first weight': async () => {
       await open({
@@ -82,8 +105,7 @@ describe('A brew that is left', () => {
           await happens();
         }
         await driver.leave();
-        const { length } = scale.commands;
-        const { flow, messages } = driver.result();
+        const left = driver.result();
         for (const happens of after) {
           await happens();
         }
@@ -91,9 +113,8 @@ describe('A brew that is left', () => {
         await driver.wait(10_000);
 
         expect(driver.running()).toEqual([]);
-        expect(scale.commands.slice(length)).toEqual([]);
-        expect(driver.result().flow).toEqual(flow);
-        expect(driver.result().messages).toEqual(messages);
+        expect(driver.isCovered()).toBeFalse();
+        expect(driver.result()).toEqual(left);
       });
     }
   }

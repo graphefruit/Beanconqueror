@@ -2252,19 +2252,18 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     ) {
       return true;
     }
-    let open = true;
     if (this.scaleLink.weight() !== 0) {
       await this.uiAlert.showLoadingSpinner();
-      open = await this.scaleLink.settleAtZero();
+      await this.scaleLink.settleAtZero();
     }
     this.brewComponent.checkChanges();
     this.changeDetectorRef.markForCheck();
     await this.uiAlert.hideLoadingSpinner();
-    return open;
+    return !this.left;
   }
 
   public async timerStarted(_event) {
-    if (this.brewComponent.timer?.isTimerRunning()) {
+    if (this.left || this.brewComponent.timer?.isTimerRunning()) {
       //Maybe we got temperature threshold, bar threshold, and weight threshold, it could be three triggers. so we ignore that one
       return;
     }
