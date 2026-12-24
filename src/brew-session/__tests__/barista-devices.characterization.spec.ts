@@ -325,17 +325,13 @@ describe('A barista shot', () => {
       },
     );
 
-    itKnownWrong(
-      'begins with the machine alone',
-      'a pressure over the threshold starts the clock without a shot',
-      async () => {
-        const { driver } = await open({
-          pressure: sensor(),
-          settings: { pressure_threshold_active: true },
-        });
-        await driver.wait(3000);
-        expect(driver.result().brew.brew_time).toBe(0);
-      },
-    );
+    it('begins with the machine alone', async () => {
+      const { driver } = await open({
+        pressure: sensor(),
+        settings: { pressure_threshold_active: true },
+      });
+      await driver.wait(3000);
+      expect(driver.result().brew.brew_time).toBe(0);
+    });
   });
 });

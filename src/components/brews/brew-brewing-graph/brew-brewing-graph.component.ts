@@ -87,6 +87,7 @@ import {
   countsFromTap,
   ShotStart,
   shotStart,
+  startTriggers,
 } from '../../../brew-session/rules/start-rules';
 import {
   filterWeight,
@@ -101,6 +102,7 @@ import {
 import { ScaleLink } from '../../../brew-session/scale-link';
 import {
   SensorLinks,
+  type Sensor,
   type StartCause,
 } from '../../../brew-session/sensor-links';
 import { Brew } from '../../../classes/brew/brew';
@@ -524,6 +526,11 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       // Lines, axes and grid are drawn in the colours of the theme.
       const dark = this.theme.dark();
       this.renderers().forEach((renderer) => renderer.setDark(dark));
+    });
+    effect(() => {
+      // Another machine, or another choice at it, can let a sensor start the brew.
+      this.whoStartsShot();
+      untracked(() => void this.sensorLinks.sourcesChanged());
     });
     let drawnMachine: PreparationDeviceType | undefined;
     let wasUnheard = false;
@@ -2475,14 +2482,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
             PREPARATION_STYLE_TYPE.ESPRESSO,
         running: () => this.brewRuns(),
         waitsForWeight: () => this.scaleLink.waits(),
-        startsAt: () => ({
-          pressure: this.settings.pressure_threshold_active
-            ? this.settings.pressure_threshold_bar
-            : undefined,
-          temperature: this.settings.temperature_threshold_active
-            ? this.settings.temperature_threshold_temp
-            : undefined,
-        }),
+        startsAt: () => this.sensorsStartAt(),
       },
       {
         pressure: (reading) => this.__setPressureFlow(reading),
@@ -2495,6 +2495,33 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         failed: (message, error) => this.uiLog.error(message, error),
       },
     );
+  }
+
+  /**
+   * The values from which on a sensor starts the brew: none beside a machine
+   * whose shot the app starts, or that reports it.
+   */
+  private sensorsStartAt(): Partial<Record<Sensor, number>> {
+    const { settings } = this;
+    const { pressure, temperature } = startTriggers({
+      shot: this.whoStartsShot(),
+      barista: this.baristamode,
+      espresso:
+        this.data.getPreparation().style_type ===
+        PREPARATION_STYLE_TYPE.ESPRESSO,
+      devices: {
+        scale: this.scaleConnected(),
+        pressureSensor: this.pressureShown(),
+        thermometer: this.temperatureShown(),
+      },
+      settings,
+    });
+    return {
+      pressure: pressure ? settings.pressure_threshold_bar : undefined,
+      temperature: temperature
+        ? settings.temperature_threshold_temp
+        : undefined,
+    };
   }
 
   private startOnPressure(): void {
@@ -2688,7 +2715,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   private chosenMachine(): ChosenMachine | undefined {
-    return this.brewComponent?.brewBrewingPreparationDeviceEl?.brewMachine();
+    return this.brewComponent?.preparationDeviceSection?.()?.brewMachine();
   }
 
   /** The bar takes its main button from the same machine and rule. */

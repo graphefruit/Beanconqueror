@@ -191,6 +191,33 @@ describe('SensorLinks', () => {
       });
     });
 
+    for (const sensor of SENSORS) {
+      it(`hears the ${sensor} from the moment on in which it may start the brew, and as long as it may`, () => {
+        brew.links.open();
+        brew.startsAt = { [sensor]: 3 };
+        void brew.links.sourcesChanged();
+        brew.report(sensor, 2);
+        void brew.links.sourcesChanged();
+        brew.report(sensor, 3);
+        void brew.links.sourcesChanged();
+        brew.report(sensor, 4);
+        expect(brew.news()).toEqual([[sensor, 'reached']]);
+
+        brew.startsAt = {};
+        void brew.links.sourcesChanged();
+        expect(brew.listeners()).toEqual([0, 0]);
+      });
+
+      it(`does not hear the ${sensor} in a pause when it may start the next brew by then`, () => {
+        brew.links.open();
+        brew.start();
+        brew.pause();
+        brew.startsAt = { [sensor]: 3 };
+        void brew.links.sourcesChanged();
+        expect(brew.listeners()).toEqual([0, 0]);
+      });
+    }
+
     it('goes by the settings of the moment', () => {
       brew.startsAt = { pressure: 3 };
       brew.links.open();

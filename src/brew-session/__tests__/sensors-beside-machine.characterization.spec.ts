@@ -15,6 +15,12 @@ const { ESPRESSO } = PREPARATION_STYLE_TYPE;
 /** What the sensors show, and no machine here ever does. */
 const BAR = 5.2;
 const CELSIUS = 60;
+/** Enough to start a brew, as BAR is. */
+const HOT = 95;
+const STARTED_BY_SENSOR: Partial<ISettings> = {
+  pressure_threshold_active: true,
+  temperature_threshold_active: true,
+};
 
 type Machines = readonly [name: string, make: () => MachineStub][];
 
@@ -60,18 +66,65 @@ describe('A sensor beside', () => {
   ) => openWith(devices, { style: ESPRESSO, machine, settings });
 
   for (const [name, make] of [...STARTED_BY_THE_APP, ...STARTED_BY_HAND]) {
-    itKnownWrong(
-      `${name} starts nothing with its pressure`,
-      'the clock starts, and with it the shot of a machine that the app controls',
-      async () => {
-        await open(make(), { pressure }, { pressure_threshold_active: true });
-        const told = commands();
-        pressure.put(BAR);
-        await driver.wait(3000);
-        expect([phase(), commands()]).toEqual(['before', told]);
+    it(`${name} starts nothing with its pressure`, async () => {
+      await open(make(), { pressure }, STARTED_BY_SENSOR);
+      const told = commands();
+      pressure.put(BAR);
+      await driver.wait(3000);
+      expect([phase(), commands()]).toEqual(['before', told]);
+    });
+
+    it(`${name} starts nothing with its temperature`, async () => {
+      await open(make(), { thermometer }, STARTED_BY_SENSOR);
+      const told = commands();
+      thermometer.put(HOT);
+      await driver.wait(3000);
+      expect([phase(), commands()]).toEqual(['before', told]);
+    });
+  }
+
+  it('a machine starts the clock again once a method without one is chosen', async () => {
+    await openWith(
+      { pressure },
+      {
+        style: ESPRESSO,
+        machine: new SanremoStub(),
+        otherMethod: {},
+        settings: STARTED_BY_SENSOR,
       },
     );
-  }
+    await driver.changeMethod();
+    pressure.put(BAR);
+    await driver.wait(3000);
+    expect([phase(), commands()]).toEqual(['running', []]);
+  });
+
+  describe('a Xenia without a script for the start, of whose shot nobody else tells,', () => {
+    for (const [measured, device, reach] of [
+      [
+        'pressure',
+        () => ({ pressure }),
+        (on: boolean) => pressure.put(on ? BAR : 0),
+      ],
+      [
+        'temperature',
+        () => ({ thermometer }),
+        (on: boolean) => thermometer.put(on ? HOT : CELSIUS),
+      ],
+    ] as const) {
+      it(`starts the clock with its ${measured}`, async () => {
+        await open(new XeniaStub({ start: 0 }), device(), STARTED_BY_SENSOR);
+        reach(false);
+        await driver.wait(3000);
+        expect(phase()).toBe('before');
+
+        reach(true);
+        await driver.wait(3000);
+        expect([phase(), commands()]).toEqual(['running', []]);
+        expect(driver.result().brew.brew_time).toBeGreaterThan(1);
+      });
+    }
+  });
 
   for (const [name, make] of STARTED_BY_THE_APP) {
     it(`${name} stays connected through the brew`, async () => {
@@ -94,22 +147,6 @@ describe('A sensor beside', () => {
         pressure.put(BAR);
         await driver.wait(5000);
         expect(pressures()).not.toContain(BAR);
-      },
-    );
-
-    itKnownWrong(
-      `${name} starts no shot with its temperature`,
-      'a thermometer that is hot enough starts the machine without a tap',
-      async () => {
-        await open(
-          make(),
-          { thermometer },
-          { temperature_threshold_active: true },
-        );
-        const told = commands();
-        thermometer.put(95);
-        await driver.wait(3000);
-        expect(commands()).toEqual(told);
       },
     );
   }

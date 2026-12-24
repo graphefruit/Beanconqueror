@@ -146,14 +146,20 @@ export class SensorLinks {
   }
 
   /**
-   * To call when isSource() may answer otherwise, as after another method was
-   * chosen: the pressure sensor is switched on or off, once for each change. A
-   * thermometer, which every brew has taken its temperature from so far, would
-   * follow only with the next start, resume or reset. Resolves as connected() does.
+   * To call when isSource() or startsAt() may answer otherwise, as after another
+   * method or machine was chosen: the pressure sensor is switched on or off, once
+   * for each change, and before a brew only a sensor is heard that may start it.
+   * A thermometer, which every brew has taken its temperature from so far, would
+   * follow another source only with the next start, resume or reset. Resolves as
+   * connected() does.
    */
   public async sourcesChanged(): Promise<void> {
+    if (!this.inUse) {
+      return;
+    }
+    SENSORS.forEach((sensor) => this.followStart(sensor));
     const isSource = this.options.isSource('pressure');
-    if (!this.inUse || isSource === this.pressureIsOn) {
+    if (isSource === this.pressureIsOn) {
       return;
     }
     this.pressureIsOn = isSource;
@@ -339,6 +345,15 @@ export class SensorLinks {
       this.attach(sensor);
     } else {
       this.detach(sensor);
+    }
+  }
+
+  /** Before the start a sensor is heard only where it may bring that about. */
+  private followStart(sensor: Sensor): void {
+    const isHeard = this.listening[sensor]?.closed === false;
+    const mayStart = this.options.startsAt()[sensor] !== undefined;
+    if (!this.begun && !this.options.running() && isHeard !== mayStart) {
+      this.join(sensor);
     }
   }
 

@@ -183,7 +183,13 @@ describe('BrewBrewingGraphComponent devices on the first render', () => {
       component = create();
       component.brewComponent = {
         timer: { isTimerRunning: () => running },
-        preparationDeviceSection: signal({ machine: shownMachine }),
+        preparationDeviceSection: signal({
+          machine: shownMachine,
+          brewMachine: () => {
+            const { connected, type } = shownMachine();
+            return connected ? { type, choice: {} } : undefined;
+          },
+        }),
       } as unknown as BrewBrewingComponent;
       redraw = spyOn(component, 'redrawGraph');
       TestBed.tick();
