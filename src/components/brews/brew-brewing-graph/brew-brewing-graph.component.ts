@@ -1083,7 +1083,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       return;
     }
     const marks = brewMarksIn(this.translate, this.data, {
-      machineConnected: this.showsStoredRun
+      machineEnds: this.showsStoredRun
         ? undefined
         : !!this.brewComponent?.brewBrewingPreparationDeviceEl?.preparationDeviceConnected() &&
           (this.baristamode || this.machineEndsShot()),

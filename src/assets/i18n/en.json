@@ -3725,7 +3725,7 @@
         "PREDICTIVE_MODE": "Predictive stop (learns from each brew)",
         "PREDICTIVE_MODE_TOOLTIP": "Instead of firing at exactly the target weight, the app fires slightly early to compensate for drip-through. The lead time is learned automatically across shots — set 36g, first shot delivers 38g, next shot ~37g, converging to 36g.",
         "LAG_HINT": "adjusted after every brew the webhook stopped",
-        "NOT_FIRING": "It does not fire while BeanConqueror controls a connected machine itself, nor in the barista mode."
+        "NOT_FIRING": "It does not fire when BeanConqueror stops a connected machine at its weight itself, when a Meticulous ends the shot, or in the barista mode."
     },
     "VESSEL": {
         "NAV": "Vessels",
