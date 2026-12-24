@@ -318,9 +318,7 @@ export class IntentHandlerService {
       await this.uiAlert.hideLoadingSpinner();
       const { flowProfileLost } = imported;
       this.uiAlert.showMessage(
-        flowProfileLost
-          ? 'BARISTAMODE_SHOT_GRAPH_NOT_SAVED'
-          : 'BREW_IMPORT_SUCCESSFUL',
+        flowProfileLost ? 'BREW_GRAPH_NOT_SAVED' : 'BREW_IMPORT_SUCCESSFUL',
         flowProfileLost ? 'CARE' : undefined,
         undefined,
         true,
@@ -564,7 +562,7 @@ export class IntentHandlerService {
             // The first text says that everything else was transferred.
             importedCount === envelopes.length
               ? 'FILES_NOT_COPIED'
-              : 'BARISTAMODE_SHOT_GRAPH_NOT_SAVED',
+              : 'BREW_GRAPH_NOT_SAVED',
             { count: graphsLost },
           ),
           this.translate.instant('CARE'),

@@ -438,7 +438,7 @@ describe('IntentHandlerService', () => {
     await service.handleDeepLink(url);
 
     expect(uiAlert.showMessage.calls.allArgs()).toEqual([
-      ['BARISTAMODE_SHOT_GRAPH_NOT_SAVED', 'CARE', undefined, true],
+      ['BREW_GRAPH_NOT_SAVED', 'CARE', undefined, true],
     ]);
   });
 
@@ -1850,7 +1850,7 @@ describe('IntentHandlerService', () => {
       expect(dialogs).toEqual([
         'Imported 2 of 3 brews',
         'closed',
-        'BARISTAMODE_SHOT_GRAPH_NOT_SAVED',
+        'BREW_GRAPH_NOT_SAVED',
         'closed',
       ]);
     });
