@@ -254,7 +254,7 @@ describe('BrewBrewingGraphComponent shot end', () => {
   const shotEnded = () =>
     timer.pauseTimer.calls
       .allArgs()
-      .some(([reason]) => reason === 'shot_ended');
+      .some(([reason]) => ['shot_ended', 'pressure_gone'].includes(reason));
 
   describe('by weight', () => {
     beforeEach(() => component.attachToScaleWeightChange());

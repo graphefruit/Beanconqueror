@@ -1,6 +1,7 @@
 import { SanremoYOUMode } from '../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { ISettings } from '../../interfaces/settings/iSettings';
+import { itKnownWrong } from '../../test-utils/known-wrong';
 import { weighed } from './brew-in-numbers';
 import {
   BrewSessionDriver,
@@ -10,7 +11,7 @@ import {
 import { SanremoStub } from './machine-stubs';
 import { Move2Stub } from './move2-stub';
 import { useBrewSession } from './use-brew-session';
-import { STOP_SCRIPT, XeniaStub } from './xenia-stub';
+import { runScript, STOP_SCRIPT, XeniaStub } from './xenia-stub';
 
 /**
  * Without a scale the pressure tells that a shot is over. The machine goes on
@@ -19,8 +20,14 @@ import { STOP_SCRIPT, XeniaStub } from './xenia-stub';
 describe('Ending a brew by the pressure of its machine', () => {
   let driver: BrewSessionDriver;
   let machine: SanremoStub;
-  const { awaitShot, startEspresso, openBaristaMode, phase, commands } =
-    useBrewSession((own) => (driver = own));
+  const {
+    awaitShot,
+    startEspresso,
+    openBaristaMode,
+    phase,
+    commands,
+    pressures,
+  } = useBrewSession((own) => (driver = own));
 
   beforeEach(() => {
     machine = new SanremoStub({ mode: SanremoYOUMode.LISTENING });
@@ -115,6 +122,40 @@ describe('Ending a brew by the pressure of its machine', () => {
     await driver.wait(1000);
     expect(phase()).toBe('done');
     expect(driver.result().brew.brew_time).toBe(15);
+  });
+
+  describe('in the pause of a script of a Xenia, which presses anew after it,', () => {
+    beforeEach(async () => {
+      await startEspresso({
+        machine: new XeniaStub({
+          bar: (second) => (second < 8 ? 3 : second < 20 ? 0 : 9),
+        }),
+        scale: undefined,
+        settings: { pressure_threshold_stop_shot_active: true },
+      });
+      await driver.wait(15_000);
+    });
+
+    it('stops no more than the recording, which can go on with the script', async () => {
+      expect(commands()).toEqual([runScript(3)]);
+      expect(driver.result().brew.brew_time).toBe(11);
+
+      await driver.press('resume');
+      await driver.wait(15_000);
+      expect([phase(), commands()]).toEqual(['running', [runScript(3)]]);
+      expect(pressures().at(-1)).toBe(9);
+
+      await driver.press('finish');
+      expect(commands()).toEqual([runScript(3), STOP_SCRIPT]);
+    });
+
+    itKnownWrong(
+      'does not come at all',
+      'without a scale nothing but the pressure tells of the end, and a pause looks like it',
+      () => {
+        expect(phase()).toBe('running');
+      },
+    );
   });
 
   it('waits for ten seconds of pressure, also in an edited brew that goes on from its time', async () => {

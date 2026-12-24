@@ -254,6 +254,11 @@ function targetOf(machine: BrewMachine | undefined): ShotTarget | null {
 export const SCALE_BUTTON = 'SCALE_BUTTON';
 /** Pause event of a machine that stands, or was told to stop already. */
 export const MACHINE_STOPPED = 'machine_stopped';
+/**
+ * Pause event of a brew whose pressure is gone. Either its machine stands, or a
+ * script makes a pause, which a stop would turn into its end.
+ */
+const PRESSURE_GONE = 'pressure_gone';
 /** Who starts a brew, by the event of its start; a tap comes without one. */
 const STARTED_BY: Readonly<Record<string, StartCause>> = {
   AUTO_LISTEN_SCALE: 'scaleWeight',
@@ -1987,6 +1992,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     }
     const needsNoStop =
       _event === MACHINE_STOPPED ||
+      _event === PRESSURE_GONE ||
       (_event === 'shot_ended' && !isStoppedWhenDry(this.chosenMachine()));
     if (!needsNoStop) {
       this.machineStopScriptWasTriggered = true;
@@ -2882,7 +2888,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     const pressure = this.recorder.pressure(_pressure, clock !== 'weight');
     this.notePressure(pressure);
     if (endBy.pressure && this.hasEspressoShotEndedWithPressure()) {
-      this.endShot();
+      this.endShot(PRESSURE_GONE);
     }
     this.setActualPressureInformation(pressure);
   }
@@ -2999,9 +3005,9 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
    * The machine is read no more, as its reports would go on into the finished
    * brew.
    */
-  private endShot(): void {
+  private endShot(event = 'shot_ended'): void {
     this.leaveMachine();
-    this.brewComponent.timer?.pauseTimer('shot_ended');
+    this.brewComponent.timer?.pauseTimer(event);
     this.changeDetectorRef.markForCheck();
   }
 
