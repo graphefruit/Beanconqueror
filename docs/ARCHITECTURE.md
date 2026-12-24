@@ -1565,7 +1565,8 @@ another place:
 - whose readings count the time that the values are stored with (`clock`): the
   weights, and while none come, each sensor;
 - what can end the shot (`endBy`): a weight that stands still, the fall of the
-  pressure where no scale weighs, or the end that the machine reports;
+  pressure where no scale weighs, or the end that the machine reports, after
+  which a barista shot waits for the last drips on its scale;
 - which amount the weight is (`kind`): the beverage of an espresso, else the water;
 - which connected device is not used and why (`unused`). It stays connected, but is
   neither recorded nor told anything, unless it starts the brew, and the devices of

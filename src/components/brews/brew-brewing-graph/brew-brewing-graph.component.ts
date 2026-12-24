@@ -1814,9 +1814,10 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
           this.data.pressure_profile = profile;
         }
       },
-      // Where the app stops the shot, the brew runs on: the coffee still drips.
+      // The coffee of a barista shot still drips then: it ends while the machine stands.
       shotEnded: () => {
-        if (!this.baristamode && this.sources().endBy.machine) {
+        const { endBy, kind } = this.sources();
+        if (endBy.machine && !kind.barista) {
           this.endShot();
         }
       },
@@ -1866,14 +1867,15 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   /**
-   * Whether a shot of the barista mode is over, now that the machine stands.
-   * Without a weight from its scale, though another one may be there, its timer
-   * would run on for ever and take in the next shot.
+   * Whether a shot that its machine ends is over, now that this one stands: with
+   * the last drips on its scale. Without a weight from that, though another one may
+   * be there, its timer would run on for ever and take in the next shot.
    */
   private isOverWithMachine(): boolean {
+    const { endBy } = this.sources();
     return (
-      this.baristamode &&
-      (!this.sources().endBy.weight ||
+      endBy.machine &&
+      (!endBy.weight ||
         (this.brewRuns() && scaleShowsShotEnd(this.flow_profile_raw.weight)))
     );
   }
