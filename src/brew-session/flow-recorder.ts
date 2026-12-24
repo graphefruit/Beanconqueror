@@ -15,9 +15,10 @@ import {
   secondState,
   type TimedWeight,
 } from './rules/flow-rules';
+import type { SeenWeight } from './rules/machine-stop-rules';
 import { inTenths, type ScaleReading } from './rules/scale-reading';
 import type { SensorReading } from './rules/sensor-reading';
-import type { AcceptedWeight, WeightFilter } from './rules/weight-filter';
+import type { WeightFilter } from './rules/weight-filter';
 import type { StopSample } from './rules/weight-stop';
 
 /** Where the recorder gets the time from: it reads no clock of its own. */
@@ -80,7 +81,7 @@ export interface RecordedWeight {
 interface Cell {
   readonly weightSeries: 'weight' | 'weightSecond';
   readonly flowSeries: 'realtimeFlow' | 'realtimeFlowSecond';
-  accepted: (AcceptedWeight & TimedWeight)[];
+  accepted: (SeenWeight & TimedWeight)[];
   last?: ScaleReading;
 }
 
@@ -139,8 +140,8 @@ export class FlowRecorder {
     return this.recording;
   }
 
-  /** The weights the brew has taken over; filterWeight() and predictStop() go by them. */
-  public get accepted(): readonly (AcceptedWeight & TimedWeight)[] {
+  /** The weights the brew has taken over; filterWeight(), predictStop() and hasRunDry() go by them. */
+  public get accepted(): readonly (SeenWeight & TimedWeight)[] {
     return this.firstCell.accepted;
   }
 
@@ -162,10 +163,13 @@ export class FlowRecorder {
   /**
    * Records a weight as the brew takes it over, after filterWeight(). The
    * first one of a new second ends the second before, which then has its flow.
+   *
+   * @param reported what the scale said, where that is another weight
    */
   public weight(
     reading: Partial<ScaleReading>,
     source: WeightSource,
+    reported = reading.actual,
   ): RecordedWeight {
     const taken = inTenths(reading);
     const seconds = this.time.seconds();
@@ -183,7 +187,7 @@ export class FlowRecorder {
       this.amountTaken = taken.actual;
     }
     this.weightsOfSecond.push(taken.actual);
-    this.addWeight(this.firstCell, taken, now, at);
+    this.addWeight(this.firstCell, taken, now, at, reported);
     this.recorded.set(true);
     this.tick++;
     return { weight: taken.actual, isAmount };
@@ -423,6 +427,7 @@ export class FlowRecorder {
     reading: ScaleReading,
     now: number,
     { timestamp, brew_time }: SampleTime,
+    reported = reading.actual,
   ): void {
     const { actual, old, smoothed, oldSmoothed, notMutatedWeight } = reading;
     cell.last = reading;
@@ -431,6 +436,7 @@ export class FlowRecorder {
       unixTime: now - this.paused,
       weight: actual,
       smoothedWeight: smoothed,
+      reported: roundedNumber(reported, 1),
     });
     const { elapsed, flow } = flowOfReading(cell.accepted, this.perSecond);
     this.add(

@@ -1,6 +1,11 @@
 import { PreparationDeviceType } from '../../../enums/preparationDevice/preparationDeviceType';
 import type { ChosenMachine } from '../machine-capabilities';
-import { machineStopFor, type StopCause } from '../machine-stop-rules';
+import {
+  hasRunDry,
+  machineStopFor,
+  type SeenWeight,
+  type StopCause,
+} from '../machine-stop-rules';
 
 const { SANREMO_YOU, METICULOUS, XENIA, MOVE2 } = PreparationDeviceType;
 
@@ -11,17 +16,86 @@ const MACHINES: readonly ChosenMachine[] = [
   MOVE2,
 ].map((type) => ({ type, choice: {} }));
 
-/** The machines that are told to stop once this has stopped their brew. */
-const stoppedAfter = (cause: StopCause) =>
-  MACHINES.filter((machine) => machineStopFor(cause, machine) !== null).map(
-    ({ type }) => type,
-  );
+/** Weights with so many milliseconds between them, as the brew took them over from the scale. */
+const weighed = (grams: readonly number[], every = 100): SeenWeight[] =>
+  grams.map((weight, i) => ({ unixTime: i * every, weight, reported: weight }));
+const same = (grams: number, count: number) => Array<number>(count).fill(grams);
+/** 0.15 g with each of `count` weights up to 36 g. */
+const rising = (count: number) =>
+  Array.from({ length: count }, (_, i) => 36 - (count - i) * 0.15);
+const DRY = weighed([...rising(30), ...same(36, 12)]);
+const isDry = (weights: readonly SeenWeight[], minFlow = 0.1) =>
+  hasRunDry({ weights, minFlow });
+
+describe('hasRunDry', () => {
+  it('says so once nothing has come into the cup for a second', () => {
+    expect(isDry(DRY)).toBeTrue();
+    // A drop falls now and then, and no scale is quite steady.
+    const drops = [36, 36.1, 36.1, 36, 36.2, 36.2, 36.1, 36.2, 36.2, 36.2];
+    expect(isDry(weighed([...rising(30), 36, ...drops]))).toBeTrue();
+  });
+
+  it('says so of a scale that sends once a second as well', () => {
+    expect(isDry(weighed([30, 34, 36, 36, 36], 1000))).toBeTrue();
+  });
+
+  it('does not while the weight still rises, unless that is what the settings call dry', () => {
+    const slow = weighed(rising(40).map((grams) => grams / 2));
+    expect(isDry(slow)).toBeFalse();
+    expect(isDry(slow, 0.5)).toBeTrue();
+  });
+
+  it('does not where the weight has fallen in the last three seconds, as when something was taken off', () => {
+    const lay = (from: number, to: number) =>
+      DRY.map((seen, i) =>
+        i >= from && i < to ? { ...seen, weight: 44, reported: 44 } : seen,
+      );
+    expect(isDry(lay(20, 25))).toBeFalse();
+    expect(isDry(lay(0, 11))).toBeTrue();
+  });
+
+  it('does not where the brew has not taken over what the scale said', () => {
+    const refused = (from: number, to: number) =>
+      DRY.map((seen, i) =>
+        i >= from && i < to ? { ...seen, reported: 66 } : seen,
+      );
+    expect(isDry(refused(38, 42))).toBeFalse();
+    expect(isDry(refused(12, 13))).toBeFalse();
+    expect(isDry(refused(10, 11))).toBeTrue();
+  });
+
+  it('does not where the scale was away in the last three seconds', () => {
+    const away = (from: number) =>
+      DRY.map((seen, i) =>
+        i < from ? { ...seen, unixTime: seen.unixTime - 1500 } : seen,
+      );
+    expect(isDry(away(30))).toBeFalse();
+    expect(isDry(away(11))).toBeTrue();
+  });
+
+  it('does not before there are weights of three seconds', () => {
+    expect(isDry([])).toBeFalse();
+    expect(isDry(DRY.slice(12))).toBeFalse();
+    expect(isDry(DRY.slice(11))).toBeTrue();
+  });
+});
 
 describe('machineStopFor', () => {
+  const stopFor = (
+    cause: StopCause,
+    machine: ChosenMachine | undefined,
+    weights: readonly SeenWeight[] = DRY,
+  ) => machineStopFor(cause, machine, { weights, minFlow: 0.1 });
+  /** The machines that are told to stop once this has stopped their brew. */
+  const stoppedAfter = (cause: StopCause, weights?: readonly SeenWeight[]) =>
+    MACHINES.filter((machine) => stopFor(cause, machine, weights) !== null).map(
+      ({ type }) => type,
+    );
+
   for (const cause of ['button', 'saving', 'scaleButton'] as const) {
     it(`leaves it to each machine what a brew that somebody ends means for it (${cause})`, () => {
       for (const machine of [...MACHINES, undefined]) {
-        expect(machineStopFor(cause, machine)).toBe('brewOver');
+        expect(stopFor(cause, machine, [])).toBe('brewOver');
       }
     });
   }
@@ -39,6 +113,10 @@ describe('machineStopFor', () => {
 
   it('stops of all machines only a Xenia once its coffee has stopped flowing', () => {
     expect(stoppedAfter('flowEnded')).toEqual([XENIA]);
-    expect(machineStopFor('flowEnded', undefined)).toBeNull();
+    expect(stopFor('flowEnded', undefined)).toBeNull();
+  });
+
+  it('stops none where only the flow says so, and not the weights', () => {
+    expect(stoppedAfter('flowEnded', DRY.slice(0, 35))).toEqual([]);
   });
 });

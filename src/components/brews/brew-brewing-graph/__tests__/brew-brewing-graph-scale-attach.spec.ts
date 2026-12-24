@@ -124,7 +124,7 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
   describe('while the scale weight is ignored', () => {
     beforeEach(() => Object.assign(component, { ignoreScaleWeight: true }));
 
-    it('records the last weight again with the unchanged weight of the scale', () => {
+    it('records the last weight again, beside the one of the scale', () => {
       recorder.weight(
         { actual: 20, old: 19, smoothed: 20.2, oldSmoothed: 19.4 },
         { style: preparation.style_type, scaleType: ScaleType.DECENT },
@@ -133,13 +133,16 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
 
       weigh(50);
 
-      expect(setFlowProfile).toHaveBeenCalledOnceWith({
-        actual: 20,
-        old: 19,
-        smoothed: 20.2,
-        oldSmoothed: 19.4,
-        notMutatedWeight: 50,
-      });
+      expect(setFlowProfile).toHaveBeenCalledOnceWith(
+        {
+          actual: 20,
+          old: 19,
+          smoothed: 20.2,
+          oldSmoothed: 19.4,
+          notMutatedWeight: 50,
+        },
+        50,
+      );
     });
 
     it('records nothing before a weight was recorded', () => {

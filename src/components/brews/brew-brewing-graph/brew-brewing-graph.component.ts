@@ -1979,7 +1979,12 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     if (!machine) {
       return;
     }
-    const stop = machineStopFor(cause, this.chosenMachine());
+    const stop = machineStopFor(cause, this.chosenMachine(), {
+      weights: this.recorder.accepted,
+      minFlow:
+        this.settings
+          .bluetooth_scale_espresso_stop_on_no_weight_change_min_flow,
+    });
     if (stop) {
       this.machineStopScriptWasTriggered = true;
       this.stopMachine(stop);
@@ -2795,11 +2800,11 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         }
 
         if (this.ignoreScaleWeight === false) {
-          this.__setFlowProfile(_val);
+          this.__setFlowProfile(_val, _valChange.actual);
         } else {
           const held = this.recorder.heldWeight(_val);
           if (held) {
-            this.__setFlowProfile(held);
+            this.__setFlowProfile(held, _valChange.actual);
           }
         }
       };
@@ -2898,13 +2903,21 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     );
   }
 
-  private __setFlowProfile(_scaleChange: Partial<ScaleReading>) {
+  /** @param reported what the scale said, where the brew takes over another weight */
+  private __setFlowProfile(
+    _scaleChange: Partial<ScaleReading>,
+    reported = _scaleChange.actual,
+  ) {
     const prep = this.brewComponent.choosenPreparation;
     const { weight: from, endBy } = this.sources();
-    const { weight, isAmount } = this.recorder.weight(_scaleChange, {
-      style: prep.style_type,
-      scaleType: from === 'scale' ? this.scaleLink.type() : undefined,
-    });
+    const { weight, isAmount } = this.recorder.weight(
+      _scaleChange,
+      {
+        style: prep.style_type,
+        scaleType: from === 'scale' ? this.scaleLink.type() : undefined,
+      },
+      reported,
+    );
     if (isAmount) {
       this.__setScaleWeight(weight);
     }

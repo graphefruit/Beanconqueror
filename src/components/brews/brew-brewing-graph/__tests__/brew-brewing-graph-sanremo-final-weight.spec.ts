@@ -8,6 +8,7 @@ import type { StopCause } from '../../../../brew-session/rules/machine-stop-rule
 import type { ScaleLink } from '../../../../brew-session/scale-link';
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
 import { SanremoYOUDevice } from '../../../../classes/preparationDevice/sanremo/sanremoYOUDevice';
+import { Settings } from '../../../../classes/settings/settings';
 import { SanremoYOUMode } from '../../../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
 import { linkSensorsOf } from './link-sensors-of';
@@ -68,6 +69,7 @@ describe('BrewBrewingGraphComponent final weight to YOUmod', () => {
           brew_beverage_quantity: 36.2,
         },
         platform: { is: () => true },
+        settings: new Settings(),
         scaleLink: linked.link,
         bleManager: { getScale: () => scale },
         uiLog: jasmine.createSpyObj('UILog', ['log', 'error']),
