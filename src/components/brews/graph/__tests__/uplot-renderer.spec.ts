@@ -316,6 +316,33 @@ describe('UplotRenderer', () => {
     expect(plot().series[2].dash).toBeUndefined();
   });
 
+  it('draws the axis lines solid where a dashed reference is all there is', async () => {
+    const line = COLORS.weight.reference.light;
+    const dashes = { reference: [] as number[], axes: [] as number[] };
+    spyOn(CanvasRenderingContext2D.prototype, 'stroke').and.callFake(function (
+      this: CanvasRenderingContext2D,
+    ) {
+      const drawn = this.strokeStyle === line ? 'reference' : 'axes';
+      dashes[drawn].push(this.getLineDash().length);
+    });
+    const reference = new FlowSeriesBuffer();
+    feed(reference, 0, 30);
+    await mount();
+    renderer.setSeries([
+      ...defs('reference', 'weight'),
+      ...defs('live', 'weight'),
+    ]);
+    renderer.setReferences(reference);
+    await frames.run();
+    dashes.reference = [];
+    dashes.axes = [];
+
+    // The frame before has left the dash of its last line on the canvas.
+    renderer.setViewport({ mode: 'grow', startSec: 60 });
+    await frames.run();
+    expect(dashes).toEqual({ reference: [2], axes: [0] });
+  });
+
   it('starts over when the live buffer is cleared', async () => {
     await mount();
     buffer.append('weight', 0, 80);
