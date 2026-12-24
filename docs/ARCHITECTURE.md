@@ -1293,7 +1293,8 @@ connected or went, from the start of the form on.
 - A brew can begin before all of that is done. It drops the commands that are still
   due. The reset clears what was recorded at once, so nothing of the new brew is
   lost when the devices are ready. The barista mode looks for the next shot only
-  after the commands: a machine that takes a moment to stop would count as one.
+  after the commands. So a shot that the app has not told to stop, as one that the
+  fall of the pressure has ended, has a moment to end, or it would count as the next.
 - If the settings say so, the start tares the scale and waits until that shows: 3
   readings of 0 g or less, 21 readings of anything, or 3 seconds without one.
 - There is one wait for the first weight at a time, and `waits()` says whether it goes
@@ -1536,8 +1537,9 @@ component keeps that, and whether the machine was told to stop before the brew w
 on.
 
 An espresso can stop flowing before that weight. The app then stops the machine as
-well, but only one whose shot it has started with what is chosen, and a Sanremo YOU or
-a Move 2 only where a weight is set: without one its program runs to its end, as the
+well, but only one that it controls with what is chosen, also when somebody has started
+its shot there, and not one that it only records. It stops a Sanremo YOU or a Move 2
+only where a weight is set: without one its program runs to its end, as the
 form says (`stoppedWhenDry` of the capabilities, `machineStopFor()` in
 `rules/machine-stop-rules.ts`). What ends the recording is too little to go by here. A
 lifted cup, something on the scale or a scale that was away look like a dry coffee to

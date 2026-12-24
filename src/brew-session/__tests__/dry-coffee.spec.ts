@@ -1,3 +1,4 @@
+import { SCALE_TIMER_COMMAND } from '../../classes/devices/bluetoothDevice';
 import { SanremoYOUMode } from '../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { weighed } from './brew-in-numbers';
 import {
@@ -61,9 +62,8 @@ const FADING = weighed(45, (second) =>
 describe('Coffee that stops flowing before the weight', () => {
   let driver: BrewSessionDriver;
   let scale: RecordedScale;
-  const { startEspresso, awaitShot, phase, commands } = useBrewSession(
-    (own) => (driver = own),
-  );
+  const { openEspresso, startEspresso, awaitShot, phase, commands } =
+    useBrewSession((own) => (driver = own));
 
   beforeEach(() => (scale = new RecordedScale()));
 
@@ -207,6 +207,23 @@ describe('Coffee that stops flowing before the weight', () => {
       expect(phase()).toBe('done');
       expect(driver.result().stoppedBy).toBe('flowEnded');
       expect(commands()).toEqual([...started, stop]);
+    });
+
+    it(`stops ${name} also when somebody has started its shot there, after the button of the scale`, async () => {
+      const machine = make();
+      await openEspresso({ machine, scale });
+      const before = commands();
+      scale.pressButton(SCALE_TIMER_COMMAND.START);
+      await driver.wait(500);
+      if (machine instanceof SanremoStub) {
+        machine.pressProgram(1);
+      }
+      expect([phase(), commands()]).toEqual(['running', before]);
+      await driver.play(gap);
+      await driver.wait(4000);
+
+      expect(phase()).toBe('done');
+      expect(commands()).toEqual([...before, stop]);
     });
 
     it(`stops ${name} no second time when it was stopped at the weight before`, async () => {

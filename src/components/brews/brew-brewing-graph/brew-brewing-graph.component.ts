@@ -1589,8 +1589,9 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   /**
-   * The barista mode looks for the next shot only once the scale is set back:
-   * a machine that still ends the last one would count as the next.
+   * The barista mode looks for the next shot only once the scale is set back. That gives
+   * one the time to end which the app has not told to stop, or not with success: it would
+   * count as the next. Of any other the part of the machine knows that it is over.
    */
   private lookForNextShot(): void {
     if (this.baristamode && !this.left) {
