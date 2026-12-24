@@ -5,6 +5,7 @@ import {
   BrewSessionDriver,
   BrewSetup,
   ENDS_WHEN_DRY,
+  SAVES_ITSELF,
 } from './brew-session-driver';
 import {
   aMeticulous,
@@ -78,6 +79,22 @@ describe('The end that a machine reports in the brew form', () => {
         expect(messages).toEqual([SHOT_STARTED]);
       });
     }
+
+    it('starts the countdown to an automatic save once', async () => {
+      await startEspresso({
+        machine,
+        scale: undefined,
+        settings: SAVES_ITSELF,
+      });
+      await driver.wait(15_000);
+      await programEnds();
+      expectEnded();
+      const { messages, brews } = driver.result();
+      expect(messages).toEqual([SHOT_STARTED, 'SAVING_BREW_COUNTDOWN']);
+      expect(brews).toEqual([]);
+      await driver.wait(5000);
+      expect(driver.result().brews.length).toBe(1);
+    });
 
     it('ends the brew at once as well when the app only records', async () => {
       machine = new SanremoStub({ mode: SanremoYOUMode.LISTENING });
