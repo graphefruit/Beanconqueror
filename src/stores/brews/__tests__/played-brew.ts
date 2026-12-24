@@ -44,12 +44,13 @@ export function draftWith(
 }
 
 export function entryWith(fields: Partial<BrewEntry> = {}): BrewEntry {
+  const { uuid = 'brew' } = fields;
   return {
-    uuid: 'brew',
+    uuid,
     draft: draftWith(),
     corrected: {},
     oneOfTwoCups: false,
-    photos: { config: { uuid: 'brew' }, attachments: [] },
+    photos: { config: { uuid }, attachments: [] },
     leftOut: [],
     ...fields,
   };

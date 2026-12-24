@@ -19,7 +19,12 @@ import {
 import { emptied } from '../brew-draft-rules';
 import type { BrewEntry, UndoStep } from '../brew-entry';
 import { asOpened, started } from '../brew-entry-rules';
-import { undone, undoneChange, withChoice } from '../brew-entry-undo-rules';
+import {
+  photosSince,
+  undone,
+  undoneChange,
+  withChoice,
+} from '../brew-entry-undo-rules';
 import { prefillIndex } from '../brew-prefill-index';
 import {
   draftWith,
@@ -258,6 +263,7 @@ describe('"Undo" of an action', () => {
     // The service of the photos knows by this very object which files to delete.
     expect(back.photos).toBe(photos);
     expect(photos.attachments).toEqual(['late.jpg']);
+    expect(photosSince(after, { before, after })).toEqual([]);
   });
 
   it('keeps a reference and a time of day chosen since, and gives back those that went', () => {
@@ -409,10 +415,12 @@ describe('"Undo" of an action', () => {
   describe('of a brew that was begun anew', () => {
     /** Another brew in the place of one that was repeated, with its own of everything. */
     const BEFORE = filled({
+      uuid: 'given up',
       draft: { ...filled().draft, entry: 'repeat' },
       machine: machine(XENIA, { scriptStartId: 3 }),
     });
     const AFTER = entryWith({
+      uuid: 'anew',
       draft: draftWith(
         {
           bean: 'brazil',
@@ -434,6 +442,29 @@ describe('"Undo" of an action', () => {
 
     it('brings back all of it, also that it repeats another one', () => {
       expect(undone(AFTER, step)).toEqual(BEFORE);
+    });
+
+    it('brings its photos back, as the very object that their files are known by', () => {
+      const photos = {
+        config: { uuid: 'given up' },
+        attachments: ['mine.jpg'],
+      };
+      const before = { ...BEFORE, photos };
+
+      expect(undone(AFTER, { before, after: AFTER }).photos).toBe(photos);
+      expect(photos.attachments).toEqual(['mine.jpg']);
+    });
+
+    it('tells which photos the new one has got since, for who has to hand them over', () => {
+      const photos = { config: { uuid: 'anew' }, attachments: ['since.jpg'] };
+      const now = { ...AFTER, photos };
+
+      expect(photosSince(now, step)).toEqual(['since.jpg']);
+      expect(photosSince(AFTER, step)).toEqual([]);
+
+      const third = { ...now, uuid: 'third' };
+      expect(undone(third, step).photos).toBe(photos);
+      expect(photosSince(third, step)).toEqual([]);
     });
 
     it('leaves nothing beside a method or a grinder that it was not chosen for', () => {

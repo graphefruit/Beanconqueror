@@ -2,6 +2,7 @@ import { isEqual, isUndefined, omit, omitBy, union } from 'lodash';
 
 import type { Shot } from '../../brew-session/brew-session';
 import type { IPreparationDeviceBrew } from '../../interfaces/brew/iPreparationDeviceBrew';
+import type { PhotoOwner } from '../photo-rules';
 import { BrewDraft, DRAFT_FIELDS, DraftChange, DraftField } from './brew-draft';
 import {
   ChangeSources,
@@ -23,8 +24,9 @@ import { millKey } from './brew-prefill-index';
  */
 
 /**
- * The undo of an import, of a reset and of values that were emptied or taken. What lay in
- * the brew session is brought back there, with the shot or the time of the step.
+ * The undo of an import, of a reset, of values that were emptied or taken, and of a draft
+ * that was given up, where `photosSince()` tells what else is to do. What lay in the brew
+ * session is brought back there, with the shot or the time of the step.
  */
 export function undone(now: BrewEntry, step: UndoStep): BrewEntry {
   const { before, after } = step;
@@ -35,6 +37,14 @@ export function undone(now: BrewEntry, step: UndoStep): BrewEntry {
     draft,
     ...(draft.change && changed && { changed }),
   };
+}
+
+/**
+ * Photos that a brew has got since which the undo lets go. Who keeps the files has to hand
+ * them to the owner that comes back: `UIImage` knows them by the one that goes.
+ */
+export function photosSince(now: BrewEntry, step: UndoStep): readonly string[] {
+  return ownerAfter(now, step) === now.photos ? [] : now.photos.attachments;
 }
 
 /** What goes with a choice besides the draft; undefined takes it out of the entry. */
@@ -114,8 +124,17 @@ function undoneAround(
     ...asBefore(restOf(now), restOf(before), restOf(after)),
     ...undoneAtMachine(now, step),
     corrected: asBefore(now.corrected, before.corrected, after.corrected),
-    photos: now.photos,
+    photos: ownerAfter(now, step),
   };
+}
+
+/** Photos belong to their brew, so with one that was given up its owner comes back. */
+function ownerAfter(
+  { uuid, photos }: BrewEntry,
+  { before, after }: UndoStep,
+): PhotoOwner {
+  const comesBack = before.uuid !== after.uuid && uuid === after.uuid;
+  return comesBack ? before.photos : photos;
 }
 
 const AT_MACHINE = ['machine', 'aside', 'stopFrom'] as const;
