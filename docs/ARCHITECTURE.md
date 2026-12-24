@@ -1466,7 +1466,9 @@ stands. A stop asked for right after the start therefore waits for the shot, six
 seconds at most once the start is through, unless the brew goes on by then. And
 after a stop that was not confirmed, as in a break of the Wi-Fi, that status may be
 older than the end of the shot. The next stop, "Done" after one at the weight,
-waits until the machine has reported again for a moment. The brew form and the
+waits until the machine has reported again for a moment. A shot also shows for a
+moment after its stop. The next brew, for which the barista mode listens a second
+later, does not take it for a new one, unless the stop has failed. The brew form and the
 barista mode differ in two options: whether the paddle counts as a shot, and
 whether each program stops at a weight of its own.
 

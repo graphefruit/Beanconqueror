@@ -212,6 +212,8 @@ describe('SanremoBrewMachine, told', () => {
       await listenTo(machine, next);
       expect(await settle(result)).toBe('failed');
       expect(brew.heard()).toEqual([SENT_AGAIN, NOT_CONFIRMED]);
+      expect(next.heard()).withContext('while it may still stop').toEqual([]);
+      await advance(200);
       expect(next.heard()).toEqual(['P1 started']);
       expect(beside()).toEqual([]);
     });

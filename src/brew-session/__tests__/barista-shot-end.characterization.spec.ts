@@ -1,3 +1,4 @@
+import { SCALE_TIMER_COMMAND } from '../../classes/devices/bluetoothDevice';
 import { ISettings } from '../../interfaces/settings/iSettings';
 import { itKnownWrong } from '../../test-utils/known-wrong';
 import { useBaristaMode } from './barista-mode';
@@ -341,6 +342,27 @@ describe('A barista shot', () => {
       const { driver, pull } = await open({ settings: SETTING_OFF });
       await pull(1, fastShot);
       expect(driver.result().shots.length).toBe(1);
+    });
+
+    it('is not the one that the button of the scale has stopped, which the machine still shows for a moment', async () => {
+      const { driver, machine, scale } = await open({
+        settings: { ...ENDS_WHEN_DRY, bluetooth_command_delay: 0 },
+      });
+      machine.pressProgram(1);
+      await driver.play(fastShot, { to: 7050 });
+      scale.pressButton(SCALE_TIMER_COMMAND.STOP);
+      await driver.wait(6000);
+      const { shots, toMachine, messages } = driver.result();
+      expect(shots.map(({ brew }) => brew.brew_beverage_quantity)).toEqual([
+        26.5,
+      ]);
+      expect(toMachine).toEqual([[7050, STOP_P1]]);
+      expect(messages).toEqual([SHOT_STARTED]);
+
+      scale.put({ brew: 0 });
+      machine.pressProgram(2);
+      await driver.play(fastShot, { to: 3000 });
+      expect(driver.result().messages).toEqual([SHOT_STARTED, SHOT_STARTED]);
     });
 
     it('is not the same one once more either with a scale that is set back at once', async () => {

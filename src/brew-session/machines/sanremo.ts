@@ -116,17 +116,18 @@ export class SanremoBrewMachine implements BrewMachine {
   public listen(listener: MachineListener, resumed: boolean): () => void {
     const listening = MachineListening.inPlaceOf(this.listening, listener);
     this.listening = listening;
+    const { shotStop: lastStop, stoppedShot } = this;
     this.shotStop = new ShotStop();
     if (resumed) {
       this.safeStop.takeBack();
     }
     listening.onEnd(this.driver.holdWeightStop(() => this.holdsWeight()));
-    this.reader = new SanremoReader(
-      this.driver,
-      listening,
-      this.options.paddleCounts,
+    this.reader = new SanremoReader(this.driver, listening, {
+      paddleCounts: this.options.paddleCounts,
       resumed,
-    );
+      // The shot of the brew before may show for a moment longer.
+      isOver: (shot) => !resumed && shot === stoppedShot && lastStop.isSent,
+    });
     this.reader.begin();
     return listening.end;
   }
@@ -140,14 +141,16 @@ export class SanremoBrewMachine implements BrewMachine {
    * the button and this one together would start it again.
    */
   public stop(cause: MachineStopCause): Promise<MachineStopResult> {
+    const isDry = cause === 'ranDry';
+    if (this.onlyRecords() || (isDry && this.reader?.anotherSeen)) {
+      return Promise.resolve('notRunning');
+    }
     const shot = this.driver.getShotReference();
     if (shot !== this.stoppedShot) {
       this.stoppedShot = shot;
       this.shotStop = new ShotStop();
     }
-    const isTooLate =
-      cause === 'ranDry' && (this.shotStop.asked || this.reader?.anotherSeen);
-    return this.onlyRecords() || isTooLate
+    return isDry && this.shotStop.asked
       ? Promise.resolve('notRunning')
       : this.shotStop.ask(() => this.sendStop(cause));
   }

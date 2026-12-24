@@ -2,6 +2,7 @@ import { from, interval, startWith, switchMap, tap } from 'rxjs';
 
 import { SANREMO_PROGRAMS } from '../../classes/preparationDevice/sanremo/sanremo-programs';
 import type { SanremoShotReference } from '../../classes/preparationDevice/sanremo/sanremo-shot-reference';
+import type { SanremoShotData } from '../../classes/preparationDevice/sanremo/sanremoShotData';
 import type { SanremoYOUDevice } from '../../classes/preparationDevice/sanremo/sanremoYOUDevice';
 import type { StopProgram } from '../../stores/preparations/stop-weight-rules';
 import type { ReportedShot } from './brew-machine';
@@ -50,6 +51,16 @@ export function reportedShot(driver: SanremoStatusSource): ReportedShot {
   };
 }
 
+/** What a brew that listens expects of the machine. */
+export interface SanremoReading {
+  /** A shot with the paddle counts like one of a program. */
+  readonly paddleCounts: boolean;
+  /** The brew goes on, and knows its shot. */
+  readonly resumed: boolean;
+  /** Whether this shot was told to stop before: it does not begin again. */
+  readonly isOver: (shot: SanremoShotReference) => boolean;
+}
+
 /**
  * Reads a Sanremo YOU for one listener: tells it each shot, and from the first
  * one on what the machine measures. It has the only timer for that.
@@ -66,9 +77,9 @@ export class SanremoReader {
   public constructor(
     private readonly driver: SanremoStatusSource,
     private readonly listening: MachineListening,
-    private readonly paddleCounts: boolean,
-    resumed: boolean,
+    private readonly reading: SanremoReading,
   ) {
+    const { resumed } = reading;
     this.shotRuns = resumed ? undefined : false;
     this.shotSeen = resumed;
   }
@@ -115,7 +126,7 @@ export class SanremoReader {
     const status = this.driver.hasStatus()
       ? this.driver.getActualShotData()
       : undefined;
-    if (status && this.isNoShot(status.groupStatus)) {
+    if (status && this.isNoShot(status)) {
       return;
     }
     if (status) {
@@ -143,10 +154,11 @@ export class SanremoReader {
     }
   }
 
-  private isNoShot(groupStatus: number): boolean {
+  private isNoShot({ groupStatus, statusPhase }: SanremoShotData): boolean {
+    const { isOver, paddleCounts } = this.reading;
     return (
-      groupStatus > LAST_PROGRAM &&
-      !(this.paddleCounts && groupStatus === PADDLE)
+      (statusPhase !== 0 && isOver(this.driver.getShotReference())) ||
+      (groupStatus > LAST_PROGRAM && !(paddleCounts && groupStatus === PADDLE))
     );
   }
 

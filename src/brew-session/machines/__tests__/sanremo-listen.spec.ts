@@ -1,12 +1,13 @@
 import { SanremoStub } from '../../__tests__/machine-stubs';
 import { YoumodStub } from '../../__tests__/youmod-stub';
 import { SanremoYOUMode } from '../../../enums/preparationDevice/sanremo/sanremoYOUMode';
-import { advance } from '../../../test-utils/fake-clock';
+import { advance, settle } from '../../../test-utils/fake-clock';
 import type { SanremoBrewMachine } from '../sanremo';
 import { NotedBrew } from './noted-brew';
 import { BARISTA, useSanremo } from './use-sanremo';
 
-const { LISTENING, SLOT_CONTROLLING } = SanremoYOUMode;
+const { LISTENING, LISTENING_AND_CONTROLLING, SLOT_CONTROLLING } =
+  SanremoYOUMode;
 
 /** How a brew hears of its Sanremo YOU: its shots, and what it measures meanwhile. */
 describe('SanremoBrewMachine, listened to', () => {
@@ -77,6 +78,24 @@ describe('SanremoBrewMachine, listened to', () => {
     stub.pressProgram(3);
     await advance(5000);
     await listenTo(machine, brew);
+    await advance(1000);
+    expect(brew.heard()).toEqual(['P3 started']);
+  });
+
+  it('tells the next brew nothing of the shot that was told to stop and still shows, but the one after it', async () => {
+    const machine = await brewAt(stub, {
+      params: { selectedMode: LISTENING_AND_CONTROLLING },
+    });
+    const end = await listenTo(machine);
+    stub.pressProgram(1);
+    await advance(3000);
+    const stopped = machine.stop('brewOver');
+    end();
+    await listenTo(machine, brew);
+    expect(await settle(stopped)).toBe('confirmed');
+    expect(brew.heard()).toEqual([]);
+
+    stub.pressProgram(3);
     await advance(1000);
     expect(brew.heard()).toEqual(['P3 started']);
   });
