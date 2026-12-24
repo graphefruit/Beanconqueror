@@ -14,6 +14,12 @@ export interface BrewBarCase {
   readonly offers: readonly BrewAction[];
   readonly facts: BrewBarFacts;
   readonly bar: BrewBarButtons;
+  /**
+   * What stands on its buttons in the 24th second, the main one behind the "|". One in
+   * brackets cannot be pressed.
+   */
+  readonly german: string;
+  readonly english: string;
 }
 
 const NO_DEVICE: BrewBarFacts = {
@@ -72,6 +78,8 @@ export const BREW_BAR_CASES: readonly BrewBarCase[] = [
     offers: ['start', 'reset'],
     facts: NO_DEVICE,
     bar: { phase: 'before', side: [], main: 'start' },
+    german: '| Start',
+    english: '| Start',
   },
   {
     name: 'before the start, with a scale',
@@ -79,6 +87,8 @@ export const BREW_BAR_CASES: readonly BrewBarCase[] = [
     offers: ['start', 'tare', 'reset'],
     facts: WITH_SCALE,
     bar: { phase: 'before', side: ['tare'], main: 'start' },
+    german: 'Tara | Start',
+    english: 'Tare | Start',
   },
   {
     name: 'before the start of a program of the machine',
@@ -91,6 +101,8 @@ export const BREW_BAR_CASES: readonly BrewBarCase[] = [
       main: 'start',
       mainLabel: START_P1,
     },
+    german: 'Tara | Start P1',
+    english: 'Tare | Start P1',
   },
   {
     name: 'before a shot that is started at the machine',
@@ -107,6 +119,8 @@ export const BREW_BAR_CASES: readonly BrewBarCase[] = [
       main: 'waitForMachine',
       mainLabel: { params: { machine: 'Meticulous' } },
     },
+    german: '| Auf die Maschine warten',
+    english: '| Wait for the machine',
   },
   {
     name: 'before the start, where the first weight can start the brew',
@@ -114,6 +128,8 @@ export const BREW_BAR_CASES: readonly BrewBarCase[] = [
     offers: ['start', 'waitForScale', 'tare', 'reset'],
     facts: { ...WITH_SCALE, startLabel: START_P1 },
     bar: { phase: 'before', side: ['tare'], main: 'waitForScale' },
+    german: 'Tara | Auf die Waage warten',
+    english: 'Tare | Wait for the scale',
   },
   {
     name: 'before the start at a machine whose shots are imported',
@@ -121,6 +137,8 @@ export const BREW_BAR_CASES: readonly BrewBarCase[] = [
     offers: ['start', 'tare', 'reset'],
     facts: { ...WITH_SCALE, importOffered: true },
     bar: { phase: 'before', side: ['tare', 'timer'], main: 'import' },
+    german: 'Tara · Timer | Brühung importieren',
+    english: 'Tare · Timer | Import brew',
   },
   {
     name: 'the same where the first weight can start the brew',
@@ -128,6 +146,8 @@ export const BREW_BAR_CASES: readonly BrewBarCase[] = [
     offers: ['start', 'waitForScale', 'tare', 'reset'],
     facts: { ...WITH_SCALE, importOffered: true },
     bar: { phase: 'before', side: ['tare', 'waitForScale'], main: 'import' },
+    german: 'Tara · Auf die Waage warten | Brühung importieren',
+    english: 'Tare · Wait for the scale | Import brew',
   },
   {
     name: 'before the start, while the machine is looked for',
@@ -140,6 +160,8 @@ export const BREW_BAR_CASES: readonly BrewBarCase[] = [
       main: 'start',
       held: { why: 'machine' },
     },
+    german: 'Tara | (Maschine wird gesucht …)',
+    english: 'Tare | (Looking for the machine …)',
   },
   {
     name: 'starting, through the delay',
@@ -152,6 +174,8 @@ export const BREW_BAR_CASES: readonly BrewBarCase[] = [
       main: 'start',
       held: { why: 'delay', secondsLeft: 3 },
     },
+    german: 'Abbrechen | (Start in 3)',
+    english: 'Cancel | (Start in 3)',
   },
   {
     name: 'starting, while the scale is tared',
@@ -164,6 +188,8 @@ export const BREW_BAR_CASES: readonly BrewBarCase[] = [
       main: 'start',
       held: { why: 'scale' },
     },
+    german: 'Abbrechen | (Waage wird tariert …)',
+    english: 'Cancel | (Taring the scale …)',
   },
   {
     name: 'starting, with a text of its own for the wait',
@@ -176,6 +202,8 @@ export const BREW_BAR_CASES: readonly BrewBarCase[] = [
       main: 'start',
       held: { why: 'machine', key: 'PLEASE_WAIT' },
     },
+    german: 'Abbrechen | (Bitte warten...)',
+    english: 'Cancel | (Please wait...)',
   },
   {
     name: 'starting, with nothing said about the wait',
@@ -188,6 +216,8 @@ export const BREW_BAR_CASES: readonly BrewBarCase[] = [
       main: 'start',
       held: { why: 'start' },
     },
+    german: 'Abbrechen | (Startet …)',
+    english: 'Cancel | (Starting …)',
   },
   {
     name: 'waiting for the first weight',
@@ -195,6 +225,8 @@ export const BREW_BAR_CASES: readonly BrewBarCase[] = [
     offers: ['startNow', 'stopWaiting', 'tare', 'reset'],
     facts: WITH_SCALE,
     bar: { phase: 'waiting', side: ['tare', 'stopWaiting'], main: 'startNow' },
+    german: 'Tara · Abbrechen | Jetzt starten',
+    english: 'Tare · Cancel | Start now',
   },
   {
     name: 'waiting for the report of the machine',
@@ -202,6 +234,8 @@ export const BREW_BAR_CASES: readonly BrewBarCase[] = [
     offers: ['startNow', 'stopWaiting', 'reset'],
     facts: NO_DEVICE,
     bar: { phase: 'waiting', side: ['stopWaiting'], main: 'startNow' },
+    german: 'Abbrechen | Jetzt starten',
+    english: 'Cancel | Start now',
   },
   {
     name: 'in an espresso, its pre-infusion still open',
@@ -214,6 +248,8 @@ export const BREW_BAR_CASES: readonly BrewBarCase[] = [
       main: 'finish',
       preinfusion: true,
     },
+    german: 'Tara · Preinfusion | Fertig · 0:24',
+    english: 'Tare · Pre-infusion | Done · 0:24',
   },
   {
     name: 'in a pour over, both times still open',
@@ -221,6 +257,8 @@ export const BREW_BAR_CASES: readonly BrewBarCase[] = [
     offers: ['finish', 'tare', 'bloom', 'firstDrip', 'ignoreWeight', 'reset'],
     facts: POUR_OVER,
     bar: { phase: 'running', side: ['tare', 'bloom'], main: 'finish' },
+    german: 'Tara · Blooming | Fertig · 0:24',
+    english: 'Tare · Bloom | Done · 0:24',
   },
   {
     name: 'in a pour over, once the bloom is over',
@@ -228,6 +266,8 @@ export const BREW_BAR_CASES: readonly BrewBarCase[] = [
     offers: ['finish', 'tare', 'firstDrip', 'ignoreWeight', 'reset'],
     facts: { ...POUR_OVER, marks: { bloom: 45 } },
     bar: { phase: 'running', side: ['tare', 'drip'], main: 'finish' },
+    german: 'Tara · Erster Tropfen | Fertig · 0:24',
+    english: 'Tare · First drip | Done · 0:24',
   },
   {
     name: 'in an espresso whose first drip the scale has seen',
@@ -240,6 +280,8 @@ export const BREW_BAR_CASES: readonly BrewBarCase[] = [
       main: 'finish',
       times: { drip: '0:06' },
     },
+    german: 'Tara · 0:06 Erster Tropfen | Fertig · 0:24',
+    english: 'Tare · 0:06 First drip | Done · 0:24',
   },
   {
     name: 'in a pour over with no field for the first drip, after its bloom',
@@ -252,6 +294,8 @@ export const BREW_BAR_CASES: readonly BrewBarCase[] = [
       main: 'finish',
       times: { bloom: '0:45' },
     },
+    german: 'Tara · 0:45 Blooming | Fertig · 0:24',
+    english: 'Tare · 0:45 Bloom | Done · 0:24',
   },
   {
     name: 'in an espresso whose first drip the scale is still to see',
@@ -259,6 +303,8 @@ export const BREW_BAR_CASES: readonly BrewBarCase[] = [
     offers: ['finish', 'tare', 'ignoreWeight', 'reset'],
     facts: { ...WITH_SCALE, marks: { bloom: undefined, drip: undefined } },
     bar: { phase: 'running', side: ['tare'], main: 'finish' },
+    german: 'Tara | Fertig · 0:24',
+    english: 'Tare | Done · 0:24',
   },
   {
     name: 'in a pour over without a scale, where both times have a place',
@@ -266,6 +312,8 @@ export const BREW_BAR_CASES: readonly BrewBarCase[] = [
     offers: ['finish', 'bloom', 'firstDrip', 'reset'],
     facts: POUR_OVER_BY_HAND,
     bar: { phase: 'running', side: ['bloom', 'drip'], main: 'finish' },
+    german: 'Blooming · Erster Tropfen | Fertig · 0:24',
+    english: 'Bloom · First drip | Done · 0:24',
   },
   {
     name: 'in an espresso without a scale, one of the two times set',
@@ -279,6 +327,8 @@ export const BREW_BAR_CASES: readonly BrewBarCase[] = [
       times: { bloom: '0:09' },
       preinfusion: true,
     },
+    german: '0:09 Preinfusion · Erster Tropfen | Fertig · 0:24',
+    english: '0:09 Pre-infusion · First drip | Done · 0:24',
   },
   {
     name: 'in a pour over on a scale that cannot be tared',
@@ -286,6 +336,8 @@ export const BREW_BAR_CASES: readonly BrewBarCase[] = [
     offers: ['finish', 'bloom', 'firstDrip', 'ignoreWeight', 'reset'],
     facts: { ...POUR_OVER, canTare: false },
     bar: { phase: 'running', side: ['bloom', 'drip'], main: 'finish' },
+    german: 'Blooming · Erster Tropfen | Fertig · 0:24',
+    english: 'Bloom · First drip | Done · 0:24',
   },
   {
     name: 'in a brew whose scale is away',
@@ -299,6 +351,8 @@ export const BREW_BAR_CASES: readonly BrewBarCase[] = [
       blocked: ['tare'],
       times: { drip: '0:06' },
     },
+    german: '(Tara) · 0:06 Erster Tropfen | Fertig · 0:24',
+    english: '(Tare) · 0:06 First drip | Done · 0:24',
   },
   {
     name: 'in a brew whose scale is away and cannot be tared anyway',
@@ -306,6 +360,8 @@ export const BREW_BAR_CASES: readonly BrewBarCase[] = [
     offers: ['finish', 'reset'],
     facts: { ...SCALE_AWAY, canTare: false },
     bar: { phase: 'running', side: [], main: 'finish' },
+    german: '| Fertig · 0:24',
+    english: '| Done · 0:24',
   },
   {
     name: 'after the brew',
@@ -313,6 +369,8 @@ export const BREW_BAR_CASES: readonly BrewBarCase[] = [
     offers: ['resume', 'tare', 'reset'],
     facts: { ...WITH_SCALE, marks: { drip: 6 } },
     bar: { phase: 'done', side: ['tare', 'resume'], main: 'save' },
+    german: 'Tara · Fortsetzen | Speichern',
+    english: 'Tare · Resume | Save',
   },
   {
     name: 'after the brew, its scale away',
@@ -325,6 +383,8 @@ export const BREW_BAR_CASES: readonly BrewBarCase[] = [
       main: 'save',
       blocked: ['tare'],
     },
+    german: '(Tara) · Fortsetzen | Speichern',
+    english: '(Tare) · Resume | Save',
   },
   {
     name: 'a brew that is brought back and cannot go on',
@@ -332,6 +392,8 @@ export const BREW_BAR_CASES: readonly BrewBarCase[] = [
     offers: ['tare', 'reset'],
     facts: WITH_SCALE,
     bar: { phase: 'done', side: ['tare'], main: 'save' },
+    german: 'Tara | Speichern',
+    english: 'Tare | Save',
   },
   {
     name: 'a stored brew',
@@ -339,6 +401,8 @@ export const BREW_BAR_CASES: readonly BrewBarCase[] = [
     offers: ['start', 'tare', 'reset'],
     facts: WITH_SCALE,
     bar: { phase: 'done', side: [], main: 'save' },
+    german: '| Speichern',
+    english: '| Save',
   },
   {
     name: 'an imported shot',
@@ -346,5 +410,7 @@ export const BREW_BAR_CASES: readonly BrewBarCase[] = [
     offers: ['start', 'waitForScale', 'tare', 'reset'],
     facts: { ...WITH_SCALE, importOffered: true },
     bar: { phase: 'done', side: [], main: 'save' },
+    german: '| Speichern',
+    english: '| Save',
   },
 ];

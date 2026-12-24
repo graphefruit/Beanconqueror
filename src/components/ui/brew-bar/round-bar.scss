@@ -1,0 +1,193 @@
+// The bar of the new brew form, on top of brew-bar.component.scss: 68 high at 100 %, what
+// can be tapped is round, and beside the main button the sign stands over the word. Its
+// widths go by the size of the text, not by the screen.
+:host(.round) {
+  container: brew-bar / inline-size;
+  box-shadow: 0 -1px 0 var(--bq-card-line);
+
+  .line {
+    align-items: stretch;
+    max-width: 39.5rem;
+    min-height: 0;
+    margin-inline: auto;
+    padding-bottom: var(--bq-space-3);
+  }
+
+  .side,
+  .main {
+    border-radius: 24px;
+
+    &[aria-disabled] {
+      cursor: default;
+    }
+  }
+
+  .side {
+    flex-direction: column;
+    gap: 0;
+    min-width: 72px;
+    padding: calc(var(--bq-space-1) / 2) calc(2.25 * var(--bq-space-1));
+    border-color: var(--bq-border-field);
+    font-size: var(--bq-type-bar-word);
+    font-weight: 600;
+
+    ion-icon {
+      display: block;
+      width: var(--bq-space-6);
+      height: var(--bq-space-6);
+    }
+
+    &:active {
+      background: var(--bq-surface-fill);
+    }
+
+    // Not the button itself: its focus ring is to be seen all the same.
+    &[aria-disabled] {
+      border-color: color-mix(in srgb, var(--bq-border-field) 45%, transparent);
+      background: transparent;
+
+      > * {
+        opacity: 0.45;
+      }
+    }
+  }
+
+  // In the place of the sign, and as high.
+  .time {
+    font-size: var(--bq-type-bar-time);
+    line-height: max(var(--bq-space-6), 1em);
+    animation: comes var(--motion-base);
+  }
+
+  .main {
+    gap: var(--bq-space-2);
+    padding: calc(1.5 * var(--bq-space-1)) var(--bq-space-4);
+    border: 1px solid transparent;
+    background: var(--bq-action-primary);
+    color: var(--bq-action-primary-contrast);
+    font-size: var(--bq-type-bar-main);
+
+    ion-icon {
+      width: 22px;
+      height: 22px;
+    }
+
+    // Too wide by part of a pixel counts as fitting, and an ellipsis would show then.
+    > span {
+      overflow: visible;
+    }
+
+    .bq-figure {
+      font-size: 1.1875em;
+    }
+
+    // Held down, or counting down to the brew: the same button, not another one.
+    &:active,
+    &[aria-disabled] {
+      background: var(--bq-action-primary-shade);
+      opacity: 1;
+    }
+  }
+
+  // There is nothing to press yet.
+  [data-phase='before'] .main[aria-disabled] {
+    background: var(--bq-surface-mid);
+    color: var(--bq-text-primary);
+  }
+
+  [data-phase='done'] .main {
+    padding-inline: calc(1.5 * var(--bq-space-1));
+  }
+
+  // What the line does without, see ROUND_STEPS.
+  .short-words .side .long {
+    display: none;
+  }
+
+  .short-words .side .short {
+    display: inline;
+  }
+
+  .no-clock .clock,
+  .no-sign .main ion-icon {
+    display: none;
+  }
+
+  // Between two words, but never in one.
+  .wraps .main {
+    white-space: normal;
+    overflow-wrap: normal;
+    text-wrap: balance;
+  }
+
+  // The main button below the others has room for all of it again.
+  .stacked {
+    flex-wrap: wrap;
+
+    .side {
+      flex: 1 1 auto;
+    }
+
+    .main {
+      flex-basis: 100%;
+
+      ion-icon {
+        display: block;
+      }
+    }
+
+    .clock {
+      display: inline;
+    }
+  }
+}
+
+@container brew-bar (max-width: 22.45em) {
+  :host(.round) {
+    .line {
+      gap: calc(1.5 * var(--bq-space-1));
+      padding-inline: var(--bq-space-3);
+    }
+
+    .side {
+      min-width: 66px;
+      padding-inline: calc(1.5 * var(--bq-space-1));
+    }
+
+    .main {
+      gap: calc(1.5 * var(--bq-space-1));
+      padding-inline: calc(2.5 * var(--bq-space-1));
+    }
+  }
+}
+
+// Large text.
+@container brew-bar (max-width: 16.6em) {
+  :host(.round) {
+    .side {
+      min-width: 48px;
+    }
+
+    [data-phase='before'] .side {
+      min-width: 64px;
+    }
+
+    .time {
+      font-size: var(--bq-type-bar-time-tight);
+    }
+
+    [data-phase='done'] .side {
+      font-size: var(--bq-type-bar-word-tight);
+    }
+
+    [data-phase='done'] .main {
+      padding-inline: var(--bq-space-1);
+    }
+  }
+}
+
+@keyframes comes {
+  from {
+    opacity: 0;
+  }
+}

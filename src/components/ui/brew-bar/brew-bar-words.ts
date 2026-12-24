@@ -8,8 +8,10 @@ export interface SideButton {
   readonly icon: string;
   /** The visible word, a translation key. */
   readonly word: string;
-  /** The name, a translation key; it contains the word (voice control). */
-  readonly name: string;
+  /** The word where the line is too narrow for the other; the name contains it. */
+  readonly short?: string;
+  /** The name where it is not the word; it contains the word (voice control). */
+  readonly name?: string;
   /** It goes away with its tap, as its time is taken or the brew goes on. */
   readonly once?: true;
 }

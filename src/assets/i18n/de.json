@@ -66,7 +66,19 @@
         "WAITING_STOPPED": "Es wird nicht mehr auf die Maschine gewartet",
         "WAITING_FOR_SCALE_STOPPED": "Es wird nicht mehr auf die Waage gewartet",
         "TIMER_STARTED": "Timer gestartet",
-        "FINISH": "Fertig"
+        "FINISH": "Fertig",
+        "TIMER": "Timer",
+        "WAIT_FOR_SCALE": "Auf die Waage warten",
+        "WAIT_FOR_SCALE_SHORT": "Auf Waage warten",
+        "WAIT_FOR_MACHINE_SHORT": "Auf Maschine warten",
+        "LOOKS_FOR_MACHINE": "Maschine wird gesucht …",
+        "TARES": "Waage wird tariert …",
+        "STARTS": "Startet …",
+        "STARTS_IN": "Start in",
+        "FIRST_DRIP_SHORT": "Tropfen",
+        "SET_FIRST_DRIP": "Erster Tropfen, Zeit jetzt setzen",
+        "SET_PREINFUSION": "Preinfusion, Zeit jetzt setzen",
+        "MARK_SET": "{{mark}} {{time}}, Zeit ändern"
     },
     "SHOT_IMPORT": {
         "TITLE": "Brühung importieren",

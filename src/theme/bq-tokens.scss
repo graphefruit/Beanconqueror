@@ -401,6 +401,13 @@ $bq-font-stack-base:
   --bq-type-live: 2.125rem;
   --bq-type-live-value: var(--bq-type-value);
   --bq-type-bar-side: 0.9375rem;
+  // The round bar of the new brew form: main button, words and times beside it. They stop
+  // growing where they would no longer fit into one line.
+  --bq-type-bar-main: min(1rem, 22px);
+  --bq-type-bar-word: min(0.8125rem, 20px);
+  --bq-type-bar-time: min(1.25rem, 26px);
+  --bq-type-bar-word-tight: min(0.8125rem, 18px);
+  --bq-type-bar-time-tight: min(1.1875rem, 20px);
   --bq-type-title: 1.75rem;
   --bq-type-headline: 1.5rem;
   --bq-type-subhead: 1.25rem;
