@@ -1,3 +1,7 @@
+import type { Signal } from '@angular/core';
+
+import type { Observable } from 'rxjs';
+
 import type { Move2Params } from '../classes/preparationDevice/move2/move2Device';
 import type { PreparationDevice } from '../classes/preparationDevice/preparationDevice';
 import type { PreparationDeviceType } from '../enums/preparationDevice/preparationDeviceType';
@@ -36,9 +40,9 @@ export type ChosenAtMachine =
 export interface MachineConnection {
   readonly type: PreparationDeviceType;
   /**
-   * Undefined from the turn in which its method is chosen until the first search is over,
-   * with all that a start depends on, as the profiles of a Meticulous. False while it is
-   * out of reach, also while it is looked for again.
+   * Undefined until the first search is over, with all that a start depends on, as the
+   * profiles of a Meticulous. False while it is out of reach, also while it is looked for
+   * again.
    */
   readonly connected: boolean | undefined;
   /**
@@ -51,4 +55,23 @@ export interface MachineConnection {
    * learned. The other machines have one lag, which their part asks the driver for.
    */
   readonly lag: (program: StopProgram) => number;
+}
+
+export type MachineMoment =
+  /** One was found and is about to be there. */
+  | { readonly kind: 'comes'; readonly type: PreparationDeviceType }
+  /** It is there and set up, or was set to another mode. */
+  | { readonly kind: 'ready' }
+  /** Its driver is about to be given back. */
+  | { readonly kind: 'goes' };
+
+/** From whoever connects the machine of the method. */
+export interface MachineAtHand {
+  /** Undefined where the method has no machine. */
+  readonly connection: Signal<MachineConnection | undefined>;
+  /**
+   * Told at once, 'comes' and 'goes' before the driver changes hands: what listens to the
+   * machine has to end by then.
+   */
+  readonly moments$: Observable<MachineMoment>;
 }

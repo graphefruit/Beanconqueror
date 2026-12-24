@@ -310,20 +310,19 @@ describe('BrewBrewingPreparationDeviceComponent - Move 2 out of reach', () => {
     const { driver } = component.connection();
     /** Whether the brew has a machine to ask, and whether that is in reach. */
     const machine = () => [
-      component.preparationDeviceConnected(),
       component.connection().driver instanceof Move2Device,
       component.connection().connected,
     ];
-    expect(machine()).toEqual([true, true, false]);
+    expect(machine()).toEqual([true, false]);
 
     again()?.click();
     await pass();
-    expect(machine()).toEqual([true, true, false]);
+    expect(machine()).toEqual([true, false]);
     expect(component.connection().driver).not.toBe(driver);
 
     await pass(NO_ANSWER_MS);
     expect(again()?.textContent).toContain('PREPARATION_MACHINE_RECONNECT');
-    expect(machine()).toEqual([true, true, false]);
+    expect(machine()).toEqual([true, false]);
   });
 
   it('can connect again when the machine did not answer on opening', async () => {

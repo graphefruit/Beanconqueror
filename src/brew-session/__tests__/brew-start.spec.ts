@@ -268,11 +268,7 @@ describe('Starting a brew', () => {
       await waitForIt({ machine, unanswered: true });
 
       machine.comeBack();
-      [...document.querySelectorAll('ion-item')]
-        .find(({ textContent }) =>
-          textContent.includes('PREPARATION_MACHINE_RECONNECT'),
-        )
-        .click();
+      await driver.connectMachineAgain();
       await driver.wait(2000);
       await isOver();
     });

@@ -343,6 +343,18 @@ export class RenderedBrewDriver implements BrewSessionDriver {
     await this.wait(1000);
   }
 
+  public async connectMachineAgain(): Promise<void> {
+    const name = this.text('PREPARATION_MACHINE_RECONNECT');
+    const row = [...this.element.querySelectorAll('ion-item')].find(
+      ({ textContent }) => textContent.includes(name),
+    );
+    if (!row) {
+      throw new Error('The form does not offer to connect the machine again');
+    }
+    row.click();
+    await advance();
+  }
+
   public async magicTap(): Promise<void> {
     window.dispatchEvent(new Event('voiceOverMagicTap'));
     await advance();

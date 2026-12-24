@@ -81,6 +81,12 @@ import { BrewMaximizeControlsComponent } from '../../../app/brew/brew-maximize-c
 import { MACHINE_TYPE_KEYS } from '../../../app/profile/devices/devices';
 import { VesselFieldComponent } from '../../../app/vessel/vessel-field/vessel-field.component';
 import { VesselWording } from '../../../app/vessel/vessel-wording';
+import type {
+  ChosenAtMachine,
+  MachineAtHand,
+  MachineMoment,
+} from '../../../brew-session/brew-session';
+import { chosenMachine } from '../../../brew-session/machines/machine-for';
 import {
   aroundBlockGroups,
   BREW_FORM_FIELDS,
@@ -100,6 +106,7 @@ import {
   LagLesson,
   stoppedByWeight,
 } from '../../../brew-session/rules/lag-lesson';
+import { MACHINE_CAPABILITIES } from '../../../brew-session/rules/machine-capabilities';
 import type { StopCause } from '../../../brew-session/rules/machine-stop-rules';
 import {
   WEIGHED_AMOUNTS,
@@ -429,11 +436,16 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   );
   @ViewChild('brewBrewingPreparationDeviceEl', { static: false })
   public brewBrewingPreparationDeviceEl: BrewBrewingPreparationDeviceComponent;
-  /** The graph shows the machine this part connects to. */
   public readonly preparationDeviceSection = viewChild(
     'brewBrewingPreparationDeviceEl',
     { read: BrewBrewingPreparationDeviceComponent },
   );
+  protected readonly machineMoments = new Subject<MachineMoment>();
+  /** The machine of the method, which the part above connects. */
+  public readonly machine: MachineAtHand = {
+    connection: computed(() => this.preparationDeviceSection()?.connection()),
+    moments$: this.machineMoments.asObservable(),
+  };
 
   @ViewChild('brewTemperatureTime', { static: false })
   public brewTemperatureTime: TimerComponent;
@@ -688,10 +700,13 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   private readonly ratingRange = viewChild('ratingRange', { read: ElementRef });
   /** Whole seconds of the timer, so the bar renders once a second. */
   private readonly timerSeconds = signal(0);
+  /** The bar offers the start and the graph runs it from the same one. */
+  public readonly chosenMachine = computed(() =>
+    chosenMachine(this.machine.connection(), this.chosenAtMachine()),
+  );
   /** How the bar offers the start, by who starts the brew: a tap, the machine or the scale. */
   private readonly offeredStart = computed(() => {
-    const section = this.preparationDeviceSection();
-    const machine = section?.brewMachine();
+    const machine = this.chosenMachine();
     const shot = shotStart(machine);
     return {
       waitsForScale: this.graph()?.startTriggers().scaleWeight === true,
@@ -699,7 +714,10 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
         shot === 'machine'
           ? (this.translate.instant(MACHINE_TYPE_KEYS[machine.type]) as string)
           : undefined,
-      startLabel: shot === 'app' ? section.sanremoStart() : undefined,
+      startLabel:
+        shot === 'app'
+          ? this.preparationDeviceSection().sanremoStart()
+          : undefined,
     };
   });
   /** The buttons of the bar "Brewing" of the add and edit form. */
@@ -731,6 +749,20 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   public readonly barIgnored = computed(
     () => this.brewTimer()?.unignoreWeightButtonActive === true,
   );
+
+  /**
+   * What the brew has chosen at its machine: its own object, so it is as it is now. Nothing
+   * at one whose shots are only imported.
+   */
+  public chosenAtMachine(): ChosenAtMachine | undefined {
+    // Read for its signal: it tells when the plain settings of the brew change.
+    this.preparationDeviceSection()?.targets();
+    // An edited brew is still loaded when the bar asks first.
+    const chosen = this.data?.preparationDeviceBrew;
+    return MACHINE_CAPABILITIES[chosen?.type]?.importOnly === false
+      ? (chosen as ChosenAtMachine)
+      : undefined;
+  }
 
   /** A button of the bar; saving is the form's own. */
   public barPressed(_action: BrewBarAction): void {
@@ -2017,8 +2049,8 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     await this.brewBrewingGraphEl.timerPaused(_cause);
     await this.learnWebhookLag();
     if (this.baristamode) {
-      const prepSanremoDeviceCall: SanremoYOUDevice = this
-        .brewBrewingPreparationDeviceEl.preparationDevice as SanremoYOUDevice;
+      const prepSanremoDeviceCall = this.machine.connection()
+        .driver as SanremoYOUDevice;
 
       const program = this.brewBrewingGraphEl.shotProgram;
       const shotData: SanremoShotData =

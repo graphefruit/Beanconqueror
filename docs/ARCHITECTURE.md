@@ -1403,7 +1403,7 @@ the type. Who starts a brew follows from it in `start-rules.ts` beside it: the
 app, a machine that reports the shot started at it, or else a tap or a device
 next to the machine (`shotStart()`, `startTriggers()`). The bar of the brew form
 takes its main button from there and the graph component the start itself, both
-from the same machine (`brewMachine` of the machine part). What starts the brew
+from the same machine (`chosenMachine` of the form). What starts the brew
 besides a tap is worked out once, `startTriggers` of the graph component: the bar
 offers the wait for the scale by it, and a weight or a sensor starts by it. It is
 asked again with each reading and at the start itself, before which the scale may
@@ -1529,12 +1529,16 @@ that one at once, so what counts is whether it is connected. That the machine
 refuses a start the driver keeps to itself.
 
 Which part goes with which driver stands in one place for the form and the barista mode,
-`machineFor()` (`machine-for.ts` in that folder). The machine part of the form tells it
-what is connected (`connection`, a `MachineConnection` of
-`src/brew-session/brew-session.ts`): the kind of machine, its driver, whether it is in
-reach, and how long the coffee runs on after a stop of each program, for a new brew as it
-is set and in the barista mode as it was learned. What a brew has chosen at another kind
+`machineFor()` (`machine-for.ts` in that folder). What a brew has chosen at another kind
 of machine counts for nothing there. A machine whose shots are only imported has no part.
+
+What is connected a brew learns from a `MachineAtHand` (`src/brew-session/brew-session.ts`).
+The machine part fills that of the form, and form and graph read the machine nowhere else.
+Its `connection` holds the kind of machine, its driver, whether it is in reach, and how
+long the coffee runs on after a stop of each program, for a new brew as it is set and in
+the barista mode as it was learned. Its `moments$` say at once that a machine was found,
+that it is ready, or that it goes, the first and the last before the driver changes hands.
+A brew that runs already stops when a Xenia is found (`endsRunningBrew` of the table).
 
 The graph component makes the part anew for each driver, and hands what it reports to
 the recorder, the clock and the end of the brew (`machineListener()`). At which weight
@@ -1554,10 +1558,10 @@ anew; one that waits for the machine begins with its shot (`countsFromTap()`). S
 does one with a Meticulous, whose shot may begin long after the tap, or only once
 somebody starts it at the machine, where its profile could not be loaded. The part
 says with a call of its own that a machine cannot be reached (`unreachable()`): the
-keys of its texts are for the user alone. The machine part of the form tells the
-graph before it gives a machine back (`givesMachineBack`), so the listening ends on
-a connection that is still there: YOUmod hears that the app holds its weight no
-more, and a machine that another screen goes on using is not recorded any longer.
+keys of its texts are for the user alone. The graph leaves a machine at the moment
+that says it goes, so the listening ends on a connection that is still there:
+YOUmod hears that the app holds its weight no more, and a machine that another
+screen goes on using is not recorded any longer.
 The barista mode stores a shot under the first program the machine names
 (`shotProgram`), as the weight and the lag of that one stop it, and its page names
 the last shot by the same.
@@ -1940,14 +1944,13 @@ flowchart LR
     Form -- "opens with its timer and bar" --> Max
     Graph -- "@Input brewComponent" --> Form
     Dev -- "@Input brewComponent" --> Form
-    Graph -. "brewComponent.brewBrewingPreparationDeviceEl" .-> Dev
     Graph -. "brewComponent.timer" .-> Timer
 ```
 
 - `brewComponent` is passed as `[brewComponent]='this'` from
   `src/components/brews/brew-brewing/brew-brewing.component.html`.
 - `brewComponent` stands in 38 lines of the graph component: more than a third of them
-  go on to the timer, an eighth to the machine. The machine part has it in 9 lines and
+  go on to the timer, an eighth to the machine. The machine part has it in 6 lines and
   reads the form in 28 more through a variable (2026-12-24,
   `grep -c brewComponent <file>`). These numbers only fall: nothing new takes
   `brewComponent`.

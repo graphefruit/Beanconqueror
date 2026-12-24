@@ -57,6 +57,11 @@ export interface MachineCapabilities {
    * of the settings, as the machine presses on after that into a cup that nothing weighs.
    */
   readonly stoppedWhenPressureFalls: boolean;
+  /**
+   * A brew that runs already stops when the app finds it: its scripts belong to its own
+   * start and would run in the middle of that shot.
+   */
+  readonly endsRunningBrew: boolean;
   /** The app follows none of its shots and takes them over afterwards. */
   readonly importOnly: boolean;
 }
@@ -70,6 +75,7 @@ const IMPORT_ONLY: MachineCapabilities = {
   stoppedAtWeight: () => false,
   stoppedWhenDry: 'never',
   stoppedWhenPressureFalls: false,
+  endsRunningBrew: false,
   importOnly: true,
 };
 
@@ -88,6 +94,7 @@ export const MACHINE_CAPABILITIES: Readonly<
       positiveDecimal(stopAtWeight) > 0,
     stoppedWhenDry: 'beforeWeight',
     stoppedWhenPressureFalls: false,
+    endsRunningBrew: false,
     importOnly: false,
   },
   // Ends each shot itself, by its profile.
@@ -100,6 +107,7 @@ export const MACHINE_CAPABILITIES: Readonly<
     stoppedAtWeight: () => false,
     stoppedWhenDry: 'never',
     stoppedWhenPressureFalls: false,
+    endsRunningBrew: false,
     importOnly: false,
   },
   [PreparationDeviceType.XENIA]: {
@@ -118,6 +126,7 @@ export const MACHINE_CAPABILITIES: Readonly<
       positiveDecimal(scriptAtWeightReachedNumber) > 0,
     stoppedWhenDry: 'always',
     stoppedWhenPressureFalls: true,
+    endsRunningBrew: true,
     importOnly: false,
   },
   [PreparationDeviceType.MOVE2]: {
@@ -130,6 +139,7 @@ export const MACHINE_CAPABILITIES: Readonly<
     stoppedAtWeight: ({ stopAtWeight }) => positiveDecimal(stopAtWeight) > 0,
     stoppedWhenDry: 'beforeWeight',
     stoppedWhenPressureFalls: false,
+    endsRunningBrew: false,
     importOnly: false,
   },
   [PreparationDeviceType.GAGGIUINO]: IMPORT_ONLY,

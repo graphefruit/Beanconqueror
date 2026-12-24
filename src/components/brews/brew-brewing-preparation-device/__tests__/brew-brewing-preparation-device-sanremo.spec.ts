@@ -31,7 +31,6 @@ import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
 import { SanremoMachines } from '../../../../stores/sanremo/sanremo-machines.service';
 import { SanremoProfileStore } from '../../../../stores/sanremo/sanremo-profile.store';
 import { ChoiceOption } from '../../../ui/choice-sheet/choice-sheet.component';
-import { BrewBrewingComponent } from '../../brew-brewing/brew-brewing.component';
 import { BrewBrewingPreparationDeviceComponent } from '../brew-brewing-preparation-device.component';
 import { SanremoPlaceSheetComponent } from '../sanremo-place-sheet.component';
 
@@ -159,7 +158,6 @@ describe('BrewBrewingPreparationDeviceComponent - Sanremo group', () => {
     component = TestBed.runInInjectionContext(
       () => new BrewBrewingPreparationDeviceComponent(),
     );
-    component.brewComponent = {} as BrewBrewingComponent;
     form = component as unknown as SanremoForm;
 
     const preparation = {
@@ -321,13 +319,13 @@ describe('BrewBrewingPreparationDeviceComponent - Sanremo group', () => {
   it('shares the machine with the profile screens and gives it back instead of closing it', async () => {
     expect(hold).toHaveBeenCalledTimes(1);
     expect(giveBack).not.toHaveBeenCalled();
-    const told = jasmine.createSpy('givesMachineBack');
-    component.givesMachineBack.subscribe(told);
+    const told = jasmine.createSpy('moments');
+    component.moments.subscribe(told);
 
     await component.ngOnDestroy();
     await component.ngOnDestroy();
 
-    expect(told).toHaveBeenCalledTimes(1);
+    expect(told).toHaveBeenCalledOnceWith({ kind: 'goes' });
     expect(told).toHaveBeenCalledBefore(giveBack);
     expect(giveBack).toHaveBeenCalledTimes(1);
     expect(disconnectSocket).not.toHaveBeenCalled();

@@ -24,7 +24,7 @@
   @for(group of groups().before; track $index) {
     <ng-container [ngTemplateOutlet]="fieldCard" [ngTemplateOutletContext]="{group: group}" />
   }
-  <brew-brewing-preparation-device #brewBrewingPreparationDeviceEl [isEdit]='isEdit' [brewRunning]="running" [brewComponent]='this' [data]='data' (givesMachineBack)="brewBrewingGraphEl.leaveMachine()" />
+  <brew-brewing-preparation-device #brewBrewingPreparationDeviceEl [isEdit]='isEdit' [brewRunning]="running" [brewComponent]='this' [data]='data' (moments)="machineMoments.next($event)" />
   <!-- Named without a heading: the form has no heading but its title. Named around the card: Ionic moves the
        aria-label of an ion-card into its shadow root, where it names nothing. Hidden, not removed, while it shows
        nothing: the graph keeps the devices. -->
@@ -55,7 +55,7 @@
       <brew-scale-row [started]="scaleRecording()" />
     }
     @if(unusedDevices(); as sources) {
-      <brew-unused-devices [sources]="sources" [machine]="preparationDeviceSection()?.brewMachine()?.type" />
+      <brew-unused-devices [sources]="sources" [machine]="chosenMachine()?.type" />
     }
     <brew-brewing-graph #brewBrewingGraphEl [isEdit]='isEdit' [brewRunning]="running" [brewComponent]='this' [data]='data' (shotBegan)="feelStart()" />
     <!-- The timer records the brew with the devices; without the field "Time" it stays here. -->
@@ -70,7 +70,7 @@
   }
 }
 @if(choosenPreparation && baristamode === true) {
-  <brew-brewing-preparation-device #brewBrewingPreparationDeviceEl [isEdit]='isEdit' [baristamode]="baristamode" [brewRunning]="running" [brewComponent]='this' [data]='data' (givesMachineBack)="brewBrewingGraphEl.leaveMachine()" />
+  <brew-brewing-preparation-device #brewBrewingPreparationDeviceEl [isEdit]='isEdit' [baristamode]="baristamode" [brewRunning]="running" [brewComponent]='this' [data]='data' (moments)="machineMoments.next($event)" />
   <!-- The scale for espresso: "not found" shows here too. -->
   @if(!isEdit) {
     <brew-scale-row [started]="scaleRecording()" />

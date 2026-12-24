@@ -179,6 +179,8 @@ export interface BrewSessionDriver {
   shows(key: string): boolean;
   /** Chooses the other method, or the first one again, whose machine then has a second to connect. */
   changeMethod(): Promise<void>;
+  /** Taps "Connect again" at a machine that is out of reach; the form goes on meanwhile. */
+  connectMachineAgain(): Promise<void>;
   /**
    * Plays the readings between `from` and `to`; the clock runs with them, and
    * those of `devices` it has none of go on reporting what they last had.

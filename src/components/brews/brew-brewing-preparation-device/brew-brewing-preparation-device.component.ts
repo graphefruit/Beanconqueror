@@ -51,14 +51,13 @@ import {
   meticulousLoader,
   ShotLoader,
 } from '../../../app/brew/brew-import-sheet/shot-loaders';
-import type { MachineConnection } from '../../../brew-session/brew-session';
+import type {
+  MachineConnection,
+  MachineMoment,
+} from '../../../brew-session/brew-session';
 import { LAST_GENERAL_SCRIPT } from '../../../brew-session/machines/xenia';
 import type { LagLesson } from '../../../brew-session/rules/lag-lesson';
-import {
-  ChosenMachine,
-  endsAtWeight,
-  MACHINE_CAPABILITIES,
-} from '../../../brew-session/rules/machine-capabilities';
+import { MACHINE_CAPABILITIES } from '../../../brew-session/rules/machine-capabilities';
 import { Bean } from '../../../classes/bean/bean';
 import { Brew } from '../../../classes/brew/brew';
 import { BrewFlow } from '../../../classes/brew/brewFlow';
@@ -342,8 +341,8 @@ export class BrewBrewingPreparationDeviceComponent
   @Input() public baristamode = false;
   /** The brew of the form runs. */
   public readonly brewRunning = input(false);
-  /** Comes before the machine is given back: whoever listens to it has to end that by then. */
-  public readonly givesMachineBack = output<void>();
+  /** See MachineAtHand. */
+  public readonly moments = output<MachineMoment>();
 
   private readonly device = signal<ConnectedMachine | undefined>(undefined);
   /** Gives the Sanremo YOU lent to the profile screens back. */
@@ -353,9 +352,6 @@ export class BrewBrewingPreparationDeviceComponent
     type: undefined,
     deviceSet: undefined,
   });
-  /** The machine as the form shows it, once its connection was tried. */
-  public readonly machine = this.shownMachine.asReadonly();
-
   private readonly targetsVersion = signal(0);
   /**
    * The machine's target values of the brew. It is the brew's own object, so
@@ -363,7 +359,7 @@ export class BrewBrewingPreparationDeviceComponent
    * template event publishes it again with publishTargets(), and so does a
    * field that the bar follows.
    */
-  protected readonly targets = computed(
+  public readonly targets = computed(
     () => {
       this.targetsVersion();
       return this.brew()?.preparationDeviceBrew?.params as
@@ -374,23 +370,11 @@ export class BrewBrewingPreparationDeviceComponent
 
   /**
    * The machine the brew asks; undefined while none is connected. A Move 2
-   * stays here while it is out of reach, `machine()` tells that.
+   * stays here while it is out of reach, `connection()` tells that.
    */
   public get preparationDevice(): ConnectedMachine | undefined {
     return this.device();
   }
-  /**
-   * The connected machine as the rules of the start take it: the bar offers
-   * the start and the graph runs it from the same one.
-   */
-  public readonly brewMachine = computed<ChosenMachine | undefined>(() => {
-    // Always read, as it tells when the plain settings of the brew change.
-    const choice = this.targets() ?? {};
-    return this.device() && this.preparationDeviceConnected()
-      ? { type: this.shownMachine().type, choice }
-      : undefined;
-  });
-
   /** The machine of the method; undefined for one that has none. */
   public readonly connection = computed<MachineConnection | undefined>(() => {
     const { connected, type, deviceSet } = this.shownMachine();
@@ -683,7 +667,7 @@ export class BrewBrewingPreparationDeviceComponent
       }
       this.publishTargets();
     }
-    this.sanremoYOUModeSelected();
+    this.moments.emit({ kind: 'ready' });
   }
 
   protected sanremoControlChanged(control: boolean): void {
@@ -776,9 +760,6 @@ export class BrewBrewingPreparationDeviceComponent
     );
   }
 
-  public sanremoYOUModeSelected() {
-    this.brewComponent.brewBrewingGraphEl?.sanremoYOUModeSelected();
-  }
   public hasAPreparationDeviceSet() {
     return hasPreparationDevice(
       this.preparation?.connectedPreparationDevice.type,
@@ -896,12 +877,8 @@ export class BrewBrewingPreparationDeviceComponent
       return;
     }
 
-    if (this.brewComponent.timer?.isTimerRunning()) {
-      //If timer is running, we need to stop, else scripts would get execute which would get realy bad in the end :O
-      this.brewComponent.timer?.pauseTimer('machineCame');
-    }
     const xenia = connectedDevice as XeniaDevice;
-    this.device.set(xenia);
+    this.take(xenia);
     await this.uiAlert.setLoadingSpinnerMessage(
       'PREPARATION_DEVICE.TYPE_XENIA.GRABING_SCRIPTS',
       true,
@@ -1094,6 +1071,13 @@ export class BrewBrewingPreparationDeviceComponent
     }
   }
 
+  /** It has answered, so the brew asks it from now on. */
+  private take(machine: ConnectedMachine): void {
+    const type = this.getDataPreparationDeviceType();
+    this.moments.emit({ kind: 'comes', type });
+    this.device.set(machine);
+  }
+
   /**
    * The form was left, or another method chosen, while the machine was asked. Its
    * answer comes too late then: it is no machine of this brew, and nobody is told.
@@ -1105,7 +1089,7 @@ export class BrewBrewingPreparationDeviceComponent
   private async disconnectCurrentDevice() {
     const device = this.device() || this.activeConnectingDevice;
     if (device) {
-      this.givesMachineBack.emit();
+      this.moments.emit({ kind: 'goes' });
     }
     // The Sanremo YOU closes with the last of the brew and the profile screens.
     this.giveBackSanremo?.();
@@ -1192,7 +1176,7 @@ export class BrewBrewingPreparationDeviceComponent
     await this.uiAlert.hideLoadingSpinner();
 
     if (connected) {
-      this.device.set(connectedDevice);
+      this.take(connectedDevice);
     } else {
       this.uiAlert.showMessage(
         'PREPARATION_DEVICE.TYPE_MOVE2.ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED',
@@ -1335,7 +1319,7 @@ export class BrewBrewingPreparationDeviceComponent
     await connectedDevice.connectToSocket().then(
       async (_connected) => {
         if (_connected) {
-          this.device.set(connectedDevice);
+          this.take(connectedDevice);
           await connectedDevice.loadProfiles();
           if (this.isGivenBack(connectedDevice)) {
             return;
@@ -1382,7 +1366,7 @@ export class BrewBrewingPreparationDeviceComponent
       async () => {
         await this.uiAlert.hideLoadingSpinner();
         if (!this.isGivenBack(connectedDevice)) {
-          this.device.set(connectedDevice);
+          this.take(connectedDevice);
         }
       },
       async () => {
@@ -1461,11 +1445,11 @@ export class BrewBrewingPreparationDeviceComponent
       );
       return;
     }
-    this.device.set(connectedDevice);
+    this.take(connectedDevice);
     if (this.baristamode === true) {
       this.data.preparationDeviceBrew.params.selectedMode =
         SanremoYOUMode.LISTENING_AND_CONTROLLING;
-      this.sanremoYOUModeSelected();
+      this.moments.emit({ kind: 'ready' });
 
       this.baristaWeightsFromMachine();
     } else if (
@@ -1538,7 +1522,7 @@ export class BrewBrewingPreparationDeviceComponent
       async () => {
         await this.uiAlert.hideLoadingSpinner();
         if (!this.isGivenBack(connectedDevice)) {
-          this.device.set(connectedDevice);
+          this.take(connectedDevice);
         }
       },
       async () => {
@@ -1558,9 +1542,14 @@ export class BrewBrewingPreparationDeviceComponent
   }
 
   /** The bar offers to import a shot as its main button. */
-  public readonly importOffered = computed(
-    () => MACHINE_CAPABILITIES[this.brewMachine()?.type]?.importOnly === true,
-  );
+  public readonly importOffered = computed(() => {
+    // Read for its signal: it tells when the plain settings of the brew change.
+    this.targets();
+    return (
+      this.preparationDeviceConnected() &&
+      MACHINE_CAPABILITIES[this.shownMachine().type]?.importOnly === true
+    );
+  });
 
   /** The form before the first import, which "Undo" brings back. */
   private beforeImport: BeforeShotImport | undefined;
@@ -1834,16 +1823,11 @@ export class BrewBrewingPreparationDeviceComponent
     form.brewFirstDripTime?.changeEvent();
   }
 
-  public preparationDeviceConnected(): boolean {
+  private preparationDeviceConnected(): boolean {
     return preparationDeviceConnected(
       this.preparationDevice,
       this.data.preparationDeviceBrew.type,
     );
-  }
-
-  /** With what is chosen now, the app or the machine of this brew ends the shot at its weight. */
-  public machineEndsShot(): boolean {
-    return endsAtWeight(this.brewMachine());
   }
 
   public preinfusionPauseStartBlur() {

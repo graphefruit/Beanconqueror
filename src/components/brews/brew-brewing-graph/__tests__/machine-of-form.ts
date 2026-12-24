@@ -1,5 +1,10 @@
-import type { MachineConnection } from '../../../../brew-session/brew-session';
-import { endsAtWeight } from '../../../../brew-session/rules/machine-capabilities';
+import { NEVER } from 'rxjs';
+
+import type {
+  ChosenAtMachine,
+  MachineConnection,
+} from '../../../../brew-session/brew-session';
+import { chosenMachine } from '../../../../brew-session/machines/machine-for';
 import type { PreparationDeviceType } from '../../../../enums/preparationDevice/preparationDeviceType';
 
 /** The machine of a method, as a spec says it is. */
@@ -23,28 +28,21 @@ export interface FormMachine {
 export function machineOfForm(
   now: () => FormMachine | undefined = () => undefined,
 ) {
-  const brewMachine = () => {
-    const { type, driver, params = {} } = now() ?? {};
-    return driver ? { type, choice: params } : undefined;
+  const connection = () => {
+    const machine = now();
+    return machine && { ...machine, lag: machine.lag ?? (() => 1) };
   };
-  const section = {
-    get preparationDevice() {
-      return now()?.driver;
-    },
-    preparationDeviceConnected: () => !!now()?.driver,
-    connection: () => {
-      const machine = now();
-      return machine && { ...machine, lag: machine.lag ?? (() => 1) };
-    },
-    machine: () => {
-      const { type, connected } = now() ?? {};
-      return { type, connected, deviceSet: type !== undefined };
-    },
-    brewMachine,
-    machineEndsShot: () => endsAtWeight(brewMachine()),
+  const chosenAtMachine = () => {
+    const { type, params = {} } = now() ?? {};
+    return type && { type, params };
   };
   return {
-    brewBrewingPreparationDeviceEl: section,
-    preparationDeviceSection: () => section,
+    machine: { connection, moments$: NEVER },
+    chosenAtMachine,
+    chosenMachine: () =>
+      chosenMachine(
+        connection() as MachineConnection,
+        chosenAtMachine() as ChosenAtMachine,
+      ),
   };
 }

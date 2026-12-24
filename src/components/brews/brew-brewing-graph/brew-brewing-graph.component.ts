@@ -49,7 +49,11 @@ import { Subject, Subscription } from 'rxjs';
 
 import { BrewChooseGraphReferenceComponent } from '../../../app/brew/brew-choose-graph-reference/brew-choose-graph-reference.component';
 import { BrewEnd } from '../../../brew-session/brew-end';
-import type { ChosenAtMachine } from '../../../brew-session/brew-session';
+import type {
+  ChosenAtMachine,
+  MachineConnection,
+  MachineMoment,
+} from '../../../brew-session/brew-session';
 import { BrewSources } from '../../../brew-session/brew-sources';
 import { FlowRecorder } from '../../../brew-session/flow-recorder';
 import type {
@@ -70,6 +74,7 @@ import {
 import { firstDripReached } from '../../../brew-session/rules/first-drip';
 import {
   ChosenMachine,
+  endsAtWeight,
   endsItself,
   MACHINE_CAPABILITIES,
 } from '../../../brew-session/rules/machine-capabilities';
@@ -378,6 +383,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   public PREPARATION_STYLE_TYPE = PREPARATION_STYLE_TYPE;
 
   private bluetoothSubscription: Subscription | undefined;
+  private machineSubscription: Subscription | undefined;
 
   /**
    * What the graph draws, from the start, so a reading before the graph is
@@ -637,6 +643,26 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.bluetoothSubscription = this.bleManager
       .attachOnEvent()
       .subscribe((event) => this.deviceCameOrWent(event));
+    this.machineSubscription = this.brewComponent?.machine?.moments$.subscribe(
+      (moment) => this.machineChangesHands(moment),
+    );
+  }
+
+  /** Told before it happens, so the listening ends on a machine that is still there. */
+  private machineChangesHands(moment: MachineMoment): void {
+    switch (moment.kind) {
+      case 'comes':
+        if (MACHINE_CAPABILITIES[moment.type]?.endsRunningBrew) {
+          this.brewComponent.timer?.pauseTimer('machineCame');
+        }
+        break;
+      case 'ready':
+        this.sanremoYOUModeSelected();
+        break;
+      case 'goes':
+        this.leaveMachine();
+        break;
+    }
   }
 
   public async instance() {
@@ -737,15 +763,14 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   );
   /** Type of the machine, also while it is out of reach of a running brew; undefined without one. */
   private readonly connectedMachine = computed(() => {
-    const section = this.machineSection;
-    const machine = section?.machine();
-    const held = this.brewRunning() && section?.preparationDevice !== undefined;
-    return machine?.connected || held ? machine?.type : undefined;
+    const { type, connected, driver } = this.machineConnection ?? {};
+    const held = this.brewRunning() && driver !== undefined;
+    return connected || held ? type : undefined;
   });
   /** That of the method was not found yet, so nobody knows whether it weighs. */
   private readonly looksForMachine = computed(() => {
-    const machine = this.machineSection?.machine();
-    return machine?.deviceSet === true && machine.connected === undefined;
+    const connection = this.machineConnection;
+    return !!connection && connection.connected === undefined;
   });
   /** The brew's preparation is a plain field; takeStyle() publishes its style. */
   private readonly preparationStyle = signal<
@@ -820,15 +845,17 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   public get uiSmartScaleSupportsTaring(): boolean {
     return this.scaleLink.canTare();
   }
-  /** The part of the form that connects the machine; what it says of that are signals. */
-  private get machineSection() {
-    return this.brewComponent?.preparationDeviceSection?.();
+  /** The machine of the method, as the form has connected it; read from signals. */
+  private get machineConnection(): MachineConnection | undefined {
+    return this.brewComponent?.machine?.connection();
+  }
+  private chosenAtMachine(): ChosenAtMachine | undefined {
+    return this.brewComponent?.chosenAtMachine?.();
   }
   private devicesOfBrew(): ConnectedForBrew {
-    const section = this.machineSection;
     return {
-      machine: section?.brewMachine()?.type,
-      machineAway: section?.machine().connected === false,
+      machine: this.chosenMachine()?.type,
+      machineAway: this.machineConnection?.connected === false,
       scale: this.allDevicesShown || this.scaleLink.readsConnected(),
       scaleSilent: !this.allDevicesShown && this.scaleLink.unheard(),
       twoWeights: this.scaleLink.twoWeights(),
@@ -1075,7 +1102,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     const marks = brewMarksIn(this.translate, this.data, {
       machineEnds: this.showsStoredRun
         ? undefined
-        : !!this.brewComponent?.brewBrewingPreparationDeviceEl?.preparationDeviceConnected() &&
+        : !!this.machineOfBrew() &&
           (this.baristamode || this.machineEndsShot()),
       programTarget: this.baristaModeTargetWeight,
       webhookTarget: this.webhookTargetWeight,
@@ -1722,15 +1749,15 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
    * Undefined without one, and for one whose shots are only imported.
    */
   private machineOfBrew(): BrewMachine | undefined {
-    const section = this.brewComponent?.brewBrewingPreparationDeviceEl;
-    if (!section?.preparationDeviceConnected()) {
+    // Another method takes away what is chosen before its machine goes.
+    const driver = this.chosenAtMachine() && this.machineConnection?.driver;
+    if (!driver) {
       return undefined;
     }
-    const driver = section.preparationDevice;
     if (this.usedMachine?.driver !== driver) {
       this.usedMachine = {
         driver,
-        machine: machineFor(section.connection, this.brewAtMachine()),
+        machine: machineFor(() => this.machineConnection, this.brewAtMachine()),
       };
     }
     return this.usedMachine.machine;
@@ -1739,7 +1766,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   /** What the part of a machine asks this brew. */
   private brewAtMachine(): BrewAtMachine {
     return {
-      choice: () => this.data.preparationDeviceBrew as ChosenAtMachine,
+      choice: () => this.chosenAtMachine(),
       barista: this.baristamode,
       hasWeighed: () => this.scaleLink.hasWeighed(),
       nameOfGeneral: (script) =>
@@ -2415,11 +2442,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
   /** The weight the form is set to stop its shot at now; undefined while it has no machine. */
   private targetAsSet(): ShotTarget | null | undefined {
-    const section = this.brewComponent?.brewBrewingPreparationDeviceEl;
-    if (!section?.preparationDeviceConnected()) {
-      return undefined;
-    }
-    return targetOf(this.machineOfBrew());
+    const machine = this.machineOfBrew();
+    return machine && targetOf(machine);
   }
 
   public deattachToWeightChange() {
@@ -2808,13 +2832,10 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
    * stops the next one.
    */
   private machineEndsShot(): boolean {
-    const endsAsChosen =
-      this.brewComponent?.brewBrewingPreparationDeviceEl?.machineEndsShot();
+    const machine = this.chosenMachine();
     return (
-      !!endsAsChosen &&
-      (!this.recording ||
-        this.isStoppedAtWeight() ||
-        endsItself(this.chosenMachine()))
+      endsAtWeight(machine) &&
+      (!this.recording || this.isStoppedAtWeight() || endsItself(machine))
     );
   }
 
@@ -2828,7 +2849,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   private chosenMachine(): ChosenMachine | undefined {
-    return this.machineSection?.brewMachine();
+    return this.brewComponent?.chosenMachine?.();
   }
 
   /** The bar takes its main button from the same machine and rule. */
@@ -2945,6 +2966,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   public destroy() {
     this.left = true;
     this.bluetoothSubscription?.unsubscribe();
+    this.machineSubscription?.unsubscribe();
 
     this.deattachToWeightChange();
     this.deattachToFlowChange();

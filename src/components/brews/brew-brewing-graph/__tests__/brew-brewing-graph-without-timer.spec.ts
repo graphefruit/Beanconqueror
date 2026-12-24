@@ -12,6 +12,7 @@ import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparati
 import { BrewBrewingComponent } from '../../brew-brewing/brew-brewing.component';
 import { FlowSeriesBuffer } from '../../graph/flow-series-buffer';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
+import { machineOfForm } from './machine-of-form';
 import { sourcesWith } from './sources-with';
 
 describe('BrewBrewingGraphComponent before the form has its timer', () => {
@@ -34,7 +35,7 @@ describe('BrewBrewingGraphComponent before the form has its timer', () => {
         // The timer is there only once the view of the form is built.
         brewComponent: Object.assign(
           Object.create(BrewBrewingComponent.prototype),
-          { timer: undefined },
+          { timer: undefined, ...machineOfForm() },
         ),
         bleManager: { attachOnEvent: () => NEVER },
         scaleLink: linkScale(scale).link,
