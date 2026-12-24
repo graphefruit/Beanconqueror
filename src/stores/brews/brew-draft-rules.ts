@@ -246,6 +246,14 @@ export interface DraftStart extends MillSources {
   readonly openPreparation: (uuid: string) => DraftPreparation | undefined;
   /** The vessel used last with a preparation; only a new brew asks for it. */
   readonly vesselOf?: (preparation: string) => string;
+  /**
+   * Whether the form of a brew with this preparation and grinder has a field; a value that
+   * nobody would see is not taken over. Left out, the switches alone decide.
+   */
+  readonly shows?: (
+    field: DraftField,
+    brew: Readonly<Pick<DraftValues, 'method_of_preparation' | 'mill'>>,
+  ) => boolean;
 }
 
 /**
@@ -271,10 +279,14 @@ export function draftFrom(brew: object, start: DraftStart): BrewDraft {
   };
 
   const values = pick(start.values, ALL_KEYS) as DraftValues;
+  const isSeen = (field: DraftField) =>
+    start.always?.has(field) === true || start.shows?.(field, values) !== false;
   const origins: Partial<Record<DraftField, Origin>> = {};
-  // Bean, preparation and grinder come first: the grind size depends on them.
+  // Bean, preparation and grinder come first: the others depend on them.
   for (const field of DRAFT_FIELDS.filter(takes)) {
-    const taken = takenValue(field, from, start, values);
+    const taken = isSeen(field)
+      ? takenValue(field, from, start, values)
+      : undefined;
     Object.assign(values, taken?.values);
     if (taken && !isEmpty(field, taken.values)) {
       origins[field] = { kind: 'prefilled', ...taken.source };

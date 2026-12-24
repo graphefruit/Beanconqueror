@@ -1,6 +1,8 @@
 import { OrderBrewParameter } from '../../../classes/parameter/orderBrewParameter';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import type { IManageBrewParameter } from '../../../interfaces/parameter/iManageBrewParameter';
+import { DRAFT_FIELDS, DraftField, EMPTY_VALUES } from '../brew-draft';
+import { draftFrom, DraftPreparation, DraftStart } from '../brew-draft-rules';
 import {
   BREW_ORDER_FIELDS,
   BrewOrderField,
@@ -25,6 +27,7 @@ import {
   BrewFieldKey,
   FieldPlace,
 } from '../brew-fields';
+import { prefillIndex } from '../brew-prefill-index';
 
 const { ESPRESSO, POUR_OVER } = PREPARATION_STYLE_TYPE;
 
@@ -674,5 +677,132 @@ describe('fieldGroups', () => {
       }),
     ).not.toContain('mill_timer');
     expect(inForm(method(ESPRESSO), fields(['tds']))).not.toContain('tds');
+  });
+});
+
+describe('a brew that starts from an earlier one', () => {
+  /** An earlier brew with a value in every field that a brew can hide. */
+  const EARLIER = {
+    config: { uuid: 'earlier', unix_timestamp: 10 },
+    bean: 'kenya',
+    method_of_preparation: 'v60',
+    mill: 'plain',
+    grind_size: '24',
+    grind_weight: 15,
+    mill_speed: 900,
+    mill_timer: 12,
+    brew_quantity: 250,
+    coffee_first_drip_time: 7,
+  };
+  const SETTINGS = {
+    ...fields(),
+    default_last_coffee_parameters: Object.fromEntries(
+      DRAFT_FIELDS.map((field) => [field, true]),
+    ),
+    repeat_coffee_parameters: {},
+  } as unknown as DraftStart['settings'] & ReturnType<typeof fields>;
+  const METHODS = {
+    v60: method(POUR_OVER),
+    espresso: method(ESPRESSO),
+    chemex: method(POUR_OVER, fields()),
+  };
+  const preparationOf = (uuid: string) =>
+    ({
+      ...SETTINGS,
+      ...METHODS[uuid as keyof typeof METHODS],
+      tools: [],
+    }) as unknown as DraftPreparation;
+  const MILLS = {
+    plain: { has_timer: false, has_adjustable_speed: false },
+    df64: { has_timer: false, has_adjustable_speed: true },
+  };
+
+  /** A brew with `uuid` as its method, which the earlier one does not bring along. */
+  function started(
+    uuid: keyof typeof METHODS,
+    earlier: object = EARLIER,
+    more: Partial<DraftStart> = {},
+  ) {
+    return draftFrom(earlier, {
+      entry: 'new',
+      values: { ...EMPTY_VALUES, method_of_preparation: uuid },
+      preparation: preparationOf(uuid),
+      settings: {
+        ...SETTINGS,
+        default_last_coffee_parameters: {
+          ...SETTINGS.default_last_coffee_parameters,
+          method_of_preparation: false,
+        },
+      },
+      index: () => prefillIndex([earlier]),
+      milliseconds: true,
+      openBean: () => true,
+      openPreparation: preparationOf,
+      openMill: (mill) =>
+        mill ? { config: { uuid: mill, unix_timestamp: 1 } } : undefined,
+      shows: (field, { method_of_preparation, mill }) =>
+        shownFields(
+          SETTINGS,
+          METHODS[method_of_preparation as keyof typeof METHODS],
+          MILLS[mill as keyof typeof MILLS],
+        ).includes(field),
+      ...more,
+    });
+  }
+
+  it('takes no water into an espresso, neither from a filter nor from an espresso that has one', () => {
+    const espresso = { ...EARLIER, method_of_preparation: 'espresso' };
+
+    for (const earlier of [EARLIER, espresso]) {
+      const { values, origins } = started('espresso', earlier);
+
+      expect(values.brew_quantity).toBe(0);
+      expect(origins.brew_quantity).toBeUndefined();
+      expect(values.coffee_first_drip_time).toBe(7);
+      expect(values.grind_weight).toBe(15);
+    }
+  });
+
+  it('takes no first drip into a filter that follows the settings', () => {
+    expect(started('v60').values.coffee_first_drip_time).toBe(0);
+    expect(started('v60').values.brew_quantity).toBe(250);
+    expect(started('chemex').values.coffee_first_drip_time).toBe(7);
+  });
+
+  it('goes by the grinder and the method that it gets', () => {
+    const onDf64 = { ...EARLIER, mill: 'df64' };
+
+    expect(started('v60').values.mill_speed).toBe(0);
+    expect(started('v60', onDf64).values.mill_speed).toBe(900);
+    expect(started('v60', onDf64).values.mill_timer).toBe(0);
+    // Here the earlier brew brings its method along.
+    expect(
+      started(
+        'espresso',
+        { ...EARLIER, method_of_preparation: 'chemex' },
+        { settings: SETTINGS },
+      ).values,
+    ).toEqual(
+      jasmine.objectContaining({
+        method_of_preparation: 'chemex',
+        brew_quantity: 250,
+        coffee_first_drip_time: 7,
+      }),
+    );
+  });
+
+  it('takes a hidden grinder along where the grinder always comes', () => {
+    const { values } = started('v60', EARLIER, {
+      always: new Set<DraftField>(['mill']),
+      shows: (field) => field !== 'mill',
+    });
+
+    expect(values.mill).toBe('plain');
+  });
+
+  it('takes all that is switched on where nobody says what is shown', () => {
+    const { values } = started('espresso', EARLIER, { shows: undefined });
+
+    expect([values.brew_quantity, values.mill_timer]).toEqual([250, 12]);
   });
 });
