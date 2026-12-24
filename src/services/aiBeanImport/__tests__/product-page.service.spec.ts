@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 
+import { textSummary } from '../../../classes/log/logSummary';
 import { KAFFEESURIUM_PAGE } from '../../../stores/beans/__tests__/product-pages.fixture';
 import { UILog } from '../../uiLog';
 import { ProductPageService } from '../product-page.service';
@@ -62,8 +63,7 @@ describe('ProductPageService', () => {
     expect(headers.get('User-Agent')).toBeNull();
     expect(log.calls.allArgs()).toEqual([
       ['[Product page] reading'],
-      [`[Product page] read: ${STORY.length} characters`],
-      [`[Product page] text: ${STORY}`],
+      [`[Product page] read: ${textSummary(STORY)}`],
     ]);
   });
 
@@ -83,21 +83,16 @@ describe('ProductPageService', () => {
     ).toBe(navigator.userAgent);
   });
 
-  it('reads the origin of a shop page and logs a preview of the cleaned text', async () => {
+  it('reads the origin of a shop page but logs only the start of its text', async () => {
     get.and.resolveTo(response(KAFFEESURIUM_PAGE));
 
     const text = await service.read(URL);
 
     expect(text).toContain('Varietät: Castillo, Colombia');
     expect(text).not.toContain('Tzintelaj');
-    expect(log).toHaveBeenCalledWith(
-      `[Product page] read: ${text?.length} characters`,
-    );
-    expect(log).toHaveBeenCalledWith(
-      jasmine.stringMatching(
-        /^\[Product page\] text: [\s\S]*Varietät: Castillo, Colombia[\s\S]*…$/,
-      ),
-    );
+    const logged = log.calls.allArgs().join('\n');
+    expect(logged).toContain(`… (${text?.length} chars)`);
+    expect(logged).not.toContain('Castillo');
   });
 
   it('reads a page in the character set of its header', async () => {

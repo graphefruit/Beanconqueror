@@ -784,10 +784,9 @@ describe('CloudFieldExtractionService', () => {
       expect(bean.note).toBe('Grown in Tolima.');
       expect(bean.bean_information[0].country).toBe('Kenya');
       expect(logSpy).toHaveBeenCalledWith(
-        jasmine.stringMatching(
-          /^\[Product page\] extracted: \{.*"Grown in Tolima\.".*\}$/,
-        ),
+        '[Product page] extracted: name, roaster, aromatics, note, roastingDate, country',
       );
+      expect(logSpy.calls.allArgs().join('\n')).not.toContain('Tolima');
     });
 
     it('reads both sources where the note of the page has raw line breaks', async () => {
@@ -894,11 +893,7 @@ describe('CloudFieldExtractionService', () => {
       expect(bean?.roaster).toBe('Nord Coffee');
       expect(bean?.roastingDate).toBe('');
       expect(bean?.note).toBe('Full coffee story.');
-      expect(logSpy).toHaveBeenCalledWith(
-        jasmine.stringMatching(
-          /^\[Product page\] extracted: \{.*"Full coffee story\.".*\}$/,
-        ),
-      );
+      expect(logSpy.calls.allArgs().join('\n')).not.toContain('story');
     });
 
     describe('that shows no coffee', () => {
@@ -918,6 +913,9 @@ describe('CloudFieldExtractionService', () => {
         mockFetchWithBeanJson(nothing);
 
         expect(await service.extractFromPage('page text')).toBeUndefined();
+        expect(logSpy).toHaveBeenCalledWith(
+          '[Product page] extracted: nothing',
+        );
       });
 
       it('counts as unreadable beside the label, whose values stay', async () => {

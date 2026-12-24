@@ -191,7 +191,9 @@ export class CloudFieldExtractionService {
       return undefined;
     }
     const page = this.mapSource(website);
-    this.uiLog?.log(`[Product page] extracted: ${JSON.stringify(page)}`);
+    this.uiLog?.log(
+      `[Product page] extracted: ${filledFields(page) || 'nothing'}`,
+    );
     return hasBeanValue(page) ? page : undefined;
   }
 
@@ -408,4 +410,13 @@ export class CloudFieldExtractionService {
         return BEAN_MIX_ENUM.UNKNOWN;
     }
   }
+}
+
+/** The names of the filled fields, for the app log: the values stay out of it. */
+function filledFields({ topLevel, origin }: BeanSource): string {
+  return [topLevel, ...origin.bean_information]
+    .flatMap((fields) => Object.entries(fields))
+    .filter(([, value]) => !!value)
+    .map(([name]) => name)
+    .join(', ');
 }
