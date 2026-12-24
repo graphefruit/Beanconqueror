@@ -308,4 +308,16 @@ describe('HeaderComponent on the dark head of a screen', () => {
     );
     expect(heading().scrollWidth).toBeLessThanOrEqual(heading().clientWidth);
   });
+
+  it('goes on above the app of an iPhone while the status bar lies on it', () => {
+    const app = document.createElement('ion-app');
+    document.body.append(app);
+    const strip = () => getComputedStyle(app).boxShadow;
+    expect(strip()).toBe('none');
+
+    document.documentElement.classList.add('bq-dark-status-bar');
+    expect(strip()).toContain('rgb(33, 25, 20)');
+    document.documentElement.classList.remove('bq-dark-status-bar');
+    app.remove();
+  });
 });

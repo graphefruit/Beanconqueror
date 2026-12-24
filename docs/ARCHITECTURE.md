@@ -1975,6 +1975,15 @@ through `THEME_PLUGINS` (`src/services/theme/theme-plugins.ts`) so the service
 is unit-testable. `src/index.html` and the Android resources repeat the bar
 colours because they cannot read CSS. Covered by `e2e/system-bars.spec.ts`.
 
+A screen with a dark head (`bq-on-head`) calls
+`ThemeService.darkenStatusBar(destroyRef)`: in both modes the status bar takes
+the colour of that head (`--bq-head`) and light signs, and it goes back to the
+page with the screen. A page that stays alive behind others, as one of the tabs
+does, also hands over an observable that tells whether it is in front. The
+navigation bar keeps the colour of the page. The app begins below the notch of
+an iPhone (`ion-app` in `src/app/app.scss`), so the strip above it is drawn by
+`_bq-blocks.scss` as long as `<html>` has the class `bq-dark-status-bar`.
+
 ### i18n
 
 - One JSON file per language in `src/assets/i18n/` (22 languages), loaded over

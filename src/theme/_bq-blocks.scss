@@ -459,6 +459,13 @@ $bq-page: ':where(.bq-page):is(html *)';
     text-overflow: ellipsis;
   }
 
+  // An iPhone shows a strip of the page above the app, below its clock and
+  // signs. Over a dark head the app casts the colour of that on it
+  // (ThemeService.darkenStatusBar()).
+  &.bq-dark-status-bar ion-app {
+    box-shadow: 0 calc(-1 * env(safe-area-inset-top)) var(--bq-head);
+  }
+
   // ── Head above a card of rows, its count at the end (V5 T9, T11) ──────────
   .bq-rows-head {
     display: flex;
