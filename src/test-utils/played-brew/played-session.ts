@@ -25,12 +25,8 @@ import type { SensorReading } from '../../brew-session/rules/sensor-reading';
 import { filterWeight } from '../../brew-session/rules/weight-filter';
 import { BrewFlow } from '../../classes/brew/brewFlow';
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
-import {
-  measuredBy,
-  sameOffers,
-  StandInSession,
-  usualOffers,
-} from '../stand-in-session';
+import { sourcesWith } from '../sources-with';
+import { sameOffers, StandInSession, usualOffers } from '../stand-in-session';
 
 /** What a device sent, `[ms, value]` from the start of its brew on. */
 type Readings = readonly (readonly number[])[];
@@ -73,7 +69,7 @@ function valueAt(readings: Readings, ms: number): number {
  */
 export class PlayedSession extends StandInSession {
   public override readonly sources = linkedSignal(() =>
-    measuredBy({
+    sourcesWith({
       scale: true,
       pressureSensor: true,
       espresso: this.isEspresso(),

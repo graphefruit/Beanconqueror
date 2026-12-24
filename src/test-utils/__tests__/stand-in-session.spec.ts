@@ -13,9 +13,10 @@ import { BrewSessions } from '../../brew-session/brew-sessions.service';
 import { BrewFlow } from '../../classes/brew/brewFlow';
 import { advance, useFakeClock } from '../fake-clock';
 import { provideStandIn } from '../provide-stand-in';
-import { measuredBy, shotOf, StandInSession } from '../stand-in-session';
+import { sourcesWith } from '../sources-with';
+import { shotOf, StandInSession } from '../stand-in-session';
 
-const SCALE = measuredBy({ scale: true, espresso: true });
+const SCALE = sourcesWith({ scale: true });
 
 describe('StandInSession', () => {
   useFakeClock();
@@ -101,7 +102,7 @@ describe('StandInSession', () => {
     });
 
     it('with a pressure sensor, which can be set to zero', () => {
-      session.sources.set(measuredBy({ pressureSensor: true, espresso: true }));
+      session.sources.set(sourcesWith({ pressureSensor: true }));
 
       expect(offered()).toEqual(['reset', 'start', 'zeroPressure']);
     });

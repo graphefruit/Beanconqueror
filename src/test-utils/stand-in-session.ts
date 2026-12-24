@@ -21,36 +21,17 @@ import type {
   WeightStop,
 } from '../brew-session/brew-session';
 import type { SilentDevice } from '../brew-session/rules/deviceSilenceHint';
-import {
-  sourcesOf,
-  type ConnectedForBrew,
-  type MeasureSources,
-} from '../brew-session/rules/measure-sources';
+import type { MeasureSources } from '../brew-session/rules/measure-sources';
 import type { StartCause } from '../brew-session/rules/start-rules';
 import type { ClockTime } from '../brew-session/rules/timer-status';
 import { SessionClock, type ClockPace } from '../brew-session/session-clock';
 import { BrewFlow } from '../classes/brew/brewFlow';
 import type { StopProgram } from '../stores/preparations/stop-weight-rules';
+import { sourcesWith } from './sources-with';
 
 type Running = Extract<BrewState, { phase: 'running' }>;
 
-const NOTHING: ConnectedForBrew = {
-  machine: undefined,
-  machineAway: false,
-  scale: false,
-  scaleSilent: false,
-  twoWeights: false,
-  pressureSensor: false,
-  thermometer: false,
-  espresso: false,
-  barista: false,
-};
 const ZERO: ClockTime = { seconds: 0, milliseconds: 0 };
-
-/** Who measures a brew with these devices, as the session tells it. */
-export function measuredBy(devices: Partial<ConnectedForBrew>): MeasureSources {
-  return sourcesOf({ ...NOTHING, ...devices });
-}
 
 /** A shot that "Done" has ended, with what a test says of it. */
 export function shotOf(shot: Partial<Shot> = {}): Shot {
@@ -140,7 +121,7 @@ function hasCurve(flow: BrewFlow | undefined): boolean {
 export class StandInSession implements BrewSession {
   public readonly state = signal<BrewState>({ phase: 'before' });
   public readonly sources: WritableSignal<MeasureSources> = signal(
-    measuredBy({}),
+    sourcesWith({}),
   );
   /** The usual ones, or those a test has set, as long as the brew stands there. */
   public readonly offers: WritableSignal<ReadonlySet<BrewAction>> =
