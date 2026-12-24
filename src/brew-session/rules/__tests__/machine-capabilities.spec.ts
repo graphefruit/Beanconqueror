@@ -101,9 +101,11 @@ describe('machine capabilities', () => {
   });
 
   it('stops of all machines only a Xenia once its coffee has stopped flowing', () => {
-    expect(
-      Object.values(PreparationDeviceType).filter(isStoppedWhenDry),
-    ).toEqual([XENIA]);
+    const stopped = Object.values(PreparationDeviceType).filter((type) =>
+      isStoppedWhenDry({ type, choice: {} }),
+    );
+    expect(stopped).toEqual([XENIA]);
+    expect(isStoppedWhenDry(undefined)).toBeFalse();
   });
 
   it('counts only on a Move 2 out of reach, which connects again by itself', () => {

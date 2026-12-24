@@ -15,6 +15,12 @@ export type MachineChoice = Partial<
     Pick<IXeniaParams, 'scriptStartId'>
 >;
 
+/** The machine of a brew with what the brew chose at it. */
+export interface ChosenMachine {
+  readonly type: PreparationDeviceType;
+  readonly choice: MachineChoice;
+}
+
 /** What the app can do with a machine, as far as its driver goes. */
 export interface MachineCapabilities {
   readonly live: readonly MachineReading[];
@@ -101,8 +107,8 @@ export function endsShot(
  * weight. Known wrong, see the whole brews with them: a Sanremo YOU and a Move 2
  * that the app controls run on, and only the recording ends.
  */
-export function isStoppedWhenDry(type: PreparationDeviceType): boolean {
-  return type === PreparationDeviceType.XENIA;
+export function isStoppedWhenDry(machine: ChosenMachine | undefined): boolean {
+  return machine?.type === PreparationDeviceType.XENIA;
 }
 
 /**

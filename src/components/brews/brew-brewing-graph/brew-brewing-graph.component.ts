@@ -70,6 +70,7 @@ import {
 } from '../../../brew-session/rules/deviceSilenceHint';
 import { firstDripReached } from '../../../brew-session/rules/first-drip';
 import {
+  ChosenMachine,
   endsByItself,
   endsShot,
   isStoppedWhenDry,
@@ -1981,7 +1982,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     }
     const needsNoStop =
       _event === MACHINE_STOPPED ||
-      (_event === 'shot_ended' && !isStoppedWhenDry(machine.type));
+      (_event === 'shot_ended' && !isStoppedWhenDry(this.chosenMachine()));
     if (!needsNoStop) {
       this.machineStopScriptWasTriggered = true;
       this.stopMachine('brewOver');
@@ -2664,11 +2665,13 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     return !!this.brewComponent?.brewBrewingPreparationDeviceEl?.machineEndsShot();
   }
 
+  private chosenMachine(): ChosenMachine | undefined {
+    return this.brewComponent?.brewBrewingPreparationDeviceEl?.brewMachine();
+  }
+
   /** The bar takes its main button from the same machine and rule. */
   private whoStartsShot(): ShotStart {
-    return shotStart(
-      this.brewComponent?.brewBrewingPreparationDeviceEl?.brewMachine(),
-    );
+    return shotStart(this.chosenMachine());
   }
 
   /** A tap leaves the start to the machine; a device that starts the timer does not. */

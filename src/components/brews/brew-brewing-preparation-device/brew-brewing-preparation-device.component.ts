@@ -53,10 +53,10 @@ import {
 } from '../../../app/brew/brew-import-sheet/shot-loaders';
 import type { LagLesson } from '../../../brew-session/rules/lag-lesson';
 import {
+  ChosenMachine,
   endsShot,
   MACHINE_CAPABILITIES,
 } from '../../../brew-session/rules/machine-capabilities';
-import type { ChosenMachine } from '../../../brew-session/rules/start-rules';
 import { Bean } from '../../../classes/bean/bean';
 import { Brew } from '../../../classes/brew/brew';
 import { BrewFlow } from '../../../classes/brew/brewFlow';

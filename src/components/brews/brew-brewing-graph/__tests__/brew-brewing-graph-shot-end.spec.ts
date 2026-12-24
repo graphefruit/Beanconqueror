@@ -4,8 +4,8 @@ import { Subject } from 'rxjs';
 
 import { linkScale } from '../../../../brew-session/__tests__/linked-scale';
 import type { MachineFrame } from '../../../../brew-session/machines/brew-machine';
+import type { ChosenMachine } from '../../../../brew-session/rules/machine-capabilities';
 import type { WeighedAmount } from '../../../../brew-session/rules/measured-weight';
-import type { ChosenMachine } from '../../../../brew-session/rules/start-rules';
 import { Brew } from '../../../../classes/brew/brew';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
 import { BluetoothScale } from '../../../../classes/devices/bluetoothDevice';
