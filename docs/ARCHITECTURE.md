@@ -1282,9 +1282,10 @@ connected or went, from the start of the form on.
   weighed on it, but it is told nothing and its buttons do nothing
   ([One supplier per value](#one-supplier-per-value)). What it was not set back with
   so, when the brew opened or was reset, it gets once the brew takes its weight from
-  it, as after another method was chosen (`sourcesChanged()`). After a brew that
-  it has weighed in the place of a machine out of reach it is set back all the
-  same (`setBackAfterBrew()`).
+  it, as after another method was chosen (`sourcesChanged()`). That can be in the
+  middle of weighing beans, so what lies on it by then is not tared: a cup is tared by
+  the start, where the settings say so. After a brew that it has weighed in the place
+  of a machine out of reach it is set back all the same (`setBackAfterBrew()`).
 - After each command the link waits the command delay of the connected scale. When
   a new brew opens and when a brew is reset, the scale is tared, then its timer is
   stopped and set to zero; for the opening the settings can leave out each of the
@@ -1534,9 +1535,16 @@ where it does not run. A brew that goes on after "Done", or that came to the
 machine in the middle, starts nothing there, whatever was chosen in between.
 
 The fall of the pressure ends the recording, where the settings say so and no scale
-weighs, but it stops no machine. A script can make a pause without pressure, and a
-stop would end it before its main part. The app cannot tell that pause from the end:
-the recording stops in it as well, and goes on with "Resume".
+weighs. It is a fall only once the pressure was above the threshold of the settings
+(`followPressure()`). On its way up it passes what lies below a high one as well, in a
+preinfusion and after a pause without pressure. At a threshold of 1 bar or more a script
+presses on after the fall, so a Xenia is told to stop with it. The app cannot see whether
+that pressure would rise again, as after a bloom: such a script needs a lower threshold.
+With no pressure left no machine is told to stop: either it stands, or a script makes a
+pause, and a stop would end that before its main part. A Xenia is asked which of both it
+is (`brewsOn()`): the recording goes on through the pause and ends with the script. Where
+it does not answer, the recording stops in the pause, as it does with every other
+machine, and goes on with "Resume".
 
 What a Xenia was told in a shot belongs to its result, a line each with the time of
 the brew. The graph component keeps the lines beside the recording (`machineNotes`)
@@ -1578,9 +1586,13 @@ then. So a Meticulous whose connection has broken since the form opened, as its
 driver knows, counts as out of reach from the tap on (`isAway()` of its part): the
 scale is set back and tared, and it measures from the start. A cup that is put on
 it only after the tap is tared once nobody has answered, as long as the brew has
-taken no weight. Where the machine answers before its shot after all
-(`reachable()`), the brew is its own again, and what was measured in its place
-goes.
+taken no weight. A delay that the settings put before the start is long enough to
+lose the machine, so the brew looks again at the end of that (`startDelayOver()`),
+and one that is back by the start measures all of the brew. Where the machine
+answers later (`reachable()`), the brew is its own again as well, and what was
+measured in its place goes. Its shot may run by then, as the app starts it over
+another connection: the brew begins with its first report, and lacks the seconds
+before.
 
 The rest follows from the same answer, so that it cannot be decided another way in
 another place:

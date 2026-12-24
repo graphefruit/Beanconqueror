@@ -327,12 +327,18 @@ export class ScaleLink {
   /**
    * To call when isSource() may answer otherwise, as after another method was
    * chosen. A scale that weighs the brew from now on is set back where that was
-   * left out, unless it has connected anew since.
+   * left out, unless it has connected anew since. What lies on it is not tared so
+   * late: beans may be weighed there by now, and the start tares a cup.
    */
   public sourcesChanged(): Promise<boolean> {
-    return this.needsSetBack()
-      ? this.setBack(this.leftOut)
-      : Promise.resolve(!this.disposed.value);
+    if (!this.needsSetBack()) {
+      return Promise.resolve(!this.disposed.value);
+    }
+    const { leftOut } = this;
+    return this.setBack({
+      ...leftOut,
+      tare: leftOut.tare && this.weight() <= 0,
+    });
   }
 
   /** Whether sourcesChanged() has something to make up for; no signal. */

@@ -64,24 +64,37 @@ export function hasShotEndedByWeight(
   );
 }
 
+/**
+ * Where the pressure of a brew stands since that began or last went on: it has yet
+ * to rise above the threshold, it presses since it did, or it was gone after that.
+ * Only a fall ends a shot, and a value below a high threshold can be on its way up:
+ * in a preinfusion, for longer than ten seconds, and after a pause without pressure.
+ */
+export type PressureCourse = 'toRise' | 'risen' | 'gone';
+
 export interface ShotEndByPressure {
   active: boolean;
   thresholdBar: number;
   brewTime: number;
-  /** Since the brew began or last went on, see pressureRises(). */
-  hasRisen: boolean;
+  /** With the last pressure, see followPressure(). */
+  course: PressureCourse;
 }
 
-/**
- * Whether the pressure rises with this value, which it has to before its fall
- * ends the shot. After a pause it has to rise above the threshold again, or the
- * brew could not go on.
- */
-export function pressureRises(
+/** Whether anything presses, a machine or a hand; what is left with less is no shot. */
+export function isPressed(bar: number): boolean {
+  return bar >= 1;
+}
+
+/** Where the pressure stands with its next value. */
+export function followPressure(
+  before: PressureCourse,
   bar: number,
-  { afterPause, thresholdBar }: { afterPause: boolean; thresholdBar: number },
-): boolean {
-  return bar >= 1 && (!afterPause || bar > thresholdBar);
+  thresholdBar: number,
+): PressureCourse {
+  if (!isPressed(bar)) {
+    return before === 'toRise' ? before : 'gone';
+  }
+  return bar > thresholdBar ? 'risen' : before;
 }
 
 /**
@@ -95,14 +108,21 @@ export function hasShotEndedByPressure(
   pressures: readonly IBrewPressureFlow[],
   rule: ShotEndByPressure,
 ): boolean {
-  if (rule.active === false || !rule.hasRisen || pressures.length === 0) {
+  if (
+    rule.active === false ||
+    rule.course === 'toRise' ||
+    pressures.length === 0
+  ) {
     return false;
   }
   const since = Number.parseInt(pressures[0].brew_time, 10) || 0;
+  const bar = pressures.at(-1).actual_pressure;
   return (
     rule.brewTime > 10 &&
     rule.brewTime - since >= 10 &&
-    pressures.at(-1).actual_pressure <= rule.thresholdBar
+    bar <= rule.thresholdBar &&
+    // After a pause it still rises.
+    !(rule.course === 'gone' && isPressed(bar))
   );
 }
 

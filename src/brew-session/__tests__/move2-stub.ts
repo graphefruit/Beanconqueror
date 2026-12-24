@@ -53,6 +53,7 @@ export class Move2Stub implements MachineStub {
   private readonly ble = new FakeBle();
   private readonly phone: 'android' | 'ios';
   private readonly foundAfter: number;
+  private readonly bar: (second: number) => number;
   private from: number | undefined;
   private nextReport: ReturnType<typeof setTimeout> | undefined;
   private takeAway: () => void = () => this.ble.uninstall();
@@ -61,18 +62,22 @@ export class Move2Stub implements MachineStub {
     phone = 'android',
     stopAtWeight = 0,
     foundAfter = 0,
+    bar = (second) => Math.min(9, second * 3),
     preinfusion,
   }: {
     phone?: 'android' | 'ios';
     stopAtWeight?: number;
     /** Milliseconds until the phone has found it. */
     foundAfter?: number;
+    /** What its shot presses with in each second. */
+    bar?: (second: number) => number;
     /** The seconds of the pause, set in the app; without it the machine decides. */
     preinfusion?: { readonly start: number; readonly time: number };
   } = {}) {
     machines++;
     this.phone = phone;
     this.foundAfter = foundAfter;
+    this.bar = bar;
     this.connection = {
       type: PreparationDeviceType.MOVE2,
       bluetoothId: `move2-${machines}`,
@@ -188,7 +193,7 @@ export class Move2Stub implements MachineStub {
     const seconds =
       this.from === undefined ? undefined : (Date.now() - this.from) / 1000;
     const millibar =
-      seconds === undefined ? 0 : Math.min(9000, Math.round(seconds * 3000));
+      seconds === undefined ? 0 : Math.round(this.bar(seconds) * 1000);
     const celsius =
       seconds === undefined
         ? this.celsius

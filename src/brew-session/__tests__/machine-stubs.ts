@@ -90,6 +90,7 @@ export class SanremoStub implements MachineStub {
   /** How well it hears the network, in dBm; older versions do not tell. */
   public wifiSignal: number | undefined;
 
+  private readonly bar: (second: number) => number;
   private takesSockets = true;
   /** What it has reported while the network holds it back; undefined while that gets through. */
   private heldBack: string[] | undefined;
@@ -103,12 +104,15 @@ export class SanremoStub implements MachineStub {
     mode = SanremoYOUMode.PROFILE_P1_CONTROLLING,
     place,
     stopAtWeight = 0,
+    bar = (second) => Math.min(9, Math.round(second * 30) / 10),
     stored = {},
   }: {
     mode?: SanremoYOUMode;
     /** Of the profile to brew, with SLOT_CONTROLLING. */
     place?: number;
     stopAtWeight?: number;
+    /** What its shot presses with in each second. */
+    bar?: (second: number) => number;
     /** What the machine page and the barista mode keep: weights and lags. */
     stored?: Record<string, unknown>;
   } = {}) {
@@ -118,6 +122,7 @@ export class SanremoStub implements MachineStub {
       customParams: stored,
     };
     this.brewParams = { selectedMode: mode, stopAtWeight, slot: place };
+    this.bar = bar;
   }
 
   public install(): void {
@@ -313,7 +318,7 @@ export class SanremoStub implements MachineStub {
       statusPhase: shot ? 1 : 0,
       counterVol: Math.round(this.volume),
       realtimeFlow: flow,
-      pumpPress: shot ? Math.min(90, Math.round(seconds * 30)) : 0,
+      pumpPress: shot ? Math.round(this.bar(seconds) * 10) : 0,
       tempBoilerCoffe: 93,
       doses: this.doses(),
     });
