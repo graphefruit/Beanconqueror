@@ -164,6 +164,18 @@ describe('SanremoBrewMachine, listened to', () => {
         expect(brew.heard()).toEqual([]);
       });
     });
+
+    it('tells the one that the app has started since, however little the first one has brewed', async () => {
+      stub = new SanremoStub();
+      machine = await brewAt(stub);
+      await listenTo(machine);
+      await machine.start();
+      await loseItAfter(700);
+      await machine.start();
+      await advance(1000);
+      await comesBack();
+      expect(brew.heard()).toEqual(['P1 started']);
+    });
   });
 
   it('tells each shot on one connection with its own program', async () => {

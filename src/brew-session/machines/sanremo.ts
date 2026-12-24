@@ -97,10 +97,10 @@ export class SanremoBrewMachine implements BrewMachine {
 
   /** Rejects when the machine did not take it, after the user was told so. */
   public async start(): Promise<void> {
-    const choice: Partial<ISanremoYOUParams> = this.options.choice() ?? {};
-    if (shotStart({ type: this.type, choice }) !== 'app') {
+    if (!this.startsShots()) {
       return;
     }
+    const choice = this.options.choice();
     this.shotStop = new ShotStop();
     const hearer = hearerOf(this.listening, this.options);
     const start =
@@ -130,12 +130,13 @@ export class SanremoBrewMachine implements BrewMachine {
       resumed,
       // The shot of the brew before may show for a moment longer. After a break of the
       // connection nobody knows whether the machine has taken its stop, nor whether it is
-      // that one at all, as the driver has not seen another one begin.
+      // that one at all, as the driver has not seen another one begin. Where the app
+      // starts them, it is the one of this brew.
       isOver: (status) =>
         this.driver.getShotReference() === stoppedShot &&
         (status.reconnectionCounter === statusAtStop.reconnectionCounter
           ? lastStop.isSent
-          : !hasBegunAnew(statusAtStop, status)),
+          : !this.startsShots() && !hasBegunAnew(statusAtStop, status)),
     });
     this.reader.begin();
     return listening.end;
@@ -198,6 +199,12 @@ export class SanremoBrewMachine implements BrewMachine {
     if (!this.onlyRecords()) {
       this.driver.sendYoumodFinalWeight(grams);
     }
+  }
+
+  /** The app does so for this brew, and nobody at the machine. */
+  private startsShots(): boolean {
+    const choice = this.options.choice() ?? {};
+    return shotStart({ type: this.type, choice }) === 'app';
   }
 
   private onlyRecords(): boolean {

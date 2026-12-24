@@ -1473,9 +1473,10 @@ moment after its stop. The next brew, for which the barista mode listens a secon
 later, does not take it for a new one, unless the stop has failed. After a break of the
 connection nobody knows whether the machine has taken the stop, and the driver does not
 notice when another shot has begun meanwhile. The volume tells that: it goes on in the
-same shot, and the next one counts it from 0. The brew form and the barista mode differ
-in two options: whether the paddle counts as a shot, and whether each program stops at a
-weight of its own.
+same shot, and the next one counts it from 0. In the form the app has started the next
+one itself, so what shows then belongs to the brew in any case. The brew form and the
+barista mode differ in two options: whether the paddle counts as a shot, and whether each
+program stops at a weight of its own.
 
 The part of the Meticulous has two: `meticulous.ts` loads the chosen profile and
 starts it, or nothing where that fails or takes more than twenty seconds, as a
