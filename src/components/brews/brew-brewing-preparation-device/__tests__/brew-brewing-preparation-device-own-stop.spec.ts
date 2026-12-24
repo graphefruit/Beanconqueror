@@ -245,7 +245,6 @@ describe('BrewBrewingPreparationDeviceComponent - stop weight of the user', () =
       shotImport: () => undefined,
       brewBrewingGraphEl: {
         weighedByScale: () => true,
-        sanremoYOUModeSelected: () => undefined,
       },
     });
     await fixture.whenStable();

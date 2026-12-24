@@ -81,6 +81,11 @@ import { BrewMaximizeControlsComponent } from '../../../app/brew/brew-maximize-c
 import { MACHINE_TYPE_KEYS } from '../../../app/profile/devices/devices';
 import { VesselFieldComponent } from '../../../app/vessel/vessel-field/vessel-field.component';
 import { VesselWording } from '../../../app/vessel/vessel-wording';
+import type {
+  ChosenAtMachine,
+  MachineAtHand,
+  MachineMoment,
+} from '../../../brew-session/brew-session';
 import {
   aroundBlockGroups,
   BREW_FORM_FIELDS,
@@ -100,6 +105,10 @@ import {
   LagLesson,
   stoppedByWeight,
 } from '../../../brew-session/rules/lag-lesson';
+import {
+  chosenMachine,
+  MACHINE_CAPABILITIES,
+} from '../../../brew-session/rules/machine-capabilities';
 import type { StopCause } from '../../../brew-session/rules/machine-stop-rules';
 import {
   WEIGHED_AMOUNTS,
@@ -140,6 +149,7 @@ import { TransformDateDirective } from '../../../directive/transform-date';
 import { BREW_FUNCTION_PIPE_ENUM } from '../../../enums/brews/brewFunctionPipe';
 import { BREW_QUANTITY_UNITS } from '../../../enums/brews/brewQuantityTypes';
 import { MILL_FUNCTION_PIPE_ENUM } from '../../../enums/mills/millFunctionPipe';
+import { PreparationDeviceType } from '../../../enums/preparationDevice/preparationDeviceType';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import type { BrewBarAction } from '../../../interfaces/brew/brew-bar';
 import { IBrewBeanPart } from '../../../interfaces/brew/iBrewBeanPart';
@@ -429,11 +439,16 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   );
   @ViewChild('brewBrewingPreparationDeviceEl', { static: false })
   public brewBrewingPreparationDeviceEl: BrewBrewingPreparationDeviceComponent;
-  /** The graph shows the machine this part connects to. */
   public readonly preparationDeviceSection = viewChild(
     'brewBrewingPreparationDeviceEl',
     { read: BrewBrewingPreparationDeviceComponent },
   );
+  protected readonly machineMoments = new Subject<MachineMoment>();
+  /** The machine of the method, which the part above connects. */
+  protected readonly machine: MachineAtHand = {
+    connection: computed(() => this.preparationDeviceSection()?.connection()),
+    moments$: this.machineMoments.asObservable(),
+  };
 
   @ViewChild('brewTemperatureTime', { static: false })
   public brewTemperatureTime: TimerComponent;
@@ -688,10 +703,13 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   private readonly ratingRange = viewChild('ratingRange', { read: ElementRef });
   /** Whole seconds of the timer, so the bar renders once a second. */
   private readonly timerSeconds = signal(0);
+  /** The bar offers the start by the same rule by which the brew begins at its machine. */
+  protected readonly chosenMachine = computed(() =>
+    chosenMachine(this.machine.connection(), this.chosenAtMachine()),
+  );
   /** How the bar offers the start, by who starts the brew: a tap, the machine or the scale. */
   private readonly offeredStart = computed(() => {
-    const section = this.preparationDeviceSection();
-    const machine = section?.brewMachine();
+    const machine = this.chosenMachine();
     const shot = shotStart(machine);
     return {
       waitsForScale: this.graph()?.startTriggers().scaleWeight === true,
@@ -699,7 +717,10 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
         shot === 'machine'
           ? (this.translate.instant(MACHINE_TYPE_KEYS[machine.type]) as string)
           : undefined,
-      startLabel: shot === 'app' ? section.sanremoStart() : undefined,
+      startLabel:
+        shot === 'app'
+          ? this.preparationDeviceSection().sanremoStart()
+          : undefined,
     };
   });
   /** The buttons of the bar "Brewing" of the add and edit form. */
@@ -731,6 +752,24 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   public readonly barIgnored = computed(
     () => this.brewTimer()?.unignoreWeightButtonActive === true,
   );
+
+  /**
+   * What the brew has chosen at the connected machine: its own object, so it is as it is now.
+   * The form shows and changes it as the settings of that machine, also where an edited brew
+   * has them from one of another kind. Nothing at one whose shots are only imported.
+   */
+  protected readonly chosenAtMachine = (): ChosenAtMachine | undefined => {
+    // Read for its signal: it tells when the plain settings of the brew change.
+    this.preparationDeviceSection()?.targets();
+    const type = this.machine.connection()?.type;
+    // An edited brew is still loaded when the bar asks first.
+    const own = this.data?.preparationDeviceBrew;
+    return own &&
+      own.type !== PreparationDeviceType.NONE &&
+      MACHINE_CAPABILITIES[type]?.importOnly === false
+      ? ({ type, params: own.params } as ChosenAtMachine)
+      : undefined;
+  };
 
   /** A button of the bar; saving is the form's own. */
   public barPressed(_action: BrewBarAction): void {
@@ -2017,8 +2056,8 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     await this.brewBrewingGraphEl.timerPaused(_cause);
     await this.learnWebhookLag();
     if (this.baristamode) {
-      const prepSanremoDeviceCall: SanremoYOUDevice = this
-        .brewBrewingPreparationDeviceEl.preparationDevice as SanremoYOUDevice;
+      const prepSanremoDeviceCall = this.machine.connection()
+        .driver as SanremoYOUDevice;
 
       const program = this.brewBrewingGraphEl.shotProgram;
       const shotData: SanremoShotData =

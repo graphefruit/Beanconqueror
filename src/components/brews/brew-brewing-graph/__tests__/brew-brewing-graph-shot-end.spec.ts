@@ -3,11 +3,12 @@ import { signal } from '@angular/core';
 import { Subject } from 'rxjs';
 
 import { linkScale } from '../../../../brew-session/__tests__/linked-scale';
+import type { MachineLink } from '../../../../brew-session/machine-link';
 import type {
   BrewMachine,
   MachineFrame,
 } from '../../../../brew-session/machines/brew-machine';
-import type { ChosenMachine } from '../../../../brew-session/rules/machine-capabilities';
+import { SanremoBrewMachine } from '../../../../brew-session/machines/sanremo';
 import type { WeighedAmount } from '../../../../brew-session/rules/measured-weight';
 import { Brew } from '../../../../classes/brew/brew';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
@@ -23,6 +24,7 @@ import { UIBrewHelper } from '../../../../services/uiBrewHelper';
 import { UIHelper } from '../../../../services/uiHelper';
 import { FlowSeriesBuffer } from '../../graph/flow-series-buffer';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
+import { linkMachineOf, type FormMachine } from './machine-of-form';
 import { recorderWith } from './recorder-with';
 import { sourcesWith } from './sources-with';
 
@@ -55,13 +57,8 @@ describe('BrewBrewingGraphComponent shot end', () => {
     startTimer: jasmine.Spy;
     initTimer: jasmine.Spy;
   };
-  let prepDeviceEl: {
-    preparationDevice: unknown;
-    preparationDeviceConnected: jasmine.Spy;
-    getPreparationDeviceType: jasmine.Spy;
-    brewMachine: () => ChosenMachine | undefined;
-    machine: () => { connected: boolean };
-  };
+  /** The one that is connected. */
+  let connected: FormMachine | undefined;
   let bleManager: { getScale: jasmine.Spy };
   let readInternalJSONFile: jasmine.Spy<(path: string) => Promise<BrewFlow>>;
   let isCapacitor: boolean;
@@ -84,6 +81,7 @@ describe('BrewBrewingGraphComponent shot end', () => {
     component as unknown as {
       liveBuffer: FlowSeriesBuffer;
       flow_profile_raw: BrewFlow;
+      machineLink: MachineLink;
       takeMachineFrame(
         machine: Pick<BrewMachine, 'type'>,
         frame: MachineFrame,
@@ -124,17 +122,7 @@ describe('BrewBrewingGraphComponent shot end', () => {
       }),
       initTimer: jasmine.createSpy('initTimer'),
     };
-    prepDeviceEl = {
-      preparationDevice: undefined,
-      preparationDeviceConnected: jasmine
-        .createSpy('preparationDeviceConnected')
-        .and.returnValue(false),
-      getPreparationDeviceType: jasmine
-        .createSpy('getPreparationDeviceType')
-        .and.returnValue(PreparationDeviceType.NONE),
-      brewMachine: () => undefined,
-      machine: () => ({ connected: true }),
-    };
+    connected = undefined;
     bleManager = {
       getScale: jasmine.createSpy('getScale').and.returnValue(scale),
     };
@@ -149,9 +137,6 @@ describe('BrewBrewingGraphComponent shot end', () => {
         baristamode: false,
         ignoreScaleWeight: false,
         pressureCourse: 'toRise',
-        machineStopScriptWasTriggered: false,
-        webhookFired: false,
-        webhookTargetWeight: 0,
         ...recorderWith(new BrewFlow(), () =>
           Math.floor((Date.now() - shotStart) / 1000),
         ),
@@ -184,29 +169,28 @@ describe('BrewBrewingGraphComponent shot end', () => {
             data[amount] = grams;
           },
           choosenPreparation: preparation,
-          brewBrewingPreparationDeviceEl: prepDeviceEl,
-          preparationDeviceSection: () => prepDeviceEl,
           getTime: () => Math.floor((Date.now() - shotStart) / 1000),
           firstDripDetected: () => undefined,
           checkChanges: () => undefined,
         },
       },
     );
+    linkMachineOf(component, () => connected);
     for (const method of [
       'updateChart',
       'setActualSmartInformation',
       'setActualPressureInformation',
       'setActualTemperatureInformation',
       'timerStarted',
-      'stopMachine',
     ]) {
       Object.assign(component, { [method]: () => undefined });
     }
+    spyOn(SanremoBrewMachine.prototype, 'stop').and.resolveTo('confirmed');
   });
 
   afterEach(() => {
     component.deattachToWeightChange();
-    component.leaveMachine();
+    internals().machineLink.dispose();
     component.scaleLink.dispose();
     jasmine.clock().uninstall();
   });
@@ -329,8 +313,6 @@ describe('BrewBrewingGraphComponent shot end', () => {
     let machine: {
       getActualShotData: () => SanremoShotData;
       getShotReference: () => { kind: 'unknown' };
-      getResidualLagTime: () => number;
-      getResidualLagTimeByProgram: () => number;
       connectToSocket: () => Promise<boolean>;
       hasStatus: () => boolean;
       holdWeightStop: () => () => void;
@@ -343,8 +325,6 @@ describe('BrewBrewingGraphComponent shot end', () => {
       machine = {
         getActualShotData: () => shotData,
         getShotReference: () => ({ kind: 'unknown' }),
-        getResidualLagTime: () => 1,
-        getResidualLagTimeByProgram: () => 1,
         connectToSocket: () => Promise.resolve(true),
         hasStatus: () => true,
         holdWeightStop: () => () => undefined,
@@ -357,16 +337,16 @@ describe('BrewBrewingGraphComponent shot end', () => {
           stopAtWeightP1: 36,
         },
       };
-      prepDeviceEl.preparationDevice = machine;
-      prepDeviceEl.preparationDeviceConnected.and.returnValue(true);
-      prepDeviceEl.getPreparationDeviceType.and.returnValue(
-        PreparationDeviceType.SANREMO_YOU,
-      );
+      connected = {
+        ...data.preparationDeviceBrew,
+        connected: true,
+        driver: machine,
+      };
       Object.assign(component, { baristamode: true });
       component.scaleLink.holdForRecording();
       component.attachToScaleWeightChange();
       // From its next report on the shot has a program.
-      component.sanremoYOUModeSelected();
+      internals().machineLink.listenBetweenShots();
       await Promise.resolve();
     });
 
@@ -378,7 +358,7 @@ describe('BrewBrewingGraphComponent shot end', () => {
 
     it('stops at 90 % of the program weight when the machine is gone', () => {
       weigh(...repeat(0, 60), ...rise(0, 33));
-      prepDeviceEl.preparationDeviceConnected.and.returnValue(false);
+      connected = undefined;
 
       weigh(...repeat(33, 12));
 
@@ -388,7 +368,7 @@ describe('BrewBrewingGraphComponent shot end', () => {
 
     it('keeps running below 90 % of the program weight', () => {
       weigh(...repeat(0, 60), ...rise(0, 32));
-      prepDeviceEl.preparationDeviceConnected.and.returnValue(false);
+      connected = undefined;
 
       weigh(...repeat(32, 12));
 
@@ -398,7 +378,7 @@ describe('BrewBrewingGraphComponent shot end', () => {
     it('stops from 10 g when the machine runs no program weight', () => {
       shotData.groupStatus = 0;
       weigh(...repeat(0, 60), ...rise(0, 12));
-      prepDeviceEl.preparationDeviceConnected.and.returnValue(false);
+      connected = undefined;
 
       weigh(...repeat(12, 12));
 
@@ -414,7 +394,7 @@ describe('BrewBrewingGraphComponent shot end', () => {
 
       beforeEach(async () => {
         timer.running = false;
-        component.sanremoYOUModeSelected();
+        internals().machineLink.listenBetweenShots();
         await Promise.resolve();
       });
 

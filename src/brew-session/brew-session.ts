@@ -340,10 +340,10 @@ export interface BrewSession {
 }
 
 /**
- * All that is chosen at the machine, whole and with the kind of machine it is for:
- * `type` and `params` are those of Brew.preparationDeviceBrew. What is chosen for
- * another machine than the connected one counts as nothing chosen. MachineChoice stays
- * what the rules read of it.
+ * All that is chosen at the machine, whole and with the kind of machine it is for: `type`
+ * and `params` are those of Brew.preparationDeviceBrew. What is chosen for another kind
+ * than the connected one counts as nothing chosen. MachineChoice is what the rules read
+ * of it.
  */
 export type ChosenAtMachine =
   | {
@@ -370,7 +370,11 @@ export type ChosenAtMachine =
 export interface BrewPlan {
   /** Undefined until a method is chosen. */
   readonly style: PREPARATION_STYLE_TYPE | undefined;
-  /** Undefined without a machine, and for one whose shots are only imported. */
+  /**
+   * Undefined without a machine, and for one whose shots are only imported: then none is
+   * read or started. A stored brew can have settings of another kind than its method has by
+   * now; hand out new ones of the connected kind then.
+   */
   readonly choice?: ChosenAtMachine;
   /** Grams; an espresso ends by itself only above it. */
   readonly dose: number;
@@ -391,39 +395,46 @@ export interface BrewPlan {
 export interface MachineConnection {
   readonly type: PreparationDeviceType;
   /**
-   * Undefined from the turn in which its method is chosen until the first search is
-   * over, with all that a start depends on, as the profiles of a Meticulous. False
-   * while it is out of reach, also while it is looked for again.
+   * Undefined until the first search is over, with all that a start depends on, as the
+   * profiles of a Meticulous. False while it is out of reach, also while it is looked for
+   * again.
    */
   readonly connected: boolean | undefined;
   /**
-   * There as soon as it belongs to this brew, also while `connected` is false: from the
-   * first answer, or from "Connect again" on, until 'goes'. A start then goes to it and
-   * tells when it fails. Undefined during the first search and after one in vain.
+   * There from the first answer on, also while `connected` is false. A start then goes to
+   * it and tells when it fails. Undefined during the first search and after one in vain.
    */
   readonly driver: PreparationDevice | undefined;
-  /** Seconds the coffee runs on after a stop of this program, as set or as learned. */
+  /**
+   * Seconds the coffee runs on after a stop of this program of a Sanremo YOU, as set or as
+   * learned: to be asked only where there is a `driver`, which knows the learned ones. The
+   * other machines have one lag, which their part asks the driver for.
+   */
   readonly lag: (program: StopProgram) => number;
 }
 
+/** What happens to the machine. Whether one is there, and in reach, says `connection` alone. */
 export type MachineMoment =
-  /** One was found and is about to be there. */
+  /**
+   * The first search has found it, and its driver is about to be there. After "Connect
+   * again" the driver is there without this moment.
+   */
   | { readonly kind: 'comes'; readonly type: PreparationDeviceType }
   /**
-   * It is there and set up, or was set to another mode: the barista mode begins to
-   * listen.
+   * A series of shots can listen to it: told once it is set up for one, and when another mode
+   * is chosen. A single brew never gets it for a machine that comes: it waits for `connected`.
    */
   | { readonly kind: 'ready' }
-  /** Its driver is about to be given back. */
+  /** Its driver is about to be given back, also one that has never answered. */
   | { readonly kind: 'goes' };
 
-/** From whoever connects the machine; a screen only passes it on. */
+/** From whoever connects the machine of the method. */
 export interface MachineAtHand {
   /** Undefined where the method has no machine. */
   readonly connection: Signal<MachineConnection | undefined>;
   /**
-   * Told at once, before the driver changes hands: what listens to it has to end by
-   * then.
+   * Told at once, 'comes' and 'goes' before the driver changes hands: what listens to the
+   * machine has to end by then.
    */
   readonly moments$: Observable<MachineMoment>;
 }

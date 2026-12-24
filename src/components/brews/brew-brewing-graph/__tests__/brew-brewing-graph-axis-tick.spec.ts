@@ -1,5 +1,6 @@
 import { FlowSeriesBuffer } from '../../graph/flow-series-buffer';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
+import { linkMachineOf } from './machine-of-form';
 import { recorderWith } from './recorder-with';
 import { sourcesWith } from './sources-with';
 
@@ -30,6 +31,7 @@ describe('BrewBrewingGraphComponent time axis on timer ticks', () => {
         },
       },
     );
+    linkMachineOf(component);
     updateChart = spyOn(component, 'updateChart').and.stub();
   });
 

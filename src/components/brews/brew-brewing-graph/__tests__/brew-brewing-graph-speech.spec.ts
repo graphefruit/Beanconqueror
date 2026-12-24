@@ -13,6 +13,7 @@ import {
 } from '../../../../test-utils/fake-clock';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
 import { linkSensorsOf } from './link-sensors-of';
+import { linkMachineOf } from './machine-of-form';
 import { recorderWith } from './recorder-with';
 import { sourcesWith } from './sources-with';
 
@@ -69,6 +70,7 @@ describe('BrewBrewingGraphComponent spoken scale values', () => {
       spyOn(component, method).and.stub();
     }
     linkSensorsOf(component);
+    linkMachineOf(component);
   }
 
   const withoutDevices = () =>

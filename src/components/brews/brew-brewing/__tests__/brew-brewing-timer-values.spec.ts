@@ -28,6 +28,13 @@ import { MemoryDatabase } from '../../../../test-utils/memory-database';
 import { NO_SUPPLIERS } from '../../../../test-utils/no-suppliers';
 import { BrewBrewingComponent } from '../brew-brewing.component';
 
+/** A Sanremo YOU, as the barista mode asks it for the water of a shot that is over. */
+const MACHINE_AFTER_A_SHOT = {
+  connection: () => ({
+    driver: { getActualShotData: () => ({ counterVol: 0 }) },
+  }),
+};
+
 /** A stand-in for a timer field of the form, as the timer component reports. */
 function timerField(seconds: number, milliseconds: number) {
   return {
@@ -725,9 +732,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       beforeEach(() =>
         Object.assign(component, {
           baristamode: true,
-          brewBrewingPreparationDeviceEl: {
-            preparationDevice: { getActualShotData: () => ({ counterVol: 0 }) },
-          },
+          machine: MACHINE_AFTER_A_SHOT,
           lastShotInformation: { emit: () => undefined },
         }),
       );
@@ -865,6 +870,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       settings.brew_save_automatic_active = false;
       Object.assign(component, {
         baristamode: true,
+        machine: MACHINE_AFTER_A_SHOT,
         lastShotInformation: { emit: () => undefined },
       });
     });
@@ -881,9 +887,6 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     ): Promise<number | undefined> {
       Object.assign(component, {
         brewBrewingPreparationDeviceEl: {
-          preparationDevice: {
-            getActualShotData: () => ({ counterVol: 0 }),
-          },
           setResidualLagTimeByProgram: setLag,
         },
       });
@@ -1190,9 +1193,9 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     it('learns nothing in the barista mode, which does not use the webhook', async () => {
       Object.assign(component, {
         baristamode: true,
+        machine: MACHINE_AFTER_A_SHOT,
         lastShotInformation: { emit: () => undefined },
         brewBrewingPreparationDeviceEl: {
-          preparationDevice: { getActualShotData: () => ({ counterVol: 0 }) },
           setResidualLagTimeByProgram: () => Promise.resolve(),
         },
       });
