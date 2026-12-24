@@ -313,8 +313,6 @@ describe('BrewBrewingGraphComponent shot end', () => {
     let machine: {
       getActualShotData: () => SanremoShotData;
       getShotReference: () => { kind: 'unknown' };
-      getResidualLagTime: () => number;
-      getResidualLagTimeByProgram: () => number;
       connectToSocket: () => Promise<boolean>;
       hasStatus: () => boolean;
       holdWeightStop: () => () => void;
@@ -327,8 +325,6 @@ describe('BrewBrewingGraphComponent shot end', () => {
       machine = {
         getActualShotData: () => shotData,
         getShotReference: () => ({ kind: 'unknown' }),
-        getResidualLagTime: () => 1,
-        getResidualLagTimeByProgram: () => 1,
         connectToSocket: () => Promise.resolve(true),
         hasStatus: () => true,
         holdWeightStop: () => () => undefined,

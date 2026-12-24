@@ -1528,12 +1528,18 @@ Such an attempt may still be open when the next brew begins. The driver says yes
 that one at once, so what counts is whether it is connected. That the machine
 refuses a start the driver keeps to itself.
 
-The graph component makes the machine of a brew from the driver the form has
-connected, in one place for the form and the barista mode (`machineWith()`), and
-hands what it reports to the recorder, the clock and the end of the brew
-(`machineListener()`). At which weight the machine is stopped is only for its part
-to say (`weightStop()`); without one, nothing is worked out with the weights. A
-machine whose shots are only imported has no part. While the connection is away
+Which part goes with which driver stands in one place for the form and the barista mode,
+`machineFor()` (`machine-for.ts` in that folder). The machine part of the form tells it
+what is connected (`connection`, a `MachineConnection` of
+`src/brew-session/brew-session.ts`): the kind of machine, its driver, whether it is in
+reach, and how long the coffee runs on after a stop of each program, for a new brew as it
+is set and in the barista mode as it was learned. What a brew has chosen at another kind
+of machine counts for nothing there. A machine whose shots are only imported has no part.
+
+The graph component makes the part anew for each driver, and hands what it reports to
+the recorder, the clock and the end of the brew (`machineListener()`). At which weight
+the machine is stopped is only for its part to say (`weightStop()`); without one,
+nothing is worked out with the weights. While the connection is away
 there are no readings, and the user is told so once in a brew; one that opens late
 is read from then on. The driver of a Move 2 keeps the values from before a loss,
 so its part asks the form whether it is in reach. A Xenia answers an error without

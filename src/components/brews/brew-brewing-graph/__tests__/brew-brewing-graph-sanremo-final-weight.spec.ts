@@ -63,7 +63,10 @@ describe('BrewBrewingGraphComponent final weight to YOUmod', () => {
           })),
         },
         data: {
-          preparationDeviceBrew: { params },
+          preparationDeviceBrew: {
+            type: PreparationDeviceType.SANREMO_YOU,
+            params,
+          },
           brew_beverage_quantity: 36.2,
         },
         platform: { is: () => true },

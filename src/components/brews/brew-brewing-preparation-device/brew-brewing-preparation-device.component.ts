@@ -51,6 +51,7 @@ import {
   meticulousLoader,
   ShotLoader,
 } from '../../../app/brew/brew-import-sheet/shot-loaders';
+import type { MachineConnection } from '../../../brew-session/brew-session';
 import { LAST_GENERAL_SCRIPT } from '../../../brew-session/machines/xenia';
 import type { LagLesson } from '../../../brew-session/rules/lag-lesson';
 import {
@@ -82,6 +83,7 @@ import {
   Move2Params,
 } from '../../../classes/preparationDevice/move2/move2Device';
 import { PreparationDevice } from '../../../classes/preparationDevice/preparationDevice';
+import { sanremoProgramNamed } from '../../../classes/preparationDevice/sanremo/sanremo-programs';
 import {
   SanremoYOUDevice,
   SanremoYOUParams,
@@ -138,6 +140,7 @@ import {
 } from '../../../stores/brews/shot-import-rules';
 import { typedDecimal } from '../../../stores/core/number-text';
 import {
+  sanremoBrewLag,
   withLearnedLag,
   withParams,
 } from '../../../stores/preparations/machine-rules';
@@ -388,6 +391,19 @@ export class BrewBrewingPreparationDeviceComponent
       : undefined;
   });
 
+  /** The machine of the method; undefined for one that has none. */
+  public readonly connection = computed<MachineConnection | undefined>(() => {
+    const { connected, type, deviceSet } = this.shownMachine();
+    return deviceSet
+      ? {
+          type,
+          connected,
+          driver: this.device(),
+          lag: (program) => this.sanremoLag(program),
+        }
+      : undefined;
+  });
+
   protected readonly xenia = computed(() => this.deviceOf(XeniaDevice));
   protected readonly meticulous = computed(() =>
     this.deviceOf(MeticulousDevice),
@@ -541,6 +557,21 @@ export class BrewBrewingPreparationDeviceComponent
     await this.changeStoredMachine((device) =>
       withParams(device, { [param]: weight }),
     );
+  }
+
+  /**
+   * Seconds the coffee runs on after a stop: for a new brew those set for the
+   * program on the page of the machine, in the barista mode those it learned.
+   */
+  private sanremoLag(program: StopProgram): number {
+    const learned = this.baristamode ? sanremoProgramNamed(program) : undefined;
+    return learned
+      ? this.sanremoYOU().getResidualLagTimeByProgram(learned.number)
+      : sanremoBrewLag(
+          this.data.getPreparation().connectedPreparationDevice.customParams ??
+            {},
+          program,
+        );
   }
 
   /** Keeps the lag a barista shot taught its program. */
@@ -1801,21 +1832,6 @@ export class BrewBrewingPreparationDeviceComponent
       before.values.coffee_first_drip_time_milliseconds ?? 0,
     );
     form.brewFirstDripTime?.changeEvent();
-  }
-
-  public getPreparationDeviceType() {
-    if (this.preparationDevice instanceof XeniaDevice) {
-      return PreparationDeviceType.XENIA;
-    } else if (this.preparationDevice instanceof MeticulousDevice) {
-      return PreparationDeviceType.METICULOUS;
-    } else if (this.preparationDevice instanceof SanremoYOUDevice) {
-      return PreparationDeviceType.SANREMO_YOU;
-    } else if (this.preparationDevice instanceof Move2Device) {
-      return PreparationDeviceType.MOVE2;
-    } else if (this.preparationDevice instanceof GaggimateDevice) {
-      return PreparationDeviceType.GAGGIMATE;
-    }
-    return PreparationDeviceType.NONE;
   }
 
   public preparationDeviceConnected(): boolean {

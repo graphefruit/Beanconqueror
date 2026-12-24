@@ -49,6 +49,7 @@ import { Subject, Subscription } from 'rxjs';
 
 import { BrewChooseGraphReferenceComponent } from '../../../app/brew/brew-choose-graph-reference/brew-choose-graph-reference.component';
 import { BrewEnd } from '../../../brew-session/brew-end';
+import type { ChosenAtMachine } from '../../../brew-session/brew-session';
 import { BrewSources } from '../../../brew-session/brew-sources';
 import { FlowRecorder } from '../../../brew-session/flow-recorder';
 import type {
@@ -56,14 +57,11 @@ import type {
   MachineFrame,
   MachineListener,
 } from '../../../brew-session/machines/brew-machine';
-import { MeticulousBrewMachine } from '../../../brew-session/machines/meticulous';
-import { Move2BrewMachine } from '../../../brew-session/machines/move2';
-import { SanremoBrewMachine } from '../../../brew-session/machines/sanremo';
-import { mayBrewOn } from '../../../brew-session/machines/shot-stop';
 import {
-  XeniaBrewMachine,
-  type XeniaChoice,
-} from '../../../brew-session/machines/xenia';
+  machineFor,
+  type BrewAtMachine,
+} from '../../../brew-session/machines/machine-for';
+import { mayBrewOn } from '../../../brew-session/machines/shot-stop';
 import {
   DEVICE_SILENCE_MS,
   deviceSilenceHint,
@@ -128,14 +126,7 @@ import {
 } from '../../../classes/devices';
 import { Preparation } from '../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../classes/preparationDevice';
-import { MeticulousDevice } from '../../../classes/preparationDevice/meticulous/meticulousDevice';
-import {
-  Move2Device,
-  Move2Params,
-} from '../../../classes/preparationDevice/move2/move2Device';
 import { sanremoProgramNamed } from '../../../classes/preparationDevice/sanremo/sanremo-programs';
-import { SanremoYOUDevice } from '../../../classes/preparationDevice/sanremo/sanremoYOUDevice';
-import { XeniaDevice } from '../../../classes/preparationDevice/xenia/xeniaDevice';
 import { triggerBrewByWeightWebhook } from '../../../classes/settings/brewByWeightWebhook';
 import { Settings } from '../../../classes/settings/settings';
 import { ChipButtonDirective } from '../../../directive/chip-button.directive';
@@ -143,8 +134,6 @@ import { BREW_FUNCTION_PIPE_ENUM } from '../../../enums/brews/brewFunctionPipe';
 import { REFERENCE_GRAPH_TYPE } from '../../../enums/brews/referenceGraphType';
 import { SanremoYOUMode } from '../../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
-import type { IMeticulousParams } from '../../../interfaces/preparationDevices/meticulous/iMeticulousParams';
-import type { ISanremoYOUParams } from '../../../interfaces/preparationDevices/sanremoYOU/iSanremoYOUParams';
 import { BrewFunction } from '../../../pipes/brew/brewFunction';
 import { Announcer } from '../../../services/a11y/announcer.service';
 import {
@@ -184,7 +173,6 @@ import {
 } from '../../../stores/brews/shot-end-rules';
 import { wholeSecondPauseStart } from '../../../stores/brews/timer-pause-rules';
 import { DeviceState } from '../../../stores/devices/device-state';
-import { sanremoBrewLag } from '../../../stores/preparations/machine-rules';
 import type { StopProgram } from '../../../stores/preparations/stop-weight-rules';
 import {
   differentRoles,
@@ -1742,65 +1730,26 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     }
     const driver = section.preparationDevice;
     if (this.usedMachine?.driver !== driver) {
-      this.usedMachine = { driver, machine: this.machineWith(section) };
+      this.usedMachine = {
+        driver,
+        machine: machineFor(section.connection, this.brewAtMachine()),
+      };
     }
     return this.usedMachine.machine;
   }
 
-  /** The only place that knows which part goes with which driver. */
-  private machineWith(
-    section: BrewBrewingComponent['brewBrewingPreparationDeviceEl'],
-  ): BrewMachine | undefined {
-    const driver: object = section.preparationDevice;
-    switch (section.getPreparationDeviceType()) {
-      case PreparationDeviceType.SANREMO_YOU:
-        return new SanremoBrewMachine(driver as SanremoYOUDevice, {
-          choice: () =>
-            this.data.preparationDeviceBrew?.params as ISanremoYOUParams,
-          lag: (program) =>
-            this.sanremoLag(driver as SanremoYOUDevice, program),
-          scaleConnected: () => this.scaleLink.hasWeighed(),
-          paddleCounts: !this.baristamode,
-          weightPerProgram: this.baristamode,
-          notice: (key) => this.machineNotice(key),
-        });
-      case PreparationDeviceType.METICULOUS:
-        return new MeticulousBrewMachine(driver as MeticulousDevice, {
-          choice: () =>
-            this.data.preparationDeviceBrew?.params as IMeticulousParams,
-        });
-      case PreparationDeviceType.XENIA:
-        return new XeniaBrewMachine(driver as XeniaDevice, {
-          choice: () => this.data.preparationDeviceBrew?.params as XeniaChoice,
-          nameOfGeneral: (script) =>
-            this.translate.instant(
-              'PREPARATION_DEVICE.TYPE_XENIA.SCRIPT_LIST_GENERAL_' + script,
-            ) as string,
-        });
-      case PreparationDeviceType.MOVE2:
-        return new Move2BrewMachine(driver as Move2Device, {
-          choice: () => this.data.preparationDeviceBrew?.params as Move2Params,
-          inReach: () => section.machine().connected === true,
-          notice: (key) => this.machineNotice(key),
-        });
-      default:
-        return undefined;
-    }
-  }
-
-  /**
-   * Seconds the coffee runs on after a stop: for a new brew those set for the
-   * program on the page of the machine, in the barista mode those it learned.
-   */
-  private sanremoLag(driver: SanremoYOUDevice, program: StopProgram): number {
-    const learned = this.baristamode ? sanremoProgramNamed(program) : undefined;
-    return learned
-      ? driver.getResidualLagTimeByProgram(learned.number)
-      : sanremoBrewLag(
-          this.data.getPreparation().connectedPreparationDevice.customParams ??
-            {},
-          program,
-        );
+  /** What the part of a machine asks this brew. */
+  private brewAtMachine(): BrewAtMachine {
+    return {
+      choice: () => this.data.preparationDeviceBrew as ChosenAtMachine,
+      barista: this.baristamode,
+      hasWeighed: () => this.scaleLink.hasWeighed(),
+      nameOfGeneral: (script) =>
+        this.translate.instant(
+          'PREPARATION_DEVICE.TYPE_XENIA.SCRIPT_LIST_GENERAL_' + script,
+        ) as string,
+      notice: (key) => this.machineNotice(key),
+    };
   }
 
   /** A brew that is `resumed` reads on: neither the machine nor its times begin anew. */

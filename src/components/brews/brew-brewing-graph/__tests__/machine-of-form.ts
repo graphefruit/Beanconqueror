@@ -1,3 +1,4 @@
+import type { MachineConnection } from '../../../../brew-session/brew-session';
 import { endsAtWeight } from '../../../../brew-session/rules/machine-capabilities';
 import type { PreparationDeviceType } from '../../../../enums/preparationDevice/preparationDeviceType';
 
@@ -10,6 +11,8 @@ export interface FormMachine {
   readonly driver?: object;
   /** What the brew has chosen at it. */
   readonly params?: object;
+  /** That of a Sanremo YOU, by default 1 s for each program. */
+  readonly lag?: MachineConnection['lag'];
 }
 
 /**
@@ -29,7 +32,10 @@ export function machineOfForm(
       return now()?.driver;
     },
     preparationDeviceConnected: () => !!now()?.driver,
-    getPreparationDeviceType: () => now()?.type,
+    connection: () => {
+      const machine = now();
+      return machine && { ...machine, lag: machine.lag ?? (() => 1) };
+    },
     machine: () => {
       const { type, connected } = now() ?? {};
       return { type, connected, deviceSet: type !== undefined };

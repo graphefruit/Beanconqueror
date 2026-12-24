@@ -97,8 +97,9 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
     type: PreparationDeviceType,
     driver: object,
     params: object,
+    lag?: FormMachine['lag'],
   ): void {
-    connected = { type, connected: true, driver, params };
+    connected = { type, connected: true, driver, params, lag };
     data.preparationDeviceBrew = { type, params };
   }
 
@@ -201,9 +202,6 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
     });
 
     it('asks with the target, lag time and prediction of a Sanremo YOU', () => {
-      preparation.connectedPreparationDevice.customParams = {
-        residualLagTime: 1.1,
-      };
       connect(
         PreparationDeviceType.SANREMO_YOU,
         {},
@@ -211,6 +209,7 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
           selectedMode: SanremoYOUMode.LISTENING_AND_CONTROLLING,
           stopAtWeight: 36,
         },
+        () => 1.1,
       );
       component.attachToScaleWeightChange();
 
@@ -220,10 +219,6 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
     });
 
     it('asks a new brew on a Sanremo program with the lag of that program', () => {
-      preparation.connectedPreparationDevice.customParams = {
-        residualLagTime: 1.1,
-        brewResidualLagTimeP2: 0.7,
-      };
       connect(
         PreparationDeviceType.SANREMO_YOU,
         {},
@@ -231,6 +226,7 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
           selectedMode: SanremoYOUMode.PROFILE_P2_CONTROLLING,
           stopAtWeight: 40,
         },
+        (program) => (program === 'P2' ? 0.7 : 1.1),
       );
       component.attachToScaleWeightChange();
 
@@ -333,7 +329,7 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
       it('stops once', () => {
         connect(
           PreparationDeviceType.SANREMO_YOU,
-          { getResidualLagTime: () => 1.1 },
+          {},
           {
             selectedMode: SanremoYOUMode.LISTENING_AND_CONTROLLING,
             stopAtWeight: 36,
@@ -365,7 +361,7 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
       it('does not stop without a target weight', () => {
         connect(
           PreparationDeviceType.SANREMO_YOU,
-          { getResidualLagTime: () => 1.1 },
+          {},
           {
             selectedMode: SanremoYOUMode.LISTENING_AND_CONTROLLING,
             stopAtWeight: 0,
@@ -380,20 +376,15 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
     });
 
     describe('in barista mode with a Sanremo YOU', () => {
+      const LAGS = { P1: 0.1, P2: 0.2, P3: 0.3, M: 0.4, single: 1.1 };
       let groupStatus: number;
       let reference: SanremoShotReference;
-      let lagByProgram: jasmine.Spy;
 
       beforeEach(() => {
         reference = { kind: 'unknown' };
-        lagByProgram = jasmine
-          .createSpy('getResidualLagTimeByProgram')
-          .and.callFake((program: number) => program / 10);
         connect(
           PreparationDeviceType.SANREMO_YOU,
           {
-            getResidualLagTime: () => 1.1,
-            getResidualLagTimeByProgram: lagByProgram,
             getActualShotData: () => ({ groupStatus }),
             getShotReference: () => reference,
           },
@@ -405,6 +396,7 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
             stopAtWeightP3: 44,
             stopAtWeightM: 48,
           },
+          (program) => LAGS[program],
         );
         Object.assign(component, { baristamode: true });
         component.scaleLink.holdForRecording();
@@ -446,7 +438,6 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
 
           weigh(25);
 
-          expect(lagByProgram).toHaveBeenCalledWith(program);
           expect(stopAsked()).toEqual([[25, program / 10, target, true]]);
           expect(component.baristaModeTargetWeight).toBe(target);
           expect(
