@@ -202,6 +202,50 @@ describe('SanremoBrewMachine, listened to', () => {
     });
   });
 
+  describe('and asked whether its shot ends unseen', () => {
+    let machine: SanremoBrewMachine;
+
+    beforeEach(async () => {
+      machine = await brewAt(stub, {
+        params: { selectedMode: LISTENING_AND_CONTROLLING },
+      });
+      await listenTo(machine);
+      stub.pressProgram(1);
+      await advance(3000);
+    });
+
+    const loseIt = async () => {
+      stub.dropSocket();
+      await advance(100);
+    };
+
+    it('says so while its connection is away after a stop', async () => {
+      const stopped = machine.stop('weightReached');
+      expect(machine.endsUnseen()).withContext('seen').toBeFalse();
+      await loseIt();
+      expect(await settle(stopped)).toBe('connectionLost');
+      expect(machine.endsUnseen()).toBeTrue();
+
+      stub.takeSockets();
+      await advance(1000);
+      expect(stub.connected).toBeTrue();
+      expect(machine.endsUnseen()).withContext('seen again').toBeFalse();
+    });
+
+    it('does not where nobody has told it to stop', async () => {
+      await loseIt();
+      expect(machine.endsUnseen()).toBeFalse();
+    });
+
+    it('does not once somebody has started another one', async () => {
+      expect(await settle(machine.stop('weightReached'))).toBe('confirmed');
+      stub.pressProgram(2);
+      await advance(1000);
+      await loseIt();
+      expect(machine.endsUnseen()).toBeFalse();
+    });
+  });
+
   describe('by a brew that ended meanwhile', () => {
     it('is not read when the connection opens only then', async () => {
       const machine = await brewAt(stub);

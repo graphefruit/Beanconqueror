@@ -3,7 +3,7 @@ import { ISettings } from '../../interfaces/settings/iSettings';
 import { itKnownWrong } from '../../test-utils/known-wrong';
 import { useBaristaMode } from './barista-mode';
 import { inNumbers, weighed } from './brew-in-numbers';
-import { ENDS_WHEN_DRY } from './brew-session-driver';
+import { BrewSessionDriver, ENDS_WHEN_DRY } from './brew-session-driver';
 import { SHOT_ENDED, SHOT_STARTED, STOP_P1, stopOf } from './machine-stubs';
 import { SET_BACK } from './recorded-devices';
 import cupRemoved from './recordings/cup-removed.json';
@@ -91,6 +91,79 @@ describe('A barista shot', () => {
       SHOT_STARTED,
       jasmine.stringMatching(/\.SHOT_ENDED$/),
     ]);
+  });
+
+  describe('whose machine is out of reach once it has to stop', () => {
+    const STOP_UNSEEN = 'before the stop was confirmed';
+    /** The page looks for the next shot after this one. */
+    const NOT_FOUND = 'could not connect';
+    /** The app stops it in second 33, and by second 36 the coffee is dry. */
+    const loseMachine = async (
+      ms: number,
+      unseen: readonly string[],
+      settings = SETTING_OFF,
+    ) => {
+      const opened = await open({
+        settings,
+        unseen: unseen.map((text) => jasmine.stringContaining(text)),
+      });
+      opened.machine.pressProgram(1);
+      await opened.driver.play(stopAtWeight, { to: ms });
+      opened.machine.dropSocket();
+      return opened;
+    };
+    const stored = (driver: BrewSessionDriver) =>
+      driver
+        .result()
+        .shots.map(({ brew }) => [
+          brew.pressure_profile,
+          brew.brew_time,
+          brew.brew_beverage_quantity,
+        ]);
+
+    for (const [name, settings] of [
+      ['on', ENDS_WHEN_DRY],
+      ['off', SETTING_OFF],
+    ] as const) {
+      it(`ends with its last drop all the same, with the setting ${name}`, async () => {
+        const { driver, machine } = await loseMachine(
+          33_300,
+          [STOP_UNSEEN, NOT_FOUND],
+          settings,
+        );
+        await driver.play(stopAtWeight, { from: 33_300, to: 35_000 });
+        expect(stored(driver)).toEqual([]);
+        await driver.play(stopAtWeight, { from: 35_000 });
+        expect(stored(driver)).toEqual([['P1', 37, 35.9]]);
+        expect(driver.result().toMachine).toEqual([[33060, STOP_P1]]);
+
+        await driver.wait(3000);
+        machine.takeSockets();
+        await driver.wait(10_000);
+        expect(machine.connected).toBeTrue();
+        expect(stored(driver).length).withContext('stored once').toBe(1);
+      });
+    }
+
+    it('ends so as well where its stop has found no connection', async () => {
+      const { driver } = await loseMachine(30_000, [
+        'Stop not sent',
+        NOT_FOUND,
+      ]);
+      await driver.play(stopAtWeight, { from: 30_000 });
+      expect(stored(driver)).toEqual([['P1', 37, 35.9]]);
+      expect(driver.result().toMachine).toEqual([]);
+      await driver.wait(5000);
+    });
+
+    it('goes on while the coffee flows, as the machine may not have taken the stop', async () => {
+      const { driver } = await loseMachine(33_300, [STOP_UNSEEN]);
+      const coffee = weighed(18, (second) => Math.min(60, 36 + 1.5 * second));
+      await driver.play(coffee, { to: 16_000 });
+      expect(stored(driver)).toEqual([]);
+      await driver.play(coffee, { from: 16_000 });
+      expect(stored(driver)).toEqual([['P1', 50, 60]]);
+    });
   });
 
   describe('whose cup is taken away at last', () => {

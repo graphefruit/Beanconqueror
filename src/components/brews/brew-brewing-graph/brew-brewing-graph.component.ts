@@ -1896,6 +1896,14 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     }
   }
 
+  /** The machine has told so, or it was told to stop and nobody hears of its end. */
+  private machineIsDone(): boolean {
+    return (
+      this.brewEnd.machineIsDone ||
+      this.machineOfBrew()?.endsUnseen?.() === true
+    );
+  }
+
   /**
    * Ends the brew once its machine is done and nothing drips any more. Asked with the
    * end that the machine reports, and from then on with each weight and each tick.
@@ -1904,7 +1912,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     const { accepted, now, flow } = this.recorder;
     const weighed = this.weighsForBrew();
     const isOver = isOverWithMachine(flow.weight, flow.realtimeFlow, {
-      machineIsDone: this.brewEnd.machineIsDone,
+      machineIsDone: this.machineIsDone(),
       running: this.brewRuns(),
       weighed,
       quietMs: now - (accepted.at(-1)?.unixTime ?? now),
@@ -1916,7 +1924,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     if (!isOver) {
       return;
     }
-    this.endShot('machineEnded');
+    this.endShot(this.brewEnd.machineIsDone ? 'machineEnded' : 'flowEnded');
     if (this.baristamode && !weighed) {
       void this.uiToast.showInfoToast(
         'PREPARATION_DEVICE.TYPE_METICULOUS.SHOT_ENDED',
@@ -3024,7 +3032,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       this.changeDetectorRef.markForCheck();
     }
 
-    if (this.brewEnd.machineIsDone) {
+    if (this.machineIsDone()) {
       this.endWithMachine();
     } else if (endBy.weight && this.hasShotEnded()) {
       this.endShot('flowEnded');

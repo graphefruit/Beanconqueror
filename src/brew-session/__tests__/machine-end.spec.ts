@@ -314,6 +314,26 @@ describe('The end that a machine reports in the brew form', () => {
       });
     });
 
+    it('is not waited for once the app has told it to stop and its connection breaks', async () => {
+      expectUnseen([jasmine.stringContaining('before the stop was confirmed')]);
+      machine = new SanremoStub({ stopAtWeight: 13 });
+      await startEspresso({ machine, scale, settings: ENDS_WHEN_DRY });
+      const ristretto = weighed(30, (second) =>
+        Math.min(14, Math.max(0, second - 6)),
+      );
+      await driver.play(ristretto, { to: 18_500 });
+      expect(commands()).toEqual([START_P1, STOP_P1]);
+      machine.dropSocket();
+      await driver.play(ristretto, { from: 18_500, to: 20_000 });
+      expectRunning();
+      await driver.play(ristretto, { from: 20_000 });
+      expect([phase(), reason()]).toEqual(['done', 'flowEnded']);
+      expect(driver.result().brew.brew_beverage_quantity).toBe(14);
+      machine.takeSockets();
+      await driver.wait(6000);
+      expect(commands()).toEqual([START_P1, STOP_P1]);
+    });
+
     it('lets a brew with another kind of method go on as long, too', async () => {
       await openPourOver({ machine, scale, dose: 18 });
       await driver.press('start');

@@ -1581,7 +1581,10 @@ ends with the next one. The end that comes from "Done" may show only after a qui
 
 The stop at the weight ends such a shot as well, but the last drips come after it. The
 barista mode always records them, and the brew form where its settings end an espresso
-by its flow. Where they do not, the form ends with the stop.
+by its flow. Where they do not, the form ends with the stop. A Sanremo YOU that is out
+of reach after its stop reports no end, and its driver keeps a status that still shows
+the shot. So it counts as done as well then (`endsUnseen()` of its part), and the coffee
+alone ends the brew.
 
 A shot ends once. Whatever stops a brew hands on its cause (`StopCause`), and the
 first one stops it: `pauseTimer()` does nothing for a brew that stands. After the stop

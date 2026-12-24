@@ -1,7 +1,7 @@
 import { SCALE_TIMER_COMMAND } from '../../classes/devices/bluetoothDevice';
 import { SanremoYOUMode } from '../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { itKnownWrong } from '../../test-utils/known-wrong';
-import { inNumbers } from './brew-in-numbers';
+import { inNumbers, weighed } from './brew-in-numbers';
 import { BrewSessionDriver } from './brew-session-driver';
 import {
   INTERRUPTED,
@@ -988,7 +988,8 @@ describe('Brew session', () => {
       await driver.play(lateStop, { to: 47_000 });
       machine.dropSocket();
       await driver.play(lateStop, { from: 47_000 });
-      await driver.wait(3000);
+      // It brews on.
+      await driver.play(weighed(3, (second) => 44 + second));
       expect(received()).toEqual([]);
       expect(driver.result().messages).toEqual([
         SHOT_STARTED,

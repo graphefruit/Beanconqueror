@@ -177,6 +177,14 @@ export class SanremoBrewMachine implements BrewMachine {
       : reportedShot(this.driver);
   }
 
+  public endsUnseen(): boolean {
+    return (
+      !this.driver.hasStatus() &&
+      this.shotStop.asked &&
+      this.driver.getShotReference() === this.stoppedShot
+    );
+  }
+
   public finalWeight(grams: number): void {
     if (!this.onlyRecords()) {
       this.driver.sendYoumodFinalWeight(grams);

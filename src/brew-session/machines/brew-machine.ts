@@ -127,6 +127,11 @@ export interface BrewMachine {
    */
   runningShot?(): ReportedShot | undefined;
   /**
+   * Its shot was told to stop, and its connection is away. Nobody hears of the end
+   * then, so only the coffee shows it. Of a machine that reports its shots.
+   */
+  endsUnseen?(): boolean;
+  /**
    * Whether its shot goes on although nothing presses, as in the pause of a script.
    * Only of a machine that reports no shots but can be asked; false without an answer.
    */
