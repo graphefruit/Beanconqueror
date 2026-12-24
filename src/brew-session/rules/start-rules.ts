@@ -33,6 +33,28 @@ export type StartCause =
   /** The report of a machine that its shot began. */
   | 'machine';
 
+/**
+ * What a start of the brew means at its machine:
+ * - 'sent': the app sends it the start of the shot.
+ * - 'awaited': somebody starts that there, and the brew begins with its report.
+ * - 'none': it is only read. A shot that it reports later joins the brew.
+ */
+export type StartAtMachine = 'sent' | 'awaited' | 'none';
+
+/**
+ * Only a tap in the app starts a machine. Whatever a device reports comes when
+ * the shot runs already, and whoever is at the scale did not ask for one.
+ */
+export function startAtMachine(
+  cause: StartCause,
+  shot: ShotStart,
+): StartAtMachine {
+  if (cause !== 'button' || shot === 'unseen') {
+    return 'none';
+  }
+  return shot === 'app' ? 'sent' : 'awaited';
+}
+
 export interface StartInput {
   readonly shot: ShotStart;
   readonly barista: boolean;

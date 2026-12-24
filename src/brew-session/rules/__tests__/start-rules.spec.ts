@@ -8,6 +8,7 @@ import {
   ShotStart,
   shotStart,
   StandingTime,
+  startAtMachine,
   StartInput,
   StartTriggers,
   startTriggers,
@@ -86,6 +87,28 @@ describe('start rules', () => {
     it('is "unseen" while no machine is connected', () => {
       expect(shotStart(undefined)).toBe('unseen');
     });
+  });
+
+  describe('startAtMachine', () => {
+    it('sends a start or waits for the shot only with a tap', () => {
+      expect(startAtMachine('button', 'app')).toBe('sent');
+      expect(startAtMachine('button', 'machine')).toBe('awaited');
+      expect(startAtMachine('button', 'unseen')).toBe('none');
+    });
+
+    for (const cause of [
+      'scaleWeight',
+      'scaleButton',
+      'pressure',
+      'temperature',
+      'machine',
+    ] as const) {
+      it(`does neither with a start by ${cause}`, () => {
+        for (const shot of ['app', 'machine', 'unseen'] as const) {
+          expect(startAtMachine(cause, shot)).toBe('none');
+        }
+      });
+    }
   });
 
   describe('startTriggers', () => {

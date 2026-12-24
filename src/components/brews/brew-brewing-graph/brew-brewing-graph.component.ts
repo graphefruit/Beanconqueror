@@ -95,6 +95,7 @@ import {
   countsFromTap,
   ShotStart,
   shotStart,
+  startAtMachine,
   startTriggers,
   type StartCause,
 } from '../../../brew-session/rules/start-rules';
@@ -446,6 +447,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   private cover: Promise<void> | undefined;
   /** The user knows that the machine is away; a brew says it once, until its reset. */
   private toldMachineAway = false;
+  /** The app has started the shot of the brew at its machine. */
+  private startSent = false;
   /** The brew has the name of the profile of its shot. */
   private namedByShot = false;
   /** Since the brew began or last went on, so the fall of the pressure can end it. */
@@ -1943,15 +1946,17 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     void this.uiToast.showInfoToast(key);
   }
 
-  private startMachine(): void {
-    this.uiLog.log(`A brew begins, its shot by the ${this.whoStartsShot()}`);
+  private beginAtMachine(): void {
+    this.uiLog.log(`Brew begun, start sent to its machine: ${this.startSent}`);
     // First the listening: YOUmod has to hear before the shot that the app stops it.
     if (!this.baristamode) {
       this.listenToMachine();
     }
-    this.machineOfBrew()
-      .start()
-      .catch((error) => this.uiLog.log(`The shot did not start: ${error}`));
+    if (this.startSent) {
+      this.machineOfBrew()
+        .start()
+        .catch((error) => this.uiLog.log(`The shot did not start: ${error}`));
+    }
   }
 
   private stopMachine(cause: MachineStopCause): void {
@@ -2005,15 +2010,11 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   /**
-   * The brew runs although its shot is left to the machine: somebody has started
+   * The brew runs although the app has not started its shot: somebody has started
    * the timer in the wait or at the scale, or a sensor has.
    */
   private isBegunByHand(): boolean {
-    return (
-      !this.baristamode &&
-      !this.awaitsShot() &&
-      this.whoStartsShot() === 'machine'
-    );
+    return !this.baristamode && !this.awaitsShot() && !this.startSent;
   }
 
   /**
@@ -2166,7 +2167,9 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       machineEnds: this.machineEndsShot(),
       quantity: this.data.brew_beverage_quantity,
     });
-    this.awaitsShot.set(this.isLeftToMachine(cause));
+    const start = startAtMachine(cause, this.whoStartsShot());
+    this.startSent = start === 'sent';
+    this.awaitsShot.set(start === 'awaited');
     if (this.awaitsShot()) {
       void this.uiToast.showInfoToast('BREW_BAR.WAITING');
     } else {
@@ -2261,7 +2264,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     }
     this.sensorLinks.start(cause);
     if (this.machineOfBrew()) {
-      this.startMachine();
+      this.beginAtMachine();
     }
   }
 
@@ -2714,15 +2717,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   /** The bar takes its main button from the same machine and rule. */
   private whoStartsShot(): ShotStart {
     return shotStart(this.chosenMachine());
-  }
-
-  /** A tap leaves the start to the machine; a device that starts the timer does not. */
-  private isLeftToMachine(cause: StartCause): boolean {
-    return (
-      cause === 'button' &&
-      !this.baristamode &&
-      this.whoStartsShot() === 'machine'
-    );
   }
 
   /** The brew runs: from the start on, or once the wait for the machine is over. */
