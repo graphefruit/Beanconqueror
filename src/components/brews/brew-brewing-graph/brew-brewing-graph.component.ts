@@ -2097,6 +2097,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.endWait();
     if (this.recording) {
       this.brewSources.machineUnreachable();
+      this.tareLateCup();
     }
     void this.uiAlert.showMessage(
       'PREPARATION_DEVICE.TYPE_SANREMO_YOU.WE_COULD_NOT_CONNECT',
@@ -2104,6 +2105,18 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       undefined,
       true,
     );
+  }
+
+  /**
+   * The cup is often put on the scale only after the tap. An espresso takes no weight
+   * that jumps up like that, nor any that comes after it: as long as it has taken
+   * none, the scale can still be tared.
+   */
+  private tareLateCup(): void {
+    const taken = this.recorder.accepted.at(-1)?.weight ?? 0;
+    if (taken <= 0 && this.scaleLink.weight() > 0) {
+      void this.tareAtStart();
+    }
   }
 
   /**
