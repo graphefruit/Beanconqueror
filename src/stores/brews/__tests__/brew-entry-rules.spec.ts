@@ -30,6 +30,7 @@ import {
   shownValues,
   started,
   storedLayers,
+  withoutShot,
 } from '../brew-entry-rules';
 import { prefillIndex } from '../brew-prefill-index';
 import {
@@ -186,8 +187,9 @@ describe('the layer that a value goes into', () => {
 
     const { entry, time } = typed({ brew_time: 30 });
     expect(time).toEqual({ seconds: 30, milliseconds: 0 });
+    expect(entry.draft.values.brew_time).toBe(0);
     // Else the reset of a typed time would bring it to light again.
-    expect(shownValues(entry, {}).from.brew_time).toBe('empty');
+    expect(shownValues(withoutShot(entry), {}).from.brew_time).toBe('empty');
     expect(typed('emptied').time).toEqual({ seconds: 0, milliseconds: 0 });
   });
 
@@ -462,6 +464,63 @@ describe('what a brew shows', () => {
     expect(brew.shows('brew_beverage_quantity')).toEqual([0, 'measured']);
     expect(brew.shows('tds')).toEqual([0, 'corrected']);
     expect(brew.stored.tds).toBe(0);
+  });
+
+  describe('of its time', () => {
+    const TAKEN_TIME = entryWith({
+      draft: draftWith({ brew_time: 28 }, { brew_time: TAKEN }),
+    });
+    const timeOf = (brew: PlayedBrew) => brew.shows('brew_time');
+    const hasRun = (entry?: BrewEntry) =>
+      new PlayedBrew(entry)
+        .starts()
+        .measures({ time: { seconds: 27, milliseconds: 0 } })
+        .stops();
+
+    it('is nothing or what was taken over as long as the clock stands at 0', () => {
+      expect(timeOf(new PlayedBrew())).toEqual([0, 'empty']);
+      expect(timeOf(new PlayedBrew(TAKEN_TIME))).toEqual([28, 'prefilled']);
+    });
+
+    it('is the clock from its first moment on', () => {
+      const cleared = new PlayedBrew().types('brew_time', 'emptied');
+
+      for (const brew of [new PlayedBrew(TAKEN_TIME), cleared]) {
+        expect(timeOf(brew.starts())).toEqual([0, 'measured']);
+        expect(brew.stored.brew_time).toBe(0);
+      }
+    });
+
+    it('is the 0 that somebody has typed, but nothing once it is cleared', () => {
+      for (const brew of [new PlayedBrew(TAKEN_TIME), hasRun()]) {
+        expect(timeOf(brew.types('brew_time', { brew_time: 0 }))).toEqual([
+          0,
+          'measured',
+        ]);
+        expect(timeOf(brew.types('brew_time', 'emptied'))).toEqual([
+          0,
+          'empty',
+        ]);
+      }
+    });
+
+    it('is what was taken over again once its shot is reset', () => {
+      expect(timeOf(hasRun(TAKEN_TIME))).toEqual([27, 'measured']);
+      expect(timeOf(hasRun(TAKEN_TIME).resets())).toEqual([28, 'prefilled']);
+    });
+
+    it('goes with a reset, whoever has entered it, and comes back with the undo', () => {
+      for (const [content, before] of [
+        [{ brew_time: 30 }, [30, 'measured']],
+        [{ brew_time: 0 }, [0, 'measured']],
+        ['emptied', [0, 'empty']],
+      ] as const) {
+        const brew = hasRun().types('brew_time', content).resets();
+
+        expect(timeOf(brew)).toEqual([0, 'empty']);
+        expect(timeOf(brew.undoes())).toEqual([...before]);
+      }
+    });
   });
 
   it('is empty for a text or a choice without anything in it, whoever has made it so', () => {

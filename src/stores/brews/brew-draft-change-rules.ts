@@ -258,7 +258,8 @@ function follows(
   return draft.entry !== 'edit' && !draft.brewed;
 }
 
-function isEntered({ origins }: BrewDraft, field: DraftField): boolean {
+/** Whether the user or a device has put something into a field, or the user has cleared it. */
+export function isEntered({ origins }: BrewDraft, field: DraftField): boolean {
   const kind = origins[field]?.kind;
   return kind === 'own' || kind === 'measured';
 }

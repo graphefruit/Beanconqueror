@@ -16,7 +16,7 @@ import {
   FieldContent,
   Origin,
 } from './brew-draft';
-import { differs, enterValue } from './brew-draft-change-rules';
+import { differs, enterValue, isEntered } from './brew-draft-change-rules';
 import { grindLeftBehind } from './brew-draft-mill-rules';
 import {
   emptied,
@@ -80,10 +80,12 @@ export function enter(
   now: ShotNow,
 ): EnteredValue {
   if (field === 'brew_time') {
+    const isCleared = content === 'emptied';
+    // The draft only says that somebody has entered one, in place of one taken over.
+    const said = isCleared ? content : { brew_time: 0 };
     return {
-      // One that was taken over would come to light again once the clock is reset.
-      entry: { ...entry, draft: enterValue(entry.draft, field, 'emptied', by) },
-      time: clockTimeIn(content === 'emptied' ? {} : content),
+      entry: { ...entry, draft: enterValue(entry.draft, field, said, by) },
+      time: clockTimeIn(isCleared ? {} : content),
     };
   }
   return {
@@ -158,6 +160,7 @@ export type ShownFrom =
   | 'own'
   /** Handed over by a device before the shot, or in it. */
   | 'device'
+  /** Also a brew time that somebody typed, as the clock goes on from it. */
   | 'measured'
   | 'corrected';
 
@@ -168,13 +171,16 @@ export interface ShownValues {
 }
 
 /**
- * What was corrected, else measured, else typed, else taken over. While the brew runs the
- * session leaves its time to the clock, so `measured` has to come with that.
+ * What was corrected, else measured, else typed, else taken over. The session leaves the
+ * time to its clock until the brew has stopped, so `measured` has to come with that.
  */
 export function shownValues(entry: BrewEntry, measured: Measured): ShownValues {
+  const told = isIdle(measured.time, entry.draft)
+    ? omit(measured, 'time')
+    : measured;
   const shown = DRAFT_FIELDS.map((field) => ({
     field,
-    ...shownValue(field, entry, measured),
+    ...shownValue(field, entry, told),
   }));
   return {
     values: Object.assign(
@@ -185,6 +191,19 @@ export function shownValues(entry: BrewEntry, measured: Measured): ShownValues {
       shown.map(({ field, from }) => [field, from]),
     ) as ShownValues['from'],
   };
+}
+
+/** Whether a clock at 0 has nothing to tell: no brew runs, and nobody has typed the 0. */
+function isIdle(time: ClockTime | undefined, draft: BrewDraft): boolean {
+  const tells = isEntered(draft, 'brew_time')
+    ? !isCleared(draft, 'brew_time')
+    : draft.brewed;
+  return time !== undefined && inMilliseconds(time) === 0 && !tells;
+}
+
+function isCleared(draft: BrewDraft, field: DraftField): boolean {
+  const origin = originOf(draft, field);
+  return origin.kind === 'own' && origin.emptied === true;
 }
 
 function shownValue(
@@ -200,14 +219,9 @@ function shownValue(
     return { values: correction, from: 'corrected' };
   }
   const value = measuredFor(field, measured);
-  if (value === undefined) {
-    return { from: shownFromDraft(field, draft) };
-  }
-  const values = measuredValues(field, value);
-  // Somebody has cleared the clock.
-  return typeof value === 'object' && isEmpty(field, values)
-    ? { values, from: 'empty' }
-    : { values, from: 'measured' };
+  return value === undefined
+    ? { from: shownFromDraft(field, draft) }
+    : { values: measuredValues(field, value), from: 'measured' };
 }
 
 /** What the session has measured, under the names that a brew stores it by. */
@@ -229,14 +243,10 @@ const SHOWN_AS: Readonly<Record<Origin['kind'], ShownFrom>> = {
 };
 
 function shownFromDraft(field: DraftField, draft: BrewDraft): ShownFrom {
-  const origin = originOf(draft, field);
+  const { kind } = originOf(draft, field);
   const isNothing =
-    origin.kind === 'initial' ||
-    (origin.kind === 'own' && origin.emptied) ||
-    !isNumber(field);
-  return isEmpty(field, draft.values) && isNothing
-    ? 'empty'
-    : SHOWN_AS[origin.kind];
+    kind === 'initial' || isCleared(draft, field) || !isNumber(field);
+  return isEmpty(field, draft.values) && isNothing ? 'empty' : SHOWN_AS[kind];
 }
 
 /** Only of a number 0 is a value; an empty text or list is nothing. */
@@ -336,9 +346,15 @@ export function withoutShot(entry: BrewEntry): BrewEntry {
   };
 }
 
-/** A grind size that nobody has typed never stands beside another grinder in a new brew. */
+/**
+ * A grind size that nobody has typed never stands beside another grinder in a new brew, and
+ * a time that was entered goes with the clock.
+ */
 function draftForNext(draft: BrewDraft): BrewDraft {
-  const goes = grindLeftBehind(draft);
+  const goes: DraftField[] = grindLeftBehind(draft);
+  if (isEntered(draft, 'brew_time')) {
+    goes.push('brew_time');
+  }
   return {
     ...omit(draft, 'brewed'),
     values: Object.assign({ ...draft.values }, ...goes.map(emptied)),

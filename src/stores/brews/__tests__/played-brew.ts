@@ -1,4 +1,5 @@
 import type { Measured, Shot } from '../../../brew-session/brew-session';
+import type { ClockTime } from '../../../brew-session/rules/timer-status';
 import { BrewFlow } from '../../../classes/brew/brewFlow';
 import {
   BrewDraft,
@@ -67,13 +68,16 @@ export function shotWith(measured: Measured): Shot {
   };
 }
 
+const CLOCK_AT_0: ClockTime = { seconds: 0, milliseconds: 0 };
+
 /**
  * A brew from its form to "Save", without a form and without a session: it keeps the
- * entry as a form does, and is told what the session would tell.
+ * entry as a form does, and is told what the session would tell. As in a form the time
+ * always is that of the clock, also before the brew has begun.
  */
 export class PlayedBrew {
   private phase: ShotNow['phase'] = 'before';
-  private measured: Measured = {};
+  private measured: Measured = { time: CLOCK_AT_0 };
   private thrownAway: UndoStep | undefined;
 
   constructor(public entry: BrewEntry = entryWith()) {}
@@ -102,9 +106,11 @@ export class PlayedBrew {
     return time ? this.measures({ time }) : this;
   }
 
+  /** The clock goes on from a time that was typed before. */
   public starts(): this {
+    const time = this.phase === 'before' ? this.measured.time : CLOCK_AT_0;
     this.entry = started(this.entry);
-    this.measured = {};
+    this.measured = { time };
     this.phase = 'running';
     return this;
   }
@@ -129,7 +135,7 @@ export class PlayedBrew {
   public resets(imported?: UndoStep): this {
     this.thrownAway = thrownAway(this.entry, shotWith(this.measured), imported);
     this.entry = this.thrownAway.after;
-    this.measured = {};
+    this.measured = { time: CLOCK_AT_0 };
     this.phase = 'before';
     return this;
   }
