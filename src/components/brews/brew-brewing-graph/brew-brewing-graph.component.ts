@@ -2020,6 +2020,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     }
     const stop = machineStopFor(cause, this.chosenMachine(), {
       weights: this.recorder.accepted,
+      heardFor: this.scaleLink.heardFor(),
       minFlow:
         this.settings
           .bluetooth_scale_espresso_stop_on_no_weight_change_min_flow,

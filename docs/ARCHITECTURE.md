@@ -1542,10 +1542,16 @@ form says (`stoppedWhenDry` of the capabilities, `machineStopFor()` in
 `rules/machine-stop-rules.ts`). What ends the recording is too little to go by here. A
 lifted cup, something on the scale or a scale that was away look like a dry coffee to
 it. So `hasRunDry()` asks the weights whether the cup has stood untouched for the last
-three seconds. A Sanremo YOU that has ended its program by itself leaves a dry coffee
-too, and the command to stop would start it. Its part waits until the machine has
-reported anew that it brews on, and sends nothing for another shot or after a stop that
-was asked for before (`sendIfItBrewsOn()`).
+three seconds, on a scale that was there all the while (`heardFor()` of `ScaleLink`). A
+scale that reports only what changes pauses once nothing flows. One that sends all the
+time pauses when it is held up, and what it says first after that can be older than the
+pause, so nobody knows what flows then. The two are told apart by what they do at rest,
+as before the first drip: only the second one goes on saying the same.
+
+A Sanremo YOU that has ended its program by itself leaves a dry coffee too, and the
+command to stop would start it. Its part waits until the machine has reported anew that
+it brews on, and sends nothing for another shot or after a stop that was asked for
+before (`sendIfItBrewsOn()`).
 
 A Xenia runs scripts only in a shot that the app has started at it and not told to
 stop since, as a script starts one that stands. That goes for the script of the

@@ -42,6 +42,17 @@ const disturbedBy = (shows: (grams: number) => number): Recording =>
       : coffee(second),
   );
 
+/** The same up to 19.5 g, and from then on so slowly that a few seconds bring little. */
+const slowCoffee = (second: number) =>
+  coffee(second, 18) + Math.max(0, second - 18) * 0.4;
+
+/** It fades out from second 22 on, with 27.4 g in the cup. */
+const FADING = weighed(45, (second) =>
+  second < 22
+    ? coffee(second)
+    : 25.5 + 1.9 * (1 - Math.exp((22 - second) / 1.5)),
+);
+
 /**
  * An espresso ends once nothing flows into its cup any more. Where that comes
  * before the weight, the app stops the machine as well, unless the weight only
@@ -56,8 +67,12 @@ describe('Coffee that stops flowing before the weight', () => {
 
   beforeEach(() => (scale = new RecordedScale()));
 
-  /** What seems to end the coffee while that flows on. */
-  const SEEMING_ENDS: readonly [name: string, play: () => Promise<void>][] = [
+  /** What seems to end the coffee while that flows on, and on which scale if it matters. */
+  const SEEMING_ENDS: readonly [
+    name: string,
+    play: () => Promise<void>,
+    kind?: { readonly onlyChanges: boolean },
+  ][] = [
     ['the cup is lifted', () => driver.play(disturbedBy(() => -250))],
     [
       'the cup is lifted, as a real scale tells it',
@@ -99,6 +114,28 @@ describe('Coffee that stops flowing before the weight', () => {
         await driver.connectScale(scale.connectedAgain());
         await driver.play(shot, { from: 26_000 });
       },
+    ],
+    [
+      'the scale was away, and shows the same weight once it is back',
+      async () => {
+        await driver.play(weighed(24, slowCoffee));
+        await driver.disconnectScale();
+        await driver.wait(8000);
+        await driver.connectScale(scale.connectedAgain());
+        await driver.wait(2000);
+      },
+      { onlyChanges: true },
+    ],
+    [
+      'the scale was held up, and says first what it had weighed before that',
+      () =>
+        driver.play({
+          readings: weighed(36, slowCoffee).readings.map(([ms, grams]) =>
+            ms > 24_000 && ms <= 30_000
+              ? [30_000 + ms / 1000, grams]
+              : [ms, grams],
+          ),
+        }),
     ],
     [
       'the scale was ignored for as long',
@@ -158,6 +195,18 @@ describe('Coffee that stops flowing before the weight', () => {
       if (note) {
         expect(result.machineNotes.at(-1)).toContain(note);
       }
+    });
+
+    it(`stops ${name} also where the scale reports only what changes`, async () => {
+      scale = new RecordedScale('scale', { onlyChanges: true });
+      await startEspresso({ machine: make(), scale });
+      const started = commands();
+      await driver.play(FADING);
+      await driver.wait(4000);
+
+      expect(phase()).toBe('done');
+      expect(driver.result().stoppedBy).toBe('flowEnded');
+      expect(commands()).toEqual([...started, stop]);
     });
 
     it(`stops ${name} no second time when it was stopped at the weight before`, async () => {
@@ -283,8 +332,9 @@ describe('Coffee that stops flowing before the weight', () => {
   });
 
   for (const [name, make] of CONTROLLED) {
-    for (const [seeming, play] of SEEMING_ENDS) {
+    for (const [seeming, play, kind] of SEEMING_ENDS) {
       it(`leaves ${name} alone when ${seeming}`, async () => {
+        scale = new RecordedScale('scale', kind);
         await startEspresso({
           machine: make(),
           scale,

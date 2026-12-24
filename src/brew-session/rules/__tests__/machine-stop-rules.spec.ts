@@ -34,8 +34,10 @@ const same = (grams: number, count: number) => Array<number>(count).fill(grams);
 const rising = (count: number) =>
   Array.from({ length: count }, (_, i) => 36 - (count - i) * 0.15);
 const DRY = weighed([...rising(30), ...same(36, 12)]);
-const isDry = (weights: readonly SeenWeight[], minFlow = 0.1) =>
-  hasRunDry({ weights, minFlow });
+const isDry = (
+  weights: readonly SeenWeight[],
+  different: Partial<Pick<BrewAtItsEnd, 'heardFor' | 'minFlow'>> = {},
+) => hasRunDry({ weights, heardFor: 30_000, minFlow: 0.1, ...different });
 
 describe('hasRunDry', () => {
   it('says so once nothing has come into the cup for a second', () => {
@@ -52,7 +54,7 @@ describe('hasRunDry', () => {
   it('does not while the weight still rises, unless that is what the settings call dry', () => {
     const slow = weighed(rising(40).map((grams) => grams / 2));
     expect(isDry(slow)).toBeFalse();
-    expect(isDry(slow, 0.5)).toBeTrue();
+    expect(isDry(slow, { minFlow: 0.5 })).toBeTrue();
   });
 
   it('does not where the weight has fallen in the last three seconds, as when something was taken off', () => {
@@ -74,13 +76,50 @@ describe('hasRunDry', () => {
     expect(isDry(refused(10, 11))).toBeTrue();
   });
 
-  it('does not where the scale was away in the last three seconds', () => {
-    const away = (from: number) =>
-      DRY.map((seen, i) =>
-        i < from ? { ...seen, unixTime: seen.unixTime - 1500 } : seen,
-      );
-    expect(isDry(away(30))).toBeFalse();
-    expect(isDry(away(11))).toBeTrue();
+  it('does not where the scale has come back only in the last three seconds', () => {
+    expect(isDry(DRY, { heardFor: 2999 })).toBeFalse();
+    expect(isDry(DRY, { heardFor: 3000 })).toBeTrue();
+  });
+
+  describe('where the scale has said nothing in between', () => {
+    /** Two seconds later than `before` come `count` weights of 36 g. */
+    const paused = (count: number, before = DRY) => [
+      ...before,
+      ...weighed(same(36, count)).map((seen) => ({
+        ...seen,
+        unixTime: before.at(-1).unixTime + 2000 + seen.unixTime,
+      })),
+    ];
+    /** What a scale that sends all the time says for three seconds before the first drip. */
+    const atRest = [0, 0.1, 0, ...same(0, 28)];
+
+    it('says so of one that reports only what changes, and so falls silent', () => {
+      expect(isDry(paused(1))).toBeTrue();
+      const fading = weighed([34.6, 35, 35.3, 35.5, 35.7, 35.8], 700);
+      expect(isDry(paused(1, fading))).toBeTrue();
+    });
+
+    it('does not where the coffee still flowed when it fell silent', () => {
+      const flowing = weighed(rising(40));
+      expect(isDry(paused(1, flowing))).toBeFalse();
+      expect(isDry(paused(12, flowing)))
+        .withContext('and has stood still for a second since')
+        .toBeTrue();
+    });
+
+    it('does not of one that sends all the time, as it was held up', () => {
+      const all = DRY.map(({ weight }) => weight);
+      const before = weighed([...atRest, ...all]);
+      expect(isDry(paused(1, before))).toBeFalse();
+      expect(isDry(before)).withContext('without the pause').toBeTrue();
+      expect(isDry(paused(31, before)))
+        .withContext('more than three seconds after it')
+        .toBeTrue();
+      const shorter = weighed([...atRest.slice(1), ...all]);
+      expect(isDry(paused(1, shorter)))
+        .withContext('nobody can tell yet that it sends all the time')
+        .toBeTrue();
+    });
   });
 
   it('does not before there are weights of three seconds', () => {
@@ -98,6 +137,7 @@ describe('machineStopFor', () => {
   ) =>
     machineStopFor(cause, machine, {
       weights: DRY,
+      heardFor: 30_000,
       minFlow: 0.1,
       hasTarget: true,
       bar: 0,
