@@ -2,7 +2,6 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  DestroyRef,
   effect,
   inject,
   input,
@@ -32,7 +31,6 @@ import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
 import { preparationBar } from '../../../stores/preparations/preparation-action-rules';
 import { machineAsked } from '../../../stores/preparations/preparation-detail-rules';
-import { MachinePower } from '../../../stores/preparations/preparation-device-rules';
 import { PreparationStore } from '../../../stores/preparations/preparation.store';
 import { PreparationMenu } from '../preparation-menu';
 import { PREPARATIONS_PATH } from './preparation-detail-link';
@@ -112,7 +110,6 @@ export class PreparationDetailPage {
   private readonly route = inject(ActivatedRoute, { optional: true });
   // Not `modal`: Ionic reserves that name on a component shown in a modal.
   private readonly hostModal = inject(IonModalToken, { optional: true });
-  private readonly destroyed = signal(false);
 
   public static readonly COMPONENT_ID = 'preparation-detail';
 
@@ -121,7 +118,6 @@ export class PreparationDetailPage {
 
   protected readonly inModal = !!this.hostModal;
   protected readonly menuOpen = signal(false);
-  protected readonly power = signal<MachinePower>('checking');
   private readonly routeUuid =
     this.route?.snapshot.paramMap.get('uuid') ?? undefined;
   protected readonly preparation = computed(() => {
@@ -137,17 +133,17 @@ export class PreparationDetailPage {
       ? preparationBar(preparation)[1]
       : undefined;
   });
+  protected readonly power = computed(() =>
+    this.menu.powerOf(this.preparation()?.config.uuid ?? ''),
+  );
   private readonly asked = computed(() => {
     const preparation = this.preparation();
     return preparation ? machineAsked(preparation) : undefined;
   });
   private leaving = false;
-  /** Only the answer to the newest question is shown. */
-  private question = 0;
 
   public constructor() {
     addIcons({ flashOutline });
-    inject(DestroyRef).onDestroy(() => this.destroyed.set(true));
     closeWhenGone(this.preparation, () => this.leave());
     // The state of the machine is asked once the method is known, and
     // again when its machine changes.
@@ -220,14 +216,8 @@ export class PreparationDetailPage {
 
   private async readPower(): Promise<void> {
     const preparation = this.preparation();
-    if (!preparation) {
-      return;
-    }
-    const question = ++this.question;
-    this.power.set('checking');
-    const power = await this.menu.readPower(preparation);
-    if (!this.destroyed() && question === this.question) {
-      this.power.set(power);
+    if (preparation) {
+      await this.menu.readPower(preparation);
     }
   }
 

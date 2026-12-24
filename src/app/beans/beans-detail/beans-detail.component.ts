@@ -40,7 +40,6 @@ import BEAN_TRACKING from '../../../data/tracking/beanTracking';
 import { BEAN_ACTION } from '../../../enums/beans/beanAction';
 import { BEAN_FREEZING_STORAGE_ENUM } from '../../../enums/beans/beanFreezingStorage';
 import { IBean } from '../../../interfaces/bean/iBean';
-import { IBeanInformation } from '../../../interfaces/bean/iBeanInformation';
 import { appLanguage, appText } from '../../../services/i18n/app-language';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import { UIAnalytics } from '../../../services/uiAnalytics';
@@ -111,6 +110,12 @@ import { CuppingViewSheetComponent } from '../../cupping/cupping-view-sheet/cupp
 import { beanRestLine } from '../bean-card/bean-card-texts';
 import { BeanRestComponent } from '../bean-card/bean-rest.component';
 import { BeanMenu } from '../bean-menu';
+import {
+  detailCell,
+  DetailText,
+  originLines,
+  originText,
+} from './bean-detail-texts';
 
 /** The headings of the groups. */
 const HEADINGS: Readonly<Record<BeanDetailGroupId, string>> = {
@@ -151,34 +156,6 @@ const LABELS: Partial<Record<BeanDetailKey, string>> = {
   humidity: 'ROASTING_SECTION.BEAN.HUMIDITY',
   decaffeinated: 'BEAN_DATA_DECAFFEINATED',
 };
-
-/** The values of a variety, in the order of the form. */
-const VARIETY: readonly (keyof IBeanInformation & BeanDetailKey)[] = [
-  'country',
-  'region',
-  'farm',
-  'farmer',
-  'elevation',
-  'variety',
-  'processing',
-  'harvest_time',
-  'certification',
-  'percentage',
-  'purchasing_price',
-  'fob_price',
-];
-
-/** Values over the full width: long texts and names. */
-const WIDE: readonly BeanDetailKey[] = [
-  'aromatics',
-  'flavors',
-  'cupping',
-  'cupping_note',
-  'url',
-  'frozenNote',
-  'roaster_machine',
-  'certification',
-];
 
 /** A group as the details show it. */
 interface ShownGroup {
@@ -256,6 +233,11 @@ export class BeansDetailComponent {
   private readonly currency = computed(
     () => this.settingsStore.settings().currency,
   );
+  private readonly words = computed(() => ({
+    t: this.t,
+    language: this.language(),
+    currency: this.currency(),
+  }));
   private readonly ratingMax = computed(
     () => this.settingsStore.settings().bean_rating,
   );
@@ -527,7 +509,8 @@ export class BeansDetailComponent {
     url: () =>
       this.cell('url', { shown: String(this.shown().url ?? '').trim() }, true),
     co2e_kg: this.amountOf('co2e_kg', () => this.shown().co2e_kg, 'kg'),
-    varieties: () => this.varietyLines(),
+    varieties: () =>
+      originLines(this.shown().bean_information ?? [], this.words()),
     roaster_machine: () =>
       this.cell('roaster_machine', {
         shown:
@@ -613,48 +596,10 @@ export class BeansDetailComponent {
     });
   }
 
-  /** A value of one variety, as stored. */
+  /** A value of the one variety. */
   private variety(key: BeanDetailKey): CardValue[] {
     const one = this.shown().bean_information?.[0];
-    if (!one || !VARIETY.includes(key as (typeof VARIETY)[number])) {
-      return [];
-    }
-    const value = String(one[key as keyof IBeanInformation] ?? '').trim();
-    if (key === 'elevation' && /^\d+$/.test(value)) {
-      return this.cell(
-        key,
-        amountValue(Number(value), 'm', this.language(), 0),
-      );
-    }
-    return value === '0' ? [] : this.cell(key, { shown: value });
-  }
-
-  /** One line per variety of a blend: its share, then what is known of it. */
-  private varietyLines(): CardValue[] {
-    return (this.shown().bean_information ?? []).flatMap((variety, index) => {
-      const parts = VARIETY.filter((key) => key !== 'percentage')
-        .map((key) => String(variety[key] ?? '').trim())
-        .filter((part) => part !== '' && part !== '0');
-      const share = Number(variety.percentage);
-      const number = { number: index + 1 };
-      const label =
-        share > 0
-          ? this.t('BEAN_DETAIL_VARIETY_SHARE', {
-              ...number,
-              share: numberText(share, this.language(), { max: 1 }),
-            })
-          : this.t('BEAN_DETAIL_VARIETY', number);
-      return parts.length > 0
-        ? [
-            {
-              key: `variety-${index}`,
-              label,
-              shown: parts.join(' · '),
-              wide: true,
-            },
-          ]
-        : [];
-    });
+    return this.cell(key, originText(one, key, this.words()));
   }
 
   /** "7:45 · 196 °C": when the crack came, and at what temperature. */
@@ -690,22 +635,11 @@ export class BeansDetailComponent {
 
   private cell(
     key: BeanDetailKey,
-    text: (Partial<ValueText> & { readonly shown: string }) | undefined,
+    text: DetailText | undefined,
     link = false,
   ): CardValue[] {
-    return text?.shown
-      ? [
-          {
-            key,
-            label: this.t(LABELS[key] ?? beanFieldLabel(key as BeanFieldKey)),
-            shown: text.shown,
-            spoken: text.spoken,
-            figure: text.figure,
-            wide: WIDE.includes(key) || undefined,
-            link: link || undefined,
-          },
-        ]
-      : [];
+    const label = LABELS[key] ?? beanFieldLabel(key as BeanFieldKey);
+    return detailCell(key, this.t(label), text, link);
   }
 
   /** A stored day in the date format of the settings. */

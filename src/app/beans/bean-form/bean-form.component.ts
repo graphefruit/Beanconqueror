@@ -347,7 +347,11 @@ export class BeanFormComponent {
   public readonly draft = linkedSignal<BeanDraft>(() =>
     structuredClone(this.opened()),
   );
-  private readonly typed = signal<ReadonlyMap<string, string>>(new Map());
+  /** Reset with the draft: beside a list the form stays for the entry edited next. */
+  private readonly typed = linkedSignal<ReadonlyMap<string, string>>(() => {
+    this.opened();
+    return new Map();
+  });
   protected readonly nameMissing = signal(false);
 
   protected readonly frozenOpen = linkedSignal(() =>
@@ -436,12 +440,17 @@ export class BeanFormComponent {
       })),
     };
   });
-  protected readonly originPart = computed(() =>
-    this.layout().sections.origin.includes('beanMix') ? 'all' : 'origins',
+  protected readonly showOrigins = computed(
+    () => this.layout().sections.origin.length > 0,
   );
-  protected readonly showOrigins = computed(() =>
-    this.layout().sections.origin.includes('bean_information'),
-  );
+  /** The mix and the origins have a switch each. */
+  protected readonly originPart = computed(() => {
+    const { origin } = this.layout().sections;
+    if (!origin.includes('bean_information')) {
+      return 'mix';
+    }
+    return origin.includes('beanMix') ? 'all' : 'origins';
+  });
   protected readonly moreLabelled = computed(
     () => this.layout().more.length > 1,
   );

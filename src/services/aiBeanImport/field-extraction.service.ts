@@ -207,8 +207,7 @@ export class FieldExtractionService {
       bean_information: [],
     };
 
-    // Only extract origin info if bean_information is enabled
-    if (!params.bean_information) {
+    if (!params.beanMix && !params.bean_information) {
       return result;
     }
 
@@ -217,6 +216,11 @@ export class FieldExtractionService {
       (await this.extractField('beanMix', text, examples, languages)) ??
       BEAN_MIX_ENUM.UNKNOWN;
     this.uiLog.log(`Structure: beanMix=${result.beanMix}`);
+
+    // The mix has a switch of its own.
+    if (!params.bean_information) {
+      return result;
+    }
 
     if (result.beanMix === BEAN_MIX_ENUM.BLEND) {
       // BLEND: Extract all blend origins, then keep only fields enabled in user settings

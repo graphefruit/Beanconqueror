@@ -13,9 +13,15 @@ import { IPreparation } from '../../../../interfaces/preparation/iPreparation';
 import { IConnectedPreparationDevice } from '../../../../interfaces/preparationDevices/iConnectedPreparationDevice';
 import { MachineLink } from '../../../../services/machine-link.service';
 import { TabletLayoutService } from '../../../../services/tabletLayout/tablet-layout.service';
+import { UIAnalytics } from '../../../../services/uiAnalytics';
+import { UIBrewHelper } from '../../../../services/uiBrewHelper';
+import { UIImage } from '../../../../services/uiImage';
+import { UIPreparationHelper } from '../../../../services/uiPreparationHelper';
 import { UIToast } from '../../../../services/uiToast';
 import { BaristamodeBrewStore } from '../../../../stores/baristamode/baristamode-brew.store';
+import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
 import { DeepReadonly } from '../../../../stores/core/read-only';
+import { PreparationActionRunner } from '../../../../stores/preparations/preparation-action-runner';
 import { PreparationStore } from '../../../../stores/preparations/preparation.store';
 import { SanremoLibraryStore } from '../../../../stores/sanremo/sanremo-library.store';
 import { SanremoMachines } from '../../../../stores/sanremo/sanremo-machines.service';
@@ -112,6 +118,13 @@ describe('MachinePage', () => {
         { provide: UIToast, useValue: { showInfoToast } },
         { provide: TabletLayoutService, useValue: { tablet: () => false } },
         { provide: BaristamodeBrewStore, useValue: { entries: () => [] } },
+        // The menu of the method, which asks and switches the machine.
+        { provide: BrewUsageStore, useValue: {} },
+        { provide: PreparationActionRunner, useValue: {} },
+        { provide: UIPreparationHelper, useValue: {} },
+        { provide: UIBrewHelper, useValue: {} },
+        { provide: UIImage, useValue: {} },
+        { provide: UIAnalytics, useValue: {} },
         {
           provide: ActivatedRoute,
           useValue: {

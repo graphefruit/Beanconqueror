@@ -6,8 +6,10 @@ import {
   GENE,
   Machine,
   machineProviders,
+  MachineStores,
   NANO,
   restoreLocale,
+  roasted,
   UNNAMED,
   useEnglish,
 } from '../../../../../test-utils/roasting-machine-fixture';
@@ -17,6 +19,7 @@ describe('RoastingMachineCardComponent', () => {
   afterEach(restoreLocale);
 
   let fixture: ComponentFixture<RoastingMachineCardComponent>;
+  let stores: MachineStores;
 
   const element = () => fixture.nativeElement as HTMLElement;
   // Spaces that keep words together read as plain spaces here.
@@ -42,10 +45,9 @@ describe('RoastingMachineCardComponent', () => {
   }
 
   beforeEach(() => {
-    TestBed.configureTestingModule({
-      providers: machineProviders([NANO, GENE, BULLET, BEHMOR, UNNAMED])
-        .providers,
-    });
+    const setup = machineProviders([NANO, GENE, BULLET, BEHMOR, UNNAMED]);
+    stores = setup.stores;
+    TestBed.configureTestingModule({ providers: setup.providers });
     useEnglish();
   });
 
@@ -54,6 +56,15 @@ describe('RoastingMachineCardComponent', () => {
 
     expect(sub()).toBe('6 roasts · last Dec 12');
     expect(said()).toContain(', 6 roasts, last roasted on December 12');
+  });
+
+  it('names no last roast where no roast has a date', async () => {
+    stores.beans.set([{ ...roasted('kenya', 'gene', 1), roastingDate: '' }]);
+    await show(GENE);
+
+    expect(sub()).toBe('1 roast');
+    expect(said()).toContain(', 1 roast');
+    expect(said()).not.toContain('last roasted');
   });
 
   it('says "0 roasts" for a machine that never roasted', async () => {

@@ -257,6 +257,11 @@ describe('GreenBeansPage', () => {
     expect(shown.selectedUuid()).toBe('Kenia');
     expect(menu.run.calls.count()).toBe(0);
 
+    // The form keeps the entry it was opened with: another copy would reset it.
+    const opened = shown.editing();
+    entries.set(entries().map((entry) => ({ ...entry, note: 'elsewhere' })));
+    expect(shown.editing()).toBe(opened);
+
     shown.formClosed();
     expect(shown.editing()).toBeUndefined();
     await shown.act(entries()[2], A.EDIT);

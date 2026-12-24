@@ -306,6 +306,13 @@ describe('value texts', () => {
         `18.${_}Nov. 2025`,
       );
     });
+
+    it('writes nothing for the time of a date that is missing or cannot be read', () => {
+      expect(dayText(moment.invalid().unix(), formats, now)).toEqual({
+        shown: '',
+        spoken: '',
+      });
+    });
   });
 
   describe('costValue', () => {
