@@ -1157,6 +1157,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | When a brew was started                                                | `SessionClock.beganAt()`, kept over a new timer with `brewStart()`     | `src/brew-session/`                                           |
 | The time of a timer as shown, milliseconds as the settings say         | `timerText()`                                                          | `src/brew-session/rules/timer-status.ts`                      |
 | What a machine can do; who starts a brew on it, and with which time    | `MACHINE_CAPABILITIES`, `shotStart()`, `timeAtStart()`                 | `src/brew-session/rules/`                                     |
+| Which device a brew takes each value from, and what can end its shot   | `sourcesOf()`, `recordingSources()` from the start to the reset        | `src/brew-session/rules/measure-sources.ts`                   |
 | Use a machine in a brew: start, listen, stop, stop at a weight         | `BrewMachine`, e.g. `SanremoBrewMachine`                               | `src/brew-session/machines/`                                  |
 | What runs for a brew that listens to a machine, and ends with it       | `MachineListening`: `current`, `follow()`, `untilEnd()`, `onEnd()` …   | `src/brew-session/machines/machine-listening.ts`              |
 | A stop that goes out once, and again only if the machine may brew on   | `ShotStop`: `ask()`, `insist()`, `next()` …; `mayBrewOn()`             | `src/brew-session/machines/shot-stop.ts`                      |
