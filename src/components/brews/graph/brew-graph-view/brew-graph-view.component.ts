@@ -31,6 +31,7 @@ import { UILog } from '../../../../services/uiLog';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
 import { pluralKey } from '../../../../stores/core/plural-key';
 import type { LiveCurve } from '../../brew-brewing-graph/live-series-state';
+import { curvesOf } from '../../live/live-chart/live-chart-rules';
 import type { ChartAnnotation } from '../brew-chart-port';
 import { FlowSeriesBuffer } from '../flow-series-buffer';
 import {
@@ -49,8 +50,6 @@ import { describeCursor, describeFlowGraph } from '../graph-text-alternative';
 import { CursorLinePlugin } from '../overlays/cursor-line';
 import {
   initiallyVisible,
-  isCustomId,
-  seriesColour,
   seriesDefsFor,
   type SeriesDef,
   type SeriesId,
@@ -142,19 +141,13 @@ export class BrewGraphViewComponent {
   });
 
   /** Each line of the brew in its colour and whether it shows. */
-  public readonly curves = computed<LiveCurve[]>(() => {
-    const dark = this.theme.dark();
-    const hidden = this.hidden();
-    return this.defs()
-      .filter((d) => d.kind === 'live')
-      .map((d) => ({
-        key: d.id,
-        name: d.label,
-        color: seriesColour(d, dark),
-        visible: !hidden.has(d.id),
-        custom: isCustomId(d.id),
-      }));
-  });
+  public readonly curves = computed<LiveCurve[]>(() =>
+    curvesOf(
+      this.defs().filter((d) => d.kind === 'live'),
+      this.hidden(),
+      this.theme.dark(),
+    ),
+  );
   protected readonly end = computed(() =>
     tenths(Math.max(this.live()?.endTime() ?? 0, this.ref()?.endTime() ?? 0)),
   );
