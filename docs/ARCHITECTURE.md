@@ -1280,7 +1280,9 @@ connected or went, from the start of the form on.
   same as no scale (`weighs()`).
 - Beside a machine that weighs the brew itself the scale is read, as beans are
   weighed on it, but it is told nothing and its buttons do nothing
-  ([One supplier per value](#one-supplier-per-value)).
+  ([One supplier per value](#one-supplier-per-value)). What it was not set back with
+  so, when the brew opened or was reset, it gets once the brew takes its weight from
+  it, as after another method was chosen (`sourcesChanged()`).
 - After each command the link waits the command delay of the connected scale. When
   a new brew opens and when a brew is reset, the scale is tared, then its timer is
   stopped and set to zero; for the opening the settings can leave out each of the

@@ -181,6 +181,8 @@ export class ScaleLink {
   private firstWeight = Subscription.EMPTY;
   /** Tares that the driver has not answered yet; counted until the first weight of the scale. */
   private unanswered = 0;
+  /** What this connection was not set back with, as a machine weighs the brew. */
+  private leftOut: SetBackSteps | undefined;
   private lastTared: BluetoothScale | undefined;
   private loadTared = false;
   /** Whoever connects from then on has not been weighed yet, or not by this link. */
@@ -213,6 +215,7 @@ export class ScaleLink {
       if (this.looked) {
         source?.smoothFromNextWeight();
       }
+      this.leftOut = undefined;
       this.source.next(source);
       this.awaitFirstWeight(!!source && this.recordingScale() !== undefined);
     }
@@ -225,10 +228,12 @@ export class ScaleLink {
   /**
    * To call when a recording starts and each time it goes on. Where two scales
    * are set up, only that of the recording is read until its release; one that
-   * began without a scale takes the one that is there when it goes on.
+   * began without a scale takes the one that is there when it goes on. What the
+   * scale was not set back with until then comes with the reset at the earliest.
    */
   public holdForRecording(): void {
     this.waiting.unsubscribe();
+    this.leftOut = undefined;
     this.recordingScale.update(
       (kept) =>
         kept ??
@@ -302,9 +307,15 @@ export class ScaleLink {
   /**
    * What the scale is told when a brew opens and when it is reset, one after
    * the other. One that connects in the middle of it is left as it is, and a
-   * recording that begins meanwhile, or runs already, is not disturbed.
+   * recording that begins meanwhile, or runs already, is not disturbed. Beside a
+   * machine that weighs the brew itself all of it waits for sourcesChanged().
    */
   public async setBack(steps = ALL_STEPS): Promise<boolean> {
+    if (!this.options.isSource()) {
+      this.leftOut = steps;
+      return !this.disposed.value;
+    }
+    this.leftOut = undefined;
     const scale = this.options.scale();
     for (const [wanted, command] of [
       [steps.tare, 'TARE'],
@@ -316,6 +327,17 @@ export class ScaleLink {
       }
     }
     return !this.disposed.value;
+  }
+
+  /**
+   * To call when isSource() may answer otherwise, as after another method was
+   * chosen. A scale that weighs the brew from now on is set back where that was
+   * left out, unless it has connected anew since.
+   */
+  public sourcesChanged(): Promise<boolean> {
+    return this.leftOut && this.options.isSource()
+      ? this.setBack(this.leftOut)
+      : Promise.resolve(!this.disposed.value);
   }
 
   /**

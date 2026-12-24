@@ -535,11 +535,17 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       this.renderers().forEach((renderer) => renderer.setDark(dark));
     });
     effect(() => {
-      // Another device or method can change what a sensor measures, and another
-      // choice at the machine whether it starts the brew.
+      // Another device or method can change what a device measures, and another
+      // choice at the machine whether a sensor starts the brew.
       this.sources();
       this.startTriggers();
-      untracked(() => void this.sensorLinks.sourcesChanged());
+      const isMachineKnown = !this.looksForMachine();
+      untracked(() => {
+        void this.sensorLinks.sourcesChanged();
+        if (isMachineKnown) {
+          void this.scaleLink.sourcesChanged();
+        }
+      });
     });
     let drawnMachine: PreparationDeviceType | undefined;
     let wasUnheard = false;
@@ -733,6 +739,11 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     const machine = section?.machine();
     const held = this.brewRunning() && section?.preparationDevice !== undefined;
     return machine?.connected || held ? machine?.type : undefined;
+  });
+  /** That of the method was not found yet, so nobody knows whether it weighs. */
+  private readonly looksForMachine = computed(() => {
+    const machine = this.brewComponent?.preparationDeviceSection?.()?.machine();
+    return machine?.deviceSet === true && machine.connected === undefined;
   });
   /** The brew's preparation is a plain field; takeStyle() publishes its style. */
   private readonly preparationStyle = signal<
