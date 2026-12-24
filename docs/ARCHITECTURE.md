@@ -1278,6 +1278,9 @@ connected or went, from the start of the form on.
   left as it is by the reset. For what a Sanremo YOU is told, for the end of a
   barista shot and for what the form offers and says about the weight, that is the
   same as no scale (`weighs()`).
+- Beside a machine that weighs the brew itself the scale is read, as beans are
+  weighed on it, but it is told nothing and its buttons do nothing
+  ([One supplier per value](#one-supplier-per-value)).
 - After each command the link waits the command delay of the connected scale. When
   a new brew opens and when a brew is reset, the scale is tared, then its timer is
   stopped and set to zero; for the opening the settings can leave out each of the
@@ -1310,6 +1313,9 @@ connected or went, from the start of the form on.
   each reset, are no weight of such a scale, and nobody hears them. One that falls
   silent without a break is not noticed, and one that connects while nothing is
   recorded counts at once: some scales only send what changes.
+- What a machine is told does not rest on that. A YOUmod gives up its own limit for
+  the weight of the app, so it hears that the app holds it, and what was in the cup,
+  only from a scale that has sent a weight since it connected (`hasWeighed()`).
 
 ### Pressure sensor and thermometer of a brew
 
@@ -1321,8 +1327,11 @@ take them as two sensors and never ask whether both are one device.
 
 The graph component tells the links when the brew opens, starts, pauses, goes on
 and is reset, and, from the start of the form on, when a sensor connected or went.
-It gets the readings while the clock of the brew runs. Before that it only hears
-that a sensor reached the value that starts the brew, once.
+It gets the readings while the clock of the brew runs, of a sensor that measures
+the brew ([One supplier per value](#one-supplier-per-value)). Before that it only
+hears that a sensor reached the value that starts the brew, once. A sensor beside a
+machine that measures the same does neither. Only beside a Xenia without a start
+script it can start a brew that does not record it.
 
 | Sensor                      | Set to zero                                | Told to send and to stop                     |
 | --------------------------- | ------------------------------------------ | -------------------------------------------- |
@@ -1335,8 +1344,8 @@ that a sensor reached the value that starts the brew, once.
   connects later, or for which an espresso is chosen, is told to stop, 300 ms later
   to send, and is set to zero after a second. So is one that connected less than a
   second before the brew opened, as it may not have settled yet. Another method and
-  leaving the brew stop it. A brew that is not measured with the pressure tells its
-  sensor nothing.
+  leaving the brew stop it. A brew that is not measured with the sensor, as beside a
+  machine that tells its pressure, tells it nothing.
 - No sensor sets itself to zero, not even once it has connected: under the pressure
   of a machine, all it measures from then on would be too low. The brew does it, and
   only while no machine can press: not from its start until its reset, so not in a
@@ -1349,8 +1358,8 @@ that a sensor reached the value that starts the brew, once.
 - Nothing waits for the answer to a zero. A command that the sensor refuses is
   logged, and the brew goes on.
 - A stored brew that is edited leaves the sensors alone until its reset, after which
-  it is recorded anew like a new one. A tap on the pressure of an espresso sets its
-  sensor to zero all the same, as in every other moment.
+  it is recorded anew like a new one. A tap on the pressure sets the sensor to zero
+  all the same, as in every other moment in which it measures that value.
 - After a reset only a sensor that starts brews is listened to. The thermometer
   starts the next one only after it was cooler than that once, or the water that is
   still hot would start it at once.
@@ -1451,7 +1460,7 @@ starts it, or nothing where that fails or takes more than twenty seconds, as a
 machine must not begin when nobody expects it any more, and `meticulous-reader.ts`
 makes readings and shots of its reports. The machine weighs the coffee itself, and
 the app cannot stop it: a brew ends with the end it reports, not with a weight that
-stands still (`endsByItself()` in the table of the machines). It may heat up
+stands still ([`endBy`](#one-supplier-per-value)). It may heat up
 before the shot, so a message covers the app until that shows, unless the bar says
 already that the app waits for it. Its driver keeps the last report and gives a
 lost connection up after one attempt. So a report counts for half a second only,
@@ -1530,22 +1539,46 @@ last of them leaves.
 ### One supplier per value
 
 A scale, a pressure sensor or a thermometer can stand beside a machine that
-measures the same. Which of them a brew takes a value from is one rule,
-`sourcesOf()` (`src/brew-session/rules/measure-sources.ts`): the machine where
+measures the same. Both in one curve would make a saw of it, and a sensor that is
+connected but not mounted reports 0 bar, which looks like the end of a shot. So
+each value of a brew comes from one device, by one rule, `sourcesOf()`
+(`src/brew-session/rules/measure-sources.ts`): the machine where
 `MACHINE_CAPABILITIES` says that it sends the value while its shot runs, else the
-device beside it; a pressure sensor counts for espresso only, and the barista mode
-always makes one. The rule also says whose readings count the time that the values
-are stored with, what can end the shot, and which connected device is not used for
-this brew and why.
+device beside it. A pressure sensor counts for espresso only, and the barista mode
+always makes one.
 
-From the start of a brew to its reset `recordingSources()` holds the suppliers,
-also when a method of another style is chosen meanwhile. A device that fails
-leaves a gap, which no other one fills; one that was missing at the start may join
-later, but never a machine. The temperature that a Move 2 has at the start is no
-live value: a thermometer that joins takes over from it.
+`BrewSources` (`src/brew-session/brew-sources.ts`) has the answer for an open brew.
+Before a recording it follows what is connected and chosen. From the start of the
+brew to its reset `recordingSources()` holds the suppliers, also when a method of
+another style is chosen meanwhile. A device that fails leaves a gap, which no other
+one fills; one that was missing at the start may join later, but never a machine.
+The temperature that a Move 2 has at the start is no live value: a thermometer that
+joins takes over from it. A machine that could not be reached as the brew began
+leaves its values to the devices beside it, also once it answers, and brings only
+what nobody else measures.
 
-The brew form does not ask this rule yet: a device that it reads beside a machine
-that measures the same still writes into the same curve.
+The rest follows from the same answer, so that it cannot be decided another way in
+another place:
+
+- whose readings count the time that the values are stored with (`clock`): the
+  weights, and while none come, each sensor;
+- what can end the shot (`endBy`): a weight that stands still, the fall of the
+  pressure where no scale weighs, or the end that the machine reports;
+- which amount the weight is (`kind`): the beverage of an espresso, else the water;
+- which connected device is not used and why (`unused`). It stays connected, but is
+  neither recorded nor told anything, unless it starts the brew, and the devices of
+  the brew form say so (`brew-unused-devices`). A device stands there by its role, as
+  one can measure the pressure and the temperature and be used for one of them.
+
+Two questions are asked of a supplier. What shows a value asks whether it has one:
+tiles, chips, axes, the live view and the names of the sources. What listens to a
+device asks whether that device is the supplier, so that two never write one curve.
+The second weight of a scale with two cells is thus shown where `secondWeight` is
+not null, and taken from the scale where it is `'scale'`. A running brew shows also
+a supplier that is away, as its values go on once it is back; at any other time only
+those in reach count (`shownSources` of the graph component).
+
+What starts a brew has a rule of its own, `startTriggers()`.
 
 ### Barista mode
 
@@ -1760,7 +1793,7 @@ flowchart LR
 
 - `brewComponent` is passed as `[brewComponent]='this'` from
   `src/components/brews/brew-brewing/brew-brewing.component.html`.
-- `brewComponent` stands in 47 lines of the graph component: two fifths of them go
+- `brewComponent` stands in 44 lines of the graph component: two fifths of them go
   on to the timer, a sixth to the machine. The machine part has it in 9 lines and
   reads the form in 28 more through a variable (2026-12-24,
   `grep -c brewComponent <file>`). These numbers only fall: nothing new takes
@@ -1772,7 +1805,7 @@ flowchart LR
   (`BrewGraphViewComponent`, `src/components/brews/graph/`).
 - The two full-screen views know neither the form nor its parts. The live view
   gets a `LiveBrew` (`src/app/brew/brew-flow/live-brew.ts`): the bar with its
-  actions, the timer, what is connected and who delivers each value, each
+  actions, the timer, which kind of device delivers each value and its name, each
   reading, the stop, the first drip and a handle for the graph. The maximised
   controls get the timer and the bar. What runs a brew later hands them the
   same, and the views stay as they are.
@@ -1992,7 +2025,8 @@ rules, data classes, interfaces src/stores/**/*-rules.ts, src/brew-session/rules
   brew form run on, the recorder of its graph component, its links to the
   [scale](#scale-of-a-brew) and to
   [pressure sensor and thermometer](#pressure-sensor-and-thermometer-of-a-brew),
-  the [machines](#preparation-devices-machines), and rules. Those of a recording
+  the [machines](#preparation-devices-machines), from which of them
+  [each value](#one-supplier-per-value) comes, and rules. Those of a recording
   say which weight a brew takes over (`weight-filter.ts`), when it has to stop
   ahead of its target weight (`weight-stop.ts`), what flows (`flow-rules.ts`),
   which amount a weight is (`measured-weight.ts`) and when the first drip is there
