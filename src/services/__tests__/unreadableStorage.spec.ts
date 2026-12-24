@@ -8,6 +8,7 @@ import { SettingsChooseAutomaticBackupToImportComponent } from '../../popover/se
 import { StartPage } from '../../popover/start-data/start-page';
 import { FakeStartPage } from '../../test-utils/fake-start-page';
 import { createLegacyData } from '../../test-utils/legacy-data-fixture';
+import { withoutRetryDelay } from '../../test-utils/without-retry-delay';
 import { EventQueueService } from '../queueService/queue-service.service';
 import { UIAlert } from '../uiAlert';
 import { UIBrewStorage } from '../uiBrewStorage';
@@ -18,6 +19,7 @@ import { UILog } from '../uiLog';
 import { UISettingsStorage } from '../uiSettingsStorage';
 import { ImportNotRolledBackError, UIStorage } from '../uiStorage';
 import { UiVersionStorage } from '../uiVersionStorage';
+import { ViewReload } from '../view-reload';
 
 /**
  * A database as the app sees it. `readable: false` is a database that
@@ -47,32 +49,14 @@ function createDeviceDatabase(
       }
       let i = 0;
       for (const [key, value] of data) {
+        if (_state.unreadableKeys?.includes(key)) {
+          return unreadable();
+        }
         cb(structuredClone(value), key, i++);
       }
       return Promise.resolve();
     },
   };
-}
-
-/**
- * UIStorage waits 100 ms before it reads again, up to 20 times; the tests
- * do not wait.
- */
-function withoutRetryDelay() {
-  const original = window.setTimeout.bind(window) as (
-    _handler: () => void,
-    _ms?: number,
-  ) => number;
-  spyOn(window, 'setTimeout').and.callFake(((
-    _handler: () => void,
-    _ms?: number,
-  ) => {
-    if (_ms === 100) {
-      _handler();
-      return 0;
-    }
-    return original(_handler, _ms);
-  }) as typeof window.setTimeout);
 }
 
 /** Waits until `_condition` holds, as the start runs on by itself. */
@@ -103,7 +87,7 @@ describe('Checking the internal backup at start-up with a database that cannot b
    */
   async function startApp(
     _stored: Record<string, unknown>,
-    _state: { readable: boolean },
+    _state: { readable: boolean; unreadableKeys?: string[] },
     _backupFile?: Uint8Array,
     _chosenFiles: string[] = [],
   ) {
@@ -196,6 +180,8 @@ describe('Checking the internal backup at start-up with a database that cannot b
           useValue: { getRawEntries: () => [{}] },
         },
         { provide: ModalController, useValue: { create: createModal } },
+        // The page was loaded again before, and that did not help.
+        { provide: ViewReload, useValue: { isFirstLoad: () => false } },
       ],
     });
     await TestBed.inject(UIStorage).init();
@@ -369,6 +355,29 @@ describe('Checking the internal backup at start-up with a database that cannot b
     expect(source).toBe('import');
     expect(fileName).toBe('Beanconqueror.zip');
     expect(currentDataUnreadable).toBeTrue();
+  });
+
+  it('asks as well when only the brews cannot be read, and does not take them for lost', async () => {
+    const data = {
+      ...createLegacyData({ brews: 20, beans: 4 }),
+      VERSION: [{ updatedDataVersions: ['UPDATE_1'] }],
+    };
+    const backupFile = await writeBackupFile(data);
+    const { helper, importBackup, popover, showIOSIndexedDBIssues } =
+      await startApp(
+        data,
+        { readable: true, unreadableKeys: ['BREWS'] },
+        backupFile,
+        [INTERNAL_BACKUP_URI],
+      );
+
+    await helper.checkBackup();
+
+    expect(popover).not.toHaveBeenCalled();
+    expect(showIOSIndexedDBIssues).toHaveBeenCalledTimes(1);
+    expect(importBackup).toHaveBeenCalledTimes(1);
+    // A backup of the current data would fail and stop the import.
+    expect(importBackup.calls.mostRecent().args[3]).toBeTrue();
   });
 
   it('asks again when the list of backups was closed without one', async () => {
@@ -915,6 +924,20 @@ describe('UIStorage', () => {
       );
 
       expect(await uiStorage.getDataState()).toBe('unknown');
+    });
+
+    it('is "unknown" once a collection could not be counted, until all can be read', async () => {
+      const state = { readable: true, unreadableKeys: ['BREWS'] };
+      const { uiStorage } = await createStorage(
+        { VERSION: [{ updatedDataVersions: ['UPDATE_1'] }], BREWS: [{}] },
+        state,
+      );
+
+      await expectAsync(uiStorage.hasCorruptedData()).toBeRejected();
+      expect(await uiStorage.getDataState()).toBe('unknown');
+
+      state.unreadableKeys = [];
+      expect(await uiStorage.getDataState()).toBe('data');
     });
 
     it('is "unknown" and not "empty" when the database cannot be read', async () => {

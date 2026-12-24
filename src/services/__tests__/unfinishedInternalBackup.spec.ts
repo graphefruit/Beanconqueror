@@ -15,6 +15,7 @@ import { UIHelper } from '../uiHelper';
 import { UILog } from '../uiLog';
 import { UISettingsStorage } from '../uiSettingsStorage';
 import { UIStorage } from '../uiStorage';
+import { ViewReload } from '../view-reload';
 
 const BACKUP = 'Beanconqueror.zip';
 const UNFINISHED = 'Beanconqueror.zip.part';
@@ -139,6 +140,7 @@ async function startApp(
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({
     providers: [
+      { provide: ViewReload, useValue: { isFirstLoad: () => false } },
       UIExportImportHelper,
       UIStorage,
       {

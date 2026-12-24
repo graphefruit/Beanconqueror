@@ -41,6 +41,7 @@ import {
   BackupCounts,
   backupCountsOf,
   chunkFileName,
+  countTrackedRecords,
   EXPORT_CHUNKING_CONFIG,
   exportFiles,
   holdsDataToSave,
@@ -66,6 +67,7 @@ import {
   StoredValues,
   UIStorage,
 } from './uiStorage';
+import { ViewReload } from './view-reload';
 
 const EXPORT_MAIN_FILE_NAME = 'Beanconqueror.json';
 const INTERNAL_BACKUP_ZIP = 'Beanconqueror.zip';
@@ -171,6 +173,7 @@ export class UIExportImportHelper {
   uiStorage = inject(UIStorage);
   private readonly uiLog = inject(UILog);
   private readonly platform = inject(Platform);
+  private readonly viewReload = inject(ViewReload);
   private readonly uiFileHelper = inject(UIFileHelper);
   private readonly uiAlert = inject(UIAlert);
   private readonly uiSettingsStorage = inject(UISettingsStorage);
@@ -606,8 +609,12 @@ export class UIExportImportHelper {
     this.uiLog.log(
       '__getBiggerFileBackupOrAutomatic - Get backup and automatic backup and check besides',
     );
-    /** If an app is completely new, there is no BREWS entry, because we just start with settings and version **/
-    if (parsedJSON && 'BREWS' in parsedJSON) {
+    // A new app only holds settings and a version. One with beans but no brew
+    // yet has no BREWS either, but entries to restore.
+    if (
+      parsedJSON &&
+      ('BREWS' in parsedJSON || countTrackedRecords(parsedJSON) > 0)
+    ) {
       fileData = parsedJSON;
     }
     return { fileData, isAutomaticBackup };
@@ -623,7 +630,7 @@ export class UIExportImportHelper {
       }
       const dataState = await this.uiStorage.getDataState();
       if (dataState === 'unknown') {
-        await this.__importChosenBackupOfUnreadableDatabase();
+        await this.__reloadOrAskAboutUnreadableDatabase();
         return;
       }
       const hasData = dataState === 'data';
@@ -635,10 +642,16 @@ export class UIExportImportHelper {
         : this.__getBiggerFileBackupOrAutomatic();
       let actualUIStorageDataObj;
       if (hasData) {
-        actualUIStorageDataObj = await this.uiStorage.hasCorruptedData(
-          undefined,
-          true,
-        );
+        try {
+          actualUIStorageDataObj = await this.uiStorage.hasCorruptedData(
+            undefined,
+            true,
+          );
+        } catch (ex) {
+          this.uiLog.error('Not all of the stored data could be read', ex);
+          await this.__reloadOrAskAboutUnreadableDatabase();
+          return;
+        }
       }
       if (
         hasData &&
@@ -1054,15 +1067,34 @@ export class UIExportImportHelper {
    * be read is not taken for an empty one (see
    * __importChosenBackupOfUnreadableDatabase).
    *
+   * iOS sometimes ends the process that stores the database, and this page
+   * then never reaches it again: there the page is loaded again once before
+   * anybody is asked, which mostly helps. Not when the database gave no
+   * answer at all, as the next page would only wait for it as well.
+   *
    * Before that, and so before anything reads the internal backup or a
    * change can start an automatic backup, a complete internal backup that
    * did not get its name is given it.
    */
   public async checkDatabaseReadable(): Promise<void> {
     await this.__nameCompleteUnfinishedInternalBackup();
-    if ((await this.uiStorage.getDataState()) === 'unknown') {
+    const state = await this.uiStorage.getDataStateAtStart();
+    if (state === 'unknown') {
+      await this.__reloadOrAskAboutUnreadableDatabase();
+    } else if (state === 'unanswered') {
       await this.__importChosenBackupOfUnreadableDatabase();
     }
+  }
+
+  /** For a database that reports an error (see checkDatabaseReadable). */
+  private async __reloadOrAskAboutUnreadableDatabase(): Promise<void> {
+    if (this.platform.is('ios') && this.viewReload.isFirstLoad()) {
+      this.uiLog.error(
+        'The database could not be read, the page is loaded again once',
+      );
+      await this.viewReload.reload();
+    }
+    await this.__importChosenBackupOfUnreadableDatabase();
   }
 
   /**
@@ -1248,7 +1280,12 @@ export class UIExportImportHelper {
         await this.uiFileHelper.readInternalFileAsUint8Array(
           INTERNAL_BACKUP_ZIP,
         );
-    } catch {
+    } catch (ex) {
+      if (await this.uiFileHelper.statInternalFile(INTERNAL_BACKUP_ZIP)) {
+        // The file of an old version can be years older than this one.
+        this.uiLog.error('Read ZIP-File, it is there but was not read', ex);
+        return null;
+      }
       this.uiLog.log(
         `Read ZIP-FILE failed, try to read an old ${EXPORT_MAIN_FILE_NAME}`,
       );
