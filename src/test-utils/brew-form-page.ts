@@ -13,6 +13,8 @@ export type BarTap = Extract<
  * names of fields and buttons. A form that is built anew brings its own.
  */
 export interface BrewFormPage {
+  /** The form alone, also while the live view lies over it. */
+  readonly element: HTMLElement;
   /** It has filled itself in. */
   filled(): boolean;
   /** The brew as it stands in the form. */

@@ -24,8 +24,8 @@ export class RenderedBrewForm implements BrewFormPage {
     DatetimePopoverComponent,
   ];
 
+  public readonly element: HTMLElement;
   private readonly form: Form;
-  private readonly element: HTMLElement;
   private readonly loaded: jasmine.Spy;
 
   public constructor(view: ComponentRef<Form>) {

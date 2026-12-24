@@ -1,4 +1,4 @@
-import { ComponentRef, Provider, Type } from '@angular/core';
+import { Provider, Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { BrewSurroundings } from '../brew-session/__tests__/brew-surroundings';
@@ -77,18 +77,18 @@ export class BrewFormHarness {
     only: [BrewForm.ofNew, BrewForm.ofStored, ...BrewForm.dialogs],
     drawn: (view) => {
       if (view === this.form?.instance) {
-        this.page = new BrewForm(this.form);
+        this.drawn = new BrewForm(this.form);
       }
     },
   });
   private readonly around = new BrewSurroundings({ screen: this.dialogs });
-  /** The form that was opened last. */
-  private page: BrewFormPage | undefined;
+  /** The form that was drawn last, which may have closed since. */
+  private drawn: BrewFormPage | undefined;
   private scale: RecordedScale | undefined;
 
   /** The fields of the form that is open. */
   public readonly fields: BrewFormFields = new BrewFields({
-    form: () => elementOf(this.form),
+    form: () => this.page.element,
     chosen: (names) => this.closeChooser(names),
   });
 
@@ -133,14 +133,14 @@ export class BrewFormHarness {
     way: WayIn = {},
     shownFor = TIMES_SHOWN_MS,
   ): Promise<Readonly<IBrew> | undefined> {
-    this.page = undefined;
+    const before = this.form;
     void goIn(way);
-    const filled = () => this.page?.filled() === true;
+    const filled = () => this.form !== before && this.page.filled();
     for (let frame = 0; frame < FRAMES_TO_OPEN && !filled(); frame++) {
       await advance();
       await this.around.untilLoaded();
     }
-    if (!this.page) {
+    if (this.form === before) {
       return undefined;
     }
     for (let report = 0; report < REPORTS_TO_OPEN && !filled(); report++) {
@@ -203,12 +203,13 @@ export class BrewFormHarness {
 
   /** The user leaves the form; a question about what was entered is answered with yes. */
   public async leave(): Promise<void> {
-    if (this.page?.liveViewOpen()) {
+    if (!this.form) {
+      return;
+    }
+    if (this.page.liveViewOpen()) {
       await this.tap('Back to the brew');
     }
-    if (this.form) {
-      await this.tap('Back');
-    }
+    await this.tap('Back');
   }
 
   /**
@@ -247,6 +248,17 @@ export class BrewFormHarness {
   /** Undefined once it is closed. */
   private get form() {
     return this.dialogs.open(BrewForm.ofNew, BrewForm.ofStored);
+  }
+
+  /**
+   * The form that is open. One that has closed still has its buttons, which do
+   * nothing: a test that goes on in it by mistake would stay green.
+   */
+  private get page(): BrewFormPage {
+    if (!this.form) {
+      throw new Error('The form is not open');
+    }
+    return this.drawn;
   }
 
   /** Every chooser closes with the uuids of what was chosen, the one of the vessels with it alone. */
@@ -301,10 +313,6 @@ function goIn(way: WayIn): Promise<unknown> {
     return helper.addBrewWithPresetBean(entryOf<Bean>(UIBeanStorage, way.bean));
   }
   return helper.addBrew();
-}
-
-function elementOf(view: ComponentRef<unknown>): HTMLElement {
-  return view.location.nativeElement as HTMLElement;
 }
 
 /** The entry with this uuid as the lists of the app hand it to the form. */
