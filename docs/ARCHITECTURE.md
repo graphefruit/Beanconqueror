@@ -1530,7 +1530,10 @@ refuses a start the driver keeps to itself.
 
 Which part goes with which driver stands in one place for the form and the barista mode,
 `machineFor()` (`machine-for.ts` in that folder). What a brew has chosen at another kind
-of machine counts for nothing there. A machine whose shots are only imported has no part.
+of machine counts for nothing there. The form hands no such choice out: it shows and changes
+the settings of a brew as those of the connected machine, also of an edited one that another
+kind has made, so they count for the connected one (`chosenAtMachine()`). A machine whose
+shots are only imported has no part.
 
 What is connected a brew learns from a `MachineAtHand` (`src/brew-session/brew-session.ts`).
 The machine part fills that of the form, and form and graph read the machine nowhere else.

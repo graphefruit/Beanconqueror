@@ -147,6 +147,7 @@ import { TransformDateDirective } from '../../../directive/transform-date';
 import { BREW_FUNCTION_PIPE_ENUM } from '../../../enums/brews/brewFunctionPipe';
 import { BREW_QUANTITY_UNITS } from '../../../enums/brews/brewQuantityTypes';
 import { MILL_FUNCTION_PIPE_ENUM } from '../../../enums/mills/millFunctionPipe';
+import { PreparationDeviceType } from '../../../enums/preparationDevice/preparationDeviceType';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import type { BrewBarAction } from '../../../interfaces/brew/brew-bar';
 import { IBrewBeanPart } from '../../../interfaces/brew/iBrewBeanPart';
@@ -751,16 +752,20 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   );
 
   /**
-   * What the brew has chosen at its machine: its own object, so it is as it is now. Nothing
-   * at one whose shots are only imported.
+   * What the brew has chosen at the connected machine: its own object, so it is as it is now.
+   * The form shows and changes it as the settings of that machine, also where an edited brew
+   * has them from one of another kind. Nothing at one whose shots are only imported.
    */
   protected readonly chosenAtMachine = (): ChosenAtMachine | undefined => {
     // Read for its signal: it tells when the plain settings of the brew change.
     this.preparationDeviceSection()?.targets();
+    const type = this.machine.connection()?.type;
     // An edited brew is still loaded when the bar asks first.
-    const chosen = this.data?.preparationDeviceBrew;
-    return MACHINE_CAPABILITIES[chosen?.type]?.importOnly === false
-      ? (chosen as ChosenAtMachine)
+    const own = this.data?.preparationDeviceBrew;
+    return own &&
+      own.type !== PreparationDeviceType.NONE &&
+      MACHINE_CAPABILITIES[type]?.importOnly === false
+      ? ({ type, params: own.params } as ChosenAtMachine)
       : undefined;
   };
 
