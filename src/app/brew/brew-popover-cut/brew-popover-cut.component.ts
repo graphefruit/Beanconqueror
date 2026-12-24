@@ -230,11 +230,12 @@ export class BrewPopoverCutComponent {
 
   public save(): void {
     const { lower, upper } = this.cutRange();
-    const duration = upper - lower;
+    const ms = Math.round((upper - lower) * 1000);
     const cut: FlowCutSave = {
       ...performFlowCut(this.flowProfile(), lower, upper, this.brew()),
-      brew_time: Math.round(duration),
-      brew_time_milliseconds: Math.round(duration * 1000),
+      // Readers add the two, so the seconds are cut and only the rest follows.
+      brew_time: Math.floor(ms / 1000),
+      brew_time_milliseconds: ms % 1000,
     };
     void this.modalController.dismiss(
       cut,

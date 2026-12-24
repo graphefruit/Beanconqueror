@@ -1088,6 +1088,7 @@ export const FIRST_BREW_DATA = {
         'UPDATE_18',
         'UPDATE_19',
         'UPDATE_20',
+        'UPDATE_21',
       ],
       config: {
         uuid: 'b98f1bfb-a21e-483e-bf36-a2d95d01bf31',

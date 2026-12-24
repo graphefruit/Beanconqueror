@@ -259,7 +259,7 @@ describe('flow cut rules', () => {
     const cut: FlowCutSave = {
       flowProfile: new BrewFlow(),
       brew_time: 25,
-      brew_time_milliseconds: 25000,
+      brew_time_milliseconds: 400,
       finalWeight: 36,
       coffee_first_drip_time: 3,
       coffee_first_drip_time_milliseconds: 500,
@@ -270,7 +270,7 @@ describe('flow cut rules', () => {
     applyFlowCut(brew, cut);
 
     expect(brew.brew_time).toBe(25);
-    expect(brew.brew_time_milliseconds).toBe(25000);
+    expect(brew.brew_time_milliseconds).toBe(400);
     expect(brew.brew_beverage_quantity).toBe(36);
     expect(brew.brew_quantity).toBe(0);
     expect(brew.coffee_first_drip_time).toBe(3);
@@ -287,7 +287,7 @@ describe('flow cut rules', () => {
     applyFlowCut(brew, {
       flowProfile: new BrewFlow(),
       brew_time: 10,
-      brew_time_milliseconds: 10000,
+      brew_time_milliseconds: 0,
     });
 
     expect(brew.brew_quantity).toBe(250);
@@ -301,7 +301,7 @@ describe('flow cut rules', () => {
     applyFlowCut(brew, {
       flowProfile: new BrewFlow(),
       brew_time: 10,
-      brew_time_milliseconds: 10000,
+      brew_time_milliseconds: 0,
       finalWeight: 230,
     });
 

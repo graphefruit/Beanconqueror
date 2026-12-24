@@ -11,6 +11,7 @@ import {
   cardOrder,
   changedPart,
 } from '../core/card-level-rules';
+import { storedSeconds } from '../core/local-day';
 import { DeepReadonly } from '../core/read-only';
 import { timeText } from '../core/value-text';
 import { lastUsedText } from '../mills/mill-card-rules';
@@ -524,7 +525,7 @@ export function brewCardParamLabel(
 /**
  * When a brew was made, for the line under its name: "Today", "Yesterday"
  * or the date in the format of the settings, and the time as the app
- * language writes it.
+ * language writes it; both '' for an imported brew without a time.
  */
 export function brewWhen(
   at: number,
@@ -534,7 +535,7 @@ export function brewWhen(
   now: moment.Moment,
 ): { date: string; time: string } {
   return {
-    date: lastUsedText(at, dateFormat, t, now) ?? '',
+    date: lastUsedText(storedSeconds(at), dateFormat, t, now) ?? '',
     time: timeText(at, language),
   };
 }

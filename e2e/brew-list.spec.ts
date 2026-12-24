@@ -135,6 +135,8 @@ test('stored grinders of the same uuid and an archive mark that is no yes or no'
   const electric = data.MILL.find((mill) => mill.name === BREW_MILLS.electric)!;
   const [template] = data.BREWS;
   const odd = 'brew-0000-4000-8000-list00000009';
+  // One brew more than the screen above has room for.
+  await page.setViewportSize({ width: 390, height: 4000 });
   await startWithBrews(page, {
     ...data,
     MILL: [
@@ -158,12 +160,15 @@ test('stored grinders of the same uuid and an archive mark that is no yes or no'
       },
     ],
   });
-  await expect.poll(() => shownBrews(page)).toEqual(CURRENT);
-  // The brew of the imported grinder is in neither list, but counts in the total.
+  // The imported grinder is current, as in the list of the grinders, and so is
+  // its brew, made at the same second as the newest one and stored after it.
+  await expect.poll(() => shownBrews(page)).toEqual([odd, ...CURRENT]);
   await archiveRow(page).click();
-  await expect.poll(() => shownBrews(page)).toEqual([...CURRENT, ...ARCHIVED]);
+  await expect
+    .poll(() => shownBrews(page))
+    .toEqual([odd, ...CURRENT, ...ARCHIVED]);
   await expect(filterChip(page, 'Archived')).toBeVisible();
-  await expect(listStatus(page, '8 of 9 brews')).toBeVisible();
+  await expect(listStatus(page, '9 of 9 brews')).toBeVisible();
 });
 
 test('brews and beans in the forms older versions stored them', async ({

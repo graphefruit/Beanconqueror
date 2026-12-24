@@ -27,6 +27,7 @@ import {
   restText,
   settingsDay,
   temperatureValue,
+  timeText,
   ValueText,
   weightLossText,
 } from '../value-text';
@@ -449,6 +450,23 @@ describe('weightLossText', () => {
     expect(weightLossText({ percent: 12.5, grams: 31.25 }, 'en').shown).toBe(
       '12.5\u00a0% (31.3\u00a0g)',
     );
+  });
+});
+
+describe('timeText', () => {
+  it('writes the time of day, also of a time stored as text', () => {
+    const at = moment('2026-12-04T08:14:00').unix();
+
+    expect(timeText(at, 'de')).toBe('08:14');
+    expect(timeText(String(at) as unknown as number, 'en')).toBe('08:14');
+  });
+
+  it('is empty without a time that can be read, and does not throw', () => {
+    for (const at of [undefined, null, Number.NaN, 'soon', '']) {
+      expect(timeText(at as number, 'de'))
+        .withContext(String(at))
+        .toBe('');
+    }
   });
 });
 

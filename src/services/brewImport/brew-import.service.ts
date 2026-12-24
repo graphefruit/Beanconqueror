@@ -39,20 +39,10 @@ export interface IBrewImportResult {
   brewFlow: BrewFlow;
 }
 
-export class BrewImportRollbackError extends Error {
-  public readonly isBrewImportRollbackError = true;
-
-  public constructor(
-    public readonly brewUuid: string,
-    public readonly rolledBack: boolean,
-    public readonly beanUuid: string,
-    public readonly preparationUuid?: string,
-    public readonly millUuid?: string,
-  ) {
-    super(`Imported brew update failed: ${brewUuid}`);
-    this.name = 'BrewImportRollbackError';
-    Object.setPrototypeOf(this, BrewImportRollbackError.prototype);
-  }
+/** An imported brew as it is stored. */
+export interface IImportedBrew extends IBrewImportResult {
+  /** The brew came with a graph, and it could not be kept. */
+  flowProfileLost: boolean;
 }
 
 interface INameMatchResult {
@@ -362,72 +352,64 @@ export class BrewImportService {
     return created.config.uuid;
   }
 
-  public async import(envelope: IHandoffEnvelope): Promise<IBrewImportResult> {
-    const result = this.build(envelope);
-    const { entry: addedBrew, saved }: { entry: Brew; saved: boolean } =
-      await this.brewStorage.addAndConfirm(result.brew);
+  /**
+   * Stores the brew of another app, once: every save writes all brews. Its
+   * graph is written before, named after the uuid the brew gets. A graph that
+   * cannot be written keeps no brew from being stored. Rejects when the brew
+   * was not stored; nothing of it is left then.
+   */
+  public async import(envelope: IHandoffEnvelope): Promise<IImportedBrew> {
+    const { brew, brewFlow } = this.build(envelope);
+    const uuid = crypto.randomUUID();
+    brew.config.uuid = uuid;
+    const flowProfileLost = !(await this.keepFlowProfile(brew, brewFlow));
+
+    const { entry, saved }: { entry: Brew; saved: boolean } =
+      await this.brewStorage.addAndConfirm(brew, {
+        uuid,
+        unix_timestamp: brew.config.unix_timestamp,
+      });
     if (!saved) {
-      // Nothing of the brew is stored, so there is nothing to roll back.
-      throw new BrewImportRollbackError(
-        addedBrew.config.uuid,
-        true,
-        result.brew.bean,
-        result.brew.method_of_preparation,
-        result.brew.mill,
+      await this.deleteFlowProfile(brew);
+      throw new Error(`Imported brew not stored: ${uuid}`);
+    }
+    return { brew: entry, brewFlow, flowProfileLost };
+  }
+
+  /** Writes the graph and names it in the brew; false when that failed. */
+  private async keepFlowProfile(brew: Brew, flow: BrewFlow): Promise<boolean> {
+    if (!this.hasFlowContent(flow)) {
+      return true;
+    }
+    const path = brew.getGraphPath();
+    try {
+      await this.fileHelper.replaceInternalFileFromText(
+        JSON.stringify(flow),
+        path,
+      );
+    } catch (ex) {
+      this.uiLog.error(
+        `Import brew - graph of ${brew.config.uuid} not written`,
+        ex,
+      );
+      return false;
+    }
+    brew.flow_profile = path;
+    return true;
+  }
+
+  private async deleteFlowProfile(brew: Brew): Promise<void> {
+    if (!brew.flow_profile) {
+      return;
+    }
+    try {
+      await this.fileHelper.deleteInternalFile(brew.flow_profile);
+    } catch (ex) {
+      this.uiLog.error(
+        `Import brew - left over graph not deleted: ${brew.flow_profile}`,
+        ex,
       );
     }
-
-    addedBrew.config.unix_timestamp = result.brew.config.unix_timestamp;
-    addedBrew.customInformation.imported =
-      result.brew.customInformation.imported;
-
-    if (this.hasFlowContent(result.brewFlow)) {
-      addedBrew.flow_profile = addedBrew.getGraphPath();
-      try {
-        await this.fileHelper.replaceInternalFileFromText(
-          JSON.stringify(result.brewFlow),
-          addedBrew.flow_profile,
-        );
-      } catch {
-        addedBrew.flow_profile = '';
-      }
-    }
-
-    const didUpdate = await this.brewStorage.update(addedBrew);
-    if (!didUpdate) {
-      if (addedBrew.flow_profile) {
-        try {
-          await this.fileHelper.deleteInternalFile(addedBrew.flow_profile);
-        } catch (ex) {
-          this.uiLog.error(
-            `Import brew rollback flow-file delete failed: ${addedBrew.flow_profile}`,
-            ex,
-          );
-        }
-      }
-      const didRollback = await this.brewStorage.removeByObject(addedBrew);
-      if (didRollback) {
-        this.uiLog.error(
-          `Import brew update failed; rolled back imported brew: ${addedBrew.config.uuid}`,
-        );
-      } else {
-        this.uiLog.error(
-          `Import brew update failed; rollback could not remove imported brew: ${addedBrew.config.uuid}`,
-        );
-      }
-      throw new BrewImportRollbackError(
-        addedBrew.config.uuid,
-        didRollback,
-        result.brew.bean,
-        result.brew.method_of_preparation,
-        result.brew.mill,
-      );
-    }
-
-    return {
-      brew: addedBrew,
-      brewFlow: result.brewFlow,
-    };
   }
 
   private buildFlow(

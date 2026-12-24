@@ -465,6 +465,78 @@ describe('PreparationCustomParametersComponent', () => {
     ).toBeTrue();
   });
 
+  describe('when several changes in a row are not stored', () => {
+    /** Ends the writes in their order: whether each was stored. */
+    let writes: ((stored: boolean) => void)[];
+
+    beforeEach(() => {
+      writes = [];
+      const write = () =>
+        new Promise<boolean>((resolve) => writes.push(resolve));
+      saveCustomParameters.and.callFake(write);
+      saveCardView.and.callFake(write);
+    });
+
+    it('shows every field of the template again, not the hidden own ones', async () => {
+      const { fixture, element, dialog } = await render(storedMethod(false));
+
+      const first = list(fixture).toggle('rating', 'manage_parameters', false);
+      const second = list(fixture).toggle('tds', 'manage_parameters', false);
+      writes[0](false);
+      await first;
+      writes[1](false);
+      await second;
+      await fixture.whenStable();
+
+      expect(sentence(element)).toContain('V60');
+      expect(dialog.data.manage_parameters.rating).toBeTrue();
+      expect(dialog.data.manage_parameters.tds).toBeTrue();
+    });
+
+    it('shows them also when the next change takes own fields meanwhile', async () => {
+      const { fixture, dialog } = await render(storedMethod(false));
+
+      const first = list(fixture).toggle('rating', 'manage_parameters', false);
+      const second = list(fixture).toggle('tds', 'manage_parameters', false);
+      writes[0](false);
+      await first;
+      const third = list(fixture).toggle('note', 'manage_parameters', false);
+      writes[1](false);
+      await second;
+      writes[2](true);
+      await third;
+
+      const stored = saveCustomParameters.calls.mostRecent()
+        .args[1] as Preparation;
+      expect(stored.manage_parameters.tds).toBeTrue();
+      expect(dialog.data.manage_parameters.tds).toBeTrue();
+      expect(dialog.data.manage_parameters.note).toBeFalse();
+    });
+
+    it('shows the views of the template again when the second is one of the card', async () => {
+      const { fixture, dialog } = await render({
+        ...storedMethod(false),
+        card_view: { compact: ['tds'] },
+      });
+
+      const first = list(fixture).toggle('rating', 'manage_parameters', false);
+      (
+        fixture.debugElement.query(By.directive(BrewFieldsEditorComponent))
+          .componentInstance as unknown as { choosePage(page: string): void }
+      ).choosePage('card');
+      await fixture.whenStable();
+      const second = cardLevels(fixture).actions.move('tds', -1);
+      await fixture.whenStable();
+      writes[0](false);
+      await first;
+      writes[1](false);
+      await second;
+
+      expect(saveCardView).toHaveBeenCalledTimes(1);
+      expect(dialog.data.card_view).toEqual({});
+    });
+  });
+
   it('closes itself', async () => {
     const { dialog } = await render(storedMethod(true));
 

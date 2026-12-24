@@ -16,6 +16,7 @@ import { Version } from '../classes/version/iVersion';
 import { BREW_DISPLAY_IMAGE_TYPE } from '../enums/brews/brewDisplayImageType';
 import { PREPARATION_STYLE_TYPE } from '../enums/preparations/preparationStyleTypes';
 import { IBeanInformation } from '../interfaces/bean/iBeanInformation';
+import { repairCutTimes } from '../stores/brews/cut-time-migration-rules';
 import { BrewReferencesService } from './brewReferences/brew-references.service';
 import { ChangeTrackingMigrationService } from './changeTracking/change-tracking-migration.service';
 import { DuplicateEntriesMigrationService } from './changeTracking/duplicate-entries-migration.service';
@@ -47,7 +48,7 @@ import { UiVersionStorage } from './uiVersionStorage';
  * The updates that run on every imported backup, also when its VERSION
  * entry lists them as done: brews of an older app can be in it.
  */
-const REOPENED_AFTER_IMPORT = ['UPDATE_18', 'UPDATE_20'];
+const REOPENED_AFTER_IMPORT = ['UPDATE_18', 'UPDATE_20', 'UPDATE_21'];
 
 @Service()
 export class UIUpdate {
@@ -82,8 +83,9 @@ export class UIUpdate {
   /**
    * `_afterImport`: the stored data was just replaced by a backup chosen
    * in the settings. Its VERSION entry tells which updates the installation
-   * it comes from had run, but UPDATE_18 and UPDATE_20 run on each of these
-   * backups. A backup restored at the start goes by its VERSION entry alone.
+   * it comes from had run, but those in REOPENED_AFTER_IMPORT run on each of
+   * these backups. A backup restored at the start goes by its VERSION entry
+   * alone.
    *
    * Before the first open update the current data is written into a backup
    * file, once; whether one of an earlier start is kept, see
@@ -785,6 +787,24 @@ export class UIUpdate {
               return;
             }
             break;
+          case 'UPDATE_21': {
+            // Gives the brews whose graph was cut in 8.8 the time they were
+            // cut to; they showed about twice of it. They keep their change
+            // info: every device repairs its own copy the same way.
+            let repaired = 0;
+            const saved = await this.uiBrewStorage.backfillWithoutTouch(
+              (_brews) => (repaired = repairCutTimes(_brews)),
+            );
+            this.uiLog.info(
+              `Cut brew times - ${saved ? 'done' : 'not finished'}`,
+              { repaired: saved ? repaired : 0 },
+            );
+            if (!saved) {
+              resolve(false);
+              return;
+            }
+            break;
+          }
           default:
             break;
         }

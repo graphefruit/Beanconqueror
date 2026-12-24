@@ -14,6 +14,7 @@ import { sleep } from '../classes/devices';
 import { GreenBean } from '../classes/green-bean/green-bean';
 import { Settings } from '../classes/settings/settings';
 import { StorageClass } from '../classes/storageClass';
+import { storedYesNo } from '../classes/storedFields';
 import { BEAN_ROASTING_TYPE_ENUM } from '../enums/beans/beanRoastingType';
 import { BEAN_MIX_ENUM } from '../enums/beans/mix';
 import { PREPARATION_STYLE_TYPE } from '../enums/preparations/preparationStyleTypes';
@@ -51,6 +52,16 @@ function exportedRatio(brew: Brew): string {
   return quantity > 0 && brew.grind_weight > 0
     ? `1 / ${numberText(quantity / brew.grind_weight, 'en', { min: 2, max: 2, grouping: false })}`
     : '1 / ?';
+}
+
+/**
+ * A time as the export writes it: "24", with milliseconds "24.050", as "24.50"
+ * reads as half a second. A brew cut by an older version holds more than 999.
+ */
+function exportedTime(seconds: number, milliseconds: number): string {
+  return milliseconds > 0
+    ? `${seconds}.${String(Math.min(999, Math.floor(milliseconds))).padStart(3, '0')}`
+    : String(seconds);
 }
 
 // Loaded on the first export or import: bundled at start it would push the
@@ -641,37 +652,11 @@ export class UIExcel {
 
     const millisecondsEnabled: boolean =
       this.uiSettingsStorage.getSettings().brew_milliseconds;
+    const time = (seconds: number, milliseconds: number): string =>
+      exportedTime(seconds, millisecondsEnabled ? milliseconds : 0);
 
     const wsData: any[][] = [header];
     for (const brew of this.uiBrewStorage.getAllEntries()) {
-      let brewTime: string = String(brew.brew_time);
-      let bloomingTime: string = String(brew.coffee_blooming_time);
-      let dripTime: string = String(brew.coffee_first_drip_time);
-      let temperatureTime: string = String(brew.brew_temperature_time);
-      let millTime: string = String(brew.mill_timer);
-      if (millisecondsEnabled) {
-        if (brew.brew_time_milliseconds > 0) {
-          brewTime = brewTime + '.' + brew.brew_time_milliseconds;
-        }
-        if (brew.coffee_blooming_time_milliseconds) {
-          bloomingTime =
-            bloomingTime + '.' + brew.coffee_blooming_time_milliseconds;
-        }
-
-        if (brew.coffee_first_drip_time_milliseconds) {
-          dripTime = dripTime + '.' + brew.coffee_first_drip_time_milliseconds;
-        }
-
-        if (brew.brew_temperature_time_milliseconds) {
-          temperatureTime =
-            temperatureTime + '.' + brew.brew_temperature_time_milliseconds;
-        }
-
-        if (brew.mill_timer_milliseconds) {
-          millTime = millTime + '.' + brew.mill_timer_milliseconds;
-        }
-      }
-
       const entry: Array<any> = [
         brew.grind_size,
         brew.grind_weight,
@@ -680,7 +665,7 @@ export class UIExcel {
         brew.getBean().name,
         brew.getMill().name,
         brew.mill_speed,
-        millTime,
+        time(brew.mill_timer, brew.mill_timer_milliseconds),
         brew.pressure_profile,
         brew
           .getPreparation()
@@ -690,10 +675,16 @@ export class UIExcel {
           )
           .map((e) => e.name)
           .join(','),
-        temperatureTime,
-        brewTime,
-        bloomingTime,
-        dripTime,
+        time(
+          brew.brew_temperature_time,
+          brew.brew_temperature_time_milliseconds,
+        ),
+        time(brew.brew_time, brew.brew_time_milliseconds),
+        time(brew.coffee_blooming_time, brew.coffee_blooming_time_milliseconds),
+        time(
+          brew.coffee_first_drip_time,
+          brew.coffee_first_drip_time_milliseconds,
+        ),
         brew.brew_quantity,
         brew.coffee_type,
         brew.coffee_concentration,
@@ -1048,6 +1039,22 @@ export class UIExcel {
     return date;
   }
 
+  /**
+   * The value of a yes/no cell, no when it is empty. A value that is neither
+   * counts as no and is noted in `_issues` and logged.
+   */
+  private readYesNo(
+    _entry: unknown,
+    _field: string,
+    _issues: ExcelImportIssue[],
+  ): boolean {
+    const value = storedYesNo((_entry as Record<string, unknown>)[_field]);
+    if (value === undefined) {
+      this.noteIssue(_entry, _field, _issues);
+    }
+    return value ?? false;
+  }
+
   /** Notes a cell that was not read, without its value: it can be anything. */
   private noteIssue(
     _entry: unknown,
@@ -1138,10 +1145,7 @@ export class UIExcel {
           bean.ean_article_number = eanArticleNumberEntry.toString();
         }
 
-        const decaffeinatedEntry = entry['Decaffeinated'];
-        if (decaffeinatedEntry) {
-          bean.decaffeinated = decaffeinatedEntry;
-        }
+        bean.decaffeinated = this.readYesNo(entry, 'Decaffeinated', issues);
 
         const cuppingPointsEntry = entry['Cupping points'];
         if (cuppingPointsEntry) {
@@ -1153,10 +1157,7 @@ export class UIExcel {
           bean.cost = Number(costEntry);
         }
 
-        const archivedEntry = entry['Archived'];
-        if (archivedEntry) {
-          bean.finished = archivedEntry;
-        }
+        bean.finished = this.readYesNo(entry, 'Archived', issues);
 
         for (let i = 1; i < 5; i++) {
           const beanInformation: IBeanInformation = {} as IBeanInformation;
@@ -1396,10 +1397,7 @@ export class UIExcel {
           }
         }
 
-        const decaffeinatedEntry = entry['Decaffeinated'];
-        if (decaffeinatedEntry) {
-          bean.decaffeinated = decaffeinatedEntry;
-        }
+        bean.decaffeinated = this.readYesNo(entry, 'Decaffeinated', issues);
 
         const cuppingPointsEntry = entry['Cupping points'];
         if (cuppingPointsEntry) {
@@ -1418,10 +1416,7 @@ export class UIExcel {
           bean.beanMix = beanMix;
         }
 
-        const archivedEntry = entry['Archived'];
-        if (archivedEntry) {
-          bean.finished = archivedEntry;
-        }
+        bean.finished = this.readYesNo(entry, 'Archived', issues);
 
         for (let i = 1; i < 5; i++) {
           const beanInformation: IBeanInformation = {} as IBeanInformation;

@@ -75,7 +75,7 @@ export class BrewMenu {
     return this.whenParts(brew).join(' · ');
   }
 
-  /** Date and time of `brew`, apart: ["Today", "08:14"]. */
+  /** Date and time of `brew`, apart: ["Today", "08:14"]; none without a time. */
   public whenParts(brew: Brew): readonly string[] {
     const { date, time } = brewWhen(
       brew.config.unix_timestamp,
@@ -84,7 +84,7 @@ export class BrewMenu {
       this.translate.getCurrentLang() ?? 'en',
       moment(this.today()),
     );
-    return [date, time];
+    return time ? [date, time] : [];
   }
 
   /**

@@ -852,10 +852,12 @@ describe('UIUpdate foreign brew tools update', () => {
 interface StoredEntry {
   mill?: unknown;
   name?: unknown;
+  brew_time?: unknown;
+  brew_time_milliseconds?: unknown;
   config: Record<string, unknown>;
 }
 
-describe('UIUpdate standard grinder', () => {
+describe('UIUpdate stored brews', () => {
   let database: MemoryDatabase;
   let uiUpdate: UIUpdate;
 
@@ -989,9 +991,49 @@ describe('UIUpdate standard grinder', () => {
 
     expect(await runUpdate(uiUpdate, 'UPDATE_19')).toBeFalse();
   });
+
+  /** A brew as cutting its graph to 28.5 s stored it in 8.8. */
+  function brewCutIn88(_uuid: string) {
+    return {
+      ...brewBefore(_uuid, 'mill', 1),
+      brew_time: 29,
+      brew_time_milliseconds: 28500,
+    };
+  }
+
+  it('UPDATE_21 gives a cut brew its time and keeps everything else of the brews', async () => {
+    const cut = brewCutIn88('cut');
+    const measured = {
+      ...brewBefore('measured', 'mill', 2),
+      brew_time: 31,
+      brew_time_milliseconds: 250,
+    };
+    await start([cut, measured], []);
+
+    expect(await runUpdate(uiUpdate, 'UPDATE_21')).toBeTrue();
+
+    const repaired = { ...cut, brew_time: 28, brew_time_milliseconds: 500 };
+    expect(stored('BREWS')).toEqual([repaired, measured]);
+  });
+
+  it('UPDATE_21 stays open when the brews could not be stored, and repairs them at the next start', async () => {
+    await start([brewCutIn88('cut')], []);
+    database.failingWrites.add('BREWS');
+
+    expect(await runUpdate(uiUpdate, 'UPDATE_21')).toBeFalse();
+    expect(stored('BREWS')).toEqual([brewCutIn88('cut')]);
+
+    database.failingWrites.delete('BREWS');
+    await start(stored('BREWS'), []);
+    expect(await runUpdate(uiUpdate, 'UPDATE_21')).toBeTrue();
+
+    expect(stored('BREWS')).toEqual([
+      { ...brewCutIn88('cut'), brew_time: 28, brew_time_milliseconds: 500 },
+    ]);
+  });
 });
 
-describe('UIUpdate backup before the data updates 16 to 20', () => {
+describe('UIUpdate backup before the data updates 16 to 21', () => {
   let version: Version;
   let dataState: 'data' | 'empty' | 'unknown';
   let saveVersion: jasmine.Spy;
@@ -1065,7 +1107,10 @@ describe('UIUpdate backup before the data updates 16 to 20', () => {
             error: () => undefined,
           },
         },
-        { provide: UIBrewStorage, useValue: {} },
+        {
+          provide: UIBrewStorage,
+          useValue: { backfillWithoutTouch: step('UPDATE_21', () => true) },
+        },
         { provide: UIBeanStorage, useValue: {} },
         { provide: UIPreparationStorage, useValue: {} },
         { provide: UIMillStorage, useValue: {} },
@@ -1117,7 +1162,7 @@ describe('UIUpdate backup before the data updates 16 to 20', () => {
     await uiUpdate.checkUpdate();
 
     expect(calls).toEqual(['backup', ...UPDATES]);
-    expect(version.checkIfDataVersionWasUpdated('UPDATE_20')).toBeTrue();
+    expect(version.checkIfDataVersionWasUpdated('UPDATE_21')).toBeTrue();
   });
 
   it('writes the backup before the first one still open', async () => {
@@ -1125,7 +1170,7 @@ describe('UIUpdate backup before the data updates 16 to 20', () => {
 
     await uiUpdate.checkUpdate();
 
-    expect(calls).toEqual(['backup', 'UPDATE_19', 'UPDATE_20']);
+    expect(calls).toEqual(['backup', 'UPDATE_19', 'UPDATE_20', 'UPDATE_21']);
     expect(backup).toHaveBeenCalledOnceWith('UPDATE_19', true);
   });
 
@@ -1164,7 +1209,7 @@ describe('UIUpdate backup before the data updates 16 to 20', () => {
   });
 
   it('writes no backup when they are all done', async () => {
-    markDone(20);
+    markDone(21);
 
     await uiUpdate.checkUpdate();
 
@@ -1208,6 +1253,7 @@ describe('UIUpdate backup before the data updates 16 to 20', () => {
       Promise.resolve(true),
       Promise.resolve(true),
       Promise.resolve(true),
+      Promise.resolve(true),
     );
 
     expect(await uiUpdate.checkUpdate()).toBe('done');
@@ -1228,7 +1274,7 @@ describe('UIUpdate backup before the data updates 16 to 20', () => {
   });
 
   it('reports nothing when no update was open, the data is empty or cannot be read', async () => {
-    markDone(20);
+    markDone(21);
     expect(await uiUpdate.checkUpdate()).toBeUndefined();
 
     version = new Version();
@@ -1242,12 +1288,12 @@ describe('UIUpdate backup before the data updates 16 to 20', () => {
     expect(await uiUpdate.checkUpdate()).toBeUndefined();
   });
 
-  it('writes no backup for UPDATE_18 and UPDATE_20 opened again by an import', async () => {
-    markDone(20);
+  it('writes no backup for the updates opened again by an import', async () => {
+    markDone(21);
 
     await uiUpdate.checkUpdate(true);
 
-    expect(calls).toEqual(['UPDATE_18', 'UPDATE_20']);
+    expect(calls).toEqual(['UPDATE_18', 'UPDATE_20', 'UPDATE_21']);
   });
 
   it('writes one backup after an import of data with updates still open', async () => {
@@ -1261,6 +1307,7 @@ describe('UIUpdate backup before the data updates 16 to 20', () => {
       'UPDATE_18',
       'UPDATE_19',
       'UPDATE_20',
+      'UPDATE_21',
     ]);
   });
 
@@ -1387,4 +1434,5 @@ const UPDATES = [
   'UPDATE_18',
   'UPDATE_19',
   'UPDATE_20',
+  'UPDATE_21',
 ];

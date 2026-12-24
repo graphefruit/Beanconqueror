@@ -20,6 +20,7 @@ export const DATA_UPDATES: readonly string[] = [
   'UPDATE_18',
   'UPDATE_19',
   'UPDATE_20',
+  'UPDATE_21',
 ];
 
 /**

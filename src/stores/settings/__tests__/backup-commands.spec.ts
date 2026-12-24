@@ -1060,7 +1060,7 @@ describe('BackupCommands importing a backup of an older version', () => {
    * of UPDATE_16 to UPDATE_20 have their own tests and only report done.
    */
   async function pageAfterStart() {
-    database = createLegacyData({ brews: 2, beans: 1, dataUpdatesDone: 20 });
+    database = createLegacyData({ brews: 2, beans: 1, dataUpdatesDone: 21 });
     const storages: Record<string, StorageClass> = {};
     const uiExportImportHelper = {
       allCollectionsRead: () => undefined,

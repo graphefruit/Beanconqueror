@@ -446,6 +446,15 @@ describe('BrewDetailComponent', () => {
     expect(head.querySelector('button.link, .arrow')).toBeNull();
   });
 
+  it('heads an imported brew without a time with its roaster alone', async () => {
+    const brew = fullBrew();
+    delete brew.config.unix_timestamp;
+    await show(brew);
+
+    const lines = [...root().querySelectorAll('app-detail-head p.lines')];
+    expect(lines.map((line) => line.textContent.trim())).toEqual(['The Barn']);
+  });
+
   it('lists a single bean as a row of its own that opens the bean', async () => {
     await show(fullBrew());
 

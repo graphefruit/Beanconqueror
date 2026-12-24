@@ -153,9 +153,31 @@ describe('BrewPopoverCutComponent', () => {
     const saved = cut as { flowProfile: BrewFlow } & Record<string, unknown>;
     expect(saved.flowProfile.weight.length).toBe(1);
     expect(saved.finalWeight).toBe(12);
-    expect(saved.brew_time).toBe(1);
+    expect(saved.brew_time).toBe(0);
     expect(saved.brew_time_milliseconds).toBe(750);
   });
+
+  // The time is read as seconds plus milliseconds, as the timer stores it.
+  for (const { lower, upper, seconds, milliseconds } of [
+    { lower: 0, upper: 24.6, seconds: 24, milliseconds: 600 },
+    { lower: 1.1, upper: 3.4, seconds: 2, milliseconds: 300 },
+    { lower: 0, upper: 29.9999, seconds: 30, milliseconds: 0 },
+  ]) {
+    it(`stores the brew time of a cut from ${lower} s to ${upper} s once, the rest of a second as milliseconds`, () => {
+      create(legacyShot());
+      component.onRangeInput(rangeInput(lower, upper));
+
+      component.save();
+
+      const [saved] = dismiss.calls.mostRecent().args as [
+        { brew_time: number; brew_time_milliseconds: number },
+      ];
+      expect([saved.brew_time, saved.brew_time_milliseconds]).toEqual([
+        seconds,
+        milliseconds,
+      ]);
+    });
+  }
 
   it('shows the new weight and duration as text', async () => {
     create(legacyShot());
