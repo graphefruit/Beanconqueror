@@ -255,19 +255,28 @@ const CELLS_BY_RANK: readonly Cell[] = [
 const BARISTA_CELLS: readonly Cell[] = ['flow', 'pressure'];
 
 /**
- * Who delivers what a live view shows; without anybody it is only a clock, see
- * somethingDelivers(). In its brew a device keeps its place while it is away, as its
- * values go on once it is back. At any other time only one in reach counts. What a
- * machine tells only as its shot begins is no value of the shot.
+ * Who fills the lines of a live chart. In its brew a device keeps its place while it is
+ * away, as its values go on once it is back. At any other time only one in reach counts.
+ */
+export function chartSuppliers(
+  phase: BrewState['phase'],
+  sources: MeasureSources,
+): Suppliers {
+  return phase === 'waiting' || phase === 'running'
+    ? sources
+    : suppliersInReach(sources);
+}
+
+/**
+ * Who delivers the values of a live view; without anybody it is only a clock, see
+ * somethingDelivers(). What a machine tells only as its shot begins has a line in the
+ * chart, as it is recorded with each reading, but it is no value of the shot.
  */
 export function liveSuppliers(
   phase: BrewState['phase'],
   sources: MeasureSources,
 ): Suppliers {
-  const now =
-    phase === 'waiting' || phase === 'running'
-      ? sources
-      : suppliersInReach(sources);
+  const now = chartSuppliers(phase, sources);
   return now.temperature === 'machine' &&
     !readingsOf(sources.machine).includes('temperature')
     ? { ...now, temperature: null }

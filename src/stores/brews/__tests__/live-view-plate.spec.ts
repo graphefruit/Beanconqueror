@@ -4,19 +4,19 @@ import type {
   BrewState,
   WeightStop,
 } from '../../../brew-session/brew-session';
-import {
-  recordingSources,
-  sourcesOf,
-  type BrewDevices,
-  type ConnectedForBrew,
-  type MeasureSources,
+import type {
+  BrewDevices,
+  ConnectedForBrew,
+  MeasureSources,
 } from '../../../brew-session/rules/measure-sources';
 import { PreparationDeviceType } from '../../../enums/preparationDevice/preparationDeviceType';
 import { itKnownWrong } from '../../../test-utils/known-wrong';
+import { sourcesWith } from '../../../test-utils/sources-with';
 import { fileTranslator } from '../../../test-utils/translator';
 import { clockText } from '../../core/clock-text';
 import {
   brewTarget,
+  chartSuppliers,
   liveBarShare,
   livePlate,
   liveSuppliers,
@@ -33,18 +33,6 @@ import {
 
 const t = fileTranslator(de);
 
-const NOTHING: ConnectedForBrew = {
-  machine: undefined,
-  machineAway: false,
-  scale: false,
-  scaleSilent: false,
-  twoWeights: false,
-  pressureSensor: false,
-  thermometer: false,
-  espresso: true,
-  barista: false,
-};
-
 const FILTER = { espresso: false } as const;
 const SCALE = { scale: true } as const;
 const TWO_CELLS = { scale: true, twoWeights: true } as const;
@@ -56,16 +44,6 @@ const METICULOUS = { machine: PreparationDeviceType.METICULOUS } as const;
 const XENIA = { machine: PreparationDeviceType.XENIA } as const;
 const MOVE2 = { machine: PreparationDeviceType.MOVE2 } as const;
 const GAGGIMATE = { machine: PreparationDeviceType.GAGGIMATE } as const;
-
-/** The sources of a brew with these devices; `later` is what has become of them in it. */
-function sourcesWith(
-  begunWith: Partial<ConnectedForBrew>,
-  later?: Partial<BrewDevices>,
-): MeasureSources {
-  const connected = { ...NOTHING, ...begunWith };
-  const begun = sourcesOf(connected);
-  return later ? recordingSources(begun, { ...connected, ...later }) : begun;
-}
 
 interface ShownBrew {
   readonly devices: Partial<ConnectedForBrew>;
@@ -718,6 +696,32 @@ describe('the number plate of a brew', () => {
       expect(liveSuppliers('running', measured).temperature).toBe(
         'thermometer',
       );
+    });
+  });
+
+  describe('chartSuppliers', () => {
+    const PHASES = ['before', 'waiting', 'running', 'done'] as const;
+
+    it('are those of the plate', () => {
+      const gone = sourcesWith({ ...SANREMO, ...SCALE }, { machineAway: true });
+      for (const phase of PHASES) {
+        expect(chartSuppliers(phase, gone))
+          .withContext(phase)
+          .toEqual(liveSuppliers(phase, gone));
+      }
+    });
+
+    it('have the temperature that a machine tells only at its start as well, as that is recorded all through the shot', () => {
+      for (const phase of PHASES) {
+        expect(chartSuppliers(phase, sourcesWith(MOVE2)))
+          .withContext(phase)
+          .toEqual(
+            jasmine.objectContaining({
+              pressure: 'machine',
+              temperature: 'machine',
+            }),
+          );
+      }
     });
   });
 
