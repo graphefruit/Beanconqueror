@@ -1282,9 +1282,10 @@ connected or went, from the start of the form on.
   weighed on it, but it is told nothing and its buttons do nothing
   ([One supplier per value](#one-supplier-per-value)). What it was not set back with
   so, when the brew opened or was reset, it gets once the brew takes its weight from
-  it, as after another method was chosen (`sourcesChanged()`). After a brew that
-  it has weighed in the place of a machine out of reach it is set back all the
-  same (`setBackAfterBrew()`).
+  it, as after another method was chosen (`sourcesChanged()`). That can be in the
+  middle of weighing beans, so what lies on it by then is not tared: a cup is tared by
+  the start, where the settings say so. After a brew that it has weighed in the place
+  of a machine out of reach it is set back all the same (`setBackAfterBrew()`).
 - After each command the link waits the command delay of the connected scale. When
   a new brew opens and when a brew is reset, the scale is tared, then its timer is
   stopped and set to zero; for the opening the settings can leave out each of the

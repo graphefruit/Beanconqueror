@@ -1,6 +1,6 @@
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { BleThermometer } from './ble-sensors';
-import { inNumbers, weighed } from './brew-in-numbers';
+import { inNumbers, pressed, weighed } from './brew-in-numbers';
 import { BrewSessionDriver, ENDS_WHEN_DRY } from './brew-session-driver';
 import {
   aMeticulous,
@@ -19,6 +19,8 @@ const { ESPRESSO, POUR_OVER } = PREPARATION_STYLE_TYPE;
 
 /** What the sensor shows, and no machine here ever does. */
 const BAR = 5.2;
+/** What a scale with a cup is told that takes over at the start, which alone tares the cup. */
+const TAKES_OVER = ['STOP', 'RESET', 'TARE', 'START'];
 const ENDS_BY_PRESSURE = {
   pressure_threshold_stop_shot_active: true,
   pressure_threshold_stop_shot_bar: 1.5,
@@ -420,14 +422,14 @@ describe('The devices of a brew', () => {
       machine.goAway();
       await driver.press('waitForMachine');
       await driver.wait(1000);
-      expect(scale.commands).toEqual([...SET_BACK, 'START']);
+      expect(scale.commands).toEqual(TAKES_OVER);
       await driver.play(espresso);
 
       const { brew } = driver.result();
       expect(phase()).toBe('done');
       expect(brew.brew_beverage_quantity).toBeGreaterThan(18);
       expect(weights().length).toBeGreaterThan(200);
-      expect(scale.commands).toEqual([...SET_BACK, 'START', 'STOP']);
+      expect(scale.commands).toEqual([...TAKES_OVER, 'STOP']);
 
       // The machine weighs the next one again, but the time of this one stands there.
       await driver.press('reset');
@@ -475,21 +477,23 @@ describe('The devices of a brew', () => {
         expectUnseen([jasmine.stringContaining('could not connect')]);
         await open({ chosen, ms: 12_000, inVain: true }, { pressure: sensor });
         await driver.press(start);
-        await driver.play(
-          weighed(28, (second) => Math.max(0, second - 8) * 1.9),
-        );
+        await driver.play({
+          ...weighed(28, (second) => Math.max(0, second - 8) * 1.9),
+          ...pressed(28, () => BAR),
+        });
         await driver.press('finish');
 
         const { brew, flow } = driver.result();
         expect(brew.brew_beverage_quantity).toBe(37.8);
         expect(brew.coffee_first_drip_time).toBe(firstDrip);
-        expect(weights().length).toBe(281);
+        expect(weights().length).toBe(280);
         expect(flow.weight[0].brew_time).toBe('0.0');
-        expect(scale.commands).toEqual([...SET_BACK, 'START', 'STOP']);
+        expect(scale.commands).toEqual([...TAKES_OVER, 'STOP']);
+        expect(pressures().length).toBeGreaterThan(270);
         expect(new Set(pressures())).toEqual(new Set([BAR]));
         expect(Number(flow.pressureFlow[0].brew_time)).toBeLessThan(1);
         // Nothing presses on it at the tap.
-        expect(sensor.commands).toEqual(['DISABLE', 'ZERO', 'ENABLE']);
+        expect(sensor.commands).toEqual(['DISABLE', 'ENABLE', 'ZERO']);
       });
 
       it(`leave every number to it all the same where it answers before its shot ("${start}")`, async () => {
@@ -509,10 +513,22 @@ describe('The devices of a brew', () => {
         expect(inNumbers(flow)).toEqual(METICULOUS_SHOT_IN_NUMBERS);
         expect([brew.brew_time, brew.brew_beverage_quantity]).toEqual([30, 36]);
         // Until then both have measured.
-        expect(scale.commands).toEqual([...SET_BACK, 'START', 'STOP']);
+        expect(scale.commands).toEqual([...TAKES_OVER, 'STOP']);
         expect(sensor.commands.at(-1)).toBe('DISABLE');
       });
     }
+
+    it('leave the cup on the scale to the user where the settings do not tare at the start', async () => {
+      expectUnseen([jasmine.stringContaining('could not connect')]);
+      await open(
+        { chosen: true, ms: 20, inVain: true },
+        { settings: { bluetooth_scale_tare_on_start_timer: false } },
+      );
+      await driver.press('start');
+      await driver.wait(1000);
+      expect(scale.commands).toEqual(['STOP', 'RESET', 'START']);
+      expect(new Set(weights())).toEqual(new Set([80]));
+    });
 
     it('take the weight also from a scale that connects while it is looked for in vain', async () => {
       expectUnseen([jasmine.stringContaining('could not connect')]);
