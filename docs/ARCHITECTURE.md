@@ -887,15 +887,20 @@ new code ◀─signal── CollectionStore      entries
   and its cards read it. The page splits and sorts a copy by name
   (`src/stores/graphs/graph-rules.ts`), so the list that `UIGraphStorage`
   hands to legacy code keeps its stored order. The edit form takes the entry
-  and edits a copy of its own. The graph library writes only through
-  `GraphCommands` (`src/stores/graphs/graph-commands.ts`). The profile file
-  of a graph is always `graphs/<uuid>_flow_profile.json`
-  (`Graph.getGraphPath()`), because brews that use it as reference and the
-  import read it there. Adding stores the graph, writes the file under its
-  new uuid and saves the path; a failure takes the graph back. Editing
-  replaces the file with the save ([files](#files-on-the-file-system)). Deleting
-  removes the entry first, then its file. The browser build has no file system
-  and stores no profile file.
+  and edits a copy of its own. The graph library adds, edits and archives
+  through `GraphCommands` (`src/stores/graphs/graph-commands.ts`) and deletes
+  through `DeleteCommands`. The profile file of a graph is always
+  `graphs/<uuid>_flow_profile.json` (`Graph.getGraphPath()`), because brews
+  that use it as reference and the import read it there. Adding stores the
+  graph, writes the file under its new uuid and saves the path; a failure
+  takes the graph back. Editing replaces the file with the save
+  ([files](#files-on-the-file-system)). `GraphActionRunner`
+  (`src/stores/graphs/graph-action-runner.ts`) deletes a graph only once Undo
+  is over; where brews have it as their reference, it asks with their number
+  and backs up all data before that. These brews are stored without a
+  reference first, then the entry is removed (`DeleteCommands.deleteGraph()`),
+  and its file goes last (`FlowFiles.delete()`), so nothing names a file that
+  is gone. The browser build has no file system and stores no profile file.
 - The tasting dialog of a brew or bean (`brew-cupping`) hands its cupping and
   aromas to `cupping-radar`, `cupping-flavors` and the aroma picker as inputs
   and takes changes back from their outputs. Score, radar axes, the aroma
