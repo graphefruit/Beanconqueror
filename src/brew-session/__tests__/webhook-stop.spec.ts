@@ -188,6 +188,19 @@ describe('The webhook at the weight of a brew', () => {
     });
   }
 
+  it('is called at its weight after the script that a Xenia has run at a lower one', async () => {
+    await open(new XeniaStub({ start: 1, atWeight: 5, grams: 20 }));
+    await driver.press('start');
+    await driver.play(POUR, { to: 6000 });
+    expect(toldAtWeight()).toEqual([runScript(5)]);
+    expect(plug.calls).withContext('by 30 g').toBe(0);
+
+    await driver.play(POUR, { from: 6000 });
+    expect(plug.calls).toBe(1);
+    expect(lines()).toEqual([36]);
+    expect(toldAtWeight()).toEqual([runScript(5)]);
+  });
+
   it('is called with a Move 2 out of reach, which the app has given up for this brew', async () => {
     const machine = new Move2Stub({ stopAtWeight: OF_MACHINE });
     machine.goAway();
