@@ -220,12 +220,12 @@ import { formatSeconds, UplotRenderer } from '../graph/uplot-renderer';
 import { CoveredText } from './covered-text';
 import {
   awaitedLiveSeries,
-  initiallyHidden,
   liveCurves,
   liveSeriesId,
   liveSeriesState,
   liveTileColumns,
   liveViewport,
+  seriesToHide,
   shownReferenceDefs,
 } from './live-series-state';
 
@@ -433,6 +433,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   public readonly readings$ = this.readings.asObservable();
   private readonly seriesDefs = signal<readonly SeriesDef[]>([]);
   private readonly hiddenSeries = signal<ReadonlySet<SeriesId>>(new Set());
+  /** What the user has switched on or off in this form, which each new drawing leaves so. */
+  private readonly switchedSeries = new Map<SeriesId, boolean>();
   /** Chip state of the live series; read this instead of the drawing internals. */
   public readonly seriesState = computed(() =>
     liveSeriesState(this.seriesDefs(), this.hiddenSeries(), this.theme.dark()),
@@ -971,12 +973,14 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   public toggleChartLines(_type: string) {
     const id = liveSeriesId(_type);
     const hidden = new Set(this.hiddenSeries());
-    const visible = hidden.has(id);
+    // A chip can be there before the series are set up, and stands there as switched off.
+    const visible = hidden.has(id) || this.seriesDefs().length === 0;
     if (visible) {
       hidden.delete(id);
     } else {
       hidden.add(id);
     }
+    this.switchedSeries.set(id, visible);
     this.hiddenSeries.set(hidden);
     // Hides or shows the reference line of the series too.
     this.renderers().forEach((renderer) => renderer.setVisible(id, visible));
@@ -1020,17 +1024,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.updateChart();
   }
 
-  /** Draws another reference; what the user has hidden stays so. */
-  private redrawReference(): void {
-    const isSetUp = this.seriesDefs().length > 0;
-    const hidden = this.hiddenSeries();
-    this.redrawGraph();
-    if (isSetUp) {
-      this.hiddenSeries.set(hidden);
-      this.showSeries();
-    }
-  }
-
   /** The series of the live graph, every fixed one and the recorded custom metrics. */
   private setUpSeries(): void {
     const colors = this.settings.graph_colors;
@@ -1048,9 +1041,10 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       live,
     );
     const defs = [...live, ...references];
-    const hidden = initiallyHidden(
+    const hidden = seriesToHide(
       live,
       graphSettingsFor(this.settings.graph, this.getPreparation().style_type),
+      this.switchedSeries,
     );
     this.seriesDefs.set(defs);
     this.hiddenSeries.set(hidden);
@@ -3274,12 +3268,12 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         return;
       }
       this.data.reference_flow_profile = refGraph;
-      this.redrawReference();
+      this.redrawGraph();
     } else if (rData?.data?.reset) {
       // Reset the reference flow profile
       this.data.reference_flow_profile = new ReferenceGraph();
       this.reference_profile_raw = new BrewFlow();
-      this.redrawReference();
+      this.redrawGraph();
     }
   }
 

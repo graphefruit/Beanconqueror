@@ -12,12 +12,12 @@ import {
 } from '../../graph/series-def';
 import {
   awaitedLiveSeries,
-  initiallyHidden,
   liveCurves,
   liveSeriesId,
   liveSeriesState,
   liveTileColumns,
   liveViewport,
+  seriesToHide,
   shownReferenceDefs,
 } from '../live-series-state';
 
@@ -268,18 +268,32 @@ describe('liveSeriesId', () => {
   });
 });
 
-describe('initiallyHidden', () => {
-  it('hides what settings.graph hides and what an imported axis asks to hide', () => {
-    const graph = new Settings().graph.FILTER;
-    const defs = [
-      ...fixed('live', 'weight', 'realtimeFlow', 'waterDispensed'),
-      custom('live', 'boiler', true),
-      custom('live', 'tds'),
-    ];
+describe('seriesToHide', () => {
+  const graph = new Settings().graph.FILTER;
+  const defs = [
+    ...fixed('live', 'weight', 'realtimeFlow', 'waterDispensed'),
+    custom('live', 'boiler', true),
+    custom('live', 'tds'),
+  ];
 
-    expect([...initiallyHidden(defs, graph)]).toEqual([
+  it('hides what settings.graph hides and what an imported axis asks to hide', () => {
+    expect([...seriesToHide(defs, graph, new Map())]).toEqual([
       'realtimeFlow',
       'custom:boiler',
+    ]);
+  });
+
+  it('leaves what the user has switched, also against those, and one that is not there', () => {
+    const switched = new Map<SeriesId, boolean>([
+      ['weight', false],
+      ['realtimeFlow', true],
+      ['custom:tds', false],
+      ['pressure', false],
+    ]);
+    expect([...seriesToHide(defs, graph, switched)]).toEqual([
+      'weight',
+      'custom:boiler',
+      'custom:tds',
     ]);
   });
 });

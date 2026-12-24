@@ -134,14 +134,21 @@ export function liveCurves(
   return [...fixed, ...custom];
 }
 
-/** Series the brew form starts with hidden, per settings.graph of its preparation style. */
-export function initiallyHidden(
+/**
+ * Series that the brew form hides: those that the user has switched off there, and of
+ * the ones left as they were, what settings.graph of the preparation style hides.
+ */
+export function seriesToHide(
   defs: readonly SeriesDef[],
   graphSettings: IBrewGraphs,
+  switched: ReadonlyMap<SeriesId, boolean>,
 ): Set<SeriesId> {
   return new Set(
     defs
-      .filter((def) => !initiallyVisible(def, graphSettings))
+      .filter(
+        (def) =>
+          !(switched.get(def.id) ?? initiallyVisible(def, graphSettings)),
+      )
       .map((def) => def.id),
   );
 }
