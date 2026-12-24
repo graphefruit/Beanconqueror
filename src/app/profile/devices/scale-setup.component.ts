@@ -402,7 +402,7 @@ export class ScaleSetupComponent {
       stateKey: connected ? DEVICE_STATE_KEY.connected : DEVICE_STATE_KEY.saved,
       lastConnected: known.last_connected,
       known,
-      acaia: hasAcaiaValues(scaleTypeOf(settings, setup.id)),
+      acaia: hasAcaiaValues(scaleTypeOf(settings, setup.id), known.name),
       acaiaHeartbeatShown: !isAcaiaOpenMode(values.acaiaMode),
       values,
     };

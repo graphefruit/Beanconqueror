@@ -14,7 +14,6 @@ import {
 } from './constants';
 import {
   AcaiaFrame,
-  AcaiaModel,
   AcaiaTraits,
   acaiaTraits,
   AcaiaUnit,
@@ -23,6 +22,7 @@ import {
   FrameAssembler,
   heartbeatCommand,
   identifyCommand,
+  isAlwaysOpenAcaia,
   notificationRequestCommand,
   parseEvent,
   parseStatus,
@@ -72,15 +72,6 @@ const CHANNELS: readonly (readonly [string, string])[] = [
   [SCALE_CHARACTERISTIC_UUID, SCALE_CHARACTERISTIC_UUID],
   [PYXIS_RX_CHARACTERISTIC_UUID, PYXIS_TX_CHARACTERISTIC_UUID],
   [FE40_NOTIFY_CHARACTERISTIC_UUID, FE40_WRITE_CHARACTERISTIC_UUID],
-];
-
-/** Scales that take the open protocol by their name; every other name keeps the legacy path. */
-const OPEN_MODELS: readonly AcaiaModel[] = [
-  'pyxis_2',
-  'other',
-  'umbra',
-  'cosmo',
-  'onyx',
 ];
 
 const MTU = 247;
@@ -188,22 +179,20 @@ export function acaiaScaleName(
 
 /**
  * The traits for the open protocol, or null when the scale keeps the legacy path: open are
- * always the models in OPEN_MODELS and any scale that offers only the FE40 service (which the
- * legacy path cannot open), and every Acaia scale when the open protocol mode is selected.
+ * always the scales of isAlwaysOpenAcaia and any scale that offers only the FE40 service (which
+ * the legacy path cannot open), and every Acaia scale when the open protocol mode is selected.
  */
 export function acaiaOpenTraits(
   device: Pick<PeripheralData, 'name' | 'advertising' | 'characteristics'>,
   mode?: string,
 ): AcaiaTraits | null {
-  const traits = acaiaTraits(acaiaScaleName(device));
+  const name = acaiaScaleName(device);
   const channel = findChannel(device.characteristics);
   const onlyFe40 =
     channel !== null &&
     sameUuid(channel.notify, FE40_NOTIFY_CHARACTERISTIC_UUID);
-  return isAcaiaOpenMode(mode) ||
-    (traits.model !== null && OPEN_MODELS.includes(traits.model)) ||
-    onlyFe40
-    ? traits
+  return isAcaiaOpenMode(mode) || isAlwaysOpenAcaia(name) || onlyFe40
+    ? acaiaTraits(name)
     : null;
 }
 

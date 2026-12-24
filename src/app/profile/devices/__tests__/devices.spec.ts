@@ -957,6 +957,51 @@ describe('devices group', () => {
         ).not.toBeNull();
       });
 
+      for (const [platform, name] of [
+        ['android', 'ACAIAS-P1A2B'],
+        ['ios', 'UMBRA-1A2B'],
+      ] as const) {
+        it(`shows no values of Acaia for ${name} on ${platform}, which always uses the open protocol`, async () => {
+          await show(
+            ScaleSetupComponent,
+            {
+              ...two,
+              bluetooth_scale_acaia_connection_mode: 'V2',
+              known_bluetooth_devices: [
+                known({}),
+                known({ id: 'S2', type: 'LUNAR', name, label: 'Kitchen' }),
+              ],
+            },
+            { inputs: { index: 1 }, platforms: [platform] },
+          );
+
+          for (const id of ['acaiaConnectionMode', 'acaiaHeartbeat']) {
+            expect(harness.element.querySelector(`[id="scale.setup.${id}"]`))
+              .withContext(id)
+              .toBeNull();
+          }
+          expect(
+            harness.element.querySelector('[id="scale.setup.commandDelay"]'),
+          ).not.toBeNull();
+        });
+      }
+
+      it('shows the values of Acaia for a scale whose name is not known', async () => {
+        await showSetup(1, {
+          bluetooth_scale_acaia_connection_mode: 'V2',
+          known_bluetooth_devices: [
+            known({}),
+            known({ id: 'S2', type: 'LUNAR', name: '' }),
+          ],
+        });
+
+        for (const id of ['acaiaConnectionMode', 'acaiaHeartbeat']) {
+          expect(harness.element.querySelector(`[id="scale.setup.${id}"]`))
+            .withContext(id)
+            .not.toBeNull();
+        }
+      });
+
       it('shows no values of Acaia for another scale', async () => {
         await showSetup(1, {
           known_bluetooth_devices: [

@@ -925,9 +925,15 @@ describe('scale-role-rules', () => {
 
   describe('hasAcaiaValues', () => {
     it('is true for an Acaia scale and for a scale of unknown type', () => {
-      expect(hasAcaiaValues(ScaleType.LUNAR)).toBeTrue();
-      expect(hasAcaiaValues(null)).toBeTrue();
-      expect(hasAcaiaValues(ScaleType.BOKOOSCALE)).toBeFalse();
+      expect(hasAcaiaValues(ScaleType.LUNAR, 'PEARLS1A2B')).toBeTrue();
+      expect(hasAcaiaValues(null, 'PEARLS1A2B')).toBeTrue();
+      expect(hasAcaiaValues(ScaleType.BOKOOSCALE, 'BOOKOO_SC')).toBeFalse();
+    });
+
+    it('is false for one that always uses the open protocol, but not without a name that tells so', () => {
+      expect(hasAcaiaValues(ScaleType.LUNAR, 'ACAIAS-P1A2B')).toBeFalse();
+      expect(hasAcaiaValues(null, 'UMBRA-1A2B')).toBeFalse();
+      expect(hasAcaiaValues(ScaleType.LUNAR, '')).toBeTrue();
     });
   });
 
@@ -953,6 +959,19 @@ describe('scale-role-rules', () => {
       });
       expect(globalScaleValueShown(other, false)).toBeTrue();
       expect(globalScaleValueShown(other, true)).toBeFalse();
+    });
+
+    it('shows none of Acaia for a scale that always uses the open protocol, told by its name', () => {
+      const named = (name: string) =>
+        settingsWith({
+          scale_id: E,
+          known_bluetooth_devices: [{ ...known(E), name, label: 'Kitchen' }],
+        });
+
+      expect(globalScaleValueShown(named('ACAIAS-P1A2B'), true)).toBeFalse();
+      expect(globalScaleValueShown(named('ACAIAS-P1A2B'), false)).toBeTrue();
+      expect(globalScaleValueShown(named('PEARLS1A2B'), true)).toBeTrue();
+      expect(globalScaleValueShown(named(''), true)).toBeTrue();
     });
 
     it('shows none while two scales have roles of their own', () => {

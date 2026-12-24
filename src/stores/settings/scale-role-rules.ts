@@ -1,3 +1,4 @@
+import { isAlwaysOpenAcaia } from '../../classes/devices/acaia/protocol';
 import { BluetoothTypes, ScaleType } from '../../classes/devices/types';
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import {
@@ -729,16 +730,22 @@ export function scaleSearchNow(
   };
 }
 
-/** Only an Acaia scale has a connection mode and a heartbeat; a scale of unknown type may be one. */
-export function hasAcaiaValues(type: ScaleType | null): boolean {
-  return type === null || type === ScaleType.LUNAR;
+/**
+ * Only an Acaia scale has a connection mode and a heartbeat; a scale of
+ * unknown type may be one. Neither has a scale whose advertised `name` tells
+ * that it uses the open protocol in every mode.
+ */
+export function hasAcaiaValues(type: ScaleType | null, name: string): boolean {
+  return (
+    (type === null || type === ScaleType.LUNAR) && !isAlwaysOpenAcaia(name)
+  );
 }
 
 /**
  * Whether a global value of a scale has a control, so the search may lead to
  * it: while no scale is set up on the scale page, else on the page of the
- * scale for everything, a value of Acaia (`acaia`) only for an Acaia. With
- * two scales of their own roles the global values belong to neither.
+ * scale for everything, a value of Acaia (`acaia`) only where that scale has
+ * one. With two scales of their own roles the global values belong to neither.
  */
 export function globalScaleValueShown(
   settings: ScaleSetupSettings,
@@ -751,7 +758,11 @@ export function globalScaleValueShown(
   const all = holderOf(setups, 'all');
   return (
     all !== undefined &&
-    (!acaia || hasAcaiaValues(scaleTypeOf(settings, all.id)))
+    (!acaia ||
+      hasAcaiaValues(
+        scaleTypeOf(settings, all.id),
+        scaleNameOf(settings, all.id),
+      ))
   );
 }
 

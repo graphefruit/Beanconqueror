@@ -5,6 +5,7 @@ import {
   FrameAssembler,
   heartbeatCommand,
   identifyCommand,
+  isAlwaysOpenAcaia,
   notificationRequestCommand,
   parseEvent,
   parseStatus,
@@ -201,6 +202,30 @@ describe('Acaia Open Protocol', () => {
         unitOffset: 2,
         decimalsFromStatus: false,
       });
+    });
+
+    it('tells by the name which scales use the open protocol in every connection mode', () => {
+      for (const name of [
+        'ACAIAS-P1A2B',
+        'ACAIAS1A2B',
+        'UMBRA-1A2B',
+        'cosmo1A2B',
+        'ACAIAM-O1A2B',
+      ]) {
+        expect(isAlwaysOpenAcaia(name)).withContext(name).toBeTrue();
+      }
+      for (const name of [
+        'PYXIS89A81F',
+        'LUNAR-1A2B',
+        'ACAIAL1279B',
+        'PEARLS1A2B',
+        'PROCHBT001',
+        'CINCO',
+        'LUNAR1234',
+        '',
+      ]) {
+        expect(isAlwaysOpenAcaia(name)).withContext(name).toBeFalse();
+      }
     });
 
     it('knows the timer item length, unit offset and decimals source of each model (section 7)', () => {
