@@ -112,8 +112,9 @@ pnpm exec eslint "src/**/*.ts" "src/**/*.html" "e2e/**/*.ts" --suppress-rule <ru
 ```
 
 `pnpm lint` also runs `pnpm lint:clones`: jscpd fails on any block of 60 tokens or more that occurs
-twice in `src/stores` or `src/brew-session`, test files excepted. Move the shared part into a
-function both use; add a new folder of new code to the script.
+twice in the folders of `.jscpd.json`, among them `src/stores`, `src/brew-session` and those of the
+brew screens; test files and the older ones of these screens are left out. Move the shared part into
+a function both use; add a new folder of new code to that file.
 
 `pnpm lint` also fails on references to private notes in comments and test titles
 (`tools/private-ids.mjs`): concept versions and frames, bundle names, names of people and dates of
@@ -881,7 +882,7 @@ description. Lint suppressions follow [Running tests](#running-tests).
 **R7. Size and clones are limited.**
 
 - Rule: Outside test files a function has at most 60 lines (blank and comment lines do not count)
-  and a complexity of at most 15. `src/stores` and `src/brew-session` hold no copied code. No commented-out code; a TODO names the
+  and a complexity of at most 15. The folders of `.jscpd.json` hold no copied code. No commented-out code; a TODO names the
   condition under which it is done. Names and folders follow
   [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#names-and-places). Stored fields are never renamed.
 - Why: 155 functions have more than 60 lines; the migration switch in `src/services/uiUpdate.ts`
