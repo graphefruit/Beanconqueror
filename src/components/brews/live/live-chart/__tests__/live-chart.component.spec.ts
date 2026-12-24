@@ -657,6 +657,11 @@ describe('LiveChartComponent', () => {
       settings.update((before) => ({
         ...before,
         maximize_hide_value_cards_on_maximize_screen: true,
+        // The window comes with the viewport.
+        graph_time: {
+          ...before.graph_time,
+          ESPRESSO: { NORMAL_SCREEN: 40, FULL_SCREEN: 90 },
+        },
       }));
       brews.set({ method: espressos(70, 80, 90) });
       await set({ method: method(ESPRESSO) });

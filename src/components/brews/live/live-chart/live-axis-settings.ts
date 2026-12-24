@@ -29,7 +29,6 @@ export function liveAxisSettings(
     () => method()?.style_type === PREPARATION_STYLE_TYPE.ESPRESSO,
   );
   // One by one: the store hands out the same object until this very one is changed.
-  const time = computed(() => settings().graph_time);
   const weight = computed(() => settings().graph_weight);
   const flow = computed(() => settings().graph_flow);
   const pressure = computed(() => settings().graph_pressure);
@@ -47,7 +46,6 @@ export function liveAxisSettings(
   return computed(() =>
     withStartAxes(
       {
-        graph_time: time(),
         graph_weight: weight(),
         graph_flow: flow(),
         graph_pressure: pressure(),
