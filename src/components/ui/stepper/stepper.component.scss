@@ -146,6 +146,7 @@ input:focus-visible {
     flex: 1 1 0;
     flex-direction: column;
     flex-wrap: nowrap;
+    cursor: text;
   }
 
   // It grows with the text as far as the keys leave it room.

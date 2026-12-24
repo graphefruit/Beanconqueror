@@ -171,6 +171,39 @@ describe('StepperComponent large', () => {
     expect(document.activeElement).toBe(field());
   });
 
+  it('leads into the field from anywhere between the keys, not from the keys', async () => {
+    /** What lies in the middle there, `beside` the number and `below` its top, is tapped. */
+    const tapAt = (beside: number, below: number) => {
+      const { left, right, top } = box('.number-line');
+      document
+        .elementFromPoint((left + right) / 2 + beside, top + below)
+        .dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    };
+    const lands = () => {
+      const entered = document.activeElement === field();
+      field().blur();
+      return entered;
+    };
+
+    find('.unit').click();
+    expect(lands()).withContext('unit').toBeTrue();
+    find('.source').click();
+    expect(lands()).withContext('source').toBeTrue();
+    keys()[1].click();
+    expect(lands()).withContext('key').toBeFalse();
+
+    host.weight.set(null);
+    await render();
+    tapAt(25, 20);
+    expect(lands()).withContext('beside "–"').toBeTrue();
+
+    // Any other stepper stands in a row, which may do something else.
+    host.big.set(false);
+    await render();
+    find('.value').click();
+    expect(lands()).withContext('not large').toBeFalse();
+  });
+
   it('has its number replaced by what is typed after a tap', async () => {
     tapField(field(), 2);
     typeKeys('4');

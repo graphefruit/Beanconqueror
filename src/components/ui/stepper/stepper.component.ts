@@ -60,7 +60,8 @@ function documentLanguage(): string {
  * focusable and does nothing, so the focus is not lost on the last step.
  *
  * With `big` it leads a sheet of its own: the number large between two circles,
- * its name and `source` below, and − and + go on while they are held down.
+ * its name and `source` below, and − and + go on while they are held down. A tap
+ * anywhere between them selects the number, so what is typed takes its place.
  */
 @Component({
   selector: 'app-stepper',
@@ -74,7 +75,7 @@ function documentLanguage(): string {
   ],
   templateUrl: './stepper.component.html',
   styleUrl: './stepper.component.scss',
-  host: { '[class.big]': 'big()' },
+  host: { '[class.big]': 'big()', '(click)': 'focusField($event)' },
 })
 export class StepperComponent {
   /** Name of the value as shown next to the stepper, e.g. "Timer start from". */
@@ -123,6 +124,8 @@ export class StepperComponent {
     max: this.max(),
     step: this.step(),
   }));
+  private readonly field =
+    viewChild.required<ElementRef<HTMLInputElement>>('field');
   private readonly increase =
     viewChild.required<ElementRef<HTMLButtonElement>>('increase');
 
@@ -172,6 +175,13 @@ export class StepperComponent {
 
   public constructor() {
     addIcons({ addOutline, removeOutline });
+  }
+
+  /** A tap anywhere between the keys of a big one leads into the field. */
+  protected focusField(event: Event): void {
+    if (this.big() && (event.target as Element).closest('.value')) {
+      this.field().nativeElement.focus();
+    }
   }
 
   protected change(
