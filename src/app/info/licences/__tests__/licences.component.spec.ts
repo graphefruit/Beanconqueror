@@ -89,27 +89,36 @@ describe('LicencesComponent', () => {
     ).toBe('chevron-down-outline');
   });
 
-  async function textOf(title: string): Promise<string> {
+  async function paragraphsOf(title: string): Promise<string[]> {
     const card = cards().find((one) =>
       one.querySelector('h2').textContent.includes(title),
     );
     toggle(card).click();
     await fixture.whenStable();
-    return card.querySelector('ion-card-content').textContent;
+    return Array.from(
+      card.querySelectorAll('ion-card-content p'),
+      (paragraph) => paragraph.textContent,
+    );
   }
 
-  it('holds the whole licence of the font of the digits', async () => {
-    const text = await textOf('Barlow');
-    expect(text).toContain('Copyright 2017 The Barlow Project Authors');
-    expect(text).toContain('PERMISSION & CONDITIONS');
-    expect(text).toContain('OTHER DEALINGS IN THE FONT SOFTWARE.');
+  it('holds the whole licence of the font of the digits, each condition in a paragraph', async () => {
+    const paragraphs = await paragraphsOf('Barlow');
+    expect(paragraphs[0]).toContain(
+      'Copyright 2017 The Barlow Project Authors',
+    );
+    expect(paragraphs.filter((text) => /^\d\) /.test(text)).length).toBe(5);
+    expect(paragraphs.at(-1)).toContain('OTHER DEALINGS IN THE FONT SOFTWARE.');
   });
 
-  it('holds both licences that come with the icons of Nodo', async () => {
-    const text = await textOf('Nodo');
-    expect(text).toContain('Copyright (c) 2026 Nodo Icons');
-    expect(text).toContain('Copyright (c) 2026 Davide');
-    expect(text.match(/Permission is hereby granted/g).length).toBe(2);
+  it('holds both licences that come with the icons of Nodo, in paragraphs', async () => {
+    const paragraphs = await paragraphsOf('Nodo');
+    const beginning = (words: string) =>
+      paragraphs.filter((text) => text.startsWith(words));
+    expect(beginning('Copyright')).toEqual([
+      'Copyright (c) 2026 Nodo Icons',
+      'Copyright (c) 2026 Davide',
+    ]);
+    expect(beginning('Permission is hereby granted').length).toBe(2);
   });
 
   it('opens the project page of a licence', async () => {

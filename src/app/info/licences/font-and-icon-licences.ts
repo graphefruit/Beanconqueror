@@ -8,90 +8,87 @@ export interface Licence {
 export const BARLOW_LICENCE: Licence = {
   title: 'Font Barlow Semi Condensed',
   link: 'https://github.com/jpt/barlow',
-  description: `Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow)
+  description: `<p>Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow)</p>
 
-This Font Software is licensed under the SIL Open Font License, Version 1.1.
+<p>This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:
-http://scripts.sil.org/OFL
+http://scripts.sil.org/OFL</p>
 
+<p><strong>SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007</strong></p>
 
------------------------------------------------------------
-SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
------------------------------------------------------------
-
-PREAMBLE
+<p><strong>PREAMBLE</strong><br>
 The goals of the Open Font License (OFL) are to stimulate worldwide
 development of collaborative font projects, to support the font creation
 efforts of academic and linguistic communities, and to provide a free and
 open framework in which fonts may be shared and improved in partnership
-with others.
+with others.</p>
 
-The OFL allows the licensed fonts to be used, studied, modified and
+<p>The OFL allows the licensed fonts to be used, studied, modified and
 redistributed freely as long as they are not sold by themselves. The
 fonts, including any derivative works, can be bundled, embedded,
 redistributed and/or sold with any software provided that any reserved
 names are not used by derivative works. The fonts and derivatives,
 however, cannot be released under any other type of license. The
 requirement for fonts to remain under this license does not apply
-to any document created using the fonts or their derivatives.
+to any document created using the fonts or their derivatives.</p>
 
-DEFINITIONS
+<p><strong>DEFINITIONS</strong><br>
 "Font Software" refers to the set of files released by the Copyright
 Holder(s) under this license and clearly marked as such. This may
-include source files, build scripts and documentation.
+include source files, build scripts and documentation.</p>
 
-"Reserved Font Name" refers to any names specified as such after the
-copyright statement(s).
+<p>"Reserved Font Name" refers to any names specified as such after the
+copyright statement(s).</p>
 
-"Original Version" refers to the collection of Font Software components as
-distributed by the Copyright Holder(s).
+<p>"Original Version" refers to the collection of Font Software components as
+distributed by the Copyright Holder(s).</p>
 
-"Modified Version" refers to any derivative made by adding to, deleting,
+<p>"Modified Version" refers to any derivative made by adding to, deleting,
 or substituting -- in part or in whole -- any of the components of the
 Original Version, by changing formats or by porting the Font Software to a
-new environment.
+new environment.</p>
 
-"Author" refers to any designer, engineer, programmer, technical
-writer or other person who contributed to the Font Software.
+<p>"Author" refers to any designer, engineer, programmer, technical
+writer or other person who contributed to the Font Software.</p>
 
-PERMISSION & CONDITIONS
+<p><strong>PERMISSION &amp; CONDITIONS</strong><br>
 Permission is hereby granted, free of charge, to any person obtaining
 a copy of the Font Software, to use, study, copy, merge, embed, modify,
 redistribute, and sell modified and unmodified copies of the Font
-Software, subject to the following conditions:
+Software, subject to the following conditions:</p>
 
-1) Neither the Font Software nor any of its individual components,
-in Original or Modified Versions, may be sold by itself.
+<p>1) Neither the Font Software nor any of its individual components,
+in Original or Modified Versions, may be sold by itself.</p>
 
-2) Original or Modified Versions of the Font Software may be bundled,
+<p>2) Original or Modified Versions of the Font Software may be bundled,
 redistributed and/or sold with any software, provided that each copy
 contains the above copyright notice and this license. These can be
 included either as stand-alone text files, human-readable headers or
 in the appropriate machine-readable metadata fields within text or
-binary files as long as those fields can be easily viewed by the user.
+binary files as long as those fields can be easily viewed by the user.</p>
 
-3) No Modified Version of the Font Software may use the Reserved Font
+<p>3) No Modified Version of the Font Software may use the Reserved Font
 Name(s) unless explicit written permission is granted by the corresponding
 Copyright Holder. This restriction only applies to the primary font name as
-presented to the users.
+presented to the users.</p>
 
-4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+<p>4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
 Software shall not be used to promote, endorse or advertise any
 Modified Version, except to acknowledge the contribution(s) of the
 Copyright Holder(s) and the Author(s) or with their explicit written
-permission.
+permission.</p>
 
-5) The Font Software, modified or unmodified, in part or in whole,
+<p>5) The Font Software, modified or unmodified, in part or in whole,
 must be distributed entirely under this license, and must not be
 distributed under any other license. The requirement for fonts to
 remain under this license does not apply to any document created
-using the Font Software.
+using the Font Software.</p>
 
-TERMINATION
+<p><strong>TERMINATION</strong><br>
 This license becomes null and void if any of the above conditions are
-not met.
+not met.</p>
 
-DISCLAIMER
+<p><strong>DISCLAIMER</strong><br>
 THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
 EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
 MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
@@ -100,7 +97,7 @@ COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
 INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
 DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
-OTHER DEALINGS IN THE FONT SOFTWARE.`,
+OTHER DEALINGS IN THE FONT SOFTWARE.</p>`,
 };
 
 /**
@@ -111,58 +108,58 @@ OTHER DEALINGS IN THE FONT SOFTWARE.`,
 export const NODO_LICENCE: Licence = {
   title: 'Nodo Icons',
   link: 'https://github.com/NodoIcons/nodoicons',
-  description: `MIT License — Nodo Icons (free Linear style)
+  description: `<p><strong>MIT License — Nodo Icons (free Linear style)</strong></p>
 
-Copyright (c) 2026 Nodo Icons
+<p>Copyright (c) 2026 Nodo Icons</p>
 
-This license covers the code in this repository, the icons in icons/linear and
-data/linear.json, and the names, categories and tags in data/index.json. It does NOT cover:
-  - .github/cover.png and the "sample" entry of data/index.json, which show
-    Nodo Icons Pro styles (Nodo Icons Pro License Agreement, licenses/LICENSE-PRO.md);
-  - the Nodo Icons name and logo.
+<p>This license covers the code in this repository, the icons in icons/linear and
+data/linear.json, and the names, categories and tags in data/index.json. It does NOT cover:<br>
+- .github/cover.png and the "sample" entry of data/index.json, which show
+Nodo Icons Pro styles (Nodo Icons Pro License Agreement, licenses/LICENSE-PRO.md);<br>
+- the Nodo Icons name and logo.</p>
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
+<p>Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
 in the Software without restriction, including without limitation the rights
 to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
 copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+furnished to do so, subject to the following conditions:</p>
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+<p>The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.</p>
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+<p>THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
 FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
 AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+SOFTWARE.</p>
 
-# Nodo Icons Free — MIT License
+<p><strong>Nodo Icons Free — MIT License</strong></p>
 
-This license applies only to the **Linear** style of Nodo Icons (the packages
-\`@nodo-icons/react\`, \`@nodo-icons/vue\`, \`@nodo-icons/static\` and every file in a
-folder or archive named \`linear\`). All other styles are Nodo Icons Pro and are
-licensed under the Nodo Icons Pro License Agreement (https://nodoicons.com/license/pro/), not under this license. Contact: hello@nodoicons.com
+<p>This license applies only to the <strong>Linear</strong> style of Nodo Icons (the packages
+<code>@nodo-icons/react</code>, <code>@nodo-icons/vue</code>, <code>@nodo-icons/static</code> and every file in a
+folder or archive named <code>linear</code>). All other styles are Nodo Icons Pro and are
+licensed under the Nodo Icons Pro License Agreement (https://nodoicons.com/license/pro/), not under this license. Contact: hello@nodoicons.com</p>
 
-Copyright (c) 2026 Davide
+<p>Copyright (c) 2026 Davide</p>
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
+<p>Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
 in the Software without restriction, including without limitation the rights
 to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
 copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+furnished to do so, subject to the following conditions:</p>
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+<p>The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.</p>
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+<p>THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
 FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
 AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.`,
+SOFTWARE.</p>`,
 };
