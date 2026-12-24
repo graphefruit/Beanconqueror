@@ -6,7 +6,9 @@ import {
   BREW_TEST_START,
   brewAction,
   brewField,
+  expectBrewFormOpen,
   leaveBrewForm,
+  mainBrewButton,
   openAddBrew,
   vesselField,
   WATER,
@@ -149,13 +151,9 @@ async function expectMethodView(page: Page, kind: Kind): Promise<void> {
   }
 }
 
-async function openForm(page: Page, open: () => Promise<void>): Promise<void> {
-  await open();
-  // A trial click waits until the modal has finished sliding in.
-  await page.getByRole('button', { name: 'Save' }).click({ trial: true });
-  await expect(
-    page.getByRole('button', { name: /^Bean Type, / }),
-  ).toBeVisible();
+async function openEdit(page: Page): Promise<void> {
+  await brewAction(page, 'Edit');
+  await expectBrewFormOpen(page);
 }
 
 /**
@@ -173,14 +171,6 @@ async function cancelForm(page: Page, asks: boolean): Promise<void> {
   await expect(page.getByRole('dialog')).toHaveCount(0);
 }
 
-const openAdd = (page: Page) =>
-  openForm(page, () =>
-    page
-      .getByRole('button', { name: 'New brew' })
-      .filter({ visible: true })
-      .click(),
-  );
-
 test('each kind of method shows its fields, scale buttons and devices, and switches them in the open form', async ({
   page,
 }) => {
@@ -193,7 +183,7 @@ test('each kind of method shows its fields, scale buttons and devices, and switc
   });
 
   // A new brew opens with the method used last, the V60.
-  await openAdd(page);
+  await openAddBrew(page);
   await expect(
     page.getByRole('button', { name: 'Preparation, V60' }),
   ).toBeVisible();
@@ -212,7 +202,7 @@ test('each kind of method shows its fields, scale buttons and devices, and switc
   await cancelForm(page, false);
 
   // The stored brew was made with the V60.
-  await openForm(page, () => brewAction(page, 'Edit'));
+  await openEdit(page);
   await expectMethodView(page, 'filter');
   await chooseMethod(page, 'Sanremo');
   await expectMethodView(page, 'sanremo');
@@ -240,7 +230,7 @@ test.describe('the Sanremo YOU check', () => {
     const machine = machineGroup(page);
 
     // Switched on or off it answers, and the form shows the machine; the chip says when it is off.
-    await openAdd(page);
+    await openAddBrew(page);
     for (const [answer, chip, offShown] of [
       ['on', 'Device connection: Connected', false],
       ['off', 'Device connection: Connected, off', true],
@@ -290,7 +280,7 @@ test.describe('the Sanremo YOU check', () => {
     // The spinner of the check hides the form from the accessibility tree, the attribute not.
     const chipName = page.locator('brew-device-chip ion-chip');
 
-    await openAdd(page);
+    await openAddBrew(page);
     for (const answer of ['on', 'unreachable'] as const) {
       await connectSanremo(page, 'on');
       await chooseMethod(page, 'Sanremo');
@@ -337,14 +327,11 @@ test('the Sanremo YOU starts a program, and with YOUmod a place 1–16 chosen in
   await startWithFirstBrew(page, BREW_TEST_START, (data) => {
     addSanremo(data);
   });
-  await openAdd(page);
+  await openAddBrew(page);
   await chooseMethod(page, 'Sanremo');
 
   // Only recorded, the shot is started at the machine.
-  const main = page
-    .getByRole('region', { name: 'Brewing' })
-    .getByRole('button')
-    .last();
+  const main = mainBrewButton(page);
   await expect(main).toHaveAccessibleName('Wait for the machine, Sanremo YOU');
 
   // The standard firmware: the keys and manual, no place.
@@ -443,7 +430,7 @@ test('the parameters of a method hide its fields but keep graph and timer until 
     ]);
   };
 
-  await openAdd(page);
+  await openAddBrew(page);
   await chooseMethod(page, 'Kalita Wave');
   await expect(
     page.getByRole('button', { name: 'Preparation, Kalita Wave' }),
@@ -456,7 +443,7 @@ test('the parameters of a method hide its fields but keep graph and timer until 
   // The form opened with the V60, used last.
   await cancelForm(page, true);
 
-  await openForm(page, () => brewAction(page, 'Edit'));
+  await openEdit(page);
   await expectGlobalParameters();
   await chooseMethod(page, 'Kalita Wave');
   await expectOwnParameters();

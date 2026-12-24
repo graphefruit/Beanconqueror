@@ -80,11 +80,48 @@ export async function tapAddBrew(page: Page): Promise<void> {
 
 export async function openAddBrew(page: Page): Promise<void> {
   await tapAddBrew(page);
+  await expectBrewFormOpen(page);
+}
+
+/**
+ * Waits until the form of a new or a stored brew can be used: it has come in,
+ * its bar offers what comes next, and it has filled itself in.
+ */
+export async function expectBrewFormOpen(page: Page): Promise<void> {
   // A trial click waits until the modal has finished sliding in.
   await page
     .getByRole('button', { name: 'Save', exact: true })
     .click({ trial: true });
-  await expect(brewField(page, 'Creation Date')).toBeVisible();
+  const main = mainBrewButton(page);
+  await expect(main).toBeVisible();
+  // The form builds its fields a few per frame, and nothing says which one is
+  // the last. That of a stored brew says that it is busy with its values.
+  await main.evaluate(async (button) => {
+    const form = button.closest('.ion-page')!;
+    const parts = () => form.getElementsByTagName('*').length;
+    const isBusy = () => form.querySelector('[aria-busy="true"]') !== null;
+    const nextStep = () =>
+      new Promise((resolve) => {
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() => setTimeout(resolve)),
+        );
+      });
+    let before: number;
+    do {
+      before = parts();
+      await nextStep();
+    } while (parts() !== before || isBusy());
+  });
+}
+
+/** The bar "Brewing" at the foot of the form, and of the live view while that lies over it. */
+export function brewBar(page: Page): Locator {
+  return page.getByRole('region', { name: 'Brewing' });
+}
+
+/** What the bar offers as the next step, its last button. */
+export function mainBrewButton(page: Page): Locator {
+  return brewBar(page).getByRole('button').last();
 }
 
 export async function saveBrew(page: Page): Promise<void> {

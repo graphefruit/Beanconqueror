@@ -5,7 +5,9 @@ import {
   BREW_TEST_START,
   brewAction,
   brewField,
+  expectBrewFormOpen,
   leaveBrewForm,
+  openAddBrew,
 } from '../support/brew-form';
 import {
   addCustomMethod,
@@ -52,17 +54,6 @@ async function shootForm(page: Page, name: string): Promise<void> {
   await expect(page).toHaveScreenshot(`${name}-end.png`);
 }
 
-async function openAdd(page: Page): Promise<void> {
-  await page
-    .getByRole('button', { name: 'New brew' })
-    .filter({ visible: true })
-    .click();
-  await page.getByRole('button', { name: 'Save' }).click({ trial: true });
-  await expect(
-    page.getByRole('button', { name: /^Bean Type, / }),
-  ).toBeVisible();
-}
-
 test('brew form per method', async ({ page }) => {
   await page.clock.install({ time: BREW_TEST_START });
   await connectSanremo(page);
@@ -96,7 +87,7 @@ test('brew form per method', async ({ page }) => {
     });
   });
 
-  await openAdd(page);
+  await openAddBrew(page);
   await chooseMethod(page, 'Kalita Wave');
   await shootForm(page, 'add-custom');
   await chooseMethod(page, 'Portafilter');
@@ -116,7 +107,7 @@ test('brew form per method', async ({ page }) => {
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
   await brewAction(page, 'Edit');
-  await page.getByRole('button', { name: 'Save' }).click({ trial: true });
+  await expectBrewFormOpen(page);
   await shootForm(page, 'edit-filter');
   await chooseMethod(page, 'Sanremo');
   await shootForm(page, 'edit-sanremo');

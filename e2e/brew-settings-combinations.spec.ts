@@ -6,7 +6,9 @@ import {
   brewAction,
   brewField,
   chooseInBrewSelect,
+  expectBrewFormOpen,
   fillBrewField,
+  openAddBrew,
   saveBrew,
   WATER,
 } from './support/brew-form';
@@ -99,18 +101,6 @@ function customParameters(data: FirstBrewData, method: Method): Parameters {
   return method.manage_parameters;
 }
 
-/**
- * Opens the brew form by an action and waits until it has filled itself in. Without the fields
- * after brewing the form has no creation date to wait for, so it waits for the bean.
- */
-async function openForm(page: Page, open: () => Promise<void>): Promise<void> {
-  await open();
-  await page.getByRole('button', { name: 'Save' }).click({ trial: true });
-  await expect(
-    page.getByRole('button', { name: /^Bean Type, / }),
-  ).toBeVisible();
-}
-
 for (const section of SECTIONS) {
   for (const scope of SCOPES) {
     test(`without a shown parameter of the former "${section.hidden}" ${scope}, a new brew and an edited one are saved`, async ({
@@ -127,12 +117,7 @@ for (const section of SECTIONS) {
       });
       const [stored] = await storedBrews(page);
 
-      await openForm(page, () =>
-        page
-          .getByRole('button', { name: 'New brew' })
-          .filter({ visible: true })
-          .click(),
-      );
+      await openAddBrew(page);
       // One list without sections; the timer stays with the graph.
       await expect(
         page.getByRole('heading', { name: section.hidden }),
@@ -146,7 +131,8 @@ for (const section of SECTIONS) {
       expect((await storedBrews(page))[1]).toMatchObject({ grind_weight: 16 });
 
       // The new brew is listed first.
-      await openForm(page, () => brewAction(page, 'Edit', 1));
+      await brewAction(page, 'Edit', 1);
+      await expectBrewFormOpen(page);
       await saveBrew(page);
       await expect
         .poll(
@@ -171,12 +157,7 @@ test('a scale records a brew after the method the form opened with hid every tim
 
   // Graph and timer do not hang on a field: they are there without any timed
   // field.
-  await openForm(page, () =>
-    page
-      .getByRole('button', { name: 'New brew' })
-      .filter({ visible: true })
-      .click(),
-  );
+  await openAddBrew(page);
   await chooseInBrewSelect(page, 'Preparation', 'Kalita Wave');
   await expect(
     page.getByRole('button', { name: 'Preparation, Kalita Wave' }),

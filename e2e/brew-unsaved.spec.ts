@@ -5,7 +5,7 @@ import { expectNoAxeViolations } from './support/axe';
 import {
   BREW_TEST_START,
   brewAction,
-  brewField,
+  expectBrewFormOpen,
   fillBrewField,
   openAddBrew,
   saveBrew,
@@ -100,7 +100,7 @@ test.describe('saving automatically', () => {
 
     await openAddBrew(page);
     await seconds(page, 10);
-    await expect(brewField(page, 'Creation Date')).toBeVisible();
+    await expectBrewFormOpen(page);
     expect(await storedBrews(page)).toHaveLength(2);
   });
 
