@@ -10,7 +10,7 @@ import {
   NOBODY,
   SayingScale,
 } from './linked-scale';
-import { RecordedScale } from './recorded-devices';
+import { RecordedScale, SET_BACK } from './recorded-devices';
 
 const { START, STOP, RESET } = SCALE_TIMER_COMMAND;
 
@@ -305,6 +305,132 @@ describe('ScaleLink', () => {
       link.holdForRecording();
       expect(connect(scale)).toBeFalse();
       expect(link.inRecording()).toBeFalse();
+    });
+  });
+
+  describe('has the weight of the brew from the scale', () => {
+    /** Whether the brew has its weight from it, whether it can be tared and whether nothing was heard of it. */
+    const facts = () => [link.weighs(), link.canTare(), link.unheard()];
+    const WEIGHS = [true, true, false];
+    const AWAY = [false, false, false];
+    const UNHEARD = [false, false, true];
+
+    it('as soon as one is there, as long as nothing is recorded', () => {
+      begin(null);
+      expect(facts()).toEqual(AWAY);
+      connect(scale);
+      expect(facts()).toEqual(WEIGHS);
+      link.holdForRecording();
+      expect(facts()).withContext('it was there before').toEqual(WEIGHS);
+    });
+
+    it('but from one that joins a recording only once it has sent one', () => {
+      link.holdForRecording();
+      connect(null);
+      expect(facts()).toEqual(AWAY);
+
+      const back = new SayingScale();
+      connect(back);
+      expect(facts()).toEqual(UNHEARD);
+      // A pause changes nothing of that.
+      link.holdForRecording();
+      expect(facts()).toEqual(UNHEARD);
+
+      back.weigh(0);
+      expect(facts()).toEqual(WEIGHS);
+      link.holdForRecording();
+      expect(facts()).toEqual(WEIGHS);
+      expect(listenersOf(back)).toEqual(NOBODY);
+    });
+
+    it('for whoever hears that first one already', () => {
+      connect(null);
+      link.holdForRecording();
+      const back = new SayingScale();
+      connect(back);
+      const heardWith: boolean[] = [];
+      link.read({ weight: () => heardWith.push(link.weighs()) });
+      back.weigh(1);
+      expect(heardWith).toEqual([true]);
+    });
+
+    it('from an unheard one no earlier when the recording is released and the next one begins', () => {
+      link.holdForRecording();
+      const back = new SayingScale();
+      connect(back);
+      link.releaseRecording();
+      expect(facts()).withContext('nothing is recorded').toEqual(UNHEARD);
+      link.holdForRecording();
+      expect(facts()).withContext('the next one').toEqual(UNHEARD);
+
+      back.weigh(0);
+      expect(facts()).toEqual(WEIGHS);
+      expect(listenersOf(back)).toEqual(NOBODY);
+    });
+
+    it('not with the 0 g that its driver answers a tare with, which nobody hears', async () => {
+      // What the connection before was told does not count.
+      void link.tare();
+      link.holdForRecording();
+      const back = new SayingScale();
+      connect(back);
+      link.releaseRecording();
+      listen('view');
+      for (const context of ['a reset', 'the next one']) {
+        void link.setBack();
+        await advance(3 * DELAY);
+        expect(facts()).withContext(context).toEqual(UNHEARD);
+      }
+      expect(back.commands).toEqual([...SET_BACK, ...SET_BACK]);
+
+      back.weigh(0);
+      expect(facts()).toEqual(WEIGHS);
+      expect(heard).toEqual(['view 0']);
+    });
+
+    it('with its first one also when that comes before its driver has answered', async () => {
+      link.holdForRecording();
+      const back = new SayingScale();
+      spyOn(back, 'tare').and.resolveTo();
+      connect(back);
+      link.releaseRecording();
+      void link.tare();
+      back.weigh(0.1);
+      expect(facts()).toEqual(WEIGHS);
+      await advance(DELAY);
+    });
+
+    it('at once from one that connects, or is read, only after the recording', () => {
+      app.twoScales = true;
+      link.holdForRecording();
+      connect(new SayingScale());
+      connect(null);
+      link.releaseRecording();
+      connect(new SayingScale());
+      expect(facts()).toEqual(WEIGHS);
+
+      link.holdForRecording();
+      connect(new SayingScale('other'));
+      link.releaseRecording();
+      expect(facts()).toEqual(WEIGHS);
+    });
+
+    it('never from another one than that of the recording', () => {
+      app.twoScales = true;
+      link.holdForRecording();
+      const other = new SayingScale('other');
+      connect(other);
+      expect(facts()).toEqual(AWAY);
+      other.weigh(1);
+      expect(facts()).toEqual(AWAY);
+    });
+
+    it('and waits for none once it is disposed of', () => {
+      link.holdForRecording();
+      const back = new SayingScale();
+      connect(back);
+      link.dispose();
+      expect(listenersOf(back)).toEqual(NOBODY);
     });
   });
 

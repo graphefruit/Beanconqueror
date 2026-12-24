@@ -11,7 +11,7 @@ import { twoScales } from '../../../../brew-session/__tests__/two-scales';
 import type { FakeBleDevice } from '../../../../test-utils/fake-bluetooth';
 import { LiveViewHarness } from '../../../../test-utils/live-view-harness';
 import { buttonsIn } from '../../../../test-utils/tap';
-import { loadUplot } from '../../graph/uplot-renderer';
+import { loadUplot, UplotRenderer } from '../../graph/uplot-renderer';
 
 /** Milliseconds of real time in which the browser paints. */
 const LONGEST_PAINT_MS = 2000;
@@ -239,6 +239,61 @@ describe('BrewBrewingComponent with devices that come and go', () => {
       await driver.wait(3000);
       expect(inLiveView('weight')).toBe('12.0');
       expect(inLiveView('flow')).toBeDefined();
+    });
+
+    it('takes its last reading along once it is back but sends nothing, which the form and the live view say', async () => {
+      const hint = 'DEVICE_SILENCE_HINT.SCALE';
+      const flow = tiles()[1];
+      scale.switchOff();
+      scale.silent = true;
+      await findAgain();
+      await driver.wait(5000);
+
+      for (const value of ['weight', 'flow']) {
+        expect(inLiveView(value)).withContext(value).toBe('–');
+      }
+      expect(form.liveView.textContent).toContain(hint);
+      await driver.closeLiveView();
+      expect(graph().textContent).toContain(hint);
+      expect(weight.textContent).toContain('? g');
+      expect(weight.textContent).toContain('(1 / ?)');
+      expect(weight.textContent).not.toContain('12');
+      expect(flow.textContent).toContain('? g/s');
+      expect(tileNames()).withContext('their place').toEqual(KINDS[0].tiles);
+      expect(fromScale()).withContext('to take over').toEqual([]);
+
+      scale.silent = false;
+      await driver.wait(100);
+      expect(graph().textContent).not.toContain(hint);
+      expect(weight.textContent).toContain('12 g');
+      expect(fromScale().length).toBeGreaterThan(0);
+    });
+
+    it('is there again only with its first weight when it comes back silent, also once the brew is reset', async () => {
+      await driver.closeLiveView();
+      scale.switchOff();
+      scale.silent = true;
+      await findAgain();
+      await driver.press('finish');
+      await driver.press('reset');
+      expect(tileNames()).toEqual([]);
+      expect(fromScale()).toEqual([]);
+
+      await driver.press('start');
+      expect(tileNames()).toEqual(KINDS[0].tiles);
+      expect(widths()).toEqual(new Set(['6']));
+      await driver.press('finish');
+      await driver.press('reset');
+
+      const setAwaited = spyOn(UplotRenderer.prototype, 'setAwaited');
+      scale.silent = false;
+      await driver.wait(100);
+      expect(tileNames()).toEqual(KINDS[0].tiles);
+      expect(curves()).toEqual(KINDS[0].curves);
+      expect([...setAwaited.calls.mostRecent().args[0]])
+        .withContext('there is room for its axes')
+        .toContain('weight');
+      expect(fromScale().length).toBeGreaterThan(0);
     });
 
     it('takes along what only works with it, and the first drip can be taken by hand', async () => {

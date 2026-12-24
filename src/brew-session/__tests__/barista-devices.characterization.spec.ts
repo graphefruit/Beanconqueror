@@ -127,18 +127,15 @@ describe('A barista shot', () => {
       );
     });
 
-    itKnownWrong(
-      'teaches no lag when that happens while the coffee still drips',
-      'the last weight before counts as the end of the shot',
-      async () => {
-        const { driver, machine } = await open();
-        machine.pressProgram(1);
-        await driver.play(stopAtWeight, { to: 33_300 });
-        await driver.disconnectScale();
-        await driver.wait(5000);
-        expect(driver.result().machine).toEqual({ stopAtWeightP1: 36 });
-      },
-    );
+    it('teaches no lag when that happens while the coffee still drips', async () => {
+      const { driver, machine } = await open();
+      machine.pressProgram(1);
+      await driver.play(stopAtWeight, { to: 33_300 });
+      await driver.disconnectScale();
+      await driver.wait(5000);
+      expect(driver.result().shots.length).toBe(1);
+      expect(driver.result().machine).toEqual({ stopAtWeightP1: 36 });
+    });
   });
 
   describe('whose machine is lost', () => {

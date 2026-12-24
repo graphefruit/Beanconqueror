@@ -68,8 +68,9 @@ export function brewBarPhase(
 /**
  * Before the start "Tare" · "Start" (without a scale only "Start"); where the
  * first weight starts the brew the main button waits for the scale, then
- * "Start now". Where the shot is started at the machine it waits for the
- * machine, then "Stop waiting", and the timer can still be started by hand.
+ * "Start now" with "Stop waiting" beside it. Where the shot is started at the
+ * machine it waits for the machine, then "Stop waiting", and the timer can
+ * still be started by hand.
  * While the timer runs "Done"; beside it what can be taken
  * now: tare, ignoring the weight, bloom and first drip time while their
  * field is still open. After "Done" "Save", beside it reset, resume and the
@@ -103,7 +104,7 @@ export function brewBarButtons(_input: BrewBarInput): BrewBarButtons {
     case 'waiting':
       return _input.awaitsShot
         ? { phase, side: [...tare, 'timer'], main: 'stopWaiting' }
-        : { phase, side: tare, main: 'startNow' };
+        : { phase, side: [...tare, 'stopWaiting'], main: 'startNow' };
     default:
       return {
         phase,

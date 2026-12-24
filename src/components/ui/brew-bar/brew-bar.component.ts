@@ -11,7 +11,7 @@ import {
 
 import { IonIcon } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { starOutline } from 'ionicons/icons';
+import { closeOutline, starOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
@@ -84,6 +84,12 @@ const SIDE: Readonly<Record<BrewBarSide, SideButton>> = {
     name: 'A11Y.START_LISTENING_TO_SCALE',
     once: true,
   },
+  stopWaiting: {
+    icon: 'close-outline',
+    word: 'BREW_BAR.STOP_WAITING',
+    name: 'BREW_BAR.STOP_WAITING',
+    once: true,
+  },
 };
 
 interface MainButton {
@@ -112,7 +118,11 @@ const MAIN: Readonly<Record<BrewBarMain, MainButton>> = {
     icon: 'beanconqueror-listening-start',
     word: 'A11Y.START_LISTENING_TO_SCALE',
   },
-  startNow: { word: 'BREW_BAR.START_NOW' },
+  startNow: {
+    word: 'BREW_BAR.START_NOW',
+    short: 'BREW_BAR.START',
+    name: 'BREW_BAR.START_NOW',
+  },
   stopWaiting: {
     word: 'BREW_BAR.STOP_WAITING',
     short: 'BREW_BAR.STOP_WAITING_SHORT',
@@ -224,7 +234,7 @@ export class BrewBarComponent {
   private readonly clockLength = computed(() => this.clock().length);
 
   public constructor() {
-    addIcons({ starOutline });
+    addIcons({ closeOutline, starOutline });
     // Width and text size change what fits; both change the size of the line.
     afterRenderEffect((onCleanup) => {
       const resize = new ResizeObserver(() => this.fitLine());

@@ -345,7 +345,7 @@ export class BrewAddComponent implements OnDestroy {
     const time = spokenStopTime(seconds);
     const scale = this.brewBrewing.brewBrewingGraphEl?.scaleLink;
     this.textToSpeech.speakInFull(
-      scale?.connected()
+      scale?.weighs()
         ? this.translate.instant(
             'TEXT_TO_SPEECH.MAGIC_TAP_STOPPED_WITH_WEIGHT',
             {

@@ -59,6 +59,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     setLastShotInformation: () => void;
     flow_profile_raw: BrewFlow;
     shotProgram?: StopProgram;
+    scaleLink: { weighs: () => boolean };
   };
   let showMessage: jasmine.Spy;
   let stopped: jasmine.Spy;
@@ -95,6 +96,8 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       getAvgFlow: () => 0,
       setLastShotInformation: () => undefined,
       flow_profile_raw: new BrewFlow(),
+      // It weighs a shot to its end, or that would teach no lag.
+      scaleLink: { weighs: () => true },
     };
     component = Object.assign(Object.create(BrewBrewingComponent.prototype), {
       data,

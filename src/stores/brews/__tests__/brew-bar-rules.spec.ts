@@ -95,7 +95,7 @@ describe('brew bar rules', () => {
       expect(brewBarButtons(input).main).toBe('waitForScale');
       expect(brewBarButtons({ ...input, listening: true })).toEqual({
         phase: 'waiting',
-        side: ['tare'],
+        side: ['tare', 'stopWaiting'],
         main: 'startNow',
       });
     });

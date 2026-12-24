@@ -68,6 +68,7 @@ describe('BrewFlowComponent', () => {
         dripTaken: signal(false),
         language: () => 'en',
         settings: { brew_milliseconds: false },
+        timerElement: () => undefined,
         brewFlowContent: ref(content),
         informationContainer: ref(tiles),
         brewFlowContainer: ref(container),
@@ -130,7 +131,9 @@ describe('BrewFlowComponent', () => {
 
     it('shows the hours of a brew that runs past an hour', async () => {
       const time = document.createElement('span');
-      Object.assign(component, { timerElement: { nativeElement: time } });
+      Object.assign(component, {
+        timerElement: () => ({ nativeElement: time }),
+      });
       await component.ionViewDidEnter();
 
       brew.tick(3661);

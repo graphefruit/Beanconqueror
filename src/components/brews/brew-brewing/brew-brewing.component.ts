@@ -568,14 +568,12 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   protected readonly bloomTimerShown = computed(() =>
     this.withLayout(bloomTimerShown),
   );
-  /** A scale or machine delivers the weight; the graph sets it. */
-  public readonly weightDelivered = signal(false);
   /**
    * The first drip button, only where the app does not detect the drip
    * itself; a detected time is changed by a tap on its mark in the graph.
    */
   protected readonly dripTimerShown = computed(() => {
-    const weightDelivered = this.weightDelivered();
+    const weightDelivered = this.graph()?.weightDelivered() === true;
     return this.withLayout((preparation, settings) =>
       dripTimerShown(preparation, settings, weightDelivered),
     );
@@ -765,10 +763,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
         this.startByHand(timer);
         break;
       case 'stopWaiting':
-        timer.reset(true);
-        this.announcer.announce(
-          this.translate.instant('BREW_BAR.WAITING_STOPPED'),
-        );
+        this.stopWaiting(timer);
         break;
       case 'startNow':
         this.brewBrewingGraphEl?.deattachToScaleListening();
@@ -803,10 +798,27 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     }
   }
 
+  /** The timer runs through the wait for the machine, but not through that for the first weight. */
+  private stopWaiting(_timer: BrewTimerComponent): void {
+    const forMachine = this.brewBrewingGraphEl?.awaitsShot() === true;
+    if (forMachine) {
+      _timer.reset(true);
+    } else {
+      this.endWaitForScale();
+    }
+    this.announcer.announce(
+      this.translate.instant(
+        forMachine
+          ? 'BREW_BAR.WAITING_STOPPED'
+          : 'BREW_BAR.WAITING_FOR_SCALE_STOPPED',
+      ),
+    );
+  }
+
   /**
-   * The first weight does not start the brew any more: a machine was chosen or
-   * connected whose shot begins another way, or the scale went. The wait for it
-   * has to be tapped anew.
+   * The first weight does not start the brew any more: nobody wants it to, a
+   * machine was chosen or connected whose shot begins another way, or the scale
+   * went. The wait for it has to be tapped anew.
    */
   private endWaitForScale(): void {
     this.brewBrewingGraphEl?.deattachToScaleListening();
@@ -2138,16 +2150,17 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
 
   /**
    * What the recorded shot teaches about the lag, which it does once: after
-   * "Resume" it goes on as the same recording. `_cup`: what it weighed, when
-   * that is not in its last frame.
+   * "Resume" it goes on as the same recording, also when its scale was away the
+   * first time. `_cup`: what it weighed, when that is not in its last frame.
    */
   private takeLagLesson(_cup?: number): LagLesson | undefined {
-    const recording = this.brewBrewingGraphEl.flow_profile_raw;
+    const { flow_profile_raw: recording, scaleLink } = this.brewBrewingGraphEl;
     if (recording === this.lagTaughtBy) {
       return undefined;
     }
     this.markLagTaught();
-    return lagLesson(recording, _cup);
+    // Without the scale nobody knows what has dripped since its last weight.
+    return scaleLink.weighs() ? lagLesson(recording, _cup) : undefined;
   }
 
   /**

@@ -97,6 +97,8 @@ const ALL_STEPS: SetBackSteps = {
  * there is no brew left to go on with.
  */
 export class ScaleLink {
+  private readonly joinedSilent = signal(false);
+
   // All of the connected scale, also while the recording keeps another.
   public readonly connected = computed(() => !!this.options.scale());
   /** It is read and told something, which one that the recording does not keep is not. */
@@ -104,9 +106,23 @@ export class ScaleLink {
     const scale = this.options.scale();
     return !!scale && this.joins(scale);
   });
+  /**
+   * It connected in the middle of a recording, perhaps again, and has sent no
+   * weight since: its own program can hang although it is connected. What it
+   * weighed before is no weight of now. That holds until its first one, however
+   * many recordings end and begin meanwhile.
+   */
+  public readonly unheard = this.joinedSilent.asReadonly();
+  /**
+   * The brew has its weight from it. What is shown, said or decided by a weight
+   * asks this: until its first one, a scale that came back is as good as away.
+   */
+  public readonly weighs = computed(
+    () => this.readsConnected() && !this.unheard(),
+  );
+  /** Not of one that is unheard: its driver says 0 g to a tare, whatever the scale does. */
   public readonly canTare = computed(
-    () =>
-      this.readsConnected() && this.options.scale()?.supportsTaring === true,
+    () => this.weighs() && this.options.scale()?.supportsTaring === true,
   );
   /** While none is there, of the one that takes part in the recording. */
   public readonly twoWeights = computed(
@@ -120,7 +136,9 @@ export class ScaleLink {
 
   /** The scale it reads: the connected one, but none while a recording keeps another. */
   private readonly source = new BehaviorSubject<BluetoothScale | null>(null);
-  private readonly weight$ = this.fromSource((scale) => scale.flowChange);
+  private readonly weight$ = this.fromSource((scale) =>
+    scale.flowChange.pipe(filter(({ actual }) => !this.answersTare(actual))),
+  );
   private readonly secondWeight$ = this.fromSource(
     (scale) => scale.flowSecondChange,
   );
@@ -141,6 +159,9 @@ export class ScaleLink {
   /** The connection it read last since the recording began. */
   private readonly lastOfRecording = signal<BluetoothScale | null>(null);
   private waiting = Subscription.EMPTY;
+  private firstWeight = Subscription.EMPTY;
+  /** Tares that the driver of an unheard scale has not answered yet; it counts for no other. */
+  private unanswered = 0;
   private lastTared: BluetoothScale | undefined;
   private loadTared = false;
   /** Whoever connects from then on has not been weighed yet, or not by this link. */
@@ -174,6 +195,7 @@ export class ScaleLink {
         source?.smoothFromNextWeight();
       }
       this.source.next(source);
+      this.awaitFirstWeight(!!source && this.recordingScale() !== undefined);
     }
     if (source && this.recordingScale() !== undefined) {
       this.lastOfRecording.set(source);
@@ -390,6 +412,30 @@ export class ScaleLink {
     );
   }
 
+  private awaitFirstWeight(joinsRecording: boolean): void {
+    this.firstWeight.unsubscribe();
+    this.unanswered = 0;
+    this.joinedSilent.set(joinsRecording);
+    if (joinsRecording) {
+      this.firstWeight = this.weight$
+        .pipe(take(1))
+        .subscribe(() => this.joinedSilent.set(false));
+    }
+  }
+
+  /**
+   * Whether that is no weight of an unheard scale: most drivers answer a tare with
+   * 0 g themselves, whatever the scale does, some only once the command is through.
+   * To be asked once for each weight, as it counts the answers.
+   */
+  private answersTare(grams: number): boolean {
+    if (!this.unheard() || grams !== 0 || this.unanswered === 0) {
+      return false;
+    }
+    this.unanswered--;
+    return true;
+  }
+
   /** What the scale reports: one subscription there, however many listen here. */
   private fromSource<T>(
     from: (scale: BluetoothScale) => Observable<T>,
@@ -412,6 +458,7 @@ export class ScaleLink {
       if (command === 'TARE') {
         this.lastTared = scale;
         this.loadTared ||= scale.supportsTaring && scale.getWeight() > 0;
+        this.unanswered++;
         void scale.tare();
       } else {
         void scale.setTimer(command);

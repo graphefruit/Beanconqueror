@@ -52,6 +52,47 @@ describe('Brew session', () => {
     });
   });
 
+  for (const { counts, brew_milliseconds, times } of [
+    {
+      counts: 'whole seconds',
+      brew_milliseconds: false,
+      times: [
+        [20, 0],
+        [25, 0],
+      ],
+    },
+    {
+      counts: 'milliseconds',
+      brew_milliseconds: true,
+      times: [
+        [20, 30],
+        [25, 60],
+      ],
+    },
+  ]) {
+    it(`a brew that stops before the tick of its last second is stored with it, also after a pause (${counts})`, async () => {
+      await openPourOver({ settings: { brew_milliseconds } });
+      await driver.press('start');
+      for (const [i, wait] of [19_950, 4950].entries()) {
+        await driver.wait(wait);
+        // The phone is held up when the tick is due.
+        await driver.sleep(80);
+        await driver.press('finish');
+        const { brew_time, brew_time_milliseconds } = driver.result().brew;
+        expect([brew_time, brew_time_milliseconds]).toEqual(times[i]);
+        await driver.press('resume');
+      }
+
+      await driver.press('finish');
+      await driver.press('save');
+      const [{ brew, flow }] = driver.result().brews;
+      expect(brew.brew_time).toBe(25);
+      expect(flow.pauses.map(({ start }) => Math.round(start))).toEqual([
+        20, 25,
+      ]);
+    });
+  }
+
   describe('the start delay beside a pressure sensor', () => {
     beforeEach(() =>
       openEspresso({

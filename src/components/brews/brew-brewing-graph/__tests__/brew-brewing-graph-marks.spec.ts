@@ -42,7 +42,6 @@ describe('BrewBrewingGraphComponent marks', () => {
   let form: FakeRenderer;
   let maximized: FakeRenderer;
   let showTimeOverlay: jasmine.Spy;
-  let weightDelivered: ReturnType<typeof signal<boolean>>;
 
   beforeEach(() => {
     const preparation = new Preparation();
@@ -52,7 +51,6 @@ describe('BrewBrewingGraphComponent marks', () => {
     form = new FakeRenderer();
     maximized = new FakeRenderer();
     showTimeOverlay = jasmine.createSpy('showTimeOverlay').and.resolveTo();
-    weightDelivered = signal(false);
     const { link } = linkScale(new SayingScale());
     link.holdForRecording();
     component = Object.assign(
@@ -79,7 +77,6 @@ describe('BrewBrewingGraphComponent marks', () => {
         },
         brewComponent: {
           brewFirstDripTime: { showTimeOverlay },
-          weightDelivered,
         },
       },
     );
@@ -257,7 +254,7 @@ describe('BrewBrewingGraphComponent marks', () => {
   });
 
   it('offers no button where the first drip has no field to change it', () => {
-    Object.assign(component, { brewComponent: { weightDelivered } });
+    Object.assign(component, { brewComponent: {} });
     data.coffee_first_drip_time = 7;
     component.ngDoCheck();
     expect(component.firstDripButton()).toBeNull();
@@ -340,8 +337,8 @@ describe('BrewBrewingGraphComponent new timer run', () => {
         bleManager: jasmine.createSpyObj('CoffeeBluetoothDevicesService', {
           getScale: scale,
         }),
+        weightDelivered: signal(true),
         brewComponent: {
-          weightDelivered: signal(true),
           brewFirstDripTime: { initTimer },
           maximizeFlowGraphIsShown: true,
           timer: { isTimerRunning: () => false },
@@ -392,12 +389,14 @@ describe('BrewBrewingGraphComponent new timer run', () => {
     expect(drip()).withContext('filter').toEqual([8, 300]);
 
     style = PREPARATION_STYLE_TYPE.ESPRESSO;
-    component.brewComponent.weightDelivered.set(false);
+    Object.assign(component, { weightDelivered: signal(false) });
     await component.timerStarted(undefined);
     expect(drip()).withContext('no weight').toEqual([8, 300]);
 
-    component.brewComponent.weightDelivered.set(true);
-    Object.assign(component, { baristamode: true });
+    Object.assign(component, {
+      weightDelivered: signal(true),
+      baristamode: true,
+    });
     await component.timerStarted(undefined);
     expect(drip()).withContext('barista page').toEqual([8, 300]);
 

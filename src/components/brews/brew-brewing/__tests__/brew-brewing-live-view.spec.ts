@@ -79,6 +79,21 @@ describe('BrewBrewingComponent full-screen views', () => {
       expect(inLiveView('.sources')).toBeNull();
     });
 
+    it('has the time in its place again once the wait for the first weight is stopped in it', async () => {
+      await form.open({
+        scale: new RecordedScale(),
+        settings: { bluetooth_scale_listening_threshold_active: true },
+      });
+      await form.openLiveView();
+      inLiveView('[data-action=waitForScale]').click();
+      await driver.wait(3000);
+      expect(inLiveView('.time')).toBeNull();
+
+      inLiveView('[data-action=stopWaiting]').click();
+      await form.settle();
+      expect(inLiveView('.time .num').textContent).toBe('0:00');
+    });
+
     it('works the brew with its bar and goes back to the form after "Done"', async () => {
       await form.open();
       await form.openLiveView();
