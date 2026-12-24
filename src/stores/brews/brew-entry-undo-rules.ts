@@ -18,7 +18,7 @@ import {
   withFieldOf,
   withGrindOf,
 } from './brew-draft-change-rules';
-import { followingGrind, groundKey } from './brew-draft-mill-rules';
+import { groundKey, takenGrindFields } from './brew-draft-mill-rules';
 import { emptied, isOfParts, originOf } from './brew-draft-rules';
 import type { BrewEntry, UndoStep } from './brew-entry';
 import { withoutShot } from './brew-entry-rules';
@@ -254,7 +254,7 @@ function isSameOrigin(one: Origin, other: Origin): boolean {
 /**
  * Whether what stands in a field of `one` goes with the method and the grinder that the
  * brew has in the end. Accessories belong to their method, and a grind size that nobody
- * has typed never stands beside another grinder.
+ * has typed only comes back beside the grinder that it was set for or stood beside.
  */
 function fits(field: DraftField, one: BrewDraft, next: BrewDraft): boolean {
   if (field === 'method_of_preparation_tool') {
@@ -262,11 +262,13 @@ function fits(field: DraftField, one: BrewDraft, next: BrewDraft): boolean {
       one.values.method_of_preparation === next.values.method_of_preparation
     );
   }
-  const grind = followingGrind(one.entry).find((other) => other === field);
-  return (
-    !grind ||
-    originOf(one, grind).kind !== 'prefilled' ||
-    groundKey(grind, one.values) === groundKey(grind, next.values)
+  const grind = takenGrindFields(one).find((other) => other === field);
+  if (!grind) {
+    return true;
+  }
+  const { grindOf = one.values } = originOf(one, grind);
+  return [one.values, grindOf].some(
+    (ground) => groundKey(grind, ground) === groundKey(grind, next.values),
   );
 }
 

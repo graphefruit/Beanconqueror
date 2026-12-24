@@ -1,16 +1,17 @@
 import { IMillBurr } from '../../../interfaces/mill/iMill';
 import { BurrMill } from '../../mills/burr-rules';
-import { BrewDraft, EMPTY_VALUES, Origin } from '../brew-draft';
+import { BrewDraft, EMPTY_VALUES, GrindGround, Origin } from '../brew-draft';
 import {
   fittingGrind,
   followingGrind,
   grindChoice,
+  grindLeftBehind,
   MillSources,
   onOtherBurrs,
   otherGrinder,
   takenMill,
 } from '../brew-draft-mill-rules';
-import { prefillIndex } from '../brew-prefill-index';
+import { GrindField, prefillIndex } from '../brew-prefill-index';
 
 /** The DF64 with its original burrs and an SSP set that was added later. */
 function df64(
@@ -189,6 +190,55 @@ describe('followingGrind', () => {
       'mill_speed',
       'mill_timer',
     ]);
+  });
+});
+
+describe('grindLeftBehind', () => {
+  const HERE = {
+    mill: 'df64',
+    mill_burr: 'df64',
+    method_of_preparation: 'v60',
+  };
+
+  /** The settings that a brew on the DF64 is not to go on with. */
+  function leftBy(
+    grindOf: GrindGround | undefined,
+    entry: BrewDraft['entry'] = 'new',
+    origin: Origin = { kind: 'prefilled', rule: 'last-brew', brew: 'a', at: 1 },
+  ) {
+    const set: Origin = { ...origin, grindOf };
+    return grindLeftBehind({
+      entry,
+      values: { ...EMPTY_VALUES, ...HERE, grind_size: '14', mill_speed: 900 },
+      origins: { grind_size: set, mill_speed: set },
+    });
+  }
+
+  it('is what was taken over for another grinder or for other burrs', () => {
+    const all: GrindField[] = ['grind_size', 'mill_speed'];
+
+    expect(leftBy({ ...HERE, mill: 'niche' })).toEqual(all);
+    expect(leftBy({ ...HERE, mill_burr: 'ssp' })).toEqual(all);
+    // The original burrs, named or not.
+    expect(leftBy({ ...HERE, mill_burr: undefined })).toEqual([]);
+    expect(leftBy(undefined)).toEqual([]);
+  });
+
+  it('is the grind size alone after another method and in a repeated brew', () => {
+    const espresso = { ...HERE, method_of_preparation: 'espresso' };
+
+    expect(leftBy(espresso)).toEqual(['grind_size']);
+    expect(leftBy({ ...HERE, mill: 'niche' }, 'repeat')).toEqual([
+      'grind_size',
+    ]);
+  });
+
+  it('is nothing that was entered or that the form started with', () => {
+    for (const kind of ['own', 'measured', 'initial'] as const) {
+      expect(leftBy({ ...HERE, mill: 'niche' }, 'new', { kind }))
+        .withContext(kind)
+        .toEqual([]);
+    }
   });
 });
 

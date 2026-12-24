@@ -122,6 +122,28 @@ export function groundKey(
   );
 }
 
+/** The grind settings that go with the grinder: those taken over, as what was entered stays. */
+export function takenGrindFields({ entry, origins }: BrewDraft): GrindField[] {
+  return followingGrind(entry).filter(
+    (field) => origins[field]?.kind === 'prefilled',
+  );
+}
+
+/**
+ * Those of them that were set for another grinder, other burrs or another method than the
+ * brew has now: it had started by then, so they did not follow.
+ */
+export function grindLeftBehind(draft: BrewDraft): GrindField[] {
+  const { values, origins } = draft;
+  return takenGrindFields(draft).filter((field) => {
+    const { grindOf } = origins[field];
+    return (
+      grindOf !== undefined &&
+      groundKey(field, grindOf) !== groundKey(field, values)
+    );
+  });
+}
+
 /** What the grind settings of a brew go by: its bean, grinder, burrs and preparation. */
 export function grindChoice(
   values: Readonly<DraftValues>,

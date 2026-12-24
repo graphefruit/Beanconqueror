@@ -339,6 +339,27 @@ describe('"Undo" of an action', () => {
       expect(origins.grind_size).toEqual(followed.origins.grind_size);
     });
 
+    it('brings one back beside the grinder it was set for, though the brew had another', () => {
+      const brew = new PlayedBrew(filled()).starts().stops();
+      const chooses = (mill: string) => {
+        const { entry } = brew;
+        brew.entry = withChoice(
+          entry,
+          changeMill(entry.draft, { mill }, SOURCES),
+        );
+      };
+      chooses('df64');
+      brew.resets();
+      chooses('niche');
+      expect(brew.shows('grind_size')).toEqual(['', 'empty']);
+
+      brew.undoes();
+
+      expect(brew.entry.draft.values.mill).toBe('niche');
+      expect(brew.shows('grind_size')).toEqual(['14', 'prefilled']);
+      expect(otherGrinder(brew.entry.draft, SOURCES)).toBeUndefined();
+    });
+
     it('brings it back beside the burrs it was for, named or not', () => {
       const step = emptyAll(filled());
       const { draft } = step.after;

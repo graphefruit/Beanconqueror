@@ -11,6 +11,7 @@ import {
   DraftValues,
   EMPTY_VALUES,
   FieldContent,
+  Origin,
 } from '../brew-draft';
 import {
   changeBean,
@@ -80,13 +81,19 @@ const CONTENT: Readonly<Record<DraftField, Partial<DraftValues>>> = {
   note: { note: 'sweet' },
 };
 
-/** The brew that another choice would fill in from. */
+/** The brews that another choice would fill in from, on two grinders. */
 const LATER = {
   config: { uuid: 'later', unix_timestamp: 20 },
   bean: 'brazil',
   method_of_preparation: 'espresso',
   mill: 'niche',
   grind_size: '13',
+};
+const ON_DF64 = {
+  ...LATER,
+  config: { uuid: 'on df64', unix_timestamp: 15 },
+  mill: 'df64',
+  grind_size: '40',
 };
 
 const NOTHING_YET: ShotNow = { phase: 'before', measured: {} };
@@ -609,7 +616,10 @@ describe('a choice corrected once the brew has started', () => {
     { grind_size: TAKEN, grind_weight: TAKEN },
   );
   const SOURCES: PreparationSources = {
-    index: () => prefillIndex([{ ...EMPTY_VALUES, ...LATER }]),
+    index: () =>
+      prefillIndex(
+        [LATER, ON_DF64].map((brew) => ({ ...EMPTY_VALUES, ...brew })),
+      ),
     openMill: (uuid) => ({ config: { uuid, unix_timestamp: 1 }, burrs: [] }),
     shows: () => true,
     fills: () => true,
@@ -659,6 +669,120 @@ describe('a choice corrected once the brew has started', () => {
     expect(shownValues(entry, {}).values.grind_size).toBe('13');
     expect(shownValues(entry, {}).from.grind_size).toBe('prefilled');
     expect(otherGrinder(entry.draft, SOURCES)?.mill).toBe('niche');
+  });
+
+  describe('leaves to the next brew after a reset', () => {
+    const GRIND = {
+      grind_size: '14',
+      mill_speed: 900,
+      mill_timer: 12,
+      mill_timer_milliseconds: 300,
+    };
+    const NO_GRIND = {
+      grind_size: '',
+      mill_speed: 0,
+      mill_timer: 0,
+      mill_timer_milliseconds: 0,
+    };
+
+    /** A brew on the Niche with these grind settings that has run. */
+    function hasRun(
+      origin: Origin | undefined,
+      entry: BrewDraft['entry'] = 'new',
+    ): PlayedBrew {
+      const { values, origins } = BREW;
+      const draft: BrewDraft = {
+        entry,
+        values: { ...values, ...GRIND },
+        origins: origin
+          ? {
+              ...origins,
+              grind_size: origin,
+              mill_speed: origin,
+              mill_timer: origin,
+            }
+          : {},
+      };
+      return new PlayedBrew(entryWith({ draft })).starts().stops();
+    }
+
+    const chooses = (
+      brew: PlayedBrew,
+      choose: (draft: BrewDraft) => BrewDraft,
+    ) => {
+      brew.entry = { ...brew.entry, draft: choose(brew.entry.draft) };
+      return brew;
+    };
+    const onDf64 = (brew: PlayedBrew) =>
+      chooses(brew, (draft) => changeMill(draft, { mill: 'df64' }, SOURCES));
+    const grindIn = ({ entry }: PlayedBrew) =>
+      pick(entry.draft.values, Object.keys(GRIND));
+
+    it('no grind setting that was taken over for another grinder, but all else', () => {
+      const brew = onDf64(hasRun(TAKEN));
+      const { entry } = brew;
+      expect(grindIn(brew)).toEqual(GRIND);
+
+      brew.resets();
+
+      expect(grindIn(brew)).toEqual(NO_GRIND);
+      expect(brew.shows('grind_size')).toEqual(['', 'empty']);
+      expect(brew.shows('grind_weight')).toEqual([18, 'prefilled']);
+      expect(brew.entry.draft.values.mill).toBe('df64');
+      expect(brew.undoes().entry).toEqual(entry);
+    });
+
+    it('a grind size to be filled by the next choice, as before the start', () => {
+      const { draft } = onDf64(hasRun(TAKEN)).resets().entry;
+
+      for (const chosen of [
+        changeBean(draft, { bean: 'brazil' }, SOURCES),
+        changeMill(draft, { mill: 'df64' }, SOURCES),
+      ]) {
+        expect(chosen.values.grind_size).toBe('40');
+        expect(chosen.origins.grind_size?.kind).toBe('prefilled');
+      }
+    });
+
+    it('a grind size that was typed, still marked with its grinder', () => {
+      const brew = hasRun(TAKEN).types('grind_size', { grind_size: '13.5' });
+
+      onDf64(brew).resets();
+
+      expect(brew.shows('grind_size')).toEqual(['13.5', 'own']);
+      expect(otherGrinder(brew.entry.draft, SOURCES)?.mill).toBe('niche');
+      expect(brew.shows('mill_speed')).toEqual([0, 'empty']);
+    });
+
+    it('speed and timer beside another method, but no grind size', () => {
+      const brew = chooses(hasRun(TAKEN), (draft) =>
+        changePreparation(draft, 'v60', SOURCES),
+      ).resets();
+
+      expect(grindIn(brew)).toEqual({ ...GRIND, grind_size: '' });
+    });
+
+    it('speed and timer that it repeats, and all that a stored brew has', () => {
+      expect(grindIn(onDf64(hasRun(TAKEN, 'repeat')).resets())).toEqual({
+        ...GRIND,
+        grind_size: '',
+      });
+      expect(grindIn(onDf64(hasRun(undefined, 'edit')).resets())).toEqual(
+        GRIND,
+      );
+    });
+
+    it('all of it where the first grinder was chosen again', () => {
+      const brew = chooses(onDf64(hasRun(TAKEN)), (draft) =>
+        changeMill(draft, { mill: 'niche' }, SOURCES),
+      ).resets();
+
+      expect(grindIn(brew)).toEqual(GRIND);
+    });
+
+    it('nothing of it either where a scale begins the next one', () => {
+      expect(grindIn(onDf64(hasRun(TAKEN)).starts())).toEqual(NO_GRIND);
+    });
   });
 
   it('is followed again after a reset, but not with its undo', () => {

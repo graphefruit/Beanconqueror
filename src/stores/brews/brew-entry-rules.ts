@@ -17,6 +17,7 @@ import {
   Origin,
 } from './brew-draft';
 import { differs, enterValue } from './brew-draft-change-rules';
+import { grindLeftBehind } from './brew-draft-mill-rules';
 import {
   emptied,
   isEmpty,
@@ -320,18 +321,28 @@ export function resumed(entry: BrewEntry, measured: Measured): BrewEntry {
 /**
  * With 'reset': nothing is left to correct, and the next shot is neither the one that was
  * imported nor the one that a stored brew has a curve of. A choice that was put right after
- * the start is no change of the next brew.
+ * the start is no change of the next brew, but that begins with it.
  */
 export function withoutShot(entry: BrewEntry): BrewEntry {
   const { machine, aside, stored } = entry;
   const next = entry.draft.brewed ? withoutChange(entry) : entry;
   return {
     ...next,
-    draft: omit(next.draft, 'brewed'),
+    draft: draftForNext(next.draft),
     corrected: {},
     ...(machine && { machine: takenMachine(machine) }),
     ...(aside && { aside: takenMachine(aside) }),
     ...(stored && { stored: withoutCurve(stored) }),
+  };
+}
+
+/** A grind size that nobody has typed never stands beside another grinder in a new brew. */
+function draftForNext(draft: BrewDraft): BrewDraft {
+  const goes = grindLeftBehind(draft);
+  return {
+    ...omit(draft, 'brewed'),
+    values: Object.assign({ ...draft.values }, ...goes.map(emptied)),
+    origins: omit(draft.origins, goes),
   };
 }
 
