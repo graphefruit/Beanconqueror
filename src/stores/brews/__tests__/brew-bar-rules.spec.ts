@@ -1,9 +1,12 @@
+import { BREW_BAR_CASES } from '../../../test-utils/brew-bar-cases';
 import {
+  barOf,
   brewBarButtons,
   brewBarClock,
   BrewBarInput,
   brewBarPhase,
   savesInHead,
+  sessionActionOf,
 } from '../brew-bar-rules';
 
 const NEW_BREW: BrewBarInput = {
@@ -253,6 +256,43 @@ describe('brew bar rules', () => {
       expect(
         brewBarButtons({ ...NEW_BREW, hasTime: true, imported: true }).side,
       ).toEqual([]);
+    });
+  });
+
+  describe('barOf', () => {
+    for (const { name, state, offers, facts, bar } of BREW_BAR_CASES) {
+      it(name, () => {
+        expect(barOf(state, new Set(offers), facts)).toEqual(bar);
+      });
+    }
+
+    it('lets nothing be pressed that the session does not offer', () => {
+      for (const { name, state, offers, facts } of BREW_BAR_CASES) {
+        const bar = barOf(state, new Set(offers), facts);
+        const { main, held, blocked = [], times = {} } = bar;
+        const asked = [
+          ...bar.side.filter(
+            (key) => !blocked.includes(key) && !(key in times),
+          ),
+          ...(held ? [] : [main]),
+        ].map(sessionActionOf);
+        expect(asked.filter((action) => action && !offers.includes(action)))
+          .withContext(name)
+          .toEqual([]);
+      }
+    });
+  });
+
+  describe('sessionActionOf', () => {
+    it('tells what the session is asked for, by its name for it', () => {
+      expect(sessionActionOf('drip')).toBe('firstDrip');
+      expect(sessionActionOf('timer')).toBe('start');
+      expect(sessionActionOf('finish')).toBe('finish');
+    });
+
+    it('knows none for what the form does itself', () => {
+      expect(sessionActionOf('save')).toBeUndefined();
+      expect(sessionActionOf('import')).toBeUndefined();
     });
   });
 
