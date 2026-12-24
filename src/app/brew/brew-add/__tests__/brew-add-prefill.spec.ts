@@ -602,6 +602,18 @@ describe('A new brew that starts from an earlier one', () => {
         expect(brew.method_of_preparation_tools).toEqual([]);
       });
     }
+
+    it('takes the grind size last used with a grinder that is chosen, also while prefilling is off', async () => {
+      settings.manage_parameters.set_last_coffee_brew = false;
+      await open({ preparation: 'espresso' });
+      expect(await form.fields.shown('Grinder')).toBe('comandante');
+      expect(await form.fields.shown('Grind Setting')).toBe('');
+
+      await form.fields.choose('Grinder', 'niche');
+
+      expect(await form.fields.shown('Grind Setting')).toBe('14');
+      expect((await form.save()).grind_size).toBe('14');
+    });
   });
 
   describe('on the screen', () => {
