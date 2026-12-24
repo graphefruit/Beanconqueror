@@ -73,6 +73,68 @@ describe('The devices of a brew', () => {
       expect(scale.commands).toEqual([]);
     });
 
+    it('say aloud what is on the scale only before the brew, when beans are weighed', async () => {
+      const scale = new RecordedScale();
+      await openEspresso({
+        machine: aMeticulous(),
+        scale,
+        settings: {
+          text_to_speech_active: true,
+          text_to_speech_weight: true,
+          text_to_speech_brew_time: false,
+          text_to_speech_brew_start_end: false,
+          text_to_speech_interval_rate: 1000,
+        },
+      });
+      scale.put({ brew: 18 });
+      await driver.wait(2000);
+      const { spoken } = driver.result();
+      expect(spoken.at(-1)).toBe('18');
+
+      await driver.press('start');
+      scale.put({ brew: 250 });
+      await driver.wait(5000);
+      expect(driver.result().spoken).toEqual(spoken);
+    });
+
+    it('say no weight of the scale either when a double tap stops the brew', async () => {
+      const scale = new RecordedScale();
+      await startEspresso({
+        machine: aMeticulous(),
+        scale,
+        voiceOver: true,
+        settings: { bluetooth_scale_maximize_on_start_timer: false },
+      });
+      scale.put({ brew: 250 });
+      await driver.wait(5000);
+      await driver.magicTap();
+      expect(driver.result().spoken).toEqual(['Stopped at 0:05']);
+    });
+
+    it('go on without a word when the scale comes back silent, and keep the last weight', async () => {
+      let scale = new RecordedScale();
+      const hint = 'DEVICE_SILENCE_HINT.SCALE';
+      await startEspresso({ machine: aMeticulous(), scale });
+      const comeBackSilent = async () => {
+        await driver.disconnectScale();
+        scale = scale.connectedAgain();
+        scale.silent = true;
+        await driver.connectScale(scale);
+      };
+      await driver.wait(9000);
+      await comeBackSilent();
+      await driver.wait(6000);
+      expect(phase()).toBe('running');
+      expect(driver.shows(hint)).toBeFalse();
+      expect(driver.result().said).not.toContain(hint);
+
+      await driver.wait(12_000);
+      await comeBackSilent();
+      await driver.wait(8000);
+      expect(phase()).toBe('done');
+      expect(driver.result().live.weight).toBe(36);
+    });
+
     it('have a flow in each second in which its coffee runs, and none while that stops in between', async () => {
       await startEspresso({ machine: aMeticulous() });
       await driver.wait(35_000);

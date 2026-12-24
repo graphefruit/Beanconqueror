@@ -728,7 +728,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       hasTime: status.hasTime,
       listening: start.waitsForScale && timer?.showListeningButton === false,
       awaitsShot: graph?.awaitsShot() === true,
-      scale: graph?.uiSmartScaleRead === true,
+      scale: graph?.weighedByScale() === true,
       canTare: graph?.uiSmartScaleSupportsTaring === true,
       ...start,
       ignoreOffered:

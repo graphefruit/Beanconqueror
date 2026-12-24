@@ -752,6 +752,10 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   public readonly shownSources = computed<Suppliers>(() =>
     this.brewRunning() ? this.sources() : this.sourcesInReach(),
   );
+  /** The brew has its weight from the scale, so it can be ignored and is said. */
+  public readonly weighedByScale = computed(
+    () => this.sourcesInReach().weight === 'scale',
+  );
   /** A scale or the machine delivers the weight; else nothing but a tap takes the first drip. */
   public readonly weightDelivered = computed(
     () => this.sources().clock === 'weight',
@@ -779,10 +783,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   );
   public get uiSmartScaleConnected(): boolean {
     return this.scaleConnected();
-  }
-  /** The brew takes its weight, so it can be ignored and has a source. */
-  public get uiSmartScaleRead(): boolean {
-    return this.allDevicesShown || this.scaleLink.weighs();
   }
   public get uiSmartScaleSupportsTaring(): boolean {
     return this.scaleLink.canTare();
@@ -2406,7 +2406,9 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
   /** The first value, a disconnect, a new attach and leaving the page take the hint back. */
   private scaleIsSilent(scale: BluetoothScale): void {
-    const cameBack = this.scaleLink.unheard();
+    // Beside a machine that weighs the brew itself it leaves no gap in it.
+    const cameBack =
+      this.scaleLink.unheard() && this.sources().weight === 'scale';
     const hint = deviceSilenceHint({
       device: 'scale',
       sendsOnlyOnChange: scale.getScaleType() === ScaleType.FUTULA,
@@ -2435,7 +2437,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   /**
-   * Says the weight the scale shows, before and during the brew. The graph value
+   * Says the weight the scale shows, before and during the brew; beside a machine
+   * that weighs the brew itself only before it, for the beans. The graph value
    * is filtered and can freeze, and a start from the scale button skips timerStarted.
    */
   public attachToTextToSpeechChange() {
@@ -2448,10 +2451,11 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     }
     this.textToSpeechWeightInterval = setInterval(() => {
       const timer = this.brewComponent.timer;
+      const hasStarted = timer?.timer?.hasStarted === true;
       // A paused brew is silent.
       if (
         !this.scaleLink.weighs() ||
-        (timer?.timer?.hasStarted === true && timer.isTimerRunning() !== true)
+        (hasStarted && !(this.weighedByScale() && timer.isTimerRunning()))
       ) {
         return;
       }

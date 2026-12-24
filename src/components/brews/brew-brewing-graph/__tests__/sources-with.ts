@@ -2,6 +2,7 @@ import { signal } from '@angular/core';
 
 import {
   sourcesOf,
+  suppliersInReach,
   type ConnectedForBrew,
 } from '../../../../brew-session/rules/measure-sources';
 
@@ -26,8 +27,10 @@ const nothing = () => undefined;
 export function sourcesWith(
   connected: () => Partial<ConnectedForBrew> = () => ({}),
 ) {
+  const sources = () => sourcesOf({ ...NOTHING, ...connected() });
   return {
-    sources: () => sourcesOf({ ...NOTHING, ...connected() }),
+    sources,
+    weighedByScale: () => suppliersInReach(sources()).weight === 'scale',
     // Which of them a recording holds is in the specs of BrewSources and of whole brews.
     brewSources: { hold: nothing, follow: nothing, release: nothing },
     preparationStyle: signal(undefined),

@@ -220,6 +220,29 @@ describe('BrewBrewingComponent and where its values come from', () => {
     });
   });
 
+  it('offers nothing at a scale beside a Meticulous but to weigh the beans', async () => {
+    await open({
+      scale: new RecordedScale(),
+      machine: aMeticulous(),
+      settings: {
+        bluetooth_scale_ignore_weight_button_active: true,
+        bluetooth_scale_espresso_just_one_cup: true,
+      },
+    });
+    const fromScale = () =>
+      buttonsIn(document.body).filter(({ name }) =>
+        name.endsWith('_FROM_SCALE'),
+      ).length;
+    expect(driver.buttons().side).toEqual([]);
+    expect(document.querySelector('brew-brewing-graph ion-checkbox'))
+      .withContext('one of two cups')
+      .toBeNull();
+    expect(fromScale()).toBeGreaterThan(0);
+    await driver.press('start');
+    await driver.wait(2000);
+    expect(driver.buttons().side).toEqual(['bloom']);
+  });
+
   it('keeps the place of a sensor that fails in the middle of the brew', async () => {
     const pressure = new RecordedPressure();
     const thermometer = new BleThermometer();

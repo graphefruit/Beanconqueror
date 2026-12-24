@@ -188,25 +188,6 @@ describe('A Meticulous and the devices of its brew', () => {
     expect(commands()).toEqual(BEGUN);
   });
 
-  it('take the coffee of the machine while the weight of the scale is ignored', async () => {
-    await startEspresso({
-      machine,
-      scale,
-      settings: {
-        ...ENDS_WHEN_DRY,
-        bluetooth_scale_ignore_weight_button_active: true,
-      },
-    });
-    await driver.wait(12_000);
-    await driver.press('ignore');
-    scale.put({ brew: 200 });
-    await driver.wait(WHOLE_SHOT_MS - 12_000);
-    expectWholeShot();
-    expect(
-      Math.max(...weights().map(({ actual_weight }) => actual_weight)),
-    ).toBe(36);
-  });
-
   describe('when the brew is left', () => {
     const beside = () => ({
       scale: undefined,

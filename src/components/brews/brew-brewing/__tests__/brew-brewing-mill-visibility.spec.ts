@@ -88,6 +88,7 @@ class BrewBrewingGraphStubComponent {
   public readonly hasFlowProfile = signal(false);
   public uiSmartScaleConnected = false;
   public readonly weightDelivered = signal(false);
+  public readonly weighedByScale = signal(false);
   public readonly shownSources = signal(NO_SUPPLIERS);
   public readonly awaitsShot = signal(false);
   public readonly deattachToScaleListening = jasmine.createSpy();

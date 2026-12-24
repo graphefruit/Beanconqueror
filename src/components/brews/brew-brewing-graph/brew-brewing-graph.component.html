@@ -2,7 +2,8 @@
 @let shallProfileHidden = shallFlowProfileBeHidden();
 @let from = shownSources();
 
-@if(settings.bluetooth_scale_espresso_just_one_cup === true && brewComponent.choosenPreparation.style_type === PREPARATION_STYLE_TYPE.ESPRESSO)
+<!-- A machine that weighs has the whole coffee on it. -->
+@if(settings.bluetooth_scale_espresso_just_one_cup === true && brewComponent.choosenPreparation.style_type === PREPARATION_STYLE_TYPE.ESPRESSO && from.weight !== 'machine')
   {
   <ion-grid class="ion-padding-horizontal ion-margin-bottom ion-no-padding brew-information-panel">
     <ion-row>
