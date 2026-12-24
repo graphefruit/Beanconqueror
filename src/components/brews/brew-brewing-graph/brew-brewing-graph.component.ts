@@ -61,7 +61,6 @@ import { MachineLink } from '../../../brew-session/machine-link';
 import type {
   BrewMachine,
   MachineFrame,
-  MachineListener,
 } from '../../../brew-session/machines/brew-machine';
 import { mayBrewOn } from '../../../brew-session/machines/shot-stop';
 import {
@@ -94,7 +93,6 @@ import {
 import type { ScaleReading } from '../../../brew-session/rules/scale-reading';
 import type { SensorReading } from '../../../brew-session/rules/sensor-reading';
 import {
-  countsFromTap,
   isTap,
   scaleButtonStarts,
   startTriggers,
@@ -396,14 +394,9 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   );
   /** Whether there is a weight, pressure or temperature curve, so the form shows its download. */
   public readonly hasFlowProfile = this.recorder.hasData;
-  /** One array for each recording: a line that comes after its reset is in no other. */
-  private machineLines: string[] = [];
-  /**
-   * What the machine was told in this recording, a line each. The note gets them
-   * with the save; until then the brew stays as it was entered.
-   */
+  /** The note gets them with the save; until then the brew stays as it was entered. */
   public get machineNotes(): readonly string[] {
-    return this.machineLines;
+    return this.machineLink.notes;
   }
   /** Belongs to the recording as well, but is stored nowhere. */
   private readonly brewEnd = new BrewEnd();
@@ -448,10 +441,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   private askedIn: object | undefined;
   /** The message that the shot starts soon, as long as it covers the app. */
   private cover: Promise<void> | undefined;
-  /** The user knows that the machine is away; a brew says it once, until its reset. */
-  private toldMachineAway = false;
-  /** The brew has the name of the profile of its shot. */
-  private namedByShot = false;
   /** So that the fall of the pressure ends the brew, and nothing else does. */
   private pressureCourse: PressureCourse = 'toRise';
   /**
@@ -1009,7 +998,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   /** In place of what was recorded; a brew that begins in it counts its pressure as well. */
   private loadGraph(flow: BrewFlow): void {
     this.recorder.load(flow);
-    this.machineLines = [];
+    this.machineLink.forgetNotes();
     this.brewEnd.forget();
     this.pressureCourse = 'toRise';
     this.recordedPressures.forEach(({ actual_pressure }) =>
@@ -1570,7 +1559,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.forgetStops();
     this.shotProgram = undefined;
     this.shotTarget = undefined;
-    this.toldMachineAway = false;
     this.recording = false;
     // From its release on, another scale can be heard, too. That one had no part
     // in the brew, so it is not set back.
@@ -1584,10 +1572,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     // At once: the next brew can begin while the devices are still set back.
     const hadData = this.recorder.hasData();
     this.clearRecording();
-    this.machineLines = [];
     this.brewEnd.forget();
-
-    this.leaveMachine();
+    this.machineLink.reset();
 
     const devices =
       !!this.bleManager.getScale() ||
@@ -1721,20 +1707,58 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.updateChart();
   }
 
+  /** What the machine asks of the brew, and what becomes of what it reports. */
   private linkMachine(): MachineLink {
-    return new MachineLink({
-      connection: () => this.machineConnection,
-      choice: () => this.chosenAtMachine()?.(),
-      barista: () => this.baristamode,
-      hasWeighed: () => this.scaleLink.hasWeighed(),
-      nameOfGeneral: (script) =>
-        this.translate.instant(
-          'PREPARATION_DEVICE.TYPE_XENIA.SCRIPT_LIST_GENERAL_' + script,
-        ) as string,
-      listener: (machine, resumed) => this.machineListener(machine, resumed),
-      notice: (key) => this.machineNotice(key),
-      log: (line) => this.uiLog.log(line),
-    });
+    return new MachineLink(
+      {
+        connection: () => this.machineConnection,
+        choice: () => this.chosenAtMachine()?.(),
+        barista: () => this.baristamode,
+        awaitsShot: () => this.awaitsShot(),
+        records: () => this.recording,
+        stopIsUnderWay: () => this.stopUnderWay,
+        hasWeighed: () => this.scaleLink.hasWeighed(),
+        time: () => this.timeOfNote(),
+        nameOfGeneral: (script) =>
+          this.translate.instant(
+            'PREPARATION_DEVICE.TYPE_XENIA.SCRIPT_LIST_GENERAL_' + script,
+          ) as string,
+        failed: () =>
+          this.translate.instant(
+            'PREPARATION_DEVICE.NOTED_AS_FAILED',
+          ) as string,
+        log: (line) => this.uiLog.log(line),
+      },
+      {
+        frame: (machine, frame) => {
+          if (this.baristamode) {
+            this.nameShot(machine);
+          }
+          this.takeMachineFrame(machine, frame);
+        },
+        shotStarted: (isFirst) => this.shotReported(isFirst),
+        shotBegins: (wasToCome) => this.beginShot(wasToCome),
+        profile: (name) => {
+          this.data.pressure_profile = name;
+        },
+        shotEnded: () => this.takeShotEnd(),
+        startsLate: () => this.beginLate(),
+        unreachable: (type) => this.goOnWithoutMachine(type),
+        reachable: () => this.leaveToMachine(),
+        busy: (key) => this.coverWith(key),
+        notice: (key, tone) =>
+          void (tone === 'dialog'
+            ? this.uiAlert.showMessage(key, undefined, undefined, true)
+            : this.uiToast.showInfoToast(key)),
+      },
+    );
+  }
+
+  private timeOfNote(): string {
+    const { brew_time, brew_time_milliseconds } = this.data;
+    return this.settings.brew_milliseconds
+      ? `${brew_time}.${brew_time_milliseconds}`
+      : `${brew_time}`;
   }
 
   private machineOfBrew(): BrewMachine | undefined {
@@ -1744,106 +1768,28 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   /** The machine is read no more, and no message waits for its shot. */
   private leaveMachine(): void {
     this.machineLink.leave();
-    this.uncover();
   }
 
-  /** The shot shows, or nobody waits for it any more. */
-  private uncover(): void {
+  /** The text of `key` covers the app until the shot shows, or nobody waits for it any more. */
+  private coverWith(key: string | undefined): void {
+    if (key) {
+      this.cover = this.uiAlert.showLoadingSpinner(key);
+      return;
+    }
     // A message that is taken away before it has come would stay for ever.
     void this.cover?.then(() => this.uiAlert.hideLoadingSpinner());
     this.cover = undefined;
   }
 
-  /** Hands what the machine reports to the recorder, the clock and the end of the brew. */
-  private machineListener(
-    machine: BrewMachine,
-    resumed: boolean,
-  ): MachineListener {
-    // With a shot, or from the tap on.
-    let begun = resumed;
-    let shotToCome = false;
-    // The end that a stop from before "Resume" brings about is no news.
-    let endIsKnown = resumed && this.stopUnderWay;
-    const lines = this.machineLines;
-    const lost = () => {
-      this.uncover();
-      this.tellMachineAway();
-      begun ||= countsFromTap({
-        barista: this.baristamode,
-        waits: this.awaitsShot(),
-        toCome: shotToCome,
-      });
-    };
-    return {
-      awaitsShot: (key) => {
-        shotToCome = true;
-        // In a wait for the machine the bar says so.
-        if (key && !this.awaitsShot()) {
-          this.cover = this.uiAlert.showLoadingSpinner(key);
-        }
-      },
-      startsLate: () => this.beginLate(),
-      shotStarted: ({ profile }, key) => {
-        endIsKnown = false;
-        this.brewEnd.forget();
-        // Another one in the same brew goes into its graph without a word.
-        if (!begun) {
-          begun = true;
-          this.shotReported(key, shotToCome);
-        }
-        this.takeProfile(profile);
-      },
-      shotEnded: () => {
-        if (!endIsKnown || !this.stopUnderWay) {
-          this.takeShotEnd();
-        }
-      },
-      frame: (frame) => {
-        if (this.baristamode) {
-          this.nameShot(machine);
-        }
-        this.takeMachineFrame(machine, frame);
-      },
-      unreachable: () => {
-        // One that goes on had its machine: no dialog lies over it.
-        if (!resumed) {
-          this.goOnWithoutMachine(machine.type);
-        }
-        lost();
-      },
-      reachable: () => this.leaveToMachine(),
-      lost,
-      notice: (key) => this.machineNotice(key),
-      note: (line, taken) => this.noteOrder(lines, line, taken),
-    };
-  }
-
-  /** Its first shot names the brew. */
-  private takeProfile(profile: string | undefined): void {
-    if (profile !== undefined && !this.namedByShot) {
-      this.namedByShot = true;
-      this.data.pressure_profile = profile;
+  private shotReported(isFirst: boolean): void {
+    this.brewEnd.forget();
+    if (!isFirst) {
+      return;
     }
-  }
-
-  /** In passing; the page of the barista mode shows it by itself between two shots. */
-  private tellMachineAway(): void {
-    if (!this.toldMachineAway && this.recording) {
-      this.toldMachineAway = true;
-      void this.uiToast.showInfoToast(
-        'PREPARATION_DEVICE.CONNECTION_INTERRUPTED',
-      );
-    }
-  }
-
-  private shotReported(key: string, wasToCome: boolean): void {
     if (this.baristamode && this.scaleLink.weight() !== 0) {
       //Just tare if the scale is not zero yet.
       void this.scaleLink.tare();
     }
-    this.uncover();
-    this.machineNotice(key);
-    this.takeShotReport(wasToCome);
     this.changeDetectorRef.markForCheck();
   }
 
@@ -1940,11 +1886,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.__setScaleWeight(weight.actual);
   }
 
-  /** What the user has to know of the machine, also once the brew is over. */
-  private machineNotice(key: string): void {
-    void this.uiToast.showInfoToast(key);
-  }
-
   private stopMachine(cause: MachineStopCause): void {
     this.stopUnderWay = true;
     void this.machineOfBrew()
@@ -1991,27 +1932,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         this.brewComponent.timer?.reset();
       }, 1000);
     }
-  }
-
-  /**
-   * The machine reports its shot, and the brew begins with it. What was timed and
-   * weighed in one that somebody has begun by hand stays, and the values of the
-   * machine join it.
-   */
-  private takeShotReport(wasToCome: boolean): void {
-    if (!this.isBegunByHand()) {
-      this.beginShot(wasToCome);
-    }
-  }
-
-  /**
-   * The brew runs although the app has not started its shot: somebody has started
-   * the timer in the wait or at the scale, or a sensor has.
-   */
-  private isBegunByHand(): boolean {
-    return (
-      !this.baristamode && !this.awaitsShot() && !this.machineLink.startSent
-    );
   }
 
   /**
@@ -2077,7 +1997,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
   /** Without a connection no report comes, so the brew goes on from the tap. */
   private goOnWithoutMachine(machine: string): void {
-    this.toldMachineAway = true;
     this.uiLog.error(
       `Brew-Brewing-Graph - ${machine} - We could not connect to websocket`,
     );
@@ -2086,12 +2005,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       this.brewSources.machineUnreachable();
       this.tareLateCup();
     }
-    void this.uiAlert.showMessage(
-      'PREPARATION_DEVICE.TYPE_SANREMO_YOU.WE_COULD_NOT_CONNECT',
-      undefined,
-      undefined,
-      true,
-    );
   }
 
   /**
@@ -2121,12 +2034,9 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
   /**
    * It was away at the start, but answers. What has measured in its place until now is
-   * out of the brew again, unless somebody has begun that by hand.
+   * out of the brew again.
    */
   private leaveToMachine(): void {
-    if (this.isBegunByHand()) {
-      return;
-    }
     void this.scaleLink.timer(SCALE_TIMER_COMMAND.STOP);
     this.deattachToWeightChange();
     this.brewSources.machineReachable();
@@ -2179,7 +2089,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.holdScale();
     this.holdSources();
     this.timerTouched = true;
-    this.namedByShot = false;
 
     // Reset webhook flag here (not in attachToScaleWeightChange) so a
     // scale reconnect mid-shot cannot re-arm the webhook.
@@ -2902,7 +2811,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.deattachToTextToSpeedChange();
     this.scaleLink.dispose();
     this.machineLink.dispose();
-    this.uncover();
 
     if (this.settings?.text_to_speech_active) {
       this.textToSpeech.end();
@@ -3156,31 +3064,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
   public unignoreWeightClicked() {
     this.ignoreScaleWeight = false;
-  }
-
-  /** The line stands there at once, and says later that the machine did not take the order. */
-  private noteOrder(
-    lines: string[],
-    line: string,
-    taken: Promise<unknown>,
-  ): void {
-    const at = lines.push(this.timedLine(line)) - 1;
-    taken.catch(() => {
-      const failed = this.translate.instant(
-        'PREPARATION_DEVICE.NOTED_AS_FAILED',
-      ) as string;
-      lines[at] += ` - ${failed}`;
-    });
-  }
-
-  /** What the machine is told, with the time of the brew it belongs to. */
-  private timedLine(line: string): string {
-    this.uiLog.log(`The machine is told: ${line}`);
-    const { brew_time, brew_time_milliseconds } = this.data;
-    const time = this.settings.brew_milliseconds
-      ? `${brew_time}.${brew_time_milliseconds}`
-      : `${brew_time}`;
-    return `${time}: ${line}`;
   }
 
   public async chooseGraphToSetAsReference() {

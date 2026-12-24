@@ -5,10 +5,7 @@ import {
   SayingScale,
 } from '../../../../brew-session/__tests__/linked-scale';
 import type { FlowRecorder } from '../../../../brew-session/flow-recorder';
-import type {
-  BrewMachine,
-  MachineListener,
-} from '../../../../brew-session/machines/brew-machine';
+import type { BrewMachine } from '../../../../brew-session/machines/brew-machine';
 import { Brew } from '../../../../classes/brew/brew';
 import { ScaleType } from '../../../../classes/devices/types';
 import { Preparation } from '../../../../classes/preparation/preparation';
@@ -411,12 +408,9 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
       const report = () => {
         const graph = component as unknown as {
           machineOfBrew(): BrewMachine;
-          machineListener(
-            machine: BrewMachine,
-            resumed: boolean,
-          ): MachineListener;
+          nameShot(machine: BrewMachine): void;
         };
-        graph.machineListener(graph.machineOfBrew(), false).frame({});
+        graph.nameShot(graph.machineOfBrew());
       };
 
       afterEach(() => {

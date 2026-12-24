@@ -12,11 +12,12 @@ import {
 import type { ChosenAtMachine, MachineConnection } from '../brew-session';
 import { MachineLink } from '../machine-link';
 import { NotedBrew } from '../machines/__tests__/noted-brew';
-import type { BrewMachine } from '../machines/brew-machine';
-import type { Move2Driver } from '../machines/move2';
-import type { SanremoDriver } from '../machines/sanremo';
+import type { BrewMachine, MachineListener } from '../machines/brew-machine';
+import { Move2BrewMachine, type Move2Driver } from '../machines/move2';
+import { SanremoBrewMachine, type SanremoDriver } from '../machines/sanremo';
 import { XeniaBrewMachine } from '../machines/xenia';
 import type { StartAtMachine, StartCause } from '../rules/start-rules';
+import { notedInto } from './told-of-machine';
 
 const { SANREMO_YOU, METICULOUS, XENIA, MOVE2, GAGGIUINO } =
   PreparationDeviceType;
@@ -40,22 +41,45 @@ describe('The link of a brew to its machine', () => {
     barista = false;
     happened = [];
     brews = [];
-    link = new MachineLink({
-      connection,
-      choice: chosen,
-      barista: () => barista,
-      hasWeighed: () => false,
-      nameOfGeneral: String,
-      listener: (_machine, resumed) => {
-        happened.push(resumed ? 'listens on' : 'listens');
-        const brew = new NotedBrew();
-        brews.push(brew);
-        return brew;
+    noteListening(Move2BrewMachine.prototype);
+    noteListening(SanremoBrewMachine.prototype);
+    link = new MachineLink(
+      {
+        connection,
+        choice: chosen,
+        barista: () => barista,
+        awaitsShot: () => false,
+        records: () => true,
+        stopIsUnderWay: () => false,
+        hasWeighed: () => false,
+        time: () => '0',
+        nameOfGeneral: String,
+        failed: () => 'failed',
+        log: (line) => happened.push(line),
       },
-      notice: (key) => happened.push(key),
-      log: (line) => happened.push(line),
-    });
+      {
+        ...notedInto([]),
+        frame: (_machine, frame) => brews.at(-1).frame(frame),
+        notice: (key) => brews.at(-1).notice(key),
+      },
+    );
   });
+
+  function noteListening(machine: BrewMachine): void {
+    const { value: listen } = Object.getOwnPropertyDescriptor(
+      machine,
+      'listen',
+    ) as TypedPropertyDescriptor<BrewMachine['listen']>;
+    spyOn(machine, 'listen').and.callFake(function (
+      this: BrewMachine,
+      listener: MachineListener,
+      resumed: boolean,
+    ) {
+      happened.push(resumed ? 'listens on' : 'listens');
+      brews.push(new NotedBrew());
+      return listen.call(this, listener, resumed);
+    });
+  }
 
   // The clock fails when anything goes on after it.
   afterEach(() => link.dispose());
@@ -285,7 +309,6 @@ describe('The link of a brew to its machine', () => {
         connects?.();
 
         expect(link.prepareStart(cause)).toBe(start);
-        expect(link.startSent).toBe(start === 'sent');
         // Scale and sensors come first.
         expect(happened).toEqual([]);
 

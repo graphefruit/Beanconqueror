@@ -1,33 +1,82 @@
 import { computed } from '@angular/core';
 
+import type { PreparationDeviceType } from '../enums/preparationDevice/preparationDeviceType';
 import type { MachineConnection } from './brew-session';
-import type { BrewMachine, MachineListener } from './machines/brew-machine';
+import type {
+  BrewMachine,
+  MachineFrame,
+  MachineListener,
+} from './machines/brew-machine';
 import { machineFor, type BrewAtMachine } from './machines/machine-for';
 import { chosenMachine } from './rules/machine-capabilities';
 import {
+  countsFromTap,
   shotStart,
   startAtMachine,
   type StartAtMachine,
   type StartCause,
 } from './rules/start-rules';
 
+const COULD_NOT_CONNECT =
+  'PREPARATION_DEVICE.TYPE_SANREMO_YOU.WE_COULD_NOT_CONNECT';
+
 /** What a link asks the brew; never while it is made, as the form fills itself in later. */
-export interface MachineLinkOptions extends Omit<BrewAtMachine, 'barista'> {
+export interface MachineLinkOptions extends Omit<
+  BrewAtMachine,
+  'barista' | 'notice'
+> {
   /** See MachineAtHand. */
   readonly connection: () => MachineConnection | undefined;
   /** It records one shot after the other, and each of them begins at the machine. */
   readonly barista: () => boolean;
-  /** What the brew makes of the reports; asked for each time it begins to listen. */
-  readonly listener: (
-    machine: BrewMachine,
-    resumed: boolean,
-  ) => MachineListener;
+  /** It waits for a shot that somebody starts at the machine; its clock runs already. */
+  readonly awaitsShot: () => boolean;
+  /** From its start to its stop, also in that wait. */
+  readonly records: () => boolean;
+  /** A stop was sent to the machine, which has not answered what became of it. */
+  readonly stopIsUnderWay: () => boolean;
+  /** The time of the brew, as a line of its note begins. */
+  readonly time: () => string;
+  /** How such a line ends where the machine did not take the order. */
+  readonly failed: () => string;
   readonly log: (line: string) => void;
 }
 
+/** What the brew makes of its machine. All of it is told in the turn in which it happens. */
+export interface MachineLinkListener {
+  frame(machine: BrewMachine, frame: MachineFrame): void;
+  /**
+   * A shot runs, the first since the brew listens or another one, which goes into the same
+   * graph. The end of the one before says nothing about it.
+   */
+  shotStarted(isFirst: boolean): void;
+  /**
+   * The times of the brew begin with this shot. Not told where somebody has begun the brew
+   * by hand: what was timed and weighed in that stays, and the machine only joins it.
+   *
+   * @param wasToCome the machine was there and stood until now, so nothing that was
+   *   measured before belongs to the shot
+   */
+  shotBegins(wasToCome: boolean): void;
+  /** The name of its profile, once for each brew. */
+  profile(name: string): void;
+  shotEnded(): void;
+  /** See MachineListener. */
+  startsLate(): Promise<void>;
+  /** No report is to be waited for: the brew goes on from the tap, with what stands beside it. */
+  unreachable(type: PreparationDeviceType): void;
+  /** It answers after all, and what was measured in its place is out of the brew again. */
+  reachable(): void;
+  /** The user has to wait for the shot, as the text of `key` says; undefined once that is over. */
+  busy(key: string | undefined): void;
+  /** Something that the user has to know, also once the brew is over; the key of its text. */
+  notice(key: string, tone: 'toast' | 'dialog'): void;
+}
+
 /**
- * The machine of one brew: the part that uses it, the start that the brew sends it, and
- * how long the brew listens to it. Nothing else in a brew does any of that.
+ * The machine of one brew: the part that uses it, the start that the brew sends it, how
+ * long the brew listens to it and what it takes from the reports. Nothing else in a brew
+ * does any of that.
  *
  * Another machine can be connected while the brew is open. Whoever runs the brew leaves
  * the one before as its driver is about to go, see MachineAtHand.
@@ -43,9 +92,19 @@ export class MachineLink {
     | undefined;
   private endListening: (() => void) | undefined;
   private sendsStart = false;
+  /** The brew has the name of the profile of its shot. */
+  private isNamed = false;
+  private isBusy = false;
+  /** The user knows that the machine is away; a brew says it once, until its reset. */
+  private isAwayTold = false;
+  /** One array for each recording: a line that comes after its reset is in no other. */
+  private lines: string[] = [];
   private disposed = false;
 
-  constructor(private readonly options: MachineLinkOptions) {}
+  constructor(
+    private readonly options: MachineLinkOptions,
+    private readonly brew: MachineLinkListener,
+  ) {}
 
   /**
    * What uses the connected machine, made anew for each driver. Undefined without one, and
@@ -59,8 +118,12 @@ export class MachineLink {
       return undefined;
     }
     if (this.used?.driver !== driver) {
-      const brew = { ...this.options, barista: barista() };
-      this.used = { driver, part: machineFor(connection, brew) };
+      const part = machineFor(connection, {
+        ...this.options,
+        barista: barista(),
+        notice: (key) => this.brew.notice(key, 'toast'),
+      });
+      this.used = { driver, part };
     }
     return this.used.part;
   }
@@ -72,12 +135,8 @@ export class MachineLink {
   public prepareStart(cause: StartCause): StartAtMachine {
     const start = startAtMachine(cause, shotStart(this.chosen()));
     this.sendsStart = start === 'sent';
+    this.isNamed = false;
     return start;
-  }
-
-  /** The app has started the shot of the brew, so whatever the machine reports is that one. */
-  public get startSent(): boolean {
-    return this.sendsStart;
   }
 
   /** The brew has begun. In the barista mode it listens already, as the shot has begun it. */
@@ -87,12 +146,12 @@ export class MachineLink {
       return;
     }
     const { barista, log } = this.options;
-    log(`Brew begun, start sent to its machine: ${this.startSent}`);
+    log(`Brew begun, start sent to its machine: ${this.sendsStart}`);
     // First the listening: YOUmod has to hear before the shot that the app stops it.
     if (!barista()) {
       this.listen();
     }
-    if (this.startSent) {
+    if (this.sendsStart) {
       machine.start().catch((error) => log(`The shot did not start: ${error}`));
     }
   }
@@ -104,10 +163,7 @@ export class MachineLink {
   public listen(resumed = false): void {
     this.leave();
     const machine = this.disposed ? undefined : this.part();
-    this.endListening = machine?.listen(
-      this.options.listener(machine, resumed),
-      resumed,
-    );
+    this.endListening = machine?.listen(this.hear(machine, resumed), resumed);
   }
 
   /** The barista mode hears its machine between two shots as well, as the next begins there. */
@@ -121,6 +177,27 @@ export class MachineLink {
   public leave(): void {
     this.endListening?.();
     this.endListening = undefined;
+    this.endBusy();
+  }
+
+  /** The recording is thrown away, and with it what the machine was told in it. */
+  public reset(): void {
+    this.leave();
+    this.forgetNotes();
+    this.isAwayTold = false;
+  }
+
+  /**
+   * What the machine was told in this recording, a line each. A line can still change: that
+   * the machine did not take the order.
+   */
+  public get notes(): readonly string[] {
+    return this.lines;
+  }
+
+  /** Another recording lies there. */
+  public forgetNotes(): void {
+    this.lines = [];
   }
 
   /**
@@ -144,5 +221,120 @@ export class MachineLink {
   public dispose(): void {
     this.disposed = true;
     this.leave();
+  }
+
+  /** What the reports of one listening mean for the brew. */
+  private hear(machine: BrewMachine, resumed: boolean): MachineListener {
+    const { brew, lines } = this;
+    const { barista, awaitsShot, stopIsUnderWay } = this.options;
+    // With a shot, or from the tap on.
+    let begun = resumed;
+    let isToCome = false;
+    // The end that a stop from before "Resume" brings about is no news.
+    let endIsKnown = resumed && stopIsUnderWay();
+    const lost = () => {
+      this.endBusy();
+      this.tellAway();
+      begun ||= countsFromTap({
+        barista: barista(),
+        waits: awaitsShot(),
+        toCome: isToCome,
+      });
+    };
+    return {
+      frame: (frame) => brew.frame(machine, frame),
+      awaitsShot: (key) => {
+        isToCome = true;
+        // In a wait for the machine the bar says so.
+        if (key && !awaitsShot()) {
+          this.isBusy = true;
+          brew.busy(key);
+        }
+      },
+      startsLate: () => brew.startsLate(),
+      shotStarted: ({ profile }, key) => {
+        endIsKnown = false;
+        brew.shotStarted(!begun);
+        // Another one in the same brew goes into its graph without a word.
+        if (!begun) {
+          begun = true;
+          this.takeFirstShot(key, isToCome);
+        }
+        this.takeProfile(profile);
+      },
+      shotEnded: () => {
+        if (!endIsKnown || !stopIsUnderWay()) {
+          brew.shotEnded();
+        }
+      },
+      unreachable: () => {
+        // One that goes on had its machine: no dialog lies over it.
+        if (!resumed) {
+          this.isAwayTold = true;
+          brew.unreachable(machine.type);
+          brew.notice(COULD_NOT_CONNECT, 'dialog');
+        }
+        lost();
+      },
+      reachable: () => {
+        if (!this.isBegunByHand()) {
+          brew.reachable();
+        }
+      },
+      lost,
+      notice: (key) => brew.notice(key, 'toast'),
+      note: (line, taken) => this.note(lines, line, taken),
+    };
+  }
+
+  private takeFirstShot(key: string, wasToCome: boolean): void {
+    this.endBusy();
+    this.brew.notice(key, 'toast');
+    if (!this.isBegunByHand()) {
+      this.brew.shotBegins(wasToCome);
+    }
+  }
+
+  /**
+   * The brew runs although the app has not started its shot: somebody has started the
+   * timer in the wait or at the scale, or a sensor has.
+   */
+  private isBegunByHand(): boolean {
+    const { barista, awaitsShot } = this.options;
+    return !barista() && !awaitsShot() && !this.sendsStart;
+  }
+
+  /** The shot shows, or nobody waits for it any more. */
+  private endBusy(): void {
+    if (this.isBusy) {
+      this.isBusy = false;
+      this.brew.busy(undefined);
+    }
+  }
+
+  /** In passing; the page of the barista mode shows it by itself between two shots. */
+  private tellAway(): void {
+    if (!this.isAwayTold && this.options.records()) {
+      this.isAwayTold = true;
+      this.brew.notice('PREPARATION_DEVICE.CONNECTION_INTERRUPTED', 'toast');
+    }
+  }
+
+  /** Its first shot names the brew. */
+  private takeProfile(profile: string | undefined): void {
+    if (profile !== undefined && !this.isNamed) {
+      this.isNamed = true;
+      this.brew.profile(profile);
+    }
+  }
+
+  /** The line stands there at once, and says later that the machine did not take the order. */
+  private note(lines: string[], line: string, taken: Promise<unknown>): void {
+    const { failed, log, time } = this.options;
+    log(`The machine is told: ${line}`);
+    const at = lines.push(`${time()}: ${line}`) - 1;
+    taken.catch(() => {
+      lines[at] += ` - ${failed()}`;
+    });
   }
 }

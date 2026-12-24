@@ -1557,10 +1557,13 @@ it leaves that (`leave()`): with each stop and each reset, before the driver goe
 good once the form is left (`dispose()`). In the barista mode, where the next shot begins at
 the machine, it listens between two shots as well.
 
-What the machine reports the graph component hands to the recorder, the clock and
-the end of the brew (`machineListener()`). At which weight the machine is stopped is
-only for its part to say (`weightStop()`); without one, nothing is worked out with
-the weights. While the connection is away there are no readings, and the user is
+What a report means for the brew, `MachineLink` says as well (`MachineLinkListener`):
+whether the brew begins with the shot or the machine only joins one that somebody has
+begun by hand, that another shot goes into the same graph, and that the profile of the
+first one names the brew. What follows from that the graph component still does with the
+clock, the scale, the recorder and the end of the brew. At which weight the machine is
+stopped is only for its part to say (`weightStop()`); without one, nothing is worked out
+with the weights. While the connection is away there are no readings, and the user is
 told so once in a brew; one that opens late is read from then on. The driver of a
 Move 2 keeps the values from before a loss, so its part asks the form whether it is
 in reach. A Xenia answers an error without any value: that is a gap in the graph and
@@ -1678,8 +1681,8 @@ cause beside the recording, until the brew goes on or is reset (`stoppedBy` of t
 graph component). It is not stored, and nothing shows it yet.
 
 What a Xenia was told in a shot belongs to its result, a line each with the time of
-the brew, which also says when that has failed. The graph component keeps the lines
-beside the recording (`machineNotes`) and loses them with it, at a reset. The brew
+the brew, which also says when that has failed. `MachineLink` keeps the lines for each
+recording (`notes`), so they go with it at a reset. The brew
 stays as it was entered until it is saved: `BrewSaveRunner` puts them below the note
 then, before the log of the machine that some want there as well. A brew whose form
 shows no note gets none of them, whether it is new or edited.
