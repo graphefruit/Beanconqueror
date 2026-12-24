@@ -1581,8 +1581,8 @@ Where one weighs it, the last drips belong to the brew: it goes on until they ar
 also below the dose and where the settings do not end an espresso by its flow, or until
 the cup or the scale is gone. A scale that reports only what changes says nothing any
 more by then, so five seconds without a weight count as well (`isOverWithMachine()`).
-The brew asks for that with each weight and each tick of its clock, whoever still reads
-the machine: that of a Meticulous ends with the shot. A machine that is done is told
+The brew asks for that itself, with each weight and each tick of its clock, as a
+Meticulous is not read any more once its shot is over. A machine that is done is told
 nothing any more. The end counts for its shot alone: another one that a Sanremo YOU
 begins while the coffee drips is recorded as well, and a brew that goes on after "Resume"
 ends with the next one. The end that comes from "Done" may show only after a quick
