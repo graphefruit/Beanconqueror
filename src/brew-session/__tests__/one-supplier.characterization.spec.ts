@@ -514,6 +514,39 @@ describe('The devices of a brew', () => {
       });
     }
 
+    /**
+     * A brew with coffee from the fourteenth second on. What stands on the scale: at
+     * the tap, three seconds later, and when it is found out that nobody answers.
+     */
+    const brewWithCup = async (
+      ...[atTheTap, later, then]: [number, number, number]
+    ) => {
+      expectUnseen([jasmine.stringContaining('could not connect')]);
+      await open({ chosen: false, ms: 12_000, inVain: true });
+      scale.put({ vessel: atTheTap });
+      await driver.press('waitForMachine');
+      const coffee = weighed(34, (second) => Math.max(0, second - 14) * 1.9);
+      await driver.play(coffee, { to: 3000 });
+      scale.put({ vessel: later });
+      await driver.play(coffee, { from: 3000, to: 11_000 });
+      scale.put({ vessel: then });
+      await driver.play(coffee, { from: 11_000, to: 13_000 });
+      scale.put({ vessel: later });
+      await driver.play(coffee, { from: 13_000 });
+      await driver.press('finish');
+      expect(driver.result().brew.brew_beverage_quantity).toBe(37.8);
+    };
+
+    it('weigh the coffee as well where the cup is put on the scale only after the tap', async () => {
+      await brewWithCup(0, 80, 80);
+      expect(scale.commands).toEqual([...SET_BACK, 'START', 'TARE', 'STOP']);
+    });
+
+    it('do not tare the scale while the cup is lifted from it', async () => {
+      await brewWithCup(80, 80, 0);
+      expect(scale.commands).toEqual([...SET_BACK, 'START', 'STOP']);
+    });
+
     it('take the weight also from a scale that connects while it is looked for in vain', async () => {
       expectUnseen([jasmine.stringContaining('could not connect')]);
       await open(
