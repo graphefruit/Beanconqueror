@@ -15,30 +15,15 @@ const STOP = '/api/v2/scripts/stop';
 export const runScript = (id: number) => `POST ${EXECUTE} {"ID":${id}}`;
 export const STOP_SCRIPT = `GET ${STOP}`;
 
-async function chooseScript(
-  driver: BrewSessionDriver,
-  field: string,
-  script: number,
-): Promise<void> {
-  const choice = [...document.querySelectorAll('ion-select')].find(
-    ({ label }) => label === `PREPARATION_DEVICE.TYPE_XENIA.${field}`,
-  );
-  choice.value = script;
-  choice.dispatchEvent(
-    new CustomEvent('ionChange', { detail: { value: script } }),
-  );
-  await driver.wait(200);
-}
-
 /** Chooses in the form the script that "Start" runs; 0 for none. */
 export const chooseStartScript = (driver: BrewSessionDriver, script: number) =>
-  chooseScript(driver, 'PRESS_START_SCRIPT', script);
+  driver.chooseScript('start', script);
 
 /** The one that runs at the weight; 0 for the stop. */
 export const chooseScriptAtWeight = (
   driver: BrewSessionDriver,
   script: number,
-) => chooseScript(driver, 'CHOOSE_SCRIPT_AT_WEIGHT', script);
+) => driver.chooseScript('atWeight', script);
 
 const XENIA_URL = 'http://xenia.test';
 /** MA_STATUS of a machine that is on, and of one that runs a script. */

@@ -39,6 +39,8 @@ export type BrewField =
   | 'stopWeightOfXenia'
   | 'stopWeightOfMove2';
 export type TimeField = Extract<BrewField, 'time' | 'bloomTime' | 'firstDrip'>;
+/** A script of a Xenia that is chosen in the form, by what lets the app run it. */
+export type XeniaScript = 'start' | 'atWeight';
 
 export interface BrewSetup {
   /** A new brew in the form, a stored one opened to edit it, or the page of the barista mode. */
@@ -163,6 +165,8 @@ export interface BrewSessionDriver {
   open(setup: BrewSetup): Promise<void>;
   /** What the bar at the foot of the form offers. */
   buttons(): BrewBarButtons;
+  /** What a screen reader calls the main button of the bar. */
+  mainName(): string;
   /** Taps a button, "Save" also at the top of the form, and waits as long as the app asks to. */
   press(action: BrewBarAction): Promise<void>;
   /** Taps a button, whatever the app then shows. */
@@ -175,10 +179,16 @@ export interface BrewSessionDriver {
   enterTime(field: TimeField, seconds: number): Promise<void>;
   /** What a field shows. */
   shown(field: BrewField): Promise<string>;
+  /** Chooses a script by its number at once, 0 for none, and gives the form a moment to follow. */
+  chooseScript(script: XeniaScript, id: number): Promise<void>;
+  /** The script that is chosen, as the form names it. */
+  shownScript(script: XeniaScript): string;
   /** The form shows the text with this key. */
   shows(key: string): boolean;
   /** Chooses the other method, or the first one again, whose machine then has a second to connect. */
   changeMethod(): Promise<void>;
+  /** Taps "Connect again" at a machine that is out of reach; the form goes on meanwhile. */
+  connectMachineAgain(): Promise<void>;
   /**
    * Plays the readings between `from` and `to`; the clock runs with them, and
    * those of `devices` it has none of go on reporting what they last had.
@@ -216,6 +226,8 @@ export interface BrewSessionDriver {
   askRefractometer(): Promise<void>;
   /** Taps the pressure in the form, which says that this sets its sensor to zero. */
   tapPressure(): Promise<void>;
+  /** Takes back the shot that was imported. */
+  undoImport(): Promise<void>;
   /** The phone shows another app, or this one again. */
   showApp(shown: boolean): Promise<void>;
   /** Taps twice with two fingers, which VoiceOver hands to the app. */

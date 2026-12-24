@@ -250,14 +250,7 @@ describe('Brew session', () => {
         });
 
         it('shows the script of the start, which nobody can name, by its number', () => {
-          const choice = [...document.querySelectorAll('ion-select')].find(
-            ({ label }) => label === 'Start script on start',
-          );
-          const shown = [...choice.querySelectorAll('ion-select-option')].find(
-            ({ value }) => value === choice.value,
-          );
-          expect(choice.value).toBe(3);
-          expect(shown?.textContent.trim()).toBe('Script 3');
+          expect(driver.shownScript('start')).toBe('Script 3');
         });
 
         it('runs every script that is chosen, and notes them by their numbers', async () => {

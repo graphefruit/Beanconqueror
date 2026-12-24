@@ -31,12 +31,14 @@ import {
 } from '../../stores/preparations/machine-rules';
 import { PreparationStore } from '../../stores/preparations/preparation.store';
 import { StopProgram } from '../../stores/preparations/stop-weight-rules';
+import { accessibleName } from '../../test-utils/accessible-name';
 import {
   advance,
   drainMicrotasks,
   suspendFor,
 } from '../../test-utils/fake-clock';
 import { STORED_BREW } from '../../test-utils/stored-entries';
+import { tap as tapByName } from '../../test-utils/tap';
 import { typeText } from '../../test-utils/type-into';
 import type { BaristaScreen } from './barista-screen';
 import type {
@@ -47,6 +49,7 @@ import type {
   Recording,
   SavedBrew,
   TimeField,
+  XeniaScript,
 } from './brew-session-driver';
 import {
   BARISTA_PAGE,
@@ -110,6 +113,11 @@ const FIELD_NAMES: Readonly<Record<BrewField, string>> = {
   stopWeightOfMove2: 'PREPARATION_DEVICE.TYPE_MOVE2.STOP_AT_WEIGHT',
 };
 
+const SCRIPT_NAMES: Readonly<Record<XeniaScript, string>> = {
+  start: 'PREPARATION_DEVICE.TYPE_XENIA.PRESS_START_SCRIPT',
+  atWeight: 'PREPARATION_DEVICE.TYPE_XENIA.CHOOSE_SCRIPT_AT_WEIGHT',
+};
+
 /** Runs the brew form and the page of the barista mode as they are rendered. */
 export class RenderedBrewDriver implements BrewSessionDriver {
   private around: BrewSurroundings | undefined;
@@ -169,6 +177,11 @@ export class RenderedBrewDriver implements BrewSessionDriver {
     };
   }
 
+  public mainName(): string {
+    const main = this.bar().querySelector('.main');
+    return main.ariaLabel ?? accessibleName(main);
+  }
+
   public async tap(action: BrewBarAction): Promise<void> {
     const button = this.button(action);
     if (!button) {
@@ -216,6 +229,20 @@ export class RenderedBrewDriver implements BrewSessionDriver {
 
   public async shown(field: BrewField): Promise<string> {
     return (await this.field(field)).value;
+  }
+
+  public async chooseScript(script: XeniaScript, id: number): Promise<void> {
+    const select = this.select(SCRIPT_NAMES[script]);
+    select.value = id;
+    select.dispatchEvent(
+      new CustomEvent('ionChange', { detail: { value: id } }),
+    );
+    await this.wait(200);
+  }
+
+  public shownScript(script: XeniaScript): string {
+    const { shadowRoot } = this.select(SCRIPT_NAMES[script]);
+    return shadowRoot.querySelector('.select-text').textContent;
   }
 
   public shows(key: string): boolean {
@@ -332,15 +359,25 @@ export class RenderedBrewDriver implements BrewSessionDriver {
     const other =
       this.page.data.method_of_preparation === METHOD ? OTHER_METHOD : METHOD;
     // It opens the list of methods instead of the native choice.
-    [...this.element.querySelectorAll('ion-select')]
-      .find(({ label }) => label === 'BREW_DATA_PREPARATION_METHOD')
-      .click();
+    this.select('BREW_DATA_PREPARATION_METHOD').click();
     await advance();
     this.around.closeDialog(PreparationModalSelectComponent.COMPONENT_ID, {
       data: { selected_values: [other] },
     });
     // The devices follow a moment later.
     await this.wait(1000);
+  }
+
+  public async connectMachineAgain(): Promise<void> {
+    const name = this.text('PREPARATION_MACHINE_RECONNECT');
+    const row = [...this.element.querySelectorAll('ion-item')].find(
+      ({ textContent }) => textContent.includes(name),
+    );
+    if (!row) {
+      throw new Error('The form does not offer to connect the machine again');
+    }
+    row.click();
+    await advance();
   }
 
   public async magicTap(): Promise<void> {
@@ -385,6 +422,11 @@ export class RenderedBrewDriver implements BrewSessionDriver {
       throw new Error('The form offers nowhere to set the pressure to zero');
     }
     button.click();
+    await advance();
+  }
+
+  public async undoImport(): Promise<void> {
+    tapByName(this.element, this.text('SHOT_IMPORT.UNDO_SPOKEN'));
     await advance();
   }
 
@@ -638,6 +680,18 @@ export class RenderedBrewDriver implements BrewSessionDriver {
       }
     }
     throw new Error(`The form has no field "${label}"`);
+  }
+
+  /** The field of the form that offers a choice, by the key of its label. */
+  private select(key: string): HTMLIonSelectElement {
+    const name = this.text(key);
+    const found = [...this.element.querySelectorAll('ion-select')].find(
+      ({ label }) => label === name,
+    );
+    if (!found) {
+      throw new Error(`The form offers no choice of "${name}"`);
+    }
+    return found;
   }
 
   private text(key: string): string {
