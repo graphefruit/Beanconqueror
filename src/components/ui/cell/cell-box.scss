@@ -130,6 +130,16 @@
   }
 }
 
+// While a number is typed its box holds the width it had, and one that outgrows
+// it scrolls in its field.
+:host(.box.held) .figure {
+  min-width: 0;
+
+  &::after {
+    overflow: hidden;
+  }
+}
+
 // A box with keys has a row of its own, and its keys stand below the value where
 // the longest word leaves them no room beside it, as at large text. A row that
 // may wrap does not stretch to the least height of its box (WebKit), so the

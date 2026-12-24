@@ -59,6 +59,8 @@ const NO_VALUE = '–';
     '[style.grid-column]': 'gridColumn()',
     '[class.box]': 'box()',
     '[style.flex-basis]': 'box() && wide() ? "100%" : null',
+    '[style.min-width]': 'heldWidth()',
+    '[class.held]': 'heldWidth() !== null',
     '[class.fresh]': 'fresh()',
     '[class.top]': 'place().top',
     '[class.start]': 'place().start',
@@ -190,6 +192,8 @@ export class CellComponent {
     computation: (value, previous) =>
       this.typing && previous ? previous.value : value,
   });
+  /** The same for a number, which gives its box the width by itself: the one from before its first key. */
+  protected readonly heldWidth = signal<string | null>(null);
   /** A number or a text of several lines: its box grows with it as it is typed. */
   protected readonly typedText = computed(() =>
     this.box() && (this.isArea() || !this.words())
@@ -266,6 +270,11 @@ export class CellComponent {
       // not write it back, and the field would keep the typed text.
       field.value = format(field.value);
     }
+    if (!this.typing && this.inDigits()) {
+      const { width } = field.closest('app-cell').getBoundingClientRect();
+      // A pixel less, or rounding might break the row.
+      this.heldWidth.set(`min(100%, ${width - 1}px)`);
+    }
     this.typing = true;
     this.value.set(field.value);
   }
@@ -273,6 +282,7 @@ export class CellComponent {
   protected leave(): void {
     this.typing = false;
     this.settled.set(this.value());
+    this.heldWidth.set(null);
     this.left.emit();
   }
 }

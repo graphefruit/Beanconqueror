@@ -237,6 +237,30 @@ describe('CellGridComponent with boxes', () => {
     expect(rows()).toEqual([[334], [334]]);
   });
 
+  it('leaves a box its place while a number is typed in it, too', async () => {
+    const field = element().querySelector('input');
+    const type = async (text: string) => {
+      field.focus();
+      field.value = text;
+      field.dispatchEvent(new Event('input'));
+      await render();
+    };
+    await type('12345678901234567890,5');
+    expect(rows()).toEqual([[163, 163]]);
+    expect(boxes()[0].scrollWidth).toBeLessThanOrEqual(boxes()[0].clientWidth);
+
+    field.blur();
+    await render();
+    expect(rows()).toEqual([[334], [334]]);
+    expect(field.scrollWidth).toBeLessThanOrEqual(field.clientWidth);
+
+    await type('18');
+    expect(rows()).toEqual([[334], [334]]);
+    field.blur();
+    await render();
+    expect(rows()).toEqual([[163, 163]]);
+  });
+
   it('keeps the values of a row on one line where a name beside them wraps', async () => {
     host.names.set(['Dose', 'Blooming time / preinfusion']);
     await render();
