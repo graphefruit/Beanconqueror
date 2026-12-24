@@ -521,15 +521,19 @@ describe('BeanFormComponent', () => {
         name: 'Kiambu',
         roaster: 'Nord',
         weight: 250,
+        note: 'Grown high up.',
         bean_information: [{ country: 'Kenya' }],
       } as IBean;
       const { element } = await harness.open({ template, recognised: true });
 
       expect(element.querySelector('p.recognised')?.textContent).toContain(
-        'Recognised: 4 fields',
+        'Recognised: 5 fields',
       );
       expect(
         element.querySelectorAll('#bean-form-name app-recognised-mark').length,
+      ).toBe(1);
+      expect(
+        element.querySelectorAll('#bean-form-note app-recognised-mark').length,
       ).toBe(1);
       expect(
         element.querySelectorAll('#bean-form-cost app-recognised-mark').length,

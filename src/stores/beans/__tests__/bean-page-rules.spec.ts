@@ -83,6 +83,7 @@ describe('bean page rules', () => {
         bean_roasting_type: 'UNKNOWN' as never,
         beanMix: 'SINGLE_ORIGIN' as never,
         decaffeinated: false,
+        note: 'Grown high up.',
         bean_information: [
           { country: 'Kenya', region: ' ', variety: 'SL28' } as never,
         ],
@@ -92,6 +93,7 @@ describe('bean page rules', () => {
         'name',
         'weight',
         'beanMix',
+        'note',
         'origin.country',
         'origin.variety',
       ]);
