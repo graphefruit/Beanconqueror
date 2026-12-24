@@ -120,6 +120,7 @@ class BrewBrewingGraphStubComponent implements OnDestroy {
   public readonly deviceSilenceHints = signal<string[]>([]);
   public readonly weightDelivered = signal(false);
   public readonly weighedByScale = signal(false);
+  public readonly sources = signal({ unused: [] });
   public readonly shownSources = signal(NO_SUPPLIERS);
   public readonly awaitsShot = signal(false);
   public flow_profile_raw = {

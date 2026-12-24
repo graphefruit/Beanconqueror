@@ -113,6 +113,12 @@ describe('BrewBrewingComponent and where its values come from', () => {
     [...form.liveView.querySelectorAll<HTMLElement>('[data-value]')].map(
       ({ dataset }) => dataset['value'],
     );
+  /** The connected devices that the form says it takes nothing from, each with the key of the reason. */
+  const unused = () =>
+    [...document.querySelectorAll<HTMLElement>('brew-unused-devices p')].map(
+      (row) => [...row.children].map(({ textContent }) => textContent),
+    );
+  const FROM_MACHINE = 'BREW_DEVICE_UNUSED.FROM_MACHINE';
   /** How many buttons set the pressure to zero, in the form and in the live view. */
   const zeroButtons = () =>
     [document.querySelector('brew-brewing-graph'), form.liveView].map(
@@ -142,6 +148,45 @@ describe('BrewBrewingComponent and where its values come from', () => {
       expect(zeroButtons()).toEqual([count, count]);
     });
   }
+
+  for (const [name, make, by] of DELIVERED) {
+    const left = [SCALE, SENSOR, THERMOMETER].filter((it) => !by.includes(it));
+    it(`says of ${left.length || 'no'} connected devices that the machine measures in their place, beside ${name}`, async () => {
+      await openWithAll({ machine: make() });
+      expect(unused()).toEqual(left.map((device) => [device, FROM_MACHINE]));
+    });
+  }
+
+  it('says of a sensor that its pressure is only recorded for an espresso, also where nothing else is shown', async () => {
+    await form.open({ style: POUR_OVER });
+    expect(unused()).toEqual([[SENSOR, 'BREW_DEVICE_UNUSED.ESPRESSO_ONLY']]);
+    const devices = document.querySelector(
+      '[aria-label=PREPARATION_MACHINE_DEVICES]',
+    );
+    expect(devices.checkVisibility()).toBeTrue();
+  });
+
+  it('says of a machine that comes to a running brew that it counts from the next one on', async () => {
+    await open({
+      scale: new RecordedScale(),
+      otherMethod: { machine: aMeticulous() },
+    });
+    await driver.press('start');
+    await driver.closeLiveView();
+    await driver.changeMethod();
+    expect(unused()).toEqual([
+      [named('METICULOUS'), 'BREW_DEVICE_UNUSED.FROM_NEXT_BREW'],
+    ]);
+
+    await driver.press('finish');
+    await driver.press('reset');
+    expect(unused()).toEqual([[SCALE, FROM_MACHINE]]);
+  });
+
+  it('says nothing of the devices of a stored brew that is edited', async () => {
+    await openWithAll({ mode: 'edit', machine: new SanremoStub() });
+    expect(unused()).toEqual([]);
+  });
 
   it('shows the pressure of a machine for each kind of brew, as it is recorded', async () => {
     await open({ machine: new SanremoStub(), style: POUR_OVER });

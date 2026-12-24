@@ -1628,6 +1628,11 @@
         "SCALE_ON_CHANGE": "The scale is connected but sends the weight only once it changes. Put something on the scale.",
         "PRESSURE": "The pressure sensor is connected but sends no values. Turn the sensor off and on again, BeanConqueror then reconnects by itself."
     },
+    "BREW_DEVICE_UNUSED": {
+        "FROM_MACHINE": "{{value}} comes from the {{machine}}",
+        "ESPRESSO_ONLY": "Pressure is only recorded for espresso",
+        "FROM_NEXT_BREW": "Counts from the next brew on"
+    },
     "BLUETOOTH_DEVICE_CHOOSER_HINT": {
         "PERMISSION_MISSING": "BeanConqueror may not use Bluetooth or the location, so it cannot find devices. Allow both for BeanConqueror in the system settings, then search again.",
         "BLUETOOTH_OFF": "Bluetooth is turned off or BeanConqueror may not use it. Turn Bluetooth on and allow it for BeanConqueror in the system settings, then search again."

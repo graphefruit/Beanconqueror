@@ -273,6 +273,7 @@ import {
 import { liveCurves } from '../brew-brewing-graph/live-series-state';
 import { BrewBrewingPreparationDeviceComponent } from '../brew-brewing-preparation-device/brew-brewing-preparation-device.component';
 import { BrewScaleRowComponent } from '../brew-scale-row/brew-scale-row.component';
+import { BrewUnusedDevicesComponent } from '../brew-unused-devices/brew-unused-devices.component';
 
 declare var cordova;
 
@@ -331,6 +332,7 @@ let noPreparation: Preparation | undefined;
   changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     BrewScaleRowComponent,
+    BrewUnusedDevicesComponent,
     FormsModule,
     NgTemplateOutlet,
     PreventCharacterDirective,
@@ -837,6 +839,11 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     }
   }
 
+  /** The sources of a new brew that takes nothing from some of the connected devices, else undefined. */
+  protected readonly unusedDevices = computed(() => {
+    const sources = this.isEdit ? undefined : this.graph()?.sources();
+    return sources?.unused.length > 0 ? sources : undefined;
+  });
   /** The names of who delivers a value at the moment. */
   private readonly valueSources = computed(() => {
     const graph = this.graph();

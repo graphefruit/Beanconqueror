@@ -1628,6 +1628,11 @@
         "SCALE_ON_CHANGE": "Die Waage ist verbunden, sendet das Gewicht aber erst, wenn es sich ändert. Leg etwas auf die Waage.",
         "PRESSURE": "Der Drucksensor ist verbunden, sendet aber keine Werte. Schalte den Sensor aus und wieder ein, BeanConqueror verbindet sich dann von selbst neu."
     },
+    "BREW_DEVICE_UNUSED": {
+        "FROM_MACHINE": "{{value}} kommt von der {{machine}}",
+        "ESPRESSO_ONLY": "Druck wird nur bei Espresso aufgezeichnet",
+        "FROM_NEXT_BREW": "Zählt ab der nächsten Brühung"
+    },
     "BLUETOOTH_DEVICE_CHOOSER_HINT": {
         "PERMISSION_MISSING": "BeanConqueror darf Bluetooth oder den Standort nicht nutzen und findet deshalb keine Geräte. Erlaube beides für BeanConqueror in den Systemeinstellungen und suche dann erneut.",
         "BLUETOOTH_OFF": "Bluetooth ist ausgeschaltet oder für BeanConqueror nicht erlaubt. Schalte Bluetooth ein, erlaube es für BeanConqueror in den Systemeinstellungen und suche dann erneut."
