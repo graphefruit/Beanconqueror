@@ -1566,7 +1566,9 @@ Before a recording it follows what is connected and chosen. From the start of th
 brew to its reset `recordingSources()` holds the suppliers, also when a method of
 another style is chosen meanwhile. A device that fails leaves a gap, which no other
 one fills; one that was missing at the start may join later, but never a machine.
-The temperature that a Move 2 has at the start is no live value: a thermometer that
+That one is held as well, as `follow()` is called for every device that comes or
+goes; without that its value would have no supplier any more once it fails. The
+temperature that a Move 2 has at the start is no live value: a thermometer that
 joins takes over from it. A machine that could not be reached as the brew began
 leaves its values to the devices beside it, and to those that connect before it
 answers. From then on it brings only what nobody else measures.
