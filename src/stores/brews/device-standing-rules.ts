@@ -128,20 +128,35 @@ function isAwaited(value: FirstValue, { machine }: DeviceFacts): boolean {
   );
 }
 
+/** Whether a device that is set up is not connected, or silent since it came back. */
+function sendsNothing(
+  role: BesideDevice,
+  { devices, sources }: DeviceFacts,
+): boolean {
+  const device = devices[role];
+  return (
+    device !== undefined && (!device.connected || sources.away.includes(role))
+  );
+}
+
 /**
- * Whether a value waits for a device that is not connected. A brew that runs waits for
- * none but a scale that it needs, and that is missed also where none was ever set up.
+ * Whether a value waits for a device that sends nothing. A brew that runs waits for none
+ * but a scale that it needs, and that is missed also where none was ever set up.
  */
 function isMissed(value: CellValue, facts: DeviceFacts): boolean {
-  if (value === 'secondWeight' || isAwaited(value, facts)) {
+  if (value === 'secondWeight') {
+    // Known only of a scale that has been connected.
+    return facts.sources.secondWeight !== null && isMissed('weight', facts);
+  }
+  if (isAwaited(value, facts)) {
     return false;
   }
-  const device = facts.devices[BESIDE[value]];
+  const isAway = sendsNothing(BESIDE[value], facts);
   if (value === 'weight' && needsWeight(facts)) {
-    return !device?.connected;
+    return isAway || !facts.devices.scale;
   }
   const counts = value !== 'pressure' || facts.sources.kind.espresso;
-  return !isBrewing(facts) && counts && device?.connected === false;
+  return !isBrewing(facts) && counts && isAway;
 }
 
 /** A value of the brew and who sends it, or would. */

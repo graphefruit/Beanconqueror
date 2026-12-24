@@ -62,7 +62,10 @@ const AT_36 = { grams: 36 };
 const BY_MACHINE = { ...AT_36, by: 'machine' } as const;
 const BY_WEBHOOK = { ...AT_36, by: 'webhook' } as const;
 
-/** What is connected: "XENIA scale thermometer". A minus says that it is set up, but not connected. */
+/**
+ * What is connected: "XENIA scale thermometer". A minus says that it is set up, but not
+ * connected, and "silent" that the scale has sent nothing since it came back into a brew.
+ */
 function connected(brew: string): ConnectedForBrew {
   const words = brew.split(' ');
   const machine = Object.keys(MACHINES).find(
@@ -72,7 +75,7 @@ function connected(brew: string): ConnectedForBrew {
     machine,
     machineAway: words.includes(`-${machine}`),
     scale: words.includes('scale') || words.includes('cells'),
-    scaleSilent: false,
+    scaleSilent: words.includes('silent'),
     twoWeights: words.includes('cells'),
     pressureSensor: words.includes('pressureSensor'),
     thermometer: words.includes('thermometer'),
@@ -316,6 +319,16 @@ describe('the devices of a brew', () => {
       'weight: Bookoo Themis verbunden',
     ]);
     expect(line(factsOf('cells'), 'Bookoo Themis')).not.toContain('wiegt');
+    // Gone in the brew: nothing moves as that ends.
+    const gone = running('filter cells', 'filter -scale');
+    for (const state of [STATES.running, STATES.done]) {
+      expect(cells({ ...gone, state }))
+        .withContext(state.phase)
+        .toEqual([
+          'weight –: Bookoo Themis nicht verbunden',
+          'secondWeight –: Bookoo Themis nicht verbunden',
+        ]);
+    }
   });
 
   describe('of which one is not connected', () => {
@@ -547,6 +560,97 @@ describe('the devices of a brew', () => {
       expect(line(facts, 'Bookoo Themis')).toBe(
         'Bookoo Themis · Waage · ● verbunden · sendet kein Gewicht · onScale',
       );
+    });
+
+    describe('since it came back into a brew', () => {
+      /** In that brew, after it, and before the next one. */
+      const around = (
+        brew: string,
+        changes: Partial<DeviceFacts> = {},
+      ): [string, DeviceFacts][] => {
+        const now = `${brew} silent`;
+        const hangs = { silent: { scale: SCALE }, ...changes };
+        const facts = running(brew, now, hangs);
+        return [
+          ['running', facts],
+          ['done', { ...facts, state: STATES.done }],
+          ['before', factsOf(now, hangs)],
+        ];
+      };
+
+      it('keep its place and say what helps, until its first weight', () => {
+        for (const [phase, facts] of around('scale pressureSensor')) {
+          expect(cells(facts))
+            .withContext(phase)
+            .toEqual([
+              'weight –: Bookoo Themis sendet kein Gewicht',
+              'pressure: Popsicle verbunden',
+            ]);
+          expect(warnings(facts))
+            .withContext(phase)
+            .toEqual([
+              [
+                'Die Waage ist verbunden, sendet aber kein Gewicht.',
+                'Schalte die Waage aus und wieder ein, BeanConqueror verbindet sich dann von selbst neu.',
+              ],
+            ]);
+          expect(line(facts, 'Bookoo Themis'))
+            .withContext(phase)
+            .toBe(
+              'Bookoo Themis · Waage · ● verbunden! · sendet kein Gewicht · onScale',
+            );
+        }
+      });
+
+      it('say also before the next shot that nothing would stop it', () => {
+        const more = around('SANREMO_YOU scale', { stopsAt: BY_MACHINE }).map(
+          ([phase, facts]) => [
+            phase,
+            deviceWarnings(facts, GERMAN)[0]?.more?.split('. ')[0],
+          ],
+        );
+
+        expect(more).toEqual([
+          ['running', 'Ohne Gewicht stoppt die App nicht'],
+          [
+            'done',
+            'Schalte die Waage aus und wieder ein, BeanConqueror verbindet sich dann von selbst neu.',
+          ],
+          ['before', 'Ohne Gewicht stoppt die App nicht'],
+        ]);
+      });
+
+      it('keep both places of a scale with two cells', () => {
+        for (const [phase, facts] of around('filter cells')) {
+          expect(cells(facts))
+            .withContext(phase)
+            .toEqual([
+              'weight –: Bookoo Themis sendet kein Gewicht',
+              'secondWeight –: Bookoo Themis sendet kein Gewicht',
+            ]);
+        }
+      });
+
+      it('are not said to be wrong while their first weight can still come', () => {
+        for (const [phase, facts] of around('scale', { silent: {} })) {
+          expect(cells(facts))
+            .withContext(phase)
+            .toEqual(['weight –: Bookoo Themis verbunden']);
+          expect(warnings(facts)).withContext(phase).toEqual([]);
+        }
+      });
+
+      it('are missed by no brew that a machine weighs', () => {
+        for (const [phase, facts] of around('METICULOUS scale')) {
+          expect(cells(facts))
+            .withContext(phase)
+            .toEqual([
+              'weight: Meticulous verbunden',
+              'pressure: Meticulous verbunden',
+            ]);
+          expect(warnings(facts)).withContext(phase).toEqual([]);
+        }
+      });
     });
   });
 
@@ -1053,13 +1157,16 @@ describe('whatever is set up', () => {
       scale: 'DEVICE_SILENCE_HINT.SCALE',
       pressure: 'DEVICE_SILENCE_HINT.PRESSURE',
     };
+    if (setup.includes('silent')) {
+      return [{ silent }];
+    }
     return /scale|cells/.test(setup) ? [{}, { silent }] : [{}];
   };
 
   const setups = [
     ['', 'filter', 'barista'],
     ['', ...Object.keys(MACHINES).flatMap((type) => [type, `-${type}`])],
-    ['', 'scale', 'cells', '-scale'],
+    ['', 'scale', 'cells', '-scale', 'scale silent', 'cells silent'],
     ['', 'pressureSensor', '-pressureSensor'],
     ['', 'thermometer', '-thermometer'],
   ].reduce((found, words) =>
@@ -1201,6 +1308,17 @@ describe('whatever is set up', () => {
             (wrong.some(({ devices }) => devices.includes(device)) ||
               (device === 'scale' && facts.scaleSearch === 'searching')),
         ),
+      ),
+    ).toEqual([]);
+  });
+
+  it('no scale that should weigh the brew, but hangs, is passed over', () => {
+    expect(
+      namesOf(
+        ({ wrong, facts: { sources, silent } }) =>
+          sources.weight === 'scale' &&
+          silent.scale !== undefined &&
+          !wrong.some(({ devices }) => devices.includes('scale')),
       ),
     ).toEqual([]);
   });
