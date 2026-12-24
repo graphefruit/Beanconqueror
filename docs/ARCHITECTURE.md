@@ -1560,8 +1560,10 @@ A Sanremo YOU and a Meticulous report the end of a shot, whether it ended by its
 or somebody pressed the button at the machine. Without a scale the brew ends with it.
 Where one weighs it, the last drips belong to the brew: it goes on until they are over,
 also below the dose and where the settings do not end an espresso by its flow
-(`hasShotEnded()` of the graph component), or until the cup is gone. A machine that is
-done is told nothing any more. The end counts for its shot alone. Another one that
+(`hasShotEnded()` of the graph component), or until the cup is gone. A scale that
+reports only what changes says nothing any more by then, so five seconds without a
+weight count as well (`scaleShowsShotEnd()`). A machine that is done is told nothing
+any more. The end counts for its shot alone. Another one that
 begins while the coffee drips is recorded as well, and a brew that goes on after
 "Resume" ends with the next one. The end that comes from "Done" may show only after a
 quick "Resume", and does not count then.

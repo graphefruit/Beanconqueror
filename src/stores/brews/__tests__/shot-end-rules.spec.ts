@@ -230,25 +230,31 @@ describe('shot end rules', () => {
     const cup = repeat(20, 41);
 
     it('ends without any weight', () => {
-      expect(scaleShowsShotEnd([])).toBeTrue();
+      expect(scaleShowsShotEnd([], 0)).toBeTrue();
     });
 
     it('ends when the scale was tared', () => {
-      expect(scaleShowsShotEnd(weights(...cup, 0))).toBeTrue();
-      expect(scaleShowsShotEnd(weights(...cup, 0.5))).toBeTrue();
+      expect(scaleShowsShotEnd(weights(...cup, 0), 0)).toBeTrue();
+      expect(scaleShowsShotEnd(weights(...cup, 0.5), 0)).toBeTrue();
     });
 
     it('ends when the weight dropped to -2 g', () => {
-      expect(scaleShowsShotEnd(weights(...cup, -2))).toBeTrue();
+      expect(scaleShowsShotEnd(weights(...cup, -2), 0)).toBeTrue();
+    });
+
+    it('ends when the scale has said nothing for five seconds', () => {
+      expect(scaleShowsShotEnd(weights(...cup), 4999)).toBeFalse();
+      expect(scaleShowsShotEnd(weights(...cup), 5000)).toBeTrue();
+      expect(scaleShowsShotEnd(weights(20), 5000)).toBeTrue();
     });
 
     it('keeps running while the cup holds the shot', () => {
-      expect(scaleShowsShotEnd(weights(...cup, 0.6))).toBeFalse();
-      expect(scaleShowsShotEnd(weights(...cup, -1))).toBeFalse();
+      expect(scaleShowsShotEnd(weights(...cup, 0.6), 0)).toBeFalse();
+      expect(scaleShowsShotEnd(weights(...cup, -1), 0)).toBeFalse();
     });
 
     it('keeps running with 40 weights or fewer', () => {
-      expect(scaleShowsShotEnd(weights(...repeat(20, 39), 0))).toBeFalse();
+      expect(scaleShowsShotEnd(weights(...repeat(20, 39), 0), 0)).toBeFalse();
     });
   });
 

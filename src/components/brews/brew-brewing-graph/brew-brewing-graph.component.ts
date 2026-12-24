@@ -1897,10 +1897,15 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
    * weight its timer would run on for ever and take in the next shot.
    */
   private endWithMachine(): void {
+    const { accepted, now } = this.recorder;
+    const quietMs = now - (accepted.at(-1)?.unixTime ?? now);
     const weighed = this.weighsForBrew();
     const drips =
       weighed &&
-      !(this.brewRuns() && scaleShowsShotEnd(this.flow_profile_raw.weight));
+      !(
+        this.brewRuns() &&
+        scaleShowsShotEnd(this.flow_profile_raw.weight, quietMs)
+      );
     if (!this.brewEnd.machineIsDone || drips) {
       return;
     }

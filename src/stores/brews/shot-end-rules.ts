@@ -106,14 +106,19 @@ export function hasShotEndedByPressure(
   );
 }
 
+/** Even a slow drip changes the weight more often than that. */
+const QUIET_MS = 5000;
+
 /**
  * The machine finished the shot, but the timer still runs: the scale was
- * tared (cup lifted) or never weighed anything.
+ * tared (cup lifted), never weighed anything, or has said nothing for
+ * `quietMs`, as one does at rest that reports only what changes.
  */
 export function scaleShowsShotEnd(
   weights: readonly IBrewWeightFlow[],
+  quietMs: number,
 ): boolean {
-  if (weights.length === 0) {
+  if (weights.length === 0 || quietMs >= QUIET_MS) {
     return true;
   }
   const last = weights[weights.length - 1].actual_weight;

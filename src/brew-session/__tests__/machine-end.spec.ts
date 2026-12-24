@@ -171,6 +171,33 @@ describe('The end that a machine reports in the brew form', () => {
       expectEnded();
     });
 
+    it('ends the brew also where the scale reports only what changes, once that has said nothing for five seconds', async () => {
+      await brewToItsEnd({ settings: ENDS_WHEN_DRY });
+      await driver.play(stopAtWeight, { from: 33_400, to: 35_000 });
+      scale.silent = true;
+      await driver.wait(4500);
+      expectRunning();
+      await driver.wait(1000);
+      expectEnded();
+    });
+
+    it('lets a brew go on as long, too, that has stood still before', async () => {
+      machine = new SanremoStub({ mode: SanremoYOUMode.LISTENING });
+      await awaitShot({ machine, scale });
+      machine.pressProgram(1);
+      await driver.play(stopAtWeight, { to: 20_000 });
+      await driver.press('finish');
+      await driver.wait(10_000);
+      await driver.press('resume');
+      await driver.play(stopAtWeight, { from: 20_000, to: 33_000 });
+      machine.endShot();
+      await driver.play(stopAtWeight, { from: 33_000, to: 35_000 });
+      expectRunning();
+      await driver.play(stopAtWeight, { from: 35_000 });
+      await driver.wait(3000);
+      expectEnded();
+    });
+
     it('ends the brew at once when the scale is away', async () => {
       await startEspresso({ machine, scale });
       await driver.play(stopAtWeight, { to: 30_000 });
