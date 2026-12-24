@@ -92,7 +92,7 @@ export interface MeasureSources extends Suppliers {
     readonly weight: boolean;
     /** The pressure is gone. */
     readonly pressure: boolean;
-    /** The machine reports the end. */
+    /** The machine reports the end. What drips onto a scale after it belongs to the brew. */
     readonly machine: boolean;
   };
   /** Connected, but nothing is taken from it. */
@@ -252,7 +252,7 @@ function onSecondCell(
 
 /** The sources with these suppliers, of which not all have to be connected now. */
 function sourcesFrom(held: Held, now: BrewDevices): MeasureSources {
-  const { espresso, barista } = held.kind;
+  const { espresso } = held.kind;
   // Another machine does not stand in for the one the brew began with.
   const machine = held.machine === now.machine ? held.machine : null;
   const sends: Readonly<Record<SourceDevice, boolean>> = {
@@ -276,26 +276,10 @@ function sourcesFrom(held: Held, now: BrewDevices): MeasureSources {
       weight: espresso && weight === 'scale' && sends.scale,
       // Any scale that weighs rules it out, also one that is not the supplier.
       pressure: espresso && comes('pressure') && !sends.scale,
-      machine: endsItsShot(machine, barista),
+      machine: machine !== null && MACHINE_CAPABILITIES[machine].reportsShot,
     },
     unused: unusedDevices(held, now),
   };
-}
-
-/**
- * In the brew form only a machine that the app cannot stop ends the shot; in
- * the barista mode every machine that reports its shot does.
- */
-function endsItsShot(
-  machine: PreparationDeviceType | null,
-  barista: boolean,
-): boolean {
-  const capabilities = machine && MACHINE_CAPABILITIES[machine];
-  return (
-    !!capabilities &&
-    capabilities.reportsShot &&
-    (barista || !capabilities.stoppedByApp)
-  );
 }
 
 function unusedDevices(

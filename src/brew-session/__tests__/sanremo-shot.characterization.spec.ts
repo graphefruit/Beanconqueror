@@ -165,10 +165,11 @@ describe('Brew session', () => {
 
     it('is sent no stop by "Done" once its program has ended, as that would start it', async () => {
       const machine = new SanremoStub();
-      await startEspresso({ machine, scale: undefined });
-      await driver.wait(20_000);
+      await startEspresso({ machine });
+      await driver.play(stopAtWeight, { to: 32_500 });
       machine.endShot();
-      await driver.wait(1000);
+      // It still drips.
+      await driver.play(stopAtWeight, { from: 32_500, to: 33_500 });
       await driver.press('finish');
       await driver.wait(5000);
 
@@ -203,19 +204,6 @@ describe('Brew session', () => {
       expect(commands()).toEqual([START_P1]);
       expect(driver.result().messages).toEqual([SHOT_STARTED]);
     });
-
-    itKnownWrong(
-      'ends the brew with its program where there is no scale',
-      'the time runs on until a tap',
-      async () => {
-        const machine = new SanremoStub();
-        await startEspresso({ machine, scale: undefined });
-        await driver.wait(20_000);
-        machine.endShot();
-        await driver.wait(3000);
-        expect(phase()).toBe('done');
-      },
-    );
 
     describe('whose coffee stops flowing before the target', () => {
       beforeEach(async () => {

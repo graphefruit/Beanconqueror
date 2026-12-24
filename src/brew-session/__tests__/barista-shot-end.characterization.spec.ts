@@ -96,17 +96,9 @@ describe('A barista shot', () => {
       expect(await storedShots(ENDS_WHEN_DRY)).toEqual({ dry: 1, cupGone: 1 });
     });
 
-    it('ends with that at the latest with the setting off', async () => {
-      expect((await storedShots(SETTING_OFF)).cupGone).toBe(1);
+    it('has ended before also with the setting off', async () => {
+      expect(await storedShots(SETTING_OFF)).toEqual({ dry: 1, cupGone: 1 });
     });
-
-    itKnownWrong(
-      'has ended before also with the setting off',
-      'its time runs on until the cup is gone',
-      async () => {
-        expect((await storedShots(SETTING_OFF)).dry).toBe(1);
-      },
-    );
   });
 
   it('is left to the machine by a program without a weight', async () => {

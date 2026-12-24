@@ -1556,6 +1556,16 @@ weighs, but it stops no machine. A script can make a pause without pressure, and
 stop would end it before its main part. The app cannot tell that pause from the end:
 the recording stops in it as well, and goes on with "Resume".
 
+A Sanremo YOU and a Meticulous report the end of a shot, whether it ended by itself
+or somebody pressed the button at the machine. Without a scale the brew ends with it.
+Where one weighs it, the last drips belong to the brew: it goes on until they are over,
+also below the dose and where the settings do not end an espresso by its flow
+(`hasShotEnded()` of the graph component), or until the cup is gone. A machine that is
+done is told nothing any more. The end counts for its shot alone. Another one that
+begins while the coffee drips is recorded as well, and a brew that goes on after
+"Resume" ends with the next one. The end that comes from "Done" may show only after a
+quick "Resume", and does not count then.
+
 A shot ends once. Whatever stops a brew hands on its cause (`StopCause`), and the
 first one stops it: `pauseTimer()` does nothing for a brew that stands. After the stop
 at the weight the coffee drips on, though, and what ends the recording then is not
@@ -1613,8 +1623,7 @@ another place:
 - whose readings count the time that the values are stored with (`clock`): the
   weights, and while none come, each sensor;
 - what can end the shot (`endBy`): a weight that stands still, the fall of the
-  pressure where no scale weighs, or the end that the machine reports, after
-  which a barista shot waits for the last drips on its scale;
+  pressure where no scale weighs, or the end that the machine reports;
 - which amount the weight is (`kind`): the beverage of an espresso, else the water;
 - which connected device is not used and why (`unused`). It stays connected, but is
   neither recorded nor told anything, unless it starts the brew, and the devices of

@@ -13,6 +13,17 @@ export class BrewEnd {
   public readonly stoppedBy = this.reason.asReadonly();
   /** The shot is over by then, while the recording goes on. */
   private shotEndedBy: StopCause | undefined;
+  private isMachineDone = false;
+
+  /** The machine has reported the end of the shot, so all that comes now drips. */
+  public get machineIsDone(): boolean {
+    return this.isMachineDone;
+  }
+
+  public machineEnded(): void {
+    this.isMachineDone = true;
+    this.shotEndedBy ??= 'machineEnded';
+  }
 
   /** The app tells the machine to stop, as the weight is reached. */
   public weightReached(): void {
@@ -31,9 +42,10 @@ export class BrewEnd {
     this.reason.update((before) => before ?? this.shotEndedBy ?? by);
   }
 
-  /** The brew goes on, or its recording is gone. */
+  /** The brew goes on, also with another shot, or its recording is gone. */
   public forget(): void {
     this.shotEndedBy = undefined;
+    this.isMachineDone = false;
     this.reason.set(null);
   }
 }

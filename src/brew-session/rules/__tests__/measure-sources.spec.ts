@@ -104,11 +104,11 @@ describe('the sources of a brew', () => {
     filter          thermometer                           -        -       -         thermometer  -        temperature  -                 -
 
     a machine that sends pressure, temperature and water
-    espresso        SANREMO_YOU cells sensor thermometer  scale    -       machine   machine      machine  weight       weight            sensor thermometer
-    espresso        SANREMO_YOU sensor                    -        -       machine   machine      machine  pressure     pressure          sensor
-    espresso        SANREMO_YOU                           -        -       machine   machine      machine  pressure     pressure          -
-    filter          SANREMO_YOU cells sensor thermometer  scale    scale   machine   machine      machine  weight       -                 sensor thermometer
-    filter          SANREMO_YOU                           -        -       machine   machine      machine  pressure     -                 -
+    espresso        SANREMO_YOU cells sensor thermometer  scale    -       machine   machine      machine  weight       weight machine    sensor thermometer
+    espresso        SANREMO_YOU sensor                    -        -       machine   machine      machine  pressure     pressure machine  sensor
+    espresso        SANREMO_YOU                           -        -       machine   machine      machine  pressure     pressure machine  -
+    filter          SANREMO_YOU cells sensor thermometer  scale    scale   machine   machine      machine  weight       machine           sensor thermometer
+    filter          SANREMO_YOU                           -        -       machine   machine      machine  pressure     machine           -
     barista         SANREMO_YOU scale sensor thermometer  scale    -       machine   machine      machine  weight       weight machine    sensor thermometer
     barista         SANREMO_YOU                           -        -       machine   machine      machine  pressure     pressure machine  -
     barista filter  SANREMO_YOU cells sensor thermometer  scale    -       machine   machine      machine  weight       weight machine    sensor thermometer
@@ -146,10 +146,10 @@ describe('the sources of a brew', () => {
     filter          GAGGIUINO                             -        -       -         -            -        -            -                 -
 
     a machine out of reach
-    espresso        SANREMO_YOU away                      -        -       machine   machine      machine  -            -                 -
-    espresso        SANREMO_YOU away scale sensor         scale    -       sensor    machine      machine  weight       weight            -
-    espresso        SANREMO_YOU away sensor thermometer   -        -       sensor    thermometer  machine  pressure     pressure          -
-    filter          SANREMO_YOU away sensor               -        -       machine   machine      machine  -            -                 sensor
+    espresso        SANREMO_YOU away                      -        -       machine   machine      machine  -            machine           -
+    espresso        SANREMO_YOU away scale sensor         scale    -       sensor    machine      machine  weight       weight machine    -
+    espresso        SANREMO_YOU away sensor thermometer   -        -       sensor    thermometer  machine  pressure     pressure machine  -
+    filter          SANREMO_YOU away sensor               -        -       machine   machine      machine  -            machine           sensor
     espresso        METICULOUS away                       machine  -       machine   -            -        -            machine           -
     espresso        METICULOUS away scale sensor          scale    -       sensor    -            -        weight       weight machine    -
     espresso        MOVE2 away                            -        -       machine   machine      -        -            -                 -
@@ -158,7 +158,7 @@ describe('the sources of a brew', () => {
     a scale that is silent
     espresso        scale silent                          scale    -       -         -            -        -            -                 -
     espresso        scale silent sensor                   scale    -       sensor    -            -        pressure     pressure          -
-    espresso        SANREMO_YOU scale silent              scale    -       machine   machine      machine  pressure     pressure          -
+    espresso        SANREMO_YOU scale silent              scale    -       machine   machine      machine  pressure     pressure machine  -
     barista         SANREMO_YOU scale silent              scale    -       machine   machine      machine  pressure     pressure machine  -
     espresso        METICULOUS scale silent               machine  -       machine   -            -        weight       pressure machine  scale
   `)) {
@@ -242,7 +242,7 @@ describe('the sources of a brew that is recorded', () => {
     espresso        sensor thermometer        thermometer                     -        -       sensor    thermometer  -        temperature  -                 -
     espresso        scale thermometer         scale                           scale    -       -         thermometer  -        weight       weight            -
     filter          cells                     nothing                         scale    scale   -         -            -        -            -                 -
-    espresso        SANREMO_YOU scale sensor  SANREMO_YOU sensor              scale    -       machine   machine      machine  pressure     pressure          sensor
+    espresso        SANREMO_YOU scale sensor  SANREMO_YOU sensor              scale    -       machine   machine      machine  pressure     pressure machine  sensor
     espresso        SANREMO_YOU scale sensor  scale sensor thermometer        scale    -       machine   machine      machine  weight       weight            sensor thermometer
     espresso        SANREMO_YOU               sensor                          -        -       machine   machine      machine  -            -                 sensor
     barista         SANREMO_YOU scale         SANREMO_YOU                     scale    -       machine   machine      machine  pressure     pressure machine  -
@@ -262,7 +262,7 @@ describe('the sources of a brew that is recorded', () => {
     filter          scale                     scale sensor                    scale    -       -         -            -        weight       -                 sensor
     filter          nothing                   cells thermometer               scale    scale   -         thermometer  -        weight       -                 -
     filter          scale                     cells                           scale    scale   -         -            -        weight       -                 -
-    espresso        SANREMO_YOU               SANREMO_YOU scale sensor        scale    -       machine   machine      machine  weight       weight            sensor
+    espresso        SANREMO_YOU               SANREMO_YOU scale sensor        scale    -       machine   machine      machine  weight       weight machine    sensor
     espresso        METICULOUS                METICULOUS scale sensor         machine  -       machine   -            -        weight       machine           scale sensor
     espresso        METICULOUS                METICULOUS thermometer          machine  -       machine   thermometer  -        weight       pressure machine  -
     filter          METICULOUS                METICULOUS cells                machine  -       machine   -            -        weight       machine           scale
@@ -280,7 +280,7 @@ describe('the sources of a brew that is recorded', () => {
     espresso        METICULOUS missing scale  METICULOUS missing              scale    -       machine   -            -        -            machine           -
     espresso        METICULOUS missing        METICULOUS scale                machine  -       machine   -            -        weight       machine           scale
     filter          METICULOUS missing        METICULOUS missing cells        scale    scale   machine   -            -        weight       machine           -
-    espresso        SANREMO_YOU missing       SANREMO_YOU missing sensor thermometer  -  -     sensor    thermometer  machine  pressure     pressure          -
+    espresso        SANREMO_YOU missing       SANREMO_YOU missing sensor thermometer  -  -     sensor    thermometer  machine  pressure     pressure machine  -
 
     a machine joins, or takes the place of the one before
     espresso        nothing                   METICULOUS                      -        -       -         -            -        -            -                 machine
@@ -294,7 +294,7 @@ describe('the sources of a brew that is recorded', () => {
     a method of another style is chosen, and what is connected as well
     espresso        cells                     filter cells sensor             scale    -       sensor    -            -        weight       weight            -
     espresso        sensor                    filter sensor                   -        -       sensor    -            -        pressure     pressure          -
-    espresso        SANREMO_YOU               filter SANREMO_YOU cells        scale    -       machine   machine      machine  weight       weight            -
+    espresso        SANREMO_YOU               filter SANREMO_YOU cells        scale    -       machine   machine      machine  weight       weight machine    -
     filter          cells                     espresso cells sensor           scale    scale   -         -            -        weight       -                 sensor
     filter          MOVE2                     espresso MOVE2 cells            scale    scale   machine   machine      -        weight       -                 -
   `)) {

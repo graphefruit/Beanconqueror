@@ -1,9 +1,9 @@
 import { SCALE_TIMER_COMMAND } from '../../classes/devices/bluetoothDevice';
 import { itKnownWrong } from '../../test-utils/known-wrong';
 import { useBaristaMode } from './barista-mode';
+import { weighed } from './brew-in-numbers';
 import { INTERRUPTED, SHOT_STARTED, STOP_P1 } from './machine-stubs';
 import { RecordedPressure, RecordedScale, SET_BACK } from './recorded-devices';
-import cupRemoved from './recordings/cup-removed.json';
 import fastShot from './recordings/fast-shot.json';
 import stopAtWeight from './recordings/stop-at-weight.json';
 import { twoScales } from './two-scales';
@@ -176,16 +176,22 @@ describe('A barista shot', () => {
       const { driver, machine } = await open({
         stored: {},
         settings: { bluetooth_scale_espresso_stop_on_no_weight_change: false },
+        // Once the shot is over, the app looks for the machine again.
+        unseen: [jasmine.stringContaining('could not connect')],
       });
       driver.answerQuestions('no');
+      // It drips on after the program, until the cup is taken away.
+      const dripping = weighed(47, (second) =>
+        second < 46 ? Math.min(1.2 * second, 24 + second / 2) : -80,
+      );
       machine.pressProgram(4);
-      await driver.play(cupRemoved, { to: 33_000 });
+      await driver.play(dripping, { to: 33_000 });
       machine.endShot();
-      await driver.play(cupRemoved, { from: 33_000, to: 36_000 });
+      await driver.play(dripping, { from: 33_000, to: 36_000 });
       machine.dropSocket();
-      await driver.play(cupRemoved, { from: 36_000, to: 45_000 });
+      await driver.play(dripping, { from: 36_000, to: 46_000 });
       expect(driver.result().shots).toEqual([]);
-      await driver.play(cupRemoved, { from: 45_000 });
+      await driver.play(dripping, { from: 46_000 });
       await driver.wait(1000);
       expect(driver.result().shots.length).toBe(1);
       expect(driver.result().toMachine).toEqual([]);
