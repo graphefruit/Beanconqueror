@@ -26,9 +26,6 @@ import {
   type StartCause,
 } from './rules/start-rules';
 
-const COULD_NOT_CONNECT =
-  'PREPARATION_DEVICE.TYPE_SANREMO_YOU.WE_COULD_NOT_CONNECT';
-
 /** What a link asks the brew; never while it is made, as the form fills itself in later. */
 export interface MachineLinkOptions extends Omit<
   BrewAtMachine,
@@ -359,7 +356,10 @@ export class MachineLink {
         if (!resumed) {
           this.isAwayTold = true;
           brew.unreachable(machine.type);
-          brew.notice(COULD_NOT_CONNECT, 'dialog');
+          brew.notice(
+            'PREPARATION_DEVICE.TYPE_SANREMO_YOU.WE_COULD_NOT_CONNECT',
+            'dialog',
+          );
         }
         lost();
       },

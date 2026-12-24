@@ -1026,7 +1026,9 @@ description. Lint suppressions follow [Running tests](#running-tests).
   `translate.instant`/`get`/`stream` and of the message calls, as the text value of `key`, `label`
   or `title` properties, and given to the functions in `KEY_COMPOSERS` (with their plural endings).
   A prefix such as `'BEAN_MIX_' + …` needs at least one key that completes it. A new function that
-  appends an ending to a key goes into `KEY_COMPOSERS`.
+  appends an ending to a key goes into `KEY_COMPOSERS`. Wherever else a text begins like a key, as
+  far as its first dot, it has to be one or the start of one: the brew session hands its keys on in
+  tables and calls of its own.
 
 ### Rebuilding brews and beans
 
