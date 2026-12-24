@@ -76,9 +76,8 @@ const sanremoPlace = () => {
  */
 describe('Starting a brew', () => {
   let driver: BrewSessionDriver;
-  const { expectUnseen, openEspresso, phase, commands } = useBrewSession(
-    (own) => (driver = own),
-  );
+  const { expectUnseen, openEspresso, openPourOver, phase, commands } =
+    useBrewSession((own) => (driver = own));
 
   /** Opens the form with nothing beside it, as a scale can start a brew too. */
   const open = (setup: Parameters<typeof openEspresso>[0]) =>
@@ -822,6 +821,20 @@ describe('Starting a brew', () => {
       expect(driver.result().messages).toEqual([TIMER_NOT_RESET]);
       expect(phase()).toBe('before');
       expect(driver.result().brew.brew_time).toBe(25);
+    });
+
+    it('counts on when it is entered and nothing measures the brew, as a pressure sensor does not for a filter one', async () => {
+      await openPourOver({
+        scale: undefined,
+        pressure: new RecordedPressure(),
+      });
+      await driver.enterTime('time', 25);
+
+      await driver.press('start');
+      await driver.wait(3000);
+
+      expect(driver.result().messages).toEqual([]);
+      expect(driver.result().brew.brew_time).toBe(28);
     });
 
     for (const [name, make, drip] of [

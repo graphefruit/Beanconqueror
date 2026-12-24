@@ -654,7 +654,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     }
     this.toggleGraphElementsOnBaristaMode();
     this.takeStyle();
-    if (this.smartScaleConnected()) {
+    if (this.allDevicesShown || this.scaleLink.connected()) {
       // A stored brew is only recorded anew after a reset, which sets it back.
       if (!this.isEdit && !(await this.setScaleBack())) {
         return;
@@ -858,31 +858,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
    */
   private get showsStoredRun(): boolean {
     return this.isEdit && !this.timerTouched;
-  }
-
-  public smartScaleConnected() {
-    if (!this.platform.is('capacitor')) {
-      return true;
-    }
-
-    const scale: BluetoothScale = this.bleManager.getScale();
-    return !!scale;
-  }
-
-  public temperatureDeviceConnected() {
-    if (!this.platform.is('capacitor')) {
-      return true;
-    }
-
-    return this.deviceState.temperatureConnected();
-  }
-
-  public pressureDeviceConnected() {
-    if (!this.platform.is('capacitor')) {
-      return true;
-    }
-
-    return this.deviceState.pressureConnected();
   }
 
   public shallFlowProfileBeHidden(): boolean {

@@ -1,4 +1,4 @@
-import { signal } from '@angular/core';
+import { signal, type WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { EMPTY } from 'rxjs';
@@ -9,10 +9,10 @@ import {
   SayingScale,
 } from '../../../../brew-session/__tests__/linked-scale';
 import type { LagLesson } from '../../../../brew-session/rules/lag-lesson';
+import type { Suppliers } from '../../../../brew-session/rules/measure-sources';
 import { Brew } from '../../../../classes/brew/brew';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
 import { Preparation } from '../../../../classes/preparation/preparation';
-import { PreparationDeviceType } from '../../../../classes/preparationDevice';
 import { Settings } from '../../../../classes/settings/settings';
 import { Vessel } from '../../../../classes/vessel/vessel';
 import { ISettings } from '../../../../interfaces/settings/iSettings';
@@ -23,6 +23,7 @@ import type { StopProgram } from '../../../../stores/preparations/stop-weight-ru
 import { SettingsCommands } from '../../../../stores/settings/settings-commands';
 import { useFakeClock } from '../../../../test-utils/fake-clock';
 import { MemoryDatabase } from '../../../../test-utils/memory-database';
+import { NO_SUPPLIERS } from '../../../../test-utils/no-suppliers';
 import { BrewBrewingComponent, STOP_TO_SAVE } from '../brew-brewing.component';
 
 /** A stand-in for a timer field of the form, as the timer component reports. */
@@ -52,9 +53,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     timerPaused: jasmine.Spy;
     timerTicked: jasmine.Spy;
     setFirstDripFromMachine: jasmine.Spy;
-    smartScaleConnected: jasmine.Spy;
-    pressureDeviceConnected: jasmine.Spy;
-    temperatureDeviceConnected: jasmine.Spy;
+    sources: WritableSignal<Suppliers>;
     getAvgFlow: () => number;
     setLastShotInformation: () => void;
     flow_profile_raw: BrewFlow;
@@ -63,7 +62,6 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
   };
   let showMessage: jasmine.Spy;
   let stopped: jasmine.Spy;
-  let isCapacitor: boolean;
   let recordings: BrewRecordings;
 
   beforeEach(() => {
@@ -71,7 +69,6 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     settings.haptic_feedback_active = false;
     settings.brew_timer_start_delay_active = false;
     data = new Brew();
-    isCapacitor = true;
     showMessage = jasmine.createSpy('showMessage');
     recordings = new BrewRecordings();
     stopped = jasmine.createSpy('stopped');
@@ -84,15 +81,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       timerPaused: jasmine.createSpy('timerPaused'),
       timerTicked: jasmine.createSpy('timerTicked'),
       setFirstDripFromMachine: jasmine.createSpy('setFirstDripFromMachine'),
-      smartScaleConnected: jasmine
-        .createSpy('smartScaleConnected')
-        .and.returnValue(false),
-      pressureDeviceConnected: jasmine
-        .createSpy('pressureDeviceConnected')
-        .and.returnValue(false),
-      temperatureDeviceConnected: jasmine
-        .createSpy('temperatureDeviceConnected')
-        .and.returnValue(false),
+      sources: signal(NO_SUPPLIERS),
       getAvgFlow: () => 0,
       setLastShotInformation: () => undefined,
       flow_profile_raw: new BrewFlow(),
@@ -112,7 +101,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       uiHelper: Object.create(UIHelper.prototype),
       uiAlert: { showMessage },
       uiLog: jasmine.createSpyObj('UILog', ['log', 'error']),
-      platform: { is: () => isCapacitor },
+      platform: { is: () => true },
       timer: timerField(0, 0),
       timeTicked: { next: () => undefined },
       stopped: { next: stopped },
@@ -413,11 +402,13 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       component.timer.isTimerRunning = () => false;
     });
 
+    const suppliedBy = (by: Partial<Suppliers>) =>
+      graph.sources.set({ ...NO_SUPPLIERS, ...by });
     const blockedWith = () =>
       showMessage.calls.mostRecent()?.args[0] as string | undefined;
 
-    it('asks to reset the timer first while a scale is connected', async () => {
-      graph.smartScaleConnected.and.returnValue(true);
+    it('asks to reset the timer first while a scale weighs the brew', async () => {
+      suppliedBy({ weight: 'scale' });
 
       await component.timerStartPressed(undefined);
 
@@ -427,37 +418,18 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       expect(graph.timerStartPressed).not.toHaveBeenCalled();
     });
 
-    it('asks to reset the timer first while a pressure or temperature device is connected', async () => {
-      graph.pressureDeviceConnected.and.returnValue(true);
+    it('asks to reset the timer first while a sensor measures the brew', async () => {
+      suppliedBy({ pressure: 'pressureSensor' });
       await component.timerStartPressed(undefined);
-      graph.pressureDeviceConnected.and.returnValue(false);
-      graph.temperatureDeviceConnected.and.returnValue(true);
+      suppliedBy({ temperature: 'thermometer' });
       await component.timerStartPressed(undefined);
 
       expect(showMessage).toHaveBeenCalledTimes(2);
       expect(graph.timerStartPressed).not.toHaveBeenCalled();
     });
 
-    it('asks to reset the timer first in the web version', async () => {
-      isCapacitor = false;
-
-      await component.timerStartPressed(undefined);
-
-      expect(blockedWith()).toBe(
-        'BREW_CANT_START_BECAUSE_TIMER_NOT_RESETTED_DESCRIPTION',
-      );
-      expect(graph.timerStartPressed).not.toHaveBeenCalled();
-    });
-
-    it('gives the general hint with a Meticulous connected', async () => {
-      Object.assign(component, {
-        brewBrewingPreparationDeviceEl: {
-          brewMachine: () => ({
-            type: PreparationDeviceType.METICULOUS,
-            choice: {},
-          }),
-        },
-      });
+    it('gives the general hint while a machine weighs the brew', async () => {
+      suppliedBy({ weight: 'machine', pressure: 'machine' });
 
       await component.timerStartPressed(undefined);
 
@@ -467,7 +439,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       expect(graph.timerStartPressed).not.toHaveBeenCalled();
     });
 
-    it('goes on from the time shown without any device on the phone', async () => {
+    it('goes on from the time shown when no device measures the brew', async () => {
       await component.timerStartPressed(undefined);
 
       expect(showMessage).not.toHaveBeenCalled();
@@ -486,7 +458,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
         Object.assign(component, {
           timer: { ...timerField(25, 0), resetWithoutEmit },
         });
-        graph.smartScaleConnected.and.returnValue(true);
+        suppliedBy({ weight: 'scale' });
       });
 
       it('starts at 0 when it is that of the last brew', async () => {
@@ -509,9 +481,9 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       });
     });
 
-    it('starts a reset timer also with a scale connected', async () => {
+    it('starts a reset timer also with a scale', async () => {
       data.brew_time = 0;
-      graph.smartScaleConnected.and.returnValue(true);
+      suppliedBy({ weight: 'scale' });
 
       await component.timerStartPressed(undefined);
 

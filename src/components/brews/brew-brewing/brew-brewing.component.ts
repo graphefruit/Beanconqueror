@@ -1872,18 +1872,12 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   }
 
   private standingTime(): StandingTime {
-    const graph = this.brewBrewingGraphEl;
     return {
       seconds: this.data.brew_time,
       stored: this.isEdit,
       measured: this.measured.has('brew_time'),
       entered: this.brewTimeEntered,
-      device:
-        graph.smartScaleConnected() ||
-        graph.pressureDeviceConnected() ||
-        graph.temperatureDeviceConnected() ||
-        !this.platform.is('capacitor'),
-      machine: this.brewBrewingPreparationDeviceEl?.brewMachine()?.type,
+      suppliers: this.brewBrewingGraphEl.sources(),
     };
   }
 

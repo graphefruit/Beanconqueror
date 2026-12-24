@@ -129,6 +129,11 @@ describe('BrewBrewingGraphComponent devices on the first render', () => {
     expect(component.uiSmartScaleConnected).toBeTrue();
     expect(component.uiPressureConnected).toBeTrue();
     expect(component.uiTemperatureConnected).toBeTrue();
+    expect(component.shownSources()).toEqual({
+      ...NO_SUPPLIERS,
+      weight: 'scale',
+      temperature: 'thermometer',
+    });
   });
 
   it('records a pressure reading of a timer started before the graph is mounted', () => {
