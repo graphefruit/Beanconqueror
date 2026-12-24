@@ -50,6 +50,7 @@ describe('BrewBrewingGraphComponent hint on a silent scale', () => {
         announcer: { announce },
         uiLog: { warn },
         scaleSilenceHint: signal<string | null>(null),
+        readingPath: { take: () => undefined },
         ...sourcesWith(() => ({ scale: true })),
       },
     );

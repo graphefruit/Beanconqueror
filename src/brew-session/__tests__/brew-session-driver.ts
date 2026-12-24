@@ -10,6 +10,7 @@ import { ISettings } from '../../interfaces/settings/iSettings';
 import type { LiveReading } from '../../stores/brews/live-view-rules';
 import { StopValues } from '../../stores/preparations/machine-rules';
 import { StopProgram } from '../../stores/preparations/stop-weight-rules';
+import type { BrewReading } from '../brew-session';
 import type { StopCause } from '../rules/machine-stop-rules';
 import { BaristaScreen } from './barista-screen';
 import { MachineStub } from './machine-stubs';
@@ -241,6 +242,10 @@ export interface BrewSessionDriver {
   running(): readonly string[];
   /** A message to wait covers the app. */
   isCovered(): boolean;
+  /** All that is measured at this moment, as a view reads it that opens in the middle. */
+  reading(): BrewReading;
+  /** Each change of that since the brew was opened. */
+  readings(): readonly BrewReading[];
   /** What has come out up to now. */
   result(): BrewResult;
   /**

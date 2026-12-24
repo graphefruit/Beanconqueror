@@ -11,6 +11,7 @@ import { UIHelper } from '../../../../services/uiHelper';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
 import { linkSensorsOf } from './link-sensors-of';
 import { linkMachineOf } from './machine-of-form';
+import { recorderWith } from './recorder-with';
 
 /**
  * The first weight on the scale starts the brew. The readings arrive outside
@@ -67,6 +68,7 @@ describe('BrewBrewingGraphComponent automatic start', () => {
         uiLog,
         changeDetectorRef: { markForCheck },
         scaleSilenceHint: signal(null),
+        ...recorderWith(),
         startTriggers: () => ({ scaleWeight: true }),
         resetRecording: () => Promise.resolve(),
       },

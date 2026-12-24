@@ -111,8 +111,10 @@ export interface BrewReading {
   /** As its supplier shows it. */
   readonly weight?: number;
   /**
-   * As the brew takes it: no lifted cup, nothing that is ignored. For hints and what is
-   * said.
+   * The last weight that the brew has taken. Bar and ratio of a live view rest on it, and
+   * hints and what is said go by it. It stays while the user ignores the scale and while a
+   * reading is refused, as that of a lifted cup. Left out before the shot begins and while
+   * nobody weighs the brew.
    */
   readonly counted?: number;
   /** Grams per second. */

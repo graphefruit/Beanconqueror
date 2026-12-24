@@ -2213,7 +2213,8 @@ rules, data classes, interfaces src/stores/**/*-rules.ts, src/brew-session/rules
   [scale](#scale-of-a-brew), to
   [pressure sensor and thermometer](#pressure-sensor-and-thermometer-of-a-brew)
   and to the [machine](#preparation-devices-machines), the weights at which a shot
-  ends, from which device [each value](#one-supplier-per-value) comes, and rules.
+  ends, from which device [each value](#one-supplier-per-value) comes, what is
+  measured at this moment, and rules.
   Those of a recording say which weight a brew takes over (`weight-filter.ts`), when
   it has to stop ahead of its target weight (`weight-stop.ts`), what flows
   (`flow-rules.ts`), which amount a weight is (`measured-weight.ts`) and when the
@@ -2241,6 +2242,18 @@ rules, data classes, interfaces src/stores/**/*-rules.ts, src/brew-session/rules
   (`clear()`), so nothing of a brew reaches the next one. The graph component hands
   it the readings, and whoever saves, exports or edits a brew reads the graph there
   as `flow_profile_raw`; nobody else writes into it.
+- All that is measured at one moment is one plain object, a `BrewReading`
+  (`src/brew-session/brew-session.ts`). `ReadingPath`
+  (`src/brew-session/reading-path.ts`) makes it with each reading of a device, once
+  that is recorded, and with each full second: `changes$` tells it, and `latest()`
+  is for a view that opens in the middle. Neither is a signal, so a reading renders
+  nothing: a view writes it into its elements itself. A value that nobody sends now
+  is left out: that of a device that is away, of a machine that answers no more, and
+  of one that is back and has not told anything yet. `weight` is what whoever weighs
+  the brew shows, and the flow beside it is the one that was worked out with that
+  weight. `counted` is the last weight that the brew has taken, which stays while
+  the user ignores the scale or a lifted cup is refused, and `onScale` what lies on
+  the scale, also beside a machine that weighs.
 - The clock (`src/brew-session/session-clock.ts`) ticks in whole steps from where it
   began to run last. A tick that comes late, as in the background, moves none of
   those after it. When the clock stops it shows its true time, and tells it with a

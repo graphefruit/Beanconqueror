@@ -50,6 +50,7 @@ import { Subject, Subscription } from 'rxjs';
 import { BrewChooseGraphReferenceComponent } from '../../../app/brew/brew-choose-graph-reference/brew-choose-graph-reference.component';
 import { BrewEnd } from '../../../brew-session/brew-end';
 import type {
+  BrewSession,
   ChosenAtMachine,
   MachineAtHand,
   MachineConnection,
@@ -63,6 +64,10 @@ import type {
   MachineFrame,
 } from '../../../brew-session/machines/brew-machine';
 import { MadeUpReadings } from '../../../brew-session/made-up-readings';
+import {
+  ReadingPath,
+  type DeviceReading,
+} from '../../../brew-session/reading-path';
 import {
   DEVICE_SILENCE_MS,
   deviceSilenceHint,
@@ -156,6 +161,7 @@ import {
   type PressureCourse,
 } from '../../../stores/brews/shot-end-rules';
 import { wholeSecondPauseStart } from '../../../stores/brews/timer-pause-rules';
+import { roundedNumber } from '../../../stores/core/rounded-number';
 import { DeviceState } from '../../../stores/devices/device-state';
 import type { StopProgram } from '../../../stores/preparations/stop-weight-rules';
 import {
@@ -362,7 +368,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
    */
   private readonly liveBuffer = new FlowSeriesBuffer();
   private readonly recorder = new FlowRecorder(
-    { seconds: () => this.brewComponent.getTime(), now: () => Date.now() },
+    { seconds: () => this.seconds(), now: () => Date.now() },
     this.liveBuffer,
   );
   /** Whether there is a weight, pressure or temperature curve, so the form shows its download. */
@@ -373,6 +379,15 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
   /** The weights at which machine and webhook end the shot; nothing else in a brew works them out. */
   private readonly weightStops = this.linkWeightStops();
+  private readonly readingPath = new ReadingPath({
+    seconds: () => this.seconds(),
+    suppliers: () => this.sourcesInReach(),
+    shotIsToCome: () => this.machineLink.shotIsToCome(),
+    scale: this.scaleLink,
+    recorder: this.recorder,
+  });
+  /** All that is measured now, and each change of it. */
+  public readonly readings: BrewSession['readings'] = this.readingPath;
   /** Belongs to the recording as well, but is stored nowhere. */
   private readonly brewEnd = new BrewEnd();
   public readonly stoppedBy = this.brewEnd.stoppedBy;
@@ -392,9 +407,9 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   private maximizedRenderer: UplotRenderer | null = null;
   /** The value tiles of the form, which the maximized view covers. */
   private readonly formText = new CoveredText();
-  private readonly readings = new Subject<LiveReading>();
+  private readonly shown = new Subject<LiveReading>();
   /** What the tiles show, as it comes, for the maximized view. */
-  public readonly readings$ = this.readings.asObservable();
+  public readonly readings$ = this.shown.asObservable();
   private readonly seriesDefs = signal<readonly SeriesDef[]>([]);
   private readonly hiddenSeries = signal<ReadonlySet<SeriesId>>(new Set());
   /** What the user has switched on or off in this form, which each new drawing leaves so. */
@@ -619,6 +634,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
   private deviceCameOrWent(event: CoffeeBluetoothServiceEvent): void {
     this.brewSources.follow();
+    this.readingPath.followDevices();
     switch (event) {
       case CoffeeBluetoothServiceEvent.CONNECTED_SCALE:
         this.scaleCame();
@@ -922,6 +938,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
   private clearRecording(): void {
     this.recorder.clear();
+    this.readingPath.forget();
     this.importedSeries.set([]);
     this.pressureCourse = 'toRise';
   }
@@ -929,6 +946,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   /** In place of what was recorded; a brew that begins in it counts its pressure as well. */
   private loadGraph(flow: BrewFlow): void {
     this.recorder.load(flow);
+    this.readingPath.forget();
     this.machineLink.forgetNotes();
     this.brewEnd.forget();
     this.pressureCourse = 'toRise';
@@ -1319,6 +1337,11 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     });
   }
 
+  /** Whole ones, of the clock of the brew. */
+  private seconds(): number {
+    return this.brewComponent.getTime();
+  }
+
   public getActualSmoothedWeightPerSecond(): number {
     try {
       return this.uiHelper.toFixedIfNecessary(
@@ -1346,7 +1369,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   public setActualTemperatureInformation(_temperature) {
-    this.readings.next({ temperature: _temperature });
+    this.shown.next({ temperature: _temperature });
     this.formText.write(
       this.temperatureEl?.nativeElement,
       _temperature + ' °C',
@@ -1354,7 +1377,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   public setActualPressureInformation(_pressure) {
-    this.readings.next({ pressure: _pressure });
+    this.shown.next({ pressure: _pressure });
     this.formText.write(this.pressureEl?.nativeElement, _pressure + ' bar');
   }
 
@@ -1375,7 +1398,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     const actualSmoothedWeightPerSecond =
       this.getActualSmoothedWeightPerSecond();
     const avgFlow = this.uiHelper.toFixedIfNecessary(this.getAvgFlow(), 2);
-    this.readings.next({
+    this.shown.next({
       weight: actualScaleWeight,
       flow: actualSmoothedWeightPerSecond,
     });
@@ -1404,7 +1427,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
   /** The tiles and the live view as before the first weight: what they show is none of now. */
   private forgetShownWeight(): void {
-    this.readings.next({ weight: undefined, flow: undefined });
+    this.shown.next({ weight: undefined, flow: undefined });
     for (const [tile, text] of [
       [this.smartScaleWeightEl, '? g'],
       [this.smartScaleSecondWeightEl, '? g'],
@@ -1434,6 +1457,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   public timerTicked(): void {
     // Also when nobody reads the machine any more and its scale says nothing.
     this.endWithMachine();
+    this.readingPath.ticked();
     this.moveTimeAxis();
   }
 
@@ -1667,6 +1691,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         startsLate: () => this.beginLate(),
         unreachable: (type) => this.goOnWithoutMachine(type),
         reachable: () => this.leaveToMachine(),
+        lost: () => this.readingPath.lose('machine'),
         stopTookNothing: () => this.brewEnd.weightStoppedNothing(),
         busy: (key) => this.coverWith(key),
         notice: (key, tone) =>
@@ -1814,18 +1839,27 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       return;
     }
     const { pressure, temperature, water, weight, flow } = frame;
+    const told: DeviceReading = {};
     if (pressure !== undefined && sources.pressure === 'machine') {
-      this.__setPressureFlow({ actual: pressure, old: pressure });
+      told.pressure = this.__setPressureFlow({
+        actual: pressure,
+        old: pressure,
+      });
     }
     if (temperature !== undefined && sources.temperature === 'machine') {
-      this.__setTemperatureFlow({ actual: temperature, old: temperature });
+      told.temperature = this.__setTemperatureFlow({
+        actual: temperature,
+        old: temperature,
+      });
     }
     if (water && sources.water === 'machine') {
       this.recorder.water(water.volume, water.flow);
     }
     if (weight && sources.weight === 'machine') {
       this.takeMachineWeight(weight, flow);
+      told.weight = weight.actual;
     }
+    this.readingPath.take('machine', told);
   }
 
   /** The machine weighs in place of a scale. */
@@ -2176,15 +2210,26 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
           if (this.sources().weight === 'scale') {
             this.setActualSmartInformation();
           }
+          this.takeShownWeight();
         },
         secondWeight: ({ actual }) => {
           if (this.sources().secondWeight === 'scale') {
             this.setActualSmartSecondInformation(actual);
           }
+          this.readingPath.take('scale', {
+            secondWeight: roundedNumber(actual, 1),
+          });
         },
         silent: () => this.scaleIsSilent(scale),
       });
     }
+  }
+
+  /** Not the reading itself: the 0 g of a tare that answers it has been told before it. */
+  private takeShownWeight(): void {
+    this.readingPath.take('scale', {
+      weight: roundedNumber(this.scaleLink.weight(), 1),
+    });
   }
 
   /** The first value, a disconnect, a new attach and leaving the page take the hint back. */
@@ -2278,8 +2323,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         startsAt: () => this.sensorsStartAt(),
       },
       {
-        pressure: (reading) => this.__setPressureFlow(reading),
-        temperature: (reading) => this.__setTemperatureFlow(reading),
+        pressure: (reading) => this.takeSensorPressure(reading),
+        temperature: (reading) => this.takeSensorTemperature(reading),
         reached: (sensor) =>
           sensor === 'pressure'
             ? this.startOnPressure()
@@ -2298,12 +2343,12 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     return new MadeUpReadings({
       pressure: (reading) => {
         if (this.isSource('pressure')) {
-          this.__setPressureFlow(reading);
+          this.takeSensorPressure(reading);
         }
       },
       temperature: (reading) => {
         if (this.isSource('temperature')) {
-          this.__setTemperatureFlow(reading);
+          this.takeSensorTemperature(reading);
         }
       },
       weight: (reading) => {
@@ -2312,8 +2357,9 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         }
         if (this.sources().weight === 'scale') {
           this.__setFlowProfile(reading);
-          // The tile asks the scale, which is not there, so it shows 0 g.
+          // Both ask the scale, which is not there, so the tile shows 0 g.
           this.setActualSmartInformation();
+          this.takeShownWeight();
         }
       },
     });
@@ -2410,7 +2456,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   private scaleHasSettled(): boolean {
-    return scaleHasSettled(this.baristamode, this.brewComponent.getTime());
+    return scaleHasSettled(this.baristamode, this.seconds());
   }
 
   /** On the page of the barista mode. */
@@ -2515,6 +2561,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.scaleLink.dispose();
     this.machineLink.dispose();
     this.madeUpReadings?.stop();
+    this.readingPath.dispose();
 
     if (this.settings?.text_to_speech_active) {
       this.textToSpeech.end();
@@ -2547,7 +2594,17 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     }
   }
 
-  private __setPressureFlow(_pressure: SensorReading) {
+  private takeSensorPressure(reading: SensorReading): void {
+    const pressure = this.__setPressureFlow(reading);
+    this.readingPath.take('pressureSensor', { pressure });
+  }
+
+  private takeSensorTemperature(reading: SensorReading): void {
+    const temperature = this.__setTemperatureFlow(reading);
+    this.readingPath.take('thermometer', { temperature });
+  }
+
+  private __setPressureFlow(_pressure: SensorReading): number {
     const { clock } = this.sources();
     const pressure = this.recorder.pressure(_pressure, clock !== 'weight');
     this.notePressure(pressure);
@@ -2555,6 +2612,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       void this.endWithPressure(pressure);
     }
     this.setActualPressureInformation(pressure);
+    return pressure;
   }
 
   /**
@@ -2594,13 +2652,13 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     );
   }
 
-  private __setTemperatureFlow(_temperature: SensorReading) {
-    this.setActualTemperatureInformation(
-      this.recorder.temperature(
-        _temperature,
-        this.sources().clock !== 'weight',
-      ),
+  private __setTemperatureFlow(_temperature: SensorReading): number {
+    const temperature = this.recorder.temperature(
+      _temperature,
+      this.sources().clock !== 'weight',
     );
+    this.setActualTemperatureInformation(temperature);
+    return temperature;
   }
 
   /** @param reported what the scale said, where the brew takes over another weight */
@@ -2628,7 +2686,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         style: prep.style_type,
         weight,
         threshold: this.settings.bluetooth_scale_first_drip_threshold,
-        seconds: this.brewComponent.getTime(),
+        seconds: this.seconds(),
         firstDripSec: this.data.coffee_first_drip_time,
         fieldShown: () =>
           this.uiBrewHelper.fieldVisible(

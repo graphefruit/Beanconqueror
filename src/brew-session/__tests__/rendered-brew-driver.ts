@@ -38,6 +38,7 @@ import {
 } from '../../test-utils/fake-clock';
 import { STORED_BREW } from '../../test-utils/stored-entries';
 import { typeText } from '../../test-utils/type-into';
+import type { BrewReading } from '../brew-session';
 import type { BaristaScreen } from './barista-screen';
 import type {
   BrewField,
@@ -120,6 +121,7 @@ export class RenderedBrewDriver implements BrewSessionDriver {
   /** Holds what is recorded, also when the view is gone. */
   private graph: BrewBrewingGraphComponent | undefined;
   private live: LiveReading = {};
+  private readonly told: BrewReading[] = [];
   private machine: MachineStub | undefined;
   private scale: RecordedScale | undefined;
   private pressure: RecordedPressure | undefined;
@@ -150,6 +152,9 @@ export class RenderedBrewDriver implements BrewSessionDriver {
     this.graph = this.page.brewBrewing.brewBrewingGraphEl;
     this.graph.readings$.subscribe(
       (reading) => (this.live = { ...this.live, ...reading }),
+    );
+    this.graph.readings.changes$.subscribe((reading) =>
+      this.told.push(reading),
     );
     if (setup.dose !== undefined) {
       await this.enter('dose', String(setup.dose));
@@ -438,6 +443,14 @@ export class RenderedBrewDriver implements BrewSessionDriver {
 
   public isCovered(): boolean {
     return this.around.busy;
+  }
+
+  public reading(): BrewReading {
+    return this.graph.readings.latest();
+  }
+
+  public readings(): readonly BrewReading[] {
+    return [...this.told];
   }
 
   public result(): BrewResult {

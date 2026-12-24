@@ -1155,6 +1155,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | The current time for ages and "today" (ticks, resumes, new day)        | `AppClock`: `now()`, `today()`, `take()`                               | `src/stores/core/app-clock.ts`                                |
 | Average and highest flow of a stored brew, average of its scale alone  | `averageFlow()`, `peakFlow()`, `averageScaleFlow()`                    | `src/stores/brews/flow-stats-rules.ts`                        |
 | Record a brew: its graph as it is stored and drawn, average flow       | `FlowRecorder`: `weight()`, `pressure()` …, `averageFlow()`            | `src/brew-session/flow-recorder.ts`                           |
+| What is measured of an open brew now, and each change of that          | `ReadingPath`: `latest()`, `changes$`, each a `BrewReading`            | `src/brew-session/reading-path.ts`                            |
 | What a reading of the scale means: weight, flow, amount, stop, drip    | `filterWeight()`, `flowOfReading()`, `predictStop()` …                 | `src/brew-session/rules/`                                     |
 | Read the scale of a brew, tare it, run its timer, wait for a weight    | `ScaleLink`: `read()`, `weighs()`, `tare()`, `setBack()` …             | `src/brew-session/scale-link.ts`                              |
 | Read the pressure sensor and the thermometer of a brew; zero, on, off  | `SensorLinks`: `open()`, `connected()`, `start()`, `zeroPressure()` …  | `src/brew-session/sensor-links.ts`                            |

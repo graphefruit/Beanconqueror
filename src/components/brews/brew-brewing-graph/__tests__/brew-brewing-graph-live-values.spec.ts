@@ -41,7 +41,7 @@ describe('BrewBrewingGraphComponent live values of the scale', () => {
           +Number(value).toFixed(digits),
       },
       scaleLink: linkScale(scale).link,
-      readings: sent,
+      shown: sent,
       smartScaleWeightEl: el(),
       smartScaleWeightPerSecondEl: el(),
       smartScaleAvgFlowPerSecondEl: el(),

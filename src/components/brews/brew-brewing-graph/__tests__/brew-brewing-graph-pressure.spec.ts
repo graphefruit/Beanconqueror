@@ -44,7 +44,7 @@ describe('BrewBrewingGraphComponent live tiles', () => {
       Object.create(BrewBrewingGraphComponent.prototype),
       {
         awaitsShot: signal(false),
-        readings: new Subject(),
+        shown: new Subject(),
         formText: new CoveredText(),
         pressureEl: { nativeElement: pressure },
         temperatureEl: { nativeElement: temperature },

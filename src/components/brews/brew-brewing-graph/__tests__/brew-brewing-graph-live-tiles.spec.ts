@@ -18,7 +18,7 @@ describe('BrewBrewingGraphComponent live tiles', () => {
       {
         formText: new CoveredText(),
         pressureEl: { nativeElement: tile },
-        readings,
+        shown: readings,
       },
     );
   });
