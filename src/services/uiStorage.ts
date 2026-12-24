@@ -365,10 +365,10 @@ export class UIStorage {
 
   /**
    * Counts the brews, mills, preparations and beans, and whether brews are
-   * stored without the others. `_stored` are the values of export() when
-   * the caller already read them; otherwise the database is read, and with
-   * `_keepForFirstRead` the collections counted are kept for their first
-   * read (see readAhead).
+   * stored without the others they need. `_stored` are the values of
+   * export() when the caller already read them; otherwise the database is
+   * read, and with `_keepForFirstRead` the collections counted are kept for
+   * their first read (see readAhead).
    */
   public async hasCorruptedData(
     _stored?: Record<string, unknown>,
@@ -428,11 +428,14 @@ export class UIStorage {
           this.readAhead = counted;
         }
       }
+      // A brew taken over from another app can have no grinder, so without any
+      // grinder stored one is only lost when a brew names it.
+      const brews = counted.get('BREWS') as { mill?: string }[] | undefined;
+      const millsLost =
+        hasDataObj.MILL <= 0 && brews?.some((brew) => brew?.mill);
       if (
         hasDataObj.BREWS > 0 &&
-        (hasDataObj.MILL <= 0 ||
-          hasDataObj.PREPARATION <= 0 ||
-          hasDataObj.BEANS <= 0)
+        (millsLost || hasDataObj.PREPARATION <= 0 || hasDataObj.BEANS <= 0)
       ) {
         /**
          * If we got brews but not a mill / preparation / or bean something broke hard.

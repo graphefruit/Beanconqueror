@@ -34,7 +34,7 @@ import { toast } from './support/toast';
 import { isUncovered, scrollToEnd, tallScreen } from './support/virtual-list';
 
 /**
- * The brew list (V5 T1–T3): the current brews newest first, the archive as
+ * The brew list: the current brews newest first, the archive as
  * its last row, one card open at a time with its actions at its end, a
  * heart of its own on every card, the sheet "More actions" of "…" and of a
  * long press, and the search that suggests values as filters.

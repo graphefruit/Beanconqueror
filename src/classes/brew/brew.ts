@@ -735,22 +735,6 @@ export class Brew implements IBrew {
     return '';
   }
 
-  public getBeanAgeByBrewDate() {
-    const bean: IBean = this.getBeanStorageInstance().getByUUID(
-      this.bean,
-    ) as IBean;
-    if (bean) {
-      if (bean.roastingDate) {
-        const roastingDate = moment(bean.roastingDate);
-        const brewTime = moment.unix(this.config.unix_timestamp);
-
-        return brewTime.diff(roastingDate, 'days');
-      }
-    }
-
-    return -1;
-  }
-
   public hasPhotos() {
     return this.attachments && this.attachments.length > 0;
   }

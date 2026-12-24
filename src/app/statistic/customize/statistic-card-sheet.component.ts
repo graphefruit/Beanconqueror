@@ -35,7 +35,7 @@ import {
 } from './statistic-card-list';
 
 /**
- * The sheet of a card in "… customize" (V5 T11): whether it shows on the
+ * The sheet of a card in "… customize": whether it shows on the
  * page, and its place with "Up" and "Down". It changes the card in the
  * settings at once and follows it to its new place.
  */
@@ -104,7 +104,7 @@ import {
       margin-block-start: var(--bq-space-3);
     }
 
-    /* Its words fit a line; hyphenated they only read worse (V5 6.13). */
+    /* Its words fit a line; hyphenated they only read worse. */
     ion-toggle {
       hyphens: manual;
     }

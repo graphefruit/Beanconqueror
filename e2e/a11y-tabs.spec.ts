@@ -178,7 +178,7 @@ for (const language of ['en', 'de'] as const) {
       await start(page, language);
 
       // The bean and brew lists and the roasting machines have no segments
-      // any more: their archive is a filter or a row (V5 T3, V5-11 b).
+      // any more: their archive is a filter or a row.
       await show(page, '/home/brews');
       await addBrew(page, t);
       // The grinder chooser has no tabs any more (X29): archived grinders show

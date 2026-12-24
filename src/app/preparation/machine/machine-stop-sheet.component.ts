@@ -54,7 +54,7 @@ const OFF_KEYS: Record<StopOff, string> = {
 const START_GRAMS = 36;
 
 /**
- * One program in one mode (V5 T7 point 2): "Stop at weight" with its weight,
+ * One program in one mode: "Stop at weight" with its weight,
  * what a Sanremo program is set to at the machine, and the lag; a learned
  * lag as its card with Reset, one the user sets with a stepper. Nothing is
  * stored here; the page stores the answer on Save.
@@ -80,7 +80,7 @@ const START_GRAMS = 36;
     </app-sheet-head>
     <ion-content>
       <div class="m-card">
-        <!-- The weight right under its switch, without a line (V5 T7). -->
+        <!-- The weight right under its switch, without a line. -->
         <div>
           <div class="m-row">
             <ion-toggle
@@ -169,7 +169,7 @@ const START_GRAMS = 36;
           </div>
         }
       </div>
-      <!-- A lag matters only while the weight stops (V5 T7). -->
+      <!-- A lag matters only while the weight stops. -->
       @if (on() && entry().lag.learned) {
         <app-lag-card
           class="m-gap"
@@ -251,7 +251,7 @@ export class MachineStopSheetComponent {
     () => this.entry().brewByWeight,
   );
 
-  /** What happens to the shot without the stop (V5 T7 point 12). */
+  /** What happens to the shot without the stop. */
   protected readonly offKey = computed(
     () =>
       OFF_KEYS[stopOffKind(this.type(), this.entry().program, this.volume())],

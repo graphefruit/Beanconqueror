@@ -242,7 +242,7 @@ describe('the screen dark in both modes (photos)', () => {
 });
 
 /**
- * Where the design handoff (styles/design-tokens.css) and the V2 component
+ * Where the design handoff (styles/design-tokens.css) and the earlier component
  * norm (bq.css) name a colour, and which --bq-* token carries it in the app.
  * A token keeps the source value or one with at least the same contrast
  * against the colour it is read on.
@@ -354,7 +354,7 @@ const SOURCES: {
   },
 ];
 
-describe('the tokens keep the handoff and V2 values or more contrast', () => {
+describe('the tokens keep the handoff and earlier component values or more contrast', () => {
   for (const mode of MODES) {
     test(`${mode} mode`, () => {
       const weaker: string[] = [];

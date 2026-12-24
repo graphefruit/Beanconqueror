@@ -1,17 +1,11 @@
 /**
- * The suggestions of the brew search (V5 T3): values of beans, methods and
+ * The suggestions of the brew search: values of beans, methods and
  * grinders the typed text names, each a filter to set. Pure functions of the
  * rows of the brew list.
  */
 
 /** The fields of a brew whose values the search suggests as a filter. */
 export type SearchFacet = 'bean' | 'method_of_preparation' | 'mill';
-
-export const SEARCH_FACETS: readonly SearchFacet[] = [
-  'bean',
-  'method_of_preparation',
-  'mill',
-];
 
 /** The names of the beans, methods and grinders by uuid. */
 export type SearchNames = Readonly<
@@ -179,7 +173,7 @@ function matchOf(
 }
 
 /**
- * The best `max` candidates for `query` (V5 T3): those that start a word
+ * The best `max` candidates for `query`: those that start a word
  * with it before those that only hold it, then the most brews, then the
  * newest brew.
  */

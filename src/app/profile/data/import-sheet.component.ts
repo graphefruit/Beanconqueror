@@ -98,7 +98,7 @@ type Phase = 'confirm' | 'running' | 'done' | 'failed';
 export const FAILURE_AFTER_FOCUS_MS = 600;
 
 /**
- * Replacing all data with a backup (K5-09). First it compares the device and
+ * Replacing all data with a backup. First it compares the device and
  * the file and warns when the file is older; "Back up and replace" then runs
  * the import through `run`, which saves the current data first and stops
  * without a change when that fails. While it replaces, the sheet cannot be

@@ -1,5 +1,5 @@
-import { PreparationDeviceType } from '../../classes/preparationDevice';
 import type { ChoiceOption } from '../../components/ui/choice-sheet/choice-sheet.component';
+import { PreparationDeviceType } from '../../enums/preparationDevice/preparationDeviceType';
 import { PREPARATION_TYPES } from '../../enums/preparations/preparationTypes';
 import { STARTUP_VIEW_ENUM } from '../../enums/settings/startupView';
 import { IBean } from '../../interfaces/bean/iBean';

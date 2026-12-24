@@ -12,6 +12,7 @@ import { CuppingPageComponent } from '../app/cupping/cupping-page/cupping-page.c
 import { openFormModal } from '../app/equipment/equipment-form';
 import { Bean } from '../classes/bean/bean';
 import { Brew } from '../classes/brew/brew';
+import { errorSummary } from '../classes/log/logSummary';
 import { Config } from '../classes/objectConfig/objectConfig';
 import BEAN_TRACKING from '../data/tracking/beanTracking';
 import QR_TRACKING from '../data/tracking/qrTracking';
@@ -324,7 +325,7 @@ export class UIBeanHelper {
           _bean.attachments.push(entry);
         }
       } catch (ex) {
-        this.uiLog.error('Error downloading attachments', ex);
+        this.uiLog.error('Error downloading attachments', errorSummary(ex));
       }
     }
   }

@@ -23,7 +23,7 @@ import {
 } from './support/vessels';
 
 /**
- * The vessels in the profile (V5 T13): a list like the waters, adding and
+ * The vessels in the profile: a list like the waters, adding and
  * editing in a form whose change every brew with the vessel shows at once,
  * deleting one only after a question, with brews the one that names them, or
  * archiving it instead, and merging a typo into the vessel it means.

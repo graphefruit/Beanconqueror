@@ -1,5 +1,6 @@
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { PREPARATION_TYPES } from '../../enums/preparations/preparationTypes';
+import { AppText } from '../../interfaces/i18n/appText';
 import { IConfig } from '../../interfaces/objectConfig/iObjectConfig';
 import { IManageBrewParameter } from '../../interfaces/parameter/iManageBrewParameter';
 import { IPreparation } from '../../interfaces/preparation/iPreparation';
@@ -19,9 +20,6 @@ import { isVessel, presetStyleOf, styleOf } from './preparation-type-rules';
  * stores. Nothing here writes; the form saves the result through
  * `PreparationCommands`.
  */
-
-/** A text of the app language with its values (`appText()`). */
-type Text = (key: string, params?: Record<string, unknown>) => string;
 
 /** "What do you record?": asked once when adding, never a lasting label. */
 export type CapturePreset = 'minimal' | 'repeat' | 'all' | 'template';
@@ -316,7 +314,7 @@ export function toolChips(
 /** The suggested tools as chips, each with what a screen reader says. */
 export function suggestionChips(
   names: readonly string[],
-  t: Text,
+  t: AppText,
 ): { name: string; say: string }[] {
   return names.map((name) => ({
     name,
@@ -328,7 +326,7 @@ export function suggestionChips(
 export function suggestionsLabel(
   name: string,
   typeName: string,
-  t: Text,
+  t: AppText,
 ): string {
   return t('PREPARATION_FORM_TOOLS_SUGGESTED', {
     name: name.trim() || typeName,
@@ -381,7 +379,7 @@ export function toolSheet(
   tools: readonly Pick<IPreparationTool, 'name' | 'archived' | 'config'>[],
   suggestions: readonly string[],
   uses: ReadonlyMap<string, number>,
-  t: Text,
+  t: AppText,
 ) {
   const sections = toolSheetSections(tools, suggestions, uses);
   const options = (list: readonly SheetTool[]) =>
@@ -534,7 +532,7 @@ export function archiveHint(
   after: readonly IPreparationTool[],
   uses: () => ReadonlyMap<string, number>,
   language: string,
-  t: Text,
+  t: AppText,
 ): string | undefined {
   const archived = archivedTools(before, after);
   const [tool] = archived;
@@ -588,7 +586,7 @@ const SUMMARY_NAMES = 3;
 export function toolSummaryText(
   tools: readonly Pick<IPreparationTool, 'name' | 'archived'>[],
   suggestions: readonly string[],
-  t: Text,
+  t: AppText,
 ): string {
   const summary = toolSummary(tools, suggestions);
   const names = summary.names.slice(0, SUMMARY_NAMES).join(', ');

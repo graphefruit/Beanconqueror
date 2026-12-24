@@ -10,6 +10,7 @@ import { IonButton, IonItem, IonLabel, IonList } from '@ionic/angular';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
+import { BluetoothTypes } from '../../../classes/devices/types';
 import { KnownDeviceKind } from '../../../interfaces/settings/iKnownBluetoothDevice';
 import { DeviceCommands } from '../../../stores/devices/device-commands';
 import { DeviceState } from '../../../stores/devices/device-state';
@@ -150,11 +151,29 @@ export class DeviceConnectionComponent {
         ? 'BLUETOOTH_DEVICE_CHOOSER.STATUS.CONNECTED'
         : 'BLUETOOTH_DEVICE_CHOOSER.STATUS.NOT_CONNECTED',
     ) as string;
+    const battery = this.battery();
+    const charge =
+      battery === undefined
+        ? undefined
+        : (this.translate.instant('DEVICES.STATE.BATTERY', {
+            percent: battery,
+          }) as string);
     return {
       name,
-      ...deviceLine(name, shortId(activeId(settings, this.kind())), [], word),
+      ...deviceLine(
+        name,
+        shortId(activeId(settings, this.kind())),
+        [charge],
+        word,
+      ),
     };
   });
+  /** Scales say it on their own page; the other kinds report none yet. */
+  private readonly battery = computed(() =>
+    this.kind() === BluetoothTypes.PRESSURE
+      ? this.deviceState.pressureDevice()?.battery()
+      : undefined,
+  );
   /** A search hit for the device lands on its first action. */
   protected readonly settingId = computed(() => DEVICE_SETTING_ID[this.kind()]);
 }

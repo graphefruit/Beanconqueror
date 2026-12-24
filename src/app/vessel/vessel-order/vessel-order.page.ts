@@ -43,7 +43,7 @@ import { VESSELS_ROUTE } from '../vessel-menu';
 import { VesselWording } from '../vessel-wording';
 
 /**
- * "Set sort order" (V5 T13): the current vessels in their custom order, each
+ * "Set sort order": the current vessels in their custom order, each
  * with a handle to drag it and, as dragging is never the only way, buttons
  * that move it one place up or down. Every move is saved at once; the list
  * and the vessel chooser follow it under "Custom sort".
@@ -96,7 +96,7 @@ import { VesselWording } from '../vessel-wording';
   `,
   template: `
     <ion-header>
-      <!-- The bar of the list it opens from: "‹ Vessels" (V5 T13). -->
+      <!-- The bar of the list it opens from: "‹ Vessels". -->
       <app-header class="bq-list-bar" singleLine title="">
         <ion-back-button
           header-slot="start"

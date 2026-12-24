@@ -1,4 +1,4 @@
-// Measures of the concept (V5 T9, .bq-fe5-*): rows of at least 52, the name
+// Measures of the design: rows of at least 52, the name
 // in the body size with its hint below, switch, then the handle at the end.
 ion-list.toggle-rows ion-item {
   --min-height: 52px;
@@ -43,7 +43,7 @@ ion-list.toggle-rows ion-item {
   overflow-wrap: break-word;
 }
 
-// Grey at its place (Lars 11.12.), in the contrast of every secondary text.
+// Grey at its place, in the contrast of every secondary text.
 .off .name {
   color: var(--bq-text-secondary);
 }

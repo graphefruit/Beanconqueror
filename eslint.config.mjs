@@ -54,8 +54,28 @@ const REDESIGN_IMPORTS = [
   },
 ];
 
+/**
+ * An app language such as 'zh_TW' is no language tag: Intl, toLocale* and localeCompare throw on it,
+ * and a list that throws while it renders stays empty.
+ */
+const RAW_LANGUAGE = [
+  ['NewExpression[callee.object.name="Intl"]', 0],
+  ['CallExpression[callee.property.name=/^toLocale/]', 0],
+  ['CallExpression[callee.property.name="localeCompare"]', 1],
+].map(([call, at]) => ({
+  // The type stands beside the name `undefined`, because a missing name compares equal to it.
+  selector:
+    `${call}[arguments.${at}]` +
+    `:not([arguments.${at}.type=/^(Literal|ArrayExpression)$/])` +
+    `:not([arguments.${at}.type="Identifier"][arguments.${at}.name="undefined"])` +
+    `:not([arguments.${at}.callee.name="languageTag"])`,
+  message:
+    'Pass languageTag(language) (src/stores/core/number-text.ts); an app language such as "zh_TW" throws here.',
+}));
+
 /** Code the redesigned screens and building blocks do without. */
 const REDESIGN_SYNTAX = [
+  ...RAW_LANGUAGE,
   {
     selector: 'NewExpression[callee.name="EventEmitter"]',
     message: 'Report to the parent through output() (R3).',
@@ -106,6 +126,7 @@ const SESSION_IMPORTS = [
 
 /** Code the brew session does without (DEVELOPING.md, R3, R4). */
 const SESSION_SYNTAX = [
+  ...RAW_LANGUAGE,
   {
     selector: 'NewExpression[callee.name="EventEmitter"]',
     message: 'The brew session reports through an Observable (R3).',
@@ -124,6 +145,95 @@ const SESSION_SYNTAX = [
     message:
       'What the brew session needs comes in as a parameter, not from a static instance (R4).',
   },
+];
+
+/** UI files from before the redesign rules. Whoever rebuilds one takes it out here; no file is added. */
+const OLD_UI_FILES = [
+  'src/app/app.component.ts',
+  'src/app/baristamode/barista/barista.page.ts',
+  'src/app/baristamode/baristamode-statistics/baristamode-statistics.page.ts',
+  'src/app/beans/bean-archive-popover/bean-archive-popover.component.ts',
+  'src/app/beans/bean-filter/bean-filter.component.ts',
+  'src/app/beans/bean-menu.ts',
+  'src/app/beans/bean-modal-select/bean-modal-select.component.ts',
+  'src/app/beans/bean-popover-freeze/bean-popover-freeze.component.ts',
+  'src/app/beans/bean-popover-unfreeze/bean-popover-unfreeze.component.ts',
+  'src/app/beans/beans.page.ts',
+  'src/app/brew/brew-add/brew-add.component.ts',
+  'src/app/brew/brew-choose-graph-reference/brew-choose-graph-reference.component.ts',
+  'src/app/brew/brew-edit/brew-edit.component.ts',
+  'src/app/brew/brew-filter/brew-filter.component.ts',
+  'src/app/brew/brew-flow/brew-flow.component.ts',
+  'src/app/brew/brew-maximize-controls/brew-maximize-controls.component.ts',
+  'src/app/brew/brew-popover-cut/brew-popover-cut.component.ts',
+  'src/app/brew/brew-rating/brew-rating.component.ts',
+  'src/app/brew/brew.page.ts',
+  'src/app/settings/sections/rating-scale.component.ts',
+  'src/app/settings/sections/settings-visualizer.component.ts',
+  'src/app/unwrapped/unwrapped-modal.component.ts',
+  'src/components/bean-information/bean-information.component.ts',
+  'src/components/beans/detail/bean-detail-sort-information/bean-detail-sort-information.component.ts',
+  'src/components/brew-graph-reference-card/brew-graph-reference-card.component.ts',
+  'src/components/brew-information/brew-information.component.ts',
+  'src/components/brew-timer/brew-timer.component.ts',
+  'src/components/brews/brew-brewing-graph/brew-brewing-graph.component.ts',
+  'src/components/brews/brew-brewing-preparation-device/brew-brewing-preparation-device.component.ts',
+  'src/components/brews/brew-brewing/brew-brewing.component.ts',
+  'src/components/brews/graph/brew-graph-view/brew-graph-view.component.ts',
+  'src/components/brews/graph/flow-profile-reader.service.ts',
+  'src/components/timer/timer.component.ts',
+  'src/directive/long-press.directive.ts',
+  'src/directive/stars-name.directive.ts',
+  'src/directive/transform-date.ts',
+  'src/popover/bluetooth-device-chooser-popover/bluetooth-device-chooser-popover.component.ts',
+  'src/popover/loading-popover/loading-popover.component.ts',
+  'src/popover/photo-popover/photo-popover.component.ts',
+  'src/popover/settings-choose-automatic-backup-to-import/settings-choose-automatic-backup-to-import.component.ts',
+  // These come with branches that were open when the list was made.
+  'src/app/beans/bean-archive/bean-archive-flow.ts',
+  'src/app/graph-section/graph/graph-detail/graph-detail.component.ts',
+  'src/popover/whats-new/whats-new-start.ts',
+];
+
+/** Files with more than 600 lines when the limit came. One that gets below it is taken out here; no file is added. */
+const LARGE_FILES = [
+  'src/app/app.component.ts',
+  'src/app/beans/bean-form/bean-form.component.ts',
+  'src/app/beans/bean-scan/bean-scan.component.ts',
+  'src/app/beans/beans-detail/beans-detail.component.ts',
+  'src/app/beans/beans.page.ts',
+  'src/app/brew/brew-add/brew-add.component.ts',
+  'src/app/brew/brew-detail/brew-detail.component.ts',
+  'src/app/brew/brew.page.ts',
+  'src/app/equipment/equipment-list-page.ts',
+  'src/app/preparation/machine/sections/sanremo-section.component.ts',
+  'src/app/preparation/preparation-edit/preparation-form.component.ts',
+  'src/app/profile/data/data-backup.component.ts',
+  'src/app/roasting-section/roast/roast-form.component.ts',
+  'src/app/statistic/statistic-view.ts',
+  'src/classes/devices/acaia/acaia.ts',
+  'src/classes/preparationDevice/sanremo/sanremoYOUDevice.ts',
+  'src/classes/settings/settings.ts',
+  'src/classes/storageClass.ts',
+  'src/components/brews/brew-brewing-graph/brew-brewing-graph.component.ts',
+  'src/components/brews/brew-brewing-preparation-device/brew-brewing-preparation-device.component.ts',
+  'src/components/brews/brew-brewing/brew-brewing.component.ts',
+  'src/components/brews/graph/uplot-renderer.ts',
+  'src/popover/bluetooth-device-chooser-popover/bluetooth-device-chooser-popover.component.ts',
+  'src/services/brewImport/brew-import.service.ts',
+  'src/services/coffeeBluetoothDevices/coffee-bluetooth-devices.service.ts',
+  'src/services/intentHandler/brew-handoff.decoder.ts',
+  'src/services/intentHandler/intent-handler.service.ts',
+  'src/services/uiBrewHelper.ts',
+  'src/services/uiExcel.ts',
+  'src/services/uiExportImportHelper.ts',
+  'src/services/uiFileHelper.ts',
+  'src/services/uiUpdate.ts',
+  'src/stores/preparations/preparation-form-rules.ts',
+  'src/stores/settings/backup-commands.ts',
+  'src/stores/settings/settings-registry.ts',
+  // Grows in a branch that was open when the list was made.
+  'src/app/beans/bean-card/bean-card.component.ts',
 ];
 
 export default defineConfig(
@@ -237,6 +347,44 @@ export default defineConfig(
     },
   },
   {
+    // Everywhere, not only in the UI: a rule or a service builds the texts of a list, too. The blocks
+    // below replace this list, so theirs start with the same entries.
+    files: ['src/**/*.ts'],
+    ignores: ['**/*.spec.ts', '**/__tests__/**'],
+    rules: { 'no-restricted-syntax': ['error', ...RAW_LANGUAGE] },
+  },
+  {
+    // A large file is hard to review and invites copies, so a new one is split.
+    files: ['src/**/*.ts'],
+    ignores: [
+      '**/*.spec.ts',
+      '**/__tests__/**',
+      'src/generated/**',
+      ...LARGE_FILES,
+    ],
+    rules: {
+      'max-lines': [
+        'error',
+        { max: 600, skipBlankLines: true, skipComments: true },
+      ],
+    },
+  },
+  {
+    // The rules of the redesigned screens hold for every UI file, so that a new screen is covered
+    // before someone adds its folder to the list below.
+    files: [
+      'src/app/**/*.ts',
+      'src/components/**/*.ts',
+      'src/directive/**/*.ts',
+      'src/popover/**/*.ts',
+    ],
+    ignores: ['**/*.spec.ts', '**/__tests__/**', ...OLD_UI_FILES],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: REDESIGN_IMPORTS }],
+      'no-restricted-syntax': ['error', ...REDESIGN_SYNTAX],
+    },
+  },
+  {
     // Redesigned screens read stores and write through store commands (R2, R3, R4 in
     // DEVELOPING.md); building blocks get their data only through inputs (R1, R2).
     files: [
@@ -300,6 +448,34 @@ export default defineConfig(
             'MethodDefinition[kind="constructor"] > FunctionExpression[params.length>0]',
           message:
             'A building block injects nothing; it gets its data through input().',
+        },
+      ],
+    },
+  },
+  {
+    // Rules calculate with plain data (R4, R19). A type disappears when the app is built, so it is no
+    // dependency.
+    files: ['src/stores/**/*-rules.ts'],
+    ignores: ['**/*.spec.ts', '**/__tests__/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: [
+                '**/*.store',
+                '**/*-commands',
+                '**/*-runner',
+                '**/services/ui*',
+                '**/app/**',
+                '**/popover/**',
+              ],
+              allowTypeImports: true,
+              message:
+                'What a rule needs comes in as a parameter; import its type with "import type" (R4).',
+            },
+          ],
         },
       ],
     },

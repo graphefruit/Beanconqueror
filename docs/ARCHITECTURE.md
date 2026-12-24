@@ -86,7 +86,7 @@ sequenceDiagram
 ```
 
 Routes wait for this: every top-level route carries the `appReady` resolver,
-which resolves once `UIHelper.isBeanconqurorAppReady()` sees the ready flag
+which waits for the promise of `UIHelper.isBeanconqurorAppReady()`
 (`src/app/app.routes.ts`, `src/services/uiHelper.ts`). Code that runs outside a
 route (services, quick actions) waits on the same promise.
 
@@ -573,12 +573,15 @@ new code ◀─signal── CollectionStore      entries
 - `CollectionStore` (`src/stores/core/collection-store.ts`) knows a
   collection only through `StoreSource`, the three methods above.
 - Every event of the collection, whatever its type and whoever wrote, makes
-  the next read compare all stored entries with the previous ones by their
+  the next read compare stored entries with the previous ones by their
   `JSON.stringify` text. An entry whose text is known keeps its object, so
   `===` tells whether an entry changed; several events before a read cost one
-  comparison. A change that legacy code makes in place, without saving, shows
-  up with the next event of the collection, which is also when it reaches the
-  disk.
+  comparison. When the events name their entries, only those and stored
+  objects the store has not seen are compared; an event without uuids (a
+  backfill, an import, a deletion) has all of them compared. A change that
+  legacy code makes in place, without saving, shows up with the next event
+  that names the entry or names none, so whoever changes a stored object says
+  so with its uuid.
 - Entries are plain data, typed `DeepReadonly<T>` and, in dev mode only, deep
   frozen (`src/stores/core/read-only.ts`). A bean passes through `new Bean()`
   and `initializeByObject`, so it has the same defaults as the instances of
@@ -622,7 +625,7 @@ new code ◀─signal── CollectionStore      entries
   and `grind_weight`/`bean_weight_in` the total dose, `bean_parts` adds the
   share of each bean only from two beans on. Readers that need the beans of
   a brew or the grams of one ask `src/stores/brews/brew-bean-rules.ts`
-  (`beanUuidsOfBrew`, `doseOfBeanInBrew`), not `bean`; those rules read data
+  (`beanUuidsOfBrew`, `beanPartsOfBrew`), not `bean`; those rules read data
   that a version without parts changed so that `bean` and the totals win.
   Writers save through `normalizeBeanParts`; deleting a bean keeps the brews
   that have another bean (`brewsAfterDeletedBeans`), in the same save as the
@@ -632,6 +635,25 @@ new code ◀─signal── CollectionStore      entries
   and statistic facts keep `beans` only for a brew of several, built once;
   filter, search and ratings read it, so a filter pass creates nothing per
   row. Legacy code with brew instances asks `Brew.getBeans()`.
+- A brew while it is prepared is a draft (`src/stores/brews/brew-draft.ts`):
+  plain values, and per field where the value comes from – an earlier brew
+  with the rule that found it, the user, or a device. One table names what a
+  brew stores of each field, so an amount goes with its unit and a time with
+  its milliseconds.
+  `brew-draft-rules.ts` says what a brew takes over from an earlier one (a new
+  brew, "Brew" at a method or a bean, "Repeat" and the repeat without the form
+  in `UIBrewHelper`) and what saving empties because its form does not show
+  it. `brew-draft-change-rules.ts` says what follows another bean, method or
+  grinder: every field with its value before and after, a suggestion for a
+  value of the user, and undo. The brew form uses it for the grinder; bean and
+  method wait for a form that shows what changed.
+  These rules look earlier brews up in the index of `BrewPrefillStore`
+  (`brew-prefill-index.ts`): the newest brew of all, per method, per bean and
+  method and per kind of machine, and the newest grind settings per grinder,
+  burrs and method, with and without the bean. It is built in one pass after
+  each change of the brews; a form that opens and every other choice only look
+  values up in it. The stop a new brew starts with is `newBrewStop`
+  (`src/stores/preparations/stop-weight-rules.ts`).
 - The statistics (`src/stores/statistics/statistic.store.ts`) have one
   `computed` per number and per chart, keyed by the fixed card ids of
   `statistic-card-rules.ts`; a page reads only the cards it shows, so a card
@@ -675,12 +697,11 @@ new code ◀─signal── CollectionStore      entries
   The brew form picks the grinder with `withBurrs`: from two active burrs
   on, the chooser lists a row "Grinder – Burrs" per burrs (`burrChoices`)
   and hands the burrs back in `millBurr`. Choosing a grinder or burrs for a
-  new brew sets grind size, speed and timer from `millChangeFill`
-  (`prefill-rules.ts`, read from the brews of that grinder), leaves the
-  fields the user has changed or that are hidden, lets only the grind size
-  follow when a brew is repeated, and announces the result once; an edited
-  brew keeps its values. No UI file but the app start imports
-  `UIMillStorage` (ESLint).
+  new brew sets grind size, speed and timer by `changeMill`
+  (`brew-draft-change-rules.ts`), leaves the fields the user has changed or
+  that are hidden, lets only the grind size follow when a brew is repeated,
+  and announces the result once; an edited brew keeps its values. No UI file
+  but the app start imports `UIMillStorage` (ESLint).
 - `RoastingMachineStore` (`src/stores/roasting-machines/roasting-machine.store.ts`)
   holds the roasting machines; their page, cards, details, edit form and the
   chooser (`roasting-machine-modal-select`, opened only by
@@ -749,8 +770,9 @@ new code ◀─signal── CollectionStore      entries
   `PreparationCommands.saveTool`, into the stored method and without the
   form's other changes, and deletes one through `deleteTool`: the brews of
   the method lose the tool as stored (`brewsWithoutTool`), nothing else of
-  them changes. Sorting the tools changes the form's copy, which its "Save"
-  stores. The tool chooser (`preparation-tool-modal-select`, opened only by
+  them changes. Sorting the tools stores their order alone (`sortTools`), so
+  one deleted since the dialog opened stays deleted. The tool chooser
+  (`preparation-tool-modal-select`, opened only by
   `appEntityPicker="preparation-tool"`) reads the store and returns the
   tools in their stored order. The custom parameters dialog
   (`preparation-custom-parameters`) edits a copy of the entry; it and its
@@ -959,24 +981,34 @@ flowchart LR
 `VERSION` entry (`Version.pushUpdatedDataVersion`) and does not run again. If
 `__updateDataVersion()` returns `false` or throws, nothing is recorded and the
 migration runs again on the next start (`__checkUpdateForDataVersion`); the
-migrations after it do not run at this start, so they always run in order.
+migrations after it do not run at this start, so they always run in order. A
+backup imported without a `VERSION` entry is from before there was one: none is
+done on its data, so all of them run, whatever the installation had run before.
 
 A migration is not recorded when one of its writes was not stored
 (`__stored`): it stops at that write and runs again at the next start. That
 holds for every migration that comes to the same result when it runs again
-on data it changed in part. Three would not: `UPDATE_4` (iOS) moves the files
-of an entry before it writes the entry, so a second run could no longer find
-them; `UPDATE_5` stores the settings first and leaves out the preparations
-once the settings carry the new order; `UPDATE_15` multiplies the crack times
-of every bean by 60, also of beans already converted. They go on with the
-other entries, only log how many writes were not stored (`__logNotStored`)
-and are recorded all the same, as before. Running again also means that the
+on data it changed in part, `UPDATE_15` included: it turns crack times below 60
+from minutes into seconds and leaves greater ones, which are in seconds already
+(`crackInSeconds()`). Two would repair nothing by running again: `UPDATE_5`
+stores the settings first and leaves out the preparations once the settings
+carry the new order; with `UPDATE_4` (iOS) an entry that was not stored keeps a
+name under which its photo is found as well. They go on with the other entries,
+only log how many writes were not stored (`__logNotStored`) and are recorded all
+the same, as before. Any migration runs again when the app was closed before it
+was recorded or when `VERSION` was lost. Running again also means that the
 settings migrations reset filters and sorts again, `UPDATE_8` asks for the
 analytics consent again and `UPDATE_6` and `UPDATE_9` set the tools and the
 repeat parameters of the preparations again, also when the user changed them
 between the two starts. When
 `UIStorage.getDataState()` is `'empty'` and a migration is pending, a loading
 spinner is shown while they run; with existing data they run without it.
+
+`UPDATE_4` moved the photos of iOS from the data directory into the documents
+directory. The file plugin takes both for the same folder, so nothing moves any
+more. The update stores the name a photo has in that folder and never its
+`file://` address: the app looks for every stored photo inside the folder and
+does not find it under an address.
 
 `UPDATE_16` fills in the change info of all stored entries and stores the user
 profile of existing installations
@@ -1163,7 +1195,9 @@ connects, reconnects and holds at most one device per type:
 | `TDS`                   | DiFluid R2 refractometer (`RefractometerType`)                  | `makeRefractometerDevice()` |
 
 Types and factories: `src/classes/devices/types.ts`, `src/classes/devices/index.ts`;
-one driver class per device in `src/classes/devices/`. The ids of the paired
+one driver class per device in `src/classes/devices/`. `index.ts` lists each type with
+its class once, in the order the search asks them (`deviceTypeOf()`): a new device needs
+its type, its class and one line there. The ids of the paired
 devices are settings (`scale_id`, `pressure_id`, `temperature_id`,
 `refractometer_id`); `AppComponent.__initApp()` reconnects them three seconds
 after start.
@@ -1178,6 +1212,15 @@ driver: Xenia, Meticulous, Sanremo YOU, Gaggiuino, Gaggimate (network, via
 form uses them through
 `src/components/brews/brew-brewing-preparation-device/`; shots can also be
 imported from Meticulous, Gaggiuino and Gaggimate (`src/app/brew/brew-modal-import-shot-*`).
+
+What the app can do with each of them stands in one table, `MACHINE_CAPABILITIES`
+(`src/brew-session/rules/machine-capabilities.ts`): the values it sends while a
+shot runs, whether it reports its shot, when "Start" in the app starts it,
+whether the app can stop it, and whether its shots are only imported. A new
+machine gets its line there, and new code asks the table instead of comparing
+the type. Who starts a brew follows from it in `start-rules.ts` beside it: the
+app, a machine that reports the shot started at it, or else a tap or a device
+next to the machine (`shotStart()`, `startTriggers()`).
 
 A Sanremo YOU takes only one socket client. The brew, the machine page and the
 profile screens therefore share one connection per address, held by
@@ -1367,20 +1410,17 @@ flowchart LR
     Form -- "@ViewChild" --> Graph
     Form -- "@ViewChild" --> Dev
     Form -- "@ViewChild" --> Timer
-    Form -- "opens" --> Flow
-    Form -- "opens" --> Max
+    Form -- "opens with a LiveBrew" --> Flow
+    Form -- "opens with its timer and bar" --> Max
     Graph -- "@Input brewComponent" --> Form
     Dev -- "@Input brewComponent" --> Form
-    Flow -- "@Input brewComponent" --> Form
-    Max -- "@Input brewComponent" --> Form
     Graph -. "brewComponent.brewBrewingPreparationDeviceEl" .-> Dev
     Graph -. "brewComponent.timer" .-> Timer
 ```
 
 - `brewComponent` is passed as `[brewComponent]='this'` from
-  `src/components/brews/brew-brewing/brew-brewing.component.html` and as a modal
-  prop from `brew-brewing.component.ts`.
-- `brewComponent` stands in 154 lines of the graph component: half of them go on
+  `src/components/brews/brew-brewing/brew-brewing.component.html`.
+- `brewComponent` stands in 148 lines of the graph component: half of them go on
   to the machine, a third to the timer. The machine part has it in 10 lines and
   reads the form in 28 more through a variable (2026-12-22,
   `grep -c brewComponent <file>`). These numbers only fall: nothing new takes
@@ -1390,6 +1430,14 @@ flowchart LR
   therefore change together.
 - The brew details show a recorded graph without the form
   (`BrewGraphViewComponent`, `src/components/brews/graph/`).
+- The two full-screen views know neither the form nor its parts. The live view
+  gets a `LiveBrew` (`src/app/brew/brew-flow/live-brew.ts`): the bar with its
+  actions, the timer, the connected devices, each reading, the first drip and a
+  handle for the graph. The maximised controls get the timer and the bar. What
+  runs a brew later hands them the same, and the views stay as they are.
+- The live view draws the graph a second time from the same buffers, and the
+  graph it covers rests, so only one of them paints. A reading goes into the
+  record and the buffers whatever is open (`brew-brewing-live-view.spec.ts`).
 - The behaviour is pinned by browser tests
   (`e2e/brew-journey.spec.ts`, `e2e/brew-timer.spec.ts`,
   `e2e/brew-values.spec.ts`, `e2e/brew-parameters.spec.ts`,
@@ -1683,8 +1731,13 @@ list only shrinks:
 - `pnpm check:ratchets` (in CI) fails an entry that `feature/redesign` did not
   list where the branch left it.
 
-`WRITE_OLD_CODE=1 pnpm test:coverage` rewrites the list from the run; review
-the diff, it may only remove lines. Only code under `src/` is checked: the test
+`tools/coverage-floor.json` holds how many statements of each old file may lack
+a test, so new code in an old file is measured as well. The numbers only fall.
+They started with room for the branches that were open then; once those are
+merged, a run with `WRITE_OLD_CODE=1` lowers them to what is there.
+
+`WRITE_OLD_CODE=1 pnpm test:coverage` rewrites both files from the run; review
+the diff, it may only remove lines and lower numbers. Only code under `src/` is checked: the test
 build instruments nothing else, so the test tooling in `e2e/` and `tools/` is
 outside this rule.
 
@@ -1697,6 +1750,7 @@ has about 7,000 brews and 600 beans, so the data sets have 7,000 brews and
 migrations have all run, change info included). `pnpm e2e:perf` checks app start, the brew
 list (open and scroll 300 screens), search, the bean list, statistics, export and
 import in an emulated Pixel 2 XL with 4x CPU throttling against
-`e2e/perf/budgets.ts`. How to run it and how to measure the same flows on the
-device is described in `DEVELOPING.md`. Opening the brew form is not covered
-yet.
+`e2e/perf/budgets.ts`. Opening the brew form has a budget too; changing its
+preparation or grinder and the start that opens the live view are measured
+without one so far. How to run it and how to measure the same flows on the
+device is described in `DEVELOPING.md`.

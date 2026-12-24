@@ -622,14 +622,44 @@ describe('CoffeeBluetoothDevicesService next to other callers', () => {
       }),
     );
 
-    it('stops its own scan once it found a thermometer', async () => {
-      const thermometers = service.scanTemperatureDevices();
-      scans[0]({ id: OLD_ID, name: 'Not a thermometer' });
-      const device = { id: NEW_ID, name: 'ThermaQ Blue' };
-      scans[0](device);
+    it(
+      'passes over other devices until it finds the one searched for',
+      withMockClock(async () => {
+        let found: boolean | undefined;
+        void service
+          .findDeviceWithDirectId(NEW_ID, 8000)
+          .then((result) => (found = result));
+        await advance(1000);
 
-      expect(await thermometers).toEqual([device]);
-      expect(globalScope.ble.withPromises.stopScan).toHaveBeenCalledTimes(1);
+        scans[0]({ id: OLD_ID });
+        await drainMicrotasks();
+        expect(found).toBeUndefined();
+        expect(globalScope.ble.withPromises.stopScan).not.toHaveBeenCalled();
+
+        scans[0]({ id: NEW_ID });
+        await drainMicrotasks();
+        expect(found).toBeTrue();
+        expect(globalScope.ble.withPromises.stopScan).toHaveBeenCalledTimes(1);
+        await advance(8000);
+      }),
+    );
+
+    it('reports a thermometer with its type and passes over other devices', () => {
+      const found = jasmine.createSpy('found');
+      subscriptions.add(
+        service
+          .scanForDevicesAndReport(BluetoothTypes.TEMPERATURE)
+          .subscribe(found),
+      );
+
+      scans[0]({ id: OLD_ID, name: 'Not a thermometer' });
+      scans[0]({ id: NEW_ID, name: 'ThermaQ Blue' });
+
+      expect(found).toHaveBeenCalledOnceWith({
+        id: NEW_ID,
+        name: 'ThermaQ Blue',
+        type: TemperatureType.ETI,
+      });
     });
   });
 
@@ -768,6 +798,34 @@ describe('CoffeeBluetoothDevicesService next to other callers', () => {
       ]);
     });
   });
+
+  it(
+    'stops reading a polled thermometer it disconnected, however often it is connected again',
+    withMockClock(async () => {
+      const read = jasmine.createSpy('read');
+      Object.assign(globalScope.ble, { read });
+      const connect = async () => {
+        await service.autoConnectTemperatureDevice(
+          TemperatureType.INKBIRD_INT11PB,
+          OLD_ID,
+        );
+        connections.get(OLD_ID).connected({ id: OLD_ID, characteristics: [] });
+      };
+
+      // The app disconnects at every pause and connects again at every resume.
+      for (let pause = 0; pause < 3; pause++) {
+        await connect();
+        await service.disconnectTemperatureDevice(OLD_ID, false);
+      }
+      await advance(5_000);
+      expect(read).not.toHaveBeenCalled();
+
+      await connect();
+      await advance(5_000);
+      expect(read).toHaveBeenCalledTimes(5);
+      await service.disconnectTemperatureDevice(OLD_ID, false);
+    }),
+  );
 
   describe('disconnect by id', () => {
     it('disconnects a device without a device object', async () => {

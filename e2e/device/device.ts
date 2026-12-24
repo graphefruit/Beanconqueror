@@ -182,30 +182,13 @@ export async function closeApp(app: RunningApp): Promise<void> {
 }
 
 /**
- * Writes the data set into the running app's database (Ionic Storage: IndexedDB `__baristaDB`,
- * store `_ionickv`, one entry per collection, see e2e/support/seed.ts). Stop the app right
- * afterwards, so it does not write over the data; the next start reads it like an existing
- * installation.
+ * Writes the data set into the app's database (Ionic Storage: IndexedDB `__baristaDB`, store
+ * `_ionickv`, one entry per collection, see e2e/support/seed.ts); the next start reads it like an
+ * existing installation. A plain file of the app takes the place of the running app first, as the
+ * blank page does in the browser: the app would go on storing its own values over the data.
  */
 export async function seedRunningApp(page: Page, data: object): Promise<void> {
-  // Not before the app has started on its empty data and shows the welcome dialog: before, the
-  // app creates its database (both would create it at the same time, and the seed may find no
-  // object store) and writes its defaults, which would replace the seeded entries.
-  await page
-    .locator('ion-modal')
-    .first()
-    .waitFor({ state: 'visible', timeout: 120_000 });
-  await page.evaluate(async () => {
-    const start = performance.now();
-    while (
-      !(await indexedDB.databases()).some((db) => db.name === '__baristaDB')
-    ) {
-      if (performance.now() - start > 120_000) {
-        throw new Error('the app did not create its database');
-      }
-      await new Promise((resolve) => setTimeout(resolve, 250));
-    }
-  });
+  await page.goto(new URL('/assets/i18n/en.json', page.url()).href);
   const write = async ({ key, json, clear }: Record<string, string>) => {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
       const request = indexedDB.open('__baristaDB');

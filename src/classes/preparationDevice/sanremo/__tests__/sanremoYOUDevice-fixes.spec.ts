@@ -127,4 +127,17 @@ describe('SanremoYOUDevice start, keep-alive and frames', () => {
       expect(device.getActualShotData().realtimeFlow).toBe(0);
     });
   });
+
+  describe('standby', () => {
+    it('names turnOffMachine in the log when the machine cannot be reached', async () => {
+      fetch.and.rejectWith(new Error('connection refused'));
+      expect(await device.turnOffMachine()).toBeFalse();
+      const log = UILog.getInstance() as jasmine.SpyObj<UILog>;
+      expect(log.error.calls.mostRecent().args).toEqual([
+        'SanremoYOUDevice:',
+        'Error in turnOffMachine():',
+        jasmine.any(Error),
+      ]);
+    });
+  });
 });

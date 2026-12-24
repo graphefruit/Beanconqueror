@@ -1711,6 +1711,39 @@ describe('The automatic backups', () => {
     );
   });
 
+  /** Data without any grinder, whose brews name `_mill` as theirs. */
+  function dataWithoutGrinders(_mill: string): Record<string, unknown> {
+    const stored = completeData();
+    delete stored.MILL;
+    for (const brew of stored.BREWS as { mill?: string }[]) {
+      brew.mill = _mill;
+    }
+    return stored;
+  }
+
+  it('write both files when no brew names a grinder and none is stored', async () => {
+    // As brews taken over from another app are stored.
+    const device = await startDevice(dataWithoutGrinders(''));
+
+    await writeAutomaticBackups(device);
+
+    expect(device.fileHelper.replaceInternalFileFromBlob).toHaveBeenCalledTimes(
+      1,
+    );
+    expect(device.fileHelper.replaceFileFromBlob).toHaveBeenCalledTimes(1);
+  });
+
+  it('write neither file when the grinders of the brews are gone', async () => {
+    const device = await startDevice(dataWithoutGrinders('own-mill-0'));
+
+    await writeAutomaticBackups(device);
+
+    expect(
+      device.fileHelper.replaceInternalFileFromBlob,
+    ).not.toHaveBeenCalled();
+    expect(device.fileHelper.replaceFileFromBlob).not.toHaveBeenCalled();
+  });
+
   it('write neither file when the stored values cannot be read', async () => {
     const device = await startDevice(completeData());
     device.failingReads.count = 1;

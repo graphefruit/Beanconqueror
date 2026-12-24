@@ -30,6 +30,7 @@ import { UIPreparationStorage } from '../uiPreparationStorage';
 import { UIRoastingMachineStorage } from '../uiRoastingMachineStorage';
 import { UIStorage } from '../uiStorage';
 import { UIWaterStorage } from '../uiWaterStorage';
+import { AttachmentEntries, keyOf, ownerOf } from './attachment-entries';
 
 /** A referenced file as it should be in the manifest. */
 interface WantedAttachment {
@@ -38,6 +39,13 @@ interface WantedAttachment {
   owner_uuid: string;
   ref: AttachmentRef;
   owner_updated_at: number;
+}
+
+/** Changed entries of one collection, checked together in one pass. */
+interface PendingCheck {
+  readonly uuids: Set<string>;
+  timer: ReturnType<typeof setTimeout>;
+  due: number;
 }
 
 /**
@@ -86,7 +94,7 @@ export class AttachmentManifestService {
     inject(UIBaristamodeBrewStorage),
   ];
 
-  private readonly entries = new Map<string, IAttachmentManifestEntry>();
+  private readonly entries = new AttachmentEntries();
   private completedAt = 0;
   private started: Promise<void> | undefined;
   private readonly subscriptions: Subscription[] = [];
@@ -99,10 +107,8 @@ export class AttachmentManifestService {
   /** Owners changed while a build runs; the build leaves them alone. */
   private readonly changedOwners = new Set<string>();
   private rebuildTimer: ReturnType<typeof setTimeout> | undefined;
-  private readonly ownerTimers = new Map<
-    string,
-    ReturnType<typeof setTimeout>
-  >();
+  /** By collection: a mass write must not scan the collection per entry. */
+  private readonly pendingChecks = new Map<string, PendingCheck>();
 
   private dirty = false;
   private saveTimer: ReturnType<typeof setTimeout> | undefined;
@@ -210,10 +216,10 @@ export class AttachmentManifestService {
       clearTimeout(this.rebuildTimer);
       this.rebuildTimer = undefined;
     }
-    for (const timer of this.ownerTimers.values()) {
-      clearTimeout(timer);
+    for (const pending of this.pendingChecks.values()) {
+      clearTimeout(pending.timer);
     }
-    this.ownerTimers.clear();
+    this.pendingChecks.clear();
     this.generation++;
   }
 
@@ -274,11 +280,7 @@ export class AttachmentManifestService {
     for (const entry of stored.entries) {
       if (AttachmentManifestService.isValidEntry(entry)) {
         this.entries.set(
-          AttachmentManifestService.keyOf(
-            entry.collection,
-            entry.owner_uuid,
-            entry.path,
-          ),
+          keyOf(entry.collection, entry.owner_uuid, entry.path),
           { ...entry },
         );
       }
@@ -309,13 +311,8 @@ export class AttachmentManifestService {
     if (typeof _uuid !== 'string') {
       return;
     }
-    const owner = AttachmentManifestService.ownerOf(_collection, _uuid);
+    const owner = ownerOf(_collection, _uuid);
     this.__markChanged(owner);
-    const timer = this.ownerTimers.get(owner);
-    if (timer !== undefined) {
-      clearTimeout(timer);
-      this.ownerTimers.delete(owner);
-    }
     // Entries sharing a uuid are removed one at a time; the files of a copy
     // that is left stay in the manifest.
     const storage = this.storages.find((_s) => _s.getDBPath() === _collection);
@@ -349,21 +346,28 @@ export class AttachmentManifestService {
     _uuid: string,
     _delay = AttachmentManifestService.OWNER_CHECK_DELAY_MS,
   ): void {
-    const owner = AttachmentManifestService.ownerOf(_collection, _uuid);
-    this.__markChanged(owner);
-    const previous = this.ownerTimers.get(owner);
-    if (previous !== undefined) {
-      clearTimeout(previous);
+    this.__markChanged(ownerOf(_collection, _uuid));
+    const due = Date.now() + _delay;
+    const pending = this.pendingChecks.get(_collection);
+    if (pending !== undefined) {
+      pending.uuids.add(_uuid);
+      // Every entry waits at least its delay, so files written after it exist.
+      if (due <= pending.due) {
+        return;
+      }
+      clearTimeout(pending.timer);
     }
-    this.ownerTimers.set(
-      owner,
-      setTimeout(() => {
-        this.ownerTimers.delete(owner);
-        void this.__checkOwner(_storage, _collection, _uuid).catch((ex) => {
+    const uuids = pending?.uuids ?? new Set([_uuid]);
+    this.pendingChecks.set(_collection, {
+      uuids,
+      due,
+      timer: setTimeout(() => {
+        this.pendingChecks.delete(_collection);
+        void this.__checkOwners(_storage, _collection, uuids).catch((ex) => {
           this.__logFailure('check of a changed entry failed', ex);
         });
       }, _delay),
-    );
+    });
   }
 
   private __markChanged(_owner: string): void {
@@ -372,58 +376,48 @@ export class AttachmentManifestService {
     }
   }
 
-  /** Checks all files of one owner again. */
-  private async __checkOwner(
+  /** Checks all files of these owners again, after one pass over the entries. */
+  private async __checkOwners(
     _storage: StorageClass,
     _collection: string,
-    _uuid: string,
+    _uuids: ReadonlySet<string>,
   ): Promise<void> {
-    const owner = AttachmentManifestService.ownerOf(_collection, _uuid);
-    const wanted = new Map<string, AttachmentRef>();
+    const wanted = new Map<string, Map<string, AttachmentRef>>(
+      [..._uuids].map((_uuid) => [_uuid, new Map()]),
+    );
     for (const raw of AttachmentManifestService.rawEntriesOf(_storage)) {
-      if (raw?.config?.uuid === _uuid) {
-        for (const ref of collectAttachmentRefs(_collection, raw)) {
-          wanted.set(
-            AttachmentManifestService.keyOf(_collection, _uuid, ref.path),
-            ref,
-          );
-        }
+      const refs = wanted.get(raw?.config?.uuid);
+      if (refs === undefined) {
+        continue;
+      }
+      for (const ref of collectAttachmentRefs(_collection, raw)) {
+        refs.set(keyOf(_collection, raw.config.uuid, ref.path), ref);
       }
     }
     const isIos = this.platform.is('ios');
     const directory = this.uiFileHelper.getDataDirectory();
-    const checked = new Map<string, IAttachmentManifestEntry>();
-    for (const [key, ref] of wanted) {
-      checked.set(
-        key,
-        await this.__checkFile(_collection, _uuid, ref, isIos, directory),
-      );
-    }
-    // A newer check of this owner may have been scheduled meanwhile.
-    if (this.ownerTimers.has(owner)) {
-      return;
-    }
-    this.__removeOwner(owner);
-    for (const [key, entry] of checked) {
-      this.entries.set(key, entry);
+    for (const [uuid, refs] of wanted) {
+      const checked = new Map<string, IAttachmentManifestEntry>();
+      for (const [key, ref] of refs) {
+        checked.set(
+          key,
+          await this.__checkFile(_collection, uuid, ref, isIos, directory),
+        );
+      }
+      // A newer check of this owner may have been scheduled meanwhile.
+      if (this.pendingChecks.get(_collection)?.uuids.has(uuid)) {
+        continue;
+      }
+      this.__removeOwner(ownerOf(_collection, uuid));
+      for (const [key, entry] of checked) {
+        this.entries.set(key, entry);
+      }
     }
     this.__scheduleSave();
   }
 
   private __removeOwner(_owner: string): void {
-    let removed = false;
-    for (const [key, entry] of this.entries) {
-      if (
-        AttachmentManifestService.ownerOf(
-          entry.collection,
-          entry.owner_uuid,
-        ) === _owner
-      ) {
-        this.entries.delete(key);
-        removed = true;
-      }
-    }
-    if (removed) {
+    if (this.entries.removeOwner(_owner)) {
       this.__scheduleSave();
     }
   }
@@ -483,10 +477,7 @@ export class AttachmentManifestService {
         return;
       }
       portion.forEach((_wanted, _index) => {
-        const owner = AttachmentManifestService.ownerOf(
-          _wanted.collection,
-          _wanted.owner_uuid,
-        );
+        const owner = ownerOf(_wanted.collection, _wanted.owner_uuid);
         // Changed owners are checked by themselves, with the current data.
         if (!this.changedOwners.has(owner)) {
           this.entries.set(_wanted.key, results[_index]);
@@ -524,11 +515,7 @@ export class AttachmentManifestService {
         }
         const updatedAt = Number(raw.config.updated_at);
         for (const ref of collectAttachmentRefs(collection, raw)) {
-          const key = AttachmentManifestService.keyOf(
-            collection,
-            uuid,
-            ref.path,
-          );
+          const key = keyOf(collection, uuid, ref.path);
           const ownerUpdatedAt = Number.isFinite(updatedAt) ? updatedAt : 0;
           const known = wanted.get(key);
           // Entries sharing a uuid: the newest change counts.
@@ -639,18 +626,6 @@ export class AttachmentManifestService {
   private static rawEntriesOf(_storage: StorageClass): any[] {
     const entries = StorageClass.prototype.getAllEntries.call(_storage);
     return Array.isArray(entries) ? entries : [];
-  }
-
-  private static ownerOf(_collection: string, _uuid: string): string {
-    return _collection + '\u0000' + _uuid;
-  }
-
-  private static keyOf(
-    _collection: string,
-    _uuid: string,
-    _path: string,
-  ): string {
-    return _collection + '\u0000' + _uuid + '\u0000' + _path;
   }
 
   private static isValidEntry(

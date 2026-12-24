@@ -278,10 +278,13 @@ export class RoastingMachineFormComponent implements OnInit {
       return;
     }
     const stored = this.stored();
+    // The photos taken off are known by this entry; saving puts a new one in
+    // its place.
+    const photos = this.photos();
     const fields = {
       name,
       note: this.note(),
-      attachments: [...this.photos().attachments],
+      attachments: [...photos.attachments],
     };
     let uuid: string | undefined;
     if (stored) {
@@ -302,7 +305,7 @@ export class RoastingMachineFormComponent implements OnInit {
     if (uuid === undefined) {
       return;
     }
-    await this.uiImage.deleteRemovedPhotos(this.photos());
+    await this.uiImage.deleteRemovedPhotos(photos);
     this.uiAnalytics.trackEvent(
       ROASTING_MACHINE_TRACKING.TITLE,
       stored

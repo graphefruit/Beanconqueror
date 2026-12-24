@@ -145,7 +145,7 @@ test('choosing the preparation method of a new brew shows when each was last use
   page,
 }) => {
   await startWithBrews(page);
-  // A long press on "+", a quiet shortcut (V5 T4).
+  // A long press on "+", a quiet shortcut.
   // A handle: once the sheet opens, the "+" behind it is no longer visible.
   const add = await page
     .getByRole('button', { name: 'New brew' })

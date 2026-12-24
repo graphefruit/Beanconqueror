@@ -247,7 +247,7 @@ export function brewFieldLayout(
   return shown.map((entry) => entry.key);
 }
 
-/** Values that stand side by side when they follow each other (V5 T6). */
+/** Values that stand side by side when they follow each other. */
 const GRID_FIELDS: ReadonlySet<BrewFieldKey> = new Set<BrewFieldKey>([
   'grind_weight',
   'brew_quantity',
@@ -264,7 +264,7 @@ export interface BrewFieldGroup {
 }
 
 /**
- * The cards of a layout (V5 T6 point 4). At least two of ground coffee,
+ * The cards of a layout. At least two of ground coffee,
  * water and brew temperature right after each other stand as a grid; with
  * ground coffee and water in it, the brew ratio follows the later of them
  * and stands nowhere else. All other fields are rows; a new card begins only

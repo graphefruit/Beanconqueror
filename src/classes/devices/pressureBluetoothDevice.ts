@@ -1,8 +1,8 @@
-import { EventEmitter } from '@angular/core';
+import { EventEmitter, signal } from '@angular/core';
 
 import { PeripheralData } from './ble.types';
 import { Logger } from './common/logger';
-import { to128bitUUID } from './common/util';
+import { batteryPercent, to128bitUUID } from './common/util';
 
 declare var ble: any;
 
@@ -24,6 +24,9 @@ export abstract class PressureDevice {
   public device_id: string;
   public device_name: string;
   public batteryLevel: number;
+  private readonly batterySource = signal<number | undefined>(undefined);
+  /** The charge in percent once the sensor reported it, as for the scales. */
+  public readonly battery = this.batterySource.asReadonly();
   public pressureChange: EventEmitter<PressureChangeEvent> = new EventEmitter();
   protected pressure: Pressure;
   protected pressureParentLogger: Logger;
@@ -89,6 +92,26 @@ export abstract class PressureDevice {
         },
       );
     });
+  }
+
+  protected setBattery(percent: unknown): void {
+    const level = batteryPercent(percent);
+    if (level !== undefined) {
+      this.batteryLevel = level;
+      this.batterySource.set(level);
+    }
+  }
+
+  /** For a sensor with the battery service. A failed read keeps the last value. */
+  protected async readBattery(): Promise<void> {
+    try {
+      this.setBattery(await this.getBattery());
+    } catch (error) {
+      this.pressureParentLogger.info(
+        'Bluetooth Pressure Device - Battery not read',
+        String(error),
+      );
+    }
   }
 
   protected setPressure(

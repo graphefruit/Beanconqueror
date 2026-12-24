@@ -24,7 +24,7 @@ interface VesselView {
 }
 
 /**
- * The vessel in the brew form (V5 T13): the beverage quantity from the scale
+ * The vessel in the brew form: the beverage quantity from the scale
  * less the vessel unless the app tared with it on the scale, the vessel a new
  * brew takes for its method, and a vessel chosen by hand.
  */
@@ -96,7 +96,7 @@ describe('BrewBrewingComponent vessel', () => {
       vesselStore: { entries: () => vessels },
       uiBeanStorage: { getByUUID: () => undefined },
       millStore: { entries: () => [] },
-      uiPreparationStorage: { getByUUID: () => undefined },
+      preparations: () => [],
     });
     spyOn(component, 'checkChanges').and.stub();
     spyOn(component, 'setChoosenPreparation').and.stub();

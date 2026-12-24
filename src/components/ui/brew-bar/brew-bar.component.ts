@@ -19,7 +19,6 @@ import {
   BrewBarAction,
   BrewBarButtons,
   BrewBarSide,
-  BrewBarStartLabel,
 } from '../../../interfaces/brew/brew-bar';
 
 interface SideButton {
@@ -114,7 +113,7 @@ const SIDE: Readonly<Record<BrewBarSide, SideButton>> = {
       }
       @switch (buttons().main) {
         @case ('start') {
-          @if (startLabel(); as start) {
+          @if (buttons().mainLabel; as start) {
             <button
               #main
               type="button"
@@ -212,8 +211,6 @@ export class BrewBarComponent {
   public readonly clock = input('0:00');
   /** The weight of the scale is ignored ("Ignore scale weight" pressed). */
   public readonly ignored = input(false);
-  /** Names the start of a connected machine instead of "Start". */
-  public readonly startLabel = input<BrewBarStartLabel | undefined>(undefined);
   public readonly pressed = output<BrewBarAction>();
 
   protected readonly SIDE = SIDE;
@@ -234,7 +231,6 @@ export class BrewBarComponent {
     afterRenderEffect(() => {
       this.buttons();
       this.clockLength();
-      this.startLabel();
       this.fitLine();
     });
   }

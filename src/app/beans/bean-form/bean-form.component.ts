@@ -292,7 +292,7 @@ export class BeanFormComponent {
   public readonly greenTemplate = input<DeepReadonly<IGreenBean> | undefined>(
     undefined,
   );
-  /** The photos of the template are its own already and are not copied. */
+  /** The page takes over the photos of the template instead of copying them. */
   public readonly reuseAttachments = input(false);
   /** The template came from photos of the pack: its fields are marked as recognised. */
   public readonly recognised = input(false);
@@ -681,15 +681,14 @@ export class BeanFormComponent {
     if (!template || this.editing()) {
       return;
     }
-    const copied = this.green() || !this.reuseAttachments();
-    const attachments = copied
-      ? await this.saving.copyPhotos(template.attachments ?? [])
-      : [...(template.attachments ?? [])];
+    const photos = template.attachments ?? [];
+    const attachments =
+      this.green() || !this.reuseAttachments()
+        ? await this.saving.copyPhotos(photos)
+        : [...photos];
     const entry = this.photos();
-    if (copied) {
-      // Copies of this page: left without saving, their files go again.
-      attachments.forEach((path) => this.uiImage.photoAdded(entry, path));
-    }
+    // Copied or taken over: left without saving, their files go again.
+    attachments.forEach((path) => this.uiImage.photoAdded(entry, path));
     // Only the photos change: what was typed meanwhile stays.
     entry.attachments = [...attachments, ...entry.attachments];
     this.start.update((start) => ({ ...start, attachments }));

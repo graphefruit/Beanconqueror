@@ -295,7 +295,7 @@ describe('PreparationDetailViewComponent', () => {
     expect(fields).toHaveBeenCalledTimes(1);
   });
 
-  // As "Fields and hints" below the presets of a new method (V5 T9 point 1).
+  // As "Fields and hints" below the presets of a new method.
   it('counts the own fields and the preset ones', async () => {
     const method = v60({ use_custom_parameters: true });
     const fixture = await render(method);

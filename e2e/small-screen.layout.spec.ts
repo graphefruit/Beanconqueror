@@ -62,7 +62,7 @@ interface Screen {
   uncut?: string;
 }
 
-// A name without spaces, longer than a line at 320 px and 200 % text (B21 device test).
+// A name without spaces, longer than a line at 320 px and 200 % text.
 const LONG_NAME = 'DIFLUIDMIRCROBALANCETI';
 /** Device names stay on one line, ending in "…", with the whole name as title. */
 const DEVICE_NAMES = '.device-name';

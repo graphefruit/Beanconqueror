@@ -53,7 +53,7 @@ function typed(value: unknown, language: string): string {
 /**
  * The draft of `water`; of a new one with nothing in it. Minerals without a
  * unit, as 8.x stored every one, read as mg/l: the form offers no other
- * unit for them (V4 K3).
+ * unit for them.
  */
 export function waterDraft(
   water: StoredWater | undefined,
@@ -79,8 +79,8 @@ export function waterDraft(
 
 /**
  * The fields "Save" writes. A value whose text and unit were not changed
- * keeps what is stored, so a value is only rewritten when it was changed
- * (K3-08); a changed one is written with the unit it was typed in.
+ * keeps what is stored, so a value is only rewritten when it was changed;
+ * a changed one is written with the unit it was typed in.
  */
 export function savedWater(
   draft: WaterDraft,
@@ -109,7 +109,7 @@ export function savedWater(
 }
 
 /**
- * The units a new custom water starts with (V4 K3): hardness and alkalinity
+ * The units a new custom water starts with: hardness and alkalinity
  * by language, German in °dH, any other in ppm as CaCO₃; minerals in mg/l.
  */
 export function newWaterUnits(language: string): Record<UnitKey, string> {

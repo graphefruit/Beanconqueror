@@ -47,7 +47,7 @@ export interface SublineGroup {
 }
 
 /**
- * The card of an entry in a list (V5 T1, T10): one button with a picture
+ * The card of an entry in a list: one button with a picture
  * (`[bqLead]`), the name, a line below it in parts, which wrap as a whole,
  * and the arrow at its end, which
  * opens and closes the card (aria-expanded) and takes a tap anywhere on the

@@ -97,7 +97,7 @@ interface StepperField {
 }
 
 /**
- * One stage of a profile (K9 "Stufe"): what it regulates, target, course,
+ * One stage of a profile: what it regulates, target, course,
  * ramp, limit, own temperature from stage 2 on, and up to three end
  * conditions. Edits a copy; closes with the stage or with "delete".
  */

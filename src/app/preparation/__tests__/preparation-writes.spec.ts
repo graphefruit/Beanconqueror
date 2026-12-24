@@ -2,6 +2,7 @@
 // brew detail page, which needs the finished Preparation class on load.
 import '../../../services/uiPreparationHelper';
 
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { IonModalToken, ModalController } from '@ionic/angular';
@@ -15,6 +16,7 @@ import { RequiredFields } from '../../../services/a11y/required-fields.service';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIBrewHelper } from '../../../services/uiBrewHelper';
+import { UIBrewStorage } from '../../../services/uiBrewStorage';
 import { UIHelper } from '../../../services/uiHelper';
 import { UIImage } from '../../../services/uiImage';
 import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
@@ -23,11 +25,14 @@ import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import { UIToast } from '../../../services/uiToast';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import { DeleteCommands } from '../../../stores/delete-commands';
+import { PreparationActionRunner } from '../../../stores/preparations/preparation-action-runner';
+import { PreparationCommands } from '../../../stores/preparations/preparation-commands';
 import { PreparationDraft } from '../../../stores/preparations/preparation-form-rules';
 import { PreparationStore } from '../../../stores/preparations/preparation.store';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import { MemoryDatabase } from '../../../test-utils/memory-database';
 import { PreparationFormComponent } from '../preparation-edit/preparation-form.component';
+import { PreparationToolsComponent } from '../preparation-tools/preparation-tools.component';
 
 /** What the tests use of the form. */
 interface Form {
@@ -37,6 +42,8 @@ interface Form {
   };
   save(): Promise<void>;
   connect(): Promise<void>;
+  close(): Promise<void>;
+  manageTools(): Promise<void>;
   toggleTool(name: string): void;
 }
 
@@ -63,6 +70,7 @@ describe('Saving preparation methods', () => {
   let showInfoToast: jasmine.Spy;
   let showMessage: jasmine.Spy;
   let report: jasmine.Spy;
+  let create: jasmine.Spy;
   let dismiss: jasmine.Spy;
   let modalDismiss: jasmine.Spy;
   let deleteRemovedPhotos: jasmine.Spy;
@@ -84,6 +92,7 @@ describe('Saving preparation methods', () => {
     showInfoToast = jasmine.createSpy('showInfoToast');
     showMessage = jasmine.createSpy('showMessage').and.resolveTo();
     report = jasmine.createSpy('report').and.resolveTo();
+    create = jasmine.createSpy('create');
     dismiss = jasmine.createSpy('dismiss');
     modalDismiss = jasmine.createSpy('modalDismiss').and.resolveTo(true);
     deleteRemovedPhotos = jasmine
@@ -98,7 +107,7 @@ describe('Saving preparation methods', () => {
         ...db.providers(),
         { provide: UIToast, useValue: { showInfoToast } },
         { provide: UIAlert, useValue: { showMessage } },
-        { provide: ModalController, useValue: { dismiss } },
+        { provide: ModalController, useValue: { create, dismiss } },
         {
           provide: UIImage,
           useValue: {
@@ -121,9 +130,13 @@ describe('Saving preparation methods', () => {
         { provide: UIPreparationHelper, useValue: helper },
         {
           provide: BrewUsageStore,
-          useValue: { byPreparation: () => new Map() },
+          useValue: { byPreparation: () => new Map(), storedBrewsOf: () => [] },
         },
         { provide: DeleteCommands, useValue: {} },
+        {
+          provide: PreparationActionRunner,
+          useValue: { hidden: signal(new Set()) },
+        },
         { provide: UIBrewHelper, useValue: {} },
         { provide: UIHelper, useValue: {} },
         {
@@ -140,7 +153,10 @@ describe('Saving preparation methods', () => {
       ],
     });
     // Not rendered: saving does not go through the template.
-    for (const component of [PreparationFormComponent]) {
+    for (const component of [
+      PreparationFormComponent,
+      PreparationToolsComponent,
+    ]) {
       TestBed.overrideComponent(component, {
         set: { template: '', imports: [] },
       });
@@ -356,6 +372,79 @@ describe('Saving preparation methods', () => {
       expect(stored().length).toBe(1);
       expect(messages()).toBe(1);
       expect(showInfoToast).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('once Undo of a deleted accessory is gone', () => {
+    const tool = (name: string, uuid: string) => ({
+      name,
+      archived: false,
+      config: { uuid, unix_timestamp: 1 },
+    });
+    const names = (preparation: Pick<IPreparation, 'tools'>) =>
+      preparation.tools.map((one) => one.name);
+
+    /** What the deletion does then: until then the accessory is stored. */
+    async function deletePaper(): Promise<void> {
+      const commands = TestBed.inject(PreparationCommands);
+      expect(await commands.deleteTool('a', 'paper')).toBeTrue();
+    }
+
+    beforeEach(async () => {
+      await TestBed.inject(UIBrewStorage).initializeStorage();
+      await TestBed.inject(PreparationStore).update('a', (stored) => {
+        stored.tools = [
+          tool('Paper', 'paper'),
+          tool('Cloth', 'cloth'),
+          tool('Kettle', 'kettle'),
+        ];
+      });
+    });
+
+    it('stores only the order of the others when the order was open meanwhile', async () => {
+      const fixture = TestBed.createComponent(PreparationToolsComponent);
+      fixture.componentRef.setInput('uuid', 'a');
+      await fixture.whenStable();
+      const page = fixture.componentInstance as unknown as {
+        sort(): Promise<void>;
+      };
+      const { tools } = stored()[0];
+      create.and.resolveTo({
+        present: () => Promise.resolve(),
+        onWillDismiss: async () => {
+          await deletePaper();
+          await TestBed.inject(PreparationCommands).saveConnectedDevice(
+            'a',
+            (device) => ({ ...device, url: 'http://xenia' }),
+          );
+          return { data: [...tools].reverse() };
+        },
+      });
+
+      await page.sort();
+
+      expect(names(stored()[0])).toEqual(['Kettle', 'Cloth']);
+      // The method stays as it is now, not as it was when the order opened.
+      expect(stored()[0].connectedPreparationDevice.url).toBe('http://xenia');
+    });
+
+    it('does not store it again when its page opens a second time', async () => {
+      create.and.resolveTo({
+        present: () => Promise.resolve(),
+        onWillDismiss: () => Promise.resolve({}),
+      });
+      const edit = form({ preparation: 'a' });
+      // Deleted on the page, which was left while Undo was still offered.
+      await edit.manageTools();
+      await deletePaper();
+
+      await edit.manageTools();
+
+      expect(names(stored()[0])).toEqual(['Cloth', 'Kettle']);
+      expect(names(edit.draft())).toEqual(['Cloth', 'Kettle']);
+      // The user changed nothing, so closing does not ask.
+      await edit.close();
+      expect(modalDismiss).toHaveBeenCalledOnceWith(undefined, 'closed');
     });
   });
 

@@ -1,7 +1,7 @@
 :host {
   display: block;
   // Running text breaks between words; a word that fits the next line is
-  // not hyphenated (V5 6.15).
+  // not hyphenated.
   hyphens: manual;
   overflow-wrap: break-word;
 }

@@ -18,7 +18,7 @@ import {
 } from './support/preparations';
 
 /**
- * The page of the preparation methods (K9): the head with title, search and "Sort and filter",
+ * The page of the preparation methods: the head with title, search and "Sort and filter",
  * the cards used last first, the archive row and the archive as a state that Back leaves first,
  * the search with the archived hits apart, and the sheet "Sort and filter".
  */
@@ -68,7 +68,7 @@ test('the page lists the current methods used last first, each with its brews', 
   await expect(
     preparationCardHead(page, PREPARATIONS.v60),
   ).toHaveAccessibleName(/^V60 ?, Pourover, 5 brews, /);
-  // Brews and last use stand in the line below the name (V5 T10).
+  // Brews and last use stand in the line below the name.
   await expect(
     preparationCard(page, PREPARATIONS.v60).getByText('5 brews', {
       exact: true,

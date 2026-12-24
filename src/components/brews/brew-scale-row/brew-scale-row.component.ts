@@ -90,7 +90,7 @@ const SEARCH_PROBLEM_KEYS = {
 
 /**
  * The scale of the brew in the devices of the form, once two scales are set
- * up by brewing style (V5 T12), as a field only while it needs something: its
+ * up by brewing style, as a field only while it needs something: its
  * state above its name ("searching …", "⚠ not found", below the name why
  * when Bluetooth is off or not allowed), and with "not found" the buttons
  * "Try again" and "Use {{other}}" (for this brew only). A connected scale

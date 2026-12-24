@@ -148,8 +148,8 @@ const STYLES: readonly PREPARATION_STYLE_TYPE[] = [
 const FIELD_LABELS = new OrderBrewParameter();
 
 /**
- * One form for adding, editing and duplicating a preparation method (V4
- * K08), with Signal Forms. Adding starts from a type of the type grid and
+ * One form for adding, editing and duplicating a preparation method,
+ * with Signal Forms. Adding starts from a type of the type grid and
  * asks once what the method records; a copy (`copyOf`) starts from the
  * method it copies, without its machine and photos. Closing with changes
  * asks first (DiscardGuard); nothing is written before "Save", which writes
@@ -686,10 +686,13 @@ export class PreparationFormComponent implements OnInit {
    * when they could not be stored; the user has been told.
    */
   private async storeChangedTools(uuid: string): Promise<boolean> {
-    const changed = changedTools(
-      this.draft().tools,
-      this.stored()?.tools ?? [],
-    );
+    const stored = this.stored();
+    if (stored) {
+      // One deleted since their page was open is gone, not added by the form.
+      this.draft.set(this.withToolsNow(stored));
+      this.storedTools.set(preparationDraft(stored).tools);
+    }
+    const changed = changedTools(this.draft().tools, stored?.tools ?? []);
     if (changed.length === 0) {
       return true;
     }

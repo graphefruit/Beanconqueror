@@ -57,7 +57,7 @@ export class HeaderComponent {
   public readonly subtitle = input<string>();
   /** A number after the title, such as the entries of a list. */
   public readonly count = input<number>();
-  /** The title of a redesigned page: one line, ending in an ellipsis (K5). */
+  /** The title of a redesigned page: one line, ending in an ellipsis. */
   public readonly singleLine = input(false, { transform: booleanAttribute });
 
   public constructor() {

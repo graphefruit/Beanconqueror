@@ -264,7 +264,7 @@ export function hearGrind(
 
 /**
  * A setting explained in the way of its scale, the example below the scale
- * of the grinder form (V4 K10): "“2.4.7” = 2 turns, number 4, mark 7",
+ * of the grinder form: "“2.4.7” = 2 turns, number 4, mark 7",
  * "“24 clicks”, counted from finest". Undefined for free text.
  */
 export function grindExample(

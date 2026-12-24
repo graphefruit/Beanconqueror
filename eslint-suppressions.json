@@ -129,11 +129,6 @@
       "count": 5
     }
   },
-  "e2e/device/device.ts": {
-    "playwright/no-raw-locators": {
-      "count": 1
-    }
-  },
   "e2e/device/large-data.device.ts": {
     "playwright/no-raw-locators": {
       "count": 1
@@ -601,24 +596,18 @@
   },
   "src/app/brew/brew-flow/brew-flow.component.ts": {
     "@angular-eslint/prefer-signals": {
-      "count": 10
-    },
-    "@typescript-eslint/no-explicit-any": {
-      "count": 7
+      "count": 4
     },
     "@typescript-eslint/no-floating-promises": {
-      "count": 2
-    },
-    "no-empty": {
       "count": 1
     }
   },
   "src/app/brew/brew-maximize-controls/brew-maximize-controls.component.ts": {
     "@angular-eslint/prefer-signals": {
-      "count": 4
+      "count": 1
     },
     "@typescript-eslint/no-floating-promises": {
-      "count": 2
+      "count": 1
     }
   },
   "src/app/brew/brew-rating/brew-rating.component.ts": {
@@ -1202,11 +1191,6 @@
       "count": 1
     }
   },
-  "src/classes/devices/index.ts": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "src/classes/devices/inkbirdIbbqThermometer.ts": {
     "@typescript-eslint/no-empty-function": {
       "count": 4
@@ -1269,9 +1253,6 @@
     }
   },
   "src/classes/devices/jimmyScale.ts": {
-    "@typescript-eslint/await-thenable": {
-      "count": 2
-    },
     "@typescript-eslint/no-empty-function": {
       "count": 1
     },
@@ -1279,9 +1260,6 @@
       "count": 6
     },
     "@typescript-eslint/no-floating-promises": {
-      "count": 2
-    },
-    "@typescript-eslint/no-misused-promises": {
       "count": 2
     },
     "@typescript-eslint/no-unsafe-return": {
@@ -1945,26 +1923,20 @@
     "@angular-eslint/prefer-signals": {
       "count": 16
     },
-    "@typescript-eslint/consistent-generic-constructors": {
-      "count": 4
-    },
     "@typescript-eslint/no-empty-function": {
       "count": 1
     },
-    "@typescript-eslint/no-explicit-any": {
-      "count": 4
-    },
     "@typescript-eslint/no-floating-promises": {
-      "count": 14
+      "count": 13
     },
     "@typescript-eslint/no-misused-promises": {
       "count": 5
     },
     "complexity": {
-      "count": 4
+      "count": 3
     },
     "max-lines-per-function": {
-      "count": 5
+      "count": 3
     },
     "no-empty": {
       "count": 4
@@ -2094,19 +2066,13 @@
     "@typescript-eslint/no-empty-function": {
       "count": 1
     },
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    },
     "@typescript-eslint/no-misused-promises": {
-      "count": 2
+      "count": 1
     },
     "max-lines-per-function": {
       "count": 2
     },
     "no-async-promise-executor": {
-      "count": 2
-    },
-    "no-empty": {
       "count": 1
     }
   },
@@ -2441,7 +2407,7 @@
       "count": 10
     },
     "@typescript-eslint/no-explicit-any": {
-      "count": 23
+      "count": 20
     },
     "@typescript-eslint/no-floating-promises": {
       "count": 16
@@ -2449,11 +2415,8 @@
     "@typescript-eslint/no-misused-promises": {
       "count": 10
     },
-    "complexity": {
-      "count": 1
-    },
     "max-lines-per-function": {
-      "count": 9
+      "count": 7
     },
     "no-async-promise-executor": {
       "count": 6
@@ -2535,11 +2498,8 @@
     }
   },
   "src/services/serverCommunication/server-communication.service.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 2
-    },
     "@typescript-eslint/prefer-promise-reject-errors": {
-      "count": 5
+      "count": 3
     }
   },
   "src/services/shareService/share-service.service.ts": {
@@ -2609,6 +2569,12 @@
     "max-lines-per-function": {
       "count": 2
     },
+    "@typescript-eslint/no-misused-promises": {
+      "count": 1
+    },
+    "no-async-promise-executor": {
+      "count": 1
+    },
     "no-extra-boolean-cast": {
       "count": 2
     }
@@ -2677,7 +2643,7 @@
   },
   "src/services/uiHelper.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 4
+      "count": 3
     },
     "@typescript-eslint/no-floating-promises": {
       "count": 4

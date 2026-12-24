@@ -1,9 +1,9 @@
-// A narrow column on a tablet: the rows are short (V5 T14).
+// A narrow column on a tablet: the rows are short.
 :host {
   --bq-content-max-width: var(--bq-pane-max-width);
 }
 
-// Name 16/600, the line below it 14/400 (V5 T14); at least 56 high, above
+// Name 16/600, the line below it 14/400; at least 56 high, above
 // the 48 of the card rows (_bq-blocks.scss).
 .bq-rows ion-item {
   --min-height: calc(var(--bq-space-12) + var(--bq-space-2));

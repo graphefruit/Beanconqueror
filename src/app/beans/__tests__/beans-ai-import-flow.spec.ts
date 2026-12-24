@@ -5,23 +5,16 @@ import { BeansPage } from '../beans.page';
 describe('BeansPage after the AI import', () => {
   let page: BeansPage;
   let outcome: AiImportOutcome | undefined;
-  let formRole: string | undefined;
   let openBeanForm: jasmine.Spy;
-  let deletePhoto: jasmine.Spy;
   let navigate: jasmine.Spy;
 
   beforeEach(() => {
     outcome = undefined;
-    formRole = undefined;
-    openBeanForm = jasmine
-      .createSpy('openBeanForm')
-      .and.callFake(() => Promise.resolve(formRole));
-    deletePhoto = jasmine.createSpy('deletePhoto').and.resolveTo();
+    openBeanForm = jasmine.createSpy('openBeanForm').and.resolveTo();
     navigate = jasmine.createSpy('navigate').and.resolveTo(true);
     page = Object.assign(Object.create(BeansPage.prototype), {
       aiImportFlow: { run: () => Promise.resolve(outcome) },
       uiBeanHelper: { openBeanForm },
-      uiImage: { deletePhoto },
       router: { navigate },
     }) as BeansPage;
   });
@@ -41,7 +34,6 @@ describe('BeansPage after the AI import', () => {
       photos: ['a.jpg', 'b.jpg'],
       photoCount: 2,
     };
-    formRole = 'saved';
 
     await page.aiImport();
 
@@ -52,7 +44,6 @@ describe('BeansPage after the AI import', () => {
       photoCount: 2,
     });
     expect(bean.attachments).toEqual(['a.jpg', 'b.jpg']);
-    expect(deletePhoto).not.toHaveBeenCalled();
   });
 
   it('keeps the photos of the bean apart from the list it was handed', async () => {
@@ -63,18 +54,6 @@ describe('BeansPage after the AI import', () => {
     await page.aiImport();
 
     expect(bean.attachments).not.toBe(photos);
-  });
-
-  it('deletes the attached photos through the photo service when the form is left without saving', async () => {
-    const bean = new Bean();
-    outcome = { kind: 'bean', bean, photos: ['a.jpg', 'b.jpg'], photoCount: 2 };
-
-    await page.aiImport();
-
-    expect(deletePhoto.calls.allArgs()).toEqual([
-      [bean, 'a.jpg'],
-      [bean, 'b.jpg'],
-    ]);
   });
 
   it('fills in by hand: an empty form with the photos attached, nothing marked as recognised', async () => {

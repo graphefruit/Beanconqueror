@@ -1,7 +1,7 @@
 @use '../value-grid';
 
 :host {
-  // "Recording · 0:24 · Live ›": fixed at the top while the live view is closed (V5 T5 point 8).
+  // "Recording · 0:24 · Live ›": fixed at the top while the live view is closed.
   .recording-row {
     position: sticky;
     top: 0;
@@ -44,7 +44,7 @@
     margin-right: 16px;
   }
 
-  // How the beverage quantity came from the scale (V5 T13).
+  // How the beverage quantity came from the scale.
   .field-note {
     margin: var(--bq-space-1) var(--bq-space-4) 0;
     font-size: var(--bq-type-caption);
@@ -68,7 +68,7 @@
   @include value-grid.cards;
 }
 
-// The first line after an import (V5 T8 point 4): the origin and "Undo",
+// The first line after an import: the origin and "Undo",
 // on the page above the first card, its height a touch target.
 // At large text sizes "Undo" moves below the origin instead of squeezing it.
 .import-origin {

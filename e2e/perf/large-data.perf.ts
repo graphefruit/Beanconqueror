@@ -7,10 +7,14 @@ import { expect, test } from '../fixtures';
 import { buildBackupZip } from '../support/backup-zip';
 import { beanAction, beanFilterButton } from '../support/beans';
 import {
+  BREW_FORM,
   brewField,
   brewList,
+  brewSelect,
   fillBrewField,
+  openBrewSelect,
   tapAddBrew,
+  uncovered,
 } from '../support/brew-form';
 import { brewCardHead, brewCardOf } from '../support/brew-list';
 import { homeBrewCount } from '../support/dashboard';
@@ -25,6 +29,7 @@ import {
   withBrewsLeftWithoutStandardMill,
   withBusyBean,
   type SyntheticDataSet,
+  type SyntheticSettings,
 } from '../support/synthetic-data';
 import { VIRTUAL_LIST } from '../support/virtual-list';
 import { BUDGETS, FIXED_DELAYS, type Budget, type PerfTier } from './budgets';
@@ -35,14 +40,14 @@ import {
   installPerfObserver,
   markFileChange,
   measureMachineLoad,
-  recordedFrames,
-  recordFrames,
+  measureTap,
   report,
   scrollListBy,
   spinnerGoneAfterInput,
   throttleCpu,
   waitUntilSettled,
   watchSpinner,
+  type TapTiming,
 } from './perf';
 import { dataSet, END_DATE, startWithData, tabBar } from './start';
 
@@ -113,6 +118,22 @@ async function chooseWholeStock(
     ),
   );
   await sheet.getByRole('button', { name: 'Close' }).click();
+}
+
+/**
+ * The data set of `tier` with other `settings`. Built per call, so the data of the other tests
+ * stays as it is.
+ */
+function dataSetWithSettings(
+  tier: PerfTier,
+  settings: Partial<SyntheticSettings>,
+) {
+  const base = dataSet(tier).data;
+  const data: SyntheticDataSet = {
+    ...base,
+    SETTINGS: [{ ...base.SETTINGS[0], ...settings }],
+  };
+  return { data, json: JSON.stringify(data) };
 }
 
 /** Brews of the bean that the deletion test removes. */
@@ -203,6 +224,35 @@ function greenCoffeeStock(data: SyntheticDataSet) {
       ROASTING_MACHINES: machines,
     },
   };
+}
+
+/** What the fields of the brew form are changed to: choices with more than 1,000 brews each. */
+const CHANGED_TO = {
+  Preparation: 'V60',
+  Grinder: 'Conical hand grinder',
+} as const;
+
+/**
+ * Changes a field of the open brew form and measures from the tap that takes `option` until its
+ * chooser has left the page and the form has settled. The frames count until the page is quiet,
+ * because the form may go on with the fields that follow the change.
+ */
+async function changeInForm(
+  page: Page,
+  field: string,
+  option: string,
+): Promise<TapTiming> {
+  const select = brewSelect(page, field);
+  await expect(select).not.toHaveAccessibleName(`${field}, ${option}`);
+  const take = await openBrewSelect(page, field, option);
+  const changed = await measureTap(
+    page,
+    () => take.click(),
+    { selector: uncovered(BREW_FORM.fields) },
+    'quiet',
+  );
+  await expect(select).toHaveAccessibleName(`${field}, ${option}`);
+  return changed;
 }
 
 /** `sleep(50)` in `BrewAddComponent` after the spinner shows, before the brew is stored. */
@@ -400,30 +450,48 @@ for (const tier of TIERS) {
     // choice; the longest frame is how long the tap stays unanswered.
     test('brew form opens', async ({ page }, testInfo) => {
       await startWithData(page, tier, testInfo);
-      await recordFrames(page);
-      await tapAddBrew(page);
-      const form = await waitUntilSettled(
-        page,
-        { selector: 'brew-add brew-brewing ion-input' },
-        'input',
-      );
-      const frames = await recordedFrames(page, form);
-      await measureMachineLoad(testInfo, 'after');
-      report(testInfo, tier, 'brew form open', {
-        ...form,
-        longestFrame: frames.longestFrame,
-        slowFrames: frames.slowFrames,
+      const form = await measureTap(page, () => tapAddBrew(page), {
+        selector: BREW_FORM.fields,
       });
+      await measureMachineLoad(testInfo, 'after');
+      report(testInfo, tier, 'brew form open', { ...form });
       if (checkBudgets) {
         checkBudget('brewFormOpen', form.settled, budget, testInfo);
         checkBudget(
           'brewFormOpenLongestFrame',
-          frames.longestFrame,
+          form.longestFrame,
           budget,
           testInfo,
         );
       }
     });
+
+    // The form starts with the values of the last brew and may look through all brews for those of
+    // the new choice. One form per field: another preparation can bring its grinder along. No
+    // budgets yet (budgets.ts).
+    for (const [field, option] of Object.entries(CHANGED_TO)) {
+      test(`changing the ${field.toLowerCase()} in the open brew form`, async ({
+        page,
+      }, testInfo) => {
+        await startWithData(
+          page,
+          tier,
+          testInfo,
+          dataSetWithSettings(tier, {
+            manage_parameters: { set_last_coffee_brew: true },
+          }),
+        );
+        await tapAddBrew(page);
+        await waitUntilSettled(page, { selector: BREW_FORM.fields }, 'input');
+        // The grinder of the last brew; without its values the form starts with another one.
+        await expect(brewSelect(page, 'Grinder')).toHaveAccessibleName(
+          'Grinder, Flat burr grinder',
+        );
+        const changed = await changeInForm(page, field, option);
+        await measureMachineLoad(testInfo, 'after');
+        report(testInfo, tier, `${field.toLowerCase()} change`, { ...changed });
+      });
+    }
 
     // Saving writes the brew collection, and adding checks whether the bean's package is used
     // up, over all brews. No budget yet: it is set from the first runs on an idle machine.
@@ -508,25 +576,18 @@ for (const tier of TIERS) {
         'input',
       );
 
-      await recordFrames(page);
-      await beanFilterButton(page).click();
-      const sheet = await waitUntilSettled(
+      const sheet = await measureTap(
         page,
+        () => beanFilterButton(page).click(),
         { selector: 'app-filter-sheet h1.title', text: 'Sort and filter' },
-        'input',
       );
-      const frames = await recordedFrames(page, sheet);
       await measureMachineLoad(testInfo, 'after');
-      report(testInfo, tier, 'bean filter sheet', {
-        ...sheet,
-        longestFrame: frames.longestFrame,
-        slowFrames: frames.slowFrames,
-      });
+      report(testInfo, tier, 'bean filter sheet', { ...sheet });
       if (checkBudgets) {
         checkBudget('beanFilterOpen', sheet.settled, budget, testInfo);
         checkBudget(
           'beanFilterOpenLongestFrame',
-          frames.longestFrame,
+          sheet.longestFrame,
           budget,
           testInfo,
         );
@@ -534,24 +595,18 @@ for (const tier of TIERS) {
     });
 
     test('bean list opens sorted by last use', async ({ page }, testInfo) => {
-      const base = dataSet(tier).data;
-      const sorted: SyntheticDataSet = {
-        ...base,
-        SETTINGS: [
-          {
-            ...base.SETTINGS[0],
-            bean_sort: {
-              OPEN: { sort_after: 'RECENTLY_USED', sort_order: 'DESCENDING' },
-              ARCHIVED: { sort_after: 'UNKOWN', sort_order: 'UNKOWN' },
-              FROZEN: { sort_after: 'UNKOWN', sort_order: 'UNKOWN' },
-            },
+      const { data } = await startWithData(
+        page,
+        tier,
+        testInfo,
+        dataSetWithSettings(tier, {
+          bean_sort: {
+            OPEN: { sort_after: 'RECENTLY_USED', sort_order: 'DESCENDING' },
+            ARCHIVED: { sort_after: 'UNKOWN', sort_order: 'UNKOWN' },
+            FROZEN: { sort_after: 'UNKOWN', sort_order: 'UNKOWN' },
           },
-        ],
-      };
-      const { data } = await startWithData(page, tier, testInfo, {
-        data: sorted,
-        json: JSON.stringify(sorted),
-      });
+        }),
+      );
       const lastUse = new Map<string, number>();
       for (const brew of data.BREWS) {
         lastUse.set(
@@ -701,16 +756,13 @@ for (const tier of TIERS) {
     test('deleting the water with the most brews', async ({
       page,
     }, testInfo) => {
-      const base = dataSet(tier).data;
-      // The profile lists the waters only when they are switched on.
-      const withWaters: SyntheticDataSet = {
-        ...base,
-        SETTINGS: [{ ...base.SETTINGS[0], show_water_section: true }],
-      };
-      const { data } = await startWithData(page, tier, testInfo, {
-        data: withWaters,
-        json: JSON.stringify(withWaters),
-      });
+      const { data } = await startWithData(
+        page,
+        tier,
+        testInfo,
+        // The profile lists the waters only when they are switched on.
+        dataSetWithSettings(tier, { show_water_section: true }),
+      );
       const brewsOf = (uuid: string) =>
         data.BREWS.filter((b) => b.water === uuid).length;
       const water = data.WATER.filter((w) => !w.finished).reduce((most, w) =>
@@ -778,7 +830,7 @@ for (const tier of TIERS) {
         { selector: 'statistic-section app-statistic-card .columns' },
         'input',
       );
-      // "Custom" over the whole stock (V5 T11 point 31): every day with brews as a column, the
+      // "Custom" over the whole stock: every day with brews as a column, the
       // table by month.
       await chooseWholeStock(page, data.BREWS);
       const customCharts = await waitUntilSettled(

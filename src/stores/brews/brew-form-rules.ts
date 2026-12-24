@@ -1,5 +1,5 @@
 import { PreparationDeviceBrew } from '../../classes/brew/preparationDeviceBrew';
-import { PreparationDeviceType } from '../../classes/preparationDevice';
+import { PreparationDeviceType } from '../../enums/preparationDevice/preparationDeviceType';
 import { IPreparationDeviceBrew } from '../../interfaces/brew/iPreparationDeviceBrew';
 
 /**

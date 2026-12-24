@@ -202,7 +202,7 @@ test('restoring an archived grinder brings it back to the current ones', async (
   await startWithMills(page);
   await archiveRow(page).click();
 
-  // Restoring is the main action of an archived card (V4 2d).
+  // Restoring is the main action of an archived card.
   await millBarAction(page, MILLS.archived, 'Restore');
 
   await expect(toast(page, `“${MILLS.archived}” restored`)).toBeVisible();

@@ -10,11 +10,11 @@ import { IonButton, IonIcon } from '@ionic/angular';
 let nextId = 0;
 
 /**
- * What a list shows without entries (V4 2.1): its picture faded, a title
+ * What a list shows without entries: its picture faded, a title
  * if given, a sentence and, if given, an outlined button such as "Add the
  * first method", and below it a quiet hint on what the button does.
  * With `live` the sentence is said when it appears, e.g. "No hits for …".
- * Where nothing is found (V5 T3) the button is the main one, "Reset
+ * Where nothing is found the button is the main one, "Reset
  * filters", with a sentence about the archive before it if given.
  */
 @Component({

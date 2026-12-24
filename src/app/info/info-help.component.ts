@@ -24,7 +24,7 @@ import { readAppVersion } from './app-version';
 const INFO = '/home/profile/info';
 
 /**
- * The group "Info & help" (K5, section 7): help (support, sharing the logs,
+ * The group "Info & help": help (support, sharing the logs,
  * the log switch), the app and the legal texts. Only content: the page
  * around it brings header and ion-content, so the profile can also show it
  * beside the hub.

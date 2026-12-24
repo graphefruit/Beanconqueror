@@ -194,6 +194,21 @@ export class PreparationCommands {
   }
 
   /**
+   * Stores the order of the tools as `uuids` lists them, and nothing else:
+   * the tools are the ones stored then, so one deleted since the order was
+   * opened stays deleted. One it does not list comes first.
+   */
+  public sortTools(
+    preparationUuid: string,
+    uuids: readonly string[],
+  ): Promise<boolean> {
+    const place = (tool: IPreparationTool) => uuids.indexOf(tool.config.uuid);
+    return this.preparations.update(preparationUuid, (preparation) => {
+      preparation.tools.sort((a, b) => place(a) - place(b));
+    });
+  }
+
+  /**
    * Takes the tool out of the brews of the method with one save, then out of
    * the method. Resolves whether both are saved; true without a write when
    * the stored method does not have the tool. Nothing changes when the

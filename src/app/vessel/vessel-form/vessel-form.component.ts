@@ -85,7 +85,7 @@ function draftOf(vessel: DeepReadonly<IVessel> | undefined): VesselDraft {
 }
 
 /**
- * New vessel and edit vessel in one form (V5 T13), in the profile and from
+ * New vessel and edit vessel in one form, in the profile and from
  * the vessel chooser of the brew form: its name and its empty weight, which
  * a connected scale can weigh. In a modal on a phone and beside the list on
  * a wide tablet: in a modal it closes the modal, elsewhere it says `closed`.
@@ -146,7 +146,7 @@ function draftOf(vessel: DeepReadonly<IVessel> | undefined): VesselDraft {
     }
 
     /* 6 below the name field; "Choose" beside the text while both fit, below
-       it at the start otherwise (V5 T13). */
+       it at the start otherwise. */
     .duplicate:not(:empty) {
       display: flex;
       flex-wrap: wrap;
@@ -193,7 +193,7 @@ function draftOf(vessel: DeepReadonly<IVessel> | undefined): VesselDraft {
             />
           </ion-button>
         </ion-buttons>
-        <!-- Not ion-title: the title grows with the text and may wrap (V5 3.2). -->
+        <!-- Not ion-title: the title grows with the text and may wrap. -->
         <div class="bq-form-title centred">
           <span
             id="vessel-form-title"

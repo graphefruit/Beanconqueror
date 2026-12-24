@@ -70,7 +70,7 @@ interface Outcome {
 }
 
 /**
- * "Temperaturen und Dampf" (concept K9, k9-sr-temp): coffee boiler, group
+ * "Temperaturen und Dampf": coffee boiler, group
  * and steam pressure with their range and what the machine reports. Apply
  * sends what changed, one value after the other, and reads each back. When
  * every value was taken the sheet closes; otherwise it stays open and says

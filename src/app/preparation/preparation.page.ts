@@ -106,7 +106,7 @@ const STYLES: readonly PREPARATION_STYLE_TYPE[] = [
 ];
 
 /**
- * The methods (K9): a head with title, search and "Sort and filter", the
+ * The methods: a head with title, search and "Sort and filter", the
  * cards, archived hits of a search under their own head and the archive row
  * at the end. The archive is a state of the list: Back leaves it first. Each
  * card opens on its own; More and a long press open the same menu.
@@ -168,7 +168,7 @@ export class PreparationPage {
   public readonly open = signal<ReadonlySet<string>>(new Set());
   /** The uuid of the card whose menu is open. */
   public readonly menuFor = signal<string | null>(null);
-  /** List and detail side by side on a wide tablet (K11). */
+  /** List and detail side by side on a wide tablet. */
   public readonly split = this.tabletLayout.split;
   /** The uuid of the card chosen for the column beside the list. */
   public readonly chosen = signal<string | null>(null);
@@ -274,7 +274,7 @@ export class PreparationPage {
 
   /**
    * What shows without a row: no current method, or nothing found with a
-   * sentence about matching archived methods (V5 T3).
+   * sentence about matching archived methods.
    */
   public readonly empty = computed(() => {
     if (this.rows().length > 0) {

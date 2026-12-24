@@ -124,7 +124,7 @@ describe('MillCardComponent', () => {
       );
       await show(niche(), true);
 
-      // V5 3.2: the last use is a value of the open card, as for a water.
+      // The last use is a value of the open card, as for a water.
       expect(sub()).toBe('3 Brühungen');
       expect(said()).toBe('Niche Zero, 3 Brühungen');
       expect(facts()).toContain('Zuletzt verwendet: 26. Feb 2024');
@@ -155,7 +155,7 @@ describe('MillCardComponent', () => {
     expect(said()).toBe('Niche Zero, Electric grinder, 1,234 brews');
   });
 
-  it('shows the kind and the brews below the name, no values while closed (V5 T10, 3.2)', async () => {
+  it('shows the kind and the brews below the name, no values while closed', async () => {
     usage.set(
       new Map([
         [
@@ -275,7 +275,7 @@ describe('MillCardComponent', () => {
     expect(more).toBe(1);
   });
 
-  it('offers Restore instead of Details on an archived card (V4 2d)', async () => {
+  it('offers Restore instead of Details on an archived card', async () => {
     await show(niche({ finished: true }), true);
     const chosen: string[] = [];
     fixture.componentInstance.action.subscribe((id) => chosen.push(id));

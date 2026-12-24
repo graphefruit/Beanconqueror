@@ -53,7 +53,7 @@ import {
 import { StatisticCardSheetComponent } from './statistic-card-sheet.component';
 
 /**
- * "{Page} customize" (V5 T11, in the pattern of the fields of a method, T9):
+ * "{Page} customize" (in the pattern of the fields of a method):
  * one list of the cards of the page with a switch and a handle each, a tap
  * opens the sheet of a card with "Up" and "Down"; the preview shows the cards
  * switched on in their order; below the list the one setting of the page.

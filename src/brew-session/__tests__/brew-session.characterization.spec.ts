@@ -8,12 +8,12 @@ import { itKnownWrong, wrongToday } from '../../test-utils/known-wrong';
 import { inNumbers, least, pressed, rounded, weighed } from './brew-in-numbers';
 import {
   BrewSessionDriver,
-  brewSessionDriver,
   BrewSetup,
   ENDS_WHEN_DRY,
 } from './brew-session-driver';
 import {
   MeticulousStub,
+  PlugStub,
   SanremoStub,
   SHOT_ENDED,
   SHOT_STARTED,
@@ -29,6 +29,7 @@ import lateStop from './recordings/late-stop.json';
 import loadPutOn from './recordings/load-put-on.json';
 import slowScale from './recordings/slow-scale.json';
 import stopAtWeight from './recordings/stop-at-weight.json';
+import { useBrewSession } from './use-brew-session';
 
 const { ESPRESSO, POUR_OVER } = PREPARATION_STYLE_TYPE;
 
@@ -41,19 +42,9 @@ const { ESPRESSO, POUR_OVER } = PREPARATION_STYLE_TYPE;
  */
 describe('Brew session', () => {
   let driver: BrewSessionDriver;
-  /** What goes wrong without a word to the user: nothing, unless the spec is about it. */
-  let unseen: (string | jasmine.AsymmetricMatcher<string>)[];
-
-  beforeEach(() => {
-    driver = brewSessionDriver();
-    unseen = [];
-  });
-
-  afterEach(async () => {
-    expect(await driver.close())
-      .withContext('gone wrong unseen')
-      .toEqual(unseen);
-  });
+  const { expectUnseen, startEspresso, phase } = useBrewSession(
+    (own) => (driver = own),
+  );
 
   /** Opens the form on a scale and taps "Start"; `setup` says what is different. */
   const start = async (
@@ -68,11 +59,6 @@ describe('Brew session', () => {
     });
     await driver.press('start');
   };
-  /** An espresso of 18 g, which ends once it is dry unless the settings say otherwise. */
-  const startEspresso = (setup: Parameters<typeof start>[1] = {}) =>
-    start(ESPRESSO, { dose: 18, settings: ENDS_WHEN_DRY, ...setup });
-
-  const phase = () => driver.buttons().phase;
   /** The flow with each reading, in grams a second. */
   const flows = () =>
     driver.result().flow.realtimeFlow.map(({ flow_value }) => flow_value);
@@ -463,10 +449,10 @@ describe('Brew session', () => {
 
     it('stops at no weight without a target', async () => {
       await startEspresso({ machine: new SanremoStub({ stopAtWeight: 0 }) });
-      await driver.play(stopAtWeight);
+      await driver.play(stopAtWeight, { to: 36_000 });
 
       expect(driver.result().toMachine).toEqual([[0, START_P1]]);
-      expect(phase()).withContext('ended by the scale').toBe('done');
+      expect(phase()).withContext('while it still drips').toBe('running');
     });
 
     it('is sent nothing when the app only records, and starts the clock itself', async () => {
@@ -488,7 +474,7 @@ describe('Brew session', () => {
     });
 
     it('is sent the stop once more when it goes on brewing, but no third time', async () => {
-      unseen = [jasmine.stringContaining('Stop not confirmed')];
+      expectUnseen([jasmine.stringContaining('Stop not confirmed')]);
       const machine = new SanremoStub({ stopAtWeight: 40 });
       machine.ignoresStops = true;
       await startEspresso({ machine });
@@ -720,6 +706,38 @@ describe('Brew session', () => {
         expect(new Set(flows().slice(210, 220))).toEqual(new Set([0]));
       },
     );
+  });
+
+  describe('a webhook that switches the machine off', () => {
+    let plug: PlugStub;
+
+    beforeEach(async () => {
+      plug = new PlugStub(34);
+      plug.install();
+      await startEspresso({
+        settings: { ...ENDS_WHEN_DRY, brew_by_weight_webhook: plug.webhook },
+      });
+      await driver.play(stopAtWeight);
+    });
+
+    it('is called once ahead of the target, and learns its lag from the shot', () => {
+      const { brew, flow, settings } = driver.result();
+      expect(phase()).toBe('done');
+      expect(plug.calls).toBe(1);
+      expect(flow.brewbyweight.at(-1)).toEqual(
+        jasmine.objectContaining({
+          target_weight: 34,
+          actual_scale_weight: 33,
+          residual_lag_time: 0.5,
+          calc_exceeds_weight: true,
+        }),
+      );
+      expect(brew.brew_beverage_quantity).toBe(35.9);
+      expect(settings.brew_by_weight_webhook).toEqual({
+        ...plug.webhook,
+        learnedLagTime: 0.95,
+      });
+    });
   });
 
   describe('waiting for the scale', () => {

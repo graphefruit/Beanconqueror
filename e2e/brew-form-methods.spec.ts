@@ -42,7 +42,7 @@ const button = (page: Page, name: string) =>
   page.getByRole('button', { name, exact: true });
 /**
  * The machine group of the form, named with a comma where it shows a dot: a
- * region named by the first line of its card, no heading (V5 T6).
+ * region named by the first line of its card, no heading.
  */
 const SANREMO_GROUP = 'Machine, Sanremo YOU';
 const machineGroup = (page: Page) =>
