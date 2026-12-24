@@ -1475,9 +1475,13 @@ after a stop that was not confirmed, as in a break of the Wi-Fi, that status may
 older than the end of the shot. The next stop, "Done" after one at the weight,
 waits until the machine has reported again for a moment. A shot also shows for a
 moment after its stop. The next brew, for which the barista mode listens a second
-later, does not take it for a new one, unless the stop has failed. The brew form and the
-barista mode differ in two options: whether the paddle counts as a shot, and
-whether each program stops at a weight of its own.
+later, does not take it for a new one, unless the stop has failed. After a break of the
+connection nobody knows whether the machine has taken the stop, and the driver does not
+notice when another shot has begun meanwhile. The volume tells that: it goes on in the
+same shot, and the next one counts it from 0. In the form the app has started the next
+one itself, so what shows then belongs to the brew in any case. The brew form and the
+barista mode differ in two options: whether the paddle counts as a shot, and whether each
+program stops at a weight of its own.
 
 The part of the Meticulous has two: `meticulous.ts` loads the chosen profile and
 starts it, or nothing where that fails or takes more than twenty seconds, as a
@@ -1550,10 +1554,15 @@ form says (`stoppedWhenDry` of the capabilities, `machineStopFor()` in
 lifted cup, something on the scale or a scale that was away look like a dry coffee to
 it. So `hasRunDry()` asks the weights whether the cup has stood untouched for the last
 three seconds, on a scale that was there all the while (`heardFor()` of `ScaleLink`). A
-scale that reports only what changes pauses once nothing flows. One that sends all the
-time pauses when it is held up, and what it says first after that can be older than the
-pause, so nobody knows what flows then. The two are told apart by what they do at rest,
-as before the first drip: only the second one goes on saying the same.
+scale that reports only what changes pauses once nothing flows. Any scale pauses when it is
+held up, and what it says first after that can be older than the pause, so nobody knows
+what flows then. That takes no more than a second as a rule, so a pause is also what is
+suddenly three times as long as between the weights before (`isPause()`). The second before
+it tells the two apart: a scale that has nothing more to say comes to that bit by bit, and
+one that is held up has gone on as ever until then (`fellSilent()`). In doubt it was held
+up, as a machine that brews on does less harm than one that is stopped too early. That a
+weight comes twice is no sign: a scale that reports only what changes does so as well where
+it weighs finer than the tenths that the app takes.
 
 A Sanremo YOU that has ended its program by itself leaves a dry coffee too, and the
 command to stop would start it. Its part waits until the machine has reported anew that

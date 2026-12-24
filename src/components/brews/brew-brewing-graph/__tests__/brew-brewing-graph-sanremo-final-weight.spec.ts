@@ -7,6 +7,7 @@ import {
 import type { StopCause } from '../../../../brew-session/rules/machine-stop-rules';
 import type { ScaleLink } from '../../../../brew-session/scale-link';
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
+import { SanremoShotData } from '../../../../classes/preparationDevice/sanremo/sanremoShotData';
 import { SanremoYOUDevice } from '../../../../classes/preparationDevice/sanremo/sanremoYOUDevice';
 import { Settings } from '../../../../classes/settings/settings';
 import { SanremoYOUMode } from '../../../../enums/preparationDevice/sanremo/sanremoYOUMode';
@@ -37,6 +38,7 @@ describe('BrewBrewingGraphComponent final weight to YOUmod', () => {
       stopActualShot,
       sendYoumodFinalWeight,
       getShotReference: () => reference,
+      getActualShotData: () => new SanremoShotData(),
     } as unknown as SanremoYOUDevice;
     scale = new SayingScale();
     linked = linkScale(scale);

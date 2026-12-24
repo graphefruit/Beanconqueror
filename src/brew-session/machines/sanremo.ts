@@ -1,4 +1,5 @@
 import type { SanremoShotReference } from '../../classes/preparationDevice/sanremo/sanremo-shot-reference';
+import type { SanremoShotData } from '../../classes/preparationDevice/sanremo/sanremoShotData';
 import type {
   SanremoStopResult,
   SanremoYOUDevice,
@@ -83,6 +84,8 @@ export class SanremoBrewMachine implements BrewMachine {
   private shotStop = new ShotStop();
   /** The shot that was shown when its stop was asked for. */
   private stoppedShot: SanremoShotReference | undefined;
+  /** What the machine had reported when that went out last. */
+  private statusAtStop: SanremoShotData | undefined;
   private readonly safeStop: SanremoStop;
 
   public constructor(
@@ -94,10 +97,10 @@ export class SanremoBrewMachine implements BrewMachine {
 
   /** Rejects when the machine did not take it, after the user was told so. */
   public async start(): Promise<void> {
-    const choice: Partial<ISanremoYOUParams> = this.options.choice() ?? {};
-    if (shotStart({ type: this.type, choice }) !== 'app') {
+    if (!this.startsShots()) {
       return;
     }
+    const choice = this.options.choice();
     this.shotStop = new ShotStop();
     const hearer = hearerOf(this.listening, this.options);
     const start =
@@ -116,7 +119,7 @@ export class SanremoBrewMachine implements BrewMachine {
   public listen(listener: MachineListener, resumed: boolean): () => void {
     const listening = MachineListening.inPlaceOf(this.listening, listener);
     this.listening = listening;
-    const { shotStop: lastStop, stoppedShot } = this;
+    const { shotStop: lastStop, stoppedShot, statusAtStop } = this;
     this.shotStop = new ShotStop();
     if (resumed) {
       this.safeStop.takeBack();
@@ -125,8 +128,15 @@ export class SanremoBrewMachine implements BrewMachine {
     this.reader = new SanremoReader(this.driver, listening, {
       paddleCounts: this.options.paddleCounts,
       resumed,
-      // The shot of the brew before may show for a moment longer.
-      isOver: (shot) => !resumed && shot === stoppedShot && lastStop.isSent,
+      // The shot of the brew before may show for a moment longer. After a break of the
+      // connection nobody knows whether the machine has taken its stop, nor whether it is
+      // that one at all, as the driver has not seen another one begin. Where the app
+      // starts them, it is the one of this brew.
+      isOver: (status) =>
+        this.driver.getShotReference() === stoppedShot &&
+        (status.reconnectionCounter === statusAtStop.reconnectionCounter
+          ? lastStop.isSent
+          : !this.startsShots() && !hasBegunAnew(statusAtStop, status)),
     });
     this.reader.begin();
     return listening.end;
@@ -191,11 +201,18 @@ export class SanremoBrewMachine implements BrewMachine {
     }
   }
 
+  /** The app does so for this brew, and nobody at the machine. */
+  private startsShots(): boolean {
+    const choice = this.options.choice() ?? {};
+    return shotStart({ type: this.type, choice }) === 'app';
+  }
+
   private onlyRecords(): boolean {
     return this.options.choice()?.selectedMode === SanremoYOUMode.LISTENING;
   }
 
   private async sendStop(cause: MachineStopCause): Promise<MachineStopResult> {
+    this.statusAtStop = this.driver.getActualShotData();
     const hearer = hearerOf(this.listening, this.options);
     const onResend = () =>
       hearer.notice('PREPARATION_DEVICE.TYPE_SANREMO_YOU.STOP_IGNORED_RESENT');
@@ -237,6 +254,14 @@ export class SanremoBrewMachine implements BrewMachine {
       })
     );
   }
+}
+
+/**
+ * Whether another shot runs than the one of `before`: each counts its volume from 0 on. As
+ * in hasSanremoVolumeRestarted(), a 0 itself tells nothing: it may be cleared at the end.
+ */
+function hasBegunAnew(before: SanremoShotData, now: SanremoShotData): boolean {
+  return now.counterVol > 0 && now.counterVol < before.counterVol;
 }
 
 /** What the user is told of a stop that did not come from a tap, by what became of it. */
