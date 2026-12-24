@@ -1400,13 +1400,16 @@ next to the machine (`shotStart()`, `startTriggers()`). The bar of the brew form
 takes its main button from there and the graph component the start itself, both
 from the same machine (`brewMachine` of the machine part). What starts the brew
 besides a tap is worked out once, `startTriggers` of the graph component: the bar
-offers the wait for the scale by it, and a sensor starts by it. Only a tap in the
-app sends a machine its start, or has the brew wait for a shot that somebody starts
-there (`startAtMachine()`). A brew that begins with the button of its scale, with a
-weight or by a sensor listens to its machine and tells it nothing. A wait for the
-first weight ends once another script, method or connection makes the start one
-of the app or the machine; the graph component asks again with each weight, as a
-cup must never start a machine. `endsShot()` tells the brew-by-weight webhook
+offers the wait for the scale by it, and a weight or a sensor starts by it. It is
+asked again with each reading and at the start itself, before which the scale may
+be tared: another script, method or connection can make the start one of the app or
+the machine by then, which also ends the wait for the first weight. Several can ask
+for the start at once. The clock belongs to the first, whatever comes after it.
+
+Only a tap in the app sends a machine its start, or has the brew wait for a shot
+that somebody starts there (`startAtMachine()`). A brew that begins with the button
+of its scale, with a weight or by a sensor listens to its machine and tells it
+nothing. `endsShot()` tells the brew-by-weight webhook
 whether the app or the machine ends the shot without it. `timeAtStart()` says
 what the start does with a time the brew already shows, whoever starts it: one of
 this brew has to be reset first where a device records it, one taken over from

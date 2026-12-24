@@ -125,7 +125,7 @@ describe('start rules', () => {
     };
     const NOTHING: StartTriggers = {
       machine: false,
-      weight: false,
+      scaleWeight: false,
       pressure: false,
       temperature: false,
     };
@@ -133,7 +133,7 @@ describe('start rules', () => {
     it('lets every device with its setting start a shot the app does not see', () => {
       expect(startTriggers(ALL)).toEqual({
         machine: false,
-        weight: true,
+        scaleWeight: true,
         pressure: true,
         temperature: true,
       });
@@ -157,7 +157,7 @@ describe('start rules', () => {
     it('takes the pressure for espresso only', () => {
       expect(startTriggers({ ...ALL, espresso: false })).toEqual({
         machine: false,
-        weight: true,
+        scaleWeight: true,
         pressure: false,
         temperature: true,
       });

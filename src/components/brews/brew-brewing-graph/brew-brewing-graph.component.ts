@@ -98,6 +98,7 @@ import {
   startAtMachine,
   startTriggers,
   type StartCause,
+  type StartTriggers,
 } from '../../../brew-session/rules/start-rules';
 import {
   filterWeight,
@@ -768,7 +769,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       barista: this.baristamode,
       espresso: this.preparationStyle() === PREPARATION_STYLE_TYPE.ESPRESSO,
       devices: {
-        scale: this.scaleConnected(),
+        scale: this.weighedByScale(),
         pressureSensor: this.pressureShown(),
         thermometer: this.temperatureShown(),
       },
@@ -2310,7 +2311,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       this.endScaleWait = this.scaleLink.waitFor(
         // With a machine that was chosen or connected since, a cup must not start it.
         () =>
-          this.whoStartsShot() === 'unseen'
+          this.startTriggers().scaleWeight
             ? this.settings.bluetooth_scale_listening_threshold_start
             : 0,
         () => void this.autoStart('scaleWeight'),
@@ -2556,10 +2557,14 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   /**
-   * Starts the brew from a reading of a device. The reading arrives in a
-   * device callback, so the form is marked to be checked once the start is done.
+   * Starts the brew from a reading of a device, if that still may: a machine can
+   * have been chosen while the scale was tared. The reading arrives in a device
+   * callback, so the form is marked to be checked once the start is done.
    */
-  private async autoStart(cause: StartCause): Promise<void> {
+  private async autoStart(cause: keyof StartTriggers): Promise<void> {
+    if (!this.startTriggers()[cause]) {
+      return;
+    }
     try {
       await this.brewComponent.timerStartPressed(cause);
     } catch (error) {

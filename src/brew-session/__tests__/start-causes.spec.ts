@@ -14,7 +14,7 @@ import {
 import { Move2Stub } from './move2-stub';
 import { importedMachineStub } from './silent-machine-stubs';
 import { useBrewWithDevices } from './use-brew-with-devices';
-import { XeniaStub } from './xenia-stub';
+import { chooseStartScript, XeniaStub } from './xenia-stub';
 import { YoumodStub } from './youmod-stub';
 
 const { ESPRESSO, POUR_OVER } = PREPARATION_STYLE_TYPE;
@@ -272,6 +272,17 @@ describe('What starts a brew', () => {
         });
       }
     }
+
+    it('nothing, once a machine is chosen by then that the app starts', async () => {
+      await openWithCup({
+        machine: new XeniaStub({ start: 0 }),
+        settings: { bluetooth_command_delay: 900 },
+      });
+      await heatUp();
+      await chooseStartScript(driver, 1);
+      await driver.wait(2000);
+      expect([phase(), commands()]).toEqual(['before', []]);
+    });
   });
 
   it('in the barista mode, which has no button for it: the machine, and still the button of the scale', async () => {

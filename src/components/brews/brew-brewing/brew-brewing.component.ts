@@ -693,7 +693,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     const machine = section?.brewMachine();
     const shot = shotStart(machine);
     return {
-      waitsForScale: this.graph()?.startTriggers().weight === true,
+      waitsForScale: this.graph()?.startTriggers().scaleWeight === true,
       waitsForMachine:
         shot === 'machine'
           ? (this.translate.instant(MACHINE_TYPE_KEYS[machine.type]) as string)

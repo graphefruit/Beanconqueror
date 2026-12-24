@@ -66,6 +66,7 @@ describe('BrewBrewingGraphComponent automatic start', () => {
         uiLog,
         changeDetectorRef: { markForCheck },
         scaleSilenceHint: signal(null),
+        startTriggers: () => ({ scaleWeight: true }),
         resetRecording: () => Promise.resolve(),
       },
     );

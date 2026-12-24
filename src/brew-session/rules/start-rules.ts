@@ -60,6 +60,7 @@ export interface StartInput {
   readonly barista: boolean;
   readonly espresso: boolean;
   readonly devices: {
+    /** One that the brew has its weight from. Another one beside it starts nothing. */
     readonly scale: boolean;
     readonly pressureSensor: boolean;
     readonly thermometer: boolean;
@@ -74,15 +75,13 @@ export interface StartInput {
   >;
 }
 
-/** What starts the clock of a brew besides a tap. */
-export interface StartTriggers {
-  /** The report of the machine that its shot began. */
-  readonly machine: boolean;
-  /** The first weight on the scale. */
-  readonly weight: boolean;
-  readonly pressure: boolean;
-  readonly temperature: boolean;
-}
+/**
+ * What starts the clock of a brew besides somebody who taps in the app or
+ * presses the button of its scale.
+ */
+export type StartTriggers = Readonly<
+  Record<Exclude<StartCause, 'button' | 'scaleButton'>, boolean>
+>;
 
 /**
  * A device beside the machine only starts what the app sees no other way: of
@@ -94,7 +93,7 @@ export function startTriggers(input: StartInput): StartTriggers {
   const unseen = !input.barista && input.shot === 'unseen';
   return {
     machine: input.shot === 'machine',
-    weight:
+    scaleWeight:
       unseen &&
       devices.scale &&
       settings.bluetooth_scale_listening_threshold_active === true,
