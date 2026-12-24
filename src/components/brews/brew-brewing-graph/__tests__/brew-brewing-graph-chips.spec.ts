@@ -35,6 +35,7 @@ import {
   FakeThermometer,
 } from '../../../../stores/devices/__tests__/fake-devices';
 import { DeviceState } from '../../../../stores/devices/device-state';
+import { SettingsStore } from '../../../../stores/settings/settings.store';
 import { BrewBrewingComponent } from '../../brew-brewing/brew-brewing.component';
 import {
   customSeriesDef,
@@ -131,6 +132,7 @@ describe('BrewBrewingGraphComponent chips', () => {
           },
         },
         { provide: UISettingsStorage, useValue: { getSettings: () => ({}) } },
+        { provide: SettingsStore, useValue: { settings: signal({}) } },
         { provide: Platform, useValue: { is: () => true } },
         { provide: ThemeService, useValue: { dark: signal(false) } },
         { provide: BrewUsageStore, useValue: { storedBrewsOf: () => [] } },

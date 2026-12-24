@@ -1391,14 +1391,16 @@ the type. Who starts a brew follows from it in `start-rules.ts` beside it: the
 app, a machine that reports the shot started at it, or else a tap or a device
 next to the machine (`shotStart()`, `startTriggers()`). The bar of the brew form
 takes its main button from there and the graph component the start itself, both
-from the same machine (`brewMachine` of the machine part). A wait for the first
-weight ends once another script, method or connection makes the start one of the
-app or the machine; the graph component asks again with each weight, as a cup
-must never start a machine. `endsShot()` tells the brew-by-weight webhook whether
-the app or the machine ends the shot without it. `timeAtStart()` says what the
-start does with a time the brew already shows, whoever starts it: one of this
-brew has to be reset first where a device records it, one taken over from the
-last brew makes way for 0.
+from the same machine (`brewMachine` of the machine part). What starts the brew
+besides a tap is worked out once, `startTriggers` of the graph component: the bar
+offers the wait for the scale by it, and a sensor starts by it. A wait for the
+first weight ends once another script, method or connection makes the start one
+of the app or the machine; the graph component asks again with each weight, as a
+cup must never start a machine. `endsShot()` tells the brew-by-weight webhook
+whether the app or the machine ends the shot without it. `timeAtStart()` says
+what the start does with a time the brew already shows, whoever starts it: one of
+this brew has to be reset first where a device records it, one taken over from
+the last brew makes way for 0.
 
 While the app waits for the machine (`awaitsShot` of the graph component), the
 timer runs from the tap on and the weights are recorded, so nothing is lost

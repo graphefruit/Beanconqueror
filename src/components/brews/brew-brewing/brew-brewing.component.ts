@@ -107,7 +107,6 @@ import {
 import {
   shotStart,
   StandingTime,
-  startTriggers,
   TimeAtStart,
   timeAtStart,
 } from '../../../brew-session/rules/start-rules';
@@ -694,23 +693,11 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   private readonly timerSeconds = signal(0);
   /** How the bar offers the start, by who starts the brew: a tap, the machine or the scale. */
   private readonly offeredStart = computed(() => {
-    const graph = this.graph();
     const section = this.preparationDeviceSection();
     const machine = section?.brewMachine();
     const shot = shotStart(machine);
-    const triggers = startTriggers({
-      shot,
-      barista: this.baristamode,
-      espresso: this.espresso(),
-      devices: {
-        scale: graph?.uiSmartScaleConnected === true,
-        pressureSensor: graph?.uiPressureConnected === true,
-        thermometer: graph?.uiTemperatureConnected === true,
-      },
-      settings: this.layoutSettings(),
-    });
     return {
-      waitsForScale: triggers.weight,
+      waitsForScale: this.graph()?.startTriggers().weight === true,
       waitsForMachine:
         shot === 'machine'
           ? (this.translate.instant(MACHINE_TYPE_KEYS[machine.type]) as string)

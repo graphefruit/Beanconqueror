@@ -31,6 +31,7 @@ import { UIToast } from '../../../../services/uiToast';
 import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
 import { FakePressure } from '../../../../stores/devices/__tests__/fake-devices';
 import { DeviceState } from '../../../../stores/devices/device-state';
+import { SettingsStore } from '../../../../stores/settings/settings.store';
 import type { Viewport } from '../../graph/brew-chart-port';
 import type { FlowSeriesBuffer } from '../../graph/flow-series-buffer';
 import type { SeriesDef } from '../../graph/series-def';
@@ -200,6 +201,7 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
           provide: UISettingsStorage,
           useValue: { getSettings: () => settings },
         },
+        { provide: SettingsStore, useValue: { settings: signal(settings) } },
         { provide: UIFileHelper, useValue: { readInternalJSONFile } },
         { provide: UIHelper, useValue: {} },
         { provide: UILog, useValue: { error: logError } },

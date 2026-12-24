@@ -191,6 +191,7 @@ import {
   startAxes,
   withStartAxes,
 } from '../../../stores/settings/settings-view-rules';
+import { SettingsStore } from '../../../stores/settings/settings.store';
 import { BrewBrewingComponent } from '../brew-brewing/brew-brewing.component';
 import type { Box, ChartAnnotation } from '../graph/brew-chart-port';
 import { brewMarksIn } from '../graph/brew-marks';
@@ -306,6 +307,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   private readonly theme = inject(ThemeService);
   private readonly flowReader = inject(FlowProfileReader);
   private readonly brewUsage = inject(BrewUsageStore);
+  private readonly storedSettings = inject(SettingsStore).settings;
   /** The start axes of the method last asked for, read once per method. */
   private startAxesOf:
     { method: string; espresso: boolean; axes: StartAxes } | undefined;
@@ -536,7 +538,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       // Another device or method can change what a sensor measures, and another
       // choice at the machine whether it starts the brew.
       this.sources();
-      this.whoStartsShot();
+      this.startTriggers();
       untracked(() => void this.sensorLinks.sourcesChanged());
     });
     let drawnMachine: PreparationDeviceType | undefined;
@@ -758,6 +760,23 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   public readonly weightDelivered = computed(
     () => this.sources().clock === 'weight',
   );
+  /**
+   * What starts the brew now besides a tap. The bar offers the wait for the scale
+   * by it, and a sensor starts by it.
+   */
+  public readonly startTriggers = computed(() =>
+    startTriggers({
+      shot: this.whoStartsShot(),
+      barista: this.baristamode,
+      espresso: this.preparationStyle() === PREPARATION_STYLE_TYPE.ESPRESSO,
+      devices: {
+        scale: this.scaleConnected(),
+        pressureSensor: this.pressureShown(),
+        thermometer: this.temperatureShown(),
+      },
+      settings: this.storedSettings(),
+    }),
+  );
   /** The curves of a shot that was imported, which no device delivers. */
   private readonly importedSeries = signal<readonly SeriesId[]>([]);
   /** The series that the graph shows, for its axes, its chips and its reference. */
@@ -784,12 +803,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
   public get uiSmartScaleSupportsTaring(): boolean {
     return this.scaleLink.canTare();
-  }
-  public get uiPressureConnected(): boolean {
-    return this.pressureShown();
-  }
-  public get uiTemperatureConnected(): boolean {
-    return this.temperatureShown();
   }
   private devicesOfBrew(): ConnectedForBrew {
     const section = this.brewComponent?.preparationDeviceSection?.();
@@ -2463,25 +2476,12 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
    * whose shot the app starts, or that reports it.
    */
   private sensorsStartAt(): Partial<Record<Sensor, number>> {
-    const { settings } = this;
-    const { pressure, temperature } = startTriggers({
-      shot: this.whoStartsShot(),
-      barista: this.baristamode,
-      espresso:
-        this.data.getPreparation().style_type ===
-        PREPARATION_STYLE_TYPE.ESPRESSO,
-      devices: {
-        scale: this.scaleConnected(),
-        pressureSensor: this.pressureShown(),
-        thermometer: this.temperatureShown(),
-      },
-      settings,
-    });
+    const { pressure, temperature } = this.startTriggers();
+    const { pressure_threshold_bar, temperature_threshold_temp } =
+      this.storedSettings();
     return {
-      pressure: pressure ? settings.pressure_threshold_bar : undefined,
-      temperature: temperature
-        ? settings.temperature_threshold_temp
-        : undefined,
+      pressure: pressure ? pressure_threshold_bar : undefined,
+      temperature: temperature ? temperature_threshold_temp : undefined,
     };
   }
 

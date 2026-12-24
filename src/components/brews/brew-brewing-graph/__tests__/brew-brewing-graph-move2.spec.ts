@@ -24,6 +24,7 @@ import { UIPreparationHelper } from '../../../../services/uiPreparationHelper';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
 import { UIToast } from '../../../../services/uiToast';
 import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
+import { SettingsStore } from '../../../../stores/settings/settings.store';
 import {
   advance,
   installFakeClock,
@@ -82,6 +83,7 @@ describe('BrewBrewingGraphComponent with a Move 2', () => {
       providers: [
         stub(Platform, { is: () => true }),
         stub(ThemeService, { dark: signal(false) }),
+        stub(SettingsStore, { settings: signal(new Settings()) }),
         stub(TranslateService, { instant: (key: string) => key }),
         stub(UILog, jasmine.createSpyObj('UILog', ['log', 'error'])),
         stub(UIToast, { showInfoToast }),

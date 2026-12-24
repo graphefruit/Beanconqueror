@@ -24,10 +24,11 @@ import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
 import { UIToast } from '../../../../services/uiToast';
 import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
 import {
-  FakePressure,
   FakeScale,
+  FakeThermometer,
 } from '../../../../stores/devices/__tests__/fake-devices';
 import { DeviceState } from '../../../../stores/devices/device-state';
+import { SettingsStore } from '../../../../stores/settings/settings.store';
 import { NO_SUPPLIERS } from '../../../../test-utils/no-suppliers';
 import { BrewBrewingPreparationDeviceComponent } from '../../brew-brewing-preparation-device/brew-brewing-preparation-device.component';
 import { BrewBrewingComponent } from '../../brew-brewing/brew-brewing.component';
@@ -40,6 +41,12 @@ import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
  * keyboard or screen reader user with it.
  */
 describe('BrewBrewingGraphComponent devices on the first render', () => {
+  const NOTHING_STARTS = {
+    machine: false,
+    weight: false,
+    pressure: false,
+    temperature: false,
+  };
   let state: DeviceState;
   let capacitor: boolean;
 
@@ -74,6 +81,16 @@ describe('BrewBrewingGraphComponent devices on the first render', () => {
         { provide: ThemeService, useValue: { dark: signal(false) } },
         { provide: BrewUsageStore, useValue: { storedBrewsOf: () => [] } },
         {
+          provide: SettingsStore,
+          useValue: {
+            settings: signal({
+              bluetooth_scale_listening_threshold_active: true,
+              pressure_threshold_active: true,
+              temperature_threshold_active: true,
+            }),
+          },
+        },
+        {
           provide: CoffeeBluetoothDevicesService,
           useValue: {
             getScale: () => state.scale(),
@@ -97,8 +114,8 @@ describe('BrewBrewingGraphComponent devices on the first render', () => {
     const component = create();
 
     expect(component.uiSmartScaleConnected).toBeFalse();
-    expect(component.uiPressureConnected).toBeFalse();
-    expect(component.uiTemperatureConnected).toBeFalse();
+    expect(component.shallFlowProfileBeHidden()).toBeTrue();
+    expect(component.startTriggers()).toEqual(NOTHING_STARTS);
   });
 
   it('lets the form follow devices that connect and go later without a zone check', () => {
@@ -107,12 +124,12 @@ describe('BrewBrewingGraphComponent devices on the first render', () => {
     const shown = computed(() => [
       component.uiSmartScaleConnected,
       component.uiSmartScaleSupportsTaring,
-      component.uiPressureConnected,
+      component.startTriggers().temperature,
     ]);
     expect(shown()).toEqual([false, false, false]);
 
     state.setScale(new FakeScale());
-    state.setPressureDevice(new FakePressure());
+    state.setTemperatureDevice(new FakeThermometer());
 
     expect(shown()).toEqual([true, true, true]);
 
@@ -127,8 +144,15 @@ describe('BrewBrewingGraphComponent devices on the first render', () => {
     const component = create();
 
     expect(component.uiSmartScaleConnected).toBeTrue();
-    expect(component.uiPressureConnected).toBeTrue();
-    expect(component.uiTemperatureConnected).toBeTrue();
+    expect(component.startTriggers()).toEqual({
+      ...NOTHING_STARTS,
+      weight: true,
+      temperature: true,
+    });
+    // Its pressure sensor, too, though there is no espresso yet.
+    expect(component.sources().unused).toEqual([
+      { device: 'pressureSensor', why: 'espressoOnly' },
+    ]);
     expect(component.shownSources()).toEqual({
       ...NO_SUPPLIERS,
       weight: 'scale',
