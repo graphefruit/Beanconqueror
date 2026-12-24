@@ -64,8 +64,8 @@ export interface XeniaOptions extends MachineOptions<XeniaChoice> {
   readonly nameOfGeneral: (script: number | 'STOP') => string;
 }
 
-/** To a hundredth; undefined where an answer lacks it, as one with an error lacks everything. */
-function told(value: unknown): number | undefined {
+/** Undefined where an answer lacks it, as one with an error lacks everything. */
+function toHundredth(value: unknown): number | undefined {
   return value === undefined || value === null
     ? undefined
     : roundedNumber(value, 2);
@@ -203,8 +203,8 @@ export class XeniaBrewMachine implements BrewMachine {
     }
     void this.driver.fetchPressureAndTemperature(
       listening.untilEnd(() => {
-        const pressure = told(this.driver.getPressure());
-        const temperature = told(this.driver.getTemperature());
+        const pressure = toHundredth(this.driver.getPressure());
+        const temperature = toHundredth(this.driver.getTemperature());
         if (pressure !== undefined || temperature !== undefined) {
           this.quietFor = 0;
           listening.listener.frame({

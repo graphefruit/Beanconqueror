@@ -25,7 +25,7 @@ import type {
   MachineStopResult,
   ReportedShot,
 } from './brew-machine';
-import { MachineListening } from './machine-listening';
+import { hearerOf, MachineListening } from './machine-listening';
 import {
   programOf,
   reportedShot,
@@ -97,7 +97,7 @@ export class SanremoBrewMachine implements BrewMachine {
       return;
     }
     this.shotStop = new ShotStop();
-    const told = this.listening?.listener ?? this.options;
+    const hearer = hearerOf(this.listening, this.options);
     const start =
       choice.selectedMode === SanremoYOUMode.SLOT_CONTROLLING
         ? this.driver.startSlot(choice.slot)
@@ -106,7 +106,7 @@ export class SanremoBrewMachine implements BrewMachine {
     try {
       await start;
     } catch (error) {
-      told.notice('PREPARATION_DEVICE.SHOT_START_FAILED');
+      hearer.notice('PREPARATION_DEVICE.SHOT_START_FAILED');
       throw error;
     }
   }
@@ -177,14 +177,14 @@ export class SanremoBrewMachine implements BrewMachine {
   }
 
   private async sendStop(cause: MachineStopCause): Promise<MachineStopResult> {
-    const told = this.listening?.listener ?? this.options;
+    const hearer = hearerOf(this.listening, this.options);
     const answer = await this.safeStop.send(() =>
-      told.notice('PREPARATION_DEVICE.TYPE_SANREMO_YOU.STOP_IGNORED_RESENT'),
+      hearer.notice('PREPARATION_DEVICE.TYPE_SANREMO_YOU.STOP_IGNORED_RESENT'),
     );
     const result = STOP_RESULT[answer];
     const notice = stopNotice(result, cause);
     if (notice) {
-      told.notice(notice);
+      hearer.notice(notice);
     }
     return result;
   }

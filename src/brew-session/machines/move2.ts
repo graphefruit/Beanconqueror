@@ -15,7 +15,7 @@ import type {
   MachineStopCause,
   MachineStopResult,
 } from './brew-machine';
-import { MachineListening } from './machine-listening';
+import { hearerOf, MachineListening } from './machine-listening';
 import { ShotStop } from './shot-stop';
 
 const READ_MS = 100;
@@ -57,12 +57,12 @@ export class Move2BrewMachine implements BrewMachine {
   ) {}
 
   public async start(): Promise<void> {
-    const told = this.listening?.listener ?? this.options;
+    const hearer = hearerOf(this.listening, this.options);
     this.shotStop = this.shotStop.next();
     try {
       await this.driver.startShot(this.options.choice());
     } catch (error) {
-      told.notice('PREPARATION_DEVICE.SHOT_START_FAILED');
+      hearer.notice('PREPARATION_DEVICE.SHOT_START_FAILED');
       throw error;
     }
     if (this.shotStop.asked) {
@@ -121,15 +121,15 @@ export class Move2BrewMachine implements BrewMachine {
   }
 
   private async sendStop(cause: MachineStopCause): Promise<MachineStopResult> {
-    const told = this.listening?.listener ?? this.options;
+    const hearer = hearerOf(this.listening, this.options);
     try {
       await this.driver.stopShot();
     } catch {
-      told.notice('PREPARATION_DEVICE.SHOT_STOP_FAILED');
+      hearer.notice('PREPARATION_DEVICE.SHOT_STOP_FAILED');
       return 'failed';
     }
     if (cause === 'weightReached') {
-      told.notice('PREPARATION_DEVICE.TYPE_MOVE2.SHOT_ENDED');
+      hearer.notice('PREPARATION_DEVICE.TYPE_MOVE2.SHOT_ENDED');
     }
     return 'sent';
   }
