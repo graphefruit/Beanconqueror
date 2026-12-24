@@ -1,15 +1,26 @@
+import { SanremoYOUMode } from '../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { weighed } from './brew-in-numbers';
 import {
   BrewSessionDriver,
   ENDS_WHEN_DRY,
   Recording,
 } from './brew-session-driver';
-import { MachineStub, SanremoStub } from './machine-stubs';
-import { Move2Stub } from './move2-stub';
+import {
+  MachineStub,
+  SanremoStub,
+  SHOT_ENDED,
+  SHOT_STARTED,
+  START_P1,
+  STOP_P1,
+  STOP_P1_OVER_HTTP,
+} from './machine-stubs';
+import { MOVE2, Move2Stub } from './move2-stub';
 import { RecordedScale } from './recorded-devices';
 import espresso from './recordings/espresso.json';
+import gap from './recordings/gap.json';
+import stopAtWeight from './recordings/stop-at-weight.json';
 import { useBrewSession } from './use-brew-session';
-import { XeniaStub } from './xenia-stub';
+import { runScript, STOP_SCRIPT, XeniaStub } from './xenia-stub';
 
 /** Machines whose shots the app starts and stops, with a weight that is never reached here. */
 const CONTROLLED: readonly [name: string, make: () => MachineStub][] = [
@@ -39,7 +50,7 @@ const disturbedBy = (shows: (grams: number) => number): Recording =>
 describe('Coffee that stops flowing before the weight', () => {
   let driver: BrewSessionDriver;
   let scale: RecordedScale;
-  const { startEspresso, phase, commands } = useBrewSession(
+  const { startEspresso, awaitShot, phase, commands } = useBrewSession(
     (own) => (driver = own),
   );
 
@@ -101,6 +112,171 @@ describe('Coffee that stops flowing before the weight', () => {
       },
     ],
   ];
+
+  /** What each of them gets once its coffee is dry, and what the user is told of it. */
+  const STOPPED: readonly [
+    name: string,
+    make: () => MachineStub,
+    stop: string,
+    told: { messages: readonly string[]; note?: string },
+  ][] = [
+    [
+      'a Sanremo YOU',
+      () => new SanremoStub({ stopAtWeight: 60 }),
+      STOP_P1,
+      { messages: [SHOT_STARTED, SHOT_ENDED] },
+    ],
+    [
+      'a Move 2',
+      () => new Move2Stub({ stopAtWeight: 60 }),
+      MOVE2.STOP,
+      { messages: ['PREPARATION_DEVICE.TYPE_MOVE2.SHOT_ENDED'] },
+    ],
+    [
+      'a Xenia, without the script for the weight',
+      () => new XeniaStub({ grams: 60, atWeight: 5 }),
+      STOP_SCRIPT,
+      { messages: [], note: '33: Stop script (No more flow) - ' },
+    ],
+  ];
+  for (const [name, make, stop, { messages, note }] of STOPPED) {
+    it(`stops ${name} once, and tells so`, async () => {
+      await startEspresso({ machine: make() });
+      const started = commands();
+      await driver.play(gap);
+      await driver.wait(4000);
+
+      expect(phase()).toBe('done');
+      expect(commands()).toEqual([...started, stop]);
+      const result = driver.result();
+      expect(result.messages).toEqual(messages);
+      expect(result.brew.brew_beverage_quantity).toBe(36.2);
+      if (note) {
+        expect(result.machineNotes.at(-1)).toContain(note);
+      }
+    });
+
+    it(`stops ${name} no second time when it was stopped at the weight before`, async () => {
+      const machine = make();
+      const params = machine.brewParams as Record<string, unknown>;
+      params[
+        'scriptAtWeightReachedNumber' in params
+          ? 'scriptAtWeightReachedNumber'
+          : 'stopAtWeight'
+      ] = 34;
+      await startEspresso({ machine });
+      const started = commands();
+      await driver.play(stopAtWeight);
+      await driver.wait(4000);
+
+      expect(phase()).toBe('done');
+      expect(commands().length).toBe(started.length + 1);
+    });
+  }
+
+  it('lets the program of a Sanremo YOU run to its end that has no weight, as the form says', async () => {
+    await startEspresso({ machine: new SanremoStub() });
+    await driver.play(gap);
+    await driver.wait(4000);
+    expect([phase(), commands()]).toEqual(['done', [START_P1]]);
+  });
+
+  it('stops a Xenia also without a weight', async () => {
+    await startEspresso({ machine: new XeniaStub() });
+    await driver.play(gap);
+    expect(commands()).toEqual([runScript(3), STOP_SCRIPT]);
+  });
+
+  for (const [name, make, begin] of [
+    [
+      'a Sanremo YOU that is only recorded',
+      () => new SanremoStub({ mode: SanremoYOUMode.LISTENING }),
+      (machine: MachineStub) => (machine as SanremoStub).pressProgram(1),
+    ],
+    [
+      'a Xenia whose shot was started at it',
+      () => new XeniaStub({ start: 0 }),
+      () => undefined,
+    ],
+  ] as const) {
+    it(`leaves ${name} to the user`, async () => {
+      const machine = make();
+      await awaitShot({ machine });
+      begin(machine);
+      await driver.play(gap);
+      await driver.wait(4000);
+
+      expect(phase()).toBe('done');
+      expect(commands()).toEqual([]);
+    });
+  }
+
+  describe('at a Sanremo YOU, which the command to stop would start once it stands,', () => {
+    let machine: SanremoStub;
+
+    beforeEach(async () => {
+      machine = new SanremoStub({ stopAtWeight: 60 });
+      await startEspresso({ machine });
+    });
+
+    it('sends none where the program has ended by itself, though the report of that is held up', async () => {
+      await driver.play(gap, { to: 31_000 });
+      machine.holdReports();
+      machine.endShot();
+      await driver.play(gap, { from: 31_000 });
+      expect(phase()).toBe('done');
+      await driver.wait(500);
+      machine.releaseReports();
+      await driver.wait(4000);
+
+      expect(commands()).toEqual([START_P1]);
+      expect(machine.brews).toBeFalse();
+    });
+
+    it('sends none for another shot that somebody starts right after that', async () => {
+      await driver.play(gap);
+      expect(phase()).toBe('done');
+      machine.endShot();
+      await driver.wait(300);
+      machine.pressProgram(2);
+      await driver.wait(4000);
+
+      expect(commands()).toEqual([START_P1]);
+      expect(machine.brews).toBeTrue();
+    });
+
+    it('sends none for another shot that somebody has started while the coffee of the first one still dripped', async () => {
+      await driver.play(gap, { to: 31_000 });
+      machine.endShot();
+      await driver.wait(400);
+      machine.pressProgram(2);
+      await driver.play(gap, { from: 31_400 });
+      expect(phase()).toBe('done');
+      await driver.wait(4000);
+
+      expect(commands()).toEqual([START_P1]);
+      expect(machine.brews).toBeTrue();
+    });
+
+    it('sends none any more once the brew goes on, but the one of its weight', async () => {
+      await driver.play(gap);
+      await driver.press('resume');
+      await driver.play(weighed(4, (second) => 37 + 2 * second));
+      expect([phase(), commands()]).toEqual(['running', [START_P1]]);
+
+      await driver.play(weighed(10, (second) => 45 + 2 * second));
+      expect(commands()).toEqual([START_P1, STOP_P1]);
+    });
+
+    it('sends it over HTTP while it has no socket, as at the weight', async () => {
+      await driver.play(gap, { to: 31_000 });
+      machine.dropSocket();
+      await driver.play(gap, { from: 31_000 });
+      await driver.wait(4000);
+      expect(commands()).toEqual([START_P1, STOP_P1_OVER_HTTP]);
+      expect(machine.brews).toBeFalse();
+    });
+  });
 
   for (const [name, make] of CONTROLLED) {
     for (const [seeming, play] of SEEMING_ENDS) {

@@ -1984,6 +1984,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       minFlow:
         this.settings
           .bluetooth_scale_espresso_stop_on_no_weight_change_min_flow,
+      hasTarget: !!this.shotTarget && this.stillStops(this.shotTarget),
     });
     if (stop) {
       this.machineStopScriptWasTriggered = true;

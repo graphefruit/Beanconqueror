@@ -1532,6 +1532,18 @@ same one. The parts do not know which weight has stopped a shot, so the graph
 component keeps that, and whether the machine was told to stop before the brew went
 on.
 
+An espresso can stop flowing before that weight. The app then stops the machine as
+well, but only one whose shot it has started with what is chosen, and a Sanremo YOU or
+a Move 2 only where a weight is set: without one its program runs to its end, as the
+form says (`stoppedWhenDry` of the capabilities, `machineStopFor()` in
+`rules/machine-stop-rules.ts`). What ends the recording is too little to go by here. A
+lifted cup, something on the scale or a scale that was away look like a dry coffee to
+it. So `hasRunDry()` asks the weights whether the cup has stood untouched for the last
+three seconds. A Sanremo YOU that has ended its program by itself leaves a dry coffee
+too, and the command to stop would start it. Its part waits until the machine has
+reported anew that it brews on, and sends nothing for another shot or after a stop that
+was asked for before (`sendIfItBrewsOn()`).
+
 A Xenia runs scripts only in a shot that the app has started at it and not told to
 stop since, as a script starts one that stands. That goes for the script of the
 first drip, for that of the weight, in whose place the machine is stopped then, and

@@ -35,6 +35,8 @@ export interface DryCoffee {
   readonly weights: readonly SeenWeight[];
   /** The g/s from which on the settings call it dry. */
   readonly minFlow: number;
+  /** The shot is to be stopped at a weight. */
+  readonly hasTarget: boolean;
 }
 
 /** So long nothing may have come into the cup. */
@@ -53,7 +55,10 @@ const MOST_BETWEEN_MS = 1500;
  * something is off it again, and where the brew takes no weight over any more, as
  * after a gap in which much has flowed. None of this may stop a machine.
  */
-export function hasRunDry({ weights, minFlow }: DryCoffee): boolean {
+export function hasRunDry({
+  weights,
+  minFlow,
+}: Omit<DryCoffee, 'hasTarget'>): boolean {
   const last = weights.at(-1);
   let next = last;
   for (let i = weights.length - 1; i >= 0; i--) {
@@ -93,7 +98,9 @@ export function machineStopFor(
     case 'scaleButton':
       return 'brewOver';
     case 'flowEnded':
-      return isStoppedWhenDry(machine) && hasRunDry(coffee) ? 'brewOver' : null;
+      return isStoppedWhenDry(machine, coffee.hasTarget) && hasRunDry(coffee)
+        ? 'ranDry'
+        : null;
     default:
       return null;
   }

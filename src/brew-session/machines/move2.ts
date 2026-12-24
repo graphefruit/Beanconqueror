@@ -128,7 +128,7 @@ export class Move2BrewMachine implements BrewMachine {
       hearer.notice('PREPARATION_DEVICE.SHOT_STOP_FAILED');
       return 'failed';
     }
-    if (cause === 'weightReached') {
+    if (cause !== 'brewOver') {
       hearer.notice('PREPARATION_DEVICE.TYPE_MOVE2.SHOT_ENDED');
     }
     return 'sent';

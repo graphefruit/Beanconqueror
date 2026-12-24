@@ -15,7 +15,11 @@ import { methodOf, NotedBrew } from './noted-brew';
 const START_FAILED = 'PREPARATION_DEVICE.SHOT_START_FAILED';
 const STOP_FAILED = 'PREPARATION_DEVICE.SHOT_STOP_FAILED';
 const ENDED = 'PREPARATION_DEVICE.TYPE_MOVE2.SHOT_ENDED';
-const CAUSES: readonly MachineStopCause[] = ['weightReached', 'brewOver'];
+const CAUSES: readonly MachineStopCause[] = [
+  'weightReached',
+  'ranDry',
+  'brewOver',
+];
 
 /** Through the real driver, on a Bluetooth plugin without a radio. */
 describe('Move2BrewMachine', () => {
@@ -207,13 +211,18 @@ describe('Move2BrewMachine', () => {
     const stops = () =>
       commands().filter((command) => command === MOVE2.STOP).length;
 
-    it('at the weight says that the shot has ended', async () => {
-      await start();
-      await advance(1000);
-      expect(await machine.stop('weightReached')).toBe('sent');
-      expect(stops()).toBe(1);
-      expect(brew.news()).toEqual([[1000, 'notice', ENDED]]);
-    });
+    for (const [when, cause] of [
+      ['at the weight', 'weightReached'],
+      ['once the coffee has run dry', 'ranDry'],
+    ] as const) {
+      it(`${when} says that the shot has ended`, async () => {
+        await start();
+        await advance(1000);
+        expect(await machine.stop(cause)).toBe('sent');
+        expect(stops()).toBe(1);
+        expect(brew.news()).toEqual([[1000, 'notice', ENDED]]);
+      });
+    }
 
     it('at the end of the brew says nothing', async () => {
       await start();
@@ -262,7 +271,7 @@ describe('Move2BrewMachine', () => {
       expect(await machine.stop('brewOver')).toBe('sent');
       expect(await machine.stop('brewOver')).toBe('sent');
       expect(stops()).toBe(1);
-      expect(brew.all('notice')).toEqual([STOP_FAILED, STOP_FAILED]);
+      expect(brew.all('notice')).toEqual(CAUSES.map(() => STOP_FAILED));
     });
 
     for (const { does, goOn } of [

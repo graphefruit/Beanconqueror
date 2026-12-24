@@ -1,4 +1,5 @@
 import { PreparationDeviceType } from '../../../enums/preparationDevice/preparationDeviceType';
+import { SanremoYOUMode } from '../../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import type { ChosenMachine } from '../machine-capabilities';
 import {
   hasRunDry,
@@ -9,12 +10,20 @@ import {
 
 const { SANREMO_YOU, METICULOUS, XENIA, MOVE2 } = PreparationDeviceType;
 
+/** Each with a shot that the app starts. */
 const MACHINES: readonly ChosenMachine[] = [
   SANREMO_YOU,
   METICULOUS,
   XENIA,
   MOVE2,
-].map((type) => ({ type, choice: {} }));
+].map((type) => ({
+  type,
+  choice: {
+    selectedMode: SanremoYOUMode.PROFILE_P1_CONTROLLING,
+    chosenProfileId: 'evening',
+    scriptStartId: 1,
+  },
+}));
 
 /** Weights with so many milliseconds between them, as the brew took them over from the scale. */
 const weighed = (grams: readonly number[], every = 100): SeenWeight[] =>
@@ -85,7 +94,8 @@ describe('machineStopFor', () => {
     cause: StopCause,
     machine: ChosenMachine | undefined,
     weights: readonly SeenWeight[] = DRY,
-  ) => machineStopFor(cause, machine, { weights, minFlow: 0.1 });
+    hasTarget = true,
+  ) => machineStopFor(cause, machine, { weights, minFlow: 0.1, hasTarget });
   /** The machines that are told to stop once this has stopped their brew. */
   const stoppedAfter = (cause: StopCause, weights?: readonly SeenWeight[]) =>
     MACHINES.filter((machine) => stopFor(cause, machine, weights) !== null).map(
@@ -111,8 +121,12 @@ describe('machineStopFor', () => {
     });
   }
 
-  it('stops of all machines only a Xenia once its coffee has stopped flowing', () => {
-    expect(stoppedAfter('flowEnded')).toEqual([XENIA]);
+  it('stops the machines the app controls once their coffee has run dry before the weight', () => {
+    expect(stoppedAfter('flowEnded')).toEqual([SANREMO_YOU, XENIA, MOVE2]);
+    const [sanremo] = MACHINES;
+    expect(stopFor('flowEnded', sanremo)).toBe('ranDry');
+    expect(stopFor('flowEnded', sanremo, DRY, false)).toBeNull();
+    expect(stopFor('flowEnded', { type: SANREMO_YOU, choice: {} })).toBeNull();
     expect(stopFor('flowEnded', undefined)).toBeNull();
   });
 

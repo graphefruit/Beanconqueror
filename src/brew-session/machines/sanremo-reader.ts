@@ -59,6 +59,7 @@ export class SanremoReader {
   private shotRuns: boolean | undefined;
   /** What the machine measures before its shot is no part of the brew. */
   private shotSeen: boolean;
+  private startedAnother = false;
   /** From then on a connection without a status is lost; Infinity once that was told. */
   private statusDue = Infinity;
 
@@ -70,6 +71,11 @@ export class SanremoReader {
   ) {
     this.shotRuns = resumed ? undefined : false;
     this.shotSeen = resumed;
+  }
+
+  /** Whether somebody has started another shot since the one of the brew. */
+  public get anotherSeen(): boolean {
+    return this.startedAnother;
   }
 
   /**
@@ -154,6 +160,7 @@ export class SanremoReader {
       this.listening.current?.shotEnded();
       return;
     }
+    this.startedAnother = this.shotSeen;
     this.shotSeen = true;
     this.listening.current?.shotStarted(
       reportedShot(this.driver),

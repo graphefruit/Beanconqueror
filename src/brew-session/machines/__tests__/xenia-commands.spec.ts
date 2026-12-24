@@ -78,10 +78,11 @@ describe('XeniaBrewMachine, told what to do', () => {
         ]);
       });
 
-      it('is stopped at the weight without a script for it, or by hand', async () => {
+      it('is stopped at the weight without a script for it, without any more flow, or by hand', async () => {
         await connect({ grams: 34 }, Stub);
         for (const [cause, note] of [
           ['weightReached', 'Weight reached'],
+          ['ranDry', 'No more flow'],
           ['brewOver', 'Pause button'],
         ] as [MachineStopCause, string][]) {
           await start();

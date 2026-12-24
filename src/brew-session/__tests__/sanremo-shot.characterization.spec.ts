@@ -226,11 +226,7 @@ describe('Brew session', () => {
 
       it('is recorded until then', () => expect(phase()).toBe('done'));
 
-      itKnownWrong(
-        'is stopped',
-        'only the recording ends, and the machine runs on',
-        () => expect(commands()).toEqual([START_P1, STOP_P1]),
-      );
+      it('is stopped', () => expect(commands()).toEqual([START_P1, STOP_P1]));
     });
 
     it('takes a rinse for no shot, but the paddle for one', async () => {

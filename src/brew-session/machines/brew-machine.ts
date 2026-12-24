@@ -64,8 +64,11 @@ export interface MachineListener {
   note?(line: string): void;
 }
 
-/** Why the app stops a shot: its weight is reached, or the brew is over. */
-export type MachineStopCause = 'weightReached' | 'brewOver';
+/**
+ * Why the app stops a shot: its weight is reached, its coffee has stopped flowing
+ * before that, or somebody ends the brew.
+ */
+export type MachineStopCause = 'weightReached' | 'ranDry' | 'brewOver';
 
 /** What became of a stop. Only some machines confirm one, the others leave it at `sent`. */
 export type MachineStopResult =
