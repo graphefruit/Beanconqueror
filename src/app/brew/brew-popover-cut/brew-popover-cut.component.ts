@@ -45,13 +45,16 @@ import {
   RangeNameDirective,
   spokenValueText,
 } from '../../../directive/range-name.directive';
+import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import { ThemeService } from '../../../services/theme/theme.service';
 import { UILog } from '../../../services/uiLog';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import {
   calculateCutBounds,
   cutPreviewWeight,
+  cutWeights,
   FlowCutSave,
+  FlowCutWeights,
   performFlowCut,
 } from '../../../stores/brews/flow-cut-rules';
 
@@ -220,6 +223,15 @@ export class BrewPopoverCutComponent {
     this.renderer?.setCutMarkers([lower, upper]);
   }
 
+  private weightsAt(upper: number): FlowCutWeights {
+    const brew = this.brew();
+    return cutWeights(this.flowProfile(), upper, {
+      espresso:
+        brew.getPreparation()?.style_type === PREPARATION_STYLE_TYPE.ESPRESSO,
+      handedOver: !!brew.customInformation?.imported,
+    });
+  }
+
   public onRangeInput(event: Event): void {
     const value = (event as RangeCustomEvent).detail.value;
     if (typeof value === 'object') {
@@ -232,6 +244,7 @@ export class BrewPopoverCutComponent {
     const { lower, upper } = this.cutRange();
     const duration = upper - lower;
     const cut: FlowCutSave = {
+      ...this.weightsAt(upper),
       ...performFlowCut(this.flowProfile(), lower, upper, this.brew()),
       brew_time: Math.round(duration),
       brew_time_milliseconds: Math.round(duration * 1000),

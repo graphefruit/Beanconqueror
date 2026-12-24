@@ -16,6 +16,10 @@ import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparati
 import { ThemeService } from '../../../../services/theme/theme.service';
 import { UILog } from '../../../../services/uiLog';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
+import {
+  applyFlowCut,
+  FlowCutSave,
+} from '../../../../stores/brews/flow-cut-rules';
 import { BrewPopoverCutComponent } from '../brew-popover-cut.component';
 
 /** A Meticulous shot of 30 s whose times have to be recovered for the cut. */
@@ -54,10 +58,28 @@ function shotWithMetric(): BrewFlow {
   return flow;
 }
 
-function brew(): Brew {
+function brew(
+  style_type = PREPARATION_STYLE_TYPE.ESPRESSO,
+  values: Partial<Brew> = {},
+): Brew {
   return {
-    getPreparation: () => ({ style_type: PREPARATION_STYLE_TYPE.ESPRESSO }),
+    ...values,
+    getPreparation: () => ({ style_type }),
   } as unknown as Brew;
+}
+
+/** A curve of `grams`, one second apart. */
+function weights(...grams: number[]): BrewFlow['weight'] {
+  return grams.map((actual_weight, second) => ({
+    brew_time: second.toFixed(1),
+    timestamp: `00:00:0${second}.000`,
+    actual_weight,
+    old_weight: 0,
+    actual_smoothed_weight: actual_weight,
+    old_smoothed_weight: 0,
+    calculated_real_flow: 0,
+    not_mutated_weight: actual_weight,
+  }));
 }
 
 function rangeInput(lower: number, upper: number): Event {
@@ -97,10 +119,10 @@ describe('BrewPopoverCutComponent', () => {
     }
   }
 
-  function create(flow: BrewFlow): void {
+  function create(flow: BrewFlow, of = brew()): void {
     fixture = TestBed.createComponent(BrewPopoverCutComponent);
     component = fixture.componentInstance;
-    fixture.componentRef.setInput('brew', brew());
+    fixture.componentRef.setInput('brew', of);
     fixture.componentRef.setInput('flowProfile', flow);
     element().style.display = 'block';
     element().style.width = '320px';
@@ -152,7 +174,7 @@ describe('BrewPopoverCutComponent', () => {
     expect(id).toBe(BrewPopoverCutComponent.COMPONENT_ID);
     const saved = cut as { flowProfile: BrewFlow } & Record<string, unknown>;
     expect(saved.flowProfile.weight.length).toBe(1);
-    expect(saved.finalWeight).toBe(12);
+    expect(saved.brew_beverage_quantity).toBe(12);
     expect(saved.brew_time).toBe(1);
     expect(saved.brew_time_milliseconds).toBe(750);
   });
@@ -313,5 +335,93 @@ describe('BrewPopoverCutComponent', () => {
     expect(component.cutSummary({ lower: 1.25, upper: 2 })).toBe(
       'neue Dauer 0.75 s, neues Gewicht 12 g',
     );
+  });
+
+  describe('the amounts of the brew', () => {
+    const { ESPRESSO, POUR_OVER } = PREPARATION_STYLE_TYPE;
+    const water = weights(0, 150, 290, 300);
+    let filter: Brew;
+
+    beforeEach(() => {
+      filter = brew(POUR_OVER, {
+        brew_quantity: 300,
+        brew_beverage_quantity: 260,
+      });
+    });
+
+    function open(of: Brew, curves: Partial<BrewFlow>): void {
+      create(Object.assign(new BrewFlow(), curves), of);
+    }
+
+    /** Saves a cut that ends at `upper` seconds: the water and the beverage after it. */
+    function cutAt(upper: number, of: Brew): [number, number] {
+      component.onRangeInput(rangeInput(0, upper));
+      component.save();
+      applyFlowCut(of, dismiss.calls.mostRecent().args[0] as FlowCutSave);
+      return [of.brew_quantity, of.brew_beverage_quantity];
+    }
+
+    it('cuts the water of a filter brew and keeps its beverage', () => {
+      open(filter, { weight: water });
+
+      expect(cutAt(2, filter)).toEqual([290, 260]);
+    });
+
+    it('keeps the beverage of a filter brew that is cut again', () => {
+      open(filter, { weight: water });
+      cutAt(2, filter);
+      const { flowProfile } = dismiss.calls.mostRecent().args[0] as FlowCutSave;
+      fixture.componentRef.setInput('flowProfile', flowProfile);
+
+      expect(cutAt(1, filter)).toEqual([150, 260]);
+    });
+
+    it('cuts the beverage of a filter brew too when a second scale weighed it', () => {
+      open(filter, { weight: water, weightSecond: weights(0, 80, 235, 260) });
+
+      expect(cutAt(2, filter)).toEqual([290, 235]);
+    });
+
+    it('cuts the beverage of an espresso and keeps a water it was given', () => {
+      const espresso = brew(ESPRESSO, {
+        brew_quantity: 50,
+        brew_beverage_quantity: 36,
+      });
+      open(espresso, { weight: weights(0, 12, 34, 36) });
+
+      expect(cutAt(2, espresso)).toEqual([50, 34]);
+    });
+
+    it('cuts the beverage of a filter brew from another app, which weighs the cup', () => {
+      filter.customInformation = {
+        visualizer_id: '',
+        imported: { source: 'other', sourceName: 'Other app', schema: 1 },
+      };
+      open(filter, { weight: weights(0, 58, 230, 260) });
+
+      expect(cutAt(2, filter)).toEqual([300, 230]);
+    });
+
+    it('keeps the amounts of a brew that nothing was weighed of', () => {
+      const temperatureFlow = [0, 1, 2, 3].map((second) => ({
+        brew_time: second.toFixed(1),
+        timestamp: `00:00:0${second}.000`,
+        actual_temperature: 93,
+        old_temperature: 93,
+      }));
+      open(filter, { temperatureFlow });
+
+      expect(cutAt(2, filter)).toEqual([300, 260]);
+    });
+
+    it('leaves an amount empty that was not entered', () => {
+      const empty = brew(POUR_OVER, {
+        brew_quantity: 0,
+        brew_beverage_quantity: 0,
+      });
+      open(empty, { weight: water, weightSecond: water });
+
+      expect(cutAt(2, empty)).toEqual([0, 0]);
+    });
   });
 });

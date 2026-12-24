@@ -6,9 +6,27 @@ import {
   beforeCutPathOf,
   calculateCutBounds,
   cutPreviewWeight,
+  cutWeights,
   FlowCutSave,
   performFlowCut,
 } from '../flow-cut-rules';
+
+const ESPRESSO = { espresso: true, handedOver: false };
+const FILTER = { espresso: false, handedOver: false };
+
+/** A curve of the weights at the given times. */
+function weights(...samples: [string, number][]): BrewFlow['weight'] {
+  return samples.map(([brew_time, actual_weight]) => ({
+    brew_time,
+    timestamp: '',
+    actual_weight,
+    old_weight: 0,
+    actual_smoothed_weight: 0,
+    old_smoothed_weight: 0,
+    not_mutated_weight: 0,
+    calculated_real_flow: 0,
+  }));
+}
 
 describe('flow cut rules', () => {
   it('recovers legacy Meticulous times and cuts all imported traces', () => {
@@ -36,7 +54,7 @@ describe('flow cut rules', () => {
       expect(samples[0].brew_time).toBe('0.0');
       expect(samples[0].timestamp).toBe('00:00:00.100');
     }
-    expect(result.finalWeight).toBe(12);
+    expect(cutWeights(flow, 2, ESPRESSO).brew_beverage_quantity).toBe(12);
   });
 
   it('preserves elapsed times already stored by the importer', () => {
@@ -154,7 +172,9 @@ describe('flow cut rules', () => {
     expect(result.flowProfile.weight[1].actual_weight).toBe(15.0);
 
     // Final weight should be 15.0g (the weight at the end of the range)
-    expect(result.finalWeight).toBe(15.0);
+    expect(cutWeights(rawFlow, 5.0, ESPRESSO).brew_beverage_quantity).toBe(
+      15.0,
+    );
   });
 
   it('should shift first drip time and blooming time when cutting from the left', () => {
@@ -249,7 +269,7 @@ describe('flow cut rules', () => {
     expect(result.flowProfile.customMetrics.puck.length).toBe(2);
     expect(result.flowProfile.customMetrics.puck[0].brew_time).toBe('0.0');
     expect(result.flowProfile.weightSecond[0].brew_time).toBe('0.5');
-    expect(result.finalWeight).toBe(3);
+    expect(cutWeights(flow, 2, FILTER).brew_beverage_quantity).toBe(3);
   });
 
   it('sets the cut values on a brew and leaves empty quantities empty', () => {
@@ -260,7 +280,8 @@ describe('flow cut rules', () => {
       flowProfile: new BrewFlow(),
       brew_time: 25,
       brew_time_milliseconds: 25000,
-      finalWeight: 36,
+      brew_quantity: 45,
+      brew_beverage_quantity: 36,
       coffee_first_drip_time: 3,
       coffee_first_drip_time_milliseconds: 500,
       coffee_blooming_time: 8,
@@ -302,7 +323,8 @@ describe('flow cut rules', () => {
       flowProfile: new BrewFlow(),
       brew_time: 10,
       brew_time_milliseconds: 10000,
-      finalWeight: 230,
+      brew_quantity: 230,
+      brew_beverage_quantity: 200,
     });
 
     expect(brew.brew_quantity).toBe(230);
@@ -318,19 +340,6 @@ describe('flow cut rules', () => {
 });
 
 describe('cutPreviewWeight', () => {
-  function weights(...samples: [string, number][]): BrewFlow['weight'] {
-    return samples.map(([brew_time, actual_weight]) => ({
-      brew_time,
-      timestamp: '',
-      actual_weight,
-      old_weight: 0,
-      actual_smoothed_weight: 0,
-      old_smoothed_weight: 0,
-      not_mutated_weight: 0,
-      calculated_real_flow: 0,
-    }));
-  }
-
   it('shows the last weight up to the end of the cut', () => {
     const flow = new BrewFlow();
     flow.weight = weights(['0.0', 0], ['1.0', 10.004], ['2.0', 20]);
