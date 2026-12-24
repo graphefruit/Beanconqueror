@@ -125,11 +125,25 @@ function weightAt(
 }
 
 /**
+ * Whether the weights are a shot taken over from the history of a machine: the
+ * app smooths each weight it records itself. The id of the shot does not tell,
+ * as later brews copy it with the settings of the machine, and for the
+ * Meticulous older versions stored none.
+ */
+function takenOverFromMachine(samples: IBrewWeightFlow[] | undefined): boolean {
+  return (
+    !!samples?.some((sample) => sample.actual_weight > 0) &&
+    samples.every((sample) => sample.actual_smoothed_weight === 0)
+  );
+}
+
+/**
  * The weights at the end of a cut at `upper` seconds, told apart as the brew
  * form records them: the cup of an espresso stands on the scale, so the weight
  * is its beverage; onto the scale of every other brew the water is poured, and
- * a second weight is the beverage below. A brew `handedOver` by another app
- * comes with the weight of its cup, whatever kind of brew it is.
+ * a second weight is the beverage below. A shot taken over from a machine and a
+ * brew `handedOver` by another app come with the weight of the cup, whatever
+ * kind of brew it is.
  */
 export function cutWeights(
   flowProfile: BrewFlow | undefined,
@@ -137,7 +151,7 @@ export function cutWeights(
   { espresso, handedOver }: { espresso: boolean; handedOver: boolean },
 ): FlowCutWeights {
   const weight = weightAt(flowProfile?.weight, upper);
-  if (espresso || handedOver) {
+  if (espresso || handedOver || takenOverFromMachine(flowProfile?.weight)) {
     return { brew_beverage_quantity: weight };
   }
   return {

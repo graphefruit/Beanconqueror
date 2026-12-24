@@ -7,11 +7,14 @@ import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import { Brew } from 'src/classes/brew/brew';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
+import { GaggimateDevice } from '../../../../classes/preparationDevice/gaggimate/gaggimateDevice';
+import { GaggiuinoDevice } from '../../../../classes/preparationDevice/gaggiuino/gaggiuinoDevice';
 import { MeticulousDevice } from '../../../../classes/preparationDevice/meticulous/meticulousDevice';
 import { Settings } from '../../../../classes/settings/settings';
 import { CutMarkersPlugin } from '../../../../components/brews/graph/overlays/cut-markers';
 import type { SeriesDef } from '../../../../components/brews/graph/series-def';
 import { UplotRenderer } from '../../../../components/brews/graph/uplot-renderer';
+import { PreparationDeviceType } from '../../../../enums/preparationDevice/preparationDeviceType';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
 import { ThemeService } from '../../../../services/theme/theme.service';
 import { UILog } from '../../../../services/uiLog';
@@ -81,6 +84,36 @@ function weights(...grams: number[]): BrewFlow['weight'] {
     not_mutated_weight: actual_weight,
   }));
 }
+
+/** A shot as the app takes it over from each machine: `grams` in its cup, one second apart. */
+const MACHINE_SHOTS: Record<string, (grams: number[]) => BrewFlow> = {
+  Meticulous: (grams) =>
+    MeticulousDevice.returnBrewFlowForShotData(
+      grams.map((weight, second) => ({
+        time: second * 1000,
+        shot: { weight, pressure: 9, gravimetric_flow: 2 },
+      })),
+    ),
+  GaggiMate: (grams) =>
+    GaggimateDevice.returnBrewFlowForShotData(
+      grams.map((v, second) => ({ t: second * 1000, v })),
+      7,
+    ),
+  // Sends every value in tenths.
+  Gaggiuino: (grams) => {
+    const tenths = (of: (gram: number, second: number) => number) =>
+      grams.map((gram, second) => of(gram, second) * 10);
+    return GaggiuinoDevice.returnBrewFlowForShotData({
+      datapoints: {
+        timeInShot: tenths((_, second) => second),
+        shotWeight: tenths((gram) => gram),
+        pumpFlow: tenths(() => 2),
+        pressure: tenths(() => 9),
+        temperature: tenths(() => 93),
+      },
+    });
+  },
+};
 
 function rangeInput(lower: number, upper: number): Event {
   return { detail: { value: { lower, upper } } } as unknown as Event;
@@ -419,6 +452,27 @@ describe('BrewPopoverCutComponent', () => {
       open(filter, { weight: weights(0, 58, 230, 260) });
 
       expect(cutAt(2, filter)).toEqual([300, 230]);
+    });
+
+    for (const [machine, shotOf] of Object.entries(MACHINE_SHOTS)) {
+      it(`cuts the beverage of a filter brew that took over a shot of the ${machine}, also when it is cut again`, () => {
+        open(filter, shotOf([0, 58, 230, 260]));
+
+        expect(cutAt(2, filter)).toEqual([300, 230]);
+        const cut = dismiss.calls.mostRecent().args[0] as FlowCutSave;
+        fixture.componentRef.setInput('flowProfile', cut.flowProfile);
+        expect(cutAt(1, filter)).toEqual([300, 58]);
+      });
+    }
+
+    it('cuts the water of a filter brew that copied the shot of an earlier one with the settings of the machine', () => {
+      filter.preparationDeviceBrew = {
+        type: PreparationDeviceType.METICULOUS,
+        params: { chosenProfileId: '', shotId: 'a1', shotTimestamp: 1 },
+      };
+      open(filter, { weight: water });
+
+      expect(cutAt(2, filter)).toEqual([290, 260]);
     });
 
     it('keeps the amounts of a brew that nothing was weighed of', () => {

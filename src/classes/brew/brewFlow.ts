@@ -39,6 +39,7 @@ export interface IBrewWeightFlow {
   brew_time: string;
   actual_weight: number;
   old_weight: number;
+  /** 0 in a shot taken over from a machine: the app smooths what it records. */
   actual_smoothed_weight: number;
   old_smoothed_weight: number;
   calculated_real_flow: number;

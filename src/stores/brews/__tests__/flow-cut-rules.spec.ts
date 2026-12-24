@@ -13,14 +13,14 @@ import {
 const ESPRESSO = { espresso: true, handedOver: false };
 const FILTER = { espresso: false, handedOver: false };
 
-/** A curve of the weights at the given times. */
+/** A curve the app recorded, of the weights at the given times. */
 function weights(...samples: [string, number][]): BrewFlow['weight'] {
   return samples.map(([brew_time, actual_weight]) => ({
     brew_time,
     timestamp: '',
     actual_weight,
     old_weight: 0,
-    actual_smoothed_weight: 0,
+    actual_smoothed_weight: actual_weight,
     old_smoothed_weight: 0,
     not_mutated_weight: 0,
     calculated_real_flow: 0,
@@ -369,6 +369,17 @@ describe('cutWeights', () => {
     });
     expect(cutWeights(new BrewFlow(), 1, FILTER)).toEqual(NONE);
     expect(cutWeights(undefined, 1, FILTER)).toEqual(NONE);
+  });
+
+  it('are the beverage of a second scale also while the first shows 0 g', () => {
+    const flow = new BrewFlow();
+    flow.weight = weights(['0.0', 0], ['1.0', 0]);
+    flow.weightSecond = weights(['0.0', 0], ['1.0', 7]);
+
+    expect(cutWeights(flow, 1, FILTER)).toEqual({
+      brew_quantity: 0,
+      brew_beverage_quantity: 7,
+    });
   });
 
   it('are never negative', () => {
