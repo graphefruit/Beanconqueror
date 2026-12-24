@@ -17,6 +17,7 @@ import {
   VALUE_OF,
 } from './device-standing-rules';
 import { againKey, DEVICE_ROLES, DeviceKey, DeviceWords } from './device-text';
+import { liveValueName } from './live-view-rules';
 
 /**
  * The devices of a brew in words: a place for each value and a row for each device; what
@@ -196,11 +197,6 @@ function machineLine(facts: DeviceFacts, words: DeviceWords): DeviceLine {
   };
 }
 
-const VALUES: Readonly<Record<BesideDevice, string>> = {
-  scale: 'BREW_FLOW_WEIGHT',
-  pressureSensor: 'BREW_PRESSURE_FLOW',
-  thermometer: 'BREW_TEMPERATURE_REALTIME',
-};
 const UNUSED: Readonly<Record<UnusedReason, string>> = {
   machineMeasures: 'BREW_DEVICE_UNUSED.FROM_MACHINE',
   espressoOnly: 'BREW_DEVICE_UNUSED.ESPRESSO_ONLY',
@@ -240,8 +236,9 @@ function besideReason(
   }
   const unused = unusedReason(device, facts);
   if (unused) {
+    const { label } = liveValueName(VALUE_OF[device], facts.sources);
     return t(UNUSED[unused], {
-      value: t(VALUES[device]),
+      value: t(label),
       machine: facts.machine?.name,
     });
   }

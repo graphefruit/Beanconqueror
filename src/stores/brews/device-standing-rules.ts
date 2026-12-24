@@ -5,15 +5,14 @@ import type {
 } from '../../brew-session/brew-session';
 import type { SilentDevice } from '../../brew-session/rules/deviceSilenceHint';
 import { readingsOf } from '../../brew-session/rules/machine-capabilities';
-import {
-  suppliersInReach,
-  type MeasureSources,
-  type SourceDevice,
-  type Suppliers,
-  type UnusedReason,
+import type {
+  MeasureSources,
+  SourceDevice,
+  UnusedReason,
 } from '../../brew-session/rules/measure-sources';
 import type { PreparationDeviceType } from '../../enums/preparationDevice/preparationDeviceType';
 import type { ScaleSearchState } from '../devices/device-state';
+import { liveSuppliers } from './live-view-rules';
 
 /**
  * How the devices of a brew stand, as pure functions of what the brew session tells and
@@ -105,20 +104,6 @@ export function needsWeight(facts: DeviceFacts): boolean {
   return waitsForScale(facts) || (state.phase !== 'done' && isStoppedAtOne);
 }
 
-/**
- * Who delivers as a brew shows it: in the shot also one that is away, as its values go
- * on once it is back, else only those in reach. What a machine tells only as its shot
- * begins is no value of it.
- */
-function suppliersNow(facts: DeviceFacts): Suppliers {
-  const { sources } = facts;
-  const now = isBrewing(facts) ? sources : suppliersInReach(sources);
-  return now.temperature === 'machine' &&
-    !readingsOf(sources.machine).includes('temperature')
-    ? { ...now, temperature: null }
-    : now;
-}
-
 /** Whether a machine would send the value that is still looked for. */
 function isAwaited(value: FirstValue, { machine }: DeviceFacts): boolean {
   return (
@@ -166,7 +151,7 @@ export interface Place {
 }
 
 export function placesOf(facts: DeviceFacts): Place[] {
-  const suppliers = suppliersNow(facts);
+  const suppliers = liveSuppliers(facts.state.phase, facts.sources);
   return CELL_VALUES.flatMap((value) => {
     const device =
       suppliers[value] ?? (isMissed(value, facts) ? BESIDE[value] : null);
@@ -260,12 +245,13 @@ export function unusedReason(
   device: SourceDevice,
   facts: DeviceFacts,
 ): UnusedReason | undefined {
-  const { sources } = facts;
+  const { state, sources } = facts;
   const unused = sources.unused.find((one) => one.device === device);
   if (unused || device === 'machine' || facts.devices[device]?.connected) {
     return unused?.why;
   }
-  if (suppliersNow(facts)[VALUE_OF[device]] === 'machine') {
+  const suppliers = liveSuppliers(state.phase, sources);
+  if (suppliers[VALUE_OF[device]] === 'machine') {
     return 'machineMeasures';
   }
   return device === 'pressureSensor' && !sources.kind.espresso
