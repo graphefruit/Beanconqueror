@@ -1,4 +1,5 @@
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
+import { itKnownWrong } from '../../test-utils/known-wrong';
 import { BleThermometer } from './ble-sensors';
 import { inNumbers, pressed, weighed } from './brew-in-numbers';
 import { BrewSessionDriver, ENDS_WHEN_DRY } from './brew-session-driver';
@@ -525,6 +526,28 @@ describe('The devices of a brew', () => {
         expect(sensor.commands.at(-1)).toBe('DISABLE');
       });
     }
+
+    describe('and that answers only while its shot runs, which the app has started,', () => {
+      beforeEach(async () => {
+        await open({ chosen: true, ms: 6000, inVain: false });
+        await driver.press('start');
+        await driver.wait(5000);
+        expect(weights().length).toBeGreaterThan(45);
+        await driver.wait(35_000);
+        expect(phase()).toBe('done');
+      });
+
+      it('leave the weight to it', () => {
+        expect(weights().at(-1)).toBe(36);
+        expect(driver.result().brew.brew_beverage_quantity).toBe(36);
+      });
+
+      itKnownWrong(
+        'keep the time of the shot from its begin on',
+        'the brew begins with the first report, and what was recorded before that goes',
+        () => expect(driver.result().brew.brew_time).toBeGreaterThanOrEqual(30),
+      );
+    });
 
     it('leave the cup on the scale to the user where the settings do not tare at the start', async () => {
       expectUnseen([jasmine.stringContaining('could not connect')]);

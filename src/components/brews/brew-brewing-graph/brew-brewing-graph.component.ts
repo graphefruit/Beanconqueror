@@ -2120,8 +2120,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   /**
-   * It was away at the tap, but is there for its shot. What has measured in its place
-   * until now is out of the brew again, unless somebody has begun that by hand.
+   * It was away at the start, but answers. What has measured in its place until now is
+   * out of the brew again, unless somebody has begun that by hand.
    */
   private leaveToMachine(): void {
     if (this.isBegunByHand()) {

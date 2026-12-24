@@ -1587,8 +1587,10 @@ driver knows, counts as out of reach from the tap on (`isAway()` of its part): t
 scale is set back and tared, and it measures from the start. A delay that the settings
 put before the start is long enough to lose it, so the brew looks again at the end of
 that (`startDelayOver()`), and one that is back by the start measures all of the brew.
-Where the machine answers later, but before its shot (`reachable()`), the brew is its
-own again as well, and what was measured in its place goes.
+Where the machine answers later (`reachable()`), the brew is its own again as well, and
+what was measured in its place goes. Its shot may run by then, as the app starts it
+over another connection: the brew begins with its first report, and lacks the seconds
+before.
 
 The rest follows from the same answer, so that it cannot be decided another way in
 another place:

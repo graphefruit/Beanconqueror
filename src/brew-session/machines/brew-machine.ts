@@ -47,7 +47,7 @@ export interface MachineListener {
   unreachable(): void;
   /**
    * It was away when the brew began to listen, see isAway(), and answers: all is told
-   * as ever from now on. Not to a brew that goes on.
+   * as ever from now on, also the shot that runs by then. Not to a brew that goes on.
    */
   reachable?(): void;
   /** It answers no more, and there are no frames until it does again. */

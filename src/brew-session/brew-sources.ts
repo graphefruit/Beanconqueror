@@ -63,7 +63,7 @@ export class BrewSources {
     this.machineMissing.set(false);
   }
 
-  /** It answers before anything of its shot was measured, so the recording begins with it after all. */
+  /** It answers a moment after the start, so the recording begins with it after all. */
   public machineReachable(): void {
     this.machineAnswered();
     this.hold();
