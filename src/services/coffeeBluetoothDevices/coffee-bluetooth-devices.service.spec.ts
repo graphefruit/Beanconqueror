@@ -1025,6 +1025,37 @@ describe('CoffeeBluetoothDevicesService with two scales', () => {
   );
 
   it(
+    'reports a dropped connection as unplanned, not one it left to connect the same scale again',
+    withMockClock(async () => {
+      settings['bluetooth_devices_show_connection_messages'] = true;
+      const showInfoToast = spyOn(TestBed.inject(UIToast), 'showInfoToast');
+      const unplanned = () =>
+        showInfoToast.calls
+          .allArgs()
+          .filter(([text]) => text === 'SCALE.DISCONNECTED_UNPLANNED').length;
+      const { result } = await connectEspresso();
+      const left = last(E);
+      left.connected({ id: E, characteristics: [] });
+      await result;
+
+      const leaving = service.leaveScale(E);
+      await advance(0);
+      await leaving;
+      const again = await connectEspresso();
+      // iOS tells the end of the connection left only now.
+      left.lost();
+      await advance(0);
+      expect(unplanned()).toBe(0);
+
+      last(E).connected({ id: E, characteristics: [] });
+      await again.result;
+      last(E).lost();
+      await advance(2000);
+      expect(unplanned()).toBe(1);
+    }),
+  );
+
+  it(
     'reconnects the espresso scale, which is not the stored scale, after it dropped',
     withMockClock(async () => {
       const { result } = await connectEspresso();

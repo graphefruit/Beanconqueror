@@ -1120,7 +1120,9 @@ export class CoffeeBluetoothDevicesService {
           this.logger.log(
             'AutoConnectScale - ' + this.roleName(deviceId) + ' disconnected.',
           );
-          if (_wasConnected === true && this.scaleTarget()) {
+          // The end of a connection the app left itself is planned: iOS reports
+          // it only after the same scale is wanted again, in another mode.
+          if (_wasConnected === true && wanted()) {
             if (settings.bluetooth_devices_show_connection_messages === true) {
               this.uiToast.showInfoToast('SCALE.DISCONNECTED_UNPLANNED');
             }
