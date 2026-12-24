@@ -209,6 +209,13 @@ describe('LiveChartComponent beside the graph of the brew form', () => {
     chart.setInput('marks', marks);
     place.style.width = `${known().offsetWidth}px`;
     place.style.height = `${known().offsetHeight}px`;
+    // Texts on a canvas are smoothed as those around it: the card of the form does so
+    // once Ionic has loaded it, for whichever spec.
+    const smoothing = '-webkit-font-smoothing';
+    place.style.setProperty(
+      smoothing,
+      getComputedStyle(known()).getPropertyValue(smoothing),
+    );
   }
 
   /** As the screen does, the chart hears of the start before anything is measured. */
