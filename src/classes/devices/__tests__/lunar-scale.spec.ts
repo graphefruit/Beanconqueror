@@ -3,8 +3,9 @@ import { FakeScale } from '../../../stores/devices/__tests__/fake-devices';
 import { FakeBle, settle } from '../../../test-utils/fake-ble';
 import { Settings } from '../../settings/settings';
 import { Characteristic, PeripheralData } from '../ble.types';
+import { SCALE_TIMER_COMMAND } from '../bluetoothDevice';
 import { LunarScale } from '../lunarScale';
-import { ScaleType } from '../types';
+import { BluetoothTypes, ScaleType } from '../types';
 
 const FE40 = '0000FE40-CC7A-482A-984A-7F2ED5B3E58F';
 const FE40_CHARACTERISTICS = [
@@ -66,18 +67,32 @@ describe('LunarScale', () => {
     let ble: FakeBle;
     let scale: LunarScale;
     let connectionMode: string;
+    /** The name the settings know the scale by, '' for none. */
+    let knownName: string;
 
     beforeEach(() => {
       jasmine.clock().install();
       ble = new FakeBle();
       ble.install();
       connectionMode = 'V3';
+      knownName = '';
       spyOn(UISettingsStorage, 'getInstance').and.callFake(
         () =>
           ({
             getSettings: () =>
               Object.assign(new Settings(), {
                 bluetooth_scale_acaia_connection_mode: connectionMode,
+                known_bluetooth_devices: [
+                  {
+                    kind: BluetoothTypes.SCALE,
+                    type: ScaleType.LUNAR,
+                    id: 'aa:bb',
+                    name: knownName,
+                    label: 'Kitchen',
+                    last_connected: 0,
+                    platform: 'android' as const,
+                  },
+                ],
               }),
           }) as unknown as UISettingsStorage,
       );
@@ -127,6 +142,55 @@ describe('LunarScale', () => {
 
       await connect('ACAIAL1279B', SHORT_1820_CHARACTERISTICS, 'V3');
       expect(ble.written.map(hex)).toContain(OPEN_IDENTIFY);
+    });
+
+    describe('connected by its address, which tells no name', () => {
+      const START_TIMER = 'EF DD 0D 00 00 00 00';
+      const HEARTBEAT = 'EF DD 00 02 00 02 00';
+
+      async function writtenAfterStart(): Promise<string[]> {
+        await connect('', SHORT_1820_CHARACTERISTICS);
+        await scale.setTimer(SCALE_TIMER_COMMAND.START);
+        await settle(100);
+        return ble.written.map(hex);
+      }
+
+      it('starts the timer of a scale known as a Pearl S', async () => {
+        knownName = 'PEARLS1A2B';
+
+        expect(await writtenAfterStart()).toContain(START_TIMER);
+      });
+
+      it('sends the heartbeat to a scale known by a name that needs it', async () => {
+        knownName = 'PROCHBT001';
+
+        expect(await writtenAfterStart()).toContain(HEARTBEAT);
+      });
+
+      it('opens a scale known as a Pyxis2 with the open protocol even in legacy mode', async () => {
+        knownName = 'ACAIAS-P1A2B';
+
+        await connect('', SHORT_1820_CHARACTERISTICS, 'V1');
+
+        expect(ble.written.map(hex)).toContain(OPEN_IDENTIFY);
+      });
+
+      it('sends no timer command while no name is known either', async () => {
+        const written = await writtenAfterStart();
+
+        expect(written).toContain(OPEN_IDENTIFY);
+        expect(written).not.toContain(START_TIMER);
+      });
+    });
+
+    it('goes by the name the connection tells, also when it identifies no model', async () => {
+      knownName = 'PEARLS1A2B';
+      await connect('ACAIA', SHORT_1820_CHARACTERISTICS);
+
+      await scale.setTimer(SCALE_TIMER_COMMAND.START);
+      await settle(100);
+
+      expect(ble.written.map(hex)).not.toContain('EF DD 0D 00 00 00 00');
     });
 
     it('keeps the legacy path for an old Lunar on the 1820 service in legacy mode', async () => {

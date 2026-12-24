@@ -356,14 +356,27 @@ export function scaleJoinsRecording(
   return recording !== null && sameId(recording, id);
 }
 
+/** The entry of a scale among the known devices; undefined for one they lack. */
+function listedScale(
+  settings: ScaleSetupSettings,
+  id: string,
+): DeepReadonly<IKnownBluetoothDevice> | undefined {
+  return (settings.known_bluetooth_devices ?? []).find(
+    (device) => device.kind === BluetoothTypes.SCALE && sameId(device.id, id),
+  );
+}
+
+/** The name a scale advertises, as last seen; '' when not known. */
+export function scaleNameOf(settings: ScaleSetupSettings, id: string): string {
+  return listedScale(settings, id)?.name ?? '';
+}
+
 /**
  * The name the user knows a scale by (see deviceTitle); the scale in use not
  * yet among the known devices by its type, as on the device page; else its id.
  */
 export function scaleTitle(settings: ScaleSetupSettings, id: string): string {
-  const entry = (settings.known_bluetooth_devices ?? []).find(
-    (device) => device.kind === BluetoothTypes.SCALE && sameId(device.id, id),
-  );
+  const entry = listedScale(settings, id);
   if (entry) {
     return deviceTitle(entry);
   }
@@ -375,9 +388,7 @@ export function scaleTypeOf(
   settings: ScaleSetupSettings,
   id: string,
 ): ScaleType | null {
-  const entry = (settings.known_bluetooth_devices ?? []).find(
-    (device) => device.kind === BluetoothTypes.SCALE && sameId(device.id, id),
-  );
+  const entry = listedScale(settings, id);
   if (entry?.type) {
     return entry.type as ScaleType;
   }

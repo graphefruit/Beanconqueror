@@ -4,7 +4,10 @@ import { memoize } from 'lodash';
 
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import { ACAIA_MODE_OPEN } from '../../../stores/settings/acaia-mode-rules';
-import { setupValues } from '../../../stores/settings/scale-role-rules';
+import {
+  scaleNameOf,
+  setupValues,
+} from '../../../stores/settings/scale-role-rules';
 import { Characteristic } from '../ble.types';
 import { DEBUG } from '../common/constants';
 import { Logger } from '../common/logger';
@@ -100,19 +103,23 @@ let CONNECTION_MODE: string = 'V2';
 /**
  * The heartbeat and connection mode of the Acaia scale `deviceId`: its own,
  * else the global setting; the defaults while the settings cannot be read.
+ * With them the name the settings know it by, '' for none.
  */
 export function acaiaValuesFor(deviceId: string): {
   heartbeat: number;
   mode: string;
+  name: string;
 } {
   try {
-    const values = setupValues(
-      UISettingsStorage.getInstance().getSettings(),
-      deviceId,
-    );
-    return { heartbeat: values.acaiaHeartbeat, mode: values.acaiaMode };
+    const settings = UISettingsStorage.getInstance().getSettings();
+    const values = setupValues(settings, deviceId);
+    return {
+      heartbeat: values.acaiaHeartbeat,
+      mode: values.acaiaMode,
+      name: scaleNameOf(settings, deviceId),
+    };
   } catch {
-    return { heartbeat: 1000, mode: ACAIA_MODE_OPEN };
+    return { heartbeat: 1000, mode: ACAIA_MODE_OPEN, name: '' };
   }
 }
 

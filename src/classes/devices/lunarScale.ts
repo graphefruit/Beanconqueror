@@ -22,10 +22,12 @@ export class LunarScale extends BluetoothScale {
   constructor(data: PeripheralData, type: ScaleType) {
     super(data, type);
 
-    const { mode } = acaiaValuesFor(data.id);
-    const openTraits = acaiaOpenTraits(data, mode);
+    const { mode, name } = acaiaValuesFor(data.id);
+    // Android tells no name when it connects by the address alone, without a scan before.
+    const named = { ...data, name: data.name || name };
+    const openTraits = acaiaOpenTraits(named, mode);
     this.blueToothParentlogger.log(
-      `Acaia ${acaiaScaleName(data)} (${mode}): ${openTraits ? `open protocol, model ${openTraits.model}` : 'legacy protocol'}`,
+      `Acaia ${acaiaScaleName(named)} (${mode}): ${openTraits ? `open protocol, model ${openTraits.model}` : 'legacy protocol'}`,
     );
     this.scale = openTraits
       ? new AcaiaOpenScale(data.id, data.characteristics, openTraits)
