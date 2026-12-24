@@ -324,28 +324,16 @@ describe('shownReferenceDefs', () => {
   const live = [...fixed('live', 'weight'), custom('live', 'boiler')];
   const ids = (defs: SeriesDef[]): SeriesId[] => defs.map((def) => def.id);
 
-  it('shows pressure and temperature only beside such a live series, never the second scale', () => {
-    const always = [
+  it('shows each line that the reference has, but those of the second scale, and of the custom metrics only one beside its own', () => {
+    expect(ids(shownReferenceDefs(references, live))).toEqual([
       'weight',
       'flowPerSecond',
       'realtimeFlow',
+      'pressure',
+      'temperature',
       'waterDispensed',
       'waterDispensedFlowSecond',
       'custom:boiler',
-    ];
-    expect(ids(shownReferenceDefs(references, live, new Set()))).toEqual(
-      always as SeriesId[],
-    );
-    const shown = ids(
-      shownReferenceDefs(
-        references,
-        live,
-        new Set<SeriesId>(['pressure', 'temperature', 'weightSecond']),
-      ),
-    );
-    expect(shown.filter((id) => !always.includes(id))).toEqual([
-      'pressure',
-      'temperature',
     ]);
   });
 });

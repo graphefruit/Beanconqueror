@@ -1,13 +1,23 @@
+import { TestBed } from '@angular/core/testing';
+
+import { ModalController } from '@ionic/angular';
+
+import { BrewChooseGraphReferenceComponent } from '../../../../app/brew/brew-choose-graph-reference/brew-choose-graph-reference.component';
 import { BleScale } from '../../../../brew-session/__tests__/ble-scales';
 import {
   BlePressureSensor,
   BleThermometer,
 } from '../../../../brew-session/__tests__/ble-sensors';
-import type { BrewSessionDriver } from '../../../../brew-session/__tests__/brew-session-driver';
+import type {
+  BrewSessionDriver,
+  BrewSetup,
+} from '../../../../brew-session/__tests__/brew-session-driver';
 import { SanremoStub } from '../../../../brew-session/__tests__/machine-stubs';
 import type { NearbyDevices } from '../../../../brew-session/__tests__/phone-bluetooth';
 import { RecordedScale } from '../../../../brew-session/__tests__/recorded-devices';
 import { twoScales } from '../../../../brew-session/__tests__/two-scales';
+import { BrewFlow } from '../../../../classes/brew/brewFlow';
+import { Settings } from '../../../../classes/settings/settings';
 import type { FakeBleDevice } from '../../../../test-utils/fake-bluetooth';
 import { LiveViewHarness } from '../../../../test-utils/live-view-harness';
 import {
@@ -17,7 +27,8 @@ import {
   tileWidths,
   valueTiles,
 } from '../../../../test-utils/shown-values';
-import { buttonsIn } from '../../../../test-utils/tap';
+import { buttonsIn, tap } from '../../../../test-utils/tap';
+import { FlowProfileReader } from '../../graph/flow-profile-reader.service';
 import { loadUplot, UplotRenderer } from '../../graph/uplot-renderer';
 
 /** Milliseconds of real time in which the browser paints. */
@@ -342,6 +353,100 @@ describe('BrewBrewingComponent with devices that come and go', () => {
     await driver.wait(1000);
     expect(driver.buttons().side).toEqual(side);
     expect(saysWhereFrom()).toBeTrue();
+  });
+
+  describe('with a scale alone and a graph to compare with, which has more than that', () => {
+    const at = { timestamp: '08:00:01.000', brew_time: '1.0' };
+    const compareWith: BrewFlow = Object.assign(new BrewFlow(), {
+      weight: [{ ...at, actual_weight: 20 }],
+      waterFlow: [{ ...at, value: 2 }],
+      realtimeFlow: [{ ...at, flow_value: 2 }],
+      pressureFlow: [{ ...at, actual_pressure: 9 }],
+      temperatureFlow: [{ ...at, actual_temperature: 93 }],
+    });
+    const PRESSURE = 'BREW_PRESSURE_FLOW';
+    const TEMPERATURE = 'BREW_TEMPERATURE_REALTIME';
+    let setSeries: jasmine.Spy<UplotRenderer['setSeries']>;
+    let setVisible: jasmine.Spy<UplotRenderer['setVisible']>;
+
+    beforeEach(() => {
+      setSeries = spyOn(UplotRenderer.prototype, 'setSeries').and.callThrough();
+      setVisible = spyOn(
+        UplotRenderer.prototype,
+        'setVisible',
+      ).and.callThrough();
+    });
+
+    const openBeside = (settings: BrewSetup['settings'] = {}) =>
+      form.open({
+        pressure: undefined,
+        scale: new RecordedScale(),
+        compareWith,
+        settings,
+      });
+    /** The lines of the other graph that the user sees. */
+    const compared = () => {
+      const visible = new Map(setVisible.calls.allArgs());
+      return setSeries.calls
+        .mostRecent()
+        .args[0].filter(
+          ({ kind, id }) => kind === 'reference' && visible.get(id),
+        )
+        .map(({ id }) => id);
+    };
+    const tapChip = async (name: string) => {
+      const chip = curveChips().find(({ textContent }) => textContent === name);
+      (chip as HTMLElement).click();
+      await form.settle();
+    };
+
+    /** Chooses a stored graph with the button of the form. */
+    const chooseAnother = async () => {
+      spyOn(FlowProfileReader.prototype, 'read').and.resolveTo(compareWith);
+      tap(document.body, 'A11Y.CHOOSE_REFERENCE_GRAPH');
+      await form.settle();
+      await TestBed.inject(ModalController).dismiss(
+        { graph: { config: { uuid: 'other' }, flow_profile: 'other.json' } },
+        undefined,
+        BrewChooseGraphReferenceComponent.COMPONENT_ID,
+      );
+      await form.settle();
+    };
+
+    it('shows every line of that, and a chip for each', async () => {
+      await openBeside();
+      expect(compared()).toEqual([
+        'weight',
+        'flowPerSecond',
+        'realtimeFlow',
+        'pressure',
+        'temperature',
+      ]);
+      expect(curves()).toEqual([...KINDS[0].curves, PRESSURE, TEMPERATURE]);
+    });
+
+    it('leaves out what the settings hide, until its chip is tapped', async () => {
+      const { graph } = new Settings();
+      graph.ESPRESSO.pressure = false;
+      await openBeside({ graph });
+      expect(compared()).not.toContain('pressure');
+      expect(compared()).toContain('temperature');
+      expect(curves()).not.toContain(PRESSURE);
+
+      await tapChip(PRESSURE);
+      expect(compared()).toContain('pressure');
+    });
+
+    it('leaves out what the user has hidden, also of the next graph to compare with', async () => {
+      await openBeside();
+      await tapChip(PRESSURE);
+      expect(compared()).not.toContain('pressure');
+
+      await chooseAnother();
+      expect(compared()).toContain('temperature');
+      expect(compared()).not.toContain('pressure');
+      expect(curves()).not.toContain(PRESSURE);
+    });
   });
 
   it('leaves the curves of a running brew as they were chosen when another device connects', async () => {

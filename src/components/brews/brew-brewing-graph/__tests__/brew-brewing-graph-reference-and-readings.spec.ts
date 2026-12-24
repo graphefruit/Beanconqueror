@@ -1,3 +1,5 @@
+import { signal } from '@angular/core';
+
 import {
   linkScale,
   SayingScale,
@@ -30,6 +32,8 @@ describe('BrewBrewingGraphComponent reference graph', () => {
         data,
         redrawGraph,
         loadReference,
+        seriesDefs: signal([]),
+        hiddenSeries: signal(new Set()),
         modalController: {
           create: () =>
             Promise.resolve({

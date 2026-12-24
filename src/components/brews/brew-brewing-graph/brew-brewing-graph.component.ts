@@ -800,7 +800,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   );
   /** The curves of a shot that was imported, which no device delivers. */
   private readonly importedSeries = signal<readonly SeriesId[]>([]);
-  /** The series that the graph shows, for its axes, its chips and its reference. */
+  /** The series that the graph shows, for its axes and its chips. */
   private readonly shownSeries = computed(
     () =>
       new Set([
@@ -812,13 +812,16 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   protected readonly tileColumns = computed(() =>
     liveTileColumns(this.shownSources()),
   );
-  /** The chips above the graph: its series and the recorded custom metrics. */
-  public readonly liveChips = computed(() =>
-    liveCurves(this.seriesState(), {
-      ids: this.shownSeries(),
+  /** The chips above the graph: its series, the lines of its reference and the recorded custom metrics. */
+  public readonly liveChips = computed(() => {
+    const compared = this.seriesDefs()
+      .filter(({ kind }) => kind === 'reference')
+      .map(({ id }) => id);
+    return liveCurves(this.seriesState(), {
+      ids: new Set([...this.shownSeries(), ...compared]),
       text: this.text,
-    }),
-  );
+    });
+  });
   public get uiSmartScaleConnected(): boolean {
     return this.scaleConnected();
   }
@@ -1017,6 +1020,17 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.updateChart();
   }
 
+  /** Draws another reference; what the user has hidden stays so. */
+  private redrawReference(): void {
+    const isSetUp = this.seriesDefs().length > 0;
+    const hidden = this.hiddenSeries();
+    this.redrawGraph();
+    if (isSetUp) {
+      this.hiddenSeries.set(hidden);
+      this.showSeries();
+    }
+  }
+
   /** The series of the live graph, every fixed one and the recorded custom metrics. */
   private setUpSeries(): void {
     const colors = this.settings.graph_colors;
@@ -1032,7 +1046,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     const references = shownReferenceDefs(
       seriesDefsFor(this.referenceBuffer, 'reference', colors, translate),
       live,
-      this.shownSeries(),
     );
     const defs = [...live, ...references];
     const hidden = initiallyHidden(
@@ -3248,12 +3261,12 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         return;
       }
       this.data.reference_flow_profile = refGraph;
-      this.redrawGraph();
+      this.redrawReference();
     } else if (rData?.data?.reset) {
       // Reset the reference flow profile
       this.data.reference_flow_profile = new ReferenceGraph();
       this.reference_profile_raw = new BrewFlow();
-      this.redrawGraph();
+      this.redrawReference();
     }
   }
 
