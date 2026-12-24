@@ -1565,13 +1565,18 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     this.data[amount] = grams;
   }
 
-  /** The brew is thrown away, and with it all that was measured of it. */
-  private forgetMeasured(): void {
+  /** What was weighed so far was none of the brew: what stood there before comes back. */
+  public forgetWeighed(): void {
     for (const amount of WEIGHED_AMOUNTS) {
       if (this.measured.has(amount)) {
         this.data[amount] = this.measured.get(amount);
       }
     }
+  }
+
+  /** The brew is thrown away, and with it all that was measured of it. */
+  private forgetMeasured(): void {
+    this.forgetWeighed();
     this.data.tds = 0;
     this.measured.clear();
     this.beverageTyped();

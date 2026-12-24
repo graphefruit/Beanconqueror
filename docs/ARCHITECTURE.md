@@ -1441,7 +1441,8 @@ listener, `beginLate()` of the graph component): where the connection breaks by 
 report comes in the middle of the shot, and a tare would take off what is in the cup. It
 gets ready as after any tap: what was put on the scale meanwhile is tared, and the
 machine starts once that shows. The graph is cleared only then, as the first weights of a
-new one count whatever they are, and those of a cup would stop the shot at once.
+new one count whatever they are, and those of a cup would stop the shot at once. The
+amounts that were weighed by then go with it (`forgetWeighed()` of the form).
 
 Every stop of a brew ends the reading of its machine (`leaveMachine()` of the
 graph component), whether the app told that one to stop or not: what it

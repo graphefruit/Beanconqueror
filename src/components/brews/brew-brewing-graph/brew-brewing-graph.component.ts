@@ -2115,6 +2115,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     await this.timerStartPressed('button');
     if (this.endListening === listening) {
       this.clearRecording();
+      this.brewComponent.forgetWeighed();
       this.beginShot();
     }
   }

@@ -283,6 +283,9 @@ describe('A Sanremo YOU and the scale of its brew', () => {
         await driver.wait(ms);
         scale.put({ vessel: grams });
         await untilStarted();
+        expect(driver.result().brew.brew_beverage_quantity)
+          .withContext('before any coffee')
+          .toBe(0);
         await driver.play(stopAtWeight);
 
         expectWholeShot();
