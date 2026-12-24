@@ -8,7 +8,7 @@ import {
   SanremoStub,
 } from './machine-stubs';
 import { Move2Stub } from './move2-stub';
-import { RecordedPressure, RecordedScale } from './recorded-devices';
+import { RecordedPressure, RecordedScale, SET_BACK } from './recorded-devices';
 import espresso from './recordings/espresso.json';
 import { useBrewSession } from './use-brew-session';
 import { XeniaStub } from './xenia-stub';
@@ -413,6 +413,10 @@ describe('The devices of a brew', () => {
       expect(brew.brew_beverage_quantity).toBeGreaterThan(18);
       expect(weights().length).toBeGreaterThan(200);
       expect(scale.commands).toEqual(['TARE', 'START', 'STOP']);
+
+      // The machine weighs the next one again, but the time of this one stands there.
+      await driver.press('reset');
+      expect(scale.commands.slice(3)).toEqual(SET_BACK);
     });
   });
 });

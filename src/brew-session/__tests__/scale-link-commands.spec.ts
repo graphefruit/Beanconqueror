@@ -98,6 +98,12 @@ describe('ScaleLink', () => {
       expect(link.taredWithLoad).toBeFalse();
     });
 
+    it('sets the scale back after a brew that it has weighed in the place of that', async () => {
+      const all = answerOf(link.setBackAfterBrew());
+      await advance(3 * DELAY);
+      expect([all.given, scale.commands]).toEqual([true, SET_BACK]);
+    });
+
     describe('leaves out to set the scale back', () => {
       beforeEach(async () => {
         const steps = { tare: true, stopTimer: false, resetTimer: true };

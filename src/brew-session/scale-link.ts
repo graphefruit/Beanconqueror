@@ -297,11 +297,11 @@ export class ScaleLink {
   }
 
   public tare(): Promise<boolean> {
-    return this.tell(this.options.scale(), 'TARE');
+    return this.tellSource('TARE');
   }
 
   public timer(command: SCALE_TIMER_COMMAND): Promise<boolean> {
-    return this.tell(this.options.scale(), command);
+    return this.tellSource(command);
   }
 
   /**
@@ -316,17 +316,12 @@ export class ScaleLink {
       return !this.disposed.value;
     }
     this.leftOut = undefined;
-    const scale = this.options.scale();
-    for (const [wanted, command] of [
-      [steps.tare, 'TARE'],
-      [steps.stopTimer, SCALE_TIMER_COMMAND.STOP],
-      [steps.resetTimer, SCALE_TIMER_COMMAND.RESET],
-    ] as const) {
-      if (wanted && this.recordingScale() === undefined) {
-        await this.tell(scale, command);
-      }
-    }
-    return !this.disposed.value;
+    return this.tellInTurn(steps);
+  }
+
+  /** All of it, after a brew that the scale has weighed, whoever weighs the next one. */
+  public setBackAfterBrew(): Promise<boolean> {
+    return this.tellInTurn(ALL_STEPS);
   }
 
   /**
@@ -493,6 +488,27 @@ export class ScaleLink {
     );
   }
 
+  private async tellInTurn(steps: SetBackSteps): Promise<boolean> {
+    const scale = this.options.scale();
+    for (const [wanted, command] of [
+      [steps.tare, 'TARE'],
+      [steps.stopTimer, SCALE_TIMER_COMMAND.STOP],
+      [steps.resetTimer, SCALE_TIMER_COMMAND.RESET],
+    ] as const) {
+      if (wanted && this.recordingScale() === undefined) {
+        await this.tell(scale, command);
+      }
+    }
+    return !this.disposed.value;
+  }
+
+  /** One beside a machine that weighs the brew itself is told nothing, and nobody waits for it. */
+  private tellSource(command: SCALE_TIMER_COMMAND | 'TARE'): Promise<boolean> {
+    return this.options.isSource()
+      ? this.tell(this.options.scale(), command)
+      : Promise.resolve(!this.disposed.value);
+  }
+
   /**
    * Sends a command at once, and then gives the scale its time for it. Another
    * scale than that of the recording is told nothing.
@@ -501,9 +517,6 @@ export class ScaleLink {
     scale: BluetoothScale | null,
     command: SCALE_TIMER_COMMAND | 'TARE',
   ): Promise<boolean> {
-    if (!this.options.isSource()) {
-      return !this.disposed.value;
-    }
     if (scale && this.joins(scale) && !this.disposed.value) {
       if (command === 'TARE') {
         this.lastTared = scale;

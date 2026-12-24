@@ -1543,6 +1543,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.deattachToWeightChange();
     this.scaleLink.doubleWeight(false);
     const setsScaleBack = this.scaleLink.readsConnected();
+    const hasWeighed = this.sources().weight === 'scale';
     this.scaleLink.releaseRecording();
     this.brewSources.release();
     this.timerTouched = true;
@@ -1569,7 +1570,9 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     }
     await this.uiAlert.showLoadingSpinner();
     if (setsScaleBack) {
-      await this.scaleLink.setBack();
+      await (hasWeighed
+        ? this.scaleLink.setBackAfterBrew()
+        : this.scaleLink.setBack());
     }
     this.lookForNextShot();
     // A brew that began meanwhile has its devices from its start on.
