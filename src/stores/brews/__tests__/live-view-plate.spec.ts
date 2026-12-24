@@ -12,6 +12,7 @@ import {
   type MeasureSources,
 } from '../../../brew-session/rules/measure-sources';
 import { PreparationDeviceType } from '../../../enums/preparationDevice/preparationDeviceType';
+import { itKnownWrong } from '../../../test-utils/known-wrong';
 import { fileTranslator } from '../../../test-utils/translator';
 import { clockText } from '../../core/clock-text';
 import {
@@ -644,6 +645,32 @@ describe('the number plate of a brew', () => {
           more: [],
         });
       }
+    });
+
+    describe('with a machine that has been out of reach since before the brew', () => {
+      const devices = { ...SANREMO, ...SCALE, machineAway: true } as const;
+
+      it('has no places for its values before the start', () => {
+        for (const phase of ['before', 'starting'] as const) {
+          expect(plateWith(sourcesWith(devices), { phase }).cells)
+            .withContext(phase)
+            .toEqual(['flow', 'ratio']);
+        }
+      });
+
+      itKnownWrong(
+        'has none for them in the brew either',
+        'they get places with a dash as it begins, as the sources do not tell this machine from one that fails in the shot',
+        () => {
+          const brewing = sourcesWith(devices, { machineMissing: true });
+          for (const phase of ['waiting', 'running'] as const) {
+            expect(plateWith(brewing, { phase }).cells).toEqual([
+              'flow',
+              'ratio',
+            ]);
+          }
+        },
+      );
     });
 
     it('shows a sensor that joins the brew, and one that a screen still awaits', () => {
