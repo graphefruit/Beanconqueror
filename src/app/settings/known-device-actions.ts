@@ -103,10 +103,11 @@ export class KnownDeviceActions {
       kind === BluetoothTypes.SCALE
         ? withoutScaleSetup(settings, device.id).promoted
         : undefined;
-    const scales = this.devices.scaleState();
+    const before = this.devices.scaleState();
     if (answer !== 'YES' || !(await this.devices.forget(kind, device.id))) {
       return;
     }
+    const after = this.devices.scaleState();
     forgotten();
     const message = promoted
       ? this.uiToast.showUndoToast('SCALE_ROLE.FORGOTTEN_PROMOTED', {
@@ -117,7 +118,7 @@ export class KnownDeviceActions {
           name: device.title,
         });
     if (entry && (await message)) {
-      if (await this.devices.restore(entry, scales)) {
+      if (await this.devices.restore(entry, before, after)) {
         this.uiToast.announceUndone();
       }
     }

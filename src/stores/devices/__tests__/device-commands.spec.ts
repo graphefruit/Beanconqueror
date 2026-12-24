@@ -262,7 +262,7 @@ describe('DeviceCommands', () => {
         harness.stored().known_bluetooth_devices.map((each) => each.id),
       ).toEqual([E]);
 
-      await devices.restore(entry, before);
+      await devices.restore(entry, before, devices.scaleState());
       expect(harness.stored().scale_setups).toEqual(
         TWO_SCALES.scale_setups as never,
       );
@@ -300,8 +300,26 @@ describe('DeviceCommands', () => {
       // The scale left over is for everything, so its values are the global ones.
       expect(harness.stored().bluetooth_command_delay).toBe(300);
 
-      expect(await devices.restore(entry, scales)).toBeTrue();
+      expect(
+        await devices.restore(entry, scales, devices.scaleState()),
+      ).toBeTrue();
       expect(values()).toEqual(before);
+    });
+
+    it('keeps a value of the other scale that was changed while the undo was offered', async () => {
+      const editor = TestBed.runInInjectionContext(() => new SettingsEditor());
+      const before = devices.scaleState();
+      const entry = devices.known(BluetoothTypes.SCALE, F);
+      expect(await devices.forget(BluetoothTypes.SCALE, F)).toBeTrue();
+      const after = devices.scaleState();
+      await editor.change({ bluetooth_scale_acaia_connection_mode: 'V1' });
+
+      expect(await devices.restore(entry, before, after)).toBeTrue();
+
+      expect(harness.stored().bluetooth_scale_acaia_connection_mode).toBe('V1');
+      expect(harness.stored().scale_setups).toEqual(
+        TWO_SCALES.scale_setups as never,
+      );
     });
 
     it('leaves the scales as they are when forgetting a device of another kind is undone', async () => {
@@ -320,10 +338,11 @@ describe('DeviceCommands', () => {
       const scales = devices.scaleState();
 
       expect(await devices.forget(BluetoothTypes.TEMPERATURE, 'T1')).toBeTrue();
+      const after = devices.scaleState();
       // Changed while the undo was offered.
       await editor.change({ bluetooth_command_delay: 400 });
 
-      expect(await devices.restore(thermometer, scales)).toBeTrue();
+      expect(await devices.restore(thermometer, scales, after)).toBeTrue();
       expect(
         harness.stored().known_bluetooth_devices.map((each) => each.id),
       ).toEqual([E, F, 'T1']);

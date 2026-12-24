@@ -16,6 +16,7 @@ import { CoffeeBluetoothDevicesService } from '../../services/coffeeBluetoothDev
 import { UIAlert } from '../../services/uiAlert';
 import { UILog } from '../../services/uiLog';
 import { DeepReadonly } from '../core/read-only';
+import { undoUnchanged } from '../settings/device-rules';
 import {
   activeId,
   knownOfKind,
@@ -260,13 +261,19 @@ export class DeviceCommands {
     return knownIn(this.settings(), type, id);
   }
 
-  /** Lists a forgotten device again, as it was stored, a scale with the scale roles and values of before (`scaleState`). */
+  /**
+   * Lists a forgotten device again, as it was stored, with the scale roles and
+   * values of `before` (`scaleState`). A field is only written back while it
+   * still holds what forgetting left (`after`): a value changed in the
+   * meantime stays.
+   */
   public restore(
     entry: IKnownBluetoothDevice,
-    scales: SettingsPatch = {},
+    before: SettingsPatch = {},
+    after: SettingsPatch = {},
   ): Promise<boolean> {
     return this.change((current) => ({
-      ...(entry.kind === BluetoothTypes.SCALE ? scales : {}),
+      ...undoUnchanged(before, after, current),
       known_bluetooth_devices: [
         ...withoutDevice(current.known_bluetooth_devices ?? [], entry),
         entry,
