@@ -54,18 +54,22 @@ describe('the one list of the fields', () => {
       'brew_time',
       'coffee_first_drip_time',
     ];
-    const ALONE = BREW_ORDER_FIELDS.filter((key) => !TOGETHER.includes(key));
+    /** But for bean and method, which nobody can switch off any more. */
+    const ALONE = BREW_ORDER_FIELDS.filter(
+      (key) =>
+        !TOGETHER.includes(key) &&
+        key !== 'bean_type' &&
+        key !== 'method_of_preparation',
+    );
 
-    /** Switched off, but for bean and method, which nobody can switch off any more. */
+    /** Which are switched off: any of those together, and of the rest one or all but one. */
     function* offs(): Generator<readonly BrewOrderField[]> {
       for (let bits = 0; bits < 2 ** TOGETHER.length; bits++) {
         yield TOGETHER.filter((_key, at) => bits & (1 << at));
       }
-      for (const key of ALONE.filter(
-        (each) => each !== 'bean_type' && each !== 'method_of_preparation',
-      )) {
+      for (const key of ALONE) {
         yield [key];
-        yield ALONE.filter((each) => each === key);
+        yield ALONE.filter((each) => each !== key);
       }
     }
 
