@@ -5,6 +5,7 @@ import {
   pendingTimers,
   useFakeClock,
 } from '../../test-utils/fake-clock';
+import { itKnownWrong } from '../../test-utils/known-wrong';
 import type { ChosenAtMachine } from '../brew-session';
 import { MachineLink } from '../machine-link';
 import type { BrewMachine, MachineStopResult } from '../machines/brew-machine';
@@ -260,6 +261,30 @@ describe('The stops that a machine was sent', () => {
           `Stop of the machine, weightReached: ${result}`,
         );
       });
+    }
+
+    const later: Readonly<Record<string, () => void>> = {
+      'to the next brew, which was stopped as well by then': () => {
+        link.reset();
+        begin();
+        link.stopAt(36);
+      },
+      'once the brew is left': () => link.dispose(),
+    };
+    for (const [name, does] of Object.entries(later)) {
+      itKnownWrong(
+        `without a word ${name}`,
+        'it hears that its own stop took nothing',
+        async () => {
+          begin();
+          link.stopAt(36);
+          does();
+          answers.shift()('failed');
+          await advance(0);
+
+          expect(told).toEqual([]);
+        },
+      );
     }
   });
 

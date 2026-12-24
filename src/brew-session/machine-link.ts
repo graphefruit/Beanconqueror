@@ -115,7 +115,10 @@ export class MachineLink {
   private stopIsUnderWay = false;
   /** The weight that has stopped it; 0 before that, and when it did not take the stop. */
   private stoppedAt = 0;
-  /** Closed once the brew was left; that ends what still waits. */
+  /**
+   * Closed once the brew was left: it starts no machine from then on, listens to none and
+   * hands none the weight of its cup. The answer to a stop still comes after that.
+   */
   private readonly life = new Subscription();
 
   constructor(
