@@ -383,7 +383,7 @@ export interface SyntheticDataSet {
  * app gets a migration that is missing here.
  */
 export const APPLIED_DATA_VERSIONS = Array.from(
-  { length: 20 },
+  { length: 21 },
   (_, i) => `UPDATE_${i + 1}`,
 );
 
@@ -603,6 +603,7 @@ export const UPDATES_SINCE_8_8 = [
   'UPDATE_18',
   'UPDATE_19',
   'UPDATE_20',
+  'UPDATE_21',
 ];
 
 type WithoutChangeInfo<T> = T extends { config: TrackedEntryConfig }

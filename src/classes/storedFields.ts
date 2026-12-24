@@ -34,3 +34,39 @@ export function storedNumber(value: unknown): number {
       : value;
   return typeof number === 'number' && Number.isFinite(number) ? number : 0;
 }
+
+/**
+ * What says yes and no: a cell of Excel, and what is typed as text in English
+ * and German, in lower case. A cross ticks a column by hand. An empty cell is
+ * no.
+ */
+const YES_NO = new Map<unknown, boolean>([
+  [true, true],
+  [1, true],
+  ['true', true],
+  ['yes', true],
+  ['wahr', true],
+  ['ja', true],
+  ['1', true],
+  ['x', true],
+  [false, false],
+  [0, false],
+  [undefined, false],
+  [null, false],
+  ['', false],
+  ['false', false],
+  ['no', false],
+  ['falsch', false],
+  ['nein', false],
+  ['0', false],
+]);
+
+/**
+ * A yes or no of an Excel cell or a stored entry; the Excel import once stored
+ * its cells as they were ("no", 1). Undefined for a value that is neither.
+ */
+export function storedYesNo(value: unknown): boolean | undefined {
+  return YES_NO.get(
+    typeof value === 'string' ? value.trim().toLowerCase() : value,
+  );
+}

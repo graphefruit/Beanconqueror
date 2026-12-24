@@ -1,5 +1,6 @@
 import moment from 'moment';
 
+import { storedYesNo } from '../../classes/storedFields';
 import { IBean } from '../../interfaces/bean/iBean';
 import { isActiveBean } from '../beans/bean-list-rules';
 import { field, isStoredObject } from '../core/stored-entry-fields';
@@ -72,11 +73,11 @@ export function buildWidgetSnapshot(
     }
     // Beans of older versions may miss these fields; a missing one counts
     // as not set.
-    const bean = entry as Pick<
-      IBean,
-      'finished' | 'frozenDate' | 'unfrozenDate'
-    >;
-    if (isActiveBean(bean)) {
+    const bean = entry as Partial<IBean>;
+    const { frozenDate, unfrozenDate } = bean;
+    // Read as the bean list reads it, also where an import kept it as text.
+    const finished = storedYesNo(bean.finished) ?? false;
+    if (isActiveBean({ finished, frozenDate, unfrozenDate })) {
       openBeans++;
     }
   }

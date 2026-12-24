@@ -519,7 +519,7 @@ describe('BrewCardLevelsComponent', () => {
     await levels.actions.choose('brew_quantity', 'standard');
     await fixture.whenStable();
 
-    expect(preparation.card_view).toBeUndefined();
+    expect(preparation.card_view).toEqual({});
     expect(keys(levels, 'compact')).toEqual(['grind_weight', 'brew_quantity']);
     expect(announce).not.toHaveBeenCalled();
     expect(fixture.componentInstance.changed).toBe(0);

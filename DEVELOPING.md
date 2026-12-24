@@ -1089,6 +1089,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Four segments of a bag filled in proportion, red from a quarter        | `beanRemaining()`, `portionsRest()`                                    | `src/stores/beans/bean-card-rules.ts`                         |
 | Line below a bean name (what yields, age or since); origin as one text | `beanLine()`, `beanOrigin()`                                           | `src/stores/beans/bean-card-rules.ts`                         |
 | A number stored as text ("250", "12,50") read as a number              | `storedNumber()`, `numberField()`                                      | `src/classes/storedFields.ts`, `stored-entry-fields.ts`       |
+| A yes or no stored as text or number ("no", 1), or of an Excel cell    | `storedYesNo()`                                                        | `src/classes/storedFields.ts`                                 |
 | A missing value at its place ("–"); a note as a cell                   | `heldEmpty()`, `noteCells()`                                           | `src/stores/core/value-text.ts`                               |
 | Line below the title in two lines, short forms, parts that yield       | `app-list-row fitSubline`, `sublineFit()`                              | `src/components/ui/list-row/`                                 |
 | A count that changes with the size of the window                       | `windowSizes()`                                                        | `src/classes/angular/window-size.ts`                          |
@@ -1471,6 +1472,9 @@ the maintainer decides to use it, and only if the fallback build passed its test
     Android.
   - Keep the credentials stored on the device when importing: files written by 9.0 hold them
     empty, and 8.8 would overwrite the stored ones.
+  - Store the time of a cut graph once, as whole seconds and the rest below 1000 ms
+    (`brew-popover-cut.component.ts`). 8.8 stores it twice, and UPDATE_21, which repairs that, does
+    not run again at a start.
   - Remove the `LAST_RESTORE` value on start. 8.8 does not stamp changed entries, so 9.0 could
     take the data for an unchanged import and delete that backup first when rotating.
 - [ ] Version above the broken 9.0 in every number (`versionName`, `versionCode`,
@@ -1480,5 +1484,5 @@ the maintainer decides to use it, and only if the fallback build passed its test
       the backups in `pre-import/` stay. Unlike 9.0, 8.8 deletes daily backups older than eight
       days. Entries added or changed in 8.8 have no or outdated change info.
 - [ ] The fixed 9.0 (for example 9.0.2) adds a new data update step that fills in the missing
-      change info, after the backup like every update step. UPDATE_16 to UPDATE_19 count as done
+      change info, after the backup like every update step. UPDATE_16 to UPDATE_21 count as done
       and do not run again.

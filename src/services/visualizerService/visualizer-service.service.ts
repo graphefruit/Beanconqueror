@@ -44,8 +44,23 @@ export class VisualizerService {
       Object.assign(brewFlow, jsonParsed);
       return brewFlow;
     } catch (ex) {
-      return null;
+      throw new Error('Graph of the shot not read', { cause: ex });
     }
+  }
+
+  /**
+   * For a shot that cannot be put together, as when its graph file is missing
+   * after an import: logs why and tells the user. Returns the error to throw.
+   */
+  private notPutTogether(cause: unknown, showToast: boolean): Error {
+    const message = 'Visualizer shot could not be put together';
+    this.uiLog.error(message, cause);
+    if (showToast) {
+      void this.uiToast.showInfoToastBottom(
+        'VISUALIZER.SHOT.UPLOAD_UNSUCCESSFULLY',
+      );
+    }
+    return new Error(message, { cause });
   }
 
   private getAuthHeaders(settings: Settings) {
@@ -131,20 +146,15 @@ export class VisualizerService {
     }
 
     const settings: Settings = this.uiSettingsStorage.getSettings();
-    let vS: Visualizer | undefined;
+    let vS: Visualizer;
     try {
       vS = this.toVisualizer(_brew, await this.readFlowProfile(_brew));
       // Put the actual visualizer id into the request if we stored one
       if (_brew.customInformation?.visualizer_id) {
         vS.visualizerId = _brew.customInformation.visualizer_id;
       }
-    } catch {}
-    if (!vS?.brewFlow) {
-      const errorMessage =
-        'Cannot upload visualizer shot because the data does not contain any brewflow';
-      this.uiLog.error(errorMessage);
-      // We could not read the data - maybe import data where missing.
-      throw new Error(errorMessage);
+    } catch (error) {
+      throw this.notPutTogether(error, _showToast);
     }
 
     try {
@@ -223,13 +233,8 @@ export class VisualizerService {
       delete vS.mill;
 
       vS.brewFlow = await this.readFlowProfile(_brew);
-    } catch (ex) {}
-    if (vS.brewFlow === null || vS.brewFlow === undefined) {
-      const errorMessage =
-        'Cannot upload visualizer shot because the data does not contain any brewflow';
-      this.uiLog.error(errorMessage);
-      // We could not read the data - maybe import data where missing.
-      throw new Error(errorMessage);
+    } catch (error) {
+      throw this.notPutTogether(error, _showToast);
     }
 
     try {
