@@ -195,7 +195,16 @@ input:focus-visible {
     font-size: var(--bq-type-label);
     color: var(--bq-text-secondary);
     text-align: center;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
+  }
+
+  // Hyphens only where a long word has no line to itself: WebKit would rather
+  // hyphenate it than move it down.
+  @container (max-width: 10em) {
+    .name,
+    .source {
+      @include field-box.label-breaks;
+    }
   }
 
   .name {

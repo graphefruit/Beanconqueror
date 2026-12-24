@@ -275,6 +275,17 @@ describe('StepperComponent large', () => {
     expect(box('.source').right).toBeCloseTo(more.left - 4, 0);
   });
 
+  it('hyphenates a long word of its name only where it has no line to itself', async () => {
+    const breaks = () =>
+      ['.name', '.source'].map((part) => getComputedStyle(find(part)).hyphens);
+    expect(breaks()).toEqual(['manual', 'manual']);
+
+    host.width.set(288);
+    document.documentElement.style.fontSize = '200%';
+    await render();
+    expect(breaks()).toEqual(['auto', 'auto']);
+  });
+
   it('begins with − at the other side from right to left, the number still before its unit', async () => {
     host.dir.set('rtl');
     await render();
