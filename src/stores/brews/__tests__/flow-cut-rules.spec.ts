@@ -5,7 +5,6 @@ import {
   applyFlowCut,
   beforeCutPathOf,
   calculateCutBounds,
-  cutPreviewWeight,
   cutWeights,
   FlowCutSave,
   performFlowCut,
@@ -339,29 +338,43 @@ describe('flow cut rules', () => {
   });
 });
 
-describe('cutPreviewWeight', () => {
-  it('shows the last weight up to the end of the cut', () => {
+describe('cutWeights', () => {
+  const NONE = {
+    brew_quantity: undefined,
+    brew_beverage_quantity: undefined,
+  };
+
+  it('are the last weights up to the end of the cut', () => {
     const flow = new BrewFlow();
     flow.weight = weights(['0.0', 0], ['1.0', 10.004], ['2.0', 20]);
 
-    expect(cutPreviewWeight(flow, 1.5)).toBe(10);
-    expect(cutPreviewWeight(flow, 2)).toBe(20);
-    expect(cutPreviewWeight(flow, -1)).toBe(0);
+    expect(cutWeights(flow, 1.5, ESPRESSO)).toEqual({
+      brew_beverage_quantity: 10,
+    });
+    expect(cutWeights(flow, 2, ESPRESSO)).toEqual({
+      brew_beverage_quantity: 20,
+    });
+    expect(cutWeights(flow, -1, ESPRESSO)).toEqual({
+      brew_beverage_quantity: 0,
+    });
   });
 
-  it('falls back to the second scale and to 0', () => {
+  it('are the beverage of a second scale also without the first, and none without a scale', () => {
     const flow = new BrewFlow();
     flow.weightSecond = weights(['0.5', 7]);
 
-    expect(cutPreviewWeight(flow, 1)).toBe(7);
-    expect(cutPreviewWeight(new BrewFlow(), 1)).toBe(0);
-    expect(cutPreviewWeight(undefined, 1)).toBe(0);
+    expect(cutWeights(flow, 1, FILTER)).toEqual({
+      ...NONE,
+      brew_beverage_quantity: 7,
+    });
+    expect(cutWeights(new BrewFlow(), 1, FILTER)).toEqual(NONE);
+    expect(cutWeights(undefined, 1, FILTER)).toEqual(NONE);
   });
 
-  it('never shows a negative weight', () => {
+  it('are never negative', () => {
     const flow = new BrewFlow();
     flow.weight = weights(['0.0', -0.3]);
 
-    expect(cutPreviewWeight(flow, 1)).toBe(0);
+    expect(cutWeights(flow, 1, FILTER)).toEqual({ ...NONE, brew_quantity: 0 });
   });
 });

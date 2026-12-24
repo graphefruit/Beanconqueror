@@ -51,20 +51,35 @@ import { UILog } from '../../../services/uiLog';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import {
   calculateCutBounds,
-  cutPreviewWeight,
   cutWeights,
   FlowCutSave,
   FlowCutWeights,
   performFlowCut,
+  replacedAmounts,
+  WEIGHED_AMOUNTS,
+  WeighedAmount,
 } from '../../../stores/brews/flow-cut-rules';
 
 const CHART_HEIGHT = 200;
 /** An arrow key moves a knob by 0.1 s, PageUp/PageDown by 1 s; a finger keeps ms. */
 export const CUT_KEY_STEP = 0.1;
 
+const AMOUNT_NAMES: Readonly<Record<WeighedAmount, string>> = {
+  brew_quantity: 'BREW_DATA_BREW_QUANTITY',
+  brew_beverage_quantity: 'BREW_DATA_BREW_BEVERAGE_QUANTITY',
+};
+
 interface CutRange {
   lower: number;
   upper: number;
+}
+
+/** A weight at the end of the cut. */
+interface NewWeight {
+  readonly amount: WeighedAmount;
+  readonly grams: number;
+  /** The name of the amount it is saved as; none when the brew keeps its own. */
+  readonly savedAs: string | undefined;
 }
 
 @Component({
@@ -114,8 +129,8 @@ export class BrewPopoverCutComponent {
     lower: 0,
     upper: this.maxTime(),
   }));
-  public readonly newFinalWeight = computed(() =>
-    cutPreviewWeight(this.flowProfile(), this.cutRange().upper),
+  public readonly newWeights = computed(() =>
+    this.newWeightsAt(this.cutRange().upper),
   );
   public readonly duration = computed(
     () => this.cutRange().upper - this.cutRange().lower,
@@ -132,16 +147,18 @@ export class BrewPopoverCutComponent {
 
   /** What the knobs say after their value: the result of the cut. */
   public readonly cutSummary = (range: CutRange): string => {
-    return String(
-      this.translate.instant('A11Y.CUT_FLOW_PROFILE_RESULT', {
-        duration: spokenValueText(range.upper - range.lower, 0.01, 's'),
-        weight: spokenValueText(
-          cutPreviewWeight(this.flowProfile(), range.upper),
-          0.01,
-          'g',
-        ),
-      }),
-    );
+    const duration = spokenValueText(range.upper - range.lower, 0.01, 's');
+    const weight = this.newWeightsAt(range.upper)
+      .map(({ grams }) => spokenValueText(grams, 0.01, 'g'))
+      .join(', ');
+    return weight
+      ? String(
+          this.translate.instant('A11Y.CUT_FLOW_PROFILE_RESULT', {
+            duration,
+            weight,
+          }),
+        )
+      : `${String(this.translate.instant('CUT_FLOW_PROFILE_NEW_DURATION'))} ${duration}`;
   };
 
   private readonly width = signal(0);
@@ -230,6 +247,18 @@ export class BrewPopoverCutComponent {
         brew.getPreparation()?.style_type === PREPARATION_STYLE_TYPE.ESPRESSO,
       handedOver: !!brew.customInformation?.imported,
     });
+  }
+
+  private newWeightsAt(upper: number): NewWeight[] {
+    const weights = this.weightsAt(upper);
+    const replaced = replacedAmounts(this.brew(), weights);
+    return WEIGHED_AMOUNTS.filter(
+      (amount) => weights[amount] !== undefined,
+    ).map((amount) => ({
+      amount,
+      grams: weights[amount],
+      savedAs: replaced.includes(amount) ? AMOUNT_NAMES[amount] : undefined,
+    }));
   }
 
   public onRangeInput(event: Event): void {

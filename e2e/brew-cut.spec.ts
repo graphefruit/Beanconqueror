@@ -2,7 +2,7 @@ import type { Locator, Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
 import { graphBrewAction } from './support/brew-list';
-import { detailBarButton } from './support/details';
+import { detailBarButton, detailValue } from './support/details';
 import { seedDatabase } from './support/seed';
 import { generateDataSet, isOpenBrew } from './support/synthetic-data';
 
@@ -18,6 +18,9 @@ async function openCut(page: Page): Promise<Locator> {
   const data = generateDataSet({ brews: 3, beans: 2, archivedBeanShare: 0 });
   const withGraph = data.BREWS.find((brew) => isOpenBrew(data, brew));
   expect(withGraph).toBeDefined();
+  // A filter brew: the scale weighs the water, the beverage was typed in.
+  withGraph!.brew_quantity = 700.6;
+  withGraph!.brew_beverage_quantity = 260;
   data.BREWS.forEach((brew) => {
     brew.flow_profile =
       brew === withGraph ? `brews/${brew.config.uuid}_flow_profile.json` : '';
@@ -49,7 +52,9 @@ test('both knobs move by keyboard and the new duration and weight follow', async
   const graph = dialog.locator('.chart .uplot canvas');
   await expect(graph).toBeVisible();
   await expect(shown(dialog, 'New Duration')).toHaveText('189.4s');
-  await expect(shown(dialog, 'New Weight Preview')).toHaveText('700.6 g');
+  await expect(
+    shown(dialog, 'New Weight Preview (Amount of water)'),
+  ).toHaveText('700.6 g');
 
   const start = dialog.getByRole('slider', { name: `${RANGE}, from` });
   const end = dialog.getByRole('slider', { name: `${RANGE}, to` });
@@ -77,4 +82,6 @@ test('both knobs move by keyboard and the new duration and weight follow', async
 
   await dialog.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(dialog).toHaveCount(0);
+  await expect(detailValue(page, 'Dose → amount')).toHaveText(/→\s700\.7\sg$/);
+  await expect(detailValue(page, 'Beverage quantity')).toHaveText(/^260\sg$/);
 });

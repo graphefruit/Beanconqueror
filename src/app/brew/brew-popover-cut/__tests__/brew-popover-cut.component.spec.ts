@@ -159,10 +159,10 @@ describe('BrewPopoverCutComponent', () => {
 
     expect(component.maxTime()).toBe(30.025);
     expect(component.cutRange()).toEqual({ lower: 0, upper: 30.025 });
-    expect(component.newFinalWeight()).toBe(24);
+    expect(component.newWeights()[0].grams).toBe(24);
     expect(component.saveDisabled()).toBeTrue();
     component.onRangeInput(rangeInput(1.25, 2));
-    expect(component.newFinalWeight()).toBe(12);
+    expect(component.newWeights()[0].grams).toBe(12);
     expect(component.duration()).toBe(0.75);
     expect(component.rightCut()).toBeCloseTo(28.025, 6);
     expect(component.saveDisabled()).toBeFalse();
@@ -337,6 +337,25 @@ describe('BrewPopoverCutComponent', () => {
     );
   });
 
+  it('says both weights of a brew with two scales after a knob value', () => {
+    spyOnProperty(navigator, 'language').and.returnValue('en-US');
+    create(
+      Object.assign(new BrewFlow(), {
+        weight: weights(0, 150, 290),
+        weightSecond: weights(0, 80, 235),
+      }),
+      brew(PREPARATION_STYLE_TYPE.POUR_OVER),
+    );
+    TestBed.inject(TranslateService).setTranslation('en', {
+      A11Y: { CUT_FLOW_PROFILE_RESULT: '{{duration}}, {{weight}}' },
+    });
+    TestBed.inject(TranslateService).use('en');
+
+    expect(component.cutSummary({ lower: 0, upper: 1 })).toBe(
+      '1 s, 150 g, 80 g',
+    );
+  });
+
   describe('the amounts of the brew', () => {
     const { ESPRESSO, POUR_OVER } = PREPARATION_STYLE_TYPE;
     const water = weights(0, 150, 290, 300);
@@ -435,6 +454,64 @@ describe('BrewPopoverCutComponent', () => {
       open(empty, { weight: water, weightSecond: water });
 
       expect(cutAt(2, empty)).toEqual([0, 0]);
+    });
+
+    describe('as the dialog tells them', () => {
+      const NEW_WEIGHT = 'CUT_FLOW_PROFILE_NEW_WEIGHT';
+      const NEW_DURATION = 'CUT_FLOW_PROFILE_NEW_DURATION 2.0s';
+      const WATER = 'BREW_DATA_BREW_QUANTITY';
+      const BEVERAGE = 'BREW_DATA_BREW_BEVERAGE_QUANTITY';
+
+      /** Each new value under its label, for a cut that ends at `upper` seconds. */
+      async function told(upper: number): Promise<string[]> {
+        component.onRangeInput(rangeInput(0, upper));
+        await fixture.whenStable();
+        return [...element().querySelectorAll('ion-item p')].map((value) =>
+          [...value.parentElement.children]
+            .map((part) => part.textContent.replace(/\s+/g, ' ').trim())
+            .join(' '),
+        );
+      }
+
+      it('are the water alone of a filter brew that one scale weighed', async () => {
+        open(filter, { weight: water });
+
+        expect(await told(2)).toEqual([
+          `${NEW_WEIGHT} (${WATER}) 290.0 g`,
+          NEW_DURATION,
+        ]);
+      });
+
+      it('are the water and the beverage when a second scale weighed too', async () => {
+        open(filter, { weight: water, weightSecond: weights(0, 80, 235, 260) });
+
+        expect(await told(2)).toEqual([
+          `${NEW_WEIGHT} (${WATER}) 290.0 g`,
+          `${NEW_WEIGHT} (${BEVERAGE}) 235.0 g`,
+          NEW_DURATION,
+        ]);
+      });
+
+      it('are none for a weight that no amount is saved from', async () => {
+        filter.brew_quantity = 0;
+        open(filter, { weight: water, weightSecond: weights(0, 0, 0, 0) });
+
+        expect(await told(2)).toEqual([
+          `${NEW_WEIGHT} 290.0 g`,
+          `${NEW_WEIGHT} 0.0 g`,
+          NEW_DURATION,
+        ]);
+      });
+
+      it('are missing where nothing was weighed, also in what a knob says', async () => {
+        const pressureFlow = legacyShot().pressureFlow.slice(0, 2);
+        open(filter, { pressureFlow });
+
+        expect(await told(2)).toEqual([NEW_DURATION]);
+        expect(component.cutSummary({ lower: 0, upper: 2 })).toBe(
+          'CUT_FLOW_PROFILE_NEW_DURATION 2 s',
+        );
+      });
     });
   });
 });

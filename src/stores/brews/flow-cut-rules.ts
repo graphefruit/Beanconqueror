@@ -12,8 +12,11 @@ export interface FlowCutBrewTimes {
 }
 
 /** The amounts of a brew that are weighed. */
-const WEIGHED_AMOUNTS = ['brew_quantity', 'brew_beverage_quantity'] as const;
-type WeighedAmount = (typeof WEIGHED_AMOUNTS)[number];
+export const WEIGHED_AMOUNTS = [
+  'brew_quantity',
+  'brew_beverage_quantity',
+] as const;
+export type WeighedAmount = (typeof WEIGHED_AMOUNTS)[number];
 
 /** The weights at the end of a cut, by the amount of the brew each one is. */
 export type FlowCutWeights = Partial<Record<WeighedAmount, number>>;
@@ -122,21 +125,6 @@ function weightAt(
 }
 
 /**
- * The weight the preview of a cut ending at `upper` seconds shows: the last
- * weight up to then, from the second scale when the first has none.
- */
-export function cutPreviewWeight(
-  flowProfile: BrewFlow | undefined,
-  upper: number,
-): number {
-  return (
-    weightAt(flowProfile?.weight, upper) ??
-    weightAt(flowProfile?.weightSecond, upper) ??
-    0
-  );
-}
-
-/**
  * The weights at the end of a cut at `upper` seconds, told apart as the brew
  * form records them: the cup of an espresso stands on the scale, so the weight
  * is its beverage; onto the scale of every other brew the water is poured, and
@@ -156,6 +144,19 @@ export function cutWeights(
     brew_quantity: weight,
     brew_beverage_quantity: weightAt(flowProfile?.weightSecond, upper),
   };
+}
+
+/**
+ * The amounts of `brew` that the weights of a cut replace: one that was not
+ * entered stays empty, and as in a recording only a weight above 0 is one.
+ */
+export function replacedAmounts(
+  brew: FlowCutWeights,
+  weights: FlowCutWeights,
+): WeighedAmount[] {
+  return WEIGHED_AMOUNTS.filter(
+    (amount) => brew[amount] > 0 && weights[amount] > 0,
+  );
 }
 
 /** A time in seconds and milliseconds, moved `shiftMs` earlier, not below 0. */
@@ -257,17 +258,12 @@ export function performFlowCut(
   };
 }
 
-/**
- * Sets the brew values of a saved cut on `brew`. A quantity that was not
- * entered stays empty, and as in a recording only a weight above 0 is one.
- */
+/** Sets the brew values of a saved cut on `brew`. */
 export function applyFlowCut(brew: FlowCutBrewFields, cut: FlowCutSave): void {
   brew.brew_time = cut.brew_time;
   brew.brew_time_milliseconds = cut.brew_time_milliseconds;
-  for (const amount of WEIGHED_AMOUNTS) {
-    if (cut[amount] > 0 && brew[amount] > 0) {
-      brew[amount] = cut[amount];
-    }
+  for (const amount of replacedAmounts(brew, cut)) {
+    brew[amount] = cut[amount];
   }
   if (cut.coffee_first_drip_time !== undefined) {
     brew.coffee_first_drip_time = cut.coffee_first_drip_time;
