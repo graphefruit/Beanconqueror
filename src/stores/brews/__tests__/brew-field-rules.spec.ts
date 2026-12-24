@@ -231,6 +231,7 @@ describe('where the fields of a brew stand', () => {
     leadsToAmount: true,
     timeSet: false,
     filled: new Set(),
+    hasValue: () => false,
   };
   const DONE: CardFacts = { ...BEFORE, done: true, filled: new Set(['graph']) };
   const FILTER = shownFields(fields(), method(POUR_OVER));
@@ -295,11 +296,9 @@ describe('where the fields of a brew stand', () => {
       result: [
         'brew_beverage_quantity',
         'brew_time',
-        'grams_per_liter',
         'coffee_blooming_time',
         'brew_temperature_time',
         'tds',
-        'calculated_extraction_yield',
       ],
       rating: RATING,
     });
@@ -333,8 +332,43 @@ describe('where the fields of a brew stand', () => {
     });
   });
 
+  it('is the result for what is to come of an espresso, with an empty box for its ratio', () => {
+    expect(places(SHOT, BEFORE).result).toEqual([
+      'brew_beverage_quantity',
+      'brew_time',
+      'brew_ratio',
+      'coffee_first_drip_time',
+      'coffee_blooming_time',
+      'brew_temperature_time',
+      'tds',
+    ]);
+  });
+
+  it('is there for any other value that is worked out once there is one, and after the shot', () => {
+    const OTHERS = [
+      'calculated_coffee_brew_time',
+      'grams_per_liter',
+      'calculated_extraction_yield',
+    ] as const;
+    const inResult = (facts: CardFacts, card: BrewCard) =>
+      OTHERS.filter((key) => places(SHOT, facts)[card].includes(key));
+
+    expect(inResult(BEFORE, 'result')).toEqual([]);
+    for (const worked of OTHERS) {
+      const facts = {
+        ...BEFORE,
+        hasValue: (key: BrewFieldKey) => key === worked,
+      };
+
+      expect(inResult(facts, 'result')).toEqual([worked]);
+    }
+    expect(inResult(DONE, 'graph')).toEqual([...OTHERS]);
+    expect(inResult({ ...DONE, filled: new Set() }, 'result')).toEqual([
+      ...OTHERS,
+    ]);
+  });
+
   it('is the plate for the beverage of an espresso once its shot is over', () => {
-    expect(places(SHOT, BEFORE).result).toContain('brew_beverage_quantity');
     expect(places(SHOT, DONE).plate).toEqual([
       'bean_type',
       'grind_weight',
@@ -396,14 +430,64 @@ describe('where the fields of a brew stand', () => {
     ]);
   });
 
-  it('is the result for a ratio that leads to nothing on the plate', () => {
-    const facts = { ...BEFORE, leadsToAmount: false };
+  describe('of the ratio', () => {
+    /** Where it stands, with the fields that are switched off. */
+    const placesOfRatio = (
+      style: PREPARATION_STYLE_TYPE,
+      facts: Partial<CardFacts>,
+      ...off: BrewOrderField[]
+    ) =>
+      Object.entries(
+        places(shownFields(fields(off), method(style)), {
+          ...BEFORE,
+          ...facts,
+        }),
+      )
+        .filter(([, keys]) => keys.includes('brew_ratio'))
+        .map(([place]) => place);
 
-    expect(places(SHOT, facts).result).toContain('brew_ratio');
-    expect(places(SHOT, facts).plate).not.toContain('brew_ratio');
-    expect(places(SHOT, { ...DONE, leadsToAmount: false }).plate).toContain(
-      'brew_ratio',
-    );
+    it('is the plate for the one the brew leads to, and the result for what has come of it', () => {
+      expect(placesOfRatio(ESPRESSO, {})).toEqual(['plate', 'result']);
+      // What was poured is what the recipe asks for.
+      expect(placesOfRatio(POUR_OVER, {})).toEqual(['plate']);
+      expect(placesOfRatio(POUR_OVER, {}, 'brew_quantity')).toEqual([
+        'plate',
+        'result',
+      ]);
+    });
+
+    it('is the result alone where nothing on the plate is led to', () => {
+      const leadsToAmount = false;
+
+      for (const firstRecipe of [false, true]) {
+        const facts = { leadsToAmount, firstRecipe };
+
+        expect(placesOfRatio(ESPRESSO, facts)).toEqual(['result']);
+        expect(placesOfRatio(POUR_OVER, facts, 'brew_quantity')).toEqual([
+          'result',
+        ]);
+      }
+    });
+
+    it('is the recipe while the plate asks for the first one', () => {
+      expect(placesOfRatio(POUR_OVER, { firstRecipe: true })).toEqual([
+        'recipe',
+      ]);
+      expect(placesOfRatio(ESPRESSO, { firstRecipe: true })).toEqual([
+        'recipe',
+        'result',
+      ]);
+    });
+
+    it('is the plate alone once the shot is over', () => {
+      for (const style of [ESPRESSO, POUR_OVER]) {
+        for (const leadsToAmount of [true, false]) {
+          const facts = { done: true, leadsToAmount, firstRecipe: true };
+
+          expect(placesOfRatio(style, facts)).toEqual(['plate']);
+        }
+      }
+    });
   });
 
   it('is the result for a time of day once somebody has set one', () => {
@@ -416,7 +500,7 @@ describe('where the fields of a brew stand', () => {
     ]);
   });
 
-  it('is one for each field, whatever the brew is like', () => {
+  it('is one for each field, whatever the brew is like, but for a dose and a ratio that mean two things', () => {
     const FLAGS = [
       'done',
       'stored',
@@ -426,26 +510,40 @@ describe('where the fields of a brew stand', () => {
       'leadsToAmount',
       'timeSet',
     ] as const;
-    for (let bits = 0; bits < 2 ** FLAGS.length * 2; bits++) {
-      const facts = {
+    const COMES_WITH_A_VALUE: readonly BrewFieldKey[] = [
+      'calculated_coffee_brew_time',
+      'grams_per_liter',
+      'calculated_extraction_yield',
+    ];
+    for (let bits = 0; bits < 2 ** (FLAGS.length + 2); bits++) {
+      const isOn = (at: number) => !!(bits & (1 << at));
+      const hasValue = isOn(FLAGS.length);
+      const facts: CardFacts = {
         ...BEFORE,
-        ...Object.fromEntries(
-          FLAGS.map((flag, at) => [flag, !!(bits & (1 << at))]),
-        ),
-        filled: new Set<BrewCard>(bits >= 2 ** FLAGS.length ? ['graph'] : []),
+        ...Object.fromEntries(FLAGS.map((flag, at) => [flag, isOn(at)])),
+        filled: new Set<BrewCard>(isOn(FLAGS.length + 1) ? ['graph'] : []),
+        hasValue: () => hasValue,
       };
       for (const shown of [FILTER, SHOT]) {
-        const all = Object.entries(places(shown, facts)).flatMap(
-          ([place, keys]) =>
-            // The plate has the sum of what stands there bean by bean.
-            place === 'beans'
-              ? keys.filter((key) => key !== 'grind_weight')
-              : keys,
-        );
+        const all = Object.values(places(shown, facts)).flat();
+        const timesOf = (key: BrewFieldKey) => {
+          if (!facts.done && !hasValue && COMES_WITH_A_VALUE.includes(key)) {
+            return 0;
+          }
+          const isTwice =
+            (key === 'grind_weight' && facts.severalBeans) ||
+            (key === 'brew_ratio' &&
+              shown === SHOT &&
+              !facts.done &&
+              facts.leadsToAmount);
+          return isTwice ? 2 : 1;
+        };
 
-        expect(all.sort())
+        expect(
+          shown.map((key) => [key, all.filter((one) => one === key).length]),
+        )
           .withContext(JSON.stringify(facts))
-          .toEqual([...shown].sort());
+          .toEqual(shown.map((key) => [key, timesOf(key)]));
       }
     }
   });
@@ -461,6 +559,7 @@ describe('cardsOf', () => {
     leadsToAmount: true,
     timeSet: false,
     filled: new Set(),
+    hasValue: () => false,
   };
   const EVERYTHING = shownFields(fields(), method(ESPRESSO));
   const FILLED = new Set<BrewCard>([
@@ -521,6 +620,16 @@ describe('cardsOf', () => {
     expect(cards({ severalBeans: true }, bare)).toEqual(['beans']);
   });
 
+  it('are only there with a value where they have nothing but one that is worked out', () => {
+    const others = BREW_ORDER_FIELDS.filter(
+      (key) => key !== 'grind_weight' && key !== 'brew_quantity',
+    );
+    const recipe = shownFields(fields(others), method(POUR_OVER));
+
+    expect(cards({}, recipe)).toEqual([]);
+    expect(cards({ hasValue: () => true }, recipe)).toEqual(['result']);
+  });
+
   it('call the results by that name where the shot has left no curve', () => {
     const without = cards({ done: true });
 
@@ -544,8 +653,9 @@ describe('cardsOf', () => {
       method(ESPRESSO),
     );
     const inCard = (card: BrewCard, done: boolean) =>
-      cardsOf(shown, { ...NOTHING, done }).find((each) => each.card === card)
-        .fields;
+      cardsOf(shown, { ...NOTHING, done, hasValue: () => true }).find(
+        (each) => each.card === card,
+      ).fields;
 
     expect(inCard('equipment', false)).toEqual([
       'vessel',
