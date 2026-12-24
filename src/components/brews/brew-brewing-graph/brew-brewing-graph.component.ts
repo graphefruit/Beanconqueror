@@ -170,6 +170,7 @@ import {
   followPressure,
   hasShotEndedByPressure,
   hasShotEndedByWeight,
+  isPressed,
   scaleShowsShotEnd,
   shotEndMinimumWeight,
   type PressureCourse,
@@ -2891,9 +2892,18 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     const pressure = this.recorder.pressure(_pressure, clock !== 'weight');
     this.notePressure(pressure);
     if (endBy.pressure && this.hasEspressoShotEndedWithPressure()) {
-      this.endShot(PRESSURE_GONE);
+      this.endWithPressure(pressure);
     }
     this.setActualPressureInformation(pressure);
+  }
+
+  /** At a high threshold the machine still presses with its last value. */
+  private endWithPressure(bar: number): void {
+    if (isPressed(bar)) {
+      this.endShot();
+    } else {
+      this.endShot(PRESSURE_GONE);
+    }
   }
 
   private notePressure(bar: number): void {

@@ -1534,12 +1534,14 @@ where it does not run. A brew that goes on after "Done", or that came to the
 machine in the middle, starts nothing there, whatever was chosen in between.
 
 The fall of the pressure ends the recording, where the settings say so and no scale
-weighs, but it stops no machine. It is a fall only once the pressure was above the
-threshold of the settings (`followPressure()`). On its way up it passes what lies
-below a high one as well, in a preinfusion and after a pause without pressure. A
-script can make such a pause, and a stop would end it before its main part. The app
-cannot tell that pause from the end: the recording stops in it as well, and goes on
-with "Resume".
+weighs. It is a fall only once the pressure was above the threshold of the settings
+(`followPressure()`). On its way up it passes what lies below a high one as well, in a
+preinfusion and after a pause without pressure. At a threshold of 1 bar or more a script
+presses on after the fall, so a Xenia is told to stop with it. The app cannot see whether
+that pressure would rise again, as after a bloom: such a script needs a lower threshold.
+With no pressure left no machine is told to stop: a script can make a pause without any,
+and a stop would end it before its main part. The app cannot tell that pause from the
+end: the recording stops in it as well, and goes on with "Resume".
 
 What a Xenia was told in a shot belongs to its result, a line each with the time of
 the brew. The graph component keeps the lines beside the recording (`machineNotes`)

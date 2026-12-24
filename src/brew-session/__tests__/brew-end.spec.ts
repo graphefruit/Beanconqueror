@@ -8,8 +8,8 @@ import {
   ENDS_WHEN_DRY,
   SAVES_ITSELF,
 } from './brew-session-driver';
-import { SanremoStub } from './machine-stubs';
-import { Move2Stub } from './move2-stub';
+import { MachineStub, SanremoStub, START_P1 } from './machine-stubs';
+import { MOVE2_STARTED, Move2Stub } from './move2-stub';
 import { useBrewSession } from './use-brew-session';
 import { runScript, STOP_SCRIPT, XeniaStub } from './xenia-stub';
 
@@ -31,6 +31,7 @@ describe('Ending a brew by the pressure of its machine', () => {
     startEspresso,
     openBaristaMode,
     phase,
+    received,
     commands,
     pressures,
   } = useBrewSession((own) => (driver = own));
@@ -144,6 +145,45 @@ describe('Ending a brew by the pressure of its machine', () => {
     await driver.wait(2000);
     expect(phase()).toBe('done');
     expect(driver.result().brew.brew_time).toBe(45);
+    expect(received()).toEqual([
+      [0, runScript(3)],
+      [45_000, STOP_SCRIPT],
+    ]);
+  });
+
+  describe('at a threshold of 4 bar, to which it falls while the machine presses on,', () => {
+    /** It falls slowly from 9 bar on and is at 4 bar in second 25. */
+    const bar = (second: number) =>
+      Math.min(2 * second, Math.max(3, 9 - (second - 5) / 4));
+    const brewDown = async (falling: MachineStub) => {
+      await startEspresso({
+        machine: falling,
+        scale: undefined,
+        settings: AT_4_BAR,
+      });
+      await driver.wait(30_000);
+      expect(phase()).toBe('done');
+    };
+
+    it('stops a Xenia, whose script would brew on into the cup', async () => {
+      await brewDown(new XeniaStub({ bar }));
+      expect(received()).toEqual([
+        [0, runScript(3)],
+        [25_000, STOP_SCRIPT],
+      ]);
+      expect(driver.result().brew.brew_time).toBe(25);
+      expect(driver.result().machineNotes.at(-1)).toContain('25: Stop script');
+    });
+
+    it('tells a Sanremo YOU nothing', async () => {
+      await brewDown(new SanremoStub({ bar }));
+      expect(commands()).toEqual([START_P1]);
+    });
+
+    it('tells a Move 2 nothing', async () => {
+      await brewDown(new Move2Stub({ bar }));
+      expect(commands().slice(1)).toEqual(MOVE2_STARTED);
+    });
   });
 
   describe('in the pause of a script of a Xenia, which presses anew after it,', () => {
