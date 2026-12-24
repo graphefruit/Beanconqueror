@@ -2971,6 +2971,7 @@
     "AI_IMPORT_WAIT_CLOUD_HINT": "Meist unter 30 Sekunden.",
     "AI_IMPORT_WAIT_DEVICE_HINT": "Läuft auf dem Gerät.",
     "AI_IMPORT_CANCELLED": "Abgebrochen. Deine Fotos bleiben.",
+    "AI_IMPORT_CANCELLED_NO_PHOTO": "Abgebrochen.",
     "AI_IMPORT_KEPT": "Deine Fotos bleiben.",
     "AI_IMPORT_STATUS": "Antwort des Anbieters: {{status}}",
     "AI_IMPORT_THE_PROVIDER": "Der Anbieter",

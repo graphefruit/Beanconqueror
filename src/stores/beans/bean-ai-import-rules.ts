@@ -43,7 +43,7 @@ export interface AiImportProblemView {
   /**
    * "Your photos are kept": the photos were taken and every way on keeps
    * them. Not where the leading way leaves for the settings, which ends the
-   * page and its photos.
+   * page and its photos. The page leaves it out where it holds no photo.
    */
   readonly kept: boolean;
   /** The ways on, the first one leading. */

@@ -725,6 +725,45 @@ describe('AiImportPage', () => {
         });
       }
 
+      for (const photos of [['a.jpg'], []]) {
+        const kept = photos.length > 0;
+
+        it(`${kept ? 'says' : 'does not say'} with ${photos.length} photos in the sheet of a problem that they are kept`, async () => {
+          cloudExtract.and.rejectWith(new Error('Failed to fetch'));
+          await open(photos);
+          type('https://roaster.example/kiambu');
+
+          start();
+          await settle();
+
+          expect(ask).toHaveBeenCalledOnceWith(
+            jasmine.anything(),
+            false,
+            jasmine.objectContaining({
+              title: 'AI_IMPORT_NO_ANSWER_TITLE',
+              kept,
+            }),
+            'No response',
+            jasmine.anything(),
+          );
+        });
+      }
+
+      it('cancels without a word about photos when there are none', async () => {
+        cloudExtract.and.returnValue(new Promise(() => undefined));
+        await open([]);
+        type('https://roaster.example/kiambu');
+        start();
+        await settle();
+
+        element()
+          .querySelector('.foot ion-button')
+          ?.dispatchEvent(new Event('click'));
+        await settle();
+
+        expect(said().at(-1)).toBe('Cancelled.');
+      });
+
       it('closes the keyboard on Enter without starting', async () => {
         await open(['a.jpg']);
         const blur = spyOn(field(), 'blur');

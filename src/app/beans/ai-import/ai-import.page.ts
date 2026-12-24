@@ -436,12 +436,16 @@ export class AiImportPage {
     return reading;
   }
 
-  /** "Cancel" while waiting: back to the photos, which stay. */
+  /** "Cancel" while waiting: back to the photos, which stay, or the address. */
   protected cancelAnalysis(): void {
     this.runs++;
     this.abort?.abort();
     this.stage.set(undefined);
-    this.announcer.announce(this.text('AI_IMPORT_CANCELLED'));
+    this.announcer.announce(
+      this.text(
+        this.empty() ? 'AI_IMPORT_CANCELLED_NO_PHOTO' : 'AI_IMPORT_CANCELLED',
+      ),
+    );
     this.focus(() => this.startButton());
   }
 
@@ -452,7 +456,7 @@ export class AiImportPage {
     const action = await AiImportProblemSheetComponent.ask(
       this.modalController,
       this.tabletLayout.tablet(),
-      view,
+      { ...view, kept: view.kept && !this.empty() },
       this.text(view.title),
       {
         provider: this.text(aiProviderNameKey(settings.ai_provider)),

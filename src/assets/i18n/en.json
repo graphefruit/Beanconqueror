@@ -2971,6 +2971,7 @@
     "AI_IMPORT_WAIT_CLOUD_HINT": "Usually under 30 seconds.",
     "AI_IMPORT_WAIT_DEVICE_HINT": "Runs on this device.",
     "AI_IMPORT_CANCELLED": "Cancelled. Your photos are kept.",
+    "AI_IMPORT_CANCELLED_NO_PHOTO": "Cancelled.",
     "AI_IMPORT_KEPT": "Your photos are kept.",
     "AI_IMPORT_STATUS": "Response from the provider: {{status}}",
     "AI_IMPORT_THE_PROVIDER": "The provider",
