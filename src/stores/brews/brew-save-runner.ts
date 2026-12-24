@@ -10,10 +10,12 @@ import { BREW_GRAPH_TYPE } from '../../enums/brews/brewGraphType';
 import { REFERENCE_GRAPH_TYPE } from '../../enums/brews/referenceGraphType';
 import { UIAlert } from '../../services/uiAlert';
 import { UILog } from '../../services/uiLog';
+import { SettingsStore } from '../settings/settings.store';
 import { writeBeansToSave } from './brew-bean-form-rules';
 import { BrewCommands } from './brew-commands';
 import { BrewFollowUps, SavedBrew, SaveWay } from './brew-follow-ups';
 import { flowPoints } from './brew-form-rules';
+import { managedBrewParameters } from './brew-visibility-rules';
 import { FlowFiles } from './flow-files';
 
 /** A machine that is out of reach holds the save of a brew no longer than that. */
@@ -26,7 +28,7 @@ const FROM_A_FORM = { failedMessage: 'BREW_STORAGE_SAVE_FAILED' };
 interface BrewToSave {
   readonly brew: Brew;
   readonly flow?: BrewFlow;
-  /** What its machine was told in the shot, a line each; they go below the note. */
+  /** What its machine was told in the shot, a line each. */
   readonly machineNotes?: readonly string[];
 }
 
@@ -58,12 +60,6 @@ export interface BrewFormSave {
   readonly close: () => void;
 }
 
-function noteOf({ brew, machineNotes = [] }: BrewToSave): string {
-  return [...(brew.note === '' ? [] : [brew.note]), ...machineNotes].join(
-    '\r\n',
-  );
-}
-
 /**
  * Saves brews and lets follow what has to: a new or an edited one from its
  * form, or the copy of one without a form. A failure before the save keeps the
@@ -77,6 +73,7 @@ export class BrewSaveRunner {
   private readonly flowFiles = inject(FlowFiles);
   private readonly uiAlert = inject(UIAlert);
   private readonly uiLog = inject(UILog);
+  private readonly settings = inject(SettingsStore).settings;
 
   /**
    * Saves the brew of a form. The form stays open with what was entered until
@@ -117,7 +114,7 @@ export class BrewSaveRunner {
   public async add(toAdd: NewBrew): Promise<SavedBrew | undefined> {
     const { uuid, unixTimestamp } = toAdd;
     const brew = StorageClass.cloneData(toAdd.brew);
-    const note = noteOf(toAdd);
+    const note = this.noteOf(toAdd);
     brew.note = note;
     brew.config.uuid = uuid;
     const flowProfileLost = !(await this.keepGraphs(brew, toAdd));
@@ -150,7 +147,7 @@ export class BrewSaveRunner {
    */
   public async edit(edited: EditedBrew): Promise<SavedBrew | undefined> {
     const { brew, flow, formerGraph } = edited;
-    const note = noteOf(edited);
+    const note = this.noteOf(edited);
     // Editing empties nothing: a value stays when its field is off by now.
     writeBeansToSave(brew);
     const graph =
@@ -173,6 +170,21 @@ export class BrewSaveRunner {
       await this.flowFiles.delete(formerGraph);
     }
     return { brew, flowProfileLost: graph !== 'none' && graph !== 'replaced' };
+  }
+
+  /**
+   * The note as it is to be stored. A brew whose form has no note gets no line
+   * about its machine either, as nobody would have seen that it is stored.
+   */
+  private noteOf({ brew, machineNotes = [] }: BrewToSave): string {
+    if (machineNotes.length === 0 || !this.showsNote(brew)) {
+      return brew.note;
+    }
+    return [...(brew.note ? [brew.note] : []), ...machineNotes].join('\r\n');
+  }
+
+  private showsNote(brew: Brew): boolean {
+    return managedBrewParameters(brew.getPreparation(), this.settings()).note;
   }
 
   /**

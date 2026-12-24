@@ -105,6 +105,7 @@ export class BrewSaveHarness {
     asked: [],
     statistics: [],
   };
+  private machine: MachineStub | undefined;
   private fixture:
     ComponentFixture<BrewAddComponent | BrewEditComponent> | undefined;
 
@@ -172,14 +173,10 @@ export class BrewSaveHarness {
     await this.show(fixture, BrewEditComponent.COMPONENT_ID);
   }
 
-  /** Puts a graph into the open form, as a connected scale does, and what a machine was told. */
-  public record(
-    flow = recordedFlow(),
-    machineNotes: readonly string[] = [],
-  ): void {
+  /** Puts a graph into the open form, as a connected scale does. */
+  public record(flow = recordedFlow()): void {
     const { brewBrewing } = this.fixture.componentInstance;
     brewBrewing.brewBrewingGraphEl.showShot(flow);
-    brewBrewing.brewBrewingGraphEl.machineNotes = machineNotes;
     brewBrewing.checkChanges();
   }
 
@@ -218,6 +215,14 @@ export class BrewSaveHarness {
     await until(() => brewBrewing.timer.isTimerRunning());
   }
 
+  /** The timer runs for five seconds, from "Start timer" to "Done". */
+  public async brew(): Promise<void> {
+    await this.startTimer();
+    await advance(5000);
+    this.fixture.componentInstance.brewBrewing.barPressed('finish');
+    await advance();
+  }
+
   /** The timer runs and stops, and nobody ends the countdown after it. */
   public async brewUntilItSavesItself(): Promise<void> {
     await this.startTimer();
@@ -243,8 +248,9 @@ export class BrewSaveHarness {
     );
   }
 
-  /** Connects a machine to the preparation, before `start()`. */
+  /** Connects a machine to the preparation, with which "last" was brewed, before `start()`. */
   public connect(machine: MachineStub): void {
+    this.machine = machine;
     this.preparation.type = machine.type;
     Object.assign(
       this.preparation.connectedPreparationDevice,
@@ -296,6 +302,12 @@ export class BrewSaveHarness {
             { bean: 'kenya', grind_weight: 9 },
             { bean: 'brazil', grind_weight: 9 },
           ],
+          ...(this.machine && {
+            preparationDeviceBrew: {
+              type: this.machine.connection.type,
+              params: this.machine.brewParams,
+            },
+          }),
         }),
       ],
     });

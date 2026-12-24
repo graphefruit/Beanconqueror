@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 
+import { XeniaStub } from '../../../../brew-session/__tests__/xenia-stub';
 import { BrewCommands } from '../../../../stores/brews/brew-commands';
 import {
   BrewSaveHarness,
@@ -51,30 +52,6 @@ describe('An edited brew that is saved', () => {
     ]);
   });
 
-  describe('whose machine was told something in the shot', () => {
-    beforeEach(() =>
-      world.record(recordedFlow(), ['0: started', '30: stopped']),
-    );
-    const noted = 'Sweet\r\n0: started\r\n30: stopped';
-
-    it('has that below its note, and so has what follows', async () => {
-      await world.save();
-
-      expect(world.brews()[0].note).toBe(noted);
-      expect(world.uploadedNotes).toEqual([noted]);
-    });
-
-    it('has it there once after a try in vain', async () => {
-      world.db.failingWrites.add('BREWS');
-      await world.save();
-      expect(world.brews()[0].note).toBe('Sweet');
-      world.db.failingWrites.clear();
-      await world.save();
-
-      expect(world.brews()[0].note).toBe(noted);
-    });
-  });
-
   // The upload of a new brew goes on after its form has closed.
   it('keeps the id it got from Visualizer meanwhile, and replaces that shot there', async () => {
     await TestBed.inject(BrewCommands).setVisualizerId('last', 'shot-1');
@@ -103,5 +80,55 @@ describe('An edited brew that is saved', () => {
       toasts: [],
       messages: ['BREW_STORAGE_SAVE_FAILED'],
     });
+  });
+});
+
+describe('An edited brew that is recorded with a Xenia', () => {
+  let world: BrewSaveHarness;
+
+  beforeEach(() => {
+    world = new BrewSaveHarness();
+    world.connect(new XeniaStub());
+  });
+
+  afterEach(() => world.close());
+
+  const brew = async () => {
+    await world.start();
+    await world.openEdit();
+    await world.brew();
+  };
+  const noted = [
+    'Sweet',
+    '0: Start script - Bloom (3)',
+    '5: Stop script (Pause button) - PREPARATION_DEVICE.TYPE_XENIA.SCRIPT_LIST_GENERAL_STOP (0)',
+  ].join('\r\n');
+
+  it('has below its note what the machine was told, and so has what follows', async () => {
+    await brew();
+    await world.save();
+
+    expect(world.brews()[0].note).toBe(noted);
+    expect(world.uploadedNotes).toEqual([noted]);
+  });
+
+  it('has it there once after a try in vain', async () => {
+    await brew();
+    world.db.failingWrites.add('BREWS');
+    await world.save();
+    expect(world.brews()[0].note).toBe('Sweet');
+    world.db.failingWrites.clear();
+    await world.save();
+
+    expect(world.brews()[0].note).toBe(noted);
+  });
+
+  it('keeps its note as it was where the form shows none', async () => {
+    world.settings.manage_parameters.note = false;
+    await brew();
+    await world.save();
+
+    expect(world.brews()[0].note).toBe('Sweet');
+    expect(world.uploadedNotes).toEqual(['Sweet']);
   });
 });

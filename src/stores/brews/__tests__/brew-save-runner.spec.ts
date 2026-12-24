@@ -1,10 +1,14 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { Brew } from '../../../classes/brew/brew';
+import { Preparation } from '../../../classes/preparation/preparation';
+import { Settings } from '../../../classes/settings/settings';
 import { StorageClass } from '../../../classes/storageClass';
 import { UIAlert } from '../../../services/uiAlert';
 import { UILog } from '../../../services/uiLog';
 import { advance, createMockUILog, useFakeClock } from '../../../test-utils';
+import { SettingsStore } from '../../settings/settings.store';
 import { BrewCommands } from '../brew-commands';
 import { BrewFollowUps } from '../brew-follow-ups';
 import { BrewSaveRunner } from '../brew-save-runner';
@@ -39,15 +43,28 @@ describe('BrewSaveRunner', () => {
           },
         },
         { provide: UILog, useValue: createMockUILog() },
+        {
+          provide: SettingsStore,
+          useValue: { settings: signal(new Settings()) },
+        },
       ],
     });
     runner = TestBed.inject(BrewSaveRunner);
     brew = Object.assign(new Brew(), { note: 'Sweet' });
+    spyOn(Brew.prototype, 'getPreparation').and.returnValue(new Preparation());
+  });
+
+  const storedNote = () => (add.calls.mostRecent().args[0] as Brew).note;
+
+  it('puts the lines about the shot of a brew without a note into it alone', async () => {
+    for (const note of ['', null]) {
+      brew.note = note;
+      await runner.add({ brew, uuid: 'a', machineNotes: ['0: started'] });
+      expect(storedNote()).toBe('0: started');
+    }
   });
 
   describe('storing a brew with the log of its machine', () => {
-    const storedNote = () => (add.calls.mostRecent().args[0] as Brew).note;
-
     it('has the log in the note', async () => {
       const saved = await runner.add({
         brew,

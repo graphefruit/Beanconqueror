@@ -1504,7 +1504,8 @@ What a Xenia was told in a shot belongs to its result, a line each with the time
 the brew. The graph component keeps the lines beside the recording (`machineNotes`)
 and loses them with it, at a reset. The brew stays as it was entered until it is
 saved: `BrewSaveRunner` puts them below the note then, before the log of the machine
-that some want there as well.
+that some want there as well. A brew whose form shows no note gets none of them,
+whether it is new or edited.
 
 A Sanremo YOU takes only one socket client. The brew, the machine page and the
 profile screens therefore share one connection per address, held by
