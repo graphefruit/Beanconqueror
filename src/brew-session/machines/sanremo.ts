@@ -83,6 +83,8 @@ export class SanremoBrewMachine implements BrewMachine {
   private shotStop = new ShotStop();
   /** The shot that was shown when its stop was asked for. */
   private stoppedShot: SanremoShotReference | undefined;
+  /** The last one that had to wait; aborted where nobody wants its shot any more. */
+  private waitingStart: AbortController | undefined;
   private readonly safeStop: SanremoStop;
 
   public constructor(
@@ -94,16 +96,20 @@ export class SanremoBrewMachine implements BrewMachine {
 
   /** Rejects when the machine did not take it, after the user was told so. */
   public async start(): Promise<void> {
-    const choice: Partial<ISanremoYOUParams> = this.options.choice() ?? {};
-    if (shotStart({ type: this.type, choice }) !== 'app') {
+    if (!this.isStartedByApp()) {
       return;
     }
     this.shotStop = new ShotStop();
+    const { underWatch } = this.safeStop;
+    if (underWatch !== undefined && !(await this.isWantedAfter(underWatch))) {
+      return;
+    }
     const hearer = hearerOf(this.listening, this.options);
+    const { selectedMode, slot } = this.options.choice();
     const start =
-      choice.selectedMode === SanremoYOUMode.SLOT_CONTROLLING
-        ? this.driver.startSlot(choice.slot)
-        : this.driver.startShot(choice.selectedMode);
+      selectedMode === SanremoYOUMode.SLOT_CONTROLLING
+        ? this.driver.startSlot(slot)
+        : this.driver.startShot(selectedMode);
     this.safeStop.expectShot(start);
     try {
       await start;
@@ -141,6 +147,7 @@ export class SanremoBrewMachine implements BrewMachine {
    * the button and this one together would start it again.
    */
   public stop(cause: MachineStopCause): Promise<MachineStopResult> {
+    this.waitingStart?.abort();
     const isDry = cause === 'ranDry';
     if (this.onlyRecords() || (isDry && this.reader?.anotherSeen)) {
       return Promise.resolve('notRunning');
@@ -189,6 +196,24 @@ export class SanremoBrewMachine implements BrewMachine {
     if (!this.onlyRecords()) {
       this.driver.sendYoumodFinalWeight(grams);
     }
+  }
+
+  private isStartedByApp(): boolean {
+    const choice: Partial<ISanremoYOUParams> = this.options.choice() ?? {};
+    return shotStart({ type: this.type, choice }) === 'app';
+  }
+
+  /**
+   * A start waits for the stop of the shot before, see `underWatch`. Resolves whether it is
+   * still wanted then: a stop and the end of the brew take it back, and so does another
+   * choice that the app starts nothing for.
+   */
+  private async isWantedAfter(stop: Promise<unknown>): Promise<boolean> {
+    const start = new AbortController();
+    this.waitingStart = start;
+    this.listening?.onEnd(() => start.abort());
+    await stop;
+    return !start.signal.aborted && this.isStartedByApp();
   }
 
   private onlyRecords(): boolean {

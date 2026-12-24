@@ -95,7 +95,8 @@ export interface BrewMachine {
    * Starts the shot the user chose at it. Only for a machine the app starts.
    * Who listens by then hears what becomes of it, so a brew listens first.
    * Rejects when the machine did not take the start; the listener has the
-   * notice for the user by then.
+   * notice for the user by then. One that has to wait for the stop of the shot
+   * before never goes out once a stop or the end of the brew comes meanwhile.
    */
   start(): Promise<void>;
   /**

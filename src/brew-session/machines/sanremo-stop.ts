@@ -61,8 +61,18 @@ export class SanremoStop {
   private waiting = new AbortController();
   /** Resolves once a stop that was not confirmed would show if the machine took it. */
   private unconfirmed: Promise<void> | undefined;
+  private watched: Promise<unknown> | undefined;
 
   public constructor(private readonly driver: SanremoStopDriver) {}
+
+  /**
+   * Resolves once the driver has done with the stop that it watches; undefined while it
+   * watches none. A shot that begins before that looks to it like the one it has stopped,
+   * running again, and it stops that as well.
+   */
+  public get underWatch(): Promise<unknown> | undefined {
+    return this.watched;
+  }
 
   /** The app starts a shot. */
   public expectShot(start: Promise<void>): void {
@@ -114,7 +124,7 @@ export class SanremoStop {
     signal: AbortSignal,
   ): Promise<SanremoStopResult> {
     const { shot } = this;
-    let result = await this.driver.stopActualShot(onResend);
+    let result = await this.askDriver(onResend);
     while (shot && this.mayStillShow(shot, result)) {
       // Without a connection it goes over HTTP, but only once the start is through.
       await (result === 'not_running'
@@ -123,8 +133,19 @@ export class SanremoStop {
       if (signal.aborted || Date.now() >= shot.showsBy) {
         return 'not_running';
       }
-      result = await this.driver.stopActualShot(onResend);
+      result = await this.askDriver(onResend);
     }
+    return result;
+  }
+
+  private askDriver(onResend: () => void): Promise<SanremoStopResult> {
+    const result = this.driver.stopActualShot(onResend);
+    this.watched = result;
+    void result.then(() => {
+      if (this.watched === result) {
+        this.watched = undefined;
+      }
+    });
     return result;
   }
 
