@@ -1,0 +1,68 @@
+/**
+ * What differs between the screens. The parts ask these values, never which screen it
+ * is.
+ */
+export interface BrewMode {
+  /**
+   * 'series': its machine begins each shot and the session listens from the connection
+   * on; a report tares the scale, and after each stop the next shot is looked for.
+   * Nobody starts or resumes one. It is an espresso.
+   */
+  readonly shots: 'single' | 'series';
+  /**
+   * A stored brew lies in it: no device is heard or told anything before its start or
+   * its reset.
+   */
+  readonly stored: boolean;
+  /**
+   * Whose weight stops the shot. 'followsPlan': another one counts as soon as the plan
+   * has it.
+   */
+  readonly stopWeight: 'heldAtStart' | 'followsPlan' | 'ofProgram';
+  readonly webhook: boolean;
+  /** Whether the brew is recorded on after its stop at the weight. */
+  readonly lastDrips: 'asSet' | 'always';
+  /** The weight below which a dry coffee does not end it. */
+  readonly endsAbove: 'dose' | 'target';
+  /**
+   * The protection against a cup that is lifted or put down. Its values were found at
+   * machines, so only a trial at one can change them.
+   */
+  readonly cup: {
+    /** Grams between two readings that are taken for coffee. */
+    readonly maxRise: number;
+    /**
+     * Seconds from the start in which every weight is taken and none stops the shot;
+     * null for none.
+     */
+    readonly settleSeconds: number | null;
+    /** A cup changed in that time is tared again. */
+    readonly taresNewOne: boolean;
+  };
+}
+
+export const BREW_FORM: BrewMode = {
+  shots: 'single',
+  stored: false,
+  stopWeight: 'followsPlan',
+  webhook: true,
+  lastDrips: 'asSet',
+  endsAbove: 'dose',
+  cup: { maxRise: 10, settleSeconds: null, taresNewOne: false },
+};
+
+/**
+ * Of the page that edits; a form that serves two pages gets their session as an input
+ * and opens none.
+ */
+export const STORED_BREW: BrewMode = { ...BREW_FORM, stored: true };
+
+export const BARISTA_SERIES: BrewMode = {
+  shots: 'series',
+  stored: false,
+  stopWeight: 'ofProgram',
+  webhook: false,
+  lastDrips: 'always',
+  endsAbove: 'target',
+  cup: { maxRise: 5, settleSeconds: 6, taresNewOne: true },
+};
