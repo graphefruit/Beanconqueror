@@ -223,10 +223,11 @@ describe('LiveChartComponent beside the graph of the brew form', () => {
     expect(marksOfBrew())
       .withContext(`marks ${moment}`)
       .toEqual(marks.map(untappable));
-    followBrew(marks);
     const differing = () => (own() ? differences(known(), own()) : Infinity);
     const asked = performance.now();
     do {
+      // Again each time: the view beside it can still come in, go or get its size.
+      followBrew(marks);
       await form.settle();
     } while (differing() > 0 && performance.now() - asked < LONGEST_PAINT_MS);
     if (differing() > 0) {
