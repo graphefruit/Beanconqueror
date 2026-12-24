@@ -10,26 +10,43 @@
         | translate: { name: label(), value: spoken() ?? unsetWord })
   "
   [attr.aria-disabled]="atMin()"
-  (click)="change(-1, offSaid, unsetWord)"
+  [holdRepeats]="big()"
+  (appHoldRepeat)="change(-1, offSaid, unsetWord)"
 >
-  <span aria-hidden="true">−</span>
+  @if (big()) {
+    <ion-icon name="remove-outline" aria-hidden="true" />
+  } @else {
+    <span aria-hidden="true">−</span>
+  }
 </button>
 <span class="value">
-  <input
-    type="text"
-    inputmode="decimal"
-    autocomplete="off"
-    [attr.id]="controlId()"
-    [value]="isOff() ? offWord : shown()"
-    [attr.placeholder]="canUnset() ? '–' : null"
-    [attr.enterkeyhint]="enterKeyHint()"
-    [style.--bq-stepper-chars]="isOff() ? offWord.length : chars()"
-    [attr.aria-label]="fieldName()"
-    [attr.aria-description]="isUnset() ? unsetWord : null"
-    (change)="type($event, offWord, offSaid, unsetWord)"
-  />
-  @if (unit() && !isOff()) {
-    <span class="unit" aria-hidden="true">{{ unit() }}</span>
+  <span class="number-line" [class.bq-figure]="big()">
+    <input
+      type="text"
+      inputmode="decimal"
+      autocomplete="off"
+      [attr.id]="fieldId()"
+      [value]="isOff() ? offWord : shown()"
+      [attr.placeholder]="canUnset() ? '–' : null"
+      [attr.enterkeyhint]="enterKeyHint()"
+      [style.--bq-stepper-chars]="isOff() ? offWord.length : chars()"
+      [attr.aria-label]="fieldName()"
+      [attr.aria-description]="isUnset() ? unsetWord : null"
+      [attr.aria-describedby]="big() && source() ? sourceId : null"
+      (change)="type($event, offWord, offSaid, unsetWord)"
+    />
+    @if (unitShown()) {
+      <small class="unit" aria-hidden="true">{{ unit() }}</small>
+    }
+  </span>
+  @if (big()) {
+    <!-- The field says its name itself. -->
+    <label class="name" aria-hidden="true" [attr.for]="fieldId()">{{
+      label()
+    }}</label>
+    @if (source()) {
+      <span class="source" [id]="sourceId">{{ source() }}</span>
+    }
   }
 </span>
 @if (canSwitchOff() && !isOff()) {
@@ -54,7 +71,12 @@
         | translate: { name: label(), value: spoken() ?? unsetWord })
   "
   [attr.aria-disabled]="atMax()"
-  (click)="change(1, offSaid, unsetWord)"
+  [holdRepeats]="big()"
+  (appHoldRepeat)="change(1, offSaid, unsetWord)"
 >
-  <span aria-hidden="true">+</span>
+  @if (big()) {
+    <ion-icon name="add-outline" aria-hidden="true" />
+  } @else {
+    <span aria-hidden="true">+</span>
+  }
 </button>

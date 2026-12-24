@@ -1,0 +1,264 @@
+import { Component, signal, ViewEncapsulation } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
+
+import {
+  advance,
+  installFakeClock,
+  uninstallFakeClock,
+} from '../../../../test-utils/fake-clock';
+import { StepperComponent } from '../stepper.component';
+
+/** A stepper that leads its sheet, with the tokens and shared classes of the app, as its measures are what counts. */
+@Component({
+  imports: [StepperComponent],
+  encapsulation: ViewEncapsulation.None,
+  styleUrls: [
+    '../../../../theme/bq-tokens.scss',
+    '../../../../theme/_bq-blocks.scss',
+  ],
+  template: `<div [style.width.px]="width()" [dir]="dir()">
+    <app-stepper
+      [big]="big()"
+      label="Stopp bei Gewicht"
+      [source]="source()"
+      unit="g"
+      unitName="Gramm"
+      language="de"
+      [min]="1"
+      [max]="200"
+      [step]="0.5"
+      [fixedDecimals]="true"
+      [value]="weight() ?? 36"
+      [unset]="weight() === null"
+      [start]="36"
+      (valueChange)="weight.set($event)"
+      (announce)="heard.push($event)"
+    />
+  </div>`,
+})
+class HostComponent {
+  public readonly width = signal(358);
+  public readonly dir = signal<'ltr' | 'rtl'>('ltr');
+  public readonly big = signal(true);
+  public readonly source = signal('Je Bohne · P1');
+  public readonly weight = signal<number | null>(36);
+  public readonly heard: string[] = [];
+}
+
+describe('StepperComponent large', () => {
+  let fixture: ComponentFixture<HostComponent>;
+  let host: HostComponent;
+
+  function element(): HTMLElement {
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  function find(selector: string): HTMLElement {
+    const found = element().querySelector<HTMLElement>(selector);
+    if (!found) {
+      throw new Error(`There is no ${selector}`);
+    }
+    return found;
+  }
+
+  function box(selector: string): DOMRect {
+    return find(selector).getBoundingClientRect();
+  }
+
+  function keys(): HTMLButtonElement[] {
+    return [...element().querySelectorAll('button')];
+  }
+
+  function field(): HTMLInputElement {
+    return find('input') as HTMLInputElement;
+  }
+
+  async function render(): Promise<void> {
+    fixture.detectChanges();
+    await fixture.whenStable();
+  }
+
+  beforeEach(async () => {
+    TestBed.configureTestingModule({
+      providers: [provideTranslateService()],
+      imports: [HostComponent],
+    });
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('de', {
+      A11Y: {
+        STEPPER_DECREASE: '{{name}} {{value}}, verringern',
+        STEPPER_INCREASE: '{{name}} {{value}}, erhöhen',
+        STEPPER_UNSET: 'nicht gesetzt',
+      },
+    });
+    translate.use('de');
+    spyOnProperty(navigator, 'language').and.returnValue('de-DE');
+    fixture = TestBed.createComponent(HostComponent);
+    host = fixture.componentInstance;
+    document.body.append(element());
+    await render();
+  });
+
+  afterEach(() => {
+    document.documentElement.style.fontSize = '';
+    element().remove();
+  });
+
+  it('sets − and + as circles of 52 at the edges of its place', () => {
+    const [less, more] = keys().map((key) => key.getBoundingClientRect());
+    const place = box('app-stepper');
+
+    for (const key of [less, more]) {
+      expect(key.width).toBe(52);
+      expect(key.height).toBe(52);
+      expect(key.top).toBe(less.top);
+    }
+    expect(less.left).toBe(place.left);
+    expect(more.right).toBe(place.right);
+    expect(place.width).toBe(358);
+    expect(getComputedStyle(keys()[0]).borderTopWidth).toBe('1px');
+    expect(keys().map((key) => key.querySelector('ion-icon').name)).toEqual([
+      'remove-outline',
+      'add-outline',
+    ]);
+  });
+
+  it('shows the number large in the digits of values, its name and where it comes from below', () => {
+    expect(field().value).toBe('36,0');
+    expect(getComputedStyle(field()).fontSize).toBe('48px');
+    expect(find('.number-line').classList).toContain('bq-figure');
+
+    const [number, name, source] = ['.number-line', '.name', '.source'].map(
+      box,
+    );
+    expect(find('.name').textContent.trim()).toBe('Stopp bei Gewicht');
+    expect(find('.source').textContent.trim()).toBe('Je Bohne · P1');
+    expect(name.top).toBeGreaterThanOrEqual(number.bottom);
+    expect(source.top).toBeGreaterThanOrEqual(name.bottom - 1);
+    // All of it in the middle between the two keys.
+    const middle = (rect: DOMRect) => (rect.left + rect.right) / 2;
+    for (const part of [number, name, source]) {
+      expect(middle(part)).toBeCloseTo(middle(box('app-stepper')), 0);
+    }
+  });
+
+  it('leaves the source out where nobody says it', async () => {
+    host.source.set('');
+    await render();
+
+    expect(element().querySelector('.source')).toBeNull();
+    expect(field().getAttribute('aria-describedby')).toBeNull();
+  });
+
+  it('says name, unit and source with the field, and a tap on the name goes into it', () => {
+    expect(field().getAttribute('aria-label')).toBe('Stopp bei Gewicht, Gramm');
+    expect(
+      document.getElementById(field().getAttribute('aria-describedby'))
+        .textContent,
+    ).toBe('Je Bohne · P1');
+    expect(keys()[1].getAttribute('aria-label')).toBe(
+      'Stopp bei Gewicht 36 Gramm, erhöhen',
+    );
+
+    find('.name').click();
+    expect(document.activeElement).toBe(field());
+  });
+
+  it('is as wide as its number while it is typed, the unit right after it', () => {
+    const width = field().getBoundingClientRect().width;
+    const gap = () => box('.unit').left - field().getBoundingClientRect().right;
+    expect(gap()).toBeLessThan(6);
+
+    field().value = '136,55';
+    expect(field().getBoundingClientRect().width).toBeGreaterThan(width + 20);
+    expect(field().scrollWidth).toBeLessThanOrEqual(field().clientWidth + 1);
+    expect(gap()).toBeLessThan(6);
+  });
+
+  // [width of the sheet inside, text in percent]
+  for (const [width, percent] of [
+    [358, 200],
+    [288, 100],
+    [288, 200],
+  ]) {
+    it(`stays within ${width} at ${percent} % text`, async () => {
+      host.width.set(width);
+      document.documentElement.style.fontSize = `${percent}%`;
+      await render();
+      const place = box('app-stepper');
+      const [less, more] = keys().map((key) => key.getBoundingClientRect());
+
+      // The number grows with the text, but never into the keys.
+      expect(box('.number-line').left).toBeGreaterThanOrEqual(less.right);
+      expect(box('.number-line').right).toBeLessThanOrEqual(more.left);
+      expect(place.width).toBe(width);
+      expect(find('app-stepper').scrollWidth).toBeLessThanOrEqual(width);
+      expect(parseFloat(getComputedStyle(field()).fontSize)).toBeGreaterThan(
+        47,
+      );
+    });
+  }
+
+  it('begins with − at the other side from right to left, the number still before its unit', async () => {
+    host.dir.set('rtl');
+    await render();
+    const [less, more] = keys().map((key) => key.getBoundingClientRect());
+
+    expect(less.left).toBeGreaterThan(more.left);
+    expect(box('.unit').left).toBeGreaterThan(
+      field().getBoundingClientRect().left,
+    );
+  });
+
+  it('shows "–" for a value that is not set', async () => {
+    host.weight.set(null);
+    await render();
+    expect(field().value).toBe('');
+    expect(field().placeholder).toBe('–');
+    expect(field().getBoundingClientRect().width).toBeGreaterThan(10);
+    expect(element().querySelector('.unit')).toBeNull();
+
+    keys()[1].click();
+    await render();
+    expect(field().value).toBe('36,0');
+    expect(find('.unit').textContent).toBe('g');
+  });
+
+  it('goes on while a key is held down, to the end and no further', async () => {
+    host.weight.set(198.5);
+    await render();
+    installFakeClock();
+    keys()[1].dispatchEvent(
+      new PointerEvent('pointerdown', { isPrimary: true, button: 0 }),
+    );
+    await advance(420);
+    expect(host.weight()).toBe(199);
+    await advance(2000);
+    expect(host.weight()).toBe(200);
+    expect(host.heard.at(-1)).toBe('Stopp bei Gewicht 200 Gramm');
+    expect(host.heard.length).toBe(3);
+
+    keys()[1].dispatchEvent(new PointerEvent('pointerup'));
+    await advance(0);
+    uninstallFakeClock();
+  });
+
+  it('is the stepper of every other place without it', async () => {
+    host.big.set(false);
+    await render();
+
+    expect(element().querySelector('.name, .source, ion-icon')).toBeNull();
+    expect(keys().map((key) => key.textContent.trim())).toEqual(['−', '+']);
+    expect(box('app-stepper').width).toBeLessThan(358);
+    expect(field().hasAttribute('id')).toBeFalse();
+    installFakeClock();
+    keys()[1].dispatchEvent(
+      new PointerEvent('pointerdown', { isPrimary: true, button: 0 }),
+    );
+    await advance(2000);
+    expect(host.weight()).toBe(36);
+    uninstallFakeClock();
+  });
+});

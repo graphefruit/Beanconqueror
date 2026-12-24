@@ -103,3 +103,104 @@ input:focus-visible {
   outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
   outline-offset: calc(-1 * var(--bq-focus-ring-width));
 }
+
+// Holds number and unit together where the number leads (`big`).
+.number-line {
+  display: contents;
+}
+
+// `big`: the number that leads a sheet, between two circles of 52, its name and
+// where it comes from below it.
+:host(.big) {
+  display: flex;
+  gap: var(--bq-space-2);
+  box-sizing: border-box;
+  width: 100%;
+  padding: var(--bq-space-3) 0 calc(var(--bq-space-1) * 1.5);
+  container-type: inline-size;
+
+  button:not(.switch-off) {
+    box-sizing: border-box;
+    width: calc(var(--bq-space-12) + var(--bq-space-1));
+    height: calc(var(--bq-space-12) + var(--bq-space-1));
+    border: var(--bq-field-border-width) solid var(--bq-border-field);
+
+    &:active {
+      background: var(--bq-surface-fill);
+    }
+
+    &:focus-visible {
+      outline-offset: var(--bq-focus-ring-offset);
+    }
+
+    ion-icon {
+      width: calc(var(--bq-space-4) + var(--bq-space-1));
+      height: calc(var(--bq-space-4) + var(--bq-space-1));
+      color: inherit;
+    }
+  }
+
+  .value {
+    flex: 1 1 0;
+    flex-direction: column;
+    flex-wrap: nowrap;
+  }
+
+  // It grows with the text as far as the keys leave it room.
+  .number-line {
+    display: flex;
+    align-items: baseline;
+    max-width: 100%;
+    font-size: min(3rem, 17cqi);
+    line-height: 1;
+  }
+
+  // As wide as its number: at once where the web view can do it, else as soon
+  // as the number is taken.
+  input {
+    width: calc(var(--bq-stepper-chars) * 1ch);
+    min-width: 0;
+    border-radius: 0;
+    font: inherit;
+
+    @supports (field-sizing: content) {
+      width: auto;
+      min-width: 1ch;
+      field-sizing: content;
+    }
+
+    &::placeholder {
+      color: var(--bq-text-secondary);
+      opacity: 1;
+    }
+
+    // A line under the number; high contrast shows the outline instead.
+    &:focus-visible {
+      outline: 2px solid transparent;
+      box-shadow: 0 2px 0 var(--bq-focus-ring);
+    }
+  }
+
+  .unit {
+    margin-inline: 0.25rem 0;
+  }
+
+  .name,
+  .source {
+    max-width: 100%;
+    font-size: var(--bq-type-label);
+    color: var(--bq-text-secondary);
+    text-align: center;
+    overflow-wrap: break-word;
+  }
+
+  .name {
+    margin-block-start: calc(var(--bq-space-1) * 1.25);
+    line-height: 1.2;
+  }
+
+  .source {
+    margin-block-start: calc(var(--bq-space-1) * 0.25);
+    line-height: 1.35;
+  }
+}

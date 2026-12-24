@@ -1,4 +1,5 @@
 import {
+  booleanAttribute,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -8,12 +9,17 @@ import {
   viewChild,
 } from '@angular/core';
 
+import { IonIcon } from '@ionic/angular';
+import { addIcons } from 'ionicons';
+import { addOutline, removeOutline } from 'ionicons/icons';
+
 import { TranslatePipe } from '@ngx-translate/core';
 
 import {
   rangeValueText,
   spokenValueText,
 } from '../../../directive/range-name.directive';
+import { HoldRepeatDirective } from '../hold-repeat/hold-repeat.directive';
 import {
   parseStepperValue,
   steppedValue,
@@ -22,6 +28,8 @@ import {
 
 /** Live region key of a stepped value: a newer one replaces it while it waits. */
 export const STEPPER_VALUE_KEY = 'stepper-value';
+
+let nextId = 0;
 
 function documentLanguage(): string {
   return document.documentElement.lang || 'en';
@@ -41,19 +49,27 @@ function documentLanguage(): string {
  * for the live region of the page, because TalkBack does not read the name of
  * a focused button again when it changes. A button at its end stays
  * focusable and does nothing, so the focus is not lost on the last step.
+ *
+ * With `big` it leads a sheet of its own: the number large between two circles,
+ * its name and `source` below, and − and + go on while they are held down.
  */
 @Component({
   selector: 'app-stepper',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe],
+  imports: [HoldRepeatDirective, IonIcon, TranslatePipe],
   templateUrl: './stepper.component.html',
   styleUrl: './stepper.component.scss',
+  host: { '[class.big]': 'big()' },
 })
 export class StepperComponent {
   /** Name of the value as shown next to the stepper, e.g. "Timer start from". */
   public readonly label = input.required<string>();
   /** The stored value; kept while switched off. */
   public readonly value = input.required<number>();
+  /** Large, with its name below, see above. */
+  public readonly big = input(false, { transform: booleanAttribute });
+  /** Where the value comes from, e.g. "Per bean · P1"; shown below the name of a big one. */
+  public readonly source = input('');
   /** The value is not set yet (with `start`): it shows "–". */
   public readonly unset = input(false);
   /** Whether it is switched off; null for a stepper that cannot be. */
@@ -80,8 +96,6 @@ export class StepperComponent {
   public readonly fixedDecimals = input(false);
   /** Language of the shown number; the page's language by default. */
   public readonly language = input(documentLanguage());
-  /** A new value, or null when switched off. */
-
   /** A new value, or null when switched off or not set. */
   public readonly valueChange = output<number | null>();
   /** What to announce after a change, for the live region of the page. */
@@ -94,6 +108,13 @@ export class StepperComponent {
   }));
   private readonly increase =
     viewChild.required<ElementRef<HTMLButtonElement>>('increase');
+
+  private readonly ownId = `bq-stepper-${nextId++}`;
+  protected readonly sourceId = `${this.ownId}-source`;
+  /** The name below a big number needs a field to point to. */
+  protected readonly fieldId = computed(
+    () => this.controlId() ?? (this.big() ? this.ownId : null),
+  );
 
   protected readonly canSwitchOff = computed(() => this.off() !== null);
   private readonly spokenUnit = computed(() => this.unitName() || this.unit());
@@ -114,6 +135,10 @@ export class StepperComponent {
   protected readonly shown = computed(() =>
     this.isUnset() ? '' : this.show(this.value()),
   );
+  /** A big "–" stands alone, like every empty value of the screens it is for. */
+  protected readonly unitShown = computed(
+    () => !!this.unit() && !this.isOff() && !(this.big() && this.isUnset()),
+  );
   /** Characters of the shown value, for the width of its field. */
   protected readonly chars = computed(() => Math.max(this.shown().length, 1));
   /** The value as said; undefined when not set. */
@@ -123,6 +148,10 @@ export class StepperComponent {
   protected readonly fieldName = computed(() =>
     this.spokenUnit() ? `${this.label()}, ${this.spokenUnit()}` : this.label(),
   );
+
+  public constructor() {
+    addIcons({ addOutline, removeOutline });
+  }
 
   protected change(
     direction: -1 | 1,
