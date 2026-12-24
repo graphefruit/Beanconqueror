@@ -1,0 +1,66 @@
+:host {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--bq-space-2) var(--bq-space-3);
+  min-height: calc(var(--bq-space-12) + var(--bq-space-1));
+  padding: var(--bq-space-2) var(--bq-card-pad);
+  color: var(--bq-text-primary);
+}
+
+.symbol {
+  flex: none;
+  width: var(--bq-space-6);
+  height: var(--bq-space-6);
+  color: var(--bq-text-primary);
+}
+
+.text {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: var(--bq-text-gap);
+  min-width: min(100% - var(--bq-space-6) - var(--bq-space-3), 10em);
+}
+
+.name {
+  font-size: var(--bq-type-body);
+  font-weight: 600;
+  line-height: var(--bq-leading-caption);
+  overflow-wrap: break-word;
+}
+
+.state {
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+  overflow-wrap: break-word;
+  unicode-bidi: plaintext;
+}
+
+.warn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--bq-space-1);
+  font-weight: 600;
+  color: var(--bq-warn);
+
+  ion-icon {
+    flex: none;
+    width: 1em;
+    height: 1em;
+  }
+}
+
+// Outline button of the concept: 40 high, the touch target 44 around it.
+// An outlined pill (bq-outline-pill), 40 high.
+.act {
+  flex: none;
+  max-width: 100%;
+  min-height: calc(var(--bq-touch-target) - var(--bq-space-1));
+  margin-inline-start: auto;
+  padding: var(--bq-space-1) var(--bq-space-3);
+  font-size: var(--bq-type-body);
+  font-weight: 500;
+  line-height: var(--bq-leading-caption);
+}
