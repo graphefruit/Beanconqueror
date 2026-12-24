@@ -495,6 +495,26 @@ describe('StandInSession', () => {
       expect(session.clock.seconds()).toBe(241);
     });
 
+    it('and that still counts once the start is under way', async () => {
+      session.enterTime(time);
+      session.state.set({ phase: 'starting' });
+
+      session.start();
+      await advance(1000);
+
+      expect(session.clock.seconds()).toBe(241);
+    });
+
+    it('but not that of a stored brew, which begins anew', async () => {
+      session.load({ measured: { time } });
+      session.state.set({ phase: 'starting' });
+
+      session.start();
+      await advance(1000);
+
+      expect(session.clock.seconds()).toBe(1);
+    });
+
     it('after the shot, as a correction of it', () => {
       session.start();
       session.stop({ measured: { beverage: 36 } });
@@ -525,6 +545,17 @@ describe('StandInSession', () => {
 
       session.state.set({ phase: 'starting' });
       expect(session.endForSaving()).toBeUndefined();
+      expect(session.state().phase).toBe('before');
+    });
+
+    it('a start that is taken back, but not the time that somebody has typed for it', () => {
+      const time = { seconds: 240, milliseconds: 0 };
+      session.enterTime(time);
+      session.state.set({ phase: 'starting' });
+
+      expect(session.endForSaving()).toEqual(
+        shotOf({ measured: { time }, stoppedBy: null }),
+      );
       expect(session.state().phase).toBe('before');
     });
 

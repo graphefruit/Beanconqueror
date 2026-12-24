@@ -238,7 +238,9 @@ export class StandInSession implements BrewSession {
     if (phase === 'running') {
       this.stop({ stoppedBy: 'saving' });
     } else if (phase === 'waiting' || phase === 'starting') {
+      const time = this.typedTime();
       this.empty();
+      this.clock.set(time);
       this.state.set({ phase: 'before' });
     }
     return this.shotSoFar();
@@ -272,7 +274,7 @@ export class StandInSession implements BrewSession {
   /** It begins, from a time that somebody has typed before. */
   public start(by: StartCause = 'button', program?: StopProgram): void {
     const state = untracked(this.state);
-    const from = state.phase === 'before' ? this.clock.now() : ZERO;
+    const from = this.typedTime();
     this.empty();
     this.state.set({
       phase: 'running',
@@ -374,6 +376,14 @@ export class StandInSession implements BrewSession {
   protected wholeShot(shot: Partial<Shot> = {}): Shot {
     this.clock.pause();
     return this.shotNow({ ...this.recorded(), ...shot });
+  }
+
+  /** The time that somebody has typed for a brew that is still to begin; that of a shot was measured. */
+  private typedTime(): ClockTime {
+    const { phase } = untracked(this.state);
+    const isToBegin = phase === 'before' || phase === 'starting';
+    const isMeasured = untracked(this.measured).time !== undefined;
+    return isToBegin && !isMeasured ? this.clock.now() : ZERO;
   }
 
   /** A shot with all that is measured by now. */
