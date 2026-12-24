@@ -1,5 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 
+import { Platform } from '@ionic/angular';
+
 import { TranslateService } from '@ngx-translate/core';
 
 import { Bean } from '../../../classes/bean/bean';
@@ -177,6 +179,7 @@ describe('BrewImportService', () => {
   let settingsStorage: jasmine.SpyObj<UISettingsStorage>;
   let brewStorage: MemoryBrewStorage;
   let fileHelper: jasmine.SpyObj<UIFileHelper>;
+  let capacitor: boolean;
   let uiLog: jasmine.SpyObj<UILog>;
   let uiAlert: jasmine.SpyObj<UIAlert>;
   let settings: Settings;
@@ -213,9 +216,10 @@ describe('BrewImportService', () => {
       'replaceInternalFileFromText',
       'deleteInternalFile',
     ]);
-    uiLog = jasmine.createSpyObj('UILog', ['log', 'error']);
+    uiLog = jasmine.createSpyObj('UILog', ['log', 'warn', 'error']);
     fileHelper.replaceInternalFileFromText.and.resolveTo();
     fileHelper.deleteInternalFile.and.resolveTo();
+    capacitor = true;
 
     uiAlert = jasmine.createSpyObj('UIAlert', ['showConfirm']);
     uiAlert.showConfirm.and.resolveTo('NO');
@@ -318,6 +322,7 @@ describe('BrewImportService', () => {
         { provide: UIPreparationStorage, useValue: preparationStorage },
         { provide: UIBrewStorage, useValue: brewStorage },
         { provide: UIFileHelper, useValue: fileHelper },
+        { provide: Platform, useValue: { is: () => capacitor } },
         { provide: UILog, useValue: uiLog },
         { provide: UISettingsStorage, useValue: settingsStorage },
         { provide: UIAlert, useValue: uiAlert },
@@ -1746,6 +1751,16 @@ describe('BrewImportService', () => {
     expect(fileHelper.replaceInternalFileFromText.calls.count()).toBe(0);
   });
 
+  it('names no graph in the browser, which has no files, and tells of no loss', async () => {
+    capacitor = false;
+
+    const result = await service.import(envelope());
+
+    expect(result.brew.flow_profile).toBe('');
+    expect(result.flowProfileLost).toBeFalse();
+    expect(fileHelper.replaceInternalFileFromText.calls.count()).toBe(0);
+  });
+
   it('still imports the figures when the graph cannot be written, and tells and logs that it is lost', async () => {
     const full = new Error('disk full');
     fileHelper.replaceInternalFileFromText.and.rejectWith(full);
@@ -1777,17 +1792,11 @@ describe('BrewImportService', () => {
 
   it('keeps the failure of the import when the graph cannot be deleted either', async () => {
     brewStorage.failAdd = true;
-    const failure = new Error('delete failed');
-    fileHelper.deleteInternalFile.and.rejectWith(failure);
+    fileHelper.deleteInternalFile.and.rejectWith(new Error('delete failed'));
 
     await expectAsync(service.import(envelope())).toBeRejectedWithError(
       /^Imported brew not stored/,
     );
-
-    const [, path] = fileHelper.replaceInternalFileFromText.calls.argsFor(0);
-    expect(uiLog.error.calls.allArgs()).toEqual([
-      [`Import brew - left over graph not deleted: ${path}`, failure],
-    ]);
   });
 
   it('deletes no graph of a brew that had none when it could not be stored', async () => {

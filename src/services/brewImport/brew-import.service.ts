@@ -18,11 +18,11 @@ import type {
   IHandoffMetric,
 } from '../../interfaces/brew/IHandoff';
 import { IMill } from '../../interfaces/mill/iMill';
+import { FlowFiles } from '../../stores/brews/flow-files';
 import { mergedMillByName } from '../../stores/mills/merge-rules';
 import { UIAlert } from '../uiAlert';
 import { UIBeanStorage } from '../uiBeanStorage';
 import { UIBrewStorage } from '../uiBrewStorage';
-import { UIFileHelper } from '../uiFileHelper';
 import { UILog } from '../uiLog';
 import { UIMillStorage } from '../uiMillStorage';
 import { UIPreparationStorage } from '../uiPreparationStorage';
@@ -63,7 +63,7 @@ export class BrewImportService {
   private readonly millStorage = inject(UIMillStorage);
   private readonly preparationStorage = inject(UIPreparationStorage);
   private readonly brewStorage = inject(UIBrewStorage);
-  private readonly fileHelper = inject(UIFileHelper);
+  private readonly flowFiles = inject(FlowFiles);
   private readonly uiLog = inject(UILog);
   private readonly settingsStorage = inject(UISettingsStorage);
   private readonly uiAlert = inject(UIAlert);
@@ -370,7 +370,7 @@ export class BrewImportService {
         unix_timestamp: brew.config.unix_timestamp,
       });
     if (!saved) {
-      await this.deleteFlowProfile(brew);
+      await this.flowFiles.delete(brew.flow_profile);
       throw new Error(`Imported brew not stored: ${uuid}`);
     }
     return { brew: entry, brewFlow, flowProfileLost };
@@ -381,12 +381,8 @@ export class BrewImportService {
     if (!this.hasFlowContent(flow)) {
       return true;
     }
-    const path = brew.getGraphPath();
     try {
-      await this.fileHelper.replaceInternalFileFromText(
-        JSON.stringify(flow),
-        path,
-      );
+      brew.flow_profile = await this.flowFiles.write(brew.getGraphPath(), flow);
     } catch (ex) {
       this.uiLog.error(
         `Import brew - graph of ${brew.config.uuid} not written`,
@@ -394,22 +390,7 @@ export class BrewImportService {
       );
       return false;
     }
-    brew.flow_profile = path;
     return true;
-  }
-
-  private async deleteFlowProfile(brew: Brew): Promise<void> {
-    if (!brew.flow_profile) {
-      return;
-    }
-    try {
-      await this.fileHelper.deleteInternalFile(brew.flow_profile);
-    } catch (ex) {
-      this.uiLog.error(
-        `Import brew - left over graph not deleted: ${brew.flow_profile}`,
-        ex,
-      );
-    }
   }
 
   private buildFlow(
