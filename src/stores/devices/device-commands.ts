@@ -26,6 +26,7 @@ import {
 import {
   addedScalePatch,
   differentRoles,
+  globalValuesPatch,
   readSetups,
   scaleTypeOf,
   setupOf,
@@ -217,6 +218,8 @@ export class DeviceCommands {
   public scaleState(): SettingsPatch {
     const settings = this.settings();
     return {
+      // The scale that takes over "Everything" replaces them with its own values.
+      ...globalValuesPatch(settings),
       scale_setups: Array.isArray(settings.scale_setups)
         ? (settings.scale_setups as IScaleSetup[])
         : undefined,
@@ -257,13 +260,13 @@ export class DeviceCommands {
     return knownIn(this.settings(), type, id);
   }
 
-  /** Lists a forgotten device again, as it was stored, with the scale roles of before (`scaleState`). */
+  /** Lists a forgotten device again, as it was stored, a scale with the scale roles and values of before (`scaleState`). */
   public restore(
     entry: IKnownBluetoothDevice,
     scales: SettingsPatch = {},
   ): Promise<boolean> {
     return this.change((current) => ({
-      ...scales,
+      ...(entry.kind === BluetoothTypes.SCALE ? scales : {}),
       known_bluetooth_devices: [
         ...withoutDevice(current.known_bluetooth_devices ?? [], entry),
         entry,

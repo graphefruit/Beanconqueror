@@ -13,6 +13,7 @@ import {
   brewScaleStyle,
   differentRoles,
   globalScaleValueShown,
+  globalValuesPatch,
   hasAcaiaValues,
   readSetups,
   replacedScalePatch,
@@ -674,6 +675,37 @@ describe('scale-role-rules', () => {
       } as ScaleSetupSettings;
       expect(setupValues(changed, E).commandDelay).toBe(120);
       expect(setupValues(changed, F).commandDelay).toBe(400);
+    });
+
+    it('restores the global values a swap replaced, so that each scale has its own again', () => {
+      const settings = settingsWith({
+        scale_id: E,
+        bluetooth_scale_stay_connected: true,
+        bluetooth_command_delay: 120,
+        scale_setups: [
+          ALL_E,
+          {
+            ...FILTER_SETUP,
+            stay_connected: false,
+            command_delay: 300,
+            acaia_mode: 'V1',
+            acaia_heartbeat: 500,
+          },
+        ],
+      });
+      const swapped = { ...settings, ...rolePatch(settings, F, 'all') };
+      expect(swapped.bluetooth_scale_acaia_connection_mode).toBe('V1');
+
+      const undone = {
+        ...swapped,
+        ...globalValuesPatch(settings),
+        scale_setups: settings.scale_setups,
+      };
+      for (const id of [E, F]) {
+        expect(setupValues(undone, id))
+          .withContext(id)
+          .toEqual(setupValues(settings, id));
+      }
     });
 
     it('stores the values of a scale in its entry, those of the scale for everything globally', () => {

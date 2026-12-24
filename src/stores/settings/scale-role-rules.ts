@@ -440,6 +440,13 @@ function globalValues(settings: ScaleSetupSettings): Required<ScaleValues> {
   };
 }
 
+/** The global settings that hold the values of a scale, as they are now: a patch that restores them. */
+export function globalValuesPatch(
+  settings: ScaleSetupSettings,
+): Partial<ISettings> {
+  return globalPatch(globalValues(settings));
+}
+
 export type ScalePatch = Partial<
   Pick<ISettings, 'scale_setups' | 'scale_id' | 'scale_type' | GlobalValueField>
 >;

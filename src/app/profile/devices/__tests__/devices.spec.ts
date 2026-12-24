@@ -1236,6 +1236,48 @@ describe('devices group', () => {
         expect(announceUndone).toHaveBeenCalled();
       });
 
+      it('gives both scales their own values back when the swap is undone', async () => {
+        await showSetup(1, {
+          bluetooth_scale_stay_connected: true,
+          bluetooth_command_delay: 120,
+          bluetooth_scale_acaia_connection_mode: 'V2',
+          acaia_heartbeat_command_delay: 700,
+          scale_setups: [
+            { id: 'S1', role: 'all' },
+            {
+              id: 'S2',
+              role: 'filter',
+              stay_connected: false,
+              command_delay: 300,
+              acaia_mode: 'V3',
+              acaia_heartbeat: 500,
+            },
+          ],
+        });
+        const values = () =>
+          ['S1', 'S2'].map((id) => setupValues(harness.stored(), id));
+        const before = values();
+        harness.modal.onWillDismiss.and.resolveTo({
+          data: 'all',
+          role: 'choose',
+        });
+        let swappedDelay: number;
+        undo.and.callFake(() => {
+          swappedDelay = harness.stored().bluetooth_command_delay;
+          return Promise.resolve(true);
+        });
+
+        item('Use for').click();
+        await harness.settle();
+        await harness.fixture.whenStable();
+        await harness.settle();
+
+        // The values of the scale for everything are the global ones.
+        expect(swappedDelay).toBe(300);
+        expect(announceUndone).toHaveBeenCalled();
+        expect(values()).toEqual(before);
+      });
+
       it('keeps its own values, and switches its device keeping the role', async () => {
         await showSetup(1);
 
