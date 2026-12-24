@@ -24,6 +24,8 @@ export interface ChosenMachine {
 /** What the app can do with a machine, as far as its driver goes. */
 export interface MachineCapabilities {
   readonly live: readonly MachineReading[];
+  /** What it tells only as its shot begins: no value of the shot itself. */
+  readonly atStart: readonly MachineReading[];
   /** It tells that its shot began, also one that was started at the machine. */
   readonly reportsShot: boolean;
   /** Whether "Start" in the app starts its shot. */
@@ -40,6 +42,7 @@ export interface MachineCapabilities {
 
 const IMPORT_ONLY: MachineCapabilities = {
   live: [],
+  atStart: [],
   reportsShot: false,
   startedByApp: () => false,
   stoppedByApp: false,
@@ -53,6 +56,7 @@ export const MACHINE_CAPABILITIES: Readonly<
   [PreparationDeviceType.NONE]: null,
   [PreparationDeviceType.SANREMO_YOU]: {
     live: ['pressure', 'temperature', 'water'],
+    atStart: [],
     reportsShot: true,
     startedByApp: ({ selectedMode }) => sanremoControls(selectedMode),
     stoppedByApp: true,
@@ -62,6 +66,7 @@ export const MACHINE_CAPABILITIES: Readonly<
   // Ends each shot itself, by its profile.
   [PreparationDeviceType.METICULOUS]: {
     live: ['weight', 'flow', 'pressure'],
+    atStart: [],
     reportsShot: true,
     startedByApp: ({ chosenProfileId }) => !!chosenProfileId,
     stoppedByApp: false,
@@ -70,15 +75,17 @@ export const MACHINE_CAPABILITIES: Readonly<
   },
   [PreparationDeviceType.XENIA]: {
     live: ['pressure', 'temperature'],
+    atStart: [],
     reportsShot: false,
     startedByApp: ({ scriptStartId }) => scriptStartId > 0,
     stoppedByApp: true,
     reconnects: false,
     importOnly: false,
   },
-  // Its temperature counts only at the start: it drops while water leaves the boiler.
   [PreparationDeviceType.MOVE2]: {
     live: ['pressure'],
+    // It drops while water leaves the boiler.
+    atStart: ['temperature'],
     reportsShot: false,
     startedByApp: () => true,
     stoppedByApp: true,

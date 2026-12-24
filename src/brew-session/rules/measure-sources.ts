@@ -1,4 +1,4 @@
-import { PreparationDeviceType } from '../../enums/preparationDevice/preparationDeviceType';
+import type { PreparationDeviceType } from '../../enums/preparationDevice/preparationDeviceType';
 import {
   MACHINE_CAPABILITIES,
   type MachineReading,
@@ -171,14 +171,12 @@ function supplier<D extends SourceDevice>(
   return counts ? device : null;
 }
 
-/**
- * The temperature a Move 2 has as the shot starts is no live value. It stands
- * for the shot only until a thermometer measures one.
- */
+/** It stands for the temperature of the shot only until a thermometer measures one. */
 function startTemperatureOf(
   machine: PreparationDeviceType | undefined,
 ): 'machine' | null {
-  return machine === PreparationDeviceType.MOVE2 ? 'machine' : null;
+  const { atStart = [] } = (machine && MACHINE_CAPABILITIES[machine]) ?? {};
+  return atStart.includes('temperature') ? 'machine' : null;
 }
 
 /** An espresso has nothing on the second cell. */

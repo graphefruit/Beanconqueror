@@ -54,6 +54,12 @@ describe('machine capabilities', () => {
     expect(MACHINE_CAPABILITIES[MOVE2].live).toEqual(['pressure']);
   });
 
+  it('knows of a Move 2 alone a value that it has only as its shot begins', () => {
+    const told = machinesThat(({ atStart }) => atStart.length > 0);
+    expect(told).toEqual([MOVE2]);
+    expect(MACHINE_CAPABILITIES[MOVE2].atStart).toEqual(['temperature']);
+  });
+
   it('follows no shot of the machines whose shots are imported', () => {
     expect(machinesThat(({ importOnly }) => importOnly)).toEqual([
       GAGGIUINO,
