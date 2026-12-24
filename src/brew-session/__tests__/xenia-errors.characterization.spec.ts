@@ -1,5 +1,5 @@
-import { itKnownWrong } from '../../test-utils/known-wrong';
 import { BrewSessionDriver } from './brew-session-driver';
+import { INTERRUPTED } from './machine-stubs';
 import stopAtWeight from './recordings/stop-at-weight.json';
 import { useBrewSession } from './use-brew-session';
 import {
@@ -16,6 +16,11 @@ const STOP = '/api/v2/scripts/stop';
 /** What is logged when a call of the driver reaches nobody. */
 const away = (call: string) =>
   `XeniaDevice: Error in ${call}(): TypeError: Failed to fetch`;
+/** The same for an order that the machine answers with an error. */
+const refused = (call: string) =>
+  `XeniaDevice: Error in ${call}(): Error: The machine answers with status 500`;
+/** The end of a line in the note about an order that the machine has not taken. */
+const FAILED = ' - PREPARATION_DEVICE.NOTED_AS_FAILED';
 
 /** What the app tells the machine during a shot, each with what comes of it. */
 const ORDERS = [
@@ -71,13 +76,14 @@ describe('Brew session', () => {
     openEspresso,
     startEspresso,
     phase,
+    received,
     commands,
     pressures,
     temperatures,
   } = useBrewSession((own) => (driver = own));
 
   describe('a brew with a Xenia', () => {
-    const note = () => driver.result().brew.note.split('\r\n');
+    const note = () => driver.result().machineNotes;
 
     describe('that does not answer', () => {
       it('is told a second time to start, and the brew says so each time', async () => {
@@ -93,10 +99,9 @@ describe('Brew session', () => {
           `${TEXT}.SCRIPT_START_RETRY`,
           `${TEXT}.SCRIPT_START_FAILED`,
         ]);
-        // The note tells of each try, whatever became of it.
         expect(note()).toEqual([
-          '0: Start script - Bloom (3)',
-          '2: Start script - again - Bloom (3)',
+          `0: Start script - Bloom (3)${FAILED}`,
+          `2: Start script - again - Bloom (3)${FAILED}`,
         ]);
         expect(phase()).toBe('running');
       });
@@ -141,20 +146,63 @@ describe('Brew session', () => {
         );
       });
 
-      itKnownWrong(
-        'is stopped with "Done" after a stop at the weight that did not get through',
-        'the stop counts as sent, so the tap sends none and says nothing',
-        async () => {
+      it('is stopped with "Done" after a stop at the weight that did not get through', async () => {
+        expectUnseen([away('stopScript')]);
+        const machine = new XeniaStub({ grams: 34 });
+        machine.silent.add(STOP);
+        await startEspresso({ machine });
+        await driver.play(stopAtWeight, { to: 33_500 });
+        machine.silent.delete(STOP);
+        await driver.press('finish');
+        expect(commands()).toEqual([runScript(3), STOP_SCRIPT, STOP_SCRIPT]);
+        expect(driver.result().messages).toEqual([
+          `${TEXT}.SCRIPT_STOP_FAILED`,
+        ]);
+      });
+
+      describe('the stop at the weight until after "Done"', () => {
+        const failed = [`${TEXT}.SCRIPT_STOP_FAILED`];
+        let machine: XeniaStub;
+        let began: number;
+
+        beforeEach(async () => {
           expectUnseen([away('stopScript')]);
-          const machine = new XeniaStub({ grams: 34 });
-          machine.silent.add(STOP);
+          machine = new XeniaStub({ grams: 34 });
           await startEspresso({ machine });
-          await driver.play(stopAtWeight, { to: 33_500 });
-          machine.silent.delete(STOP);
+          began = Date.now();
+          await driver.play(stopAtWeight, { to: 30_000 });
+          machine.answersAfter = 3000;
+          machine.silent.add(STOP);
+          await driver.play(stopAtWeight, { from: 30_000, to: 34_000 });
           await driver.press('finish');
+          expect(driver.result().messages).toEqual([]);
+        });
+        /** It answers again once that has failed. */
+        const comeBack = async () => {
+          await driver.wait(began + 36_000 - Date.now());
+          expect(driver.result().messages).toEqual(failed);
+          machine.silent.delete(STOP);
+          await driver.wait(3000);
+        };
+
+        it('is stopped once more by itself', async () => {
+          await comeBack();
+          expect(received().slice(1)).toEqual([
+            [35_968, STOP_SCRIPT],
+            [38_968, STOP_SCRIPT],
+          ]);
+          expect(driver.result().messages).toEqual(failed);
+        });
+
+        it('is stopped once more also after a reset, and the note of the next brew has nothing of it', async () => {
+          await driver.press('reset');
+          await comeBack();
           expect(commands()).toEqual([runScript(3), STOP_SCRIPT, STOP_SCRIPT]);
-        },
-      );
+          machine.answersAfter = 0;
+          await driver.press('start');
+          expect(note()).toEqual(['0: Start script - Bloom (3)']);
+        });
+      });
 
       it('keeps its scripts to itself, and the form opens all the same', async () => {
         expectUnseen([away('getScripts')]);
@@ -183,6 +231,70 @@ describe('Brew session', () => {
       });
     });
 
+    for (const [way, unseen] of [
+      ['silent', [away('getScripts')]],
+      ['failing', []],
+    ] as const) {
+      describe(`whose list of scripts did not load (${way})`, () => {
+        beforeEach(async () => {
+          expectUnseen(unseen);
+          const machine = new XeniaStub({
+            start: 3,
+            firstDrip: 4,
+            atWeight: 5,
+            grams: 34,
+          });
+          machine[way].add(SCRIPTS);
+          // In English, as the names of the scripts are in question.
+          await openEspresso({ machine, voiceOver: true });
+        });
+
+        it('shows the script of the start, which nobody can name, by its number', () => {
+          const choice = [...document.querySelectorAll('ion-select')].find(
+            ({ label }) => label === 'Start script on start',
+          );
+          const shown = [...choice.querySelectorAll('ion-select-option')].find(
+            ({ value }) => value === choice.value,
+          );
+          expect(choice.value).toBe(3);
+          expect(shown?.textContent.trim()).toBe('Script 3');
+        });
+
+        it('runs every script that is chosen, and notes them by their numbers', async () => {
+          await driver.press('start');
+          await driver.play(stopAtWeight);
+          expect(commands()).toEqual([
+            runScript(3),
+            runScript(4),
+            runScript(5),
+          ]);
+          expect(note().map((line) => line.replace(/^\d+: /, ''))).toEqual([
+            'Start script - Script 3 (3)',
+            'First drip script - Script 4 (4)',
+            'Weight reached script - Script 5 (5)',
+          ]);
+          expect(driver.result().messages).toEqual([
+            `${TEXT}.SCRIPTS_COULD_NOT_BE_LOADED`,
+          ]);
+        });
+
+        it('leaves them chosen for the next brew', async () => {
+          await driver.press('start');
+          await driver.wait(3000);
+          await driver.press('finish');
+          await driver.press('save');
+          const [{ brew }] = driver.result().brews;
+          expect(brew.preparationDeviceBrew.params).toEqual(
+            jasmine.objectContaining({
+              scriptStartId: 3,
+              scriptAtFirstDripId: 4,
+              scriptAtWeightReachedId: 5,
+            }),
+          );
+        });
+      });
+    }
+
     for (const { order, chosen, done, path, ...comes } of ORDERS) {
       /** A shot whose machine does not answer the order, or with an error. */
       const failAt = async (way: 'silent' | 'failing') => {
@@ -197,88 +309,117 @@ describe('Brew session', () => {
         }
       };
 
-      it(`does not get ${order} when it is away, and the brew says so but notes it`, async () => {
+      it(`does not get ${order} when it is away, and the brew says so and notes it as failed`, async () => {
         expectUnseen([away(comes.call)]);
         await failAt('silent');
         expect(commands()).toEqual([runScript(3), comes.sent]);
         expect(driver.result().messages).toEqual([comes.failed]);
+        expect(note()[0]).toBe('0: Start script - Bloom (3)');
         expect(note()[1]).toContain(comes.note);
+        expect(note()[1]).toMatch(new RegExp(`${FAILED}$`));
       });
 
       describe(`that answers ${order} with an error`, () => {
-        beforeEach(() => failAt('failing'));
-
-        it('gets it no second time, and the brew notes it', () => {
-          expect(commands()).toEqual([runScript(3), comes.sent]);
-          expect(note()[1]).toContain(comes.note);
+        beforeEach(async () => {
+          expectUnseen([refused(comes.call)]);
+          await failAt('failing');
         });
 
-        itKnownWrong(
-          'makes the brew say so',
-          'any answer counts as a yes',
-          () => expect(driver.result().messages).toEqual([comes.failed]),
-        );
+        it('gets it no second time, and the brew notes it as failed', () => {
+          expect(commands()).toEqual([runScript(3), comes.sent]);
+          expect(note()[1]).toContain(comes.note);
+          expect(note()[1]).toMatch(new RegExp(`${FAILED}$`));
+        });
+
+        it('makes the brew say so', () =>
+          expect(driver.result().messages).toEqual([comes.failed]));
       });
     }
 
+    it('is stopped with "Done" also after a stop at the weight that it has answered with an error', async () => {
+      expectUnseen([refused('stopScript')]);
+      const machine = new XeniaStub({ grams: 34 });
+      machine.failing.add(STOP);
+      await startEspresso({ machine });
+      await driver.play(stopAtWeight, { to: 33_500 });
+      expect(phase()).toBe('running');
+      machine.failing.delete(STOP);
+      await driver.press('finish');
+      await driver.wait(3000);
+      expect(commands()).toEqual([runScript(3), STOP_SCRIPT, STOP_SCRIPT]);
+      expect(driver.result().messages).toEqual([`${TEXT}.SCRIPT_STOP_FAILED`]);
+      expect(
+        note()
+          .slice(1)
+          .map((line) => line.endsWith(FAILED)),
+      ).toEqual([true, false]);
+    });
+
     describe('that answers its start with an error', () => {
       beforeEach(async () => {
+        expectUnseen([refused('startScript'), refused('startScript')]);
         const machine = new XeniaStub();
         machine.failing.add(EXECUTE);
         await startEspresso({ machine });
         await driver.wait(5000);
       });
 
-      it('is told a second time to start, and the brew notes each try', () => {
+      it('is told a second time to start, and the brew notes each try as failed', () => {
         expect(commands()).toEqual([runScript(3), runScript(3)]);
         expect(note()).toEqual([
-          '0: Start script - Bloom (3)',
-          '2: Start script - again - Bloom (3)',
+          `0: Start script - Bloom (3)${FAILED}`,
+          `2: Start script - again - Bloom (3)${FAILED}`,
         ]);
       });
 
-      itKnownWrong(
-        'makes the brew say so each time',
-        'any answer counts as a yes, so only the second try is told',
-        () =>
-          expect(driver.result().messages).toEqual([
-            `${TEXT}.SCRIPT_START_FAILED`,
-            `${TEXT}.SCRIPT_START_RETRY`,
-            `${TEXT}.SCRIPT_START_FAILED`,
-          ]),
-      );
+      it('makes the brew say so each time', () =>
+        expect(driver.result().messages).toEqual([
+          `${TEXT}.SCRIPT_START_FAILED`,
+          `${TEXT}.SCRIPT_START_RETRY`,
+          `${TEXT}.SCRIPT_START_FAILED`,
+        ]));
     });
 
     describe('that answers with an error when it is read', () => {
-      itKnownWrong(
-        'gives no values meanwhile',
-        'each such answer counts as 0 bar and 0 degrees',
-        async () => {
-          const machine = new XeniaStub();
-          await startEspresso({ machine, scale: undefined });
-          await driver.wait(3000);
-          const { length } = pressures();
-          machine.failing.add(OVERVIEW);
-          await driver.wait(2000);
-          expect({
-            bar: pressures().slice(length),
-            celsius: temperatures().slice(length),
-          }).toEqual({ bar: [], celsius: [] });
-        },
-      );
+      it('gives no values meanwhile, and goes on with them after that', async () => {
+        const machine = new XeniaStub();
+        await startEspresso({ machine, scale: undefined });
+        await driver.wait(3000);
+        const { length } = pressures();
+        machine.failing.add(OVERVIEW);
+        await driver.wait(2000);
+        expect({
+          bar: pressures().slice(length),
+          celsius: temperatures().slice(length),
+        }).toEqual({ bar: [], celsius: [] });
+        machine.failing.delete(OVERVIEW);
+        await driver.wait(1000);
+        expect(pressures().slice(length)).toEqual([5.5, 6]);
+      });
 
-      itKnownWrong(
-        'is not started a second time after two seconds',
-        'an answer without its state counts as a script that does not run',
-        async () => {
-          const machine = new XeniaStub();
-          await startEspresso({ machine });
-          await driver.wait(1900);
+      it('is said to be away once when that lasts longer than four seconds, and the brew runs on', async () => {
+        const machine = new XeniaStub();
+        await startEspresso({ machine });
+        await driver.wait(3000);
+        for (let away = 0; away < 2; away++) {
           machine.failing.add(OVERVIEW);
+          await driver.wait(6000);
+          machine.failing.delete(OVERVIEW);
           await driver.wait(2000);
-          expect(commands()).toEqual([runScript(3)]);
-        },
-      );
+        }
+        expect(driver.result().messages).toEqual([INTERRUPTED]);
+        expect(phase()).toBe('running');
+      });
+
+      it('is not started a second time after two seconds', async () => {
+        const machine = new XeniaStub();
+        await startEspresso({ machine });
+        await driver.wait(1900);
+        machine.failing.add(OVERVIEW);
+        await driver.wait(2000);
+        expect(commands()).toEqual([runScript(3)]);
+        expect(driver.result().messages).toEqual([]);
+      });
 
       it('keeps its scripts to itself, and the form opens all the same', async () => {
         const machine = new XeniaStub({ start: 2 });

@@ -9,10 +9,12 @@ import { BeanArchiveFlow } from '../../app/beans/bean-archive/bean-archive-flow'
 import { BrewAddComponent } from '../../app/brew/brew-add/brew-add.component';
 import { BrewEditComponent } from '../../app/brew/brew-edit/brew-edit.component';
 import { BrewRatingComponent } from '../../app/brew/brew-rating/brew-rating.component';
+import type { Suppliers } from '../../brew-session/rules/measure-sources';
 import { Bean } from '../../classes/bean/bean';
 import { Brew } from '../../classes/brew/brew';
 import { Mill } from '../../classes/mill/mill';
 import { ManageBrewParameter } from '../../classes/parameter/manageBrewParameter';
+import { RepeatBrewParameter } from '../../classes/parameter/repeatBrewParameter';
 import { Preparation } from '../../classes/preparation/preparation';
 import { PreparationTool } from '../../classes/preparation/preparationTool';
 import { PreparationDeviceType } from '../../classes/preparationDevice';
@@ -21,10 +23,13 @@ import { StorageClass } from '../../classes/storageClass';
 import { BREW_QUANTITY_TYPES_ENUM } from '../../enums/brews/brewQuantityTypes';
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { BeanStore } from '../../stores/beans/bean.store';
+import { EMPTY_VALUES } from '../../stores/brews/brew-draft';
+import { valuesOfBrew } from '../../stores/brews/brew-draft-rules';
 import { MEASURED_BREW_FIELDS } from '../../stores/brews/brew-visibility-rules';
 import { MillStore } from '../../stores/mills/mill.store';
 import { PreparationStore } from '../../stores/preparations/preparation.store';
 import { WaterStore } from '../../stores/waters/water.store';
+import { NO_SUPPLIERS } from '../../test-utils/no-suppliers';
 import { CoffeeBluetoothDevicesService } from '../coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { UIAlert } from '../uiAlert';
 import { UIAnalytics } from '../uiAnalytics';
@@ -671,6 +676,100 @@ describe('UIBrewHelper brew data', () => {
       });
     });
 
+    describe('follows the switches for repeating', () => {
+      /** A list of switches in which only these fields are repeated. */
+      function repeating(...fields: string[]): RepeatBrewParameter {
+        const list = new RepeatBrewParameter();
+        for (const key of Object.keys(list)) {
+          list[key] = key === 'repeat_coffee_active' || fields.includes(key);
+        }
+        return list;
+      }
+
+      it('leaves out rating and note while they are switched off', () => {
+        settings.repeat_coffee_parameters.rating = false;
+        settings.repeat_coffee_parameters.note = false;
+
+        const repeat = helper.copyBrewToRepeat(link(recordedBrew()));
+
+        expect(stored(repeat)).toEqual({
+          ...stored(recordedBrew()),
+          ...notInherited(),
+          rating: 0,
+          note: '',
+        });
+      });
+
+      it('asks the preparation when it has switches of its own', () => {
+        settings.repeat_coffee_parameters = repeating('note');
+        preparation.use_custom_parameters = true;
+        preparation.manage_parameters = allParameters(true);
+        preparation.repeat_coffee_parameters = repeating('rating');
+
+        const repeat = helper.copyBrewToRepeat(link(recordedBrew()));
+
+        expect([repeat.rating, repeat.note]).toEqual([4, '']);
+      });
+
+      it('leaves out what is not in the form', () => {
+        settings.manage_parameters.tds = false;
+
+        expect(helper.copyBrewToRepeat(link(recordedBrew())).tds).toBe(0);
+      });
+
+      it('takes over bean, mill and preparation in any case', () => {
+        settings.repeat_coffee_parameters = repeating();
+        const chosen = {
+          bean: 'bean-1',
+          mill: 'mill-1',
+          method_of_preparation: 'preparation-1',
+        };
+
+        const repeat = helper.copyBrewToRepeat(link(recordedBrew()));
+
+        expect(valuesOfBrew(repeat)).toEqual({ ...EMPTY_VALUES, ...chosen });
+      });
+    });
+
+    describe('made with one of several burrs of the mill', () => {
+      /** The copy of a brew with these burrs, some of the mill being archived. */
+      function copyWith(
+        mill_burr: string | undefined,
+        archived?: string,
+      ): Brew {
+        mill.burrs = ['mill-1', 'ssp'].map((uuid) => ({
+          config: { uuid, unix_timestamp: 1 },
+          name: uuid,
+          archived: uuid === archived,
+        }));
+        const brew = link(recordedBrew());
+        if (mill_burr) {
+          brew.mill_burr = mill_burr;
+        }
+        return helper.copyBrewToRepeat(brew);
+      }
+
+      it('takes over the burrs and their grind size', () => {
+        const onSsp = copyWith('ssp');
+        expect([onSsp.mill_burr, onSsp.grind_size]).toEqual(['ssp', '12']);
+
+        const onOriginal = copyWith(undefined);
+        expect(onOriginal.mill_burr).toBe('mill-1');
+        expect(onOriginal.grind_size).toBe('12');
+      });
+
+      it('leaves out archived burrs and their grind size', () => {
+        for (const repeat of [
+          copyWith('ssp', 'ssp'),
+          copyWith(undefined, 'mill-1'),
+        ]) {
+          expect('mill_burr' in repeat).toBeFalse();
+          expect(repeat.grind_size).toBe('');
+          expect(repeat.mill_speed).toBe(900);
+        }
+      });
+    });
+
     it('leaves out an archived mill but keeps its grind time and speed', () => {
       mill.finished = true;
 
@@ -714,6 +813,19 @@ describe('UIBrewHelper brew data', () => {
         source.preparationDeviceBrew,
       );
       expect(source.preparationDeviceBrew.params.nested.value).toBe(1);
+    });
+
+    it('leaves the shot of the machine with the brew it was imported into', () => {
+      const source = link(recordedBrew());
+      source.preparationDeviceBrew = {
+        type: PreparationDeviceType.GAGGIMATE,
+        params: { shotId: 7, shotTimestamp: 1_790_000_000, profile: 'Lever' },
+      };
+
+      const repeat = helper.copyBrewToRepeat(source);
+
+      expect(repeat.preparationDeviceBrew.params).toEqual({ profile: 'Lever' });
+      expect(source.preparationDeviceBrew.params.shotId).toBe(7);
     });
 
     it('does not copy machine data of a brew without a machine', () => {
@@ -1277,7 +1389,11 @@ describe('UIBrewHelper brew data', () => {
       connectedScale = { device_name: 'LUNAR-1A2B3C' };
       connectedPressureDevice = { device_name: 'PRS12345' };
 
-      helper.logUsedBrewParameters(link(recordedBrew()));
+      helper.logUsedBrewParameters(link(recordedBrew()), {
+        ...NO_SUPPLIERS,
+        weight: 'scale',
+        pressure: 'pressureSensor',
+      });
 
       expect(trackedEvents()).toEqual([
         customParameters(false),
@@ -1286,13 +1402,28 @@ describe('UIBrewHelper brew data', () => {
       ]);
     });
 
-    it('leaves out the pressure device for a preparation that is no espresso', () => {
-      preparation.style_type = PREPARATION_STYLE_TYPE.POUR_OVER;
+    it('leaves out a connected device that has measured nothing of the brew', () => {
+      connectedScale = { device_name: 'LUNAR-1A2B3C' };
       connectedPressureDevice = { device_name: 'PRS12345' };
+      const cases: readonly [Partial<Suppliers> | undefined, unknown[]][] = [
+        [
+          { weight: 'scale', pressure: 'machine' },
+          [used('SCALE_DEVICE_LUNAR-1A2B3C')],
+        ],
+        [{ weight: 'machine', pressure: 'machine' }, []],
+        [undefined, []],
+      ];
 
-      helper.logUsedBrewParameters(link(recordedBrew()));
-
-      expect(trackedEvents()).toEqual([customParameters(false)]);
+      for (const [suppliers, devices] of cases) {
+        trackBulkEvents.calls.reset();
+        helper.logUsedBrewParameters(
+          link(recordedBrew()),
+          suppliers && { ...NO_SUPPLIERS, ...suppliers },
+        );
+        expect(trackedEvents())
+          .withContext(JSON.stringify(suppliers))
+          .toEqual([customParameters(false), ...devices]);
+      }
     });
 
     // The only place where a whole brew reaches Matomo.
@@ -1318,11 +1449,14 @@ describe('UIBrewHelper brew data', () => {
       }
     });
 
-    it('leaves out devices that are not connected', () => {
-      preparation.style_type = PREPARATION_STYLE_TYPE.ESPRESSO;
+    it('leaves out devices that have gone since they measured the brew', () => {
       settings.manage_parameters.note = true;
 
-      helper.logUsedBrewParameters(link(recordedBrew()));
+      helper.logUsedBrewParameters(link(recordedBrew()), {
+        ...NO_SUPPLIERS,
+        weight: 'scale',
+        pressure: 'pressureSensor',
+      });
 
       expect(trackedEvents()).toEqual([customParameters(false), used('note')]);
     });

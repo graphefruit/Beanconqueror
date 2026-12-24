@@ -153,7 +153,7 @@ describe('BrewBrewingPreparationDeviceComponent - unreachable Sanremo YOU', () =
     await connect(false);
 
     const text = group()?.textContent ?? '';
-    expect(group().getAttribute('aria-labelledby')).toBe('sanremo-group-title');
+    expect(group().getAttribute('aria-labelledby')).toBe('machine-group-title');
     expect(text).toContain('SANREMO_BREW.GROUP');
     expect(text).toContain('SANREMO_MACHINE_AWAY_TITLE');
     expect(text).toContain('SANREMO_MACHINE_AWAY_CHECK');

@@ -18,11 +18,17 @@ import { UIAlert } from '../services/uiAlert';
 import { UILog } from '../services/uiLog';
 import { UISettingsStorage } from '../services/uiSettingsStorage';
 import { accessibleName } from './accessible-name';
+import { drainMicrotasks } from './fake-clock';
+import { runFramesAtOnce } from './frames-at-once';
 import { MemoryDatabase } from './memory-database';
+
+/** Longer than it takes to load a part of the app, or to store a setting. */
+const LONGEST_WAIT_MS = 2000;
 
 /** Ionic renders its controls asynchronously. */
 export async function until(condition: () => boolean): Promise<void> {
-  for (let frame = 0; frame < 120 && !condition(); frame++) {
+  const asked = performance.now();
+  while (!condition() && performance.now() - asked < LONGEST_WAIT_MS) {
     await new Promise((resolve) => requestAnimationFrame(resolve));
   }
 }
@@ -114,6 +120,7 @@ export class SectionHarness<T> {
 
   /** Call inside `beforeEach`. */
   public configure(): void {
+    runFramesAtOnce();
     defineCheckbox();
     defineToggle();
     this.given({});
@@ -161,6 +168,8 @@ export class SectionHarness<T> {
   public inputs: Readonly<Record<string, unknown>> = {};
 
   public async render(language: 'en' | 'de' = 'en'): Promise<HTMLElement> {
+    // A storage loads it only once it could not store, and settle() waits for nothing that loads.
+    await import('../services/uiAlert');
     const storage = TestBed.inject(UISettingsStorage);
     await storage.initializeStorage();
     await storage.storageReady();
@@ -186,7 +195,7 @@ export class SectionHarness<T> {
     // Ionic writes a changed control, e.g. a checkbox set back after a failed
     // write, in the next animation frame, and the names once it has rendered.
     await new Promise((resolve) => requestAnimationFrame(resolve));
-    await new Promise((resolve) => setTimeout(resolve));
+    await drainMicrotasks();
     this.fixture.detectChanges();
   }
 
@@ -210,12 +219,25 @@ export class SectionHarness<T> {
     return this.switches().find((each) => nameOf(each) === name);
   }
 
-  /** Taps the checkbox or switch and waits until the change is stored. */
+  /**
+   * Taps the checkbox or switch and waits until the change is stored. One that
+   * the section takes back, as when it could not be stored, may never show.
+   */
   public async tap(element: HTMLElement): Promise<void> {
-    const before = element.getAttribute('aria-checked');
+    const control = element as HTMLIonCheckboxElement | HTMLIonToggleElement;
+    const shown = element.getAttribute('aria-checked');
+    const { checked } = control;
+    let changed = false;
+    element.addEventListener('ionChange', () => (changed = true), {
+      once: true,
+    });
     element.click();
     await this.settle();
-    await until(() => element.getAttribute('aria-checked') !== before);
+    await until(
+      () =>
+        element.getAttribute('aria-checked') !== shown ||
+        (changed && control.checked === checked),
+    );
     await this.fixture.whenStable();
     this.fixture.detectChanges();
   }

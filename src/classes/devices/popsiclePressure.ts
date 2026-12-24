@@ -25,9 +25,6 @@ export class PopsiclePressure extends PressureDevice {
 
   public connect() {
     this.attachNotification();
-    setTimeout(() => {
-      this.updateZero().catch(() => {});
-    }, 1000);
   }
 
   public updateZero(): Promise<void> {

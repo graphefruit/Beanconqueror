@@ -1,6 +1,7 @@
 <!-- Without a device or a curve the graph hides itself; the timer then offers the maximized controls. -->
 @let graphHidden = graph()?.shallFlowProfileBeHidden() !== false;
 @let blocksHead = !graphHidden || flowProfileDownloadable();
+@let running = barButtons().phase === 'running';
 @if(recordingRow()) {
   <!-- The brew goes on in the live view; there is no second live picture here. -->
   <button type="button" class="recording-row" (click)="maximizeFlowGraph()"
@@ -23,12 +24,12 @@
   @for(group of groups().before; track $index) {
     <ng-container [ngTemplateOutlet]="fieldCard" [ngTemplateOutletContext]="{group: group}" />
   }
-  <brew-brewing-preparation-device #brewBrewingPreparationDeviceEl [isEdit]='isEdit' [brewComponent]='this' [data]='data' />
+  <brew-brewing-preparation-device #brewBrewingPreparationDeviceEl [isEdit]='isEdit' [brewRunning]="running" [brewComponent]='this' [data]='data' (givesMachineBack)="brewBrewingGraphEl.leaveMachine()" />
   <!-- Named without a heading: the form has no heading but its title. Named around the card: Ionic moves the
        aria-label of an ion-card into its shadow root, where it names nothing. Hidden, not removed, while it shows
        nothing: the graph keeps the devices. -->
   <div role="group" [attr.aria-label]="'PREPARATION_MACHINE_DEVICES' | translate"
-       [hidden]="!blocksHead && !scaleRowShown() && brewTimeShown() && !graph()?.deviceSilenceHints()?.length">
+       [hidden]="!blocksHead && !scaleRowShown() && brewTimeShown() && !graph()?.deviceSilenceHints()?.length && !unusedDevices()">
   <ion-card class="popover" style="display:flex; flex-direction: column;">
     @if(blocksHead) {
       <ion-item lines="none">
@@ -53,7 +54,10 @@
     @if(scaleRowShown()) {
       <brew-scale-row [started]="scaleRecording()" />
     }
-    <brew-brewing-graph #brewBrewingGraphEl [isEdit]='isEdit' [brewComponent]='this' [data]='data' />
+    @if(unusedDevices(); as sources) {
+      <brew-unused-devices [sources]="sources" [machine]="preparationDeviceSection()?.brewMachine()?.type" />
+    }
+    <brew-brewing-graph #brewBrewingGraphEl [isEdit]='isEdit' [brewRunning]="running" [brewComponent]='this' [data]='data' (shotBegan)="feelStart()" />
     <!-- The timer records the brew with the devices; without the field "Time" it stays here. -->
     @if(!brewTimeShown()) {
       <ng-container [ngTemplateOutlet]="brewTimer" />
@@ -66,18 +70,17 @@
   }
 }
 @if(choosenPreparation && baristamode === true) {
-  <brew-brewing-preparation-device #brewBrewingPreparationDeviceEl [isEdit]='isEdit' [baristamode]="baristamode" [brewComponent]='this' [data]='data' />
+  <brew-brewing-preparation-device #brewBrewingPreparationDeviceEl [isEdit]='isEdit' [baristamode]="baristamode" [brewRunning]="running" [brewComponent]='this' [data]='data' (givesMachineBack)="brewBrewingGraphEl.leaveMachine()" />
   <!-- The scale for espresso: "not found" shows here too. -->
   @if(!isEdit) {
     <brew-scale-row [started]="scaleRecording()" />
   }
-  <brew-brewing-graph [baristamode]="baristamode" #brewBrewingGraphEl [isEdit]='isEdit' [brewComponent]='this' [data]='data' (baristaGraphShown)="baristaGraphShown.emit()" />
+  <brew-brewing-graph [baristamode]="baristamode" #brewBrewingGraphEl [isEdit]='isEdit' [brewRunning]="running" [brewComponent]='this' [data]='data' (baristaGraphShown)="baristaGraphShown.emit()" />
 
   <ion-item style="display:none"  lines="inset">
     <brew-timer #timer (bloomTimer)="setCoffeeBloomingTime($event)" (dripTimer)="setCoffeeDripTime($event)" (listeningToScaleChange)='startListeningToScaleChange($event)'
                 (timerTicked)="brewTimeTicked($event)" (timerStartPressed)="timerStartPressed($event)"
-                (timerResumedPressed)="timerResumedPressed($event)" (timerStarted)="timerStarted($event)"
-                (timerResumed)="timerResumed($event)" (timerPaused)="timerPaused($event)" (timerReset)="timerReset($event)"
+                (timerResumedPressed)="timerResumedPressed($event)" (timerPaused)="timerPaused($event)" (timerReset)="timerReset($event)"
                 (ignoreWeight)="ignoreWeightClicked()"
                 (unignoreWeight)="unignoreWeightClicked()"
                 (tareScale)="tareScale($event)" [bloomTimerVisible]="false"
@@ -448,7 +451,7 @@
     }
     @case ('set_custom_brew_time') {
       <ion-item lines="inset">
-        <ion-input pickerField [helperText]="importHints()['set_custom_brew_time']" label-placement="stacked" label='{{"BREW_CREATION_DATE" | translate}}' readonly (click)="chooseDateTime($event);" [(data)]="customCreationDate" [transform-date]
+        <ion-input pickerField [helperText]="importHints()['set_custom_brew_time']" label-placement="stacked" label='{{"BREW_CREATION_DATE" | translate}}' readonly (click)="chooseDateTime($event);" [data]="shownCreationDate()" [transform-date]
                    displayFormat="{{settings?.date_format}} HH:mm" />
       </ion-item>
     }
@@ -463,11 +466,11 @@
   <ion-item lines="inset">
     <brew-timer #timer (bloomTimer)="setCoffeeBloomingTime($event)" (dripTimer)="setCoffeeDripTime($event)" (listeningToScaleChange)='startListeningToScaleChange($event)'
                 (timerTicked)="brewTimeTicked($event)" (timerStartPressed)="timerStartPressed($event)"
-                (timerResumedPressed)="timerResumedPressed($event)" (timerStarted)="timerStarted($event)"
-                (timerResumed)="timerResumed($event)" (timerPaused)="timerPaused($event)" (timerReset)="timerReset($event)"
+                (timerResumedPressed)="timerResumedPressed($event)" (timerPaused)="timerPaused($event)" (timerReset)="timerReset($event)"
                 (ignoreWeight)="ignoreWeightClicked()"
                 (unignoreWeight)="unignoreWeightClicked()"
-                (tareScale)="tareScale($event)" [initialSeconds]="data.brew_time" [initialMilliseconds]="data.brew_time_milliseconds"
+                (tareScale)="tareScale($event)" (timeEntered)="brewTimeEntered = true"
+                [initialSeconds]="data.brew_time" [initialMilliseconds]="data.brew_time_milliseconds"
                 [bloomTimerVisible]="bloomTimerShown()" [dripTimerVisible]="dripTimerShown()"
                 label="{{'BREW_DATA_TIME' | translate}}" />
     @if(graphHidden) {

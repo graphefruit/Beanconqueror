@@ -3,6 +3,7 @@ import { signal } from '@angular/core';
 import { Subject } from 'rxjs';
 
 import type { LiveBrew } from '../app/brew/brew-flow/live-brew';
+import type { Suppliers } from '../brew-session/rules/measure-sources';
 import {
   ClockTime,
   NEW_TIMER_STATUS,
@@ -13,9 +14,10 @@ import type {
   BrewBarAction,
   BrewBarButtons,
 } from '../interfaces/brew/brew-bar';
-import type { LiveDevices, LiveReading } from '../stores/brews/live-view-rules';
+import type { LiveReading, LiveSource } from '../stores/brews/live-view-rules';
+import { NO_SUPPLIERS } from './no-suppliers';
 
-/** An espresso without a device before its start. A test sets what it looks at. */
+/** A brew without a device before its start. A test sets what it looks at. */
 export class FakeLiveBrew implements LiveBrew {
   public time: ClockTime = { seconds: 0, milliseconds: 0 };
   public firstDripAt = 0;
@@ -36,15 +38,11 @@ export class FakeLiveBrew implements LiveBrew {
     now: () => this.time,
     ticks$: new Subject<void>(),
   };
-  public readonly devices = signal<LiveDevices>({
-    scale: false,
-    pressure: false,
-    temperature: false,
-    machine: null,
-    espresso: true,
-  });
+  public readonly suppliers = signal<Suppliers>(NO_SUPPLIERS);
+  public readonly sources = signal<readonly LiveSource[]>([]);
   public readonly faults = signal<readonly string[]>([]);
   public readonly readings$ = new Subject<LiveReading>();
+  public readonly stopped$ = new Subject<void>();
   public readonly firstDrip = {
     seconds: () => this.firstDripAt,
     button: signal<string | null>(null),
@@ -68,7 +66,8 @@ export class FakeLiveBrew implements LiveBrew {
     this.timer.ticks$.next();
   }
 
-  public connect(devices: Partial<LiveDevices>): void {
-    this.devices.update((before) => ({ ...before, ...devices }));
+  /** Changes who delivers what. */
+  public supply(by: Partial<Suppliers>): void {
+    this.suppliers.update((before) => ({ ...before, ...by }));
   }
 }

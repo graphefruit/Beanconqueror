@@ -1010,7 +1010,6 @@
         },
         "TYPE_MOVE2": {
             "ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "無法連接 Move 2，請確保您與機器距離足夠近及已開啟藍牙。",
-            "RECONNECT_ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "無法重新連接 Move 2，請確保您與機器距離足夠近及已開啟藍牙。",
             "RECONNECTION_COULD_BE_ESTABLISHED": "重新連接成功",
             "STOP_AT_WEIGHT": "達到目標重量後停止",
             "TITLE": "Move 2",

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import {
+  brewedAsEspresso,
   expectNoReadingLost,
   measureBackToForm,
   measureLiveStart,
@@ -53,11 +54,13 @@ import {
 
 const RUNS = Number(process.env.DEVICE_RUNS ?? 3);
 const BREWS = 3;
-const GENERATED = generateDataSet({
-  brews: BREWS,
-  beans: 2,
-  archivedBeanShare: 0,
-});
+const GENERATED = brewedAsEspresso(
+  generateDataSet({
+    brews: BREWS,
+    beans: 2,
+    archivedBeanShare: 0,
+  }),
+);
 const DATA = {
   ...GENERATED,
   // The app cannot write its automatic backup while Capacitor is hidden from it (`simulateValues`).

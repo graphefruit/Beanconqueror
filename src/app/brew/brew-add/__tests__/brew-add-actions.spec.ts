@@ -1,8 +1,3 @@
-import { signal } from '@angular/core';
-
-import { Subscription } from 'rxjs';
-
-import { SCALE_TIMER_COMMAND } from '../../../../classes/devices';
 import BREW_TRACKING from '../../../../data/tracking/brewTracking';
 import type { BrewBarAction } from '../../../../interfaces/brew/brew-bar';
 import { SettingsPopoverBluetoothActionsComponent } from '../../../settings/settings-popover-bluetooth-actions/settings-popover-bluetooth-actions.component';
@@ -12,7 +7,7 @@ interface BarOwner {
   barPressed(_action: BrewBarAction): void;
 }
 
-/** What the add form does around saving: bar, keyboard, screen, leaving. */
+/** What the add form does around saving: bar, screen, leaving. */
 describe('BrewAddComponent actions', () => {
   let component: BrewAddComponent;
   let modalController: { dismiss: jasmine.Spy; create: jasmine.Spy };
@@ -22,7 +17,7 @@ describe('BrewAddComponent actions', () => {
   };
   let trackEvent: jasmine.Spy;
   let barPressed: jasmine.Spy;
-  let scale: { setTimer: jasmine.Spy } | null;
+  let stopScaleTimer: jasmine.Spy;
 
   beforeEach(() => {
     modalController = {
@@ -35,15 +30,17 @@ describe('BrewAddComponent actions', () => {
     };
     trackEvent = jasmine.createSpy('trackEvent');
     barPressed = jasmine.createSpy('barPressed');
-    scale = null;
+    stopScaleTimer = jasmine.createSpy('stopScaleTimer');
     component = Object.assign(Object.create(BrewAddComponent.prototype), {
       settings: { wake_lock: false, track_brew_coordinates: false },
-      showFooter: signal(true),
       modalController,
       uiHelper,
       uiAnalytics: { trackEvent },
-      bleManager: { getScale: () => scale },
-      brewBrewing: { barPressed },
+      brewBrewing: {
+        barPressed,
+        endAutomaticSave: () => undefined,
+        brewBrewingGraphEl: { stopScaleTimer },
+      },
     }) as BrewAddComponent;
   });
 
@@ -57,14 +54,6 @@ describe('BrewAddComponent actions', () => {
 
     expect(finish).toHaveBeenCalledTimes(1);
     expect(barPressed).toHaveBeenCalledOnceWith('tare');
-  });
-
-  it('hides the footer while the keyboard is shown', () => {
-    component.hideFooter();
-    expect(component.showFooter()).toBeFalse();
-
-    component.showFooterAgain();
-    expect(component.showFooter()).toBeTrue();
   });
 
   it('counts the opened form and keeps the screen awake when the setting asks for it', () => {
@@ -102,12 +91,10 @@ describe('BrewAddComponent actions', () => {
     expect(timerStartPressed).not.toHaveBeenCalled();
   });
 
-  it('stops the timer of a connected scale when it closes', async () => {
-    scale = { setTimer: jasmine.createSpy('setTimer') };
-
+  it('stops the timer of the scale when it closes', async () => {
     await component.dismiss();
 
-    expect(scale.setTimer).toHaveBeenCalledOnceWith(SCALE_TIMER_COMMAND.STOP);
+    expect(stopScaleTimer).toHaveBeenCalledTimes(1);
     expect(modalController.dismiss).toHaveBeenCalledOnceWith(
       { dismissed: true },
       undefined,
@@ -134,17 +121,16 @@ describe('BrewAddComponent actions', () => {
     expect(popover.onWillDismiss).toHaveBeenCalled();
   });
 
-  it('ends the automatic save and the close request when it is destroyed', () => {
-    const automaticSave = new Subscription();
-    const closeScreen = new Subscription();
-    component.automaticSaveSubscription = automaticSave;
-    component.closeBrewScreenSubscription = closeScreen;
-
+  it('answers no Magic Tap once it is destroyed', async () => {
+    const timerStartPressed = jasmine.createSpy('timerStartPressed');
+    Object.assign(component, {
+      brewBrewing: { timer: {}, timerStartPressed },
+    });
+    component.ionViewDidEnter();
     component.ngOnDestroy();
 
-    expect(automaticSave.closed).toBeTrue();
-    expect(closeScreen.closed).toBeTrue();
-    expect(component.automaticSaveSubscription).toBeUndefined();
-    expect(component.closeBrewScreenSubscription).toBeUndefined();
+    await component.handleVoiceOverMagicTap();
+
+    expect(timerStartPressed).not.toHaveBeenCalled();
   });
 });

@@ -1,5 +1,6 @@
 import { PreparationDeviceType } from '../../classes/preparationDevice';
 import { PREPARATION_TYPES } from '../../enums/preparations/preparationTypes';
+import type { BrewSessionDriver } from './brew-session-driver';
 import { answerAt, jsonResponse, unreachable } from './fake-network';
 import { Command, MachineStub } from './machine-stubs';
 
@@ -7,11 +8,27 @@ import { Command, MachineStub } from './machine-stubs';
 export const OVERVIEW = '/api/v2/overview';
 export const SET_VALUES = '/api/v2/overview_single';
 export const SCRIPTS = '/api/v2/scripts/list';
+export const LOG = '/api/v2/log/messages';
 const EXECUTE = '/api/v2/scripts/execute';
 const STOP = '/api/v2/scripts/stop';
 /** What it tells it to do. */
 export const runScript = (id: number) => `POST ${EXECUTE} {"ID":${id}}`;
 export const STOP_SCRIPT = `GET ${STOP}`;
+
+/** Chooses in the form the script that "Start" runs; 0 for none. */
+export async function chooseStartScript(
+  driver: BrewSessionDriver,
+  script: number,
+): Promise<void> {
+  const choice = [...document.querySelectorAll('ion-select')].find(
+    ({ label }) => label === 'PREPARATION_DEVICE.TYPE_XENIA.PRESS_START_SCRIPT',
+  );
+  choice.value = script;
+  choice.dispatchEvent(
+    new CustomEvent('ionChange', { detail: { value: script } }),
+  );
+  await driver.wait(200);
+}
 
 const XENIA_URL = 'http://xenia.test';
 /** MA_STATUS of a machine that is on, and of one that runs a script. */
@@ -36,6 +53,8 @@ export class XeniaStub implements MachineStub {
 
   private readonly scripts: Readonly<Record<number, string>>;
   private readonly celsius: number;
+  private readonly bar: (second: number) => number;
+  private readonly log: object;
   private from: number | undefined;
 
   /** `start`, `firstDrip` and `atWeight` are the scripts chosen in the brew; 0 for none. */
@@ -46,7 +65,9 @@ export class XeniaStub implements MachineStub {
     grams = 0,
     brewByWeight = false,
     celsius = 93.4,
+    bar = (second) => Math.min(9, second),
     scripts = { 3: 'Bloom', 4: 'Long pull', 5: 'Ramp down' },
+    log = [],
     stored = {},
   }: {
     start?: number;
@@ -57,12 +78,18 @@ export class XeniaStub implements MachineStub {
     brewByWeight?: boolean;
     /** The temperature it is set to. */
     celsius?: number;
+    /** What its script presses with in each second. */
+    bar?: (second: number) => number;
     /** Those of its owner by id, beside the two it came with. */
     scripts?: Record<number, string>;
+    /** What it has noted down of its shots. */
+    log?: object;
     stored?: Record<string, unknown>;
   } = {}) {
     this.scripts = scripts;
     this.celsius = celsius;
+    this.bar = bar;
+    this.log = log;
     this.connection = {
       type: PreparationDeviceType.XENIA,
       url: XENIA_URL,
@@ -79,6 +106,11 @@ export class XeniaStub implements MachineStub {
 
   public install(): void {
     answerAt(XENIA_URL, (path, request) => this.answer(path, request));
+  }
+
+  /** Its script is over. */
+  public endShot(): void {
+    this.from = undefined;
   }
 
   private async answer(path: string, request: RequestInit): Promise<Response> {
@@ -112,7 +144,10 @@ export class XeniaStub implements MachineStub {
         return {
           MA_STATUS: this.from === undefined ? ON : RUNS_SCRIPT,
           BG_SENS_TEMP_A: 92.7,
-          PU_SENS_PRESS: this.bar(),
+          PU_SENS_PRESS:
+            this.from === undefined
+              ? 0
+              : this.bar((Date.now() - this.from) / 1000),
         };
       case SET_VALUES:
         return { BG_SET_TEMP: this.celsius };
@@ -121,14 +156,10 @@ export class XeniaStub implements MachineStub {
           index_list: Object.keys(this.scripts).map(Number),
           title_list: Object.values(this.scripts),
         };
+      case LOG:
+        return this.log;
       default:
         return {};
     }
-  }
-
-  private bar(): number {
-    return this.from === undefined
-      ? 0
-      : Math.min(9, (Date.now() - this.from) / 1000);
   }
 }

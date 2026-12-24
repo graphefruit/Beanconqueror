@@ -273,11 +273,13 @@ describe('BrewBrewingPreparationDeviceComponent - settings of the last brew with
     {
       name: 'Xenia',
       type: PreparationDeviceType.XENIA,
-      preset: (template) =>
-        (component as unknown as Presetting).instanceXeniaPreparationDevice(
-          xenia,
-          template,
-        ),
+      preset: (template) => {
+        // Who chose the method notes which machine it asks.
+        Object.assign(component, { activeConnectingDevice: xenia });
+        return (
+          component as unknown as Presetting
+        ).instanceXeniaPreparationDevice(xenia, template);
+      },
     },
     {
       name: 'Move 2',
@@ -320,6 +322,32 @@ describe('BrewBrewingPreparationDeviceComponent - settings of the last brew with
       expect(template.preparationDeviceBrew.params).toEqual({
         chosenProfileId: 'template',
       });
+    });
+  }
+
+  for (const { from, repeated } of [
+    { from: 'that is repeated', repeated: true },
+    { from: 'that was the last one', repeated: false },
+  ]) {
+    it(`leaves an imported shot with the brew ${from}`, async () => {
+      const source = brew('9', PreparationDeviceType.METICULOUS, 'own', 500);
+      Object.assign(source.preparationDeviceBrew.params, {
+        shotId: 'a1',
+        shotTimestamp: 1_790_000_000,
+      });
+      brews.push(source);
+
+      await (
+        component as unknown as Presetting
+      ).instanceMeticulousPreparationDevice(
+        meticulous,
+        repeated ? source : undefined,
+      );
+
+      const { type, params } = component.data.preparationDeviceBrew;
+      expect(type).toBe(PreparationDeviceType.METICULOUS);
+      expect(params).toEqual({ chosenProfileId: 'own' });
+      expect(source.preparationDeviceBrew.params.shotId).toBe('a1');
     });
   }
 

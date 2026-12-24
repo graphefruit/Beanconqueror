@@ -83,6 +83,7 @@ import { PreparationStore } from '../../../../stores/preparations/preparation.st
 import { SettingsStore } from '../../../../stores/settings/settings.store';
 import { VesselStore } from '../../../../stores/vessels/vessel.store';
 import { createMockUISettingsStorage } from '../../../../test-utils';
+import { NO_SUPPLIERS } from '../../../../test-utils/no-suppliers';
 import { TimerComponent } from '../../../timer/timer.component';
 import { BrewBrewingComponent } from '../brew-brewing.component';
 
@@ -114,8 +115,15 @@ class BrewBrewingGraphStubComponent implements OnDestroy {
   public uiSmartScaleConnected = BrewBrewingGraphStubComponent.scaleConnected;
   public readonly instance = jasmine.createSpy('instance').and.resolveTo();
   public readonly preparationChanged = jasmine.createSpy('preparationChanged');
+  public readonly deattachToScaleListening = jasmine.createSpy();
   public readonly hasFlowProfile = signal(false);
   public readonly deviceSilenceHints = signal<string[]>([]);
+  public readonly weightDelivered = signal(false);
+  public readonly weighedByScale = signal(false);
+  public readonly sources = signal({ unused: [] });
+  public readonly shownSources = signal(NO_SUPPLIERS);
+  public readonly startTriggers = signal({ scaleWeight: false });
+  public readonly awaitsShot = signal(false);
   public flow_profile_raw = {
     weight: [],
     pressureFlow: [],

@@ -1010,7 +1010,6 @@
         },
         "TYPE_MOVE2": {
             "ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "Move 2 に接続できませんでした。マシンに十分近づき、Bluetooth が有効になっていることを確認してください。",
-            "RECONNECT_ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "Move 2 に再接続できませんでした。マシンに十分近づき、Bluetooth が有効になっていることを確認してください。",
             "RECONNECTION_COULD_BE_ESTABLISHED": "再接続に成功しました",
             "STOP_AT_WEIGHT": "重量で停止",
             "TITLE": "Move 2",

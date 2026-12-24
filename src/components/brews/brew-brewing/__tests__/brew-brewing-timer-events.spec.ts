@@ -35,6 +35,7 @@ describe('BrewBrewingComponent timer events', () => {
     timer.getSeconds.and.returnValue(27);
     graph = jasmine.createSpyObj('BrewBrewingGraphComponent', [
       'timerStarted',
+      'awaitsShot',
       'timerResumed',
       'startListeningToScaleChange',
       'ignoreWeightClicked',
@@ -58,9 +59,9 @@ describe('BrewBrewingComponent timer events', () => {
   });
 
   it('starts the graph recording when the timer starts', async () => {
-    await component.timerStarted('click');
+    await component.timerStarted('button');
 
-    expect(graph.timerStarted).toHaveBeenCalledOnceWith('click');
+    expect(graph.timerStarted).toHaveBeenCalledOnceWith('button');
     expect(scaleRecording()).toBeTrue();
     expect(vibrate).not.toHaveBeenCalled();
   });
@@ -69,7 +70,7 @@ describe('BrewBrewingComponent timer events', () => {
     component.settings.haptic_feedback_active = true;
     component.settings.haptic_feedback_brew_started = true;
 
-    await component.timerStarted('click');
+    await component.timerStarted('button');
 
     expect(vibrate).toHaveBeenCalledTimes(1);
   });
@@ -78,16 +79,16 @@ describe('BrewBrewingComponent timer events', () => {
   it('ignores a second start while the timer already runs', async () => {
     running = true;
 
-    await component.timerStarted('AUTO_START_PRESSURE');
+    await component.timerStarted('pressure');
 
     expect(graph.timerStarted).not.toHaveBeenCalled();
     expect(scaleRecording()).toBeFalse();
   });
 
   it('resumes the graph before the timer', async () => {
-    await component.timerResumedPressed('click');
+    await component.timerResumedPressed('button');
 
-    expect(graph.timerResumed).toHaveBeenCalledOnceWith('click');
+    expect(graph.timerResumed).toHaveBeenCalledOnceWith('button');
     expect(graph.timerResumed).toHaveBeenCalledBefore(timer.resumeTimer);
     expect(timer.resumeTimer).toHaveBeenCalledTimes(1);
   });

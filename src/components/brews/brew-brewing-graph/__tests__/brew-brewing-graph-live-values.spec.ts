@@ -1,14 +1,21 @@
+import { signal } from '@angular/core';
+
 import { Subject } from 'rxjs';
 
+import {
+  linkScale,
+  SayingScale,
+} from '../../../../brew-session/__tests__/linked-scale';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
 import type { LiveReading } from '../../../../stores/brews/live-view-rules';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
 import { CoveredText } from '../covered-text';
+import { recorderWith } from './recorder-with';
 
 describe('BrewBrewingGraphComponent live values of the scale', () => {
   let graph: BrewBrewingGraphComponent;
+  let scale: SayingScale;
   let readings: LiveReading[];
-  let scale: { getWeight: jasmine.Spy; getSecondWeight: jasmine.Spy };
   const el = (): { nativeElement: HTMLElement } => ({
     nativeElement: document.createElement('span'),
   });
@@ -17,26 +24,23 @@ describe('BrewBrewingGraphComponent live values of the scale', () => {
     readings = [];
     const sent = new Subject<LiveReading>();
     sent.subscribe((reading) => readings.push(reading));
-    scale = {
-      getWeight: jasmine.createSpy('getWeight').and.returnValue(36.04),
-      getSecondWeight: jasmine
-        .createSpy('getSecondWeight')
-        .and.returnValue(120.26),
-    };
+    scale = new SayingScale();
+    scale.weigh(36.04);
     const flow = new BrewFlow();
     flow.realtimeFlow.push({ flow_value: 2.456 } as never);
     flow.realtimeFlowSecond.push({ flow_value: 1.234 } as never);
     flow.waterFlow.push({ value: 1 } as never, { value: 2 } as never);
     graph = Object.assign(Object.create(BrewBrewingGraphComponent.prototype), {
       formText: new CoveredText(),
+      awaitsShot: signal(false),
       baristamode: false,
-      flow_profile_raw: flow,
+      ...recorderWith(flow),
       data: { grind_weight: 18 },
       uiHelper: {
         toFixedIfNecessary: (value: number, digits: number) =>
           +Number(value).toFixed(digits),
       },
-      bleManager: { getScale: () => scale },
+      scaleLink: linkScale(scale).link,
       readings: sent,
       smartScaleWeightEl: el(),
       smartScaleWeightPerSecondEl: el(),
@@ -110,17 +114,17 @@ describe('BrewBrewingGraphComponent live values of the scale', () => {
   it('writes the weight and flow of the second scale', () => {
     create();
 
-    graph.setActualSmartSecondInformation();
+    graph.setActualSmartSecondInformation(120.26);
 
     expect(text('smartScaleSecondWeightEl')).toBe('120.3 g');
     expect(text('smartScaleWeightSecondPerSecondEl')).toBe('1.23 g/s');
   });
 
   it('shows 0 when no scale is connected', () => {
-    create({ bleManager: { getScale: () => null } });
+    create({ scaleLink: linkScale(null).link });
 
-    graph.setActualSmartSecondInformation();
+    graph.setActualSmartInformation();
 
-    expect(text('smartScaleSecondWeightEl')).toBe('0 g');
+    expect(text('smartScaleWeightEl')).toBe('0 g');
   });
 });

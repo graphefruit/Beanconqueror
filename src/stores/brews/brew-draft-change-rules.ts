@@ -8,10 +8,17 @@ import {
   DraftField,
   DraftValues,
   FieldChange,
+  FoundValue,
   Origin,
   Origins,
-  Suggestion,
 } from './brew-draft';
+import {
+  fittingGrind,
+  followingGrind,
+  GRIND_FIELDS,
+  MillSources,
+  takenMill,
+} from './brew-draft-mill-rules';
 import {
   copiedValues,
   DraftStart,
@@ -20,11 +27,10 @@ import {
   isEmpty,
   isOfParts,
   sourceOf,
-  takenMill,
   valuesOfBrew,
 } from './brew-draft-rules';
-import { beanAsGroup, GrindField, PrefillIndex } from './brew-prefill-index';
-import { grindChain, newestWith } from './prefill-rules';
+import { beanAsGroup, GrindField } from './brew-prefill-index';
+import { newestWith } from './prefill-rules';
 
 /**
  * What follows when bean, preparation or grinder of a brew change, as pure
@@ -35,31 +41,22 @@ import { grindChain, newestWith } from './prefill-rules';
  * follows.
  */
 
-export interface ChangeSources {
-  readonly index: PrefillIndex;
+export interface ChangeSources extends MillSources {
   /** Whether the form shows a field once the change is made. */
   readonly shows: (field: DraftField) => boolean;
   /** Whether the change may fill a field, see `filledFields`. */
   readonly fills: (field: DraftField) => boolean;
-  /** The burrs that are in a grinder, for a brew that names none. */
-  readonly installedBurr: (mill: string) => string | undefined;
 }
 
 /** What a change of the preparation asks besides. */
 export type PreparationSources = ChangeSources &
-  Pick<DraftStart, 'milliseconds' | 'openMill' | 'vesselOf'>;
+  Pick<DraftStart, 'milliseconds' | 'vesselOf'>;
 
 /** What the choice means for a field; without a value found it is emptied. */
 interface Offer {
   readonly field: DraftField;
-  readonly found?: Suggestion;
+  readonly found?: FoundValue;
 }
-
-const GRIND_FIELDS: readonly GrindField[] = [
-  'grind_size',
-  'mill_speed',
-  'mill_timer',
-];
 
 /** Fields that follow a preparation in a way of their own, or never. */
 const NOT_OF_RECIPE: ReadonlySet<DraftField> = new Set<DraftField>([
@@ -90,11 +87,7 @@ export function changeBean(
   );
 }
 
-/**
- * Grind size, speed and timer follow grinder and burrs. A repeated brew keeps
- * the speed and timer it repeats; only its grind size means nothing on another
- * grinder.
- */
+/** Grind size, speed and timer follow grinder and burrs. */
 export function changeMill(
   draft: BrewDraft,
   mill: Pick<DraftValues, 'mill' | 'mill_burr'>,
@@ -104,13 +97,11 @@ export function changeMill(
   if (!follows(draft)) {
     return changed(draft, 'mill', chosen);
   }
-  const fields: readonly GrindField[] =
-    draft.entry === 'repeat' ? ['grind_size'] : GRIND_FIELDS;
   return changed(
     draft,
     'mill',
     chosen,
-    grindOffers(draft, chosen, fields, sources),
+    grindOffers(draft, chosen, followingGrind(draft.entry), sources),
     intersection(GRIND_FIELDS, hidden(draft, sources.shows)),
   );
 }
@@ -133,7 +124,6 @@ export function changePreparation(
   const recipe =
     draft.entry === 'new' ? recipeOffers(draft, uuid, sources) : [];
   const mill = recipe.find(({ field }) => field === 'mill')?.found?.values;
-  const otherMill = differs('mill', draft.values, { ...draft.values, ...mill });
   return changed(
     draft,
     'method_of_preparation',
@@ -143,7 +133,7 @@ export function changePreparation(
       ...grindOffers(
         draft,
         { ...chosen, ...mill },
-        otherMill ? GRIND_FIELDS : ['grind_size'],
+        mill ? GRIND_FIELDS : ['grind_size'],
         sources,
       ),
       ...vesselOffers(draft, uuid, sources),
@@ -176,37 +166,24 @@ function grindOffers(
   draft: BrewDraft,
   chosen: Partial<DraftValues>,
   fields: readonly GrindField[],
-  { index, fills, installedBurr }: ChangeSources,
+  sources: ChangeSources,
 ): Offer[] {
-  const values = { ...draft.values, ...chosen };
-  const chain = grindChain(index, {
-    group: beanAsGroup({ bean: values.bean }),
-    mill: values.mill,
-    burr: values.mill_burr || installedBurr(values.mill),
-    preparation: values.method_of_preparation,
-  });
-  return fields.map((field) => {
-    const { value, source } = chain[field];
+  const fitting = fittingGrind({ ...draft.values, ...chosen }, sources);
+  return fields.map((field) =>
     // An own value gets its suggestion also while nothing is filled.
-    return value === undefined || !(fills(field) || isEntered(draft, field))
-      ? { field }
-      : {
-          field,
-          found: {
-            values: typeof value === 'object' ? value : { [field]: value },
-            source,
-          },
-        };
-  });
+    sources.fills(field) || isEntered(draft, field)
+      ? { field, found: fitting(field) }
+      : { field },
+  );
 }
 
-/** An own grinder stays without a suggestion. */
 function recipeOffers(
   draft: BrewDraft,
   uuid: string,
-  { index, fills, milliseconds, openMill }: PreparationSources,
+  sources: PreparationSources,
 ): Offer[] {
-  const newest = newestWith(index, {
+  const { index, fills, milliseconds } = sources;
+  const newest = newestWith(index(), {
     group: beanAsGroup({ bean: draft.values.bean }),
     preparation: uuid,
   });
@@ -226,11 +203,24 @@ function recipeOffers(
       ? { field }
       : offer(field, copiedValues(field, earlier, milliseconds)),
   );
-  const mill =
-    fills('mill') && !isEntered(draft, 'mill')
-      ? takenMill(earlier, openMill)
-      : undefined;
+  const mill = otherMill(draft, earlier, sources);
   return mill ? [offer('mill', mill), ...recipe] : recipe;
+}
+
+/**
+ * The grinder of the earlier brew when it is another one. An own grinder stays
+ * without a suggestion.
+ */
+function otherMill(
+  draft: BrewDraft,
+  earlier: DraftValues,
+  sources: PreparationSources,
+): Partial<DraftValues> | undefined {
+  return sources.fills('mill') &&
+    !isEntered(draft, 'mill') &&
+    earlier.mill !== draft.values.mill
+    ? takenMill(earlier, 'new', sources)
+    : undefined;
 }
 
 /** An own vessel stays without a suggestion. */
@@ -263,9 +253,7 @@ function differs(
 ): boolean {
   return (
     !(isEmpty(field, before) && isEmpty(field, after)) &&
-    DRAFT_KEYS[field].some(
-      (key) => !isEqual(before[key] || undefined, after[key] || undefined),
-    )
+    DRAFT_KEYS[field].some((key) => !isEqual(before[key], after[key]))
   );
 }
 

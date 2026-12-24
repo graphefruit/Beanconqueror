@@ -3,7 +3,13 @@ import { Brew } from '../../../../classes/brew/brew';
 import { Mill } from '../../../../classes/mill/mill';
 import { Preparation } from '../../../../classes/preparation/preparation';
 import { PreparationTool } from '../../../../classes/preparation/preparationTool';
+import { PreparationDeviceType } from '../../../../classes/preparationDevice';
+import {
+  Move2Device,
+  Move2Params,
+} from '../../../../classes/preparationDevice/move2/move2Device';
 import { Settings } from '../../../../classes/settings/settings';
+import { Vessel } from '../../../../classes/vessel/vessel';
 import { Water } from '../../../../classes/water/water';
 import { BrewTimerComponent } from '../../../../components/brew-timer/brew-timer.component';
 import { TimerComponent } from '../../../../components/timer/timer.component';
@@ -11,6 +17,7 @@ import { BREW_QUANTITY_TYPES_ENUM } from '../../../../enums/brews/brewQuantityTy
 import { PREPARATION_SORT_AFTER } from '../../../../enums/preparations/preparationSortAfter';
 import { PREPARATION_SORT_ORDER } from '../../../../enums/preparations/preparationSortOrder';
 import { IBrew } from '../../../../interfaces/brew/iBrew';
+import { IMillBurr } from '../../../../interfaces/mill/iMill';
 import { IBrewParameter } from '../../../../interfaces/parameter/iBrewParameter';
 import { UIBrewStorage } from '../../../../services/uiBrewStorage';
 import {
@@ -18,35 +25,50 @@ import {
   StoredForBrewing,
   WayIn,
 } from '../../../../test-utils/brew-form-harness';
+import {
+  named,
+  switchAll,
+  withUuid,
+} from '../../../../test-utils/stored-entries';
 
 type Parameter = keyof IBrewParameter;
 
-function withUuid<T extends { config: { uuid: string } }>(
-  entry: T,
-  uuid: string,
-  fields: Partial<T> = {},
-): T {
-  Object.assign(entry, fields);
-  entry.config.uuid = uuid;
-  return entry;
+/** A brew made at this time, which is its uuid as well. */
+function brewAt(at: number, fields: Partial<Brew>): Brew {
+  const brew = withUuid(new Brew(), `${at}`, fields);
+  brew.config.unix_timestamp = at;
+  return brew;
 }
 
-/** An entry named like its uuid; the lists of beans and grinders sort by name. */
-function named<T extends { name: string; config: { uuid: string } }>(
-  entry: T,
-  uuid: string,
-  fields: Partial<T> = {},
-): T {
-  entry.name = uuid;
-  return withUuid(entry, uuid, fields);
+/** Connects a Move 2 that starts per bean and is out of reach just now. */
+function withMove2(preparation: Preparation): void {
+  const machine = preparation.connectedPreparationDevice;
+  machine.type = PreparationDeviceType.MOVE2;
+  machine.bluetoothId = 'move2';
+  machine.customParams = { stopWeightStart: 'bean' };
+  spyOn(Move2Device.prototype, 'connect').and.callFake((_connected, failed) => {
+    failed();
+    return Promise.resolve();
+  });
+  spyOn(Move2Device.prototype, 'destroy');
 }
 
-function switchAll(switches: object, on: boolean): void {
-  for (const [key, value] of Object.entries(switches)) {
-    if (typeof value === 'boolean') {
-      (switches as Record<string, boolean>)[key] = on;
-    }
-  }
+/** The brew, made with this machine and this stop. */
+function stoppedAt(brew: Brew, weight: number): Brew {
+  brew.preparationDeviceBrew = {
+    type: PreparationDeviceType.MOVE2,
+    params: Object.assign(new Move2Params(), { stopAtWeight: weight }),
+  };
+  return brew;
+}
+
+/** Burrs that were added to their grinder at this time. */
+function burr(uuid: string, addedAt: number): IMillBurr {
+  return {
+    config: { uuid, unix_timestamp: addedAt },
+    name: uuid,
+    archived: false,
+  };
 }
 
 /** The first bean, preparation and grinder of their lists. */
@@ -107,6 +129,12 @@ const BEFORE: Readonly<
 };
 
 const PARAMETERS = Object.keys(BEFORE) as (keyof typeof BEFORE)[];
+/** These only count for the grinder they were used with. */
+const OF_THE_GRINDER: readonly Parameter[] = [
+  'grind_size',
+  'mill_speed',
+  'mill_timer',
+];
 const TAKEN_KEYS = Object.values(BEFORE).flatMap(
   (values) => Object.keys(values) as (keyof IBrew)[],
 );
@@ -161,7 +189,7 @@ describe('A new brew that starts from an earlier one', () => {
     form = new BrewFormHarness();
   });
 
-  afterEach(() => form.leave());
+  afterEach(() => form.close());
 
   async function open(way?: WayIn): Promise<Readonly<IBrew>> {
     await form.store(stored);
@@ -189,6 +217,10 @@ describe('A new brew that starts from an earlier one', () => {
       for (const parameter of PARAMETERS) {
         it(`takes over ${parameter} alone when only this is switched on`, async () => {
           switches()[parameter] = true;
+          if (OF_THE_GRINDER.includes(parameter)) {
+            // The new brew keeps the first grinder.
+            last.mill = FIRST.mill;
+          }
 
           const brew = await open(way);
 
@@ -240,8 +272,37 @@ describe('A new brew that starts from an earlier one', () => {
         expect(brew.bean).toBe('brazil');
         expect(brew.method_of_preparation).toBe('aeropress');
         expect(brew.mill).toBe('comandante');
-        expect(brew.grind_size).toBe('14');
+        expect(brew.grind_size).toBe('');
       });
+
+      it('takes the grind size last used with the grinder it gets instead of an archived one', async () => {
+        switchAll(switches(), true);
+        stored.mills[1].finished = true;
+        const onTheFirst = brewAt(1000, {
+          mill: 'comandante',
+          method_of_preparation: 'espresso',
+          grind_size: '22',
+        });
+        stored = { ...stored, brews: [onTheFirst, last] };
+
+        const brew = await open(way);
+
+        expect(brew.mill).toBe('comandante');
+        expect(brew.grind_size).toBe('22');
+      });
+
+      for (const [burrs, storedAs, expected] of [
+        ['the burrs', 'ssp', 'ssp'],
+        ['the original burrs', undefined, 'niche'],
+      ]) {
+        it(`takes over ${burrs} with the grinder`, async () => {
+          switches().mill = true;
+          stored.mills[1].burrs = [burr('niche', 1000), burr('ssp', 1500)];
+          last.mill_burr = storedAs;
+
+          expect((await open(way)).mill_burr).toBe(expected);
+        });
+      }
 
       it('takes over water that is used up', async () => {
         switches().water = true;
@@ -266,12 +327,94 @@ describe('A new brew that starts from an earlier one', () => {
     });
   }
 
+  describe('when other burrs are in its grinder now', () => {
+    /** The original burrs, which the last brew was made with, and others. */
+    let burrs: [own: IMillBurr, others: IMillBurr];
+
+    /** A brew that was ground with the other burrs. */
+    const onOthers = (at: number, fields: Partial<Brew>) =>
+      brewAt(at, { mill: 'niche', mill_burr: 'ssp', ...fields });
+
+    const REASONS = [
+      {
+        because: 'they were installed since',
+        happens: () => (burrs[1].installed_at = 3000),
+      },
+      {
+        because: 'they were used since with another preparation',
+        happens: () => {
+          const since = onOthers(3000, { method_of_preparation: 'aeropress' });
+          stored = { ...stored, brews: [last, since] };
+        },
+      },
+      {
+        because: 'its own are archived',
+        happens: () => (burrs[0].archived = true),
+      },
+    ];
+
+    beforeEach(() => {
+      switchAll(settings.default_last_coffee_parameters, true);
+      switchAll(settings.repeat_coffee_parameters, true);
+      burrs = [burr('niche', 1000), burr('ssp', 1500)];
+      stored.mills[1].burrs = burrs;
+    });
+
+    for (const { because, happens } of REASONS) {
+      it(`gives them to a new brew, without a grind size, when ${because}`, async () => {
+        happens();
+
+        const brew = await open({ preparation: 'espresso' });
+
+        expect(brew.mill).toBe('niche');
+        expect(brew.mill_burr).toBe('ssp');
+        expect(brew.grind_size).toBe('');
+      });
+    }
+
+    it('takes the grind size last used with them and the preparation', async () => {
+      const before = onOthers(1800, {
+        method_of_preparation: 'espresso',
+        grind_size: '38',
+      });
+      const since = onOthers(3000, {
+        method_of_preparation: 'aeropress',
+        grind_size: '60',
+      });
+      stored = { ...stored, brews: [before, last, since] };
+
+      const brew = await open({ preparation: 'espresso' });
+
+      expect(brew.mill_burr).toBe('ssp');
+      expect(brew.grind_size).toBe('38');
+    });
+
+    it('repeats a brew with its own burrs and grind size', async () => {
+      burrs[1].installed_at = 3000;
+
+      const brew = await open({ repeat: 'last' });
+
+      expect(brew.mill_burr).toBe('niche');
+      expect(brew.grind_size).toBe('14');
+    });
+
+    it('leaves archived burrs and their grind size out of a repeated brew', async () => {
+      burrs[0].archived = true;
+
+      const brew = await open({ repeat: 'last' });
+
+      expect(brew.mill).toBe('niche');
+      expect(brew.mill_burr).toBeUndefined();
+      expect(brew.grind_size).toBe('');
+    });
+  });
+
   describe('by the way into the form', () => {
     /** An older brew with the espresso, and a newer one with the AeroPress. */
     beforeEach(() => {
       settings.manage_parameters.set_last_coffee_brew = true;
       switchAll(settings.default_last_coffee_parameters, true);
-      const newest = withUuid(new Brew(), 'newest', {
+      const newest = brewAt(3000, {
         bean: 'kenya',
         mill: 'niche',
         method_of_preparation: 'aeropress',
@@ -282,7 +425,6 @@ describe('A new brew that starts from an earlier one', () => {
           { bean: 'brazil', grind_weight: 5 },
         ],
       });
-      newest.config.unix_timestamp = 3000;
       stored = { ...stored, brews: [last, newest] };
     });
 
@@ -325,19 +467,114 @@ describe('A new brew that starts from an earlier one', () => {
       expect(brew.grind_size).toBe('22');
     });
 
+    for (const [state, prefills] of [
+      ['on', true],
+      ['off', false],
+    ] as const) {
+      it(`stops at the weight of this bean from "Brew" at it with prefilling ${state}`, async () => {
+        settings.manage_parameters.set_last_coffee_brew = prefills;
+        // The preparation of the last brew stands first in the list.
+        settings.preparation_sort.OPEN = new Settings().preparation_sort.OPEN;
+        withMove2(espresso);
+        const older = withUuid(new Brew(), 'older', {
+          bean: 'kenya',
+          method_of_preparation: 'espresso',
+        });
+        last.bean = 'brazil';
+        stored = {
+          ...stored,
+          brews: [stoppedAt(last, 40), stoppedAt(older, 33)],
+        };
+
+        const brew = await open({ bean: 'kenya' });
+
+        expect(brew.method_of_preparation).toBe('espresso');
+        expect(
+          (brew.preparationDeviceBrew.params as Move2Params).stopAtWeight,
+        ).toBe(33);
+      });
+    }
+
     it('asks the preparation for its own switches when it has some', async () => {
       settings.manage_parameters.set_last_coffee_brew = false;
       espresso.use_custom_parameters = true;
       switchAll(espresso.manage_parameters, true);
       switchAll(espresso.default_last_coffee_parameters, false);
-      espresso.default_last_coffee_parameters.grind_size = true;
+      espresso.default_last_coffee_parameters.grind_weight = true;
 
       const brew = await open({ preparation: 'espresso' });
 
       expect(valuesOf(brew)).toEqual({
         ...NOTHING_TAKEN,
         ...BEFORE.method_of_preparation,
-        ...BEFORE.grind_size,
+        ...BEFORE.grind_weight,
+      });
+    });
+
+    describe('when only single preparations prefill', () => {
+      let aeropress: Preparation;
+
+      beforeEach(() => {
+        settings.manage_parameters.set_last_coffee_brew = false;
+        switchAll(settings.default_last_coffee_parameters, true);
+        aeropress = stored.preparations[0];
+        const older = brewAt(1000, {
+          method_of_preparation: 'aeropress',
+          mill: 'comandante',
+          grind_size: '20',
+        });
+        stored = { ...stored, brews: [older, last] };
+      });
+
+      it('takes the last brew when its preparation does, whichever stands first', async () => {
+        espresso.manage_parameters.set_last_coffee_brew = true;
+
+        const brew = await open();
+
+        expect(brew.method_of_preparation).toBe('espresso');
+        expect(brew.grind_size).toBe('14');
+      });
+
+      it('takes the last brew of the first preparation when only this one does', async () => {
+        aeropress.manage_parameters.set_last_coffee_brew = true;
+
+        const brew = await open();
+
+        expect(brew.method_of_preparation).toBe('aeropress');
+        expect(brew.grind_size).toBe('20');
+      });
+
+      for (const { how, enter } of [
+        {
+          how: 'the form opens with it',
+          enter: () => open({ preparation: 'espresso' }),
+        },
+        {
+          how: 'it is chosen in the form',
+          enter: async () => {
+            const brew = await open({ preparation: 'aeropress' });
+            await form.fields.choose('Preparation', 'espresso');
+            return brew;
+          },
+        },
+      ]) {
+        it(`fills in the vessel of a preparation that does when ${how}`, async () => {
+          espresso.manage_parameters.set_last_coffee_brew = true;
+          last.vessel = 'mug';
+          stored = { ...stored, vessels: [named(new Vessel(), 'mug')] };
+
+          const brew = await enter();
+
+          expect(brew.method_of_preparation).toBe('espresso');
+          expect(brew.vessel).toBe('mug');
+        });
+      }
+
+      it('leaves an archived preparation out of it', async () => {
+        espresso.manage_parameters.set_last_coffee_brew = true;
+        espresso.finished = true;
+
+        expect(valuesOf(await open())).toEqual(NOTHING_TAKEN);
       });
     });
 
@@ -370,30 +607,16 @@ describe('A new brew that starts from an earlier one', () => {
   describe('on the screen', () => {
     beforeEach(() => switchAll(settings.repeat_coffee_parameters, true));
 
-    /** Repeats the last brew; the timers show its times a moment later. */
-    async function repeatOnScreen(): Promise<void> {
-      await open({ repeat: 'last' });
-      await new Promise((resolve) => setTimeout(resolve, 300));
-    }
-
-    /** What the input with this label shows. */
-    async function shown(label: string): Promise<string | undefined> {
-      const input = [...form.element.querySelectorAll('ion-input')].find(
-        (field) => field.label === label,
-      );
-      return (await input?.getInputElement())?.value;
-    }
-
     it('shows the times it took over in their timers', async () => {
       stored.mills[1].has_timer = true;
 
-      await repeatOnScreen();
+      await open({ repeat: 'last' });
 
       expect({
-        mill: await shown('Grind Time'),
-        temperature: await shown('Temperature Time'),
-        brew: await shown('Brew time'),
-        bloom: await shown('Bloom Time / Pre-infusion'),
+        mill: await form.fields.shown('Grind Time'),
+        temperature: await form.fields.shown('Temperature Time'),
+        brew: await form.fields.shown('Brew time'),
+        bloom: await form.fields.shown('Bloom Time / Pre-infusion'),
       }).toEqual({
         mill: '0:12.340',
         temperature: '0:40.100',
@@ -402,15 +625,25 @@ describe('A new brew that starts from an earlier one', () => {
       });
     });
 
-    it('sets no time any more once it was left', async () => {
+    it('names the burrs it took over with the grinder', async () => {
+      stored.mills[1].burrs = [burr('niche', 1000), burr('ssp', 1500)];
+      last.mill_burr = 'ssp';
+
       await open({ repeat: 'last' });
+
+      expect(await form.fields.shown('Grinder')).toBe('niche – ssp');
+    });
+
+    it('sets no time any more once it was left', async () => {
+      await form.store(stored);
+      await form.open({ repeat: 'last' }, 0);
       const set = [
         spyOn(BrewTimerComponent.prototype, 'setTime'),
         spyOn(TimerComponent.prototype, 'setTime'),
       ];
 
-      form.leave();
-      await new Promise((resolve) => setTimeout(resolve, 300));
+      await form.leave();
+      await form.wait(300);
 
       expect(set.flatMap((time) => time.calls.allArgs())).toEqual([]);
     });
@@ -419,12 +652,9 @@ describe('A new brew that starts from an earlier one', () => {
       stored.waters[0].name = 'Tap water';
       stored.waters[0].finished = true;
 
-      await repeatOnScreen();
+      await open({ repeat: 'last' });
 
-      const water = [...form.element.querySelectorAll('ion-select')].find(
-        (select) => select.label === 'Water',
-      );
-      expect(water.selectedText).toBe('Tap water');
+      expect(await form.fields.shown('Water')).toBe('Tap water');
     });
   });
 });

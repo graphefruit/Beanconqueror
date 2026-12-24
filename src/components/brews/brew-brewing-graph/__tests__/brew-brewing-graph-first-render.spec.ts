@@ -24,10 +24,12 @@ import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
 import { UIToast } from '../../../../services/uiToast';
 import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
 import {
-  FakePressure,
   FakeScale,
+  FakeThermometer,
 } from '../../../../stores/devices/__tests__/fake-devices';
 import { DeviceState } from '../../../../stores/devices/device-state';
+import { SettingsStore } from '../../../../stores/settings/settings.store';
+import { NO_SUPPLIERS } from '../../../../test-utils/no-suppliers';
 import { BrewBrewingPreparationDeviceComponent } from '../../brew-brewing-preparation-device/brew-brewing-preparation-device.component';
 import { BrewBrewingComponent } from '../../brew-brewing/brew-brewing.component';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
@@ -39,6 +41,12 @@ import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
  * keyboard or screen reader user with it.
  */
 describe('BrewBrewingGraphComponent devices on the first render', () => {
+  const NOTHING_STARTS = {
+    machine: false,
+    scaleWeight: false,
+    pressure: false,
+    temperature: false,
+  };
   let state: DeviceState;
   let capacitor: boolean;
 
@@ -73,11 +81,19 @@ describe('BrewBrewingGraphComponent devices on the first render', () => {
         { provide: ThemeService, useValue: { dark: signal(false) } },
         { provide: BrewUsageStore, useValue: { storedBrewsOf: () => [] } },
         {
+          provide: SettingsStore,
+          useValue: {
+            settings: signal({
+              bluetooth_scale_listening_threshold_active: true,
+              pressure_threshold_active: true,
+              temperature_threshold_active: true,
+            }),
+          },
+        },
+        {
           provide: CoffeeBluetoothDevicesService,
           useValue: {
             getScale: () => state.scale(),
-            getPressureDevice: () => state.pressureDevice(),
-            getTemperatureDevice: () => state.temperatureDevice(),
           },
         },
       ],
@@ -98,8 +114,8 @@ describe('BrewBrewingGraphComponent devices on the first render', () => {
     const component = create();
 
     expect(component.uiSmartScaleConnected).toBeFalse();
-    expect(component.uiPressureConnected).toBeFalse();
-    expect(component.uiTemperatureConnected).toBeFalse();
+    expect(component.shallFlowProfileBeHidden()).toBeTrue();
+    expect(component.startTriggers()).toEqual(NOTHING_STARTS);
   });
 
   it('lets the form follow devices that connect and go later without a zone check', () => {
@@ -108,19 +124,18 @@ describe('BrewBrewingGraphComponent devices on the first render', () => {
     const shown = computed(() => [
       component.uiSmartScaleConnected,
       component.uiSmartScaleSupportsTaring,
-      component.uiSmartScaleConnectedSupportsTwoWeights,
-      component.uiPressureConnected,
+      component.startTriggers().temperature,
     ]);
-    expect(shown()).toEqual([false, false, false, false]);
+    expect(shown()).toEqual([false, false, false]);
 
     state.setScale(new FakeScale());
-    state.setPressureDevice(new FakePressure());
+    state.setTemperatureDevice(new FakeThermometer());
 
-    expect(shown()).toEqual([true, true, false, true]);
+    expect(shown()).toEqual([true, true, true]);
 
     state.setScale(null);
 
-    expect(shown()).toEqual([false, false, false, true]);
+    expect(shown()).toEqual([false, false, true]);
   });
 
   it('shows every device in the web build, which has no Bluetooth', () => {
@@ -129,18 +144,26 @@ describe('BrewBrewingGraphComponent devices on the first render', () => {
     const component = create();
 
     expect(component.uiSmartScaleConnected).toBeTrue();
-    expect(component.uiPressureConnected).toBeTrue();
-    expect(component.uiTemperatureConnected).toBeTrue();
+    expect(component.startTriggers()).toEqual({
+      ...NOTHING_STARTS,
+      scaleWeight: true,
+      temperature: true,
+    });
+    // Its pressure sensor, too, though there is no espresso yet.
+    expect(component.sources().unused).toEqual([
+      { device: 'pressureSensor', why: 'espressoOnly' },
+    ]);
+    expect(component.shownSources()).toEqual({
+      ...NO_SUPPLIERS,
+      weight: 'scale',
+      temperature: 'thermometer',
+    });
   });
 
   it('records a pressure reading of a timer started before the graph is mounted', () => {
     state.setScale(new FakeScale());
     const component = create();
     Object.assign(component, {
-      uiHelper: {
-        toFixedIfNecessary: (value: number) => value,
-        getActualTimeWithMilliseconds: () => 0,
-      },
       brewComponent: { getTime: () => 0 },
       data: {
         getPreparation: () => ({ style_type: PREPARATION_STYLE_TYPE.ESPRESSO }),
@@ -189,7 +212,13 @@ describe('BrewBrewingGraphComponent devices on the first render', () => {
       component = create();
       component.brewComponent = {
         timer: { isTimerRunning: () => running },
-        preparationDeviceSection: signal({ machine: shownMachine }),
+        preparationDeviceSection: signal({
+          machine: shownMachine,
+          brewMachine: () => {
+            const { connected, type } = shownMachine();
+            return connected ? { type, choice: {} } : undefined;
+          },
+        }),
       } as unknown as BrewBrewingComponent;
       redraw = spyOn(component, 'redrawGraph');
       TestBed.tick();
@@ -207,16 +236,18 @@ describe('BrewBrewingGraphComponent devices on the first render', () => {
     }
 
     it('shows its tiles and chips and draws its series', async () => {
-      const shown = computed(() => [
-        component.uiPreparationDeviceConnected,
-        component.uiPreparationDeviceType,
-      ]);
-      expect(shown()).toEqual([false, undefined]);
+      const shown = computed(() => component.shownSources());
+      expect(shown()).toEqual(NO_SUPPLIERS);
       expect(redraw).not.toHaveBeenCalled();
 
       await connectSanremo();
 
-      expect(shown()).toEqual([true, PreparationDeviceType.SANREMO_YOU]);
+      expect(shown()).toEqual({
+        ...NO_SUPPLIERS,
+        pressure: 'machine',
+        temperature: 'machine',
+        water: 'machine',
+      });
       expect(redraw).toHaveBeenCalledTimes(1);
     });
 
@@ -232,7 +263,7 @@ describe('BrewBrewingGraphComponent devices on the first render', () => {
       });
       TestBed.tick();
 
-      expect(component.uiPreparationDeviceConnected).toBeFalse();
+      expect(component.shownSources()).toEqual(NO_SUPPLIERS);
       expect(redraw).toHaveBeenCalledTimes(2);
     });
 
@@ -241,9 +272,7 @@ describe('BrewBrewingGraphComponent devices on the first render', () => {
 
       await connectSanremo();
 
-      expect(component.uiPreparationDeviceType).toBe(
-        PreparationDeviceType.SANREMO_YOU,
-      );
+      expect(component.shownSources().pressure).toBe('machine');
       expect(redraw).not.toHaveBeenCalled();
     });
 

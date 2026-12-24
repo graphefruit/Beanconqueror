@@ -5,6 +5,7 @@ import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
 import { UIToast } from '../../../services/uiToast';
 import { BrewUsageStore, EquipmentUsage } from '../../brews/brew-usage.store';
+import { FlowFiles } from '../../brews/flow-files';
 import { DeleteCommands, Deletion } from '../../delete-commands';
 import { ChangeBackup } from '../../settings/change-backup';
 import { SettingsCommands } from '../../settings/settings-commands';
@@ -34,11 +35,11 @@ describe('GraphActionRunner', () => {
     const commands = jasmine.createSpyObj<GraphCommands>('GraphCommands', [
       'archive',
       'unarchive',
-      'deleteProfile',
     ]);
     commands.archive.and.callFake(step('archive', () => true));
     commands.unarchive.and.callFake(step('unarchive', () => true));
-    commands.deleteProfile.and.callFake((path) =>
+    const flowFiles = jasmine.createSpyObj<FlowFiles>('FlowFiles', ['delete']);
+    flowFiles.delete.and.callFake((path) =>
       step(`file ${path}`, () => undefined)(),
     );
     const deletes = jasmine.createSpyObj<DeleteCommands>('DeleteCommands', [
@@ -65,6 +66,7 @@ describe('GraphActionRunner', () => {
     TestBed.configureTestingModule({
       providers: [
         { provide: GraphCommands, useValue: commands },
+        { provide: FlowFiles, useValue: flowFiles },
         { provide: DeleteCommands, useValue: deletes },
         { provide: BrewUsageStore, useValue: { byGraph: usage } },
         {

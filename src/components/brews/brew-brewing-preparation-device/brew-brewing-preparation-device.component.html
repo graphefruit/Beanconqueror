@@ -12,7 +12,7 @@
         <ion-item lines="inset">
           <ion-select cancelText="{{'CANCEL' | translate}}" okText="{{'CHOOSE' | translate}}" [label]="'PREPARATION_DEVICE.TYPE_XENIA.PRESS_START_SCRIPT' | translate" label-placement="stacked"
                       [interfaceOptions]="customXeniaOptions"
-                      [(ngModel)]="params.scriptStartId"
+                      [(ngModel)]="params.scriptStartId" (ngModelChange)="publishTargets()"
                       (ionChange)='checkXeniaScripts()'
                       [placeholder]="'BREW.PLACE_HOLDER.BREW_DATA_PREPARATION_METHOD' | translate">
             <ion-select-option [value]="0">
@@ -56,7 +56,7 @@
           </ion-select>
         </ion-item>
         <ion-item
-          [disabled]="!(params.scriptStartId > 0 && brewComponent?.brewBrewingGraphEl?.uiSmartScaleConnected)"
+          [disabled]="!(params.scriptStartId > 0 && brewComponent?.brewBrewingGraphEl?.weighedByScale())"
           lines="none">
           <ion-input [label]="'PREPARATION_DEVICE.TYPE_XENIA.SCRIPT_AT_WEIGHT' | translate" label-placement="stacked"
                      [(ngModel)]="params.scriptAtWeightReachedNumber"
@@ -64,7 +64,7 @@
                      prevent-characters remove-empty-number type="text" />
         </ion-item>
         <ion-item
-          [disabled]="!(params.scriptStartId > 0 && brewComponent?.brewBrewingGraphEl?.uiSmartScaleConnected && params.scriptAtWeightReachedNumber>0)"
+          [disabled]="!(params.scriptStartId > 0 && brewComponent?.brewBrewingGraphEl?.weighedByScale() && params.scriptAtWeightReachedNumber>0)"
           lines="inset">
           <ion-select cancelText="{{'CANCEL' | translate}}" okText="{{'CHOOSE' | translate}}" [label]="'PREPARATION_DEVICE.TYPE_XENIA.CHOOSE_SCRIPT_AT_WEIGHT' | translate"
                       label-placement="stacked"
@@ -82,7 +82,7 @@
           </ion-select>
         </ion-item>
         <ion-item
-          [disabled]="!(params.scriptStartId > 0 && brewComponent?.brewBrewingGraphEl?.uiSmartScaleConnected && params.scriptAtWeightReachedNumber>0)"
+          [disabled]="!(params.scriptStartId > 0 && brewComponent?.brewBrewingGraphEl?.weighedByScale() && params.scriptAtWeightReachedNumber>0)"
           lines="inset">
           <ion-checkbox [(ngModel)]="params.brew_by_weight_active">{{
               "PREPARATION_DEVICE.TYPE_XENIA.BREW_BY_WEIGHT_ACTIVE" | translate
@@ -105,7 +105,7 @@
           <ion-select cancelText="{{'CANCEL' | translate}}" okText="{{'CHOOSE' | translate}}" [label]="'PREPARATION_DEVICE.TYPE_METICULOUS.CHOOSE_PROFILE' | translate"
                       label-placement="stacked"
                       [interfaceOptions]="customXeniaOptions"
-                      [(ngModel)]="params.chosenProfileId"
+                      [(ngModel)]="params.chosenProfileId" (ngModelChange)="publishTargets()"
                       [placeholder]="'BREW.PLACE_HOLDER.BREW_DATA_PREPARATION_METHOD' | translate">
             <ion-select-option [value]="''">
               {{ "PREPARATION_DEVICE.TYPE_METICULOUS.NO_PROFILE" | translate }}
@@ -258,7 +258,7 @@
                 </ion-label>
               </ion-item>
             }
-            <ion-item lines="none" [disabled]="!(brewComponent?.brewBrewingGraphEl?.uiSmartScaleConnected)">
+            <ion-item lines="none" [disabled]="!(brewComponent?.brewBrewingGraphEl?.weighedByScale())">
               <ion-input [label]="'PREPARATION_DEVICE.TYPE_SANREMO_YOU.STOP_AT_WEIGHT' | translate"
                          label-placement="stacked"
                          [(ngModel)]="params.stopAtWeight" inputmode="decimal"
@@ -303,7 +303,7 @@
   } @else if (move2()) {
       <ion-card class="popover" style="display:flex; flex-direction: column;">
         <ion-item lines="none">
-          <span role="heading" aria-level="2" class="ion-title ion-padding-top">{{ "PREPARATION_DEVICE.TYPE_MOVE2.TITLE" | translate }}</span>
+          <span #move2Title tabindex="-1" role="heading" aria-level="2" class="ion-title ion-padding-top">{{ "PREPARATION_DEVICE.TYPE_MOVE2.TITLE" | translate }}</span>
         </ion-item>
         <ion-item lines="{{params.remotePreinfusionEnable ? 'inset' : 'none'}}">
           <ion-checkbox [(ngModel)]="params.remotePreinfusionEnable">{{
@@ -327,7 +327,7 @@
                        prevent-characters remove-empty-number type="text" />
           </ion-item>
         }
-        <ion-item [disabled]="!(brewComponent?.brewBrewingGraphEl?.uiSmartScaleConnected)" lines="inset">
+        <ion-item [disabled]="!(brewComponent?.brewBrewingGraphEl?.weighedByScale())" lines="inset">
           <ion-input [label]="'PREPARATION_DEVICE.TYPE_MOVE2.STOP_AT_WEIGHT' | translate"
                      label-placement="stacked"
                      [(ngModel)]="params.stopAtWeight" inputmode="decimal"
@@ -336,24 +336,29 @@
         </ion-item>
       </ion-card>
   }
-} @else if (sanremoAway() && !baristamode) {
-  @let stop = sanremoGroup().control ? targets()?.stopAtWeight : 0;
+} @else if (!baristamode && away(); as texts) {
+  @let stop = awayStop();
   <!-- The machine did not answer: nothing to choose, but the stop the brew starts with stays in sight. -->
-  <section class="sanremo-group" aria-labelledby="sanremo-group-title">
+  <section #awayGroup class="sanremo-group" aria-labelledby="machine-group-title">
     <ion-list class="bq-rows" inset>
-      <p class="sanremo-name" id="sanremo-group-title"
-         [attr.aria-label]="'SANREMO_BREW.GROUP_SPOKEN' | translate">{{ 'SANREMO_BREW.GROUP' | translate }}</p>
-      <ion-item class="sanremo-navrow" [lines]="stop ? 'full' : 'none'">
+      <p class="sanremo-name" id="machine-group-title" role="listitem"
+         [attr.aria-label]="texts.titleSpoken | translate: texts.titleParams">{{ texts.title | translate: texts.titleParams }}</p>
+      <ion-item class="sanremo-navrow" [lines]="canConnectAgain() || stop ? 'full' : 'none'">
         <ion-label>
           <span class="sanremo-nav-label">{{ 'SANREMO_MACHINE_AWAY_TITLE' | translate }}</span>
-          <span class="sanremo-nav-value">{{ 'SANREMO_MACHINE_AWAY_CHECK' | translate }}</span>
+          <span class="sanremo-nav-value">{{ texts.check | translate }}</span>
         </ion-label>
       </ion-item>
+      @if (canConnectAgain()) {
+        <ion-item button [detail]="false" [lines]="stop ? 'full' : 'none'" (click)="connectAgain()">
+          <ion-label class="bq-action">{{ (connectingAgain() ? 'PREPARATION_MACHINE_STATE_CHECKING' : 'PREPARATION_MACHINE_RECONNECT') | translate }}</ion-label>
+        </ion-item>
+      }
       @if (stop) {
         @let weight = stop | appNumber: 1;
         <ion-item class="sanremo-navrow" lines="none">
           <ion-label>
-            <span class="sanremo-nav-label">{{ 'PREPARATION_DEVICE.TYPE_SANREMO_YOU.STOP_AT_WEIGHT' | translate }}</span>
+            <span class="sanremo-nav-label">{{ texts.stop | translate }}</span>
             <span class="sanremo-nav-value" aria-hidden="true">{{ weight }} g</span>
             <span class="cdk-visually-hidden">{{ 'DEVICES.LIVE.WEIGHT_SPOKEN' | translate: { weight } }}</span>
           </ion-label>

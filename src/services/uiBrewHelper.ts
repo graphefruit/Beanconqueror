@@ -9,6 +9,7 @@ import { AssociatedBrewsComponent } from '../app/brew/associated-brews/associate
 import { BrewChoosePreparationToBrewComponent } from '../app/brew/brew-choose-preparation-to-brew/brew-choose-preparation-to-brew.component';
 import { BrewRatingComponent } from '../app/brew/brew-rating/brew-rating.component';
 import { CuppingPageComponent } from '../app/cupping/cupping-page/cupping-page.component';
+import type { Suppliers } from '../brew-session/rules/measure-sources';
 import { Bean } from '../classes/bean/bean';
 import { Brew } from '../classes/brew/brew';
 import { BrewFlow } from '../classes/brew/brewFlow';
@@ -18,7 +19,6 @@ import { Preparation } from '../classes/preparation/preparation';
 import { PreparationDeviceType } from '../classes/preparationDevice';
 import { Settings } from '../classes/settings/settings';
 import BREW_TRACKING from '../data/tracking/brewTracking';
-import { PREPARATION_STYLE_TYPE } from '../enums/preparations/preparationStyleTypes';
 import { IBean } from '../interfaces/bean/iBean';
 import { IBrew } from '../interfaces/brew/iBrew';
 import { IMill } from '../interfaces/mill/iMill';
@@ -28,13 +28,15 @@ import { buildBeanUsage } from '../stores/beans/bean-usage.store';
 import { BeanStore } from '../stores/beans/bean.store';
 import { writeBeansToSave } from '../stores/brews/brew-bean-form-rules';
 import { repeatBeansState } from '../stores/brews/brew-bean-rules';
-import { DRAFT_FIELDS } from '../stores/brews/brew-draft';
 import {
   draftFrom,
   emptiedOnSave,
+  takenMachine,
   writeValues,
 } from '../stores/brews/brew-draft-rules';
 import { BrewNarrowing } from '../stores/brews/brew-list-rules';
+import { prefillIndex } from '../stores/brews/brew-prefill-index';
+import { BrewRecordings } from '../stores/brews/brew-recordings';
 import {
   brewFieldVisible,
   managedBrewParameters,
@@ -85,6 +87,7 @@ export class UIBrewHelper {
   private readonly uiHelper = inject(UIHelper);
   private readonly bleManager = inject(CoffeeBluetoothDevicesService);
   private readonly uiToast = inject(UIToast);
+  private readonly recordings = inject(BrewRecordings);
 
   private static instance: UIBrewHelper;
 
@@ -239,7 +242,8 @@ export class UIBrewHelper {
 
   /**
    * Returns nothing unless every bean is open and the preparation and the
-   * mill still exist: a copy without them would be another brew.
+   * mill still exist: a copy without them would be another brew. What else it
+   * takes over is up to the switches for repeating, as in the form.
    */
   public copyBrewToRepeat(_brewToCopy: Brew): Brew | undefined {
     const brewPreparation: IPreparation = this.uiPreparationStorage.getByUUID(
@@ -261,8 +265,11 @@ export class UIBrewHelper {
       values: repeatBrew,
       preparation,
       settings: this.uiSettingsStorage.getSettings(),
-      always: new Set(DRAFT_FIELDS),
+      // Nobody can choose them here.
+      always: new Set(['bean_type', 'mill']),
       milliseconds: true,
+      // Nobody would see a value of another brew before it is saved.
+      index: () => prefillIndex([]),
       openBean: () => true,
       openPreparation: () =>
         brewPreparation.finished ? undefined : preparation,
@@ -276,15 +283,16 @@ export class UIBrewHelper {
       _brewToCopy.preparationDeviceBrew.type &&
       _brewToCopy.preparationDeviceBrew.type !== PreparationDeviceType.NONE
     ) {
-      repeatBrew.preparationDeviceBrew = this.uiHelper.cloneData(
-        _brewToCopy.preparationDeviceBrew,
+      repeatBrew.preparationDeviceBrew = takenMachine(
+        this.uiHelper.cloneData(_brewToCopy.preparationDeviceBrew),
       );
     }
 
     return repeatBrew;
   }
 
-  public logUsedBrewParameters(_brew: Brew) {
+  /** Counts the shown parameters and the devices that have measured the brew. */
+  public logUsedBrewParameters(_brew: Brew, _suppliers?: Suppliers) {
     const settingsObj: Settings = this.uiSettingsStorage.getSettings();
     let checkData: Settings | Preparation;
     const preparationName = _brew.getPreparation().name;
@@ -304,8 +312,10 @@ export class UIBrewHelper {
       checkData = settingsObj;
     }
 
+    // One that has gone since has no name here.
     const scaleDevice: BluetoothScale = this.bleManager.getScale();
-    if (!!scaleDevice) {
+    const pressureDevice: PressureDevice = this.bleManager.getPressureDevice();
+    if (_suppliers?.weight === 'scale' && scaleDevice) {
       eventsToTrack.push({
         category: BREW_TRACKING.TITLE,
         action: BREW_TRACKING.ACTIONS.PARAMETER_USED + '_' + preparationName,
@@ -313,16 +323,12 @@ export class UIBrewHelper {
       });
     }
 
-    if (_brew.getPreparation().style_type === PREPARATION_STYLE_TYPE.ESPRESSO) {
-      const pressureDevice: PressureDevice =
-        this.bleManager.getPressureDevice();
-      if (!!pressureDevice) {
-        eventsToTrack.push({
-          category: BREW_TRACKING.TITLE,
-          action: BREW_TRACKING.ACTIONS.PARAMETER_USED + '_' + preparationName,
-          name: 'PRESSURE_DEVICE' + '_' + pressureDevice.device_name,
-        });
-      }
+    if (_suppliers?.pressure === 'pressureSensor' && pressureDevice) {
+      eventsToTrack.push({
+        category: BREW_TRACKING.TITLE,
+        action: BREW_TRACKING.ACTIONS.PARAMETER_USED + '_' + preparationName,
+        name: 'PRESSURE_DEVICE' + '_' + pressureDevice.device_name,
+      });
     }
 
     const keys = Object.keys(checkData.manage_parameters);
@@ -368,6 +374,10 @@ export class UIBrewHelper {
   }
 
   public canOpenBrewFormIfNotShowMessage(): boolean {
+    if (this.recordings.any()) {
+      void this.uiToast.showInfoToast('TOAST_BREW_RECORDING');
+      return false;
+    }
     if (this.brewFormOpen) {
       void this.uiToast.showInfoToast('TOAST_BREW_ALREADY_OPEN');
       return false;

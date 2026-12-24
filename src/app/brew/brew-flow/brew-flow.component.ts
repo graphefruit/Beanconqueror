@@ -1,4 +1,5 @@
 import {
+  afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -8,9 +9,12 @@ import {
   Injector,
   input,
   OnDestroy,
+  OnInit,
   runInInjectionContext,
   signal,
+  untracked,
   ViewChild,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
@@ -30,6 +34,7 @@ import { chevronBackOutline, optionsOutline } from 'ionicons/icons';
 import { Capacitor, PluginListenerHandle } from '@capacitor/core';
 import { CameraPreview } from '@capgo/camera-preview';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { Subscription } from 'rxjs';
 
 import { UILog } from 'src/services/uiLog';
 import { UIToast } from 'src/services/uiToast';
@@ -42,7 +47,6 @@ import { HeaderComponent } from '../../../components/header/header.component';
 import { BrewBarComponent } from '../../../components/ui/brew-bar/brew-bar.component';
 import { BrewBarAction } from '../../../interfaces/brew/brew-bar';
 import { Announcer } from '../../../services/a11y/announcer.service';
-import { CoffeeBluetoothDevicesService } from '../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { dismissOnHardwareBack } from '../../../services/discardGuard/dismiss-on-hardware-back';
 import { appLanguage } from '../../../services/i18n/app-language';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
@@ -52,13 +56,11 @@ import {
   liveMeasureRow,
   LiveReading,
   liveReadingText,
-  liveSources,
   LiveValue,
   MeasuredValue,
 } from '../../../stores/brews/live-view-rules';
 import { numberText } from '../../../stores/core/number-text';
 import { openMachineSheet } from '../../preparation/machine/machine-sheet';
-import { MACHINE_TYPE_KEYS } from '../../profile/devices/devices';
 import { SettingsEditor } from '../../settings/settings-editor';
 import type { LiveBrew } from './live-brew';
 import {
@@ -102,10 +104,9 @@ const LIVE_UNIT: Readonly<Record<LiveValue, string>> = {
     GraphMarkButtonComponent,
   ],
 })
-export class BrewFlowComponent implements OnDestroy {
+export class BrewFlowComponent implements OnInit, OnDestroy {
   private readonly modalController = inject(ModalController);
   private readonly uiSettingsStorage = inject(UISettingsStorage);
-  private readonly bleManager = inject(CoffeeBluetoothDevicesService);
   private readonly platform = inject(Platform);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
@@ -115,6 +116,8 @@ export class BrewFlowComponent implements OnDestroy {
   private readonly language = appLanguage();
 
   public static readonly COMPONENT_ID: string = 'brew-flow';
+  /** The role it closes with when the brew stopped without its "Done". */
+  public static readonly STOPPED: string = 'stopped';
 
   @ViewChild('brewFlowContent', { read: ElementRef })
   public brewFlowContent: ElementRef;
@@ -134,8 +137,9 @@ export class BrewFlowComponent implements OnDestroy {
   /** The brew it shows and works. */
   public readonly brew = input.required<LiveBrew>();
 
-  @ViewChild('timerElement', { static: false })
-  public timerElement: ElementRef;
+  /** Where the time stands; none while the app waits for the start of the brew. */
+  private readonly timerElement =
+    viewChild<ElementRef<HTMLElement>>('timerElement');
 
   public settings: Settings;
 
@@ -143,8 +147,16 @@ export class BrewFlowComponent implements OnDestroy {
     this.platform,
     this.destroyRef,
     inject<ElementRef<HTMLElement>>(ElementRef).nativeElement,
-    () => this.dismiss(),
+    () => void this.dismiss(),
   );
+  private stops: Subscription;
+  private enter: () => void;
+  /** Resolves once the view has come in; Ionic closes none before. */
+  private readonly entered = new Promise<void>(
+    (resolve) => (this.enter = resolve),
+  );
+  /** The sheet "View", until the user has closed it. */
+  private sheet: Promise<unknown> = Promise.resolve();
   /** Sizes the graph whenever the view, the values or the camera change. */
   private graphSizes: ResizeObserver | null = null;
 
@@ -160,31 +172,22 @@ export class BrewFlowComponent implements OnDestroy {
 
   /** A tap on the pressure of a pressure sensor sets it to zero. */
   protected readonly pressureZeroable = computed(
-    () => this.brew().devices().pressure,
+    () => this.brew().suppliers().pressure === 'pressureSensor',
   );
 
   protected readonly measureRow = computed(() =>
-    liveMeasureRow(this.brew().devices(), this.dripTaken()),
+    liveMeasureRow(
+      this.brew().suppliers(),
+      // Until the shot begins the brew can have the first drip of the last one.
+      this.dripTaken() && this.waitingFor() === undefined,
+    ),
   );
-
-  /** Who delivers each value, by name. */
-  private readonly sources = computed(() => {
-    const devices = this.brew().devices();
-    return liveSources(devices, {
-      scale: this.bleManager.getScale?.()?.device_name,
-      pressure: this.bleManager.getPressureDevice?.()?.device_name,
-      temperature: this.bleManager.getTemperatureDevice?.()?.device_name,
-      machine: devices.machine
-        ? this.translate.instant(MACHINE_TYPE_KEYS[devices.machine])
-        : undefined,
-    });
-  });
 
   /** What a screen reader says after each value: its device, always. */
   protected readonly spokenSource = computed(() => {
     const spoken: Partial<Record<LiveValue, string>> = {};
-    for (const source of this.sources()) {
-      spoken[source.value] = source.names.join(', ');
+    for (const { value, name } of this.brew().sources()) {
+      spoken[value] = name;
     }
     spoken.flow = spoken.weight;
     return spoken;
@@ -192,28 +195,34 @@ export class BrewFlowComponent implements OnDestroy {
 
   /** "Weight: Bookoo Themis · Pressure: Sanremo YOU", before the start only. */
   protected readonly sourceLine = computed(() => {
-    const { phase } = this.brew().bar.buttons();
+    const { bar, sources } = this.brew();
+    const { phase } = bar.buttons();
     if (phase !== 'before' && phase !== 'waiting') {
       return '';
     }
-    return this.sources()
+    return sources()
       .map(
-        (source) =>
-          `${this.translate.instant(LIVE_LABEL[source.value])}: ${source.names.join(', ')}`,
+        ({ value, name }) =>
+          `${this.translate.instant(LIVE_LABEL[value])}: ${name}`,
       )
       .join(' · ');
   });
 
-  /** "Waiting for 0.5 g" in the place of the time while the timer waits. */
+  /** "Waiting for 0.5 g", or for the machine, in the place of the time. */
   protected readonly waitingFor = computed(() => {
-    if (this.brew().bar.buttons().phase !== 'waiting') {
+    const buttons = this.brew().bar.buttons();
+    if (buttons.phase !== 'waiting') {
       return undefined;
     }
-    return numberText(
+    if (buttons.main === 'stopWaiting') {
+      return this.translate.instant('LIVE.WAITING_MACHINE') as string;
+    }
+    const weight = numberText(
       this.settings.bluetooth_scale_listening_threshold_start,
       this.language(),
       { max: 1, min: 1 },
     );
+    return this.translate.instant('LIVE.WAITING', { weight }) as string;
   });
 
   constructor() {
@@ -222,6 +231,18 @@ export class BrewFlowComponent implements OnDestroy {
       this.settings.maximize_hide_value_cards_on_maximize_screen === true,
     );
     addIcons({ chevronBackOutline, optionsOutline });
+    // After a wait its place is a new one, and a brew that does not run has no tick.
+    afterRenderEffect(() => {
+      if (this.timerElement()) {
+        untracked(() => this.writeTime());
+      }
+    });
+  }
+
+  public ngOnInit(): void {
+    this.stops = this.brew()
+      .stopped$.pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => void this.returnToForm());
   }
 
   public async ionViewDidEnter() {
@@ -250,6 +271,7 @@ export class BrewFlowComponent implements OnDestroy {
 
     this.writeTime();
     timer.ticks$.pipe(untilDestroyed).subscribe(() => this.writeTime());
+    this.enter();
   }
 
   /** The focus starts on the heading; a running brew says it is recorded. */
@@ -276,8 +298,9 @@ export class BrewFlowComponent implements OnDestroy {
     this.dripTaken.set(drip !== undefined);
 
     window.requestAnimationFrame(() => {
-      if (this.timerElement?.nativeElement) {
-        this.timerElement.nativeElement.textContent = text;
+      const element = this.timerElement()?.nativeElement;
+      if (element) {
+        element.textContent = text;
       }
       if (drip !== undefined) {
         this.write('dripTime', brewBarClock(drip));
@@ -298,13 +321,34 @@ export class BrewFlowComponent implements OnDestroy {
   /** A button of the bar. After "Done" the brew goes on in the form. */
   protected barPressed(_action: BrewBarAction): void {
     if (_action === 'save' || _action === 'rate') {
-      this.dismiss();
+      void this.dismiss();
       return;
     }
     this.brew().bar.press(_action);
     if (_action === 'finish') {
-      this.dismiss();
+      void this.dismiss();
     }
+  }
+
+  /**
+   * A device ended the brew, which goes on in the form as after "Done". A
+   * sheet the user has open stays until then, and a brew that runs again by
+   * then keeps its view.
+   */
+  private async returnToForm(): Promise<void> {
+    await this.entered;
+    await this.sheet;
+    const { buttons, clock } = this.brew().bar;
+    if (this.stops.closed || buttons().phase !== 'done') {
+      return;
+    }
+    const announcer = this.injector.get(Announcer);
+    const words: string = this.translate.instant('LIVE.STOPPED', {
+      time: clock(),
+    });
+    // After the focus has moved, which would cut the words off.
+    await this.dismiss(BrewFlowComponent.STOPPED);
+    announcer.announce(words);
   }
 
   /** The sheet "View": curves, "Graph only", camera and reference graph. */
@@ -319,13 +363,14 @@ export class BrewFlowComponent implements OnDestroy {
       toggleCamera: () => void this.toggleCamera(),
       chooseReference: () => graph.chooseReference(),
     };
-    await openMachineSheet(
+    this.sheet = openMachineSheet(
       this.modalController,
       this.platform.is('tablet'),
       LiveViewSheetComponent,
       { controls },
       this.translate.instant('LIVE.VIEW'),
     );
+    await this.sheet;
   }
 
   private setGraphOnly(on: boolean): void {
@@ -460,15 +505,17 @@ export class BrewFlowComponent implements OnDestroy {
     this.brew().graph.close();
   }
 
-  public dismiss() {
+  public dismiss(role?: string): Promise<boolean> {
+    // "Done" stops the brew as well, and the view closes only once.
+    this.stops.unsubscribe();
     this.releaseGraph();
     this.releaseBack();
     void this.stopCamera();
-    this.modalController.dismiss(
+    return this.modalController.dismiss(
       {
         dismissed: true,
       },
-      undefined,
+      role,
       BrewFlowComponent.COMPONENT_ID,
     );
   }

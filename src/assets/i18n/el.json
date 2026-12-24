@@ -1010,7 +1010,6 @@
         },
         "TYPE_MOVE2": {
             "ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "Δεν ήταν δυνατή η δημιουργία σύνδεσης με το Move 2. Βεβαιωθείτε ότι βρίσκεστε αρκετά κοντά στο μηχάνημα και ότι το Bluetooth είναι ενεργοποιημένο.",
-            "RECONNECT_ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "Δεν ήταν δυνατή η επανασύνδεση με το Move 2. Βεβαιωθείτε ότι βρίσκεστε αρκετά κοντά στο μηχάνημα και ότι το Bluetooth είναι ενεργοποιημένο.",
             "RECONNECTION_COULD_BE_ESTABLISHED": "Η επανασύνδεση ήταν επιτυχής",
             "STOP_AT_WEIGHT": "Σταματήστε στο βάρος",
             "TITLE": "Move 2",

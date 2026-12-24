@@ -4,9 +4,13 @@ import { TestBed } from '@angular/core/testing';
 import { ModalController, Platform } from '@ionic/angular';
 
 import { TranslateService } from '@ngx-translate/core';
+import { NEVER } from 'rxjs';
 
+import { RecordedScale } from '../../../../brew-session/__tests__/recorded-devices';
+import { twoScales } from '../../../../brew-session/__tests__/two-scales';
 import type { Brew } from '../../../../classes/brew/brew';
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
+import type { Settings } from '../../../../classes/settings/settings';
 import { DEFAULT_GRAPH_COLORS } from '../../../../data/defaultGraphColors';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
 import { Announcer } from '../../../../services/a11y/announcer.service';
@@ -31,6 +35,7 @@ import {
   FakeThermometer,
 } from '../../../../stores/devices/__tests__/fake-devices';
 import { DeviceState } from '../../../../stores/devices/device-state';
+import { SettingsStore } from '../../../../stores/settings/settings.store';
 import { BrewBrewingComponent } from '../../brew-brewing/brew-brewing.component';
 import {
   customSeriesDef,
@@ -49,7 +54,6 @@ describe('BrewBrewingGraphComponent chips', () => {
   let state: DeviceState;
   let component: BrewBrewingGraphComponent;
   let styleType: PREPARATION_STYLE_TYPE | undefined;
-  let weightDelivered: WritableSignal<boolean>;
   let machine: WritableSignal<{
     connected: boolean;
     type: PreparationDeviceType | undefined;
@@ -128,6 +132,7 @@ describe('BrewBrewingGraphComponent chips', () => {
           },
         },
         { provide: UISettingsStorage, useValue: { getSettings: () => ({}) } },
+        { provide: SettingsStore, useValue: { settings: signal({}) } },
         { provide: Platform, useValue: { is: () => true } },
         { provide: ThemeService, useValue: { dark: signal(false) } },
         { provide: BrewUsageStore, useValue: { storedBrewsOf: () => [] } },
@@ -135,15 +140,13 @@ describe('BrewBrewingGraphComponent chips', () => {
           provide: CoffeeBluetoothDevicesService,
           useValue: {
             getScale: () => state.scale(),
-            getPressureDevice: () => state.pressureDevice(),
-            getTemperatureDevice: () => state.temperatureDevice(),
+            attachOnEvent: () => NEVER,
           },
         },
       ],
     });
     state = TestBed.inject(DeviceState);
     machine = signal({ connected: false, type: undefined });
-    weightDelivered = signal(false);
     createComponent();
     chooseStyle(PREPARATION_STYLE_TYPE.ESPRESSO);
     setUpSeries();
@@ -157,8 +160,13 @@ describe('BrewBrewingGraphComponent chips', () => {
       timer: { isTimerRunning: () => true },
       // Differs from the stored style on purpose: the chips follow the brew.
       style: signal(PREPARATION_STYLE_TYPE.ESPRESSO),
-      preparationDeviceSection: signal({ machine }),
-      weightDelivered,
+      preparationDeviceSection: signal({
+        machine,
+        brewMachine: () => {
+          const { connected, type } = machine();
+          return connected ? { type, choice: {} } : undefined;
+        },
+      }),
     } as unknown as BrewBrewingComponent;
     component.data = {
       getPreparation: () => ({
@@ -178,18 +186,28 @@ describe('BrewBrewingGraphComponent chips', () => {
     expect(keys()).toEqual(['weight', 'calc_flow', 'realtime_flow']);
   });
 
-  it('adds the second weight and its flow of a scale that weighs twice', () => {
-    const scale = new FakeScale();
-    scale.supportsTwoWeights = true;
-    state.setScale(scale);
+  describe('of a scale that weighs twice', () => {
+    beforeEach(() => {
+      const scale = new FakeScale();
+      scale.supportsTwoWeights = true;
+      state.setScale(scale);
+    });
 
-    expect(keys()).toEqual([
-      'weight',
-      'calc_flow',
-      'realtime_flow',
-      'weightSecond',
-      'realtimeFlowSecond',
-    ]);
+    it('add the second weight and its flow for a filter method', () => {
+      chooseStyle(PREPARATION_STYLE_TYPE.POUR_OVER);
+
+      expect(keys()).toEqual([
+        'weight',
+        'calc_flow',
+        'realtime_flow',
+        'weightSecond',
+        'realtimeFlowSecond',
+      ]);
+    });
+
+    it('leave them out for an espresso, which has no water on it', () => {
+      expect(keys()).toEqual(['weight', 'calc_flow', 'realtime_flow']);
+    });
   });
 
   it('shows the pressure of a pressure sensor for espresso only', () => {
@@ -237,20 +255,38 @@ describe('BrewBrewingGraphComponent chips', () => {
     ]);
   });
 
-  it('shows the water of a GaggiMate', () => {
+  it('shows none of a GaggiMate, whose shots are only imported', () => {
     connectMachine(PreparationDeviceType.GAGGIMATE);
 
-    expect(keys()).toEqual(['pressure', 'temperature', 'waterDispensed']);
+    expect(keys()).toEqual([]);
   });
 
   it('tells the form whether a scale or machine delivers the weight', () => {
-    chooseStyle(PREPARATION_STYLE_TYPE.ESPRESSO);
-    expect(weightDelivered()).toBeFalse();
+    expect(component.weightDelivered()).toBeFalse();
 
     state.setScale(new FakeScale());
-    chooseStyle(PREPARATION_STYLE_TYPE.ESPRESSO);
+    expect(component.weightDelivered()).toBeTrue();
 
-    expect(weightDelivered()).toBeTrue();
+    state.setScale(null);
+    connectMachine(PreparationDeviceType.SANREMO_YOU);
+    expect(component.weightDelivered()).toBeFalse();
+
+    connectMachine(PreparationDeviceType.METICULOUS);
+    expect(component.weightDelivered()).toBeTrue();
+  });
+
+  it('counts another scale than that of the recording as none that delivers it', () => {
+    component.settings = {
+      scale_id: 'scale',
+      ...twoScales({ espresso: 'scale', filter: 'other' }),
+    } as Settings;
+    state.setScale(new RecordedScale('scale'));
+    component.scaleLink.holdForRecording();
+    state.setScale(new RecordedScale('other'));
+    expect(component.weightDelivered()).toBeFalse();
+
+    component.scaleLink.releaseRecording();
+    expect(component.weightDelivered()).toBeTrue();
   });
 
   it('shows the recorded custom metrics after the fixed series', () => {

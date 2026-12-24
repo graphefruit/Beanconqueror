@@ -159,6 +159,7 @@ layer").
 | `src/enums/`                   | Enums used by the data model and the UI                                                       |
 | `src/services/`                | Storage services (`ui*Storage.ts`), helpers (`ui*Helper.ts`), platform and feature services   |
 | `src/brew-session/`            | What will run a brew without a view ([Layers](#layers)); `session-clock.ts` counts the time   |
+| `src/brew-session/machines/`   | How a brew uses a machine (`brew-machine.ts`) and the part of each machine that does it       |
 | `src/brew-session/rules/`      | Rules of the brew views in plain TypeScript (`brewFieldLayout.ts`: which fields, which order) |
 | `src/stores/`                  | Per feature: stores, shared connections, pure `*-rules.ts`, `*-commands.ts` (the write path)  |
 | `src/pipes/`, `src/directive/` | Pipes and directives                                                                          |
@@ -380,6 +381,28 @@ writes:
   the one of the collection, or `STORAGE_SAVE_FAILED` from the form when it
   stayed silent. A brew form keeps the uuid of its brew for the next try, so
   the flow profile files are written again under the same names.
+- Both brew forms save through `BrewSaveRunner`
+  (`src/stores/brews/brew-save-runner.ts`); a form only hands over what it
+  holds and how it closes. When its save fails, the user is told to free
+  storage and to save again before closing the app: the form hands that text
+  to the collection (`failedMessage`), as the general one asks to close the
+  app, which would lose the brew. The form stays open for an error before the
+  brew is stored as well, which is reported with its technical cause
+  (`BREW_NOT_SAVED`). A new brew is stored from a copy, so a failed try leaves
+  nothing of itself in the form. It is stored once: the log of a machine that
+  keeps one is read before, for five seconds at most, and goes into the note;
+  the steps that follow get the note without it. Its time is the one that was
+  chosen or imported, else the start of its timer, and without a timer the time
+  of saving (`savedBrewUnix()`); its caffeine and the packages it opens get the
+  same. A graph that could not be written never keeps the brew from being
+  stored, and an edited one keeps its former graph; the user is told once it is
+  stored (`BREW_GRAPH_NOT_SAVED`). What follows
+  the stored brew (photos, machine, upload, opening date, statistics) is listed
+  for each way of saving in `src/stores/brews/brew-follow-ups.ts`, the quick
+  repeat of the card included: a step that fails is logged, the others run and
+  the form closes. The upload of a new brew then goes on without its form. An
+  edited brew replaces the stored one as a whole, but for the id that upload got
+  from Visualizer meanwhile (`BrewCommands.update()`).
 - `applyChanges({ update, remove, add })` is the one way to write several
   entries of a collection with a single save: it replaces, removes and adds,
   in this order, and stores all of it or nothing. `updateMany(entries)`,
@@ -587,6 +610,10 @@ start and returns it as a `Settings` instance through `getSettings()`
 `Settings.user` is the user profile (`src/interfaces/settings/iUserProfile.ts`);
 new installations start in the beginner mode, stored settings without a
 profile load with the advanced mode (`Settings.normalizeUserProfile`).
+What else a new installation starts with, e.g. that a new brew takes over the
+last one, is named in `newInstallationSettings`
+(`src/stores/settings/settings-rules.ts`), never in a default of the classes:
+those also reach stored settings that lack a field, and new preparations.
 Settings that hold credentials are listed in
 `src/classes/settings/settingsSecrets.ts` (see backups).
 
@@ -649,9 +676,10 @@ new code ◀─signal── CollectionStore      entries
   The brew card, the rating dialog, the cut in the brew details and the
   Visualizer upload write through `BrewCommands`
   (`src/stores/brews/brew-commands.ts`: repeat, favourite, best brew,
-  rating, Visualizer id, cut flow profile). Each command changes a copy of
-  the brew as it is stored when it runs, never the brew on the screen, and
-  resolves whether it was saved; the callers show their toast only then.
+  rating, Visualizer id, cut flow profile with its file). Each command changes
+  a copy of the brew as it is stored when it runs, never the brew on the
+  screen, and resolves whether it was saved; the callers show their toast only
+  then.
   The list and the Home tab follow the change through the storage event, not
   through `brewAction`; so do the brews of a bean, method, grinder, water or
   vessel (`associated-brews`), which show the same cards as the list
@@ -690,10 +718,11 @@ new code ◀─signal── CollectionStore      entries
   method wait for a form that shows what changed.
   These rules look earlier brews up in the index of `BrewPrefillStore`
   (`brew-prefill-index.ts`): the newest brew of all, per method, per bean and
-  method and per kind of machine, and the newest grind settings per grinder,
-  burrs and method, with and without the bean. It is built in one pass after
-  each change of the brews; a form that opens and every other choice only look
-  values up in it. The stop a new brew starts with is `newBrewStop`
+  method and per kind of machine, the newest grind settings per grinder, burrs
+  and method, with and without the bean, and when the burrs of each grinder
+  were used last. It is built in one pass after each change of the brews; a
+  form that opens and every other choice only look values up in it. The stop a
+  new brew starts with is `newBrewStop`
   (`src/stores/preparations/stop-weight-rules.ts`).
 - The statistics (`src/stores/statistics/statistic.store.ts`) have one
   `computed` per number and per chart, keyed by the fixed card ids of
@@ -741,8 +770,18 @@ new code ◀─signal── CollectionStore      entries
   new brew sets grind size, speed and timer by `changeMill`
   (`brew-draft-change-rules.ts`), leaves the fields the user has changed or
   that are hidden, lets only the grind size follow when a brew is repeated,
-  and announces the result once; an edited brew keeps its values. No UI file
-  but the app start imports `UIMillStorage` (ESLint).
+  and announces the result once; an edited brew keeps its values. A brew that
+  takes its grinder over from an earlier one (`takenMill` in
+  `brew-draft-mill-rules.ts`) gets it with burrs: a new brew with those that
+  are in it now, the ones used, added or installed last (`burrInMill`), a
+  repeated one with those of the brew it repeats, unless they are archived.
+  Without burrs it gets the installed ones when it is saved. Grind size, speed
+  and timer only count for the grinder and the burrs they were used with: a
+  brew that gets others takes the last ones used with these (`fittingGrind`),
+  else none, and a repeated brew keeps its speed and timer. The repeat without
+  the form leaves the grind size empty then, as nobody would see that of
+  another brew before it is saved.
+  No UI file but the app start imports `UIMillStorage` (ESLint).
 - `RoastingMachineStore` (`src/stores/roasting-machines/roasting-machine.store.ts`)
   holds the roasting machines; their page, cards, details, edit form and the
   chooser (`roasting-machine-modal-select`, opened only by
@@ -853,10 +892,9 @@ new code ◀─signal── CollectionStore      entries
   (`Graph.getGraphPath()`), because brews that use it as reference and the
   import read it there. Adding stores the graph, writes the file under its
   new uuid and saves the path; a failure takes the graph back. Editing
-  replaces the file in place and keeps the one from before beside it until
-  the graph is saved, and moves it back when that save fails. Deleting
-  removes the entry first, then its file. The browser build has no file system and stores no
-  profile file.
+  replaces the file with the save ([files](#files-on-the-file-system)). Deleting
+  removes the entry first, then its file. The browser build has no file system
+  and stores no profile file.
 - The tasting dialog of a brew or bean (`brew-cupping`) hands its cupping and
   aromas to `cupping-radar`, `cupping-flavors` and the aroma picker as inputs
   and takes changes back from their outputs. Score, radar axes, the aroma
@@ -879,10 +917,29 @@ Android, `src/services/uiFileHelper.ts`). The database only stores the path.
   (`UIImage.deleteRemovedPhotos()`); when the save fails the file stays and
   the entry in memory is the one from before.
 - Flow profiles (scale, pressure and temperature readings of a brew):
-  `brews/<uuid>_flow_profile.json`, written by
-  `src/components/brews/brew-brewing/brew-brewing.component.ts`; imported
-  reference graphs live under `importedGraph/` (`Brew.getGraphPath()` in
-  `src/classes/brew/brew.ts`).
+  `brews/<uuid>_flow_profile.json`, written through `FlowFiles`
+  (`src/stores/brews/flow-files.ts`); imported reference graphs live under
+  `importedGraph/` (`Brew.getGraphPath()` in `src/classes/brew/brew.ts`). The
+  file is written before the brew is stored.
+- A stored graph is replaced in one way, `FlowFiles.replace()`: when a brew is
+  edited, when its graph is cut and in the graph library. The new file is
+  written beside the former one (`<uuid>_flow_profile.new.json`), then the
+  entry is stored, and only then the new file takes the place of the former;
+  so a failed save leaves entry and graph as they were. The file plugin deletes
+  the file at the target before it moves one there. That is why the former
+  graph steps aside first (`<uuid>_flow_profile.former.json`): it comes back
+  where the new one does not arrive, and is deleted last. An edited brew is
+  stored all the same then, and the user is told (`BREW_GRAPH_NOT_SAVED`); a
+  cut, and an edit in the graph library, is taken back: its command
+  (`BrewCommands.cutFlow()`, `GraphCommands.edit()`) keeps the values that it
+  replaces in the stored entry. Where that fails too, the log says so.
+- When the app ends between those two moves, or the former graph cannot come
+  back, no file is left at the path. `FlowFiles.read()`, through which the app
+  reads every graph, and the next `replace()` move one there first: the new
+  graph after the app ended, since its entry is stored by then, else the former
+  one. That is why a new graph that is given up is deleted at once. `read()`
+  waits while a graph is replaced, because a card reads its graph again as soon
+  as the entry is stored.
 
 `AttachmentManifestService`
 (`src/services/attachmentManifest/attachment-manifest.service.ts`) keeps a
@@ -1243,6 +1300,138 @@ devices are settings (`scale_id`, `pressure_id`, `temperature_id`,
 `refractometer_id`); `AppComponent.__initApp()` reconnects them three seconds
 after start.
 
+In the background the app lets go of its devices and connects them again when it is
+back, unless the setting of a device keeps it (`bluetooth_scale_stay_connected`,
+`pressure_stay_connected`, …). Scale, pressure sensor and thermometer stay as long
+as a brew is recorded (`BrewRecordings`), as without them nothing is measured and no
+weight stops the machine, and then until the scale has stopped its timer.
+
+### Scale of a brew
+
+`ScaleLink` (`src/brew-session/scale-link.ts`) is the one place that reads the
+scale while a brew is open, and that tells it what to do. The graph component
+makes it with the form and disposes of it when that is left; from then on nobody
+hears the scale and no command goes out any more, also when a scale connects or
+goes at that moment. So the timer of the scale has to be stopped before that, not
+after it. What can be awaited there says whether the brew is still open: where it
+is not, nothing may start any more, least of all a machine. The delay that the
+settings put before a start ends with the form as well. The link gets the
+connected scale as the signal of `DeviceState`, and has to be told when a scale
+connected or went, from the start of the form on.
+
+- One link is one scale; the weight of a second one in use at the same time would go
+  to `secondWeight()` of the recorder.
+- However many listen, there is one subscription at the scale. A reading goes from
+  one listener to the next in the order in which they were added: the barista
+  page, the recording, then the view, which shows the flow of this very reading.
+- Where two scales are set up, only that of the recording is read until the reset.
+  Another one that connects meanwhile is neither read nor told anything, and is
+  left as it is by the reset. For what a Sanremo YOU is told, for the end of a
+  barista shot and for what the form offers and says about the weight, that is the
+  same as no scale (`weighs()`).
+- Beside a machine that weighs the brew itself the scale is read, as beans are
+  weighed on it, but it is told nothing and its buttons do nothing
+  ([One supplier per value](#one-supplier-per-value)). What it was not set back with
+  so, when the brew opened or was reset, it gets once the brew takes its weight from
+  it, as after another method was chosen (`sourcesChanged()`). That can be in the
+  middle of weighing beans, so what lies on it by then is not tared: a cup is tared by
+  the start, where the settings say so. After a brew that it has weighed in the place
+  of a machine out of reach it is set back all the same (`setBackAfterBrew()`).
+- After each command the link waits the command delay of the connected scale. When
+  a new brew opens and when a brew is reset, the scale is tared, then its timer is
+  stopped and set to zero; for the opening the settings can leave out each of the
+  three. A stored brew that is edited uses the scale only after a reset.
+- A brew can begin before all of that is done. It drops the commands that are still
+  due. The reset clears what was recorded at once, so nothing of the new brew is
+  lost when the devices are ready. The barista mode looks for the next shot only
+  after the commands. So a shot that the app has not told to stop, as one that runs
+  dry without a weight to stop at, has a moment to end, or it would count as the next.
+- If the settings say so, the start tares the scale and waits until that shows: 3
+  readings of 0 g or less, 21 readings of anything, or 3 seconds without one.
+- There is one wait for the first weight at a time, and `waits()` says whether it goes
+  on. It ends with every start, with every reset, with the connection to the scale and
+  with "Stop waiting", also when that comes before the scale is ready.
+- A scale that comes back in the middle of a brew is not tared. Its new connection
+  knows nothing of the weights before, so they are smoothed from its first one on.
+  What came meanwhile shows as the flow of all of that time, and the machine is
+  stopped at the same moment as without the gap, but never a second time.
+- Whether one of the two cups of an espresso stands on the scale, and so counts
+  twice, is chosen in the form; the link keeps the choice from the start of a brew,
+  or from where it goes on, until it stops.
+- While the scale of a running brew is away, its values and curves stay where they
+  are, in the form and in the live view, with the last reading, as those of a
+  machine do. Only what needs the scale goes, and the first drip is taken by hand.
+- A scale can come back connected and send nothing, because its own program hangs. So
+  one that joins a running brew counts as away until its first weight (`unheard()`),
+  in the brews after it as well: nothing is decided by a weight from before, neither
+  the end of a brew nor what a machine is told or a lag learns from it. After five
+  seconds the brew says that the scale sends nothing, and the last reading goes, as it
+  is none of now. The 0 g with which most drivers answer a tare themselves, as with
+  each reset, are no weight of such a scale, and nobody hears them. One that falls
+  silent without a break is not noticed, and one that connects while nothing is
+  recorded counts at once: some scales only send what changes.
+- What a machine is told does not rest on that. A YOUmod gives up its own limit for
+  the weight of the app, so it hears that the app holds it, and what was in the cup,
+  only from a scale that has sent a weight since it connected (`hasWeighed()`).
+
+### Pressure sensor and thermometer of a brew
+
+`SensorLinks` (`src/brew-session/sensor-links.ts`) is the one place that reads
+both while a brew is open, and that tells the pressure sensor what to do. The graph
+component makes the links with the form and disposes of them when that is left;
+from then on nobody hears the sensors, and none is told anything more. The links
+take them as two sensors and never ask whether both are one device.
+
+The graph component tells the links when the brew opens, starts, pauses, goes on
+and is reset, and, from the start of the form on, when a sensor connected or went.
+It gets the readings while the clock of the brew runs, of a sensor that measures
+the brew ([One supplier per value](#one-supplier-per-value)). Before that it only
+hears that a sensor reached the value that starts the brew, once. A sensor beside a
+machine that measures the same does neither. Only a thermometer beside a Xenia
+without a start script can start a brew that does not record it.
+
+| Sensor                      | Set to zero                                | Told to send and to stop                     |
+| --------------------------- | ------------------------------------------ | -------------------------------------------- |
+| PRS                         | When told                                  | Its driver starts and ends the notifications |
+| Popsicle, Transducer Direct | When told                                  | Not possible, it sends while it is connected |
+| Bookoo                      | Not possible, and its driver never answers | With a command each                          |
+| CoffeeSensor                | Not possible                               | Not possible, it sends while it is connected |
+
+- An espresso that opens sets its sensor to zero and has it send. A sensor that
+  connects later, or for which an espresso is chosen, is told to stop, 300 ms later
+  to send, and is set to zero after a second. So is one that connected less than a
+  second before the brew opened, as it may not have settled yet. Another method and
+  leaving the brew stop it. A brew that is not measured with the sensor, as beside a
+  machine that tells its pressure, tells it nothing.
+- No sensor sets itself to zero, not even once it has connected: under the pressure
+  of a machine, all it measures from then on would be too low. The brew does it, and
+  only while no machine can press: not from its start until its reset, so not in a
+  pause either, nor while the app waits for the first weight, which comes long after
+  the pressure. A sensor that connects then keeps the zero it has and gets its
+  own with the reset, as no start sets it to zero where the pressure starts
+  brews. One that takes over from a Sanremo YOU out of reach is not set to zero
+  either: the app has started that over HTTP by then, so it can press already.
+  Whatever such a sensor shows without pressure stays in the curve.
+- The start sets it to zero again. It does not where the pressure starts brews, as
+  that may be there already, nor after the wait for the first weight, which has
+  begun with a zero: the machine may press by then, whether that weight or "Start now"
+  ends the wait.
+- Nothing waits for the answer to a zero. A command that the sensor refuses is
+  logged, and the brew goes on.
+- A stored brew that is edited leaves the sensors alone until its reset, after which
+  it is recorded anew like a new one. A tap on the pressure sets the sensor to zero
+  all the same, as in every other moment in which it measures that value.
+- After a reset only a sensor that starts brews is listened to. The thermometer
+  starts the next one only after it was cooler than that once, or the water that is
+  still hot would start it at once.
+- A brew can begin before its form is ready and before a reset is through, as both
+  set the scale back first. It has its sensors from its start on, and keeps them when
+  the rest is done: the pressure sensor is set to zero with that start and no more.
+  Where another method was chosen while the form still waited for its machine, the
+  pressure sensor follows it once the form is ready, or with a reset before that.
+- A pressure above 15 bar is an error of the sensor and counts as none. The brew
+  takes a copy of each reading; the object that the driver emits is never changed.
+
 ### Preparation devices (machines)
 
 A preparation method can be linked to a machine
@@ -1261,12 +1450,321 @@ whether the app can stop it, and whether its shots are only imported. A new
 machine gets its line there, and new code asks the table instead of comparing
 the type. Who starts a brew follows from it in `start-rules.ts` beside it: the
 app, a machine that reports the shot started at it, or else a tap or a device
-next to the machine (`shotStart()`, `startTriggers()`).
+next to the machine (`shotStart()`, `startTriggers()`). The bar of the brew form
+takes its main button from there and the graph component the start itself, both
+from the same machine (`brewMachine` of the machine part). What starts the brew
+besides a tap is worked out once, `startTriggers` of the graph component: the bar
+offers the wait for the scale by it, and a weight or a sensor starts by it. It is
+asked again with each reading and at the start itself, before which the scale may
+be tared: another script, method or connection can make the start one of the app or
+the machine by then, which also ends the wait for the first weight. Several can ask
+for the start at once. The clock belongs to the first, whatever comes after it.
+
+Only a tap in the app sends a machine its start, or has the brew wait for a shot
+that somebody starts there (`startAtMachine()`). A brew that begins with the button
+of its scale, with a weight or by a sensor listens to its machine and tells it
+nothing. In the barista mode, where each shot begins at the machine, the start
+button of the scale does nothing (`scaleButtonStarts()`). `endsShot()` tells the
+brew-by-weight webhook whether the app or the machine ends the shot without it.
+`timeAtStart()` says what the start does with a time the brew already shows, whoever
+starts it: one of this brew has to be reset first where a device records it, or a
+machine that reports its shot, which begins at 0. One taken over from the last brew
+makes way for 0.
+
+While the app waits for the machine (`awaitsShot` of the graph component), the
+timer runs from the tap on and the weights are recorded, so nothing is lost
+when the report never comes. Until then no weight or pressure ends the brew, no
+first drip and no amount is taken and nothing says that the brew began. The
+report throws the readings of the wait away and tares the scale again, as the
+cup is often put on only then. So does that of a Meticulous which the app has
+started, or could not: its shot can show long after the tap, once it has heated
+up, and the graph begins with it as the clock does. Bloom time and first drip
+taken over from the last brew stay through a wait, until this one has its own. A
+timer that was started another way stands, with "Start timer" in the wait, with
+the button of the scale or by a sensor: a report that comes later takes back
+nothing of what was timed and weighed since, and the values of the machine join
+it. That goes for a machine as well which a tap would have started.
+
+A Sanremo YOU can get its start seconds after the tap as well, as that waits until the
+shot before has stopped for good. There the brew throws away what it has measured since
+the tap as soon as this start can go out, and not with the report (`startsLate()` of the
+listener, `beginLate()` of the graph component): where the connection breaks by then, the
+report comes in the middle of the shot, and a tare would take off what is in the cup. It
+gets ready as after any tap: what was put on the scale meanwhile is tared, and the
+machine starts once that shows. The graph is cleared only then, as the first weights of a
+new one count whatever they are, and those of a cup would stop the shot at once. The
+amounts that were weighed by then go with it (`forgetWeighed()` of the form).
+
+Every stop of a brew ends the reading of its machine (`leaveMachine()` of the
+graph component), whether the app told that one to stop or not: what it
+reports afterwards is no part of the brew, and its next shot would begin in it.
+The barista mode, whose next shot begins with a report, reads the machine anew
+with its reset a second later, once the scale is set back. "Resume" reads the
+machine on; it starts nothing there and begins no time of the brew anew.
+
+What a brew needs of a machine is the same for all of them, `BrewMachine`
+(`src/brew-session/machines/brew-machine.ts`): start its shot, listen to it until
+the brew is over, stop it, and know the weight it is stopped at. For each machine a
+part in that folder does this with its driver. Who opened the driver releases it;
+the part only owns the reading, one timer while a brew listens and none before or
+after. Readings, shots and the keys of what the user has to know go to the
+listener, and what becomes of a start or a stop also after its end. A brew that
+began with another method can end on a Sanremo YOU or a Move 2 to which nobody has
+listened yet: there `notice()` of the options tells the user what became of the
+stop. What the brew chose at the machine, and how long its coffee runs on after a
+stop, the part asks for each time it needs it. All parts share two things. What
+runs for a brew that listens ends with it (`machine-listening.ts`). And a brew may
+ask for the stop at any time and again: it goes out once for a shot, and another
+time only when the machine may brew on after it (`shot-stop.ts`). "Done" can come
+while the stop at the weight is still under way, and that one can fail seconds
+later, as in a break of the Wi-Fi. A Xenia and a Move 2 get it once more by
+themselves then (`insist()`), at most ten seconds after "Done", and not once the
+brew goes on or the next one has begun. A Sanremo YOU does not: the app sends
+the user to the machine then, and a stop at the same moment would start it again.
+The Move 2 also gets the stop again when it came before the start was through.
+Their files are `move2.ts` and `xenia.ts`.
+
+The part of the Sanremo YOU has three files: `sanremo.ts` starts it and tells
+YOUmod, its other firmware, that the app holds a weight; `sanremo-reader.ts` makes
+readings and shots of its status; `sanremo-stop.ts` stops it. The driver stops only
+a shot that the last status shows, as the same command would start a machine that
+stands. A stop asked for right after the start therefore waits for the shot, six
+seconds at most once the start is through, unless the brew goes on by then. And
+after a stop that was not confirmed, as in a break of the Wi-Fi, that status may be
+older than the end of the shot. The next stop, "Done" after one at the weight,
+waits until the machine has reported again for a moment. A shot also shows for a
+moment after its stop. The next brew, for which the barista mode listens a second
+later, does not take it for a new one, unless the stop has failed. After a break of the
+connection nobody knows whether the machine has taken the stop, and the driver does not
+notice when another shot has begun meanwhile. The volume tells that: it goes on in the
+same shot, and the next one counts it from 0. In the form the app has started the next
+one itself, so what shows then belongs to the brew in any case.
+
+The start of the next brew has to wait as well. The driver watches a stop for two seconds
+or more, and would take a shot that begins meanwhile for the one before, running again,
+and stop it. So the start goes out once that stop is settled (`underWatch`) and the brew
+is ready for it, and not at all when "Done" or the end of the brew comes first. The brew
+hears nothing of a shot that shows by then, and no weight stops one, as its own is still
+to come.
+
+A start waits only for a stop that the driver holds, not for one that the app itself still
+holds back: for a shot that does not show yet, after a stop that nothing has confirmed,
+or for a dry coffee. It takes that back and goes out at once. So the machine can get it
+while it brews or is about to, and is not stopped before. What a real one does with a
+second start is not known.
+
+The brew form and the barista mode differ in two options: whether the paddle counts as a
+shot, and whether each program stops at a weight of its own.
+
+The part of the Meticulous has two: `meticulous.ts` loads the chosen profile and
+starts it, or nothing where that fails or takes more than twenty seconds, as a
+machine must not begin when nobody expects it any more, and `meticulous-reader.ts`
+makes readings and shots of its reports. The machine weighs the coffee itself, and
+the app cannot stop it: a brew ends with the end it reports, not with a weight that
+stands still ([`endBy`](#one-supplier-per-value)). It may heat up
+before the shot, so a message covers the app until that shows, unless the bar says
+already that the app waits for it. Its driver keeps the last report and gives a
+lost connection up after one attempt. So a report counts for half a second only,
+four seconds of a shot without a new one count as a lost connection, and as long
+as a brew listens the machine is looked for at once and then every three seconds.
+Such an attempt may still be open when the next brew begins. The driver says yes to
+that one at once, so what counts is whether it is connected. That the machine
+refuses a start the driver keeps to itself.
+
+The graph component makes the machine of a brew from the driver the form has
+connected, in one place for the form and the barista mode (`machineWith()`), and
+hands what it reports to the recorder, the clock and the end of the brew
+(`machineListener()`). At which weight the machine is stopped is only for its part
+to say (`weightStop()`); without one, nothing is worked out with the weights. A
+machine whose shots are only imported has no part. While the connection is away
+there are no readings, and the user is told so once in a brew; one that opens late
+is read from then on. The driver of a Move 2 keeps the values from before a loss,
+so its part asks the form whether it is in reach. A Xenia answers an error without
+any value: that is a gap in the graph and not 0 bar, and four seconds without a
+value count as a lost connection. A script or a stop that it answers with an error
+has failed like one that does not get through. A machine that answers only once
+another method was chosen or the form was left is none of this brew (`isGivenBack()`
+of the machine part): nothing reads or starts it, and no message about it follows the
+user. A brew of the form that begins without its machine, or loses it before the
+shot shows, runs on from the tap, and the shot that shows later begins no time
+anew; one that waits for the machine begins with its shot (`countsFromTap()`). So
+does one with a Meticulous, whose shot may begin long after the tap, or only once
+somebody starts it at the machine, where its profile could not be loaded. The part
+says with a call of its own that a machine cannot be reached (`unreachable()`): the
+keys of its texts are for the user alone. The machine part of the form tells the
+graph before it gives a machine back (`givesMachineBack`), so the listening ends on
+a connection that is still there: YOUmod hears that the app holds its weight no
+more, and a machine that another screen goes on using is not recorded any longer.
+The barista mode stores a shot under the first program the machine names
+(`shotProgram`), as the weight and the lag of that one stop it, and its page names
+the last shot by the same.
+
+What stops a shot at a weight is settled once for all of it (`shotTarget` of the
+graph component), so it does not depend on whether the scale breaks off. In the
+form it is what is set when the brew begins or goes on (`holdTarget()`): another
+weight may be typed only in part while the coffee flows, so it counts for the
+next shot, and only 0 g takes the stop back at once. In the barista mode it comes
+with the first report that names a program (`nameShot()`), also while there is no
+scale. Program and weight stay together until the reset, whatever somebody begins
+at the machine meanwhile: the shot is stored under the program whose weight and
+lag have stopped it, and teaches that one its lag.
+
+The stop at that weight goes out once (`stopIsDue()`). "Resume" starts no machine,
+so after one that was told to stop the brew only records on, also past the weight.
+A Sanremo YOU gets another stop only while it shows a shot: its own, if it has not
+taken the first stop, or one that somebody has started since. A Xenia and a Move 2
+do not tell whether they brew, and after "Done" somebody may have started them
+again by hand. So the weight stops them all the same then, but not twice at the
+same one. The parts do not know which weight has stopped a shot, so the graph
+component keeps that, and whether the machine was told to stop before the brew went
+on.
+
+An espresso can stop flowing before that weight. The app then stops the machine as
+well, but only one that it controls with what is chosen, also when somebody has started
+its shot there, and not one that it only records. It stops a Sanremo YOU or a Move 2
+only where a weight is set: without one its program runs to its end, as the
+form says (`stoppedWhenDry` of the capabilities, `machineStopFor()` in
+`rules/machine-stop-rules.ts`). What ends the recording is too little to go by here. A
+lifted cup, something on the scale or a scale that was away look like a dry coffee to
+it. So `hasRunDry()` asks the weights whether the cup has stood untouched for the last
+three seconds, on a scale that was there all the while (`heardFor()` of `ScaleLink`). A
+scale that reports only what changes pauses once nothing flows. Any scale pauses when it is
+held up, and what it says first after that can be older than the pause, so nobody knows
+what flows then. That takes no more than a second as a rule, so a pause is also what is
+suddenly three times as long as between the weights before (`isPause()`). The second before
+it tells the two apart: a scale that has nothing more to say comes to that bit by bit, and
+one that is held up has gone on as ever until then (`fellSilent()`). In doubt it was held
+up, as a machine that brews on does less harm than one that is stopped too early. That a
+weight comes twice is no sign: a scale that reports only what changes does so as well where
+it weighs finer than the tenths that the app takes.
+
+A Sanremo YOU that has ended its program by itself leaves a dry coffee too, and the
+command to stop would start it. Its part waits until the machine has reported anew that
+it brews on, and sends nothing for another shot or after a stop that was asked for
+before (`sendIfItBrewsOn()`).
+
+A Xenia runs scripts only in a shot that the app has started at it and not told to
+stop since, as a script starts one that stands. That goes for the script of the
+first drip, for that of the weight, in whose place the machine is stopped then, and
+for the look two seconds after the start, which runs the first script once more
+where it does not run. A brew that goes on after "Done", or that came to the
+machine in the middle, starts nothing there, whatever was chosen in between. The
+scripts that are chosen run also when the list of them did not load; the form names
+them by their numbers then. One that a loaded list does not hold any more is taken back.
+
+The fall of the pressure ends the recording, where the settings say so, no scale
+weighs and no machine in reach reports the end of the shot, as its pressure can fall in
+the middle of one. It is a fall only once the pressure was above the threshold of the
+settings (`followPressure()`). On its way up it passes what lies below a high one as
+well, in a preinfusion and after a pause without pressure. At a threshold of 1 bar or
+more a script presses on after the fall, so a Xenia is told to stop with it, and no
+other machine (`stoppedWhenPressureFalls` of the capabilities). The app cannot see
+whether that pressure would rise again, as after a bloom: such a script needs a lower
+threshold.
+With no pressure left no machine is told to stop: either it stands, or a script makes a
+pause, and a stop would end that before its main part. A Xenia is asked which of both it
+is (`brewsOn()`): the recording goes on through the pause and ends with the script. Where
+it does not answer, the recording stops in the pause, as it does with a Move 2 and
+without a machine, and goes on with "Resume".
+
+A Sanremo YOU and a Meticulous report the end of a shot, whether it ended by itself
+or somebody pressed the button at the machine. Without a scale the brew ends with it.
+Where one weighs it, the last drips belong to the brew: it goes on until they are over,
+also below the dose and where the settings do not end an espresso by its flow, or until
+the cup or the scale is gone. A scale that reports only what changes says nothing any
+more by then, so five seconds without a weight count as well (`isOverWithMachine()`).
+The brew asks for that itself, with each weight and each tick of its clock, as a
+Meticulous is not read any more once its shot is over. A machine that is done is told
+nothing any more. The end counts for its shot alone: another one that a Sanremo YOU
+begins while the coffee drips is recorded as well, and a brew that goes on after "Resume"
+ends with the next one. The end that comes from "Done" may show only after a quick
+"Resume", and does not count then.
+
+The stop at the weight ends such a shot as well, but the last drips come after it. The
+barista mode always records them, and the brew form where its settings end an espresso
+by its flow. Where they do not, the form ends with the stop. A Sanremo YOU that is out
+of reach after its stop reports no end, and its driver keeps a status that still shows
+the shot. So it counts as done as well then (`endsUnseen()` of its part), and the coffee
+alone ends the brew.
+
+A shot ends once. Whatever stops a brew hands on its cause (`StopCause`), and the
+first one stops it: `pauseTimer()` does nothing for a brew that stands. After the stop
+at the weight the coffee drips on, though, and what ends the recording then is not
+what has ended the shot. So `BrewEnd` (`src/brew-session/brew-end.ts`) keeps the first
+cause beside the recording, until the brew goes on or is reset (`stoppedBy` of the
+graph component). It is not stored, and nothing shows it yet.
+
+What a Xenia was told in a shot belongs to its result, a line each with the time of
+the brew, which also says when that has failed. The graph component keeps the lines
+beside the recording (`machineNotes`) and loses them with it, at a reset. The brew
+stays as it was entered until it is saved: `BrewSaveRunner` puts them below the note
+then, before the log of the machine that some want there as well. A brew whose form
+shows no note gets none of them, whether it is new or edited.
 
 A Sanremo YOU takes only one socket client. The brew, the machine page and the
 profile screens therefore share one connection per address, held by
 `SanremoMachines` (`src/stores/sanremo/sanremo-machines.service.ts`) until the
 last of them leaves.
+
+### One supplier per value
+
+A scale, a pressure sensor or a thermometer can stand beside a machine that
+measures the same. Both in one curve would make a saw of it, and a sensor that is
+connected but not mounted reports 0 bar, which looks like the end of a shot. So
+each value of a brew comes from one device, by one rule, `sourcesOf()`
+(`src/brew-session/rules/measure-sources.ts`): the machine where
+`MACHINE_CAPABILITIES` says that it sends the value while its shot runs, else the
+device beside it. A pressure sensor counts for espresso only, and the barista mode
+always makes one.
+
+`BrewSources` (`src/brew-session/brew-sources.ts`) has the answer for an open brew.
+Before a recording it follows what is connected and chosen. From the start of the
+brew to its reset `recordingSources()` holds the suppliers, also when a method of
+another style is chosen meanwhile. A device that fails leaves a gap, which no other
+one fills; one that was missing at the start may join later, but never a machine.
+That one is held as well, as `follow()` is called for every device that comes or
+goes; without that its value would have no supplier any more once it fails. The
+temperature that a Move 2 has at the start is no live value: a thermometer that
+joins takes over from it. A machine that could not be reached as the brew began
+leaves its values to the devices beside it, and to those that connect before it
+answers. From then on it brings only what nobody else measures.
+
+An attempt to connect can take seconds to fail, and the coffee is in the cup by
+then. So a Meticulous whose connection has broken since the form opened, as its
+driver knows, counts as out of reach from the tap on (`isAway()` of its part): the
+scale is set back and tared, and it measures from the start. A cup that is put on
+it only after the tap is tared once nobody has answered, as long as the brew has
+taken no weight. A delay that the settings put before the start is long enough to
+lose the machine, so the brew looks again at the end of that (`startDelayOver()`),
+and one that is back by the start measures all of the brew. Where the machine
+answers later (`reachable()`), the brew is its own again as well, and what was
+measured in its place goes. Its shot may run by then, as the app starts it over
+another connection: the brew begins with its first report, and lacks the seconds
+before.
+
+The rest follows from the same answer, so that it cannot be decided another way in
+another place:
+
+- whose readings count the time that the values are stored with (`clock`): the
+  weights, and while none come, each sensor;
+- what can end the shot (`endBy`): a weight that stands still, the end that the
+  machine reports or, where no scale weighs and no machine tells that, the fall of the
+  pressure;
+- which amount the weight is (`kind`): the beverage of an espresso, else the water;
+- which connected device is not used and why (`unused`). It stays connected, but is
+  neither recorded nor told anything, unless it starts the brew, and the devices of
+  the brew form say so (`brew-unused-devices`). A device stands there by its role, as
+  one can measure the pressure and the temperature and be used for one of them.
+
+Two questions are asked of a supplier. What shows a value asks whether it has one:
+tiles, chips, axes, the live view and the names of the sources. What listens to a
+device asks whether that device is the supplier, so that two never write one curve.
+The second weight of a scale with two cells is thus shown where `secondWeight` is
+not null, and taken from the scale where it is `'scale'`. A running brew shows also
+a supplier that is away, as its values go on once it is back; at any other time only
+those in reach count (`shownSources` of the graph component).
+
+What starts a brew has a rule of its own, `startTriggers()`.
 
 ### Barista mode
 
@@ -1279,7 +1777,26 @@ stores (`src/stores/baristamode/barista-rules.ts`). The machine's socket
 reports no change, so the screen reads it every 250 ms into a signal; the
 scale follows the Bluetooth events. The chips, the reconnect card and the
 announcement of a changed connection follow these signals, which the OnPush
-tab shell needs: a plain field would not be shown until the next tap.
+tab shell needs: a plain field would not be shown until the next tap. Where no
+scale is set up, a card at the top offers to look for one, also while the machine is
+away; nothing opens by itself. For a scale that is set up there is no card, as the
+app looks for that one on its own (`lacksScale`).
+
+The weight typed for a program and the lag a shot teaches it are settings of the
+machine (`customParams` of the connection), which its page changes too, also
+while it is open over a running shot. So nobody writes back a preparation read
+earlier: `PreparationCommands.saveConnectedDevice` changes the connection as it
+is stored then, and the rules in `src/stores/preparations/machine-rules.ts` set
+one setting of it (`withParams`, `withLearnedLag`). A shot teaches the lag once,
+starting from the one its recording says it ran with
+(`src/brew-session/rules/lag-lesson.ts`); one that was set since stays. The lag
+the webhook learns is one field of the settings, written through
+`SettingsCommands`.
+
+What the machine screen does is pinned by whole shots in
+`src/brew-session/__tests__/barista-*.characterization.spec.ts`. They reach it
+only through a driver, so they stay when the screen is built anew
+(rule R16 in [DEVELOPING.md](../DEVELOPING.md#rebuilding-brews-and-beans)).
 
 ### Limits in the browser
 
@@ -1369,7 +1886,11 @@ file maps them onto Ionic's variables at the end.
   never from live regions of their own (`src/services/uiToast.ts`,
   `src/services/uiAlert.ts`). Covered by `e2e/announcements.spec.ts`.
   Info toasts stay longer while a screen reader is on (`ScreenReaderState` in
-  `src/services/a11y/screen-reader-state.service.ts`).
+  `src/services/a11y/screen-reader-state.service.ts`). Ionic keeps a page that
+  lies in another tab, below another page or under a dialog, and it goes on
+  running there, as any page does while the phone is locked and the device stays
+  connected: what listens to a device to say something about it stops with
+  `pageInFront()` (`src/services/a11y/page-in-front.ts`).
 - Spoken brew values: `TextToSpeechService` (iOS and Android) hands them to
   the screen reader while it is on, so its voice and rate apply and only one
   voice speaks: to VoiceOver through `ScreenReader.speak`, to TalkBack through
@@ -1442,9 +1963,9 @@ The brew form and its parts reference each other directly, up and down the
 
 ```mermaid
 flowchart LR
-    Form[BrewBrewingComponent<br/>brew form, 2500 lines]
-    Graph[BrewBrewingGraphComponent<br/>graph, recording, scale and machine control, 4800 lines]
-    Dev[BrewBrewingPreparationDeviceComponent<br/>machine of the brew, 1700 lines]
+    Form[BrewBrewingComponent<br/>brew form, 2600 lines]
+    Graph[BrewBrewingGraphComponent<br/>graph, scale and machine control, 3200 lines]
+    Dev[BrewBrewingPreparationDeviceComponent<br/>machine of the brew, 1800 lines]
     Timer[BrewTimerComponent<br/>timer of the brew]
     Flow[BrewFlowComponent<br/>live view, a modal]
     Max[BrewMaximizeControlsComponent<br/>maximised controls, a modal]
@@ -1461,9 +1982,9 @@ flowchart LR
 
 - `brewComponent` is passed as `[brewComponent]='this'` from
   `src/components/brews/brew-brewing/brew-brewing.component.html`.
-- `brewComponent` stands in 148 lines of the graph component: half of them go on
-  to the machine, a third to the timer. The machine part has it in 10 lines and
-  reads the form in 28 more through a variable (2026-12-22,
+- `brewComponent` stands in 41 lines of the graph component: more than a third of them
+  go on to the timer, an eighth to the machine. The machine part has it in 9 lines and
+  reads the form in 28 more through a variable (2026-12-24,
   `grep -c brewComponent <file>`). These numbers only fall: nothing new takes
   `brewComponent`.
 - All of them change the same `Brew`, a plain object: no part is told when
@@ -1473,18 +1994,35 @@ flowchart LR
   (`BrewGraphViewComponent`, `src/components/brews/graph/`).
 - The two full-screen views know neither the form nor its parts. The live view
   gets a `LiveBrew` (`src/app/brew/brew-flow/live-brew.ts`): the bar with its
-  actions, the timer, the connected devices, each reading, the first drip and a
-  handle for the graph. The maximised controls get the timer and the bar. What
-  runs a brew later hands them the same, and the views stay as they are.
+  actions, the timer, which kind of device delivers each value and its name, each
+  reading, the stop, the first drip and a handle for the graph. The maximised
+  controls get the timer and the bar. What runs a brew later hands them the
+  same, and the views stay as they are.
+- A brew ends once, however often that is reported: a machine goes on telling
+  that its shot is over, also after "Done". The timer passes on a stop only while
+  it runs. The countdown of a brew that saves itself, the live view, the shots of
+  the barista mode, the voice and the vibration rely on that (`brew-end.spec.ts`).
+- The live view goes back to the form after every stop: "Done", a device or the
+  machine. A brew that is about to save itself keeps it until it is saved, and
+  so does the barista mode, which has no form to go back to. It comes in again
+  when the brew goes on, e.g. after a pause at the scale, but not after "Done",
+  with which the user chose the form.
 - The live view draws the graph a second time from the same buffers, and the
   graph it covers rests, so only one of them paints. A reading goes into the
   record and the buffers whatever is open (`brew-brewing-live-view.spec.ts`).
-- The behaviour is pinned by browser tests
-  (`e2e/brew-journey.spec.ts`, `e2e/brew-timer.spec.ts`,
+- The behaviour is pinned before it is restructured. Whole brews are pinned by
+  unit tests in `src/brew-session/__tests__/`: recorded readings of the devices
+  and taps go in, and the brew, its graph, the commands to scale and machine and
+  the messages come out. The tests know only the contract in
+  `brew-session-driver.ts`, not what runs the brew behind it. Each field of the
+  form, for new and stored brews, is pinned by
+  `src/app/brew/__tests__/brew-form-*.spec.ts`, which reach it by its name
+  (`src/test-utils/brew-form-harness.ts`), and how the form is operated in the
+  browser by `e2e/brew-journey.spec.ts`, `e2e/brew-timer.spec.ts`,
   `e2e/brew-values.spec.ts`, `e2e/brew-parameters.spec.ts`,
   `e2e/brew-form-methods.spec.ts`, `e2e/brew-form-graph.spec.ts`,
   `e2e/brew-quick-action.spec.ts`, `e2e/reading-order.spec.ts`,
-  `e2e/baristamode.spec.ts`) before it is restructured.
+  `e2e/baristamode.spec.ts`.
 - What runs a brew moves out of these components into the
   [brew session](#layers), rules first. Which fields the brew form and the brew
   details show is computed by `brewFieldLayout()`
@@ -1532,26 +2070,26 @@ template. Only a signal, `markForCheck`, a view being added or removed, a
 template event or a navigation schedules change detection; a callback that only logs,
 stores, toggles a class on the document or talks to a device needs none of them.
 
-| Source                                                                                        | What runs                                                                                                         | Template fields it sets                                                                                     |
-| --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `QuickAction` `quickAction` (`AppComponent`, iOS)                                             | `QuickActionService.open`: opens a form as a modal and navigates                                                  | none; the new modal view and the navigation schedule change detection                                       |
-| `App` `pause` (`AppComponent`)                                                                | app state off, disconnects devices, clears the `BrewInstanceHelper` cache                                         | none; the app state is read only by `CoffeeBluetoothDevicesService`                                         |
-| `App` `resume` (`AppComponent`)                                                               | app state on, reconnects devices, wakes IndexedDB on iOS                                                          | none here; device events: see the brew form below                                                           |
-| `platform.backButton`, priority 0 (`AppComponent`)                                            | pops the outlet, goes one level up or minimizes the app                                                           | none; navigates only                                                                                        |
-| `platform.backButton`, priority 101 (`DiscardGuard.ask`)                                      | answers "no" to the open discard question: dismisses the top alert                                                | none; closes the alert only, the form keeps its values                                                      |
-| `platform.backButton`, priority 9999 (six popovers, below)                                    | empty; keeps back from closing the popover                                                                        | none; released by the popover's own buttons, not when it is destroyed                                       |
-| `platform.backButton` in the brew form (`BrewFlowComponent`, `BrewMaximizeControlsComponent`) | dismisses the full-screen view                                                                                    | moved with the brew form                                                                                    |
-| `setTimeout` 3 s after the start (`AppComponent`)                                             | enables Bluetooth on iOS, connects the saved devices                                                              | none here; as `resume`                                                                                      |
-| `setTimeout` 5 s (`AppComponent.initialDataTrackings`)                                        | sends counts to analytics                                                                                         | none                                                                                                        |
-| `LLM` `textFromAi`, `aiFinished`, time limit (`sendLLMPrompt`)                                | resolve the returned promise                                                                                      | none; the callers set the spinner message (queue below) and open the bean form                              |
-| `App` `pause`, `appStateChange` (`AutomaticBackupService`, `WidgetSnapshotService`, `UILog`)  | write a waiting backup, widget snapshot or log file                                                               | none                                                                                                        |
-| `window` `resize` (`TabletLayoutService`)                                                     | toggles `bq-tablet` on the document element; CSS does the rest                                                    | none                                                                                                        |
-| `colorScheme` `change` (`ThemeService`)                                                       | applies the theme                                                                                                 | signal `dark`                                                                                               |
-| `stateChange`, `Platform.resume` (`ScreenReaderState`)                                        | reads whether a screen reader is on                                                                               | signal `on`                                                                                                 |
-| `CameraPreview` `barcodeScanned`, `barcodeScanError` (`BeanScanComponent`)                    | closes "Scan pack" with the code; counts read errors                                                              | signals `cannotRead`, `noCode`; the page closes                                                             |
-| `CapacitorNfc` `nfcEvent`, `nfcSessionEnd`, `nfcStateChange` (`CapacitorNfcAdapter`)          | hands tags and the end of a reading to the reading that runs; NFC on or off to its listeners                      | "Scan pack": signals `nfcEvent`, `nfcState`; "Code for the tin": `written`                                  |
-| `Platform.resume` (`BeanScanComponent`)                                                       | starts the camera once it is allowed in the settings                                                              | signal `camera`                                                                                             |
-| `Subject` in `EventQueueService` (`eventQueue.on(…)`)                                         | storage changed (backup, widget), spinner message, preparation changed, automatic save and close of the brew form | loading popover: signal (`shownMessage`); brew filter and brew form: plain fields, moved with the brew form |
+| Source                                                                                        | What runs                                                                                    | Template fields it sets                                                        |
+| --------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `QuickAction` `quickAction` (`AppComponent`, iOS)                                             | `QuickActionService.open`: opens a form as a modal and navigates                             | none; the new modal view and the navigation schedule change detection          |
+| `App` `pause` (`AppComponent`)                                                                | app state off, disconnects devices, clears the `BrewInstanceHelper` cache                    | none; the app state is read only by `CoffeeBluetoothDevicesService`            |
+| `App` `resume` (`AppComponent`)                                                               | app state on, reconnects devices, wakes IndexedDB on iOS                                     | none here; device events: see the brew form below                              |
+| `platform.backButton`, priority 0 (`AppComponent`)                                            | pops the outlet, goes one level up or minimizes the app                                      | none; navigates only                                                           |
+| `platform.backButton`, priority 101 (`DiscardGuard.ask`)                                      | answers "no" to the open discard question: dismisses the top alert                           | none; closes the alert only, the form keeps its values                         |
+| `platform.backButton`, priority 9999 (six popovers, below)                                    | empty; keeps back from closing the popover                                                   | none; released by the popover's own buttons, not when it is destroyed          |
+| `platform.backButton` in the brew form (`BrewFlowComponent`, `BrewMaximizeControlsComponent`) | dismisses the full-screen view                                                               | moved with the brew form                                                       |
+| `setTimeout` 3 s after the start (`AppComponent`)                                             | enables Bluetooth on iOS, connects the saved devices                                         | none here; as `resume`                                                         |
+| `setTimeout` 5 s (`AppComponent.initialDataTrackings`)                                        | sends counts to analytics                                                                    | none                                                                           |
+| `LLM` `textFromAi`, `aiFinished`, time limit (`sendLLMPrompt`)                                | resolve the returned promise                                                                 | none; the callers set the spinner message (queue below) and open the bean form |
+| `App` `pause`, `appStateChange` (`AutomaticBackupService`, `WidgetSnapshotService`, `UILog`)  | write a waiting backup, widget snapshot or log file                                          | none                                                                           |
+| `window` `resize` (`TabletLayoutService`)                                                     | toggles `bq-tablet` on the document element; CSS does the rest                               | none                                                                           |
+| `colorScheme` `change` (`ThemeService`)                                                       | applies the theme                                                                            | signal `dark`                                                                  |
+| `stateChange`, `Platform.resume` (`ScreenReaderState`)                                        | reads whether a screen reader is on                                                          | signal `on`                                                                    |
+| `CameraPreview` `barcodeScanned`, `barcodeScanError` (`BeanScanComponent`)                    | closes "Scan pack" with the code; counts read errors                                         | signals `cannotRead`, `noCode`; the page closes                                |
+| `CapacitorNfc` `nfcEvent`, `nfcSessionEnd`, `nfcStateChange` (`CapacitorNfcAdapter`)          | hands tags and the end of a reading to the reading that runs; NFC on or off to its listeners | "Scan pack": signals `nfcEvent`, `nfcState`; "Code for the tin": `written`     |
+| `Platform.resume` (`BeanScanComponent`)                                                       | starts the camera once it is allowed in the settings                                         | signal `camera`                                                                |
+| `Subject` in `EventQueueService` (`eventQueue.on(…)`)                                         | storage changed (backup, widget), spinner message                                            | loading popover: signal (`shownMessage`)                                       |
 
 The five popovers with an empty back handler are data corruption found, analytics,
 please activate analytics, QR code scanner and welcome.
@@ -1672,12 +2210,45 @@ rules, data classes, interfaces src/stores/**/*-rules.ts, src/brew-session/rules
 - A page reads stores and writes through commands; a building block gets its
   data through `input()` and injects nothing but the `TranslatePipe`.
 - The brew session will run a brew without a screen: clock, recording, scale,
-  sensors and machine. So far its folder holds rules and the clock that the
-  timers of the brew form run on; the rest still sits in the
-  [components of the brew form](#coupling-in-the-brew-area) and moves over step
-  by step. The brew form, the barista mode and the live view will then read the
+  sensors and machine. So far its folder holds the clock that the timers of the
+  brew form run on, the recorder of its graph component, its links to the
+  [scale](#scale-of-a-brew) and to
+  [pressure sensor and thermometer](#pressure-sensor-and-thermometer-of-a-brew),
+  the [machines](#preparation-devices-machines), from which of them
+  [each value](#one-supplier-per-value) comes, and rules. Those of a recording
+  say which weight a brew takes over (`weight-filter.ts`), when it has to stop
+  ahead of its target weight (`weight-stop.ts`), what flows (`flow-rules.ts`),
+  which amount a weight is (`measured-weight.ts`) and when the first drip is there
+  (`first-drip.ts`). The rest still sits in the
+  [components of the brew form](#coupling-in-the-brew-area) and moves over step by
+  step. The brew form, the barista mode and the live view will then read the
   session; it will hand measured values to whoever opened it and never write into
   a `Brew`.
+- The recorder (`src/brew-session/flow-recorder.ts`) owns the graph of a brew in
+  its stored format and what has to be remembered from one reading to the next,
+  such as the weights of the running second. A weight comes to it after the filter
+  and the prediction of the stop. It stores each sample and hands the same one to
+  a `ChartSink` to be drawn; the `FlowSeriesBuffer` of the graph is one. A reading
+  costs the same however long the brew runs, and only the first one changes a
+  signal (`hasData`). The recorder has no timer and no subscription and is told
+  the time; between two weights that is the time of the device without the
+  pauses. Without a scale the sensors move the second of the samples on, but the
+  weights of a second end only with the next weight, so no sensor changes what
+  becomes of them. The flow goes by as many weights as the last whole second had;
+  one in which the scale was away or silent does not count for that, and after one
+  with three weights or fewer it goes by the time. It starts from no weight that
+  came together with the next one: the scale was held up with it, so it is older
+  than its time. When no more weights come, `lastAmount()` says what the
+  running second has added to the amount of the brew. A reset empties the recorder
+  (`clear()`), so nothing of a brew reaches the next one. The graph component hands
+  it the readings, and whoever saves, exports or edits a brew reads the graph there
+  as `flow_profile_raw`; nobody else writes into it.
+- The clock (`src/brew-session/session-clock.ts`) ticks in whole steps from where it
+  began to run last. A tick that comes late, as in the background, moves none of
+  those after it. When the clock stops it shows its true time, and tells it with a
+  last tick where that is another one, before anyone hears of the stop: a brew is
+  stored with every second it has run. The timer of a scale is started and stopped
+  with the brew, not by the ticks.
 - What that folder imports is limited already, so that a brew can be tested
   without a DOM: no screen, no component and no native plugin, and of the
   packages only `rxjs`, `moment` and the signals of Angular. The service that

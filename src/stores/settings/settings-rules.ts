@@ -45,6 +45,23 @@ export type SettingsPatch = Patch<ISettings>;
 export const NEW_INSTALL_SETTINGS: SettingsPatch = { wake_lock: true };
 
 /**
+ * What a new brew takes over on a new installation: the last brew, but not
+ * what was measured in it, and no rating and note when a brew is repeated.
+ * Never defaults of the classes: a preparation has the same switches, so each
+ * new one would bring them to an existing installation.
+ */
+const NEW_INSTALL_PREFILL: SettingsPatch = {
+  manage_parameters: { set_last_coffee_brew: true },
+  default_last_coffee_parameters: {
+    brew_time: false,
+    coffee_blooming_time: false,
+    coffee_first_drip_time: false,
+    brew_beverage_quantity: false,
+  },
+  repeat_coffee_parameters: { rating: false, note: false },
+};
+
+/**
  * What a new installation stores at its first start beyond the defaults of
  * `Settings`; not when only the settings went missing. The order of the
  * brew fields has to be stored then: without it, a new installation could
@@ -52,7 +69,11 @@ export const NEW_INSTALL_SETTINGS: SettingsPatch = { wake_lock: true };
  * `new Settings()` with these values, when it binds it to an account.
  */
 export function newInstallationSettings(): SettingsPatch {
-  return { ...NEW_INSTALL_SETTINGS, brew_order: newInstallBrewOrder() };
+  return {
+    ...NEW_INSTALL_SETTINGS,
+    ...NEW_INSTALL_PREFILL,
+    brew_order: newInstallBrewOrder(),
+  };
 }
 
 type Fields = Record<string, unknown>;
@@ -243,20 +264,19 @@ export function webhookDefaultWeight(
 
 interface WebhookBrew {
   readonly baristaMode: boolean;
-  readonly machineConnected: boolean;
+  /** The app stops its machine, or the machine ends the shot itself. */
+  readonly machineEnds: boolean;
 }
 
 /**
- * The webhook is for machines the app cannot stop otherwise: it stays out
- * while the app controls a connected machine, and of the barista mode.
+ * The webhook is for shots nothing else ends: it stays out with a machine
+ * that the app stops or follows, and of the barista mode.
  */
 function webhookTakesPart(
   webhook: Pick<BrewByWeightWebhookConfig, 'active'> | undefined,
   brew: WebhookBrew,
 ): boolean {
-  return (
-    webhook?.active === true && !brew.baristaMode && !brew.machineConnected
-  );
+  return webhook?.active === true && !brew.baristaMode && !brew.machineEnds;
 }
 
 /**

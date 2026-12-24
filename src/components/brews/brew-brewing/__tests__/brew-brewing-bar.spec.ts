@@ -2,6 +2,8 @@ import { signal } from '@angular/core';
 
 import { TranslateService } from '@ngx-translate/core';
 
+import type { StartCause } from '../../../../brew-session/rules/start-rules';
+import { Brew } from '../../../../classes/brew/brew';
 import { BrewBrewingComponent } from '../brew-brewing.component';
 
 /**
@@ -11,7 +13,7 @@ import { BrewBrewingComponent } from '../brew-brewing.component';
 describe('BrewBrewingComponent bar', () => {
   let component: BrewBrewingComponent;
   let timer: jasmine.SpyObj<{
-    __startTimer: (_event: unknown) => void;
+    __startTimer: (_event: unknown, _cause?: StartCause) => void;
     startListening: () => void;
     pauseTimer: (_type: string) => void;
     __resumeTimer: () => void;
@@ -21,9 +23,12 @@ describe('BrewBrewingComponent bar', () => {
     unignoreScaleWeight: () => void;
     bloomTime: () => void;
     dripTime: () => void;
-    getSeconds: () => number;
   }>;
-  let graph: jasmine.SpyObj<{ deattachToScaleListening: () => void }>;
+  let graph: jasmine.SpyObj<{
+    deattachToScaleListening: () => void;
+    awaitsShot: () => boolean;
+    beginShot: () => void;
+  }>;
   let announce: jasmine.Spy;
   const ignored = signal(false);
   const range = signal<{ nativeElement: HTMLElement } | undefined>(undefined);
@@ -40,16 +45,20 @@ describe('BrewBrewingComponent bar', () => {
       'unignoreScaleWeight',
       'bloomTime',
       'dripTime',
-      'getSeconds',
     ]);
-    timer.getSeconds.and.returnValue(40);
+    const data = {} as Brew;
+    timer.bloomTime.and.callFake(() => (data.coffee_blooming_time = 40));
+    timer.dripTime.and.callFake(() => (data.coffee_first_drip_time = 52));
     graph = jasmine.createSpyObj('BrewBrewingGraphComponent', [
       'deattachToScaleListening',
+      'awaitsShot',
+      'beginShot',
     ]);
     announce = jasmine.createSpy('announce');
     ignored.set(false);
     range.set(undefined);
     component = Object.assign(Object.create(BrewBrewingComponent.prototype), {
+      data,
       timer,
       brewBrewingGraphEl: graph,
       announcer: { announce },
@@ -69,7 +78,7 @@ describe('BrewBrewingComponent bar', () => {
     component.barPressed('start');
     expect(timer.__startTimer).toHaveBeenCalledTimes(1);
     component.barPressed('finish');
-    expect(timer.pauseTimer).toHaveBeenCalledWith('click');
+    expect(timer.pauseTimer).toHaveBeenCalledWith('button');
     component.barPressed('resume');
     expect(timer.__resumeTimer).toHaveBeenCalledTimes(1);
     component.barPressed('reset');
@@ -84,7 +93,16 @@ describe('BrewBrewingComponent bar', () => {
 
     component.barPressed('startNow');
     expect(graph.deattachToScaleListening).toHaveBeenCalledTimes(1);
-    expect(timer.__startTimer).toHaveBeenCalledTimes(1);
+    expect(timer.__startTimer).toHaveBeenCalledOnceWith(undefined, 'startNow');
+  });
+
+  it('stops waiting for the scale, which the timer has no part in, and says so', () => {
+    component.barPressed('stopWaiting');
+    expect(graph.deattachToScaleListening).toHaveBeenCalledTimes(1);
+    expect(timer.reset).not.toHaveBeenCalled();
+    expect(announce).toHaveBeenCalledOnceWith(
+      'BREW_BAR.WAITING_FOR_SCALE_STOPPED',
+    );
   });
 
   it('ignores the weight of the scale, and takes it again', () => {
@@ -115,7 +133,7 @@ describe('BrewBrewingComponent bar', () => {
 
     component.barPressed('drip');
     expect(timer.dripTime).toHaveBeenCalledTimes(1);
-    expect(announce).toHaveBeenCalledWith('Erster Kaffeetropfen, 0:40');
+    expect(announce).toHaveBeenCalledWith('Erster Kaffeetropfen, 0:52');
   });
 
   it('takes the focus to the rating', () => {
@@ -147,6 +165,20 @@ describe('BrewBrewingComponent bar', () => {
 
     component.barPressed('timer');
     expect(timer.__startTimer).toHaveBeenCalledTimes(1);
+  });
+
+  it('times a shot by hand that the machine does not report, and stops waiting for it', () => {
+    graph.awaitsShot.and.returnValue(true);
+
+    component.barPressed('timer');
+    expect(graph.beginShot).toHaveBeenCalledTimes(1);
+    expect(timer.__startTimer).not.toHaveBeenCalled();
+    expect(announce).toHaveBeenCalledOnceWith('BREW_BAR.TIMER_STARTED');
+
+    announce.calls.reset();
+    component.barPressed('stopWaiting');
+    expect(timer.reset).toHaveBeenCalledOnceWith(true);
+    expect(announce).toHaveBeenCalledOnceWith('BREW_BAR.WAITING_STOPPED');
   });
 
   it('opens the import also without a timer', () => {

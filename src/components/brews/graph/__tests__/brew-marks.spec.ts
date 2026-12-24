@@ -5,7 +5,6 @@ import {
   brewMarks,
   brewMarksIn,
   brewTargetWeight,
-  firstDripReached,
   markExtent,
   marksOnAxis,
   type MarkedBrew,
@@ -360,33 +359,5 @@ describe('brew marks', () => {
     expect(markExtent(marks, 'weight')).toEqual({ min: 36, max: 36 });
     expect(markExtent(marks, 'pressure')).toBeNull();
     expect(markExtent([], 'weight')).toBeNull();
-  });
-});
-
-describe('first drip', () => {
-  describe('reached', () => {
-    const due = {
-      style: ESPRESSO,
-      weight: 0.5,
-      threshold: 0.5,
-      firstDripSec: 0,
-      fieldShown: () => true,
-      baristamode: false,
-    };
-
-    it('once an espresso weighs the threshold and has no first drip yet', () => {
-      expect(firstDripReached(due)).toBeTrue();
-      expect(firstDripReached({ ...due, weight: 0.4 })).toBeFalse();
-    });
-
-    it('never again once there is a first drip, so a detected one stays', () => {
-      expect(firstDripReached({ ...due, firstDripSec: 4 })).toBeFalse();
-    });
-
-    it('not for a filter brew, a hidden field or in barista mode', () => {
-      expect(firstDripReached({ ...due, style: POUR_OVER })).toBeFalse();
-      expect(firstDripReached({ ...due, fieldShown: () => false })).toBeFalse();
-      expect(firstDripReached({ ...due, baristamode: true })).toBeFalse();
-    });
   });
 });

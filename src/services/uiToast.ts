@@ -174,9 +174,10 @@ export class UIToast {
 
   /**
    * Only the first message is announced: one announcement per second of the
-   * countdown would pile up in the screen reader and lag behind.
+   * countdown would pile up in the screen reader and lag behind. `end` closes
+   * it as "Cancel" does.
    */
-  public async showAutomaticSaveTimer(_seconds: number) {
+  public async showAutomaticSaveTimer(_seconds: number, end: AbortSignal) {
     let message = this.translate.instant('SAVING_BREW_COUNTDOWN', {
       time: _seconds.toString(),
     });
@@ -198,6 +199,15 @@ export class UIToast {
         },
       ],
     });
+    if (end.aborted) {
+      // Ended while the toast was made.
+      toast.remove();
+      return 'cancel';
+    }
+    end.addEventListener(
+      'abort',
+      () => void toast.dismiss(undefined, 'cancel'),
+    );
     await this.present(toast, message);
     let delayCounter = _seconds;
 

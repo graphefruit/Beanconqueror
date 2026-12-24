@@ -1,9 +1,14 @@
+import {
+  linkScale,
+  SayingScale,
+} from '../../../../brew-session/__tests__/linked-scale';
 import { Brew } from '../../../../classes/brew/brew';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
 import { ReferenceGraph } from '../../../../classes/brew/referenceGraph';
 import { REFERENCE_GRAPH_TYPE } from '../../../../enums/brews/referenceGraphType';
 import { ReferenceChoiceSheetComponent } from '../../reference-choice/reference-choice-sheet.component';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
+import { recorderWith } from './recorder-with';
 
 const toFixedIfNecessary = (value: number, digits: number): number =>
   +Number(value).toFixed(digits);
@@ -118,30 +123,28 @@ describe('BrewBrewingGraphComponent reference graph', () => {
 /** The live tiles read the scale and the flow, and show 0 while nothing comes. */
 describe('BrewBrewingGraphComponent live readings', () => {
   let component: BrewBrewingGraphComponent;
-  let scale: { getWeight: () => number; getSecondWeight: () => number } | null;
 
   beforeEach(() => {
-    scale = null;
     component = Object.assign(
       Object.create(BrewBrewingGraphComponent.prototype),
       {
-        flow_profile_raw: new BrewFlow(),
+        ...recorderWith(),
         uiHelper: { toFixedIfNecessary },
-        bleManager: { getScale: () => scale },
+        scaleLink: linkScale(null).link,
       },
     ) as BrewBrewingGraphComponent;
   });
 
-  it('reads both weights of the scale with one decimal', () => {
-    scale = { getWeight: () => 18.34, getSecondWeight: () => 2.06 };
+  it('reads the weight of the scale with one decimal', () => {
+    const scale = new SayingScale();
+    Object.assign(component, { scaleLink: linkScale(scale).link });
+    scale.weigh(18.34);
 
     expect(component.getActualScaleWeight()).toBe(18.3);
-    expect(component.getActualScaleSecondWeight()).toBe(2.1);
   });
 
   it('reads 0 g without a scale', () => {
     expect(component.getActualScaleWeight()).toBe(0);
-    expect(component.getActualScaleSecondWeight()).toBe(0);
   });
 
   it('reads the latest flow of both series with two decimals', () => {

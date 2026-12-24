@@ -26,6 +26,8 @@ import { DeviceState } from '../../stores/devices/device-state';
 import {
   advance,
   drainMicrotasks,
+  flushTimers,
+  useFakeClock,
   withMockClock,
 } from '../../test-utils/fake-clock';
 import { UIAnalytics } from '../uiAnalytics';
@@ -405,6 +407,132 @@ describe('CoffeeBluetoothDevicesService devices', () => {
       ).length,
     ).toBe(4);
   });
+});
+
+describe('CoffeeBluetoothDevicesService connection message', () => {
+  const ADDRESS = 'AA:BB:CC:DD:EE:0A';
+  const globalScope = window as unknown as { ble?: object };
+  let service: CoffeeBluetoothDevicesService;
+  let settings: Record<string, unknown>;
+  let toast: jasmine.Spy;
+  /** What the device calls itself. */
+  let name: string | undefined;
+
+  useFakeClock();
+
+  beforeEach(() => {
+    name = 'Bench 7';
+    settings = {
+      bluetooth_devices_show_connection_messages: true,
+      refractometer_test_number: 1,
+    };
+    toast = jasmine.createSpy('showInfoToast');
+    const connect = (id: string, connected: (data: object) => void) =>
+      connected({ id, name, characteristics: [] });
+    const nothing = () => undefined;
+    globalScope.ble = {
+      connect,
+      autoConnect: connect,
+      startNotification: nothing,
+      write: nothing,
+      writeWithoutResponse: nothing,
+    };
+    TestBed.configureTestingModule({
+      providers: [
+        CoffeeBluetoothDevicesService,
+        {
+          provide: UISettingsStorage,
+          useValue: { getSettings: () => settings },
+        },
+        { provide: TranslateService, useValue: { instant: (k: string) => k } },
+        { provide: UIToast, useValue: { showInfoToast: toast } },
+        { provide: UIHelper, useValue: {} },
+        { provide: UIAnalytics, useValue: { trackEvent: () => undefined } },
+      ],
+    });
+    service = TestBed.inject(CoffeeBluetoothDevicesService);
+  });
+
+  afterEach(() => {
+    delete globalScope.ble;
+  });
+
+  const KINDS = [
+    {
+      kind: BluetoothTypes.SCALE,
+      key: 'SCALE',
+      type: ScaleType.SMARTCHEF,
+      connect: () => {
+        service.useScale(ADDRESS, true);
+        return service.autoConnectScale(ScaleType.SMARTCHEF, ADDRESS);
+      },
+    },
+    {
+      kind: BluetoothTypes.PRESSURE,
+      key: 'PRESSURE',
+      type: PressureType.POPSICLE,
+      connect: () =>
+        service.autoConnectPressureDevice(PressureType.POPSICLE, ADDRESS),
+    },
+    {
+      kind: BluetoothTypes.TEMPERATURE,
+      key: 'TEMPERATURE',
+      type: TemperatureType.ETI,
+      connect: () =>
+        service.autoConnectTemperatureDevice(TemperatureType.ETI, ADDRESS),
+    },
+    {
+      kind: BluetoothTypes.TDS,
+      key: 'REFRACTOMETER',
+      type: RefractometerType.R2,
+      connect: () =>
+        service.autoConnectRefractometerDevice(RefractometerType.R2, ADDRESS),
+    },
+  ];
+
+  /** What is shown once the device is connected, and what a screen reader hears: the same without words of its own. */
+  async function told(
+    connect: () => Promise<void>,
+  ): Promise<{ shown: string; said: string }> {
+    await connect();
+    // Some drivers tell their device something a little later.
+    await flushTimers();
+    expect(toast).toHaveBeenCalledTimes(1);
+    const [shown, , said] = toast.calls.mostRecent().args as string[];
+    return { shown, said: said ?? shown };
+  }
+
+  for (const { kind, key, type, connect } of KINDS) {
+    const connected = `${key}.CONNECTED_SUCCESSFULLY`;
+
+    it(`names a device the app does not know yet by what it calls itself (${key})`, async () => {
+      const { shown, said } = await told(connect);
+
+      expect(shown).toBe(`${connected} - Bench 7`);
+      expect(said).toContain('Bench 7');
+      expect(said).not.toContain(ADDRESS);
+    });
+
+    it(`names a known device as the user does (${key})`, async () => {
+      settings.known_bluetooth_devices = [
+        { kind, type, id: ADDRESS, name: 'Bench 7', label: 'Kitchen' },
+      ];
+      const { shown, said } = await told(connect);
+
+      expect(shown).toBe(`${connected} - Kitchen`);
+      expect(said).toContain('Kitchen');
+      expect(said).not.toContain(ADDRESS);
+    });
+
+    it(`names a device without a name by its type, never by its address (${key})`, async () => {
+      name = undefined;
+      const { shown, said } = await told(connect);
+
+      expect(shown).toBe(`${connected} - ${type}`);
+      expect(said).toContain(type);
+      expect(said).not.toContain(ADDRESS);
+    });
+  }
 });
 
 describe('CoffeeBluetoothDevicesService next to other callers', () => {
@@ -1008,7 +1136,7 @@ describe('CoffeeBluetoothDevicesService with two scales', () => {
   );
 
   it(
-    'shows the connection message as before, but says it as the scale row and the scale page do, so it is heard once',
+    'shows the scale that connected by its name, and says it as the scale row and the scale page do, so it is heard once',
     withMockClock(async () => {
       settings['bluetooth_devices_show_connection_messages'] = true;
       const showInfoToast = spyOn(TestBed.inject(UIToast), 'showInfoToast');
@@ -1017,7 +1145,7 @@ describe('CoffeeBluetoothDevicesService with two scales', () => {
       await result;
 
       expect(showInfoToast).toHaveBeenCalledOnceWith(
-        `SCALE.CONNECTED_SUCCESSFULLY - LUNAR-0E / ${E}`,
+        'SCALE.CONNECTED_SUCCESSFULLY - LUNAR-0E',
         false,
         'LUNAR-0E, BLUETOOTH_DEVICE_CHOOSER.STATUS.CONNECTED',
       );

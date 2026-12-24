@@ -1,5 +1,7 @@
 import { FlowSeriesBuffer } from '../../graph/flow-series-buffer';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
+import { recorderWith } from './recorder-with';
+import { sourcesWith } from './sources-with';
 
 describe('BrewBrewingGraphComponent time axis on timer ticks', () => {
   let component: BrewBrewingGraphComponent;
@@ -15,7 +17,11 @@ describe('BrewBrewingGraphComponent time axis on timer ticks', () => {
     component = Object.assign(
       Object.create(BrewBrewingGraphComponent.prototype),
       {
+        ...recorderWith(),
+        ...sourcesWith(),
         liveBuffer: buffer,
+        settings: {},
+        data: {},
         brewComponent: {
           timer: {
             isTimerRunning: () => running,

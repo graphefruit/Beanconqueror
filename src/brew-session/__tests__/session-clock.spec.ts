@@ -1,6 +1,7 @@
 import {
   advance,
   installFakeClock,
+  suspendFor,
   uninstallFakeClock,
   useFakeClock,
 } from '../../test-utils/fake-clock';
@@ -109,6 +110,118 @@ describe('SessionClock', () => {
     expect(running).toBeFalse();
     expect(clock.now()).toEqual({ seconds: 5, milliseconds: 400 });
     expect(clock.elapsed()).toBe(5400);
+  });
+
+  describe('with a tick that comes late', () => {
+    /** The time goes on for `ms` in which no tick can come: one that is due meanwhile comes late. */
+    const holdUp = (ms: number) => suspendFor(ms);
+
+    it('has the ones after it in time again', async () => {
+      clock.start();
+      await advance(900);
+      holdUp(300);
+      await advance(2900);
+
+      expect(ticks).toEqual([
+        [1300, 1, 0],
+        [2000, 2, 0],
+        [3000, 3, 0],
+        [4000, 4, 0],
+      ]);
+    });
+
+    it('goes on after a pause as it did before, in time with where it went on', async () => {
+      clock.start();
+      await advance(2400);
+      clock.pause();
+      await advance(1000);
+      clock.resume();
+      await advance(900);
+      holdUp(300);
+      await advance(1000);
+
+      expect(ticks.slice(2)).toEqual([
+        [4700, 3, 0],
+        [5400, 4, 0],
+      ]);
+    });
+
+    it('has one tick for all the seconds in which none could come', async () => {
+      clock.start();
+      await advance(900);
+      holdUp(5300);
+      await advance(1000);
+
+      expect(ticks).toEqual([
+        [6300, 6, 0],
+        [7000, 7, 0],
+      ]);
+    });
+
+    for (const { counts, pace, time } of [
+      {
+        counts: 'whole seconds',
+        pace: EVERY_SECOND,
+        time: { seconds: 2, milliseconds: 0 },
+      },
+      {
+        counts: 'milliseconds',
+        pace: EVERY_10_MS,
+        time: { seconds: 2, milliseconds: 45 },
+      },
+    ]) {
+      it(`shows its true time when it stops before that, and tells it once (${counts})`, async () => {
+        make(() => pace);
+        clock.start();
+        await advance(1995);
+        holdUp(50);
+        const { length } = ticks;
+
+        clock.pause();
+        expect(clock.now()).toEqual(time);
+        await advance(3000);
+        expect(ticks.slice(length)).toEqual([
+          [2045, time.seconds, time.milliseconds],
+        ]);
+        expect(clock.elapsed()).toBe(2045);
+      });
+    }
+  });
+
+  for (const { counts, pace, time } of [
+    {
+      counts: 'whole seconds',
+      pace: EVERY_SECOND,
+      time: { seconds: 3, milliseconds: 0 },
+    },
+    {
+      counts: 'milliseconds',
+      pace: EVERY_10_MS,
+      time: { seconds: 3, milliseconds: 100 },
+    },
+  ]) {
+    it(`shows its true time when it stops again after a pause in the middle of a second (${counts})`, async () => {
+      make(() => pace);
+      clock.start();
+      await advance(2400);
+      clock.pause();
+      await advance(5000);
+      clock.resume();
+      await advance(700);
+
+      clock.pause();
+      expect(clock.now()).toEqual(time);
+      expect(clock.elapsed()).toBe(3100);
+    });
+  }
+
+  it('says nothing more when it stops in the second it shows, where only seconds count', async () => {
+    clock.start();
+    await advance(2999);
+    const { length } = ticks;
+    clock.pause();
+    expect(clock.seconds()).toBe(2);
+    expect(ticks.length).toBe(length);
   });
 
   it('has the time of a tick in its signals before it says so', async () => {
@@ -370,6 +483,21 @@ describe('SessionClock', () => {
     await advance(600);
 
     expect(ticks.slice(2)).toEqual([[3000, 13, 0]]);
+  });
+
+  it('knows when it was first started, whatever pauses follow, until it is reset', async () => {
+    const madeAt = Date.now();
+    expect(clock.beganAt()).toBeUndefined();
+    await advance(1000);
+    clock.start();
+    await advance(2000);
+    clock.pause();
+    await advance(5000);
+    clock.resume();
+    expect(clock.beganAt()).toBe(madeAt + 1000);
+
+    clock.reset();
+    expect(clock.beganAt()).toBeUndefined();
   });
 
   it('counts from zero when it is resumed after a reset', async () => {

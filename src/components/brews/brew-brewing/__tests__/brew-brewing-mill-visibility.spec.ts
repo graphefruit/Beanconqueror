@@ -71,6 +71,7 @@ import { PreparationStore } from '../../../../stores/preparations/preparation.st
 import { SettingsStore } from '../../../../stores/settings/settings.store';
 import { VesselStore } from '../../../../stores/vessels/vessel.store';
 import { createMockUISettingsStorage } from '../../../../test-utils';
+import { NO_SUPPLIERS } from '../../../../test-utils/no-suppliers';
 import { BrewBrewingComponent } from '../brew-brewing.component';
 
 /** The graph of the blocks, which the form reads; inert here. */
@@ -86,6 +87,13 @@ class BrewBrewingGraphStubComponent {
   public readonly data = model<unknown>();
   public readonly hasFlowProfile = signal(false);
   public uiSmartScaleConnected = false;
+  public readonly weightDelivered = signal(false);
+  public readonly weighedByScale = signal(false);
+  public readonly sources = signal({ unused: [] });
+  public readonly shownSources = signal(NO_SUPPLIERS);
+  public readonly startTriggers = signal({ scaleWeight: false });
+  public readonly awaitsShot = signal(false);
+  public readonly deattachToScaleListening = jasmine.createSpy();
 
   public shallFlowProfileBeHidden(): boolean {
     return true;

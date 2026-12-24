@@ -108,6 +108,7 @@ import {
   StartupTarget,
   startupTarget,
 } from '../stores/baristamode/barista-rules';
+import { BrewRecordings } from '../stores/brews/brew-recordings';
 import { DeleteCommands } from '../stores/delete-commands';
 import { DeviceState } from '../stores/devices/device-state';
 import { remindsOfAnalytics } from '../stores/settings/analytics-rules';
@@ -129,6 +130,11 @@ declare let window;
 
 /** After this a start view that is still loading counts as failed. */
 const STARTUP_VIEW_TIMEOUT_MS = 15000;
+/**
+ * What a scale can still need after its time for a command: some take one only
+ * with their next reading, others get it twice.
+ */
+const COMMAND_RESERVE_MS = 500;
 
 @Component({
   selector: 'app-root',
@@ -183,6 +189,9 @@ export class AppComponent implements AfterViewInit, OnInit {
   private readonly deleteCommands = inject(DeleteCommands);
   private readonly settingsStore = inject(SettingsStore);
   private readonly deviceState = inject(DeviceState);
+  private readonly recordings = inject(BrewRecordings);
+  /** Set while the devices of a brew stay in the background. */
+  private stopKeepingDevices: (() => void) | undefined;
   // Created at start so the first page change already heeds "reduce motion".
   private readonly reducedMotion = inject(ReducedMotion);
   // Created at start so Ionic's own haptics follow the app's setting.
@@ -858,31 +867,75 @@ export class AppComponent implements AfterViewInit, OnInit {
     }
   }
 
+  /** What measures a brew, each by its own "stay connected". */
+  private letGoOfDevices(): void {
+    // Tells the Bluetooth service that they go on purpose.
+    this.uiHelper.setActualAppState(false);
+    const settings: Settings = this.uiSettingsStorage.getSettings();
+    this.__pauseScale();
+
+    if (settings.pressure_stay_connected === false) {
+      const pressure_id: string = settings.pressure_id;
+      if (pressure_id !== undefined && pressure_id !== '') {
+        // Don't show message on device pause.
+        this.bleManager.disconnectPressureDevice(settings.pressure_id, false);
+      }
+    }
+
+    if (settings.temperature_stay_connected === false) {
+      const temperature_id: string = settings.temperature_id;
+      if (temperature_id !== undefined && temperature_id !== '') {
+        // Don't show message on device pause.
+        this.bleManager.disconnectTemperatureDevice(
+          settings.temperature_id,
+          false,
+        );
+      }
+    }
+  }
+
+  private askForDevices(): void {
+    const settings: Settings = this.uiSettingsStorage.getSettings();
+    this.__resumeScale();
+    if (settings.pressure_stay_connected === false) {
+      this.__connectPressureDevice();
+    }
+    if (settings.temperature_stay_connected === false) {
+      this.__connectTemperatureDevice();
+    }
+  }
+
+  /**
+   * In the middle of a brew they stay until it is over: without them nothing is
+   * measured, and no weight stops the machine. On Android a dialog of the system
+   * is enough to put the app into the background.
+   */
+  private letGoOfDevicesAfterBrew(): void {
+    this.stopKeepingDevices?.();
+    this.stopKeepingDevices = undefined;
+    if (!this.recordings.any()) {
+      this.letGoOfDevices();
+      return;
+    }
+    this.stopKeepingDevices = this.recordings.whenLastEnds(() => {
+      // The scale is told to stop its timer just then; another brew may begin meanwhile.
+      const { commandDelay } = setupValues(
+        this.uiSettingsStorage.getSettings(),
+        this.bleManager.scaleTarget(),
+      );
+      const stopped = setTimeout(
+        () => this.letGoOfDevicesAfterBrew(),
+        commandDelay + COMMAND_RESERVE_MS,
+      );
+      this.stopKeepingDevices = () => clearTimeout(stopped);
+    });
+  }
+
   private __attachOnDevicePause() {
     App.addListener('pause', async () => {
-      this.uiHelper.setActualAppState(false);
+      this.letGoOfDevicesAfterBrew();
+
       const settings: Settings = this.uiSettingsStorage.getSettings();
-      this.__pauseScale();
-
-      if (settings.pressure_stay_connected === false) {
-        const pressure_id: string = settings.pressure_id;
-        if (pressure_id !== undefined && pressure_id !== '') {
-          // Don't show message on device pause.
-          this.bleManager.disconnectPressureDevice(settings.pressure_id, false);
-        }
-      }
-
-      if (settings.temperature_stay_connected === false) {
-        const temperature_id: string = settings.temperature_id;
-        if (temperature_id !== undefined && temperature_id !== '') {
-          // Don't show message on device pause.
-          this.bleManager.disconnectTemperatureDevice(
-            settings.temperature_id,
-            false,
-          );
-        }
-      }
-
       if (settings.refractometer_stay_connected === false) {
         const refractometer_id: string = settings.refractometer_id;
         if (refractometer_id !== undefined && refractometer_id !== '') {
@@ -899,16 +952,15 @@ export class AppComponent implements AfterViewInit, OnInit {
 
   private __attachOnDeviceResume() {
     App.addListener('resume', async () => {
+      const stopKeeping = this.stopKeepingDevices;
+      this.stopKeepingDevices = undefined;
+      stopKeeping?.();
       this.uiHelper.setActualAppState(true);
       this.uiLog.log('App resumed');
+      if (!stopKeeping) {
+        this.askForDevices();
+      }
       const settings: Settings = this.uiSettingsStorage.getSettings();
-      this.__resumeScale();
-      if (settings.pressure_stay_connected === false) {
-        this.__connectPressureDevice();
-      }
-      if (settings.temperature_stay_connected === false) {
-        this.__connectTemperatureDevice();
-      }
       if (settings.refractometer_stay_connected === false) {
         this.__connectRefractometerDevice();
       }

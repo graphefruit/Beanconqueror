@@ -399,7 +399,13 @@ export class ScaleSetupComponent {
       const now = scale?.searching ? 'searching' : 'other';
       untracked(() => {
         if (before === 'searching' && now !== 'searching' && scale) {
-          this.announcer.announce(`${scale.name}, ${scale.word}`);
+          // As the connection message names it; the page shows the stored name.
+          const name = scaleTitle(
+            this.editor.settings(),
+            scale.id,
+            this.deviceState.scale(),
+          );
+          this.announcer.announce(`${name}, ${scale.word}`);
         }
         before = now;
       });

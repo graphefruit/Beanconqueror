@@ -24,6 +24,7 @@ import { KeepAwake } from '@capacitor-community/keep-awake';
 import { AppLauncher } from '@capacitor/app-launcher';
 
 import { StorageClass } from '../classes/storageClass';
+import { roundedNumber } from '../stores/core/rounded-number';
 import { UIAlert } from './uiAlert';
 import { UIFileHelper } from './uiFileHelper';
 import { UILog } from './uiLog';
@@ -50,6 +51,10 @@ export class UIHelper {
     this.resolveAppReady = resolve;
   });
 
+  /**
+   * False from the moment the app in the background lets go of its devices, which
+   * is only after a brew that is recorded: until then a lost one is looked for.
+   */
   private appStateIsActive: boolean = true;
 
   public static generateUUID(): string {
@@ -153,11 +158,7 @@ export class UIHelper {
   }
 
   public toFixedIfNecessary(value, dp) {
-    const parsedFloat = parseFloat(value);
-    if (isNaN(parsedFloat)) {
-      return 0;
-    }
-    return +parsedFloat.toFixed(dp);
+    return roundedNumber(value, dp);
   }
 
   public encode(arrayBuffer) {
@@ -178,10 +179,6 @@ export class UIHelper {
     }
 
     return moment.unix(_unix).format(format);
-  }
-
-  public getActualTimeWithMilliseconds() {
-    return moment(new Date()).format('HH:mm:ss.SSS');
   }
 
   public timeDifference(_unix: number): any {

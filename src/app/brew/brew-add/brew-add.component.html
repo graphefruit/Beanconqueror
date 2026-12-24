@@ -15,11 +15,11 @@
   <brew-brewing #brewBrewing [loadSpecificLastPreparation]="loadSpecificLastPreparation" [brewTemplate]="brew_template"
                 [brewFlowPreset]='brew_flow_preset'
                 [beanPreset]='bean_preset'
-    [data]="data" (loaded)="brewLoaded()" />
+    [data]="data" (loaded)="brewLoaded()" (automaticSave)="finish(true)" />
   }
 </ion-content>
 <!-- From the signal of the form, a frame after it (barShown). -->
-@if(barShown() && showFooter() && brewForm(); as form) {
+@if(barShown() && footerShown() && brewForm(); as form) {
 <ion-footer class="ion-no-border">
   <app-brew-bar [buttons]="form.barButtons()" [clock]="form.barClock()" [ignored]="form.barIgnored()"
                 (pressed)="barPressed($event)" />

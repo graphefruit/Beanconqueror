@@ -28,7 +28,8 @@ const knownWrong = new Set<string>();
  * Only failed expectations count as "wrong today". An error thrown by the code
  * under test fails the spec, so a new crash cannot hide behind a known wrong
  * value; where throwing is the known wrong behaviour, say so with
- * expect(() => ...).not.toThrow().
+ * expect(() => ...).not.toThrow(). What the claim starts from is checked in a
+ * beforeEach(): in here, a failure of that would count as "wrong today" too.
  *
  * @param expectation the right behaviour, worded like the name of an it()
  * @param today what the app does instead

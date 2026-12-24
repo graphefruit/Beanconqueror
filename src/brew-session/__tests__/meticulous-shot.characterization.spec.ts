@@ -1,12 +1,16 @@
+import { SCALE_TIMER_COMMAND } from '../../classes/devices/bluetoothDevice';
 import { itKnownWrong } from '../../test-utils/known-wrong';
-import { inNumbers } from './brew-in-numbers';
+import { MeticulousBrewMachine } from '../machines/meticulous';
+import { inNumbers, least, rounded } from './brew-in-numbers';
 import { BrewSessionDriver } from './brew-session-driver';
-import { MeticulousStub } from './machine-stubs';
+import { INTERRUPTED, MeticulousStub } from './machine-stubs';
+import { RecordedPressure, RecordedScale } from './recorded-devices';
 import { useBrewSession } from './use-brew-session';
 
 const TEXT = 'PREPARATION_DEVICE.TYPE_METICULOUS';
 const STARTED = `${TEXT}.SHOT_STARTED`;
 const ENDED = `${TEXT}.SHOT_ENDED`;
+const OUT_OF_REACH = 'PREPARATION_DEVICE.TYPE_SANREMO_YOU.WE_COULD_NOT_CONNECT';
 
 /**
  * Whole brews with a Meticulous, which ends its shots itself. What one shot
@@ -15,7 +19,7 @@ const ENDED = `${TEXT}.SHOT_ENDED`;
  */
 describe('Brew session', () => {
   let driver: BrewSessionDriver;
-  const { openEspresso, phase, commands } = useBrewSession(
+  const { expectUnseen, openEspresso, phase, commands } = useBrewSession(
     (own) => (driver = own),
   );
 
@@ -62,6 +66,82 @@ describe('Brew session', () => {
       expect(inNumbers(flow).pressure).toEqual([300, 330770]);
     });
 
+    it('shows the weight of each report at once, and takes it as the amount', async () => {
+      await start();
+      // In the middle of a second.
+      await driver.wait(12_500);
+      const { brew, live } = driver.result();
+      const grams = weights().at(-1);
+      expect(grams).toBeGreaterThan(0);
+      expect(live.weight).toBe(grams);
+      expect(brew.brew_beverage_quantity).toBeCloseTo(grams, 1);
+    });
+
+    it('is recorded from the tap on when somebody has started its shot before', async () => {
+      await open({ chosen: '' });
+      machine.brew();
+      await driver.wait(6000);
+      await driver.press(driver.buttons().main);
+      await driver.wait(30_000);
+
+      const { brew, messages } = driver.result();
+      expect(messages).toEqual(['BREW_BAR.WAITING', STARTED, ENDED]);
+      expect(phase()).toBe('done');
+      expect(brew.brew_time).toBe(25);
+      expect(weights().length).toBe(250);
+    });
+
+    for (const flowTold of [0, null] as const) {
+      it(`has the flow of its weight where it tells ${flowTold} in place of its own`, async () => {
+        await start({ flowTold });
+        await driver.wait(15_000);
+        const flows = driver
+          .result()
+          .flow.realtimeFlow.map(({ flow_value }) => rounded(flow_value));
+        expect(flows.slice(-5)).toEqual([2, 2, 2, 2, 2]);
+      });
+    }
+
+    it('is asked for no stop when it has ended its shot itself', async () => {
+      const stop = spyOn(
+        MeticulousBrewMachine.prototype,
+        'stop',
+      ).and.callThrough();
+      await start();
+      await driver.wait(35_000);
+      expect(phase()).toBe('done');
+      expect(stop).not.toHaveBeenCalled();
+    });
+
+    it('is ended by nothing but itself, also beside a scale on which nothing moves', async () => {
+      const scale = new RecordedScale();
+      await open({}, { scale });
+      await driver.press('start');
+      scale.put({ brew: 40 });
+      await driver.wait(28_000);
+      expect(phase()).toBe('running');
+      await driver.wait(3000);
+      expect(phase()).toBe('done');
+      expect(driver.result().brew.brew_time).toBe(30);
+    });
+
+    it('is recorded to the end it reports also where its pressure falls before that and the settings end a brew with it', async () => {
+      await start(
+        {},
+        {
+          settings: {
+            pressure_threshold_stop_shot_active: true,
+            pressure_threshold_stop_shot_bar: 2.5,
+          },
+        },
+      );
+      await driver.wait(35_000);
+      expect(phase()).toBe('done');
+      expect(driver.result().brew.brew_time).toBe(30);
+      expect(driver.result().messages).toEqual([STARTED, ENDED]);
+      expect(weights().length).toBe(300);
+    });
+
     it('is started by nobody when the chosen profile is no longer there', async () => {
       await open({ chosen: 'gone' });
       await startAtTheMachine();
@@ -69,17 +149,43 @@ describe('Brew session', () => {
       expect(driver.result().messages.at(-1)).toBe(STARTED);
     });
 
-    itKnownWrong(
-      'is not started when the chosen profile cannot be loaded',
-      'it brews with the profile that was loaded before',
-      async () => {
+    describe('whose chosen profile cannot be loaded', () => {
+      beforeEach(async () => {
         await open();
         machine.failing.add('load');
         await driver.press('start');
         await driver.wait(3000);
+      });
+
+      it('is not started, and the brew says so', () => {
         expect(commands()).toEqual(['load evening']);
-      },
-    );
+        expect(driver.result().messages).toEqual([
+          `${TEXT}.PROFILE_NOT_LOADED`,
+        ]);
+      });
+
+      it('is recorded all the same once somebody starts it at the machine', async () => {
+        machine.brew();
+        await driver.wait(35_000);
+        const { brew, messages } = driver.result();
+        expect(messages.slice(1)).toEqual([STARTED, ENDED]);
+        expect(brew.brew_time).toBe(30);
+        expect(brew.pressure_profile).toBe('Morning');
+        expect(weights().length).toBe(300);
+      });
+
+      it('begins the brew with that shot also when it was away before', async () => {
+        machine.goAway();
+        await driver.wait(4000);
+        machine.comeBack();
+        await driver.wait(5000);
+        machine.brew();
+        await driver.wait(5000);
+        const { brew, messages } = driver.result();
+        expect(messages.slice(1)).toEqual([INTERRUPTED, STARTED]);
+        expect(brew.brew_time).toBe(3);
+      });
+    });
 
     itKnownWrong(
       'gives the app free again when it does not take the start',
@@ -113,19 +219,73 @@ describe('Brew session', () => {
       expect(commands()).toEqual(['load evening', 'start']);
     });
 
-    itKnownWrong(
-      'is read on after "Resume"',
-      'its weight, flow and pressure are missing from then on',
-      async () => {
+    describe('that goes on after a pause', () => {
+      /** Pauses the brew twelve seconds after its start, for so long. */
+      const pauseFor = async (ms: number) => {
         await start();
         await driver.wait(12_000);
         await driver.press('finish');
-        const { length } = weights();
+        await driver.wait(ms);
         await driver.press('resume');
+      };
+
+      it('is read on, to the end the machine reports', async () => {
+        await pauseFor(1000);
+        const { length } = weights();
         await driver.wait(3000);
-        expect(weights().length).toBeGreaterThan(length);
-      },
-    );
+        expect(weights().length).toBe(length + 30);
+
+        await driver.wait(20_000);
+        const { brew, messages } = driver.result();
+        expect(phase()).toBe('done');
+        expect(messages).toEqual([STARTED, ENDED]);
+        expect(brew.brew_time).toBe(29);
+        expect(brew.brew_beverage_quantity).toBe(36);
+        expect(brew.coffee_first_drip_time).toBe(8);
+      });
+
+      it('runs until "Done" when its shot was over during the pause', async () => {
+        await pauseFor(30_000);
+        const { length } = weights();
+        await driver.wait(10_000);
+        expect(phase()).toBe('running');
+        expect(weights().length).toBe(length);
+        expect(driver.result().messages).toEqual([STARTED]);
+      });
+
+      for (const [where, beside] of [
+        ['', () => ({})],
+        [
+          ' beside a pressure sensor',
+          () => ({ pressure: new RecordedPressure() }),
+        ],
+      ] as const) {
+        it(`has the name of its shot also when that begins only then${where}`, async () => {
+          await open({ chosen: '' }, beside());
+          await driver.press(driver.buttons().main);
+          await driver.press('timer');
+          await driver.wait(3000);
+          await driver.press('finish');
+          await driver.press('resume');
+          machine.brew();
+          await driver.wait(3000);
+          expect(driver.result().brew.pressure_profile).toBe('Morning');
+        });
+      }
+
+      it('takes another shot into its graph, but neither its time nor its name', async () => {
+        await pauseFor(30_000);
+        const { length } = weights();
+        machine.choose('morning');
+        machine.brew();
+        await driver.wait(5000);
+        const { brew, messages } = driver.result();
+        expect(weights().length).toBe(length + 40);
+        expect(brew.brew_time).toBeGreaterThan(12);
+        expect(brew.pressure_profile).toBe('Evening');
+        expect(messages).toEqual([STARTED]);
+      });
+    });
 
     it('is started and recorded once more in the same connection', async () => {
       await start();
@@ -150,6 +310,30 @@ describe('Brew session', () => {
       expect([weight, pressure]).toEqual([first.weight, first.pressure]);
     });
 
+    describe('that is started once more in the same connection', () => {
+      beforeEach(async () => {
+        await start();
+        await driver.wait(35_000);
+        await driver.press('reset');
+        await driver.press('start');
+        await driver.wait(5000);
+        expect(new Set(weights()))
+          .withContext('nothing flows yet')
+          .toEqual(new Set([0]));
+      });
+
+      itKnownWrong(
+        'has no flow below zero before the first coffee',
+        'its driver smooths the weight on from the shot before',
+        () => {
+          const { realtimeFlow } = driver.result().flow;
+          expect(
+            least(realtimeFlow.map(({ flow_value }) => flow_value)),
+          ).toBeGreaterThanOrEqual(0);
+        },
+      );
+    });
+
     describe('whose second shot is started at the machine with another profile', () => {
       beforeEach(async () => {
         await open({ chosen: '' });
@@ -169,11 +353,27 @@ describe('Brew session', () => {
         expect(inNumbers(flow).weight).toEqual([300, 903006]);
       });
 
-      itKnownWrong(
-        'gives the brew the name of that profile',
-        'the name stays that of the profile that was loaded when the app connected',
-        () => expect(driver.result().brew.pressure_profile).toBe('Evening'),
-      );
+      it('gives the brew the name of that profile', () =>
+        expect(driver.result().brew.pressure_profile).toBe('Evening'));
+    });
+
+    it('gives each brew the name of its own shot, also one that begins without a reset', async () => {
+      // The form of the other method has no timer, so the first one gets a new
+      // one, which knows of no brew that stopped within its first second.
+      await open({ chosen: '' }, { otherMethod: { hides: ['brew_time'] } });
+      await driver.press('waitForMachine');
+      machine.brew();
+      await driver.wait(1800);
+      await driver.press('finish');
+      expect(driver.result().brew.pressure_profile).toBe('Morning');
+      await driver.changeMethod();
+      await driver.changeMethod();
+
+      machine.choose('evening');
+      await driver.press('waitForMachine');
+      machine.brew();
+      await driver.wait(3000);
+      expect(driver.result().brew.pressure_profile).toBe('Evening');
     });
 
     describe('whose connection is lost during the shot', () => {
@@ -194,25 +394,143 @@ describe('Brew session', () => {
         expect(machine.connections).toBe(1);
       });
 
-      itKnownWrong(
-        'adds nothing to the graph meanwhile',
-        'its last report counts on',
-        async () => {
-          const { length } = weights();
-          await driver.wait(3000);
-          expect(weights().length).toBe(length);
-        },
-      );
+      it('adds half a second of its last report to the graph, and nothing after that', async () => {
+        const { length } = weights();
+        await driver.wait(500);
+        expect(weights().length).toBe(length + 4);
+        await driver.wait(3000);
+        expect(weights().length).toBe(length + 4);
+      });
 
-      itKnownWrong(
-        'is told to be lost when it is not found again',
-        'the brew runs on with the last report until a tap, and says nothing',
-        async () => {
-          machine.stayAway();
+      for (const [how, away] of [
+        ['nothing comes any more', () => undefined],
+        ['it is not found again', () => machine.goAway()],
+      ] as const) {
+        it(`is said to be away once when ${how}, and the brew runs on`, async () => {
+          away();
           await driver.wait(60_000);
-          expect(driver.result().messages.length).toBeGreaterThan(1);
-        },
-      );
+          expect(driver.result().messages).toEqual([STARTED, INTERRUPTED]);
+          expect(phase()).toBe('running');
+        });
+      }
+
+      it('is recorded to its end also when the app finds it again only later', async () => {
+        machine.goAway();
+        await driver.wait(6000);
+        machine.comeBack();
+        await driver.wait(20_000);
+        expect(phase()).toBe('done');
+        expect(driver.result().brew.brew_time).toBe(30);
+        expect(driver.result().messages).toEqual([STARTED, INTERRUPTED, ENDED]);
+      });
+
+      it('begins no shot with its last report when the next brew waits for one', async () => {
+        await driver.press('finish');
+        await driver.press('reset');
+        await driver.tap('start');
+        await driver.wait(3000);
+        expect(driver.result().messages).toEqual([STARTED]);
+        expect(weights()).toEqual([]);
+      });
+    });
+
+    describe('that is lost before its shot shows', () => {
+      beforeEach(async () => {
+        await open();
+        // It heats up first.
+        machine.failing.add('start');
+        await driver.tap('start');
+        await driver.wait(5000);
+        machine.goAway();
+        await driver.wait(1000);
+      });
+
+      it('no longer covers the app with the message that its shot starts soon', async () => {
+        expect(driver.result().messages).toEqual([INTERRUPTED]);
+        // The end of the brew would take it away as well.
+        await driver.press('bloom');
+        expect(phase()).toBe('running');
+      });
+
+      it('begins the brew with its shot all the same once it is there again', async () => {
+        machine.comeBack();
+        await driver.wait(5000);
+        machine.brew();
+        await driver.wait(5000);
+        expect(driver.result().messages).toEqual([INTERRUPTED, STARTED]);
+        expect(driver.result().brew.brew_time).toBe(3);
+        expect(weights().length).toBe(40);
+      });
+    });
+
+    it('is said to be out of reach when it is away by the time the app starts it', async () => {
+      expectUnseen([jasmine.stringContaining('could not connect')]);
+      await open();
+      machine.goAway();
+      await driver.press('start');
+      await driver.wait(3000);
+      const { brew, messages } = driver.result();
+      expect(messages).toEqual([`${TEXT}.PROFILE_NOT_LOADED`, OUT_OF_REACH]);
+      expect(commands()).toEqual([]);
+      expect(phase()).toBe('running');
+      expect(brew.brew_time).toBe(3);
+    });
+
+    describe('that the app still looks for when a brew waits for its shot anew', () => {
+      beforeEach(async () => {
+        expectUnseen([jasmine.stringContaining('could not connect')]);
+        await open({ chosen: '' });
+        await driver.press('waitForMachine');
+        // Nobody answers at the address of one that is switched off.
+        machine.connectsAfter = 5000;
+        machine.goAway();
+        await driver.wait(1000);
+        await driver.press('stopWaiting');
+        await driver.press('waitForMachine');
+      });
+
+      it('is said to be out of reach, and the brew waits no longer', async () => {
+        await driver.wait(3000);
+        const { brew, messages } = driver.result();
+        expect(messages.slice(2)).toEqual(['BREW_BAR.WAITING', OUT_OF_REACH]);
+        expect(phase()).toBe('running');
+        expect(brew.brew_time).toBe(3);
+      });
+
+      it('is recorded into the brew all the same once it was found', async () => {
+        machine.comeBack();
+        await driver.wait(5000);
+        machine.brew();
+        await driver.wait(4000);
+        expect(weights().length).toBe(30);
+        expect(driver.result().brew.brew_time).toBe(9);
+      });
+    });
+
+    it('is awaited on when a button of the scale beside it is pressed before its shot shows', async () => {
+      const scale = new RecordedScale();
+      await open({}, { scale });
+      machine.failing.add('start');
+      await driver.tap('start');
+      await driver.wait(2000);
+      scale.pressButton(SCALE_TIMER_COMMAND.STOP);
+      await driver.wait(1000);
+      expect([phase(), driver.isCovered()]).toEqual(['running', true]);
+
+      machine.brew();
+      await driver.wait(3000);
+      expect(driver.isCovered()).toBeFalse();
+      expect(driver.result().brew.brew_time).toBe(1);
+    });
+
+    it('is read no more once another method is chosen in the middle of its shot', async () => {
+      await open({}, { otherMethod: {} });
+      await driver.press('start');
+      await driver.wait(10_000);
+      await driver.changeMethod();
+      const { length } = weights();
+      await driver.wait(3000);
+      expect(weights().length).toBe(length);
     });
 
     it('is no machine of the brew when it is away on opening, and the brew says so', async () => {
@@ -237,40 +555,39 @@ describe('Brew session', () => {
       expect(driver.result().messages).toEqual([]);
     });
 
-    describe('when the form is left while its profile loads', () => {
-      /** What is rejected afterwards without anybody handling it. */
-      let rejected: string[];
+    for (const [how, letGo] of [
+      ['the form is left', () => driver.leave()],
+      ['another method is chosen', () => driver.changeMethod()],
+    ] as const) {
+      describe(`when ${how} while its profile loads`, () => {
+        /** What is rejected afterwards without anybody handling it. */
+        let rejected: string[];
 
-      beforeEach(async () => {
-        await open();
-        machine.loadsFor = 2000;
-        await driver.press('start');
-        await driver.leave();
-        await jasmine.spyOnGlobalErrorsAsync(async (uncaught) => {
-          await driver.wait(5000);
-          rejected = uncaught.calls.allArgs().map(String);
+        beforeEach(async () => {
+          await open({}, { otherMethod: {} });
+          machine.loadsFor = 2000;
+          await driver.press('start');
+          await letGo();
+          await jasmine.spyOnGlobalErrorsAsync(async (uncaught) => {
+            await driver.wait(5000);
+            rejected = uncaught.calls.allArgs().map(String);
+          });
         });
+
+        it('is read no more, and its connection is closed', () => {
+          expect(commands()[0]).toBe('load evening');
+          expect(machine.connections).toBe(1);
+          expect(machine.connected).toBeFalse();
+          expect(weights()).toEqual([]);
+        });
+
+        it('is not started any more', () =>
+          expect(commands()).toEqual(['load evening']));
+
+        it('is asked for nothing once the brew has given it back', () =>
+          expect(rejected).toEqual([]));
       });
-
-      it('is read no more, and its connection is closed', () => {
-        expect(commands()[0]).toBe('load evening');
-        expect(machine.connections).toBe(1);
-        expect(machine.connected).toBeFalse();
-        expect(weights()).toEqual([]);
-      });
-
-      itKnownWrong(
-        'is not started any more',
-        'once the profile is loaded it begins a shot that nobody records',
-        () => expect(commands()).toEqual(['load evening']),
-      );
-
-      itKnownWrong(
-        'is asked for nothing once the brew has given it back',
-        'the brew reaches for it after the start and fails unseen',
-        () => expect(rejected).toEqual([]),
-      );
-    });
+    }
 
     it('is left alone when the form is left in the middle of a shot', async () => {
       await start();

@@ -1010,7 +1010,6 @@
         },
         "TYPE_MOVE2": {
             "ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "Er kon geen verbinding worden gemaakt met Move 2. Zorg ervoor dat je dicht genoeg bij het apparaat staat en dat Bluetooth is ingeschakeld.",
-            "RECONNECT_ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "De verbinding met Move 2 kon niet opnieuw tot stand worden gebracht. Zorg ervoor dat je dicht genoeg bij het apparaat staat en dat Bluetooth is ingeschakeld.",
             "RECONNECTION_COULD_BE_ESTABLISHED": "De herverbinding is gelukt",
             "STOP_AT_WEIGHT": "Stop bij gewicht",
             "TITLE": "Move 2",

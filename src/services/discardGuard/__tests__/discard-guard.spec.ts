@@ -12,6 +12,7 @@ describe('DiscardGuard', () => {
   let close: jasmine.Spy;
   let discarded: jasmine.Spy;
   let changed: boolean;
+  let saving: boolean;
   let modal: HTMLIonModalElement;
   let guard: DiscardGuard;
 
@@ -31,6 +32,7 @@ describe('DiscardGuard', () => {
     close = jasmine.createSpy('close').and.resolveTo();
     discarded = jasmine.createSpy('discarded');
     changed = true;
+    saving = false;
     modal = document.createElement('div') as unknown as HTMLIonModalElement;
     guard = new DiscardGuard(
       { showConfirm } as unknown as UIAlert,
@@ -38,7 +40,13 @@ describe('DiscardGuard', () => {
       {
         getTop: () => Promise.resolve({ dismiss: dismissTop }),
       } as unknown as AlertController,
-      { question: 'QUESTION', changed: () => changed, close, discarded },
+      {
+        question: 'QUESTION',
+        changed: () => changed,
+        close,
+        discarded,
+        saving: () => saving,
+      },
       modal,
     );
   });
@@ -242,5 +250,25 @@ describe('DiscardGuard', () => {
     await closing;
 
     expect(discarded).not.toHaveBeenCalled();
+  });
+
+  // A brew saves itself after a countdown, which runs on behind the question.
+  it('gives up nothing when saving began while it asked, and asks again once that failed', async () => {
+    const closing = guard.confirmDismiss();
+    await Promise.resolve();
+    saving = true;
+    answer('YES');
+    await closing;
+
+    expect(discarded).not.toHaveBeenCalled();
+    expect(close).not.toHaveBeenCalled();
+
+    saving = false;
+    const again = guard.confirmDismiss();
+    await Promise.resolve();
+    answer('YES');
+    await again;
+    expect(discarded).toHaveBeenCalledTimes(1);
+    expect(close).toHaveBeenCalledTimes(1);
   });
 });

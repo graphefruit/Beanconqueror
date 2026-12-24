@@ -2,6 +2,7 @@ import { inject, Service } from '@angular/core';
 
 import GRAPH_TRACKING from '../../data/tracking/graphTracking';
 import { BrewUsageStore } from '../brews/brew-usage.store';
+import { FlowFiles } from '../brews/flow-files';
 import { DeleteCommands } from '../delete-commands';
 import { DeleteChoice, UndoableDeletion } from '../delete-flow';
 import {
@@ -25,6 +26,7 @@ export interface GraphRef extends EquipmentRef {
 export class GraphActionRunner extends EquipmentActionRunner {
   protected readonly commands = inject(GraphCommands);
   private readonly deletes = inject(DeleteCommands);
+  private readonly flowFiles = inject(FlowFiles);
   private readonly usage = inject(BrewUsageStore);
 
   protected readonly tracking = GRAPH_TRACKING;
@@ -55,7 +57,7 @@ export class GraphActionRunner extends EquipmentActionRunner {
       run: async () => {
         const deletion = await this.deletes.deleteGraph(graph.uuid);
         if (deletion === 'deleted') {
-          await this.commands.deleteProfile(graph.path);
+          await this.flowFiles.delete(graph.path);
         }
         return deletion;
       },

@@ -82,6 +82,11 @@ describe('BrewBarComponent', () => {
         RESUME: 'Fortsetzen',
         START: 'Start',
         START_NOW: 'Jetzt starten',
+        WAIT_FOR_MACHINE: 'Auf die Maschine warten',
+        WAIT_FOR_MACHINE_SPOKEN: 'Auf die Maschine warten, {{machine}}',
+        WAIT_SHORT: 'Warten',
+        STOP_WAITING: 'Warten beenden',
+        STOP_WAITING_SHORT: 'Beenden',
         FINISH: 'Fertig',
       },
       SHOT_IMPORT: { TITLE: 'Brühung importieren' },
@@ -154,10 +159,48 @@ describe('BrewBarComponent', () => {
       'Blooming-Zeit setzen',
       'Zeit des ersten Tropfens setzen',
     ]);
-    expect(line.classList).toContain('no-clock');
+    expect(line.classList).toContain('short-main');
     expect(getComputedStyle(element().querySelector('.clock')).display).toBe(
       'none',
     );
+  });
+
+  it('says a long action in one word on a narrow screen, with its full name', async () => {
+    const shown = () => buttons().at(-1).innerText.replace(/\s+/g, ' ').trim();
+    host().buttons.set({
+      phase: 'before',
+      side: ['tare'],
+      main: 'waitForMachine',
+      mainLabel: { params: { machine: 'Sanremo YOU' } },
+    });
+    host().width.set(480);
+    await settle();
+    expect(shown()).toBe('Auf die Maschine warten');
+    expect(names()[1]).toBe('Auf die Maschine warten, Sanremo YOU');
+
+    host().width.set(180);
+    await settle();
+    expect(shown()).toBe('Warten');
+    expect(names()[1]).toBe('Auf die Maschine warten, Sanremo YOU');
+
+    host().buttons.set({
+      phase: 'waiting',
+      side: ['tare', 'timer'],
+      main: 'stopWaiting',
+    });
+    await settle();
+    expect(shown()).toBe('Beenden');
+    expect(names()[2]).toBe('Warten beenden');
+
+    host().buttons.set({
+      phase: 'waiting',
+      side: ['tare', 'stopWaiting'],
+      main: 'startNow',
+    });
+    host().width.set(160);
+    await settle();
+    expect(shown()).toBe('Start');
+    expect(names()[2]).toBe('Jetzt starten');
   });
 
   it('shows the time in "Done" and says whether the weight is ignored', async () => {
@@ -174,9 +217,11 @@ describe('BrewBarComponent', () => {
     expect(finish.textContent.replace(/\s+/g, ' ').trim()).toBe(
       'Fertig · 0:24',
     );
-    expect(
-      finish.querySelector('[aria-hidden="true"]').textContent.trim(),
-    ).toBe('·');
+    const dot = finish.querySelector('[aria-hidden="true"]');
+    expect(dot.textContent.trim()).toBe('·');
+    // Without the dot, which is not read out, word and time stay apart.
+    dot.remove();
+    expect(finish.textContent.replace(/\s+/g, ' ').trim()).toBe('Fertig 0:24');
   });
 
   it('reports a tap and moves the focus to "Done" after taking a time', async () => {
@@ -193,6 +238,45 @@ describe('BrewBarComponent', () => {
     expect(document.activeElement).toBe(finish);
     finish.click();
     expect(host().pressed).toEqual(['bloom', 'finish']);
+  });
+
+  for (const side of [
+    'drip',
+    'reset',
+    'resume',
+    'timer',
+    'waitForScale',
+    'stopWaiting',
+  ] as const) {
+    it(`moves the focus to the main button after "${side}", which goes away with its tap`, async () => {
+      host().buttons.set({ phase: 'done', side: [side], main: 'save' });
+      await settle();
+      const [button, main] = buttons();
+      button.focus();
+      button.click();
+      expect(host().pressed).toEqual([side]);
+      expect(document.activeElement).toBe(main);
+    });
+  }
+
+  it('leaves the focus on a button that stays, and to the rating it leads to', async () => {
+    for (const side of ['tare', 'ignore', 'rate'] as const) {
+      host().buttons.set({ phase: 'done', side: [side], main: 'save' });
+      await settle();
+      const [button] = buttons();
+      button.focus();
+      button.click();
+      expect(document.activeElement).withContext(side).toBe(button);
+    }
+  });
+
+  it('keeps the focus on the main button when it does something else', async () => {
+    buttons()[0].focus();
+    for (const main of ['finish', 'save', 'start'] as const) {
+      host().buttons.set({ phase: 'running', side: ['tare'], main });
+      await settle();
+      expect(document.activeElement).withContext(main).toBe(buttons()[1]);
+    }
   });
 
   it('saves after "Done", with reset, resume and the rating beside it', async () => {
@@ -227,10 +311,14 @@ describe('BrewBarComponent', () => {
     await settle();
     expect(names()).toEqual(['Auf die Waage warten']);
     buttons()[0].click();
-    host().buttons.set({ phase: 'waiting', side: [], main: 'startNow' });
+    host().buttons.set({
+      phase: 'waiting',
+      side: ['stopWaiting'],
+      main: 'startNow',
+    });
     await settle();
-    expect(names()).toEqual(['Jetzt starten']);
-    buttons()[0].click();
+    expect(names()).toEqual(['Warten beenden', 'Jetzt starten']);
+    buttons()[1].click();
     expect(host().pressed).toEqual(['waitForScale', 'startNow']);
   });
 
@@ -285,6 +373,8 @@ describe('BrewBarComponent names in the shipped texts', () => {
           'resume',
           'rate',
           'timer',
+          'waitForScale',
+          'stopWaiting',
         ],
         main: 'save',
       });
@@ -293,7 +383,7 @@ describe('BrewBarComponent names in the shipped texts', () => {
       const sides = [
         ...(fixture.nativeElement as HTMLElement).querySelectorAll('.side'),
       ];
-      expect(sides.length).toBe(8);
+      expect(sides.length).toBe(10);
       for (const side of sides) {
         const word = side.querySelector('.word').textContent.trim();
         const name = side.getAttribute('aria-label');

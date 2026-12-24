@@ -6,9 +6,8 @@ import { ModalController, Platform } from '@ionic/angular';
 import { provideTranslateService, TranslatePipe } from '@ngx-translate/core';
 import { Subscription } from 'rxjs';
 
-import { PreparationDeviceType } from '../../../../classes/preparationDevice';
 import { Settings } from '../../../../classes/settings/settings';
-import { CoffeeBluetoothDevicesService } from '../../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
+import { Announcer } from '../../../../services/a11y/announcer.service';
 import { UIAlert } from '../../../../services/uiAlert';
 import { UILog } from '../../../../services/uiLog';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
@@ -60,14 +59,6 @@ describe('BrewFlowComponent from signals', () => {
         { provide: UISettingsStorage, useValue: settingsStorage },
         { provide: UILog, useValue: { error } },
         { provide: UIToast, useValue: {} },
-        {
-          provide: CoffeeBluetoothDevicesService,
-          useValue: {
-            getScale: () => ({ device_name: 'Bookoo Themis' }),
-            getPressureDevice: () => ({ device_name: 'Bookoo Pressure' }),
-            getTemperatureDevice: () => undefined,
-          },
-        },
         {
           provide: Platform,
           useValue: {
@@ -143,14 +134,14 @@ describe('BrewFlowComponent from signals', () => {
   it('shows the values of the devices that connect in one measure row', () => {
     expect(values()).toEqual([]);
 
-    brew.connect({ scale: true, pressure: true });
+    brew.supply({ weight: 'scale', pressure: 'pressureSensor' });
     fixture.detectChanges();
 
     expect(values()).toEqual(['weight', 'flow', 'pressure']);
   });
 
   it('sets the pressure of a pressure sensor to zero on a tap or a key', () => {
-    brew.connect({ scale: true, pressure: true });
+    brew.supply({ weight: 'scale', pressure: 'pressureSensor' });
     fixture.detectChanges();
     expect(element().querySelectorAll('[role=button]').length).toBe(1);
     const pressure = element().querySelector<HTMLElement>(
@@ -166,14 +157,14 @@ describe('BrewFlowComponent from signals', () => {
     expect(space.defaultPrevented).toBeTrue();
 
     // Without a scale the pressure stands first.
-    brew.connect({ scale: false });
+    brew.supply({ weight: null });
     fixture.detectChanges();
     element().querySelector<HTMLElement>('.first [role=button]')?.click();
     expect(brew.zeroPressure).toHaveBeenCalledTimes(3);
   });
 
   it('names each smaller value above its number, so it is read first', () => {
-    brew.connect({ scale: true, pressure: true });
+    brew.supply({ weight: 'scale', pressure: 'pressureSensor' });
     fixture.detectChanges();
 
     const cells = Array.from(
@@ -186,7 +177,7 @@ describe('BrewFlowComponent from signals', () => {
   });
 
   it('keeps a space between each number and its unit', () => {
-    brew.connect({ scale: true, pressure: true });
+    brew.supply({ weight: 'scale', pressure: 'pressureSensor' });
     fixture.detectChanges();
 
     expect(text('.first .big')).toContain('– g');
@@ -194,7 +185,7 @@ describe('BrewFlowComponent from signals', () => {
   });
 
   it('writes the readings with one decimal', async () => {
-    brew.connect({ scale: true, pressure: true });
+    brew.supply({ weight: 'scale', pressure: 'pressureSensor' });
     fixture.detectChanges();
     await fixture.componentInstance.ionViewDidEnter();
 
@@ -206,19 +197,28 @@ describe('BrewFlowComponent from signals', () => {
     expect(text('[data-value=pressure]')).toBe('12.4');
   });
 
-  it('weighs with the Meticulous and shows its pressure', () => {
-    brew.connect({ machine: PreparationDeviceType.METICULOUS });
+  it('leaves the pressure of a machine alone when it is tapped', () => {
+    brew.supply({ weight: 'machine', pressure: 'machine' });
     fixture.detectChanges();
-
     expect(values()).toEqual(['weight', 'flow', 'pressure']);
+    expect(element().querySelector('[role=button]')).toBeNull();
+
+    for (const cell of element().querySelectorAll<HTMLElement>('.cell')) {
+      cell.click();
+    }
+    expect(brew.zeroPressure).not.toHaveBeenCalled();
   });
 
   it('names the devices before the start and says them with every value', () => {
-    brew.connect({ scale: true, pressure: true });
+    brew.supply({ weight: 'scale', pressure: 'pressureSensor' });
+    brew.sources.set([
+      { value: 'weight', name: 'Bookoo Themis' },
+      { value: 'pressure', name: 'Sanremo YOU' },
+    ]);
     fixture.detectChanges();
 
     expect(text('.sources')).toBe(
-      'BREW_FLOW_WEIGHT: Bookoo Themis · BREW_PRESSURE_FLOW: Bookoo Pressure',
+      'BREW_FLOW_WEIGHT: Bookoo Themis · BREW_PRESSURE_FLOW: Sanremo YOU',
     );
     expect(text('.first .cell')).toContain('LIVE.FROM');
 
@@ -229,7 +229,7 @@ describe('BrewFlowComponent from signals', () => {
 
   // The graph says the fault once through the announcer; a second live region would say it twice.
   it('shows a device that stopped sending in the place of the sources', () => {
-    brew.connect({ scale: true });
+    brew.supply({ weight: 'scale' });
     brew.bar.buttons.set({ phase: 'running', side: [], main: 'finish' });
     brew.faults.set(['SCALE_SILENT']);
     fixture.detectChanges();
@@ -241,7 +241,7 @@ describe('BrewFlowComponent from signals', () => {
   });
 
   it('waits for the scale in the place of the time', () => {
-    brew.connect({ scale: true });
+    brew.supply({ weight: 'scale' });
     brew.bar.buttons.set({ phase: 'waiting', side: [], main: 'startNow' });
     fixture.detectChanges();
 
@@ -249,8 +249,61 @@ describe('BrewFlowComponent from signals', () => {
     expect(text('[data-value=waiting]')).toBe('LIVE.WAITING');
   });
 
+  it('waits for the machine in the place of the time', () => {
+    brew.supply({ weight: 'scale' });
+    brew.bar.buttons.set({
+      phase: 'waiting',
+      side: ['timer'],
+      main: 'stopWaiting',
+    });
+    fixture.detectChanges();
+
+    expect(values()).toEqual(['weight', 'waiting', 'flow']);
+    expect(text('[data-value=waiting]')).toBe('LIVE.WAITING_MACHINE');
+  });
+
+  it('counts no time since the first drip while it waits, as that is of the last brew', async () => {
+    brew.firstDripAt = 6;
+    brew.supply({ weight: 'scale' });
+    brew.bar.buttons.set({
+      phase: 'waiting',
+      side: ['timer'],
+      main: 'stopWaiting',
+    });
+    await fixture.componentInstance.ionViewDidEnter();
+    fixture.detectChanges();
+    expect(values()).toEqual(['weight', 'waiting', 'flow']);
+
+    brew.bar.buttons.set({ phase: 'running', side: [], main: 'finish' });
+    fixture.detectChanges();
+    expect(values()).toEqual(['weight', 'flow', 'dripTime']);
+  });
+
+  it('shows the times at once when it waits no longer, although no tick tells them', async () => {
+    const painted = () =>
+      new Promise((resolve) => requestAnimationFrame(resolve));
+    brew.time = { seconds: 30, milliseconds: 0 };
+    brew.firstDripAt = 6;
+    brew.supply({ weight: 'scale' });
+    brew.bar.buttons.set({
+      phase: 'waiting',
+      side: ['stopWaiting'],
+      main: 'startNow',
+    });
+    fixture.detectChanges();
+    await fixture.componentInstance.ionViewDidEnter();
+    await painted();
+
+    brew.bar.buttons.set({ phase: 'before', side: [], main: 'waitForScale' });
+    fixture.detectChanges();
+    await painted();
+
+    expect(text('.time .num')).toBe('0:30');
+    expect(text('[data-value=dripTime]')).toBe('0:24');
+  });
+
   it('marks the weight while the scale weight is ignored', () => {
-    brew.connect({ scale: true });
+    brew.supply({ weight: 'scale' });
     brew.bar.ignored.set(true);
     fixture.detectChanges();
 
@@ -279,6 +332,114 @@ describe('BrewFlowComponent from signals', () => {
     component.barPressed('finish');
     expect(brew.bar.press).toHaveBeenCalledWith('finish');
     expect(dismiss).toHaveBeenCalled();
+  });
+
+  describe('when a device ends the brew', () => {
+    let announce: jasmine.Spy;
+    /** Until everything that waited for a promise has gone on. */
+    const turn = () => new Promise((resolve) => setTimeout(resolve));
+
+    beforeEach(() => {
+      announce = spyOn(TestBed.inject(Announcer), 'announce');
+      dismiss.and.resolveTo(true);
+      brew.bar.buttons.set({ phase: 'done', side: ['resume'], main: 'save' });
+    });
+
+    it('goes back to the form, but not before it has come in', async () => {
+      brew.stopped$.next();
+      await turn();
+      expect(dismiss).not.toHaveBeenCalled();
+
+      await fixture.componentInstance.ionViewDidEnter();
+      await turn();
+
+      // With the role that brings it back when the brew goes on.
+      expect(dismiss).toHaveBeenCalledOnceWith(
+        { dismissed: true },
+        BrewFlowComponent.STOPPED,
+        BrewFlowComponent.COMPONENT_ID,
+      );
+    });
+
+    it('says so once the form is there again', async () => {
+      let gone: (value: boolean) => void;
+      dismiss.and.returnValue(new Promise((resolve) => (gone = resolve)));
+      await fixture.componentInstance.ionViewDidEnter();
+
+      brew.stopped$.next();
+      await turn();
+      expect(announce).not.toHaveBeenCalled();
+
+      gone(true);
+      await turn();
+      expect(announce).toHaveBeenCalledOnceWith('LIVE.STOPPED');
+    });
+
+    it('leaves the sheet "View" to the user first', async () => {
+      let closeSheet: () => void;
+      create.and.resolveTo({
+        present: () => Promise.resolve(),
+        onWillDismiss: () =>
+          new Promise(
+            (resolve) => (closeSheet = () => resolve({ role: 'cancel' })),
+          ),
+      });
+      const component = fixture.componentInstance as unknown as {
+        openView(): Promise<void>;
+      };
+      await fixture.componentInstance.ionViewDidEnter();
+      void component.openView();
+      await turn();
+
+      brew.stopped$.next();
+      await turn();
+      expect(dismiss).not.toHaveBeenCalled();
+
+      closeSheet();
+      await turn();
+      expect(dismiss).toHaveBeenCalledTimes(1);
+    });
+
+    it('stays with a brew that runs again by then', async () => {
+      brew.stopped$.next();
+      brew.bar.buttons.set({ phase: 'running', side: [], main: 'finish' });
+
+      await fixture.componentInstance.ionViewDidEnter();
+      await turn();
+
+      expect(dismiss).not.toHaveBeenCalled();
+    });
+
+    it('closes only once when it was "Done" that ended it', async () => {
+      const component = fixture.componentInstance as unknown as {
+        barPressed(action: string): void;
+      };
+      await fixture.componentInstance.ionViewDidEnter();
+      brew.bar.press.and.callFake(
+        () => void turn().then(() => brew.stopped$.next()),
+      );
+
+      component.barPressed('finish');
+      await turn();
+      await turn();
+
+      expect(dismiss).toHaveBeenCalledTimes(1);
+      expect(announce).not.toHaveBeenCalled();
+    });
+  });
+
+  it('listens to nothing of the brew once it is gone', async () => {
+    const listens = () =>
+      [brew.readings$, brew.timer.ticks$, brew.stopped$].map(
+        ({ observed }) => observed,
+      );
+    await fixture.componentInstance.ionViewDidEnter();
+    expect(listens()).toEqual([true, true, true]);
+
+    fixture.destroy();
+
+    expect(listens()).toEqual([false, false, false]);
+    expect(brew.graph.close).toHaveBeenCalled();
   });
 
   it('opens the sheet "View" with the curves of the graph', async () => {

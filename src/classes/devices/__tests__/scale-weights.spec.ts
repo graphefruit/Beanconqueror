@@ -82,6 +82,17 @@ describe('Scale weights', () => {
       expect(weights[1].smoothed).toBeCloseTo(3, 5);
     });
 
+    it('smooths from the next weight on once it has connected again, as what lies on it has not just come', () => {
+      scale.smoothFromNextWeight();
+      weigh(100);
+      weigh(200);
+
+      expect(weights[0].smoothed).toBeCloseTo(10, 5);
+      expect([weights[0].old, weights[0].oldSmoothed]).toEqual([10, 10]);
+      // 20 × 0.3 + 10 × 0.7
+      expect(weights[1].smoothed).toBeCloseTo(13, 5);
+    });
+
     it('keeps the weight of the scale as unchanged weight and doubles it for one cup of two', () => {
       scale.setDoubleWeight(true);
       weigh(181);

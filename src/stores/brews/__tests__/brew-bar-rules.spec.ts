@@ -3,6 +3,7 @@ import {
   brewBarClock,
   BrewBarInput,
   brewBarPhase,
+  savesInHead,
 } from '../brew-bar-rules';
 
 const NEW_BREW: BrewBarInput = {
@@ -10,10 +11,10 @@ const NEW_BREW: BrewBarInput = {
   running: false,
   hasTime: false,
   listening: false,
+  awaitsShot: false,
   scale: false,
   canTare: false,
-  autoStart: false,
-  machine: false,
+  waitsForScale: false,
   ignoreOffered: false,
   bloom: false,
   drip: false,
@@ -28,11 +29,48 @@ const DONE = { started: true, running: false, hasTime: true } as const;
 
 describe('brew bar rules', () => {
   describe('brewBarPhase', () => {
-    it('is before the start, waiting for the scale, running and done', () => {
+    it('is before the start, waiting for scale or machine, running and done', () => {
       expect(brewBarPhase(NEW_BREW)).toBe('before');
       expect(brewBarPhase({ ...NEW_BREW, listening: true })).toBe('waiting');
+      expect(brewBarPhase({ ...NEW_BREW, ...RUNNING, awaitsShot: true })).toBe(
+        'waiting',
+      );
       expect(brewBarPhase({ ...NEW_BREW, ...RUNNING })).toBe('running');
       expect(brewBarPhase({ ...NEW_BREW, ...DONE })).toBe('done');
+    });
+  });
+
+  describe('savesInHead', () => {
+    const states: readonly [
+      name: string,
+      input: Partial<BrewBarInput>,
+      saves: boolean,
+    ][] = [
+      ['before the brew', {}, true],
+      [
+        'in the wait for the scale, while the timer stands',
+        { ...SCALE, waitsForScale: true, listening: true },
+        true,
+      ],
+      [
+        'in the wait for the machine, through which the timer runs',
+        { ...RUNNING, waitsForMachine: 'Meticulous', awaitsShot: true },
+        false,
+      ],
+      ['in the brew', RUNNING, false],
+      ['after it, as the bar saves then', DONE, false],
+      ['after an import, as the bar saves then', { imported: true }, false],
+    ];
+    for (const [name, input, saves] of states) {
+      it(`is ${saves} ${name}`, () => {
+        expect(savesInHead(brewBarButtons({ ...NEW_BREW, ...input }))).toBe(
+          saves,
+        );
+      });
+    }
+
+    it('is true until the form is there', () => {
+      expect(savesInHead(undefined)).toBeTrue();
     });
   });
 
@@ -52,28 +90,41 @@ describe('brew bar rules', () => {
       ).toEqual([]);
     });
 
-    it('waits for the scale with "Start timer automatically?"', () => {
-      const input = { ...NEW_BREW, ...SCALE, autoStart: true };
+    it('waits for the scale where the first weight starts the brew', () => {
+      const input = { ...NEW_BREW, ...SCALE, waitsForScale: true };
       expect(brewBarButtons(input).main).toBe('waitForScale');
       expect(brewBarButtons({ ...input, listening: true })).toEqual({
         phase: 'waiting',
-        side: ['tare'],
+        side: ['tare', 'stopWaiting'],
         main: 'startNow',
       });
     });
 
-    it('starts at once without a scale or with a machine that starts', () => {
-      expect(brewBarButtons({ ...NEW_BREW, autoStart: true }).main).toBe(
-        'start',
-      );
-      expect(
-        brewBarButtons({
-          ...NEW_BREW,
-          ...SCALE,
-          autoStart: true,
-          machine: true,
-        }).main,
-      ).toBe('start');
+    it('waits for a machine by its name where the shot is started at it', () => {
+      const input = { ...NEW_BREW, ...SCALE, waitsForMachine: 'Meticulous' };
+      expect(brewBarButtons(input)).toEqual({
+        phase: 'before',
+        side: ['tare'],
+        main: 'waitForMachine',
+        mainLabel: { params: { machine: 'Meticulous' } },
+      });
+    });
+
+    it('can stop waiting for the machine, or start the timer by hand', () => {
+      const input = {
+        ...NEW_BREW,
+        ...SCALE,
+        ...RUNNING,
+        waitsForMachine: 'Meticulous',
+        awaitsShot: true,
+        ignoreOffered: true,
+        bloom: true,
+      };
+      expect(brewBarButtons(input)).toEqual({
+        phase: 'waiting',
+        side: ['tare', 'timer'],
+        main: 'stopWaiting',
+      });
     });
 
     it('hands on what "Start" is called, and only for "Start"', () => {
@@ -82,11 +133,13 @@ describe('brew bar rules', () => {
         spokenKey: 'START_PLACE_SPOKEN',
         params: { place: 12 },
       };
-      const input = { ...NEW_BREW, machine: true, startLabel };
+      const input = { ...NEW_BREW, startLabel };
       expect(brewBarButtons(input).mainLabel).toBe(startLabel);
-      expect(
-        brewBarButtons({ ...input, ...RUNNING }).mainLabel,
-      ).toBeUndefined();
+      for (const other of [RUNNING, { waitsForScale: true }]) {
+        expect(
+          brewBarButtons({ ...input, ...other }).mainLabel,
+        ).toBeUndefined();
+      }
     });
 
     it('offers to reset a time the timer holds already', () => {
@@ -163,6 +216,24 @@ describe('brew bar rules', () => {
       ).toEqual(['tare', 'timer']);
     });
 
+    it('waits for the scale beside the import where the first weight starts the brew', () => {
+      const input = {
+        ...NEW_BREW,
+        ...SCALE,
+        importOffered: true,
+        waitsForScale: true,
+        hasTime: true,
+      };
+      expect(brewBarButtons(input)).toEqual({
+        phase: 'before',
+        side: ['tare', 'waitForScale', 'reset'],
+        main: 'import',
+      });
+      expect(brewBarButtons({ ...input, listening: true }).main).toBe(
+        'startNow',
+      );
+    });
+
     it('times by hand as usual once the timer was started', () => {
       expect(
         brewBarButtons({ ...NEW_BREW, ...RUNNING, importOffered: true }).main,
@@ -174,7 +245,6 @@ describe('brew bar rules', () => {
         brewBarButtons({
           ...NEW_BREW,
           hasTime: true,
-          machine: true,
           imported: true,
           importOffered: true,
           rating: true,

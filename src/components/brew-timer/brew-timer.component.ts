@@ -8,6 +8,7 @@ import {
   Input,
   OnDestroy,
   OnInit,
+  output,
   Output,
   signal,
   ViewChild,
@@ -19,6 +20,8 @@ import { IonInput, IonItem, ModalController, Platform } from '@ionic/angular';
 import { Device } from '@capacitor/device';
 import moment from 'moment';
 
+import type { StopCause } from '../../brew-session/rules/machine-stop-rules';
+import type { StartCause } from '../../brew-session/rules/start-rules';
 import {
   clockTimeOf,
   timerDisplayFormat,
@@ -55,10 +58,7 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
   public readonly initialSeconds = input<number>();
   public readonly initialMilliseconds = input<number>();
 
-  @Output() public timerStarted = new EventEmitter();
-  @Output() public timerPaused = new EventEmitter();
   @Output() public timerReset = new EventEmitter();
-  @Output() public timerResumed = new EventEmitter();
   @Output() public timerTicked = new EventEmitter();
   @Output() public bloomTimer = new EventEmitter();
   @Output() public dripTimer = new EventEmitter();
@@ -67,8 +67,13 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
   @Output() public ignoreWeight = new EventEmitter();
   @Output() public unignoreWeight = new EventEmitter();
 
-  @Output() public timerStartPressed = new EventEmitter();
-  @Output() public timerResumedPressed = new EventEmitter();
+  // Each names its cause, and a start or a stop without one does not compile: whether a
+  // machine is told something hangs on it. The form starts the timer itself.
+  public readonly timerStartPressed = output<StartCause>();
+  public readonly timerResumedPressed = output<StartCause>();
+  public readonly timerPaused = output<StopCause>();
+  /** Someone entered the time in its dialog; the timer ticks for it as well. */
+  public readonly timeEntered = output<void>();
 
   public displayingTime: string = moment().startOf('day').toISOString();
 
@@ -214,6 +219,9 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
       this.showBloomTimer = this.bloomTimerVisible;
       this.showDripTimer = this.dripTimerVisible;
       this.showListeningButton = this.listeningButtonVisible;
+      if (this.unignoreWeightActive()) {
+        this.unignoreScaleWeight();
+      }
     }
 
     this.takeClockTime();
@@ -239,22 +247,15 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
     } catch (ex) {}
   }
 
-  public __startTimer(_event) {
+  public __startTimer(_event, _cause: StartCause = 'button') {
     this.__preventEventClickOnIos(_event);
-    if (this.timerStartPressed.observers.length > 0) {
-      this.timerStartPressed.emit();
-    } else {
-      this.startTimer();
-    }
+    this.timerStartPressed.emit(_cause);
   }
-  public startTimer(_resumed: boolean = false, _emit: boolean = true): void {
+  public startTimer(_resumed: boolean = false): void {
     if (_resumed) {
       this.clock.resume();
     } else {
       this.clock.start();
-      if (_emit && this.timerStartPressed.observers.length <= 0) {
-        this.timerStarted.emit();
-      }
     }
     this.changeEvent();
   }
@@ -264,10 +265,18 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
     this.tareScale.emit();
   }
 
-  public pauseTimer(_type = 'click', _event = null): void {
+  /**
+   * Stops the timer and tells the form why. One that stands is not stopped
+   * again: a machine goes on reporting its end, also after a tap on "Done",
+   * and each report would count as another end of the brew.
+   */
+  public pauseTimer(_cause: StopCause, _event = null): void {
     this.__preventEventClickOnIos(_event);
+    if (!this.isTimerRunning()) {
+      return;
+    }
     this.clock.pause();
-    this.timerPaused.emit(_type);
+    this.timerPaused.emit(_cause);
     this.changeEvent();
   }
 
@@ -301,18 +310,11 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
 
   public __resumeTimer(_event = null) {
     this.__preventEventClickOnIos(_event);
-    if (this.timerResumedPressed.observers.length > 0) {
-      this.timerResumedPressed.emit();
-    } else {
-      this.resumeTimer();
-    }
+    this.timerResumedPressed.emit('button');
   }
 
   public resumeTimer(): void {
     this.startTimer(true);
-    if (this.timerResumedPressed.observers.length <= 0) {
-      this.timerResumed.emit();
-    }
   }
 
   public getSeconds(): number {
@@ -320,6 +322,10 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
   }
   public getMilliseconds(): number {
     return this.clock.now().milliseconds;
+  }
+  /** When it was first started since its last reset. */
+  public beganAt(): number | undefined {
+    return this.clock.beganAt();
   }
 
   public reset(_resetButtons: boolean = true, _event = null) {
@@ -406,6 +412,7 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
         this.displayingTime = modalData.data.displayingTime;
         this.clock.set(clockTimeOf(this.displayingTime));
         this.updateBrewTimerText();
+        this.timeEntered.emit();
         this.changeEvent();
       }
     } finally {

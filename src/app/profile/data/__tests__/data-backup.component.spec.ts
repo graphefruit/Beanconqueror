@@ -38,6 +38,7 @@ import { UIPreparationStorage } from '../../../../services/uiPreparationStorage'
 import { UIRoastingMachineStorage } from '../../../../services/uiRoastingMachineStorage';
 import { UIVesselStorage } from '../../../../services/uiVesselStorage';
 import { UIWaterStorage } from '../../../../services/uiWaterStorage';
+import { FlowFiles } from '../../../../stores/brews/flow-files';
 import { StoreHub } from '../../../../stores/core/store-hub';
 import { SanremoProfileStorage } from '../../../../stores/sanremo/sanremo-profile-storage';
 import {
@@ -363,6 +364,7 @@ describe('DataBackupComponent files of an export and an import', () => {
       platform,
       uiLog: log,
       uiFileHelper: TestBed.inject(UIFileHelper),
+      flowFiles: TestBed.inject(FlowFiles),
       uiExportImportHelper: Object.assign(
         Object.create(UIExportImportHelper.prototype),
         {

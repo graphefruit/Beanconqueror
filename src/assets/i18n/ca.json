@@ -1009,7 +1009,6 @@
         },
         "TYPE_MOVE2": {
             "ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "",
-            "RECONNECT_ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "",
             "RECONNECTION_COULD_BE_ESTABLISHED": "",
             "STOP_AT_WEIGHT": "Para en arribar al pes",
             "TITLE": "",

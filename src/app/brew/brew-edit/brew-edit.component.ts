@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  forwardRef,
   HostListener,
   inject,
   Input,
@@ -23,13 +24,8 @@ import { TranslatePipe } from '@ngx-translate/core';
 import moment from 'moment';
 
 import { Brew } from '../../../classes/brew/brew';
-import {
-  BluetoothScale,
-  SCALE_TIMER_COMMAND,
-  sleep,
-} from '../../../classes/devices';
+import { sleep } from '../../../classes/devices';
 import { Settings } from '../../../classes/settings/settings';
-import { storedOrReported } from '../../../classes/storedOrReported';
 import { BrewBrewingComponent } from '../../../components/brews/brew-brewing/brew-brewing.component';
 import { BrewDeviceChipComponent } from '../../../components/brews/brew-device-chip/brew-device-chip.component';
 import { HeaderButtonComponent } from '../../../components/header/header-button.component';
@@ -39,30 +35,22 @@ import { BrewBarComponent } from '../../../components/ui/brew-bar/brew-bar.compo
 import BREW_TRACKING from '../../../data/tracking/brewTracking';
 import { BrewBarAction } from '../../../interfaces/brew/brew-bar';
 import { IBrew } from '../../../interfaces/brew/iBrew';
-import { BrewTrackingService } from '../../../services/brewTracking/brew-tracking.service';
-import { CoffeeBluetoothDevicesService } from '../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { injectDiscardGuard } from '../../../services/discardGuard/discard-guard';
-import { UIAlert } from '../../../services/uiAlert';
 import { UIAnalytics } from '../../../services/uiAnalytics';
-import { UIBrewHelper } from '../../../services/uiBrewHelper';
-import { UIFileHelper } from '../../../services/uiFileHelper';
 import { UIHelper } from '../../../services/uiHelper';
 import { UIImage } from '../../../services/uiImage';
-import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
-import { UIToast } from '../../../services/uiToast';
-import { VisualizerService } from '../../../services/visualizerService/visualizer-service.service';
-import {
-  reconcileFormBeans,
-  writeBeansToSave,
-} from '../../../stores/brews/brew-bean-form-rules';
-import { BrewCommands } from '../../../stores/brews/brew-commands';
+import { savesInHead } from '../../../stores/brews/brew-bar-rules';
+import { reconcileFormBeans } from '../../../stores/brews/brew-bean-form-rules';
+import { SavedBrew } from '../../../stores/brews/brew-follow-ups';
 import {
   brewFormChanged,
   BrewFormState,
   brewFormState,
 } from '../../../stores/brews/brew-form-rules';
+import { BrewSaveRunner } from '../../../stores/brews/brew-save-runner';
 import { SettingsPopoverBluetoothActionsComponent } from '../../settings/settings-popover-bluetooth-actions/settings-popover-bluetooth-actions.component';
+import { injectFooterShown } from '../brew-footer';
 
 declare var window;
 
@@ -73,7 +61,8 @@ declare var window;
   changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     BrewDeviceChipComponent,
-    BrewBrewingComponent,
+    // The graph of the form loads the helper that opens this page.
+    forwardRef(() => BrewBrewingComponent),
     TranslatePipe,
     IonHeader,
     IonButton,
@@ -87,18 +76,10 @@ declare var window;
 })
 export class BrewEditComponent implements OnInit {
   private readonly modalController = inject(ModalController);
-  private readonly brewCommands = inject(BrewCommands);
   private readonly uiHelper = inject(UIHelper);
-  private readonly uiToast = inject(UIToast);
-  private readonly uiBrewHelper = inject(UIBrewHelper);
-  private readonly uiPreparationHelper = inject(UIPreparationHelper);
-  private readonly brewTracking = inject(BrewTrackingService);
+  private readonly saveRunner = inject(BrewSaveRunner);
   private readonly uiAnalytics = inject(UIAnalytics);
   private readonly uiSettingsStorage = inject(UISettingsStorage);
-  private readonly bleManager = inject(CoffeeBluetoothDevicesService);
-  private readonly uiAlert = inject(UIAlert);
-  private readonly visualizerService = inject(VisualizerService);
-  private readonly uiFileHelper = inject(UIFileHelper);
   private readonly uiImage = inject(UIImage);
 
   public static readonly COMPONENT_ID: string = 'brew-edit';
@@ -108,10 +89,9 @@ export class BrewEditComponent implements OnInit {
     read: BrewBrewingComponent,
   });
   /** "Save" stands in the head before the brew; once the timer ran, the bar saves. */
-  protected readonly headSave = computed(() => {
-    const phase = this.brewForm()?.barButtons().phase ?? 'before';
-    return phase === 'before' || phase === 'waiting';
-  });
+  protected readonly headSave = computed(() =>
+    savesInHead(this.brewForm()?.barButtons()),
+  );
 
   protected barPressed(_action: BrewBarAction): void {
     if (_action === 'save') {
@@ -122,31 +102,26 @@ export class BrewEditComponent implements OnInit {
   }
   public data: Brew = new Brew();
   public settings: Settings;
-  /** The keyboard covers the footer, so it goes while the keyboard is shown. */
-  public readonly showFooter = signal(true);
+  protected readonly footerShown = injectFooterShown(
+    () => this.brewForm()?.barButtons().phase,
+  );
   private readonly formStart = signal<BrewFormState | undefined>(undefined);
   /** Until the form has filled itself in, it is marked busy. */
   public readonly filling = computed(() => this.formStart() === undefined);
   private enteredWhileLoading = false;
+  /** From the save on, until it failed: the brew is neither saved twice nor given up. */
+  private readonly saving = signal(false);
   private readonly discardGuard = injectDiscardGuard({
     question: 'PAGE_BREW_DISCARD_CONFIRM',
     changed: () => this.formChanged(),
     close: () => this.dismiss(),
     discarded: () => this.uiImage.deleteAddedPhotos(this.data),
+    saving: this.saving,
   });
   @Input('brew') public brew: IBrew;
   constructor() {
     this.settings = this.uiSettingsStorage.getSettings();
     // Moved from ionViewDidEnter, because of Ionic issues with ion-range
-  }
-
-  @HostListener('window:keyboardWillShow')
-  public hideFooter() {
-    this.showFooter.set(false);
-  }
-  @HostListener('window:keyboardWillHide')
-  public showFooterAgain() {
-    this.showFooter.set(true);
   }
 
   public ionViewDidEnter(): void {
@@ -202,15 +177,21 @@ export class BrewEditComponent implements OnInit {
     );
   }
   private stopScaleTimer() {
-    const scale: BluetoothScale = this.bleManager.getScale();
-    if (scale) {
-      scale.setTimer(SCALE_TIMER_COMMAND.STOP);
-    }
+    this.brewBrewing?.brewBrewingGraphEl?.stopScaleTimer();
   }
 
-  public async updateBrew() {
+  public updateBrew(): Promise<void> {
+    return this.saveRunner.saveForm({
+      way: 'edit',
+      saving: this.saving,
+      store: () => this.storeBrew(),
+      close: () => this.dismiss(),
+    });
+  }
+
+  private async storeBrew(): Promise<SavedBrew | undefined> {
     if (this.brewBrewing?.timer?.isTimerRunning()) {
-      this.brewBrewing?.timer?.pauseTimer('click');
+      this.brewBrewing?.timer?.pauseTimer('saving');
 
       await sleep(100);
     }
@@ -219,81 +200,13 @@ export class BrewEditComponent implements OnInit {
     if (newUnix !== this.data.config.unix_timestamp) {
       this.data.config.unix_timestamp = newUnix;
     }
-    // Editing empties nothing: a value stays when its field is off by now.
-    writeBeansToSave(this.data);
-
-    if (
-      this.brewBrewing?.brewBrewingGraphEl?.flow_profile_raw.weight.length >
-        0 ||
-      this.brewBrewing?.brewBrewingGraphEl?.flow_profile_raw.pressureFlow
-        .length > 0 ||
-      this.brewBrewing?.brewBrewingGraphEl?.flow_profile_raw.temperatureFlow
-        .length > 0
-    ) {
-      const savedPath: string = await this.brewBrewing.saveFlowProfile(
-        this.data.config.uuid,
-      );
-      if (savedPath !== '') {
-        this.data.flow_profile = savedPath;
-      }
-    }
-
-    if (
-      !(await storedOrReported(this.uiAlert, () =>
-        this.brewCommands.update(this.data),
-      ))
-    ) {
-      // The form stays open with what was entered.
-      return;
-    }
-    await this.deleteUnreferencedFlowProfile();
-    await this.uiImage.deleteRemovedPhotos(this.data);
-
-    void this.uiPreparationHelper.doMachineSpecificSyncs(this.data);
-
-    if (
-      this.settings.visualizer_active &&
-      this.settings.visualizer_upload_automatic
-    ) {
-      if (this.data.flow_profile) {
-        this.visualizerService.uploadToVisualizer(this.data);
-      }
-    }
-
-    this.brewTracking.trackBrew(this.data);
-
-    this.uiToast.showInfoToast('TOAST_BREW_EDITED_SUCCESSFULLY');
-    this.uiAnalytics.trackEvent(
-      BREW_TRACKING.TITLE,
-      BREW_TRACKING.ACTIONS.EDIT_FINISH,
-    );
-    this.uiAnalytics.trackEvent(
-      BREW_TRACKING.TITLE,
-      BREW_TRACKING.ACTIONS.EDIT_FINISH_PREPARATION_TYPE,
-      this.data.getPreparation().type,
-    );
-    this.uiAnalytics.trackEvent(
-      BREW_TRACKING.TITLE,
-      BREW_TRACKING.ACTIONS.EDIT_FINISH_PREPARATION_STYLE,
-      this.data.getPreparation().style_type,
-    );
-    this.dismiss();
-  }
-  /**
-   * Removes the graph file the brew had when editing started, once the
-   * stored brew no longer refers to it. Runs only after the brew was stored,
-   * so a failure leaves a file too many and not a brew without its file.
-   */
-  private async deleteUnreferencedFlowProfile(): Promise<void> {
-    const storedFlowProfile = this.brew?.flow_profile;
-    if (!storedFlowProfile || storedFlowProfile === this.data.flow_profile) {
-      return;
-    }
-    try {
-      await this.uiFileHelper.deleteInternalFile(storedFlowProfile);
-    } catch {
-      // The brew is stored; a file that is left over does no harm.
-    }
+    const graph = this.brewBrewing.brewBrewingGraphEl;
+    return this.saveRunner.edit({
+      brew: this.data,
+      flow: graph?.flow_profile_raw,
+      machineNotes: graph?.machineNotes,
+      formerGraph: this.brew?.flow_profile,
+    });
   }
 
   public async popoverActionsBrew() {

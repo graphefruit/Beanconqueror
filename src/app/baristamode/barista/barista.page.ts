@@ -1,6 +1,8 @@
 import {
+  AfterViewInit,
   ChangeDetectionStrategy,
   Component,
+  computed,
   DestroyRef,
   ElementRef,
   HostListener,
@@ -35,9 +37,9 @@ import { addIcons } from 'ionicons';
 import { download } from 'ionicons/icons';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { Subscription } from 'rxjs';
 
 import { stoppedByWeight } from '../../../brew-session/rules/lag-lesson';
+import type { ScaleLink } from '../../../brew-session/scale-link';
 import BaristamodeBrew from '../../../classes/brew/baristamodeBrew';
 import { Brew } from '../../../classes/brew/brew';
 import { BrewFlow } from '../../../classes/brew/brewFlow';
@@ -53,7 +55,6 @@ import { HeaderComponent } from '../../../components/header/header.component';
 import { ChipButtonDirective } from '../../../directive/chip-button.directive';
 import { LongPressDirective } from '../../../directive/long-press.directive';
 import { BREW_QUANTITY_TYPES_ENUM } from '../../../enums/brews/brewQuantityTypes';
-import { BluetoothDeviceChooserPopoverComponent } from '../../../popover/bluetooth-device-chooser-popover/bluetooth-device-chooser-popover.component';
 import { Announcer } from '../../../services/a11y/announcer.service';
 import {
   CoffeeBluetoothDevicesService,
@@ -75,9 +76,11 @@ import {
 } from '../../../stores/baristamode/baristamode-brew-commands';
 import { toLegacyShot } from '../../../stores/baristamode/baristamode-brew.store';
 import { BeanStore } from '../../../stores/beans/bean.store';
+import { DeviceCommands } from '../../../stores/devices/device-commands';
 import { MillStore } from '../../../stores/mills/mill.store';
 import { PreparationStore } from '../../../stores/preparations/preparation.store';
 import { scaleTitle } from '../../../stores/settings/scale-role-rules';
+import { SettingsStore } from '../../../stores/settings/settings.store';
 import { SettingsPopoverBluetoothActionsComponent } from '../../settings/settings-popover-bluetooth-actions/settings-popover-bluetooth-actions.component';
 import { baristaGraphHeight } from './barista-graph-height';
 
@@ -111,7 +114,7 @@ const CONNECTION_CHECK_MS = 250;
     HeaderButtonComponent,
   ],
 })
-export class BaristaPage implements OnInit, OnDestroy {
+export class BaristaPage implements OnInit, AfterViewInit, OnDestroy {
   private readonly platform = inject(Platform);
   private readonly bleManager = inject(CoffeeBluetoothDevicesService);
   private readonly uiSettingsStorage = inject(UISettingsStorage);
@@ -125,11 +128,17 @@ export class BaristaPage implements OnInit, OnDestroy {
   private readonly announcer = inject(Announcer);
   private readonly translate = inject(TranslateService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly devices = inject(DeviceCommands);
+  private readonly storedSettings = inject(SettingsStore).settings;
   public data: Brew = new Brew();
 
   /** Undefined until the first reading, so that opening the screen announces nothing. */
   protected readonly machineConnected = signal<boolean | undefined>(undefined);
   protected readonly scaleConnected = signal<boolean | undefined>(undefined);
+  /** The app looks by itself for one that is set up. */
+  protected readonly lacksScale = computed(
+    () => !this.scaleConnected() && !this.storedSettings().scale_id,
+  );
 
   @ViewChild('ionHeader', { read: ElementRef, static: true })
   public ionHeader: ElementRef;
@@ -141,7 +150,9 @@ export class BaristaPage implements OnInit, OnDestroy {
   @ViewChild('devInformation', { read: ElementRef, static: false })
   public devInformationEl: ElementRef;
 
-  private scaleFlowChangeSubscription: Subscription = undefined;
+  /** By these the page sees that the cup was lifted, or another one put down. */
+  private lastScaleValues: number[] = [];
+  private endReadingScale: (() => void) | undefined;
 
   private debugInformationIntv: ReturnType<typeof setInterval> | undefined;
   private connectionIntv: ReturnType<typeof setInterval> | undefined;
@@ -188,7 +199,17 @@ export class BaristaPage implements OnInit, OnDestroy {
     this.settings = this.uiSettingsStorage.getSettings();
   }
 
-  async ngOnInit() {
+  /**
+   * Here and not later, so that the page is the first to hear the scale: the
+   * brew has to hear the 0 g of a tare before the reading it answers.
+   */
+  public ngAfterViewInit(): void {
+    this.endReadingScale = this.scaleLink()?.read({
+      weight: ({ actual }) => this.watchCup(actual),
+    });
+  }
+
+  public ngOnInit(): void {
     this.uiHelper.deviceKeepAwake();
     this.refreshScaleConnection();
     this.bleManager
@@ -204,14 +225,6 @@ export class BaristaPage implements OnInit, OnDestroy {
       this.refreshMachineConnection();
       this.refreshScaleConnection();
     }, CONNECTION_CHECK_MS);
-
-    if (this.platform.is('capacitor')) {
-      await this.checkIfScaleIsConnected();
-      // Left while the dialog was open: nothing may start after ngOnDestroy.
-      if (this.destroyRef.destroyed) {
-        return;
-      }
-    }
 
     this.__connectSmartScale();
 
@@ -276,17 +289,21 @@ export class BaristaPage implements OnInit, OnDestroy {
   /** The Bluetooth service drops the scale without an event on disconnect(), so the check also asks. */
   private refreshScaleConnection(): void {
     const connected = this.smartScaleConnected();
-    if (!connected) {
-      this.deattachToFlowChange();
-    }
     // A connection is said as the scale row and the connection message say
     // it, so the announcer drops the repeats.
     this.announceChange(
       this.scaleConnected,
       connected,
       'PAGE_SETTINGS_TAB_BLUETOOTH_SCALE',
-      () =>
-        `${scaleTitle(this.settings, this.bleManager.getScale()?.device_id ?? this.settings.scale_id)}, ${this.translate.instant('BLUETOOTH_DEVICE_CHOOSER.STATUS.CONNECTED')}`,
+      () => {
+        const scale = this.bleManager.getScale();
+        const name = scaleTitle(
+          this.settings,
+          scale?.device_id ?? this.settings.scale_id,
+          scale,
+        );
+        return `${name}, ${this.translate.instant('BLUETOOTH_DEVICE_CHOOSER.STATUS.CONNECTED')}`;
+      },
     );
   }
 
@@ -345,73 +362,63 @@ export class BaristaPage implements OnInit, OnDestroy {
     return !!scale;
   }
 
+  /** That of the brew, which nothing passes by. */
+  private scaleLink(): ScaleLink | undefined {
+    return this.brewBrewing?.brewBrewingGraphEl?.scaleLink;
+  }
+
   private __connectSmartScale() {
     if (this.smartScaleConnected()) {
-      // Always attach flow.
-      this.attachToFlowChange();
+      this.lastScaleValues = [];
 
       setTimeout(() => {
         this.resizeGraph();
       }, 350);
     }
   }
-  public attachToFlowChange() {
-    const scale: BluetoothScale = this.bleManager.getScale();
-    if (scale) {
-      this.deattachToFlowChange();
+  /**
+   * Whoever pulls a shot may lift the cup or put down another one in its first
+   * seconds: the scale is tared then.
+   */
+  private watchCup(actualScaleValue: number): void {
+    this.lastScaleValues.push(actualScaleValue);
+    if (this.lastScaleValues.length > 4) {
+      this.lastScaleValues.shift(); // Keep only the last 4 values
+    }
+    const timer = this.brewBrewing?.timer;
+    //We don't tare anymore if a shot is stopped, so users can weight beans or something like this.
+    if (timer?.isTimerRunning() !== true) {
+      return;
+    }
+    const actualSeconds = timer.getSeconds();
+    if (
+      actualSeconds >= 0 &&
+      actualSeconds <= 6 &&
+      this.lastScaleValues.length >= 4
+    ) {
+      const thresholdChange = this.lastScaleValues[3] - this.lastScaleValues[0];
+      if (
+        thresholdChange >= -0.5 &&
+        thresholdChange <= 0.5 &&
+        (this.lastScaleValues[3] < -2 || this.lastScaleValues[3] > 100)
+      ) {
+        // Cup was lifted
 
-      let lastScaleValues: number[] = [];
-      let maxHistory: number = 4;
-      this.scaleFlowChangeSubscription = scale.flowChange.subscribe((_val) => {
-        const actualScaleValue: number = _val.actual;
-        lastScaleValues.push(actualScaleValue);
-        if (lastScaleValues.length > maxHistory) {
-          lastScaleValues.shift(); // Keep only the last 4 values
-        }
-        if (this.brewBrewing?.timer) {
-          let actualSeconds = this.brewBrewing.timer.getSeconds();
-          if (this.brewBrewing.timer.isTimerRunning() === true) {
-            // We are brewing
-
-            if (actualSeconds >= 0 && actualSeconds <= 6) {
-              if (lastScaleValues.length >= maxHistory) {
-                const thresholdChange = lastScaleValues[3] - lastScaleValues[0];
-                if (
-                  thresholdChange >= -0.5 &&
-                  thresholdChange <= 0.5 &&
-                  (lastScaleValues[3] < -2 || lastScaleValues[3] > 100)
-                ) {
-                  // Cup was lifted
-
-                  this.checkTimeframeTare(scale);
-                  lastScaleValues = []; // Reset after taring
-                }
-              }
-            }
-          } else {
-            //We don't tare anymore if a shot is stopped, so users can weight beans or something like this.
-          }
-        }
-      });
+        this.checkTimeframeTare();
+        this.lastScaleValues = []; // Reset after taring
+      }
     }
   }
 
   public tareingTimestamp = 0;
 
-  private checkTimeframeTare(_scale: BluetoothScale) {
+  private checkTimeframeTare() {
     if (Date.now() - this.tareingTimestamp < 1000) {
       return;
     } else {
-      _scale.tare();
+      void this.scaleLink()?.tare();
     }
     this.tareingTimestamp = Date.now();
-  }
-
-  public deattachToFlowChange() {
-    if (this.scaleFlowChangeSubscription) {
-      this.scaleFlowChangeSubscription.unsubscribe();
-      this.scaleFlowChangeSubscription = undefined;
-    }
   }
 
   public ngOnDestroy() {
@@ -419,7 +426,7 @@ export class BaristaPage implements OnInit, OnDestroy {
     clearInterval(this.connectionIntv);
     this.debugInformationIntv = undefined;
     this.connectionIntv = undefined;
-    this.deattachToFlowChange();
+    this.endReadingScale?.();
 
     this.uiHelper.deviceAllowSleepAgain();
 
@@ -570,31 +577,10 @@ export class BaristaPage implements OnInit, OnDestroy {
     this.brewBrewing?.brewBrewingPreparationDeviceEl?.baristaWeightsFromMachine();
   }
 
-  private async checkIfScaleIsConnected() {
-    const checkDevices = this.uiSettingsStorage.getSettings();
-    const scale_id: string = checkDevices.scale_id;
-    if (scale_id) {
-      //We got an scale, just needs to be connected
-    } else {
-      //We got no scale, so ask user to connect one.
-      await this.uiAlert.showMessage(
-        'PREPARATION_DEVICE.TYPE_SANREMO_YOU.NO_SCALE_CONNECTED_PLEASE_CONNECT_ONE',
-        undefined,
-        undefined,
-        true,
-      );
-      await this.connectDevice(BluetoothTypes.SCALE);
-    }
+  protected connectScale(): Promise<void> {
+    return this.devices.connect(BluetoothTypes.SCALE);
   }
-  public async connectDevice(_type: BluetoothTypes) {
-    const modal = await this.modalController.create({
-      component: BluetoothDeviceChooserPopoverComponent,
-      id: BluetoothDeviceChooserPopoverComponent.POPOVER_ID,
-      componentProps: { bluetoothTypeSearch: _type },
-    });
-    await modal.present();
-    await modal.onWillDismiss();
-  }
+
   private async updateSanremoYOUDoses(_doses) {
     const doses = _doses;
 

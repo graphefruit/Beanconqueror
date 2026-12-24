@@ -57,6 +57,15 @@
         "RESUME": "Resume",
         "START": "Start",
         "START_NOW": "Start now",
+        "WAIT_FOR_MACHINE": "Wait for the machine",
+        "WAIT_FOR_MACHINE_SPOKEN": "Wait for the machine, {{machine}}",
+        "WAIT_SHORT": "Wait",
+        "STOP_WAITING": "Stop waiting",
+        "STOP_WAITING_SHORT": "Stop",
+        "WAITING": "Start the shot at the machine now",
+        "WAITING_STOPPED": "No longer waiting for the machine",
+        "WAITING_FOR_SCALE_STOPPED": "No longer waiting for the scale",
+        "TIMER_STARTED": "Timer started",
         "FINISH": "Done"
     },
     "SHOT_IMPORT": {
@@ -499,6 +508,7 @@
     "BREW_REPEAT_MISSING_DATA": "This brew cannot be repeated because its bean, grinder or preparation no longer exists.",
     "BREW_REPEAT_ARCHIVED_BEAN": "A bean of this brew is archived. Use \"Repeat\" and choose an open bean.",
     "BREW_PARAMETER_SEVERAL_BEANS_HINT": "If you brewed with multiple beans, they are all prefilled as long as all of them are still open.",
+    "TOAST_BREW_RECORDING": "A recording is still running. Finish it first.",
     "TOAST_BREW_ALREADY_OPEN": "A brew is already open",
     "TOAST_BEAN_ADDED_SUCCESSFULLY": "Bean added successfully",
     "TOAST_MILL_ADDED_SUCCESSFULLY": "Grinder added successfully",
@@ -653,7 +663,7 @@
     "PREPARATION_STYLE_FULL_IMMERSION": "Immersion",
     "PREPARATION_STYLE_PERCOLATION": "Pot & machine",
     "PREPARATION_TYPE_STYLE": "Preparation style",
-    "PAGE_SETTINGS_FAST_REPEAT_DESCRIPTION": "Activates a new menu entry - with this you can repeat a brew identically.",
+    "PAGE_SETTINGS_FAST_REPEAT_DESCRIPTION": "Adds a menu entry that repeats a brew directly, with the same values as \"Repeat\".",
     "UPDATE_TITLE": "Whats new?",
     "NEXT": "Next",
     "CUSTOM_PARAMETERS": "Customize parameters",
@@ -1158,6 +1168,8 @@
         },
         "SHOT_START_FAILED": "The shot could not be started.",
         "SHOT_STOP_FAILED": "The shot could not be stopped. Please stop it on the machine.",
+        "NOTED_AS_FAILED": "failed",
+        "CONNECTION_INTERRUPTED": "The connection to the machine is interrupted. Until it is back, its values are missing.",
         "TYPE_XENIA": {
             "TITLE": "Xenia Machine",
             "PRESS_START_SCRIPT": "Start script on start",
@@ -1177,6 +1189,7 @@
             "SCRIPT_START_RETRY": "The script did not start, trying again.",
             "SCRIPT_STOP_FAILED": "The script could not be stopped.",
             "SCRIPTS_COULD_NOT_BE_LOADED": "The scripts could not be loaded from the Xenia.",
+            "SCRIPT_BY_NUMBER": "Script {{number}}",
             "LOGS_COULD_NOT_BE_LOADED": "The logs could not be loaded from the Xenia."
         },
         "API_VERSION": "Api Version",
@@ -1251,7 +1264,8 @@
             "CHOOSE_PROFILE": "Choose profile",
             "SHOT_STARTED": "Shot started",
             "SHOT_ENDED": "Shot ended",
-            "PROFILE_LOADED_SHOT_STARTING": "Profile loaded, the shot starts soon"
+            "PROFILE_LOADED_SHOT_STARTING": "Profile loaded, the shot starts soon",
+            "PROFILE_NOT_LOADED": "The chosen profile could not be loaded, so the shot was not started."
         },
         "TYPE_SANREMO_YOU": {
             "TITLE": "Sanremo YOU Machine",
@@ -1284,7 +1298,7 @@
         },
         "TYPE_MOVE2": {
             "ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "Connection could not be established to Move 2, please make sure you're close enough to the machine and that bluetooth is activated",
-            "RECONNECT_ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "Connection could not be re-established to Move 2, please make sure you're close enough to the machine and that bluetooth is activated",
+            "AWAY_CHECK": "Is the machine switched on, Bluetooth on and the phone close enough?",
             "RECONNECTION_COULD_BE_ESTABLISHED": "Reconnection was successful",
             "STOP_AT_WEIGHT": "Stop at weight",
             "TITLE": "Move 2",
@@ -1487,7 +1501,7 @@
         "BREW_STARTED": "Brew started",
         "BREW_ENDED": "Brew end",
         "MAGIC_TAP_TIMER_STARTED": "Started",
-        "MAGIC_TAP_RESET_AND_STARTED": "Reset and started",
+        "MAGIC_TAP_RESET_FIRST": "Brew time {{time}}. Reset the timer before you start again.",
         "MAGIC_TAP_STOPPED": "Stopped at {{time}}",
         "MAGIC_TAP_STOPPED_WITH_WEIGHT": "Stopped at {{time}}, {{weight}} grams",
         "TIME": "Time",
@@ -1613,6 +1627,11 @@
         "SCALE": "The scale is connected but sends no weight. Turn the scale off and on again, BeanConqueror then reconnects by itself.",
         "SCALE_ON_CHANGE": "The scale is connected but sends the weight only once it changes. Put something on the scale.",
         "PRESSURE": "The pressure sensor is connected but sends no values. Turn the sensor off and on again, BeanConqueror then reconnects by itself."
+    },
+    "BREW_DEVICE_UNUSED": {
+        "FROM_MACHINE": "{{value}} comes from the {{machine}}",
+        "ESPRESSO_ONLY": "Pressure is only recorded for espresso",
+        "FROM_NEXT_BREW": "Counts from the next brew on"
     },
     "BLUETOOTH_DEVICE_CHOOSER_HINT": {
         "BLUETOOTH_OFF": "Bluetooth is off.",
@@ -1746,7 +1765,7 @@
     "PREPARATION_TYPE_GAGGIUINO": "Gaggiuino",
     "NAV_BARISTAMODE_SECTION": "Baristamode",
     "PRESSURE_THRESHOLD_STOP_ACTIVE": "Stop timer with predefined pressure",
-    "PRESSURE_THRESHOLD_STOP_ACTIVE_DESCRIPTION": "This setting is just used for brews of type 'espresso'. The brew will only be stopped when a minimum of 10 seconds has passed, and minimum one time 1 bar of pressure has been reached.After those conditions are met, the minimum pressure threshold rate set here will be checked and if reached the brew will be stopped. ATTENTION: This won't take effect if you have a smart scale connected.",
+    "PRESSURE_THRESHOLD_STOP_ACTIVE_DESCRIPTION": "This setting is just used for brews of type 'espresso'. The brew will only be stopped when a minimum of 10 seconds has passed, and minimum one time 1 bar of pressure has been reached.After those conditions are met, the minimum pressure threshold rate set here will be checked and if reached the brew will be stopped. ATTENTION: This won't take effect if you have a smart scale connected, nor with a Sanremo YOU or a Meticulous, which report the end of the shot themselves.",
     "ANALYTICS": {
         "TURN_ON_TITLE": "Turn on analytics?",
         "ON": "Analytics on",
@@ -2242,6 +2261,9 @@
     "CHOOSE_BACKUP": "Choose backup",
     "STORAGE_NOT_READ_NOTHING_SAVED": "Your change was not saved because your data could not be loaded. Please close the app completely and start it again.",
     "STORAGE_SAVE_FAILED": "Saving failed. Your last change was not saved. Please close the app completely, start it again and check the free storage.",
+    "BREW_NOT_SAVED": "The brew could not be saved. It stays open here with everything you entered. Please try again.",
+    "BREW_STORAGE_SAVE_FAILED": "The brew could not be saved. It stays open here with everything you entered. Please free up storage on your device first, then save again. Do not close the app before that, or your entries are lost.",
+    "BREW_GRAPH_NOT_SAVED": "The brew was saved, but its graph was not.",
     "BARISTAMODE_SHOT_GRAPH_NOT_SAVED": "The shot was saved, but its graph could not be saved.",
     "USER_BEAN_SHARE_CODE_UNREADABLE": "This shared bean could not be read. The link may be incomplete or damaged. Please ask for the bean to be shared again.",
     "REFERENCE_GRAPH_NOT_READ": "The reference curve could not be loaded. It may have been deleted.",
@@ -4770,6 +4792,10 @@
         "PLACE_OWN": "own place, starts only from the app",
         "PLACE_SENT": "loaded from BeanConqueror",
         "PLACE_UNKNOWN": "not known, loading did not finish",
+        "START_PROGRAM": "Start {{program}}",
+        "START_PROGRAM_SPOKEN": "Start, {{program}}",
+        "START_MANUAL": "Start manual",
+        "START_MANUAL_SPOKEN": "Start, manual",
         "START_PLACE": "Start place {{place}}",
         "START_PLACE_SPOKEN": "Start, place {{place}}",
         "START_PLACE_NAMED_SPOKEN": "Start, place {{place}}, {{name}}"
@@ -4783,8 +4809,10 @@
         "FLOW": "Flow",
         "IGNORED": "ignored",
         "WAITING": "waiting for {{weight}} g",
+        "WAITING_MACHINE": "waiting for the machine",
         "FROM": "from {{source}}",
         "STARTED": "Recording started",
+        "STOPPED": "Recording stopped, {{time}}",
         "FIRST_DRIP": "First drip detected",
         "WEIGHT_IGNORED": "Scale weight is ignored, the timer keeps running",
         "WEIGHT_TAKEN": "Scale weight is taken again",

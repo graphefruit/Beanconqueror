@@ -5,6 +5,15 @@ import { MeticulousDevice } from '../meticulousDevice';
 
 type Listener = (data?: unknown) => void;
 
+const BREWING = {
+  name: 'brewing',
+  time: 12_500,
+  extracting: true,
+  loaded_profile: 'Classic',
+  id: 'profile-1',
+  sensors: { p: 8.9, f: 2.1, w: 18.4, g: 1.9, t: 92 },
+};
+
 /** The parts of a socket.io socket the device listens to. */
 class FakeSocket {
   public disconnected = false;
@@ -77,14 +86,7 @@ describe('Meticulous connection', () => {
     socket.emit('connect');
     await connected;
 
-    socket.emit('status', {
-      name: 'brewing',
-      time: 12_500,
-      extracting: true,
-      loaded_profile: 'Classic',
-      id: 'profile-1',
-      sensors: { p: 8.9, f: 2.1, w: 18.4, g: 1.9, t: 92 },
-    });
+    socket.emit('status', BREWING);
 
     expect(device.getStatus()).toBe('brewing');
     expect(device.getPressure()).toBe(8.9);
@@ -92,6 +94,22 @@ describe('Meticulous connection', () => {
     expect(device.getWeight()).toBe(18.4);
     expect(device.getActualShotData().shotTime).toBe(12_500);
     expect(device.getActualShotData().extracting).toBeTrue();
+  });
+
+  it('names the profile of the last status, as another one can be loaded meanwhile', async () => {
+    const connected = device.connectToSocket();
+    socket.emit('connect');
+    await connected;
+
+    socket.emit('status', BREWING);
+    socket.emit('status', {
+      ...BREWING,
+      loaded_profile: 'Long bloom',
+      id: 'profile-2',
+    });
+
+    const { loaded_profile, profile_id } = device.getActualShotData();
+    expect([loaded_profile, profile_id]).toEqual(['Long bloom', 'profile-2']);
   });
 
   it('closes the socket on disconnect', async () => {

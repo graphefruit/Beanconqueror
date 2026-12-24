@@ -1,62 +1,69 @@
-import { config, Subject } from 'rxjs';
+import { config, NEVER } from 'rxjs';
 
+import {
+  linkScale,
+  SayingScale,
+} from '../../../../brew-session/__tests__/linked-scale';
 import { Brew } from '../../../../classes/brew/brew';
 import { SCALE_TIMER_COMMAND } from '../../../../classes/devices';
 import { Preparation } from '../../../../classes/preparation/preparation';
+import { Settings } from '../../../../classes/settings/settings';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
 import { BrewBrewingComponent } from '../../brew-brewing/brew-brewing.component';
 import { FlowSeriesBuffer } from '../../graph/flow-series-buffer';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
+import { sourcesWith } from './sources-with';
 
-describe('BrewBrewingGraphComponent without the brew time parameter', () => {
+describe('BrewBrewingGraphComponent before the form has its timer', () => {
   let component: BrewBrewingGraphComponent;
-  let timerEvent: Subject<unknown>;
+  let scale: SayingScale;
   let unhandledErrors: unknown[];
   let previousErrorHandler: typeof config.onUnhandledError;
 
-  beforeEach(async () => {
+  beforeEach(() => {
     // A throwing scale event handler would otherwise only surface later.
     unhandledErrors = [];
     previousErrorHandler = config.onUnhandledError;
     config.onUnhandledError = (error) => unhandledErrors.push(error);
 
-    timerEvent = new Subject();
-    const scale = { timerEvent, tareEvent: new Subject() };
+    scale = new SayingScale();
     component = Object.assign(
       Object.create(BrewBrewingGraphComponent.prototype),
       {
         data: new Brew(),
-        // Without the parameter the brew form has no timer component.
+        // The timer is there only once the view of the form is built.
         brewComponent: Object.assign(
           Object.create(BrewBrewingComponent.prototype),
           { timer: undefined },
         ),
-        bleManager: { getScale: () => scale },
+        bleManager: { attachOnEvent: () => NEVER },
+        scaleLink: linkScale(scale).link,
         platform: { is: () => false },
-        settings: {},
+        uiSettingsStorage: { getSettings: () => new Settings() },
+        canvaContainer: { nativeElement: document.createElement('div') },
+        ...sourcesWith(() => ({ scale: true })),
         uiAlert: { showConfirm: () => Promise.resolve('YES') },
         changeDetectorRef: { markForCheck: () => undefined },
       },
     );
-    for (const method of [
-      'deattachToWeightChange',
-      'deattachToScaleEvents',
-      'attachToFlowChange',
-    ] as const) {
-      spyOn(component, method).and.stub();
-    }
-    await component['__connectSmartScale'](false);
+    spyOn(component.data, 'getPreparation').and.returnValue(
+      Object.assign(new Preparation(), {
+        style_type: PREPARATION_STYLE_TYPE.ESPRESSO,
+      }),
+    );
+    component.ngOnInit();
   });
 
   afterEach(() => {
+    component.scaleLink.dispose();
     config.onUnhandledError = previousErrorHandler;
   });
 
   it('ignores the timer buttons of the scale', async () => {
-    timerEvent.next({ command: SCALE_TIMER_COMMAND.START });
-    timerEvent.next({ command: SCALE_TIMER_COMMAND.STOP });
-    timerEvent.next({ command: SCALE_TIMER_COMMAND.RESET });
-    timerEvent.next(undefined);
+    scale.pressButton(SCALE_TIMER_COMMAND.START);
+    scale.pressButton(SCALE_TIMER_COMMAND.STOP);
+    scale.pressButton(SCALE_TIMER_COMMAND.RESET);
+    scale.pressButton(null);
     // RxJS reports handler errors and the reset dialog answers asynchronously.
     await new Promise((resolve) => setTimeout(resolve));
 
@@ -69,11 +76,6 @@ describe('BrewBrewingGraphComponent without the brew time parameter', () => {
       maximizeFlowGraphIsShown: true,
       choosenPreparation: { style_type: PREPARATION_STYLE_TYPE.ESPRESSO },
     });
-    spyOn(component.data, 'getPreparation').and.returnValue(
-      Object.assign(new Preparation(), {
-        style_type: PREPARATION_STYLE_TYPE.ESPRESSO,
-      }),
-    );
     Object.assign(component, {
       renderer: null,
       maximizedRenderer: renderer,

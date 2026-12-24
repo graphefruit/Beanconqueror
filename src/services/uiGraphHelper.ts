@@ -10,6 +10,7 @@ import { GraphEditComponent } from '../app/graph-section/graph/graph-edit/graph-
 import { Brew } from '../classes/brew/brew';
 import { BrewFlow } from '../classes/brew/brewFlow';
 import { IGraph } from '../interfaces/graph/iGraph';
+import { FlowFiles } from '../stores/brews/flow-files';
 import { DeepReadonly } from '../stores/core/read-only';
 import {
   FlowProfileFile,
@@ -30,6 +31,7 @@ export class UIGraphHelper {
   private readonly uiAlert = inject(UIAlert);
   private readonly translate = inject(TranslateService);
   private readonly uiFileHelper = inject(UIFileHelper);
+  private readonly flowFiles = inject(FlowFiles);
   private readonly uiLog = inject(UILog);
 
   public async addGraph() {
@@ -150,6 +152,6 @@ export class UIGraphHelper {
       throw new Error('_flowProfilePath is empty');
     }
 
-    return this.uiFileHelper.readInternalJSONFile(_flowProfilePath);
+    return this.flowFiles.read(_flowProfilePath);
   }
 }

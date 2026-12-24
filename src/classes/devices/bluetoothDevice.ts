@@ -62,6 +62,8 @@ export class BluetoothScale {
   private scaleType = undefined;
 
   private doubleWeight: boolean = false;
+  /** The cells whose next weight is the first one, see smoothFromNextWeight(). */
+  private readonly beginning = new Set<'weight' | 'secondWeight'>();
   constructor(data: PeripheralData, type: ScaleType) {
     this.device_id = data.id;
     this.supportsTaring = true;
@@ -94,9 +96,30 @@ export class BluetoothScale {
     this.doubleWeight = _doubleIt;
   }
 
+  /** The scale is empty, so what comes next is smoothed from 0 g. Its second cell can hold something all the same. */
   public resetSmoothedValue() {
     this.weight.smoothed = 0;
     this.weight.oldSmoothed = 0;
+    if (this.secondWeight?.actual <= 0) {
+      this.secondWeight.smoothed = 0;
+      this.secondWeight.oldSmoothed = 0;
+    }
+  }
+
+  /**
+   * It has just connected, perhaps in the middle of a brew: what lies on it has
+   * not flowed there at once. So the next weight of each cell is smoothed from
+   * itself and not from 0 g, and counts as the one before it as well.
+   */
+  public smoothFromNextWeight(): void {
+    this.beginning.add('weight').add('secondWeight');
+  }
+
+  private beginWith(cell: 'weight' | 'secondWeight', grams: number): void {
+    if (this.beginning.delete(cell)) {
+      this[cell].old = grams;
+      this[cell].smoothed = grams;
+    }
   }
 
   public getSmoothedWeight(): number {
@@ -105,10 +128,6 @@ export class BluetoothScale {
 
   public getOldSmoothedWeight(): number {
     return 0;
-  }
-
-  public setOldWeight(_weight: number) {
-    this.weight.old = _weight;
   }
 
   protected setBattery(percent: unknown): void {
@@ -155,6 +174,7 @@ export class BluetoothScale {
       );
     }
 
+    this.beginWith('weight', newWeight);
     this.weight.oldSmoothed = this.weight.smoothed;
     this.weight.smoothed = this.calculateSmoothedWeight(
       newWeight,
@@ -197,6 +217,7 @@ export class BluetoothScale {
       'Bluetooth Scale - New weight recieved ' + _newWeight,
     );
 
+    this.beginWith('secondWeight', _newWeight);
     this.secondWeight.oldSmoothed = this.secondWeight.smoothed;
     this.secondWeight.smoothed = this.calculateSmoothedWeight(
       _newWeight,

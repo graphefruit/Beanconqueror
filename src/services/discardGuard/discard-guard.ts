@@ -63,7 +63,9 @@ export class DiscardGuard {
     }
     this.busy = true;
     try {
-      if (this.options.changed() && !(await this.ask())) {
+      const leave = !this.options.changed() || (await this.ask());
+      // A brew can begin to save itself while the question is open.
+      if (!leave || this.options.saving?.()) {
         this.busy = false;
         return;
       }

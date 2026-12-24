@@ -35,6 +35,13 @@ export class XeniaDevice extends PreparationDevice {
     UILog.getInstance().error(`XeniaDevice: ${message}`, ...optionalParams);
   }
 
+  /** A request resolves also with an answer that is an error, which only its status tells. */
+  private requireTaken({ status }: { status: number }): void {
+    if (status >= 400) {
+      throw new Error(`The machine answers with status ${status}`);
+    }
+  }
+
   public override async deviceConnected(): Promise<boolean> {
     try {
       const responseJSON = await this.getOverview();
@@ -335,6 +342,7 @@ export class XeniaDevice extends PreparationDevice {
 
     try {
       const response = await CapacitorHttp.post(options);
+      this.requireTaken(response);
       const responseJSON = await response.data;
       return responseJSON;
     } catch (error) {
@@ -354,6 +362,7 @@ export class XeniaDevice extends PreparationDevice {
     try {
       // Yes, starting is a POST and stopping is a GET
       const response = await fetch(url, { method: 'GET' });
+      this.requireTaken(response);
       const responseJSON = await response.json();
       return responseJSON;
     } catch (error) {

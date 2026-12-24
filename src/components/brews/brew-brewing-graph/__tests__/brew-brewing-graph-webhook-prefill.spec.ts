@@ -1,5 +1,8 @@
 import { signal } from '@angular/core';
 
+import { NEVER } from 'rxjs';
+
+import { linkScale } from '../../../../brew-session/__tests__/linked-scale';
 import { Brew } from '../../../../classes/brew/brew';
 import { Preparation } from '../../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
@@ -32,6 +35,8 @@ describe('BrewBrewingGraphComponent prefill of the webhook', () => {
         uiSettingsStorage: { getSettings: () => settings },
         canvaContainer: { nativeElement: document.createElement('div') },
         preparationStyle: signal(undefined),
+        scaleLink: linkScale(null).link,
+        bleManager: { attachOnEvent: () => NEVER },
       },
     );
   });
@@ -67,6 +72,19 @@ describe('BrewBrewingGraphComponent prefill of the webhook', () => {
 
     expect(data.brew_beverage_quantity).toBe(0);
   });
+
+  for (const type of [
+    PreparationDeviceType.GAGGIMATE,
+    PreparationDeviceType.GAGGIUINO,
+  ]) {
+    it(`fills the weight for a ${type}, whose shot only the webhook stops`, () => {
+      preparation.connectedPreparationDevice.type = type;
+
+      component.ngOnInit();
+
+      expect(data.brew_beverage_quantity).toBe(36);
+    });
+  }
 
   it('leaves a brew of a method whose machine the app stops alone', () => {
     preparation.connectedPreparationDevice.type =

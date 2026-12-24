@@ -1,43 +1,17 @@
 import {
   createEnvironmentInjector,
-  ElementRef,
   EnvironmentInjector,
   runInInjectionContext,
   signal,
 } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
-import { AlertController, ModalController, Platform } from '@ionic/angular';
-
-import { TranslateService } from '@ngx-translate/core';
-import { EMPTY, Subject } from 'rxjs';
-
-import { Settings } from '../../../../classes/settings/settings';
-import { AppEventType } from '../../../../enums/appEvent/appEvent';
-import type { BrewBarPhase } from '../../../../interfaces/brew/brew-bar';
-import { BrewTrackingService } from '../../../../services/brewTracking/brew-tracking.service';
-import { CoffeeBluetoothDevicesService } from '../../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
-import { HapticService } from '../../../../services/hapticService/haptic.service';
-import { EventQueueService } from '../../../../services/queueService/queue-service.service';
-import { TextToSpeechService } from '../../../../services/textToSpeech/text-to-speech.service';
-import { UIAlert } from '../../../../services/uiAlert';
-import { UIAnalytics } from '../../../../services/uiAnalytics';
-import { UIBeanHelper } from '../../../../services/uiBeanHelper';
-import { UIBeanStorage } from '../../../../services/uiBeanStorage';
-import { UIBrewHelper } from '../../../../services/uiBrewHelper';
-import { UIBrewStorage } from '../../../../services/uiBrewStorage';
-import { UIHealthKit } from '../../../../services/uiHealthKit';
-import { UIHelper } from '../../../../services/uiHelper';
-import { UILog } from '../../../../services/uiLog';
-import { UIPreparationHelper } from '../../../../services/uiPreparationHelper';
-import { UIPreparationStorage } from '../../../../services/uiPreparationStorage';
-import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
-import { UIToast } from '../../../../services/uiToast';
-import { VisualizerService } from '../../../../services/visualizerService/visualizer-service.service';
-import { BeanUsageStore } from '../../../../stores/beans/bean-usage.store';
-import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
-import { MillStore } from '../../../../stores/mills/mill.store';
+import type {
+  BrewBarMain,
+  BrewBarPhase,
+} from '../../../../interfaces/brew/brew-bar';
 import { BrewAddComponent } from '../brew-add.component';
+import { brewAddStubs } from './brew-add-stubs';
 
 interface BarView {
   headSave: () => boolean;
@@ -57,90 +31,24 @@ async function afterFrame(): Promise<void> {
 /**
  * A new brew saves from the head until its timer ran; from then on the bar
  * "Brewing" saves, and its other buttons go to the form. The head names the
- * kind of brew, and the machine can save or close the form.
+ * kind of brew.
  */
-describe('BrewAddComponent head, bar and machine events', () => {
+describe('BrewAddComponent head and bar', () => {
   let component: BrewAddComponent;
   let view: BarView;
-  let events: Map<AppEventType, Subject<unknown>>;
 
   beforeEach(() => {
-    events = new Map();
-    const on = (_type: AppEventType) => {
-      const subject = new Subject<unknown>();
-      events.set(_type, subject);
-      return subject;
-    };
-    const stub = (token: unknown, value: unknown = {}) => ({
-      provide: token,
-      useValue: value,
-    });
-    const empty = {
-      getAllEntries: (): unknown[] => [],
-      getRawEntries: (): unknown[] => [],
-      attachOnEvent: () => EMPTY,
-      storageReady: () => Promise.resolve(),
-      isRead: () => true,
-    };
-    TestBed.configureTestingModule({
-      providers: [
-        stub(UIBeanStorage, empty),
-        stub(UIPreparationStorage, empty),
-        stub(MillStore, { entries: (): unknown[] => [] }),
-        stub(UISettingsStorage, { getSettings: () => new Settings() }),
-        stub(BrewUsageStore, { byPreparation: () => new Map() }),
-        stub(UIHelper, { cloneData: (value: unknown[]) => [...value] }),
-        stub(EventQueueService, { on }),
-        stub(ElementRef, new ElementRef(document.createElement('div'))),
-        ...[
-          ModalController,
-          AlertController,
-          Platform,
-          UIBrewStorage,
-          UIToast,
-          UILog,
-          UIBrewHelper,
-          UIPreparationHelper,
-          UIHealthKit,
-          UIAlert,
-          BrewTrackingService,
-          UIAnalytics,
-          CoffeeBluetoothDevicesService,
-          VisualizerService,
-          HapticService,
-          UIBeanHelper,
-          BeanUsageStore,
-          TextToSpeechService,
-          TranslateService,
-        ].map((token) => stub(token)),
-      ],
-    });
+    TestBed.configureTestingModule({ providers: brewAddStubs() });
     component = TestBed.runInInjectionContext(() => new BrewAddComponent());
     view = component as unknown as BarView;
   });
 
   /** The form as the view query finds it, in the given phase of the bar. */
-  const formIn = (phase: BrewBarPhase | undefined) => {
+  const formIn = (phase: BrewBarPhase | undefined, main?: BrewBarMain) => {
     view.brewForm = signal(
-      phase === undefined ? undefined : { barButtons: () => ({ phase }) },
+      phase === undefined ? undefined : { barButtons: () => ({ phase, main }) },
     );
   };
-
-  it('saves the brew when the machine ends the shot by itself', () => {
-    const finish = spyOn(component, 'finish').and.resolveTo();
-
-    events.get(AppEventType.BREW_AUTOMATIC_SAVE).next(undefined);
-
-    expect(finish).toHaveBeenCalledOnceWith(true);
-  });
-
-  it('closes when the brew screen is to close', () => {
-    const dismiss = spyOn(component, 'dismiss').and.resolveTo();
-
-    events.get(AppEventType.CLOSE_BREW_SCREEN).next(undefined);
-
-    expect(dismiss).toHaveBeenCalledTimes(1);
-  });
 
   it('saves from the head while no form is there yet', () => {
     formIn(undefined);
@@ -153,8 +61,13 @@ describe('BrewAddComponent head, bar and machine events', () => {
   });
 
   it('keeps the head save while the timer waits for the scale', () => {
-    formIn('waiting');
+    formIn('waiting', 'startNow');
     expect(view.headSave()).toBeTrue();
+  });
+
+  it('saves nothing in the wait for the machine, through which the timer runs', () => {
+    formIn('waiting', 'stopWaiting');
+    expect(view.headSave()).toBeFalse();
   });
 
   it('leaves saving to the bar while the timer runs', () => {

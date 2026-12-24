@@ -42,9 +42,9 @@ import GRAPH_TRACKING from '../../../../data/tracking/graphTracking';
 import { IGraph } from '../../../../interfaces/graph/iGraph';
 import { UIAlert } from '../../../../services/uiAlert';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
-import { UIFileHelper } from '../../../../services/uiFileHelper';
 import { UIGraphHelper } from '../../../../services/uiGraphHelper';
 import { UIToast } from '../../../../services/uiToast';
+import { FlowFiles } from '../../../../stores/brews/flow-files';
 import { DeepReadonly } from '../../../../stores/core/read-only';
 import {
   GraphCommands,
@@ -84,7 +84,7 @@ export class GraphEditComponent implements OnInit {
   private readonly uiAnalytics = inject(UIAnalytics);
   private readonly platform = inject(Platform);
   private readonly uiGraphHelper = inject(UIGraphHelper);
-  private readonly uiFileHelper = inject(UIFileHelper);
+  private readonly flowFiles = inject(FlowFiles);
   private readonly uiAlert = inject(UIAlert);
 
   public static COMPONENT_ID = 'graph-edit';
@@ -157,9 +157,7 @@ export class GraphEditComponent implements OnInit {
     const path = this.graph().flow_profile;
     if (path !== '') {
       try {
-        this.flowData.set(
-          (await this.uiFileHelper.readInternalJSONFile(path)) as BrewFlow,
-        );
+        this.flowData.set(await this.flowFiles.read(path));
       } catch {
         // Without its profile the graph cannot be saved until one is chosen.
       }

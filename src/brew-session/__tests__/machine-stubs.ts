@@ -49,6 +49,8 @@ export const STOP_P1_OVER_HTTP = 'GET /api/action/p1/stop';
 /** What the app says about its shot. */
 export const SHOT_STARTED = 'PREPARATION_DEVICE.TYPE_SANREMO_YOU.SHOT_STARTED';
 export const SHOT_ENDED = 'PREPARATION_DEVICE.TYPE_SANREMO_YOU.SHOT_ENDED';
+/** What it says once in a brew that loses its machine. */
+export const INTERRUPTED = 'PREPARATION_DEVICE.CONNECTION_INTERRUPTED';
 
 const SANREMO_URL = 'http://sanremo.test';
 /** The module reports a changed value about three times a second. */
@@ -67,7 +69,8 @@ interface SanremoShot {
 
 /**
  * A Sanremo YOU with the standard firmware. Key 220 works as its button does:
- * it stops a shot, but starts one where none runs.
+ * it stops a shot, but starts one where none runs, also in the moment in which
+ * the machine has taken a stop and does not show it yet.
  */
 export class SanremoStub implements MachineStub {
   public readonly type = PREPARATION_TYPES.SANREMO_YOU;
@@ -80,10 +83,17 @@ export class SanremoStub implements MachineStub {
   public unreachable = false;
   /** Milliseconds until it answers over HTTP. */
   public answersAfter = 0;
+  /** Takes a socket, but reports nothing over it. */
+  public silent = false;
   /** How often a socket was opened. */
   public connections = 0;
+  /** How well it hears the network, in dBm; older versions do not tell. */
+  public wifiSignal: number | undefined;
 
+  private readonly bar: (second: number) => number;
   private takesSockets = true;
+  /** What it has reported while the network holds it back; undefined while that gets through. */
+  private heldBack: string[] | undefined;
   /** Millilitres of hot water of its tea button. */
   private hotWater = 40;
   private shot: SanremoShot | undefined;
@@ -94,12 +104,15 @@ export class SanremoStub implements MachineStub {
     mode = SanremoYOUMode.PROFILE_P1_CONTROLLING,
     place,
     stopAtWeight = 0,
+    bar = (second) => Math.min(9, Math.round(second * 30) / 10),
     stored = {},
   }: {
     mode?: SanremoYOUMode;
     /** Of the profile to brew, with SLOT_CONTROLLING. */
     place?: number;
     stopAtWeight?: number;
+    /** What its shot presses with in each second. */
+    bar?: (second: number) => number;
     /** What the machine page and the barista mode keep: weights and lags. */
     stored?: Record<string, unknown>;
   } = {}) {
@@ -109,6 +122,7 @@ export class SanremoStub implements MachineStub {
       customParams: stored,
     };
     this.brewParams = { selectedMode: mode, stopAtWeight, slot: place };
+    this.bar = bar;
   }
 
   public install(): void {
@@ -144,8 +158,29 @@ export class SanremoStub implements MachineStub {
     this.takesSockets = true;
   }
 
+  /** The network holds back what it reports, as a weak Wi-Fi does; what it is told gets through. */
+  public holdReports(): void {
+    this.heldBack = [];
+  }
+
+  /** What was held back arrives, one report after the other, the oldest first. */
+  public releaseReports(): void {
+    const oldest = this.heldBack?.shift();
+    if (oldest === undefined || !this.socket) {
+      this.heldBack = undefined;
+      return;
+    }
+    this.tell(this.socket, oldest);
+    setTimeout(() => this.releaseReports(), 40);
+  }
+
   public get connected(): boolean {
     return this.socket?.readyState === 1;
+  }
+
+  /** It brews at this moment, whatever it reports. */
+  public get brews(): boolean {
+    return this.running() !== undefined;
   }
 
   private async answer(path: string): Promise<Response> {
@@ -187,6 +222,10 @@ export class SanremoStub implements MachineStub {
 
   private openSocket(): WebSocket {
     this.connections++;
+    if (this.heldBack) {
+      // It is lost with the connection it was sent on.
+      this.heldBack = [];
+    }
     const socket: Socket = {
       readyState: 0,
       send: (data) => this.take(data as string),
@@ -229,7 +268,8 @@ export class SanremoStub implements MachineStub {
   }
 
   protected pressButton(program: number): void {
-    if (this.running()) {
+    // One that has taken its stop stands already, though it shows that only later.
+    if (this.running()?.until === Infinity) {
       this.end(SANREMO_STOP_MS);
     } else {
       this.start(program, SANREMO_START_MS);
@@ -271,22 +311,30 @@ export class SanremoStub implements MachineStub {
     const seconds = shot ? (Date.now() - shot.from) / 1000 : 0;
     const flow = shot ? Math.min(25, Math.round(seconds * 5)) : 0;
     this.volume += (flow * SANREMO_FRAME_MS) / 1000;
+    const status = JSON.stringify({
+      wifiSignal: this.wifiSignal,
+      status: 1,
+      groupStatus: shot?.program ?? 0,
+      statusPhase: shot ? 1 : 0,
+      counterVol: Math.round(this.volume),
+      realtimeFlow: flow,
+      pumpPress: shot ? Math.round(this.bar(seconds) * 10) : 0,
+      tempBoilerCoffe: 93,
+      doses: this.doses(),
+    });
+    if (this.heldBack) {
+      this.heldBack.push(status);
+    } else if (!this.silent) {
+      this.tell(socket, status);
+    }
+    setTimeout(() => this.report(socket), SANREMO_FRAME_MS);
+  }
+
+  private tell(socket: Partial<WebSocket>, data: string): void {
     socket.onmessage?.call(
       socket as WebSocket,
-      new MessageEvent('message', {
-        data: JSON.stringify({
-          status: 1,
-          groupStatus: shot?.program ?? 0,
-          statusPhase: shot ? 1 : 0,
-          counterVol: Math.round(this.volume),
-          realtimeFlow: flow,
-          pumpPress: shot ? Math.min(90, Math.round(seconds * 30)) : 0,
-          tempBoilerCoffe: 93,
-          doses: this.doses(),
-        }),
-      }),
+      new MessageEvent('message', { data }),
     );
-    setTimeout(() => this.report(socket), SANREMO_FRAME_MS);
   }
 }
 
@@ -307,6 +355,27 @@ const METICULOUS_SHOT: readonly (readonly [
   [30, 9, 2],
 ];
 
+/** What that shot leaves in the graph of a brew, see inNumbers(). */
+export const METICULOUS_SHOT_IN_NUMBERS: Record<string, [number, number]> = {
+  readAt: [300, 899990000],
+  weightTime: [300, 877540.4],
+  weight: [300, 903006],
+  weightBefore: [300, 896228],
+  smoothed: [300, 886339.2],
+  raw: [300, 903006],
+  flow: [300, 70181.667],
+  flowPerSecond: [290, 61870],
+  pressureTime: [300, 877540.4],
+  pressure: [300, 330770],
+};
+
+/** A Meticulous with one profile; without a chosen one the app waits for the machine. */
+export const aMeticulous = ({ chosen = true } = {}) =>
+  new MeticulousStub({
+    profiles: { a: 'Profile' },
+    chosen: chosen ? 'a' : undefined,
+  });
+
 /** A Meticulous, which weighs with its own load cell and ends its shots itself. */
 export class MeticulousStub implements MachineStub {
   public readonly type = PREPARATION_TYPES.METICULOUS;
@@ -322,17 +391,20 @@ export class MeticulousStub implements MachineStub {
   public readonly failing = new Set<'load' | 'start'>();
   /** Milliseconds until a profile is loaded. */
   public loadsFor = 0;
+  /** Milliseconds until an attempt to connect is over, also one in vain. */
+  public connectsAfter: number;
   /** How often the app opened a connection. */
   public connections = 0;
 
   private readonly profiles: readonly { id: string; name: string }[];
-  private readonly connectsAfter: number;
-  private readonly unreachable: boolean;
+  private readonly flowTold: 0 | null | undefined;
+  private unreachable: boolean;
   /** The profile the machine would brew with now. */
   private loaded: { id: string; name: string };
   /** Those of the connection that is open. */
   private listeners: MeticulousListeners | undefined;
   private socket: { disconnected: boolean } | undefined;
+  private attempt: ReturnType<typeof setTimeout> | undefined;
   private nextStatus: ReturnType<typeof setTimeout> | undefined;
   private from: number | undefined;
   private grams = 0;
@@ -342,18 +414,21 @@ export class MeticulousStub implements MachineStub {
     chosen = '',
     connectsAfter = 20,
     unreachable = false,
+    flowTold,
   }: {
     /** Names by id; the first one is loaded when the app connects. */
     profiles: Record<string, string>;
     /** The profile the brew starts; without one the app waits for the machine. */
     chosen?: string;
-    /** Milliseconds until a connection is there. */
     connectsAfter?: number;
     /** Nobody is at its address. */
     unreachable?: boolean;
+    /** What it tells in place of the flow, where it does not measure that. */
+    flowTold?: 0 | null;
   }) {
     this.connectsAfter = connectsAfter;
     this.unreachable = unreachable;
+    this.flowTold = flowTold;
     this.profiles = Object.entries(profiles).map(([id, name]) => ({
       id,
       name,
@@ -376,10 +451,7 @@ export class MeticulousStub implements MachineStub {
           listeners.set(event, listener),
       };
       this.socket = socket;
-      setTimeout(() => {
-        if (this.listeners !== listeners) {
-          return;
-        }
+      this.attempt = setTimeout(() => {
         if (this.unreachable) {
           this.stayAway();
         } else {
@@ -389,6 +461,7 @@ export class MeticulousStub implements MachineStub {
       }, this.connectsAfter);
     });
     spyOn(Api.prototype, 'disconnectSocket').and.callFake(() => {
+      clearTimeout(this.attempt);
       clearTimeout(this.nextStatus);
       this.socket = undefined;
       this.listeners = undefined;
@@ -397,7 +470,7 @@ export class MeticulousStub implements MachineStub {
       data: this.profiles,
     } as unknown as Awaited<ReturnType<Api['listProfiles']>>);
     spyOn(Api.prototype, 'loadProfileByID').and.callFake(async (id) => {
-      this.received.push({ at: Date.now(), command: `load ${id}` });
+      await this.receive(`load ${id}`);
       if (this.loadsFor > 0) {
         await new Promise((resolve) => setTimeout(resolve, this.loadsFor));
       }
@@ -409,13 +482,13 @@ export class MeticulousStub implements MachineStub {
         ReturnType<Api['loadProfileByID']>
       >;
     });
-    spyOn(Api.prototype, 'executeAction').and.callFake((action) => {
-      this.received.push({ at: Date.now(), command: action });
+    spyOn(Api.prototype, 'executeAction').and.callFake(async (action) => {
+      await this.receive(action);
       if (this.failing.has('start')) {
-        return Promise.reject(new Error('Request failed with status code 409'));
+        throw new Error('Request failed with status code 409');
       }
       this.brew();
-      return Promise.resolve({} as Awaited<ReturnType<Api['executeAction']>>);
+      return {} as Awaited<ReturnType<Api['executeAction']>>;
     });
   }
 
@@ -447,6 +520,18 @@ export class MeticulousStub implements MachineStub {
     this.listeners?.get('connect_error')?.(new Error('xhr poll error'));
   }
 
+  /** It is switched off, and the client has looked for it in vain. */
+  public goAway(): void {
+    this.unreachable = true;
+    this.loseConnection();
+    this.stayAway();
+  }
+
+  /** It is switched on again, but does not tell the app. */
+  public comeBack(): void {
+    this.unreachable = false;
+  }
+
   /** Someone chooses a profile at the machine. */
   public choose(id: string): void {
     this.loaded = this.profiles.find((profile) => profile.id === id);
@@ -456,6 +541,14 @@ export class MeticulousStub implements MachineStub {
   public brew(): void {
     this.from = Date.now() + 1000;
     this.grams = 0;
+  }
+
+  private receive(command: string): Promise<void> {
+    if (this.unreachable) {
+      return Promise.reject(new Error('Network Error'));
+    }
+    this.received.push({ at: Date.now(), command });
+    return Promise.resolve();
   }
 
   /** One status, and the next one a moment later while the connection lasts. */
@@ -481,7 +574,7 @@ export class MeticulousStub implements MachineStub {
         p: bar,
         f: flow,
         w: Math.round(this.grams * 10) / 10,
-        g: flow,
+        g: this.flowTold === undefined ? flow : this.flowTold,
         t: 92,
       },
     });
@@ -499,16 +592,20 @@ export class MeticulousStub implements MachineStub {
 export class PlugStub {
   /** How often the app called it. */
   public calls = 0;
-  /** The webhook as it is stored; it looks ahead by the lag it learned. */
+  /** The webhook as it is stored. */
   public readonly webhook: BrewByWeightWebhookConfig;
 
-  public constructor(targetWeight: number) {
+  /** `different` is what differs from a webhook that is only switched on. */
+  public constructor(
+    targetWeight: number,
+    different: Partial<BrewByWeightWebhookConfig> = {},
+  ) {
     this.webhook = {
       ...new Settings().brew_by_weight_webhook,
       active: true,
-      predictiveMode: true,
       url: 'http://plug.test/off',
       defaultTargetWeight: targetWeight,
+      ...different,
     };
   }
 

@@ -20,7 +20,7 @@
 </ion-header>
 
 <ion-content>
-  <!-- Title and search scroll with the list; only the bar stays (V4 2.1). -->
+  <!-- Title and search scroll with the list; only the bar stays. -->
   <app-list-head
     [title]="kind.title | translate"
     titleId="graph-list-title"
@@ -33,7 +33,7 @@
     @if (purposeShown()) {
       <p bqIntro class="purpose">{{ 'GRAPH_PURPOSE' | translate }}</p>
     }
-    <!-- After the search when tabbing; it floats over the bottom end of the list, in the archive, too (V4 2.8). -->
+    <!-- After the search when tabbing; it floats over the bottom end of the list, in the archive, too. -->
     <app-add-button [label]="'ADD_GRAPH' | translate" [away]="addAway()" [typing]="typing()" (pressed)="add()" />
   </app-list-head>
   @let shown = rows();

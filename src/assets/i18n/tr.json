@@ -1010,7 +1010,6 @@
         },
         "TYPE_MOVE2": {
             "ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "Move 2 ile bağlantı kurulamadı; lütfen cihaza yeterince yakın olduğunuzdan ve Bluetooth'un açık olduğundan emin olun",
-            "RECONNECT_ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "Move 2 ile bağlantı yeniden kurulamadı; lütfen cihaza yeterince yakın olduğunuzdan ve Bluetooth'un açık olduğundan emin olun",
             "RECONNECTION_COULD_BE_ESTABLISHED": "Yeniden bağlanma işlemi başarıyla gerçekleştirildi",
             "STOP_AT_WEIGHT": "Belirlenen ağırlıkta dur",
             "TITLE": "Move 2",

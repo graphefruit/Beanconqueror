@@ -1,6 +1,13 @@
+import { signal } from '@angular/core';
+
+import { linkScale } from '../../../../brew-session/__tests__/linked-scale';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
+import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
 import { FlowSeriesBuffer } from '../../graph/flow-series-buffer';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
+import { linkSensorsOf } from './link-sensors-of';
+import { recorderWith } from './recorder-with';
+import { sourcesWith } from './sources-with';
 
 /** A paused timer: the graph's clock runs on, so the pause is kept with the brew. */
 describe('BrewBrewingGraphComponent timer pause', () => {
@@ -10,26 +17,30 @@ describe('BrewBrewingGraphComponent timer pause', () => {
     brew_time_milliseconds: number;
     coffee_blooming_time?: number;
     coffee_first_drip_time?: number;
+    getPreparation: () => { style_type: PREPARATION_STYLE_TYPE };
   };
   let now: number;
 
   beforeEach(() => {
-    brew = { brew_time: 0, brew_time_milliseconds: 0 };
+    brew = {
+      brew_time: 0,
+      brew_time_milliseconds: 0,
+      getPreparation: () => ({ style_type: PREPARATION_STYLE_TYPE.POUR_OVER }),
+    };
     now = 1_000_000;
     spyOn(Date, 'now').and.callFake(() => now);
     const bleManager = jasmine.createSpyObj('CoffeeBluetoothDevicesService', {
       getScale: null,
-      scaleTarget: '',
-      getPressureDevice: null,
-      getTemperatureDevice: null,
     });
     component = Object.assign(
       Object.create(BrewBrewingGraphComponent.prototype),
       {
+        awaitsShot: signal(false),
         recording: true,
-        flow_profile_raw: new BrewFlow(),
-        liveBuffer: new FlowSeriesBuffer(),
+        ...recorderWith(),
+        ...sourcesWith(),
         bleManager,
+        scaleLink: linkScale(null).link,
         settings: { brew_milliseconds: true },
         platform: { is: () => true },
         // The brew's time, as the form writes it on every tick of the timer.
@@ -37,6 +48,7 @@ describe('BrewBrewingGraphComponent timer pause', () => {
         brewComponent: {},
       },
     );
+    linkSensorsOf(component);
     const stubs = component as unknown as Record<
       'speakBrewEnd' | 'updateChart',
       () => void
@@ -48,9 +60,9 @@ describe('BrewBrewingGraphComponent timer pause', () => {
   it('keeps where the timer paused and for how long', async () => {
     brew.brew_time = 12;
     brew.brew_time_milliseconds = 300;
-    await component.timerPaused('click');
+    await component.timerPaused('button');
     now += 4500;
-    await component.timerResumed(undefined);
+    await component.timerResumed('button');
 
     const pause = { start: 12.3, duration: 4.5 };
     expect(component.flow_profile_raw.pauses).toEqual([pause]);
@@ -64,9 +76,9 @@ describe('BrewBrewingGraphComponent timer pause', () => {
     Object.assign(component, { settings: { brew_milliseconds: false } });
     brew.brew_time = 12;
     brew.brew_time_milliseconds = 300;
-    await component.timerPaused('click');
+    await component.timerPaused('button');
     now += 2000;
-    await component.timerResumed(undefined);
+    await component.timerResumed('button');
     // A drip tapped in second 12 after the resume lies after the pause.
     expect(component.flow_profile_raw.pauses).toEqual([
       { start: 11.999, duration: 2 },
@@ -77,9 +89,9 @@ describe('BrewBrewingGraphComponent timer pause', () => {
     Object.assign(component, { settings: { brew_milliseconds: false } });
     brew.brew_time = 12;
     brew.coffee_first_drip_time = 12;
-    await component.timerPaused('click');
+    await component.timerPaused('button');
     now += 2000;
-    await component.timerResumed(undefined);
+    await component.timerResumed('button');
     expect(component.flow_profile_raw.pauses).toEqual([
       { start: 12, duration: 2 },
     ]);
@@ -87,18 +99,33 @@ describe('BrewBrewingGraphComponent timer pause', () => {
 
   it('keeps no pause for a timer that was not running or never resumes', async () => {
     Object.assign(component, { recording: false });
-    await component.timerPaused('shot_ended');
-    await component.timerResumed(undefined);
+    await component.timerPaused('flowEnded');
+    await component.timerResumed('button');
     expect(component.flow_profile_raw.pauses).toBeUndefined();
 
     Object.assign(component, { recording: true });
-    await component.timerPaused('click');
+    await component.timerPaused('button');
     expect(component.flow_profile_raw.pauses).toBeUndefined();
   });
 
+  it('ends the wait for a machine also in the graph of an older brew, whose file lacks the second weight', async () => {
+    Object.assign(component, {
+      ...recorderWith({ weight: [] } as BrewFlow),
+      awaitsShot: signal(true),
+      brewComponent: { checkChanges: () => undefined },
+    });
+    await expectAsync(component.timerPaused('button')).toBeResolved();
+    expect(component.awaitsShot()).toBeFalse();
+  });
+
+  it('goes on also in the graph of an older brew, whose file lacks the pressure', async () => {
+    Object.assign(component, recorderWith({ weight: [] } as BrewFlow));
+    await expectAsync(component.timerResumed('button')).toBeResolved();
+  });
+
   it('drops the pauses of the run before on reset, also without samples', async () => {
-    await component.timerPaused('click');
-    await component.timerResumed(undefined);
+    await component.timerPaused('button');
+    await component.timerResumed('button');
     await component.timerReset(undefined);
     expect(component.flow_profile_raw.pauses).toBeUndefined();
     expect(

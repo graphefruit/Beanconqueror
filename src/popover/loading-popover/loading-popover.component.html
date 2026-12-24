@@ -10,9 +10,7 @@
     <ion-button (click)="ok()" color="accent" expand="block"
     type="submit">{{"CANCEL" | translate}}</ion-button>
 
-    @if(showLogs()) {
     <ion-button (click)="sendLogs()" color="accent" expand="block" type="submit">{{"SEND_LOGS" | translate}}</ion-button>
-    }
 
   </ion-footer>
 }

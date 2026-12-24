@@ -2,12 +2,19 @@ import { signal } from '@angular/core';
 
 import { Subject } from 'rxjs';
 
+import { linkScale } from '../../../../brew-session/__tests__/linked-scale';
+import type {
+  BrewMachine,
+  MachineFrame,
+} from '../../../../brew-session/machines/brew-machine';
+import type { ChosenMachine } from '../../../../brew-session/rules/machine-capabilities';
+import type { WeighedAmount } from '../../../../brew-session/rules/measured-weight';
 import { Brew } from '../../../../classes/brew/brew';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
+import { BluetoothScale } from '../../../../classes/devices/bluetoothDevice';
 import { ScaleType } from '../../../../classes/devices/types';
 import { Preparation } from '../../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
-import { MeticulousShotData } from '../../../../classes/preparationDevice/meticulous/meticulousShotData';
 import { SanremoShotData } from '../../../../classes/preparationDevice/sanremo/sanremoShotData';
 import { Settings } from '../../../../classes/settings/settings';
 import { SanremoYOUMode } from '../../../../enums/preparationDevice/sanremo/sanremoYOUMode';
@@ -16,6 +23,8 @@ import { UIBrewHelper } from '../../../../services/uiBrewHelper';
 import { UIHelper } from '../../../../services/uiHelper';
 import { FlowSeriesBuffer } from '../../graph/flow-series-buffer';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
+import { recorderWith } from './recorder-with';
+import { sourcesWith } from './sources-with';
 
 interface ScaleSample {
   actual: number;
@@ -27,8 +36,9 @@ interface ScaleSample {
 
 /**
  * Characterises when a running espresso shot is stopped. All readings enter
- * the way devices deliver them (scale, pressure sensor, machine polling), so
- * the drawn graph and the stored flow profile hold the same values.
+ * the way devices deliver them (scale, machine polling), so the drawn graph and
+ * the stored flow profile hold the same values. The end by the pressure of a
+ * sensor is in the specs of whole brews.
  */
 describe('BrewBrewingGraphComponent shot end', () => {
   const SAMPLE_MS = 100;
@@ -49,13 +59,14 @@ describe('BrewBrewingGraphComponent shot end', () => {
     preparationDevice: unknown;
     preparationDeviceConnected: jasmine.Spy;
     getPreparationDeviceType: jasmine.Spy;
+    brewMachine: () => ChosenMachine | undefined;
+    machine: () => { connected: boolean };
   };
-  let bleManager: {
-    getScale: jasmine.Spy;
-    getPressureDevice: jasmine.Spy;
-  };
+  let bleManager: { getScale: jasmine.Spy };
   let readInternalJSONFile: jasmine.Spy<(path: string) => Promise<BrewFlow>>;
   let isCapacitor: boolean;
+  /** That of the brew. */
+  let machineType: PreparationDeviceType;
   let shotStart: number;
   let lastWeight: number;
 
@@ -66,17 +77,17 @@ describe('BrewBrewingGraphComponent shot end', () => {
     getScaleType: () => ScaleType.DECENT,
     resetSmoothedValue: () => undefined,
     setDoubleWeight: () => undefined,
-    setOldWeight: () => undefined,
     tare: () => undefined,
-  };
-  const pressureDevice = {
-    pressureChange: new Subject<{ actual: number; old: number }>(),
   };
 
   const internals = () =>
     component as unknown as {
       liveBuffer: FlowSeriesBuffer;
       flow_profile_raw: BrewFlow;
+      takeMachineFrame(
+        machine: Pick<BrewMachine, 'type'>,
+        frame: MachineFrame,
+      ): void;
     };
 
   beforeEach(() => {
@@ -85,6 +96,7 @@ describe('BrewBrewingGraphComponent shot end', () => {
     shotStart = Date.now();
     lastWeight = 0;
     isCapacitor = true;
+    machineType = PreparationDeviceType.SANREMO_YOU;
     readInternalJSONFile = jasmine.createSpy('readInternalJSONFile');
 
     settings = new Settings();
@@ -120,42 +132,38 @@ describe('BrewBrewingGraphComponent shot end', () => {
       getPreparationDeviceType: jasmine
         .createSpy('getPreparationDeviceType')
         .and.returnValue(PreparationDeviceType.NONE),
+      brewMachine: () => undefined,
+      machine: () => ({ connected: true }),
     };
     bleManager = {
       getScale: jasmine.createSpy('getScale').and.returnValue(scale),
-      getPressureDevice: jasmine
-        .createSpy('getPressureDevice')
-        .and.returnValue(pressureDevice),
     };
 
     component = Object.assign(
       Object.create(BrewBrewingGraphComponent.prototype),
       {
+        awaitsShot: signal(false),
         data,
         settings,
         isEdit: false,
         baristamode: false,
-        baristaModeTargetWeight: undefined,
         ignoreScaleWeight: false,
-        espressoJustOneCup: false,
+        pressureCourse: 'toRise',
         machineStopScriptWasTriggered: false,
         webhookFired: false,
         webhookTargetWeight: 0,
-        flow_profile_raw: new BrewFlow(),
-        flowProfileShown: signal(false),
-        liveBuffer: new FlowSeriesBuffer(),
-        flowProfileArr: [],
-        flowProfileArrObjs: [],
-        flowProfileArrCalculated: [],
-        flowProfileTempAll: [],
-        flowTime: undefined,
-        flowSecondTick: 0,
-        flowNCalculation: 0,
-        startingFlowTime: shotStart,
-        silenceTimers: { scale: undefined, pressure: undefined },
-        silenceHints: { scale: signal(null), pressure: signal(null) },
+        ...recorderWith(new BrewFlow(), () =>
+          Math.floor((Date.now() - shotStart) / 1000),
+        ),
+        ...sourcesWith(() => ({
+          machine: machineType,
+          scale: bleManager.getScale() !== null,
+          espresso: preparation.style_type === PREPARATION_STYLE_TYPE.ESPRESSO,
+          barista: component.baristamode,
+        })),
         platform: { is: () => isCapacitor },
         bleManager,
+        scaleLink: linkScale(scale as unknown as BluetoothScale).link,
         uiHelper: Object.create(UIHelper.prototype),
         uiBrewHelper: Object.create(UIBrewHelper.prototype),
         flowReader: { read: readInternalJSONFile },
@@ -171,9 +179,13 @@ describe('BrewBrewingGraphComponent shot end', () => {
         ]),
         brewComponent: {
           timer,
-          measured: new Set(),
+          measured: new Map(),
+          takeWeighed: (amount: WeighedAmount, grams: number) => {
+            data[amount] = grams;
+          },
           choosenPreparation: preparation,
           brewBrewingPreparationDeviceEl: prepDeviceEl,
+          preparationDeviceSection: () => prepDeviceEl,
           getTime: () => Math.floor((Date.now() - shotStart) / 1000),
           firstDripDetected: () => undefined,
           checkChanges: () => undefined,
@@ -186,7 +198,7 @@ describe('BrewBrewingGraphComponent shot end', () => {
       'setActualPressureInformation',
       'setActualTemperatureInformation',
       'timerStarted',
-      'triggerStopShotOnSanremoYOU',
+      'stopMachine',
     ]) {
       Object.assign(component, { [method]: () => undefined });
     }
@@ -194,9 +206,8 @@ describe('BrewBrewingGraphComponent shot end', () => {
 
   afterEach(() => {
     component.deattachToWeightChange();
-    component.deattachToPressureChange();
-    component.stopFetchingDataFromSanremoYOU();
-    component.stopFetchingDataFromMeticulous();
+    component.leaveMachine();
+    component.scaleLink.dispose();
     jasmine.clock().uninstall();
   });
 
@@ -221,13 +232,13 @@ describe('BrewBrewingGraphComponent shot end', () => {
   }
   const weigh = (...weights: number[]) => weighEvery(SAMPLE_MS, weights);
 
-  function pressEvery(ms: number, bars: number[]): void {
-    for (const bar of bars) {
-      nextTick(ms);
-      pressureDevice.pressureChange.next({ actual: bar, old: bar });
+  /** What a machine shows that is asked for its pressure with each sample. */
+  function press(...bars: number[]): void {
+    for (const pressure of bars) {
+      nextTick();
+      internals().takeMachineFrame({ type: machineType }, { pressure });
     }
   }
-  const press = (...bars: number[]) => pressEvery(SAMPLE_MS, bars);
 
   const repeat = (value: number, count: number) =>
     Array.from({ length: count }, () => value);
@@ -241,7 +252,7 @@ describe('BrewBrewingGraphComponent shot end', () => {
   const shotEnded = () =>
     timer.pauseTimer.calls
       .allArgs()
-      .some(([reason]) => reason === 'shot_ended');
+      .some(([cause]) => ['flowEnded', 'pressureEnded'].includes(cause));
 
   describe('by weight', () => {
     beforeEach(() => component.attachToScaleWeightChange());
@@ -321,10 +332,11 @@ describe('BrewBrewingGraphComponent shot end', () => {
       getResidualLagTime: () => number;
       getResidualLagTimeByProgram: () => number;
       connectToSocket: () => Promise<boolean>;
+      hasStatus: () => boolean;
       holdWeightStop: () => () => void;
     };
 
-    beforeEach(() => {
+    beforeEach(async () => {
       shotData = new SanremoShotData();
       shotData.groupStatus = 1;
       shotData.statusPhase = 1;
@@ -334,6 +346,7 @@ describe('BrewBrewingGraphComponent shot end', () => {
         getResidualLagTime: () => 1,
         getResidualLagTimeByProgram: () => 1,
         connectToSocket: () => Promise.resolve(true),
+        hasStatus: () => true,
         holdWeightStop: () => () => undefined,
       };
       data.preparationDeviceBrew = {
@@ -350,7 +363,11 @@ describe('BrewBrewingGraphComponent shot end', () => {
         PreparationDeviceType.SANREMO_YOU,
       );
       Object.assign(component, { baristamode: true });
+      component.scaleLink.holdForRecording();
       component.attachToScaleWeightChange();
+      // From its next report on the shot has a program.
+      component.sanremoYOUModeSelected();
+      await Promise.resolve();
     });
 
     it('leaves the end to the machine while it is still extracting', () => {
@@ -393,11 +410,11 @@ describe('BrewBrewingGraphComponent shot end', () => {
       const pausedBySanremo = () =>
         timer.pauseTimer.calls
           .allArgs()
-          .some(([reason]) => reason === 'sanremo_you');
+          .some(([cause]) => cause === 'machineEnded');
 
       beforeEach(async () => {
         timer.running = false;
-        component.startFetchingDataFromSanremoYOU();
+        component.sanremoYOUModeSelected();
         await Promise.resolve();
       });
 
@@ -449,8 +466,9 @@ describe('BrewBrewingGraphComponent shot end', () => {
 
   describe('by pressure without a scale', () => {
     beforeEach(() => {
+      // One that does not report the end of its shot.
+      machineType = PreparationDeviceType.MOVE2;
       bleManager.getScale.and.returnValue(null);
-      component.attachToPressureChange();
     });
 
     it('stops when the pressure falls to the threshold after a shot', () => {
@@ -474,28 +492,15 @@ describe('BrewBrewingGraphComponent shot end', () => {
       expect(shotEnded()).toBeFalse();
     });
 
-    it('waits for 100 pressure readings', () => {
-      // A slow sensor: 99 readings over 20 s.
-      pressEvery(200, [...repeat(9, 98), 1]);
+    it('keeps running when the pressure has risen only in the wait for the machine', () => {
+      component.awaitsShot.set(true);
+      Object.assign(component, { shotBegan: { emit: () => undefined } });
+      press(...repeat(9, 50));
+      component.beginShot();
 
-      expect(data.brew_time).toBeGreaterThan(10);
+      press(...repeat(0.5, 150));
+
       expect(shotEnded()).toBeFalse();
-
-      press(1);
-
-      expect(shotEnded()).toBeTrue();
-    });
-
-    it('waits for 10 seconds of brew time', () => {
-      // A fast sensor passes the 100 readings within 6 s.
-      pressEvery(50, [...repeat(9, 110), 1]);
-
-      expect(data.brew_time).toBeLessThanOrEqual(10);
-      expect(shotEnded()).toBeFalse();
-
-      pressEvery(50, repeat(1, 150));
-
-      expect(shotEnded()).toBeTrue();
     });
 
     it('keeps running for a brew that is not an espresso', () => {
@@ -527,7 +532,7 @@ describe('BrewBrewingGraphComponent shot end', () => {
       }
       readInternalJSONFile.and.resolveTo(stored);
       Object.assign(component, { isEdit: true });
-      jasmine.clock().tick(20_000);
+      nextTick(20_000);
 
       await component.readFlowProfile();
       internals().liveBuffer.load(internals().flow_profile_raw);
@@ -539,225 +544,21 @@ describe('BrewBrewingGraphComponent shot end', () => {
       expect(internals().flow_profile_raw.pressureFlow.length).toBe(100);
       expect(shotEnded()).toBeTrue();
     });
+
+    it('keeps running where the machine reports the end itself', () => {
+      machineType = PreparationDeviceType.SANREMO_YOU;
+
+      press(...repeat(9, 110), 1);
+
+      expect(shotEnded()).toBeFalse();
+    });
   });
 
   it('ignores the pressure for the shot end while a scale is connected', () => {
-    component.attachToPressureChange();
+    machineType = PreparationDeviceType.MOVE2;
 
     press(...repeat(9, 110), 1);
 
     expect(shotEnded()).toBeFalse();
-  });
-
-  describe('with a Xenia', () => {
-    let xenia: {
-      scriptList: { INDEX: number; TITLE: string }[];
-      getResidualLagTime: () => number;
-      startScript: jasmine.Spy;
-      stopScript: jasmine.Spy;
-    };
-    let stopFetchingXenia: jasmine.Spy;
-
-    beforeEach(() => {
-      xenia = {
-        scriptList: [{ INDEX: 5, TITLE: 'Flush' }],
-        getResidualLagTime: () => 1,
-        startScript: jasmine.createSpy('startScript').and.resolveTo(),
-        stopScript: jasmine.createSpy('stopScript').and.resolveTo(),
-      };
-      prepDeviceEl.preparationDevice = xenia;
-      prepDeviceEl.preparationDeviceConnected.and.returnValue(true);
-      prepDeviceEl.getPreparationDeviceType.and.returnValue(
-        PreparationDeviceType.XENIA,
-      );
-      data.preparationDeviceBrew = {
-        type: PreparationDeviceType.XENIA,
-        params: {
-          scriptStartId: 1,
-          scriptAtWeightReachedNumber: 30,
-          scriptAtWeightReachedId: 0,
-          brew_by_weight_active: false,
-        },
-      };
-      Object.assign(component, {
-        translate: { instant: (key: string) => key },
-      });
-      stopFetchingXenia = spyOn(
-        component,
-        'stopFetchingAndSettingDataFromXenia',
-      ).and.callThrough();
-    });
-
-    const xeniaParams = () =>
-      data.preparationDeviceBrew.params as unknown as Record<string, unknown>;
-
-    it('starts the script chosen for the reached weight once and notes it', () => {
-      xeniaParams().scriptAtWeightReachedId = 5;
-      component.attachToScaleWeightChange();
-
-      weigh(...repeat(0, 60), ...rise(0, 32, 1));
-
-      expect(xenia.startScript).toHaveBeenCalledOnceWith(5);
-      expect(xenia.stopScript).not.toHaveBeenCalled();
-      expect(data.note).toMatch(/^\d+: Weight reached script - Flush \(5\)$/);
-    });
-
-    it('starts the first script of the Xenia, id 1, when it is chosen for the reached weight', () => {
-      xenia.scriptList = [{ INDEX: 1, TITLE: 'Espresso' }];
-      xeniaParams().scriptAtWeightReachedId = 1;
-      component.attachToScaleWeightChange();
-
-      weigh(...repeat(0, 60), ...rise(0, 32, 1));
-
-      expect(xenia.startScript).toHaveBeenCalledOnceWith(1);
-      expect(xenia.stopScript).not.toHaveBeenCalled();
-    });
-
-    it('runs the stop script at the reached weight when no script is chosen for it', () => {
-      component.attachToScaleWeightChange();
-
-      weigh(...repeat(0, 60), ...rise(0, 29, 1));
-      expect(xenia.stopScript).not.toHaveBeenCalled();
-
-      weigh(30, 31);
-
-      expect(xenia.stopScript).toHaveBeenCalledTimes(1);
-      expect(xenia.startScript).not.toHaveBeenCalled();
-      expect(data.note).toContain(
-        'Stop script (Weight reached) - PREPARATION_DEVICE.TYPE_XENIA.SCRIPT_LIST_GENERAL_STOP (0)',
-      );
-    });
-
-    it('keeps notes written before', () => {
-      data.note = 'sweet';
-      component.attachToScaleWeightChange();
-
-      weigh(...repeat(0, 60), ...rise(0, 31, 1));
-
-      expect(data.note).toMatch(/^sweet\r\n\d+: Stop script/);
-    });
-
-    it('ends polling and timer at once without stopping on a steady weight', () => {
-      settings.bluetooth_scale_espresso_stop_on_no_weight_change = false;
-      component.attachToScaleWeightChange();
-
-      weigh(...repeat(0, 60), ...rise(0, 31, 1));
-
-      expect(stopFetchingXenia).toHaveBeenCalled();
-      expect(timer.pauseTimer).toHaveBeenCalledWith('xenia');
-    });
-
-    it('keeps the timer at the reached weight while it stops on a steady weight', () => {
-      component.attachToScaleWeightChange();
-
-      weigh(...repeat(0, 60), ...rise(0, 31, 1));
-
-      expect(xenia.stopScript).toHaveBeenCalled();
-      expect(timer.pauseTimer).not.toHaveBeenCalled();
-    });
-
-    it('stops polling the machine and the timer when the shot ends by weight', () => {
-      xeniaParams().scriptAtWeightReachedNumber = 0;
-      component.attachToScaleWeightChange();
-
-      weigh(...repeat(0, 60), ...rise(0, 36), ...repeat(36, 12));
-
-      expect(stopFetchingXenia).toHaveBeenCalled();
-      expect(shotEnded()).toBeTrue();
-      expect(xenia.stopScript).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('with a Move 2', () => {
-    let move2: { getResidualLagTime: () => number };
-    let stopFetchingMove2: jasmine.Spy;
-
-    beforeEach(() => {
-      move2 = { getResidualLagTime: () => 0.9 };
-      prepDeviceEl.preparationDevice = move2;
-      prepDeviceEl.preparationDeviceConnected.and.returnValue(true);
-      prepDeviceEl.getPreparationDeviceType.and.returnValue(
-        PreparationDeviceType.MOVE2,
-      );
-      data.preparationDeviceBrew = {
-        type: PreparationDeviceType.MOVE2,
-        params: { stopAtWeight: 0 },
-      };
-      stopFetchingMove2 = spyOn(
-        component,
-        'stopFetchingDataFromMove2',
-      ).and.callThrough();
-    });
-
-    it('stops polling the machine and the timer when the shot ends by weight', () => {
-      component.attachToScaleWeightChange();
-
-      weigh(...repeat(0, 60), ...rise(0, 36), ...repeat(36, 12));
-
-      expect(stopFetchingMove2).toHaveBeenCalled();
-      expect(shotEnded()).toBeTrue();
-    });
-  });
-
-  describe('with a Meticulous', () => {
-    let shotData: MeticulousShotData;
-
-    beforeEach(async () => {
-      bleManager.getScale.and.returnValue(null);
-      shotData = new MeticulousShotData();
-      prepDeviceEl.preparationDevice = {
-        getActualShotData: () => shotData,
-        connectToSocket: () => Promise.resolve(true),
-      };
-      prepDeviceEl.preparationDeviceConnected.and.returnValue(true);
-      prepDeviceEl.getPreparationDeviceType.and.returnValue(
-        PreparationDeviceType.METICULOUS,
-      );
-      timer.running = false;
-      component.startFetchingDataFromMeticulous();
-      await Promise.resolve();
-      shotData.extracting = true;
-    });
-
-    function extract(weights: number[], gravimetricFlow: number | null): void {
-      for (const weight of weights) {
-        shotData.oldWeight = shotData.weight;
-        shotData.oldSmoothedWeight = shotData.smoothedWeight;
-        shotData.weight = weight;
-        shotData.smoothedWeight = weight;
-        shotData.pressure = 9;
-        shotData.gravimetric_flow = gravimetricFlow;
-        nextTick();
-      }
-    }
-
-    const lastFlow = () => {
-      const { realtimeFlow } = internals().flow_profile_raw;
-      return realtimeFlow[realtimeFlow.length - 1].flow_value;
-    };
-    const lastFlowTrace = () => {
-      const { y } = internals().liveBuffer.view('realtimeFlow');
-      return y[y.length - 1];
-    };
-
-    it('takes the flow measured by the machine', () => {
-      extract(rise(0, 4), 3.7);
-
-      expect(lastFlow()).toBe(3.7);
-      expect(lastFlowTrace()).toBe(3.7);
-    });
-
-    it('keeps the flow from the weight when the machine reports none', () => {
-      extract(rise(0, 4), 0);
-
-      expect(lastFlow()).toBeCloseTo(2, 0);
-      expect(lastFlowTrace()).toBe(lastFlow());
-    });
-
-    it('keeps the flow from the weight without a machine flow', () => {
-      extract(rise(0, 4), null);
-
-      expect(lastFlow()).toBeCloseTo(2, 0);
-    });
   });
 });

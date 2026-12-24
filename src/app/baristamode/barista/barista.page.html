@@ -74,6 +74,14 @@
 
   }
 
+  @if (lacksScale()) {
+    <ion-card>
+      <ion-card-content>
+        <p>{{ 'PREPARATION_DEVICE.TYPE_SANREMO_YOU.NO_SCALE_CONNECTED_PLEASE_CONNECT_ONE' | translate }}</p>
+        <ion-button expand="full" color="success" (click)="connectScale()">{{ 'CONNECT_SCALE' | translate }}</ion-button>
+      </ion-card-content>
+    </ion-card>
+  }
 
   <ion-card [hidden]="!machineConnected()" style="margin-top:0px;margin-bottom:0px;">
     <brew-brewing #brewBrewing [baristamode]="true" (lastShotInformation)="lastShotInformation($event)"

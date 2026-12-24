@@ -4,6 +4,7 @@ import { TranslateService } from '@ngx-translate/core';
 import { Subject } from 'rxjs';
 
 import { Settings } from '../../../../classes/settings/settings';
+import { BrewRecordings } from '../../../../stores/brews/brew-recordings';
 import { BrewBrewingComponent } from '../brew-brewing.component';
 
 describe('BrewBrewingComponent brew time speech', () => {
@@ -25,14 +26,17 @@ describe('BrewBrewingComponent brew time speech', () => {
           ...settings,
         } as Settings,
         data: {},
-        measured: new Set(),
+        measured: new Map(),
+        recordings: new BrewRecordings(),
         timerSeconds: signal(0),
+        brewStartedAt: signal<number | undefined>(undefined),
         timeTicked: new Subject<void>(),
         translate: { instant: (key: string) => key } as TranslateService,
         timer: {
           isTimerRunning: () => timer.running,
           getSeconds: () => timer.seconds,
           getMilliseconds: () => timer.milliseconds,
+          beganAt: (): number | undefined => undefined,
         },
       },
     ) as BrewBrewingComponent;

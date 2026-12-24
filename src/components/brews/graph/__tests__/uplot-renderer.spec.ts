@@ -299,7 +299,7 @@ describe('UplotRenderer', () => {
     buffer.append('weight', 3, 49.5);
     buffer.append('pressure', 3, 9.5);
     await frames.run();
-    expect(plot().scales.weight.max).toBeCloseTo(61.875, 6);
+    expect(plot().scales.weight.max).toBe(70);
     expect(plot().scales.pressure.max).toBe(11);
   });
 
@@ -892,6 +892,7 @@ describe('UplotRenderer', () => {
       text: string;
       x: number;
       y: number;
+      width: number;
       align: CanvasTextAlign;
       style: string;
     }
@@ -907,6 +908,7 @@ describe('UplotRenderer', () => {
             text,
             x,
             y,
+            width: this.measureText(text).width,
             align: this.textAlign,
             style: this.fillStyle as string,
           });
@@ -977,6 +979,23 @@ describe('UplotRenderer', () => {
       for (const v of values.slice(2)) {
         expect(v.align).toBe('left');
         expect(v.x).toBeGreaterThan(left + width);
+      }
+    });
+
+    it('cuts off no middle value of an axis that has grown, at a larger text size either', async () => {
+      document.documentElement.style.fontSize = '22px';
+      try {
+        await brew();
+        buffer.append('weight', 11, 49.3);
+        texts = [];
+        await frames.run();
+
+        expect(units()[0].text).toBe('70 g');
+        const middle = texts.filter((t) => /^[\d.,]+$/.test(t.text))[1];
+        expect(middle.text).toBe('35');
+        expect(middle.x - middle.width).toBeGreaterThan(0);
+      } finally {
+        document.documentElement.style.fontSize = '';
       }
     });
 

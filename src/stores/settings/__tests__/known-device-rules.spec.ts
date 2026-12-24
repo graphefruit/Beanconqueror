@@ -6,6 +6,7 @@ import {
   afterPickedSearch,
   CONNECTED_REFRESH_SECONDS,
   ConnectedDevice,
+  connectedTitle,
   deviceLine,
   DeviceSighting,
   deviceTitle,
@@ -700,6 +701,31 @@ describe('known Bluetooth devices', () => {
       expect(deviceTitle(known({ name: '', type: '' }))).toBe(
         'AA:BB:CC:DD:EE:01',
       );
+    });
+  });
+
+  describe('connectedTitle', () => {
+    const device = connected({ name: 'LUNAR-9' });
+    const title = (...list: IKnownBluetoothDevice[]) =>
+      connectedTitle(list, device);
+
+    it('is the name the user gave the device, else the one it is listed with', () => {
+      expect(title(known({ label: 'Kitchen' }))).toBe('Kitchen');
+      expect(title(known({ id: device.id.toLowerCase() }))).toBe('LUNAR-123');
+    });
+
+    it('is what the device calls itself while it is not listed, or listed without a name', () => {
+      expect(title()).toBe('LUNAR-9');
+      expect(title(known({ id: 'AA:BB:CC:DD:EE:02' }))).toBe('LUNAR-9');
+      expect(title(known({ kind: BluetoothTypes.PRESSURE }))).toBe('LUNAR-9');
+      expect(title(known({ name: '' }))).toBe('LUNAR-9');
+    });
+
+    it('is the type of a device without a name, never its address', () => {
+      const nameless = connected({ name: '' });
+      expect(connectedTitle([], nameless)).toBe('LUNAR');
+      expect(connectedTitle([known({ name: '' })], nameless)).toBe('LUNAR');
+      expect(connectedTitle([], connected({ name: '', type: '' }))).toBe('');
     });
   });
 

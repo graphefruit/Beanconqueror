@@ -1,13 +1,19 @@
 import { PreparationDeviceType } from '../../../enums/preparationDevice/preparationDeviceType';
 import { SanremoYOUMode } from '../../../enums/preparationDevice/sanremo/sanremoYOUMode';
+import { NO_SUPPLIERS } from '../../../test-utils/no-suppliers';
 import { MachineChoice } from '../machine-capabilities';
 import {
+  countsFromTap,
+  scaleButtonStarts,
   ShotStart,
   shotStart,
+  StandingTime,
+  startAtMachine,
   StartInput,
-  startLockedBy,
   StartTriggers,
   startTriggers,
+  TimeAtStart,
+  timeAtStart,
 } from '../start-rules';
 
 const { NONE, SANREMO_YOU, METICULOUS, XENIA, MOVE2, GAGGIUINO, GAGGIMATE } =
@@ -83,9 +89,33 @@ describe('start rules', () => {
     });
   });
 
+  describe('startAtMachine', () => {
+    it('sends a start or waits for the shot only with a tap', () => {
+      for (const tap of ['button', 'startNow'] as const) {
+        expect(startAtMachine(tap, 'app')).toBe('sent');
+        expect(startAtMachine(tap, 'machine')).toBe('awaited');
+        expect(startAtMachine(tap, 'unseen')).toBe('none');
+      }
+    });
+
+    for (const cause of [
+      'scaleWeight',
+      'scaleButton',
+      'pressure',
+      'temperature',
+      'machine',
+    ] as const) {
+      it(`does neither with a start by ${cause}`, () => {
+        for (const shot of ['app', 'machine', 'unseen'] as const) {
+          expect(startAtMachine(cause, shot)).toBe('none');
+        }
+      });
+    }
+  });
+
   describe('startTriggers', () => {
     const ALL: StartInput = {
-      shot: 'unseen',
+      machine: undefined,
       barista: false,
       espresso: true,
       devices: { scale: true, pressureSensor: true, thermometer: true },
@@ -97,7 +127,7 @@ describe('start rules', () => {
     };
     const NOTHING: StartTriggers = {
       machine: false,
-      weight: false,
+      scaleWeight: false,
       pressure: false,
       temperature: false,
     };
@@ -105,21 +135,41 @@ describe('start rules', () => {
     it('lets every device with its setting start a shot the app does not see', () => {
       expect(startTriggers(ALL)).toEqual({
         machine: false,
-        weight: true,
+        scaleWeight: true,
         pressure: true,
         temperature: true,
       });
     });
 
     it('leaves a shot the app starts to its button alone', () => {
-      expect(startTriggers({ ...ALL, shot: 'app' })).toEqual(NOTHING);
+      const machine = { type: MOVE2, choice: {} };
+      expect(startTriggers({ ...ALL, machine })).toEqual(NOTHING);
     });
 
     it('takes only the report of a machine that tells of its shot', () => {
-      expect(startTriggers({ ...ALL, shot: 'machine' })).toEqual({
+      const machine = {
+        type: SANREMO_YOU,
+        choice: { selectedMode: SanremoYOUMode.LISTENING },
+      };
+      expect(startTriggers({ ...ALL, machine })).toEqual({
         ...NOTHING,
         machine: true,
       });
+    });
+
+    it('takes no pressure of a sensor beside a Xenia, which tells its own but not of its shot', () => {
+      const machine = { type: XENIA, choice: { scriptStartId: 0 } };
+      expect(startTriggers({ ...ALL, machine })).toEqual({
+        machine: false,
+        scaleWeight: true,
+        pressure: false,
+        temperature: true,
+      });
+    });
+
+    it('takes it beside a machine whose shots are only imported', () => {
+      const machine = { type: GAGGIMATE, choice: {} };
+      expect(startTriggers({ ...ALL, machine }).pressure).toBeTrue();
     });
 
     it('lets no device start a shot of the barista mode', () => {
@@ -129,7 +179,7 @@ describe('start rules', () => {
     it('takes the pressure for espresso only', () => {
       expect(startTriggers({ ...ALL, espresso: false })).toEqual({
         machine: false,
-        weight: true,
+        scaleWeight: true,
         pressure: false,
         temperature: true,
       });
@@ -161,30 +211,134 @@ describe('start rules', () => {
     });
   });
 
-  describe('startLockedBy', () => {
-    const STANDING = { seconds: 25, device: false, machine: undefined };
+  describe('scaleButtonStarts', () => {
+    const FORM = { espresso: true, barista: false };
+    const BARISTA = { espresso: true, barista: true };
 
-    it('goes on from the time of a brew that only the clock counts', () => {
-      expect(startLockedBy(STANDING)).toBeUndefined();
-      expect(startLockedBy({ ...STANDING, machine: MOVE2 })).toBeUndefined();
-    });
-
-    it('asks to reset it first with a device or a Meticulous', () => {
-      expect(startLockedBy({ ...STANDING, device: true })).toBe('device');
-      expect(startLockedBy({ ...STANDING, machine: METICULOUS })).toBe(
+    for (const [name, weight, kind, expected] of [
+      ['starts the clock of a brew that the scale weighs', 'scale', FORM, true],
+      [
+        'does nothing beside a Meticulous, which weighs',
         'machine',
-      );
-      expect(
-        startLockedBy({ ...STANDING, device: true, machine: METICULOUS }),
-      ).toBe('device');
-    });
+        FORM,
+        false,
+      ],
+      ['does nothing in the barista mode', 'scale', BARISTA, false],
+      ['is no button of the brew where nothing weighs it', null, FORM, false],
+    ] as const) {
+      it(name, () => {
+        expect(scaleButtonStarts({ weight, kind })).toBe(expected);
+      });
+    }
+  });
 
-    it('starts a brew without a time at once', () => {
-      for (const seconds of [0, undefined]) {
-        expect(
-          startLockedBy({ seconds, device: true, machine: METICULOUS }),
-        ).toBeUndefined();
+  describe('timeAtStart', () => {
+    const OF_LAST_BREW: StandingTime = {
+      seconds: 25,
+      stored: false,
+      measured: false,
+      entered: false,
+      suppliers: { ...NO_SUPPLIERS, machine: null },
+    };
+    const recorders = (
+      [
+        ['only the clock', {}, 'goesOn'],
+        ['a scale', { weight: 'scale' }, 'lockedByDevice'],
+        ['a pressure sensor', { pressure: 'pressureSensor' }, 'lockedByDevice'],
+        [
+          'a machine beside a thermometer',
+          { pressure: 'machine', temperature: 'thermometer' },
+          'lockedByDevice',
+        ],
+        [
+          'a scale beside a Sanremo YOU',
+          { machine: SANREMO_YOU, weight: 'scale', pressure: 'machine' },
+          'lockedByDevice',
+        ],
+        [
+          'a Meticulous',
+          { machine: METICULOUS, weight: 'machine', pressure: 'machine' },
+          'lockedByMachine',
+        ],
+        [
+          'a Sanremo YOU',
+          { machine: SANREMO_YOU, pressure: 'machine', water: 'machine' },
+          'lockedByMachine',
+        ],
+        [
+          'a Xenia, which reports no shot,',
+          { machine: XENIA, pressure: 'machine', temperature: 'machine' },
+          'goesOn',
+        ],
+        [
+          'a Move 2, which reports none either,',
+          { machine: MOVE2, pressure: 'machine', temperature: 'machine' },
+          'goesOn',
+        ],
+      ] as const satisfies readonly (readonly [
+        name: string,
+        by: Partial<StandingTime['suppliers']>,
+        own: TimeAtStart,
+      ])[]
+    ).map(([name, by, own]) => ({
+      name,
+      own,
+      recorder: {
+        suppliers: { ...OF_LAST_BREW.suppliers, ...by },
+      },
+    }));
+
+    for (const { name, recorder, own } of recorders) {
+      it(`is "${own}" for a time of this brew that ${name} records`, () => {
+        for (const origin of ['stored', 'measured', 'entered'] as const) {
+          expect(timeAtStart({ ...OF_LAST_BREW, ...recorder, [origin]: true }))
+            .withContext(origin)
+            .toBe(own);
+        }
+      });
+    }
+
+    it('gives up a time of the last brew, whoever records this one', () => {
+      for (const { name, recorder } of recorders) {
+        expect(timeAtStart({ ...OF_LAST_BREW, ...recorder }))
+          .withContext(name)
+          .toBe('makesWay');
       }
     });
+
+    it('starts without a time at once, whoever records the brew', () => {
+      for (const { name, recorder } of recorders) {
+        for (const seconds of [0, undefined]) {
+          expect(
+            timeAtStart({
+              ...OF_LAST_BREW,
+              ...recorder,
+              measured: true,
+              seconds,
+            }),
+          )
+            .withContext(name)
+            .toBe('goesOn');
+        }
+      }
+    });
+  });
+
+  describe('countsFromTap', () => {
+    const STARTED_BY_THE_APP = { barista: false, waits: false, toCome: false };
+
+    it('lets a brew run on from the tap whose shot may have begun unseen', () => {
+      expect(countsFromTap(STARTED_BY_THE_APP)).toBeTrue();
+    });
+
+    for (const [name, shot] of [
+      ['that the brew waits for', { waits: true }],
+      ['that the machine has announced', { toCome: true }],
+      ['of the barista mode', { barista: true }],
+    ] as const) {
+      it(`leaves the begin to a shot ${name}`, () => {
+        expect(countsFromTap({ ...STARTED_BY_THE_APP, ...shot })).toBeFalse();
+      });
+    }
   });
 });

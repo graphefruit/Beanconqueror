@@ -11,6 +11,7 @@ import { Brew } from '../../classes/brew/brew';
 import { BrewFlow } from '../../classes/brew/brewFlow';
 import { Preparation } from '../../classes/preparation/preparation';
 import { Settings } from '../../classes/settings/settings';
+import { BrewRecordings } from '../../stores/brews/brew-recordings';
 import { CoffeeBluetoothDevicesService } from '../coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { UIAlert } from '../uiAlert';
 import { UIAnalytics } from '../uiAnalytics';
@@ -99,6 +100,7 @@ async function settle(): Promise<void> {
 
 describe('UIBrewHelper opening the brew form', () => {
   let helper: UIBrewHelper;
+  let recordings: BrewRecordings;
   let modalController: FakeModalController;
   let showInfoToast: jasmine.Spy;
 
@@ -170,6 +172,7 @@ describe('UIBrewHelper opening the brew form', () => {
     helper = TestBed.inject(UIBrewHelper);
     // Already loaded here; a real load would outlast settle().
     spyOn(helper, 'loadBrewForm').and.resolveTo({ BrewAddComponent });
+    recordings = TestBed.inject(BrewRecordings);
   });
 
   it('opens the brew form with the preset of each entry point', async () => {
@@ -255,6 +258,57 @@ describe('UIBrewHelper opening the brew form', () => {
     await settle();
 
     expect(showInfoToast).toHaveBeenCalledOnceWith('TOAST_BREW_ALREADY_OPEN');
+  });
+
+  describe('while a brew is recorded', () => {
+    /** The brew form, the edit form or the barista mode. */
+    const recording = {};
+    const ways: Record<string, () => unknown> = {
+      'a quick action or the widget': () => helper.addBrew(),
+      'a bean code that starts a brew': () =>
+        helper.startBrewForBeanByInternalShareCode('BEAN01'),
+      'a bean code that repeats the last brew': () =>
+        helper.repeatLastBrewForBeanByInternalShareCode('BEAN01'),
+      'a bean code that asks for the method': () =>
+        helper.startBrewAndChoosePreparationMethodForBeanByInternalShareCode(
+          'BEAN01',
+        ),
+      'a link from Visualizer': () =>
+        helper.addBrewFromVisualizerWithGraph(brewFlow),
+    };
+
+    beforeEach(() => recordings.note(recording, true));
+
+    for (const [name, open] of Object.entries(ways)) {
+      it(`opens no second brew form and says why: ${name}`, async () => {
+        void open();
+        await settle();
+
+        expect(modalController.modals).toEqual([]);
+        expect(showInfoToast).toHaveBeenCalledOnceWith('TOAST_BREW_RECORDING');
+      });
+    }
+
+    it('names the recording also when the brew form itself records', async () => {
+      recordings.note(recording, false);
+      void helper.addBrew();
+      await settle();
+      recordings.note(recording, true);
+
+      await expectAsync(helper.addBrew()).toBeResolvedTo(false);
+
+      expect(showInfoToast).toHaveBeenCalledOnceWith('TOAST_BREW_RECORDING');
+    });
+
+    it('opens the brew form again once the recording has ended', async () => {
+      expect(helper.canOpenBrewFormIfNotShowMessage()).toBeFalse();
+
+      recordings.note(recording, false);
+      void helper.addBrew();
+      await settle();
+
+      expect(modalController.brewForms().length).toBe(1);
+    });
   });
 
   it('opens one brew form when two entry points are used at the same time', async () => {

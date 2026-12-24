@@ -1,6 +1,7 @@
 import { signal } from '@angular/core';
 
 import { Brew } from '../../../../classes/brew/brew';
+import { NO_SUPPLIERS } from '../../../../test-utils/no-suppliers';
 import { BrewBrewingComponent } from '../brew-brewing.component';
 
 describe('BrewBrewingComponent without the brew time parameter', () => {
@@ -8,15 +9,15 @@ describe('BrewBrewingComponent without the brew time parameter', () => {
     const graph = jasmine.createSpyObj('BrewBrewingGraphComponent', [
       'timerStartPressed',
       'timerStarted',
-      'smartScaleConnected',
-      'pressureDeviceConnected',
-      'temperatureDeviceConnected',
+      'awaitsShot',
     ]);
+    graph.sources = () => NO_SUPPLIERS;
+    graph.timerStartPressed.and.resolveTo(true);
     const component = Object.assign(
       Object.create(BrewBrewingComponent.prototype),
       {
         data: new Brew(),
-        measured: new Set(),
+        measured: new Map(),
         settings: { brew_timer_start_delay_active: false },
         platform: { is: () => true },
         brewBrewingGraphEl: graph,
@@ -31,16 +32,16 @@ describe('BrewBrewingComponent without the brew time parameter', () => {
     return { component, graph };
   }
 
-  for (const event of [
-    'AUTO_START_PRESSURE',
-    'AUTO_START_TEMPERATURE',
-    'AUTO_LISTEN_SCALE',
-    undefined,
-  ]) {
-    it(`starts no recording on ${event ?? 'a button'}`, async () => {
+  for (const cause of [
+    'pressure',
+    'temperature',
+    'scaleWeight',
+    'button',
+  ] as const) {
+    it(`starts no recording on ${cause}`, async () => {
       const { component, graph } = brewing(undefined);
 
-      await expectAsync(component.timerStartPressed(event)).toBeResolved();
+      await expectAsync(component.timerStartPressed(cause)).toBeResolved();
       expect(graph.timerStartPressed).not.toHaveBeenCalled();
       expect(graph.timerStarted).not.toHaveBeenCalled();
     });
@@ -50,9 +51,9 @@ describe('BrewBrewingComponent without the brew time parameter', () => {
     const timer = { startTimer: jasmine.createSpy('startTimer') };
     const { component, graph } = brewing(timer);
 
-    await component.timerStartPressed('AUTO_START_PRESSURE');
+    await component.timerStartPressed('pressure');
 
-    expect(graph.timerStarted).toHaveBeenCalledOnceWith('AUTO_START_PRESSURE');
+    expect(graph.timerStarted).toHaveBeenCalledOnceWith('pressure');
     expect(timer.startTimer).toHaveBeenCalledTimes(1);
   });
 });

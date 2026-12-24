@@ -30,6 +30,8 @@ import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
 import { UIToast } from '../../../../services/uiToast';
 import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
 import { FakePressure } from '../../../../stores/devices/__tests__/fake-devices';
+import { DeviceState } from '../../../../stores/devices/device-state';
+import { SettingsStore } from '../../../../stores/settings/settings.store';
 import type { Viewport } from '../../graph/brew-chart-port';
 import type { FlowSeriesBuffer } from '../../graph/flow-series-buffer';
 import type { SeriesDef } from '../../graph/series-def';
@@ -200,19 +202,15 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
           provide: UISettingsStorage,
           useValue: { getSettings: () => settings },
         },
+        { provide: SettingsStore, useValue: { settings: signal(settings) } },
         { provide: UIFileHelper, useValue: { readInternalJSONFile } },
-        {
-          provide: UIHelper,
-          useValue: { getActualTimeWithMilliseconds: () => '08:00:00.000' },
-        },
+        { provide: UIHelper, useValue: {} },
         { provide: UILog, useValue: { error: logError } },
         {
           provide: CoffeeBluetoothDevicesService,
           useValue: {
             getScale: () => undefined,
             scaleTarget: () => '',
-            getPressureDevice: () => undefined,
-            getTemperatureDevice: () => undefined,
             attachOnEvent: () => NEVER,
           },
         },
@@ -249,6 +247,7 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
       brewComponent: {
         maximizeFlowGraphIsShown: false,
         timer: { isTimerRunning: () => timerRunning },
+        getTime: () => 0,
         choosenPreparation: preparation,
       },
     });
@@ -267,7 +266,7 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
 
     it('names and colours every series from the settings, hiding what they hide', async () => {
       settings.graph.ESPRESSO.calc_flow = false;
-      component.flow_profile_raw = flowWithMetric();
+      component.showShot(flowWithMetric());
 
       await draw();
       const state = component.seriesState();
@@ -320,11 +319,12 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
 
   describe('readings', () => {
     it('keeps a reading that came before the graph was set up', async () => {
-      (
-        component as unknown as {
-          pushPressureProfile: (t: string, p: number, o: number) => void;
-        }
-      ).pushPressureProfile('0.0', 9, 0);
+      const sensor = new FakePressure();
+      TestBed.inject(DeviceState).setPressureDevice(sensor);
+      settings.bluetooth_scale_maximize_on_start_timer = false;
+      await component.timerStarted('button');
+      timerRunning = true;
+      sensor.pressureChange.emit({ actual: 9, old: 0, date: new Date() });
 
       await draw();
 
@@ -399,18 +399,18 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
     });
 
     it('shows the whole brew once the timer is paused, without any device', async () => {
-      component.flow_profile_raw = flowWithMetric();
+      component.showShot(flowWithMetric());
       await draw();
-      await component.timerResumed(undefined);
+      await component.timerResumed('button');
       expect(lastViewport().mode).toBe('grow');
 
-      await component.timerPaused(undefined);
+      await component.timerPaused('button');
 
       expect(lastViewport()).toEqual({ mode: 'fitAll' });
     });
 
     it('shows a stored brew whole while the timer stands', async () => {
-      component.flow_profile_raw = flowWithMetric();
+      component.showShot(flowWithMetric());
 
       await draw();
 
@@ -587,7 +587,7 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
     }
 
     it('draws a second graph from the same buffer and keeps the graph of the form in place', async () => {
-      component.flow_profile_raw = flowWithMetric();
+      component.showShot(flowWithMetric());
       await draw();
       const formBuffer = attached();
 
@@ -602,7 +602,7 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
     });
 
     it('starts with the maximized time there and with the time of the form in the form', async () => {
-      component.flow_profile_raw = flowWithMetric();
+      component.showShot(flowWithMetric());
       await draw();
       await component.showMaximized(host, 800, 400);
       timerRunning = true;
@@ -787,10 +787,8 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
     const stop = spyOn(sensor, 'disableValueTransmission').and.rejectWith(
       new Error('write failed'),
     );
-    spyOn(
-      TestBed.inject(CoffeeBluetoothDevicesService),
-      'getPressureDevice',
-    ).and.returnValue(sensor);
+    TestBed.inject(DeviceState).setPressureDevice(sensor);
+    await component.instance();
 
     component.ngOnDestroy();
     // By then the browser has reported what nobody caught.

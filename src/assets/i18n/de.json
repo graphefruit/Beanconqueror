@@ -57,6 +57,15 @@
         "RESUME": "Fortsetzen",
         "START": "Start",
         "START_NOW": "Jetzt starten",
+        "WAIT_FOR_MACHINE": "Auf die Maschine warten",
+        "WAIT_FOR_MACHINE_SPOKEN": "Auf die Maschine warten, {{machine}}",
+        "WAIT_SHORT": "Warten",
+        "STOP_WAITING": "Warten beenden",
+        "STOP_WAITING_SHORT": "Beenden",
+        "WAITING": "Starte den Bezug jetzt an der Maschine",
+        "WAITING_STOPPED": "Es wird nicht mehr auf die Maschine gewartet",
+        "WAITING_FOR_SCALE_STOPPED": "Es wird nicht mehr auf die Waage gewartet",
+        "TIMER_STARTED": "Timer gestartet",
         "FINISH": "Fertig"
     },
     "SHOT_IMPORT": {
@@ -499,6 +508,7 @@
     "BREW_REPEAT_MISSING_DATA": "Diese Brühung kann nicht wiederholt werden, weil ihre Bohne, Mühle oder Zubereitung nicht mehr existiert.",
     "BREW_REPEAT_ARCHIVED_BEAN": "Eine Bohne dieser Brühung ist archiviert. Nutze „Wiederholen“ und wähle eine offene Bohne.",
     "BREW_PARAMETER_SEVERAL_BEANS_HINT": "Wurde mit mehreren Bohnen gebrüht, werden alle vorbelegt, sofern noch alle offen sind.",
+    "TOAST_BREW_RECORDING": "Es läuft noch eine Aufnahme. Beende sie zuerst.",
     "TOAST_BREW_ALREADY_OPEN": "Es ist bereits eine Brühung geöffnet",
     "TOAST_BEAN_ADDED_SUCCESSFULLY": "Bohne hinzugefügt",
     "TOAST_MILL_ADDED_SUCCESSFULLY": "Mühle hinzugefügt",
@@ -653,7 +663,7 @@
     "PREPARATION_STYLE_FULL_IMMERSION": "Immersion",
     "PREPARATION_STYLE_PERCOLATION": "Kanne & Maschine",
     "PREPARATION_TYPE_STYLE": "Zubereitungsart",
-    "PAGE_SETTINGS_FAST_REPEAT_DESCRIPTION": "Aktiviert einen neuen Menüeintrag - über diesen kann die Brühung direkt wiederholt werden.",
+    "PAGE_SETTINGS_FAST_REPEAT_DESCRIPTION": "Fügt einen Menüeintrag hinzu, der eine Brühung direkt wiederholt, mit denselben Werten wie „Wiederholen“.",
     "UPDATE_TITLE": "Was gibt's neues",
     "NEXT": "Weiter",
     "CUSTOM_PARAMETERS": "Parameter individualisieren",
@@ -1158,6 +1168,8 @@
         },
         "SHOT_START_FAILED": "Der Bezug konnte nicht gestartet werden.",
         "SHOT_STOP_FAILED": "Der Bezug konnte nicht gestoppt werden. Bitte an der Maschine beenden.",
+        "NOTED_AS_FAILED": "fehlgeschlagen",
+        "CONNECTION_INTERRUPTED": "Die Verbindung zur Maschine ist unterbrochen. Bis sie wieder steht, fehlen ihre Werte.",
         "TYPE_XENIA": {
             "TITLE": "Xenia Maschine",
             "PRESS_START_SCRIPT": "Script beim Start ausführen",
@@ -1177,6 +1189,7 @@
             "SCRIPT_START_RETRY": "Das Skript ist nicht gestartet, neuer Versuch.",
             "SCRIPT_STOP_FAILED": "Das Skript konnte nicht gestoppt werden.",
             "SCRIPTS_COULD_NOT_BE_LOADED": "Die Skripte konnten nicht von der Xenia geladen werden.",
+            "SCRIPT_BY_NUMBER": "Skript {{number}}",
             "LOGS_COULD_NOT_BE_LOADED": "Die Logs konnten nicht von der Xenia geladen werden."
         },
         "API_VERSION": "API Version",
@@ -1251,7 +1264,8 @@
             "CHOOSE_PROFILE": "Profil wählen",
             "SHOT_STARTED": "Shot gestartet",
             "SHOT_ENDED": "Shot beendet",
-            "PROFILE_LOADED_SHOT_STARTING": "Profil geladen, der Bezug startet gleich"
+            "PROFILE_LOADED_SHOT_STARTING": "Profil geladen, der Bezug startet gleich",
+            "PROFILE_NOT_LOADED": "Das gewählte Profil konnte nicht geladen werden, deshalb wurde der Bezug nicht gestartet."
         },
         "TYPE_SANREMO_YOU": {
             "TITLE": "Sanremo YOU Maschine",
@@ -1284,7 +1298,7 @@
         },
         "TYPE_MOVE2": {
             "ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "Die Verbindung zu Move 2 konnte nicht hergestellt werden, bitte vergewissere dich, dass du nah genug am Gerät bist und Bluetooth aktiviert ist",
-            "RECONNECT_ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "Die Verbindung zu Move 2 konnte nicht wiederhergestellt werden, bitte vergewissere dich, dass du nah genug am Gerät bist und Bluetooth aktiviert ist",
+            "AWAY_CHECK": "Ist die Maschine eingeschaltet, Bluetooth an und das Telefon nah genug?",
             "RECONNECTION_COULD_BE_ESTABLISHED": "Die Wiederverbindung war erfolgreich",
             "STOP_AT_WEIGHT": "Stopp bei Gewicht",
             "TITLE": "Move 2",
@@ -1487,7 +1501,7 @@
         "BREW_STARTED": "Brühung gestartet",
         "BREW_ENDED": "Brühende",
         "MAGIC_TAP_TIMER_STARTED": "Gestartet",
-        "MAGIC_TAP_RESET_AND_STARTED": "Zurückgesetzt und gestartet",
+        "MAGIC_TAP_RESET_FIRST": "Brühzeit {{time}}. Setze den Timer zurück, bevor du neu startest.",
         "MAGIC_TAP_STOPPED": "Gestoppt bei {{time}}",
         "MAGIC_TAP_STOPPED_WITH_WEIGHT": "Gestoppt bei {{time}}, {{weight}} Gramm",
         "TIME": "Zeit",
@@ -1613,6 +1627,11 @@
         "SCALE": "Die Waage ist verbunden, sendet aber kein Gewicht. Schalte die Waage aus und wieder ein, BeanConqueror verbindet sich dann von selbst neu.",
         "SCALE_ON_CHANGE": "Die Waage ist verbunden, sendet das Gewicht aber erst, wenn es sich ändert. Leg etwas auf die Waage.",
         "PRESSURE": "Der Drucksensor ist verbunden, sendet aber keine Werte. Schalte den Sensor aus und wieder ein, BeanConqueror verbindet sich dann von selbst neu."
+    },
+    "BREW_DEVICE_UNUSED": {
+        "FROM_MACHINE": "{{value}} kommt von der {{machine}}",
+        "ESPRESSO_ONLY": "Druck wird nur bei Espresso aufgezeichnet",
+        "FROM_NEXT_BREW": "Zählt ab der nächsten Brühung"
     },
     "BLUETOOTH_DEVICE_CHOOSER_HINT": {
         "BLUETOOTH_OFF": "Bluetooth ist aus.",
@@ -1746,7 +1765,7 @@
     "PREPARATION_TYPE_GAGGIUINO": "Gaggiuino",
     "NAV_BARISTAMODE_SECTION": "Barista-Modus",
     "PRESSURE_THRESHOLD_STOP_ACTIVE": "Zeit mit vordefiniertem Druck stoppen",
-    "PRESSURE_THRESHOLD_STOP_ACTIVE_DESCRIPTION": "Diese Einstellung wird nur für Brühungen vom Typ 'Espresso' verwendet. Die Brühung wird erst gestoppt, wenn mindestens 10 Sekunden vergangen sind und mindestens einmal 1 bar Druck erreicht wurde. Nachdem diese Bedingungen erfüllt sind, wird der hier eingestellte minimale Druckschwellenwert überprüft und bei Erreichen die Brühung gestoppt. ACHTUNG: Dies hat keine Auswirkung, wenn eine Smart-Waage verwendet wird",
+    "PRESSURE_THRESHOLD_STOP_ACTIVE_DESCRIPTION": "Diese Einstellung wird nur für Brühungen vom Typ 'Espresso' verwendet. Die Brühung wird erst gestoppt, wenn mindestens 10 Sekunden vergangen sind und mindestens einmal 1 bar Druck erreicht wurde. Nachdem diese Bedingungen erfüllt sind, wird der hier eingestellte minimale Druckschwellenwert überprüft und bei Erreichen die Brühung gestoppt. ACHTUNG: Dies hat keine Auswirkung, wenn eine Smart-Waage verwendet wird, und auch nicht bei einer Sanremo YOU oder Meticulous: Sie melden das Ende des Bezugs selbst.",
     "ANALYTICS": {
         "TURN_ON_TITLE": "Nutzungsanalyse aktivieren?",
         "ON": "Nutzungsanalyse an",
@@ -2242,6 +2261,9 @@
     "CHOOSE_BACKUP": "Sicherung auswählen",
     "STORAGE_NOT_READ_NOTHING_SAVED": "Deine Änderung wurde nicht gespeichert, weil deine Daten nicht geladen werden konnten. Bitte beende die App vollständig und starte sie neu.",
     "STORAGE_SAVE_FAILED": "Speichern fehlgeschlagen. Deine letzte Änderung wurde nicht gespeichert. Bitte beende die App vollständig, starte sie neu und prüfe den freien Speicher.",
+    "BREW_NOT_SAVED": "Die Brühung konnte nicht gespeichert werden. Sie bleibt hier mit allen Eingaben offen. Bitte versuche es noch einmal.",
+    "BREW_STORAGE_SAVE_FAILED": "Die Brühung konnte nicht gespeichert werden. Sie bleibt hier mit allen Eingaben offen. Bitte gib zuerst Speicherplatz auf deinem Gerät frei und speichere dann noch einmal. Beende die App vorher nicht, sonst gehen deine Eingaben verloren.",
+    "BREW_GRAPH_NOT_SAVED": "Die Brühung wurde gespeichert, ihr Graph aber nicht.",
     "BARISTAMODE_SHOT_GRAPH_NOT_SAVED": "Der Shot wurde gespeichert, sein Graph aber nicht.",
     "USER_BEAN_SHARE_CODE_UNREADABLE": "Diese geteilte Bohne konnte nicht gelesen werden. Der Link ist vielleicht unvollständig oder beschädigt. Bitte lass dir die Bohne noch einmal teilen.",
     "REFERENCE_GRAPH_NOT_READ": "Die Referenzkurve konnte nicht geladen werden. Vielleicht wurde sie gelöscht.",
@@ -4770,6 +4792,10 @@
         "PLACE_OWN": "eigener Platz, startet nur aus der App",
         "PLACE_SENT": "aus BeanConqueror geladen",
         "PLACE_UNKNOWN": "nicht bekannt, Laden nicht beendet",
+        "START_PROGRAM": "Start {{program}}",
+        "START_PROGRAM_SPOKEN": "Start, {{program}}",
+        "START_MANUAL": "Start manuell",
+        "START_MANUAL_SPOKEN": "Start, manuell",
         "START_PLACE": "Start Platz {{place}}",
         "START_PLACE_SPOKEN": "Start, Platz {{place}}",
         "START_PLACE_NAMED_SPOKEN": "Start, Platz {{place}}, {{name}}"
@@ -4783,8 +4809,10 @@
         "FLOW": "Fluss",
         "IGNORED": "ignoriert",
         "WAITING": "wartet auf {{weight}} g",
+        "WAITING_MACHINE": "wartet auf die Maschine",
         "FROM": "von {{source}}",
         "STARTED": "Aufnahme gestartet",
+        "STOPPED": "Aufnahme beendet, {{time}}",
         "FIRST_DRIP": "Erster Tropfen erkannt",
         "WEIGHT_IGNORED": "Gewicht der Waage wird ignoriert, Timer läuft weiter",
         "WEIGHT_TAKEN": "Gewicht der Waage wird wieder übernommen",

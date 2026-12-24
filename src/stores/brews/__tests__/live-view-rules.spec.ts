@@ -1,6 +1,6 @@
-import { PreparationDeviceType } from '../../../classes/preparationDevice';
+import type { Suppliers } from '../../../brew-session/rules/measure-sources';
+import { NO_SUPPLIERS } from '../../../test-utils/no-suppliers';
 import {
-  LiveDevices,
   liveDripSeconds,
   liveMeasureRow,
   liveReadingText,
@@ -9,43 +9,33 @@ import {
   liveViewOnStart,
 } from '../live-view-rules';
 
-const NONE: LiveDevices = {
-  scale: false,
-  pressure: false,
-  temperature: false,
-  machine: null,
-  espresso: true,
-};
+const by = (suppliers: Partial<Suppliers>): Suppliers => ({
+  ...NO_SUPPLIERS,
+  ...suppliers,
+});
 
 const ON = { maximize: true, barista: false, shown: false } as const;
 
 describe('live view rules', () => {
   describe('liveViewOnStart', () => {
-    it('opens for every device that delivers values', () => {
-      expect(liveViewOnStart({ ...NONE, scale: true }, ON)).toBe(true);
-      expect(liveViewOnStart({ ...NONE, temperature: true }, ON)).toBe(true);
-      expect(liveViewOnStart({ ...NONE, pressure: true }, ON)).toBe(true);
-      for (const machine of [
-        PreparationDeviceType.SANREMO_YOU,
-        PreparationDeviceType.METICULOUS,
-        PreparationDeviceType.MOVE2,
-      ]) {
-        expect(liveViewOnStart({ ...NONE, machine }, ON)).toBe(true);
+    it('opens for every value that a device delivers', () => {
+      for (const from of [
+        { weight: 'scale' },
+        { pressure: 'pressureSensor' },
+        { temperature: 'machine' },
+      ] as const) {
+        expect(liveViewOnStart(by(from), ON))
+          .withContext(JSON.stringify(from))
+          .toBe(true);
       }
     });
 
     it('stays in the form without a device', () => {
-      expect(liveViewOnStart(NONE, ON)).toBe(false);
-    });
-
-    it('takes a pressure sensor alone only for espresso', () => {
-      expect(
-        liveViewOnStart({ ...NONE, pressure: true, espresso: false }, ON),
-      ).toBe(false);
+      expect(liveViewOnStart(NO_SUPPLIERS, ON)).toBe(false);
     });
 
     it('follows the setting, leaves out the barista mode and opens once', () => {
-      const scale = { ...NONE, scale: true };
+      const scale = by({ weight: 'scale' });
       expect(liveViewOnStart(scale, { ...ON, maximize: false })).toBe(false);
       expect(liveViewOnStart(scale, { ...ON, barista: true })).toBe(false);
       expect(liveViewOnStart(scale, { ...ON, shown: true })).toBe(false);
@@ -53,117 +43,80 @@ describe('live view rules', () => {
   });
 
   describe('liveMeasureRow', () => {
-    it('shows weight with flow, pressure and temperature beside', () => {
-      expect(
-        liveMeasureRow(
-          {
-            ...NONE,
-            scale: true,
-            pressure: true,
-            machine: PreparationDeviceType.SANREMO_YOU,
-          },
-          false,
-        ),
-      ).toEqual({ main: 'weight', side: ['flow', 'pressure', 'temperature'] });
+    it('shows weight with flow, pressure and temperature beside, whoever delivers them', () => {
+      const row = { main: 'weight', side: ['flow', 'pressure', 'temperature'] };
+      for (const from of [
+        { weight: 'scale', pressure: 'machine', temperature: 'machine' },
+        {
+          weight: 'machine',
+          pressure: 'pressureSensor',
+          temperature: 'thermometer',
+        },
+      ] as const) {
+        expect(liveMeasureRow(by(from), false)).toEqual(
+          row as ReturnType<typeof liveMeasureRow>,
+        );
+      }
     });
 
     it('adds the coffee extraction time once the first drip is taken', () => {
       expect(
         liveMeasureRow(
-          { ...NONE, scale: true, pressure: true, temperature: true },
+          by({
+            weight: 'scale',
+            pressure: 'pressureSensor',
+            temperature: 'thermometer',
+          }),
           true,
         ),
       ).toEqual({
         main: 'weight',
         side: ['flow', 'pressure', 'temperature', 'dripTime'],
       });
+      expect(liveMeasureRow(by({ pressure: 'machine' }), true))
+        .withContext('nobody weighs it')
+        .toEqual({ main: 'pressure', side: [] });
     });
 
-    it('takes the weight of a Meticulous from its own load cell', () => {
+    it('puts the next value first without a weight', () => {
       expect(
         liveMeasureRow(
-          { ...NONE, machine: PreparationDeviceType.METICULOUS },
+          by({ pressure: 'pressureSensor', temperature: 'thermometer' }),
           false,
         ),
-      ).toEqual({ main: 'weight', side: ['flow', 'pressure'] });
-    });
-
-    it('puts the next value first without a scale', () => {
-      expect(
-        liveMeasureRow({ ...NONE, pressure: true, temperature: true }, false),
       ).toEqual({ main: 'pressure', side: ['temperature'] });
-      expect(liveMeasureRow({ ...NONE, temperature: true }, false)).toEqual({
-        main: 'temperature',
+      expect(liveMeasureRow(by({ temperature: 'thermometer' }), false)).toEqual(
+        { main: 'temperature', side: [] },
+      );
+      expect(liveMeasureRow(NO_SUPPLIERS, false)).toEqual({
+        main: null,
         side: [],
       });
-      expect(liveMeasureRow(NONE, false)).toEqual({ main: null, side: [] });
-    });
-
-    it('leaves out the pressure outside espresso', () => {
-      expect(
-        liveMeasureRow(
-          { ...NONE, scale: true, pressure: true, espresso: false },
-          false,
-        ),
-      ).toEqual({ main: 'weight', side: ['flow'] });
     });
   });
 
   describe('liveSources', () => {
-    const names = {
-      scale: 'Bookoo Themis',
-      pressure: 'Bookoo Pressure',
-      temperature: 'Combustion',
-      machine: 'Sanremo YOU',
-    };
-
     it('names the device of each value, in the order of the row', () => {
-      expect(
-        liveSources(
-          {
-            ...NONE,
-            scale: true,
-            machine: PreparationDeviceType.SANREMO_YOU,
-          },
-          names,
-        ),
-      ).toEqual([
-        { value: 'weight', names: ['Bookoo Themis'] },
-        { value: 'pressure', names: ['Sanremo YOU'] },
-        { value: 'temperature', names: ['Sanremo YOU'] },
-      ]);
-    });
-
-    it('names both devices that deliver the same value', () => {
-      expect(
-        liveSources(
-          {
-            ...NONE,
-            pressure: true,
-            machine: PreparationDeviceType.SANREMO_YOU,
-          },
-          names,
-        )[0],
-      ).toEqual({
-        value: 'pressure',
-        names: ['Bookoo Pressure', 'Sanremo YOU'],
+      const from = by({
+        weight: 'scale',
+        pressure: 'machine',
+        temperature: 'thermometer',
+        water: 'machine',
       });
-    });
-
-    it('names the Meticulous for its weight and the scale beside it', () => {
-      expect(
-        liveSources(
-          { ...NONE, scale: true, machine: PreparationDeviceType.METICULOUS },
-          { ...names, machine: 'Meticulous' },
-        ),
-      ).toEqual([
-        { value: 'weight', names: ['Bookoo Themis', 'Meticulous'] },
-        { value: 'pressure', names: ['Meticulous'] },
+      const names = {
+        scale: 'Bookoo Themis',
+        pressureSensor: 'Bookoo Pressure',
+        thermometer: 'Combustion',
+        machine: 'Move 2',
+      };
+      expect(liveSources(from, names)).toEqual([
+        { value: 'weight', name: 'Bookoo Themis' },
+        { value: 'pressure', name: 'Move 2' },
+        { value: 'temperature', name: 'Combustion' },
       ]);
-    });
-
-    it('leaves out a device without a name', () => {
-      expect(liveSources({ ...NONE, scale: true }, {})).toEqual([]);
+      expect(liveSources(from, { machine: 'Move 2' }))
+        .withContext('leaves out one without a name')
+        .toEqual([{ value: 'pressure', name: 'Move 2' }]);
     });
   });
 
@@ -183,7 +136,7 @@ describe('live view rules', () => {
   });
 
   describe('liveRecordingRow', () => {
-    const scale = { ...NONE, scale: true };
+    const scale = by({ weight: 'scale' });
 
     it('stands in the form while the brew runs with a device and the live view is closed', () => {
       expect(liveRecordingRow(scale, 'running', false)).toBe(true);
@@ -197,7 +150,7 @@ describe('live view rules', () => {
     });
 
     it('needs a device that delivers values', () => {
-      expect(liveRecordingRow(NONE, 'running', false)).toBe(false);
+      expect(liveRecordingRow(NO_SUPPLIERS, 'running', false)).toBe(false);
     });
   });
   describe('liveReadingText', () => {

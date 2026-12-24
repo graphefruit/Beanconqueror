@@ -13,10 +13,14 @@ import { openFromProfile, settingsGroupPage } from './profile';
 export { BREW_TEST_START } from './test-start';
 
 /**
- * The brew form by its markup, for the performance specs: they look for it in
- * the page itself on every frame (`waitUntilSettled`), where no locator works.
+ * The brew form by its markup, for the performance and device specs: they look
+ * for it in the page itself on every frame (`waitUntilSettled`), where no
+ * locator works.
  */
 export const BREW_FORM = {
+  whole: 'brew-add',
+  /** "Back" in its head, there before the fields. */
+  back: 'brew-add app-header-dismiss-button ion-button',
   /** Its fields, which show once the form is built. */
   fields: 'brew-add brew-brewing ion-input',
   /** "Save" in its bar. */

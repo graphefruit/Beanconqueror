@@ -1,20 +1,51 @@
+import { ProviderToken } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+
+import { ModalController, Platform } from '@ionic/angular';
+
 import { Brew } from '../../../../classes/brew/brew';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
+import { Settings } from '../../../../classes/settings/settings';
+import { BrewTrackingService } from '../../../../services/brewTracking/brew-tracking.service';
+import { CoffeeBluetoothDevicesService } from '../../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { UIAlert } from '../../../../services/uiAlert';
+import { UIAnalytics } from '../../../../services/uiAnalytics';
+import { UIBrewHelper } from '../../../../services/uiBrewHelper';
+import { UIFileHelper } from '../../../../services/uiFileHelper';
+import { UIImage } from '../../../../services/uiImage';
+import { UILog } from '../../../../services/uiLog';
+import { UIPreparationHelper } from '../../../../services/uiPreparationHelper';
+import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
+import { UIToast } from '../../../../services/uiToast';
+import { VisualizerService } from '../../../../services/visualizerService/visualizer-service.service';
+import { BrewCommands } from '../../../../stores/brews/brew-commands';
+import { SettingsStore } from '../../../../stores/settings/settings.store';
+import { FakeDisk } from '../../../../test-utils/fake-disk';
+import { stub } from '../../brew-add/__tests__/brew-add-stubs';
 import { BrewEditComponent } from '../brew-edit.component';
+import { brewEditStubs } from './brew-edit-stubs';
 
 describe('BrewEditComponent flow profile file', () => {
   const STORED_PATH = 'brews/brew-1_flow_profile.json';
+  const NEW_PATH = 'brews/brew-1_flow_profile.new.json';
+  const FORMER_PATH = 'brews/brew-1_flow_profile.former.json';
   let component: BrewEditComponent;
-  let uiFileHelper: jasmine.SpyObj<any>;
+  let disk: FakeDisk;
+  let capacitor: boolean;
   let uiImage: jasmine.SpyObj<any>;
   let brewCommands: jasmine.SpyObj<any>;
-  let brewBrewing: jasmine.SpyObj<any>;
+  let brewBrewing: { customCreationDate: string; brewBrewingGraphEl: unknown };
   let modalController: jasmine.SpyObj<any>;
-  let uiAlert: jasmine.SpyObj<Pick<UIAlert, 'showMessage'>>;
-  let graph: { flow_profile_raw: BrewFlow };
+  let uiAlert: jasmine.SpyObj<
+    Pick<UIAlert, 'showMessage' | 'showMessageWithDetails'>
+  >;
+  let graph: { flow_profile_raw: BrewFlow; stopScaleTimer: () => void };
+  /** What happened to the brew and its files, in its order. */
   let calls: string[];
   let storedFlowProfile: string | undefined;
+  const asked = (what: 'write' | 'delete') =>
+    calls.filter((call) => call.startsWith(what));
+  const newGraph = () => JSON.stringify(graph.flow_profile_raw);
 
   function recordedFlow(): BrewFlow {
     const flow = new BrewFlow();
@@ -33,64 +64,56 @@ describe('BrewEditComponent flow profile file', () => {
     stored.config.uuid = 'brew-1';
     stored.config.unix_timestamp = 1700000000;
     stored.flow_profile = _storedPath;
+    disk.files.clear();
+    if (_storedPath !== '') {
+      disk.files.set(_storedPath, 'stored graph');
+    }
 
     graph = {
       flow_profile_raw: _storedPath === '' ? new BrewFlow() : recordedFlow(),
+      stopScaleTimer: () => undefined,
     };
-    brewBrewing = jasmine.createSpyObj('BrewBrewingComponent', [
-      'saveFlowProfile',
-    ]);
-    brewBrewing.brewBrewingGraphEl = graph;
-    brewBrewing.customCreationDate = new Date(1700000000 * 1000).toISOString();
-    brewBrewing.saveFlowProfile.and.callFake((_uuid: string) => {
-      calls.push('write');
-      return Promise.resolve('brews/' + _uuid + '_flow_profile.json');
-    });
-    modalController = jasmine.createSpyObj('ModalController', ['dismiss']);
-    uiAlert = jasmine.createSpyObj('UIAlert', {
-      showMessage: Promise.resolve(),
-    });
-
-    component = Object.assign(Object.create(BrewEditComponent.prototype), {
-      brew: stored,
-      data: new Brew(),
-      settings: {
-        visualizer_active: false,
-      },
-      brewBrewing,
-      uiFileHelper,
-      uiImage,
-      brewCommands,
-      uiBrewHelper: jasmine.createSpyObj('UIBrewHelper', [
-        'cleanInvisibleBrewData',
-      ]),
-      uiPreparationHelper: jasmine.createSpyObj('UIPreparationHelper', {
-        doMachineSpecificSyncs: Promise.resolve(),
-      }),
-      brewTracking: jasmine.createSpyObj('BrewTrackingService', ['trackBrew']),
-      uiToast: jasmine.createSpyObj('UIToast', ['showInfoToast']),
-      uiAnalytics: jasmine.createSpyObj('UIAnalytics', ['trackEvent']),
-      bleManager: jasmine.createSpyObj('CoffeeBluetoothDevicesService', {
-        getScale: null,
-      }),
-      modalController,
-      uiAlert,
-      visualizerService: jasmine.createSpyObj('VisualizerService', [
-        'uploadToVisualizer',
-      ]),
-    });
+    brewBrewing = {
+      brewBrewingGraphEl: graph,
+      customCreationDate: new Date(1700000000 * 1000).toISOString(),
+    };
+    component = TestBed.runInInjectionContext(() => new BrewEditComponent());
+    component.brew = stored;
+    component.brewBrewing = brewBrewing as BrewEditComponent['brewBrewing'];
     component.ngOnInit();
     spyOn(component.data, 'getPreparation').and.returnValue({} as any);
+  }
+
+  /** A service of the form that a test reads. */
+  function service(token: ProviderToken<unknown>): Record<string, jasmine.Spy> {
+    return TestBed.inject(token) as Record<string, jasmine.Spy>;
+  }
+
+  /** Notes what the disk is asked to do, and lets it. */
+  function noteFiles(): void {
+    const write = disk.replaceInternalFileFromText.bind(disk);
+    const move = disk.renameInternalFile.bind(disk);
+    const remove = disk.deleteInternalFile.bind(disk);
+    spyOn(disk, 'replaceInternalFileFromText').and.callFake((_text, _path) => {
+      calls.push('write ' + _path);
+      return write(_text, _path);
+    });
+    spyOn(disk, 'renameInternalFile').and.callFake((_from, _to) => {
+      calls.push(`move ${_from} to ${_to}`);
+      return move(_from, _to);
+    });
+    spyOn(disk, 'deleteInternalFile').and.callFake((_path) => {
+      calls.push('delete ' + _path);
+      return remove(_path);
+    });
   }
 
   beforeEach(() => {
     calls = [];
     storedFlowProfile = undefined;
-    uiFileHelper = jasmine.createSpyObj('UIFileHelper', ['deleteInternalFile']);
-    uiFileHelper.deleteInternalFile.and.callFake((_path: string) => {
-      calls.push('delete ' + _path);
-      return Promise.resolve();
-    });
+    disk = new FakeDisk();
+    noteFiles();
+    capacitor = true;
     uiImage = jasmine.createSpyObj('UIImage', {
       deleteRemovedPhotos: Promise.resolve(),
     });
@@ -99,6 +122,37 @@ describe('BrewEditComponent flow profile file', () => {
       calls.push('store');
       storedFlowProfile = _brew.flow_profile;
       return Promise.resolve(true);
+    });
+    modalController = jasmine.createSpyObj('ModalController', ['dismiss']);
+    uiAlert = jasmine.createSpyObj('UIAlert', {
+      showMessage: Promise.resolve(),
+      showMessageWithDetails: Promise.resolve(),
+      hideLoadingSpinner: Promise.resolve(),
+      isLoadingSpinnerShown: false,
+    });
+    const settings = new Settings();
+    const spies = (token: { name: string }, ...methods: string[]) =>
+      stub(token, jasmine.createSpyObj(token.name, methods));
+    TestBed.configureTestingModule({
+      providers: [
+        ...brewEditStubs(),
+        stub(UISettingsStorage, { getSettings: () => settings }),
+        stub(SettingsStore, { settings: () => settings }),
+        stub(UIFileHelper, disk),
+        stub(Platform, { is: () => capacitor }),
+        stub(UIImage, uiImage),
+        stub(BrewCommands, brewCommands),
+        stub(ModalController, modalController),
+        stub(UIAlert, uiAlert),
+        stub(CoffeeBluetoothDevicesService, { getScale: (): null => null }),
+        spies(UILog, 'log', 'warn', 'error'),
+        spies(UIBrewHelper, 'cleanInvisibleBrewData'),
+        spies(UIPreparationHelper, 'doMachineSpecificSyncs'),
+        spies(BrewTrackingService, 'trackBrew'),
+        spies(UIToast, 'showInfoToast'),
+        spies(UIAnalytics, 'trackEvent'),
+        spies(VisualizerService, 'uploadToVisualizer'),
+      ],
     });
     createComponent(STORED_PATH);
   });
@@ -118,27 +172,75 @@ describe('BrewEditComponent flow profile file', () => {
 
     await component.updateBrew();
 
-    expect(brewBrewing.saveFlowProfile).toHaveBeenCalledOnceWith('brew-1');
     expect(storedFlowProfile).toBe(STORED_PATH);
-    expect(calls).toEqual(['write', 'store']);
+    expect(calls).toEqual([
+      'write ' + NEW_PATH,
+      'store',
+      // A move deletes the file at its target, so the former one steps aside.
+      `move ${STORED_PATH} to ${FORMER_PATH}`,
+      `move ${NEW_PATH} to ${STORED_PATH}`,
+      'delete ' + FORMER_PATH,
+    ]);
+    expect([...disk.files]).toEqual([[STORED_PATH, newGraph()]]);
   });
 
-  it('removes the file when the new graph could not be written', async () => {
+  it('keeps the former graph when one recorded after a reset could not be written, says so and uploads no other', async () => {
     resetGraph();
     graph.flow_profile_raw = recordedFlow();
-    brewBrewing.saveFlowProfile.and.resolveTo('');
+    disk.refuses = (action) => action === 'write';
+    component.settings.visualizer_active = true;
+    component.settings.visualizer_upload_automatic = true;
 
     await component.updateBrew();
 
-    expect(storedFlowProfile).toBe('');
-    expect(calls).toEqual(['store', 'delete ' + STORED_PATH]);
+    expect(storedFlowProfile).toBe(STORED_PATH);
+    expect(calls).toEqual(['write ' + NEW_PATH, 'store']);
+    expect([...disk.files]).toEqual([[STORED_PATH, 'stored graph']]);
+    expect(
+      service(VisualizerService).uploadToVisualizer,
+    ).not.toHaveBeenCalled();
+    expect(uiAlert.showMessage).toHaveBeenCalledOnceWith(
+      'BREW_GRAPH_NOT_SAVED',
+      'CARE',
+      undefined,
+      true,
+    );
+    expect(uiAlert.showMessage).toHaveBeenCalledBefore(modalController.dismiss);
+    expect(modalController.dismiss).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the stored graph when the one of the form could not be written, and says so', async () => {
+    disk.refuses = (action) => action === 'write';
+
+    await component.updateBrew();
+
+    expect(storedFlowProfile).toBe(STORED_PATH);
+    expect(calls).toEqual(['write ' + NEW_PATH, 'store']);
+    expect([...disk.files]).toEqual([[STORED_PATH, 'stored graph']]);
+    expect(uiAlert.showMessage).toHaveBeenCalledOnceWith(
+      'BREW_GRAPH_NOT_SAVED',
+      'CARE',
+      undefined,
+      true,
+    );
+    expect(modalController.dismiss).toHaveBeenCalledTimes(1);
+  });
+
+  it('writes nothing and says nothing in the browser, which has no files', async () => {
+    capacitor = false;
+
+    await component.updateBrew();
+
+    expect(storedFlowProfile).toBe(STORED_PATH);
+    expect(calls).toEqual(['store']);
+    expect(uiAlert.showMessage).not.toHaveBeenCalled();
   });
 
   it('keeps file and reference when the graph was not reset', async () => {
     await component.updateBrew();
 
     expect(storedFlowProfile).toBe(STORED_PATH);
-    expect(uiFileHelper.deleteInternalFile).not.toHaveBeenCalled();
+    expect([...disk.files]).toEqual([[STORED_PATH, newGraph()]]);
   });
 
   it('keeps file and reference when a reset emptied only the shown graph', async () => {
@@ -146,14 +248,130 @@ describe('BrewEditComponent flow profile file', () => {
 
     await component.updateBrew();
 
-    expect(brewBrewing.saveFlowProfile).not.toHaveBeenCalled();
+    expect(asked('write')).toEqual([]);
     expect(storedFlowProfile).toBe(STORED_PATH);
-    expect(uiFileHelper.deleteInternalFile).not.toHaveBeenCalled();
+    expect(asked('delete')).toEqual([]);
+  });
+
+  describe('on the disk', () => {
+    const failures: Record<string, () => Promise<boolean>> = {
+      'could not be stored': () => Promise.resolve(false),
+      'could not be stored for an error': () =>
+        Promise.reject(new Error('storage closed')),
+    };
+    for (const [name, update] of Object.entries(failures)) {
+      it(`keeps brew and graph as they were when the brew ${name}`, async () => {
+        resetGraph();
+        graph.flow_profile_raw = recordedFlow();
+        brewCommands.update.and.callFake(update);
+
+        await component.updateBrew();
+
+        expect([...disk.files]).toEqual([[STORED_PATH, 'stored graph']]);
+        expect(component.data.flow_profile).toBe('');
+      });
+
+      it(`leaves no first graph behind when the brew ${name}`, async () => {
+        createComponent('');
+        graph.flow_profile_raw = recordedFlow();
+        brewCommands.update.and.callFake(update);
+
+        await component.updateBrew();
+
+        expect([...disk.files]).toEqual([]);
+        expect(component.data.flow_profile).toBe('');
+      });
+    }
+
+    it('replaces the stored graph only once the brew is stored', async () => {
+      let whileStoring: string | undefined;
+      brewCommands.update.and.callFake((_brew: Brew) => {
+        whileStoring = disk.files.get(STORED_PATH);
+        storedFlowProfile = _brew.flow_profile;
+        return Promise.resolve(true);
+      });
+
+      await component.updateBrew();
+
+      expect(whileStoring).toBe('stored graph');
+      expect(storedFlowProfile).toBe(STORED_PATH);
+      expect([...disk.files]).toEqual([[STORED_PATH, newGraph()]]);
+      expect(uiAlert.showMessage).not.toHaveBeenCalled();
+    });
+
+    it('saves once when save is tapped again meanwhile, and misses no graph', async () => {
+      await Promise.all([component.updateBrew(), component.updateBrew()]);
+
+      expect(brewCommands.update).toHaveBeenCalledTimes(1);
+      expect(uiAlert.showMessage).not.toHaveBeenCalled();
+      expect([...disk.files]).toEqual([[STORED_PATH, newGraph()]]);
+      expect(modalController.dismiss).toHaveBeenCalledTimes(1);
+    });
+
+    it('stores the first graph of a brew under its name', async () => {
+      createComponent('');
+      graph.flow_profile_raw = recordedFlow();
+
+      await component.updateBrew();
+
+      expect(storedFlowProfile).toBe(STORED_PATH);
+      expect([...disk.files]).toEqual([[STORED_PATH, newGraph()]]);
+    });
+
+    // A brew that is stored must never name a graph that is not there.
+    it('needs no move for the first graph of a brew, so it is not lost where none succeeds', async () => {
+      createComponent('');
+      graph.flow_profile_raw = recordedFlow();
+      disk.refuses = (action) => action === 'move';
+
+      await component.updateBrew();
+
+      expect(storedFlowProfile).toBe(STORED_PATH);
+      expect([...disk.files]).toEqual([[STORED_PATH, newGraph()]]);
+      expect(uiAlert.showMessage).not.toHaveBeenCalled();
+    });
+
+    it('refers to no first graph when the save after a failed one has none', async () => {
+      createComponent('');
+      graph.flow_profile_raw = recordedFlow();
+      brewCommands.update.and.resolveTo(false);
+      await component.updateBrew();
+      graph.flow_profile_raw = new BrewFlow();
+      brewCommands.update.and.callFake((_brew: Brew) => {
+        storedFlowProfile = _brew.flow_profile;
+        return Promise.resolve(true);
+      });
+
+      await component.updateBrew();
+
+      expect(storedFlowProfile).toBe('');
+      expect([...disk.files]).toEqual([]);
+    });
+
+    it('says so when the new graph cannot take the place of the stored one, keeps that and uploads no other', async () => {
+      disk.refuses = (action) => action === 'move';
+      component.settings.visualizer_active = true;
+      component.settings.visualizer_upload_automatic = true;
+
+      await component.updateBrew();
+
+      expect([...disk.files]).toEqual([[STORED_PATH, 'stored graph']]);
+      expect(
+        service(VisualizerService).uploadToVisualizer,
+      ).not.toHaveBeenCalled();
+      expect(uiAlert.showMessage).toHaveBeenCalledOnceWith(
+        'BREW_GRAPH_NOT_SAVED',
+        'CARE',
+        undefined,
+        true,
+      );
+      expect(modalController.dismiss).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('still finishes saving when the file cannot be removed', async () => {
     resetGraph();
-    uiFileHelper.deleteInternalFile.and.rejectWith(new Error('no such file'));
+    disk.files.clear();
 
     await component.updateBrew();
 
@@ -167,7 +385,7 @@ describe('BrewEditComponent flow profile file', () => {
 
     await component.updateBrew();
 
-    expect(uiFileHelper.deleteInternalFile).not.toHaveBeenCalled();
+    expect(asked('delete')).toEqual([]);
   });
 
   it('deletes the photos removed in the form after the brew was stored', async () => {
@@ -190,30 +408,21 @@ describe('BrewEditComponent flow profile file', () => {
   });
 
   it('tells of success, tracks and closes when the brew was stored', async () => {
-    const component_ = component as unknown as Record<
-      string,
-      Record<string, jasmine.Spy>
-    >;
-
     await component.updateBrew();
 
-    expect(component_.uiToast.showInfoToast).toHaveBeenCalledOnceWith(
+    expect(service(UIToast).showInfoToast).toHaveBeenCalledOnceWith(
       'TOAST_BREW_EDITED_SUCCESSFULLY',
     );
-    expect(component_.brewTracking.trackBrew).toHaveBeenCalledTimes(1);
-    expect(component_.uiAnalytics.trackEvent).toHaveBeenCalled();
+    expect(service(BrewTrackingService).trackBrew).toHaveBeenCalledTimes(1);
+    expect(service(UIAnalytics).trackEvent).toHaveBeenCalled();
     expect(modalController.dismiss).toHaveBeenCalledTimes(1);
     expect(uiAlert.showMessage).not.toHaveBeenCalled();
   });
 
   it('stays open with one message and tells, tracks and uploads nothing when the brew could not be stored', async () => {
-    const component_ = component as unknown as Record<
-      string,
-      Record<string, jasmine.Spy>
-    >;
     component.settings.visualizer_active = true;
     component.settings.visualizer_upload_automatic = true;
-    component_.uiAnalytics.trackEvent.calls.reset();
+    service(UIAnalytics).trackEvent.calls.reset();
     brewCommands.update.and.resolveTo(false);
 
     await component.updateBrew();
@@ -224,14 +433,14 @@ describe('BrewEditComponent flow profile file', () => {
       undefined,
       true,
     );
-    expect(component_.uiToast.showInfoToast).not.toHaveBeenCalled();
-    expect(component_.brewTracking.trackBrew).not.toHaveBeenCalled();
-    expect(component_.uiAnalytics.trackEvent).not.toHaveBeenCalled();
+    expect(service(UIToast).showInfoToast).not.toHaveBeenCalled();
+    expect(service(BrewTrackingService).trackBrew).not.toHaveBeenCalled();
+    expect(service(UIAnalytics).trackEvent).not.toHaveBeenCalled();
     expect(
-      component_.uiPreparationHelper.doMachineSpecificSyncs,
+      service(UIPreparationHelper).doMachineSpecificSyncs,
     ).not.toHaveBeenCalled();
     expect(
-      component_.visualizerService.uploadToVisualizer,
+      service(VisualizerService).uploadToVisualizer,
     ).not.toHaveBeenCalled();
     expect(modalController.dismiss).not.toHaveBeenCalled();
   });
@@ -242,8 +451,8 @@ describe('BrewEditComponent flow profile file', () => {
     await component.updateBrew();
 
     expect(storedFlowProfile).toBe('');
-    expect(uiFileHelper.deleteInternalFile).not.toHaveBeenCalled();
-    expect(brewBrewing.saveFlowProfile).not.toHaveBeenCalled();
+    expect(asked('delete')).toEqual([]);
+    expect(asked('write')).toEqual([]);
   });
 
   it('leaves brew and file alone when editing is left after a reset', async () => {
@@ -253,7 +462,7 @@ describe('BrewEditComponent flow profile file', () => {
 
     expect(modalController.dismiss).toHaveBeenCalledTimes(1);
     expect(brewCommands.update).not.toHaveBeenCalled();
-    expect(uiFileHelper.deleteInternalFile).not.toHaveBeenCalled();
+    expect(asked('delete')).toEqual([]);
     expect(component.brew.flow_profile).toBe(STORED_PATH);
   });
 
@@ -264,11 +473,9 @@ describe('BrewEditComponent flow profile file', () => {
 
     await component.updateBrew();
 
-    const { uiBrewHelper } = component as unknown as {
-      uiBrewHelper: { cleanInvisibleBrewData: jasmine.Spy };
-    };
-    expect(uiBrewHelper.cleanInvisibleBrewData).not.toHaveBeenCalled();
-    expect(brewCommands.update).toHaveBeenCalledWith(
+    expect(service(UIBrewHelper).cleanInvisibleBrewData).not.toHaveBeenCalled();
+    const [stored] = brewCommands.update.calls.mostRecent().args;
+    expect(stored).toEqual(
       jasmine.objectContaining({ note: 'Sweet', rating: 4 }),
     );
   });

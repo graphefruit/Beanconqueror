@@ -1,5 +1,7 @@
 import { signal } from '@angular/core';
 
+import { Subscription } from 'rxjs';
+
 import { FakeLiveBrew } from '../../../../test-utils/fake-live-brew';
 import { BrewFlowComponent } from '../brew-flow.component';
 
@@ -66,11 +68,14 @@ describe('BrewFlowComponent', () => {
         dripTaken: signal(false),
         language: () => 'en',
         settings: { brew_milliseconds: false },
+        timerElement: () => undefined,
         brewFlowContent: ref(content),
         informationContainer: ref(tiles),
         brewFlowContainer: ref(container),
         modalController: jasmine.createSpyObj('modal', ['dismiss']),
         releaseBack: () => undefined,
+        enter: () => undefined,
+        stops: new Subscription(),
         destroyRef: { onDestroy: () => () => undefined },
         cameraVisible: signal(false),
       });
@@ -126,7 +131,9 @@ describe('BrewFlowComponent', () => {
 
     it('shows the hours of a brew that runs past an hour', async () => {
       const time = document.createElement('span');
-      Object.assign(component, { timerElement: { nativeElement: time } });
+      Object.assign(component, {
+        timerElement: () => ({ nativeElement: time }),
+      });
       await component.ionViewDidEnter();
 
       brew.tick(3661);

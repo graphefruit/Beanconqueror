@@ -1,11 +1,18 @@
 import { signal } from '@angular/core';
 
+import {
+  linkScale,
+  SayingScale,
+} from '../../../../brew-session/__tests__/linked-scale';
 import { Brew } from '../../../../classes/brew/brew';
 import { Preparation } from '../../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
 import type { Box, ChartAnnotation } from '../../graph/brew-chart-port';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
+import { linkSensorsOf } from './link-sensors-of';
+import { recorderWith } from './recorder-with';
+import { sourcesWith } from './sources-with';
 
 const TEXTS: Record<string, string> = {
   BREW_DATA_COFFEE_FIRST_DRIP_TIME: 'First drip time',
@@ -36,7 +43,6 @@ describe('BrewBrewingGraphComponent marks', () => {
   let form: FakeRenderer;
   let maximized: FakeRenderer;
   let showTimeOverlay: jasmine.Spy;
-  let weightDelivered: ReturnType<typeof signal<boolean>>;
 
   beforeEach(() => {
     const preparation = new Preparation();
@@ -46,10 +52,12 @@ describe('BrewBrewingGraphComponent marks', () => {
     form = new FakeRenderer();
     maximized = new FakeRenderer();
     showTimeOverlay = jasmine.createSpy('showTimeOverlay').and.resolveTo();
-    weightDelivered = signal(false);
+    const { link } = linkScale(new SayingScale());
+    link.holdForRecording();
     component = Object.assign(
       Object.create(BrewBrewingGraphComponent.prototype),
       {
+        awaitsShot: signal(false),
         data,
         renderer: form,
         maximizedRenderer: maximized,
@@ -57,7 +65,7 @@ describe('BrewBrewingGraphComponent marks', () => {
         marksKey: '',
         graphLabel: signal(''),
         firstDripButton: signal<string | null>(null),
-        baristaModeTargetWeight: undefined,
+        scaleLink: link,
         webhookTargetWeight: 0,
         // A configured webhook, so every test shows where it does not count.
         settings: {
@@ -70,7 +78,6 @@ describe('BrewBrewingGraphComponent marks', () => {
         },
         brewComponent: {
           brewFirstDripTime: { showTimeOverlay },
-          weightDelivered,
         },
       },
     );
@@ -122,11 +129,12 @@ describe('BrewBrewingGraphComponent marks', () => {
     Object.assign(component.brewComponent, {
       brewBrewingPreparationDeviceEl: {
         preparationDeviceConnected: () => true,
+        machineEndsShot: () => true,
       },
     });
     Object.assign(component, {
       baristamode: true,
-      baristaModeTargetWeight: 38,
+      shotTarget: { grams: 38 },
       webhookTargetWeight: 30,
     });
     component.ngDoCheck();
@@ -134,9 +142,25 @@ describe('BrewBrewingGraphComponent marks', () => {
       jasmine.objectContaining({ id: 'target', y: 38 }),
     ]);
 
-    Object.assign(component, { baristaModeTargetWeight: 0 });
+    Object.assign(component, { shotTarget: null });
     component.ngDoCheck();
     expect(form.marks[1]).toEqual([]);
+  });
+
+  it('marks no barista program weight for a shot without a scale, as nothing stops', () => {
+    Object.assign(component.brewComponent, {
+      brewBrewingPreparationDeviceEl: {
+        preparationDeviceConnected: () => true,
+        machineEndsShot: () => true,
+      },
+    });
+    Object.assign(component, {
+      baristamode: true,
+      shotTarget: { grams: 38 },
+      scaleLink: linkScale(null).link,
+    });
+    component.ngDoCheck();
+    expect(form.marks[0]).toEqual([]);
   });
 
   it('marks no barista program weight while the machine is not connected, as nothing stops', () => {
@@ -147,7 +171,7 @@ describe('BrewBrewingGraphComponent marks', () => {
     });
     Object.assign(component, {
       baristamode: true,
-      baristaModeTargetWeight: 38,
+      shotTarget: { grams: 38 },
     });
     component.ngDoCheck();
     expect(form.marks[0]).toEqual([]);
@@ -167,6 +191,7 @@ describe('BrewBrewingGraphComponent marks', () => {
       Object.assign(component.brewComponent, {
         brewBrewingPreparationDeviceEl: {
           preparationDeviceConnected: () => connected,
+          machineEndsShot: () => true,
         },
       });
     });
@@ -204,7 +229,7 @@ describe('BrewBrewingGraphComponent marks', () => {
     it('is the stop weight chosen for a new brew, not a barista program weight', () => {
       Object.assign(component, {
         baristamode: false,
-        baristaModeTargetWeight: 38,
+        shotTarget: { grams: 38 },
       });
       component.ngDoCheck();
       expect(form.marks[0]).toEqual([
@@ -230,7 +255,7 @@ describe('BrewBrewingGraphComponent marks', () => {
   });
 
   it('offers no button where the first drip has no field to change it', () => {
-    Object.assign(component, { brewComponent: { weightDelivered } });
+    Object.assign(component, { brewComponent: {} });
     data.coffee_first_drip_time = 7;
     component.ngDoCheck();
     expect(component.firstDripButton()).toBeNull();
@@ -268,12 +293,7 @@ describe('BrewBrewingGraphComponent new timer run', () => {
   let component: BrewBrewingGraphComponent;
   let data: Brew;
   let form: FakeRenderer;
-  let setTime: jasmine.Spy;
-  let scale: jasmine.SpyObj<{
-    tare(): void;
-    setTimer(): void;
-    getWeight(): number;
-  }>;
+  let initTimer: jasmine.Spy;
   let style: PREPARATION_STYLE_TYPE;
 
   beforeEach(() => {
@@ -284,16 +304,13 @@ describe('BrewBrewingGraphComponent new timer run', () => {
     spyOn(data, 'getPreparation').and.callFake(() =>
       Object.assign(new Preparation(), { style_type: style }),
     );
-    scale = jasmine.createSpyObj('BluetoothScale', {
-      tare: undefined,
-      setTimer: undefined,
-      getWeight: 0,
-    });
+    const scale = new SayingScale();
     form = new FakeRenderer();
-    setTime = jasmine.createSpy('setTime');
+    initTimer = jasmine.createSpy('initTimer');
     component = Object.assign(
       Object.create(BrewBrewingGraphComponent.prototype),
       {
+        awaitsShot: signal(false),
         data,
         renderer: form,
         maximizedRenderer: null,
@@ -307,7 +324,8 @@ describe('BrewBrewingGraphComponent new timer run', () => {
         },
         isEdit: false,
         baristamode: false,
-        flowProfileShown: signal(false),
+        ...recorderWith(),
+        ...sourcesWith(() => ({ scale: true })),
         platform: { is: () => true },
         settings: { bluetooth_command_delay: 0 },
         textToSpeech: jasmine.createSpyObj('TextToSpeechService', [
@@ -317,14 +335,13 @@ describe('BrewBrewingGraphComponent new timer run', () => {
           showLoadingSpinner: Promise.resolve(),
           hideLoadingSpinner: Promise.resolve(),
         }),
+        scaleLink: linkScale(scale).link,
         bleManager: jasmine.createSpyObj('CoffeeBluetoothDevicesService', {
           getScale: scale,
-          getPressureDevice: null,
-          getTemperatureDevice: null,
         }),
+        weightDelivered: signal(true),
         brewComponent: {
-          weightDelivered: signal(true),
-          brewFirstDripTime: { setTime },
+          brewFirstDripTime: { initTimer },
           maximizeFlowGraphIsShown: true,
           timer: { isTimerRunning: () => false },
         },
@@ -342,7 +359,10 @@ describe('BrewBrewingGraphComponent new timer run', () => {
     ] as const) {
       spyOn(component, method).and.stub();
     }
+    linkSensorsOf(component);
   });
+
+  afterEach(() => component.scaleLink.dispose());
 
   function drip(): [number, number] {
     return [
@@ -352,32 +372,34 @@ describe('BrewBrewingGraphComponent new timer run', () => {
   }
 
   it('clears the first drip of a repeated espresso when the timer starts', async () => {
-    await component.timerStarted(undefined);
+    await component.timerStarted('button');
 
     expect(drip()).toEqual([0, 0]);
-    expect(setTime).toHaveBeenCalledOnceWith(0, 0);
+    expect(initTimer).toHaveBeenCalledTimes(1);
   });
 
   it('clears the first drip of the run before a reset', async () => {
     await component.timerReset(undefined);
 
     expect(drip()).toEqual([0, 0]);
-    expect(setTime).toHaveBeenCalledOnceWith(0, 0);
+    expect(initTimer).toHaveBeenCalledTimes(1);
   });
 
   it('keeps the first drip where the app does not find it itself', async () => {
     style = PREPARATION_STYLE_TYPE.POUR_OVER;
-    await component.timerStarted(undefined);
+    await component.timerStarted('button');
     expect(drip()).withContext('filter').toEqual([8, 300]);
 
     style = PREPARATION_STYLE_TYPE.ESPRESSO;
-    component.brewComponent.weightDelivered.set(false);
-    await component.timerStarted(undefined);
+    Object.assign(component, { weightDelivered: signal(false) });
+    await component.timerStarted('button');
     expect(drip()).withContext('no weight').toEqual([8, 300]);
 
-    component.brewComponent.weightDelivered.set(true);
-    Object.assign(component, { baristamode: true });
-    await component.timerStarted(undefined);
+    Object.assign(component, {
+      weightDelivered: signal(true),
+      baristamode: true,
+    });
+    await component.timerStarted('button');
     expect(drip()).withContext('barista page').toEqual([8, 300]);
 
     Object.assign(component, {
@@ -387,9 +409,9 @@ describe('BrewBrewingGraphComponent new timer run', () => {
         brewFirstDripTime: undefined,
       },
     });
-    await component.timerStarted(undefined);
+    await component.timerStarted('button');
     expect(drip()).withContext('no field').toEqual([8, 300]);
-    expect(setTime).not.toHaveBeenCalled();
+    expect(initTimer).not.toHaveBeenCalled();
   });
 
   it('marks the saved stop of an edited brew only until its timer runs again', async () => {
@@ -423,7 +445,7 @@ describe('BrewBrewingGraphComponent new timer run', () => {
     ): Promise<readonly ChartAnnotation[]> {
       data.brew_beverage_quantity = 40;
       Object.assign(component, values);
-      await component.timerStarted(undefined);
+      await component.timerStarted('button');
       component.ngDoCheck();
       return form.marks[0].filter((mark) => mark.id === 'target');
     }

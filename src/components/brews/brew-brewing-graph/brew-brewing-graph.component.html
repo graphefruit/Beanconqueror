@@ -1,7 +1,9 @@
 @let series = seriesState();
 @let shallProfileHidden = shallFlowProfileBeHidden();
+@let from = shownSources();
 
-@if(settings.bluetooth_scale_espresso_just_one_cup === true && brewComponent.choosenPreparation.style_type === PREPARATION_STYLE_TYPE.ESPRESSO)
+<!-- A machine that weighs has the whole coffee on it. -->
+@if(settings.bluetooth_scale_espresso_just_one_cup === true && brewComponent.choosenPreparation.style_type === PREPARATION_STYLE_TYPE.ESPRESSO && from.weight !== 'machine')
   {
   <ion-grid class="ion-padding-horizontal ion-margin-bottom ion-no-padding brew-information-panel">
     <ion-row>
@@ -92,14 +94,14 @@
       </ion-row>
     }
     <ion-row style="padding-bottom:5px;">
-      @if ((uiSmartScaleConnected || ( uiPreparationDeviceConnected &&  uiPreparationDeviceType === PREPARATION_DEVICE_TYPE_ENUM.METICULOUS))) {
-        <ion-col size="{{graphIconColSize}}"
+      @if (from.weight !== null) {
+        <ion-col size="{{tileColumns()}}"
           style="padding-right:5px;">
           <ion-card class="flow-profile ion-text-center trace-card" style="height: 100%;" [style.--card-color]="series.weight?.color || 'var(--ion-color-accent)'">
             <ion-card-header>
               <span class="visually-hidden">{{ 'BREW_FLOW_WEIGHT' | translate }}</span>
               <div #smartScaleWeight>? g</div>
-              @if (uiSmartScaleConnectedSupportsTwoWeights) {
+              @if (from.secondWeight !== null) {
                 <div #smartScaleSecondWeight>?g</div>
               }
               <!-- We do this, because when the timer is not running and you change the grind-weight aswell as the quantity, we would need to somehow make a change call
@@ -116,15 +118,15 @@
           </ion-card>
         </ion-col>
       }
-      @if ((uiSmartScaleConnected || ( uiPreparationDeviceConnected &&  uiPreparationDeviceType === PREPARATION_DEVICE_TYPE_ENUM.METICULOUS))) {
-        <ion-col size="{{graphIconColSize}}"
+      @if (from.weight !== null) {
+        <ion-col size="{{tileColumns()}}"
           style="padding-right:5px;">
           <ion-card class="flow-profile ion-text-center trace-card" style="height: 100%;" [style.--card-color]="series.realtime_flow?.color || '#09485d'">
             <ion-card-header>
               <span class="visually-hidden">{{ 'A11Y.FLOW_RATE_TILE' | translate }}</span>
               <div class='information-tile-no-overflow' #smartScaleWeightPerSecond>? g/s</div>
               <div class='information-tile-no-overflow' #smartScaleAvgFlowPerSecond>? g/s</div>
-              @if (uiSmartScaleConnectedSupportsTwoWeights) {
+              @if (from.secondWeight !== null) {
                 <div class='information-tile-no-overflow' #smartScaleWeightSecondPerSecond>? g/s</div>
               }
             </ion-card-header>
@@ -134,16 +136,17 @@
           </ion-card>
         </ion-col>
       }
-      @if ((uiPressureConnected ||  uiPreparationDeviceConnected) && brewComponent.choosenPreparation.style_type === PREPARATION_STYLE_TYPE.ESPRESSO) {
+      @if (from.pressure !== null) {
+        @let zeroable = from.pressure === 'pressureSensor';
         <ion-col (click)="resetPressure()" style="padding-right:5px;"
-          size="{{graphIconColSize}}"
-          [attr.role]="uiPressureConnected ? 'button' : null" [attr.tabindex]="uiPressureConnected ? 0 : null"
+          size="{{tileColumns()}}"
+          [attr.role]="zeroable ? 'button' : null" [attr.tabindex]="zeroable ? 0 : null"
           (keydown.enter)="resetPressure()" (keydown.space)="$event.preventDefault(); resetPressure()">
           <ion-card class="flow-profile ion-text-center trace-card" style="height: 100%;" [style.--card-color]="series.pressure?.color || '#05c793'">
             <ion-card-header>
               <span class="visually-hidden">{{ 'BREW_PRESSURE_FLOW' | translate }}</span>
               <div #pressure>? bar</div>
-              @if (uiPressureConnected) {
+              @if (zeroable) {
                 <span class="visually-hidden">{{ 'A11Y.ZERO_PRESSURE' | translate }}</span>
               }
             </ion-card-header>
@@ -153,9 +156,9 @@
           </ion-card>
         </ion-col>
       }
-      @if (uiTemperatureConnected ||  (uiPreparationDeviceConnected &&  uiPreparationDeviceType !== PREPARATION_DEVICE_TYPE_ENUM.METICULOUS)) {
+      @if (from.temperature !== null) {
         <ion-col
-          size="{{graphIconColSize}}">
+          size="{{tileColumns()}}">
           <ion-card class="flow-profile ion-text-center trace-card" style="height: 100%;" [style.--card-color]="series.temperature?.color || '#cc3311'">
             <ion-card-header>
               <span class="visually-hidden">{{ 'BREW_TEMPERATURE_REALTIME' | translate }}</span>

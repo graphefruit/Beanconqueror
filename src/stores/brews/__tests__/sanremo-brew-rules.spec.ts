@@ -10,7 +10,7 @@ import {
   sanremoProgramKey,
   sanremoProgramOptions,
   sanremoProgramTarget,
-  sanremoShotLabel,
+  sanremoShotKey,
   sanremoStartLabel,
   sanremoWeightStopArmed,
 } from '../sanremo-brew-rules';
@@ -201,37 +201,52 @@ describe('sanremoStartLabel', () => {
     ).toBe('SANREMO_BREW.START_PLACE_SPOKEN');
   });
 
-  it('keeps the plain start for a key, and for a place not chosen yet', () => {
+  it('starts a key by its name, and the manual program in words', () => {
     expect(
       sanremoStartLabel(SanremoYOUMode.PROFILE_P1_CONTROLLING, 12, 'x'),
-    ).toBeUndefined();
+    ).toEqual({
+      key: 'SANREMO_BREW.START_PROGRAM',
+      spokenKey: 'SANREMO_BREW.START_PROGRAM_SPOKEN',
+      params: { program: 'P1' },
+    });
     expect(
-      sanremoStartLabel(SanremoYOUMode.SLOT_CONTROLLING, undefined, undefined),
-    ).toBeUndefined();
+      sanremoStartLabel(
+        SanremoYOUMode.MANUAL_CONTROLLING,
+        undefined,
+        undefined,
+      ),
+    ).toEqual({
+      key: 'SANREMO_BREW.START_MANUAL',
+      spokenKey: 'SANREMO_BREW.START_MANUAL_SPOKEN',
+      params: {},
+    });
+  });
+
+  it('keeps the plain start for a place not chosen yet and where the app starts nothing', () => {
+    for (const mode of [
+      SanremoYOUMode.SLOT_CONTROLLING,
+      SanremoYOUMode.LISTENING,
+      undefined,
+    ]) {
+      expect(sanremoStartLabel(mode, undefined, undefined)).toBeUndefined();
+    }
   });
 });
 
-describe('sanremoShotLabel', () => {
-  it('names a program by its key', () => {
-    expect(sanremoShotLabel({ kind: 'program', program: 2 })).toEqual({
-      key: 'SANREMO_BREW.PROGRAM_P2',
-    });
-    expect(sanremoShotLabel({ kind: 'program', program: 4 })).toEqual({
-      key: 'SANREMO_BREW.PROGRAM_MANUAL',
-    });
+describe('sanremoShotKey', () => {
+  it('names each program', () => {
+    expect((['P1', 'P2', 'P3', 'M'] as const).map(sanremoShotKey)).toEqual([
+      'SANREMO_BREW.PROGRAM_P1',
+      'SANREMO_BREW.PROGRAM_P2',
+      'SANREMO_BREW.PROGRAM_P3',
+      'SANREMO_BREW.PROGRAM_MANUAL',
+    ]);
   });
 
-  it('names a place by its number', () => {
-    expect(sanremoShotLabel({ kind: 'slot', slot: 12 })).toEqual({
-      key: 'SANREMO_BREW.PLACE',
-      params: { place: 12 },
-    });
-  });
-
-  it('says when the program is not known', () => {
-    expect(sanremoShotLabel({ kind: 'unknown' })).toEqual({
-      key: 'SANREMO_BREW.PROGRAM_UNKNOWN',
-    });
+  it('says of a shot without one, as from a place, that it is not known', () => {
+    for (const program of ['single', undefined] as const) {
+      expect(sanremoShotKey(program)).toBe('SANREMO_BREW.PROGRAM_UNKNOWN');
+    }
   });
 });
 

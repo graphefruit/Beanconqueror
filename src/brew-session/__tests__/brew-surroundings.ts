@@ -2,21 +2,29 @@ import { HttpClient } from '@angular/common/http';
 import {
   DestroyRef,
   EnvironmentProviders,
-  EventEmitter,
   Provider,
   provideZonelessChangeDetection,
+  reflectComponentType,
   signal,
   Type,
 } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap } from '@angular/router';
+import { provideRouter, Routes } from '@angular/router';
 
-import { ModalController, NavController, Platform } from '@ionic/angular';
+import {
+  IonModalToken,
+  ModalController,
+  NavController,
+  Platform,
+} from '@ionic/angular';
 import { addIcons } from 'ionicons';
 
-import { provideTranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { EMPTY, Subject, Subscription } from 'rxjs';
 
+import { routes as appRoutes } from '../../app/app.routes';
+import { routes as baristamodeRoutes } from '../../app/baristamode/baristamode.routes';
+import en from '../../assets/i18n/en.json';
 import { Bean } from '../../classes/bean/bean';
 import { Brew, BrewInstanceHelper } from '../../classes/brew/brew';
 import { BluetoothScale } from '../../classes/devices/bluetoothDevice';
@@ -28,14 +36,13 @@ import { StorageClass } from '../../classes/storageClass';
 import { UplotRenderer } from '../../components/brews/graph/uplot-renderer';
 import { PREPARATION_TYPES } from '../../enums/preparations/preparationTypes';
 import { beanconquerorIcons } from '../../generated/icon-registry';
+import { IBaristamodeBrew } from '../../interfaces/brew/iBaristamodeBrew';
 import { Announcer } from '../../services/a11y/announcer.service';
 import { BrewTrackingService } from '../../services/brewTracking/brew-tracking.service';
 import {
   CoffeeBluetoothDevicesService,
   CoffeeBluetoothServiceEvent,
 } from '../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
-import { HapticService } from '../../services/hapticService/haptic.service';
-import { TextToSpeechService } from '../../services/textToSpeech/text-to-speech.service';
 import { ThemeService } from '../../services/theme/theme.service';
 import { UIAlert } from '../../services/uiAlert';
 import { UIAnalytics } from '../../services/uiAnalytics';
@@ -62,13 +69,39 @@ import {
   pendingTimers,
   uninstallFakeClock,
 } from '../../test-utils/fake-clock';
+import { FakeDisk } from '../../test-utils/fake-disk';
+import { runFramesAtOnce } from '../../test-utils/frames-at-once';
 import { MemoryDatabase } from '../../test-utils/memory-database';
+import { STORED_BREW, withUuid } from '../../test-utils/stored-entries';
+import { BrewPhone } from './brew-phone';
 import type { BrewSetup } from './brew-session-driver';
+import { heardEvents, knownDevices, PhoneBluetooth } from './phone-bluetooth';
 
 /** Every brew starts on the same morning, so none runs over midnight. */
 const MORNING = new Date(2026, 0, 15, 8, 0, 0);
-/** The uuid of the stored method. */
+/** A message to wait is there only after a moment, in which the app goes on. */
+const MESSAGE_COMES_MS = 20;
+/** The uuid of the stored method, and of the one to change to. */
 export const METHOD = 'method';
+export const OTHER_METHOD = 'other method';
+
+/** Where the page of the barista mode is, and the page its user came from. */
+export const BARISTA_PAGE = '/baristamode/barista';
+export const PAGE_BEFORE = '/home/profile';
+/**
+ * The barista mode with the routes and the guards it has in the app, so what
+ * the app asks before it is left is asked here too. The tabs around its page
+ * are not there, and the page before is empty.
+ */
+const ROUTES: Routes = [
+  {
+    path: 'baristamode',
+    canDeactivate: appRoutes.find(({ path }) => path === 'baristamode')
+      .canDeactivate,
+    children: baristamodeRoutes,
+  },
+  { path: 'home/profile', children: [] },
+];
 
 const BLANK_ICON =
   'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg"/>';
@@ -76,60 +109,83 @@ const BLANK_ICON =
 const nothing = () => undefined;
 const done = () => Promise.resolve();
 
-/** A stored entry: plain data with a uuid. */
-function stored<T extends { config: { uuid: string } }>(
-  entry: T,
+/** A method with its machine; what it hides is switched off for this method alone. */
+function storedMethod(
   uuid: string,
-): T {
-  entry.config.uuid = uuid;
-  return jsonCopy(entry);
+  { style, machine, hides }: BrewSetup['otherMethod'],
+  different: BrewSetup['method'] = {},
+): Preparation {
+  const entry = withUuid(new Preparation(), uuid, {
+    name: uuid,
+    style_type: style,
+    type: machine?.type ?? PREPARATION_TYPES.CUSTOM_PREPARATION,
+    use_custom_parameters: hides !== undefined,
+  });
+  Object.assign(entry, different);
+  hides?.forEach((field) => (entry.manage_parameters[field] = false));
+  Object.assign(entry.connectedPreparationDevice, machine?.connection);
+  return entry;
 }
 
-/** The database of someone with one bean, one grinder and one method. */
+/** The database of someone with one bean, one grinder and a method or two. */
 export function storedData(setup: BrewSetup): Record<string, unknown[]> {
-  const { machine } = setup;
+  const { style, otherMethod } = setup;
+  const machine = setup.machine ?? otherMethod?.machine;
   const settings = Object.assign(
     new Settings(),
-    { scale_id: 'scale' },
+    {
+      scale_id: 'scale',
+      // As stored before the app was updated; only a new installation has the
+      // open protocol for each Acaia scale.
+      bluetooth_scale_acaia_connection_mode: 'V2',
+    },
+    knownDevices(setup.devices ?? {}),
     setup.settings,
   );
-  const method: Preparation = Object.assign(new Preparation(), {
-    name: 'Method',
-    style_type: setup.style,
-    type: machine?.type ?? PREPARATION_TYPES.CUSTOM_PREPARATION,
-  });
-  Object.assign(method.connectedPreparationDevice, machine?.connection);
   // A new brew takes the settings of the machine from the brew before.
-  const before = Object.assign(new Brew(), {
+  const before = withUuid(new Brew(), 'before', {
     method_of_preparation: METHOD,
     preparationDeviceBrew: {
       type: machine?.connection.type,
       params: machine?.brewParams,
     },
+    ...setup.before,
   });
-  return {
-    SETTINGS: [stored(settings, 'settings')],
-    BEANS: [stored(Object.assign(new Bean(), { name: 'Bean' }), 'bean')],
-    MILL: [stored(Object.assign(new Mill(), { name: 'Grinder' }), 'mill')],
-    PREPARATION: [stored(method, METHOD)],
-    BREWS: machine && setup.mode === 'form' ? [stored(before, 'before')] : [],
-  };
+  return jsonCopy({
+    SETTINGS: [withUuid(settings, 'settings')],
+    BEANS: [withUuid(new Bean(), 'bean', { name: 'Bean' })],
+    MILL: [withUuid(new Mill(), 'mill', { name: 'Grinder' })],
+    PREPARATION: [
+      storedMethod(METHOD, { style, machine: setup.machine }, setup.method),
+      ...(otherMethod
+        ? [storedMethod(OTHER_METHOD, { style, ...otherMethod })]
+        : []),
+    ],
+    BREWS: [
+      ...((machine || setup.before) && setup.mode === 'form' ? [before] : []),
+      ...(setup.mode === 'edit' ? [storedBrew()] : []),
+    ],
+  });
+}
+
+/** A brew of yesterday without a graph. */
+function storedBrew(): Brew {
+  const brew = withUuid(new Brew(), STORED_BREW, {
+    bean: 'bean',
+    mill: 'mill',
+    method_of_preparation: METHOD,
+    grind_weight: 18,
+    brew_time: 30,
+    brew_beverage_quantity: 36,
+  });
+  brew.config.unix_timestamp = MORNING.getTime() / 1000 - 24 * 60 * 60;
+  return brew;
 }
 
 /** What a brew calls, but nothing a test looks at. */
 const WITHOUT_A_PART: readonly Provider[] = [
   { provide: HttpClient, useValue: {} },
   { provide: NavController, useValue: {} },
-  { provide: HapticService, useValue: { vibrate: done } },
-  {
-    provide: TextToSpeechService,
-    useValue: {
-      speak: nothing,
-      speakInFull: nothing,
-      speakTime: nothing,
-      end: nothing,
-    },
-  },
   { provide: ThemeService, useValue: { dark: signal(false) } },
   {
     provide: UIAnalytics,
@@ -137,43 +193,18 @@ const WITHOUT_A_PART: readonly Provider[] = [
   },
   { provide: BrewTrackingService, useValue: { trackBrew: nothing } },
   { provide: UIHealthKit, useValue: {} },
-  { provide: UIImage, useValue: { deleteAddedPhotos: nothing } },
-  { provide: VisualizerService, useValue: {} },
+  {
+    provide: UIImage,
+    useValue: { deleteAddedPhotos: nothing, deleteRemovedPhotos: done },
+  },
 ];
 
-/** The events of a device that someone listens to. */
-function heardEvents(device: BluetoothScale | PressureDevice): string[] {
-  return Object.entries(device)
-    .filter(([, event]) => event instanceof EventEmitter && event.observed)
-    .map(([name]) => name);
-}
-
 /**
- * Runs animation frames at once instead of with the screen. The app builds the
- * brew form over several frames: waiting for real ones takes long, and how many
- * pass would change from run to run. The fake clock does not hold them back,
- * so Ionic never waits for a frame that does not come.
+ * What the app keeps going with or without a brew: its clock, the drivers of
+ * connected devices and the search for a lost one.
  */
-function runFramesAtOnce(): void {
-  const frames = new Map<number, FrameRequestCallback>();
-  // Apart from the ids of real frames, which a late cancel could hit.
-  let last = 1_000_000;
-  const channel = new MessageChannel();
-  channel.port1.onmessage = ({ data }: MessageEvent<number>) => {
-    const frame = frames.get(data);
-    frames.delete(data);
-    frame?.(performance.now());
-  };
-  spyOn(window, 'requestAnimationFrame').and.callFake((frame) => {
-    last++;
-    frames.set(last, frame);
-    channel.port2.postMessage(last);
-    return last;
-  });
-  spyOn(window, 'cancelAnimationFrame').and.callFake((id) => {
-    frames.delete(id);
-  });
-}
+const OF_THE_APP =
+  /AppClock|\/classes\/devices\/(?!common\/)|\/coffeeBluetoothDevices\//;
 
 /** Everything is recorded, but no graph is painted. */
 function paintNothing(): void {
@@ -210,6 +241,51 @@ function useBlankIcons(): () => void {
   return () => names.forEach((name) => registered().delete(name));
 }
 
+/** What the app opens a dialog with. */
+export interface DialogOptions {
+  readonly component: Type<unknown>;
+  readonly id?: string;
+  readonly componentProps?: Readonly<Record<string, unknown>>;
+}
+
+/** A dialog as a screen has drawn it. */
+export interface DrawnDialog {
+  /** What it shows, which is in the page until the dialog is gone. */
+  readonly content: Element;
+  /** Resolves once it has come in. */
+  readonly entered: Promise<void>;
+}
+
+/** Draws the dialogs, for a test that looks at them. */
+export interface DialogScreen {
+  /** Undefined for a dialog that this screen does not draw. */
+  show(dialog: DialogOptions): DrawnDialog | undefined;
+  /** The dialog was closed; it may be one that this screen does not show. */
+  hide(id: string): void;
+}
+
+/** What is different from a phone whose dialogs a test only gets told of. */
+export interface SurroundingsOptions {
+  /** The app runs in a browser, without the plugins of a phone. */
+  readonly inBrowser?: boolean;
+  /** The phone is an iPhone with VoiceOver. */
+  readonly voiceOver?: boolean;
+  /** Draws the dialogs, and the graphs are painted. */
+  readonly screen?: DialogScreen;
+  /** The Bluetooth of devices that are reached through their drivers. */
+  readonly radio?: PhoneBluetooth;
+}
+
+/** What the app looks for in a dialog; nothing before it is shown. */
+function findIn(
+  dialog: { readonly content: Element } | undefined,
+  selector: string,
+): Element | null {
+  return dialog?.content.matches(selector)
+    ? dialog.content
+    : (dialog?.content.querySelector(selector) ?? null);
+}
+
 /**
  * The app around a brew: the real storages, stores and commands on a database
  * in memory, Bluetooth without a radio, and messages, dialogs and files that
@@ -218,6 +294,9 @@ function useBlankIcons(): () => void {
 export class BrewSurroundings {
   /** Keys of the toasts and alerts, in order. */
   public readonly messages: string[] = [];
+  /** Those that go by themselves, and those the user has to close. */
+  public readonly toasts: string[] = [];
+  public readonly alerts: string[] = [];
   /** Keys of the messages shown while the app waits. */
   public readonly waits: string[] = [];
   /** What was announced to a screen reader. */
@@ -227,32 +306,55 @@ export class BrewSurroundings {
   public readonly closed: string[] = [];
   /** What was logged as an error. */
   public readonly errors: string[] = [];
-  public readonly files = new Map<string, string>();
+  /** The ids of the scales the app looked for by itself. */
+  public readonly scalesLookedFor: string[] = [];
+  /** The uuids of the shots sent to Visualizer. */
+  public readonly uploads: string[] = [];
+  public readonly disk = new FakeDisk();
   public readonly db = new MemoryDatabase();
+  public readonly phone: BrewPhone;
   /** A message to wait is shown. */
   public busy = false;
+  /** How the user answers a question of the app. */
+  public answer: 'YES' | 'NO' = 'YES';
 
   private readonly bluetooth = new Subject<CoffeeBluetoothServiceEvent>();
   /** Every device the app was connected to. */
   private readonly devices = new Set<BluetoothScale | PressureDevice>();
-  /** What waits for the end of each dialog that is open. */
+  /** What waits for the end of each dialog that is open, that of the form first. */
   private readonly dialogs = new Map<string, (result: object) => void>();
+  /** What each dialog shows, or has shown, in the order they were opened. */
+  private readonly shown: { id: string; content: Element }[] = [];
+  /** The dialog around the form, as far as the form knows it. */
+  private readonly formDialog = new EventTarget() as HTMLIonModalElement;
   private answerCountdown: (role: string) => void = nothing;
   private removeIcons: () => void = nothing;
   private readonly cacheSubscriptions: Subscription[] = [];
 
-  /** `inBrowser`: the build that runs without the plugins of a phone. */
-  public constructor(private readonly inBrowser = false) {}
+  public constructor(private readonly options: SurroundingsOptions = {}) {
+    this.phone = new BrewPhone(options.voiceOver);
+  }
 
-  /** Installs the clock and reads the entries `stored` under each key. */
-  public async setUp(stored: Record<string, unknown[]>): Promise<void> {
+  /**
+   * Installs the clock and reads the entries `stored` under each key.
+   * `instead` takes the place of what is only noted down or left out here.
+   */
+  public async setUp(
+    stored: Record<string, unknown[]>,
+    instead: readonly Provider[] = [],
+  ): Promise<void> {
     installFakeClock();
     jasmine.clock().mockDate(MORNING);
     runFramesAtOnce();
-    paintNothing();
+    if (!this.options.screen) {
+      paintNothing();
+    }
     this.removeIcons = useBlankIcons();
+    this.options.radio?.install();
     BrewInstanceHelper.setEntryAmountBackToZero();
-    TestBed.configureTestingModule({ providers: this.providers() });
+    TestBed.configureTestingModule({
+      providers: [...this.providers(), ...instead],
+    });
     for (const [key, entries] of Object.entries(stored)) {
       this.db.values.set(key, entries);
     }
@@ -262,10 +364,10 @@ export class BrewSurroundings {
   /** Timers that are due and events the app listens to. */
   public running(): string[] {
     return [
-      // The clock of the app ticks on every page.
-      ...pendingTimers().filter((timer) => !timer.includes('AppClock')),
+      ...pendingTimers().filter((timer) => !OF_THE_APP.test(timer)),
       ...[...this.devices].flatMap(heardEvents),
       ...(this.bluetooth.observed ? ['Bluetooth'] : []),
+      ...(this.options.radio?.running() ?? []),
     ];
   }
 
@@ -274,22 +376,46 @@ export class BrewSurroundings {
       subscription.unsubscribe(),
     );
     this.removeIcons();
+    this.options.radio?.uninstall();
     BrewInstanceHelper.setEntryAmountBackToZero();
     // Due are only the clock of the app and what running() has told of.
     discardPendingTimers();
     uninstallFakeClock();
   }
 
-  /** Shows a dialog; resolves once it is closed. */
-  public openDialog(id: string): Promise<object> {
-    return new Promise((resolve) => this.dialogs.set(id, resolve));
+  /** Shows `content` in a dialog; resolves once that is closed. */
+  public openDialog(id: string, content: Element): Promise<object> {
+    this.shown.push({ id, content });
+    return this.untilClosed(id);
   }
 
   /** Closes a dialog, by the app or by a tap in it; false when it is not open. */
   public closeDialog(id: string, result: object = {}): boolean {
     const close = this.dialogs.get(id);
     close?.(result);
+    this.options.screen?.hide(id);
     return this.dialogs.delete(id);
+  }
+
+  /** The back button closes the dialog on top, as Ionic has it; that of the form may ask first. */
+  public async pressBack(): Promise<void> {
+    const open = [...this.dialogs.keys()];
+    const { canDismiss } = this.formDialog;
+    if (
+      open.length === 1 &&
+      typeof canDismiss === 'function' &&
+      !(await canDismiss(undefined, 'backdrop'))
+    ) {
+      return;
+    }
+    this.closeDialog(open.at(-1));
+  }
+
+  /** The texts of the app in English instead of their keys. */
+  public speakEnglish(): void {
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('en', en);
+    translate.use('en');
   }
 
   /** Taps a button of the countdown before an automatic save. */
@@ -367,24 +493,32 @@ export class BrewSurroundings {
       ...database,
       provideZonelessChangeDetection(),
       provideTranslateService(),
-      {
-        provide: CoffeeBluetoothDevicesService,
-        useFactory: (state: DeviceState) => this.bluetoothOf(state),
-        deps: [DeviceState],
-      },
+      provideRouter(ROUTES),
+      ...(this.options.radio
+        ? []
+        : [
+            {
+              provide: CoffeeBluetoothDevicesService,
+              useFactory: (state: DeviceState) => this.bluetoothOf(state),
+              deps: [DeviceState],
+            },
+          ]),
       { provide: UIAlert, useValue: alert },
       { provide: UILog, useValue: log },
-      { provide: UIToast, useValue: this.toasts() },
+      { provide: UIToast, useValue: this.toast() },
       { provide: ModalController, useValue: this.modals() },
-      { provide: UIFileHelper, useValue: this.fileHelper() },
+      { provide: IonModalToken, useValue: this.formDialog },
+      { provide: UIFileHelper, useValue: this.disk },
       { provide: Announcer, useValue: this.announcer() },
-      ...this.phone(),
+      { provide: VisualizerService, useValue: this.visualizer() },
+      ...this.phone.providers(),
+      ...this.platform(),
       ...WITHOUT_A_PART,
     ];
   }
 
-  private phone(): Provider[] {
-    const names = this.inBrowser ? ['mobileweb'] : ['capacitor', 'android'];
+  private platform(): Provider[] {
+    const names = this.options.inBrowser ? ['mobileweb'] : this.phone.platforms;
     return [
       {
         provide: Platform,
@@ -396,11 +530,16 @@ export class BrewSurroundings {
           backButton: { subscribeWithPriority: () => new Subscription() },
         },
       },
-      {
-        provide: ActivatedRoute,
-        useValue: { snapshot: { queryParamMap: convertToParamMap({}) } },
-      },
     ];
+  }
+
+  private visualizer() {
+    return {
+      uploadBaristamodeBrewToVisualizer: ({ config }: IBaristamodeBrew) => {
+        this.uploads.push(config.uuid);
+        return Promise.resolve();
+      },
+    };
   }
 
   private announcer() {
@@ -417,8 +556,11 @@ export class BrewSurroundings {
       getPressureDevice: () => state.pressureDevice() ?? undefined,
       getTemperatureDevice: () => state.temperatureDevice() ?? undefined,
       getRefractometerDevice: () => undefined,
-      scaleTarget: () => '',
-      connectScale: () => Promise.resolve('connected'),
+      scaleTarget: () => this.scalesLookedFor.at(-1) ?? '',
+      connectScale: (id: string) => {
+        this.scalesLookedFor.push(id);
+        return Promise.resolve('connected');
+      },
     };
   }
 
@@ -442,29 +584,43 @@ export class BrewSurroundings {
     };
     const tell = (message: string) => {
       this.messages.push(message);
+      this.alerts.push(message);
+      return Promise.resolve();
+    };
+    const ask = async (message: string) => {
+      await tell(message);
+      return this.answer;
+    };
+    const goOn = () => {
+      this.busy = false;
       return Promise.resolve();
     };
     return {
       showLoadingSpinner: wait,
       showLoadingMessage: wait,
+      isLoadingSpinnerShown: () => this.busy,
       setLoadingSpinnerMessage: (message: string) => {
         this.waits.push(message);
       },
-      hideLoadingSpinner: () => {
-        this.busy = false;
-        return Promise.resolve();
+      hideLoadingSpinner: goOn,
+      withLoadingSpinner: async <T>(action: () => Promise<T>) => {
+        await wait();
+        await new Promise((resolve) => setTimeout(resolve, MESSAGE_COMES_MS));
+        return action().finally(goOn);
       },
+      presentCustomPopover: tell,
       showMessage: tell,
-      showConfirm: (message: string) => tell(message).then(() => 'YES'),
-      showConfirmWithYesNoTranslation: (message: string) =>
-        tell(message).then(() => 'YES'),
+      showMessageWithDetails: tell,
+      showConfirm: ask,
+      showConfirmWithYesNoTranslation: ask,
     };
   }
 
-  private toasts() {
+  private toast() {
     return {
       showInfoToast: (message: string) => {
         this.messages.push(message);
+        this.toasts.push(message);
         return Promise.resolve();
       },
       showAutomaticSaveTimer: (seconds: number, end?: AbortSignal) => {
@@ -484,10 +640,19 @@ export class BrewSurroundings {
 
   private modals() {
     return {
-      create: ({ id = '' }: { id?: string }) => {
+      create: (dialog: DialogOptions) => {
+        const { id = '' } = dialog;
         this.opened.push(id);
-        const closed = this.openDialog(id);
-        return Promise.resolve({ present: done, onWillDismiss: () => closed });
+        const closed = this.untilClosed(id);
+        return Promise.resolve({
+          present: () => this.present(dialog),
+          onWillDismiss: () => closed,
+          querySelector: (selector: string) =>
+            findIn(
+              this.shown.filter((shown) => shown.id === id).at(-1),
+              selector,
+            ),
+        });
       },
       dismiss: (data: unknown, role: string | undefined, id = '') => {
         if (!this.closeDialog(id, { data, role })) {
@@ -497,15 +662,37 @@ export class BrewSurroundings {
         this.closed.push(id);
         return Promise.resolve(true);
       },
+      getTop: () => Promise.resolve(this.topDialog()),
     };
   }
 
-  private fileHelper() {
-    return {
-      replaceInternalFileFromText: (text: string, path: string) => {
-        this.files.set(path, text);
-        return Promise.resolve();
-      },
-    };
+  private untilClosed(id: string): Promise<object> {
+    return new Promise((resolve) => this.dialogs.set(id, resolve));
+  }
+
+  /** Resolves once the dialog has come in. One that nobody draws has its tag alone. */
+  private present(dialog: DialogOptions): Promise<void> {
+    const { component, id = '' } = dialog;
+    const drawn = this.options.screen?.show(dialog);
+    const { selector } = reflectComponentType(component);
+    const content = drawn?.content ?? document.createElement(selector);
+    this.shown.push({ id, content });
+    return drawn?.entered ?? done();
+  }
+
+  /**
+   * The dialog on top, with what the app looks at of it. As with Ionic, one
+   * that closes is still on top until its content has left the page.
+   */
+  private topDialog() {
+    const top = this.shown
+      .filter(({ id, content }) => this.dialogs.has(id) || content.isConnected)
+      .at(-1);
+    return (
+      top && {
+        id: top.id,
+        querySelector: (selector: string) => findIn(top, selector),
+      }
+    );
   }
 }

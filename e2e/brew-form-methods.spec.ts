@@ -340,8 +340,16 @@ test('the Sanremo YOU starts a program, and with YOUmod a place 1–16 chosen in
   await openAdd(page);
   await chooseMethod(page, 'Sanremo');
 
+  // Only recorded, the shot is started at the machine.
+  const main = page
+    .getByRole('region', { name: 'Brewing' })
+    .getByRole('button')
+    .last();
+  await expect(main).toHaveAccessibleName('Wait for the machine, Sanremo YOU');
+
   // The standard firmware: the keys and manual, no place.
   await page.getByRole('radio', { name: 'Control' }).click();
+  await expect(main).toHaveAccessibleName('Start, P1');
   const program = page.getByRole('button', { name: /^Program/ });
   await expect(program).toHaveAccessibleName('Program, P1');
   await program.click();
@@ -353,6 +361,7 @@ test('the Sanremo YOU starts a program, and with YOUmod a place 1–16 chosen in
   await expect(page.getByRole('radio', { name: /^Place/ })).toHaveCount(0);
   await page.getByRole('radio', { name: /^P2/ }).click();
   await expect(program).toHaveAccessibleName('Program, P2');
+  await expect(main).toHaveAccessibleName('Start, P2');
 
   // YOUmod reports itself in the runtime: a place is offered and chosen in its own sheet.
   await chooseMethod(page, 'V60');
@@ -372,6 +381,7 @@ test('the Sanremo YOU starts a program, and with YOUmod a place 1–16 chosen in
     .click();
   await expect(places).toHaveCount(0);
   await expect(program).toHaveAccessibleName('Program, Place');
+  await expect(main).toHaveAccessibleName('Start, place 12');
   await expect(
     page.getByRole('button', {
       name: 'Place 12, own place, starts only from the app, change',

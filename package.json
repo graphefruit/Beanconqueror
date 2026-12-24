@@ -84,7 +84,6 @@
     "moment": "^2.31.0",
     "ngx-stars": "^1.6.5",
     "qrcode": "^1.5.4",
-    "regression": "^2.0.1",
     "rxjs": "^7.8.2",
     "safe-stable-stringify": "^3.0.1",
     "serialize-error": "^13.1.0",

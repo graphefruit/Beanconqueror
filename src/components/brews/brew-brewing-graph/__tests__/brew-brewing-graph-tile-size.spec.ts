@@ -1,16 +1,14 @@
-import { signal } from '@angular/core';
-
 import { Brew } from '../../../../classes/brew/brew';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
 import { Preparation } from '../../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
+import { recorderWith } from './recorder-with';
+import { sourcesWith } from './sources-with';
 
 interface Devices {
   scale?: boolean;
-  pressure?: boolean;
-  temperature?: boolean;
   machine?: PreparationDeviceType;
   espresso?: boolean;
 }
@@ -32,8 +30,6 @@ describe('BrewBrewingGraphComponent graph visibility', () => {
       platform: { is: () => true },
       bleManager: {
         getScale: () => (_devices.scale ? {} : null),
-        getPressureDevice: () => (_devices.pressure ? {} : null),
-        getTemperatureDevice: () => (_devices.temperature ? {} : null),
       },
       brewComponent: {
         brewBrewingPreparationDeviceEl: {
@@ -48,15 +44,13 @@ describe('BrewBrewingGraphComponent graph visibility', () => {
     const hiddenFor = (
       _isEdit: boolean,
       _flowProfile: string,
-      _raw: BrewFlow | undefined,
+      _raw: BrewFlow,
     ): boolean => {
       const component = create({});
       Object.assign(component, {
         isEdit: _isEdit,
-        flow_profile_raw: _raw,
-        scaleShown: signal(false),
-        temperatureShown: signal(false),
-        pressureShown: signal(false),
+        ...recorderWith(_raw),
+        ...sourcesWith(),
       });
       component.brewComponent = {
         choosenPreparation: undefined,
@@ -80,8 +74,10 @@ describe('BrewBrewingGraphComponent graph visibility', () => {
       expect(hiddenFor(false, '', raw)).toBeFalse();
     });
 
-    it('stays hidden when the recorded values are not readable', () => {
-      expect(hiddenFor(false, '', undefined)).toBeTrue();
+    it('shows a graph also when its file lacks a series', () => {
+      const { temperatureFlow } = new BrewFlow();
+      temperatureFlow.push({} as never);
+      expect(hiddenFor(false, '', { temperatureFlow } as BrewFlow)).toBeFalse();
     });
   });
 });

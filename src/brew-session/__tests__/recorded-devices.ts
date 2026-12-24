@@ -2,6 +2,7 @@ import {
   SCALE_TIMER_COMMAND,
   Weight,
 } from '../../classes/devices/bluetoothDevice';
+import { ScaleType } from '../../classes/devices/types';
 import {
   FakePressure,
   FakeScale,
@@ -19,7 +20,7 @@ const nothing = (): Weight => ({
 });
 
 /** The scale itself, which outlives a lost connection; weights in grams. */
-class Plate {
+export class Plate {
   public readonly commands: string[] = [];
   private readonly on = { vessel: 0, brew: 0, secondCell: 0 };
   private tared = { first: 0, second: 0 };
@@ -62,24 +63,37 @@ class Plate {
  * from its next reading on, or later when its tare takes a moment.
  */
 export class RecordedScale extends FakeScale {
+  /** It stays connected, but reports nothing. */
+  public silent = false;
   private readonly plate: Plate;
+  private readonly type: ScaleType;
+  private readonly onlyChanges: boolean;
+  /** What it has shown last on this connection. */
+  private reported: number | undefined;
 
   /** With `before`, the same scale on a new connection: it knows nothing of the readings before. */
   public constructor(
     id = 'scale',
     {
       twoCells = false,
+      type = ScaleType.DECENT,
       tareTakes = 0,
+      onlyChanges = false,
       before,
     }: {
       twoCells?: boolean;
+      type?: ScaleType;
       /** Milliseconds in which it still reports what a tare takes off. */
       tareTakes?: number;
+      /** It says nothing while it shows the same, as a Futula. */
+      onlyChanges?: boolean;
       before?: RecordedScale;
     } = {},
   ) {
     super(id);
     this.plate = before?.plate ?? new Plate(tareTakes);
+    this.type = before?.type ?? type;
+    this.onlyChanges = before?.onlyChanges ?? onlyChanges;
     this.supportsTwoWeights = before?.supportsTwoWeights ?? twoCells;
     this.weight = nothing();
     this.secondWeight = nothing();
@@ -100,11 +114,23 @@ export class RecordedScale extends FakeScale {
 
   /** One reading of what lies on it now. */
   public report(): void {
+    if (this.silent) {
+      return;
+    }
     const { first, second } = this.plate.shown();
+    if (this.onlyChanges && first === this.reported) {
+      return;
+    }
+    this.reported = first;
     this.setWeight(first);
     if (this.supportsTwoWeights) {
       this.setSecondWeight(second);
     }
+  }
+
+  /** Someone tares it with its own button, which most scales do not tell. */
+  public tareByHand(): void {
+    this.plate.tare();
   }
 
   /** A button of the scale; `null` for a scale whose one button starts and stops. */
@@ -130,6 +156,10 @@ export class RecordedScale extends FakeScale {
   public override setTimer(command: SCALE_TIMER_COMMAND): Promise<void> {
     this.plate.commands.push(command);
     return Promise.resolve();
+  }
+
+  public override getScaleType(): ScaleType {
+    return this.type;
   }
 
   public override getWeight(): number {

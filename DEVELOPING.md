@@ -73,6 +73,21 @@ Unit tests run zoneless (the TestBed default), as the app does. Do not add
 `fixture.detectChanges()`, so a value that changes without a signal or `markForCheck` fails in the
 test, as it would in the app.
 
+Let no case wait in real time where it need not: a second in one case is a second of every run. What
+helps, all in `src/test-utils`:
+
+- `useRunningClock()` (`fake-clock.ts`) in a describe lets the pauses of the app pass at once. A case
+  awaits what comes after them as if it had waited. A case that moves the time itself uses
+  `installFakeClock()` and `advance()`.
+- `runFramesAtOnce()` (`frames-at-once.ts`) in a `beforeEach` runs animation frames without the
+  screen, for cases that only wait until Ionic has drawn or an element takes the focus. What a
+  `ResizeObserver` or an `IntersectionObserver` tells comes with real frames only.
+- `drainMicrotasks()` lets promise callbacks run. A chain of `setTimeout(resolve)` does so too, but
+  the browser holds each of them back for 4 ms.
+
+What the app loads only when it needs it takes real time all the same: load it before the case
+(`beforeAll`), or wait for what it brings, not for a number of frames.
+
 In a git worktree, Angular keeps the build cache in the main checkout, so all worktrees share it.
 Its entries are keyed by file content, but code instrumented for coverage contains the file path:
 another worktree with the same file would report coverage under its own path, and new code would
@@ -585,10 +600,12 @@ milliseconds, and the way back into the form after a brew of 30 s; `-g "live vie
 alone. Their brews are saved to count the readings, and a lost reading fails the run. No budget is
 checked: the `DEVICE` lines are the baseline for changes to the graph.
 
-Two more specs check what only a phone shows; they pass or fail instead of measuring:
+Three more specs check what only a phone shows; they pass or fail instead of measuring:
 
 - `pnpm e2e:device keyboard` (`e2e/device/keyboard.device.ts`): a field in the lower part of the
   brew form is focused, and once the on-screen keyboard is open the field lies above it.
+- `pnpm e2e:device scale` (`e2e/device/scale.device.ts`): what a brew does with a real scale, see
+  [below](#device-test-with-a-scale).
 - `pnpm e2e:device update` (`e2e/device/update.device.ts`): the update over the installed previous
   release. It removes the app, installs the debug build of the last release tag, writes data as
   8.8 stores it, then installs the new debug build over it with `adb install -r`. Every bean,
@@ -669,6 +686,42 @@ How it works:
 - Every value is printed as a `DEVICE {…}` line with `build`, `brews` and `run`. No budget is
   checked: the budgets are set for the throttled browser.
 
+#### Device test with a scale
+
+`pnpm e2e:device scale` plays brews with a real scale. It needs a phone with Bluetooth on and,
+switched on beside it, any scale the app knows; nobody has to be there. Only a Futula cannot be used,
+as it says nothing while its weight stays the same. `DEVICE_SCALE` is a part of the name the scale
+shows in the search, so that no other one is connected; without it the spec is skipped. A run takes
+about seven minutes:
+
+```shell
+DEVICE_SCALE=lunar pnpm e2e:device scale
+DEVICE_SCALE=lunar pnpm e2e:device scale -g background                        # single tests
+DEVICE_SCALE=lunar pnpm e2e:device scale --repeat-each=3 | grep '^DEVICE'     # three runs, the numbers
+```
+
+- The scale is searched and connected in the settings, as a user does it. Each test then starts the
+  app anew, with fresh data and the settings it needs, so it also runs alone.
+- A run plays one build, `DEVICE_BUILDS=release` the release build. To compare two, run it once with
+  each: `DEVICE_APK_DEBUG` and `DEVICE_APK_RELEASE` name their files.
+- It fails where something is not as it has to be: without a brew the scale stays connected and is read;
+  a brew stores each reading with its weight and time, also when the connection breaks and while the
+  app is in the background; the last weight stays readable while the scale is gone; the stored brew has
+  its amount, its time, its first drip and its pause; a wait for the first weight ends at once with
+  that weight and not before; the scale is let go in the background only after a brew and with time to
+  stop its timer; once a brew is closed nobody listens to the scale and it is told nothing. How often
+  the scale sends and how long it takes to connect is only printed, to compare two builds or two
+  scales.
+- Where a brew needs a weight, made up grams take the place of those that come in, and only the moment
+  of each reading is that of the scale. This happens in the app's driver of the scale
+  (`e2e/device/scale-watch.ts`), where the weights of every kind of scale are grams. What the app asks
+  of the scale is noted there, too, so it also shows with a scale that takes no orders.
+- What this scale cannot show is left out, and a `DEVICE` line says why. "Tare" needs a scale that can
+  be tared and something on it, put there before each run, as every new brew tares it. A scale that is
+  connected but sends nothing leaves nothing out: the test fails and says so.
+- Each test ends the connection by closing the app, and the last two cut it in the middle of a brew. A
+  scale that is connected again but stays silent has to be switched off and on.
+
 ## Data updates change no files
 
 The data updates at a start (`UIUpdate.checkUpdate()`, `DATA_UPDATES` in
@@ -742,13 +795,12 @@ description. Lint suppressions follow [Running tests](#running-tests).
   - Every timer, plugin listener and subscription ends through `DestroyRef` (app-wide singletons
     excepted). Values from callbacks go into signals or straight into the DOM, never into plain
     fields, because the app runs zoneless.
-- Why: At least five channels run side by side: `EventQueueService` (9 event types in 10 production
+- Why: At least five channels run side by side: `EventQueueService` (2 event types in 5 production
   files), `attachOnEvent` (25 listening files plus 8 subscriptions of the collection stores) and
   `attachOnRemove` per collection, `StoreHub.reloads`, the Bluetooth `eventSubject` next to
   `DeviceState`, and `EventEmitter` used as a bus. Every save is reported twice, and a delete in
   `applyChanges` does not report the deleted uuids. One change of a brew can start up to 11 full
-  passes over all brews (derived from the code, not measured), a risk at 30,000 brews. 4 event types
-  have no listener at all.
+  passes over all brews (derived from the code, not measured), a risk at 30,000 brews.
 - Enforced by: today `takeUntilDestroyed`, review and, in the redesigned folders and in
   `src/brew-session/**`, ESLint against the queue service, `AppEvent` and `new EventEmitter`
   (see R2). Planned: the same for `src/stores/**`;
@@ -803,7 +855,7 @@ description. Lint suppressions follow [Running tests](#running-tests).
     Playwright gets no pattern of its own and no `test.fail()`, which stays green on any other
     failure too; end-to-end tests only check what is right. Ticket numbers do not belong in the code.
 - Why: The overall unit test coverage is 60.6 %. The protection logic of the scale (outlier filter,
-  barista mode, tare) sits in methods of 152 and 283 lines.
+  barista mode, tare) sat in methods of 152 and 283 lines.
 - Enforced by: review; the failing run is part of the change's description.
 
 **R6. Strangler: one screen per branch, the old one goes in the same branch.**
@@ -983,29 +1035,44 @@ change that rebuilds one of them, in addition to the rules above.
   brew graph are pinned with recorded scale sessions as fixtures.
 - Why: The brewing and graph specs build components with `Object.create(prototype)` and set private
   fields; they cannot survive a rebuild and would hide what changed.
-- Enforced by: review; the rebuild change shows the pinning specs green before and after. For brewing
-  they are in `src/brew-session/__tests__`: recorded readings and taps go through a driver. Its
-  contract is `brew-session-driver.ts`; `rendered-brew-driver.ts` is the driver of the rendered form
-  and page. A rebuild brings a driver of its own and changes neither the contract nor the tests.
+- Enforced by: review; the rebuild change shows the pinning specs green before and after. The fields
+  of the brew form are filled in and read by their names (`src/test-utils/brew-form-harness.ts`);
+  only `brew-form-fields.ts` knows how the form is built, and a new form replaces that. The specs of
+  whole brews are in `src/brew-session/__tests__`: recorded readings and taps go through a driver, and
+  what the phone does around a brew (it vibrates, speaks and keeps its screen on) comes out of it too.
+  Its contract is `brew-session-driver.ts`, with `barista-screen.ts` for what the page of the barista
+  mode shows; `rendered-brew-driver.ts` is the driver of the rendered form and page. A rebuild brings
+  a driver of its own and changes neither the contract nor the tests.
+  The app around a brew is `brew-surroundings.ts`: real storages on a database in memory, and stand-ins
+  for files, dialogs, messages, Bluetooth and the phone. The driver and the harnesses of the form, of
+  saving and of the live view build on it, so what a test needs beside a brew is added there.
   A machine in them is a stub of the network or of Bluetooth with the real driver of the app in
   front of it (`machine-stubs.ts` and one file for each other machine), so what the stub notes down
   is what the machine would get. A new spec there begins with `useBrewSession()`
   (`use-brew-session.ts`), which hands each test its driver, opens a brew and leaves it at the end.
+  Scales and sensors come in two kinds there: `recorded-devices.ts` gives readings without a driver,
+  for tests about the recording; those in `devices` of the setup are connected by the Bluetooth service
+  of the app and speak through their real drivers (`ble-scales.ts`, `ble-sensors.ts`), for tests about
+  what a device is told, its buttons and a connection that comes and goes. These begin with
+  `useBrewWithDevices()` (`use-brew-with-devices.ts`), which opens a brew with such devices, and those
+  about the page of the barista mode with `useBaristaMode()` (`barista-mode.ts`).
 
 **R17. What happens after saving a brew lives in the runner.**
 
 - Rule: Follow-up steps of saving a brew (open date of the bean, machine sync, upload, statistics)
-  run in one place in the brew runner, the same for adding, repeating and quick repeat. A failure
-  before the save keeps the form open and saves nothing.
-- Why: These steps live in `brew-add` today and have already drifted: quick repeat skips the open
-  date and the machine sync, and a catch-all closes the form without saving or a message.
-- Enforced by: a spec per way of saving.
+  run in one place, listed per way of saving in `FOLLOW_UPS` (`brew-follow-ups.ts`), the same for
+  adding, repeating and quick repeat. A step that fails neither stops the others nor keeps the form
+  open. A failure before the save keeps the form open and saves nothing (`BrewSaveRunner`).
+- Why: These steps lived in both brew forms and in the card, and drifted apart: quick repeat had
+  lost the open date and the machine sync.
+- Enforced by: a spec per way of saving, through the real forms (`brew-add-save-*.spec.ts`,
+  `brew-edit-save.spec.ts`, `brew-quick-repeat-save.spec.ts`).
 
 **R18. Write fields, not cached objects.**
 
 - Rule: A screen writes the fields it changed through a command. It never writes back a whole
   entity it read earlier.
-- Why: The brew form writes the whole cached preparation back and can undo a change the machine page
+- Why: The brew form wrote the whole cached preparation back and undid a change the machine page had
   made in between.
 - Enforced by: a spec with a change from a second place between reading and writing.
 
@@ -1063,6 +1130,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Format a number in the app language                                     | `numberText()`, `stepDecimals()`                                       | `src/stores/core/number-text.ts`                              |
 | A time as a clock, "0:42", "62:05", "1:02:03"                           | `clockText()`                                                          | `src/stores/core/clock-text.ts`                               |
 | Read a typed number (comma or point, grouping of the app)               | `typedDecimal()`, `positiveDecimal()`                                  | `src/stores/core/number-text.ts`                              |
+| Round a value of a device to decimals; 0 when it is no number           | `roundedNumber()`                                                      | `src/stores/core/rounded-number.ts`                           |
 | A value of a brew or bean as shown and said (ratio, amount, time …)     | `ratioText()`, `amountText()`, `durationText()`, `dayText()` …         | `src/stores/core/value-text.ts`                               |
 | Plural translation key                                                  | `pluralKey()`                                                          | `src/stores/core/plural-key.ts`                               |
 | Names as a list ("V60, Chemex and Kalita")                              | `listText()`                                                           | `src/stores/core/list-text.ts`                                |
@@ -1078,9 +1146,23 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Day and month of a time on this device; a stored time made safe         | `localDay()`, `storedSeconds()`                                        | `src/stores/core/local-day.ts`                                |
 | Month name, time of day in the app language                             | `monthText()`, `timeText()`                                            | `src/stores/core/value-text.ts`                               |
 | The current time for ages and "today" (ticks, resumes, new day)         | `AppClock`: `now()`, `today()`, `take()`                               | `src/stores/core/app-clock.ts`                                |
+| Average and highest flow of a stored brew, average of its scale alone   | `averageFlow()`, `peakFlow()`, `averageScaleFlow()`                    | `src/stores/brews/flow-stats-rules.ts`                        |
+| Record a brew: its graph as it is stored and drawn, average flow        | `FlowRecorder`: `weight()`, `pressure()` …, `averageFlow()`            | `src/brew-session/flow-recorder.ts`                           |
+| What a reading of the scale means: weight, flow, amount, stop, drip     | `filterWeight()`, `flowOfReading()`, `predictStop()` …                 | `src/brew-session/rules/`                                     |
+| Read the scale of a brew, tare it, run its timer, wait for a weight     | `ScaleLink`: `read()`, `weighs()`, `tare()`, `setBack()` …             | `src/brew-session/scale-link.ts`                              |
+| Read the pressure sensor and the thermometer of a brew; zero, on, off   | `SensorLinks`: `open()`, `connected()`, `start()`, `zeroPressure()` …  | `src/brew-session/sensor-links.ts`                            |
 | Count the time of a brew or one of its steps (start, pause, resume)     | `SessionClock`: `status()`, `seconds()`, `ticks$`, `now()`/`elapsed()` | `src/brew-session/session-clock.ts`                           |
+| When a brew was started                                                 | `SessionClock.beganAt()`, kept over a new timer with `brewStart()`     | `src/brew-session/`                                           |
 | The time of a timer as shown, milliseconds as the settings say          | `timerText()`                                                          | `src/brew-session/rules/timer-status.ts`                      |
-| What a machine can do; who starts a brew on it                          | `MACHINE_CAPABILITIES`, `shotStart()`, `startTriggers()`               | `src/brew-session/rules/`                                     |
+| What a machine can do; who starts a brew on it, and with which time     | `MACHINE_CAPABILITIES`, `readingsOf()`, `shotStart()`, `timeAtStart()` | `src/brew-session/rules/`                                     |
+| Who delivers each value of a brew as devices come and go; what ends it  | `BrewSources`: `hold()` to `release()`, `follow()` with each of them   | `src/brew-session/`, `rules/measure-sources.ts`               |
+| Whether anything measures a brew; who of them is in reach               | `somethingDelivers()`, `suppliersInReach()`                            | `src/brew-session/rules/measure-sources.ts`                   |
+| Use a machine in a brew: start, listen, stop, stop at a weight          | `BrewMachine`, e.g. `SanremoBrewMachine`                               | `src/brew-session/machines/`                                  |
+| What a machine is told for a cause that starts or stops a brew          | `startTriggers()`, `isTap()`, `startAtMachine()`, `machineStopFor()`   | `src/brew-session/rules/`                                     |
+| What has ended a brew; whether its machine is done and it only drips    | `BrewEnd`: `stoppedBy`, `machineIsDone`                                | `src/brew-session/brew-end.ts`                                |
+| Whether a brew is over: by weight, by pressure or with its machine      | `hasShotEndedByWeight()`, `isOverWithMachine()` …                      | `src/stores/brews/shot-end-rules.ts`                          |
+| What runs for a brew that listens to a machine, and ends with it        | `MachineListening`: `current`, `follow()`, `untilEnd()`, `onEnd()` …   | `src/brew-session/machines/machine-listening.ts`              |
+| A stop that goes out once, and again only if the machine may brew on    | `ShotStop`: `ask()`, `insist()`, `next()` …; `mayBrewOn()`             | `src/brew-session/machines/shot-stop.ts`                      |
 | Rating, heart (a toggle), snowflake and flame in the head of a card     | `app-card-rating`, `app-card-heart`, `app-card-sign`, `beanSigns()`    | `src/components/ui/card-marks/`, `bean-card-rules.ts`         |
 | Compact line of a brew card                                             | `app-brew-line`                                                        | `src/app/brew/brew-card/brew-card-head.ts`                    |
 | A bean card in a view; the rest of a bag as shown and said              | `beanCardView()`, `beanRestLine()`, `app-bean-rest`                    | `src/app/beans/bean-card/`                                    |
@@ -1104,12 +1186,16 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Save and report a failure to the user                                   | `storedOrReported()`                                                   | `src/classes/storedOrReported.ts`                             |
 | Wait for something no longer than a given time                          | `withinTime()`, `TimeLimitError`                                       | `src/classes/withinTime.ts`                                   |
 | Load the page of the app again; was it loaded again since the start?    | `ViewReload`: `reload()`, `isFirstLoad()`                              | `src/services/view-reload.ts`                                 |
+| Save the brew of a form, and what follows each way of saving a brew     | `BrewSaveRunner`, `BrewFollowUps`                                      | `src/stores/brews/`                                           |
+| Read or write the file of a graph, replace one with its entry's save    | `FlowFiles`: `read()`, `write()`, `replace()`                          | `src/stores/brews/flow-files.ts`                              |
 | Read a stored entry into its model (legacy null, numbers)               | `storedFields()`                                                       | `src/classes/storedFields.ts`                                 |
 | Fit an image into a longest edge; a white canvas for a JPEG             | `fitWithin()`, `whiteCanvas()`                                         | `src/classes/canvasImage.ts`                                  |
 | A blob as a data URL                                                    | `readAsDataUrl()`                                                      | `src/classes/readAsDataUrl.ts`                                |
 | A stored photo in a list tile as a small cached thumbnail               | `async-image thumbnail`, `ThumbnailService`                            | `src/services/thumbnail/`                                     |
+| Change a setting of a machine, not the rest of its stored connection    | `withParams()` in `PreparationCommands.saveConnectedDevice()`          | `machine-rules.ts`, `preparation-commands.ts`                 |
 | The newest brew, also with a method, bean or machine; grind settings    | `BrewPrefillStore`, `newestWith()`, `grindChain()`                     | `brew-prefill.store.ts`, `prefill-rules.ts`                   |
-| What a brew takes over from an earlier one, and which value from where  | `draftFrom()`, `writeValues()`, `BrewDraft`                            | `src/stores/brews/brew-draft-rules.ts`                        |
+| The burrs that are in a grinder, for a brew                             | `burrInMill()`                                                         | `src/stores/brews/prefill-rules.ts`                           |
+| What a brew takes over from an earlier one, and which value from where  | `draftFrom()`, `takenMachine()`, `writeValues()`, `BrewDraft`          | `src/stores/brews/brew-draft-rules.ts`                        |
 | What follows another bean, method or grinder of a brew, and its undo    | `changeBean()`, `changePreparation()`, `changeMill()`, `undoChange()`  | `src/stores/brews/brew-draft-change-rules.ts`                 |
 | Equipment list page (grinders, water, vessels)                          | `EquipmentListPage`                                                    | `src/app/equipment/equipment-list-page.ts`                    |
 | Archive, delete, undo for equipment                                     | `EquipmentActionRunner`                                                | `src/stores/equipment-action-runner.ts`                       |
@@ -1137,6 +1223,8 @@ switching a sibling screen to it is part of the change, not a separate one.
 | An empty origin of a bean                                               | `emptyOrigin()`                                                        | `src/stores/beans/bean-origin-rules.ts`                       |
 | Focus an element Ionic has not rendered or shown yet                    | `focusWhenShown()`                                                     | `src/services/a11y/focus-when-shown.ts`                       |
 | Focus an element after the render that shows it                         | `focusAfterRender()`                                                   | `src/services/a11y/focus-when-shown.ts`                       |
+| Whether the page around a component can be seen by the user             | `pageInFront()`                                                        | `src/services/a11y/page-in-front.ts`                          |
+| The name of a Bluetooth device that has connected, not its address      | `connectedTitle()`, `scaleTitle()`                                     | `known-device-rules.ts`, `scale-role-rules.ts`                |
 | A sentence under or above a button, said with the button                | `app-button-hint`                                                      | `src/components/ui/button-hint/`                              |
 | A fixed foot that ends the content at large text or when it is too tall | `footFlowsOf()`, `footFlows()`, `.foot.flow` (`_start-page.scss`)      | `src/components/ui/page-foot/`                                |
 | Suggestions while typing in a field (combobox, keys, ARIA)              | `app-typeahead`, `combobox.ts`                                         | `src/components/ui/typeahead/`                                |
@@ -1144,6 +1232,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Count values across entries, without blanks                             | `countValues()`                                                        | `src/stores/core/count-values.ts`                             |
 | Open a screen the start bundle leaves out, a message if it fails        | `ScreenLoader.load(() => import(…))`                                   | `src/services/screenLoader/`                                  |
 | A task after the next frame (not before its paint), with `DestroyRef`   | `afterFrame()`                                                         | `src/classes/angular/after-frame.ts`                          |
+| Whether a brew is recorded right now, in whichever form                 | `BrewRecordings`: `note()`, `any()`, `whenLastEnds()`                  | `src/stores/brews/brew-recordings.ts`                         |
 
 The language as a signal (`appLanguage()`) and translated texts (`appText()`) live in
 `src/services/i18n/app-language.ts`. Never pass the raw app language (`zh_TW`, `pt_BR`) to
@@ -1367,10 +1456,10 @@ they cover only the app's side. A release with data updates also follows
 
 | Point                                                                                                                                                                                                        | Device          | Check                                                                                                                                                                                                                                                |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Keyboard: the view moves up, so the focused field stays visible above the keyboard (brew form, bean form, search).                                                                                           | iPhone, Android | Automatic on Android for the brew form: `pnpm e2e:device keyboard` (see [Device tests](#device-tests)). Manual on the iPhone and for the bean form and search                                                                                        |
+| Keyboard: the view moves up, so the focused field stays visible above the keyboard (brew form, bean form, search), and while a brew runs above its bar, which stays there.                                   | iPhone, Android | Automatic on Android for the brew form: `pnpm e2e:device keyboard` (see [Device tests](#device-tests)). Manual on the iPhone, for the bar, the bean form and search                                                                                  |
 | Status bar and navigation bar take the page colour in light and dark mode, also when the app setting differs from the system.                                                                                | iPhone, Android | Automatic for the colour: `e2e/system-bars.spec.ts`. Manual for the native bars                                                                                                                                                                      |
 | Safe area: nothing lies under the notch, the camera cutout or the home indicator; tab bar and bottom buttons stay clear of them, upright and turned.                                                         | iPhone, Android | Manual                                                                                                                                                                                                                                               |
-| Bluetooth: pair a scale, its weight arrives during a brew, it connects again after a restart of the app.                                                                                                     | iPhone, Android | Manual                                                                                                                                                                                                                                               |
+| Bluetooth: pair a scale, its weight arrives during a brew, it connects again after a restart of the app.                                                                                                     | iPhone, Android | Automatic on Android: `pnpm e2e:device scale` (see [Device test with a scale](#device-test-with-a-scale)). Manual on the iPhone                                                                                                                      |
 | NFC: write a bean to a tag and open the bean by reading the tag.                                                                                                                                             | iPhone, Android | Automatic for the link: `src/services/nfcService/*.spec.ts`, `e2e/bean-scan.spec.ts`. Manual for the tag                                                                                                                                             |
 | Backup and import: export, import the file again, counts match; a backup file is written before the import.                                                                                                  | iPhone, Android | Automatic: `e2e/import-backup.spec.ts`, `pnpm e2e:device` (export and import on Android, see [Device tests](#device-tests)). Manual on the iPhone and with a real backup                                                                             |
 | Update over the installed store version with real data, not a fresh install: all entries and photos are there, and the web view keeps its origin (`capacitor.config.ts`), else the stored data is not found. | iPhone, Android | Automatic for the data: `e2e/update-from-8-8.spec.ts`, `src/services/__tests__/dataUpdateFiles.spec.ts`. Automatic on Android for the update over the previous release: `pnpm e2e:device update`. Manual on the iPhone and with real data and photos |

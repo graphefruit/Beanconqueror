@@ -18,7 +18,16 @@ export async function typeInto(
   if (!input) {
     throw new Error(`There is no field "${name}"`);
   }
+  typeText(input, text);
+}
+
+/** Types `text` into what Ionic renders for a field, in place of what stands there, and leaves it. */
+export function typeText(
+  input: HTMLInputElement | HTMLTextAreaElement,
+  text: string,
+): void {
+  input.dispatchEvent(new FocusEvent('focus'));
   input.value = text;
-  input.dispatchEvent(new Event('input'));
-  input.dispatchEvent(new Event('blur'));
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  input.dispatchEvent(new FocusEvent('blur'));
 }

@@ -1010,7 +1010,6 @@
         },
         "TYPE_MOVE2": {
             "ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "No se ha podido establecer la conexión con Move 2. Asegúrate de que estás lo suficientemente cerca del dispositivo y de que el Bluetooth está activado",
-            "RECONNECT_ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "No se ha podido restablecer la conexión con Move 2. Asegúrate de que estás lo suficientemente cerca del dispositivo y de que el Bluetooth está activado",
             "RECONNECTION_COULD_BE_ESTABLISHED": "Reconexión satisfactoria",
             "STOP_AT_WEIGHT": "Parar al llegar al peso",
             "TITLE": "Move 2",

@@ -1,5 +1,5 @@
 import { BrewFlow } from '../../../classes/brew/brewFlow';
-import { averageFlow, peakFlow } from '../flow-stats-rules';
+import { averageFlow, averageScaleFlow, peakFlow } from '../flow-stats-rules';
 
 function flow(water: (number | null)[], realtime: (number | null)[]): BrewFlow {
   const brew = new BrewFlow();
@@ -29,6 +29,11 @@ describe('flow stats rules', () => {
 
   it('stays with the flow per second when nothing flowed by it', () => {
     expect(averageFlow(flow([0, 0], [5]))).toBe(0);
+  });
+
+  it('averages the flow per second alone for a brew that runs', () => {
+    expect(averageScaleFlow(flow([0, 2, 4, -1], [10]).waterFlow)).toBe(3);
+    expect(averageScaleFlow([])).toBe(0);
   });
 
   it('takes the highest realtime flow as the peak', () => {
