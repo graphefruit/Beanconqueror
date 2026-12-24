@@ -64,6 +64,7 @@ describe('BrewBrewingPreparationDeviceComponent - importing a shot', () => {
       brewFirstDripTime: jasmine.createSpyObj('drip', [
         'setTime',
         'changeEvent',
+        'initTimer',
       ]),
       beverageNote: signal(''),
       beverageInput: () => undefined,

@@ -1960,9 +1960,9 @@ The brew form and its parts reference each other directly, up and down the
 
 ```mermaid
 flowchart LR
-    Form[BrewBrewingComponent<br/>brew form, 2600 lines]
-    Graph[BrewBrewingGraphComponent<br/>graph, scale and machine control, 2900 lines]
-    Dev[BrewBrewingPreparationDeviceComponent<br/>machine of the brew, 1800 lines]
+    Form[BrewBrewingComponent<br/>brew form, 2800 lines]
+    Graph[BrewBrewingGraphComponent<br/>graph, scale and machine control, 2800 lines]
+    Dev[BrewBrewingPreparationDeviceComponent<br/>machine of the brew, 1900 lines]
     Timer[BrewTimerComponent<br/>timer of the brew]
     Flow[BrewFlowComponent<br/>live view, a modal]
     Max[BrewMaximizeControlsComponent<br/>maximised controls, a modal]
@@ -1978,14 +1978,17 @@ flowchart LR
 
 - `brewComponent` is passed as `[brewComponent]='this'` from
   `src/components/brews/brew-brewing/brew-brewing.component.html`.
-- `brewComponent` stands in 34 lines of the graph component: nearly half of them go on
+- `brewComponent` stands in 33 lines of the graph component: nearly half of them go on
   to the timer. The machine comes to it as an input. The machine part has it in 6 lines and
   reads the form in 28 more through a variable (2026-12-24,
   `grep -c brewComponent <file>`). These numbers only fall: nothing new takes
   `brewComponent`.
-- All of them change the same `Brew`, a plain object: no part is told when
-  another one changed it. Timer, scale events, machine shots and the form data
-  therefore change together.
+- All of them have the same `Brew`, a plain object: no part is told when another one
+  changed it. What devices measure only the form writes into it (`takeMeasured()`), as
+  it knows what stood there before and gives that back with a reset. The graph
+  component hands it on and reads the brew; besides that it still chooses the
+  reference graph (`brew-brewing-graph-reads-the-brew.spec.ts`). The machine part
+  writes what was chosen at the machine, and an imported shot.
 - The brew details show a recorded graph without the form
   (`BrewGraphViewComponent`, `src/components/brews/graph/`).
 - The two full-screen views know neither the form nor its parts. The live view
@@ -2214,7 +2217,7 @@ rules, data classes, interfaces src/stores/**/*-rules.ts, src/brew-session/rules
   [pressure sensor and thermometer](#pressure-sensor-and-thermometer-of-a-brew)
   and to the [machine](#preparation-devices-machines), the weights at which a shot
   ends, from which device [each value](#one-supplier-per-value) comes, what is
-  measured at this moment, and rules.
+  measured at this moment and what was so far, and rules.
   Those of a recording say which weight a brew takes over (`weight-filter.ts`), when
   it has to stop ahead of its target weight (`weight-stop.ts`), what flows
   (`flow-rules.ts`), which amount a weight is (`measured-weight.ts`) and when the
@@ -2254,6 +2257,14 @@ rules, data classes, interfaces src/stores/**/*-rules.ts, src/brew-session/rules
   weight. `counted` is the last weight that the brew has taken, which stays while
   the user ignores the scale or a lifted cup is refused, and `onScale` what lies on
   the scale, also beside a machine that weighs.
+- What devices have measured of the whole brew is a `Measured`: the amounts of water
+  and beverage, the temperature that the machine is set to and the name of its
+  profile. `MeasuredValues` (`src/brew-session/measured-values.ts`) is the only place
+  that writes it, and it is empty after a reset. For a view it is the signal
+  `measured`, which changes once a second at most while the clock runs and is whole
+  once the brew has stopped. Whoever owns the brew is told each value at once
+  (`taken()`) and lays it over what somebody has typed. The times of a brew are
+  measured by its clock, and the form still takes them itself.
 - The clock (`src/brew-session/session-clock.ts`) ticks in whole steps from where it
   began to run last. A tick that comes late, as in the background, moves none of
   those after it. When the clock stops it shows its true time, and tells it with a

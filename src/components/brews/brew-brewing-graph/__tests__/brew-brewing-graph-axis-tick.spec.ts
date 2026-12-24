@@ -28,6 +28,7 @@ describe('BrewBrewingGraphComponent time axis on timer ticks', () => {
             isTimerRunning: () => running,
             getSeconds: () => seconds,
           },
+          getTime: () => seconds,
         },
       },
     );

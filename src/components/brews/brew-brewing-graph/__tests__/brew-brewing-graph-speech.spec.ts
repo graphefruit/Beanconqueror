@@ -42,7 +42,7 @@ describe('BrewBrewingGraphComponent spoken scale values', () => {
         textToSpeech,
         bleManager,
         scaleLink: linkScale(scale).link,
-        brewComponent: {},
+        brewComponent: { rearmFirstDrip: () => undefined },
         platform: { is: () => true },
         translate: { instant: (key: string) => key },
         data: {

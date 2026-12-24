@@ -322,6 +322,61 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     });
   });
 
+  it('clears bloom time and first drip with the reset, also in the barista mode, but not in the wait for the machine', async () => {
+    const fields = {
+      brewCoffeeBloomingTime: { initTimer: jasmine.createSpy('bloom') },
+      brewFirstDripTime: { initTimer: jasmine.createSpy('drip') },
+    };
+    Object.assign(component, { ...fields, baristamode: true });
+    Object.assign(graph, {
+      timerReset: () => Promise.resolve(),
+      awaitsShot: () => true,
+    });
+    const taken = {
+      coffee_blooming_time: 10,
+      coffee_blooming_time_milliseconds: 300,
+      coffee_first_drip_time: 7,
+      coffee_first_drip_time_milliseconds: 200,
+    };
+    Object.assign(data, taken);
+
+    await component.timerReset(undefined);
+    expect(data).toEqual(jasmine.objectContaining(taken));
+
+    Object.assign(graph, { awaitsShot: () => false });
+    await component.timerReset(undefined);
+    expect(data).toEqual(
+      jasmine.objectContaining({
+        coffee_blooming_time: 0,
+        coffee_blooming_time_milliseconds: 0,
+        coffee_first_drip_time: 0,
+        coffee_first_drip_time_milliseconds: 0,
+      }),
+    );
+    for (const { initTimer } of Object.values(fields)) {
+      expect(initTimer).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it('writes what devices have measured into the brew, and only that', () => {
+    Object.assign(data, { brew_quantity: 240, brew_temperature: 91 });
+
+    component.takeMeasured({ beverage: 36.4, profile: 'Bloom' });
+    expect(data).toEqual(
+      jasmine.objectContaining({
+        brew_quantity: 240,
+        brew_beverage_quantity: 36.4,
+        brew_temperature: 91,
+        pressure_profile: 'Bloom',
+      }),
+    );
+    expect([...component.measured.keys()]).toEqual(['brew_beverage_quantity']);
+
+    component.takeMeasured({ water: 250, temperature: 93 });
+    expect(data.brew_quantity).toBe(250);
+    expect(data.brew_temperature).toBe(93);
+  });
+
   it('forgets a brew at once, as the next one can weigh while the devices are still set back', async () => {
     let devicesSetBack: () => void;
     Object.assign(graph, {

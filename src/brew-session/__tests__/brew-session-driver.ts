@@ -10,7 +10,7 @@ import { ISettings } from '../../interfaces/settings/iSettings';
 import type { LiveReading } from '../../stores/brews/live-view-rules';
 import { StopValues } from '../../stores/preparations/machine-rules';
 import { StopProgram } from '../../stores/preparations/stop-weight-rules';
-import type { BrewReading } from '../brew-session';
+import type { BrewReading, Measured } from '../brew-session';
 import type { StopCause } from '../rules/machine-stop-rules';
 import { BaristaScreen } from './barista-screen';
 import { MachineStub } from './machine-stubs';
@@ -246,6 +246,8 @@ export interface BrewSessionDriver {
   reading(): BrewReading;
   /** Each change of that since the brew was opened. */
   readings(): readonly BrewReading[];
+  /** What devices have measured of the brew, as a view shows it: the same object while nothing changes. */
+  measured(): Measured;
   /** What has come out up to now. */
   result(): BrewResult;
   /**

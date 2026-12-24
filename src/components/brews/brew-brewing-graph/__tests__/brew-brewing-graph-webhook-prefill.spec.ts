@@ -8,6 +8,7 @@ import { Preparation } from '../../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
 import { Settings } from '../../../../classes/settings/settings';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
+import { formOf } from './form-of';
 import { linkMachineOf } from './machine-of-form';
 import { recorderWith } from './recorder-with';
 
@@ -40,6 +41,13 @@ describe('BrewBrewingGraphComponent prefill of the webhook', () => {
         ...recorderWith(),
         scaleLink: linkScale(null).link,
         bleManager: { attachOnEvent: () => NEVER },
+        // As the template of the form binds it.
+        webhookTarget: {
+          emit: (grams: number) =>
+            formOf(data, { isEdit: component.isEdit })['prefillWebhookTarget'](
+              grams,
+            ),
+        },
       },
     );
     linkMachineOf(component);

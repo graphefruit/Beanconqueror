@@ -55,7 +55,9 @@ describe('BrewBrewingGraphComponent spoken scale weight', () => {
             timer,
             isTimerRunning: () => timer.running,
           },
-          takeWeighed: () => undefined,
+          takeMeasured: () => undefined,
+          rearmFirstDrip: () => undefined,
+          getTime: () => 0,
           checkChanges: () => undefined,
         },
         uiHelper: Object.create(UIHelper.prototype),
@@ -237,7 +239,7 @@ describe('BrewBrewingGraphComponent spoken scale weight', () => {
     await advance(500);
     textToSpeech.speak.calls.reset();
 
-    void component.timerReset(undefined);
+    void component.timerReset();
     timer.hasStarted = false;
     await advance(200);
     scale.weigh(18.26);

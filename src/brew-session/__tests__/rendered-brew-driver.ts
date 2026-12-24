@@ -38,7 +38,7 @@ import {
 } from '../../test-utils/fake-clock';
 import { STORED_BREW } from '../../test-utils/stored-entries';
 import { typeText } from '../../test-utils/type-into';
-import type { BrewReading } from '../brew-session';
+import type { BrewReading, Measured } from '../brew-session';
 import type { BaristaScreen } from './barista-screen';
 import type {
   BrewField,
@@ -451,6 +451,10 @@ export class RenderedBrewDriver implements BrewSessionDriver {
 
   public readings(): readonly BrewReading[] {
     return [...this.told];
+  }
+
+  public measured(): Measured {
+    return this.graph.measured();
   }
 
   public result(): BrewResult {

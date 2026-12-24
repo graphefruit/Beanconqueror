@@ -250,6 +250,7 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
       brewComponent: {
         maximizeFlowGraphIsShown: false,
         timer: { isTimerRunning: () => timerRunning },
+        rearmFirstDrip: () => undefined,
         getTime: () => 0,
         choosenPreparation: preparation,
       },

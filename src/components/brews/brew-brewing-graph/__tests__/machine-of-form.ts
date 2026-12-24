@@ -5,6 +5,7 @@ import type {
   MachineMoment,
 } from '../../../../brew-session/brew-session';
 import type { MachineLink } from '../../../../brew-session/machine-link';
+import type { MeasuredValues } from '../../../../brew-session/measured-values';
 import type { WeightStops } from '../../../../brew-session/weight-stops';
 import type { PreparationDeviceType } from '../../../../enums/preparationDevice/preparationDeviceType';
 
@@ -53,9 +54,11 @@ export function linkMachineOf(graph: object, now = NONE): void {
   const linked = Object.assign(graph, machineOfForm(now)) as unknown as {
     linkMachine(): MachineLink;
     linkWeightStops(): WeightStops;
+    linkMeasuredValues(): MeasuredValues;
   };
   Object.assign(linked, {
     machineLink: linked.linkMachine(),
     weightStops: linked.linkWeightStops(),
+    measuredValues: linked.linkMeasuredValues(),
   });
 }

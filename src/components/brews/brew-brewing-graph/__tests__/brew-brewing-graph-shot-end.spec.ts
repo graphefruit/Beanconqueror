@@ -9,7 +9,6 @@ import type {
   MachineFrame,
 } from '../../../../brew-session/machines/brew-machine';
 import { SanremoBrewMachine } from '../../../../brew-session/machines/sanremo';
-import type { WeighedAmount } from '../../../../brew-session/rules/measured-weight';
 import { Brew } from '../../../../classes/brew/brew';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
 import { BluetoothScale } from '../../../../classes/devices/bluetoothDevice';
@@ -24,6 +23,7 @@ import { UIBrewHelper } from '../../../../services/uiBrewHelper';
 import { UIHelper } from '../../../../services/uiHelper';
 import { FlowSeriesBuffer } from '../../graph/flow-series-buffer';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
+import { formOf } from './form-of';
 import { linkMachineOf, type FormMachine } from './machine-of-form';
 import { recorderWith } from './recorder-with';
 import { sourcesWith } from './sources-with';
@@ -162,17 +162,12 @@ describe('BrewBrewingGraphComponent shot end', () => {
           'markForCheck',
           'detectChanges',
         ]),
-        brewComponent: {
+        brewComponent: formOf(data, {
           timer,
-          measured: new Map(),
-          takeWeighed: (amount: WeighedAmount, grams: number) => {
-            data[amount] = grams;
-          },
           choosenPreparation: preparation,
           getTime: () => Math.floor((Date.now() - shotStart) / 1000),
           firstDripDetected: () => undefined,
-          checkChanges: () => undefined,
-        },
+        }),
       },
     );
     linkMachineOf(component, () => connected);

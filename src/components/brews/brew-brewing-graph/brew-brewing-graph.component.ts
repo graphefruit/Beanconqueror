@@ -65,6 +65,7 @@ import type {
   MachineFrame,
 } from '../../../brew-session/machines/brew-machine';
 import { MadeUpReadings } from '../../../brew-session/made-up-readings';
+import { MeasuredValues } from '../../../brew-session/measured-values';
 import {
   ReadingPath,
   type DeviceReading,
@@ -140,13 +141,11 @@ import { TextToSpeechService } from '../../../services/textToSpeech/text-to-spee
 import { ThemeService } from '../../../services/theme/theme.service';
 import { UIAlert } from '../../../services/uiAlert';
 import { UIBrewHelper } from '../../../services/uiBrewHelper';
-import { UIHelper } from '../../../services/uiHelper';
 import { UILog } from '../../../services/uiLog';
 import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import { UIToast } from '../../../services/uiToast';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
-import { firstDripDetected } from '../../../stores/brews/brew-visibility-rules';
 import {
   LiveReading,
   liveViewOnStart,
@@ -252,7 +251,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   private readonly text = appText();
   private readonly uiAlert = inject(UIAlert);
   private readonly uiToast = inject(UIToast);
-  private readonly uiHelper = inject(UIHelper);
   private readonly uiPreparationHelper = inject(UIPreparationHelper);
   private readonly uiSettingsStorage = inject(UISettingsStorage);
   private readonly changeDetectorRef = inject(ChangeDetectorRef);
@@ -332,6 +330,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   /** Only in a browser, in place of scale and sensors. */
   private readonly madeUpReadings = this.makeUpReadings();
 
+  /** Only read here: the form writes into it what is measured. The reference graph is still chosen here. */
   @Input() public data: Brew;
   /** The barista page opened the graph, so it can be sized to the room left. */
   public readonly baristaGraphShown = output<void>();
@@ -339,6 +338,10 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   public readonly awaitsShot = signal(false);
   /** The awaited shot began. */
   public readonly shotBegan = output<void>();
+  /** Grams at which the webhook is to stop a brew whose weight nobody has entered. */
+  public readonly webhookTarget = output<number>();
+  /** Somebody has tared the scale with its own button, so this amount counts from 0 g. */
+  public readonly taredAtScale = output<WeighedAmount>();
 
   @Input() public isEdit = false;
 
@@ -389,6 +392,10 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   });
   /** All that is measured now, and each change of it. */
   public readonly readings: BrewSession['readings'] = this.readingPath;
+  private readonly measuredValues = this.linkMeasuredValues();
+  /** Amounts, temperature and profile; the times are still with the form. */
+  public readonly measured: BrewSession['measured'] =
+    this.measuredValues.measured;
   /** Belongs to the recording as well, but is stored nowhere. */
   private readonly brewEnd = new BrewEnd();
   public readonly stoppedBy = this.brewEnd.stoppedBy;
@@ -538,7 +545,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     const machine = this.data?.getPreparation()?.connectedPreparationDevice;
     // What is chosen at one that the app follows shows only later, see instance().
     if (MACHINE_CAPABILITIES[machine?.type]?.importOnly !== false) {
-      this.prefillWebhookTarget();
+      this.tellWebhookTarget();
     }
 
     this.graphSizes = new ResizeObserver(([entry]) => {
@@ -549,16 +556,10 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.listenToDevices();
   }
 
-  /**
-   * An empty weight of a new brew shows the default target weight of the
-   * webhook before the start; a weight it already has (typed, repeated,
-   * last parameters) wins, whichever loads first, and an edited brew keeps
-   * its measured one. The webhook stops at the weight held at the start.
-   */
-  private prefillWebhookTarget(): void {
+  private tellWebhookTarget(): void {
     const grams = this.weightStops.webhookAsSet();
-    if (!this.isEdit && this.data && grams > 0) {
-      this.data.brew_beverage_quantity = grams;
+    if (grams > 0) {
+      this.webhookTarget.emit(grams);
     }
   }
 
@@ -620,7 +621,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     if (this.left) {
       return;
     }
-    this.prefillWebhookTarget();
+    this.tellWebhookTarget();
     this.toggleGraphElementsOnBaristaMode();
     this.takeStyle();
     if (this.allDevicesShown || this.scaleLink.connected()) {
@@ -1072,38 +1073,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     );
   }
 
-  /**
-   * A new timer run lets the scale find the first drip again: a time taken
-   * over from a repeated or the last brew belongs to another shot, and the
-   * timer offers no button for it.
-   */
-  private rearmFirstDrip(): void {
-    const form = this.brewComponent;
-    if (
-      !this.baristamode &&
-      form?.brewFirstDripTime &&
-      firstDripDetected(
-        this.data.getPreparation()?.style_type,
-        this.weightDelivered(),
-      )
-    ) {
-      this.clearFirstDrip();
-    }
-  }
-
-  // The field is set back, too: with setTime(0, 0) it would keep its milliseconds.
-  private clearFirstDrip(): void {
-    this.data.coffee_first_drip_time = 0;
-    this.data.coffee_first_drip_time_milliseconds = 0;
-    this.brewComponent?.brewFirstDripTime?.initTimer();
-  }
-
-  private clearBloomingTime(): void {
-    this.data.coffee_blooming_time = 0;
-    this.data.coffee_blooming_time_milliseconds = 0;
-    this.brewComponent?.brewCoffeeBloomingTime?.initTimer();
-  }
-
   /** Opens the time input of the first drip, from a tap on its mark. */
   public correctFirstDrip(event: Event): void {
     void this.brewComponent?.brewFirstDripTime?.showTimeOverlay(event);
@@ -1297,7 +1266,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     ) {
       return;
     }
-    this.data[weighedAmount(this.sources().kind)] = 0;
+    this.taredAtScale.emit(weighedAmount(this.sources().kind));
     this.changeDetectorRef.markForCheck();
   }
 
@@ -1439,6 +1408,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     // Also when nobody reads the machine any more and its scale says nothing.
     this.endWithMachine();
     this.readingPath.ticked();
+    this.measuredValues.ticked();
     this.moveTimeAxis();
   }
 
@@ -1480,14 +1450,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     return false;
   }
 
-  public async timerReset(_event) {
-    // Bloom time and first drip belong to the run the reset throws away, also
-    // when typed in. In a wait for the machine none has begun: they stay.
-    if (!this.awaitsShot()) {
-      this.clearBloomingTime();
-      this.clearFirstDrip();
-    }
-    await this.resetRecording();
+  public timerReset(): Promise<void> {
+    return this.resetRecording();
   }
 
   private async resetRecording(): Promise<void> {
@@ -1507,6 +1471,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     // At once: the next brew can begin while the devices are still set back.
     const hadData = this.recorder.hasData();
     this.clearRecording();
+    this.measuredValues.clear();
     this.brewEnd.forget();
     this.machineLink.reset();
 
@@ -1520,9 +1485,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       return;
     }
     if (devices && this.isEdit) {
-      // The file of the stored brew stays until the brew is saved, so
-      // that leaving the form without saving keeps its graph.
-      this.data.flow_profile = '';
+      this.brewComponent.dropStoredGraph();
     }
     await this.uiAlert.showLoadingSpinner();
     if (setsScaleBack) {
@@ -1593,6 +1556,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     }
     this.recording = false;
     this.takeLastAmount();
+    this.measuredValues.tell();
     this.speakBrewEnd();
     this.scaleLink.doubleWeight(false);
     if (this.bleManager.getScale()) {
@@ -1665,9 +1629,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         },
         shotStarted: (isFirst) => this.shotReported(isFirst),
         shotBegins: (wasToCome) => this.beginShot(wasToCome),
-        profile: (name) => {
-          this.data.pressure_profile = name;
-        },
+        profile: (name) => this.measuredValues.take({ profile: name }),
         shotEnded: () => this.takeShotEnd(),
         startsLate: () => this.beginLate(),
         unreachable: (type) => this.goOnWithoutMachine(type),
@@ -1712,6 +1674,18 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
               ),
         named: (program) => this.showProgram(program),
       },
+    );
+  }
+
+  /** What devices measure is written into the brew by the form, to which that belongs. */
+  private linkMeasuredValues(): MeasuredValues {
+    return new MeasuredValues(
+      {
+        seconds: () => this.seconds(),
+        runs: () => this.brewRuns(),
+        awaitsShot: () => this.awaitsShot(),
+      },
+      { taken: (values) => this.brewComponent.takeMeasured(values) },
     );
   }
 
@@ -1813,7 +1787,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   private takeMachineFrame({ type }: BrewMachine, frame: MachineFrame): void {
     this.brewSources.machineAnswered();
     if (frame.targetTemperature !== undefined) {
-      this.data.brew_temperature = frame.targetTemperature;
+      this.measuredValues.take({ temperature: frame.targetTemperature });
     }
     const sources = this.sources();
     if (type !== sources.machine) {
@@ -1877,20 +1851,10 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
    * that the app has started may show only once the machine has heated up.
    */
   public beginShot(wasToCome = false): void {
-    const { timer, measured } = this.brewComponent;
+    const { timer } = this.brewComponent;
     const hasWaited = wasToCome || this.awaitsShot();
     this.endWait();
-    // What was measured before is no time of this shot. A time taken over from
-    // the last brew stays until this one takes its own.
-    if (measured.has('coffee_blooming_time')) {
-      this.clearBloomingTime();
-    }
-    if (measured.has('coffee_first_drip_time')) {
-      this.clearFirstDrip();
-    }
-    this.rearmFirstDrip();
-    this.data.brew_time = 0;
-    this.data.brew_time_milliseconds = 0;
+    this.brewComponent.countAnew();
     timer?.initTimer(false);
     if (this.baristamode) {
       this.timerStarted('machine');
@@ -1912,6 +1876,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     await this.timerStartPressed('button');
     if (this.machineLink.listening === listening) {
       this.clearRecording();
+      this.measuredValues.clear();
       this.brewComponent.forgetWeighed();
       this.beginShot();
     }
@@ -2086,8 +2051,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       // Times taken over from the last brew stay until this one takes its own;
       // those of an edited brew belong to the run this one replaces.
       if (this.isEdit) {
-        this.clearBloomingTime();
-        this.clearFirstDrip();
+        this.brewComponent.clearTakenTimes();
       }
       const reset = this.resetRecording();
       // Not after it: a sensor can start the brew before the scale is set back.
@@ -2462,7 +2426,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
   /** The brew runs: from the start on, or once the wait for the machine is over. */
   private brewBegins(): void {
-    this.rearmFirstDrip();
+    this.brewComponent.rearmFirstDrip();
     if (spokenBrewValues(this.settings).startAndEnd) {
       this.textToSpeech.speakInFull(
         this.translate.instant('TEXT_TO_SPEECH.BREW_STARTED'),
@@ -2687,7 +2651,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   private __setScaleWeight(_weight: number) {
-    this.takeAmount(weighedAmount(this.sources().kind), _weight);
+    this.measuredValues.weighed(weighedAmount(this.sources().kind), _weight);
     this.brewComponent.checkChanges();
   }
 
@@ -2700,20 +2664,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   private __setScaleSecondWeight(_weight: number) {
-    this.takeAmount(AMOUNT_ON_SECOND_CELL, _weight);
-  }
-
-  /**
-   * An empty scale leaves the amount as it was, and so does the cup in the wait
-   * for the machine: until then the brew still has the amounts of the last one.
-   */
-  private takeAmount(_amount: WeighedAmount, _weight: number): void {
-    if (_weight > 0 && !this.awaitsShot()) {
-      this.brewComponent.takeWeighed(
-        _amount,
-        this.uiHelper.toFixedIfNecessary(_weight, 1),
-      );
-    }
+    this.measuredValues.weighed(AMOUNT_ON_SECOND_CELL, _weight);
   }
 
   /** Another style of method was chosen. The devices follow the sources by themselves. */
