@@ -121,6 +121,7 @@ describe('BrewEditComponent around saving', () => {
       customCreationDate: new Date(1700000000 * 1000).toISOString(),
       brewBrewingGraphEl: { flow_profile_raw: new BrewFlow(), stopScaleTimer },
       timer: { isTimerRunning: () => timerRunning, pauseTimer },
+      takeRunningClocks: () => undefined,
     };
     component.brewBrewing = brewBrewing as never;
     component.data = new Brew();

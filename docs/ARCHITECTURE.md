@@ -79,8 +79,9 @@ sequenceDiagram
     App->>App: __setDeviceLanguage(), so messages of the migrations are in the app language
     App->>Update: __checkUpdate() → UIUpdate.checkUpdate() (migrations)
     App->>Storage: DeleteCommands.finishInterrupted()
-    App->>App: __initApp(): analytics, ThemeService.initialize(),<br/>welcome/update screens, Bluetooth reconnect (after 3 s), startup view
+    App->>App: __initApp(): analytics, ThemeService.initialize(),<br/>welcome/update screens, Bluetooth reconnect (after 3 s)
     App->>Helper: setAppReady(1)
+    App->>App: __checkStartupView(): start view, without the form of a new brew<br/>when a link opened the app
     App->>App: AttachmentManifestService.start() (background, native only)
 ```
 
@@ -1395,7 +1396,8 @@ imported from Meticulous, Gaggiuino and Gaggimate (`src/app/brew/brew-modal-impo
 What the app can do with each of them stands in one table, `MACHINE_CAPABILITIES`
 (`src/brew-session/rules/machine-capabilities.ts`): the values it sends while a
 shot runs, whether it reports its shot, when "Start" in the app starts it,
-whether the app can stop it, and whether its shots are only imported. A new
+whether the app can stop it and with which choice at a weight, and whether its
+shots are only imported. A new
 machine gets its line there, and new code asks the table instead of comparing
 the type. Who starts a brew follows from it in `start-rules.ts` beside it: the
 app, a machine that reports the shot started at it, or else a tap or a device
@@ -1413,12 +1415,16 @@ Only a tap in the app sends a machine its start, or has the brew wait for a shot
 that somebody starts there (`startAtMachine()`). A brew that begins with the button
 of its scale, with a weight or by a sensor listens to its machine and tells it
 nothing. In the barista mode, where each shot begins at the machine, the start
-button of the scale does nothing (`scaleButtonStarts()`). `endsShot()` tells the
-brew-by-weight webhook whether the app or the machine ends the shot without it.
-`timeAtStart()` says what the start does with a time the brew already shows, whoever
-starts it: one of this brew has to be reset first where a device records it, or a
-machine that reports its shot, which begins at 0. One taken over from the last brew
-makes way for 0.
+button of the scale does nothing (`scaleButtonStarts()`). `endsAtWeight()` tells the
+brew-by-weight webhook whether the shot ends at its weight without it: the app stops
+the machine there with what is chosen, or that ends each shot itself, as a Meticulous
+does. Beside every other one it is called, and its weight stands in a new brew: also
+beside a Sanremo YOU that the app only records, and beside a Xenia that runs a script
+of its own at the weight, which need not stop it. While the brew runs it goes by the
+weight that the app holds for the shot. `timeAtStart()` says what the start does with a
+time the brew already shows, whoever starts it: one of this brew has to be reset first
+where a device records it, or a machine that reports its shot, which begins at 0. One
+taken over from the last brew makes way for 0.
 
 While the app waits for the machine (`awaitsShot` of the graph component), the
 timer runs from the tap on and the weights are recorded, so nothing is lost
@@ -1442,7 +1448,9 @@ report comes in the middle of the shot, and a tare would take off what is in the
 gets ready as after any tap: what was put on the scale meanwhile is tared, and the
 machine starts once that shows. The graph is cleared only then, as the first weights of a
 new one count whatever they are, and those of a cup would stop the shot at once. The
-amounts that were weighed by then go with it (`forgetWeighed()` of the form).
+amounts that were weighed by then go with it (`forgetWeighed()` of the form). Until then
+`startWaits()` of the machine says that its shot is still to come, and as in the wait for
+a report no weight stops it nor calls the webhook (`shotIsToCome()`).
 
 Every stop of a brew ends the reading of its machine (`leaveMachine()` of the
 graph component), whether the app told that one to stop or not: what it
@@ -1740,7 +1748,8 @@ one setting of it (`withParams`, `withLearnedLag`). A shot teaches the lag once,
 starting from the one its recording says it ran with
 (`src/brew-session/rules/lag-lesson.ts`); one that was set since stays. The lag
 the webhook learns is one field of the settings, written through
-`SettingsCommands`.
+`SettingsCommands`. It learns from no shot in which the app held a weight for
+the machine as well: the recording mixes what was worked out for both.
 
 What the machine screen does is pinned by whole shots in
 `src/brew-session/__tests__/barista-*.characterization.spec.ts`. They reach it
@@ -2012,7 +2021,9 @@ Re-count a row with, for example:
 
 Links from the OS (`appUrlOpen`) and from NFC tags arrive in native callbacks outside
 Angular. `IntentHandlerService.openLink` queues them in a signal, and an effect handles them
-within the next change detection run.
+within the next change detection run. One that opened the app waits until the app is ready, and what
+it brings stands alone: the start view leaves out its form of a new brew then (`hadLink()`). Beside
+that the brew of a link would not open, as there is only one such form at a time.
 
 The other native callbacks and event sources, and whether what they change reaches a
 template. Only a signal, `markForCheck`, a view being added or removed, a

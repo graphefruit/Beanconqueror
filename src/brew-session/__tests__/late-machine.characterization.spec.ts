@@ -2,8 +2,15 @@ import { SCALE_TIMER_COMMAND } from '../../classes/devices/bluetoothDevice';
 import { PreparationDeviceType } from '../../classes/preparationDevice';
 import { GaggimateDevice } from '../../classes/preparationDevice/gaggimate/gaggimateDevice';
 import { GaggiuinoDevice } from '../../classes/preparationDevice/gaggiuino/gaggiuinoDevice';
+import { SanremoYOUMode } from '../../enums/preparationDevice/sanremo/sanremoYOUMode';
+import { jsonCopy } from '../../stores/core/read-only';
 import { BrewSessionDriver } from './brew-session-driver';
-import { aMeticulous, SanremoStub } from './machine-stubs';
+import {
+  aMeticulous,
+  MachineStub,
+  MeticulousStub,
+  SanremoStub,
+} from './machine-stubs';
 import { MOVE2, Move2Stub } from './move2-stub';
 import { RecordedScale } from './recorded-devices';
 import stopAtWeight from './recordings/stop-at-weight.json';
@@ -39,6 +46,34 @@ const xeniaLate = (isThere = true) => {
     machine.silent.add(OVERVIEW);
   }
   return machine;
+};
+
+/** The machines that are away when the brew is opened, with what was chosen at each for the brew before. */
+const AWAY: Readonly<Record<string, () => MachineStub>> = {
+  'Sanremo YOU': () =>
+    Object.assign(
+      new SanremoStub({
+        mode: SanremoYOUMode.PROFILE_P2_CONTROLLING,
+        stopAtWeight: 38,
+      }),
+      { unreachable: true },
+    ),
+  Meticulous: () =>
+    new MeticulousStub({
+      profiles: { a: 'Profile' },
+      chosen: 'a',
+      unreachable: true,
+    }),
+  'Move 2': () => {
+    const machine = new Move2Stub({
+      stopAtWeight: 36,
+      preinfusion: { start: 2, time: 4 },
+    });
+    machine.goAway();
+    return machine;
+  },
+  GaggiMate: () => importedLate('GAGGIMATE', false),
+  Gaggiuino: () => importedLate('GAGGIUINO', false),
 };
 
 /** A machine that is not there yet, or not completely, when its brew begins. */
@@ -107,6 +142,51 @@ describe('Brew session', () => {
       expect(driver.isCovered()).toBeFalse();
     });
   }
+
+  describe('with a machine that is away', () => {
+    /** Brews by hand, and returns what is stored of the machine then. */
+    const brewWithout = async (machine: MachineStub) => {
+      await openEspresso({ machine, unanswered: true, dose: undefined });
+      // The phone looks for a Bluetooth machine for a while.
+      await driver.wait(15_000);
+      expect(driver.result().messages).toEqual([
+        jasmine.stringContaining('ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED'),
+      ]);
+      await driver.press('start');
+      await driver.wait(5000);
+      await driver.press('finish');
+      await driver.press('save');
+      const [{ brew }] = driver.result().brews;
+      return brew.preparationDeviceBrew;
+    };
+
+    for (const [name, away] of Object.entries(AWAY)) {
+      it(`stores which one it was and what is chosen at it: ${name}`, async () => {
+        if (name === 'Sanremo YOU') {
+          expectUnseen([jasmine.stringContaining('deviceConnected')]);
+        }
+        const machine = away();
+
+        const { type, params } = await brewWithout(machine);
+
+        expect(type).toBe(machine.connection.type);
+        // As it is stored, which leaves out what has no value.
+        const chosen = jsonCopy({ ...machine.brewParams });
+        expect(params).toEqual(jasmine.objectContaining(chosen));
+      });
+    }
+
+    it('stores no Xenia, whose scripts only the machine itself knows', async () => {
+      expectUnseen([
+        jasmine.stringContaining('getOverview'),
+        jasmine.stringContaining('deviceConnected'),
+      ]);
+
+      const { type } = await brewWithout(xeniaLate(false));
+
+      expect(type).toBe(PreparationDeviceType.NONE);
+    });
+  });
 
   describe('a Move 2 that is chosen in the middle of a brew', () => {
     let machine: Move2Stub;

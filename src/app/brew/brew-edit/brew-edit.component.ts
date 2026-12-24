@@ -195,6 +195,7 @@ export class BrewEditComponent implements OnInit {
 
       await sleep(100);
     }
+    this.brewBrewing?.takeRunningClocks();
 
     const newUnix = moment(this.brewBrewing.customCreationDate).unix();
     if (newUnix !== this.data.config.unix_timestamp) {

@@ -179,9 +179,11 @@ describe('BrewBrewingGraphComponent marks', () => {
 
   describe('stop weight of the machine', () => {
     let connected: boolean;
+    let endsShot: boolean;
 
     beforeEach(() => {
       connected = true;
+      endsShot = true;
       data.preparationDeviceBrew = {
         type: PreparationDeviceType.MOVE2,
         params: { stopAtWeight: 36 },
@@ -191,7 +193,7 @@ describe('BrewBrewingGraphComponent marks', () => {
       Object.assign(component.brewComponent, {
         brewBrewingPreparationDeviceEl: {
           preparationDeviceConnected: () => connected,
-          machineEndsShot: () => true,
+          machineEndsShot: () => endsShot,
         },
       });
     });
@@ -237,7 +239,8 @@ describe('BrewBrewingGraphComponent marks', () => {
       ]);
     });
 
-    it('is none for a Xenia that runs a script of its own at weight', () => {
+    it('is none for a Xenia that runs a script of its own at weight, beside which the webhook stops the brew', () => {
+      endsShot = false;
       data.preparationDeviceBrew = {
         type: PreparationDeviceType.XENIA,
         params: {
@@ -248,9 +251,14 @@ describe('BrewBrewingGraphComponent marks', () => {
       };
       data.getPreparation().connectedPreparationDevice.type =
         PreparationDeviceType.XENIA;
-      Object.assign(component, { webhookTargetWeight: 30 });
       component.ngDoCheck();
       expect(form.marks[0]).toEqual([]);
+
+      Object.assign(component, { webhookTargetWeight: 30 });
+      component.ngDoCheck();
+      expect(form.marks[1]).toEqual([
+        jasmine.objectContaining({ id: 'target', y: 30 }),
+      ]);
     });
   });
 

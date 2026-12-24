@@ -265,12 +265,15 @@ end, each with its own switch;
 | Android                    | `@capacitor-community/text-to-speech` | TalkBack, from the live region of `Announcer` (assertive) |
 | Browser (web build, tests) | `speechSynthesis`                     | `speechSynthesis` (the state is not known there)          |
 
-- The graph says the weight (needs a scale) and the brew start and end. `brew-brewing` says the
+- The graph says the weight (needs a scale or a machine that weighs) and the brew start and end.
+  `brew-brewing` says the
   time from the brew timer's own ticks (`brewTimeToSay`), also without a scale, so the time said is
   the one shown and falls on the multiples of the interval. The graph says the weight with one decimal;
   "Speak whole grams" drops it, as the Android voice service needs noticeably longer for a decimal
   (`spokenWeightDecimals` in `speech-options.ts`). Before the timer has started, the graph says the
-  scale weight to weigh the beans; the brew start ends this and a reset starts it again.
+  scale weight to weigh the beans; the brew start ends this and a reset starts it again. While the
+  brew runs, it says the weight that counts for it (`weightOfBrew()`): that of a Meticulous, not of
+  the scale beside it, and nothing that the user ignores or the filter refuses.
   `spokenWeight` writes the decimal separator of the app language (German "18,3"). Settings of
   "Speak the brew time only" are moved to the switches by `migrateSpeechSettings`.
 - Values never pile up: a weight or time due while the last one is still said replaces the one
@@ -1157,6 +1160,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | When a brew was started                                                | `SessionClock.beganAt()`, kept over a new timer with `brewStart()`     | `src/brew-session/`                                           |
 | The time of a timer as shown, milliseconds as the settings say         | `timerText()`                                                          | `src/brew-session/rules/timer-status.ts`                      |
 | What a machine can do; who starts a brew on it, and with which time    | `MACHINE_CAPABILITIES`, `readingsOf()`, `shotStart()`, `timeAtStart()` | `src/brew-session/rules/`                                     |
+| Whether a shot ends at its weight without the webhook                  | `endsAtWeight()`                                                       | `src/brew-session/rules/machine-capabilities.ts`              |
 | Who delivers each value of a brew as devices come and go; what ends it | `BrewSources`: `hold()` to `release()`, `follow()` with each of them   | `src/brew-session/`, `rules/measure-sources.ts`               |
 | Whether anything measures a brew; who of them is in reach              | `somethingDelivers()`, `suppliersInReach()`                            | `src/brew-session/rules/measure-sources.ts`                   |
 | Use a machine in a brew: start, listen, stop, stop at a weight         | `BrewMachine`, e.g. `SanremoBrewMachine`                               | `src/brew-session/machines/`                                  |

@@ -47,6 +47,7 @@ const FELT_AND_SPOKEN: Partial<ISettings> = {
   haptic_feedback_brew_started: true,
   text_to_speech_active: true,
   text_to_speech_brew_start_end: true,
+  text_to_speech_weight: false,
   text_to_speech_brew_time: true,
   text_to_speech_brew_time_interval: 1,
 };

@@ -19,6 +19,14 @@ interface FieldKind {
   shown(field: HTMLElement): string | Promise<string>;
 }
 
+/** How a text is typed into a field. */
+interface Writing {
+  readonly capitals: string;
+  readonly corrected: boolean;
+  readonly spellchecked: boolean;
+  readonly grows: boolean;
+}
+
 /** Below the scale: the rating somebody left out on purpose. */
 const NO_RATING = -1;
 /** What a field without a value shows: a number or a time shows 0, as if that had been entered. */
@@ -111,6 +119,18 @@ export class BrewFormFields {
     return (await inputOf(await this.find(name))).inputMode;
   }
 
+  /** What the phone does with a text while it is typed, and whether the field grows with it. */
+  public async writing(name: string): Promise<Writing> {
+    const field = await this.find(name);
+    const input = await inputOf(field);
+    return {
+      capitals: input.autocapitalize,
+      corrected: input.getAttribute('autocorrect') !== 'off',
+      spellchecked: input.spellcheck,
+      grows: (field as HTMLIonTextareaElement).autoGrow === true,
+    };
+  }
+
   /** What a field offers to choose from, where it opens no list of stored entries. */
   public async offered(name: string): Promise<string[]> {
     return optionsOf(await this.find(name)).map(accessibleName);
@@ -129,6 +149,21 @@ export class BrewFormFields {
     await advance(200);
   }
 
+  /** Taps a box, or one of a few options that stand in the form, by its text. */
+  public async tick(name: string): Promise<void> {
+    const boxes = [
+      ...this.around
+        .form()
+        .querySelectorAll<HTMLElement>('ion-checkbox, ion-radio'),
+    ];
+    const names = boxes.map(accessibleName);
+    if (!names.includes(name)) {
+      throw new Error(`There is no box "${name}", only ${names.join(', ')}`);
+    }
+    boxes[names.indexOf(name)].click();
+    await advance();
+  }
+
   /** Enters a time in its dialog and takes it. */
   public async setTime(name: string, time: string): Promise<void> {
     await this.enterTime(name, time);
@@ -145,6 +180,14 @@ export class BrewFormFields {
   public async confirmTime(name: string): Promise<void> {
     await this.openTime(name);
     await this.closeTime('Choose');
+  }
+
+  /** Taps a time twice in a row, as which some phones hand over a single tap. */
+  public async tapTimeTwice(name: string): Promise<void> {
+    const input = await inputOf(await this.changeable(name));
+    input.click();
+    input.click();
+    await advance();
   }
 
   public async deleteTime(name: string): Promise<void> {

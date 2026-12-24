@@ -34,7 +34,11 @@ describe('BrewEditComponent flow profile file', () => {
   let capacitor: boolean;
   let uiImage: jasmine.SpyObj<any>;
   let brewCommands: jasmine.SpyObj<any>;
-  let brewBrewing: { customCreationDate: string; brewBrewingGraphEl: unknown };
+  let brewBrewing: {
+    customCreationDate: string;
+    brewBrewingGraphEl: unknown;
+    takeRunningClocks: () => void;
+  };
   let modalController: jasmine.SpyObj<any>;
   let uiAlert: jasmine.SpyObj<
     Pick<UIAlert, 'showMessage' | 'showMessageWithDetails'>
@@ -76,6 +80,7 @@ describe('BrewEditComponent flow profile file', () => {
     brewBrewing = {
       brewBrewingGraphEl: graph,
       customCreationDate: new Date(1700000000 * 1000).toISOString(),
+      takeRunningClocks: () => undefined,
     };
     component = TestBed.runInInjectionContext(() => new BrewEditComponent());
     component.brew = stored;

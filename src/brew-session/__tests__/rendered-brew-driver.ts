@@ -457,6 +457,7 @@ export class RenderedBrewDriver implements BrewSessionDriver {
       waits: around.waits,
       said: around.said,
       spoken: around.phone.spoken,
+      saying: around.phone.saying,
       vibrations: around.phone.vibrations,
       screenStaysOn: around.phone.screenStaysOn,
       uploads: around.uploads,
@@ -489,6 +490,7 @@ export class RenderedBrewDriver implements BrewSessionDriver {
       screen: this.screen,
       radio: this.radio,
     });
+    this.around.phone.speaksFor = setup.speaksFor ?? 0;
     await this.around.setUp(storedData(setup));
     if (setup.voiceOver) {
       this.around.speakEnglish();

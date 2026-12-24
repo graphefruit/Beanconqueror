@@ -5,7 +5,12 @@ import gap from '../../__tests__/recordings/gap.json';
 import slowScale from '../../__tests__/recordings/slow-scale.json';
 import stopAtWeight from '../../__tests__/recordings/stop-at-weight.json';
 import type { CupWeight } from '../weight-filter';
-import { predictStop, slope, type WeightStopTarget } from '../weight-stop';
+import {
+  predictStop,
+  slope,
+  staysBelow,
+  type WeightStopTarget,
+} from '../weight-stop';
 import { inSeconds } from './in-seconds';
 
 const TARGET: WeightStopTarget = { grams: 36, lag: 0.9, ahead: true };
@@ -262,6 +267,22 @@ describe('predictStop', () => {
     Object.freeze(before.reverse());
     expect(() => predictStop(last, before, 3, TARGET)).not.toThrow();
   });
+});
+
+describe('staysBelow', () => {
+  for (const [what, grams, isTared] of [
+    ['nothing yet', [], false],
+    ['a cup', [80, 80, 80, 80], false],
+    ['0 g by the driver and the cup by the scale', [80, 0, 80, 80], false],
+    ['two weights of the tared cup', [80, 80, 0, 0], false],
+    ['three of them', [80, 80, 0, 0, 0], true],
+    ['the first drops', [0.4, 1.1, 2], true],
+    ['the target itself', [0, 0, 36], false],
+  ] as const) {
+    it(`${isTared ? 'tells' : 'does not tell'} that a cup is tared by ${what}`, () => {
+      expect(staysBelow(36, evenly(10, ...grams))).toBe(isTared);
+    });
+  }
 });
 
 describe('slope', () => {

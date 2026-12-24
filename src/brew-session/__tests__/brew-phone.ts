@@ -23,6 +23,10 @@ export class BrewPhone {
   public vibrations = 0;
   /** What it has said aloud, in order. */
   public readonly spoken: string[] = [];
+  /** What it is saying at this moment, which takes it `speaksFor` milliseconds. */
+  public saying: string | undefined;
+  public speaksFor = 0;
+  private untilSaid: ReturnType<typeof setTimeout> | undefined;
   /** The screen does not go dark by itself. */
   public screenStaysOn = false;
 
@@ -55,7 +59,11 @@ export class BrewPhone {
   private voice(): NativeSpeech {
     return {
       speak: ({ text }) => this.say(text),
-      stop: done,
+      stop: () => {
+        clearTimeout(this.untilSaid);
+        this.saying = undefined;
+        return done();
+      },
       isLanguageSupported: () => Promise.resolve({ supported: true }),
     };
   }
@@ -70,6 +78,15 @@ export class BrewPhone {
 
   private say(text: string): Promise<void> {
     this.spoken.push(text);
-    return done();
+    if (this.speaksFor === 0) {
+      return done();
+    }
+    this.saying = text;
+    return new Promise((said) => {
+      this.untilSaid = setTimeout(() => {
+        this.saying = undefined;
+        said();
+      }, this.speaksFor);
+    });
   }
 }

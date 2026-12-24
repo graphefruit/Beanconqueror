@@ -1,6 +1,6 @@
 import { accessibleName } from './accessible-name';
 
-type Button = HTMLButtonElement | HTMLIonButtonElement;
+type Button = HTMLButtonElement | HTMLIonButtonElement | HTMLIonItemElement;
 
 /** What a screen reader says for a button; Ionic hands an aria-label on to the button it renders. */
 function buttonName(button: Button): string {
@@ -8,13 +8,13 @@ function buttonName(button: Button): string {
   return rendered?.ariaLabel ?? button.ariaLabel ?? accessibleName(button);
 }
 
-/** The buttons in a view, each with its name. */
+/** The buttons in a view, each with its name; a row that is tapped is one, too. */
 export function buttonsIn(
   host: HTMLElement,
 ): { readonly button: Button; readonly name: string }[] {
-  return [...host.querySelectorAll<Button>('button, ion-button')].map(
-    (button) => ({ button, name: buttonName(button) }),
-  );
+  return [
+    ...host.querySelectorAll<Button>('button, ion-button, ion-item[button]'),
+  ].map((button) => ({ button, name: buttonName(button) }));
 }
 
 /**
@@ -30,7 +30,7 @@ export function tap(host: HTMLElement, name: string): void {
     const names = buttons.map((candidate) => candidate.name).join(', ');
     throw new Error(`There is no button "${name}", only ${names}`);
   }
-  // click() on an ion-button reaches the app although it is disabled.
+  // click() on a button of Ionic reaches the app although it is disabled.
   if (found.button.disabled) {
     throw new Error(`The button "${found.name}" is disabled`);
   }

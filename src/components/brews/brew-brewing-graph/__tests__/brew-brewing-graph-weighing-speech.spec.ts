@@ -7,6 +7,7 @@ import {
 import type { FlowRecorder } from '../../../../brew-session/flow-recorder';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
 import { TextToSpeechService } from '../../../../services/textToSpeech/text-to-speech.service';
+import { UIHelper } from '../../../../services/uiHelper';
 import {
   advance,
   installFakeClock,
@@ -53,7 +54,10 @@ describe('BrewBrewingGraphComponent spoken scale weight', () => {
             timer,
             isTimerRunning: () => timer.running,
           },
+          takeWeighed: () => undefined,
+          checkChanges: () => undefined,
         },
+        uiHelper: Object.create(UIHelper.prototype),
         platform: { is: () => true },
         translate: { instant: (key: string) => key },
         changeDetectorRef: { markForCheck: () => undefined },
@@ -94,6 +98,14 @@ describe('BrewBrewingGraphComponent spoken scale weight', () => {
   }
 
   const said = () => textToSpeech.speak.calls.allArgs().map(([text]) => text);
+  /** The scale shows that much, and the brew takes it over. */
+  const brew = (grams: number) => {
+    scale.weigh(grams);
+    recorder.weight(
+      { actual: grams },
+      { style: PREPARATION_STYLE_TYPE.POUR_OVER, scaleType: undefined },
+    );
+  };
 
   beforeEach(() => installFakeClock());
 
@@ -114,19 +126,19 @@ describe('BrewBrewingGraphComponent spoken scale weight', () => {
     expect(said()).toEqual(['18,3', '18']);
   });
 
-  it('says the shown weight while the brew runs, also when the graph froze it', async () => {
+  it('says the weight that counts for the brew while it runs, not another one the scale shows', async () => {
     create();
-    recorder.weight(
-      { actual: 0 },
-      { style: PREPARATION_STYLE_TYPE.POUR_OVER, scaleType: undefined },
-    );
-    scale.weigh(60.24);
     void component.timerStarted('button');
     timer.hasStarted = true;
     timer.running = true;
     await advance(500);
+    expect(said()).withContext('before the first one').toEqual([]);
 
-    expect(said()).toEqual(['60,2']);
+    brew(31.46);
+    scale.weigh(60.24);
+    await advance(500);
+
+    expect(said()).toEqual(['31,5']);
   });
 
   it('says whole grams when chosen', async () => {
@@ -173,7 +185,7 @@ describe('BrewBrewingGraphComponent spoken scale weight', () => {
     void component.timerStarted('button');
     timer.hasStarted = true;
     timer.running = true;
-    scale.weigh(31.46);
+    brew(31.46);
     await advance(1000);
 
     expect(said()).toEqual(['18,3', '31,5', '31,5']);
@@ -181,10 +193,10 @@ describe('BrewBrewingGraphComponent spoken scale weight', () => {
 
   it('is silent while paused and says the brew weight again on resume', async () => {
     create();
-    scale.weigh(31.46);
     void component.timerStarted('button');
     timer.hasStarted = true;
     timer.running = true;
+    brew(31.46);
     await advance(500);
 
     timer.running = false;
@@ -202,7 +214,7 @@ describe('BrewBrewingGraphComponent spoken scale weight', () => {
     void component.timerStarted('button');
     timer.hasStarted = true;
     timer.running = true;
-    scale.weigh(31.46);
+    brew(31.46);
     await advance(500);
 
     timer.running = false;
@@ -210,7 +222,7 @@ describe('BrewBrewingGraphComponent spoken scale weight', () => {
     await advance(1000);
     // The scale button only restarts the timer; timerResumed is not called.
     timer.running = true;
-    scale.weigh(40.02);
+    brew(40.02);
     await advance(500);
 
     expect(said()).toEqual(['31,5', '40']);

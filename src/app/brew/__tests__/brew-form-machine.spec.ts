@@ -3,9 +3,14 @@ import {
   MeticulousStub,
   SanremoStub,
 } from '../../../brew-session/__tests__/machine-stubs';
+import { Move2Stub } from '../../../brew-session/__tests__/move2-stub';
 import { RecordedScale } from '../../../brew-session/__tests__/recorded-devices';
+import { importedMachineStub } from '../../../brew-session/__tests__/silent-machine-stubs';
 import { XeniaStub } from '../../../brew-session/__tests__/xenia-stub';
+import { BrewFlow } from '../../../classes/brew/brewFlow';
 import { SanremoYOUMode } from '../../../enums/preparationDevice/sanremo/sanremoYOUMode';
+import type { ShotImport } from '../../../stores/brews/shot-import-rules';
+import { jsonCopy } from '../../../stores/core/read-only';
 import {
   connectMachine,
   kitchen,
@@ -17,6 +22,7 @@ import {
   BrewFormHarness,
   StoredForBrewing,
 } from '../../../test-utils/brew-form-harness';
+import { STORED_BREW } from '../../../test-utils/stored-entries';
 
 const RUNS_THROUGH =
   'You did not define a target weight, the chosen profile will be fully executed';
@@ -30,25 +36,49 @@ const STOP_BY_HAND =
 describe('The machine of a brew', () => {
   let form: BrewFormHarness;
   let stored: StoredForBrewing;
+  let connected: MachineStub | undefined;
 
   beforeEach(() => {
     form = new BrewFormHarness();
     stored = kitchen();
+    connected = undefined;
   });
 
-  afterEach(() => form.close());
+  afterEach(async () => {
+    try {
+      await form.close();
+    } finally {
+      connected?.uninstall?.();
+    }
+  });
+
+  /** Stores a brew on a machine and connects that and a scale. */
+  async function connect(machine: MachineStub, brew: object): Promise<void> {
+    connectMachine(stored, 'Lever', machine);
+    connectMachine(stored, 'V60', machine);
+    await form.store(withBrew(stored, { ...madeWith(machine), ...brew }));
+    machine.install();
+    connected = machine;
+    await form.connect(new RecordedScale());
+  }
 
   /** Opens a new brew on a machine, by default an espresso, with what was chosen there last. */
   async function brewOn(
     machine: MachineStub,
     preparation = 'Lever',
   ): Promise<BrewFormFields> {
-    connectMachine(stored, preparation, machine);
-    const last = { ...madeWith(machine), method_of_preparation: preparation };
-    await form.store(withBrew(stored, last));
-    machine.install();
-    await form.connect(new RecordedScale());
+    await connect(machine, { method_of_preparation: preparation });
     await form.open({ preparation });
+    return form.fields;
+  }
+
+  /** Opens the espresso that is stored already, which was made with the machine. */
+  async function editOn(
+    machine: MachineStub,
+    brew: object = {},
+  ): Promise<BrewFormFields> {
+    await connect(machine, brew);
+    await form.open({ edit: STORED_BREW });
     return form.fields;
   }
 
@@ -214,5 +244,121 @@ describe('The machine of a brew', () => {
       expect(await fields.names()).not.toContain('First drip time');
       expect(await fields.locked(FIRST_DRIP)).toBeTrue();
     });
+  });
+
+  describe('of a brew that is stored already', () => {
+    const profiles = { classic: 'Classic', bloom: 'Long bloom' };
+
+    for (const { machine, chooses, stores } of [
+      {
+        machine: () => new SanremoStub({ stopAtWeight: 36 }),
+        chooses: async (fields: BrewFormFields) => {
+          await form.tap('Program, P1');
+          await form.chooseInSheet(SanremoYOUMode.PROFILE_P3_CONTROLLING);
+          await fields.type('Stop at weight', '38,5');
+        },
+        stores: {
+          selectedMode: SanremoYOUMode.PROFILE_P3_CONTROLLING,
+          stopAtWeight: 38.5,
+        },
+      },
+      {
+        machine: () => new SanremoStub(),
+        chooses: (fields: BrewFormFields) => fields.tick('Record only'),
+        stores: { selectedMode: SanremoYOUMode.LISTENING },
+      },
+      {
+        machine: () => new MeticulousStub({ profiles, chosen: 'bloom' }),
+        chooses: (fields: BrewFormFields) =>
+          fields.choose('Choose profile', 'Classic'),
+        stores: { chosenProfileId: 'classic' },
+      },
+      {
+        machine: () => new XeniaStub(),
+        chooses: async (fields: BrewFormFields) => {
+          await fields.choose('Start script on start', 'Long pull');
+          await fields.choose('Start script on first drip', 'Ramp down');
+          await fields.type('Weight for script execution', '34');
+          await fields.choose('Choose script for weight reached', 'Bloom');
+          await fields.tick('Brew by weight active');
+        },
+        stores: {
+          scriptStartId: 4,
+          scriptAtFirstDripId: 5,
+          scriptAtWeightReachedNumber: 34,
+          scriptAtWeightReachedId: 3,
+          brew_by_weight_active: true,
+        },
+      },
+      {
+        machine: () => new Move2Stub(),
+        chooses: async (fields: BrewFormFields) => {
+          await fields.tick('Enable Preinfusion');
+          await fields.type('Preinfusion Pause Start (s.s)', '2,5');
+          await fields.type('Preinfusion Pause Time (s.s)', '4');
+          await fields.type('Stop at weight', '40');
+        },
+        stores: {
+          remotePreinfusionEnable: true,
+          preinfusionPauseStart: 2.5,
+          preinfusionPauseTime: 4,
+          stopAtWeight: 40,
+        },
+      },
+    ]) {
+      const { type, brewParams } = machine();
+      it(`can be chosen anew: ${Object.keys(stores).join(', ')} of ${type}`, async () => {
+        const fields = await editOn(machine());
+
+        await chooses(fields);
+
+        // As it is stored, which leaves out what has no value.
+        expect(await saved()).toEqual(jsonCopy({ ...brewParams, ...stores }));
+      });
+    }
+
+    for (const [source, machine] of [
+      ['GAGGIMATE', () => importedMachineStub('GAGGIMATE')],
+      ['GAGGIUINO', () => importedMachineStub('GAGGIUINO')],
+      ['METICULOUS', () => new MeticulousStub({ profiles })],
+    ] as const) {
+      it(`gives it the shot that is chosen from its list: ${source}`, async () => {
+        const shot: ShotImport = {
+          source,
+          id: 7,
+          timestamp: 1_767_420_000,
+          profile: 'Turbo',
+          profileId: 3,
+          flow: Object.assign(new BrewFlow(), {
+            weight: [{ timestamp: '00:00:28.350', actual_weight: 36.2 }],
+          }),
+          ms: 28_350,
+          beverageQuantity: 36.2,
+        };
+        await editOn(machine(), {
+          brew_time: 45,
+          brew_beverage_quantity: 20,
+          grind_weight: 17.5,
+        });
+
+        await form.tap('Import brew');
+        await form.chooseInSheet({ shot });
+
+        const brew = await form.save();
+        expect(brew).toEqual(
+          jasmine.objectContaining({
+            brew_time: 28,
+            brew_beverage_quantity: 36.2,
+            grind_weight: 17.5,
+          }),
+        );
+        expect(brew.config.unix_timestamp).toBe(shot.timestamp);
+        expect(brew.preparationDeviceBrew.params).toEqual(
+          jasmine.objectContaining({ shotId: 7 }),
+        );
+        const { weight } = form.file(brew.flow_profile) as BrewFlow;
+        expect(weight).toEqual(shot.flow.weight);
+      });
+    }
   });
 });
