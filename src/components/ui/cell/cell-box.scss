@@ -47,20 +47,13 @@
 
   // A number in the digits of values, its unit right after it.
   .figure {
-    display: grid;
-    grid-template-columns: auto auto;
-    align-items: baseline;
+    @include field-box.number-line;
     font-size: var(--bq-type-subhead);
     line-height: 1.2;
   }
 
-  // The field is as wide, or as high, as a hidden copy of what is typed in it,
-  // as not every web view sizes a field by its text (field-sizing).
   .figure[data-text]::after {
-    content: attr(data-text);
-    grid-area: 1 / 1;
-    visibility: hidden;
-    white-space: pre;
+    @include field-box.typed-copy;
   }
 
   .value {
@@ -83,7 +76,11 @@
     }
   }
 
-  :is(input, textarea).value {
+  input.value {
+    @include field-box.typed-field;
+  }
+
+  textarea.value {
     width: 0;
     min-width: 100%;
   }

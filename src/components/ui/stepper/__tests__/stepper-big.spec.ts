@@ -33,7 +33,8 @@ import { StepperComponent } from '../stepper.component';
       [fixedDecimals]="true"
       [value]="weight() ?? 36"
       [unset]="weight() === null"
-      [start]="36"
+      [off]="off()"
+      [start]="off() === null ? 36 : null"
       (valueChange)="weight.set($event)"
       (announce)="heard.push($event)"
     />
@@ -45,6 +46,7 @@ class HostComponent {
   public readonly big = signal(true);
   public readonly source = signal('Je Bohne · P1');
   public readonly weight = signal<number | null>(36);
+  public readonly off = signal<boolean | null>(null);
   public readonly heard: string[] = [];
 }
 
@@ -93,6 +95,7 @@ describe('StepperComponent large', () => {
         STEPPER_INCREASE: '{{name}} {{value}}, erhöhen',
         STEPPER_UNSET: 'nicht gesetzt',
       },
+      STEPPER: { VALUE_OFF: 'ausgeschaltet' },
     });
     translate.use('de');
     spyOnProperty(navigator, 'language').and.returnValue('de-DE');
@@ -167,15 +170,30 @@ describe('StepperComponent large', () => {
     expect(document.activeElement).toBe(field());
   });
 
-  it('is as wide as its number while it is typed, the unit right after it', () => {
-    const width = field().getBoundingClientRect().width;
-    const gap = () => box('.unit').left - field().getBoundingClientRect().right;
-    expect(gap()).toBeLessThan(6);
+  it('is as wide as its number while it is typed, the unit right after it', async () => {
+    /** The number itself, which the field is as wide as. */
+    const number = () =>
+      parseFloat(getComputedStyle(find('.number-line'), '::after').width);
+    const gap = () => box('.unit').left - box('.number-line').left - number();
+    const width = number();
+    expect(gap()).toBeCloseTo(4, 0);
 
     field().value = '136,55';
-    expect(field().getBoundingClientRect().width).toBeGreaterThan(width + 20);
-    expect(field().scrollWidth).toBeLessThanOrEqual(field().clientWidth + 1);
-    expect(gap()).toBeLessThan(6);
+    field().dispatchEvent(new Event('input'));
+    await render();
+    expect(number()).toBeGreaterThan(width + 20);
+    expect(gap()).toBeCloseTo(4, 0);
+    // 2 for the caret, for which WebKit would else push the number out of
+    // the field.
+    expect(box('input').left).toBe(box('.number-line').left);
+    expect(box('input').width).toBeCloseTo(number() + 2, 1);
+
+    // Taken, it is the number within its bounds.
+    field().dispatchEvent(new Event('change'));
+    await render();
+    expect(field().value).toBe('136,6');
+    expect(box('input').width).toBeCloseTo(number() + 2, 1);
+    expect(number()).toBeLessThan(width + 40);
   });
 
   // [width of the sheet inside, text in percent]
@@ -202,6 +220,17 @@ describe('StepperComponent large', () => {
     });
   }
 
+  it('lets name and source use the gap beside the keys, 4 on either side', async () => {
+    host.width.set(288);
+    host.source.set('Je Bohne · P1, seit dem letzten Bezug mit dieser Mühle');
+    await render();
+    const [less, more] = keys().map((key) => key.getBoundingClientRect());
+
+    expect(box('.source').height).toBeGreaterThan(30);
+    expect(box('.source').left).toBeCloseTo(less.right + 4, 0);
+    expect(box('.source').right).toBeCloseTo(more.left - 4, 0);
+  });
+
   it('begins with − at the other side from right to left, the number still before its unit', async () => {
     host.dir.set('rtl');
     await render();
@@ -225,6 +254,15 @@ describe('StepperComponent large', () => {
     await render();
     expect(field().value).toBe('36,0');
     expect(find('.unit').textContent).toBe('g');
+  });
+
+  it('has room for the word where it is switched off', async () => {
+    host.off.set(true);
+    await render();
+
+    expect(field().value).toBe('ausgeschaltet');
+    expect(field().scrollWidth).toBeLessThanOrEqual(field().clientWidth);
+    expect(element().querySelector('.unit')).toBeNull();
   });
 
   it('goes on while a key is held down, to the end and no further', async () => {

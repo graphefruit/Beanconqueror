@@ -40,6 +40,31 @@
   line-height: 1.25;
 }
 
+// A field as wide as the number typed in it, its unit right after it: a hidden
+// copy of the text (`data-text`) gives the width, as not every web view sizes
+// a field by its text (field-sizing).
+@mixin number-line {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: baseline;
+}
+
+@mixin typed-copy {
+  content: attr(data-text);
+  grid-area: 1 / 1;
+  visibility: hidden;
+  white-space: pre;
+}
+
+// WebKit keeps 2 for the caret behind the last letter and pushes the first one
+// out of the field where they are missing.
+@mixin typed-field {
+  grid-area: 1 / 1;
+  width: 0;
+  min-width: calc(100% + var(--bq-space-1) / 2);
+  margin-inline-end: calc(var(--bq-space-1) / -2);
+}
+
 // An empty value is the same dash in every box.
 @mixin no-value {
   font: 500 var(--bq-type-subhead) / 1.2 var(--bq-font-family-digits);

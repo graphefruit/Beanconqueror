@@ -20,8 +20,13 @@
   }
 </button>
 <span class="value">
-  <span class="number-line" [class.bq-figure]="big()">
+  <span
+    class="number-line"
+    [class.bq-figure]="big()"
+    [attr.data-text]="big() ? (isOff() ? offWord : typed() || '–') : null"
+  >
     <input
+      #field
       type="text"
       [attr.inputmode]="notation() ? 'text' : 'decimal'"
       autocomplete="off"
@@ -33,7 +38,8 @@
       [attr.aria-label]="fieldName()"
       [attr.aria-description]="isUnset() ? unsetWord : null"
       [attr.aria-describedby]="big() && source() ? sourceId : null"
-      (change)="type($event, offWord, offSaid, unsetWord)"
+      (input)="typed.set(field.value)"
+      (change)="type(field, offWord, offSaid, unsetWord)"
     />
     @if (unitShown()) {
       <small class="unit" aria-hidden="true">{{ unit() }}</small>

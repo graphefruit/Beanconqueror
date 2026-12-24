@@ -5,6 +5,7 @@ import {
   computed,
   ElementRef,
   input,
+  linkedSignal,
   output,
   viewChild,
 } from '@angular/core';
@@ -143,6 +144,8 @@ export class StepperComponent {
   protected readonly unitShown = computed(
     () => !!this.unit() && !this.isOff() && !(this.big() && this.isUnset()),
   );
+  /** The text of the field, which a big one is as wide as. */
+  protected readonly typed = linkedSignal(() => this.shown());
   /** Characters of the shown value, for the width of its field. */
   protected readonly chars = computed(() => Math.max(this.shown().length, 1));
   /** The value as said; undefined when not set. */
@@ -192,12 +195,11 @@ export class StepperComponent {
   }
 
   protected type(
-    event: Event,
+    field: HTMLInputElement,
     offWord: string,
     offSaid: string,
     unsetWord: string,
   ): void {
-    const field = event.target as HTMLInputElement;
     const cleared = this.canUnset() && field.value.trim() === '';
     const typed = cleared ? null : this.read(field.value, offWord);
     const current = this.isOff() || this.isUnset() ? null : this.value();
@@ -206,6 +208,7 @@ export class StepperComponent {
     // one or is kept within the bounds to it, so the field is written here.
     field.value =
       next === null ? (this.canUnset() ? '' : offWord) : this.show(next);
+    this.typed.set(field.value);
     if (next !== current) {
       this.set(next, offSaid, unsetWord);
     }

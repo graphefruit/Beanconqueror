@@ -165,17 +165,26 @@ describe('CellComponent as a box', () => {
   });
 
   it('sets a number in the digits of values, as wide as it is typed, its unit right after it', async () => {
+    /** The number itself, which the field is as wide as. */
+    const number = () =>
+      parseFloat(getComputedStyle(find('.figure'), '::after').width);
     host.value.set('18');
     await render();
-    const widthOf18 = field().getBoundingClientRect().width;
+    const widthOf18 = number();
     expect(find('.figure').classList).toContain('bq-figure');
     expect(inBox('.unit').left).toBeGreaterThan(inBox('.value').left);
     expect(inBox('.value').right - inBox('.unit').right).toBeLessThan(40);
 
     await type('1800');
 
-    expect(field().getBoundingClientRect().width).toBeCloseTo(2 * widthOf18, 0);
-    expect(field().scrollWidth).toBeLessThanOrEqual(field().clientWidth + 1);
+    expect(number()).toBeCloseTo(2 * widthOf18, 0);
+    // 2 for the caret, for which WebKit would else push the number out of
+    // the field.
+    expect(field().getBoundingClientRect().width).toBeCloseTo(number() + 2, 1);
+    expect(inBox('.unit').left - inBox('.value').left).toBeCloseTo(
+      number() + 4,
+      0,
+    );
     expect(height()).toBe(56);
   });
 
