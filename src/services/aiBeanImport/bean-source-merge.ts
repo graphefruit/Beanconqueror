@@ -1,7 +1,7 @@
 import { BEAN_ROASTING_TYPE_ENUM } from '../../enums/beans/beanRoastingType';
 import { BEAN_MIX_ENUM } from '../../enums/beans/mix';
 import { IBeanInformation } from '../../interfaces/bean/iBeanInformation';
-import { sameSpelling } from '../../stores/core/name-match';
+import { searchKey } from '../../stores/core/name-match';
 import {
   OriginFieldsResult,
   TopLevelFieldsResult,
@@ -109,8 +109,10 @@ function onlyOneOf(
   country: string,
   origins: readonly IBeanInformation[],
 ): IBeanInformation | undefined {
-  const found = origins.filter((one) => sameSpelling(one.country, country));
-  return country.trim() !== '' && found.length === 1 ? found[0] : undefined;
+  // As a search compares them: case, accents and spaces around do not count.
+  const wanted = searchKey(country);
+  const found = origins.filter((one) => searchKey(one.country) === wanted);
+  return wanted !== '' && found.length === 1 ? found[0] : undefined;
 }
 
 /** The origin, with what it leaves open taken from the other one. */

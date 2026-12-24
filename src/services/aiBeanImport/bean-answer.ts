@@ -1,27 +1,34 @@
 import { extractJsonFromResponse } from './llm-communication.service';
 
-/** What an answer has at its top: the name of a coffee, or one of its two sources. */
-const ANSWER_KEYS = ['name', 'label', 'website'];
+/** What an answer has at its top: the name of a coffee, or its two sources. */
+const COFFEE = ['name'];
+const SOURCES = ['label', 'website'];
+const NAMES_A_SOURCE = /"(?:label|website)"\s*:/;
 
 /**
  * The bean a model answered with; nothing when its text holds none. A part
- * that can be read on its own, such as the list of origins, is no answer:
- * the form would open nearly empty and still say what it recognised.
+ * that can be read on its own is no answer: with the list of origins the form
+ * would open nearly empty and still say what it recognised, and one of two
+ * sources would pass for the label, also when it is the website.
  */
 export function beanAnswer(text: string): Record<string, unknown> | undefined {
+  const keys = NAMES_A_SOURCE.test(text) ? SOURCES : COFFEE;
   return (
-    answerIn(extractJsonFromResponse(withBreaksEscaped(text))) ??
+    answerIn(extractJsonFromResponse(withBreaksEscaped(text)), keys) ??
     // After words with a lone quote the line breaks between the fields are
     // taken for some inside a string; the text as it came may be fine.
-    answerIn(extractJsonFromResponse(text))
+    answerIn(extractJsonFromResponse(text), keys)
   );
 }
 
-function answerIn(json: unknown): Record<string, unknown> | undefined {
+function answerIn(
+  json: unknown,
+  keys: readonly string[],
+): Record<string, unknown> | undefined {
   const answer: unknown = Array.isArray(json) ? json[0] : json;
   return answer !== null &&
     typeof answer === 'object' &&
-    ANSWER_KEYS.some((key) => Object.hasOwn(answer, key))
+    keys.some((key) => Object.hasOwn(answer, key))
     ? (answer as Record<string, unknown>)
     : undefined;
 }

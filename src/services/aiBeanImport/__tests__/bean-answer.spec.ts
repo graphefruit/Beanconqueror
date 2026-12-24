@@ -50,6 +50,14 @@ describe('beanAnswer', () => {
       'the origins of an answer whose German quotation ends in an ASCII quote',
       '{"origins":[{"country":"Äthiopien"}],"name":"Guji","note":"Der „König" der Bohnen."}',
     ],
+    [
+      'the website of an answer with an open quote in the note of the label',
+      '{"label":{"name":"Guji","note":"Der „König" der Bohnen."},"website":{"name":"Guji","note":"Washed."}}',
+    ],
+    [
+      'the label of an answer with an open quote in the note of the website',
+      '{"label":{"name":"Guji"},"website":{"name":"Guji","note":"They call it "the best"."}}',
+    ],
     ['a list of origins alone', '[{"country":"Kenya"}]'],
     ['an object about something else', '{"error":"No coffee on this page"}'],
     ['an empty list', '[]'],
