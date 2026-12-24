@@ -45,7 +45,7 @@ describe('LicencesComponent', () => {
   }
 
   it('lists every licence with its title as a heading and its text closed', () => {
-    expect(cards().length).toBe(15);
+    expect(cards().length).toBe(16);
     expect(cards()[0].querySelector('h2').textContent.trim()).toBe(
       'Ionic Framework',
     );
@@ -89,17 +89,27 @@ describe('LicencesComponent', () => {
     ).toBe('chevron-down-outline');
   });
 
-  it('holds the whole licence of the font of the digits', async () => {
-    const barlow = cards().find((card) =>
-      card.querySelector('h2').textContent.includes('Barlow'),
+  async function textOf(title: string): Promise<string> {
+    const card = cards().find((one) =>
+      one.querySelector('h2').textContent.includes(title),
     );
-    toggle(barlow).click();
+    toggle(card).click();
     await fixture.whenStable();
+    return card.querySelector('ion-card-content').textContent;
+  }
 
-    const text = barlow.querySelector('ion-card-content').textContent;
+  it('holds the whole licence of the font of the digits', async () => {
+    const text = await textOf('Barlow');
     expect(text).toContain('Copyright 2017 The Barlow Project Authors');
     expect(text).toContain('PERMISSION & CONDITIONS');
     expect(text).toContain('OTHER DEALINGS IN THE FONT SOFTWARE.');
+  });
+
+  it('holds both licences that come with the icons of Nodo', async () => {
+    const text = await textOf('Nodo');
+    expect(text).toContain('Copyright (c) 2026 Nodo Icons');
+    expect(text).toContain('Copyright (c) 2026 Davide');
+    expect(text.match(/Permission is hereby granted/g).length).toBe(2);
   });
 
   it('opens the project page of a licence', async () => {

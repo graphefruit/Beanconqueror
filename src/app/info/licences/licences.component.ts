@@ -27,7 +27,11 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { HeaderComponent } from '../../../components/header/header.component';
 import { ItemButtonDirective } from '../../../directive/item-button.directive';
 import { UIHelper } from '../../../services/uiHelper';
-import { BARLOW_LICENCE, type Licence } from './font-and-icon-licences';
+import {
+  BARLOW_LICENCE,
+  NODO_LICENCE,
+  type Licence,
+} from './font-and-icon-licences';
 
 @Component({
   selector: 'licences',
@@ -86,6 +90,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.`,
 
 Also, please credit our work in your App Store or Google Play description (something like "Icons by Icons8" is fine).`,
     },
+    NODO_LICENCE,
     {
       title: 'Font Inter',
       link: 'https://github.com/rsms/inter',
