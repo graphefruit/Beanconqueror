@@ -2160,6 +2160,19 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     return !this.left;
   }
 
+  /**
+   * To call when the settings put a delay before the start, once that is over. The
+   * machine can have gone in it although it was there at the tap. Resolves to false
+   * when the brew was left meanwhile.
+   */
+  public startDelayOver(): Promise<boolean> {
+    const hasGone =
+      this.sources().weight === 'machine' && this.machineOfBrew()?.isAway?.();
+    return hasGone
+      ? this.timerStartPressed(undefined)
+      : Promise.resolve(!this.left);
+  }
+
   public async timerStarted(_event) {
     if (this.left || this.brewComponent.timer?.isTimerRunning()) {
       //Maybe we got temperature threshold, bar threshold, and weight threshold, it could be three triggers. so we ignore that one

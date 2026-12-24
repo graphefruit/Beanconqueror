@@ -443,29 +443,37 @@ describe('The devices of a brew', () => {
 
     beforeEach(() => (scale = new RecordedScale()));
 
-    /** Opens the form with a cup of 80 g on the scale. The next look for the machine takes `ms`, and may be in vain. */
-    const open = async (
-      { chosen, ms, inVain }: { chosen: boolean; ms: number; inVain: boolean },
+    const TARES_AT_START = {
+      ...ENDS_WHEN_DRY,
+      bluetooth_scale_tare_on_start_timer: true,
+    };
+
+    /** Opens the form with a cup of 80 g on the scale. */
+    const openForm = async (
+      chosen: boolean,
       beside: Parameters<typeof openEspresso>[0] = {},
     ) => {
       machine = aMeticulous({ chosen });
-      await openEspresso({
-        machine,
-        scale,
-        settings: {
-          ...ENDS_WHEN_DRY,
-          bluetooth_scale_tare_on_start_timer: true,
-        },
-        ...beside,
-      });
+      const settings = TARES_AT_START;
+      await openEspresso({ machine, scale, settings, ...beside });
       scale.put({ vessel: 80 });
       await driver.wait(300);
+    };
+    /** The next look for the machine takes `ms`, and may be in vain. */
+    const lose = ({ ms, inVain }: { ms: number; inVain: boolean }) => {
       machine.loseConnection();
       machine.stayAway();
       machine.connectsAfter = ms;
       if (inVain) {
         machine.goAway();
       }
+    };
+    const open = async (
+      { chosen, ...lost }: { chosen: boolean } & Parameters<typeof lose>[0],
+      beside?: Parameters<typeof openEspresso>[0],
+    ) => {
+      await openForm(chosen, beside);
+      lose(lost);
     };
 
     for (const [start, chosen, firstDrip] of [
@@ -544,6 +552,55 @@ describe('The devices of a brew', () => {
       expect(new Set(weights())).toEqual(new Set([80]));
       expect(weights().length).toBe(60);
       expect(scale.commands).toEqual([]);
+    });
+
+    describe('only in the delay after the tap,', () => {
+      const settings = {
+        ...TARES_AT_START,
+        brew_timer_start_delay_active: true,
+        brew_timer_start_delay_time: 5,
+      };
+
+      for (const [start, chosen] of [
+        ['start', true],
+        ['waitForMachine', false],
+      ] as const) {
+        it(`weigh all of it as well ("${start}")`, async () => {
+          expectUnseen([jasmine.stringContaining('could not connect')]);
+          await openForm(chosen, { settings });
+          await driver.tap(start);
+          await driver.wait(2000);
+          expect(scale.commands).withContext('at the tap').toEqual([]);
+          lose({ ms: 3000, inVain: true });
+          await driver.wait(3700);
+          expect(phase()).not.toBe('before');
+          await driver.play(
+            weighed(28, (second) => Math.max(0, second - 8) * 1.9),
+          );
+          await driver.wait(3000);
+
+          const { brew, flow } = driver.result();
+          expect(phase()).toBe('done');
+          expect(brew.brew_beverage_quantity).toBe(37.8);
+          expect(brew.coffee_first_drip_time).toBe(8);
+          expect(weights().length).toBeGreaterThan(280);
+          expect(weights()).not.toContain(80);
+          expect(flow.weight[0].brew_time).toBe('0.0');
+          expect(scale.commands).toEqual([...TAKES_OVER, 'STOP']);
+        });
+      }
+
+      it('weigh what is put on the scale in that where the tap has tared it, as in every brew', async () => {
+        expectUnseen([jasmine.stringContaining('could not connect')]);
+        await open({ chosen: true, ms: 20, inVain: true }, { settings });
+        await driver.tap('start');
+        await driver.wait(2000);
+        scale.put({ vessel: 130 });
+        await driver.wait(4500);
+        expect(phase()).toBe('running');
+        expect(new Set(weights())).toEqual(new Set([50]));
+        expect(scale.commands).toEqual(TAKES_OVER);
+      });
     });
 
     it('go on to weigh where somebody has started the timer by hand before it answers', async () => {
