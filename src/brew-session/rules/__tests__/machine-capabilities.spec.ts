@@ -2,10 +2,11 @@ import { PreparationDeviceType } from '../../../enums/preparationDevice/preparat
 import { SanremoYOUMode } from '../../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import {
   ChosenMachine,
-  endsShot,
+  endsAtWeight,
   isStoppedWhenDry,
   isStoppedWhenPressureFalls,
   MACHINE_CAPABILITIES,
+  MachineChoice,
 } from '../machine-capabilities';
 
 const { NONE, SANREMO_YOU, METICULOUS, XENIA, MOVE2, GAGGIUINO, GAGGIMATE } =
@@ -92,12 +93,68 @@ describe('machine capabilities', () => {
     ]);
   });
 
-  it('leaves the end of a shot open only without a machine and where it is imported', () => {
-    const ended = Object.values(PreparationDeviceType).filter((type) =>
-      endsShot(type, true),
-    );
-    expect(ended).toEqual([XENIA, METICULOUS, SANREMO_YOU, MOVE2]);
-    expect(endsShot(undefined, true)).toBeFalse();
+  describe('at the weight of a shot', () => {
+    const { LISTENING, PROFILE_P1_CONTROLLING, SLOT_CONTROLLING } =
+      SanremoYOUMode;
+    /** The machines that end their shot there with this choice. */
+    const ended = (choice: MachineChoice) =>
+      Object.values(PreparationDeviceType).filter((type) =>
+        endsAtWeight({ type, choice }),
+      );
+
+    it('leaves the end open without a weight, but for a Meticulous, which ends its shots itself', () => {
+      const started = {
+        selectedMode: PROFILE_P1_CONTROLLING,
+        scriptStartId: 1,
+        chosenProfileId: 'evening',
+      };
+      expect(ended({})).toEqual([METICULOUS]);
+      expect(ended(started)).toEqual([METICULOUS]);
+      expect(
+        ended({ ...started, stopAtWeight: 0, scriptAtWeightReachedNumber: 0 }),
+      ).toEqual([METICULOUS]);
+    });
+
+    it('stops the machines that have a weight', () => {
+      for (const selectedMode of [PROFILE_P1_CONTROLLING, SLOT_CONTROLLING]) {
+        expect(ended({ selectedMode, stopAtWeight: 36 })).toEqual([
+          METICULOUS,
+          SANREMO_YOU,
+          MOVE2,
+        ]);
+      }
+      expect(
+        ended({ scriptStartId: 1, scriptAtWeightReachedNumber: 36 }),
+      ).toEqual([XENIA, METICULOUS]);
+    });
+
+    it('leaves the end open of a shot that the app only records, whatever weight stands there', () => {
+      expect(
+        endsAtWeight({
+          type: SANREMO_YOU,
+          choice: { selectedMode: LISTENING, stopAtWeight: 36 },
+        }),
+      ).toBeFalse();
+      expect(
+        endsAtWeight({
+          type: XENIA,
+          choice: { scriptStartId: 0, scriptAtWeightReachedNumber: 36 },
+        }),
+      ).toBeFalse();
+    });
+
+    it('takes a weight that is still being typed, which is text', () => {
+      const typed = (stopAtWeight: string): ChosenMachine => ({
+        type: MOVE2,
+        choice: { stopAtWeight: stopAtWeight as unknown as number },
+      });
+      expect(endsAtWeight(typed('36,5'))).toBeTrue();
+      expect(endsAtWeight(typed(''))).toBeFalse();
+    });
+
+    it('leaves the end open where no machine is connected', () => {
+      expect(endsAtWeight(undefined)).toBeFalse();
+    });
   });
 
   /** The machines for which that holds, each with a shot that the app starts. */
@@ -144,13 +201,5 @@ describe('machine capabilities', () => {
     const itself = { type: XENIA, choice: { scriptStartId: 0 } };
     expect(isStoppedWhenPressureFalls(itself)).toBeFalse();
     expect(isStoppedWhenPressureFalls(undefined)).toBeFalse();
-  });
-
-  it('counts only on a Move 2 out of reach, which connects again by itself', () => {
-    expect(machinesThat(({ reconnects }) => reconnects)).toEqual([MOVE2]);
-    const ended = Object.values(PreparationDeviceType).filter((type) =>
-      endsShot(type, false),
-    );
-    expect(ended).toEqual([MOVE2]);
   });
 });

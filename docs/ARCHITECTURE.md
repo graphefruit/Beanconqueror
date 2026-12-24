@@ -1394,7 +1394,8 @@ imported from Meticulous, Gaggiuino and Gaggimate (`src/app/brew/brew-modal-impo
 What the app can do with each of them stands in one table, `MACHINE_CAPABILITIES`
 (`src/brew-session/rules/machine-capabilities.ts`): the values it sends while a
 shot runs, whether it reports its shot, when "Start" in the app starts it,
-whether the app can stop it, and whether its shots are only imported. A new
+whether the app can stop it and with which choice at a weight, and whether its
+shots are only imported. A new
 machine gets its line there, and new code asks the table instead of comparing
 the type. Who starts a brew follows from it in `start-rules.ts` beside it: the
 app, a machine that reports the shot started at it, or else a tap or a device
@@ -1411,8 +1412,11 @@ for the start at once. The clock belongs to the first, whatever comes after it.
 Only a tap in the app sends a machine its start, or has the brew wait for a shot
 that somebody starts there (`startAtMachine()`). A brew that begins with the button
 of its scale, with a weight or by a sensor listens to its machine and tells it
-nothing. `endsShot()` tells the brew-by-weight webhook
-whether the app or the machine ends the shot without it. `timeAtStart()` says
+nothing. `endsAtWeight()` tells the brew-by-weight webhook whether the shot ends at its
+weight without it: the app stops the machine there with what is chosen, or that ends each
+shot itself, as a Meticulous does. Beside every other one it is called, also beside a
+Sanremo YOU that the app only records, and its weight stands in a new brew. While the brew
+runs it goes by the weight that the app holds for the shot. `timeAtStart()` says
 what the start does with a time the brew already shows, whoever starts it: one of
 this brew has to be reset first where a device records it, one taken over from
 the last brew makes way for 0.
