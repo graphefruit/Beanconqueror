@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 import {
   formProblem,
+  PARTS,
   WAITING_BROWSER_SPECS,
   WAITING_SPECS,
 } from './new-brew.ts';
@@ -105,21 +106,25 @@ describe('the build with the new form of a brew', () => {
 });
 
 describe('formProblem', () => {
-  const NEW = {
+  type Build = Parameters<typeof formProblem>[1];
+  const NEW: Build = {
     folder: 'www-new',
     command: 'pnpm run build:new-brew',
     form: 'new',
-  } as const;
-  const TODAY = {
+  };
+  const TODAY: Build = {
     folder: 'www',
     command: 'pnpm run build',
     form: 'today',
-  } as const;
+  };
   const shared = [
     'src/main.ts',
     // The stylesheets of all components are in the report, whether an app holds them or not.
     'src/app/brew/brew-add/brew-add.component.scss',
     'src/components/brews/graph/uplot-renderer.ts',
+    // Beside components of the form of today, but the large graph and the new live view need them.
+    'src/app/brew/brew-flow/live-view-sheet.component.ts',
+    'src/components/brews/brew-brewing-graph/live-series-state.ts',
   ];
   const today = [
     'src/app/brew/brew-add/brew-add.component.ts',
@@ -140,6 +145,41 @@ describe('formProblem', () => {
     assert.equal(
       formProblem([...shared, ...anew, ...today], TODAY),
       `The build in www also holds ${anew[0]}. Run "pnpm run build" again.`,
+    );
+  });
+
+  test('finds a single part of the other form', () => {
+    const passes = (part: string, own: readonly string[], build: Build) =>
+      !formProblem([...shared, ...own, part], build)?.includes(part);
+
+    assert.deepEqual(
+      [
+        'src/app/baristamode/barista/barista.page.ts',
+        'src/app/brew/brew-flow/brew-flow.component.ts',
+        'src/components/brew-timer/brew-timer.component.ts',
+        'src/components/brews/brew-brewing-graph/brew-brewing-graph.component.ts',
+        'src/components/brews/brew-brewing-preparation-device/brew-brewing-preparation-device.component.ts',
+        'src/components/timer/timer.component.ts',
+      ].filter((part) => passes(part, anew, NEW)),
+      [],
+    );
+    assert.deepEqual(
+      [
+        'src/app/baristamode/barista-live/barista-live.page.ts',
+        'src/app/brew/live/live-view.component.ts',
+        'src/app/brew/machines/machine-face.ts',
+        'src/app/brew/sheets/change-sheet.component.ts',
+        'src/components/brews/live/live-chart/live-chart.component.ts',
+        'src/test-utils/played-brew/played-session.ts',
+      ].filter((part) => passes(part, today, TODAY)),
+      [],
+    );
+  });
+
+  test('knows the parts of the form of today where they lie', () => {
+    assert.deepEqual(
+      PARTS.today.filter((part) => !existsSync(`${repo}src/${part}`)),
+      [],
     );
   });
 

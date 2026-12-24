@@ -6,24 +6,65 @@
  */
 export const NEW_BREW = process.env['E2E_BREW'] === 'new';
 
-/** The code that only one of the two forms brings into an app. */
-const CODE = {
-  today:
-    /^src\/(app\/baristamode\/barista|app\/brew\/brew-(add|edit)|components\/brews\/brew-brewing)\/.+\.ts$/,
-  new: /^src\/app\/(baristamode\/barista-live|brew\/brew-form)\/.+\.ts$/,
+/**
+ * What only one of the two forms brings into an app, below src/: folders, and a component alone where
+ * something beside it serves the other form as well. What both use has no place here.
+ */
+export const PARTS = {
+  today: [
+    'app/baristamode/barista/',
+    'app/brew/brew-add/',
+    'app/brew/brew-edit/',
+    'app/brew/brew-flow/brew-flow.component.ts',
+    'app/brew/brew-maximize-controls/',
+    'app/settings/settings-popover-bluetooth-actions/',
+    'app/vessel/vessel-field/',
+    'components/brew-timer/',
+    'components/brews/brew-bean-parts/',
+    'components/brews/brew-brewing/',
+    'components/brews/brew-brewing-graph/brew-brewing-graph.component.ts',
+    'components/brews/brew-brewing-preparation-device/',
+    'components/brews/brew-device-chip/',
+    'components/brews/brew-scale-row/',
+    'components/brews/brew-unused-devices/',
+    'components/brews/graph/graph-mark-button/',
+    'components/suggestion-list/',
+    'components/timer/',
+    'popover/datetime-popover/',
+  ],
+  new: [
+    'app/baristamode/barista-live/',
+    'app/brew/brew-form/',
+    'app/brew/live/',
+    'app/brew/machines/',
+    'app/brew/sheets/',
+    'components/brews/devices-sheet/',
+    'components/brews/live/',
+    'test-utils/',
+  ],
 } as const;
+
+type Form = keyof typeof PARTS;
 
 interface TestedBuild {
   readonly folder: string;
   /** Makes it. */
   readonly command: string;
-  readonly form: keyof typeof CODE;
+  readonly form: Form;
 }
 
 /** The build that the browser tests run on. */
 export const TESTED_BUILD: TestedBuild = NEW_BREW
   ? { folder: 'www-new', command: 'pnpm run build:new-brew', form: 'new' }
   : { folder: 'www', command: 'pnpm run build', form: 'today' };
+
+/** Whether a file of a build is code that only this form brings along. */
+function isPartOf(form: Form, path: string): boolean {
+  return (
+    path.endsWith('.ts') &&
+    PARTS[form].some((part) => path.startsWith(`src/${part}`))
+  );
+}
 
 /**
  * Why a build does not hold its form of a brew and only that, undefined when it does. `inputs` are
@@ -33,10 +74,9 @@ export function formProblem(
   inputs: readonly string[],
   { folder, command, form }: TestedBuild,
 ): string | undefined {
-  const lacks = !inputs.some((path) => CODE[form].test(path));
-  const strange = inputs.find((path) =>
-    CODE[form === 'new' ? 'today' : 'new'].test(path),
-  );
+  const other = form === 'new' ? 'today' : 'new';
+  const lacks = !inputs.some((path) => isPartOf(form, path));
+  const strange = inputs.find((path) => isPartOf(other, path));
   if (!lacks && !strange) {
     return undefined;
   }

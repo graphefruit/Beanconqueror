@@ -258,7 +258,8 @@ The unit tests of whole brews and of the form, and the browser tests, hold for b
 `WAITING_SPECS` and `WAITING_BROWSER_SPECS` in `e2e/tools/new-brew.ts` name those that the new form
 cannot pass yet; whoever builds what one of them asks for lets it run there as well, so both lists
 only get shorter. A browser test for the new form alone ends in `.new.spec.ts`. The web server of the
-browser tests refuses a build that holds anything of the other form.
+browser tests refuses a build that holds a part of the other form; `PARTS` in the same file names
+them, so a new folder that only one of the two forms uses belongs there.
 
 #### Accessibility baseline
 
