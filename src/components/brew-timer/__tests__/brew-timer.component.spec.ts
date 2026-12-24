@@ -124,6 +124,10 @@ describe('BrewTimerComponent', () => {
   ): Promise<void> {
     fixture = TestBed.createComponent(BrewTimerComponent);
     fixture.componentRef.setInput('label', 'Time');
+    // As the form does once it has told the devices.
+    const timer = fixture.componentInstance;
+    timer.timerStartPressed.subscribe(() => timer.startTimer());
+    timer.timerResumedPressed.subscribe(() => timer.resumeTimer());
     if (initial) {
       fixture.componentRef.setInput('initialSeconds', initial.seconds);
       fixture.componentRef.setInput(
@@ -410,6 +414,21 @@ describe('BrewTimerComponent', () => {
     await stop();
   });
 
+  it('tells the form that a tap starts the brew, and lets it go on', async () => {
+    await open(false);
+    const timer = fixture.componentInstance;
+    const told: string[] = [];
+    timer.timerStartPressed.subscribe((cause) => told.push(`start: ${cause}`));
+    timer.timerResumedPressed.subscribe((cause) => told.push(`on: ${cause}`));
+
+    press('start');
+    await settle(2);
+    press('finish');
+    press('resume');
+    expect(told).toEqual(['start: button', 'on: button']);
+    await stop();
+  });
+
   it('goes on from a time set in its dialog, after a pause and while it runs', async () => {
     await open(false);
     press('start');
@@ -473,7 +492,7 @@ describe('BrewTimerComponent', () => {
       const timer = fixture.componentInstance;
       timer.startTimer();
       await settle(3);
-      timer.pauseTimer();
+      timer.pauseTimer('button');
       timer.setTime(28, 500);
 
       // The bar offers no "Resume" after an import, the button of the scale still resumes.

@@ -749,7 +749,10 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     });
 
     const ways: { name: string; leave: () => unknown }[] = [
-      { name: 'the brew goes on', leave: () => component.timerResumed() },
+      {
+        name: 'the brew goes on',
+        leave: () => component.timerResumed('button'),
+      },
       { name: 'the brew is reset', leave: () => component.timerReset('') },
       {
         name: 'the brew is saved by hand or the form closes',
@@ -799,7 +802,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       await stop('button');
 
       close('timeout');
-      void component.timerResumed();
+      void component.timerResumed('button');
       await settle();
 
       expect(saved).not.toHaveBeenCalled();

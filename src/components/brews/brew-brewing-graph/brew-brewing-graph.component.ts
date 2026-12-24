@@ -1666,7 +1666,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     }
   }
 
-  public async timerResumed(cause: StartCause = 'button') {
+  public async timerResumed(cause: StartCause) {
     this.brewEnd.forget();
     this.recorder.closePause();
     this.pressureCourse = 'toRise';

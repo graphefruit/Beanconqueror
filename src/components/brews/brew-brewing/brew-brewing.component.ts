@@ -1835,7 +1835,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     }
   }
 
-  public async timerStartPressed(_cause: StartCause = 'button') {
+  public async timerStartPressed(_cause: StartCause) {
     // Without the brew time parameter there is no timer, and a brew records
     // only while it runs: a pressure or temperature threshold starts nothing.
     // The graph has said so when the device connected.
@@ -1947,7 +1947,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     }
   }
 
-  public async timerResumedPressed(_cause: StartCause = 'button') {
+  public async timerResumedPressed(_cause: StartCause) {
     await this.timerResumed(_cause);
     this.timer.resumeTimer();
     if (this.liveViewReturns) {
@@ -1955,7 +1955,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     }
   }
 
-  public async timerResumed(_cause: StartCause = 'button') {
+  public async timerResumed(_cause: StartCause) {
     this.endAutomaticSave();
     await this.brewBrewingGraphEl.timerResumed(_cause);
   }
