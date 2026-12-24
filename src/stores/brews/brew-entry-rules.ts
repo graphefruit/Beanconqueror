@@ -387,10 +387,10 @@ export interface BesideEntry {
 }
 
 /**
- * Whether something would be lost of a brew before its shot, or of a stored one: a value,
- * a choice, a photo, a time that somebody typed or a shot that was thrown away. The place
- * does not count, as nobody has entered it. What the machine changes in a choice once it
- * has answered goes into both entries.
+ * Whether something would be lost when the form closes: a value, a choice, a photo, a time
+ * that somebody typed, or a shot, also one that was thrown away. The place does not count,
+ * as nobody has entered it. What the machine changes in a choice once it has answered goes
+ * into both entries.
  */
 export function isBegun(
   entry: BrewEntry,
@@ -421,5 +421,8 @@ function aroundDraft(entry: BrewEntry) {
     at,
     reference: entry.reference,
     photos: entry.photos.attachments,
+    // A new shot can have measured the same, and its curve lies in the session.
+    hasShot: entry.draft.brewed === true,
+    curve: entry.stored?.flow_profile,
   };
 }

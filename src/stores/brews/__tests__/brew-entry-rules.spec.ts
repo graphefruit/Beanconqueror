@@ -1,6 +1,7 @@
 import { isEqual, pick } from 'lodash';
 
 import type { Measured } from '../../../brew-session/brew-session';
+import type { ClockTime } from '../../../brew-session/rules/timer-status';
 import { BREW_QUANTITY_TYPES_ENUM } from '../../../enums/brews/brewQuantityTypes';
 import { PreparationDeviceType } from '../../../enums/preparationDevice/preparationDeviceType';
 import {
@@ -987,19 +988,41 @@ describe('whether a brew was begun', () => {
     expect(begun({}, { undo })).toBeFalse();
   });
 
-  it('is so for a stored brew with another time than the stored one', () => {
-    const stored = { brew_time: 28, brew_time_milliseconds: 500 };
+  describe('of a stored one', () => {
+    const stored = {
+      brew_time: 28,
+      brew_time_milliseconds: 500,
+      flow_profile: 'brews/stored_flow_profile.json',
+    };
     const { values, corrected } = storedLayers(stored);
     const entry = entryWith({
       draft: { entry: 'edit', values, origins: {} },
       corrected,
       stored: stored as BrewEntry['stored'],
     });
-    const withTime = (seconds: number, milliseconds: number) =>
-      isBegun(entry, asOpened(entry), { time: { seconds, milliseconds } });
+    const SAME_TIME = { seconds: 28, milliseconds: 500 };
+    const isBegunWith = (now: BrewEntry, time: ClockTime) =>
+      isBegun(now, asOpened(entry), { time });
 
-    expect(withTime(28, 500)).toBeFalse();
-    expect(withTime(30, 0)).toBeTrue();
-    expect(withTime(0, 0)).toBeTrue();
+    it('is so with another time', () => {
+      expect(isBegunWith(entry, SAME_TIME)).toBeFalse();
+      expect(isBegunWith(entry, { seconds: 30, milliseconds: 0 })).toBeTrue();
+      expect(isBegunWith(entry, { seconds: 0, milliseconds: 0 })).toBeTrue();
+    });
+
+    it('is so once it is recorded anew, also in the same time', () => {
+      const withoutItsCurve = withoutShot(entry);
+
+      expect(isBegunWith(withoutItsCurve, SAME_TIME)).toBeTrue();
+      expect(isBegunWith(started(withoutItsCurve), SAME_TIME)).toBeTrue();
+    });
+
+    it('is so with a shot in a brew that had no curve', () => {
+      const plain = { ...entry, stored: { ...entry.stored, flow_profile: '' } };
+
+      expect(
+        isBegun(started(plain), asOpened(plain), { time: SAME_TIME }),
+      ).toBeTrue();
+    });
   });
 });
