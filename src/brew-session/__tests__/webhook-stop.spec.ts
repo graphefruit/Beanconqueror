@@ -10,6 +10,7 @@ import {
   MeticulousStub,
   PlugStub,
   SanremoStub,
+  START_P1,
   STOP_P1,
 } from './machine-stubs';
 import { MOVE2, Move2Stub } from './move2-stub';
@@ -234,6 +235,32 @@ describe('The webhook at the weight of a brew', () => {
     machine.pressProgram(1);
     await driver.wait(1000);
     expect(plug.calls).withContext('while it is tared').toBe(0);
+    await driver.play(POUR);
+    expect(plug.calls).toBe(1);
+  });
+
+  it('is not called by a cup that is put on the scale while the start of a Sanremo YOU has to wait, but by its coffee', async () => {
+    const machine = new SanremoStub();
+    const scale = new RecordedScale('scale', { tareTakes: 300 });
+    await open(machine, {
+      scale,
+      settings: {
+        ...ENDS_WHEN_DRY,
+        bluetooth_scale_tare_on_start_timer: true,
+        brew_by_weight_webhook: plug.webhook,
+      },
+    });
+    await driver.press('start');
+    await driver.wait(5000);
+    await driver.press('finish');
+    await driver.press('reset');
+    await driver.press('start');
+    // It takes the first two weights of an espresso whatever they are.
+    scale.put({ vessel: 250 });
+    await driver.wait(5000);
+    expect(commands()).toEqual([START_P1, STOP_P1, START_P1]);
+    expect(plug.calls).withContext('by then').toBe(0);
+
     await driver.play(POUR);
     expect(plug.calls).toBe(1);
   });

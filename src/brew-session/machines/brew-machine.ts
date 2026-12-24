@@ -106,6 +106,8 @@ export interface BrewMachine {
    * the brew comes meanwhile.
    */
   start(): Promise<void>;
+  /** The start was asked for and has to wait: what shows or is weighed by then is none of its shot. */
+  startWaits?(): boolean;
   /**
    * Listens until the returned function is called; a connection that opens
    * after that starts nothing. What becomes of a start or a stop is told also

@@ -122,21 +122,22 @@ describe('SanremoBrewMachine, started again right after a stop', () => {
     }
   });
 
-  it('is stopped at no weight as long as it waits, but at that of its brew once it goes out', async () => {
+  it('says that its shot is still to come as long as the start waits, and names the weight of the brew all the time', async () => {
     const at36g = jasmine.objectContaining({ grams: 36 });
     await brewAndStop(new SanremoStub({ stopAtWeight: 36 }));
     await advance(700);
+    expect(machine.startWaits()).toBeFalse();
     const takenBack = startAgain();
-    expect(machine.weightStop()).toBeNull();
+    expect(machine.startWaits()).toBeTrue();
     void machine.stop('brewOver');
     takenBack.end();
-    expect(machine.weightStop())
-      .withContext('which the next brew asks for before its start')
-      .toEqual(at36g);
+    expect(machine.startWaits()).withContext('taken back').toBeFalse();
 
     const { started } = startAgain();
-    expect(machine.weightStop()).toBeNull();
+    expect(machine.startWaits()).toBeTrue();
+    expect(machine.weightStop()).toEqual(at36g);
     await settle(Promise.all([takenBack.started, started]));
+    expect(machine.startWaits()).withContext('gone out').toBeFalse();
     expect(machine.weightStop()).toEqual(at36g);
   });
 

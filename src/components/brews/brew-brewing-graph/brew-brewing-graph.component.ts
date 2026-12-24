@@ -2767,10 +2767,18 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     document.getElementById('statusPhase' + number)?.classList.add('active');
   }
 
+  /**
+   * The clock runs, but the shot does not: the app waits for the report of the machine, or
+   * the start still waits for the stop of the shot before.
+   */
+  private shotIsToCome(): boolean {
+    return this.awaitsShot() || this.machineOfBrew()?.startWaits?.() === true;
+  }
+
   /** Works out with a weight whether the shot has to end, and stops the machine once. */
   private followWeight(grams: number): void {
     const target = this.shotTarget;
-    if (!target || !this.stillStops(target)) {
+    if (!target || this.shotIsToCome() || !this.stillStops(target)) {
       return;
     }
     const thresholdHit = this.calculateBrewByWeight(
@@ -2917,9 +2925,10 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
           this.followWeight(_val.actual);
         }
 
-        this.cupWeighsIn &&=
-          this.awaitsShot() ||
-          !staysBelow(this.webhookTargetWeight, this.recorder.accepted);
+        this.cupWeighsIn =
+          this.shotIsToCome() ||
+          (this.cupWeighsIn &&
+            !staysBelow(this.webhookTargetWeight, this.recorder.accepted));
         // Generic brew-by-weight webhook, armed at the start of a new brew
         // (webhookTarget). webhookFired is separate from
         // machineStopScriptWasTriggered so scale reconnect cannot re-arm it.

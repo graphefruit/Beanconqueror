@@ -139,7 +139,7 @@ export class SanremoBrewMachine implements BrewMachine {
       // that one at all, as the driver has not seen another one begin. Where the app
       // starts them, it is the one of this brew, but none before that start has gone out.
       isOver: (status) =>
-        this.startWaits ||
+        this.startWaits() ||
         (this.driver.getShotReference() === stoppedShot &&
           (status.reconnectionCounter === statusAtStop.reconnectionCounter
             ? lastStop.isSent
@@ -173,9 +173,13 @@ export class SanremoBrewMachine implements BrewMachine {
       : this.shotStop.ask(() => this.sendStop(cause));
   }
 
+  public startWaits(): boolean {
+    return this.waitingStart?.signal.aborted === false;
+  }
+
   public weightStop(): WeightStopTarget | null {
     const choice = this.options.choice();
-    if (!choice || this.onlyRecords() || this.startWaits) {
+    if (!choice || this.onlyRecords()) {
       return null;
     }
     if (!this.options.weightPerProgram) {
@@ -213,11 +217,6 @@ export class SanremoBrewMachine implements BrewMachine {
   private startsShots(): boolean {
     const choice = this.options.choice() ?? {};
     return shotStart({ type: this.type, choice }) === 'app';
-  }
-
-  /** The shot of the brew is still to come: what shows or is weighed by then is none of it. */
-  private get startWaits(): boolean {
-    return this.waitingStart?.signal.aborted === false;
   }
 
   /**

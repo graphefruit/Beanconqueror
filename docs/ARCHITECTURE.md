@@ -1448,7 +1448,9 @@ report comes in the middle of the shot, and a tare would take off what is in the
 gets ready as after any tap: what was put on the scale meanwhile is tared, and the
 machine starts once that shows. The graph is cleared only then, as the first weights of a
 new one count whatever they are, and those of a cup would stop the shot at once. The
-amounts that were weighed by then go with it (`forgetWeighed()` of the form).
+amounts that were weighed by then go with it (`forgetWeighed()` of the form). Until then
+`startWaits()` of the machine says that its shot is still to come, and as in the wait for
+a report no weight stops it nor calls the webhook (`shotIsToCome()`).
 
 Every stop of a brew ends the reading of its machine (`leaveMachine()` of the
 graph component), whether the app told that one to stop or not: what it
