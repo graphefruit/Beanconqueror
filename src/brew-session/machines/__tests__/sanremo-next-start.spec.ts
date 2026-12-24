@@ -122,6 +122,24 @@ describe('SanremoBrewMachine, started again right after a stop', () => {
     }
   });
 
+  it('is stopped at no weight as long as it waits, but at that of its brew once it goes out', async () => {
+    const at36g = jasmine.objectContaining({ grams: 36 });
+    await brewAndStop(new SanremoStub({ stopAtWeight: 36 }));
+    await advance(700);
+    const takenBack = startAgain();
+    expect(machine.weightStop()).toBeNull();
+    void machine.stop('brewOver');
+    takenBack.end();
+    expect(machine.weightStop())
+      .withContext('which the next brew asks for before its start')
+      .toEqual(at36g);
+
+    const { started } = startAgain();
+    expect(machine.weightStop()).toBeNull();
+    await settle(Promise.all([takenBack.started, started]));
+    expect(machine.weightStop()).toEqual(at36g);
+  });
+
   it('tells the brew nothing of the shot before, also where that shows only now as it was stopped so early', async () => {
     stub = new SanremoStub();
     machine = await brewAt(stub);

@@ -167,7 +167,7 @@ export class SanremoBrewMachine implements BrewMachine {
 
   public weightStop(): WeightStopTarget | null {
     const choice = this.options.choice();
-    if (!choice || this.onlyRecords()) {
+    if (!choice || this.onlyRecords() || this.startWaits) {
       return null;
     }
     if (!this.options.weightPerProgram) {
@@ -201,7 +201,7 @@ export class SanremoBrewMachine implements BrewMachine {
     }
   }
 
-  /** The shot of the brew is still to come, so whatever shows by then is none of it. */
+  /** The shot of the brew is still to come: what shows or is weighed by then is none of it. */
   private get startWaits(): boolean {
     return this.waitingStart?.signal.aborted === false;
   }

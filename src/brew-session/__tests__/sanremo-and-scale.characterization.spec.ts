@@ -256,7 +256,6 @@ describe('A Sanremo YOU and the scale of its brew', () => {
       await driver.press('finish');
       await driver.press('reset');
       await driver.press('start');
-      await driver.wait(300);
     });
 
     const untilStarted = async () => {
@@ -274,8 +273,14 @@ describe('A Sanremo YOU and the scale of its brew', () => {
       expect(driver.result().brew.brew_beverage_quantity).toBe(35.9);
     };
 
-    for (const grams of [2, 250]) {
-      it(`begin the brew with that start, on a scale without the ${grams} g that were put on it by then`, async () => {
+    for (const [grams, ms] of [
+      [2, 300],
+      [250, 300],
+      // It takes the first two weights of an espresso whatever they are.
+      [250, 0],
+    ] as const) {
+      it(`begin the brew with that start, on a scale without the ${grams} g that were put on it ${ms} ms after the tap`, async () => {
+        await driver.wait(ms);
         scale.put({ vessel: grams });
         await untilStarted();
         await driver.play(stopAtWeight);
@@ -311,6 +316,7 @@ describe('A Sanremo YOU and the scale of its brew', () => {
 
     it('lose no coffee where the connection breaks by then, and is back only in the middle of the shot', async () => {
       expectUnseen([jasmine.stringContaining('Connection lost before')]);
+      await driver.wait(300);
       machine.dropSocket();
       await untilStarted();
       await driver.play(stopAtWeight, { to: 8000 });
@@ -330,6 +336,7 @@ describe('A Sanremo YOU and the scale of its brew', () => {
       ['the form is left', () => driver.leave()],
     ] as const) {
       it(`start nothing once ${name} while that is tared for it`, async () => {
+        await driver.wait(300);
         scale.put({ vessel: 250 });
         await driver.wait(1000);
         expect(driver.isCovered()).toBeTrue();

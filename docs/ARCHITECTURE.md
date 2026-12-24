@@ -1487,9 +1487,9 @@ as well. The driver watches a stop for two seconds or more, and would take a sho
 begins meanwhile for the one before, running again, and stop it. So the start goes out
 once that stop is settled (`underWatch`) and the brew is ready for it, and not at all
 when "Done" or the end of the brew comes first. The brew hears nothing of a shot that
-shows by then, as its own is still to come. The brew form and the barista mode differ in
-two options: whether the paddle counts as a shot, and whether each program stops at a
-weight of its own.
+shows by then, and no weight stops one, as its own is still to come. The brew form and
+the barista mode differ in two options: whether the paddle counts as a shot, and whether
+each program stops at a weight of its own.
 
 The part of the Meticulous has two: `meticulous.ts` loads the chosen profile and
 starts it, or nothing where that fails or takes more than twenty seconds, as a
