@@ -1,7 +1,7 @@
 import { burrIdOfBrew, BurrMill, takenBurr } from '../mills/burr-rules';
 import { BrewDraft, DraftValues, FoundValue } from './brew-draft';
 import { beanAsGroup, GrindField, PrefillIndex } from './brew-prefill-index';
-import { burrInMill, grindChain } from './prefill-rules';
+import { burrInMill, grindChain, GrindChoice } from './prefill-rules';
 
 /**
  * The grinder and the burrs of a brew while it is prepared, and the grind
@@ -90,17 +90,25 @@ export function onOtherBurrs(
   );
 }
 
+/** What the grind settings of a brew go by: its bean, grinder, burrs and preparation. */
+export function grindChoice(
+  values: Readonly<DraftValues>,
+  sources: MillSources,
+): GrindChoice {
+  return {
+    group: beanAsGroup({ bean: values.bean }),
+    mill: values.mill,
+    burr: burrOf(values, sources),
+    preparation: values.method_of_preparation,
+  };
+}
+
 /** The grind settings that go with what a brew has chosen, see `grindChain`. */
 export function fittingGrind(
   values: Readonly<DraftValues>,
   sources: MillSources,
 ): (field: GrindField) => FoundValue | undefined {
-  const chain = grindChain(sources.index(), {
-    group: beanAsGroup({ bean: values.bean }),
-    mill: values.mill,
-    burr: burrOf(values, sources),
-    preparation: values.method_of_preparation,
-  });
+  const chain = grindChain(sources.index(), grindChoice(values, sources));
   return (field) => {
     const { value, source } = chain[field];
     return value === undefined
