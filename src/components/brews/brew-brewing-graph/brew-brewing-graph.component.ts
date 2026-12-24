@@ -1735,7 +1735,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
             this.data.preparationDeviceBrew?.params as ISanremoYOUParams,
           lag: (program) =>
             this.sanremoLag(driver as SanremoYOUDevice, program),
-          scaleConnected: () => this.scaleLink.weighs(),
+          scaleConnected: () => this.scaleLink.hasWeighed(),
           paddleCounts: !this.baristamode,
           weightPerProgram: this.baristamode,
           notice: (key) => this.machineNotice(key),
@@ -1996,7 +1996,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       this.machineStopScriptWasTriggered = true;
       this.stopMachine('brewOver');
     }
-    if (this.machineStopScriptWasTriggered && this.scaleLink.weighs()) {
+    if (this.machineStopScriptWasTriggered && this.scaleLink.hasWeighed()) {
       // The scale handler that paused the timer records its weight only after this.
       setTimeout(
         () => machine.finalWeight?.(this.data.brew_beverage_quantity),

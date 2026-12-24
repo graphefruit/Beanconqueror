@@ -434,6 +434,50 @@ describe('ScaleLink', () => {
     });
   });
 
+  describe('says for a machine whether the connected scale has sent a weight', () => {
+    beforeEach(() => void listen('view'));
+
+    it('recorded or not, and with each connection anew', () => {
+      expect(link.hasWeighed()).toBeFalse();
+      scale.weigh(0);
+      expect(link.hasWeighed()).toBeTrue();
+
+      link.holdForRecording();
+      const back = new SayingScale();
+      connect(null);
+      expect(link.hasWeighed()).toBeFalse();
+      connect(back);
+      link.releaseRecording();
+      expect(link.hasWeighed()).toBeFalse();
+      back.weigh(3);
+      expect(link.hasWeighed()).toBeTrue();
+      link.holdForRecording();
+      expect(link.hasWeighed()).toBeTrue();
+    });
+
+    it('not with the 0 g that its driver answers a tare with, which everyone hears', async () => {
+      void link.setBack();
+      await advance(3 * DELAY);
+      expect(heard).toEqual(['view 0']);
+      expect(link.hasWeighed()).toBeFalse();
+
+      scale.weigh(0);
+      expect(link.hasWeighed()).toBeTrue();
+      void link.tare();
+      await advance(DELAY);
+      expect(heard).toEqual(['view 0', 'view 0', 'view 0']);
+    });
+
+    it('never of another one than that of the recording', () => {
+      app.twoScales = true;
+      link.holdForRecording();
+      const other = new SayingScale('other');
+      connect(other);
+      other.weigh(1);
+      expect(link.hasWeighed()).toBeFalse();
+    });
+  });
+
   it('has a scale that connects later smooth from its first weight on, not the one it began with', () => {
     const smoothed: number[] = [];
     const smoothedAlso: number[] = [];

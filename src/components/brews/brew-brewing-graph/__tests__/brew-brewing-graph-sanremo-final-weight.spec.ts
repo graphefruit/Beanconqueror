@@ -41,6 +41,8 @@ describe('BrewBrewingGraphComponent final weight to YOUmod', () => {
     } as unknown as SanremoYOUDevice;
     scale = new SayingScale();
     linked = linkScale(scale);
+    linked.link.read({ weight: () => undefined });
+    scale.weigh(36.2);
     params = { selectedMode: SanremoYOUMode.PROFILE_P1_CONTROLLING };
     const section = {
       preparationDevice: device,
@@ -126,6 +128,14 @@ describe('BrewBrewingGraphComponent final weight to YOUmod', () => {
   it('hands over nothing while the app only listens', async () => {
     params.selectedMode = SanremoYOUMode.LISTENING;
     await pause(undefined);
+    expect(sendYoumodFinalWeight).not.toHaveBeenCalled();
+  });
+
+  it('hands over nothing with a scale that has sent no weight since it connected', async () => {
+    linked.connect(null);
+    linked.connect(new SayingScale());
+    await pause(undefined);
+    expect(stopActualShot).toHaveBeenCalled();
     expect(sendYoumodFinalWeight).not.toHaveBeenCalled();
   });
 

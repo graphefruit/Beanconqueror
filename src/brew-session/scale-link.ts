@@ -104,6 +104,7 @@ const ALL_STEPS: SetBackSteps = {
  */
 export class ScaleLink {
   private readonly joinedSilent = signal(false);
+  private readonly sentWeight = signal(false);
 
   // All of the connected scale, also while the recording keeps another.
   public readonly connected = computed(() => !!this.options.scale());
@@ -126,6 +127,15 @@ export class ScaleLink {
   public readonly weighs = computed(
     () => this.readsConnected() && !this.unheard(),
   );
+  /**
+   * It has also sent a weight since it connected, whether something is recorded or
+   * not. Some send only what changes, so a brew reckons with a silent one from the
+   * start. What a machine is told asks this: it gives up its own limit for the
+   * weight of the app, and with a silent scale nobody would stop its shot.
+   */
+  public readonly hasWeighed = computed(
+    () => this.weighs() && this.sentWeight(),
+  );
   /** Not of one that is unheard: its driver says 0 g to a tare, whatever the scale does. */
   public readonly canTare = computed(
     () =>
@@ -146,7 +156,7 @@ export class ScaleLink {
   /** The scale it reads: the connected one, but none while a recording keeps another. */
   private readonly source = new BehaviorSubject<BluetoothScale | null>(null);
   private readonly weight$ = this.fromSource((scale) =>
-    scale.flowChange.pipe(filter(({ actual }) => !this.answersTare(actual))),
+    scale.flowChange.pipe(filter(({ actual }) => this.passes(actual))),
   );
   private readonly secondWeight$ = this.fromSource(
     (scale) => scale.flowSecondChange,
@@ -169,7 +179,7 @@ export class ScaleLink {
   private readonly lastOfRecording = signal<BluetoothScale | null>(null);
   private waiting = Subscription.EMPTY;
   private firstWeight = Subscription.EMPTY;
-  /** Tares that the driver of an unheard scale has not answered yet; it counts for no other. */
+  /** Tares that the driver has not answered yet; counted until the first weight of the scale. */
   private unanswered = 0;
   private lastTared: BluetoothScale | undefined;
   private loadTared = false;
@@ -424,6 +434,7 @@ export class ScaleLink {
   private awaitFirstWeight(joinsRecording: boolean): void {
     this.firstWeight.unsubscribe();
     this.unanswered = 0;
+    this.sentWeight.set(false);
     this.joinedSilent.set(joinsRecording);
     if (joinsRecording) {
       this.firstWeight = this.weight$
@@ -433,15 +444,20 @@ export class ScaleLink {
   }
 
   /**
-   * Whether that is no weight of an unheard scale: most drivers answer a tare with
-   * 0 g themselves, whatever the scale does, some only once the command is through.
-   * To be asked once for each weight, as it counts the answers.
+   * Whether anyone hears that weight. Most drivers answer a tare with 0 g
+   * themselves, whatever the scale does, some only once the command is through:
+   * that is no weight of the scale, and of an unheard one nobody hears it. To be
+   * asked once for each weight, as it counts the answers.
    */
-  private answersTare(grams: number): boolean {
-    if (!this.unheard() || grams !== 0 || this.unanswered === 0) {
-      return false;
+  private passes(grams: number): boolean {
+    if (this.sentWeight()) {
+      return true;
     }
-    this.unanswered--;
+    if (grams === 0 && this.unanswered > 0) {
+      this.unanswered--;
+      return !this.unheard();
+    }
+    this.sentWeight.set(true);
     return true;
   }
 
