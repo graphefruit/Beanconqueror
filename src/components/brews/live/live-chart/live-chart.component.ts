@@ -74,7 +74,7 @@ export class LiveChartComponent {
   public readonly marks = input<readonly ChartAnnotation[]>([]);
   /** See liveViewport(). */
   public readonly viewport = input.required<Viewport>();
-  /** Who delivers what at the moment, see liveSuppliers(). */
+  /** Who fills which lines at the moment, see chartSuppliers(). */
   public readonly suppliers = input.required<Suppliers>();
   /** Says which lines are shown at first and where the axes begin. */
   public readonly method = input<ChartMethod>();
@@ -113,7 +113,7 @@ export class LiveChartComponent {
       only: this.only(),
     });
   });
-  // A sample changes nothing here: by then the one who sends it is among the suppliers.
+  // Not asked again for a sample: whoever sends one is among the suppliers by then.
   private readonly available = computed(() =>
     availableLines(this.series(), this.suppliers(), this.buffer().seriesIds()),
   );

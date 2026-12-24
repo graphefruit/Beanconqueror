@@ -1,12 +1,18 @@
 import en from '../../../../../assets/i18n/en.json';
-import type { WeightStop } from '../../../../../brew-session/brew-session';
 import type {
+  BrewState,
+  WeightStop,
+} from '../../../../../brew-session/brew-session';
+import type {
+  BrewDevices,
   MeasureSources,
   Suppliers,
 } from '../../../../../brew-session/rules/measure-sources';
 import { Settings } from '../../../../../classes/settings/settings';
 import { DEFAULT_GRAPH_COLORS } from '../../../../../data/defaultGraphColors';
+import { PreparationDeviceType } from '../../../../../enums/preparationDevice/preparationDeviceType';
 import { PREPARATION_STYLE_TYPE } from '../../../../../enums/preparations/preparationStyleTypes';
+import { chartSuppliers } from '../../../../../stores/brews/live-view-rules';
 import { webhookTarget } from '../../../../../stores/settings/settings-rules';
 import { NO_SUPPLIERS } from '../../../../../test-utils/no-suppliers';
 import { sourcesWith } from '../../../../../test-utils/sources-with';
@@ -146,6 +152,37 @@ describe('availableLines', () => {
     expect(
       available({ weight: 'scale' }, [], bufferWith('weight', 'temperature')),
     ).toEqual(['weight', 'flowPerSecond', 'realtimeFlow', 'temperature']);
+  });
+
+  it('are the same from before the start to the end for a machine that tells its temperature only as its shot begins', () => {
+    const devices = { machine: PreparationDeviceType.MOVE2, scale: true };
+    const lines = (
+      phase: BrewState['phase'],
+      later: Partial<BrewDevices> = {},
+      recorded: readonly SeriesId[] = [],
+    ) => {
+      const defs = seriesOf();
+      const suppliers = chartSuppliers(phase, sourcesWith(devices, later));
+      return choosableLines(
+        defs,
+        availableLines(defs, suppliers, recorded),
+      ).map(({ id }) => id);
+    };
+    const ready = lines('before');
+    expect(ready).toEqual([
+      'weight',
+      'flowPerSecond',
+      'realtimeFlow',
+      'pressure',
+      'temperature',
+    ]);
+    expect(lines('running')).toEqual(ready);
+    expect(lines('running', { scale: false }, ready))
+      .withContext('its scale fails in the shot')
+      .toEqual(ready);
+    expect(lines('done', { scale: false, machineAway: true }, ready))
+      .withContext('it is over and everything is switched off')
+      .toEqual(ready);
   });
 });
 

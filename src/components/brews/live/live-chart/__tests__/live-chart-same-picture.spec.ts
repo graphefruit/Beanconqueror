@@ -17,6 +17,7 @@ import {
   PlugStub,
   SanremoStub,
 } from '../../../../../brew-session/__tests__/machine-stubs';
+import { Move2Stub } from '../../../../../brew-session/__tests__/move2-stub';
 import { RecordedScale } from '../../../../../brew-session/__tests__/recorded-devices';
 import espresso from '../../../../../brew-session/__tests__/recordings/espresso.json';
 import filter from '../../../../../brew-session/__tests__/recordings/filter.json';
@@ -29,7 +30,7 @@ import { BrewFlow } from '../../../../../classes/brew/brewFlow';
 import { Settings } from '../../../../../classes/settings/settings';
 import { PreparationDeviceType } from '../../../../../enums/preparationDevice/preparationDeviceType';
 import { PREPARATION_STYLE_TYPE } from '../../../../../enums/preparations/preparationStyleTypes';
-import { liveSuppliers } from '../../../../../stores/brews/live-view-rules';
+import { chartSuppliers } from '../../../../../stores/brews/live-view-rules';
 import { LiveViewHarness } from '../../../../../test-utils/live-view-harness';
 import { sourcesWith } from '../../../../../test-utils/sources-with';
 import { liveViewport } from '../../../brew-brewing-graph/live-series-state';
@@ -193,7 +194,7 @@ describe('LiveChartComponent beside the graph of the brew form', () => {
     const { brew, settings } = driver.result();
     const { phase } = driver.buttons();
     const timerRunning = phase === 'running';
-    chart.setInput('suppliers', liveSuppliers(phase, sources));
+    chart.setInput('suppliers', chartSuppliers(phase, sources));
     chart.setInput(
       'viewport',
       liveViewport({
@@ -272,6 +273,25 @@ describe('LiveChartComponent beside the graph of the brew form', () => {
     await driver.play({ readings: espresso.readings }, { to: 20_000 });
     await expectSamePicture('in the shot');
     expect(own()).toBe(prepared);
+  });
+
+  it('is the same for a Move 2, whose temperature of the start is a line from before the shot to its end', async () => {
+    stopsAt = { grams: 36, by: 'machine' };
+    await open(
+      { pressure: undefined, machine: new Move2Stub({ stopAtWeight: 36 }) },
+      { machine: PreparationDeviceType.MOVE2, scale: true },
+    );
+    const lines = () => chart.instance.curves().map(({ key }) => key);
+    const ready = lines();
+    expect(ready).toContain('temperature');
+    await expectSamePicture('before the start');
+
+    await start();
+    await driver.play({ readings: espresso.readings }, { to: 10_000 });
+    await expectSamePicture('in the shot');
+    await driver.press('finish');
+    await expectSamePicture('done, in the form');
+    expect(lines()).toEqual(ready);
   });
 
   it('is the same for a pour over whose flow is shown with each reading, and in which a webhook is called', async () => {

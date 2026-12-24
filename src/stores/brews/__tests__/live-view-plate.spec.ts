@@ -16,6 +16,7 @@ import { fileTranslator } from '../../../test-utils/translator';
 import { clockText } from '../../core/clock-text';
 import {
   brewTarget,
+  chartSuppliers,
   liveBarShare,
   livePlate,
   liveSuppliers,
@@ -695,6 +696,32 @@ describe('the number plate of a brew', () => {
       expect(liveSuppliers('running', measured).temperature).toBe(
         'thermometer',
       );
+    });
+  });
+
+  describe('chartSuppliers', () => {
+    const PHASES = ['before', 'waiting', 'running', 'done'] as const;
+
+    it('are those of the plate', () => {
+      const gone = sourcesWith({ ...SANREMO, ...SCALE }, { machineAway: true });
+      for (const phase of PHASES) {
+        expect(chartSuppliers(phase, gone))
+          .withContext(phase)
+          .toEqual(liveSuppliers(phase, gone));
+      }
+    });
+
+    it('have the temperature that a machine tells only at its start as well, as that is recorded all through the shot', () => {
+      for (const phase of PHASES) {
+        expect(chartSuppliers(phase, sourcesWith(MOVE2)))
+          .withContext(phase)
+          .toEqual(
+            jasmine.objectContaining({
+              pressure: 'machine',
+              temperature: 'machine',
+            }),
+          );
+      }
     });
   });
 
