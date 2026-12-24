@@ -14,8 +14,12 @@ import { filter, take } from 'rxjs/operators';
 
 import { UILog } from '../uiLog';
 
-/** After this the splash screen goes even if the start shows nothing yet. */
-export const LONGEST_SPLASH_MS = 10_000;
+/**
+ * After this the splash screen goes even if the start shows nothing yet. The
+ * start waits 15 s for an answer of the database before it asks the user; a
+ * splash screen that went earlier left an empty page until then.
+ */
+export const LONGEST_SPLASH_MS = 20_000;
 
 /** Capacitor plugin proxies cannot be spied on; unit tests replace this. */
 export const SPLASH_SCREEN = new InjectionToken<
