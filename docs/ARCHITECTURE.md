@@ -1582,19 +1582,18 @@ be loaded. The part says with a call of its own that a machine cannot be reached
 machine at the moment that says it goes, so the listening ends on a connection that
 is still there: YOUmod hears that the app holds its weight no more, and a machine
 that another screen goes on using is not recorded any longer.
-The barista mode stores a shot under the first program the machine names
-(`shotProgram`), as the weight and the lag of that one stop it, and its page names
-the last shot by the same.
+The barista mode stores a shot under the first program the machine names, as the
+weight and the lag of that one stop it, and its page names the last shot by the same.
 
-What stops a shot at a weight is settled once for all of it (`shotTarget` of the
-graph component), so it does not depend on whether the scale breaks off. In the
-form it is what is set when the brew begins or goes on (`holdTarget()`): another
-weight may be typed only in part while the coffee flows, so it counts for the
-next shot, and only 0 g takes the stop back at once. In the barista mode it comes
-with the first report that names a program (`nameShot()`), also while there is no
-scale. Program and weight stay together until the reset, whatever somebody begins
-at the machine meanwhile: the shot is stored under the program whose weight and
-lag have stopped it, and teaches that one its lag.
+`WeightStops` (`src/brew-session/weight-stops.ts`) holds the weight at which the machine
+is stopped and works out with each weight whether the shot has to end (`follow()`). It is
+settled once for the whole shot, so it does not depend on whether the scale breaks off. In
+the form it is what is set when the brew begins or goes on (`hold()`): another weight may
+be typed only in part while the coffee flows, so it counts for the next shot, and only 0 g
+takes the stop back at once. In the barista mode it comes with the first report that names
+a program (`nameShot()`), also while there is no scale. Program and weight stay together
+until the reset, whatever somebody begins at the machine meanwhile: the shot is stored
+under the program whose weight and lag have stopped it, and teaches that one its lag.
 
 The stop at that weight goes out once (`mayStopAt()` of `MachineLink`). "Resume" starts no
 machine, so after one that was told to stop the brew only records on, also past the weight.
@@ -2202,12 +2201,12 @@ rules, data classes, interfaces src/stores/**/*-rules.ts, src/brew-session/rules
   brew form run on, the recorder of its graph component, its links to the
   [scale](#scale-of-a-brew), to
   [pressure sensor and thermometer](#pressure-sensor-and-thermometer-of-a-brew)
-  and to the [machine](#preparation-devices-machines), from which of them
-  [each value](#one-supplier-per-value) comes, and rules. Those of a recording
-  say which weight a brew takes over (`weight-filter.ts`), when it has to stop
-  ahead of its target weight (`weight-stop.ts`), what flows (`flow-rules.ts`),
-  which amount a weight is (`measured-weight.ts`) and when the first drip is there
-  (`first-drip.ts`). The rest still sits in the
+  and to the [machine](#preparation-devices-machines), the weight at which that is
+  stopped, from which device [each value](#one-supplier-per-value) comes, and rules.
+  Those of a recording say which weight a brew takes over (`weight-filter.ts`), when
+  it has to stop ahead of its target weight (`weight-stop.ts`), what flows
+  (`flow-rules.ts`), which amount a weight is (`measured-weight.ts`) and when the
+  first drip is there (`first-drip.ts`). The rest still sits in the
   [components of the brew form](#coupling-in-the-brew-area) and moves over step by
   step. The brew form, the barista mode and the live view will then read the
   session; it will hand measured values to whoever opened it and never write into

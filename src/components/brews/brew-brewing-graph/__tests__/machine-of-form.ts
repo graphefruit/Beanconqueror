@@ -5,6 +5,7 @@ import type {
   MachineMoment,
 } from '../../../../brew-session/brew-session';
 import type { MachineLink } from '../../../../brew-session/machine-link';
+import type { WeightStops } from '../../../../brew-session/weight-stops';
 import type { PreparationDeviceType } from '../../../../enums/preparationDevice/preparationDeviceType';
 
 /** The machine of a method, as a spec says it is. */
@@ -47,10 +48,14 @@ export function machineOfForm(
   };
 }
 
-/** The same for a graph that is made without Angular: it gets its link to the machine, too. */
+/** The same for a graph that is made without Angular: it gets what it makes of that, too. */
 export function linkMachineOf(graph: object, now = NONE): void {
   const linked = Object.assign(graph, machineOfForm(now)) as unknown as {
     linkMachine(): MachineLink;
+    linkWeightStops(): WeightStops;
   };
-  Object.assign(linked, { machineLink: linked.linkMachine() });
+  Object.assign(linked, {
+    machineLink: linked.linkMachine(),
+    weightStops: linked.linkWeightStops(),
+  });
 }

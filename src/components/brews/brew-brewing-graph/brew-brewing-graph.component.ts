@@ -100,13 +100,10 @@ import {
   MAX_RISE_BARISTA,
   scaleHasSettled,
 } from '../../../brew-session/rules/weight-filter';
-import {
-  predictStop,
-  staysBelow,
-  type WeightStopTarget,
-} from '../../../brew-session/rules/weight-stop';
+import { staysBelow } from '../../../brew-session/rules/weight-stop';
 import { ScaleLink } from '../../../brew-session/scale-link';
 import { SensorLinks, type Sensor } from '../../../brew-session/sensor-links';
+import { WeightStops } from '../../../brew-session/weight-stops';
 import { Brew } from '../../../classes/brew/brew';
 import { BrewFlow } from '../../../classes/brew/brewFlow';
 import { ReferenceGraph } from '../../../classes/brew/referenceGraph';
@@ -222,17 +219,6 @@ interface LastShot {
   readonly gramsPerSecond: number;
   readonly seconds: number;
   readonly millilitres: number;
-}
-
-/** The weight that stops a shot, and the machine it stops. */
-interface ShotTarget extends WeightStopTarget {
-  readonly machine: PreparationDeviceType;
-}
-
-/** What the part of a machine says of it now; null where no weight stops it. */
-function targetOf(machine: BrewMachine): ShotTarget | null {
-  const stop = machine.weightStop();
-  return stop ? { ...stop, machine: machine.type } : null;
 }
 
 @Component({
@@ -362,11 +348,9 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   public readonly machine = input<MachineAtHand>();
   /** Asked each time: what the brew has chosen at that machine by now. */
   public readonly chosenAtMachine = input<() => ChosenAtMachine | undefined>();
-  /**
-   * The one a shot of the barista mode is stored with: the first the machine
-   * names, as its weight and its lag stop the shot. For a place it names none.
-   */
-  public shotProgram: StopProgram | undefined;
+  public get shotProgram(): StopProgram | undefined {
+    return this.weightStops.program;
+  }
   /**
    * This flag will toggle graph and the timer to be displayed.
    */
@@ -393,6 +377,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   public get machineNotes(): readonly string[] {
     return this.machineLink.notes;
   }
+  /** The weight at which the shot ends; nothing else in a brew works it out. */
+  private readonly weightStops = this.linkWeightStops();
   /** Belongs to the recording as well, but is stored nowhere. */
   private readonly brewEnd = new BrewEnd();
   public readonly stoppedBy = this.brewEnd.stoppedBy;
@@ -438,12 +424,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   private cover: Promise<void> | undefined;
   /** So that the fall of the pressure ends the brew, and nothing else does. */
   private pressureCourse: PressureCourse = 'toRise';
-  /**
-   * What the weights are compared with, once for the whole shot: null where none
-   * stops it, undefined until its machine is there and, in the barista mode, has
-   * named its program.
-   */
-  private shotTarget: ShotTarget | null | undefined;
 
   public ignoreScaleWeight = false;
 
@@ -532,17 +512,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     });
   }
 
-  /**
-   * Grams at which the program of a barista shot is stopped, 0 for one without
-   * a weight; undefined until the machine names it, for a shot that has no
-   * scale, and in the form.
-   */
   public get baristaModeTargetWeight(): number | undefined {
-    return this.baristamode &&
-      this.shotTarget !== undefined &&
-      this.scaleLink.inRecording()
-      ? (this.shotTarget?.grams ?? 0)
-      : undefined;
+    return this.weightStops.programWeight;
   }
 
   /** What is recorded so far, in the format of the graph files. */
@@ -1542,8 +1513,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
   private async resetRecording(): Promise<void> {
     this.awaitsShot.set(false);
-    this.shotProgram = undefined;
-    this.shotTarget = undefined;
+    this.weightStops.forget();
     this.recording = false;
     // From its release on, another scale can be heard, too. That one had no part
     // in the brew, so it is not set back.
@@ -1672,7 +1642,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.recorder.closePause();
     this.pressureCourse = 'toRise';
     this.recording = true;
-    this.holdTarget();
+    this.weightStops.hold();
     // The scale of the recording stays, also when it dropped during the pause.
     this.holdScale();
     if (this.scaleLink.readsConnected()) {
@@ -1712,9 +1682,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       },
       {
         frame: (machine, frame) => {
-          if (this.baristamode) {
-            this.nameShot(machine);
-          }
+          this.weightStops.nameShot(machine);
           this.takeMachineFrame(machine, frame);
         },
         shotStarted: (isFirst) => this.shotReported(isFirst),
@@ -1732,6 +1700,27 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
           void (tone === 'dialog'
             ? this.uiAlert.showMessage(key, undefined, undefined, true)
             : this.uiToast.showInfoToast(key)),
+      },
+    );
+  }
+
+  /** What the weights ask of the brew, and what becomes of a shot that has reached its own. */
+  private linkWeightStops(): WeightStops {
+    return new WeightStops(
+      {
+        machine: () => this.machineOfBrew(),
+        barista: () => this.baristamode,
+        shotIsToCome: () => this.machineLink.shotIsToCome(),
+        mayStopAt: (grams) => this.machineLink.mayStopAt(grams),
+        settled: () => this.scaleHasSettled(),
+        ignored: () => this.ignoreScaleWeight,
+        hasScale: () => this.scaleLink.inRecording(),
+        scaleType: () => this.scaleLink.type(),
+        recorder: this.recorder,
+      },
+      {
+        due: (_by, grams, weight) => this.stopAtWeight(grams, weight),
+        named: (program) => this.showProgram(program),
       },
     );
   }
@@ -1873,7 +1862,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       weights: this.recorder.accepted,
       heardFor: this.scaleLink.heardFor(),
       minFlow: this.leastFlow,
-      hasTarget: this.isStoppedAtWeight(),
+      hasTarget: this.weightStops.isStoppedAtWeight(),
       bar: this.recordedPressures.at(-1)?.actual_pressure ?? 0,
     });
     if (this.baristamode && this.machineOfBrew()) {
@@ -2033,7 +2022,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       return;
     }
     this.recording = true;
-    this.holdTarget();
+    this.weightStops.hold();
     this.scaleLink.releaseRecording();
     this.holdScale();
     this.holdSources();
@@ -2224,22 +2213,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       this.brewSources.machineAnswered();
     }
     this.brewSources.hold();
-  }
-
-  /**
-   * The shot of the form is stopped at the weight that is set now, whatever is
-   * typed while it runs. One of the barista mode gets its weight in nameShot().
-   */
-  private holdTarget(): void {
-    if (!this.baristamode) {
-      this.shotTarget = this.targetAsSet();
-    }
-  }
-
-  /** The weight the form is set to stop its shot at now; undefined while it has no machine. */
-  private targetAsSet(): ShotTarget | null | undefined {
-    const machine = this.machineOfBrew();
-    return machine && targetOf(machine);
   }
 
   public deattachToWeightChange() {
@@ -2490,94 +2463,16 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     return scaleHasSettled(this.baristamode, this.brewComponent.getTime());
   }
 
-  /** Whether the shot has to end at this weight; what that follows from is kept with the brew. */
-  private calculateBrewByWeight(
-    _currentWeightValue: number,
-    _residualLagTime: number,
-    _targetWeight: number,
-    _brewByWeightActive: boolean,
-  ): boolean {
-    const { accepted, now, readingsPerSecond } = this.recorder;
-    if (!this.scaleHasSettled() || accepted.length === 0) {
-      return false;
-    }
-    const grams: number = this.ignoreScaleWeight
-      ? accepted[accepted.length - 1].weight
-      : _currentWeightValue;
-    const { hit, sample } = predictStop(
-      { weight: this.uiHelper.toFixedIfNecessary(grams, 1), unixTime: now },
-      accepted,
-      readingsPerSecond,
-      {
-        grams: _targetWeight,
-        lag: _residualLagTime,
-        ahead: _brewByWeightActive,
-      },
-    );
-    this.recorder.prediction(sample, this.scaleLink.type());
-    return hit;
-  }
-
-  /**
-   * A barista shot is the first program its machine names, and with that it has
-   * the weight and the lag that stop it. Another one that somebody begins in the
-   * same recording changes nothing of it.
-   */
-  private nameShot(machine: BrewMachine): void {
-    const program = machine.runningShot?.()?.program;
-    if (this.shotProgram || !program) {
-      return;
-    }
-    this.shotProgram = program;
-    this.shotTarget = targetOf(machine);
+  /** On the page of the barista mode. */
+  private showProgram(program: StopProgram): void {
     const { number } = sanremoProgramNamed(program);
     document.getElementById('statusPhase' + number)?.classList.add('active');
   }
 
-  /** Works out with a weight whether the shot has to end, and stops the machine once. */
-  private followWeight(grams: number): void {
-    const target = this.shotTarget;
-    if (
-      !target ||
-      this.machineLink.shotIsToCome() ||
-      !this.stillStops(target)
-    ) {
-      return;
-    }
-    const thresholdHit = this.calculateBrewByWeight(
-      grams,
-      target.lag,
-      target.grams,
-      target.ahead,
-    );
-    if (thresholdHit && this.machineLink.mayStopAt(target.grams)) {
-      this.stopAtWeight(grams, target.grams);
-    }
-  }
-
-  /**
-   * The app stops the shot that runs, or has just run, at a weight. The script that a
-   * Xenia can run there instead counts as well.
-   */
-  private isStoppedAtWeight(): boolean {
-    return !!this.shotTarget && this.stillStops(this.shotTarget);
-  }
-
-  /**
-   * In the form the stop can be taken back while the shot runs, or a method with
-   * another machine chosen. Another weight, which may be typed only in part by
-   * now, counts for the next shot.
-   */
-  private stillStops({ machine }: ShotTarget): boolean {
-    return this.baristamode
-      ? this.machineOfBrew() !== undefined
-      : this.targetAsSet()?.machine === machine;
-  }
-
-  private stopAtWeight(grams: number, target: number): void {
-    this.uiLog.log(`Stop of the machine at ${grams} g`);
+  private stopAtWeight(grams: number, weight: number): void {
+    this.uiLog.log(`Stop of the machine at ${weight} g`);
     this.brewEnd.weightReached();
-    this.machineLink.stopAt(target);
+    this.machineLink.stopAt(grams);
     // Else the last drips are recorded, as always in the barista mode: that looks for
     // the next shot after this one, and would take the machine that still runs for it.
     if (
@@ -2598,7 +2493,9 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     const machine = this.machineLink.chosen();
     return (
       endsAtWeight(machine) &&
-      (!this.recording || this.isStoppedAtWeight() || endsItself(machine))
+      (!this.recording ||
+        this.weightStops.isStoppedAtWeight() ||
+        endsItself(machine))
     );
   }
 
@@ -2606,9 +2503,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     return this.webhookFired;
   }
 
-  /** The app holds a weight for the machine of the shot, for its stop or for a script. */
   public get machineHasWeight(): boolean {
-    return !!this.shotTarget;
+    return this.weightStops.machineHasWeight;
   }
 
   /** The brew runs: from the start on, or once the wait for the machine is over. */
@@ -2628,10 +2524,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     if (scale && weight === 'scale') {
       this.deattachToWeightChange();
 
-      if (this.shotTarget === undefined) {
-        // A machine that was not there yet when the brew began.
-        this.holdTarget();
-      }
+      this.weightStops.holdIfNone();
 
       const takeWeight = (_valChange: ScaleReading) => {
         let _val;
@@ -2644,7 +2537,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
           _val = _valChange;
         }
         if (this.brewRuns()) {
-          this.followWeight(_val.actual);
+          this.weightStops.follow(_val.actual);
         }
 
         this.cupWeighsIn =
@@ -2653,8 +2546,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
             !staysBelow(this.webhookTargetWeight, this.recorder.accepted));
         // Generic brew-by-weight webhook, armed at the start of a new brew
         // (webhookTarget) and called once, also when its scale comes back.
-        // Predictive mode: uses calculateBrewByWeight with learnedLagTime,
-        // pushing brewbyweight frames for post-brew lag learning.
+        // Predictive mode: looks ahead by learnedLagTime, pushing
+        // brewbyweight frames for post-brew lag learning.
         // Direct mode: simple actual >= target.
         // A machine that ends the shot may connect after the start, so it is
         // asked for with every weight.
@@ -2669,12 +2562,11 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
           let webhookThresholdHit: boolean;
 
           if (cfg.predictiveMode) {
-            webhookThresholdHit = this.calculateBrewByWeight(
-              _val.actual,
-              webhookLag(cfg),
-              this.webhookTargetWeight,
-              true,
-            );
+            webhookThresholdHit = this.weightStops.isReached(_val.actual, {
+              grams: this.webhookTargetWeight,
+              lag: webhookLag(cfg),
+              ahead: true,
+            });
           } else {
             webhookThresholdHit = _val.actual >= this.webhookTargetWeight;
           }

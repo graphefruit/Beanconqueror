@@ -4,6 +4,8 @@ import {
   linkScale,
   SayingScale,
 } from '../../../../brew-session/__tests__/linked-scale';
+import type { BrewMachine } from '../../../../brew-session/machines/brew-machine';
+import type { WeightStops } from '../../../../brew-session/weight-stops';
 import { Brew } from '../../../../classes/brew/brew';
 import { Preparation } from '../../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
@@ -91,6 +93,19 @@ describe('BrewBrewingGraphComponent marks', () => {
     linkMachineOf(component);
   });
 
+  /** The machine names the program of a barista shot, which is stopped at so many grams; null for none. */
+  function nameShot(grams: number | null): void {
+    const { weightStops } = component as unknown as {
+      weightStops: WeightStops;
+    };
+    component.baristamode = true;
+    weightStops.forget();
+    weightStops.nameShot({
+      runningShot: () => ({ program: 'P1' }),
+      weightStop: () => grams && { grams, lag: 1, ahead: true },
+    } as unknown as BrewMachine);
+  }
+
   it('hands the marks to both graphs only when they change', () => {
     data.coffee_first_drip_time = 7;
     component.ngDoCheck();
@@ -135,37 +150,28 @@ describe('BrewBrewingGraphComponent marks', () => {
 
   it('marks the barista program weight while the machine is connected', () => {
     linkMachineOf(component, sanremo);
-    Object.assign(component, {
-      baristamode: true,
-      shotTarget: { grams: 38 },
-      webhookTargetWeight: 30,
-    });
+    Object.assign(component, { webhookTargetWeight: 30 });
+    nameShot(38);
     component.ngDoCheck();
     expect(form.marks[0]).toEqual([
       jasmine.objectContaining({ id: 'target', y: 38 }),
     ]);
 
-    Object.assign(component, { shotTarget: null });
+    nameShot(null);
     component.ngDoCheck();
     expect(form.marks[1]).toEqual([]);
   });
 
   it('marks no barista program weight for a shot without a scale, as nothing stops', () => {
     linkMachineOf(component, sanremo);
-    Object.assign(component, {
-      baristamode: true,
-      shotTarget: { grams: 38 },
-      scaleLink: linkScale(null).link,
-    });
+    Object.assign(component, { scaleLink: linkScale(null).link });
+    nameShot(38);
     component.ngDoCheck();
     expect(form.marks[0]).toEqual([]);
   });
 
   it('marks no barista program weight while the machine is not connected, as nothing stops', () => {
-    Object.assign(component, {
-      baristamode: true,
-      shotTarget: { grams: 38 },
-    });
+    nameShot(38);
     component.ngDoCheck();
     expect(form.marks[0]).toEqual([]);
   });
@@ -219,10 +225,8 @@ describe('BrewBrewingGraphComponent marks', () => {
     });
 
     it('is the stop weight chosen for a new brew, not a barista program weight', () => {
-      Object.assign(component, {
-        baristamode: false,
-        shotTarget: { grams: 38 },
-      });
+      nameShot(38);
+      component.baristamode = false;
       component.ngDoCheck();
       expect(form.marks[0]).toEqual([
         jasmine.objectContaining({ id: 'target', y: 36 }),
