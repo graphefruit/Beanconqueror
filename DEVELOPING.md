@@ -1066,7 +1066,9 @@ description. Lint suppressions follow [Running tests](#running-tests).
   `translate.instant`/`get`/`stream` and of the message calls, as the text value of `key`, `label`
   or `title` properties, and given to the functions in `KEY_COMPOSERS` (with their plural endings).
   A prefix such as `'BEAN_MIX_' + …` needs at least one key that completes it. A new function that
-  appends an ending to a key goes into `KEY_COMPOSERS`.
+  appends an ending to a key goes into `KEY_COMPOSERS`. Wherever else a text begins like a key, as
+  far as its first dot, it has to be one or the start of one: the brew session hands its keys on in
+  tables and calls of its own.
 
 ### Rebuilding brews and beans
 
@@ -1205,7 +1207,10 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Whether a shot ends at its weight without the webhook                   | `endsAtWeight()`                                                       | `src/brew-session/rules/machine-capabilities.ts`              |
 | Who delivers each value of a brew as devices come and go; what ends it  | `BrewSources`: `hold()` to `release()`, `follow()` with each of them   | `src/brew-session/`, `rules/measure-sources.ts`               |
 | Whether anything measures a brew; who of them is in reach               | `somethingDelivers()`, `suppliersInReach()`                            | `src/brew-session/rules/measure-sources.ts`                   |
-| Use a machine in a brew: start, listen, stop, stop at a weight          | `BrewMachine`, e.g. `SanremoBrewMachine`                               | `src/brew-session/machines/`                                  |
+| What is connected for a brew; that a machine is found or goes           | `MachineAtHand`: `connection`, `moments$`                              | `src/brew-session/brew-session.ts`                            |
+| The machine of an open brew: start, reports, stops, lines of the note   | `MachineLink`: `prepareStart()`, `begin()`, `mayStopAt()`, `notes` …   | `src/brew-session/machine-link.ts`                            |
+| The weights at which machine and webhook end the shot of an open brew   | `WeightStops`: `start()`, `follow()`, `program`, `webhookWeight` …     | `src/brew-session/weight-stops.ts`                            |
+| Use a machine in a brew: start, listen, stop, stop at a weight          | `BrewMachine`, made by `machineFor()` for the one that is connected    | `src/brew-session/machines/`                                  |
 | What a machine is told for a cause that starts or stops a brew          | `startTriggers()`, `isTap()`, `startAtMachine()`, `machineStopFor()`   | `src/brew-session/rules/`                                     |
 | What has ended a brew; whether its machine is done and it only drips    | `BrewEnd`: `stoppedBy`, `machineIsDone`                                | `src/brew-session/brew-end.ts`                                |
 | Whether a brew is over: by weight, by pressure or with its machine      | `hasShotEndedByWeight()`, `isOverWithMachine()` …                      | `src/stores/brews/shot-end-rules.ts`                          |

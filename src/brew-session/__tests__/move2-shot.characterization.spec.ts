@@ -78,6 +78,27 @@ describe('Brew session', () => {
       expect(phase()).toBe('running');
     });
 
+    it('is told to start also while it is connected again, and says that this did not get through', async () => {
+      const machine = new Move2Stub();
+      await openEspresso({ machine });
+      machine.goAway();
+      await driver.wait(1000);
+      const starts = spyOn(
+        Move2Device.prototype,
+        'startShot',
+      ).and.callThrough();
+
+      await driver.connectMachineAgain();
+      await driver.press('start');
+
+      expect(starts).toHaveBeenCalledTimes(1);
+      expect(commands()).toEqual([OVERWRITE_SHOT_TIME]);
+      expect(driver.result().messages).toEqual([
+        'PREPARATION_DEVICE.SHOT_START_FAILED',
+      ]);
+      expect(phase()).toBe('running');
+    });
+
     it('is recorded with its pressure and with the temperature the boiler had at the start', async () => {
       await startEspresso({ machine: new Move2Stub(), scale: undefined });
       await driver.wait(5000);

@@ -32,7 +32,6 @@ import { UIToast } from '../../../../services/uiToast';
 import { prefillIndex } from '../../../../stores/brews/brew-prefill-index';
 import { BrewPrefillStore } from '../../../../stores/brews/brew-prefill.store';
 import { SanremoMachines } from '../../../../stores/sanremo/sanremo-machines.service';
-import { BrewBrewingComponent } from '../../brew-brewing/brew-brewing.component';
 import { BrewBrewingPreparationDeviceComponent } from '../brew-brewing-preparation-device.component';
 
 /** A machine of the given class whose network calls the test answers. */
@@ -115,9 +114,6 @@ describe('BrewBrewingPreparationDeviceComponent - connecting the machine', () =>
     component = TestBed.runInInjectionContext(
       () => new BrewBrewingPreparationDeviceComponent(),
     );
-    component.brewComponent = {
-      timer: { isTimerRunning: () => false },
-    } as BrewBrewingComponent;
   });
 
   it('publishes a reachable machine as signals, read without a change detection', async () => {
@@ -143,10 +139,11 @@ describe('BrewBrewingPreparationDeviceComponent - connecting the machine', () =>
       set: true,
       device: sanremo,
     });
-    expect(component.machine()).toEqual({
+    expect(component.connection()).toEqual({
       connected: true,
       type: PreparationDeviceType.SANREMO_YOU,
-      deviceSet: true,
+      driver: sanremo,
+      lag: jasmine.any(Function),
     });
     expect(showMessage).not.toHaveBeenCalled();
   });
@@ -268,11 +265,6 @@ describe('BrewBrewingPreparationDeviceComponent - connecting the machine', () =>
   for (const kind of reachable) {
     it(`connects a reachable ${kind.type} and shows its section`, async () => {
       const connected = kind.device();
-      component.brewComponent = {
-        timer: { isTimerRunning: () => false },
-        brewBrewingGraphEl: { redrawGraph: () => undefined },
-      } as unknown as BrewBrewingComponent;
-
       await connect(kind.type, connected);
 
       const view = component as unknown as Record<string, () => unknown>;
@@ -286,13 +278,6 @@ describe('BrewBrewingPreparationDeviceComponent - connecting the machine', () =>
         PreparationDeviceType.GAGGIMATE,
       ].includes(kind.type);
       expect(component.importOffered()).toBe(imported);
-      expect(component.machineEndsShot())
-        .withContext('without a weight')
-        .toBe(kind.type === PreparationDeviceType.METICULOUS);
-      chooseWeight();
-      expect(component.machineEndsShot())
-        .withContext('with a weight')
-        .toBe(!imported);
 
       await component.ngOnDestroy();
 
@@ -300,36 +285,61 @@ describe('BrewBrewingPreparationDeviceComponent - connecting the machine', () =>
     });
   }
 
-  /** Of each machine that takes one, for a shot that the app starts. */
-  const chooseWeight = () => {
-    Object.assign(component.data.preparationDeviceBrew.params, {
-      selectedMode: SanremoYOUMode.PROFILE_P1_CONTROLLING,
-      stopAtWeight: 36,
-      scriptStartId: 1,
-      scriptAtWeightReachedNumber: 36,
-    });
-  };
+  describe('tells whoever runs the brew', () => {
+    /** Each moment, and whether the brew has the machine then. */
+    let told: string[];
 
-  it('is the machine of the start while it is connected, with what the brew chose at it', async () => {
-    expect(component.brewMachine()).toBeUndefined();
-
-    await connect(
-      PreparationDeviceType.SANREMO_YOU,
-      machine(SanremoYOUDevice, {
-        deviceConnected: () => Promise.resolve(true),
-        disconnectSocket: () => undefined,
-      }),
-    );
-    expect(component.brewMachine()).toEqual({
-      type: PreparationDeviceType.SANREMO_YOU,
-      choice: component.data.preparationDeviceBrew.params,
+    beforeEach(() => {
+      told = [];
+      component.moments.subscribe((moment) =>
+        told.push(
+          [
+            moment.kind,
+            moment.kind === 'comes' ? moment.type : '',
+            component.connection()?.driver ? 'there' : 'not there',
+          ].join(' '),
+        ),
+      );
     });
 
-    await component.ngOnDestroy();
-    expect(component.brewMachine()).toBeUndefined();
+    for (const { type, device: reachableOne } of reachable) {
+      it(`that a ${type} comes, before it is there, and that it goes, while it still is`, async () => {
+        await connect(type, reachableOne());
+        expect(told).toEqual([`comes ${type} not there`]);
+
+        await component.ngOnDestroy();
+        expect(told.slice(1)).toEqual(['goes  there']);
+      });
+    }
+
+    it('that a Sanremo YOU of the barista mode is ready, once it is there', async () => {
+      component.baristamode = true;
+      await connect(
+        PreparationDeviceType.SANREMO_YOU,
+        machine(SanremoYOUDevice, {
+          deviceConnected: () => Promise.resolve(true),
+          disconnectSocket: () => undefined,
+        }),
+      );
+
+      expect(told).toEqual(['comes SANREMO_YOU not there', 'ready  there']);
+    });
+
+    it('nothing of a machine that did not answer but that its driver goes', async () => {
+      await connect(
+        PreparationDeviceType.GAGGIUINO,
+        machine(GaggiuinoDevice, {
+          deviceConnected: () => Promise.reject(new Error('not reachable')),
+        }),
+      );
+      expect(told).toEqual([]);
+
+      await component.ngOnDestroy();
+      expect(told).toEqual(['goes  not there']);
+    });
   });
 
-  it('is no machine of the start for an edited brew that was made without it', async () => {
+  it('counts the machine of the method as not connected for an edited brew that was made without it', async () => {
     component.isEdit = true;
     await connect(
       PreparationDeviceType.XENIA,
@@ -341,9 +351,12 @@ describe('BrewBrewingPreparationDeviceComponent - connecting the machine', () =>
       }),
     );
 
-    expect(component.preparationDevice).toBeDefined();
-    expect(component.preparationDeviceConnected()).toBeFalse();
-    expect(component.brewMachine()).toBeUndefined();
+    expect(component.connection()).toEqual(
+      jasmine.objectContaining({
+        connected: false,
+        driver: jasmine.any(XeniaDevice),
+      }),
+    );
   });
 
   it('reports a Sanremo YOU that cannot be reached and counts it as not connected', async () => {
@@ -363,8 +376,6 @@ describe('BrewBrewingPreparationDeviceComponent - connecting the machine', () =>
     expect(component.preparationDevice).toBeUndefined();
     expect(component.uiPreparationDeviceConnected).toBeFalse();
     expect(component.uiHasAPreparationDeviceSet).toBeTrue();
-    chooseWeight();
-    expect(component.machineEndsShot()).toBeFalse();
   });
 
   for (const reachable of [true, false]) {
@@ -398,10 +409,11 @@ describe('BrewBrewingPreparationDeviceComponent - connecting the machine', () =>
       await checked;
 
       // Not connected, and not known to be unreachable yet.
-      expect(component.machine()).toEqual({
+      expect(component.connection()).toEqual({
         connected: undefined,
         type: PreparationDeviceType.SANREMO_YOU,
-        deviceSet: true,
+        driver: undefined,
+        lag: jasmine.any(Function),
       });
 
       answer();
@@ -485,10 +497,6 @@ describe('BrewBrewingPreparationDeviceComponent - connecting the machine', () =>
     );
     expect(component.preparationDevice).toBeUndefined();
     expect(component.uiPreparationDeviceConnected).toBeFalse();
-    chooseWeight();
-    expect(component.machineEndsShot())
-      .withContext('its driver was let go, so nobody stops it')
-      .toBeFalse();
   });
 
   describe('target values', () => {
@@ -601,10 +609,8 @@ describe('BrewBrewingPreparationDeviceComponent - connecting the machine', () =>
     });
 
     it('clears the Sanremo YOU target weight when only listening', () => {
-      const selected = jasmine.createSpy('sanremoYOUModeSelected');
-      component.brewComponent = {
-        brewBrewingGraphEl: { sanremoYOUModeSelected: selected },
-      } as unknown as BrewBrewingComponent;
+      const told = jasmine.createSpy('moments');
+      component.moments.subscribe(told);
       component.data = {
         preparationDeviceBrew: {
           params: { selectedMode: SanremoYOUMode.LISTENING, stopAtWeight: 36 },
@@ -616,7 +622,7 @@ describe('BrewBrewingPreparationDeviceComponent - connecting the machine', () =>
       component.sanremoSelectedModeChange();
 
       expect(shown().stopAtWeight).toBe(0);
-      expect(selected).toHaveBeenCalled();
+      expect(told).toHaveBeenCalledOnceWith({ kind: 'ready' });
     });
 
     it('follows a brew that is handed in anew', () => {

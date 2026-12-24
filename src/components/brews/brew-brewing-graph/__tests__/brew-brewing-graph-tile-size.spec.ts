@@ -1,7 +1,6 @@
 import { Brew } from '../../../../classes/brew/brew';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
 import { Preparation } from '../../../../classes/preparation/preparation';
-import { PreparationDeviceType } from '../../../../classes/preparationDevice';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
 import { recorderWith } from './recorder-with';
@@ -9,7 +8,6 @@ import { sourcesWith } from './sources-with';
 
 interface Devices {
   scale?: boolean;
-  machine?: PreparationDeviceType;
   espresso?: boolean;
 }
 
@@ -31,12 +29,6 @@ describe('BrewBrewingGraphComponent graph visibility', () => {
       bleManager: {
         getScale: () => (_devices.scale ? {} : null),
       },
-      brewComponent: {
-        brewBrewingPreparationDeviceEl: {
-          preparationDeviceConnected: () => _devices.machine !== undefined,
-          getPreparationDeviceType: () => _devices.machine,
-        },
-      },
     }) as BrewBrewingGraphComponent;
   };
 
@@ -52,10 +44,6 @@ describe('BrewBrewingGraphComponent graph visibility', () => {
         ...recorderWith(_raw),
         ...sourcesWith(),
       });
-      component.brewComponent = {
-        choosenPreparation: undefined,
-        brewBrewingPreparationDeviceEl: { preparationDevice: undefined },
-      } as never;
       component.data.flow_profile = _flowProfile;
       return component.shallFlowProfileBeHidden();
     };

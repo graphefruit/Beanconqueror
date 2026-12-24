@@ -62,6 +62,8 @@ export interface BrewSetup {
   readonly devices?: NearbyDevices;
   /** Values of the brew before, which a new one takes over as the settings say. */
   readonly before?: Partial<IBrew>;
+  /** What differs from the brew that mode 'edit' opens: one of yesterday, made without a machine. */
+  readonly stored?: Partial<IBrew>;
   /** A graph to compare with, as a link to a shot on Visualizer brings it. */
   readonly compareWith?: BrewFlow;
   /** What differs from the settings of a new installation. */
