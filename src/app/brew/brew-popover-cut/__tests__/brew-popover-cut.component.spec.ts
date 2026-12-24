@@ -6,6 +6,7 @@ import { ModalController } from '@ionic/angular';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import { Brew } from 'src/classes/brew/brew';
+import de from '../../../../assets/i18n/de.json';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
 import { GaggimateDevice } from '../../../../classes/preparationDevice/gaggimate/gaggimateDevice';
 import { GaggiuinoDevice } from '../../../../classes/preparationDevice/gaggiuino/gaggiuinoDevice';
@@ -393,6 +394,26 @@ describe('BrewPopoverCutComponent', () => {
     );
   });
 
+  for (const [what, curve] of [
+    ['nothing was weighed', { pressureFlow: legacyShot().pressureFlow }],
+    ['the cup is lifted', { weight: weights(0, 150, -480) }],
+  ] as const) {
+    it(`says the new duration alone after a knob value where ${what}`, () => {
+      spyOnProperty(navigator, 'language').and.returnValue('en-US');
+      create(
+        Object.assign(new BrewFlow(), curve),
+        brew(POUR_OVER, { brew_quantity: 300 }),
+      );
+      const translate = TestBed.inject(TranslateService);
+      translate.setTranslation('de', de);
+      translate.use('de');
+
+      expect(component.cutSummary({ lower: 0, upper: 2 })).toBe(
+        'neue Dauer 2 s',
+      );
+    });
+  }
+
   describe('the amounts of the brew', () => {
     const water = weights(0, 150, 290, 300);
     let filter: Brew;
@@ -564,27 +585,21 @@ describe('BrewPopoverCutComponent', () => {
         ['a machine without a scale records 0 g', [0, 0, 0, 0]],
         ['the cup is lifted', [0, 150, -480, -480]],
       ] as const) {
-        it(`are unchanged where ${what}, also in what a knob says`, async () => {
+        it(`are unchanged where ${what}`, async () => {
           open(filter, { weight: weights(...grams) });
 
           expect(await told(2)).toEqual({
             [NEW_WEIGHT]: [`${WATER}: ${UNCHANGED}`],
             [NEW_DURATION]: ['2.0s'],
           });
-          expect(component.cutSummary({ lower: 0, upper: 2 })).toBe(
-            'CUT_FLOW_PROFILE_NEW_DURATION 2 s',
-          );
         });
       }
 
-      it('are missing where nothing was weighed, also in what a knob says', async () => {
+      it('are missing where nothing was weighed', async () => {
         const pressureFlow = legacyShot().pressureFlow.slice(0, 2);
         open(filter, { pressureFlow });
 
         expect(await told(2)).toEqual({ [NEW_DURATION]: ['2.0s'] });
-        expect(component.cutSummary({ lower: 0, upper: 2 })).toBe(
-          'CUT_FLOW_PROFILE_NEW_DURATION 2 s',
-        );
       });
     });
   });

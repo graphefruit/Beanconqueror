@@ -151,14 +151,16 @@ export class BrewPopoverCutComponent {
       .filter(({ grams }) => grams)
       .map(({ grams }) => spokenValueText(grams, 0.01, 'g'))
       .join(', ');
-    return weight
-      ? String(
-          this.translate.instant('A11Y.CUT_FLOW_PROFILE_RESULT', {
+    return String(
+      weight
+        ? this.translate.instant('A11Y.CUT_FLOW_PROFILE_RESULT', {
             duration,
             weight,
+          })
+        : this.translate.instant('A11Y.CUT_FLOW_PROFILE_NEW_DURATION', {
+            duration,
           }),
-        )
-      : `${String(this.translate.instant('CUT_FLOW_PROFILE_NEW_DURATION'))} ${duration}`;
+    );
   };
 
   private readonly width = signal(0);
