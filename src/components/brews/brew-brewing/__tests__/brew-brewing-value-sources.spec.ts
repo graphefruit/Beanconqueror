@@ -17,6 +17,7 @@ import {
   importedMachineStub,
   importShot,
 } from '../../../../brew-session/__tests__/silent-machine-stubs';
+import { twoScales } from '../../../../brew-session/__tests__/two-scales';
 import { XeniaStub } from '../../../../brew-session/__tests__/xenia-stub';
 import { GaggimateDevice } from '../../../../classes/preparationDevice/gaggimate/gaggimateDevice';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
@@ -286,6 +287,26 @@ describe('BrewBrewingComponent and where its values come from', () => {
     await driver.press('start');
     await driver.wait(2000);
     expect(driver.buttons().side).toEqual(['bloom']);
+  });
+
+  it('takes a weight to stop at only while the scale of the brew is there', async () => {
+    const scale = new RecordedScale('scale');
+    await open({
+      scale,
+      machine: new SanremoStub(),
+      settings: twoScales({ espresso: 'scale', filter: 'other' }),
+    });
+    const isOpen = () =>
+      ![...document.querySelectorAll('ion-input')]
+        .find(({ label }) => label.endsWith('SANREMO_YOU.STOP_AT_WEIGHT'))
+        .closest('ion-item').disabled;
+    await driver.press('start');
+    expect(isOpen()).toBeTrue();
+
+    await driver.disconnectScale();
+    await driver.connectScale(new RecordedScale('other'));
+    await driver.wait(1000);
+    expect(isOpen()).toBeFalse();
   });
 
   it('keeps the place of a sensor that fails in the middle of the brew', async () => {

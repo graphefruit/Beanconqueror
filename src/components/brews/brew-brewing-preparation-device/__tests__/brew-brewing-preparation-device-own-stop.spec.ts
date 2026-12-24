@@ -244,7 +244,7 @@ describe('BrewBrewingPreparationDeviceComponent - stop weight of the user', () =
       choosenPreparation: preparation,
       shotImport: () => undefined,
       brewBrewingGraphEl: {
-        uiSmartScaleConnected: true,
+        weighedByScale: () => true,
         sanremoYOUModeSelected: () => undefined,
       },
     });
