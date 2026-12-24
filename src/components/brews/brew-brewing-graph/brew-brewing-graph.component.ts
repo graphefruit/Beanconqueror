@@ -62,6 +62,7 @@ import type {
   BrewMachine,
   MachineFrame,
 } from '../../../brew-session/machines/brew-machine';
+import { MadeUpReadings } from '../../../brew-session/made-up-readings';
 import {
   DEVICE_SILENCE_MS,
   deviceSilenceHint,
@@ -321,6 +322,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   private readonly sensorLinks = this.linkSensors();
   /** The machine of the brew, if it has one; nothing else in a brew starts it or listens to it. */
   private readonly machineLink = this.linkMachine();
+  /** Only in a browser, in place of scale and sensors. */
+  private readonly madeUpReadings = this.makeUpReadings();
 
   @Input() public data: Brew;
   /** The barista page opened the graph, so it can be sized to the room left. */
@@ -408,7 +411,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   private left = false;
   private graphSizes: ResizeObserver | null = null;
 
-  private graphTimerTest: any = undefined;
   /** The listening in which the machine was asked whether it brews on, until it answers. */
   private askedIn: object | undefined;
   /** The message that the shot starts soon, as long as it covers the app. */
@@ -1604,9 +1606,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     // it anew with its reset.
     this.leaveMachine();
 
-    if (!this.platform.is('capacitor')) {
-      window.clearInterval(this.graphTimerTest);
-    }
+    this.madeUpReadings?.stop();
   }
 
   public async timerResumed(cause: StartCause) {
@@ -2017,62 +2017,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       this.brewBegins();
     }
     const scale: BluetoothScale = this.bleManager.getScale();
-    if (!this.platform.is('capacitor')) {
-      let weight = 0;
-      let realtime_flow = 0;
-      let flow = 0;
-      let pressure = 0;
-      let temperature = 0;
-
-      weight = 0;
-      const genRand = (min, max, decimalPlaces) => {
-        const randomFloat =
-          crypto.getRandomValues(new Uint8Array(1))[0] / Math.pow(2, 8);
-        const rand = randomFloat * (max - min) + min;
-        const power = Math.pow(10, decimalPlaces);
-        return Math.floor(rand * power) / power;
-      };
-      // Pressure and temperature wander like a real reading instead of jumping
-      // across the whole axis every 100 ms.
-      const wander = (value: number, max: number): number => {
-        const step =
-          (crypto.getRandomValues(new Uint8Array(1))[0] / 255 - 0.5) * 0.6;
-        return Math.min(max, Math.max(0, value + step));
-      };
-      pressure = genRand(0, 16, 2);
-      temperature = genRand(0, 90, 2);
-      this.graphTimerTest = setInterval(() => {
-        flow = Math.floor(
-          (crypto.getRandomValues(new Uint8Array(1))[0] / Math.pow(2, 8)) * 11,
-        );
-        realtime_flow = Math.floor(
-          (crypto.getRandomValues(new Uint8Array(1))[0] / Math.pow(2, 8)) * 11,
-        );
-        weight = weight + genRand(0.1, 2, 2);
-        pressure = wander(pressure, 16);
-        temperature = wander(temperature, 90);
-        if (spokenBrewValues(this.settings).weight) {
-          this.textToSpeech.speak(weight.toString());
-        }
-
-        const sources = this.sources();
-        if (sources.pressure === 'pressureSensor') {
-          this.__setPressureFlow({ actual: pressure, old: pressure });
-        }
-        if (sources.temperature === 'thermometer') {
-          this.__setTemperatureFlow({ actual: temperature, old: temperature });
-        }
-        if (sources.weight === 'scale') {
-          this.__setFlowProfile({
-            actual: weight,
-            old: 1,
-            smoothed: 1,
-            oldSmoothed: 1,
-          });
-          this.setActualSmartInformation();
-        }
-      }, 100);
-    }
+    this.madeUpReadings?.start();
 
     if (somethingDelivers(this.sources())) {
       // First the live view, then the timer, else it lags hard.
@@ -2342,6 +2287,35 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         failed: (message, error) => this.uiLog.error(message, error),
       },
     );
+  }
+
+  /** What becomes of the readings of a browser: the same as of those of real devices. */
+  private makeUpReadings(): MadeUpReadings | undefined {
+    if (this.platform.is('capacitor')) {
+      return undefined;
+    }
+    return new MadeUpReadings({
+      pressure: (reading) => {
+        if (this.isSource('pressure')) {
+          this.__setPressureFlow(reading);
+        }
+      },
+      temperature: (reading) => {
+        if (this.isSource('temperature')) {
+          this.__setTemperatureFlow(reading);
+        }
+      },
+      weight: (reading) => {
+        if (spokenBrewValues(this.settings).weight) {
+          this.textToSpeech.speak(reading.actual.toString());
+        }
+        if (this.sources().weight === 'scale') {
+          this.__setFlowProfile(reading);
+          // The tile asks the scale, which is not there, so it shows 0 g.
+          this.setActualSmartInformation();
+        }
+      },
+    });
   }
 
   private isSource(sensor: Sensor): boolean {

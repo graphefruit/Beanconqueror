@@ -1797,8 +1797,11 @@ only through a driver, so they stay when the screen is built anew
 The browser build runs as Capacitor's `web` platform, so every
 `platform.is('capacitor')` branch is skipped. The brew graph
 (`src/components/brews/brew-brewing-graph/brew-brewing-graph.component.ts`)
-then pretends a scale is connected, generates readings on a timer when the
-brew timer starts and reads bundled sample flow profiles
+then pretends that a scale is connected, and `MadeUpReadings`
+(`src/brew-session/made-up-readings.ts`) sends a weight, a pressure and a
+temperature every 100 ms from the start of a brew to its stop. The brew takes them
+as those of devices, so not what a machine measures. The graph of a stored brew is
+one of the bundled sample flow profiles
 (`src/assets/BeanconquerorFlowTestData*.json`). Real Bluetooth, NFC, camera,
 file system and machine connections need a device; `DEVELOPING.md` describes
 what the Playwright native boundary (`e2e/support/native.ts`) can and cannot
