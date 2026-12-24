@@ -1576,9 +1576,11 @@ answers. From then on it brings only what nobody else measures.
 An attempt to connect can take seconds to fail, and the coffee is in the cup by
 then. So a Meticulous whose connection has broken since the form opened, as its
 driver knows, counts as out of reach from the tap on (`isAway()` of its part): the
-scale is set back and tared, and it measures from the start. Where the machine
-answers before its shot after all (`reachable()`), the brew is its own again, and
-what was measured in its place goes.
+scale is set back and tared, and it measures from the start. A cup that is put on
+it only after the tap is tared once nobody has answered, as long as the brew has
+taken no weight. Where the machine answers before its shot after all
+(`reachable()`), the brew is its own again, and what was measured in its place
+goes.
 
 The rest follows from the same answer, so that it cannot be decided another way in
 another place:
