@@ -7,7 +7,6 @@ import type {
   BrewMachine,
   MachineFrame,
 } from '../../../../brew-session/machines/brew-machine';
-import type { ChosenMachine } from '../../../../brew-session/rules/machine-capabilities';
 import type { WeighedAmount } from '../../../../brew-session/rules/measured-weight';
 import { Brew } from '../../../../classes/brew/brew';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
@@ -23,6 +22,7 @@ import { UIBrewHelper } from '../../../../services/uiBrewHelper';
 import { UIHelper } from '../../../../services/uiHelper';
 import { FlowSeriesBuffer } from '../../graph/flow-series-buffer';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
+import { machineOfForm, type FormMachine } from './machine-of-form';
 import { recorderWith } from './recorder-with';
 import { sourcesWith } from './sources-with';
 
@@ -55,13 +55,8 @@ describe('BrewBrewingGraphComponent shot end', () => {
     startTimer: jasmine.Spy;
     initTimer: jasmine.Spy;
   };
-  let prepDeviceEl: {
-    preparationDevice: unknown;
-    preparationDeviceConnected: jasmine.Spy;
-    getPreparationDeviceType: jasmine.Spy;
-    brewMachine: () => ChosenMachine | undefined;
-    machine: () => { connected: boolean };
-  };
+  /** The one that is connected. */
+  let connected: FormMachine | undefined;
   let bleManager: { getScale: jasmine.Spy };
   let readInternalJSONFile: jasmine.Spy<(path: string) => Promise<BrewFlow>>;
   let isCapacitor: boolean;
@@ -124,17 +119,7 @@ describe('BrewBrewingGraphComponent shot end', () => {
       }),
       initTimer: jasmine.createSpy('initTimer'),
     };
-    prepDeviceEl = {
-      preparationDevice: undefined,
-      preparationDeviceConnected: jasmine
-        .createSpy('preparationDeviceConnected')
-        .and.returnValue(false),
-      getPreparationDeviceType: jasmine
-        .createSpy('getPreparationDeviceType')
-        .and.returnValue(PreparationDeviceType.NONE),
-      brewMachine: () => undefined,
-      machine: () => ({ connected: true }),
-    };
+    connected = undefined;
     bleManager = {
       getScale: jasmine.createSpy('getScale').and.returnValue(scale),
     };
@@ -184,8 +169,7 @@ describe('BrewBrewingGraphComponent shot end', () => {
             data[amount] = grams;
           },
           choosenPreparation: preparation,
-          brewBrewingPreparationDeviceEl: prepDeviceEl,
-          preparationDeviceSection: () => prepDeviceEl,
+          ...machineOfForm(() => connected),
           getTime: () => Math.floor((Date.now() - shotStart) / 1000),
           firstDripDetected: () => undefined,
           checkChanges: () => undefined,
@@ -357,11 +341,11 @@ describe('BrewBrewingGraphComponent shot end', () => {
           stopAtWeightP1: 36,
         },
       };
-      prepDeviceEl.preparationDevice = machine;
-      prepDeviceEl.preparationDeviceConnected.and.returnValue(true);
-      prepDeviceEl.getPreparationDeviceType.and.returnValue(
-        PreparationDeviceType.SANREMO_YOU,
-      );
+      connected = {
+        ...data.preparationDeviceBrew,
+        connected: true,
+        driver: machine,
+      };
       Object.assign(component, { baristamode: true });
       component.scaleLink.holdForRecording();
       component.attachToScaleWeightChange();
@@ -378,7 +362,7 @@ describe('BrewBrewingGraphComponent shot end', () => {
 
     it('stops at 90 % of the program weight when the machine is gone', () => {
       weigh(...repeat(0, 60), ...rise(0, 33));
-      prepDeviceEl.preparationDeviceConnected.and.returnValue(false);
+      connected = undefined;
 
       weigh(...repeat(33, 12));
 
@@ -388,7 +372,7 @@ describe('BrewBrewingGraphComponent shot end', () => {
 
     it('keeps running below 90 % of the program weight', () => {
       weigh(...repeat(0, 60), ...rise(0, 32));
-      prepDeviceEl.preparationDeviceConnected.and.returnValue(false);
+      connected = undefined;
 
       weigh(...repeat(32, 12));
 
@@ -398,7 +382,7 @@ describe('BrewBrewingGraphComponent shot end', () => {
     it('stops from 10 g when the machine runs no program weight', () => {
       shotData.groupStatus = 0;
       weigh(...repeat(0, 60), ...rise(0, 12));
-      prepDeviceEl.preparationDeviceConnected.and.returnValue(false);
+      connected = undefined;
 
       weigh(...repeat(12, 12));
 

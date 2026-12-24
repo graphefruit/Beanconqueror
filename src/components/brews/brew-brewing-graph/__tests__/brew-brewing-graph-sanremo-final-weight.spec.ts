@@ -13,6 +13,7 @@ import { Settings } from '../../../../classes/settings/settings';
 import { SanremoYOUMode } from '../../../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
 import { linkSensorsOf } from './link-sensors-of';
+import { machineOfForm } from './machine-of-form';
 import { recorderWith } from './recorder-with';
 
 describe('BrewBrewingGraphComponent final weight to YOUmod', () => {
@@ -45,15 +46,6 @@ describe('BrewBrewingGraphComponent final weight to YOUmod', () => {
     linked.link.read({ weight: () => undefined });
     scale.weigh(36.2);
     params = { selectedMode: SanremoYOUMode.PROFILE_P1_CONTROLLING };
-    const section = {
-      preparationDevice: device,
-      preparationDeviceConnected: () => true,
-      getPreparationDeviceType: () => PreparationDeviceType.SANREMO_YOU,
-      brewMachine: () => ({
-        type: PreparationDeviceType.SANREMO_YOU,
-        choice: params,
-      }),
-    };
     component = Object.assign(
       Object.create(BrewBrewingGraphComponent.prototype) as object,
       {
@@ -63,8 +55,12 @@ describe('BrewBrewingGraphComponent final weight to YOUmod', () => {
         ...recorderWith(),
         brewComponent: {
           timer: jasmine.createSpyObj('Timer', ['reset', 'pauseTimer']),
-          brewBrewingPreparationDeviceEl: section,
-          preparationDeviceSection: () => section,
+          ...machineOfForm(() => ({
+            type: PreparationDeviceType.SANREMO_YOU,
+            connected: true,
+            driver: device,
+            params,
+          })),
         },
         data: {
           preparationDeviceBrew: { params },

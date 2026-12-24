@@ -11,6 +11,7 @@ import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparati
 import type { Box, ChartAnnotation } from '../../graph/brew-chart-port';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
 import { linkSensorsOf } from './link-sensors-of';
+import { machineOfForm } from './machine-of-form';
 import { recorderWith } from './recorder-with';
 import { sourcesWith } from './sources-with';
 
@@ -24,6 +25,12 @@ const TEXTS: Record<string, string> = {
   'A11Y.GRAPH_MARK_STOP_AT_WEIGHT': 'Stop at weight {{weight}} grams',
   'A11Y.GRAPH_MARK_CHANGE': '{{name}} {{time}}, change',
 };
+
+const sanremo = () => ({
+  type: PreparationDeviceType.SANREMO_YOU,
+  connected: true,
+  driver: {},
+});
 
 class FakeRenderer {
   public readonly marks: (readonly ChartAnnotation[])[] = [];
@@ -126,12 +133,7 @@ describe('BrewBrewingGraphComponent marks', () => {
   });
 
   it('marks the barista program weight while the machine is connected', () => {
-    Object.assign(component.brewComponent, {
-      brewBrewingPreparationDeviceEl: {
-        preparationDeviceConnected: () => true,
-        machineEndsShot: () => true,
-      },
-    });
+    Object.assign(component.brewComponent, machineOfForm(sanremo));
     Object.assign(component, {
       baristamode: true,
       shotTarget: { grams: 38 },
@@ -148,12 +150,7 @@ describe('BrewBrewingGraphComponent marks', () => {
   });
 
   it('marks no barista program weight for a shot without a scale, as nothing stops', () => {
-    Object.assign(component.brewComponent, {
-      brewBrewingPreparationDeviceEl: {
-        preparationDeviceConnected: () => true,
-        machineEndsShot: () => true,
-      },
-    });
+    Object.assign(component.brewComponent, machineOfForm(sanremo));
     Object.assign(component, {
       baristamode: true,
       shotTarget: { grams: 38 },
@@ -164,11 +161,7 @@ describe('BrewBrewingGraphComponent marks', () => {
   });
 
   it('marks no barista program weight while the machine is not connected, as nothing stops', () => {
-    Object.assign(component.brewComponent, {
-      brewBrewingPreparationDeviceEl: {
-        preparationDeviceConnected: () => false,
-      },
-    });
+    Object.assign(component.brewComponent, machineOfForm());
     Object.assign(component, {
       baristamode: true,
       shotTarget: { grams: 38 },
@@ -179,23 +172,23 @@ describe('BrewBrewingGraphComponent marks', () => {
 
   describe('stop weight of the machine', () => {
     let connected: boolean;
-    let endsShot: boolean;
 
     beforeEach(() => {
       connected = true;
-      endsShot = true;
       data.preparationDeviceBrew = {
         type: PreparationDeviceType.MOVE2,
         params: { stopAtWeight: 36 },
       };
       data.getPreparation().connectedPreparationDevice.type =
         PreparationDeviceType.MOVE2;
-      Object.assign(component.brewComponent, {
-        brewBrewingPreparationDeviceEl: {
-          preparationDeviceConnected: () => connected,
-          machineEndsShot: () => endsShot,
-        },
-      });
+      Object.assign(
+        component.brewComponent,
+        machineOfForm(() => ({
+          ...data.preparationDeviceBrew,
+          connected,
+          driver: connected ? {} : undefined,
+        })),
+      );
     });
 
     it('is marked while the machine is connected and can stop the brew', () => {
@@ -240,7 +233,6 @@ describe('BrewBrewingGraphComponent marks', () => {
     });
 
     it('is none for a Xenia that runs a script of its own at weight, beside which the webhook stops the brew', () => {
-      endsShot = false;
       data.preparationDeviceBrew = {
         type: PreparationDeviceType.XENIA,
         params: {

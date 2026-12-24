@@ -30,9 +30,9 @@ import {
   installFakeClock,
   uninstallFakeClock,
 } from '../../../../test-utils/fake-clock';
-import type { BrewBrewingPreparationDeviceComponent } from '../../brew-brewing-preparation-device/brew-brewing-preparation-device.component';
 import type { BrewBrewingComponent } from '../../brew-brewing/brew-brewing.component';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
+import { machineOfForm } from './machine-of-form';
 
 /**
  * A brew with a Move 2 that is switched off or carried away before or during
@@ -40,22 +40,12 @@ import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
  * is in reach; the driver keeps the last values after a loss.
  */
 describe('BrewBrewingGraphComponent with a Move 2', () => {
-  const machine = signal<
-    ReturnType<BrewBrewingPreparationDeviceComponent['machine']>
-  >({ connected: undefined, type: undefined, deviceSet: undefined });
+  const isInReach = signal(true);
   let graph: BrewBrewingGraphComponent;
   let startShot: jasmine.Spy;
   let showInfoToast: jasmine.Spy;
   /** What the driver knows. */
   let driver: { pressure: number; temperature: number | undefined };
-
-  function switchMachine(on: boolean): void {
-    machine.set({
-      connected: on,
-      type: PreparationDeviceType.MOVE2,
-      deviceSet: true,
-    });
-  }
 
   const pressures = () =>
     graph.flow_profile_raw.pressureFlow.map((value) => value.actual_pressure);
@@ -65,13 +55,13 @@ describe('BrewBrewingGraphComponent with a Move 2', () => {
     );
 
   beforeEach(() => {
-    switchMachine(true);
+    isInReach.set(true);
     driver = { pressure: 8.7, temperature: 93 };
     showInfoToast = jasmine.createSpy('showInfoToast');
     startShot = jasmine
       .createSpy('startShot')
       .and.callFake(() =>
-        machine().connected
+        isInReach()
           ? Promise.resolve()
           : Promise.reject(new Error('no answer')),
       );
@@ -117,25 +107,20 @@ describe('BrewBrewingGraphComponent with a Move 2', () => {
         style_type: PREPARATION_STYLE_TYPE.ESPRESSO,
       }),
     );
-    const section = {
-      machine,
-      preparationDevice: {
-        startShot,
-        getPressure: () => driver.pressure,
-        getTemperature: () => driver.temperature,
-        destroy: () => undefined,
-      },
-      preparationDeviceConnected: () => true,
-      getPreparationDeviceType: () => PreparationDeviceType.MOVE2,
-      brewMachine: () => ({ type: PreparationDeviceType.MOVE2, choice: {} }),
-      machineEndsShot: () => true,
+    const machine = {
+      startShot,
+      getPressure: () => driver.pressure,
+      getTemperature: () => driver.temperature,
     };
     graph.brewComponent = {
       timer: { isTimerRunning: () => false },
       getTime: () => 0,
       maximizeFlowGraph: () => Promise.resolve(),
-      brewBrewingPreparationDeviceEl: section,
-      preparationDeviceSection: () => section,
+      ...machineOfForm(() => ({
+        type: PreparationDeviceType.MOVE2,
+        connected: isInReach(),
+        driver: machine,
+      })),
     } as unknown as BrewBrewingComponent;
     // The machine that connects draws the graph anew, which needs a chart.
     spyOn(graph, 'redrawGraph');
@@ -159,7 +144,7 @@ describe('BrewBrewingGraphComponent with a Move 2', () => {
   });
 
   it('records nothing of a machine out of reach, and says that it did not start', async () => {
-    switchMachine(false);
+    isInReach.set(false);
 
     await graph.timerStarted('button');
     await advance(300);
@@ -172,12 +157,12 @@ describe('BrewBrewingGraphComponent with a Move 2', () => {
   });
 
   it('records a machine that comes into reach during the brew', async () => {
-    switchMachine(false);
+    isInReach.set(false);
     await graph.timerStarted('button');
     await advance(300);
 
     driver = { pressure: 2.1, temperature: 91 };
-    switchMachine(true);
+    isInReach.set(true);
     await advance(200);
 
     expect(pressures()).toEqual([2.1, 2.1]);
@@ -188,12 +173,12 @@ describe('BrewBrewingGraphComponent with a Move 2', () => {
     await graph.timerStarted('button');
     await advance(200);
 
-    switchMachine(false);
+    isInReach.set(false);
     await advance(1000);
     expect(pressures()).toEqual([8.7, 8.7]);
 
     driver = { pressure: 6, temperature: 80 };
-    switchMachine(true);
+    isInReach.set(true);
     await advance(100);
 
     expect(pressures()).toEqual([8.7, 8.7, 6]);
@@ -211,7 +196,7 @@ describe('BrewBrewingGraphComponent with a Move 2', () => {
     expect(shown()).toEqual(['machine', 'machine']);
 
     running.set(true);
-    switchMachine(false);
+    isInReach.set(false);
     expect(shown()).toEqual(['machine', 'machine']);
 
     running.set(false);

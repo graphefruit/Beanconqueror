@@ -45,6 +45,7 @@ import {
 } from '../../graph/series-def';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
 import type { LiveCurve } from '../live-series-state';
+import { machineOfForm, type FormMachine } from './machine-of-form';
 
 /**
  * The chips above the graph of the brew form, per connected device, as the
@@ -54,10 +55,7 @@ describe('BrewBrewingGraphComponent chips', () => {
   let state: DeviceState;
   let component: BrewBrewingGraphComponent;
   let styleType: PREPARATION_STYLE_TYPE | undefined;
-  let machine: WritableSignal<{
-    connected: boolean;
-    type: PreparationDeviceType | undefined;
-  }>;
+  let machine: WritableSignal<FormMachine | undefined>;
 
   const translate = (key: string): string => `t(${key})`;
   /** TranslateService keeps its language in a signal, which instant reads. */
@@ -101,7 +99,7 @@ describe('BrewBrewingGraphComponent chips', () => {
   }
 
   function connectMachine(type: PreparationDeviceType): void {
-    machine.set({ connected: true, type });
+    machine.set({ type, connected: true, driver: {} });
   }
 
   beforeEach(() => {
@@ -146,7 +144,7 @@ describe('BrewBrewingGraphComponent chips', () => {
       ],
     });
     state = TestBed.inject(DeviceState);
-    machine = signal({ connected: false, type: undefined });
+    machine = signal(undefined);
     createComponent();
     chooseStyle(PREPARATION_STYLE_TYPE.ESPRESSO);
     setUpSeries();
@@ -160,13 +158,7 @@ describe('BrewBrewingGraphComponent chips', () => {
       timer: { isTimerRunning: () => true },
       // Differs from the stored style on purpose: the chips follow the brew.
       style: signal(PREPARATION_STYLE_TYPE.ESPRESSO),
-      preparationDeviceSection: signal({
-        machine,
-        brewMachine: () => {
-          const { connected, type } = machine();
-          return connected ? { type, choice: {} } : undefined;
-        },
-      }),
+      ...machineOfForm(machine),
     } as unknown as BrewBrewingComponent;
     component.data = {
       getPreparation: () => ({

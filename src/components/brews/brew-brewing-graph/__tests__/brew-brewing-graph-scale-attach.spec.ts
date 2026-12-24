@@ -19,6 +19,7 @@ import { SanremoYOUMode } from '../../../../enums/preparationDevice/sanremo/sanr
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
 import { UIHelper } from '../../../../services/uiHelper';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
+import { machineOfForm, type FormMachine } from './machine-of-form';
 import { recorderWith } from './recorder-with';
 import { sourcesWith } from './sources-with';
 
@@ -35,12 +36,7 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
   let data: Brew;
   let timerRunning: boolean;
   let scale: SayingScale;
-  let prepDeviceEl: {
-    preparationDevice: unknown;
-    preparationDeviceConnected: jasmine.Spy;
-    getPreparationDeviceType: jasmine.Spy;
-    machineEndsShot: jasmine.Spy;
-  };
+  let connected: FormMachine | undefined;
   let setFlowProfile: jasmine.Spy;
   let setFlowSecondProfile: jasmine.Spy;
   let calculateBrewByWeight: jasmine.Spy;
@@ -53,18 +49,7 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
     data = new Brew();
     spyOn(data, 'getPreparation').and.returnValue(preparation);
     scale = new SayingScale('scale', { twoCells: true });
-    prepDeviceEl = {
-      preparationDevice: undefined,
-      preparationDeviceConnected: jasmine
-        .createSpy('preparationDeviceConnected')
-        .and.returnValue(false),
-      getPreparationDeviceType: jasmine
-        .createSpy('getPreparationDeviceType')
-        .and.returnValue(PreparationDeviceType.NONE),
-      machineEndsShot: jasmine
-        .createSpy('machineEndsShot')
-        .and.returnValue(false),
-    };
+    connected = undefined;
 
     const recording = recorderWith();
     recorder = recording.recorder;
@@ -91,8 +76,8 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
         uiLog: jasmine.createSpyObj('UILog', ['log', 'error']),
         brewComponent: {
           timer: { isTimerRunning: () => timerRunning },
-          brewBrewingPreparationDeviceEl: prepDeviceEl,
           getTime: () => 20,
+          ...machineOfForm(() => connected),
         },
       },
     );
@@ -110,12 +95,10 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
 
   function connect(
     type: PreparationDeviceType,
-    device: object,
+    driver: object,
     params: object,
   ): void {
-    prepDeviceEl.preparationDevice = device;
-    prepDeviceEl.preparationDeviceConnected.and.returnValue(true);
-    prepDeviceEl.getPreparationDeviceType.and.returnValue(type);
+    connected = { type, connected: true, driver, params };
     data.preparationDeviceBrew = { type, params };
   }
 
@@ -572,7 +555,7 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
 
     it('does not call when a machine that ends the shot connects after the scale', async () => {
       component.attachToScaleWeightChange();
-      prepDeviceEl.machineEndsShot.and.returnValue(true);
+      connect(PreparationDeviceType.METICULOUS, {}, {});
 
       weigh(40);
       await settle();
@@ -584,7 +567,6 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
     it('does not call while a connected machine ends the shot', async () => {
       // Armed before the machine connected, e.g. a scale reconnecting mid-shot.
       connect(PreparationDeviceType.METICULOUS, {}, {});
-      prepDeviceEl.machineEndsShot.and.returnValue(true);
       component.attachToScaleWeightChange();
 
       weigh(40);

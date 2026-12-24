@@ -37,6 +37,7 @@ import type { FlowSeriesBuffer } from '../../graph/flow-series-buffer';
 import type { SeriesDef } from '../../graph/series-def';
 import { UplotRenderer } from '../../graph/uplot-renderer';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
+import { machineOfForm } from './machine-of-form';
 
 /** A brew file with a custom metric whose axis hides it at first. */
 function flowWithMetric(): BrewFlow {
@@ -757,13 +758,11 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
   it('leaves the Sanremo YOU connection to the method, which may share it with the machine page', () => {
     const disconnectSocket = jasmine.createSpy('disconnectSocket');
     Object.assign(internals(), {
-      brewComponent: {
-        brewBrewingPreparationDeviceEl: {
-          preparationDeviceConnected: () => true,
-          getPreparationDeviceType: () => PreparationDeviceType.SANREMO_YOU,
-          preparationDevice: { disconnectSocket },
-        },
-      },
+      brewComponent: machineOfForm(() => ({
+        type: PreparationDeviceType.SANREMO_YOU,
+        connected: true,
+        driver: { disconnectSocket },
+      })),
     });
 
     component.destroy();
