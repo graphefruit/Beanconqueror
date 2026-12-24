@@ -222,7 +222,10 @@ export interface BrewSessionDriver {
   storeSlowly(ms: number): void;
   /** The live view lies over the form. */
   liveViewOpen(): boolean;
-  /** Closes the live view, which opens with the start; the brew goes on in the form. */
+  /**
+   * Closes the live view, which opens with the start; the brew goes on in the
+   * form. After a stop the view may be gone by itself, and this does nothing.
+   */
   closeLiveView(): Promise<void>;
   /** Taps the button that takes the concentration from the refractometer. */
   askRefractometer(): Promise<void>;

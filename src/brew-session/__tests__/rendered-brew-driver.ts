@@ -401,7 +401,8 @@ export class RenderedBrewDriver implements BrewSessionDriver {
   }
 
   public async closeLiveView(): Promise<void> {
-    if (!this.around.closeDialog(BrewFlowComponent.COMPONENT_ID)) {
+    const closed = this.around.closeDialog(BrewFlowComponent.COMPONENT_ID);
+    if (!closed && this.buttons().phase !== 'done') {
       throw new Error('The live view is not open');
     }
     await advance();
