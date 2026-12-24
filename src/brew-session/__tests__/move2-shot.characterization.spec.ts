@@ -205,11 +205,8 @@ describe('Brew session', () => {
         expect(pressures().length).toBe(length);
       });
 
-      itKnownWrong(
-        'is stopped',
-        'only the recording ends, and the machine runs on',
-        () => expect(commands().slice(1)).toEqual([...MOVE2_STARTED, STOP]),
-      );
+      it('is stopped', () =>
+        expect(commands().slice(1)).toEqual([...MOVE2_STARTED, STOP]));
     });
 
     it('ends the brew with the fall of its pressure where the settings say so and no scale is there', async () => {

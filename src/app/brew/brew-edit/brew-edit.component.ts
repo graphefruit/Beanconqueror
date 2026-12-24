@@ -191,7 +191,7 @@ export class BrewEditComponent implements OnInit {
 
   private async storeBrew(): Promise<SavedBrew | undefined> {
     if (this.brewBrewing?.timer?.isTimerRunning()) {
-      this.brewBrewing?.timer?.pauseTimer('click');
+      this.brewBrewing?.timer?.pauseTimer('saving');
 
       await sleep(100);
     }

@@ -1,5 +1,6 @@
 import { SanremoYOUMode } from '../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { itKnownWrong } from '../../test-utils/known-wrong';
+import { weighed } from './brew-in-numbers';
 import { BrewSessionDriver, ENDS_WHEN_DRY } from './brew-session-driver';
 import {
   SanremoStub,
@@ -214,9 +215,11 @@ describe('Brew session', () => {
     it('is told that the app lets go when the form is left after the shot', async () => {
       const machine = new YoumodStub({ stopAtWeight: 36 });
       await startEspresso({ machine });
-      await driver.wait(10_000);
+      const coffee = weighed(12, (second) => 2 * second);
+      await driver.play(coffee, { to: 10_000 });
       machine.endShot();
-      await driver.wait(2000);
+      // It still drips.
+      await driver.play(coffee, { from: 10_000 });
       expect(commands()).toEqual([START_P1, HOLD]);
       await driver.leave();
       await driver.wait(3000);

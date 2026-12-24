@@ -15,13 +15,13 @@ import {
   brewStopProgram,
   type StopProgram,
 } from '../../stores/preparations/stop-weight-rules';
+import type { MachineStopCause } from '../rules/machine-stop-rules';
 import { shotStart } from '../rules/start-rules';
 import type { WeightStopTarget } from '../rules/weight-stop';
 import type {
   BrewMachine,
   LateMachineOptions,
   MachineListener,
-  MachineStopCause,
   MachineStopResult,
   ReportedShot,
 } from './brew-machine';
@@ -78,6 +78,8 @@ export class SanremoBrewMachine implements BrewMachine {
    * end: "Done" ends the listening at once, while the stop takes seconds.
    */
   private listening: MachineListening | undefined;
+  /** That of the last listening, which knows its shots also after the end. */
+  private reader: SanremoReader | undefined;
   private shotStop = new ShotStop();
   /** The shot that was shown when its stop was asked for. */
   private stoppedShot: SanremoShotReference | undefined;
@@ -114,26 +116,33 @@ export class SanremoBrewMachine implements BrewMachine {
   public listen(listener: MachineListener, resumed: boolean): () => void {
     const listening = MachineListening.inPlaceOf(this.listening, listener);
     this.listening = listening;
+    const { shotStop: lastStop, stoppedShot } = this;
     this.shotStop = new ShotStop();
     if (resumed) {
       this.safeStop.takeBack();
     }
     listening.onEnd(this.driver.holdWeightStop(() => this.holdsWeight()));
-    new SanremoReader(
-      this.driver,
-      listening,
-      this.options.paddleCounts,
+    this.reader = new SanremoReader(this.driver, listening, {
+      paddleCounts: this.options.paddleCounts,
       resumed,
-    ).begin();
+      // The shot of the brew before may show for a moment longer.
+      isOver: (shot) => !resumed && shot === stoppedShot && lastStop.isSent,
+    });
+    this.reader.begin();
     return listening.end;
   }
 
   /**
    * An app that only records stops nothing, also when it sees the shot. One
    * that someone starts at the machine in the same brew gets a stop of its own.
+   *
+   * A dry coffee stops only the shot it belongs to, and only where nothing has asked
+   * for its stop before: once that was not confirmed, the user is at the machine, and
+   * the button and this one together would start it again.
    */
   public stop(cause: MachineStopCause): Promise<MachineStopResult> {
-    if (this.onlyRecords()) {
+    const isDry = cause === 'ranDry';
+    if (this.onlyRecords() || (isDry && this.reader?.anotherSeen)) {
       return Promise.resolve('notRunning');
     }
     const shot = this.driver.getShotReference();
@@ -141,7 +150,9 @@ export class SanremoBrewMachine implements BrewMachine {
       this.stoppedShot = shot;
       this.shotStop = new ShotStop();
     }
-    return this.shotStop.ask(() => this.sendStop(cause));
+    return isDry && this.shotStop.asked
+      ? Promise.resolve('notRunning')
+      : this.shotStop.ask(() => this.sendStop(cause));
   }
 
   public weightStop(): WeightStopTarget | null {
@@ -166,6 +177,14 @@ export class SanremoBrewMachine implements BrewMachine {
       : reportedShot(this.driver);
   }
 
+  public endsUnseen(): boolean {
+    return (
+      !this.driver.hasStatus() &&
+      this.shotStop.asked &&
+      this.driver.getShotReference() === this.stoppedShot
+    );
+  }
+
   public finalWeight(grams: number): void {
     if (!this.onlyRecords()) {
       this.driver.sendYoumodFinalWeight(grams);
@@ -178,9 +197,11 @@ export class SanremoBrewMachine implements BrewMachine {
 
   private async sendStop(cause: MachineStopCause): Promise<MachineStopResult> {
     const hearer = hearerOf(this.listening, this.options);
-    const answer = await this.safeStop.send(() =>
-      hearer.notice('PREPARATION_DEVICE.TYPE_SANREMO_YOU.STOP_IGNORED_RESENT'),
-    );
+    const onResend = () =>
+      hearer.notice('PREPARATION_DEVICE.TYPE_SANREMO_YOU.STOP_IGNORED_RESENT');
+    const answer = await (cause === 'ranDry'
+      ? this.safeStop.sendIfItBrewsOn(onResend)
+      : this.safeStop.send(onResend));
     const result = STOP_RESULT[answer];
     const notice = stopNotice(result, cause);
     if (notice) {
@@ -226,7 +247,7 @@ function stopNotice(
   if (mayBrewOn(result)) {
     return 'PREPARATION_DEVICE.TYPE_SANREMO_YOU.STOP_NOT_CONFIRMED';
   }
-  return result === 'confirmed' && cause === 'weightReached'
+  return result === 'confirmed' && cause !== 'brewOver'
     ? 'PREPARATION_DEVICE.TYPE_SANREMO_YOU.SHOT_ENDED'
     : undefined;
 }

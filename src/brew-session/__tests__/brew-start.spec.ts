@@ -26,7 +26,7 @@ import { MOVE2, MOVE2_STARTED, Move2Stub } from './move2-stub';
 import { RecordedPressure, RecordedScale, SET_BACK } from './recorded-devices';
 import { importedMachineStub, importShot } from './silent-machine-stubs';
 import { useBrewSession } from './use-brew-session';
-import { runScript, XeniaStub } from './xenia-stub';
+import { chooseStartScript, runScript, XeniaStub } from './xenia-stub';
 
 const {
   LISTENING,
@@ -210,17 +210,6 @@ describe('Starting a brew', () => {
     });
   }
 
-  /** Chooses the script that "Start" runs on a Xenia; 0 for none. */
-  const chooseStartScript = async (value: number) => {
-    const choice = [...document.querySelectorAll('ion-select')].find(
-      ({ label }) =>
-        label === 'PREPARATION_DEVICE.TYPE_XENIA.PRESS_START_SCRIPT',
-    );
-    choice.value = value;
-    choice.dispatchEvent(new CustomEvent('ionChange', { detail: { value } }));
-    await driver.wait(200);
-  };
-
   it('offers what fits the script chosen for a Xenia', async () => {
     await open({
       machine: new XeniaStub({ start: 0 }),
@@ -228,9 +217,9 @@ describe('Starting a brew', () => {
       settings: STARTS_BY_WEIGHT,
     });
 
-    await chooseStartScript(1);
+    await chooseStartScript(driver, 1);
     expect(main()).toBe('start');
-    await chooseStartScript(0);
+    await chooseStartScript(driver, 0);
     expect(main()).toBe('waitForScale');
   });
 
@@ -261,10 +250,10 @@ describe('Starting a brew', () => {
     it('is over once a Xenia gets a script to start with, also when that is taken back', async () => {
       await waitForIt({ machine: new XeniaStub({ start: 0 }) });
 
-      await chooseStartScript(1);
+      await chooseStartScript(driver, 1);
       await isOver();
 
-      await chooseStartScript(0);
+      await chooseStartScript(driver, 0);
       expect([phase(), main()]).toEqual(['before', 'waitForScale']);
       scale.put({ vessel: 300 });
       await driver.wait(1000);
@@ -299,7 +288,7 @@ describe('Starting a brew', () => {
       await waitForIt({ machine: new XeniaStub({ start: 0 }) });
       scale.put({ vessel: 150 });
 
-      const chosen = chooseStartScript(1);
+      const chosen = chooseStartScript(driver, 1);
       scale.report();
       await chosen;
 

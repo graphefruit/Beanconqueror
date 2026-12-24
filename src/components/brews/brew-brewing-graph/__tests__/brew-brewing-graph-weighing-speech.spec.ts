@@ -121,7 +121,7 @@ describe('BrewBrewingGraphComponent spoken scale weight', () => {
       { style: PREPARATION_STYLE_TYPE.POUR_OVER, scaleType: undefined },
     );
     scale.weigh(60.24);
-    void component.timerStarted(undefined);
+    void component.timerStarted('button');
     timer.hasStarted = true;
     timer.running = true;
     await advance(500);
@@ -170,7 +170,7 @@ describe('BrewBrewingGraphComponent spoken scale weight', () => {
     component.attachToTextToSpeechChange();
     await advance(500);
 
-    void component.timerStarted(undefined);
+    void component.timerStarted('button');
     timer.hasStarted = true;
     timer.running = true;
     scale.weigh(31.46);
@@ -182,16 +182,16 @@ describe('BrewBrewingGraphComponent spoken scale weight', () => {
   it('is silent while paused and says the brew weight again on resume', async () => {
     create();
     scale.weigh(31.46);
-    void component.timerStarted(undefined);
+    void component.timerStarted('button');
     timer.hasStarted = true;
     timer.running = true;
     await advance(500);
 
     timer.running = false;
-    void component.timerPaused(undefined);
+    void component.timerPaused('button');
     await advance(1000);
     timer.running = true;
-    void component.timerResumed(undefined);
+    void component.timerResumed('button');
     await advance(500);
 
     expect(said()).toEqual(['31,5', '31,5']);
@@ -199,14 +199,14 @@ describe('BrewBrewingGraphComponent spoken scale weight', () => {
 
   it('says the weight again when the scale button resumes a paused brew', async () => {
     create();
-    void component.timerStarted(undefined);
+    void component.timerStarted('button');
     timer.hasStarted = true;
     timer.running = true;
     scale.weigh(31.46);
     await advance(500);
 
     timer.running = false;
-    void component.timerPaused(undefined);
+    void component.timerPaused('button');
     await advance(1000);
     // The scale button only restarts the timer; timerResumed is not called.
     timer.running = true;
@@ -218,7 +218,7 @@ describe('BrewBrewingGraphComponent spoken scale weight', () => {
 
   it('starts again after a reset', async () => {
     create();
-    void component.timerStarted(undefined);
+    void component.timerStarted('button');
     timer.hasStarted = true;
     await advance(500);
     textToSpeech.speak.calls.reset();
@@ -237,7 +237,7 @@ describe('BrewBrewingGraphComponent spoken scale weight', () => {
     component.attachToTextToSpeechChange();
 
     component.ngOnDestroy();
-    void component.timerStarted(undefined);
+    void component.timerStarted('button');
     await advance(5000);
 
     expect(textToSpeech.speak.calls.count()).toBe(0);

@@ -1,5 +1,6 @@
 import { ScaleType } from '../../classes/devices/types';
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
+import type { TimedWeight } from './flow-rules';
 import { inTenths, type ScaleReading } from './scale-reading';
 
 /**
@@ -21,6 +22,12 @@ const LAST_UNSETTLED_SECOND = 6;
 export interface AcceptedWeight {
   readonly weight: number;
 }
+
+/** The same, and when it came. */
+export type CupWeight = AcceptedWeight & Pick<TimedWeight, 'unixTime'>;
+
+/** Beside it what the scale said: something else where the brew has refused or ignored that. */
+export type SeenWeight = CupWeight & { readonly reported: number };
 
 /** What the filter goes by besides the weights. */
 export interface WeightFilter {

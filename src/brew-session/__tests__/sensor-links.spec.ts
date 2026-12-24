@@ -3,7 +3,8 @@ import { advance, useFakeClock } from '../../test-utils/fake-clock';
 import { itKnownWrong } from '../../test-utils/known-wrong';
 import { DEVICE_SILENCE_MS } from '../rules/deviceSilenceHint';
 import type { SensorReading } from '../rules/sensor-reading';
-import type { Sensor, StartCause } from '../sensor-links';
+import type { StartCause } from '../rules/start-rules';
+import type { Sensor } from '../sensor-links';
 import { BrewWithSensors, RESTART_MS } from './brew-with-sensors';
 
 /** What a brew hears of its sensors; the commands to them are in sensor-links-commands.spec.ts. */

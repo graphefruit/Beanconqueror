@@ -418,20 +418,16 @@ describe('Brew session', () => {
       },
     );
 
-    itKnownWrong(
-      'is one shot with all its coffee when the setting is off',
-      'ends with the stop, and the machine still running then counts as another shot',
-      async () => {
-        const machine = new SanremoStub({ stored: { stopAtWeightP1: 36 } });
-        await open({ machine, settings: {} });
-        machine.pressProgram(1);
-        await driver.play(fastShot);
-        await driver.wait(3000);
-        expect(
-          driver.result().shots.map(({ brew }) => brew.brew_beverage_quantity),
-        ).toEqual([35.7]);
-      },
-    );
+    it('is one shot with all its coffee when the setting is off', async () => {
+      const machine = new SanremoStub({ stored: { stopAtWeightP1: 36 } });
+      await open({ machine, settings: {} });
+      machine.pressProgram(1);
+      await driver.play(fastShot);
+      await driver.wait(3000);
+      expect(
+        driver.result().shots.map(({ brew }) => brew.brew_beverage_quantity),
+      ).toEqual([35.7]);
+    });
 
     it('is an espresso whatever the style of its method is', async () => {
       const machine = new SanremoStub({ stored: { stopAtWeightP1: 36 } });

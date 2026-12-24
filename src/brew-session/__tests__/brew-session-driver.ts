@@ -10,6 +10,7 @@ import { ISettings } from '../../interfaces/settings/iSettings';
 import type { LiveReading } from '../../stores/brews/live-view-rules';
 import { StopValues } from '../../stores/preparations/machine-rules';
 import { StopProgram } from '../../stores/preparations/stop-weight-rules';
+import type { StopCause } from '../rules/machine-stop-rules';
 import { BaristaScreen } from './barista-screen';
 import { MachineStub } from './machine-stubs';
 import { NearbyDevices } from './phone-bluetooth';
@@ -112,6 +113,8 @@ export interface BrewResult {
   readonly flow: BrewFlow;
   /** What the note gets about its machine once the brew is saved, a line each. */
   readonly machineNotes: readonly string[];
+  /** What has ended its shot; null while it runs. */
+  readonly stoppedBy: StopCause | null;
   /** The last of each value that the live view was given. */
   readonly live: LiveReading;
   readonly brews: readonly SavedBrew<IBrew>[];

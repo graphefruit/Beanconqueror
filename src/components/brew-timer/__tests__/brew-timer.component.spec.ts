@@ -124,6 +124,10 @@ describe('BrewTimerComponent', () => {
   ): Promise<void> {
     fixture = TestBed.createComponent(BrewTimerComponent);
     fixture.componentRef.setInput('label', 'Time');
+    // As the form does once it has told the devices.
+    const timer = fixture.componentInstance;
+    timer.timerStartPressed.subscribe(() => timer.startTimer());
+    timer.timerResumedPressed.subscribe(() => timer.resumeTimer());
     if (initial) {
       fixture.componentRef.setInput('initialSeconds', initial.seconds);
       fixture.componentRef.setInput(
@@ -174,7 +178,7 @@ describe('BrewTimerComponent', () => {
     const timer = fixture.componentInstance;
     const actions: Record<string, () => void> = {
       start: () => timer.__startTimer(undefined),
-      finish: () => timer.pauseTimer('click'),
+      finish: () => timer.pauseTimer('button'),
       resume: () => timer.__resumeTimer(),
       reset: () => timer.reset(true),
       drip: () => timer.dripTime(),
@@ -393,20 +397,35 @@ describe('BrewTimerComponent', () => {
     await open(false);
     const timer = fixture.componentInstance;
     const stops: string[] = [];
-    timer.timerPaused.subscribe((by: string) => stops.push(by));
+    timer.timerPaused.subscribe((cause) => stops.push(cause));
 
     press('start');
     await settle(2);
     press('finish');
     // The machine reports its end after the tap, and goes on doing so.
-    timer.pauseTimer('shot_ended');
-    timer.pauseTimer('shot_ended');
-    expect(stops).toEqual(['click']);
+    timer.pauseTimer('machineEnded');
+    timer.pauseTimer('machineEnded');
+    expect(stops).toEqual(['button']);
 
     press('resume');
     await settle(2);
-    timer.pauseTimer('shot_ended');
-    expect(stops).toEqual(['click', 'shot_ended']);
+    timer.pauseTimer('machineEnded');
+    expect(stops).toEqual(['button', 'machineEnded']);
+    await stop();
+  });
+
+  it('tells the form that a tap starts the brew, and lets it go on', async () => {
+    await open(false);
+    const timer = fixture.componentInstance;
+    const told: string[] = [];
+    timer.timerStartPressed.subscribe((cause) => told.push(`start: ${cause}`));
+    timer.timerResumedPressed.subscribe((cause) => told.push(`on: ${cause}`));
+
+    press('start');
+    await settle(2);
+    press('finish');
+    press('resume');
+    expect(told).toEqual(['start: button', 'on: button']);
     await stop();
   });
 
@@ -473,7 +492,7 @@ describe('BrewTimerComponent', () => {
       const timer = fixture.componentInstance;
       timer.startTimer();
       await settle(3);
-      timer.pauseTimer();
+      timer.pauseTimer('button');
       timer.setTime(28, 500);
 
       // The bar offers no "Resume" after an import, the button of the scale still resumes.
@@ -505,7 +524,7 @@ describe('BrewTimerComponent', () => {
     // The barista mode resets a second after a shot, the next shot starts the time over.
     timer.reset();
     timer.initTimer(false);
-    timer.startTimer(false, false);
+    timer.startTimer();
 
     expect(uninstallFakeClock).not.toThrow();
   });
@@ -576,7 +595,7 @@ describe('BrewTimerComponent', () => {
     await settle(2.4);
     // The machine reports its shot; the time starts over with it.
     fixture.componentInstance.initTimer(false);
-    fixture.componentInstance.startTimer(false, false);
+    fixture.componentInstance.startTimer();
     await settle(2);
 
     expect(ticks.slice(3)).toEqual([
@@ -676,7 +695,7 @@ describe('BrewTimerComponent without zone.js', () => {
     expect(buttons()).toEqual(['finish']);
 
     await new Promise((resolve) => setTimeout(resolve, 1100));
-    await fromCallback(() => component.pauseTimer('scale'));
+    await fromCallback(() => component.pauseTimer('scaleButton'));
     expect(buttons()).toEqual(['reset', 'resume', 'save']);
     // The time field is written in the next frame.
     await new Promise((resolve) => requestAnimationFrame(resolve));
@@ -698,7 +717,7 @@ describe('BrewTimerComponent without zone.js', () => {
     await new Promise((resolve) => setTimeout(resolve, 1100));
     // The millisecond ticks run every 10 ms and each tells the form.
     expect(ticks.calls.count()).toBeGreaterThan(10);
-    await fromCallback(() => component.pauseTimer('scale'));
+    await fromCallback(() => component.pauseTimer('scaleButton'));
     expect(buttons()).toEqual(['reset', 'resume', 'save']);
     await new Promise((resolve) => requestAnimationFrame(resolve));
     expect(element.querySelector('input').value).toMatch(/^0:01\.\d$/);
@@ -715,7 +734,7 @@ describe('BrewTimerComponent without zone.js', () => {
     const resets = jasmine.createSpy('timerReset');
     component.timerReset.subscribe(resets);
     await fromCallback(() => component.startTimer());
-    await fromCallback(() => component.pauseTimer('scale'));
+    await fromCallback(() => component.pauseTimer('scaleButton'));
 
     await fromCallback(() => component.reset());
 

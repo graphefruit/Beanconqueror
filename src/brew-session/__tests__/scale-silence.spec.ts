@@ -223,7 +223,7 @@ describe('A scale that comes back silent', () => {
       await driver.wait(1000);
       const told = commands();
       expect(told.at(-1)).toBe(teaDoses(HOLDS_NO_TARGET)[0]);
-      await driver.press('finish');
+      expect(phase()).withContext('ended with the machine').toBe('done');
       await driver.wait(5000);
       expect(commands()).toEqual(told);
     });

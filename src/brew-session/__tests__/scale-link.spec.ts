@@ -478,6 +478,26 @@ describe('ScaleLink', () => {
     });
   });
 
+  it('says for how long it has heard the scale without a break', async () => {
+    void listen('view');
+    await advance(2000);
+    expect(link.heardFor()).withContext('before its first weight').toBe(0);
+    scale.weigh(1);
+    await advance(2000);
+    scale.weigh(2);
+    expect(link.heardFor()).toBe(2000);
+
+    connect(null);
+    expect(link.heardFor()).withContext('while it is away').toBe(0);
+    const back = new SayingScale();
+    connect(back);
+    await advance(1000);
+    expect(link.heardFor()).withContext('back, and silent').toBe(0);
+    back.weigh(2);
+    await advance(500);
+    expect(link.heardFor()).toBe(500);
+  });
+
   it('has a scale that connects later smooth from its first weight on, not the one it began with', () => {
     const smoothed: number[] = [];
     const smoothedAlso: number[] = [];

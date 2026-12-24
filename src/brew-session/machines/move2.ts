@@ -7,12 +7,12 @@ import type {
 import { PreparationDeviceType } from '../../enums/preparationDevice/preparationDeviceType';
 import { positiveDecimal } from '../../stores/core/number-text';
 import { roundedNumber } from '../../stores/core/rounded-number';
+import type { MachineStopCause } from '../rules/machine-stop-rules';
 import type { WeightStopTarget } from '../rules/weight-stop';
 import type {
   BrewMachine,
   LateMachineOptions,
   MachineListener,
-  MachineStopCause,
   MachineStopResult,
 } from './brew-machine';
 import { hearerOf, MachineListening } from './machine-listening';
@@ -128,7 +128,7 @@ export class Move2BrewMachine implements BrewMachine {
       hearer.notice('PREPARATION_DEVICE.SHOT_STOP_FAILED');
       return 'failed';
     }
-    if (cause === 'weightReached') {
+    if (cause !== 'brewOver') {
       hearer.notice('PREPARATION_DEVICE.TYPE_MOVE2.SHOT_ENDED');
     }
     return 'sent';

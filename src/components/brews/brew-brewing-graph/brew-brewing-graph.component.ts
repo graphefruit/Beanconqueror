@@ -48,13 +48,13 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Subject, Subscription } from 'rxjs';
 
 import { BrewChooseGraphReferenceComponent } from '../../../app/brew/brew-choose-graph-reference/brew-choose-graph-reference.component';
+import { BrewEnd } from '../../../brew-session/brew-end';
 import { BrewSources } from '../../../brew-session/brew-sources';
 import { FlowRecorder } from '../../../brew-session/flow-recorder';
 import type {
   BrewMachine,
   MachineFrame,
   MachineListener,
-  MachineStopCause,
 } from '../../../brew-session/machines/brew-machine';
 import { MeticulousBrewMachine } from '../../../brew-session/machines/meticulous';
 import { Move2BrewMachine } from '../../../brew-session/machines/move2';
@@ -73,8 +73,12 @@ import { firstDripReached } from '../../../brew-session/rules/first-drip';
 import {
   ChosenMachine,
   endsShot,
-  isStoppedWhenDry,
 } from '../../../brew-session/rules/machine-capabilities';
+import {
+  machineStopFor,
+  type MachineStopCause,
+  type StopCause,
+} from '../../../brew-session/rules/machine-stop-rules';
 import {
   somethingDelivers,
   suppliersInReach,
@@ -92,7 +96,10 @@ import {
   countsFromTap,
   ShotStart,
   shotStart,
+  startAtMachine,
   startTriggers,
+  type StartCause,
+  type StartTriggers,
 } from '../../../brew-session/rules/start-rules';
 import {
   filterWeight,
@@ -105,11 +112,7 @@ import {
   type WeightStopTarget,
 } from '../../../brew-session/rules/weight-stop';
 import { ScaleLink } from '../../../brew-session/scale-link';
-import {
-  SensorLinks,
-  type Sensor,
-  type StartCause,
-} from '../../../brew-session/sensor-links';
+import { SensorLinks, type Sensor } from '../../../brew-session/sensor-links';
 import { Brew } from '../../../classes/brew/brew';
 import { BrewFlow } from '../../../classes/brew/brewFlow';
 import { ReferenceGraph } from '../../../classes/brew/referenceGraph';
@@ -170,8 +173,8 @@ import {
   followPressure,
   hasShotEndedByPressure,
   hasShotEndedByWeight,
+  isOverWithMachine,
   isPressed,
-  scaleShowsShotEnd,
   shotEndMinimumWeight,
   type PressureCourse,
 } from '../../../stores/brews/shot-end-rules';
@@ -248,27 +251,6 @@ function targetOf(machine: BrewMachine | undefined): ShotTarget | null {
   const stop = machine?.weightStop();
   return stop ? { ...stop, machine: machine.type } : null;
 }
-
-/**
- * Start event of the scale's own button: its timer runs already, so the app
- * neither tares, nor waits for the start delay, nor starts the scale again.
- */
-export const SCALE_BUTTON = 'SCALE_BUTTON';
-/** Pause event of a machine that stands, or was told to stop already. */
-export const MACHINE_STOPPED = 'machine_stopped';
-/**
- * Pause event of a brew whose pressure is gone. Its machine stands, or does not tell
- * that it only makes a pause, which a stop would turn into the end of its shot.
- */
-const PRESSURE_GONE = 'pressure_gone';
-/** Who starts a brew, by the event of its start; a tap comes without one. */
-const STARTED_BY: Readonly<Record<string, StartCause>> = {
-  AUTO_LISTEN_SCALE: 'scaleWeight',
-  AUTO_START_PRESSURE: 'pressure',
-  AUTO_START_TEMPERATURE: 'temperature',
-  [SCALE_BUTTON]: 'scaleButton',
-  sanremo_barista_mode: 'machine',
-};
 
 @Component({
   selector: 'brew-brewing-graph',
@@ -425,6 +407,9 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   public get machineNotes(): readonly string[] {
     return this.machineLines;
   }
+  /** Belongs to the recording as well, but is stored nowhere. */
+  private readonly brewEnd = new BrewEnd();
+  public readonly stoppedBy = this.brewEnd.stoppedBy;
   public reference_profile_raw: BrewFlow = new BrewFlow();
 
   private readonly referenceBuffer = new FlowSeriesBuffer();
@@ -471,6 +456,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   private cover: Promise<void> | undefined;
   /** The user knows that the machine is away; a brew says it once, until its reset. */
   private toldMachineAway = false;
+  /** The app has started the shot of the brew at its machine. */
+  private startSent = false;
   /** The brew has the name of the profile of its shot. */
   private namedByShot = false;
   /** So that the fall of the pressure ends the brew, and nothing else does. */
@@ -788,7 +775,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       barista: this.baristamode,
       espresso: this.preparationStyle() === PREPARATION_STYLE_TYPE.ESPRESSO,
       devices: {
-        scale: this.scaleConnected(),
+        scale: this.weighedByScale(),
         pressureSensor: this.pressureShown(),
         thermometer: this.temperatureShown(),
       },
@@ -994,6 +981,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   private loadGraph(flow: BrewFlow): void {
     this.recorder.load(flow);
     this.machineLines = [];
+    this.brewEnd.forget();
     this.pressureCourse = 'toRise';
     this.recordedPressures.forEach(({ actual_pressure }) =>
       this.notePressure(actual_pressure),
@@ -1282,8 +1270,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       return;
     }
     const start = timer.timer.hasStarted
-      ? this.brewComponent.timerResumedPressed(SCALE_BUTTON)
-      : this.brewComponent.timerStartPressed(SCALE_BUTTON);
+      ? this.brewComponent.timerResumedPressed('scaleButton')
+      : this.brewComponent.timerStartPressed('scaleButton');
     start.catch((error) =>
       this.uiLog.error('Brew - Start from the scale failed', error),
     );
@@ -1301,7 +1289,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     if (command === SCALE_TIMER_COMMAND.RESET) {
       void this.askForReset();
     } else if (this.brewRuns() && command !== SCALE_TIMER_COMMAND.START) {
-      this.brewComponent.timer.pauseTimer();
+      this.brewComponent.timer.pauseTimer('scaleButton');
     } else if (command !== SCALE_TIMER_COMMAND.STOP) {
       // Without a brew there is nothing to stop, nor to save.
       this.startFromScale();
@@ -1489,11 +1477,15 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     );
   }
 
-  /**
-   * Carries the time axis with the timer while no sample moves it, once per
-   * second; with milliseconds shown the timer ticks every 10 ms.
-   */
+  /** Once per second; with milliseconds shown the timer ticks every 10 ms. */
   public timerTicked(): void {
+    // Also when nobody reads the machine any more and its scale says nothing.
+    this.endWithMachine();
+    this.moveTimeAxis();
+  }
+
+  /** Carries the time axis with the timer while no sample moves it, once per second. */
+  private moveTimeAxis(): void {
     const timer = this.brewComponent?.timer;
     const sec = timer?.isTimerRunning() ? timer.getSeconds() : 0;
     if (sec === this.axisSec) {
@@ -1562,6 +1554,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     const hadData = this.recorder.hasData();
     this.clearRecording();
     this.machineLines = [];
+    this.brewEnd.forget();
 
     this.leaveMachine();
 
@@ -1596,8 +1589,9 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   /**
-   * The barista mode looks for the next shot only once the scale is set back:
-   * a machine that still ends the last one would count as the next.
+   * The barista mode looks for the next shot only once the scale is set back. That gives
+   * one the time to end which the app has not told to stop, or not with success: it would
+   * count as the next. Of any other the part of the machine knows that it is over.
    */
   private lookForNextShot(): void {
     if (this.baristamode && !this.left) {
@@ -1634,7 +1628,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     );
   }
 
-  public async timerPaused(_event) {
+  public async timerPaused(cause: StopCause) {
+    this.brewEnd.stopped(cause);
     if (this.awaitsShot()) {
       this.awaitsShot.set(false);
       // No report came: what was weighed since the tap is the brew.
@@ -1661,7 +1656,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     // A stopped brew is shown whole.
     this.updateChart();
 
-    this.pauseMachine(_event);
+    this.pauseMachine(cause);
     // Told to stop or not, the machine goes on reporting, and would report its
     // next shot: neither belongs to a brew that is over. The barista mode reads
     // it anew with its reset.
@@ -1672,7 +1667,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     }
   }
 
-  public async timerResumed(_event) {
+  public async timerResumed(cause: StartCause) {
+    this.brewEnd.forget();
     this.recorder.closePause();
     this.pressureCourse = 'toRise';
     this.toldToStopBefore ||= this.machineStopScriptWasTriggered;
@@ -1682,7 +1678,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     // The scale of the recording stays, also when it dropped during the pause.
     this.holdScale();
     if (this.scaleLink.readsConnected()) {
-      if (_event !== SCALE_BUTTON) {
+      if (cause !== 'scaleButton') {
         void this.scaleLink.timer(SCALE_TIMER_COMMAND.START);
       }
       this.attachToScaleWeightChange();
@@ -1810,6 +1806,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     // With a shot, or from the tap on.
     let begun = resumed;
     let shotToCome = false;
+    // The end that a stop from before "Resume" brings about is no news.
+    let endIsKnown = resumed && this.stopUnderWay;
     const lines = this.machineLines;
     const lost = () => {
       this.uncover();
@@ -1829,6 +1827,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         }
       },
       shotStarted: ({ profile }, key) => {
+        endIsKnown = false;
+        this.brewEnd.forget();
         // Another one in the same brew goes into its graph without a word.
         if (!begun) {
           begun = true;
@@ -1836,16 +1836,9 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         }
         this.takeProfile(profile);
       },
-      // The coffee of a barista shot still drips then: it ends while the machine stands.
       shotEnded: () => {
-        const { endBy, kind } = this.sources();
-        if (endBy.machine && !kind.barista) {
-          this.endShot();
-        }
-      },
-      stands: () => {
-        if (this.isOverWithMachine()) {
-          this.endBaristaShot();
+        if (!endIsKnown || !this.stopUnderWay) {
+          this.takeShotEnd();
         }
       },
       frame: (frame) => {
@@ -1897,30 +1890,59 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.changeDetectorRef.markForCheck();
   }
 
-  /**
-   * Whether a shot that its machine ends is over, now that this one stands: with
-   * the last drips on its scale. Without a weight from that, though another one may
-   * be there, its timer would run on for ever and take in the next shot.
-   */
-  private isOverWithMachine(): boolean {
-    const { endBy } = this.sources();
+  private takeShotEnd(): void {
+    if (this.sources().endBy.machine) {
+      this.brewEnd.machineEnded();
+      this.endWithMachine();
+    }
+  }
+
+  /** With no more g/s than that the settings call a coffee dry. */
+  private get leastFlow(): number {
+    return this.settings
+      .bluetooth_scale_espresso_stop_on_no_weight_change_min_flow;
+  }
+
+  /** The machine has told so, or it was told to stop and nobody hears of its end. */
+  private machineIsDone(): boolean {
     return (
-      endBy.machine &&
-      (!endBy.weight ||
-        (this.brewRuns() && scaleShowsShotEnd(this.flow_profile_raw.weight)))
+      this.brewEnd.machineIsDone ||
+      this.machineOfBrew()?.endsUnseen?.() === true
     );
   }
 
-  private endBaristaShot(): void {
-    const weighed = this.sources().endBy.weight;
-    this.brewComponent.timer?.pauseTimer(MACHINE_STOPPED);
-    this.leaveMachine();
-    this.updateChart();
-    if (!weighed) {
+  /**
+   * Ends the brew once its machine is done and nothing drips any more. Asked with the
+   * end that the machine reports, and from then on with each weight and each tick.
+   */
+  private endWithMachine(): void {
+    const { flow, quietMs } = this.recorder;
+    const weighed = this.weighsForBrew();
+    const isOver = isOverWithMachine(flow.weight, flow.realtimeFlow, {
+      machineIsDone: this.machineIsDone(),
+      running: this.brewRuns(),
+      weighed,
+      quietMs,
+      minFlow: this.leastFlow,
+      brewTime: this.data.brew_time,
+    });
+    if (!isOver) {
+      return;
+    }
+    this.endShot(this.brewEnd.machineIsDone ? 'machineEnded' : 'flowEnded');
+    if (this.baristamode && !weighed) {
       void this.uiToast.showInfoToast(
         'PREPARATION_DEVICE.TYPE_METICULOUS.SHOT_ENDED',
       );
     }
+  }
+
+  /** The scale of the brew is there, and what it says goes into the brew. */
+  private weighsForBrew(): boolean {
+    const { weight, away } = this.sources();
+    return (
+      weight === 'scale' && !away.includes('scale') && !this.ignoreScaleWeight
+    );
   }
 
   /** One that came to the brew after its start delivers nothing to it. */
@@ -1966,15 +1988,17 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     void this.uiToast.showInfoToast(key);
   }
 
-  private startMachine(): void {
-    this.uiLog.log(`A brew begins, its shot by the ${this.whoStartsShot()}`);
+  private beginAtMachine(): void {
+    this.uiLog.log(`Brew begun, start sent to its machine: ${this.startSent}`);
     // First the listening: YOUmod has to hear before the shot that the app stops it.
     if (!this.baristamode) {
       this.listenToMachine();
     }
-    this.machineOfBrew()
-      .start()
-      .catch((error) => this.uiLog.log(`The shot did not start: ${error}`));
+    if (this.startSent) {
+      this.machineOfBrew()
+        .start()
+        .catch((error) => this.uiLog.log(`The shot did not start: ${error}`));
+    }
   }
 
   private stopMachine(cause: MachineStopCause): void {
@@ -1986,23 +2010,29 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         if (mayBrewOn(result)) {
           this.stoppedAt = 0;
         }
+        if (mayBrewOn(result) || result === 'notRunning') {
+          this.brewEnd.weightStoppedNothing();
+        }
         this.uiLog.log(`Stop of the machine, ${cause}: ${result}`);
       });
   }
 
   /** The brew stopped: so does the machine, unless its shot is over. */
-  private pauseMachine(_event: unknown): void {
+  private pauseMachine(cause: StopCause): void {
     const machine = this.machineOfBrew();
     if (!machine) {
       return;
     }
-    const needsNoStop =
-      _event === MACHINE_STOPPED ||
-      _event === PRESSURE_GONE ||
-      (_event === 'shot_ended' && !isStoppedWhenDry(this.chosenMachine()));
-    if (!needsNoStop) {
+    const stop = machineStopFor(cause, this.chosenMachine(), {
+      weights: this.recorder.accepted,
+      heardFor: this.scaleLink.heardFor(),
+      minFlow: this.leastFlow,
+      hasTarget: !!this.shotTarget && this.stillStops(this.shotTarget),
+      bar: this.recordedPressures.at(-1)?.actual_pressure ?? 0,
+    });
+    if (stop) {
       this.machineStopScriptWasTriggered = true;
-      this.stopMachine('brewOver');
+      this.stopMachine(stop);
     }
     if (this.machineStopScriptWasTriggered && this.scaleLink.hasWeighed()) {
       // The scale handler that paused the timer records its weight only after this.
@@ -2031,15 +2061,11 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   /**
-   * The brew runs although its shot is left to the machine: somebody has started
+   * The brew runs although the app has not started its shot: somebody has started
    * the timer in the wait or at the scale, or a sensor has.
    */
   private isBegunByHand(): boolean {
-    return (
-      !this.baristamode &&
-      !this.awaitsShot() &&
-      this.whoStartsShot() === 'machine'
-    );
+    return !this.baristamode && !this.awaitsShot() && !this.startSent;
   }
 
   /**
@@ -2064,9 +2090,9 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.data.brew_time_milliseconds = 0;
     timer?.initTimer(false);
     if (this.baristamode) {
-      this.timerStarted('sanremo_barista_mode');
+      this.timerStarted('machine');
     }
-    timer?.startTimer(false, false);
+    timer?.startTimer();
     if (hasWaited) {
       this.dropReadingsOfWait();
     }
@@ -2150,17 +2176,11 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
    * "Tare when the timer starts": after a tap the brew waits until the scale
    * shows 0 g. Resolves to false when the brew was left meanwhile.
    */
-  public async timerStartPressed(_event): Promise<boolean> {
+  public async timerStartPressed(cause: StartCause): Promise<boolean> {
     if (this.machineOfBrew()?.isAway?.()) {
       await this.beginWithoutMachine();
     }
-    if (
-      _event === 'AUTO_LISTEN_SCALE' ||
-      _event === 'AUTO_START_PRESSURE' ||
-      _event === 'AUTO_START_TEMPERATURE' ||
-      _event === SCALE_BUTTON ||
-      !this.canTareAtStart()
-    ) {
+    if (cause !== 'button' || !this.canTareAtStart()) {
       return !this.left;
     }
     if (this.scaleLink.weight() !== 0) {
@@ -2182,11 +2202,11 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     const hasGone =
       this.sources().weight === 'machine' && this.machineOfBrew()?.isAway?.();
     return hasGone
-      ? this.timerStartPressed(undefined)
+      ? this.timerStartPressed('button')
       : Promise.resolve(!this.left);
   }
 
-  public async timerStarted(_event) {
+  public async timerStarted(cause: StartCause) {
     if (this.left || this.brewComponent.timer?.isTimerRunning()) {
       //Maybe we got temperature threshold, bar threshold, and weight threshold, it could be three triggers. so we ignore that one
       return;
@@ -2211,7 +2231,9 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       machineEnds: this.machineEndsShot(),
       quantity: this.data.brew_beverage_quantity,
     });
-    this.awaitsShot.set(this.isLeftToMachine(_event));
+    const start = startAtMachine(cause, this.whoStartsShot());
+    this.startSent = start === 'sent';
+    this.awaitsShot.set(start === 'awaited');
     if (this.awaitsShot()) {
       void this.uiToast.showInfoToast('BREW_BAR.WAITING');
     } else {
@@ -2291,7 +2313,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         /** We don't need any delay here anymore, because all taring action was already done before, so just trigger the start
          * This will also reduce the issue that the DiFluid reports the Start and we don't attach anymore to changes.
          * **/
-        if (_event !== SCALE_BUTTON) {
+        if (cause !== 'scaleButton') {
           void this.scaleLink.timer(SCALE_TIMER_COMMAND.START);
         }
       }
@@ -2304,9 +2326,9 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         this.attachToTextToSpeechChange();
       }
     }
-    this.sensorLinks.start(STARTED_BY[_event] ?? 'button');
+    this.sensorLinks.start(cause);
     if (this.machineOfBrew()) {
-      this.startMachine();
+      this.beginAtMachine();
     }
   }
 
@@ -2352,10 +2374,10 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       this.endScaleWait = this.scaleLink.waitFor(
         // With a machine that was chosen or connected since, a cup must not start it.
         () =>
-          this.whoStartsShot() === 'unseen'
+          this.startTriggers().scaleWeight
             ? this.settings.bluetooth_scale_listening_threshold_start
             : 0,
-        () => void this.autoStart('AUTO_LISTEN_SCALE'),
+        () => void this.autoStart('scaleWeight'),
       );
     }
   }
@@ -2575,14 +2597,14 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
   private startOnPressure(): void {
     void this.tareAtStart();
-    void this.autoStart('AUTO_START_PRESSURE');
+    void this.autoStart('pressure');
     // The pressure is there before the first drips are.
     this.deattachToScaleListening();
   }
 
   private async startOnTemperature(): Promise<void> {
     if (await this.tareAtStart()) {
-      await this.autoStart('AUTO_START_TEMPERATURE');
+      await this.autoStart('temperature');
     }
   }
 
@@ -2606,15 +2628,16 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   /**
-   * Starts the brew from a reading of a device. The reading arrives in a
-   * device callback, so the form is marked to be checked once the start is done.
+   * Starts the brew from a reading of a device, if that still may: a machine can
+   * have been chosen while the scale was tared. The reading arrives in a device
+   * callback, so the form is marked to be checked once the start is done.
    */
-  private async autoStart(
-    _event:
-      'AUTO_LISTEN_SCALE' | 'AUTO_START_PRESSURE' | 'AUTO_START_TEMPERATURE',
-  ): Promise<void> {
+  private async autoStart(cause: keyof StartTriggers): Promise<void> {
+    if (!this.startTriggers()[cause]) {
+      return;
+    }
     try {
-      await this.brewComponent.timerStartPressed(_event);
+      await this.brewComponent.timerStartPressed(cause);
     } catch (error) {
       this.uiLog.error('Brew - Automatic start failed', error);
     } finally {
@@ -2748,13 +2771,16 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
   private stopAtWeight(grams: number): void {
     this.uiLog.log(`Stop of the machine at ${grams} g`);
+    this.brewEnd.weightReached();
     this.stopMachine('weightReached');
-    // Else the brew goes on until the coffee is dry.
+    // Else the last drips are recorded, as always in the barista mode: that looks for
+    // the next shot after this one, and would take the machine that still runs for it.
     if (
+      !this.baristamode &&
       this.settings.bluetooth_scale_espresso_stop_on_no_weight_change === false
     ) {
       this.leaveMachine();
-      this.brewComponent.timer?.pauseTimer(MACHINE_STOPPED);
+      this.brewComponent.timer?.pauseTimer('weightReached');
     }
   }
 
@@ -2770,15 +2796,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   /** The bar takes its main button from the same machine and rule. */
   private whoStartsShot(): ShotStart {
     return shotStart(this.chosenMachine());
-  }
-
-  /** A tap leaves the start to the machine; a device that starts the timer does not. */
-  private isLeftToMachine(_event: unknown): boolean {
-    return (
-      _event === undefined &&
-      !this.baristamode &&
-      this.whoStartsShot() === 'machine'
-    );
   }
 
   /** The brew runs: from the start on, or once the wait for the machine is over. */
@@ -2852,11 +2869,11 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         }
 
         if (this.ignoreScaleWeight === false) {
-          this.__setFlowProfile(_val);
+          this.__setFlowProfile(_val, _valChange.actual);
         } else {
           const held = this.recorder.heldWeight(_val);
           if (held) {
-            this.__setFlowProfile(held);
+            this.__setFlowProfile(held, _valChange.actual);
           }
         }
       };
@@ -2939,7 +2956,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
    */
   private async endWithPressure(bar: number): Promise<void> {
     if (isPressed(bar)) {
-      this.endShot();
+      this.endShot('pressureEnded');
       return;
     }
     const listening = this.endListening;
@@ -2959,7 +2976,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         return;
       }
     }
-    this.endShot(PRESSURE_GONE);
+    this.endShot('pressureEnded');
   }
 
   private notePressure(bar: number): void {
@@ -2979,13 +2996,21 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     );
   }
 
-  private __setFlowProfile(_scaleChange: Partial<ScaleReading>) {
+  /** @param reported what the scale said, where the brew takes over another weight */
+  private __setFlowProfile(
+    _scaleChange: Partial<ScaleReading>,
+    reported = _scaleChange.actual,
+  ) {
     const prep = this.brewComponent.choosenPreparation;
     const { weight: from, endBy } = this.sources();
-    const { weight, isAmount } = this.recorder.weight(_scaleChange, {
-      style: prep.style_type,
-      scaleType: from === 'scale' ? this.scaleLink.type() : undefined,
-    });
+    const { weight, isAmount } = this.recorder.weight(
+      _scaleChange,
+      {
+        style: prep.style_type,
+        scaleType: from === 'scale' ? this.scaleLink.type() : undefined,
+      },
+      reported,
+    );
     if (isAmount) {
       this.__setScaleWeight(weight);
     }
@@ -3011,8 +3036,10 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       this.changeDetectorRef.markForCheck();
     }
 
-    if (endBy.weight && this.hasEspressoShotEnded()) {
-      this.endShot();
+    if (this.machineIsDone()) {
+      this.endWithMachine();
+    } else if (endBy.weight && this.hasShotEnded()) {
+      this.endShot('flowEnded');
     }
 
     if (!this.recording) {
@@ -3069,14 +3096,14 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
    * The machine is read no more, as its reports would go on into the finished
    * brew.
    */
-  private endShot(event = 'shot_ended'): void {
+  private endShot(cause: StopCause): void {
     this.leaveMachine();
-    this.brewComponent.timer?.pauseTimer(event);
+    this.brewComponent.timer?.pauseTimer(cause);
     this.changeDetectorRef.markForCheck();
   }
 
-  private hasEspressoShotEnded(): boolean {
-    // Minimum 50 scale values which means atleast 5 seconds
+  /** Whether nothing flows onto the scale any more, so that an espresso is over. */
+  private hasShotEnded(): boolean {
     // Ignored, the weight stands still although the coffee flows on.
     if (this.awaitsShot() || this.ignoreScaleWeight) {
       return false;
@@ -3094,9 +3121,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       {
         stopOnSteadyWeight:
           this.settings.bluetooth_scale_espresso_stop_on_no_weight_change,
-        minFlow:
-          this.settings
-            .bluetooth_scale_espresso_stop_on_no_weight_change_min_flow,
+        minFlow: this.leastFlow,
         brewTime: this.data.brew_time,
         minimumWeight: shotEndMinimumWeight(
           this.data.grind_weight,

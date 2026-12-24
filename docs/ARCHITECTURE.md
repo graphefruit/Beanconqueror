@@ -1293,7 +1293,8 @@ connected or went, from the start of the form on.
 - A brew can begin before all of that is done. It drops the commands that are still
   due. The reset clears what was recorded at once, so nothing of the new brew is
   lost when the devices are ready. The barista mode looks for the next shot only
-  after the commands: a machine that takes a moment to stop would count as one.
+  after the commands. So a shot that the app has not told to stop, as one that the
+  fall of the pressure has ended, has a moment to end, or it would count as the next.
 - If the settings say so, the start tares the scale and waits until that shows: 3
   readings of 0 g or less, 21 readings of anything, or 3 seconds without one.
 - There is one wait for the first weight at a time, and `waits()` says whether it goes
@@ -1401,10 +1402,16 @@ next to the machine (`shotStart()`, `startTriggers()`). The bar of the brew form
 takes its main button from there and the graph component the start itself, both
 from the same machine (`brewMachine` of the machine part). What starts the brew
 besides a tap is worked out once, `startTriggers` of the graph component: the bar
-offers the wait for the scale by it, and a sensor starts by it. A wait for the
-first weight ends once another script, method or connection makes the start one
-of the app or the machine; the graph component asks again with each weight, as a
-cup must never start a machine. `endsShot()` tells the brew-by-weight webhook
+offers the wait for the scale by it, and a weight or a sensor starts by it. It is
+asked again with each reading and at the start itself, before which the scale may
+be tared: another script, method or connection can make the start one of the app or
+the machine by then, which also ends the wait for the first weight. Several can ask
+for the start at once. The clock belongs to the first, whatever comes after it.
+
+Only a tap in the app sends a machine its start, or has the brew wait for a shot
+that somebody starts there (`startAtMachine()`). A brew that begins with the button
+of its scale, with a weight or by a sensor listens to its machine and tells it
+nothing. `endsShot()` tells the brew-by-weight webhook
 whether the app or the machine ends the shot without it. `timeAtStart()` says
 what the start does with a time the brew already shows, whoever starts it: one of
 this brew has to be reset first where a device records it, one taken over from
@@ -1422,7 +1429,7 @@ taken over from the last brew stay through a wait, until this one has its own. A
 timer that was started another way stands, with "Start timer" in the wait, with
 the button of the scale or by a sensor: a report that comes later takes back
 nothing of what was timed and weighed since, and the values of the machine join
-it.
+it. That goes for a machine as well which a tap would have started.
 
 Every stop of a brew ends the reading of its machine (`leaveMachine()` of the
 graph component), whether the app told that one to stop or not: what it
@@ -1461,7 +1468,9 @@ stands. A stop asked for right after the start therefore waits for the shot, six
 seconds at most once the start is through, unless the brew goes on by then. And
 after a stop that was not confirmed, as in a break of the Wi-Fi, that status may be
 older than the end of the shot. The next stop, "Done" after one at the weight,
-waits until the machine has reported again for a moment. The brew form and the
+waits until the machine has reported again for a moment. A shot also shows for a
+moment after its stop. The next brew, for which the barista mode listens a second
+later, does not take it for a new one, unless the stop has failed. The brew form and the
 barista mode differ in two options: whether the paddle counts as a shot, and
 whether each program stops at a weight of its own.
 
@@ -1527,6 +1536,25 @@ same one. The parts do not know which weight has stopped a shot, so the graph
 component keeps that, and whether the machine was told to stop before the brew went
 on.
 
+An espresso can stop flowing before that weight. The app then stops the machine as
+well, but only one that it controls with what is chosen, also when somebody has started
+its shot there, and not one that it only records. It stops a Sanremo YOU or a Move 2
+only where a weight is set: without one its program runs to its end, as the
+form says (`stoppedWhenDry` of the capabilities, `machineStopFor()` in
+`rules/machine-stop-rules.ts`). What ends the recording is too little to go by here. A
+lifted cup, something on the scale or a scale that was away look like a dry coffee to
+it. So `hasRunDry()` asks the weights whether the cup has stood untouched for the last
+three seconds, on a scale that was there all the while (`heardFor()` of `ScaleLink`). A
+scale that reports only what changes pauses once nothing flows. One that sends all the
+time pauses when it is held up, and what it says first after that can be older than the
+pause, so nobody knows what flows then. The two are told apart by what they do at rest,
+as before the first drip: only the second one goes on saying the same.
+
+A Sanremo YOU that has ended its program by itself leaves a dry coffee too, and the
+command to stop would start it. Its part waits until the machine has reported anew that
+it brews on, and sends nothing for another shot or after a stop that was asked for
+before (`sendIfItBrewsOn()`).
+
 A Xenia runs scripts only in a shot that the app has started at it and not told to
 stop since, as a script starts one that stands. That goes for the script of the
 first drip, for that of the weight, in whose place the machine is stopped then, and
@@ -1538,13 +1566,41 @@ The fall of the pressure ends the recording, where the settings say so and no sc
 weighs. It is a fall only once the pressure was above the threshold of the settings
 (`followPressure()`). On its way up it passes what lies below a high one as well, in a
 preinfusion and after a pause without pressure. At a threshold of 1 bar or more a script
-presses on after the fall, so a Xenia is told to stop with it. The app cannot see whether
+presses on after the fall, so a Xenia is told to stop with it, and no other machine
+(`stoppedWhenPressureFalls` of the capabilities). The app cannot see whether
 that pressure would rise again, as after a bloom: such a script needs a lower threshold.
 With no pressure left no machine is told to stop: either it stands, or a script makes a
 pause, and a stop would end that before its main part. A Xenia is asked which of both it
 is (`brewsOn()`): the recording goes on through the pause and ends with the script. Where
 it does not answer, the recording stops in the pause, as it does with every other
 machine, and goes on with "Resume".
+
+A Sanremo YOU and a Meticulous report the end of a shot, whether it ended by itself
+or somebody pressed the button at the machine. Without a scale the brew ends with it.
+Where one weighs it, the last drips belong to the brew: it goes on until they are over,
+also below the dose and where the settings do not end an espresso by its flow, or until
+the cup or the scale is gone. A scale that reports only what changes says nothing any
+more by then, so five seconds without a weight count as well (`isOverWithMachine()`).
+The brew asks for that itself, with each weight and each tick of its clock, as a
+Meticulous is not read any more once its shot is over. A machine that is done is told
+nothing any more. The end counts for its shot alone: another one that a Sanremo YOU
+begins while the coffee drips is recorded as well, and a brew that goes on after "Resume"
+ends with the next one. The end that comes from "Done" may show only after a quick
+"Resume", and does not count then.
+
+The stop at the weight ends such a shot as well, but the last drips come after it. The
+barista mode always records them, and the brew form where its settings end an espresso
+by its flow. Where they do not, the form ends with the stop. A Sanremo YOU that is out
+of reach after its stop reports no end, and its driver keeps a status that still shows
+the shot. So it counts as done as well then (`endsUnseen()` of its part), and the coffee
+alone ends the brew.
+
+A shot ends once. Whatever stops a brew hands on its cause (`StopCause`), and the
+first one stops it: `pauseTimer()` does nothing for a brew that stands. After the stop
+at the weight the coffee drips on, though, and what ends the recording then is not
+what has ended the shot. So `BrewEnd` (`src/brew-session/brew-end.ts`) keeps the first
+cause beside the recording, until the brew goes on or is reset (`stoppedBy` of the
+graph component). It is not stored, and nothing shows it yet.
 
 What a Xenia was told in a shot belongs to its result, a line each with the time of
 the brew. The graph component keeps the lines beside the recording (`machineNotes`)
@@ -1600,8 +1656,7 @@ another place:
 - whose readings count the time that the values are stored with (`clock`): the
   weights, and while none come, each sensor;
 - what can end the shot (`endBy`): a weight that stands still, the fall of the
-  pressure where no scale weighs, or the end that the machine reports, after
-  which a barista shot waits for the last drips on its scale;
+  pressure where no scale weighs, or the end that the machine reports;
 - which amount the weight is (`kind`): the beverage of an espresso, else the water;
 - which connected device is not used and why (`unused`). It stays connected, but is
   neither recorded nor told anything, unless it starts the brew, and the devices of
@@ -1813,7 +1868,7 @@ The brew form and its parts reference each other directly, up and down the
 ```mermaid
 flowchart LR
     Form[BrewBrewingComponent<br/>brew form, 2600 lines]
-    Graph[BrewBrewingGraphComponent<br/>graph, scale and machine control, 3100 lines]
+    Graph[BrewBrewingGraphComponent<br/>graph, scale and machine control, 3200 lines]
     Dev[BrewBrewingPreparationDeviceComponent<br/>machine of the brew, 1800 lines]
     Timer[BrewTimerComponent<br/>timer of the brew]
     Flow[BrewFlowComponent<br/>live view, a modal]
@@ -1831,8 +1886,8 @@ flowchart LR
 
 - `brewComponent` is passed as `[brewComponent]='this'` from
   `src/components/brews/brew-brewing/brew-brewing.component.html`.
-- `brewComponent` stands in 44 lines of the graph component: two fifths of them go
-  on to the timer, a sixth to the machine. The machine part has it in 9 lines and
+- `brewComponent` stands in 41 lines of the graph component: more than a third of them
+  go on to the timer, an eighth to the machine. The machine part has it in 9 lines and
   reads the form in 28 more through a variable (2026-12-24,
   `grep -c brewComponent <file>`). These numbers only fall: nothing new takes
   `brewComponent`.

@@ -2,6 +2,7 @@ import { from, interval, startWith, switchMap, tap } from 'rxjs';
 
 import { SANREMO_PROGRAMS } from '../../classes/preparationDevice/sanremo/sanremo-programs';
 import type { SanremoShotReference } from '../../classes/preparationDevice/sanremo/sanremo-shot-reference';
+import type { SanremoShotData } from '../../classes/preparationDevice/sanremo/sanremoShotData';
 import type { SanremoYOUDevice } from '../../classes/preparationDevice/sanremo/sanremoYOUDevice';
 import type { StopProgram } from '../../stores/preparations/stop-weight-rules';
 import type { ReportedShot } from './brew-machine';
@@ -50,6 +51,16 @@ export function reportedShot(driver: SanremoStatusSource): ReportedShot {
   };
 }
 
+/** What a brew that listens expects of the machine. */
+export interface SanremoReading {
+  /** A shot with the paddle counts like one of a program. */
+  readonly paddleCounts: boolean;
+  /** The brew goes on, and knows its shot. */
+  readonly resumed: boolean;
+  /** Whether this shot was told to stop before: it does not begin again. */
+  readonly isOver: (shot: SanremoShotReference) => boolean;
+}
+
 /**
  * Reads a Sanremo YOU for one listener: tells it each shot, and from the first
  * one on what the machine measures. It has the only timer for that.
@@ -59,17 +70,23 @@ export class SanremoReader {
   private shotRuns: boolean | undefined;
   /** What the machine measures before its shot is no part of the brew. */
   private shotSeen: boolean;
+  private startedAnother = false;
   /** From then on a connection without a status is lost; Infinity once that was told. */
   private statusDue = Infinity;
 
   public constructor(
     private readonly driver: SanremoStatusSource,
     private readonly listening: MachineListening,
-    private readonly paddleCounts: boolean,
-    resumed: boolean,
+    private readonly reading: SanremoReading,
   ) {
+    const { resumed } = reading;
     this.shotRuns = resumed ? undefined : false;
     this.shotSeen = resumed;
+  }
+
+  /** Whether somebody has started another shot since the one of the brew. */
+  public get anotherSeen(): boolean {
+    return this.startedAnother;
   }
 
   /**
@@ -106,19 +123,15 @@ export class SanremoReader {
   private read(): void {
     this.noteConnection();
     // While the connection is away, the driver keeps the status from before.
-    const status = this.driver.hasStatus()
-      ? this.driver.getActualShotData()
-      : undefined;
-    if (status && this.isNoShot(status.groupStatus)) {
+    if (!this.driver.hasStatus()) {
       return;
     }
-    if (status) {
-      this.noteShot(status.statusPhase !== 0);
+    const status = this.driver.getActualShotData();
+    if (this.isNoShot(status)) {
+      return;
     }
-    if (this.shotSeen && this.shotRuns === false) {
-      this.listening.current?.stands?.();
-    }
-    if (this.shotSeen && status) {
+    this.noteShot(status.statusPhase !== 0);
+    if (this.shotSeen) {
       this.listening.current?.frame({
         pressure: status.pumpPress,
         temperature: status.tempBoilerCoffe,
@@ -137,10 +150,11 @@ export class SanremoReader {
     }
   }
 
-  private isNoShot(groupStatus: number): boolean {
+  private isNoShot({ groupStatus, statusPhase }: SanremoShotData): boolean {
+    const { isOver, paddleCounts } = this.reading;
     return (
-      groupStatus > LAST_PROGRAM &&
-      !(this.paddleCounts && groupStatus === PADDLE)
+      (statusPhase !== 0 && isOver(this.driver.getShotReference())) ||
+      (groupStatus > LAST_PROGRAM && !(paddleCounts && groupStatus === PADDLE))
     );
   }
 
@@ -154,6 +168,7 @@ export class SanremoReader {
       this.listening.current?.shotEnded();
       return;
     }
+    this.startedAnother = this.shotSeen;
     this.shotSeen = true;
     this.listening.current?.shotStarted(
       reportedShot(this.driver),

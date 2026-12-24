@@ -9,6 +9,7 @@ import {
   deviceSilenceHint,
 } from './rules/deviceSilenceHint';
 import { plausiblePressure, type SensorReading } from './rules/sensor-reading';
+import type { StartCause } from './rules/start-rules';
 
 /** The two sensors of a brew, by what they measure. */
 export type Sensor = 'pressure' | 'temperature';
@@ -35,15 +36,6 @@ export type PressureSensor = Pick<
 
 /** What a brew needs of a connected thermometer. */
 export type Thermometer = Pick<TemperatureDevice, 'temperatureChange'>;
-
-/** What started a brew. */
-export type StartCause =
-  | 'button'
-  | 'scaleWeight'
-  | 'scaleButton'
-  | 'pressure'
-  | 'temperature'
-  | 'machine';
 
 /** What the links ask each time they need it, so that none of it is kept twice. */
 export interface SensorLinksOptions {

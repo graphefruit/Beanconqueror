@@ -20,11 +20,47 @@ export function shotStart(machine: ChosenMachine | undefined): ShotStart {
   return capabilities.reportsShot ? 'machine' : 'unseen';
 }
 
+/** What starts a brew. */
+export type StartCause =
+  /** A tap on the button of the app, also with two fingers where VoiceOver is on. */
+  | 'button'
+  /** The first weight on the scale. */
+  | 'scaleWeight'
+  /** The button of the scale, whose own timer runs already. */
+  | 'scaleButton'
+  | 'pressure'
+  | 'temperature'
+  /** The report of a machine that its shot began. */
+  | 'machine';
+
+/**
+ * What a start of the brew means at its machine:
+ * - 'sent': the app sends it the start of the shot.
+ * - 'awaited': somebody starts that there, and the brew begins with its report.
+ * - 'none': it is only read. A shot that it reports later joins the brew.
+ */
+export type StartAtMachine = 'sent' | 'awaited' | 'none';
+
+/**
+ * Only a tap in the app starts a machine. Whatever a device reports comes when
+ * the shot runs already, and whoever is at the scale did not ask for one.
+ */
+export function startAtMachine(
+  cause: StartCause,
+  shot: ShotStart,
+): StartAtMachine {
+  if (cause !== 'button' || shot === 'unseen') {
+    return 'none';
+  }
+  return shot === 'app' ? 'sent' : 'awaited';
+}
+
 export interface StartInput {
   readonly shot: ShotStart;
   readonly barista: boolean;
   readonly espresso: boolean;
   readonly devices: {
+    /** One that the brew has its weight from. Another one beside it starts nothing. */
     readonly scale: boolean;
     readonly pressureSensor: boolean;
     readonly thermometer: boolean;
@@ -39,15 +75,13 @@ export interface StartInput {
   >;
 }
 
-/** What starts the clock of a brew besides a tap. */
-export interface StartTriggers {
-  /** The report of the machine that its shot began. */
-  readonly machine: boolean;
-  /** The first weight on the scale. */
-  readonly weight: boolean;
-  readonly pressure: boolean;
-  readonly temperature: boolean;
-}
+/**
+ * What starts the clock of a brew besides somebody who taps in the app or
+ * presses the button of its scale.
+ */
+export type StartTriggers = Readonly<
+  Record<Exclude<StartCause, 'button' | 'scaleButton'>, boolean>
+>;
 
 /**
  * A device beside the machine only starts what the app sees no other way: of
@@ -59,7 +93,7 @@ export function startTriggers(input: StartInput): StartTriggers {
   const unseen = !input.barista && input.shot === 'unseen';
   return {
     machine: input.shot === 'machine',
-    weight:
+    scaleWeight:
       unseen &&
       devices.scale &&
       settings.bluetooth_scale_listening_threshold_active === true,

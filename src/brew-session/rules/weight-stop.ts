@@ -1,9 +1,5 @@
 import type { IBrewByWeight } from '../../classes/brew/brewFlow';
-import type { TimedWeight } from './flow-rules';
-import type { AcceptedWeight } from './weight-filter';
-
-/** A weight as the brew takes it over, and when it came. */
-export type CupWeight = AcceptedWeight & Pick<TimedWeight, 'unixTime'>;
+import type { CupWeight } from './weight-filter';
 
 /** The weight at which a machine or the webhook has to end a shot. */
 export interface WeightStopTarget {

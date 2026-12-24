@@ -335,7 +335,7 @@ describe('BrewEditComponent around saving', () => {
 
     await component.updateBrew();
 
-    expect(pauseTimer).toHaveBeenCalledOnceWith('click');
+    expect(pauseTimer).toHaveBeenCalledOnceWith('saving');
     expect(component.data.config.unix_timestamp).toBe(1700003600);
   });
 

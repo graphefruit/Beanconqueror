@@ -1,7 +1,6 @@
 import { SanremoYOUMode } from '../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { ISettings } from '../../interfaces/settings/iSettings';
-import { itKnownWrong } from '../../test-utils/known-wrong';
 import { BleScale, ScaleButton, SCALES } from './ble-scales';
 import { STEADY_POUR } from './brew-in-numbers';
 import {
@@ -128,21 +127,17 @@ describe('A button of the scale', () => {
       ['a Xenia', () => new XeniaStub(), 'script'],
       ['a Move 2', () => new Move2Stub(), 'shot'],
     ] as const) {
-      itKnownWrong(
-        `starts clock and recording beside ${name}, but not its ${what}`,
-        'that starts as well',
-        async () => {
-          await open('lunar', { style: ESPRESSO, machine: make() });
-          const told = commands();
-          scale.pressButton('start');
-          await driver.wait(1000);
-          expect([phase(), weights().length, commands()]).toEqual([
-            'running',
-            10,
-            told,
-          ]);
-        },
-      );
+      it(`starts clock and recording beside ${name}, but not its ${what}`, async () => {
+        await open('lunar', { style: ESPRESSO, machine: make() });
+        const told = commands();
+        scale.pressButton('start');
+        await driver.wait(1000);
+        expect([phase(), weights().length, commands()]).toEqual([
+          'running',
+          10,
+          told,
+        ]);
+      });
     }
 
     it('ends the waiting for the first weight', async () => {

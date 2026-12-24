@@ -8,9 +8,19 @@ import {
   SAVES_ITSELF,
   TAKES_OVER_LAST,
 } from './brew-session-driver';
-import { aMeticulous, MachineStub, SanremoStub } from './machine-stubs';
+import {
+  aMeticulous,
+  MachineStub,
+  SanremoStub,
+  SHOT_ENDED,
+  SHOT_STARTED,
+  STOP_P1,
+} from './machine-stubs';
+import { MOVE2, Move2Stub } from './move2-stub';
 import { RecordedScale } from './recorded-devices';
+import stopAtWeight from './recordings/stop-at-weight.json';
 import { useBrewSession } from './use-brew-session';
+import { STOP_SCRIPT, XeniaStub } from './xenia-stub';
 
 /** A machine that tells of a shot someone begins at it. */
 interface StartedThere {
@@ -58,9 +68,8 @@ const measured = ({
 /** What becomes of a brew that waits for its start, when that comes another way or not at all. */
 describe('Waiting for the start of a brew', () => {
   let driver: BrewSessionDriver;
-  const { openEspresso, openPourOver, phase } = useBrewSession(
-    (own) => (driver = own),
-  );
+  const { openEspresso, openPourOver, phase, commands, pressures } =
+    useBrewSession((own) => (driver = own));
 
   for (const [name, make, weighs] of STARTED_THERE) {
     describe(`at ${name}`, () => {
@@ -177,6 +186,50 @@ describe('Waiting for the start of a brew', () => {
       });
     });
   }
+
+  describe('with the button of the scale, beside a machine that the app has not started for it,', () => {
+    /** The brew begins at the scale, and three seconds later somebody starts the shot. */
+    const beginAtScale = async (
+      machine: MachineStub,
+      begin: () => void = () => undefined,
+    ) => {
+      const scale = new RecordedScale();
+      await openEspresso({ machine, scale });
+      scale.pressButton(SCALE_TIMER_COMMAND.START);
+      await driver.play(stopAtWeight, { to: 3000 });
+      begin();
+    };
+
+    it('takes the shot of a Sanremo YOU into the times it has, and stops that at the weight', async () => {
+      const machine = new SanremoStub({ stopAtWeight: 36 });
+      await beginAtScale(machine, () => machine.pressProgram(1));
+      await driver.play(stopAtWeight, { from: 3000 });
+
+      const { brew, flow, toMachine, messages } = driver.result();
+      expect(toMachine).toEqual([[33_060, STOP_P1]]);
+      expect(brew.brew_time).toBe(37);
+      expect(flow.weight.length).toBe(379);
+      expect(Math.max(...pressures())).toBe(9);
+      expect(messages).toEqual([SHOT_STARTED, SHOT_ENDED]);
+      expect(phase()).toBe('done');
+    });
+
+    for (const [name, make, stop] of [
+      ['Move 2', () => new Move2Stub({ stopAtWeight: 36 }), MOVE2.STOP],
+      [
+        'Xenia, which gets none of its scripts',
+        () => new XeniaStub({ firstDrip: 4, atWeight: 5, grams: 34 }),
+        STOP_SCRIPT,
+      ],
+    ] as const) {
+      it(`stops at the weight what somebody may have started at a ${name}`, async () => {
+        await beginAtScale(make());
+        const told = commands();
+        await driver.play(stopAtWeight, { from: 3000 });
+        expect(commands()).toEqual([...told, stop]);
+      });
+    }
+  });
 
   for (const mode of ['form', 'edit'] as const) {
     it(`takes no "Save" at a machine, whose wait is no brew yet, but does once that is over (${mode})`, async () => {

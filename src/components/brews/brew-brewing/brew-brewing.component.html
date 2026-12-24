@@ -80,8 +80,7 @@
   <ion-item style="display:none"  lines="inset">
     <brew-timer #timer (bloomTimer)="setCoffeeBloomingTime($event)" (dripTimer)="setCoffeeDripTime($event)" (listeningToScaleChange)='startListeningToScaleChange($event)'
                 (timerTicked)="brewTimeTicked($event)" (timerStartPressed)="timerStartPressed($event)"
-                (timerResumedPressed)="timerResumedPressed($event)" (timerStarted)="timerStarted($event)"
-                (timerResumed)="timerResumed($event)" (timerPaused)="timerPaused($event)" (timerReset)="timerReset($event)"
+                (timerResumedPressed)="timerResumedPressed($event)" (timerPaused)="timerPaused($event)" (timerReset)="timerReset($event)"
                 (ignoreWeight)="ignoreWeightClicked()"
                 (unignoreWeight)="unignoreWeightClicked()"
                 (tareScale)="tareScale($event)" [bloomTimerVisible]="false"
@@ -467,8 +466,7 @@
   <ion-item lines="inset">
     <brew-timer #timer (bloomTimer)="setCoffeeBloomingTime($event)" (dripTimer)="setCoffeeDripTime($event)" (listeningToScaleChange)='startListeningToScaleChange($event)'
                 (timerTicked)="brewTimeTicked($event)" (timerStartPressed)="timerStartPressed($event)"
-                (timerResumedPressed)="timerResumedPressed($event)" (timerStarted)="timerStarted($event)"
-                (timerResumed)="timerResumed($event)" (timerPaused)="timerPaused($event)" (timerReset)="timerReset($event)"
+                (timerResumedPressed)="timerResumedPressed($event)" (timerPaused)="timerPaused($event)" (timerReset)="timerReset($event)"
                 (ignoreWeight)="ignoreWeightClicked()"
                 (unignoreWeight)="unignoreWeightClicked()"
                 (tareScale)="tareScale($event)" (timeEntered)="brewTimeEntered = true"

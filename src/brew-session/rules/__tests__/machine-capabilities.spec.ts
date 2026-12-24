@@ -1,7 +1,10 @@
 import { PreparationDeviceType } from '../../../enums/preparationDevice/preparationDeviceType';
+import { SanremoYOUMode } from '../../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import {
+  ChosenMachine,
   endsShot,
   isStoppedWhenDry,
+  isStoppedWhenPressureFalls,
   MACHINE_CAPABILITIES,
 } from '../machine-capabilities';
 
@@ -97,12 +100,50 @@ describe('machine capabilities', () => {
     expect(endsShot(undefined, true)).toBeFalse();
   });
 
-  it('stops of all machines only a Xenia once its coffee has stopped flowing', () => {
-    const stopped = Object.values(PreparationDeviceType).filter((type) =>
-      isStoppedWhenDry({ type, choice: {} }),
+  /** The machines for which that holds, each with a shot that the app starts. */
+  const controlledThat = (isStopped: (machine: ChosenMachine) => boolean) =>
+    Object.values(PreparationDeviceType).filter((type) =>
+      isStopped({
+        type,
+        choice: {
+          selectedMode: SanremoYOUMode.PROFILE_P1_CONTROLLING,
+          scriptStartId: 1,
+          chosenProfileId: 'evening',
+        },
+      }),
     );
-    expect(stopped).toEqual([XENIA]);
-    expect(isStoppedWhenDry(undefined)).toBeFalse();
+
+  describe('once the coffee has stopped flowing', () => {
+    const { LISTENING, LISTENING_AND_CONTROLLING } = SanremoYOUMode;
+    const stopped = (hasWeight: boolean) =>
+      controlledThat((machine) => isStoppedWhenDry(machine, hasWeight));
+
+    it('stops the machines whose shot the app has started', () => {
+      expect(stopped(true)).toEqual([XENIA, SANREMO_YOU, MOVE2]);
+    });
+
+    it('leaves a Sanremo YOU and a Move 2 without a weight to run to their end', () => {
+      expect(stopped(false)).toEqual([XENIA]);
+    });
+
+    it('leaves a shot to the user that the app only records', () => {
+      for (const [type, choice] of [
+        [SANREMO_YOU, { selectedMode: LISTENING }],
+        [SANREMO_YOU, { selectedMode: LISTENING_AND_CONTROLLING }],
+        [SANREMO_YOU, {}],
+        [XENIA, { scriptStartId: 0 }],
+      ] as const) {
+        expect(isStoppedWhenDry({ type, choice }, true)).toBeFalse();
+      }
+      expect(isStoppedWhenDry(undefined, true)).toBeFalse();
+    });
+  });
+
+  it('stops a Xenia alone once the pressure has fallen, and only where the app runs its script', () => {
+    expect(controlledThat(isStoppedWhenPressureFalls)).toEqual([XENIA]);
+    const itself = { type: XENIA, choice: { scriptStartId: 0 } };
+    expect(isStoppedWhenPressureFalls(itself)).toBeFalse();
+    expect(isStoppedWhenPressureFalls(undefined)).toBeFalse();
   });
 
   it('counts only on a Move 2 out of reach, which connects again by itself', () => {

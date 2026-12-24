@@ -32,6 +32,17 @@ export interface MachineCapabilities {
   readonly startedByApp: (choice: MachineChoice) => boolean;
   readonly stoppedByApp: boolean;
   /**
+   * When the app stops a shot that it controls because the coffee has stopped
+   * flowing: only before a weight that is set for it, as it runs to its own end
+   * without one, or in any case.
+   */
+  readonly stoppedWhenDry: 'beforeWeight' | 'always' | 'never';
+  /**
+   * The app stops a shot that it controls once the pressure has fallen to the threshold
+   * of the settings, as the machine presses on after that into a cup that nothing weighs.
+   */
+  readonly stoppedWhenPressureFalls: boolean;
+  /**
    * Its driver goes on trying after a first connection in vain, also in the
    * middle of a shot: out of reach it is still the machine of the brew.
    */
@@ -46,6 +57,8 @@ const IMPORT_ONLY: MachineCapabilities = {
   reportsShot: false,
   startedByApp: () => false,
   stoppedByApp: false,
+  stoppedWhenDry: 'never',
+  stoppedWhenPressureFalls: false,
   reconnects: false,
   importOnly: true,
 };
@@ -60,6 +73,8 @@ export const MACHINE_CAPABILITIES: Readonly<
     reportsShot: true,
     startedByApp: ({ selectedMode }) => sanremoControls(selectedMode),
     stoppedByApp: true,
+    stoppedWhenDry: 'beforeWeight',
+    stoppedWhenPressureFalls: false,
     reconnects: false,
     importOnly: false,
   },
@@ -70,6 +85,8 @@ export const MACHINE_CAPABILITIES: Readonly<
     reportsShot: true,
     startedByApp: ({ chosenProfileId }) => !!chosenProfileId,
     stoppedByApp: false,
+    stoppedWhenDry: 'never',
+    stoppedWhenPressureFalls: false,
     reconnects: false,
     importOnly: false,
   },
@@ -79,6 +96,8 @@ export const MACHINE_CAPABILITIES: Readonly<
     reportsShot: false,
     startedByApp: ({ scriptStartId }) => scriptStartId > 0,
     stoppedByApp: true,
+    stoppedWhenDry: 'always',
+    stoppedWhenPressureFalls: true,
     reconnects: false,
     importOnly: false,
   },
@@ -89,6 +108,8 @@ export const MACHINE_CAPABILITIES: Readonly<
     reportsShot: false,
     startedByApp: () => true,
     stoppedByApp: true,
+    stoppedWhenDry: 'beforeWeight',
+    stoppedWhenPressureFalls: false,
     reconnects: true,
     importOnly: false,
   },
@@ -110,10 +131,28 @@ export function endsShot(
 }
 
 /**
- * Whether the app stops it as well where the coffee has stopped flowing before its
- * weight. Known wrong, see the whole brews with them: a Sanremo YOU and a Move 2
- * that the app controls run on, and only the recording ends.
+ * A machine whose shot the app controls with what is chosen, also when somebody has
+ * started it there. One that the app only records is left to the user.
  */
-export function isStoppedWhenDry(machine: ChosenMachine | undefined): boolean {
-  return machine?.type === PreparationDeviceType.XENIA;
+function controlled(
+  machine: ChosenMachine | undefined,
+): MachineCapabilities | undefined {
+  const capabilities = machine && MACHINE_CAPABILITIES[machine.type];
+  return capabilities?.startedByApp(machine.choice) ? capabilities : undefined;
+}
+
+/** Whether the app stops the shot of a brew whose coffee has stopped flowing. */
+export function isStoppedWhenDry(
+  machine: ChosenMachine | undefined,
+  hasWeight: boolean,
+): boolean {
+  const when = controlled(machine)?.stoppedWhenDry;
+  return when === 'always' || (when === 'beforeWeight' && hasWeight);
+}
+
+/** Whether it stops the shot of a brew that the fall of the pressure has ended. */
+export function isStoppedWhenPressureFalls(
+  machine: ChosenMachine | undefined,
+): boolean {
+  return controlled(machine)?.stoppedWhenPressureFalls === true;
 }
