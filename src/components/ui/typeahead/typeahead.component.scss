@@ -10,11 +10,13 @@
 }
 
 // Floats over what follows, so the form does not jump while typing; it ends
-// a little before the edge of the room it has (set while it is shown).
+// a little before the edge of the room it has (set while it is shown). A field
+// with a ring around it asks for a gap (--typeahead-gap).
 .list {
   position: absolute;
   inset-block-start: 100%;
   inset-inline: 0;
+  margin-block: var(--typeahead-gap, 0);
   z-index: 10;
   max-block-size: min(
     60vh,

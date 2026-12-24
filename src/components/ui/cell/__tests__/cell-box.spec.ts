@@ -1,0 +1,335 @@
+import { Component, signal, ViewEncapsulation } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
+
+import { Suggest } from '../../../../interfaces/suggestion/iSuggestion';
+import { CellComponent } from '../cell.component';
+
+/** A cell drawn as a box, with the tokens and shared classes of the app, as its measures are what counts. */
+@Component({
+  imports: [CellComponent],
+  encapsulation: ViewEncapsulation.None,
+  styleUrls: [
+    '../../../../theme/bq-tokens.scss',
+    '../../../../theme/_bq-blocks.scss',
+  ],
+  // The class of the app (app.scss), which tests do not load.
+  styles: '.visually-hidden { position: absolute; }',
+  template: `<div
+    style="display: flex"
+    [dir]="dir()"
+    [style.width.px]="width()"
+  >
+    <app-cell
+      box
+      [label]="label()"
+      [(value)]="value"
+      [kind]="kind()"
+      [multiline]="multiline()"
+      [unit]="unit()"
+      [placeholder]="placeholder()"
+      [source]="source()"
+      [hint]="hint()"
+      [error]="error()"
+      [fresh]="fresh()"
+      [readonly]="readonly()"
+      [scaleLabel]="scaleLabel()"
+      [suggest]="suggest()"
+    >
+      @if (key()) {
+        <button bqEnd type="button" class="key">Read</button>
+      }
+    </app-cell>
+  </div>`,
+})
+class HostComponent {
+  public readonly width = signal(163);
+  public readonly dir = signal<'ltr' | 'rtl'>('ltr');
+  public readonly label = signal('Weight');
+  public readonly value = signal('');
+  public readonly kind = signal<'decimal' | 'figure' | 'text'>('decimal');
+  public readonly multiline = signal(false);
+  public readonly unit = signal('g');
+  public readonly placeholder = signal('–');
+  public readonly source = signal('');
+  public readonly hint = signal('');
+  public readonly error = signal('');
+  public readonly fresh = signal(false);
+  public readonly readonly = signal(false);
+  public readonly scaleLabel = signal('');
+  public readonly suggest = signal<Suggest | undefined>(undefined);
+  public readonly key = signal(false);
+}
+
+describe('CellComponent as a box', () => {
+  let fixture: ComponentFixture<HostComponent>;
+  let host: HostComponent;
+
+  function element(): HTMLElement {
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  function find(selector: string): HTMLElement {
+    const found = element().querySelector<HTMLElement>(selector);
+    if (!found) {
+      throw new Error(`There is no ${selector}`);
+    }
+    return found;
+  }
+
+  function field(): HTMLInputElement {
+    return find('.value') as HTMLInputElement;
+  }
+
+  /** Where a part lies in the box, from its outer edges. */
+  function inBox(selector: string) {
+    const box = find('app-cell').getBoundingClientRect();
+    const part = find(selector).getBoundingClientRect();
+    return {
+      top: part.top - box.top,
+      bottom: box.bottom - part.bottom,
+      left: part.left - box.left,
+      right: box.right - part.right,
+    };
+  }
+
+  function height(): number {
+    return find('app-cell').getBoundingClientRect().height;
+  }
+
+  async function render(): Promise<void> {
+    fixture.detectChanges();
+    await fixture.whenStable();
+  }
+
+  async function type(text: string): Promise<void> {
+    field().value = text;
+    field().dispatchEvent(new Event('input', { bubbles: true }));
+    await render();
+  }
+
+  beforeEach(async () => {
+    TestBed.configureTestingModule({
+      imports: [HostComponent],
+      providers: [provideTranslateService()],
+    });
+    TestBed.inject(TranslateService).setTranslation('en', {
+      FROM_SCALE: 'Weight from the scale',
+      NAME_MISSING: 'Please enter a name.',
+      A11Y: { CELL_VALUE: '{{label}}: {{value}}', CELL_EMPTY: 'empty' },
+    });
+    TestBed.inject(TranslateService).use('en');
+    fixture = TestBed.createComponent(HostComponent);
+    host = fixture.componentInstance;
+    document.body.append(element());
+    await render();
+  });
+
+  afterEach(() => element().remove());
+
+  for (const value of ['', '18']) {
+    it(`is 56 high with ${value || 'nothing'} in it, its name on top, its value at the lower edge`, async () => {
+      host.value.set(value);
+      await render();
+
+      expect(height()).toBe(56);
+      expect(inBox('.label').top).toBe(6);
+      expect(inBox('.value').bottom).toBeCloseTo(5, 0);
+    });
+  }
+
+  it('grows with a name that wraps, its value stays at the lower edge', async () => {
+    host.label.set('Blooming time / preinfusion');
+    host.value.set('0:35');
+    await render();
+
+    expect(height()).toBeCloseTo(70, 0);
+    expect(inBox('.value').bottom).toBeCloseTo(5, 0);
+    expect(find('.label').scrollWidth).toBeLessThanOrEqual(
+      find('.label').clientWidth,
+    );
+  });
+
+  it('shows the focus as a ring around the whole box, in place of its edge', async () => {
+    field().focus();
+    await render();
+    const box = getComputedStyle(find('app-cell'));
+
+    expect(box.outlineStyle).toBe('solid');
+    expect(box.outlineWidth).toBe('3px');
+    expect(box.outlineOffset).toBe('0px');
+    expect(box.borderTopColor).toBe('rgba(0, 0, 0, 0)');
+    // No line under the value on top of the ring.
+    expect(getComputedStyle(field()).borderBottomWidth).toBe('0px');
+  });
+
+  it('sets a number in the digits of values, as wide as it is typed, its unit right after it', async () => {
+    host.value.set('18');
+    await render();
+    const widthOf18 = field().getBoundingClientRect().width;
+    expect(find('.figure').classList).toContain('bq-figure');
+    expect(inBox('.unit').left).toBeGreaterThan(inBox('.value').left);
+    expect(inBox('.value').right - inBox('.unit').right).toBeLessThan(40);
+
+    await type('1800');
+
+    expect(field().getBoundingClientRect().width).toBeCloseTo(2 * widthOf18, 0);
+    expect(field().scrollWidth).toBeLessThanOrEqual(field().clientWidth + 1);
+    expect(height()).toBe(56);
+  });
+
+  it('starts at the other side from right to left, the unit still after the number', async () => {
+    host.dir.set('rtl');
+    host.value.set('18');
+    host.scaleLabel.set('FROM_SCALE');
+    await render();
+
+    expect(inBox('.unit').right).toBeCloseTo(11, 0);
+    expect(inBox('.value').right).toBeGreaterThan(inBox('.unit').right);
+    expect(inBox('.scale').left).toBeLessThan(11);
+  });
+
+  it('grows with the lines of a text while it is typed', async () => {
+    host.kind.set('text');
+    host.multiline.set(true);
+    await render();
+    expect(height()).toBe(56);
+    expect(find('.figure').classList).not.toContain('bq-figure');
+
+    await type('Sweet\nlong\nfinish');
+    const lines3 = height();
+    expect(lines3).toBeCloseTo(6 + 17.55 + 3 * 22.4 + 5, 0);
+    expect(field().scrollHeight).toBeLessThanOrEqual(field().clientHeight);
+
+    // A line that is begun has its room before a letter stands in it.
+    await type('Sweet\nlong\nfinish\n');
+    expect(height() - lines3).toBeCloseTo(22.4, 0);
+  });
+
+  it('says what belongs in an empty field, "–" by default', async () => {
+    expect(field().placeholder).toBe('–');
+
+    host.placeholder.set('Add notes');
+    await render();
+    expect(field().placeholder).toBe('Add notes');
+  });
+
+  it('gives a hint that is no error, in place of where the value came from', async () => {
+    host.source.set('from the scale');
+    host.hint.set('only 9 g left in the bag');
+    await render();
+    const note = () =>
+      document.getElementById(field().getAttribute('aria-describedby'));
+
+    expect(note().textContent.trim()).toBe('only 9 g left in the bag');
+    expect(note().querySelector('ion-icon').getAttribute('aria-hidden')).toBe(
+      'true',
+    );
+    expect(note().getBoundingClientRect().height).toBeGreaterThan(0);
+    expect(field().getAttribute('aria-invalid')).toBeNull();
+    expect(find('app-cell').classList).not.toContain('error');
+
+    host.error.set('NAME_MISSING');
+    await render();
+    expect(note().textContent.trim()).toBe('Please enter a name.');
+    expect(field().getAttribute('aria-invalid')).toBe('true');
+  });
+
+  it('marks a value that is new with a line, which moves nothing', async () => {
+    host.value.set('800');
+    await render();
+    const before = inBox('.value');
+    expect(getComputedStyle(find('.figure')).backgroundImage).toBe('none');
+
+    host.fresh.set(true);
+    await render();
+    expect(getComputedStyle(find('.figure')).backgroundImage).not.toBe('none');
+    expect(inBox('.value')).toEqual(before);
+    expect(height()).toBe(56);
+  });
+
+  it('takes a number with more in it from the keyboard of words', async () => {
+    host.kind.set('figure');
+    host.value.set('2.4.7');
+    await render();
+
+    expect(field().getAttribute('inputmode')).toBeNull();
+    expect(find('.figure').classList).toContain('bq-figure');
+  });
+
+  it('takes the weight from the scale with its new sign', async () => {
+    host.scaleLabel.set('FROM_SCALE');
+    await render();
+
+    expect(find('.scale ion-icon').getAttribute('name')).toBe(
+      'beanconqueror-nodo-kitchen-scale',
+    );
+    expect(find('.scale').getBoundingClientRect().height).toBe(44);
+    expect(height()).toBe(56);
+  });
+
+  it('has a place for a key at its end, which name and value leave free', async () => {
+    host.label.set('Blooming time / preinfusion');
+    host.key.set(true);
+    await render();
+
+    expect(inBox('.label').right).toBeGreaterThanOrEqual(
+      find('app-cell').getBoundingClientRect().right -
+        find('.key').getBoundingClientRect().left,
+    );
+    // Read after the field.
+    expect(
+      field().compareDocumentPosition(find('.key')) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(find('app-cell').contains(find('.key'))).toBeTrue();
+  });
+
+  it('shows a value to read on a tint without an edge, as high as a field', async () => {
+    host.readonly.set(true);
+    host.source.set('96.5 g taken off');
+    host.key.set(true);
+    await render();
+    const box = getComputedStyle(find('app-cell'));
+
+    expect(box.borderTopColor).toBe('rgba(0, 0, 0, 0)');
+    expect(box.backgroundColor).toBe('rgb(247, 240, 231)');
+    expect(inBox('.label').top).toBe(6);
+    // The group is named with label and value; what else it shows is read, too.
+    expect(find('[role="group"]').getAttribute('aria-label')).toBe(
+      'Weight: empty',
+    );
+    expect(find('.note').closest('[aria-hidden="true"]')).toBeNull();
+    expect(find('.key').closest('[aria-hidden="true"]')).toBeNull();
+  });
+
+  it('opens its suggestions below the box, as wide as it', async () => {
+    host.kind.set('text');
+    host.suggest.set(() => ({
+      own: [
+        {
+          value: 'Filter',
+          text: 'Filter',
+          before: '',
+          match: 'F',
+          after: 'ilter',
+          alias: '',
+          count: 2,
+        },
+      ],
+      known: [],
+    }));
+    await render();
+    await fixture.whenStable();
+    field().focus();
+    await type('F');
+    const box = find('app-cell').getBoundingClientRect();
+    const list = find('[role="listbox"]').getBoundingClientRect();
+
+    // Below the ring of 3 around the box.
+    expect(list.top).toBeGreaterThanOrEqual(box.bottom + 3);
+    expect(list.top).toBeLessThan(box.bottom + 8);
+    expect(list.width).toBeCloseTo(box.width - 2, 0);
+  });
+});

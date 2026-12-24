@@ -1,0 +1,200 @@
+@use '../../../theme/field-box';
+
+// A cell drawn as a box (`box`), on the parts that cell.component.scss lays out
+// without one. The value stands on the lower edge, so values stand on one line
+// where the name of a neighbour wraps.
+:host(.box) {
+  // Among other boxes at least as wide as `app-cell-grid` says; everywhere
+  // never narrower than its longest word, as far as there is room.
+  flex: 1 1 var(--bq-box-width, auto);
+  display: flex;
+  min-width: auto;
+  @include field-box.box;
+}
+
+:host(.box.readonly) {
+  border-color: transparent;
+  background: var(--bq-surface-fill);
+}
+
+:host(.box:has(.value:focus-visible)) {
+  @include field-box.focus;
+}
+
+:host(.box) {
+  .parts {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .label {
+    margin-block-end: auto;
+    @include field-box.label-size;
+
+    > span:first-child {
+      @include field-box.label-breaks;
+    }
+  }
+
+  .line {
+    flex-wrap: nowrap;
+    align-items: end;
+    align-self: stretch;
+    min-height: 1.5rem;
+  }
+
+  // A number in the digits of values, its unit right after it.
+  .figure {
+    display: grid;
+    grid-template-columns: auto auto;
+    align-items: baseline;
+    font-size: var(--bq-type-subhead);
+    line-height: 1.2;
+  }
+
+  // The field is as wide, or as high, as a hidden copy of what is typed in it,
+  // as not every web view sizes a field by its text (field-sizing).
+  .figure[data-text]::after {
+    content: attr(data-text);
+    grid-area: 1 / 1;
+    visibility: hidden;
+    white-space: pre;
+  }
+
+  .value {
+    grid-area: 1 / 1;
+    min-width: 0;
+    min-height: 0;
+    border: 0;
+    font: inherit;
+    field-sizing: fixed;
+
+    // Ionic moves the placeholder of a text area 2 in from its text.
+    &::placeholder {
+      padding: 0;
+      color: var(--bq-text-secondary);
+    }
+
+    &.empty,
+    &[placeholder='–']::placeholder {
+      @include field-box.no-value;
+    }
+  }
+
+  :is(input, textarea).value {
+    width: 0;
+    min-width: 100%;
+  }
+
+  .unit {
+    grid-area: 1 / 2;
+    margin-inline-start: 0.25rem;
+    font-size: var(--bq-type-label);
+  }
+
+  // The list of suggestions stands below the box and its ring, as wide as it.
+  .suggest {
+    --typeahead-gap: calc(
+      var(--bq-field-border-width) + var(--bq-focus-ring-width) + 1px
+    );
+    display: contents;
+  }
+
+  // The sign of the scale 24, touched on 44 up to the edge of the box.
+  .scale {
+    margin-block: calc(var(--bq-space-1) * -2.5);
+    margin-inline-end: calc(var(--bq-space-1) * -2.75);
+
+    ion-icon {
+      width: clamp(var(--bq-space-6), 1.5rem, 36px);
+      height: clamp(var(--bq-space-6), 1.5rem, 36px);
+      color: inherit;
+    }
+
+    // Outside of it the next box would lie over the ring.
+    &:focus-visible {
+      outline-offset: calc(-1 * var(--bq-focus-ring-width));
+    }
+  }
+
+  .note {
+    @include field-box.label-size;
+  }
+
+  // Keys of 44 reach to the edge of the box; name and value end before them.
+  .keys:not(:empty) {
+    flex: none;
+    align-self: flex-end;
+    display: flex;
+    margin-block-end: calc(var(--bq-field-border-width) * -1);
+    margin-inline: auto calc(var(--bq-space-1) * -2.25);
+  }
+}
+
+// A box with keys has a row of its own, and its keys stand below the value where
+// the longest word leaves them no room beside it, as at large text. A row that
+// may wrap does not stretch to the least height of its box (WebKit), so the
+// parts are that high themselves.
+:host(.box:has(.keys:not(:empty))) {
+  flex-basis: 100%;
+  flex-wrap: wrap;
+
+  .parts {
+    width: min-content;
+    min-width: auto;
+    max-width: 100%;
+    min-height: calc(
+      var(--bq-field-height) - 2.25 * var(--bq-space-1) - 2 *
+        var(--bq-field-border-width)
+    );
+  }
+
+  .label > span:first-child {
+    hyphens: manual;
+  }
+}
+
+// Words fill their line, notes grow with their lines.
+:host(.box.words) {
+  .figure {
+    flex: 1 1 auto;
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+    @include field-box.words;
+  }
+
+  .figure:has(textarea) {
+    align-items: stretch;
+    font-size: var(--bq-type-input);
+    line-height: var(--bq-leading-caption);
+
+    // The space holds the line that has just begun.
+    &::after {
+      content: attr(data-text) ' ';
+      white-space: pre-wrap;
+      overflow-wrap: break-word;
+    }
+  }
+
+  // A line longer than its box takes a row of its own: here its width counts
+  // and nothing of it shows.
+  .parts[data-text]::after {
+    content: attr(data-text);
+    height: 0;
+    overflow: hidden;
+    visibility: hidden;
+    white-space: pre;
+    @include field-box.words;
+  }
+}
+
+// New since something else was chosen: a line under the value, which moves
+// nothing.
+:host(.box.fresh) .figure {
+  margin-block-end: calc(var(--bq-space-1) * -0.75);
+  padding-block-end: calc(var(--bq-space-1) * 0.75);
+  background: linear-gradient(var(--bq-brass), var(--bq-brass)) no-repeat 0
+    100% / 100% calc(var(--bq-space-1) / 2);
+}

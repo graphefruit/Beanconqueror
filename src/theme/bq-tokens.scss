@@ -210,6 +210,8 @@ $bq-on-action-primary: #ffffff;
   --bq-touch-target: 44px;
   // Height of a button with words: main, outline and text buttons.
   --bq-button-height: 48px;
+  // Least height of a field drawn as a box, its name in it.
+  --bq-field-height: 56px;
   // The five fields of the roast degree, light to dark, the same in both
   // modes; the tick on the two light ones is ink (5.1:1 at the second), on
   // the dark ones white (5.9:1 at the third).

@@ -1,3 +1,4 @@
+@use 'field-box';
 @use 'field-label';
 @use 'bq-mode-colours' as mode;
 
@@ -536,6 +537,121 @@ $bq-page: ':where(.bq-page):is(html *)';
   // An action rather than a choice, e.g. "Edit roast ›".
   .bq-pick-action {
     font-weight: 600;
+  }
+
+  // The same as a box, like the fields around it (`app-cell` with `box`): its
+  // label, then a `bq-pick-line` on the lower edge with the value and, where
+  // both fit, a quiet note beside it; › on the last line. In a grid of boxes a
+  // name asks for more room than a number.
+  .bq-pick.box {
+    --bq-pick-sign: clamp(var(--bq-space-4) + var(--bq-space-1), 1.25rem, 30px);
+    position: relative;
+    flex: 1 1 max(9.5em, var(--bq-box-width, 0px));
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: space-between;
+    gap: 0;
+    @include field-box.box;
+
+    &.wide {
+      flex-basis: 100%;
+    }
+
+    &:focus-visible {
+      @include field-box.focus;
+    }
+
+    .bq-pick-label {
+      @include field-box.label-size;
+      @include field-box.label-breaks;
+    }
+
+    .bq-pick-line {
+      flex: none;
+      padding-inline-end: var(--bq-pick-sign);
+    }
+
+    .bq-pick-value {
+      flex: 1 1 auto;
+      min-width: 0;
+      hyphens: manual;
+      overflow-wrap: break-word;
+      @include field-box.words;
+
+      &.empty {
+        @include field-box.no-value;
+      }
+    }
+
+    .bq-pick-note {
+      margin-inline-end: calc(var(--bq-space-1) * 1.5);
+      @include field-box.label-size;
+    }
+
+    > ion-icon {
+      position: absolute;
+      inset-block-end: calc(
+        var(--bq-space-1) + 0.75rem - var(--bq-pick-sign) / 2
+      );
+      inset-inline-end: calc(var(--bq-space-1) * 2.25);
+      width: var(--bq-pick-sign);
+      height: var(--bq-pick-sign);
+    }
+  }
+
+  // The keys at the end of a box (`app-cell` with `box`): a sign in a circle of
+  // 44 without an edge, e.g. of a clock …
+  app-cell.box button[bqEnd] {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: var(--bq-touch-target);
+    height: var(--bq-touch-target);
+    padding: 0;
+    border: 0;
+    border-radius: var(--bq-radius-pill);
+    background: transparent;
+    color: var(--bq-text-primary);
+    font: inherit;
+    cursor: pointer;
+
+    ion-icon {
+      width: clamp(var(--bq-space-6), 1.5rem, 36px);
+      height: clamp(var(--bq-space-6), 1.5rem, 36px);
+      color: inherit;
+    }
+
+    &:active {
+      background: var(--bq-surface-fill);
+    }
+
+    &:focus-visible {
+      outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+      outline-offset: calc(-1 * var(--bq-focus-ring-width));
+    }
+  }
+
+  // … or a word in a pill of 36, touched on 44, e.g. "Read".
+  app-cell.box button.bq-outline-pill[bqEnd] {
+    display: inline-flex;
+    align-items: center;
+    gap: calc(var(--bq-space-1) * 1.25);
+    width: auto;
+    height: auto;
+    min-height: calc(var(--bq-space-1) * 9);
+    margin: calc(var(--bq-space-1) * 1.25);
+    margin-block-end: calc(var(--bq-space-1) * 0.75);
+    padding: var(--bq-space-1) var(--bq-space-3);
+    border: var(--bq-field-border-width) solid var(--bq-border-field);
+    background: var(--bq-surface-card);
+    font-size: var(--bq-type-caption);
+    font-weight: 600;
+    line-height: 1.2;
+
+    ion-icon {
+      width: 1.125rem;
+      height: 1.125rem;
+    }
   }
 
   // A row cell at large text: the value below its label at the text edge

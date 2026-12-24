@@ -1,0 +1,47 @@
+// A field drawn as a box: one that is typed in (`app-cell` with `box`) and one
+// that opens a choice (`.bq-pick.box`) stand side by side and look alike.
+
+// At least 56 high, its name on top, the value on the lower edge.
+@mixin box {
+  box-sizing: border-box;
+  max-width: 100%;
+  min-height: var(--bq-field-height);
+  padding: calc(var(--bq-space-1) * 1.25) calc(var(--bq-space-1) * 2.5)
+    var(--bq-space-1);
+  border: var(--bq-field-border-width) solid var(--bq-border-field);
+  border-radius: var(--bq-radius-tile);
+  background: var(--bq-surface-card);
+}
+
+// The ring of the focus takes the place of the edge, whole and outside of it.
+@mixin focus {
+  border-color: transparent;
+  outline-offset: 0;
+}
+
+@mixin label-size {
+  font-size: var(--bq-type-label);
+  line-height: 1.35;
+}
+
+// Only a word as long as "Mühlengeschwindigkeit" is hyphenated; a shorter one
+// moves down whole, or its box takes a row of its own.
+@mixin label-breaks {
+  hyphens: auto;
+  hyphenate-limit-chars: 14 7 7;
+  -webkit-hyphenate-limit-before: 7;
+  -webkit-hyphenate-limit-after: 7;
+  overflow-wrap: break-word;
+}
+
+@mixin words {
+  font-size: max(var(--bq-type-value), var(--bq-type-input));
+  font-weight: 500;
+  line-height: 1.25;
+}
+
+// An empty value is the same dash in every box.
+@mixin no-value {
+  font: 500 var(--bq-type-subhead) / 1.2 var(--bq-font-family-digits);
+  color: var(--bq-text-secondary);
+}

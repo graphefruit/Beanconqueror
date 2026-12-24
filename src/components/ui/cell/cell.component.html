@@ -6,84 +6,109 @@
             label: (label() | translate),
             value: said() || ('A11Y.CELL_EMPTY' | translate),
           };
-  <div class="group" role="group" [attr.aria-label]="name">
+  <div class="parts group" role="group" [attr.aria-label]="name">
     <!-- Also as text, for screen readers that skip a group's label. -->
     <span class="visually-hidden">{{ name }}</span>
     <span class="label" aria-hidden="true"
       ><span #labelText>{{ label() | translate }}</span></span
     >
     <span class="line" aria-hidden="true">
-      <span class="value" [class.empty]="value() === ''">{{
-        shown()
-      }}</span>
-      @if (unitShown()) {
-        <span class="unit">{{ unit() }}</span>
-      }
+      <span class="figure" [class.bq-figure]="inDigits()">
+        <span class="value" [class.empty]="value() === ''">{{
+          shown()
+        }}</span>
+        @if (unitShown()) {
+          <small class="unit">{{ unit() }}</small>
+        }
+      </span>
     </span>
-    @if (source()) {
-      <span class="note" aria-hidden="true">{{ source() }}</span>
-    }
+    <ng-container *ngTemplateOutlet="noteTemplate" />
   </div>
 } @else {
-  <label class="label" [id]="labelId" [for]="id"
-    ><span #labelText>{{ label() | translate }}</span>
-    @if (required()) {
-      <span class="required" aria-hidden="true">*</span>
-    }
-    @if (recognised()) {
-      <app-recognised-mark />
-    }
-  </label>
-  <span class="line">
-    @if (suggest(); as suggest) {
-      <app-typeahead
-        class="suggest"
-        [suggest]="suggest"
-        (picked)="value.set($event)"
-        (countChange)="suggestionCount.emit($event)"
+  <div class="parts" [attr.data-text]="longText()">
+    <label class="label" [id]="labelId" [for]="id"
+      ><span #labelText>{{ label() | translate }}</span>
+      @if (required()) {
+        <span class="required" aria-hidden="true">*</span>
+      }
+      @if (recognised()) {
+        <app-recognised-mark />
+      }
+    </label>
+    <span class="line">
+      <span
+        class="figure"
+        [class.bq-figure]="inDigits()"
+        [attr.data-text]="typedText()"
       >
-        <ng-container *ngTemplateOutlet="fieldTemplate" />
-      </app-typeahead>
-    } @else {
-      <ng-container *ngTemplateOutlet="fieldTemplate" />
+        @if (suggest(); as suggest) {
+          <app-typeahead
+            class="suggest"
+            [suggest]="suggest"
+            (picked)="value.set($event)"
+            (countChange)="suggestionCount.emit($event)"
+          >
+            <ng-container *ngTemplateOutlet="fieldTemplate" />
+          </app-typeahead>
+        } @else {
+          <ng-container *ngTemplateOutlet="fieldTemplate" />
+        }
+        @if (unitShown()) {
+          <small class="unit" [attr.aria-hidden]="unitSaid() ? true : null">{{
+            unit()
+          }}</small>
+        }
+      </span>
+      @if (scaleLabel()) {
+        <button
+          type="button"
+          class="scale"
+          [attr.aria-label]="scaleLabel() | translate"
+          (click)="scalePressed.emit()"
+        >
+          <ion-icon
+            [name]="
+              box()
+                ? 'beanconqueror-nodo-kitchen-scale'
+                : 'beanconqueror-scale-outline'
+            "
+            aria-hidden="true"
+          />
+        </button>
+      }
+    </span>
+    <ng-container *ngTemplateOutlet="noteTemplate" />
+    @if (unitShown() && unitSaid()) {
+      <span class="visually-hidden" [id]="unitId">{{ unitSaid() }}</span>
     }
-    @if (unitShown()) {
-      <span class="unit" [attr.aria-hidden]="unitSaid() ? true : null">{{
-        unit()
-      }}</span>
+    @if (labelSaid()) {
+      <span class="visually-hidden" [id]="saidId">{{ labelSaid() }}</span>
     }
-    @if (scaleLabel()) {
-      <button
-        type="button"
-        class="scale"
-        [attr.aria-label]="scaleLabel() | translate"
-        (click)="scalePressed.emit()"
-      >
-        <ion-icon name="beanconqueror-scale-outline" aria-hidden="true" />
-      </button>
-    }
-  </span>
+  </div>
+}
+<span class="keys"><ng-content select="[bqEnd]" /></span>
+
+<!-- What is wrong with the value, else what to look at, else where it came from. -->
+<ng-template #noteTemplate>
   @if (error()) {
     <span class="note" [id]="noteId">{{ error() | translate }}</span>
+  } @else if (hint()) {
+    <span class="note hint" [id]="noteId"
+      ><ion-icon name="warning-outline" aria-hidden="true" />{{ hint() }}</span
+    >
   } @else if (source()) {
     <span class="note" [id]="noteId">{{ source() }}</span>
   }
-  @if (unitShown() && unitSaid()) {
-    <span class="visually-hidden" [id]="unitId">{{ unitSaid() }}</span>
-  }
-  @if (labelSaid()) {
-    <span class="visually-hidden" [id]="saidId">{{ labelSaid() }}</span>
-  }
-}
+</ng-template>
+
 <ng-template #fieldTemplate>
-  <!-- A text with suggestions is a line: a combobox cannot be a text area. -->
-  @if (multiline() && !suggest()) {
+  @if (isArea()) {
     <textarea
       #field
       class="value text"
       rows="1"
-      placeholder="–"
       autocomplete="off"
+      [placeholder]="placeholder()"
       [id]="id"
       [value]="value()"
       [attr.aria-labelledby]="labelledBy()"
@@ -97,10 +122,10 @@
     <input
       #field
       class="value"
-      placeholder="–"
       autocomplete="off"
+      [placeholder]="placeholder()"
       [id]="id"
-      [attr.inputmode]="kind() === 'text' ? null : kind()"
+      [attr.inputmode]="keyboard()"
       [attr.autocapitalize]="literal() ? 'none' : null"
       [attr.autocorrect]="literal() ? 'off' : null"
       [attr.spellcheck]="literal() ? false : null"
