@@ -5,6 +5,7 @@ import { openAddBrew, showBrewsTab } from '../support/brew-form';
 import { generateDataSet } from '../support/synthetic-data';
 import { LIVE_GRAPH_BUDGETS, type LiveGraphBudget } from './budgets';
 import {
+  brewedAsEspresso,
   expectNoReadingLost,
   measureBackToForm,
   measureLiveStart,
@@ -45,11 +46,13 @@ import {
 
 const WINDOW_MS = LIVE_GRAPH.windowMs;
 const BREWS = 3;
-const DATA = generateDataSet({
-  brews: BREWS,
-  beans: 2,
-  archivedBeanShare: 0,
-});
+const DATA = brewedAsEspresso(
+  generateDataSet({
+    brews: BREWS,
+    beans: 2,
+    archivedBeanShare: 0,
+  }),
+);
 
 /** Starts the app up to the home screen. */
 async function startApp(page: Page, testInfo: TestInfo, data: object) {

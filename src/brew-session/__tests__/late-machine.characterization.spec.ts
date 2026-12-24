@@ -4,7 +4,6 @@ import { GaggimateDevice } from '../../classes/preparationDevice/gaggimate/gaggi
 import { GaggiuinoDevice } from '../../classes/preparationDevice/gaggiuino/gaggiuinoDevice';
 import { SanremoYOUMode } from '../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { jsonCopy } from '../../stores/core/read-only';
-import { itKnownWrong } from '../../test-utils/known-wrong';
 import { BrewSessionDriver } from './brew-session-driver';
 import {
   aMeticulous,
@@ -251,18 +250,14 @@ describe('Brew session', () => {
     });
   });
 
-  itKnownWrong(
-    'starts a Xenia with its chosen script also when the list of the scripts did not load',
-    'the script counts as deleted: it is taken out of the brew, and the next one does not know it any more',
-    async () => {
-      expectUnseen([
-        'XeniaDevice: Error in getScripts(): TypeError: Failed to fetch',
-      ]);
-      const machine = new XeniaStub({ start: 3 });
-      machine.silent.add(SCRIPTS);
-      await openEspresso({ machine });
-      await driver.press('start');
-      expect(commands()).toEqual([runScript(3)]);
-    },
-  );
+  it('starts a Xenia with its chosen script also when the list of the scripts did not load', async () => {
+    expectUnseen([
+      'XeniaDevice: Error in getScripts(): TypeError: Failed to fetch',
+    ]);
+    const machine = new XeniaStub({ start: 3 });
+    machine.silent.add(SCRIPTS);
+    await openEspresso({ machine });
+    await driver.press('start');
+    expect(commands()).toEqual([runScript(3)]);
+  });
 });

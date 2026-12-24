@@ -28,21 +28,50 @@ describe('The page of the barista mode', () => {
     });
   });
 
-  itKnownWrong(
-    'opens nothing by itself where no scale is set up',
-    'says that it needs one and opens the search for it',
-    async () => {
-      const { driver } = await open(NO_SCALE_SET_UP);
-      const { messages, dialogs } = driver.result();
-      expect([messages, dialogs]).toEqual([[], []]);
-    },
-  );
+  it('opens nothing by itself where no scale is set up', async () => {
+    const { driver } = await open(NO_SCALE_SET_UP);
+    await driver.wait(10_000);
+    const { messages, dialogs } = driver.result();
+    expect([messages, dialogs]).toEqual([[], []]);
+  });
+
+  it('looks for a scale with a tap where none is set up', async () => {
+    const { driver } = await open(NO_SCALE_SET_UP);
+    await driver.barista.lookForScale();
+    const { messages, dialogs } = driver.result();
+    expect([messages, dialogs]).toEqual([
+      [],
+      ['bluetooth-device-chooser-popover'],
+    ]);
+  });
+
+  it('offers to look for one also while the machine is away', async () => {
+    const { driver } = await open({
+      ...NO_SCALE_SET_UP,
+      machineAway: true,
+      unseen: [jasmine.stringContaining('Error in deviceConnected()')],
+    });
+    await driver.wait(1000);
+    expect(driver.barista.connections()).toEqual({
+      machine: false,
+      scale: false,
+    });
+    expect(driver.barista.offersScale()).toBeTrue();
+  });
+
+  it('offers no search while the one it knows is away, as the app looks for that by itself', async () => {
+    const { driver } = await open({ scale: null });
+    await driver.wait(1000);
+    expect(driver.barista.offersScale()).toBeFalse();
+  });
 
   it('weighs the next shot with a scale that is connected only then, where none was set up', async () => {
     const { driver, pull } = await open(NO_SCALE_SET_UP);
     expect(driver.barista.connections().scale).toBeFalse();
+    await driver.barista.lookForScale();
     await driver.connectScale(new RecordedScale());
     expect(driver.barista.connections().scale).toBeTrue();
+    expect(driver.barista.offersScale()).toBeFalse();
     await pull(1, fastShot);
     expect(
       driver.result().shots.map(({ brew }) => brew.brew_beverage_quantity),

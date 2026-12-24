@@ -1,3 +1,4 @@
+import { SCALE_TIMER_COMMAND } from '../../classes/devices/bluetoothDevice';
 import { SanremoYOUMode } from '../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { ISettings } from '../../interfaces/settings/iSettings';
 import { BleScale } from './ble-scales';
@@ -240,6 +241,120 @@ describe('A Sanremo YOU and the scale of its brew', () => {
       ]);
       expect(commands()).toEqual([STOP_P1, STOP_P1]);
     });
+  });
+
+  describe('when a start has to wait until the shot before has stopped for good', () => {
+    let machine: SanremoStub;
+
+    /** The next "Start" comes a second after "Done", and could go out another second later. */
+    beforeEach(async () => {
+      // As a real scale does, it still shows what a tare takes off for a moment.
+      scale = new RecordedScale('scale', { tareTakes: 300 });
+      machine = machineWithTarget();
+      await startEspresso({ machine, scale });
+      await driver.wait(5000);
+      await driver.press('finish');
+      await driver.press('reset');
+      await driver.press('start');
+    });
+
+    const untilStarted = async () => {
+      for (let ms = 0; machine.received.length < 3 && ms < 5000; ms += 100) {
+        await driver.wait(100);
+      }
+    };
+    /** The shot is weighed and stopped like any other one, to a reading of the scale. */
+    const expectWholeShot = () => {
+      expect(commands()).toEqual([START_P1, STOP_P1, START_P1, STOP_P1]);
+      const [stoppedAfter] = received().at(-1);
+      expect(stoppedAfter).toBeGreaterThan(33_000);
+      expect(stoppedAfter).toBeLessThan(33_200);
+      expect(phase()).toBe('done');
+      expect(driver.result().brew.brew_beverage_quantity).toBe(35.9);
+    };
+
+    for (const [grams, ms] of [
+      [2, 300],
+      [250, 300],
+      // It takes the first two weights of an espresso whatever they are.
+      [250, 0],
+    ] as const) {
+      it(`begin the brew with that start, on a scale without the ${grams} g that were put on it ${ms} ms after the tap`, async () => {
+        await driver.wait(ms);
+        scale.put({ vessel: grams });
+        await untilStarted();
+        expect(driver.result().brew.brew_beverage_quantity)
+          .withContext('before any coffee')
+          .toBe(0);
+        await driver.play(stopAtWeight);
+
+        expectWholeShot();
+        const { brew, flow, toScale } = driver.result();
+        expect(toScale.slice(-3)).toEqual(['START', 'TARE', 'STOP']);
+        expect(brew.coffee_first_drip_time).toBe(6);
+        const beforeTheDrip = stopAtWeight.readings.findIndex(
+          ([, shown]) => shown > 0,
+        );
+        expect(
+          flow.weight
+            .slice(0, beforeTheDrip)
+            .filter(({ actual_weight }) => actual_weight !== 0),
+        ).toEqual([]);
+      });
+    }
+
+    it('begin it without a pause where the scale shows 0 g, which is told nothing then', async () => {
+      await untilStarted();
+      const [stop, start] = machine.received.slice(-2);
+      expect(start.at - stop.at).toBe(2000);
+      const { flow, toScale } = driver.result();
+      expect(flow.weight.length)
+        .withContext('weights since that start')
+        .toBeLessThan(3);
+      expect(toScale.slice(-2)).toEqual(['RESET', 'START']);
+
+      await driver.play(stopAtWeight);
+      expectWholeShot();
+    });
+
+    it('lose no coffee where the connection breaks by then, and is back only in the middle of the shot', async () => {
+      expectUnseen([jasmine.stringContaining('Connection lost before')]);
+      await driver.wait(300);
+      machine.dropSocket();
+      await untilStarted();
+      await driver.play(stopAtWeight, { to: 8000 });
+      machine.takeSockets();
+      await driver.play(stopAtWeight, { from: 8000 });
+
+      expectWholeShot();
+      expect(driver.result().brew.brew_time).toBe(37);
+      expect(pressures()[0]).withContext('its first report').toBe(9);
+    });
+
+    for (const [name, end] of [
+      [
+        'the button of the scale has ended the brew',
+        () => scale.pressButton(SCALE_TIMER_COMMAND.STOP),
+      ],
+      ['the form is left', () => driver.leave()],
+    ] as const) {
+      it(`start nothing once ${name} while that is tared for it`, async () => {
+        await driver.wait(300);
+        scale.put({ vessel: 250 });
+        await driver.wait(1000);
+        expect(driver.isCovered()).toBeTrue();
+        await end();
+        const { brew } = driver.result();
+        await driver.wait(10_000);
+
+        expect(commands()).toEqual([START_P1, STOP_P1]);
+        expect(machine.brews).toBeFalse();
+        expect(driver.isCovered()).toBeFalse();
+        expect(driver.result().brew)
+          .withContext('its clock stands')
+          .toEqual(brew);
+      });
+    }
   });
 
   describe('while the scale is still set back', () => {

@@ -1167,6 +1167,7 @@
         },
         "SHOT_START_FAILED": "Der Bezug konnte nicht gestartet werden.",
         "SHOT_STOP_FAILED": "Der Bezug konnte nicht gestoppt werden. Bitte an der Maschine beenden.",
+        "NOTED_AS_FAILED": "fehlgeschlagen",
         "CONNECTION_INTERRUPTED": "Die Verbindung zur Maschine ist unterbrochen. Bis sie wieder steht, fehlen ihre Werte.",
         "TYPE_XENIA": {
             "TITLE": "Xenia Maschine",
@@ -1187,6 +1188,7 @@
             "SCRIPT_START_RETRY": "Das Skript ist nicht gestartet, neuer Versuch.",
             "SCRIPT_STOP_FAILED": "Das Skript konnte nicht gestoppt werden.",
             "SCRIPTS_COULD_NOT_BE_LOADED": "Die Skripte konnten nicht von der Xenia geladen werden.",
+            "SCRIPT_BY_NUMBER": "Skript {{number}}",
             "LOGS_COULD_NOT_BE_LOADED": "Die Logs konnten nicht von der Xenia geladen werden."
         },
         "API_VERSION": "API Version",
@@ -1752,7 +1754,7 @@
     "PREPARATION_TYPE_GAGGIUINO": "Gaggiuino",
     "NAV_BARISTAMODE_SECTION": "Barista-Modus",
     "PRESSURE_THRESHOLD_STOP_ACTIVE": "Zeit mit vordefiniertem Druck stoppen",
-    "PRESSURE_THRESHOLD_STOP_ACTIVE_DESCRIPTION": "Diese Einstellung wird nur für Brühungen vom Typ 'Espresso' verwendet. Die Brühung wird erst gestoppt, wenn mindestens 10 Sekunden vergangen sind und mindestens einmal 1 bar Druck erreicht wurde. Nachdem diese Bedingungen erfüllt sind, wird der hier eingestellte minimale Druckschwellenwert überprüft und bei Erreichen die Brühung gestoppt. ACHTUNG: Dies hat keine Auswirkung, wenn eine Smart-Waage verwendet wird",
+    "PRESSURE_THRESHOLD_STOP_ACTIVE_DESCRIPTION": "Diese Einstellung wird nur für Brühungen vom Typ 'Espresso' verwendet. Die Brühung wird erst gestoppt, wenn mindestens 10 Sekunden vergangen sind und mindestens einmal 1 bar Druck erreicht wurde. Nachdem diese Bedingungen erfüllt sind, wird der hier eingestellte minimale Druckschwellenwert überprüft und bei Erreichen die Brühung gestoppt. ACHTUNG: Dies hat keine Auswirkung, wenn eine Smart-Waage verwendet wird, und auch nicht bei einer Sanremo YOU oder Meticulous: Sie melden das Ende des Bezugs selbst.",
     "ANALYTICS": {
         "TURN_ON_TITLE": "Nutzungsanalyse aktivieren?",
         "ON": "Nutzungsanalyse an",

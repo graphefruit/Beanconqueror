@@ -10,12 +10,13 @@ import {
 } from '../../../../brew-session/__tests__/linked-scale';
 import type { LagLesson } from '../../../../brew-session/rules/lag-lesson';
 import type { StopCause } from '../../../../brew-session/rules/machine-stop-rules';
-import type { Suppliers } from '../../../../brew-session/rules/measure-sources';
+import type { StandingTime } from '../../../../brew-session/rules/start-rules';
 import { Brew } from '../../../../classes/brew/brew';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
 import { Preparation } from '../../../../classes/preparation/preparation';
 import { Settings } from '../../../../classes/settings/settings';
 import { Vessel } from '../../../../classes/vessel/vessel';
+import { PreparationDeviceType } from '../../../../enums/preparationDevice/preparationDeviceType';
 import { ISettings } from '../../../../interfaces/settings/iSettings';
 import { UIHelper } from '../../../../services/uiHelper';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
@@ -54,7 +55,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     timerPaused: jasmine.Spy;
     timerTicked: jasmine.Spy;
     setFirstDripFromMachine: jasmine.Spy;
-    sources: WritableSignal<Suppliers>;
+    sources: WritableSignal<StandingTime['suppliers']>;
     getAvgFlow: () => number;
     setLastShotInformation: () => void;
     flow_profile_raw: BrewFlow;
@@ -82,7 +83,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       timerPaused: jasmine.createSpy('timerPaused'),
       timerTicked: jasmine.createSpy('timerTicked'),
       setFirstDripFromMachine: jasmine.createSpy('setFirstDripFromMachine'),
-      sources: signal(NO_SUPPLIERS),
+      sources: signal({ ...NO_SUPPLIERS, machine: null }),
       getAvgFlow: () => 0,
       setLastShotInformation: () => undefined,
       flow_profile_raw: new BrewFlow(),
@@ -403,8 +404,8 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       component.timer.isTimerRunning = () => false;
     });
 
-    const suppliedBy = (by: Partial<Suppliers>) =>
-      graph.sources.set({ ...NO_SUPPLIERS, ...by });
+    const suppliedBy = (by: Partial<StandingTime['suppliers']>) =>
+      graph.sources.set({ ...NO_SUPPLIERS, machine: null, ...by });
     const blockedWith = () =>
       showMessage.calls.mostRecent()?.args[0] as string | undefined;
 
@@ -430,7 +431,11 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     });
 
     it('gives the general hint while a machine weighs the brew', async () => {
-      suppliedBy({ weight: 'machine', pressure: 'machine' });
+      suppliedBy({
+        machine: PreparationDeviceType.METICULOUS,
+        weight: 'machine',
+        pressure: 'machine',
+      });
 
       await component.timerStartPressed('button');
 

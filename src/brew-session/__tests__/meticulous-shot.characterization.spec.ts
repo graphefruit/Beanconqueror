@@ -125,7 +125,7 @@ describe('Brew session', () => {
       expect(driver.result().brew.brew_time).toBe(30);
     });
 
-    it('ends the brew with the fall of its pressure where the settings say so and no scale is there', async () => {
+    it('is recorded to the end it reports also where its pressure falls before that and the settings end a brew with it', async () => {
       await start(
         {},
         {
@@ -137,9 +137,9 @@ describe('Brew session', () => {
       );
       await driver.wait(35_000);
       expect(phase()).toBe('done');
-      expect(driver.result().brew.brew_time).toBe(18);
-      expect(driver.result().messages).toEqual([STARTED]);
-      expect(weights().length).toBe(181);
+      expect(driver.result().brew.brew_time).toBe(30);
+      expect(driver.result().messages).toEqual([STARTED, ENDED]);
+      expect(weights().length).toBe(300);
     });
 
     it('is started by nobody when the chosen profile is no longer there', async () => {

@@ -30,11 +30,13 @@ describe('BrewAddComponent VoiceOver Magic Tap', () => {
     timer.isTimerRunning.and.returnValue(false);
     timer.getSeconds.and.returnValue(0);
     brewing = jasmine.createSpyObj('brewing', [
+      'barButtons',
       'barPressed',
       'timerReset',
       'timerStartPressed',
     ]);
     brewing.timer = timer;
+    brewing.barButtons.and.returnValue({ main: 'start' });
     awaitsShot = false;
     scale = linkScale(null);
     taken = undefined;
@@ -79,6 +81,14 @@ describe('BrewAddComponent VoiceOver Magic Tap', () => {
     expect(brewing.timerStartPressed).toHaveBeenCalledOnceWith('button');
     expect(timer.resetWithoutEmit).not.toHaveBeenCalled();
     expect(brewing.timerReset).not.toHaveBeenCalled();
+  });
+
+  it('is "Start now" in the wait for the first weight, as the main button is', async () => {
+    brewing.barButtons.and.returnValue({ main: 'startNow' });
+
+    await component.handleVoiceOverMagicTap();
+
+    expect(brewing.timerStartPressed).toHaveBeenCalledOnceWith('startNow');
   });
 
   it('leaves a time the timer shows to the start, as the bar does', async () => {

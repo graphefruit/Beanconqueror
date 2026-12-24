@@ -1294,8 +1294,8 @@ connected or went, from the start of the form on.
 - A brew can begin before all of that is done. It drops the commands that are still
   due. The reset clears what was recorded at once, so nothing of the new brew is
   lost when the devices are ready. The barista mode looks for the next shot only
-  after the commands. So a shot that the app has not told to stop, as one that the
-  fall of the pressure has ended, has a moment to end, or it would count as the next.
+  after the commands. So a shot that the app has not told to stop, as one that runs
+  dry without a weight to stop at, has a moment to end, or it would count as the next.
 - If the settings say so, the start tares the scale and waits until that shows: 3
   readings of 0 g or less, 21 readings of anything, or 3 seconds without one.
 - There is one wait for the first weight at a time, and `waits()` says whether it goes
@@ -1337,8 +1337,8 @@ and is reset, and, from the start of the form on, when a sensor connected or wen
 It gets the readings while the clock of the brew runs, of a sensor that measures
 the brew ([One supplier per value](#one-supplier-per-value)). Before that it only
 hears that a sensor reached the value that starts the brew, once. A sensor beside a
-machine that measures the same does neither. Only beside a Xenia without a start
-script it can start a brew that does not record it.
+machine that measures the same does neither. Only a thermometer beside a Xenia
+without a start script can start a brew that does not record it.
 
 | Sensor                      | Set to zero                                | Told to send and to stop                     |
 | --------------------------- | ------------------------------------------ | -------------------------------------------- |
@@ -1364,7 +1364,8 @@ script it can start a brew that does not record it.
   Whatever such a sensor shows without pressure stays in the curve.
 - The start sets it to zero again. It does not where the pressure starts brews, as
   that may be there already, nor after the wait for the first weight, which has
-  begun with a zero.
+  begun with a zero: the machine may press by then, whether that weight or "Start now"
+  ends the wait.
 - Nothing waits for the answer to a zero. A command that the sensor refuses is
   logged, and the brew goes on.
 - A stored brew that is edited leaves the sensors alone until its reset, after which
@@ -1413,15 +1414,17 @@ for the start at once. The clock belongs to the first, whatever comes after it.
 Only a tap in the app sends a machine its start, or has the brew wait for a shot
 that somebody starts there (`startAtMachine()`). A brew that begins with the button
 of its scale, with a weight or by a sensor listens to its machine and tells it
-nothing. `endsAtWeight()` tells the brew-by-weight webhook whether the shot ends at its
-weight without it: the app stops the machine there with what is chosen, or that ends each
-shot itself, as a Meticulous does. Beside every other one it is called, and its weight
-stands in a new brew: also beside a Sanremo YOU that the app only records, and beside a
-Xenia that runs a script of its own at the weight, which need not stop it. While the brew
-runs it goes by the weight that the app holds for the shot. `timeAtStart()` says
-what the start does with a time the brew already shows, whoever starts it: one of
-this brew has to be reset first where a device records it, one taken over from
-the last brew makes way for 0.
+nothing. In the barista mode, where each shot begins at the machine, the start
+button of the scale does nothing (`scaleButtonStarts()`). `endsAtWeight()` tells the
+brew-by-weight webhook whether the shot ends at its weight without it: the app stops
+the machine there with what is chosen, or that ends each shot itself, as a Meticulous
+does. Beside every other one it is called, and its weight stands in a new brew: also
+beside a Sanremo YOU that the app only records, and beside a Xenia that runs a script
+of its own at the weight, which need not stop it. While the brew runs it goes by the
+weight that the app holds for the shot. `timeAtStart()` says what the start does with a
+time the brew already shows, whoever starts it: one of this brew has to be reset first
+where a device records it, or a machine that reports its shot, which begins at 0. One
+taken over from the last brew makes way for 0.
 
 While the app waits for the machine (`awaitsShot` of the graph component), the
 timer runs from the tap on and the weights are recorded, so nothing is lost
@@ -1436,6 +1439,16 @@ timer that was started another way stands, with "Start timer" in the wait, with
 the button of the scale or by a sensor: a report that comes later takes back
 nothing of what was timed and weighed since, and the values of the machine join
 it. That goes for a machine as well which a tap would have started.
+
+A Sanremo YOU can get its start seconds after the tap as well, as that waits until the
+shot before has stopped for good. There the brew throws away what it has measured since
+the tap as soon as this start can go out, and not with the report (`startsLate()` of the
+listener, `beginLate()` of the graph component): where the connection breaks by then, the
+report comes in the middle of the shot, and a tare would take off what is in the cup. It
+gets ready as after any tap: what was put on the scale meanwhile is tared, and the
+machine starts once that shows. The graph is cleared only then, as the first weights of a
+new one count whatever they are, and those of a cup would stop the shot at once. The
+amounts that were weighed by then go with it (`forgetWeighed()` of the form).
 
 Every stop of a brew ends the reading of its machine (`leaveMachine()` of the
 graph component), whether the app told that one to stop or not: what it
@@ -1480,9 +1493,23 @@ later, does not take it for a new one, unless the stop has failed. After a break
 connection nobody knows whether the machine has taken the stop, and the driver does not
 notice when another shot has begun meanwhile. The volume tells that: it goes on in the
 same shot, and the next one counts it from 0. In the form the app has started the next
-one itself, so what shows then belongs to the brew in any case. The brew form and the
-barista mode differ in two options: whether the paddle counts as a shot, and whether each
-program stops at a weight of its own.
+one itself, so what shows then belongs to the brew in any case.
+
+The start of the next brew has to wait as well. The driver watches a stop for two seconds
+or more, and would take a shot that begins meanwhile for the one before, running again,
+and stop it. So the start goes out once that stop is settled (`underWatch`) and the brew
+is ready for it, and not at all when "Done" or the end of the brew comes first. The brew
+hears nothing of a shot that shows by then, and no weight stops one, as its own is still
+to come.
+
+A start waits only for a stop that the driver holds, not for one that the app itself still
+holds back: for a shot that does not show yet, after a stop that nothing has confirmed,
+or for a dry coffee. It takes that back and goes out at once. So the machine can get it
+while it brews or is about to, and is not stopped before. What a real one does with a
+second start is not known.
+
+The brew form and the barista mode differ in two options: whether the paddle counts as a
+shot, and whether each program stops at a weight of its own.
 
 The part of the Meticulous has two: `meticulous.ts` loads the chosen profile and
 starts it, or nothing where that fails or takes more than twenty seconds, as a
@@ -1509,9 +1536,10 @@ there are no readings, and the user is told so once in a brew; one that opens la
 is read from then on. The driver of a Move 2 keeps the values from before a loss,
 so its part asks the form whether it is in reach. A Xenia answers an error without
 any value: that is a gap in the graph and not 0 bar, and four seconds without a
-value count as a lost connection. A machine that answers only once another method
-was chosen or the form was left is none of this brew (`isGivenBack()` of the
-machine part): nothing reads or starts it, and no message about it follows the
+value count as a lost connection. A script or a stop that it answers with an error
+has failed like one that does not get through. A machine that answers only once
+another method was chosen or the form was left is none of this brew (`isGivenBack()`
+of the machine part): nothing reads or starts it, and no message about it follows the
 user. A brew of the form that begins without its machine, or loses it before the
 shot shows, runs on from the tap, and the shot that shows later begins no time
 anew; one that waits for the machine begins with its shot (`countsFromTap()`). So
@@ -1575,20 +1603,24 @@ stop since, as a script starts one that stands. That goes for the script of the
 first drip, for that of the weight, in whose place the machine is stopped then, and
 for the look two seconds after the start, which runs the first script once more
 where it does not run. A brew that goes on after "Done", or that came to the
-machine in the middle, starts nothing there, whatever was chosen in between.
+machine in the middle, starts nothing there, whatever was chosen in between. The
+scripts that are chosen run also when the list of them did not load; the form names
+them by their numbers then. One that a loaded list does not hold any more is taken back.
 
-The fall of the pressure ends the recording, where the settings say so and no scale
-weighs. It is a fall only once the pressure was above the threshold of the settings
-(`followPressure()`). On its way up it passes what lies below a high one as well, in a
-preinfusion and after a pause without pressure. At a threshold of 1 bar or more a script
-presses on after the fall, so a Xenia is told to stop with it, and no other machine
-(`stoppedWhenPressureFalls` of the capabilities). The app cannot see whether
-that pressure would rise again, as after a bloom: such a script needs a lower threshold.
+The fall of the pressure ends the recording, where the settings say so, no scale
+weighs and no machine in reach reports the end of the shot, as its pressure can fall in
+the middle of one. It is a fall only once the pressure was above the threshold of the
+settings (`followPressure()`). On its way up it passes what lies below a high one as
+well, in a preinfusion and after a pause without pressure. At a threshold of 1 bar or
+more a script presses on after the fall, so a Xenia is told to stop with it, and no
+other machine (`stoppedWhenPressureFalls` of the capabilities). The app cannot see
+whether that pressure would rise again, as after a bloom: such a script needs a lower
+threshold.
 With no pressure left no machine is told to stop: either it stands, or a script makes a
 pause, and a stop would end that before its main part. A Xenia is asked which of both it
 is (`brewsOn()`): the recording goes on through the pause and ends with the script. Where
-it does not answer, the recording stops in the pause, as it does with every other
-machine, and goes on with "Resume".
+it does not answer, the recording stops in the pause, as it does with a Move 2 and
+without a machine, and goes on with "Resume".
 
 A Sanremo YOU and a Meticulous report the end of a shot, whether it ended by itself
 or somebody pressed the button at the machine. Without a scale the brew ends with it.
@@ -1618,11 +1650,11 @@ cause beside the recording, until the brew goes on or is reset (`stoppedBy` of t
 graph component). It is not stored, and nothing shows it yet.
 
 What a Xenia was told in a shot belongs to its result, a line each with the time of
-the brew. The graph component keeps the lines beside the recording (`machineNotes`)
-and loses them with it, at a reset. The brew stays as it was entered until it is
-saved: `BrewSaveRunner` puts them below the note then, before the log of the machine
-that some want there as well. A brew whose form shows no note gets none of them,
-whether it is new or edited.
+the brew, which also says when that has failed. The graph component keeps the lines
+beside the recording (`machineNotes`) and loses them with it, at a reset. The brew
+stays as it was entered until it is saved: `BrewSaveRunner` puts them below the note
+then, before the log of the machine that some want there as well. A brew whose form
+shows no note gets none of them, whether it is new or edited.
 
 A Sanremo YOU takes only one socket client. The brew, the machine page and the
 profile screens therefore share one connection per address, held by
@@ -1670,8 +1702,9 @@ another place:
 
 - whose readings count the time that the values are stored with (`clock`): the
   weights, and while none come, each sensor;
-- what can end the shot (`endBy`): a weight that stands still, the fall of the
-  pressure where no scale weighs, or the end that the machine reports;
+- what can end the shot (`endBy`): a weight that stands still, the end that the
+  machine reports or, where no scale weighs and no machine tells that, the fall of the
+  pressure;
 - which amount the weight is (`kind`): the beverage of an espresso, else the water;
 - which connected device is not used and why (`unused`). It stays connected, but is
   neither recorded nor told anything, unless it starts the brew, and the devices of
@@ -1699,7 +1732,10 @@ stores (`src/stores/baristamode/barista-rules.ts`). The machine's socket
 reports no change, so the screen reads it every 250 ms into a signal; the
 scale follows the Bluetooth events. The chips, the reconnect card and the
 announcement of a changed connection follow these signals, which the OnPush
-tab shell needs: a plain field would not be shown until the next tap.
+tab shell needs: a plain field would not be shown until the next tap. Where no
+scale is set up, a card at the top offers to look for one, also while the machine is
+away; nothing opens by itself. For a scale that is set up there is no card, as the
+app looks for that one on its own (`lacksScale`).
 
 The weight typed for a program and the lag a shot teaches it are settings of the
 machine (`customParams` of the connection), which its page changes too, also

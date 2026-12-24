@@ -395,6 +395,65 @@ describe('Brew session', () => {
       expect(machine.connections).toBe(1);
     });
 
+    it('brews on when it is started again right after a "Done" from before it showed its shot', async () => {
+      const machine = new SanremoStub();
+      await startEspresso({ machine, scale: undefined });
+      await driver.wait(300);
+      await driver.press('finish');
+      await driver.wait(300);
+      await driver.press('reset');
+      await driver.press('start');
+      await driver.wait(10_000);
+
+      expect(commands()).toEqual([START_P1, STOP_P1, START_P1]);
+      expect(phase()).toBe('running');
+      expect(pressures().at(-1)).toBe(9);
+      expect(driver.result().messages).toEqual([SHOT_STARTED]);
+    });
+
+    describe('that is started again right after "Done" and "Reset"', () => {
+      let machine: SanremoStub;
+
+      /** The next "Start" comes about half a second after the stop. */
+      beforeEach(async () => {
+        machine = new SanremoStub();
+        await startEspresso({ machine, scale: undefined, otherMethod: {} });
+        await driver.wait(5000);
+        await driver.press('finish');
+        await driver.press('reset');
+        await driver.press('start');
+      });
+
+      it('brews on, as the start waits until the shot before has stopped for good', async () => {
+        await driver.wait(10_000);
+        expect(commands()).toEqual([START_P1, STOP_P1, START_P1]);
+        const [stop, start] = machine.received.slice(-2);
+        expect(start.at - stop.at).toBe(2000);
+        expect(machine.brews).toBeTrue();
+
+        const { brew, messages } = driver.result();
+        expect(phase()).toBe('running');
+        expect(messages).toEqual([SHOT_STARTED, SHOT_STARTED]);
+        // It counts from its own shot on.
+        expect(brew.brew_time).toBe(8);
+        expect(pressures().at(-1)).toBe(9);
+      });
+
+      for (const [name, end] of [
+        ['"Done" comes', () => driver.press('finish')],
+        ['the form is left', () => driver.leave()],
+        ['another method is chosen', () => driver.changeMethod()],
+      ] as const) {
+        it(`is not started any more when ${name} before its start has gone out`, async () => {
+          await driver.wait(500);
+          await end();
+          await driver.wait(10_000);
+          expect(commands()).toEqual([START_P1, STOP_P1]);
+          expect(machine.brews).toBeFalse();
+        });
+      }
+    });
+
     it('is let go when another method is chosen in the middle of its shot, which is weighed on', async () => {
       const machine = new SanremoStub({ stopAtWeight: 36 });
       await startEspresso({ machine, otherMethod: {} });

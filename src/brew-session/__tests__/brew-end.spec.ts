@@ -19,13 +19,13 @@ const AT_4_BAR: Partial<ISettings> = {
 };
 
 /**
- * Without a scale the pressure tells that a shot is over. The machine goes on
- * reporting it, and the app reads that ten times a second.
+ * Without a scale the pressure tells that a shot is over, unless the machine reports
+ * the end itself. A machine goes on telling its pressure after that, and the app reads
+ * it ten times a second.
  */
 describe('Ending a brew by the pressure of its machine', () => {
   let driver: BrewSessionDriver;
-  let machine: SanremoStub;
-  /** What the machine reports. It brews on, or the end of its shot would end the brew. */
+  /** What the machine presses with. */
   let bar: number;
   const {
     awaitShot,
@@ -37,22 +37,14 @@ describe('Ending a brew by the pressure of its machine', () => {
     pressures,
   } = useBrewSession((own) => (driver = own));
 
-  beforeEach(() => {
-    bar = 9;
-    machine = new SanremoStub({
-      mode: SanremoYOUMode.LISTENING,
-      bar: () => bar,
-    });
-  });
-
-  /** An espresso that was started at the machine and runs for 15 seconds. */
+  /** An espresso that has run for 15 seconds. */
   const brew = async (settings: Partial<ISettings> = {}) => {
-    await awaitShot({
-      machine,
+    bar = 9;
+    await startEspresso({
+      machine: new Move2Stub({ bar: () => bar }),
       scale: undefined,
       settings: { pressure_threshold_stop_shot_active: true, ...settings },
     });
-    machine.pressProgram(1);
     await driver.wait(15_000);
     expect(phase()).toBe('running');
   };
@@ -90,22 +82,52 @@ describe('Ending a brew by the pressure of its machine', () => {
     expect(saving()).toEqual({ countdowns: 1, stored: 0 });
   });
 
-  it('stores a shot of the barista mode once', async () => {
-    machine = new SanremoStub({
-      mode: SanremoYOUMode.LISTENING,
-      // So the pressure ends the shot before the machine does.
-      bar: (second) => (second < 10 ? 9 : 3),
-    });
-    await openBaristaMode({ machine, scale: undefined, settings: AT_4_BAR });
-    machine.pressProgram(1);
-    await driver.wait(11_500);
-    expect(driver.result().shots.length)
-      .withContext('while the machine brews on')
-      .toBe(1);
-    machine.endShot();
-    await driver.wait(3000);
+  describe('is left to a Sanremo YOU, which reports the end of its shot,', () => {
+    /** It falls to 3 bar after ten seconds, while the machine brews on. */
+    const fallsTo3Bar = (second: number) => (second < 10 ? 9 : 3);
+    const setup = { scale: undefined, settings: AT_4_BAR };
 
-    expect(driver.result().shots.length).toBe(1);
+    for (const [how, mode, told] of [
+      [
+        'where the app starts it',
+        SanremoYOUMode.PROFILE_P1_CONTROLLING,
+        [START_P1],
+      ],
+      ['where the app only records', SanremoYOUMode.LISTENING, []],
+    ] as const) {
+      it(how, async () => {
+        const machine = new SanremoStub({ mode, bar: fallsTo3Bar });
+        await awaitShot({ ...setup, machine });
+        if (told.length === 0) {
+          machine.pressProgram(1);
+        }
+        await driver.wait(30_000);
+        expect([phase(), pressures().at(-1)]).toEqual(['running', 3]);
+
+        machine.endShot();
+        await driver.wait(1000);
+        const { brew, stoppedBy } = driver.result();
+        expect([phase(), stoppedBy]).toEqual(['done', 'machineEnded']);
+        expect(brew.brew_time).toBeGreaterThan(28);
+        expect(commands()).toEqual(told);
+      });
+    }
+
+    it('in the barista mode, which stores the whole shot once', async () => {
+      const machine = new SanremoStub({ bar: fallsTo3Bar });
+      await openBaristaMode({ ...setup, machine });
+      machine.pressProgram(1);
+      await driver.wait(20_000);
+      expect(driver.result().shots)
+        .withContext('while the machine brews on')
+        .toEqual([]);
+
+      machine.endShot();
+      await driver.wait(3000);
+      const { shots } = driver.result();
+      expect(shots.length).toBe(1);
+      expect(shots[0].brew.brew_time).toBeGreaterThan(18);
+    });
   });
 
   it('ends the recording as well', async () => {
@@ -179,11 +201,6 @@ describe('Ending a brew by the pressure of its machine', () => {
       ]);
       expect(driver.result().brew.brew_time).toBe(25);
       expect(driver.result().machineNotes.at(-1)).toContain('25: Stop script');
-    });
-
-    it('tells a Sanremo YOU nothing', async () => {
-      await brewDown(new SanremoStub({ bar: falls }));
-      expect(commands()).toEqual([START_P1]);
     });
 
     it('tells a Move 2 nothing', async () => {

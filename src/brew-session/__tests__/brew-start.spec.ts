@@ -5,6 +5,7 @@ import { SanremoYOUDevice } from '../../classes/preparationDevice/sanremo/sanrem
 import { FlowSeriesBuffer } from '../../components/brews/graph/flow-series-buffer';
 import { UplotRenderer } from '../../components/brews/graph/uplot-renderer';
 import { SanremoYOUMode } from '../../enums/preparationDevice/sanremo/sanremoYOUMode';
+import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { BrewBarMain } from '../../interfaces/brew/brew-bar';
 import { ISettings } from '../../interfaces/settings/iSettings';
 import { clockText } from '../../stores/core/clock-text';
@@ -716,6 +717,84 @@ describe('Starting a brew', () => {
     const { flow, toScale } = driver.result();
     expect(toScale).toEqual([...SET_BACK, 'START']);
     expect(flow.weight.at(-1).actual_weight).toBe(150);
+  });
+
+  describe('a time of this brew', () => {
+    const time = () => driver.result().brew.brew_time;
+    const enterFor = async (machine: MachineStub) => {
+      await open({ machine });
+      await driver.enterTime('time', 25);
+    };
+    /** Taps the main button, which says no more than that `seconds` have to be reset first. */
+    const isLocked = async (seconds: number) => {
+      const start = main();
+      await driver.press(start);
+      await driver.wait(5000);
+      expect([phase(), time(), commands()]).toEqual(['before', seconds, []]);
+      expect(driver.result().messages).toEqual([
+        'BREW_CANT_START_BECAUSE_TIMER_NOT_RESETTED_GENERAL_DESCRIPTION',
+      ]);
+      await driver.press('reset');
+      await driver.press(start);
+      await driver.wait(4000);
+      expect(time()).toBeLessThan(5);
+    };
+
+    for (const [name, make, then, told] of [
+      [
+        'P1 of a Sanremo YOU',
+        () => sanremo(PROFILE_P1_CONTROLLING),
+        'running',
+        [START_P1],
+      ],
+      [
+        'a Sanremo YOU that is only recorded',
+        () => sanremo(LISTENING),
+        'waiting',
+        [],
+      ],
+      [
+        'a profile of a Meticulous',
+        () => meticulous('evening'),
+        'running',
+        ['load evening', 'start'],
+      ],
+    ] as const) {
+      it(`that is entered has to be reset before ${name}, whose report begins it at 0`, async () => {
+        await enterFor(make());
+        await isLocked(25);
+        expect(phase()).toBe(then);
+        expect(commands()).toEqual([...told]);
+      });
+    }
+
+    for (const [name, make] of [
+      ['a Sanremo YOU', () => sanremo(LISTENING)],
+      ['a Meticulous', () => meticulous()],
+    ] as const) {
+      it(`that is stored has to be reset before ${name} records the brew anew`, async () => {
+        await driver.open({
+          mode: 'edit',
+          style: PREPARATION_STYLE_TYPE.ESPRESSO,
+          machine: make(),
+        });
+        await isLocked(30);
+        expect(phase()).toBe('waiting');
+      });
+    }
+
+    for (const [name, make] of [
+      ['the start script of a Xenia', () => new XeniaStub()],
+      ['a Move 2', () => new Move2Stub()],
+    ] as const) {
+      it(`that is entered counts on beside ${name}, which tells nothing of its shot`, async () => {
+        await enterFor(make());
+        await driver.press('start');
+        await driver.wait(3000);
+        expect([phase(), time()]).toEqual(['running', 28]);
+        expect(driver.result().messages).toEqual([]);
+      });
+    }
   });
 
   describe('the time of the last brew', () => {

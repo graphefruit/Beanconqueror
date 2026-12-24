@@ -21,6 +21,9 @@ const RESTART_MS = 300;
 /** A sensor that has just connected gets this long until it is set to zero. */
 const SETTLE_MS = 1000;
 
+/** The starts out of the wait for the first weight, which has begun with a zero. */
+const OUT_OF_WAIT: readonly StartCause[] = ['scaleWeight', 'startNow'];
+
 /** What is logged when a pressure sensor does not take one of its commands. */
 const REFUSED = {
   updateZero: 'Pressure device - set to zero failed',
@@ -183,12 +186,12 @@ export class SensorLinks {
     this.begun = true;
     // It may be hot still when the brew is reset, also while the clock runs.
     this.mustFall.add('temperature');
-    // Where the pressure starts brews it may be there already, and the wait for
-    // the first weight has begun with a zero.
+    // The pressure may be there already where it starts brews, and so it may be in the
+    // wait for the first weight.
     if (
       !isZeroed &&
       startsAt.pressure === undefined &&
-      cause !== 'scaleWeight'
+      !OUT_OF_WAIT.includes(cause)
     ) {
       this.zeroPressure();
     }

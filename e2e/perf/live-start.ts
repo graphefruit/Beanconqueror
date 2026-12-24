@@ -56,6 +56,24 @@ export interface ReadingCount {
   savedTemperature: number;
 }
 
+/**
+ * `data` whose brews were all made with its espresso method, so that a new brew is one as well: only
+ * there a pressure sensor counts, and with it the graph draws every line that the simulation sends.
+ */
+export function brewedAsEspresso(data: SyntheticDataSet): SyntheticDataSet {
+  const espresso = data.PREPARATION.find(
+    ({ style_type }) => style_type === 'ESPRESSO',
+  );
+  if (!espresso) {
+    throw new Error('the data have no espresso method');
+  }
+  const method_of_preparation = espresso.config.uuid;
+  return {
+    ...data,
+    BREWS: data.BREWS.map((brew) => ({ ...brew, method_of_preparation })),
+  };
+}
+
 /** `data` with the settings of a user whose "Start" opens the live view. */
 export function withLiveViewOnStart(
   data: SyntheticDataSet,

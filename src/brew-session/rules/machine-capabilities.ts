@@ -136,6 +136,13 @@ export const MACHINE_CAPABILITIES: Readonly<
   [PreparationDeviceType.GAGGIMATE]: IMPORT_ONLY,
 };
 
+/** What a machine sends while its shot runs: nothing where its shots are imported. */
+export function readingsOf(
+  type: PreparationDeviceType | null | undefined,
+): readonly MachineReading[] {
+  return (type && MACHINE_CAPABILITIES[type]?.live) ?? [];
+}
+
 /**
  * Whether a machine ends its shots itself, as by their profile: the app follows them,
  * but cannot stop it.

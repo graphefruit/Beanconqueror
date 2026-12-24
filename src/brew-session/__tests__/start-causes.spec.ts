@@ -10,6 +10,7 @@ import {
   MachineStub,
   MeticulousStub,
   SanremoStub,
+  STOP_P1,
 } from './machine-stubs';
 import { Move2Stub } from './move2-stub';
 import { importedMachineStub } from './silent-machine-stubs';
@@ -37,7 +38,9 @@ const STARTED_BY_ALL: Partial<ISettings> = {
 /** What comes of a cause: the brew begins, with a start for the machine or without, or it does not. */
 type Outcome =
   'the brew' | 'the brew and the machine' | 'the wait for it' | 'nothing';
-type Row = Readonly<Record<StartCause, Outcome>>;
+/** "Start now" is what the main button offers in the wait for the first weight. */
+type Cause = Exclude<StartCause, 'startNow'>;
+type Row = Readonly<Record<Cause, Outcome>>;
 
 /** The shot of the brew is one that nobody tells the app of. */
 const UNSEEN: Row = {
@@ -61,6 +64,8 @@ const BY_THE_APP: Row = {
 const AT_THE_MACHINE: Row = { ...BY_THE_APP, button: 'the wait for it' };
 /** The machine weighs the coffee itself, so the scale has no part in the brew. */
 const WEIGHED_BY_IT = { scaleButton: 'nothing' } as const;
+/** It measures the pressure itself, so the sensor has none either. */
+const PRESSURE_BY_IT = { pressure: 'nothing' } as const;
 
 const sanremo = (mode: SanremoYOUMode) => () => new SanremoStub({ mode });
 
@@ -72,7 +77,11 @@ const MACHINES: readonly [
   ['no machine', () => undefined, UNSEEN],
   ['a GaggiMate', () => importedMachineStub('GAGGIMATE'), UNSEEN],
   ['a Gaggiuino', () => importedMachineStub('GAGGIUINO'), UNSEEN],
-  ['a Xenia without a start script', () => new XeniaStub({ start: 0 }), UNSEEN],
+  [
+    'a Xenia without a start script',
+    () => new XeniaStub({ start: 0 }),
+    { ...UNSEEN, ...PRESSURE_BY_IT },
+  ],
   ['a Xenia with a start script', () => new XeniaStub(), BY_THE_APP],
   ['a Move 2', () => new Move2Stub(), BY_THE_APP],
   [
@@ -138,7 +147,7 @@ describe('What starts a brew', () => {
     }
   };
 
-  const HAPPENS: Readonly<Record<StartCause, () => Promise<void> | void>> = {
+  const HAPPENS: Readonly<Record<Cause, () => Promise<void> | void>> = {
     button: async () => {
       await waitForScale();
       const { main } = driver.buttons();
@@ -172,7 +181,7 @@ describe('What starts a brew', () => {
     );
   };
   /** Lets it happen and sets the form back. */
-  const outcomeOf = async (cause: StartCause): Promise<Outcome> => {
+  const outcomeOf = async (cause: Cause): Promise<Outcome> => {
     const { length } = commands();
     await HAPPENS[cause]();
     await driver.wait(2000);
@@ -210,7 +219,7 @@ describe('What starts a brew', () => {
         );
         await calmDown();
 
-        const outcomes = {} as Record<StartCause, Outcome>;
+        const outcomes = {} as Record<Cause, Outcome>;
         for (const cause of [
           'machine',
           'pressure',
@@ -285,7 +294,7 @@ describe('What starts a brew', () => {
     });
   });
 
-  it('in the barista mode, which has no button for it: the machine, and still the button of the scale', async () => {
+  it('in the barista mode, which has no button for it: the machine alone, not even the button of the scale', async () => {
     machine = new SanremoStub({ stored: { stopAtWeightP1: 36 } });
     await openBaristaMode({
       machine,
@@ -295,7 +304,7 @@ describe('What starts a brew', () => {
     });
     await calmDown();
 
-    const begun: StartCause[] = [];
+    const begun: Cause[] = [];
     for (const cause of [
       'pressure',
       'temperature',
@@ -312,11 +321,13 @@ describe('What starts a brew', () => {
       if (driver.result().brew.brew_time > 0) {
         begun.push(cause);
         scale.pressButton('stop');
+        await driver.wait(1500);
       }
       await calmDown();
       await driver.wait(3000);
     }
 
-    expect(begun).toEqual(['scaleButton', 'machine']);
+    expect(begun).toEqual(['machine']);
+    expect(commands()).withContext('with its stop button').toEqual([STOP_P1]);
   });
 });

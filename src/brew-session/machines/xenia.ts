@@ -30,7 +30,7 @@ const STANDBY_CELSIUS = 70;
 /** What a Xenia that runs a script gives as its MA_STATUS. */
 const RUNS_SCRIPT = 3;
 /** The scripts up to this one are on every Xenia; the others are those of its owner. */
-const LAST_GENERAL_SCRIPT = 2;
+export const LAST_GENERAL_SCRIPT = 2;
 
 /** How the note of a brew calls the ways to end a script. */
 const STOP_NOTE: Readonly<Record<MachineStopCause, string>> = {
@@ -76,7 +76,7 @@ function toHundredth(value: unknown): number | undefined {
  * A Xenia, which brews by scripts: the app runs one at the start, one at the
  * first drip and one at the weight, or stops the one that runs. It reports no
  * shot, so the app looks whether its script runs. The note of the brew lists
- * what the machine was told, whatever became of it.
+ * what the machine was told, also what it did not take.
  */
 export class XeniaBrewMachine implements BrewMachine {
   public readonly type = PreparationDeviceType.XENIA;
@@ -302,7 +302,7 @@ export class XeniaBrewMachine implements BrewMachine {
     failed: string,
   ): Promise<void> {
     const listener = this.listening?.listener;
-    listener?.note?.(note);
+    listener?.note?.(note, order);
     try {
       await order;
     } catch (error) {

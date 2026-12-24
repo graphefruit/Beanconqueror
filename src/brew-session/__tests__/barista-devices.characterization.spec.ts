@@ -265,37 +265,69 @@ describe('A barista shot', () => {
   });
 
   describe('that is stopped with the button of the scale', () => {
-    const stoppedAtTheScale = async () => {
+    const stoppedWith = async (button: SCALE_TIMER_COMMAND | null) => {
       const { driver, machine, scale } = await open();
       machine.pressProgram(1);
       await driver.play(stopAtWeight, { to: 20_000 });
-      scale.pressButton(SCALE_TIMER_COMMAND.STOP);
+      scale.pressButton(button);
       await driver.wait(10_000);
       return driver.result();
     };
 
     it('stops the machine as well', async () => {
-      const { toMachine } = await stoppedAtTheScale();
+      const { toMachine } = await stoppedWith(SCALE_TIMER_COMMAND.STOP);
       expect(toMachine).toEqual([[20_000, STOP_P1]]);
     });
 
+    it('stops it also where the scale has only one button', async () => {
+      const { toMachine, shots } = await stoppedWith(null);
+      expect(toMachine).toEqual([[20_000, STOP_P1]]);
+      expect(shots.length).toBe(1);
+    });
+
     it('is stored once', async () => {
-      expect((await stoppedAtTheScale()).shots.length).toBe(1);
+      const { shots } = await stoppedWith(SCALE_TIMER_COMMAND.STOP);
+      expect(shots.length).toBe(1);
     });
   });
 
-  itKnownWrong(
-    'is stored once when the only button of a scale is pressed right after it',
-    'that starts the recording again, which ends as the same shot',
-    async () => {
+  for (const [name, button] of [
+    ['the start button', SCALE_TIMER_COMMAND.START],
+    ['the only button', null],
+  ] as const) {
+    it(`does not begin with ${name} of the scale, which starts no clock, says nothing and stores nothing`, async () => {
       const { driver, machine, scale } = await open();
-      machine.pressProgram(1);
-      await driver.play(fastShot);
-      scale.pressButton(null);
+      scale.pressButton(button);
+      await driver.play(weighed(10, (second) => 3 * second));
       await driver.wait(5000);
+      const { brew, flow, shots, messages, said, toMachine, toScale } =
+        driver.result();
+      expect([brew.brew_time, flow.weight]).toEqual([0, []]);
+      expect({ shots, messages, said, toMachine }).toEqual({
+        shots: [],
+        messages: [],
+        said: [],
+        toMachine: [],
+      });
+      expect(toScale).toEqual(SET_BACK);
+
+      scale.put({ brew: 0 });
+      machine.pressProgram(1);
+      await driver.play(stopAtWeight);
+      await driver.wait(3000);
       expect(driver.result().shots.length).toBe(1);
-    },
-  );
+      expect(driver.result().toMachine).toEqual([[33_060, STOP_P1]]);
+    });
+  }
+
+  it('is stored once when the only button of a scale is pressed right after it', async () => {
+    const { driver, machine, scale } = await open();
+    machine.pressProgram(1);
+    await driver.play(fastShot);
+    scale.pressButton(null);
+    await driver.wait(5000);
+    expect(driver.result().shots.length).toBe(1);
+  });
 
   itKnownWrong(
     'teaches no lag when the scale is tared by hand while the coffee still drips',

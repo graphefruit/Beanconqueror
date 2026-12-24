@@ -8,6 +8,7 @@ import {
   ENDS_WHEN_DRY,
 } from './brew-session-driver';
 import { aMeticulous, MeticulousStub, SanremoStub } from './machine-stubs';
+import { Move2Stub } from './move2-stub';
 import { RecordedPressure, RecordedScale } from './recorded-devices';
 import espresso from './recordings/espresso.json';
 import filter from './recordings/filter.json';
@@ -171,7 +172,7 @@ describe('Brew session', () => {
 
     describe('when the pressure of a machine has fallen', () => {
       beforeEach(async () => {
-        const machine = new SanremoStub();
+        const machine = new Move2Stub();
         await openEspresso({
           machine,
           scale: undefined,
