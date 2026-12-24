@@ -126,19 +126,40 @@ export function hasShotEndedByPressure(
   );
 }
 
+/** What is known of a brew whose machine may be done with the shot. */
+export interface BrewWithMachine {
+  /** It is: whatever comes now drips. */
+  machineIsDone: boolean;
+  /** The clock of the brew runs. */
+  running: boolean;
+  /** A scale weighs the brew, and so shows what still drips. */
+  weighed: boolean;
+  /** Milliseconds since its last weight. */
+  quietMs: number;
+}
+
 /** Even a slow drip changes the weight more often than that. */
 const QUIET_MS = 5000;
 
 /**
- * The machine finished the shot, but the timer still runs: the scale was
- * tared (cup lifted), never weighed anything, or has said nothing for
- * `quietMs`, as one does at rest that reports only what changes.
+ * Whether a brew is over once its machine is done with the shot. Without a scale it is
+ * at once: its clock would run on for ever and take in the next shot. A scale has to
+ * show that nothing drips any more.
  */
-export function scaleShowsShotEnd(
+export function isOverWithMachine(
   weights: readonly IBrewWeightFlow[],
-  quietMs: number,
+  { machineIsDone, running, weighed, quietMs }: BrewWithMachine,
 ): boolean {
-  if (weights.length === 0 || quietMs >= QUIET_MS) {
+  return (
+    machineIsDone &&
+    running &&
+    (!weighed || quietMs >= QUIET_MS || isCupGone(weights))
+  );
+}
+
+/** The scale was tared or the cup lifted, or it never weighed anything. */
+function isCupGone(weights: readonly IBrewWeightFlow[]): boolean {
+  if (weights.length === 0) {
     return true;
   }
   const last = weights[weights.length - 1].actual_weight;

@@ -173,8 +173,8 @@ import {
   followPressure,
   hasShotEndedByPressure,
   hasShotEndedByWeight,
+  isOverWithMachine,
   isPressed,
-  scaleShowsShotEnd,
   shotEndMinimumWeight,
   type PressureCourse,
 } from '../../../stores/brews/shot-end-rules';
@@ -1893,22 +1893,17 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     }
   }
 
-  /**
-   * Ends a brew whose machine has ended the shot, unless its coffee still drips onto
-   * the scale: then it ends with the last weights, see hasShotEnded(). Without a
-   * weight its timer would run on for ever and take in the next shot.
-   */
+  /** Ends the brew once its machine is done; its last weights end it as well, see hasShotEnded(). */
   private endWithMachine(): void {
-    const { accepted, now } = this.recorder;
-    const quietMs = now - (accepted.at(-1)?.unixTime ?? now);
+    const { accepted, now, flow } = this.recorder;
     const weighed = this.weighsForBrew();
-    const drips =
-      weighed &&
-      !(
-        this.brewRuns() &&
-        scaleShowsShotEnd(this.flow_profile_raw.weight, quietMs)
-      );
-    if (!this.brewEnd.machineIsDone || drips) {
+    const isOver = isOverWithMachine(flow.weight, {
+      machineIsDone: this.brewEnd.machineIsDone,
+      running: this.brewRuns(),
+      weighed,
+      quietMs: now - (accepted.at(-1)?.unixTime ?? now),
+    });
+    if (!isOver) {
       return;
     }
     this.endShot('machineEnded');

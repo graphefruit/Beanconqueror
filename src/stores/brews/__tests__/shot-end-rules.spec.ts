@@ -4,12 +4,13 @@ import {
   IBrewWeightFlow,
 } from '../../../classes/brew/brewFlow';
 import {
+  BrewWithMachine,
   followPressure,
   hasShotEndedByPressure,
   hasShotEndedByWeight,
+  isOverWithMachine,
   machineFlow,
   PressureCourse,
-  scaleShowsShotEnd,
   ShotEndByWeight,
   shotEndMinimumWeight,
 } from '../shot-end-rules';
@@ -241,35 +242,64 @@ describe('shot end rules', () => {
     });
   });
 
-  describe('scaleShowsShotEnd', () => {
+  describe('isOverWithMachine', () => {
     const cup = repeat(20, 41);
+    /** With a cup on a scale that has just sent the last weight, but for what is different. */
+    const isOver = (
+      last: readonly number[],
+      different: Partial<BrewWithMachine> = {},
+    ) =>
+      isOverWithMachine(weights(...last), {
+        machineIsDone: true,
+        running: true,
+        weighed: true,
+        quietMs: 0,
+        ...different,
+      });
+
+    it('waits until the machine is done, whatever shows by then', () => {
+      for (const different of [{}, { weighed: false }, { quietMs: 5000 }]) {
+        expect(isOver([], different)).toBeTrue();
+        expect(isOver([], { ...different, machineIsDone: false })).toBeFalse();
+      }
+    });
+
+    it('ends no brew a second time', () => {
+      expect(isOver([], { running: false })).toBeFalse();
+      expect(isOver(cup, { weighed: false, running: false })).toBeFalse();
+    });
+
+    it('ends at once where no scale weighs, or none any more', () => {
+      expect(isOver([], { weighed: false })).toBeTrue();
+      expect(isOver(cup, { weighed: false })).toBeTrue();
+    });
 
     it('ends without any weight', () => {
-      expect(scaleShowsShotEnd([], 0)).toBeTrue();
+      expect(isOver([])).toBeTrue();
     });
 
     it('ends when the scale was tared', () => {
-      expect(scaleShowsShotEnd(weights(...cup, 0), 0)).toBeTrue();
-      expect(scaleShowsShotEnd(weights(...cup, 0.5), 0)).toBeTrue();
+      expect(isOver([...cup, 0])).toBeTrue();
+      expect(isOver([...cup, 0.5])).toBeTrue();
     });
 
     it('ends when the weight dropped to -2 g', () => {
-      expect(scaleShowsShotEnd(weights(...cup, -2), 0)).toBeTrue();
+      expect(isOver([...cup, -2])).toBeTrue();
     });
 
     it('ends when the scale has said nothing for five seconds', () => {
-      expect(scaleShowsShotEnd(weights(...cup), 4999)).toBeFalse();
-      expect(scaleShowsShotEnd(weights(...cup), 5000)).toBeTrue();
-      expect(scaleShowsShotEnd(weights(20), 5000)).toBeTrue();
+      expect(isOver(cup, { quietMs: 4999 })).toBeFalse();
+      expect(isOver(cup, { quietMs: 5000 })).toBeTrue();
+      expect(isOver([20], { quietMs: 5000 })).toBeTrue();
     });
 
     it('keeps running while the cup holds the shot', () => {
-      expect(scaleShowsShotEnd(weights(...cup, 0.6), 0)).toBeFalse();
-      expect(scaleShowsShotEnd(weights(...cup, -1), 0)).toBeFalse();
+      expect(isOver([...cup, 0.6])).toBeFalse();
+      expect(isOver([...cup, -1])).toBeFalse();
     });
 
     it('keeps running with 40 weights or fewer', () => {
-      expect(scaleShowsShotEnd(weights(...repeat(20, 39), 0), 0)).toBeFalse();
+      expect(isOver([...repeat(20, 39), 0])).toBeFalse();
     });
   });
 
