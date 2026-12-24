@@ -1,7 +1,12 @@
 import type { Measured } from '../brew-session';
 import { STEADY_POUR, weighed } from './brew-in-numbers';
 import { BrewSessionDriver } from './brew-session-driver';
-import { MeticulousStub } from './machine-stubs';
+import {
+  MeticulousStub,
+  SanremoStub,
+  START_P1,
+  STOP_P1,
+} from './machine-stubs';
 import { RecordedScale } from './recorded-devices';
 import { useBrewSession } from './use-brew-session';
 import { XeniaStub } from './xenia-stub';
@@ -9,7 +14,7 @@ import { XeniaStub } from './xenia-stub';
 /** What a brew hands out of the values that devices have measured; what the form makes of it, is in its brew. */
 describe('What devices have measured of a brew', () => {
   let driver: BrewSessionDriver;
-  const { startEspresso, openPourOver, phase } = useBrewSession(
+  const { startEspresso, openPourOver, phase, commands } = useBrewSession(
     (own) => (driver = own),
   );
 
@@ -60,6 +65,48 @@ describe('What devices have measured of a brew', () => {
     expect(flow.weight.length).toBeGreaterThan(100);
     expect(changes.length).toBeGreaterThan(8);
     expect(changes.length).toBeLessThanOrEqual(seen.length / 10 + 1);
+  });
+
+  it('has the last weight on the second cell of a scale that says no more, also while the brew runs on', async () => {
+    const scale = new RecordedScale('scale', {
+      twoCells: true,
+      onlyChanges: true,
+    });
+    await openPourOver({ scale });
+    await driver.press('start');
+    for (const grams of [3, 3.3]) {
+      scale.put({ brew: grams, secondCell: grams });
+      await driver.wait(200);
+    }
+    expect(driver.measured())
+      .withContext('the first one of this second')
+      .toEqual({ beverage: 3 });
+
+    await driver.wait(2000);
+    expect(driver.measured()).toEqual({ beverage: 3.3 });
+    expect(phase()).toBe('running');
+  });
+
+  it('is nothing of what was weighed before a start that had to wait for the stop of the shot before', async () => {
+    const machine = new SanremoStub();
+    const scale = new RecordedScale();
+    await startEspresso({ machine, scale });
+    await driver.wait(5000);
+    // The next start waits for a second stop.
+    machine.ignoresStops = true;
+    await driver.press('finish');
+    machine.ignoresStops = false;
+    await driver.press('reset');
+    await driver.press('start');
+    // The brew refuses the weight of a cup, but not so little.
+    scale.put({ vessel: 2 });
+    await driver.wait(1500);
+    expect(commands()).toEqual([START_P1, STOP_P1]);
+    expect(driver.measured()).toEqual({ beverage: 2 });
+
+    await driver.wait(3500);
+    expect(commands()).toEqual([START_P1, STOP_P1, STOP_P1, START_P1]);
+    expect(driver.measured()).toEqual({});
   });
 
   it('is whole once the brew is over, and nothing after its reset', async () => {
