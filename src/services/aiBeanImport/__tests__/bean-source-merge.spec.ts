@@ -104,17 +104,74 @@ describe('mergeBeanSources', () => {
     });
   });
 
-  it('never mixes the origins of a blend', () => {
-    const label = source({}, [{ country: 'Brazil' }, { country: 'India' }]);
+  it('takes the origin of a page about one over several read from the label', () => {
+    const label = source(
+      {},
+      [{ country: 'Kenya', percentage: 60 }, { region: 'Kiambu' }],
+      BEAN_MIX_ENUM.BLEND,
+    );
+    const page = source(
+      {},
+      [{ country: 'Kenya', variety: 'SL28', farm: 'Karatu' }, {}],
+      BEAN_MIX_ENUM.SINGLE_ORIGIN,
+    );
+
+    expect(mergeBeanSources(label, page).origin).toEqual({
+      beanMix: BEAN_MIX_ENUM.SINGLE_ORIGIN,
+      bean_information: [page.origin.bean_information[0]],
+    });
+  });
+
+  it('completes each origin of a blend from the one of its country', () => {
+    const label = source({}, [
+      { country: 'Brasilien', region: 'Cerrado', percentage: 60 },
+      { country: 'ÄTHIOPIEN ', region: 'Sidamo', percentage: 40 },
+    ]);
     const page = source({}, [
-      { country: 'India', percentage: 40 },
-      { country: 'Brazil', percentage: 60 },
+      { country: 'Äthiopien', region: 'Sidama', processing: 'Washed' },
+      { country: 'Brasilien' },
     ]);
 
-    expect(mergeBeanSources(label, page).origin.bean_information).toEqual(
-      page.origin.bean_information,
-    );
+    expect(mergeBeanSources(label, page).origin.bean_information).toEqual([
+      {
+        ...emptyOrigin(),
+        country: 'Äthiopien',
+        region: 'Sidama',
+        processing: 'Washed',
+        percentage: 40,
+      },
+      {
+        ...emptyOrigin(),
+        country: 'Brasilien',
+        region: 'Cerrado',
+        percentage: 60,
+      },
+    ]);
   });
+
+  const unpaired: [string, string[], string[]][] = [
+    ['twice in the label', ['Brazil', 'Brazil'], ['Brazil', 'India']],
+    ['twice on the page', ['Brazil', 'India'], ['Brazil', 'Brazil']],
+    ['only on the page', ['Brazil', 'India'], ['Brazil', 'Peru']],
+    ['more on the page', ['Brazil', 'India'], ['Brazil', 'India', 'Peru']],
+    ['missing once in both', ['Brazil', ''], ['Brazil', '']],
+  ];
+  for (const [where, bag, shop] of unpaired) {
+    it(`never mixes the origins of a blend with a country ${where}`, () => {
+      const label = source(
+        {},
+        bag.map((country) => ({ country, farm: 'Bag', percentage: 50 })),
+      );
+      const page = source(
+        {},
+        shop.map((country) => ({ country, region: 'Shop' })),
+      );
+
+      expect(mergeBeanSources(label, page).origin.bean_information).toEqual(
+        page.origin.bean_information,
+      );
+    });
+  }
 
   it('keeps the blend of the label where the page names fewer origins', () => {
     const label = source({}, [{ country: 'Brazil' }, { country: 'India' }]);

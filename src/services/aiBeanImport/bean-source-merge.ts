@@ -1,6 +1,7 @@
 import { BEAN_ROASTING_TYPE_ENUM } from '../../enums/beans/beanRoastingType';
 import { BEAN_MIX_ENUM } from '../../enums/beans/mix';
 import { IBeanInformation } from '../../interfaces/bean/iBeanInformation';
+import { sameSpelling } from '../../stores/core/name-match';
 import {
   OriginFieldsResult,
   TopLevelFieldsResult,
@@ -43,10 +44,7 @@ export function mergeBeanSources(
         page.origin.beanMix === BEAN_MIX_ENUM.UNKNOWN
           ? label.origin.beanMix
           : page.origin.beanMix,
-      bean_information: mergeOrigins(
-        label.origin.bean_information,
-        page.origin.bean_information,
-      ),
+      bean_information: mergeOrigins(label.origin, page.origin),
     },
   };
 }
@@ -76,20 +74,52 @@ function knownRoast(
 }
 
 /**
- * The origins of a blend come from one source, as nothing says which of the
- * label belongs to which of the page: the page, unless it names fewer.
+ * The origins the page names, each completed from the one of the label it
+ * belongs to: where both name a single one, and in a blend where each country
+ * stands once on both sides. Else all come from one source, the page unless
+ * it names fewer. A page about a single origin wins all the same, as the text
+ * of a label is easily read as two.
  */
 function mergeOrigins(
-  label: readonly IBeanInformation[],
-  page: readonly IBeanInformation[],
+  label: OriginFieldsResult,
+  page: OriginFieldsResult,
 ): IBeanInformation[] {
-  const bag = label.filter(filled);
-  const shop = page.filter(filled);
+  const bag = label.bean_information.filter(filled);
+  const shop = page.bean_information.filter(filled);
   if (bag.length === 1 && shop.length === 1) {
-    const given = Object.entries(shop[0]).filter(([, value]) => !!value);
-    return [{ ...bag[0], ...Object.fromEntries(given) }];
+    return [completed(shop[0], bag[0])];
+  }
+  if (shop.length === 1 && page.beanMix === BEAN_MIX_ENUM.SINGLE_ORIGIN) {
+    return shop;
+  }
+  const partners = shop.map(
+    ({ country }) => onlyOneOf(country, shop) && onlyOneOf(country, bag),
+  );
+  if (
+    bag.length === shop.length &&
+    partners.every((partner) => partner !== undefined)
+  ) {
+    return shop.map((origin, at) => completed(origin, partners[at]));
   }
   return shop.length >= bag.length ? shop : bag;
+}
+
+/** The origin of a country; nothing when there is none, or more than one. */
+function onlyOneOf(
+  country: string,
+  origins: readonly IBeanInformation[],
+): IBeanInformation | undefined {
+  const found = origins.filter((one) => sameSpelling(one.country, country));
+  return country.trim() !== '' && found.length === 1 ? found[0] : undefined;
+}
+
+/** The origin, with what it leaves open taken from the other one. */
+function completed(
+  origin: IBeanInformation,
+  other: IBeanInformation,
+): IBeanInformation {
+  const given = Object.entries(origin).filter(([, value]) => !!value);
+  return { ...other, ...Object.fromEntries(given) };
 }
 
 function filled(origin: IBeanInformation): boolean {
