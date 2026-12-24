@@ -289,6 +289,11 @@ function knownScale(
               (opened)="chooseAcaiaMode()"
             />
           </ion-item>
+          <ion-item lines="none">
+            <ion-label class="ion-text-wrap">
+              <p>{{ 'SMART_SCALE_ACAIA_CONNECTION_MODE_HINT' | translate }}</p>
+            </ion-label>
+          </ion-item>
           @if (s.acaiaHeartbeatShown) {
             <ion-item>
               <ion-range

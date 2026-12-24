@@ -363,6 +363,17 @@ describe('devices group', () => {
         ?.getAttribute('aria-label');
     }
 
+    /** The text below the row of the control `id`. */
+    function textBelow(id: string): string | undefined {
+      return harness.element
+        .querySelector(`[id="${id}"]`)
+        ?.closest('ion-item')
+        ?.nextElementSibling?.textContent.trim();
+    }
+
+    const MODE_HINT =
+      'V3 uses the official Acaia Open Protocol and is recommended for all Acaia scales. Only switch to an older mode if your scale has connection issues.';
+
     it('shows the Acaia connection mode on Android without scales and hides the heartbeat in the open protocol mode', async () => {
       await show(
         ScaleDeviceComponent,
@@ -373,9 +384,7 @@ describe('devices group', () => {
       expect(nameOf(item('Troubleshooting & expert'))).toContain(
         '4 rarely used',
       );
-      expect(
-        harness.element.querySelector('[id="scale.acaiaConnectionMode"]'),
-      ).not.toBeNull();
+      expect(textBelow('scale.acaiaConnectionMode')).toBe(MODE_HINT);
       expect(
         harness.element.querySelector('[id="scale.acaiaHeartbeat"]'),
       ).toBeNull();
@@ -905,6 +914,12 @@ describe('devices group', () => {
         expect(
           harness.element.querySelector('[id="scale.setup.acaiaHeartbeat"]'),
         ).toBeNull();
+      });
+
+      it('explains the connection mode below its row, as the scale page does before a scale is set up', async () => {
+        await showSetup(1);
+
+        expect(textBelow('scale.setup.acaiaConnectionMode')).toBe(MODE_HINT);
       });
 
       it('shows the old mode and the heartbeat timer on Android when an existing setup stored the former default, and switches to the open protocol mode', async () => {
