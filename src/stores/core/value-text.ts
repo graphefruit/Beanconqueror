@@ -16,11 +16,9 @@ import {
 import { ratingDisplay } from '../settings/settings-view-rules';
 import { currencySymbol } from './currency';
 import { storedSeconds } from './local-day';
-import { decimalSign, languageTag, numberText } from './number-text';
+import { decimalSign, languageTag, NO_VALUE, numberText } from './number-text';
 import { pluralKey } from './plural-key';
 import { ratioNumber, ratioShown } from './ratio-text';
-
-export { ratioShown };
 
 /**
  * The values of brews and beans as their cards and details write them, and
@@ -40,9 +38,6 @@ export interface ValueText {
   readonly spoken: string;
   readonly figure?: ValueFigure;
 }
-
-/** Shown for a value that was not recorded. */
-export const NO_VALUE = '–';
 
 /**
  * A value the entry lacks, kept at its fixed place: "–", said as not

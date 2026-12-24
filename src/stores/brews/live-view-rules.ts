@@ -21,7 +21,7 @@ import {
 } from '../../brew-session/rules/measure-sources';
 import type { BrewBarPhase } from '../../interfaces/brew/brew-bar';
 import { clockText } from '../core/clock-text';
-import { numberText, type Digits } from '../core/number-text';
+import { NO_VALUE, numberText, type Digits } from '../core/number-text';
 import { ratioShown } from '../core/ratio-text';
 import { roundedNumber } from '../core/rounded-number';
 
@@ -388,9 +388,6 @@ export interface LiveValueFacts {
   readonly weightIgnored?: boolean;
 }
 
-/** For what nobody sends. */
-const DASH = '–';
-
 const WHOLE: Digits = { max: 0, grouping: false };
 const ONE_DECIMAL: Digits = { max: 1, min: 1, grouping: false };
 const TWO_DECIMALS: Digits = { max: 2, min: 2, grouping: false };
@@ -423,7 +420,9 @@ export function liveValueText(
     case 'averageFlow':
       return digitsText(reading.averageFlow, language, TWO_DECIMALS);
     case 'ratio':
-      return ratioShown(dose, taken(reading), language, ONE_DECIMAL) ?? DASH;
+      return (
+        ratioShown(dose, taken(reading), language, ONE_DECIMAL) ?? NO_VALUE
+      );
     case 'dripTime':
       return dripTimeText(liveDripSeconds(reading.seconds, firstDrip));
     default:
@@ -495,12 +494,12 @@ function digitsText(
   digits = ONE_DECIMAL,
 ): string {
   if (!Number.isFinite(value)) {
-    return DASH;
+    return NO_VALUE;
   }
   // A scale at rest sways around 0, and "-0.0" is no weight.
   return numberText(roundedNumber(value, digits.max) || 0, language, digits);
 }
 
 function dripTimeText(seconds: number | undefined): string {
-  return seconds === undefined ? DASH : clockText(seconds, { hours: true });
+  return seconds === undefined ? NO_VALUE : clockText(seconds, { hours: true });
 }

@@ -6,6 +6,7 @@ const _ = '\u00a0';
 describe('ratioShown', () => {
   it('writes two decimals below 1 : 10 and one from there', () => {
     expect(ratioShown(18, 37.2, 'de')).toBe(`1${_}:${_}2,07`);
+    expect(ratioShown(18, 37.2, 'en')).toBe(`1${_}:${_}2.07`);
     expect(ratioShown(15, 250, 'en')).toBe(`1${_}:${_}16.7`);
   });
 
@@ -28,6 +29,7 @@ describe('ratioShown', () => {
       [undefined, 36],
       [18, NaN],
     ]) {
+      expect(ratioShown(dose, quantity, 'de')).toBeUndefined();
       expect(ratioShown(dose, quantity, 'de', { max: 1 })).toBeUndefined();
     }
   });

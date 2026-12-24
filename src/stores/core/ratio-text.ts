@@ -1,8 +1,5 @@
 import { numberText, type Digits } from './number-text';
 
-/** "1 : 2,07" never parts at the end of a line. */
-const SPACE = '\u00a0';
-
 /**
  * The grams of `quantity` per gram of `dose`, never grouped: two decimals below
  * 1 : 10 and one from there, or those of `digits`; undefined without both.
@@ -33,8 +30,9 @@ export function ratioNumber(
 }
 
 /**
- * "1 : 2,07", where nothing is said; undefined without dose or quantity. A view
- * that shows it while it changes asks for the same `digits` all the time.
+ * "1 : 2,07", kept in one line, where nothing is said; undefined without dose or
+ * quantity. A view that shows it while it changes asks for the same `digits` all the
+ * time.
  */
 export function ratioShown(
   dose: number,
@@ -43,5 +41,5 @@ export function ratioShown(
   digits?: Digits,
 ): string | undefined {
   const number = ratioNumber(dose, quantity, language, digits);
-  return number && `1${SPACE}:${SPACE}${number}`;
+  return number && `1\u00a0:\u00a0${number}`;
 }
