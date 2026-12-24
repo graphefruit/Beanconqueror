@@ -1470,9 +1470,12 @@ after a stop that was not confirmed, as in a break of the Wi-Fi, that status may
 older than the end of the shot. The next stop, "Done" after one at the weight,
 waits until the machine has reported again for a moment. A shot also shows for a
 moment after its stop. The next brew, for which the barista mode listens a second
-later, does not take it for a new one, unless the stop has failed. The brew form and the
-barista mode differ in two options: whether the paddle counts as a shot, and
-whether each program stops at a weight of its own.
+later, does not take it for a new one, unless the stop has failed. After a break of the
+connection nobody knows whether the machine has taken the stop, and the driver does not
+notice when another shot has begun meanwhile. The volume tells that: it goes on in the
+same shot, and the next one counts it from 0. The brew form and the barista mode differ
+in two options: whether the paddle counts as a shot, and whether each program stops at a
+weight of its own.
 
 The part of the Meticulous has two: `meticulous.ts` loads the chosen profile and
 starts it, or nothing where that fails or takes more than twenty seconds, as a
