@@ -19,6 +19,7 @@ import { jsonCopy } from '../../stores/core/read-only';
 import { kitchen } from '../../test-utils/brew-form-data';
 import { advance } from '../../test-utils/fake-clock';
 import { AppComponent } from '../app.component';
+import { BeansDetailComponent } from '../beans/beans-detail/beans-detail.component';
 import { BrewAddComponent } from '../brew/brew-add/brew-add.component';
 
 /** The page below the form is there before a shot from the network is. */
@@ -27,7 +28,11 @@ const SHOT_LOADS_MS = 900;
 const STARTED_MS = 2000;
 
 const SHARED_SHOT = { weight: [{ actual_weight: 36 }] };
-const TAG_OF_KENYA = 'https://beanconqueror.com/app/nfc/#3E95E1/START_BREW';
+const DELETED_SHOT = 'GONE';
+const linkToShot = (code: string) =>
+  `https://beanconqueror.com?visualizerShare=${code}`;
+const tagOfKenya = (action: string) =>
+  `https://beanconqueror.com/app/nfc/#3E95E1/${action}`;
 
 const after = <T>(ms: number, value: T) =>
   new Promise<T>((resolve) => setTimeout(() => resolve(value), ms));
@@ -37,14 +42,19 @@ describe('AppComponent starting with the form of a new brew', () => {
   let around: BrewSurroundings;
   /** What each form was opened with. */
   let forms: Readonly<Record<string, unknown>>[];
+  /** What was opened besides. */
+  let others: unknown[];
 
   beforeEach(async () => {
     forms = [];
+    others = [];
     around = new BrewSurroundings({
       screen: {
         show: ({ component, componentProps = {} }) => {
           if (component === BrewAddComponent) {
             forms.push(componentProps);
+          } else {
+            others.push(component);
           }
           return undefined;
         },
@@ -63,12 +73,19 @@ describe('AppComponent starting with the form of a new brew', () => {
       }),
       [{ provide: VisualizerService, useClass: VisualizerService }],
     );
-    answerAt('https://visualizer.coffee', () =>
+    answerAt('https://visualizer.coffee', (path) =>
       after(
         SHOT_LOADS_MS,
-        jsonResponse({
-          brewdata: { application: 'BEANCONQUEROR', brewFlow: SHARED_SHOT },
-        }),
+        jsonResponse(
+          path.includes(DELETED_SHOT)
+            ? { error: 'Shot not found' }
+            : {
+                brewdata: {
+                  application: 'BEANCONQUEROR',
+                  brewFlow: SHARED_SHOT,
+                },
+              },
+        ),
       ),
     );
   });
@@ -115,14 +132,14 @@ describe('AppComponent starting with the form of a new brew', () => {
   });
 
   it('opens the brew of the shot that a link shares instead, also when that loads longer', async () => {
-    await start('https://beanconqueror.com?visualizerShare=ABCD');
+    await start(linkToShot('ABCD'));
 
     expect(forms).toEqual([{ brew_flow_preset: SHARED_SHOT }]);
     expect(around.messages).toEqual([]);
   });
 
   it('opens the brew with the bean of a tag instead', async () => {
-    await start(TAG_OF_KENYA);
+    await start(tagOfKenya('START_BREW'));
 
     expect(forms.map(Object.keys)).toEqual([['bean_preset']]);
     expect(forms[0].bean_preset).toEqual(
@@ -130,4 +147,28 @@ describe('AppComponent starting with the form of a new brew', () => {
     );
     expect(around.messages).toEqual([]);
   });
+
+  for (const [what, link, opened, messages] of [
+    ['the details of a bean', tagOfKenya('DETAIL'), [BeansDetailComponent], []],
+    [
+      'a message that the shot cannot be loaded',
+      linkToShot(DELETED_SHOT),
+      [],
+      ['VISUALIZER_SHOT_IMPORT_FAILED'],
+    ],
+    [
+      'a message that it does not know the link',
+      'beanconqueror://SOMETHING_NEW',
+      [],
+      ['QR.WRONG_QRCODE_DESCRIPTION'],
+    ],
+  ] as const) {
+    it(`leaves it out as well where the link brings no brew, but ${what}`, async () => {
+      await start(link);
+
+      expect(forms).toEqual([]);
+      expect(others).toEqual([...opened]);
+      expect(around.messages).toEqual([...messages]);
+    });
+  }
 });

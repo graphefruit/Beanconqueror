@@ -1983,8 +1983,9 @@ Re-count a row with, for example:
 
 Links from the OS (`appUrlOpen`) and from NFC tags arrive in native callbacks outside
 Angular. `IntentHandlerService.openLink` queues them in a signal, and an effect handles them
-within the next change detection run. One that opened the app waits until the app is ready; the
-start view then leaves out its form of a new brew (`hadLink()`), as only one such form opens.
+within the next change detection run. One that opened the app waits until the app is ready, and what
+it brings stands alone: the start view leaves out its form of a new brew then (`hadLink()`). Beside
+that the brew of a link would not open, as there is only one such form at a time.
 
 The other native callbacks and event sources, and whether what they change reaches a
 template. Only a signal, `markForCheck`, a view being added or removed, a
