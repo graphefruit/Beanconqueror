@@ -448,6 +448,7 @@ export class BrewAddComponent implements OnDestroy {
       uuid: this.brewUuid,
       unixTimestamp: this.getCustomBrewTime(),
       flow: graph?.flow_profile_raw,
+      machineNotes: graph?.machineNotes,
       reference: this.brew_flow_preset && graph?.reference_profile_raw,
       readMachineLog: this.machineLogReader(),
     });

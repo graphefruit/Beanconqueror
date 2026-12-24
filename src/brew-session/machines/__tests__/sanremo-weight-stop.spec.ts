@@ -9,7 +9,7 @@ import { SanremoYOUMode } from '../../../enums/preparationDevice/sanremo/sanremo
 import type { ISanremoYOUParams } from '../../../interfaces/preparationDevices/sanremoYOU/iSanremoYOUParams';
 import type { StopProgram } from '../../../stores/preparations/stop-weight-rules';
 import { advance } from '../../../test-utils/fake-clock';
-import type { WeightStopTarget } from '../brew-machine';
+import type { WeightStopTarget } from '../../rules/weight-stop';
 import { BARISTA, useSanremo } from './use-sanremo';
 
 const {
@@ -37,12 +37,12 @@ describe('SanremoBrewMachine, stopped at a weight', () => {
       [
         'of the program it chose, with the lag of that',
         { selectedMode: PROFILE_P2_CONTROLLING, stopAtWeight: 36 },
-        { program: 'P2', grams: 36, lag: 0.2, ahead: true },
+        { grams: 36, lag: 0.2, ahead: true },
       ],
       [
         'of a place, which counts as the program of a machine without any',
         { selectedMode: SLOT_CONTROLLING, slot: 12, stopAtWeight: 36 },
-        { program: 'single', grams: 36, lag: 1.2, ahead: true },
+        { grams: 36, lag: 1.2, ahead: true },
       ],
       [
         'that is still being typed',
@@ -50,7 +50,7 @@ describe('SanremoBrewMachine, stopped at a weight', () => {
           selectedMode: PROFILE_P1_CONTROLLING,
           stopAtWeight: '36.5' as unknown as number,
         },
-        { program: 'P1', grams: 36.5, lag: 0.1, ahead: true },
+        { grams: 36.5, lag: 0.1, ahead: true },
       ],
       [
         'of 0 g, which is none',
@@ -85,7 +85,6 @@ describe('SanremoBrewMachine, stopped at a weight', () => {
       stub.pressProgram(3);
       await advance(1000);
       expect(machine.weightStop()).toEqual({
-        program: 'P1',
         grams: 36,
         lag: 0.1,
         ahead: true,
@@ -117,10 +116,10 @@ describe('SanremoBrewMachine, stopped at a weight', () => {
         await advance(1000);
       }
       expect(targets).toEqual({
-        1: { program: 'P1', grams: 30, lag: 0.1, ahead: true },
-        2: { program: 'P2', grams: 32, lag: 0.2, ahead: true },
+        1: { grams: 30, lag: 0.1, ahead: true },
+        2: { grams: 32, lag: 0.2, ahead: true },
         3: null,
-        4: { program: 'M', grams: 36, lag: 0.4, ahead: true },
+        4: { grams: 36, lag: 0.4, ahead: true },
       });
     });
 

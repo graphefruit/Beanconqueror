@@ -13,7 +13,10 @@ import { MeticulousDevice } from '../../../../classes/preparationDevice/meticulo
 import { Move2Device } from '../../../../classes/preparationDevice/move2/move2Device';
 import { PreparationDevice } from '../../../../classes/preparationDevice/preparationDevice';
 import { SanremoYOUDevice } from '../../../../classes/preparationDevice/sanremo/sanremoYOUDevice';
-import { XeniaDevice } from '../../../../classes/preparationDevice/xenia/xeniaDevice';
+import {
+  XeniaDevice,
+  XeniaParams,
+} from '../../../../classes/preparationDevice/xenia/xeniaDevice';
 import { SanremoYOUMode } from '../../../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { EventQueueService } from '../../../../services/queueService/queue-service.service';
 import { UIAlert } from '../../../../services/uiAlert';
@@ -207,6 +210,13 @@ describe('BrewBrewingPreparationDeviceComponent - connecting the machine', () =>
     expect(view['sanremoYOU']()).toBeUndefined();
   });
 
+  const xenia = () =>
+    machine(XeniaDevice, {
+      deviceConnected: () => Promise.resolve(true),
+      getScripts: () => Promise.resolve([]),
+      mapScriptsAndSaveTemp: () => undefined,
+      scriptList: [],
+    });
   const reachable: {
     view: string;
     type: PreparationDeviceType;
@@ -215,13 +225,7 @@ describe('BrewBrewingPreparationDeviceComponent - connecting the machine', () =>
     {
       view: 'xenia',
       type: PreparationDeviceType.XENIA,
-      device: () =>
-        machine(XeniaDevice, {
-          deviceConnected: () => Promise.resolve(true),
-          getScripts: () => Promise.resolve([]),
-          mapScriptsAndSaveTemp: () => undefined,
-          scriptList: [],
-        }),
+      device: xenia,
     },
     {
       view: 'meticulous',
@@ -389,6 +393,37 @@ describe('BrewBrewingPreparationDeviceComponent - connecting the machine', () =>
       expect(component.uiPreparationDeviceConnected).toBe(reachable);
     });
   }
+
+  it('writes nothing of a Meticulous into the brew when another method was chosen while its profiles loaded', async () => {
+    let loaded!: () => void;
+    const loading = new Promise<void>((resolve) => (loaded = resolve));
+    let askedForProfiles!: () => void;
+    const asked = new Promise<void>((resolve) => (askedForProfiles = resolve));
+    const connecting = connect(
+      PreparationDeviceType.METICULOUS,
+      machine(MeticulousDevice, {
+        connectToSocket: () => Promise.resolve(true),
+        disconnectSocket: () => undefined,
+        loadProfiles: () => {
+          askedForProfiles();
+          return loading;
+        },
+        getProfiles: () => [],
+      }),
+    );
+    await asked;
+
+    await connect(PreparationDeviceType.XENIA, xenia());
+    loaded();
+    await connecting;
+
+    expect(component.data.preparationDeviceBrew).toEqual(
+      Object.assign(new PreparationDeviceBrew(), {
+        type: PreparationDeviceType.XENIA,
+        params: new XeniaParams(),
+      }),
+    );
+  });
 
   it('reports a Meticulous whose socket does not connect', async () => {
     await connect(

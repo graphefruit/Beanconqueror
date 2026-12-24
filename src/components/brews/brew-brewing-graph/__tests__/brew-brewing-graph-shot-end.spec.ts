@@ -3,8 +3,9 @@ import { signal } from '@angular/core';
 import { Subject } from 'rxjs';
 
 import { linkScale } from '../../../../brew-session/__tests__/linked-scale';
+import type { MachineFrame } from '../../../../brew-session/machines/brew-machine';
+import type { ChosenMachine } from '../../../../brew-session/rules/machine-capabilities';
 import type { WeighedAmount } from '../../../../brew-session/rules/measured-weight';
-import { BrewMachine } from '../../../../brew-session/rules/start-rules';
 import { Brew } from '../../../../classes/brew/brew';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
 import { BluetoothScale } from '../../../../classes/devices/bluetoothDevice';
@@ -18,7 +19,10 @@ import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparati
 import { UIBrewHelper } from '../../../../services/uiBrewHelper';
 import { UIHelper } from '../../../../services/uiHelper';
 import { FlowSeriesBuffer } from '../../graph/flow-series-buffer';
-import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
+import {
+  BrewBrewingGraphComponent,
+  MACHINE_STOPPED,
+} from '../brew-brewing-graph.component';
 import { recorderWith } from './recorder-with';
 
 interface ScaleSample {
@@ -54,7 +58,7 @@ describe('BrewBrewingGraphComponent shot end', () => {
     preparationDevice: unknown;
     preparationDeviceConnected: jasmine.Spy;
     getPreparationDeviceType: jasmine.Spy;
-    brewMachine: () => BrewMachine | undefined;
+    brewMachine: () => ChosenMachine | undefined;
     machine: () => { connected: boolean };
   };
   let bleManager: { getScale: jasmine.Spy };
@@ -77,6 +81,7 @@ describe('BrewBrewingGraphComponent shot end', () => {
     component as unknown as {
       liveBuffer: FlowSeriesBuffer;
       flow_profile_raw: BrewFlow;
+      takeMachineFrame(frame: MachineFrame): void;
     };
 
   beforeEach(() => {
@@ -212,18 +217,12 @@ describe('BrewBrewingGraphComponent shot end', () => {
   }
   const weigh = (...weights: number[]) => weighEvery(SAMPLE_MS, weights);
 
-  /** What a Move 2 shows, which is asked for its pressure with each sample. */
+  /** What a machine shows that is asked for its pressure with each sample. */
   function press(...bars: number[]): void {
-    let bar: number;
-    prepDeviceEl.preparationDevice = {
-      getPressure: () => bar,
-      getTemperature: () => undefined,
-    };
-    component.startFetchingDataFromMove2();
-    for (bar of bars) {
+    for (const pressure of bars) {
       nextTick();
+      internals().takeMachineFrame({ pressure });
     }
-    component.stopFetchingDataFromMove2();
   }
 
   const repeat = (value: number, count: number) =>
@@ -396,7 +395,7 @@ describe('BrewBrewingGraphComponent shot end', () => {
       const pausedBySanremo = () =>
         timer.pauseTimer.calls
           .allArgs()
-          .some(([reason]) => reason === 'sanremo_you');
+          .some(([reason]) => reason === MACHINE_STOPPED);
 
       beforeEach(async () => {
         timer.running = false;
@@ -532,155 +531,5 @@ describe('BrewBrewingGraphComponent shot end', () => {
     press(...repeat(9, 110), 1);
 
     expect(shotEnded()).toBeFalse();
-  });
-
-  describe('with a Xenia', () => {
-    let xenia: {
-      scriptList: { INDEX: number; TITLE: string }[];
-      getResidualLagTime: () => number;
-      startScript: jasmine.Spy;
-      stopScript: jasmine.Spy;
-    };
-    let stopFetchingXenia: jasmine.Spy;
-
-    beforeEach(() => {
-      xenia = {
-        scriptList: [{ INDEX: 5, TITLE: 'Flush' }],
-        getResidualLagTime: () => 1,
-        startScript: jasmine.createSpy('startScript').and.resolveTo(),
-        stopScript: jasmine.createSpy('stopScript').and.resolveTo(),
-      };
-      prepDeviceEl.preparationDevice = xenia;
-      prepDeviceEl.preparationDeviceConnected.and.returnValue(true);
-      prepDeviceEl.getPreparationDeviceType.and.returnValue(
-        PreparationDeviceType.XENIA,
-      );
-      data.preparationDeviceBrew = {
-        type: PreparationDeviceType.XENIA,
-        params: {
-          scriptStartId: 1,
-          scriptAtWeightReachedNumber: 30,
-          scriptAtWeightReachedId: 0,
-          brew_by_weight_active: false,
-        },
-      };
-      Object.assign(component, {
-        translate: { instant: (key: string) => key },
-      });
-      stopFetchingXenia = spyOn(
-        component,
-        'stopFetchingAndSettingDataFromXenia',
-      ).and.callThrough();
-    });
-
-    const xeniaParams = () =>
-      data.preparationDeviceBrew.params as unknown as Record<string, unknown>;
-
-    it('starts the script chosen for the reached weight once and notes it', () => {
-      xeniaParams().scriptAtWeightReachedId = 5;
-      component.attachToScaleWeightChange();
-
-      weigh(...repeat(0, 60), ...rise(0, 32, 1));
-
-      expect(xenia.startScript).toHaveBeenCalledOnceWith(5);
-      expect(xenia.stopScript).not.toHaveBeenCalled();
-      expect(data.note).toMatch(/^\d+: Weight reached script - Flush \(5\)$/);
-    });
-
-    it('starts the first script of the Xenia, id 1, when it is chosen for the reached weight', () => {
-      xenia.scriptList = [{ INDEX: 1, TITLE: 'Espresso' }];
-      xeniaParams().scriptAtWeightReachedId = 1;
-      component.attachToScaleWeightChange();
-
-      weigh(...repeat(0, 60), ...rise(0, 32, 1));
-
-      expect(xenia.startScript).toHaveBeenCalledOnceWith(1);
-      expect(xenia.stopScript).not.toHaveBeenCalled();
-    });
-
-    it('runs the stop script at the reached weight when no script is chosen for it', () => {
-      component.attachToScaleWeightChange();
-
-      weigh(...repeat(0, 60), ...rise(0, 29, 1));
-      expect(xenia.stopScript).not.toHaveBeenCalled();
-
-      weigh(30, 31);
-
-      expect(xenia.stopScript).toHaveBeenCalledTimes(1);
-      expect(xenia.startScript).not.toHaveBeenCalled();
-      expect(data.note).toContain(
-        'Stop script (Weight reached) - PREPARATION_DEVICE.TYPE_XENIA.SCRIPT_LIST_GENERAL_STOP (0)',
-      );
-    });
-
-    it('keeps notes written before', () => {
-      data.note = 'sweet';
-      component.attachToScaleWeightChange();
-
-      weigh(...repeat(0, 60), ...rise(0, 31, 1));
-
-      expect(data.note).toMatch(/^sweet\r\n\d+: Stop script/);
-    });
-
-    it('ends polling and timer at once without stopping on a steady weight', () => {
-      settings.bluetooth_scale_espresso_stop_on_no_weight_change = false;
-      component.attachToScaleWeightChange();
-
-      weigh(...repeat(0, 60), ...rise(0, 31, 1));
-
-      expect(stopFetchingXenia).toHaveBeenCalled();
-      expect(timer.pauseTimer).toHaveBeenCalledWith('xenia');
-    });
-
-    it('keeps the timer at the reached weight while it stops on a steady weight', () => {
-      component.attachToScaleWeightChange();
-
-      weigh(...repeat(0, 60), ...rise(0, 31, 1));
-
-      expect(xenia.stopScript).toHaveBeenCalled();
-      expect(timer.pauseTimer).not.toHaveBeenCalled();
-    });
-
-    it('stops polling the machine and the timer when the shot ends by weight', () => {
-      xeniaParams().scriptAtWeightReachedNumber = 0;
-      component.attachToScaleWeightChange();
-
-      weigh(...repeat(0, 60), ...rise(0, 36), ...repeat(36, 12));
-
-      expect(stopFetchingXenia).toHaveBeenCalled();
-      expect(shotEnded()).toBeTrue();
-      expect(xenia.stopScript).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('with a Move 2', () => {
-    let move2: { getResidualLagTime: () => number };
-    let stopFetchingMove2: jasmine.Spy;
-
-    beforeEach(() => {
-      move2 = { getResidualLagTime: () => 0.9 };
-      prepDeviceEl.preparationDevice = move2;
-      prepDeviceEl.preparationDeviceConnected.and.returnValue(true);
-      prepDeviceEl.getPreparationDeviceType.and.returnValue(
-        PreparationDeviceType.MOVE2,
-      );
-      data.preparationDeviceBrew = {
-        type: PreparationDeviceType.MOVE2,
-        params: { stopAtWeight: 0 },
-      };
-      stopFetchingMove2 = spyOn(
-        component,
-        'stopFetchingDataFromMove2',
-      ).and.callThrough();
-    });
-
-    it('stops polling the machine and the timer when the shot ends by weight', () => {
-      component.attachToScaleWeightChange();
-
-      weigh(...repeat(0, 60), ...rise(0, 36), ...repeat(36, 12));
-
-      expect(stopFetchingMove2).toHaveBeenCalled();
-      expect(shotEnded()).toBeTrue();
-    });
   });
 });

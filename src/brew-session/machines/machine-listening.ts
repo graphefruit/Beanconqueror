@@ -1,6 +1,6 @@
 import { Subscription, type Observable } from 'rxjs';
 
-import type { MachineListener } from './brew-machine';
+import type { LateMachineOptions, MachineListener } from './brew-machine';
 
 /**
  * A brew that listens to a machine, from listen() until it calls the function
@@ -51,4 +51,15 @@ export class MachineListening {
       }
     };
   }
+}
+
+/**
+ * Who hears what becomes of a start or a stop, also after the end: the brew that
+ * has listened last, or who made the part as long as none has.
+ */
+export function hearerOf(
+  last: MachineListening | undefined,
+  maker: LateMachineOptions<unknown>,
+): Pick<MachineListener, 'notice'> {
+  return last?.listener ?? maker;
 }

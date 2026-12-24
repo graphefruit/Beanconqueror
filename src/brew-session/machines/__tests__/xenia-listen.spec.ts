@@ -1,7 +1,6 @@
 import { jsonResponse } from '../../__tests__/fake-network';
 import { OVERVIEW, runScript } from '../../__tests__/xenia-stub';
 import { advance, pendingTimers } from '../../../test-utils/fake-clock';
-import { itKnownWrong } from '../../../test-utils/known-wrong';
 import { useXenia } from './use-xenia';
 
 /** How a brew hears of its Xenia: what it measures, and for how long. */
@@ -36,19 +35,60 @@ describe('XeniaBrewMachine, listened to', () => {
       expect(notices()).toEqual([]);
     });
 
-    itKnownWrong(
-      'stop while it answers with an error',
-      'each such answer counts as 0 bar and 0 degrees',
-      async () => {
+    it('stop while it answers with an error', async () => {
+      await connect();
+      await start();
+      await advance(3000);
+      const { length } = xenia.brew.frames();
+      xenia.stub.failing.add(OVERVIEW);
+      await advance(2000);
+      expect(xenia.brew.frames().slice(length)).toEqual([]);
+    });
+
+    for (const way of ['silent', 'failing'] as const) {
+      it(`say once that it is lost when none has come for four seconds (${way})`, async () => {
         await connect();
         await start();
         await advance(3000);
-        const { length } = xenia.brew.frames();
-        xenia.stub.failing.add(OVERVIEW);
-        await advance(2000);
-        expect(xenia.brew.frames().slice(length)).toEqual([]);
-      },
-    );
+        xenia.brew.forget();
+        xenia.stub[way].add(OVERVIEW);
+        await advance(3500);
+        expect(xenia.brew.told).toEqual([]);
+        await advance(10_000);
+        expect(xenia.brew.told).toEqual([[7000, 'lost']]);
+
+        xenia.stub[way].delete(OVERVIEW);
+        await advance(1000);
+        xenia.stub[way].add(OVERVIEW);
+        await advance(10_000);
+        expect(xenia.brew.all('lost').length).toBe(2);
+      });
+    }
+
+    it('say that it is lost after four seconds also where none has come at all', async () => {
+      await connect();
+      xenia.stub.silent.add(OVERVIEW);
+      listen();
+      await advance(10_000);
+      expect(xenia.brew.news()).toEqual([[4000, 'lost']]);
+    });
+
+    it('leave out what an answer lacks', async () => {
+      await connect();
+      const answer = (values: object) =>
+        (window.fetch as jasmine.Spy).and.callFake(() =>
+          Promise.resolve(jsonResponse(values)),
+        );
+      answer({ PU_SENS_PRESS: 0, BG_SENS_TEMP_A: null });
+      listen();
+      await advance();
+      answer({ BG_SENS_TEMP_A: 92.7 });
+      await advance(500);
+      expect(xenia.brew.frames()).toEqual([
+        { pressure: 0 },
+        { temperature: 92.7 },
+      ]);
+    });
 
     for (const { celsius, told } of [
       { celsius: 70, told: [] },

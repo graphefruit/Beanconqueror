@@ -1,6 +1,8 @@
+import { Move2Device } from '../../classes/preparationDevice/move2/move2Device';
 import { itKnownWrong } from '../../test-utils/known-wrong';
 import { inNumbers } from './brew-in-numbers';
 import { BrewSessionDriver } from './brew-session-driver';
+import { INTERRUPTED } from './machine-stubs';
 import { MOVE2, MOVE2_STARTED, Move2Stub } from './move2-stub';
 import { RecordedScale } from './recorded-devices';
 import gap from './recordings/gap.json';
@@ -24,7 +26,6 @@ const {
 describe('Brew session', () => {
   let driver: BrewSessionDriver;
   const {
-    expectUnseen,
     openEspresso,
     startEspresso,
     phase,
@@ -197,13 +198,46 @@ describe('Brew session', () => {
         await driver.wait(2000);
       });
 
-      it('is recorded until then', () => expect(phase()).toBe('done'));
+      it('is recorded until then, and read no more', async () => {
+        expect(phase()).toBe('done');
+        const { length } = pressures();
+        await driver.wait(2000);
+        expect(pressures().length).toBe(length);
+      });
 
       itKnownWrong(
         'is stopped',
         'only the recording ends, and the machine runs on',
         () => expect(commands().slice(1)).toEqual([...MOVE2_STARTED, STOP]),
       );
+    });
+
+    it('ends the brew with the fall of its pressure where the settings say so and no scale is there', async () => {
+      const machine = new Move2Stub();
+      await startEspresso({
+        machine,
+        scale: undefined,
+        settings: { pressure_threshold_stop_shot_active: true },
+      });
+      await driver.wait(15_000);
+      expect(phase()).toBe('running');
+      machine.endShot();
+      await driver.wait(3000);
+
+      expect(phase()).toBe('done');
+      expect(driver.result().brew.brew_time).toBe(15);
+      expect(pressures().at(-1)).toBe(0);
+      expect(commands()).toEqual([OVERWRITE_SHOT_TIME, ...MOVE2_STARTED]);
+    });
+
+    it('is read no more once another method is chosen in the middle of its shot', async () => {
+      await startEspresso({ machine: new Move2Stub(), otherMethod: {} });
+      await driver.wait(5000);
+      await driver.changeMethod();
+      const { length } = pressures();
+      await driver.wait(2000);
+      expect(pressures().length).toBe(length);
+      expect(commands().at(-1)).toBe(LEAVE_SHOT_TIME);
     });
 
     it('is sent nothing by "Resume"', async () => {
@@ -215,19 +249,20 @@ describe('Brew session', () => {
       expect(commands()).toEqual([OVERWRITE_SHOT_TIME, ...MOVE2_STARTED, STOP]);
     });
 
-    itKnownWrong(
-      'is read on after "Resume"',
-      'its pressure and temperature are missing from then on',
-      async () => {
-        await startEspresso({ machine: new Move2Stub() });
-        await driver.wait(5000);
-        await driver.press('finish');
-        const { length } = pressures();
-        await driver.press('resume');
-        await driver.wait(2000);
-        expect(pressures().length).toBe(length + 20);
-      },
-    );
+    it('is read on after "Resume", with the temperature from before its shot', async () => {
+      await startEspresso({ machine: new Move2Stub() });
+      await driver.wait(5000);
+      await driver.press('finish');
+      const { length } = pressures();
+      await driver.press('resume');
+      await driver.wait(2000);
+      expect(pressures().length).toBe(length + 20);
+      expect(new Set(temperatures())).toEqual(new Set([93]));
+
+      await driver.press('finish');
+      await driver.wait(2000);
+      expect(pressures().length).toBe(length + 20);
+    });
 
     it('brews twice in one connection, each time from its own temperature', async () => {
       const machine = new Move2Stub({ stopAtWeight: 36 });
@@ -288,6 +323,7 @@ describe('Brew session', () => {
 
           expect(received().at(-1)).toEqual([33060, STOP]);
           expect(driver.result().messages).toEqual([
+            INTERRUPTED,
             reconnected,
             'PREPARATION_DEVICE.TYPE_MOVE2.SHOT_ENDED',
           ]);
@@ -296,18 +332,18 @@ describe('Brew session', () => {
         });
       }
 
-      it('is asked for again every few seconds until it answers', async () => {
+      it('is said to be away once, and asked for again every few seconds until it answers', async () => {
         const machine = new Move2Stub();
         await startEspresso({ machine });
         await driver.wait(5000);
         machine.goAway();
         await driver.wait(20_000);
         expect(machine.connects).toBe(4);
-        expect(driver.result().messages).toEqual([]);
+        expect(driver.result().messages).toEqual([INTERRUPTED]);
 
         machine.comeBack();
         await driver.wait(10_000);
-        expect(driver.result().messages).toEqual([reconnected]);
+        expect(driver.result().messages).toEqual([INTERRUPTED, reconnected]);
         const { connects } = machine;
         await driver.wait(10_000);
         expect(machine.connects).toBe(connects);
@@ -332,6 +368,16 @@ describe('Brew session', () => {
         },
       );
 
+      it('is said to be away only while a brew runs', async () => {
+        const machine = new Move2Stub();
+        await startEspresso({ machine, scale: undefined });
+        await driver.wait(2000);
+        await driver.press('finish');
+        machine.goAway();
+        await driver.wait(3000);
+        expect(driver.result().messages).toEqual([]);
+      });
+
       it('adds no pressure to the graph meanwhile', async () => {
         const machine = new Move2Stub();
         await startEspresso({ machine });
@@ -343,7 +389,6 @@ describe('Brew session', () => {
       });
 
       it('says that a stop at the weight did not get through', async () => {
-        expectUnseen(['MOVE2 - stop command could not be written']);
         const machine = new Move2Stub({ stopAtWeight: 36 });
         await startEspresso({ machine });
         await driver.play(stopAtWeight, { to: 30_000 });
@@ -351,28 +396,48 @@ describe('Brew session', () => {
         await driver.play(stopAtWeight, { from: 30_000, to: 36_000 });
 
         expect(driver.result().messages).toEqual([
+          INTERRUPTED,
           'PREPARATION_DEVICE.SHOT_STOP_FAILED',
         ]);
         expect(commands()).toEqual([OVERWRITE_SHOT_TIME, ...MOVE2_STARTED]);
       });
 
-      itKnownWrong(
-        'is stopped with "Done" after a stop at the weight that did not get through',
-        'the stop counts as sent, so the tap sends none and says nothing',
-        async () => {
-          expectUnseen(['MOVE2 - stop command could not be written']);
-          const machine = new Move2Stub({ stopAtWeight: 36 });
-          await startEspresso({ machine });
-          await driver.play(stopAtWeight, { to: 33_000 });
-          machine.refuseCommands();
-          await driver.play(stopAtWeight, { from: 33_000, to: 33_500 });
-          await driver.press('finish');
-          expect(driver.result().messages).toEqual([
-            'PREPARATION_DEVICE.SHOT_STOP_FAILED',
-            'PREPARATION_DEVICE.SHOT_STOP_FAILED',
-          ]);
-        },
-      );
+      it('is stopped with "Done" after a stop at the weight that did not get through', async () => {
+        const machine = new Move2Stub({ stopAtWeight: 36 });
+        await startEspresso({ machine });
+        await driver.play(stopAtWeight, { to: 33_000 });
+        machine.refuseCommands();
+        await driver.play(stopAtWeight, { from: 33_000, to: 33_500 });
+        const failed = 'PREPARATION_DEVICE.SHOT_STOP_FAILED';
+        expect(driver.result().messages).toEqual([failed]);
+        await driver.press('finish');
+        expect(driver.result().messages).toEqual([failed, failed]);
+
+        await driver.press('resume');
+        machine.takeCommands();
+        await driver.press('finish');
+        expect(commands().at(-1)).toBe(STOP);
+        expect(driver.result().messages.length).toBe(2);
+      });
+
+      it('is stopped with "Done" also when the stop at the weight fails only after that', async () => {
+        const machine = new Move2Stub({ stopAtWeight: 36 });
+        await startEspresso({ machine });
+        await driver.play(stopAtWeight, { to: 30_000 });
+        machine.writeSlowly(3000);
+        machine.refuseCommands();
+        await driver.play(stopAtWeight, { from: 30_000, to: 34_000 });
+        await driver.press('finish');
+        expect(driver.result().messages).toEqual([]);
+
+        await driver.wait(2500);
+        const failed = ['PREPARATION_DEVICE.SHOT_STOP_FAILED'];
+        expect(driver.result().messages).toEqual(failed);
+        machine.takeCommands();
+        await driver.wait(3000);
+        expect(received().at(-1)).toEqual([39_060, STOP]);
+        expect(driver.result().messages).toEqual(failed);
+      });
     });
 
     describe('that is not found yet when the form is left', () => {
@@ -396,14 +461,25 @@ describe('Brew session', () => {
         expect(driver.result().toScale).toEqual(left.toScale);
       });
 
-      itKnownWrong(
-        'is not told to be missing afterwards',
-        'a message about the connection comes up wherever the user is by then',
-        () => {
-          expect(driver.result().messages).toEqual(left.messages);
-        },
-      );
+      it('is not told to be missing afterwards', () => {
+        expect(driver.result().messages).toEqual(left.messages);
+      });
     });
+
+    for (const [when, begins] of [
+      ['before a brew', () => driver.wait(0)],
+      ['in the middle of a shot', () => driver.press('start')],
+    ] as const) {
+      it(`is let go once when the form is left ${when}`, async () => {
+        const letGo = spyOn(Move2Device.prototype, 'destroy').and.callThrough();
+        await openEspresso({ machine: new Move2Stub() });
+        await begins();
+        await driver.leave();
+        await driver.wait(3000);
+        expect(letGo).toHaveBeenCalledTimes(1);
+        expect(commands().at(-1)).toBe(LEAVE_SHOT_TIME);
+      });
+    }
 
     it('is let go, not stopped, when the form is left in the middle of a shot', async () => {
       const machine = new Move2Stub({ stopAtWeight: 36 });

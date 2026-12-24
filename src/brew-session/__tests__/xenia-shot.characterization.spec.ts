@@ -1,4 +1,5 @@
-import { itKnownWrong } from '../../test-utils/known-wrong';
+import { Settings } from '../../classes/settings/settings';
+import { ISettings } from '../../interfaces/settings/iSettings';
 import { inNumbers } from './brew-in-numbers';
 import { BrewSessionDriver, ENDS_WHEN_DRY } from './brew-session-driver';
 import { RecordedScale } from './recorded-devices';
@@ -38,7 +39,7 @@ describe('Brew session', () => {
   } = useBrewSession((own) => (driver = own));
 
   describe('a brew with a Xenia', () => {
-    const note = () => driver.result().brew.note.split('\r\n');
+    const note = () => driver.result().machineNotes;
     /** What the app asked the machine for since `asked` was emptied, with the time since then. */
     const asked = (machine: XeniaStub, since: number) =>
       machine.asked.map(({ at, command }) => [at - since, command]);
@@ -133,6 +134,17 @@ describe('Brew session', () => {
       ]);
     });
 
+    it('runs the script for the first drip no second time when that is taken back', async () => {
+      await startEspresso({ machine: new XeniaStub({ firstDrip: 4 }) });
+      await driver.play(stopAtWeight, { to: 12_000 });
+      expect(commands()).toEqual([runScript(3), runScript(4)]);
+      await driver.enterTime('firstDrip', 0);
+      await driver.play(stopAtWeight, { from: 12_000, to: 15_000 });
+
+      expect(driver.result().brew.coffee_first_drip_time).toBe(12);
+      expect(commands()).toEqual([runScript(3), runScript(4)]);
+    });
+
     it('runs no script for the first drip once it was told to stop, also when the brew goes on', async () => {
       await startEspresso({ machine: new XeniaStub({ firstDrip: 4 }) });
       await driver.play(stopAtWeight, { to: 4000 });
@@ -141,6 +153,21 @@ describe('Brew session', () => {
       await driver.play(stopAtWeight, { from: 4000, to: 20_000 });
       expect(driver.result().brew.coffee_first_drip_time).toBe(7);
       expect(commands()).toEqual([runScript(3), STOP_SCRIPT]);
+    });
+
+    it('is started by none of its scripts after a stop when another method was chosen before the brew goes on', async () => {
+      await startEspresso({
+        machine: new XeniaStub({ firstDrip: 4, atWeight: 5, grams: 34 }),
+        otherMethod: {},
+      });
+      await driver.play(stopAtWeight, { to: 4000 });
+      await driver.press('finish');
+      await driver.changeMethod();
+      await driver.changeMethod();
+      await driver.press('resume');
+      await driver.play(stopAtWeight, { from: 4000, to: 36_000 });
+      expect(driver.result().brew.coffee_first_drip_time).toBe(7);
+      expect(commands()).toEqual([runScript(3), STOP_SCRIPT, STOP_SCRIPT]);
     });
 
     // It says when it dripped, and is no moment to start anything.
@@ -183,7 +210,7 @@ describe('Brew session', () => {
 
         expect(commands()).toEqual([]);
         expect(driver.result().brew.coffee_first_drip_time).toBe(8);
-        expect(note()).toEqual(['']);
+        expect(note()).toEqual([]);
       });
     });
 
@@ -341,14 +368,10 @@ describe('Brew session', () => {
         ]);
       });
 
-      itKnownWrong(
-        'is not started again after two seconds',
-        'the look finds no script running, and nothing stops the one it starts',
-        async () => {
-          await startWithCup({});
-          expect(commands().at(-1)).toBe(STOP_SCRIPT);
-        },
-      );
+      it('is not started again after two seconds', async () => {
+        await startWithCup({});
+        expect(commands()).toEqual([runScript(3), STOP_SCRIPT]);
+      });
 
       it('runs no script for the first drip afterwards, which the cup is as well', async () => {
         await startWithCup({ firstDrip: 4 });
@@ -374,11 +397,87 @@ describe('Brew session', () => {
       await startEspresso({ machine });
       await driver.play(stopAtWeight, { to: 36_000 });
       expect(received()).toEqual([]);
-      expect(note()).toEqual(['']);
+      expect(note()).toEqual([]);
       expect(pressures().length).toBe(73);
 
       await driver.press('finish');
       expect(commands()).toEqual([STOP_SCRIPT]);
+    });
+
+    it('is read no more once another method is chosen in the middle of its shot', async () => {
+      const machine = new XeniaStub();
+      await startEspresso({ machine, otherMethod: {} });
+      await driver.wait(5000);
+      await driver.changeMethod();
+      const { length } = machine.asked;
+      await driver.wait(2000);
+      expect(machine.asked.length).toBe(length);
+    });
+
+    describe('in its note', () => {
+      /** Writes the note, brews for seven seconds, and saves. */
+      const brewAndSave = async (settings: Partial<ISettings> = {}) => {
+        await openEspresso({
+          machine: new XeniaStub({ firstDrip: 4 }),
+          scale: undefined,
+          settings,
+        });
+        if (settings.manage_parameters?.note !== false) {
+          await driver.enter('note', 'Sweet');
+        }
+        await driver.press('start');
+        await driver.wait(6200);
+        await driver.press('drip');
+        await driver.wait(1000);
+        await driver.press('finish');
+      };
+      const savedNote = async () => {
+        await driver.press('save');
+        return driver.result().brews.map(({ brew }) => brew.note);
+      };
+
+      it('is told below what was written, once the brew is saved', async () => {
+        await brewAndSave();
+        expect(await driver.shown('note')).toBe('Sweet');
+        expect(driver.result().brew.note).toBe('Sweet');
+        expect(await savedNote()).toEqual([
+          [
+            'Sweet',
+            '0: Start script - Bloom (3)',
+            '6: First drip script - Long pull (4)',
+            `7: ${STOPPED_BY_HAND}`,
+          ].join('\r\n'),
+        ]);
+      });
+
+      it('is told with milliseconds where the app shows them', async () => {
+        await brewAndSave({ brew_milliseconds: true });
+        expect(note()).toEqual([
+          '0.0: Start script - Bloom (3)',
+          '6.200: First drip script - Long pull (4)',
+          `7.200: ${STOPPED_BY_HAND}`,
+        ]);
+      });
+
+      it('is told of the shot that is saved alone, not of one before a reset', async () => {
+        await brewAndSave();
+        await driver.press('reset');
+        expect(note()).toEqual([]);
+        await driver.press('start');
+        await driver.wait(2000);
+        await driver.press('finish');
+        expect(await savedNote()).toEqual([
+          `Sweet\r\n0: Start script - Bloom (3)\r\n2: ${STOPPED_BY_HAND}`,
+        ]);
+      });
+
+      it('is told nothing where the form has no note', async () => {
+        const manage_parameters = new Settings().manage_parameters;
+        manage_parameters.note = false;
+        await brewAndSave({ manage_parameters });
+        expect(note().length).toBe(3);
+        expect(await savedNote()).toEqual(['']);
+      });
     });
 
     it('is sent nothing by "Resume"', async () => {
@@ -390,19 +489,25 @@ describe('Brew session', () => {
       expect(commands()).toEqual([runScript(3), STOP_SCRIPT]);
     });
 
-    itKnownWrong(
-      'is read on after "Resume"',
-      'its pressure and temperature are missing from then on',
-      async () => {
-        await startEspresso({ machine: new XeniaStub() });
-        await driver.wait(5000);
-        await driver.press('finish');
-        const before = pressures().length;
-        await driver.press('resume');
-        await driver.wait(2000);
-        expect(pressures().length).toBeGreaterThan(before);
-      },
-    );
+    it('is read on after "Resume", twice a second and with no other question', async () => {
+      const machine = new XeniaStub();
+      await startEspresso({ machine });
+      await driver.wait(5200);
+      await driver.press('finish');
+      const { length } = pressures();
+      machine.asked.length = 0;
+      const tapped = Date.now();
+      await driver.press('resume');
+      await driver.wait(3000);
+      expect(asked(machine, tapped)).toEqual(
+        [0, 500, 1000, 1500, 2000, 2500, 3000].map((ms) => [ms, OVERVIEW]),
+      );
+      expect(pressures().length).toBe(length + 7);
+
+      await driver.press('finish');
+      await driver.wait(2000);
+      expect(machine.asked.length).toBe(7);
+    });
 
     it('brews twice, each time with its scripts', async () => {
       const machine = new XeniaStub({ firstDrip: 4, grams: 34 });
@@ -417,9 +522,8 @@ describe('Brew session', () => {
 
       const second = driver.result();
       expect(second.toMachine.slice(-3)).toEqual([...first.toMachine]);
-      expect(second.brew.note).toBe(
-        [first.brew.note, first.brew.note].join('\r\n'),
-      );
+      expect(second.machineNotes).toEqual(first.machineNotes);
+      expect(second.machineNotes.length).toBe(3);
       expect(inNumbers(second.flow).pressure).toEqual(
         inNumbers(first.flow).pressure,
       );
@@ -457,74 +561,73 @@ describe('Brew session', () => {
       });
     });
 
-    itKnownWrong(
-      'is asked for nothing more when the form is left before it has answered',
-      'the brew goes on with its scripts',
-      async () => {
-        const machine = new XeniaStub();
-        machine.answersAfter = 5000;
-        await openEspresso({ machine, unanswered: true, dose: undefined });
-        await driver.leave();
-        await driver.wait(15_000);
-        expect(machine.asked.map(({ command }) => command)).toEqual([OVERVIEW]);
-      },
-    );
+    it('is asked for nothing more when the form is left before it has answered', async () => {
+      const machine = new XeniaStub();
+      machine.answersAfter = 5000;
+      await openEspresso({ machine, unanswered: true, dose: undefined });
+      await driver.leave();
+      await driver.wait(15_000);
+      expect(machine.asked.map(({ command }) => command)).toEqual([OVERVIEW]);
+    });
 
-    itKnownWrong(
-      'stays stopped after a "Done" within two seconds of the start',
-      'the look after two seconds finds no script running and starts it again',
-      async () => {
-        await startEspresso({ machine: new XeniaStub() });
+    for (const [then, goesOn] of [
+      ['', () => driver.wait(0)],
+      [', though the brew goes on', () => driver.press('resume')],
+      [', though the brew was reset', () => driver.press('reset')],
+    ] as const) {
+      it(`stays stopped after a "Done" within two seconds of the start${then}`, async () => {
+        await startEspresso({ machine: new XeniaStub(), scale: undefined });
         await driver.wait(1000);
         await driver.press('finish');
+        await goesOn();
         await driver.wait(3000);
         expect(commands()).toEqual([runScript(3), STOP_SCRIPT]);
-      },
-    );
+      });
+    }
 
-    itKnownWrong(
-      'is not started again once the form is left',
-      'the look after two seconds comes all the same and starts a script that does not run',
-      async () => {
-        const machine = new XeniaStub();
-        machine.ignoresScripts = true;
-        await startEspresso({ machine });
-        await driver.wait(1000);
-        await driver.leave();
-        await driver.wait(3000);
-        expect(commands()).toEqual([runScript(3)]);
-      },
-    );
+    it('is not started again once the form is left', async () => {
+      const machine = new XeniaStub();
+      machine.ignoresScripts = true;
+      await startEspresso({ machine });
+      await driver.wait(1000);
+      await driver.leave();
+      await driver.wait(3000);
+      expect(commands()).toEqual([runScript(3)]);
+    });
 
-    itKnownWrong(
-      'is asked for nothing once the form is left within two seconds of the start',
-      'the looks after two and two and a half seconds come all the same',
-      async () => {
-        const machine = new XeniaStub();
-        await startEspresso({ machine });
-        await driver.wait(1000);
-        await driver.leave();
-        const { length } = machine.asked;
-        await driver.wait(5000);
-        expect(machine.asked.length).toBe(length);
-      },
-    );
+    it('is not started again when its answer to the look comes only after the stop', async () => {
+      const machine = new XeniaStub();
+      machine.ignoresScripts = true;
+      await startEspresso({ machine, scale: undefined });
+      await driver.wait(1900);
+      machine.answersAfter = 500;
+      await driver.wait(300);
+      await driver.press('finish');
+      await driver.wait(3000);
+      expect(commands()).toEqual([runScript(3), STOP_SCRIPT]);
+    });
 
-    itKnownWrong(
-      'adds nothing to a finished brew with an answer that comes late',
-      'its values are added whenever they come',
-      async () => {
-        const machine = new XeniaStub();
-        await startEspresso({ machine });
-        await driver.wait(5000);
-        machine.answersAfter = 300;
-        await driver.wait(500);
-        await driver.press('finish');
-        const before = pressures().length;
-        await driver.wait(2000);
-        expect(pressures().length).toBe(before);
-      },
-    );
+    it('is asked for nothing once the form is left within two seconds of the start', async () => {
+      const machine = new XeniaStub();
+      await startEspresso({ machine });
+      await driver.wait(1000);
+      await driver.leave();
+      const { length } = machine.asked;
+      await driver.wait(5000);
+      expect(machine.asked.length).toBe(length);
+    });
+
+    it('adds nothing to a finished brew with an answer that comes late', async () => {
+      const machine = new XeniaStub();
+      await startEspresso({ machine });
+      await driver.wait(5000);
+      machine.answersAfter = 300;
+      await driver.wait(500);
+      await driver.press('finish');
+      const before = pressures().length;
+      await driver.wait(2000);
+      expect(pressures().length).toBe(before);
+    });
 
     it('is left alone, and not stopped, when the form is left in the middle of a shot', async () => {
       const machine = new XeniaStub({ firstDrip: 4, grams: 34 });

@@ -334,6 +334,8 @@ describe('BrewBrewingPreparationDeviceComponent - stop of a new brew', () => {
       }),
     ];
 
+    // Who chose the method notes which machine it asks.
+    Object.assign(component, { activeConnectingDevice: xenia });
     await starting.instanceXeniaPreparationDevice(xenia);
 
     expect(component.data.preparationDeviceBrew.params).toEqual(

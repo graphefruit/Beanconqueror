@@ -1396,49 +1396,55 @@ timer runs from the tap on and the weights are recorded, so nothing is lost
 when the report never comes. Until then no weight or pressure ends the brew, no
 first drip and no amount is taken and nothing says that the brew began. The
 report throws the readings of the wait away and tares the scale again, as the
-cup is often put on only then. Bloom time and first drip taken over from the
-last brew stay through it, until this one has its own. A timer that was started
-another way stands, with "Start timer" in the wait, with the button of the scale
-or by a sensor: a report that comes later takes back nothing of what was timed
-and weighed since, and the values of the machine join it.
+cup is often put on only then. So does that of a Meticulous which the app has
+started, or could not: its shot can show long after the tap, once it has heated
+up, and the graph begins with it as the clock does. Bloom time and first drip
+taken over from the last brew stay through a wait, until this one has its own. A
+timer that was started another way stands, with "Start timer" in the wait, with
+the button of the scale or by a sensor: a report that comes later takes back
+nothing of what was timed and weighed since, and the values of the machine join
+it.
 
-Every stop of a brew ends the reading of its machine (`stopReadingMachine` of
-the graph component), whether the app told that one to stop or not: what it
+Every stop of a brew ends the reading of its machine (`leaveMachine()` of the
+graph component), whether the app told that one to stop or not: what it
 reports afterwards is no part of the brew, and its next shot would begin in it.
 The barista mode, whose next shot begins with a report, reads the machine anew
-with its reset a second later, once the scale is set back. "Resume" reads a
-Sanremo YOU and a Meticulous on; it starts nothing there and begins no time of
-the brew anew.
+with its reset a second later, once the scale is set back. "Resume" reads the
+machine on; it starts nothing there and begins no time of the brew anew.
 
 What a brew needs of a machine is the same for all of them, `BrewMachine`
-(`src/brew-session/machines/brew-machine.ts`): start its shot, listen to it
-until the brew is over, stop it, and know the weight it is stopped at. For each
-machine a part in that folder does this with its driver. Who opened the driver
-releases it; the part only owns the reading, one timer while a brew listens and
-none before or after. Readings, shots and the keys of what the user has to know
-go to the listener, and what becomes of a start or a stop also after its end.
-What the brew chose at the machine, and how long its coffee runs on after a
+(`src/brew-session/machines/brew-machine.ts`): start its shot, listen to it until
+the brew is over, stop it, and know the weight it is stopped at. For each machine a
+part in that folder does this with its driver. Who opened the driver releases it;
+the part only owns the reading, one timer while a brew listens and none before or
+after. Readings, shots and the keys of what the user has to know go to the
+listener, and what becomes of a start or a stop also after its end. A brew that
+began with another method can end on a Sanremo YOU or a Move 2 to which nobody has
+listened yet: there `notice()` of the options tells the user what became of the
+stop. What the brew chose at the machine, and how long its coffee runs on after a
 stop, the part asks for each time it needs it. All parts share two things. What
 runs for a brew that listens ends with it (`machine-listening.ts`). And a brew may
 ask for the stop at any time and again: it goes out once for a shot, and another
-time only when the machine may brew on after it (`shot-stop.ts`), so no caller
-keeps book of it. The Move 2 also gets it again when it came before the start was
-through, and once it or a Xenia was asked to stop, the app starts nothing of that
-shot any more. Their files are `move2.ts` and `xenia.ts`.
+time only when the machine may brew on after it (`shot-stop.ts`). "Done" can come
+while the stop at the weight is still under way, and that one can fail seconds
+later, as in a break of the Wi-Fi. A Xenia and a Move 2 get it once more by
+themselves then (`insist()`), at most ten seconds after "Done", and not once the
+brew goes on or the next one has begun. A Sanremo YOU does not: the app sends
+the user to the machine then, and a stop at the same moment would start it again.
+The Move 2 also gets the stop again when it came before the start was through.
+Their files are `move2.ts` and `xenia.ts`.
 
 The part of the Sanremo YOU has three files: `sanremo.ts` starts it and tells
 YOUmod, its other firmware, that the app holds a weight; `sanremo-reader.ts` makes
-readings and shots of its status; `sanremo-stop.ts` stops it. The driver stops
-only a shot that the last status shows, as the same command would start a machine
-that stands. A stop asked for right after the start therefore waits for the shot,
-six seconds at most once the start is through, unless the brew goes on by then.
-And after a stop that was not confirmed, as in a break of the Wi-Fi, that status
-may be older than the end of the shot. The next stop, "Done" after one at the
-weight, waits until the machine has reported again for a moment. The brew form and
-the barista mode differ in two options: whether the paddle counts as a shot, and
-whether each program stops at a weight of its own. A third, `notice()`, tells the
-user what became of a stop while nobody has listened yet, as a brew can end on a
-machine that was chosen in the middle of it.
+readings and shots of its status; `sanremo-stop.ts` stops it. The driver stops only
+a shot that the last status shows, as the same command would start a machine that
+stands. A stop asked for right after the start therefore waits for the shot, six
+seconds at most once the start is through, unless the brew goes on by then. And
+after a stop that was not confirmed, as in a break of the Wi-Fi, that status may be
+older than the end of the shot. The next stop, "Done" after one at the weight,
+waits until the machine has reported again for a moment. The brew form and the
+barista mode differ in two options: whether the paddle counts as a shot, and
+whether each program stops at a weight of its own.
 
 The part of the Meticulous has two: `meticulous.ts` loads the chosen profile and
 starts it, or nothing where that fails or takes more than twenty seconds, as a
@@ -1458,24 +1464,29 @@ refuses a start the driver keeps to itself.
 The graph component makes the machine of a brew from the driver the form has
 connected, in one place for the form and the barista mode (`machineWith()`), and
 hands what it reports to the recorder, the clock and the end of the brew
-(`machineListener()`). So far it does so with a Sanremo YOU and a Meticulous, and
-still asks the other two itself. At which weight the machine is stopped is only
-for its part to say (`weightStop()`); without one, nothing is worked out with the
-weights. While the connection is away there are no readings, and the user is told
-so once in a brew; one that opens late is read from then on. A brew of the form
-that begins without its machine, or loses it before the shot shows, runs on from
-the tap, and the shot that shows later begins no time anew; one that waits for the
-machine begins with its shot (`countsFromTap()`). So does one with a Meticulous,
-whose shot may begin long after the tap, or only once somebody starts it at the
-machine, where its profile could not be loaded. The part says with a call of its
-own that a machine cannot be reached (`unreachable()`): the keys of its texts are
-for the user alone. The machine part of the form tells the graph before it gives a
-machine back (`givesMachineBack`), so the listening ends on a connection that is
-still there: YOUmod hears that the app holds its weight no more, and a machine
-that another screen goes on using is not recorded any longer. The barista mode
-stores a shot under the first program the machine names (`shotProgram`), as the
-weight and the lag of that one stop it, and its page names the last shot by the
-same.
+(`machineListener()`). At which weight the machine is stopped is only for its part
+to say (`weightStop()`); without one, nothing is worked out with the weights. A
+machine whose shots are only imported has no part. While the connection is away
+there are no readings, and the user is told so once in a brew; one that opens late
+is read from then on. The driver of a Move 2 keeps the values from before a loss,
+so its part asks the form whether it is in reach. A Xenia answers an error without
+any value: that is a gap in the graph and not 0 bar, and four seconds without a
+value count as a lost connection. A machine that answers only once another method
+was chosen or the form was left is none of this brew (`isGivenBack()` of the
+machine part): nothing reads or starts it, and no message about it follows the
+user. A brew of the form that begins without its machine, or loses it before the
+shot shows, runs on from the tap, and the shot that shows later begins no time
+anew; one that waits for the machine begins with its shot (`countsFromTap()`). So
+does one with a Meticulous, whose shot may begin long after the tap, or only once
+somebody starts it at the machine, where its profile could not be loaded. The part
+says with a call of its own that a machine cannot be reached (`unreachable()`): the
+keys of its texts are for the user alone. The machine part of the form tells the
+graph before it gives a machine back (`givesMachineBack`), so the listening ends on
+a connection that is still there: YOUmod hears that the app holds its weight no
+more, and a machine that another screen goes on using is not recorded any longer.
+The barista mode stores a shot under the first program the machine names
+(`shotProgram`), as the weight and the lag of that one stop it, and its page names
+the last shot by the same.
 
 What stops a shot at a weight is settled once for all of it (`shotTarget` of the
 graph component), so it does not depend on whether the scale breaks off. In the
@@ -1493,8 +1504,23 @@ A Sanremo YOU gets another stop only while it shows a shot: its own, if it has n
 taken the first stop, or one that somebody has started since. A Xenia and a Move 2
 do not tell whether they brew, and after "Done" somebody may have started them
 again by hand. So the weight stops them all the same then, but not twice at the
-same one. A Xenia runs no script any more once it was told to stop, neither for
-the weight nor for the first drip, as that would start one that stands.
+same one. The parts do not know which weight has stopped a shot, so the graph
+component keeps that, and whether the machine was told to stop before the brew went
+on.
+
+A Xenia runs scripts only in a shot that the app has started at it and not told to
+stop since, as a script starts one that stands. That goes for the script of the
+first drip, for that of the weight, in whose place the machine is stopped then, and
+for the look two seconds after the start, which runs the first script once more
+where it does not run. A brew that goes on after "Done", or that came to the
+machine in the middle, starts nothing there, whatever was chosen in between.
+
+What a Xenia was told in a shot belongs to its result, a line each with the time of
+the brew. The graph component keeps the lines beside the recording (`machineNotes`)
+and loses them with it, at a reset. The brew stays as it was entered until it is
+saved: `BrewSaveRunner` puts them below the note then, before the log of the machine
+that some want there as well. A brew whose form shows no note gets none of them,
+whether it is new or edited.
 
 A Sanremo YOU takes only one socket client. The brew, the machine page and the
 profile screens therefore share one connection per address, held by
@@ -1696,7 +1722,7 @@ The brew form and its parts reference each other directly, up and down the
 ```mermaid
 flowchart LR
     Form[BrewBrewingComponent<br/>brew form, 2600 lines]
-    Graph[BrewBrewingGraphComponent<br/>graph, scale and machine control, 3500 lines]
+    Graph[BrewBrewingGraphComponent<br/>graph, scale and machine control, 3100 lines]
     Dev[BrewBrewingPreparationDeviceComponent<br/>machine of the brew, 1800 lines]
     Timer[BrewTimerComponent<br/>timer of the brew]
     Flow[BrewFlowComponent<br/>live view, a modal]
@@ -1714,9 +1740,9 @@ flowchart LR
 
 - `brewComponent` is passed as `[brewComponent]='this'` from
   `src/components/brews/brew-brewing/brew-brewing.component.html`.
-- `brewComponent` stands in 77 lines of the graph component: half of them go on
-  to the machine, a third to the timer. The machine part has it in 9 lines and
-  reads the form in 28 more through a variable (2026-12-23,
+- `brewComponent` stands in 47 lines of the graph component: two fifths of them go
+  on to the timer, a sixth to the machine. The machine part has it in 9 lines and
+  reads the form in 28 more through a variable (2026-12-24,
   `grep -c brewComponent <file>`). These numbers only fall: nothing new takes
   `brewComponent`.
 - All of them change the same `Brew`, a plain object: no part is told when

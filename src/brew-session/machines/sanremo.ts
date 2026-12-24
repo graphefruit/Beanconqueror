@@ -16,16 +16,16 @@ import {
   type StopProgram,
 } from '../../stores/preparations/stop-weight-rules';
 import { shotStart } from '../rules/start-rules';
+import type { WeightStopTarget } from '../rules/weight-stop';
 import type {
   BrewMachine,
+  LateMachineOptions,
   MachineListener,
-  MachineOptions,
   MachineStopCause,
   MachineStopResult,
   ReportedShot,
-  WeightStopTarget,
 } from './brew-machine';
-import { MachineListening } from './machine-listening';
+import { hearerOf, MachineListening } from './machine-listening';
 import {
   programOf,
   reportedShot,
@@ -45,7 +45,7 @@ export type SanremoDriver = SanremoStatusSource &
   >;
 
 /** What a Sanremo YOU needs of the brew besides its choice. */
-export interface SanremoOptions extends MachineOptions<ISanremoYOUParams> {
+export interface SanremoOptions extends LateMachineOptions<ISanremoYOUParams> {
   /** Seconds the coffee runs on after a stop of this program; `single` is a place. */
   readonly lag: (program: StopProgram) => number;
   readonly scaleConnected: () => boolean;
@@ -53,11 +53,6 @@ export interface SanremoOptions extends MachineOptions<ISanremoYOUParams> {
   readonly paddleCounts: boolean;
   /** Each program stops at a weight of its own; else one weight holds for all. */
   readonly weightPerProgram: boolean;
-  /**
-   * Gets what becomes of a start or a stop as long as nobody has listened yet:
-   * a brew can end on a machine that was chosen in the middle of it.
-   */
-  readonly notice: MachineListener['notice'];
 }
 
 const STOP_RESULT: Readonly<Record<SanremoStopResult, MachineStopResult>> = {
@@ -102,7 +97,7 @@ export class SanremoBrewMachine implements BrewMachine {
       return;
     }
     this.shotStop = new ShotStop();
-    const told = this.listening?.listener ?? this.options;
+    const hearer = hearerOf(this.listening, this.options);
     const start =
       choice.selectedMode === SanremoYOUMode.SLOT_CONTROLLING
         ? this.driver.startSlot(choice.slot)
@@ -111,7 +106,7 @@ export class SanremoBrewMachine implements BrewMachine {
     try {
       await start;
     } catch (error) {
-      told.notice('PREPARATION_DEVICE.SHOT_START_FAILED');
+      hearer.notice('PREPARATION_DEVICE.SHOT_START_FAILED');
       throw error;
     }
   }
@@ -182,14 +177,14 @@ export class SanremoBrewMachine implements BrewMachine {
   }
 
   private async sendStop(cause: MachineStopCause): Promise<MachineStopResult> {
-    const told = this.listening?.listener ?? this.options;
+    const hearer = hearerOf(this.listening, this.options);
     const answer = await this.safeStop.send(() =>
-      told.notice('PREPARATION_DEVICE.TYPE_SANREMO_YOU.STOP_IGNORED_RESENT'),
+      hearer.notice('PREPARATION_DEVICE.TYPE_SANREMO_YOU.STOP_IGNORED_RESENT'),
     );
     const result = STOP_RESULT[answer];
     const notice = stopNotice(result, cause);
     if (notice) {
-      told.notice(notice);
+      hearer.notice(notice);
     }
     return result;
   }
@@ -201,7 +196,7 @@ export class SanremoBrewMachine implements BrewMachine {
     // As long as its field has the focus, the weight is still text.
     const grams = positiveDecimal(weight);
     return grams > 0
-      ? { program, grams, lag: this.options.lag(program), ahead: true }
+      ? { grams, lag: this.options.lag(program), ahead: true }
       : null;
   }
 

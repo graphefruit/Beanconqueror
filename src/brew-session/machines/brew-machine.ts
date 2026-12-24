@@ -1,7 +1,7 @@
 import type { PreparationDeviceType } from '../../enums/preparationDevice/preparationDeviceType';
 import type { StopProgram } from '../../stores/preparations/stop-weight-rules';
 import type { ScaleReading } from '../rules/scale-reading';
-import type { WeightStopTarget as WeightToStopAt } from '../rules/weight-stop';
+import type { WeightStopTarget } from '../rules/weight-stop';
 
 /** What a machine measures at one moment. A value it does not send is left out. */
 export interface MachineFrame {
@@ -77,12 +77,6 @@ export type MachineStopResult =
   /** The brew was left before the stop could go out. */
   | 'aborted';
 
-/** The weight at which the app stops the shot that runs, and the program it is that of. */
-export interface WeightStopTarget extends WeightToStopAt {
-  readonly program: StopProgram;
-  readonly grams: number;
-}
-
 /**
  * A machine as a brew uses it. It wraps the driver, which is connected and
  * released by who opened it, owns the polling and reports through a listener.
@@ -112,10 +106,11 @@ export interface BrewMachine {
    * Only for a machine the app stops. A brew may ask at any time, and again: a
    * machine that stands is never started by it, and the stop of a shot goes out
    * once. Only when the machine may brew on after it, the next call sends it
-   * again, so a brew asks once at the weight and not with each reading.
+   * again. So does a call from before that showed, where a stop too many does no
+   * harm. A brew therefore asks once at the weight and not with each reading.
    */
   stop(cause: MachineStopCause): Promise<MachineStopResult>;
-  /** Null while the app stops nothing by weight. */
+  /** That of the shot that runs; null while the app stops nothing by weight. */
   weightStop(): WeightStopTarget | null;
   /**
    * What a machine that reports its shots shows at this moment, also a rinse,
@@ -123,7 +118,7 @@ export interface BrewMachine {
    * change only with the next look at it.
    */
   runningShot?(): ReportedShot | undefined;
-  /** The first drip fell, seconds into the brew. */
+  /** The first drip fell, seconds into the brew. Only the first call of a shot counts. */
   firstDrip?(seconds: number): Promise<void>;
   /** The coffee in the cup after a shot the app stopped. */
   finalWeight?(grams: number): void;
@@ -133,4 +128,10 @@ export interface BrewMachine {
 export interface MachineOptions<Choice> {
   /** What the user chose at the machine; undefined while the brew has nothing of it. */
   readonly choice: () => Readonly<Choice> | undefined;
+}
+
+/** The same for a machine on which a brew can end that was begun with another method. */
+export interface LateMachineOptions<Choice> extends MachineOptions<Choice> {
+  /** Gets what becomes of a start or a stop as long as nobody has listened yet. */
+  readonly notice: MachineListener['notice'];
 }

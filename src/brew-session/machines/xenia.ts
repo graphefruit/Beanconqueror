@@ -6,13 +6,13 @@ import type { IXeniaParams } from '../../interfaces/preparationDevices/iXeniaPar
 import { positiveDecimal } from '../../stores/core/number-text';
 import { roundedNumber } from '../../stores/core/rounded-number';
 import { shotStart } from '../rules/start-rules';
+import type { WeightStopTarget } from '../rules/weight-stop';
 import type {
   BrewMachine,
   MachineListener,
   MachineOptions,
   MachineStopCause,
   MachineStopResult,
-  WeightStopTarget,
 } from './brew-machine';
 import { MachineListening } from './machine-listening';
 import { ShotStop } from './shot-stop';
@@ -23,6 +23,8 @@ const BEAT_MS = 500;
 const LOOK_BEAT = 4;
 /** That with which it asks for the temperature the machine is set to: after 2.5 s, to give it time. */
 const TARGET_TEMPERATURE_BEAT = 5;
+/** With so many beats after its last value, four seconds, its connection counts as lost. */
+const BEATS_UNTIL_LOST = 8;
 /** A machine that is set to no more than this is not set to brew. */
 const STANDBY_CELSIUS = 70;
 /** What a Xenia that runs a script gives as its MA_STATUS. */
@@ -62,6 +64,13 @@ export interface XeniaOptions extends MachineOptions<XeniaChoice> {
   readonly nameOfGeneral: (script: number | 'STOP') => string;
 }
 
+/** Undefined where an answer lacks it, as one with an error lacks everything. */
+function toHundredth(value: unknown): number | undefined {
+  return value === undefined || value === null
+    ? undefined
+    : roundedNumber(value, 2);
+}
+
 /**
  * A Xenia, which brews by scripts: the app runs one at the start, one at the
  * first drip and one at the weight, or stops the one that runs. It reports no
@@ -75,6 +84,16 @@ export class XeniaBrewMachine implements BrewMachine {
   private beat$: Observable<number> | undefined;
   /** The stop, or the script in its place. */
   private shotStop = new ShotStop();
+  /**
+   * It was started for this shot and not told to stop since, as far as this part
+   * knows. In every other brew, as one that goes on after "Done" or that came to
+   * this machine in the middle, it may stand, and a script would start it.
+   */
+  private brews = false;
+  /** The brew has told of the first drip of the shot. */
+  private hasDripped = false;
+  /** Beats since its last value, or since the first beat. */
+  private quietFor = 0;
 
   constructor(
     private readonly driver: XeniaDriver,
@@ -91,7 +110,8 @@ export class XeniaBrewMachine implements BrewMachine {
       return;
     }
     const { listening } = this;
-    this.shotStop = new ShotStop();
+    this.expectShot();
+    this.brews = true;
     listening?.follow(
       this.beat$.pipe(elementAt(LOOK_BEAT)),
       () => void this.startAgain(listening),
@@ -102,7 +122,11 @@ export class XeniaBrewMachine implements BrewMachine {
   public listen(listener: MachineListener, resumed: boolean): () => void {
     const listening = MachineListening.inPlaceOf(this.listening, listener);
     this.listening = listening;
-    this.shotStop = new ShotStop();
+    if (resumed) {
+      this.shotStop = this.shotStop.next();
+    } else {
+      this.expectShot();
+    }
     // At once, but after a start in the same turn: its script goes out first.
     const beat$ = timer(0, BEAT_MS).pipe(share());
     this.beat$ = beat$;
@@ -111,12 +135,18 @@ export class XeniaBrewMachine implements BrewMachine {
         this.readTargetTemperature(listening),
       );
     }
-    listening.follow(beat$, () => this.read(listening));
+    listening.follow(beat$, (beat) => this.read(listening, beat));
     return listening.end;
   }
 
   public stop(cause: MachineStopCause): Promise<MachineStopResult> {
-    return this.shotStop.ask(() => this.sendStop(cause));
+    const script =
+      cause === 'weightReached' && this.mayRunScripts()
+        ? this.choice().scriptAtWeightReachedId
+        : 0;
+    // It may stand from now on, whatever becomes of the stop.
+    this.brews = false;
+    return this.shotStop.insist(() => this.sendStop(cause, script));
   }
 
   public weightStop(): WeightStopTarget | null {
@@ -126,7 +156,6 @@ export class XeniaBrewMachine implements BrewMachine {
     const grams = positiveDecimal(scriptAtWeightReachedNumber);
     return grams > 0 && this.isStartedByApp()
       ? {
-          program: 'single',
           grams,
           lag: this.driver.getResidualLagTime(),
           ahead: brew_by_weight_active === true,
@@ -134,12 +163,25 @@ export class XeniaBrewMachine implements BrewMachine {
       : null;
   }
 
-  /** Rejects as start() does. */
+  /** Rejects as start() does. A time that is taken back can bring another one in the same shot. */
   public async firstDrip(): Promise<void> {
     const { scriptAtFirstDripId } = this.choice();
-    if (scriptAtFirstDripId > 0 && this.mayRunScripts()) {
+    if (
+      scriptAtFirstDripId > 0 &&
+      this.listening?.current &&
+      !this.hasDripped &&
+      this.mayRunScripts()
+    ) {
+      this.hasDripped = true;
       await this.run('First drip script', scriptAtFirstDripId);
     }
+  }
+
+  /** Nothing of the shot before counts for the next one. */
+  private expectShot(): void {
+    this.shotStop = this.shotStop.next();
+    this.brews = false;
+    this.hasDripped = false;
   }
 
   private choice(): Readonly<Partial<XeniaChoice>> {
@@ -150,20 +192,27 @@ export class XeniaBrewMachine implements BrewMachine {
     return shotStart({ type: this.type, choice: this.choice() }) === 'app';
   }
 
-  /** A script that comes after the stop would start the machine once more, and nothing would stop it. */
   private mayRunScripts(): boolean {
-    return this.isStartedByApp() && !this.shotStop.asked;
+    return this.brews && this.isStartedByApp();
   }
 
-  private read(listening: MachineListening): void {
+  private read(listening: MachineListening, beat: number): void {
+    this.quietFor = beat === 0 ? 0 : this.quietFor + 1;
+    if (this.quietFor === BEATS_UNTIL_LOST) {
+      listening.current?.lost();
+    }
     void this.driver.fetchPressureAndTemperature(
-      listening.untilEnd(() =>
-        listening.listener.frame({
-          // Known wrong, see the spec: what an answer lacks counts as 0.
-          pressure: roundedNumber(this.driver.getPressure(), 2),
-          temperature: roundedNumber(this.driver.getTemperature(), 2),
-        }),
-      ),
+      listening.untilEnd(() => {
+        const pressure = toHundredth(this.driver.getPressure());
+        const temperature = toHundredth(this.driver.getTemperature());
+        if (pressure !== undefined || temperature !== undefined) {
+          this.quietFor = 0;
+          listening.listener.frame({
+            ...(pressure !== undefined && { pressure }),
+            ...(temperature !== undefined && { temperature }),
+          });
+        }
+      }),
     );
   }
 
@@ -187,6 +236,8 @@ export class XeniaBrewMachine implements BrewMachine {
         MA_STATUS?: number;
       };
       if (
+        // An answer that is an error lacks it, and says nothing about the script.
+        MA_STATUS !== undefined &&
         MA_STATUS !== RUNS_SCRIPT &&
         !listening.ended &&
         this.mayRunScripts()
@@ -201,11 +252,14 @@ export class XeniaBrewMachine implements BrewMachine {
     }
   }
 
-  private async sendStop(cause: MachineStopCause): Promise<MachineStopResult> {
-    const { scriptAtWeightReachedId } = this.choice();
+  /** @param script the one to run in place of the stop; 0 for none */
+  private async sendStop(
+    cause: MachineStopCause,
+    script: number,
+  ): Promise<MachineStopResult> {
     try {
-      if (cause === 'weightReached' && scriptAtWeightReachedId > 0) {
-        await this.run('Weight reached script', scriptAtWeightReachedId);
+      if (script > 0) {
+        await this.run('Weight reached script', script);
       } else {
         await this.give(
           this.driver.stopScript(),
@@ -243,10 +297,11 @@ export class XeniaBrewMachine implements BrewMachine {
     }
   }
 
-  /** Known wrong, see the spec: without a name for a script that is gone. */
-  private nameOf(script: number): string | undefined {
+  /** Its owner can have deleted a script that the brew still names. */
+  private nameOf(script: number): string {
     return script <= LAST_GENERAL_SCRIPT
       ? this.options.nameOfGeneral(script)
-      : this.driver.scriptList.find(({ INDEX }) => INDEX === script)?.TITLE;
+      : (this.driver.scriptList.find(({ INDEX }) => INDEX === script)?.TITLE ??
+          'Script not found');
   }
 }

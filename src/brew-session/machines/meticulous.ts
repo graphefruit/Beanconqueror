@@ -2,12 +2,12 @@ import type { MeticulousDevice } from '../../classes/preparationDevice/meticulou
 import { PreparationDeviceType } from '../../enums/preparationDevice/preparationDeviceType';
 import type { IMeticulousParams } from '../../interfaces/preparationDevices/meticulous/iMeticulousParams';
 import { shotStart } from '../rules/start-rules';
+import type { WeightStopTarget } from '../rules/weight-stop';
 import type {
   BrewMachine,
   MachineListener,
   MachineOptions,
   MachineStopResult,
-  WeightStopTarget,
 } from './brew-machine';
 import { MachineListening } from './machine-listening';
 import {

@@ -200,9 +200,11 @@ export class BrewEditComponent implements OnInit {
     if (newUnix !== this.data.config.unix_timestamp) {
       this.data.config.unix_timestamp = newUnix;
     }
+    const graph = this.brewBrewing.brewBrewingGraphEl;
     return this.saveRunner.edit({
       brew: this.data,
-      flow: this.brewBrewing.brewBrewingGraphEl?.flow_profile_raw,
+      flow: graph?.flow_profile_raw,
+      machineNotes: graph?.machineNotes,
       formerGraph: this.brew?.flow_profile,
     });
   }

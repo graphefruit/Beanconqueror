@@ -8,7 +8,6 @@ import {
   pendingTimers,
   useFakeClock,
 } from '../../../test-utils/fake-clock';
-import { itKnownWrong } from '../../../test-utils/known-wrong';
 import type { MachineStopCause } from '../brew-machine';
 import { Move2BrewMachine } from '../move2';
 import { methodOf, NotedBrew } from './noted-brew';
@@ -25,6 +24,10 @@ describe('Move2BrewMachine', () => {
   let machine: Move2BrewMachine;
   /** What is chosen in the form now. */
   let choice: Move2Params | undefined;
+  /** What the form knows of the connection. */
+  let isInReach: boolean;
+  /** What was said while nobody had listened yet. */
+  let saidBeside: string[];
   let brew: NotedBrew;
   let end: () => void;
 
@@ -38,12 +41,30 @@ describe('Move2BrewMachine', () => {
   ) => {
     stub = new Move2Stub(options);
     stub.install();
-    driver = new Move2Device(undefined, methodOf(stub));
-    void driver.connect();
+    make();
+    connectDriver();
     await advance(1000);
     stub.received.length = 0;
     choice = { ...stub.brewParams } as unknown as Move2Params;
-    machine = new Move2BrewMachine(driver, { choice: () => choice });
+  };
+  const make = () => {
+    driver = new Move2Device(undefined, methodOf(stub));
+    saidBeside = [];
+    machine = new Move2BrewMachine(driver, {
+      choice: () => choice,
+      inReach: () => isInReach,
+      notice: (key) => saidBeside.push(key),
+    });
+  };
+  /** As the form does, which its driver tells of each connection and of each loss. */
+  const connectDriver = () => {
+    isInReach = false;
+    void driver.connect(
+      () => (isInReach = true),
+      undefined,
+      undefined,
+      () => (isInReach = false),
+    );
   };
   const listen = (resumed = false) => {
     brew = new NotedBrew();
@@ -53,14 +74,6 @@ describe('Move2BrewMachine', () => {
   const start = async () => {
     listen();
     await machine.start();
-  };
-  /** From now on each write takes so long until it has reached the machine. */
-  const writeSlowly = (ms: number) => {
-    const { ble } = window as unknown as {
-      ble: { write: (...args: unknown[]) => void };
-    };
-    const write = ble.write;
-    ble.write = (...args) => void setTimeout(() => write(...args), ms);
   };
   const commands = () => stub.received.map(({ command }) => command);
   const pressures = () => brew.frames().map(({ pressure }) => pressure);
@@ -110,15 +123,17 @@ describe('Move2BrewMachine', () => {
       expect(machine.weightStop()).toBeNull();
     });
 
-    it('goes out also where nobody listens', async () => {
+    it('goes out also where nobody has listened yet, and the brew hears of it all the same', async () => {
       await connect();
       await machine.start();
       expect(commands().at(-1)).toBe(MOVE2.START);
+      expect(saidBeside).toEqual([]);
 
       stub.refuseCommands();
       await expectAsync(machine.start()).toBeRejectedWithError(
         'Failed to write wake up command',
       );
+      expect(saidBeside).toEqual([START_FAILED]);
     });
 
     it('is told to have failed, also when the brew was left meanwhile', async () => {
@@ -156,13 +171,13 @@ describe('Move2BrewMachine', () => {
     it('begin with 0 bar and without a temperature before its first report', async () => {
       stub = new Move2Stub();
       stub.install();
-      driver = new Move2Device(undefined, methodOf(stub));
-      machine = new Move2BrewMachine(driver, { choice: () => choice });
+      make();
+      isInReach = true;
       listen();
       await advance(100);
       expect(brew.frames()).toEqual([{ pressure: 0 }]);
 
-      void driver.connect();
+      connectDriver();
       await advance(1000);
       expect(brew.frames().at(-1)).toEqual({ pressure: 0, temperature: 93 });
     });
@@ -250,16 +265,44 @@ describe('Move2BrewMachine', () => {
       expect(brew.all('notice')).toEqual([STOP_FAILED, STOP_FAILED]);
     });
 
-    it('is sent also where nobody listens', async () => {
-      expect(await machine.stop('brewOver')).toBe('sent');
+    for (const { does, goOn } of [
+      { does: 'goes on', goOn: () => listen(true) },
+      { does: 'is started anew', goOn: () => void start() },
+    ]) {
+      it(`does not go out again by itself when the brew ${does} before it fails`, async () => {
+        await start();
+        stub.writeSlowly(3000);
+        stub.refuseCommands();
+        const stopped = machine.stop('weightReached');
+        await advance(1000);
+        const again = machine.stop('brewOver');
+        await advance(1000);
+        goOn();
+        await advance(1000);
+        stub.takeCommands();
+        expect(await Promise.all([stopped, again])).toEqual([
+          'failed',
+          'failed',
+        ]);
+        await advance(20_000);
+        expect(stops()).toBe(0);
+      });
+    }
+
+    it('goes out also where nobody has listened yet, and the brew hears of it all the same', async () => {
+      stub.refuseCommands();
+      expect(await machine.stop('brewOver')).toBe('failed');
+      stub.takeCommands();
+      expect(await machine.stop('weightReached')).toBe('sent');
       expect(stops()).toBe(1);
+      expect(saidBeside).toEqual([STOP_FAILED, ENDED]);
     });
 
     describe('that comes amid the writes of the start', () => {
       let started: Promise<void>;
 
       beforeEach(async () => {
-        writeSlowly(100);
+        stub.writeSlowly(100);
         listen();
         started = machine.start();
         await advance(250);
@@ -341,7 +384,6 @@ describe('Move2BrewMachine', () => {
       expect(machine.weightStop()).toBeNull();
       choice.stopAtWeight = 36;
       expect(machine.weightStop()).toEqual({
-        program: 'single',
         grams: 36,
         lag: 0.9,
         ahead: true,
@@ -376,15 +418,33 @@ describe('Move2BrewMachine', () => {
       expect(commands().at(-1)).toBe(MOVE2.STOP);
     });
 
-    itKnownWrong(
-      'tells no pressure meanwhile',
-      'it goes on with the last one before the loss',
-      async () => {
-        const { length } = brew.frames();
-        await advance(1000);
-        expect(brew.frames().length).toBe(length);
-      },
-    );
+    it('tells no pressure meanwhile', async () => {
+      const { length } = brew.frames();
+      await advance(1000);
+      expect(brew.frames().length).toBe(length);
+    });
+
+    it('says so once for each loss', async () => {
+      await advance(1000);
+      expect(brew.news()).toEqual([[1100, 'lost']]);
+      stub.comeBack();
+      await advance(5000);
+      stub.goAway();
+      await advance(1000);
+      expect(brew.news()).toEqual([
+        [1100, 'lost'],
+        [7100, 'lost'],
+      ]);
+    });
+
+    it('is no loss for a brew that begins or goes on without it', async () => {
+      await advance(1000);
+      for (const resumed of [false, true]) {
+        listen(resumed);
+        await advance(2000);
+        expect(brew.told).toEqual([]);
+      }
+    });
   });
 
   describe('that is listened to', () => {

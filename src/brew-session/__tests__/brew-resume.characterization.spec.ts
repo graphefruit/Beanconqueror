@@ -88,14 +88,14 @@ describe('Brew session', () => {
           expect(phase()).toBe('done');
           expect(lastWeight()).toBeLessThan(35);
           const told = commands();
-          const { note } = driver.result().brew;
+          const { machineNotes } = driver.result();
 
           await goOn(33_500);
           expect(phase()).toBe('running');
           expect(lastWeight()).toBe(35.9);
           expect(commands()).toEqual(told);
-          const { brew: resumed, messages } = driver.result();
-          expect(resumed.note).toBe(note);
+          const { machineNotes: noted, messages } = driver.result();
+          expect(noted).toEqual(machineNotes);
           expect(messages).toEqual([...new Set(messages)]);
         });
       }
@@ -241,7 +241,6 @@ describe('Brew session', () => {
       }
 
       it('as a Move 2 that was out of reach for the stop', async () => {
-        expectUnseen(['MOVE2 - stop command could not be written']);
         const machine = new Move2Stub({ stopAtWeight: 36 });
         await openEspresso({ machine, settings: {} });
         await driver.press('start');

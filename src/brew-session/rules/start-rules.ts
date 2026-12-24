@@ -1,12 +1,6 @@
 import { PreparationDeviceType } from '../../enums/preparationDevice/preparationDeviceType';
 import type { ISettings } from '../../interfaces/settings/iSettings';
-import { MACHINE_CAPABILITIES, MachineChoice } from './machine-capabilities';
-
-/** The machine of a brew with what the brew chose at it. */
-export interface BrewMachine {
-  readonly type: PreparationDeviceType;
-  readonly choice: MachineChoice;
-}
+import { ChosenMachine, MACHINE_CAPABILITIES } from './machine-capabilities';
 
 /**
  * How the app learns that a shot begins: it starts it itself, the machine
@@ -15,7 +9,7 @@ export interface BrewMachine {
  */
 export type ShotStart = 'app' | 'machine' | 'unseen';
 
-export function shotStart(machine: BrewMachine | undefined): ShotStart {
+export function shotStart(machine: ChosenMachine | undefined): ShotStart {
   const capabilities = machine && MACHINE_CAPABILITIES[machine.type];
   if (!capabilities) {
     return 'unseen';
