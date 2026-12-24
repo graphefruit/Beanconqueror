@@ -137,8 +137,6 @@ describe('BrewBrewingGraphComponent shot end', () => {
         baristamode: false,
         ignoreScaleWeight: false,
         pressureCourse: 'toRise',
-        webhookFired: false,
-        webhookTargetWeight: 0,
         ...recorderWith(new BrewFlow(), () =>
           Math.floor((Date.now() - shotStart) / 1000),
         ),

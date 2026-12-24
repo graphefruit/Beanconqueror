@@ -68,11 +68,7 @@ import {
   SilentDevice,
 } from '../../../brew-session/rules/deviceSilenceHint';
 import { firstDripReached } from '../../../brew-session/rules/first-drip';
-import {
-  endsAtWeight,
-  endsItself,
-  MACHINE_CAPABILITIES,
-} from '../../../brew-session/rules/machine-capabilities';
+import { MACHINE_CAPABILITIES } from '../../../brew-session/rules/machine-capabilities';
 import type { StopCause } from '../../../brew-session/rules/machine-stop-rules';
 import {
   somethingDelivers,
@@ -100,7 +96,6 @@ import {
   MAX_RISE_BARISTA,
   scaleHasSettled,
 } from '../../../brew-session/rules/weight-filter';
-import { staysBelow } from '../../../brew-session/rules/weight-stop';
 import { ScaleLink } from '../../../brew-session/scale-link';
 import { SensorLinks, type Sensor } from '../../../brew-session/sensor-links';
 import { WeightStops } from '../../../brew-session/weight-stops';
@@ -167,10 +162,6 @@ import {
   readSetups,
   setupValues,
 } from '../../../stores/settings/scale-role-rules';
-import {
-  webhookLag,
-  webhookTarget,
-} from '../../../stores/settings/settings-rules';
 import {
   StartAxes,
   startAxes,
@@ -377,7 +368,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   public get machineNotes(): readonly string[] {
     return this.machineLink.notes;
   }
-  /** The weight at which the shot ends; nothing else in a brew works it out. */
+  /** The weights at which machine and webhook end the shot; nothing else in a brew works them out. */
   private readonly weightStops = this.linkWeightStops();
   /** Belongs to the recording as well, but is stored nowhere. */
   private readonly brewEnd = new BrewEnd();
@@ -429,15 +420,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
   public settings: Settings = undefined;
 
-  // Separate flag so scale reconnect mid-shot cannot re-arm the webhook.
-  private webhookFired = false;
-
-  // Target weight captured once at brew start — brew_beverage_quantity
-  // is overwritten with the live scale reading during the brew, so we
-  // cannot use it as a stable threshold reference mid-shot.
-  private webhookTargetWeight = 0;
-  /** The app waits for the shot, or the cup that was put on the scale by then is not tared yet. */
-  private cupWeighsIn = false;
   /** The timer was started or reset in this form. */
   private timerTouched = false;
 
@@ -552,20 +534,10 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
    * its measured one. The webhook stops at the weight held at the start.
    */
   private prefillWebhookTarget(): void {
-    const grams = this.webhookTargetAsSet();
+    const grams = this.weightStops.webhookAsSet();
     if (!this.isEdit && this.data && grams > 0) {
       this.data.brew_beverage_quantity = grams;
     }
-  }
-
-  /** Grams at which the webhook stops the brew as it is set now, 0 where it does not. */
-  private webhookTargetAsSet(): number {
-    return webhookTarget({
-      webhook: this.settings?.brew_by_weight_webhook,
-      baristaMode: this.baristamode,
-      machineEnds: this.machineEndsShot(),
-      quantity: this.data?.brew_beverage_quantity ?? 0,
-    });
   }
 
   /**
@@ -1038,9 +1010,9 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       machineEnds: this.showsStoredRun
         ? undefined
         : !!this.machineOfBrew() &&
-          (this.baristamode || this.machineEndsShot()),
+          (this.baristamode || this.weightStops.machineEndsShot()),
       programTarget: this.baristaModeTargetWeight,
-      webhookTarget: this.webhookTargetWeight,
+      webhookTarget: this.weightStops.webhookWeight,
       firstDripTappable: !!this.brewComponent?.brewFirstDripTime,
     });
     const key = JSON.stringify(marks);
@@ -1642,7 +1614,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.recorder.closePause();
     this.pressureCourse = 'toRise';
     this.recording = true;
-    this.weightStops.hold();
+    this.weightStops.resume();
     // The scale of the recording stays, also when it dropped during the pause.
     this.holdScale();
     if (this.scaleLink.readsConnected()) {
@@ -1709,9 +1681,14 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     return new WeightStops(
       {
         machine: () => this.machineOfBrew(),
-        barista: () => this.baristamode,
+        chosen: () => this.machineLink.chosen(),
         shotIsToCome: () => this.machineLink.shotIsToCome(),
         mayStopAt: (grams) => this.machineLink.mayStopAt(grams),
+        barista: () => this.baristamode,
+        runs: () => this.brewRuns(),
+        records: () => this.recording,
+        webhook: () => this.settings?.brew_by_weight_webhook,
+        beverage: () => this.data?.brew_beverage_quantity ?? 0,
         settled: () => this.scaleHasSettled(),
         ignored: () => this.ignoreScaleWeight,
         hasScale: () => this.scaleLink.inRecording(),
@@ -1719,7 +1696,13 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         recorder: this.recorder,
       },
       {
-        due: (_by, grams, weight) => this.stopAtWeight(grams, weight),
+        due: (by, grams, weight) =>
+          by === 'machine'
+            ? this.stopAtWeight(grams, weight)
+            : triggerBrewByWeightWebhook(
+                this.settings.brew_by_weight_webhook,
+                this.uiLog,
+              ),
         named: (program) => this.showProgram(program),
       },
     );
@@ -2022,20 +2005,12 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       return;
     }
     this.recording = true;
-    this.weightStops.hold();
+    this.awaitsShot.set(this.machineLink.prepareStart(cause) === 'awaited');
+    this.weightStops.start();
     this.scaleLink.releaseRecording();
     this.holdScale();
     this.holdSources();
     this.timerTouched = true;
-
-    // Reset webhook flag here (not in attachToScaleWeightChange) so a
-    // scale reconnect mid-shot cannot re-arm the webhook.
-    this.webhookFired = false;
-    // Capture target weight now, before brew_beverage_quantity gets
-    // overwritten with the live scale reading during the shot.
-    this.webhookTargetWeight = this.webhookTargetAsSet();
-    this.awaitsShot.set(this.machineLink.prepareStart(cause) === 'awaited');
-    this.cupWeighsIn = this.awaitsShot();
     if (this.awaitsShot()) {
       void this.uiToast.showInfoToast('BREW_BAR.WAITING');
     } else {
@@ -2484,23 +2459,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     }
   }
 
-  /**
-   * The webhook has nothing to stop then, with what is chosen now. While the brew runs,
-   * only the weight counts that the app holds for its shot: one that is set meanwhile
-   * stops the next one.
-   */
-  private machineEndsShot(): boolean {
-    const machine = this.machineLink.chosen();
-    return (
-      endsAtWeight(machine) &&
-      (!this.recording ||
-        this.weightStops.isStoppedAtWeight() ||
-        endsItself(machine))
-    );
-  }
-
   public get webhookWasCalled(): boolean {
-    return this.webhookFired;
+    return this.weightStops.webhookWasCalled;
   }
 
   public get machineHasWeight(): boolean {
@@ -2536,46 +2496,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         } else {
           _val = _valChange;
         }
-        if (this.brewRuns()) {
-          this.weightStops.follow(_val.actual);
-        }
-
-        this.cupWeighsIn =
-          this.machineLink.shotIsToCome() ||
-          (this.cupWeighsIn &&
-            !staysBelow(this.webhookTargetWeight, this.recorder.accepted));
-        // Generic brew-by-weight webhook, armed at the start of a new brew
-        // (webhookTarget) and called once, also when its scale comes back.
-        // Predictive mode: looks ahead by learnedLagTime, pushing
-        // brewbyweight frames for post-brew lag learning.
-        // Direct mode: simple actual >= target.
-        // A machine that ends the shot may connect after the start, so it is
-        // asked for with every weight.
-        if (
-          this.webhookTargetWeight > 0 &&
-          this.webhookFired === false &&
-          !this.cupWeighsIn &&
-          this.brewRuns() &&
-          !this.machineEndsShot()
-        ) {
-          const cfg = this.settings.brew_by_weight_webhook;
-          let webhookThresholdHit: boolean;
-
-          if (cfg.predictiveMode) {
-            webhookThresholdHit = this.weightStops.isReached(_val.actual, {
-              grams: this.webhookTargetWeight,
-              lag: webhookLag(cfg),
-              ahead: true,
-            });
-          } else {
-            webhookThresholdHit = _val.actual >= this.webhookTargetWeight;
-          }
-
-          if (webhookThresholdHit) {
-            this.webhookFired = true;
-            triggerBrewByWeightWebhook(cfg, this.uiLog);
-          }
-        }
+        this.weightStops.follow(_val.actual);
 
         if (this.ignoreScaleWeight === false) {
           this.__setFlowProfile(_val, _valChange.actual);

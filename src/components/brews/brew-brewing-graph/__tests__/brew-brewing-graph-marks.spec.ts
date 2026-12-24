@@ -1,4 +1,4 @@
-import { signal } from '@angular/core';
+import { signal, type WritableSignal } from '@angular/core';
 
 import {
   linkScale,
@@ -75,7 +75,6 @@ describe('BrewBrewingGraphComponent marks', () => {
         graphLabel: signal(''),
         firstDripButton: signal<string | null>(null),
         scaleLink: link,
-        webhookTargetWeight: 0,
         // A configured webhook, so every test shows where it does not count.
         settings: {
           brew_by_weight_webhook: { active: true, url: 'https://example.org' },
@@ -93,11 +92,18 @@ describe('BrewBrewingGraphComponent marks', () => {
     linkMachineOf(component);
   });
 
+  const stopsOf = (graph: BrewBrewingGraphComponent) =>
+    (graph as unknown as { weightStops: WeightStops }).weightStops;
+
+  /** The brew has begun without a machine to end it, so the webhook does at so many grams. */
+  function holdWebhook(grams: number): void {
+    data.brew_beverage_quantity = grams;
+    stopsOf(component).start();
+  }
+
   /** The machine names the program of a barista shot, which is stopped at so many grams; null for none. */
   function nameShot(grams: number | null): void {
-    const { weightStops } = component as unknown as {
-      weightStops: WeightStops;
-    };
+    const weightStops = stopsOf(component);
     component.baristamode = true;
     weightStops.forget();
     weightStops.nameShot({
@@ -131,7 +137,7 @@ describe('BrewBrewingGraphComponent marks', () => {
 
   it('names the marks for screen readers and offers the first drip button', () => {
     data.coffee_first_drip_time = 7;
-    Object.assign(component, { webhookTargetWeight: 36 });
+    holdWebhook(36);
     component.ngDoCheck();
 
     expect(component.graphLabel()).toBe(
@@ -141,7 +147,7 @@ describe('BrewBrewingGraphComponent marks', () => {
   });
 
   it('marks the webhook weight the brew started with, without a machine', () => {
-    Object.assign(component, { webhookTargetWeight: 40 });
+    holdWebhook(40);
     component.ngDoCheck();
     expect(form.marks[0][0]).toEqual(
       jasmine.objectContaining({ id: 'target', y: 40 }),
@@ -150,7 +156,7 @@ describe('BrewBrewingGraphComponent marks', () => {
 
   it('marks the barista program weight while the machine is connected', () => {
     linkMachineOf(component, sanremo);
-    Object.assign(component, { webhookTargetWeight: 30 });
+    holdWebhook(30);
     nameShot(38);
     component.ngDoCheck();
     expect(form.marks[0]).toEqual([
@@ -177,10 +183,10 @@ describe('BrewBrewingGraphComponent marks', () => {
   });
 
   describe('stop weight of the machine', () => {
-    let connected: boolean;
+    let connected: WritableSignal<boolean>;
 
     beforeEach(() => {
-      connected = true;
+      connected = signal(true);
       data.preparationDeviceBrew = {
         type: PreparationDeviceType.MOVE2,
         params: { stopAtWeight: 36 },
@@ -189,8 +195,8 @@ describe('BrewBrewingGraphComponent marks', () => {
         PreparationDeviceType.MOVE2;
       linkMachineOf(component, () => ({
         ...data.preparationDeviceBrew,
-        connected,
-        driver: connected ? {} : undefined,
+        connected: connected(),
+        driver: connected() ? {} : undefined,
       }));
     });
 
@@ -202,13 +208,13 @@ describe('BrewBrewingGraphComponent marks', () => {
     });
 
     it('is not marked while the machine is not connected, as nothing stops', () => {
-      connected = false;
+      connected.set(false);
       component.ngDoCheck();
       expect(form.marks[0]).toEqual([]);
     });
 
     it('is marked for a saved brew being edited, connected or not, like in its details', () => {
-      connected = false;
+      connected.set(false);
       Object.assign(component, { isEdit: true });
       component.ngDoCheck();
       expect(form.marks[0]).toEqual([
@@ -217,7 +223,9 @@ describe('BrewBrewingGraphComponent marks', () => {
     });
 
     it('ignores a webhook that would fire earlier, as the machine stops the brew', () => {
-      Object.assign(component, { webhookTargetWeight: 30 });
+      connected.set(false);
+      holdWebhook(30);
+      connected.set(true);
       component.ngDoCheck();
       expect(form.marks[0]).toEqual([
         jasmine.objectContaining({ id: 'target', y: 36 }),
@@ -247,7 +255,9 @@ describe('BrewBrewingGraphComponent marks', () => {
       component.ngDoCheck();
       expect(form.marks[0]).toEqual([]);
 
-      Object.assign(component, { webhookTargetWeight: 30 });
+      connected.set(false);
+      holdWebhook(30);
+      connected.set(true);
       component.ngDoCheck();
       expect(form.marks[1]).toEqual([
         jasmine.objectContaining({ id: 'target', y: 30 }),

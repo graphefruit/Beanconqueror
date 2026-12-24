@@ -1,9 +1,20 @@
 import type { PreparationDeviceType } from '../enums/preparationDevice/preparationDeviceType';
+import type { BrewByWeightWebhookConfig } from '../interfaces/settings/iSettings';
 import { roundedNumber } from '../stores/core/rounded-number';
 import type { StopProgram } from '../stores/preparations/stop-weight-rules';
+import { webhookLag, webhookTarget } from '../stores/settings/settings-rules';
 import type { FlowRecorder } from './flow-recorder';
 import type { BrewMachine } from './machines/brew-machine';
-import { predictStop, type WeightStopTarget } from './rules/weight-stop';
+import {
+  endsAtWeight,
+  endsItself,
+  type ChosenMachine,
+} from './rules/machine-capabilities';
+import {
+  predictStop,
+  staysBelow,
+  type WeightStopTarget,
+} from './rules/weight-stop';
 
 /** The weight that stops a shot, and the machine it stops. */
 interface ShotTarget extends WeightStopTarget {
@@ -20,11 +31,28 @@ function targetOf(machine: BrewMachine): ShotTarget | null {
 export interface WeightStopsOptions {
   /** What uses its machine, undefined without one, see MachineLink. */
   readonly machine: () => BrewMachine | undefined;
-  /** Each program of its machine stops at a weight of its own. */
-  readonly barista: () => boolean;
-  /** See MachineLink. */
+  readonly chosen: () => ChosenMachine | undefined;
   readonly shotIsToCome: () => boolean;
   readonly mayStopAt: (grams: number) => boolean;
+  /** Each program of its machine stops at a weight of its own. */
+  readonly barista: () => boolean;
+  /** Its clock runs. */
+  readonly runs: () => boolean;
+  /** From its start to its stop: the clock runs, or is about to. */
+  readonly records: () => boolean;
+  /** The settings of the webhook without how it is called. */
+  readonly webhook: () =>
+    | Pick<
+        BrewByWeightWebhookConfig,
+        | 'active'
+        | 'url'
+        | 'defaultTargetWeight'
+        | 'predictiveMode'
+        | 'learnedLagTime'
+      >
+    | undefined;
+  /** Grams of the beverage: before the start those that are typed, which the webhook stops at. */
+  readonly beverage: () => number;
   /** See scaleHasSettled(). */
   readonly settled: () => boolean;
   /** The user has the brew ignore the scale, so its last weight counts on. */
@@ -41,16 +69,24 @@ export interface WeightStopsOptions {
 
 /** Whoever runs the brew. */
 export interface WeightStopsListener {
-  /** The shot has to end now, at the `grams` that are held for it; it weighs `weight`. Told once. */
-  due(by: 'machine', grams: number, weight: number): void;
+  /**
+   * The shot has to end now, at the `grams` that are held for the machine or the webhook; it
+   * weighs `weight` by then. The webhook is due once in a brew, the machine only while
+   * mayStopAt() says so.
+   */
+  due(by: 'machine' | 'webhook', grams: number, weight: number): void;
   /** The program of a barista shot, as soon as the machine names it. */
   named(program: StopProgram): void;
 }
 
 /**
- * The weight at which the shot of a brew ends. It is held for the whole shot: what is typed
- * while the coffee flows may be there only in part, and a scale that breaks off changes
- * nothing. With each weight it works out whether the shot has to end.
+ * The weights at which the shot of a brew ends. The app stops its machine at one, and where
+ * neither the app nor the machine ends the shot, the webhook, e.g. of a smart plug, does at
+ * the other. With each weight of the brew it is worked out whether one of them has to.
+ *
+ * Both are held from the start on. What is typed while the coffee flows may be there only in
+ * part, the amount of the brew takes the place of what was typed before it, and a scale that
+ * breaks off changes nothing.
  */
 export class WeightStops {
   /**
@@ -59,6 +95,10 @@ export class WeightStops {
    */
   private held: ShotTarget | null | undefined;
   private shotProgram: StopProgram | undefined;
+  private webhookGrams = 0;
+  private isWebhookCalled = false;
+  /** The shot is still to come, or the cup that was put on the scale by then is not tared yet. */
+  private cupWeighsIn = false;
 
   constructor(
     private readonly options: WeightStopsOptions,
@@ -90,16 +130,32 @@ export class WeightStops {
   }
 
   /**
-   * The brew begins or goes on: its shot is stopped at the weight that is set now. One of
-   * the barista mode gets its weight with its program.
+   * Grams that are held for the webhook, 0 where it takes no part. They stay until the next
+   * start, also after a reset.
    */
-  public hold(): void {
-    if (!this.options.barista()) {
-      this.held = this.asSet();
-    }
+  public get webhookWeight(): number {
+    return this.webhookGrams;
   }
 
-  /** The same for a machine that was not there yet by then. */
+  /** In the brew that began last. */
+  public get webhookWasCalled(): boolean {
+    return this.isWebhookCalled;
+  }
+
+  /** The brew begins, and its shot ends at what is set now. */
+  public start(): void {
+    this.hold();
+    this.isWebhookCalled = false;
+    this.webhookGrams = this.webhookAsSet();
+    this.cupWeighsIn = this.options.shotIsToCome();
+  }
+
+  /** The brew goes on: another weight counts for its machine by now, but the webhook is called once. */
+  public resume(): void {
+    this.hold();
+  }
+
+  /** The scale is read, perhaps anew: the machine may not have been there yet as the brew began. */
   public holdIfNone(): void {
     if (this.held === undefined) {
       this.hold();
@@ -129,15 +185,22 @@ export class WeightStops {
     this.held = undefined;
   }
 
-  /** With each weight of a brew that runs, before it is recorded. */
+  /**
+   * With each weight, before it is recorded. The machine comes first: where its stop ends
+   * the brew, the webhook has nothing to end any more.
+   */
   public follow(weight: number): void {
     const { held } = this;
-    const { mayStopAt, shotIsToCome } = this.options;
-    if (!held || shotIsToCome() || !this.stillStops(held)) {
-      return;
-    }
-    if (this.isReached(weight, held) && mayStopAt(held.grams)) {
+    if (held && this.isMachineDue(weight, held)) {
       this.brew.due('machine', held.grams, weight);
+    }
+    const { recorder, shotIsToCome } = this.options;
+    this.cupWeighsIn =
+      shotIsToCome() ||
+      (this.cupWeighsIn && !staysBelow(this.webhookGrams, recorder.accepted));
+    if (this.isWebhookDue(weight)) {
+      this.isWebhookCalled = true;
+      this.brew.due('webhook', this.webhookGrams, weight);
     }
   }
 
@@ -149,22 +212,36 @@ export class WeightStops {
     return !!this.held && this.stillStops(this.held);
   }
 
-  /** Whether the shot has to end at this weight; what that follows from is kept with the brew. */
-  public isReached(weight: number, target: WeightStopTarget): boolean {
-    const { ignored, recorder, scaleType, settled } = this.options;
-    const { accepted, now, readingsPerSecond } = recorder;
-    if (!settled() || accepted.length === 0) {
-      return false;
-    }
-    const grams = ignored() ? accepted.at(-1).weight : weight;
-    const { hit, sample } = predictStop(
-      { weight: roundedNumber(grams, 1), unixTime: now },
-      accepted,
-      readingsPerSecond,
-      target,
+  /**
+   * The webhook has nothing to stop then, with what is chosen now. While the brew runs, only
+   * the weight counts that the app holds for its shot: one that is set meanwhile stops the
+   * next one.
+   */
+  public machineEndsShot(): boolean {
+    const { chosen, records } = this.options;
+    const machine = chosen();
+    return (
+      endsAtWeight(machine) &&
+      (!records() || this.isStoppedAtWeight() || endsItself(machine))
     );
-    recorder.prediction(sample, scaleType());
-    return hit;
+  }
+
+  /** Grams at which the webhook stops the brew as it is set now, 0 where it does not. */
+  public webhookAsSet(): number {
+    const { barista, beverage, webhook } = this.options;
+    return webhookTarget({
+      webhook: webhook(),
+      baristaMode: barista(),
+      machineEnds: this.machineEndsShot(),
+      quantity: beverage(),
+    });
+  }
+
+  /** One of the barista mode gets its weight with its program. */
+  private hold(): void {
+    if (!this.options.barista()) {
+      this.held = this.asSet();
+    }
   }
 
   /** The weight that is set for the shot now; undefined while the brew has no machine. */
@@ -182,5 +259,60 @@ export class WeightStops {
     return this.options.barista()
       ? this.options.machine() !== undefined
       : this.asSet()?.machine === machine;
+  }
+
+  private isMachineDue(weight: number, held: ShotTarget): boolean {
+    const { mayStopAt, runs, shotIsToCome } = this.options;
+    return (
+      runs() &&
+      !shotIsToCome() &&
+      this.stillStops(held) &&
+      this.isReached(weight, held) &&
+      mayStopAt(held.grams)
+    );
+  }
+
+  /**
+   * A machine that ends the shot may come only now, so it is asked for with each weight. Only
+   * a webhook that looks ahead writes into the recording what its lag is learned from.
+   */
+  private isWebhookDue(weight: number): boolean {
+    const { runs, webhook } = this.options;
+    const grams = this.webhookGrams;
+    if (
+      !(grams > 0) ||
+      this.isWebhookCalled ||
+      this.cupWeighsIn ||
+      !runs() ||
+      this.machineEndsShot()
+    ) {
+      return false;
+    }
+    const settings = webhook();
+    return settings.predictiveMode
+      ? this.isReached(weight, {
+          grams,
+          lag: webhookLag(settings),
+          ahead: true,
+        })
+      : weight >= grams;
+  }
+
+  /** Whether the shot has to end at this weight; what that follows from is kept with the brew. */
+  private isReached(weight: number, target: WeightStopTarget): boolean {
+    const { ignored, recorder, scaleType, settled } = this.options;
+    const { accepted, now, readingsPerSecond } = recorder;
+    if (!settled() || accepted.length === 0) {
+      return false;
+    }
+    const grams = ignored() ? accepted.at(-1).weight : weight;
+    const { hit, sample } = predictStop(
+      { weight: roundedNumber(grams, 1), unixTime: now },
+      accepted,
+      readingsPerSecond,
+      target,
+    );
+    recorder.prediction(sample, scaleType());
+    return hit;
   }
 }

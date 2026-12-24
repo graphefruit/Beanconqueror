@@ -1421,10 +1421,10 @@ the machine there with what is chosen, or that ends each shot itself, as a Metic
 does. Beside every other one it is called, and its weight stands in a new brew: also
 beside a Sanremo YOU that the app only records, and beside a Xenia that runs a script
 of its own at the weight, which need not stop it. While the brew runs it goes by the
-weight that the app holds for the shot. `timeAtStart()` says what the start does with a
-time the brew already shows, whoever starts it: one of this brew has to be reset first
-where a device records it, or a machine that reports its shot, which begins at 0. One
-taken over from the last brew makes way for 0.
+weight that the app holds for the shot (`machineEndsShot()` of `WeightStops`).
+`timeAtStart()` says what the start does with a time the brew already shows, whoever starts
+it: one of this brew has to be reset first where a device records it, or a machine that
+reports its shot, which begins at 0. One taken over from the last brew makes way for 0.
 
 While the app waits for the machine (`awaitsShot` of the graph component), the
 timer runs from the tap on and the weights are recorded, so nothing is lost
@@ -1585,15 +1585,16 @@ that another screen goes on using is not recorded any longer.
 The barista mode stores a shot under the first program the machine names, as the
 weight and the lag of that one stop it, and its page names the last shot by the same.
 
-`WeightStops` (`src/brew-session/weight-stops.ts`) holds the weight at which the machine
-is stopped and works out with each weight whether the shot has to end (`follow()`). It is
-settled once for the whole shot, so it does not depend on whether the scale breaks off. In
-the form it is what is set when the brew begins or goes on (`hold()`): another weight may
-be typed only in part while the coffee flows, so it counts for the next shot, and only 0 g
-takes the stop back at once. In the barista mode it comes with the first report that names
-a program (`nameShot()`), also while there is no scale. Program and weight stay together
-until the reset, whatever somebody begins at the machine meanwhile: the shot is stored
-under the program whose weight and lag have stopped it, and teaches that one its lag.
+`WeightStops` (`src/brew-session/weight-stops.ts`) holds the weights at which the machine
+and the webhook end the shot, and works out with each weight whether one of them has to
+(`follow()`). They are settled once for the whole shot, so they do not depend on whether
+the scale breaks off. In the form that of the machine is what is set when the brew begins
+or goes on (`start()`, `resume()`): another weight may be typed only in part while the
+coffee flows, so it counts for the next shot, and only 0 g takes the stop back at once. In
+the barista mode it comes with the first report that names a program (`nameShot()`), also
+while there is no scale. Program and weight stay together until the reset, whatever
+somebody begins at the machine meanwhile: the shot is stored under the program whose
+weight and lag have stopped it, and teaches that one its lag.
 
 The stop at that weight goes out once (`mayStopAt()` of `MachineLink`). "Resume" starts no
 machine, so after one that was told to stop the brew only records on, also past the weight.
@@ -1604,9 +1605,16 @@ again by hand. So the weight stops them all the same then, but not twice at the
 same one. A part knows only its shot, so `MachineLink` keeps for the whole brew which
 weight has stopped the machine, and whether it was told to stop before the brew went on.
 
-An espresso can stop flowing before that weight. The app then stops the machine as
-well, but only one that it controls with what is chosen, also when somebody has started
-its shot there, and not one that it only records. It stops a Sanremo YOU or a Move 2
+The webhook stops at the amount that was typed before the start, else at the weight of its
+settings (`webhookTarget()`). The amount of the brew takes the place of the typed one as
+soon as the coffee flows, so this is held from the start on. It is called once in a brew,
+also when that goes on after a pause or its scale comes back. A cup that is put on the
+scale while the shot is still to come does not call it, nor does its weight that shows for
+a moment longer once it is tared (`staysBelow()`).
+
+An espresso can stop flowing before the weight of its machine. The app then stops the
+machine as well, but only one that it controls with what is chosen, also when somebody has
+started its shot there, and not one that it only records. It stops a Sanremo YOU or a Move 2
 only where a weight is set: without one its program runs to its end, as the
 form says (`stoppedWhenDry` of the capabilities, `machineStopFor()` in
 `rules/machine-stop-rules.ts`). What ends the recording is too little to go by here. A
@@ -1950,7 +1958,7 @@ The brew form and its parts reference each other directly, up and down the
 ```mermaid
 flowchart LR
     Form[BrewBrewingComponent<br/>brew form, 2600 lines]
-    Graph[BrewBrewingGraphComponent<br/>graph, scale and machine control, 3200 lines]
+    Graph[BrewBrewingGraphComponent<br/>graph, scale and machine control, 2900 lines]
     Dev[BrewBrewingPreparationDeviceComponent<br/>machine of the brew, 1800 lines]
     Timer[BrewTimerComponent<br/>timer of the brew]
     Flow[BrewFlowComponent<br/>live view, a modal]
@@ -2201,8 +2209,8 @@ rules, data classes, interfaces src/stores/**/*-rules.ts, src/brew-session/rules
   brew form run on, the recorder of its graph component, its links to the
   [scale](#scale-of-a-brew), to
   [pressure sensor and thermometer](#pressure-sensor-and-thermometer-of-a-brew)
-  and to the [machine](#preparation-devices-machines), the weight at which that is
-  stopped, from which device [each value](#one-supplier-per-value) comes, and rules.
+  and to the [machine](#preparation-devices-machines), the weights at which a shot
+  ends, from which device [each value](#one-supplier-per-value) comes, and rules.
   Those of a recording say which weight a brew takes over (`weight-filter.ts`), when
   it has to stop ahead of its target weight (`weight-stop.ts`), what flows
   (`flow-rules.ts`), which amount a weight is (`measured-weight.ts`) and when the
