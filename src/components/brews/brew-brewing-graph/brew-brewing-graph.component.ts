@@ -2183,7 +2183,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.holdTarget();
     this.scaleLink.releaseRecording();
     this.holdScale();
-    this.brewSources.hold();
+    this.holdSources();
     this.timerTouched = true;
     this.namedByShot = false;
 
@@ -2370,6 +2370,14 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         this.data.getPreparation().style_type ===
           PREPARATION_STYLE_TYPE.ESPRESSO,
     );
+  }
+
+  /** A machine that was away at the tap can be back by the start, and measures all of it then. */
+  private holdSources(): void {
+    if (!this.machineOfBrew()?.isAway?.()) {
+      this.brewSources.machineAnswered();
+    }
+    this.brewSources.hold();
   }
 
   /**

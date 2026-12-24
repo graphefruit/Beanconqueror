@@ -1586,8 +1586,9 @@ then. So a Meticulous whose connection has broken since the form opened, as its
 driver knows, counts as out of reach from the tap on (`isAway()` of its part): the
 scale is set back and tared, and it measures from the start. A delay that the settings
 put before the start is long enough to lose it, so the brew looks again at the end of
-that (`startDelayOver()`). Where the machine answers before its shot after all
-(`reachable()`), the brew is its own again, and what was measured in its place goes.
+that (`startDelayOver()`), and one that is back by the start measures all of the brew.
+Where the machine answers later, but before its shot (`reachable()`), the brew is its
+own again as well, and what was measured in its place goes.
 
 The rest follows from the same answer, so that it cannot be decided another way in
 another place:

@@ -554,18 +554,38 @@ describe('The devices of a brew', () => {
       expect(scale.commands).toEqual([]);
     });
 
-    describe('only in the delay after the tap,', () => {
+    describe('with a delay after the tap,', () => {
       const settings = {
         ...TARES_AT_START,
         brew_timer_start_delay_active: true,
         brew_timer_start_delay_time: 5,
       };
 
+      it('leave every number to it where the attempt of a brew before finds it in that', async () => {
+        await openForm(true, { settings });
+        await driver.press('start');
+        await driver.wait(3000);
+        lose({ ms: 6000, inVain: false });
+        await driver.wait(500);
+        await driver.press('finish');
+        await driver.press('reset');
+        expect(scale.commands).withContext('in that brew').toEqual([]);
+
+        await driver.tap('start');
+        await driver.wait(40_000);
+        const { brew, flow } = driver.result();
+        expect(phase()).toBe('done');
+        expect(inNumbers(flow)).toEqual(METICULOUS_SHOT_IN_NUMBERS);
+        expect([brew.brew_time, brew.brew_beverage_quantity]).toEqual([30, 36]);
+        // It was away at the tap, so the scale was made ready.
+        expect(scale.commands).toEqual(TAKES_OVER.slice(0, 3));
+      });
+
       for (const [start, chosen] of [
         ['start', true],
         ['waitForMachine', false],
       ] as const) {
-        it(`weigh all of it as well ("${start}")`, async () => {
+        it(`weigh all of it as well where that breaks it ("${start}")`, async () => {
           expectUnseen([jasmine.stringContaining('could not connect')]);
           await openForm(chosen, { settings });
           await driver.tap(start);
