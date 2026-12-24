@@ -1611,15 +1611,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       await this.readReferenceFlowProfile(this.data);
     }
 
-    // We just initialize flow chart for the pressure sensor when the type is espresso
-    if (
-      this.bleManager.getScale() ||
-      this.deviceState.temperatureConnected() ||
-      !this.deviceState.pressureConnected() ||
-      this.data.getPreparation().style_type === PREPARATION_STYLE_TYPE.ESPRESSO
-    ) {
-      this.redrawGraph();
-    }
+    this.redrawGraph();
   }
 
   /** The timer pauses at the brew's current time; the graph's clock runs on. */
