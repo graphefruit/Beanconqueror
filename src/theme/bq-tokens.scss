@@ -514,6 +514,27 @@ brew-timer,
   font-variant-numeric: tabular-nums;
 }
 
+// ── Motion ──────────────────────────────────────────────────────────────────
+// Durations and curves of the app's own motion, which moves only by transform
+// and opacity. "Reduce motion" stops what CSS moves (variables.scss); what runs
+// through element.animate() has to ask ReducedMotion itself.
+:root {
+  // A sign or a word gives way to another; a part opens or turns.
+  --motion-fast: 160ms;
+  --motion-base: 220ms;
+  // A bar fills once, as it comes into sight.
+  --motion-bar: 600ms;
+  // Quick to begin, soft to arrive.
+  --motion-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  // From the brew form into the live view and back: numbers and bar cross half
+  // the screen, so they also begin softly.
+  --motion-live-open: 400ms;
+  --motion-live-close: 360ms;
+  --motion-live-ease: cubic-bezier(0.3, 0, 0.1, 1);
+  // A bar from one reading of the scale to the next, at an even pace.
+  --motion-reading: 120ms;
+}
+
 @mixin dark-tokens {
   @include mode.dark;
   --bq-surface-icon: rgba(194, 133, 89, 0.2);

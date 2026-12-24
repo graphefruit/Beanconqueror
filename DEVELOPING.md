@@ -977,7 +977,8 @@ description. Lint suppressions follow [Running tests](#running-tests).
 - Rule: Transitions use only `transform` and `opacity`; no `backdrop-filter`; no `infinite` unless
   it is bound to a running process. `shouldReduceMotion(system, setting)` sets
   `data-pref-reduce-motion` and controls `animated` on the router outlet and on overlays. Durations
-  only as `--motion-*` tokens. Every swipe action has an alternative without the gesture.
+  and curves only as `--motion-*` tokens (`bq-tokens.scss`). Every swipe action has an alternative
+  without the gesture.
 - Why: Reduced motion is part of the decided design, but the code has no `reduced-motion` at all, and
   `animated: true` is fixed in `src/main.ts`. The Pixel 2 XL stutters with blur and layout
   animation.
