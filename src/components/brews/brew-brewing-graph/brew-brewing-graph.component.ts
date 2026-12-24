@@ -740,14 +740,14 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   );
   /** Type of the machine, also while it is out of reach of a running brew; undefined without one. */
   private readonly connectedMachine = computed(() => {
-    const section = this.brewComponent?.preparationDeviceSection?.();
+    const section = this.machineSection;
     const machine = section?.machine();
     const held = this.brewRunning() && section?.preparationDevice !== undefined;
     return machine?.connected || held ? machine?.type : undefined;
   });
   /** That of the method was not found yet, so nobody knows whether it weighs. */
   private readonly looksForMachine = computed(() => {
-    const machine = this.brewComponent?.preparationDeviceSection?.()?.machine();
+    const machine = this.machineSection?.machine();
     return machine?.deviceSet === true && machine.connected === undefined;
   });
   /** The brew's preparation is a plain field; takeStyle() publishes its style. */
@@ -820,8 +820,12 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   public get uiSmartScaleSupportsTaring(): boolean {
     return this.scaleLink.canTare();
   }
+  /** The part of the form that connects the machine; what it says of that are signals. */
+  private get machineSection() {
+    return this.brewComponent?.preparationDeviceSection?.();
+  }
   private devicesOfBrew(): ConnectedForBrew {
-    const section = this.brewComponent?.preparationDeviceSection?.();
+    const section = this.machineSection;
     return {
       machine: section?.brewMachine()?.type,
       machineAway: section?.machine().connected === false,
@@ -2724,7 +2728,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   private chosenMachine(): ChosenMachine | undefined {
-    return this.brewComponent?.preparationDeviceSection?.()?.brewMachine();
+    return this.machineSection?.brewMachine();
   }
 
   /** The bar takes its main button from the same machine and rule. */
