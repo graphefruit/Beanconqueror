@@ -262,60 +262,56 @@ export function webhookDefaultWeight(
     : 0;
 }
 
-interface WebhookBrew {
-  readonly baristaMode: boolean;
-  /** The app stops its machine, or the machine ends the shot itself. */
-  readonly machineEnds: boolean;
-}
-
-/**
- * The webhook is for shots nothing else ends: it stays out with a machine
- * that the app stops or follows, and of the barista mode.
- */
-function webhookTakesPart(
+/** Never in the barista mode, which does not use it. */
+function isWebhookOn(
   webhook: Pick<BrewByWeightWebhookConfig, 'active'> | undefined,
-  brew: WebhookBrew,
+  baristaMode: boolean,
 ): boolean {
-  return webhook?.active === true && !brew.baristaMode && !brew.machineEnds;
+  return webhook?.active === true && !baristaMode;
 }
 
 /**
  * The weight at which the webhook stops a brew: the weight the brew was
  * given, else the default target weight; 0 when it does not stop it.
  */
-export function webhookTarget(
-  brew: WebhookBrew & {
-    readonly webhook:
-      | Pick<
-          BrewByWeightWebhookConfig,
-          'active' | 'url' | 'defaultTargetWeight'
-        >
-      | undefined;
-    readonly quantity: number;
-  },
-): number {
-  if (!webhookTakesPart(brew.webhook, brew) || !brew.webhook.url?.trim()) {
+export function webhookTarget(brew: {
+  readonly webhook:
+    | Pick<BrewByWeightWebhookConfig, 'active' | 'url' | 'defaultTargetWeight'>
+    | undefined;
+  readonly baristaMode: boolean;
+  /** The shot ends at its weight without the webhook, see endsAtWeight(). */
+  readonly machineEnds: boolean;
+  readonly quantity: number;
+}): number {
+  const { webhook, baristaMode, machineEnds, quantity } = brew;
+  if (
+    !isWebhookOn(webhook, baristaMode) ||
+    machineEnds ||
+    !webhook.url?.trim()
+  ) {
     return 0;
   }
-  return brew.quantity > 0 ? brew.quantity : webhookDefaultWeight(brew.webhook);
+  return quantity > 0 ? quantity : webhookDefaultWeight(webhook);
 }
 
 /**
- * Whether a finished shot teaches the webhook its lag: only a brew whose
- * stop the webhook predicted, i.e. it took part, predictive mode was on and
- * the prediction wrote its frames.
+ * Whether a finished shot teaches the webhook its lag: only one that it was
+ * called in, ahead of the weight, so that the prediction wrote its frames.
  */
-export function webhookLearns(
-  shot: WebhookBrew & {
-    readonly webhook:
-      Pick<BrewByWeightWebhookConfig, 'active' | 'predictiveMode'> | undefined;
-    readonly frames: number;
-  },
-): boolean {
+export function webhookLearns(shot: {
+  readonly webhook:
+    Pick<BrewByWeightWebhookConfig, 'active' | 'predictiveMode'> | undefined;
+  readonly baristaMode: boolean;
+  /** The webhook was called in it; else a machine or a hand has ended it. */
+  readonly called: boolean;
+  readonly frames: number;
+}): boolean {
+  const { webhook, baristaMode, called, frames } = shot;
   return (
-    webhookTakesPart(shot.webhook, shot) &&
-    shot.webhook.predictiveMode === true &&
-    shot.frames > 0
+    isWebhookOn(webhook, baristaMode) &&
+    called &&
+    webhook.predictiveMode === true &&
+    frames > 0
   );
 }
 
