@@ -61,6 +61,8 @@ const BY_THE_APP: Row = {
 const AT_THE_MACHINE: Row = { ...BY_THE_APP, button: 'the wait for it' };
 /** The machine weighs the coffee itself, so the scale has no part in the brew. */
 const WEIGHED_BY_IT = { scaleButton: 'nothing' } as const;
+/** It measures the pressure itself, so the sensor has none either. */
+const PRESSURE_BY_IT = { pressure: 'nothing' } as const;
 
 const sanremo = (mode: SanremoYOUMode) => () => new SanremoStub({ mode });
 
@@ -72,7 +74,11 @@ const MACHINES: readonly [
   ['no machine', () => undefined, UNSEEN],
   ['a GaggiMate', () => importedMachineStub('GAGGIMATE'), UNSEEN],
   ['a Gaggiuino', () => importedMachineStub('GAGGIUINO'), UNSEEN],
-  ['a Xenia without a start script', () => new XeniaStub({ start: 0 }), UNSEEN],
+  [
+    'a Xenia without a start script',
+    () => new XeniaStub({ start: 0 }),
+    { ...UNSEEN, ...PRESSURE_BY_IT },
+  ],
   ['a Xenia with a start script', () => new XeniaStub(), BY_THE_APP],
   ['a Move 2', () => new Move2Stub(), BY_THE_APP],
   [

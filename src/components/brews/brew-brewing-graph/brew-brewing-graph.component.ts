@@ -771,7 +771,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
    */
   public readonly startTriggers = computed(() =>
     startTriggers({
-      shot: this.whoStartsShot(),
+      machine: this.chosenMachine(),
       barista: this.baristamode,
       espresso: this.preparationStyle() === PREPARATION_STYLE_TYPE.ESPRESSO,
       devices: {

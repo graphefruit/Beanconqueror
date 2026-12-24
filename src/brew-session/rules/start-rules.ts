@@ -1,5 +1,9 @@
 import type { ISettings } from '../../interfaces/settings/iSettings';
-import { ChosenMachine, MACHINE_CAPABILITIES } from './machine-capabilities';
+import {
+  ChosenMachine,
+  MACHINE_CAPABILITIES,
+  readingsOf,
+} from './machine-capabilities';
 import type { Suppliers } from './measure-sources';
 
 /**
@@ -56,7 +60,8 @@ export function startAtMachine(
 }
 
 export interface StartInput {
-  readonly shot: ShotStart;
+  /** That of the brew; undefined while none is connected. */
+  readonly machine: ChosenMachine | undefined;
   readonly barista: boolean;
   readonly espresso: boolean;
   readonly devices: {
@@ -86,13 +91,16 @@ export type StartTriggers = Readonly<
 /**
  * A device beside the machine only starts what the app sees no other way: of
  * a shot the app starts, or the machine reports, the first weight is too late,
- * and a start from it would reach the machine in the middle of the shot.
+ * and a start from it would reach the machine in the middle of the shot. Nor does
+ * a pressure sensor where the machine tells the pressure itself, as a Xenia does
+ * that tells nobody of its shot: the brew takes nothing from that sensor.
  */
 export function startTriggers(input: StartInput): StartTriggers {
-  const { devices, settings } = input;
-  const unseen = !input.barista && input.shot === 'unseen';
+  const { machine, devices, settings } = input;
+  const shot = shotStart(machine);
+  const unseen = !input.barista && shot === 'unseen';
   return {
-    machine: input.shot === 'machine',
+    machine: shot === 'machine',
     scaleWeight:
       unseen &&
       devices.scale &&
@@ -101,6 +109,7 @@ export function startTriggers(input: StartInput): StartTriggers {
       unseen &&
       input.espresso &&
       devices.pressureSensor &&
+      !readingsOf(machine?.type).includes('pressure') &&
       settings.pressure_threshold_active === true,
     temperature:
       unseen &&

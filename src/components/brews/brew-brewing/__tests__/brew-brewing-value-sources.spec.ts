@@ -205,19 +205,18 @@ describe('BrewBrewingComponent and where its values come from', () => {
     expect(curveNames()).toEqual([]);
   });
 
-  it('leaves a sensor as it is that only starts the brew beside a machine, also when the pressure is tapped', async () => {
+  it('leaves a sensor as it is beside a machine that measures the pressure, also when that is tapped', async () => {
     await form.open({
       machine: new XeniaStub({ start: 0 }),
       settings: { pressure_threshold_active: true },
     });
-    const asOpened = ['ZERO', 'ENABLE'];
-    expect(form.sensor.commands).toEqual(asOpened);
+    expect(form.sensor.commands).toEqual([]);
 
     valueTiles()
       .find((tile) => tile.textContent.includes(PRESSURE))
       .click();
     await form.settle();
-    expect(form.sensor.commands).toEqual(asOpened);
+    expect(form.sensor.commands).toEqual([]);
   });
 
   describe('beside a machine whose shots are only imported', () => {

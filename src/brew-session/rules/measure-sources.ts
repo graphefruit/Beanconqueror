@@ -1,6 +1,7 @@
 import type { PreparationDeviceType } from '../../enums/preparationDevice/preparationDeviceType';
 import {
   MACHINE_CAPABILITIES,
+  readingsOf,
   type MachineReading,
 } from './machine-capabilities';
 
@@ -217,13 +218,6 @@ function suppliersOf(kind: BrewKind, now: BrewDevices): Held {
       startTemperatureOf(now.machine),
     water: live.includes('water') ? 'machine' : null,
   };
-}
-
-/** What a machine sends while its shot runs: nothing where its shots are imported. */
-function readingsOf(
-  machine: PreparationDeviceType | null | undefined,
-): readonly MachineReading[] {
-  return (machine && MACHINE_CAPABILITIES[machine]?.live) ?? [];
 }
 
 /** The machine, if it sends anything while its shot runs. */

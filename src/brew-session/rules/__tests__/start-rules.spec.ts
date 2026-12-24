@@ -113,7 +113,7 @@ describe('start rules', () => {
 
   describe('startTriggers', () => {
     const ALL: StartInput = {
-      shot: 'unseen',
+      machine: undefined,
       barista: false,
       espresso: true,
       devices: { scale: true, pressureSensor: true, thermometer: true },
@@ -140,14 +140,34 @@ describe('start rules', () => {
     });
 
     it('leaves a shot the app starts to its button alone', () => {
-      expect(startTriggers({ ...ALL, shot: 'app' })).toEqual(NOTHING);
+      const machine = { type: MOVE2, choice: {} };
+      expect(startTriggers({ ...ALL, machine })).toEqual(NOTHING);
     });
 
     it('takes only the report of a machine that tells of its shot', () => {
-      expect(startTriggers({ ...ALL, shot: 'machine' })).toEqual({
+      const machine = {
+        type: SANREMO_YOU,
+        choice: { selectedMode: SanremoYOUMode.LISTENING },
+      };
+      expect(startTriggers({ ...ALL, machine })).toEqual({
         ...NOTHING,
         machine: true,
       });
+    });
+
+    it('takes no pressure of a sensor beside a Xenia, which tells its own but not of its shot', () => {
+      const machine = { type: XENIA, choice: { scriptStartId: 0 } };
+      expect(startTriggers({ ...ALL, machine })).toEqual({
+        machine: false,
+        scaleWeight: true,
+        pressure: false,
+        temperature: true,
+      });
+    });
+
+    it('takes it beside a machine whose shots are only imported', () => {
+      const machine = { type: GAGGIMATE, choice: {} };
+      expect(startTriggers({ ...ALL, machine }).pressure).toBeTrue();
     });
 
     it('lets no device start a shot of the barista mode', () => {
