@@ -21,6 +21,8 @@ import { ProductPageService } from './product-page.service';
 export interface CloudBeanImport {
   readonly bean: Bean;
   readonly page?: ProductPageResult;
+  /** No photo was given or held text: the bean comes from the page alone. */
+  readonly pageOnly?: true;
 }
 
 @Service()
@@ -57,8 +59,11 @@ export class CloudAIBeanImportService {
    * @param photoPaths Array of file paths to process
    * @param progress Told each step as it starts
    * @param signal Cancels the requests
-   * @param pageUrl The product page of the coffee, read beside the photos
-   * @throws AIBeanImportError with step `ocr` when no photo holds text
+   * @param pageUrl The product page of the coffee, read beside the photos; it
+   *   is enough on its own, without photos or beside photos without text
+   * @throws AIBeanImportError with step `ocr` when neither the photos nor the
+   *   page hold text, with step `page` when the page has to do alone and
+   *   cannot be read or shows no coffee
    */
   public async extractBeanDataFromImages(
     photoPaths: string[],
@@ -67,41 +72,27 @@ export class CloudAIBeanImportService {
     pageUrl?: string,
   ): Promise<CloudBeanImport> {
     let currentStep: AIImportStep = 'init';
+    const setStep = (step: AIImportStep) => {
+      currentStep = step;
+    };
     try {
-      // The page loads while the photos are read.
-      const pageText = pageUrl
-        ? this.productPage.read(pageUrl, signal)
-        : undefined;
-
-      if (photoPaths.length === 0 && pageText !== undefined) {
-        return await this.extractFromPageOnly(
-          pageText,
-          progress,
-          signal,
-          (step) => {
-            currentStep = step;
-          },
-        );
-      }
-
-      // Step 1: Run OCR on all photos
-      currentStep = 'ocr';
-      progress?.('read');
-      const { ocrResults } = await this.cameraOcr.ocrFromPhotoPaths(photoPaths);
-      if (ocrResults.length === 0) {
-        throw new Error('No text found on the photos');
-      }
-
-      let page: string | undefined;
-      if (pageText !== undefined) {
-        progress?.('page');
-        page = await pageText;
-      }
+      // Step 1: Run OCR on all photos and read the page
+      const { ocrResults, page } = await this.readSources(
+        photoPaths,
+        pageUrl,
+        setStep,
+        progress,
+        signal,
+      );
 
       // Step 2: Enrich with layout metadata and extract via cloud LLM
-      currentStep = 'cloud_api';
+      setStep('cloud_api');
       progress?.('analyse');
-      const read = await this.analyse(this.labelText(ocrResults), page, signal);
+      const read = await this.analyse(ocrResults, page, signal);
+      if (read === undefined) {
+        setStep('page');
+        throw new Error('Product page shows no coffee');
+      }
       return pageUrl ? { page: 'unreadable', ...read } : read;
     } catch (error: unknown) {
       const errorMessage =
@@ -128,50 +119,70 @@ export class CloudAIBeanImportService {
   }
 
   /**
-   * Reads and analyses a product page without photos. One that shows no
-   * coffee is no better than one that cannot be read.
+   * The text of the photos and of the page, one of them at least. The page is
+   * what is missing only where no photo was given, else the photos are.
    */
-  private async extractFromPageOnly(
-    pageText: Promise<string | undefined>,
+  private async readSources(
+    photoPaths: string[],
+    pageUrl: string | undefined,
+    setStep: (step: AIImportStep) => void,
     progress: AiImportProgress | undefined,
     signal: AbortSignal | undefined,
-    setStep: (step: AIImportStep) => void,
-  ): Promise<CloudBeanImport> {
-    setStep('page');
-    progress?.('page');
-    const page = await pageText;
-    if (page === undefined) {
-      throw new Error('Product page could not be read');
-    }
-    setStep('cloud_api');
-    progress?.('analyse');
-    const bean = await this.cloudFieldExtraction.extractFromPage(page, signal);
-    if (!bean) {
+  ): Promise<{ ocrResults: MultiPassOcrResult[]; page?: string }> {
+    // The page loads while the photos are read.
+    const pageText = pageUrl
+      ? this.productPage.read(pageUrl, signal)
+      : undefined;
+
+    let ocrResults: MultiPassOcrResult[] = [];
+    if (photoPaths.length > 0 || pageText === undefined) {
+      setStep('ocr');
+      progress?.('read');
+      ({ ocrResults } = await this.cameraOcr.ocrFromPhotoPaths(photoPaths));
+    } else {
       setStep('page');
-      throw new Error('Product page shows no coffee');
     }
-    return { bean, page: 'read' };
+
+    let page: string | undefined;
+    if (pageText !== undefined) {
+      progress?.('page');
+      page = await pageText;
+    }
+    if (ocrResults.length === 0 && page === undefined) {
+      throw new Error('No text found on the photos or the product page');
+    }
+    return { ocrResults, page };
   }
 
-  /** Asks the provider about the label, with the text of the page where it was read. */
+  /**
+   * Asks the provider about the text of the photos, of the page, or of both
+   * in one request; nothing when the page alone shows no coffee.
+   */
   private async analyse(
-    label: string,
+    ocrResults: MultiPassOcrResult[],
     page: string | undefined,
     signal: AbortSignal | undefined,
-  ): Promise<CloudBeanImport> {
+  ): Promise<CloudBeanImport | undefined> {
     if (page === undefined) {
       // No language detection or vocabulary needed in the cloud.
       return {
         bean: await this.cloudFieldExtraction.extractAllFields(
-          label,
+          this.labelText(ocrResults),
           undefined,
           undefined,
           signal,
         ),
       };
     }
+    if (ocrResults.length === 0) {
+      const bean = await this.cloudFieldExtraction.extractFromPage(
+        page,
+        signal,
+      );
+      return bean && { bean, page: 'read', pageOnly: true };
+    }
     return this.cloudFieldExtraction.extractFromLabelAndPage(
-      label,
+      this.labelText(ocrResults),
       page,
       signal,
     );

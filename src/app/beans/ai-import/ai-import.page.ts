@@ -69,6 +69,7 @@ export type AiImportOutcome =
       readonly bean: IBean;
       /** The photos to attach; none when they are not kept. */
       readonly photos: readonly string[];
+      /** How many photos the bean was read from; 0 where the page alone gave it. */
       readonly photoCount: number;
       /** What came of the product page, where one was given. */
       readonly page?: ProductPageResult;
@@ -87,6 +88,7 @@ export type AiImportOutcome =
 interface ImportAnswer {
   readonly bean: IBean;
   readonly page?: ProductPageResult;
+  readonly pageOnly?: boolean;
 }
 
 /**
@@ -336,7 +338,7 @@ export class AiImportPage {
     this.announcer.announce(this.text('AI_IMPORT_WAIT_TITLE'));
     this.focus('#ai-import-wait');
     try {
-      const { bean, page } = await this.read(photos, progress, run, abort);
+      const answer = await this.read(photos, progress, run, abort);
       if (run !== this.runs) {
         // Cancelled: the answer of the device is dropped.
         return;
@@ -349,10 +351,10 @@ export class AiImportPage {
       const kept = this.attach() ? photos : [];
       this.end({
         kind: 'bean',
-        bean,
+        bean: answer.bean,
         photos: kept,
-        photoCount: photos.length,
-        ...(page ? { page } : {}),
+        photoCount: answer.pageOnly ? 0 : photos.length,
+        ...(answer.page ? { page: answer.page } : {}),
       });
     } catch (error) {
       if (run !== this.runs) {

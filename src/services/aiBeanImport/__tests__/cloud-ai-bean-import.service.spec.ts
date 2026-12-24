@@ -148,7 +148,10 @@ describe('CloudAIBeanImportService', () => {
     }
 
     it('hands label and page to the provider in one request', async () => {
-      expect((await run()).page).toBe('read');
+      const { page, pageOnly } = await run();
+
+      expect(page).toBe('read');
+      expect(pageOnly).toBeUndefined();
       expect(readPage).toHaveBeenCalledOnceWith(url, signal);
       expect(stages).toEqual(['read', 'page', 'analyse']);
       expect(extractFromLabelAndPage).toHaveBeenCalledOnceWith(
@@ -180,6 +183,37 @@ describe('CloudAIBeanImportService', () => {
       expect(stages).toEqual(['page', 'analyse']);
       expect(ocrFromPhotoPaths).not.toHaveBeenCalled();
       expect(extractFromPage).toHaveBeenCalledOnceWith('page', signal);
+    });
+
+    describe('beside photos without text', () => {
+      beforeEach(() => ocrFromPhotoPaths.and.resolveTo({ ocrResults: [] }));
+
+      it('goes on with the page alone and says so', async () => {
+        const { page, pageOnly } = await run();
+
+        expect(page).toBe('read');
+        expect(pageOnly).toBeTrue();
+        expect(stages).toEqual(['read', 'page', 'analyse']);
+        expect(extractFromPage).toHaveBeenCalledOnceWith('page', signal);
+      });
+
+      it('fails at the photos when the page cannot be read either', async () => {
+        readPage.and.resolveTo(undefined);
+
+        await expectAsync(run()).toBeRejectedWith(
+          jasmine.objectContaining({ step: 'ocr' }),
+        );
+        expect(stages).toEqual(['read', 'page']);
+        expect(extractFromPage).not.toHaveBeenCalled();
+      });
+
+      it('fails at the page when it shows no coffee', async () => {
+        extractFromPage.and.resolveTo(undefined);
+
+        await expectAsync(run()).toBeRejectedWith(
+          jasmine.objectContaining({ step: 'page' }),
+        );
+      });
     });
 
     it('fails at the page when no photos are given and it cannot be read', async () => {

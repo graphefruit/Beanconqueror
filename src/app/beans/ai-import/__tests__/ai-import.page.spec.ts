@@ -75,10 +75,13 @@ describe('AiImportPage', () => {
   let bean: Bean;
   /** What the cloud made of the product page. */
   let pageResult: ProductPageResult | undefined;
+  /** No photo held text, the page gave the bean. */
+  let pageOnly: true | undefined;
 
   beforeEach(() => {
     bean = new Bean();
     pageResult = undefined;
+    pageOnly = undefined;
     provider = AI_PROVIDER_ENUM.OPENAI;
     dismiss = jasmine.createSpy('dismiss').and.resolveTo(true);
     announce = jasmine.createSpy('announce').and.returnValue(true);
@@ -115,6 +118,7 @@ describe('AiImportPage', () => {
               cloudExtract(...args).then((read) => ({
                 bean: read,
                 ...(pageResult ? { page: pageResult } : {}),
+                ...(pageOnly ? { pageOnly } : {}),
               })),
           },
         },
@@ -569,6 +573,28 @@ describe('AiImportPage', () => {
             bean,
             photos: ['a.jpg'],
             photoCount: 1,
+            page: 'read',
+          },
+          'done',
+          AiImportPage.COMPONENT_ID,
+        );
+      });
+
+      it('attaches photos without text, but claims nothing from them', async () => {
+        pageResult = 'read';
+        pageOnly = true;
+        await open(['a.jpg']);
+        type('roaster.example/kiambu');
+
+        start();
+        await settle();
+
+        expect(dismiss).toHaveBeenCalledOnceWith(
+          {
+            kind: 'bean',
+            bean,
+            photos: ['a.jpg'],
+            photoCount: 0,
             page: 'read',
           },
           'done',
