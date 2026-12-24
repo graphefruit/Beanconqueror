@@ -143,6 +143,11 @@ export class Move2Stub implements MachineStub {
     this.ble.refuses = () => false;
   }
 
+  /** Each write takes so long from now on until it is there, or has failed. */
+  public writeSlowly(ms: number): void {
+    this.ble.writesTake = ms;
+  }
+
   private search(): Promise<boolean> {
     return this.foundAfter > 0
       ? new Promise((resolve) =>

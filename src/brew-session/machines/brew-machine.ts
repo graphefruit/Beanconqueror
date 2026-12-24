@@ -106,7 +106,8 @@ export interface BrewMachine {
    * Only for a machine the app stops. A brew may ask at any time, and again: a
    * machine that stands is never started by it, and the stop of a shot goes out
    * once. Only when the machine may brew on after it, the next call sends it
-   * again, so a brew asks once at the weight and not with each reading.
+   * again. So does a call from before that showed, where a stop too many does no
+   * harm. A brew therefore asks once at the weight and not with each reading.
    */
   stop(cause: MachineStopCause): Promise<MachineStopResult>;
   /** That of the shot that runs; null while the app stops nothing by weight. */

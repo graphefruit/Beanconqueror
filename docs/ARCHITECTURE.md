@@ -1415,9 +1415,14 @@ stop. What the brew chose at the machine, and how long its coffee runs on after 
 stop, the part asks for each time it needs it. All parts share two things. What
 runs for a brew that listens ends with it (`machine-listening.ts`). And a brew may
 ask for the stop at any time and again: it goes out once for a shot, and another
-time only when the machine may brew on after it (`shot-stop.ts`). The Move 2 also
-gets it again when it came before the start was through. Their files are `move2.ts`
-and `xenia.ts`.
+time only when the machine may brew on after it (`shot-stop.ts`). "Done" can come
+while the stop at the weight is still under way, and that one can fail seconds
+later, as in a break of the Wi-Fi. A Xenia and a Move 2 get it once more by
+themselves then (`insist()`), at most ten seconds after "Done", and not once the
+brew goes on or the next one has begun. A Sanremo YOU does not: the app sends
+the user to the machine then, and a stop at the same moment would start it again.
+The Move 2 also gets the stop again when it came before the start was through.
+Their files are `move2.ts` and `xenia.ts`.
 
 The part of the Sanremo YOU has three files: `sanremo.ts` starts it and tells
 YOUmod, its other firmware, that the app holds a weight; `sanremo-reader.ts` makes

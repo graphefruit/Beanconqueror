@@ -75,14 +75,6 @@ describe('Move2BrewMachine', () => {
     listen();
     await machine.start();
   };
-  /** From now on each write takes so long until it has reached the machine. */
-  const writeSlowly = (ms: number) => {
-    const { ble } = window as unknown as {
-      ble: { write: (...args: unknown[]) => void };
-    };
-    const write = ble.write;
-    ble.write = (...args) => void setTimeout(() => write(...args), ms);
-  };
   const commands = () => stub.received.map(({ command }) => command);
   const pressures = () => brew.frames().map(({ pressure }) => pressure);
   const temperatures = () =>
@@ -273,6 +265,30 @@ describe('Move2BrewMachine', () => {
       expect(brew.all('notice')).toEqual([STOP_FAILED, STOP_FAILED]);
     });
 
+    for (const { does, goOn } of [
+      { does: 'goes on', goOn: () => listen(true) },
+      { does: 'is started anew', goOn: () => void start() },
+    ]) {
+      it(`does not go out again by itself when the brew ${does} before it fails`, async () => {
+        await start();
+        stub.writeSlowly(3000);
+        stub.refuseCommands();
+        const stopped = machine.stop('weightReached');
+        await advance(1000);
+        const again = machine.stop('brewOver');
+        await advance(1000);
+        goOn();
+        await advance(1000);
+        stub.takeCommands();
+        expect(await Promise.all([stopped, again])).toEqual([
+          'failed',
+          'failed',
+        ]);
+        await advance(20_000);
+        expect(stops()).toBe(0);
+      });
+    }
+
     it('goes out also where nobody has listened yet, and the brew hears of it all the same', async () => {
       stub.refuseCommands();
       expect(await machine.stop('brewOver')).toBe('failed');
@@ -286,7 +302,7 @@ describe('Move2BrewMachine', () => {
       let started: Promise<void>;
 
       beforeEach(async () => {
-        writeSlowly(100);
+        stub.writeSlowly(100);
         listen();
         started = machine.start();
         await advance(250);

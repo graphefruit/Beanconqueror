@@ -459,6 +459,27 @@ describe('XeniaBrewMachine, told what to do', () => {
       expect(notices()).toEqual([START_FAILED, STOP_FAILED]);
     });
 
+    for (const { does, goOn } of [
+      { does: 'goes on', goOn: () => listen(true) },
+      { does: 'is started anew', goOn: () => void start() },
+    ]) {
+      it(`does not go out again by itself when the brew ${does} before it fails`, async () => {
+        await connect({ grams: 34 });
+        await start();
+        xenia.stub.answersAfter = 3000;
+        xenia.stub.silent.add(STOP);
+        void xenia.machine.stop('weightReached');
+        await advance(1000);
+        void xenia.machine.stop('brewOver');
+        goOn();
+        await advance(10_000);
+        xenia.end();
+        await advance(3000);
+        const stops = commands().filter((command) => command === STOP_SCRIPT);
+        expect(stops.length).toBe(1);
+      });
+    }
+
     it('is sent also where nobody listens, and without a script for the start', async () => {
       await connect({ start: 0 });
       expect(await xenia.machine.stop('brewOver')).toBe('sent');

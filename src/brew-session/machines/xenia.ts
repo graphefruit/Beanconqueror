@@ -123,7 +123,7 @@ export class XeniaBrewMachine implements BrewMachine {
     const listening = MachineListening.inPlaceOf(this.listening, listener);
     this.listening = listening;
     if (resumed) {
-      this.shotStop = new ShotStop();
+      this.shotStop = this.shotStop.next();
     } else {
       this.expectShot();
     }
@@ -147,7 +147,7 @@ export class XeniaBrewMachine implements BrewMachine {
         : 0;
     // It may stand from now on, whatever becomes of the stop.
     this.brews = false;
-    return this.shotStop.ask(() => this.sendStop(cause, script));
+    return this.shotStop.insist(() => this.sendStop(cause, script));
   }
 
   public weightStop(): WeightStopTarget | null {
@@ -180,7 +180,7 @@ export class XeniaBrewMachine implements BrewMachine {
 
   /** Nothing of the shot before counts for the next one. */
   private expectShot(): void {
-    this.shotStop = new ShotStop();
+    this.shotStop = this.shotStop.next();
     this.brews = false;
     this.hasDripped = false;
   }

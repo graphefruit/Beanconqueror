@@ -419,6 +419,25 @@ describe('Brew session', () => {
         expect(commands().at(-1)).toBe(STOP);
         expect(driver.result().messages.length).toBe(2);
       });
+
+      it('is stopped with "Done" also when the stop at the weight fails only after that', async () => {
+        const machine = new Move2Stub({ stopAtWeight: 36 });
+        await startEspresso({ machine });
+        await driver.play(stopAtWeight, { to: 30_000 });
+        machine.writeSlowly(3000);
+        machine.refuseCommands();
+        await driver.play(stopAtWeight, { from: 30_000, to: 34_000 });
+        await driver.press('finish');
+        expect(driver.result().messages).toEqual([]);
+
+        await driver.wait(2500);
+        const failed = ['PREPARATION_DEVICE.SHOT_STOP_FAILED'];
+        expect(driver.result().messages).toEqual(failed);
+        machine.takeCommands();
+        await driver.wait(3000);
+        expect(received().at(-1)).toEqual([39_060, STOP]);
+        expect(driver.result().messages).toEqual(failed);
+      });
     });
 
     describe('that is not found yet when the form is left', () => {

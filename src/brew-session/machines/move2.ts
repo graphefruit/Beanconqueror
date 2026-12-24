@@ -58,7 +58,7 @@ export class Move2BrewMachine implements BrewMachine {
 
   public async start(): Promise<void> {
     const told = this.listening?.listener ?? this.options;
-    this.shotStop = new ShotStop();
+    this.shotStop = this.shotStop.next();
     try {
       await this.driver.startShot(this.options.choice());
     } catch (error) {
@@ -68,7 +68,7 @@ export class Move2BrewMachine implements BrewMachine {
     if (this.shotStop.asked) {
       // A start is several writes, and the last of them begins the shot: a stop
       // that came meanwhile was too early.
-      this.shotStop = new ShotStop();
+      this.shotStop = this.shotStop.next();
       await this.stop('brewOver');
     }
   }
@@ -76,7 +76,7 @@ export class Move2BrewMachine implements BrewMachine {
   public listen(listener: MachineListener, resumed: boolean): () => void {
     const listening = MachineListening.inPlaceOf(this.listening, listener);
     this.listening = listening;
-    this.shotStop = new ShotStop();
+    this.shotStop = this.shotStop.next();
     this.wasInReach = false;
     if (!resumed) {
       this.startTemperature = undefined;
@@ -86,7 +86,7 @@ export class Move2BrewMachine implements BrewMachine {
   }
 
   public stop(cause: MachineStopCause): Promise<MachineStopResult> {
-    return this.shotStop.ask(() => this.sendStop(cause));
+    return this.shotStop.insist(() => this.sendStop(cause));
   }
 
   public weightStop(): WeightStopTarget | null {

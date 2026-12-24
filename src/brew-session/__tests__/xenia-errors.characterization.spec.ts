@@ -72,6 +72,7 @@ describe('Brew session', () => {
     openEspresso,
     startEspresso,
     phase,
+    received,
     commands,
     pressures,
     temperatures,
@@ -154,6 +155,50 @@ describe('Brew session', () => {
         expect(driver.result().messages).toEqual([
           `${TEXT}.SCRIPT_STOP_FAILED`,
         ]);
+      });
+
+      describe('the stop at the weight until after "Done"', () => {
+        const failed = [`${TEXT}.SCRIPT_STOP_FAILED`];
+        let machine: XeniaStub;
+        let began: number;
+
+        beforeEach(async () => {
+          expectUnseen([away('stopScript')]);
+          machine = new XeniaStub({ grams: 34 });
+          await startEspresso({ machine });
+          began = Date.now();
+          await driver.play(stopAtWeight, { to: 30_000 });
+          machine.answersAfter = 3000;
+          machine.silent.add(STOP);
+          await driver.play(stopAtWeight, { from: 30_000, to: 34_000 });
+          await driver.press('finish');
+          expect(driver.result().messages).toEqual([]);
+        });
+        /** It answers again once that has failed. */
+        const comeBack = async () => {
+          await driver.wait(began + 36_000 - Date.now());
+          expect(driver.result().messages).toEqual(failed);
+          machine.silent.delete(STOP);
+          await driver.wait(3000);
+        };
+
+        it('is stopped once more by itself', async () => {
+          await comeBack();
+          expect(received().slice(1)).toEqual([
+            [35_968, STOP_SCRIPT],
+            [38_968, STOP_SCRIPT],
+          ]);
+          expect(driver.result().messages).toEqual(failed);
+        });
+
+        it('is stopped once more also after a reset, and the note of the next brew has nothing of it', async () => {
+          await driver.press('reset');
+          await comeBack();
+          expect(commands()).toEqual([runScript(3), STOP_SCRIPT, STOP_SCRIPT]);
+          machine.answersAfter = 0;
+          await driver.press('start');
+          expect(note()).toEqual(['0: Start script - Bloom (3)']);
+        });
       });
 
       it('keeps its scripts to itself, and the form opens all the same', async () => {

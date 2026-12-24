@@ -399,11 +399,15 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   );
   /** Whether there is a weight, pressure or temperature curve, so the form shows its download. */
   public readonly hasFlowProfile = this.recorder.hasData;
+  /** One array for each recording: a line that comes after its reset is in no other. */
+  private machineLines: string[] = [];
   /**
    * What the machine was told in this recording, a line each. The note gets them
    * with the save; until then the brew stays as it was entered.
    */
-  public machineNotes: readonly string[] = [];
+  public get machineNotes(): readonly string[] {
+    return this.machineLines;
+  }
   public reference_profile_raw: BrewFlow = new BrewFlow();
 
   private readonly referenceBuffer = new FlowSeriesBuffer();
@@ -982,14 +986,13 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
   private clearRecording(): void {
     this.recorder.clear();
-    this.machineNotes = [];
     this.awaitPressureRise(false);
   }
 
   /** In place of what was recorded; a brew that begins in it counts its pressure as well. */
   private loadGraph(flow: BrewFlow): void {
     this.recorder.load(flow);
-    this.machineNotes = [];
+    this.machineLines = [];
     this.awaitPressureRise(false);
     this.recordedPressures.forEach(({ actual_pressure }) =>
       this.notePressure(actual_pressure),
@@ -1545,6 +1548,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     // At once: the next brew can begin while the devices are still set back.
     const hadData = this.recorder.hasData();
     this.clearRecording();
+    this.machineLines = [];
 
     this.leaveMachine();
 
@@ -1799,6 +1803,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     // With a shot, or from the tap on.
     let begun = resumed;
     let shotToCome = false;
+    const lines = this.machineLines;
     const lost = () => {
       this.uncover();
       this.tellMachineAway();
@@ -1853,7 +1858,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       },
       lost,
       notice: (key) => this.machineNotice(key),
-      note: (line) => this.noteMachine(line),
+      note: (line) => lines.push(this.timedLine(line)),
     };
   }
 
@@ -3030,14 +3035,14 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.ignoreScaleWeight = false;
   }
 
-  /** Keeps a line about the machine, with the time of the brew it belongs to. */
-  private noteMachine(line: string): void {
+  /** What the machine is told, with the time of the brew it belongs to. */
+  private timedLine(line: string): string {
     this.uiLog.log(`The machine is told: ${line}`);
     const { brew_time, brew_time_milliseconds } = this.data;
     const time = this.settings.brew_milliseconds
       ? `${brew_time}.${brew_time_milliseconds}`
       : `${brew_time}`;
-    this.machineNotes = [...this.machineNotes, `${time}: ${line}`];
+    return `${time}: ${line}`;
   }
 
   public async chooseGraphToSetAsReference() {
