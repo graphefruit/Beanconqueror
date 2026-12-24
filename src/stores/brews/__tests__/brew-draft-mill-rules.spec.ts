@@ -144,6 +144,20 @@ describe('otherGrinder', () => {
     ).toEqual({ mill: 'df64', mill_burr: 'ssp' });
   });
 
+  it('is the same one wherever the grind size comes from', () => {
+    const origins: Origin[] = [
+      { kind: 'prefilled', rule: 'last-brew', brew: 'last', at: 1 },
+      { kind: 'measured' },
+      { kind: 'initial' },
+    ];
+
+    for (const origin of origins) {
+      expect(markOf({ ...origin, grindOf: ON_NICHE })?.mill)
+        .withContext(origin.kind)
+        .toBe('niche');
+    }
+  });
+
   it('is none on the same grinder, whatever the method', () => {
     const grindOf = { ...ON_NICHE, mill: 'df64', mill_burr: 'df64' };
 

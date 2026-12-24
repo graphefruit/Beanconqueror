@@ -282,15 +282,17 @@ describe('grind size, speed and timer after a choice', () => {
   }
 
   for (const kind of ['started', 'edit'] as const) {
-    it(`are those of the grinder before when it is corrected in ${KINDS[kind]}`, () => {
+    it(`are those of the grinder before when it is corrected in ${KINDS[kind]}, and come from where they came`, () => {
+      const grindOf = { mill: 'niche', method_of_preparation: 'espresso' };
       for (const origin of [TAKEN, MEASURED, OWN, undefined]) {
         const { values, origins, change } = after('grinder', kind, origin);
 
         expect(values.mill).toBe('df64');
-        expect(origins.grind_size).toEqual({
-          kind: 'own',
-          grindOf: { mill: 'niche', method_of_preparation: 'espresso' },
-        });
+        for (const field of ['grind_size', 'mill_speed', 'mill_timer']) {
+          expect(origins[field])
+            .withContext(field)
+            .toEqual({ ...(origin ?? { kind: 'initial' }), grindOf });
+        }
         // Nothing has followed, so there is nothing to tell of.
         expect(change.fields).toEqual([]);
       }
@@ -307,6 +309,22 @@ describe('grind size, speed and timer after a choice', () => {
       after('grinder', 'started', undefined, { grind_size: '' }).origins
         .grind_size,
     ).toBeUndefined();
+  });
+
+  it('say what they were set for only where they go by what was corrected', () => {
+    const method = after('preparation', 'started', TAKEN);
+    const same = changeMill(
+      { ...espresso(TAKEN), brewed: true },
+      { mill: 'niche', mill_burr: 'niche' },
+      sources(),
+    );
+
+    expect(method.origins.grind_size).toEqual({
+      ...TAKEN,
+      grindOf: { mill: 'niche', method_of_preparation: 'espresso' },
+    });
+    expect(method.origins.mill_speed).toEqual(TAKEN);
+    expect(same.origins.grind_size).toEqual(TAKEN);
   });
 
   it('say which brew they come from', () => {

@@ -7,6 +7,7 @@ import {
   DRAFT_FIELDS,
   DraftField,
   DraftValues,
+  EMPTY_VALUES,
 } from '../brew-draft';
 import {
   changeBean,
@@ -16,6 +17,7 @@ import {
   enterValue,
   PreparationSources,
 } from '../brew-draft-change-rules';
+import { otherGrinder } from '../brew-draft-mill-rules';
 import { emptied } from '../brew-draft-rules';
 import type { BrewEntry, UndoStep } from '../brew-entry';
 import { asOpened, started } from '../brew-entry-rules';
@@ -312,6 +314,31 @@ describe('"Undo" of an action', () => {
       }
     });
 
+    it('leaves one alone that has followed the other grinder', () => {
+      const step = emptyAll(filled());
+      const onDf64 = {
+        ...EMPTY_VALUES,
+        ...YESTERDAY,
+        config: { uuid: 'on df64', unix_timestamp: 5 },
+        mill: 'df64',
+        grind_size: '40',
+      };
+      const { draft } = step.after;
+      const followed = changeMill(
+        draft,
+        { mill: 'df64' },
+        { ...SOURCES, index: () => prefillIndex([onDf64]) },
+      );
+
+      const { values, origins } = undone(
+        { ...step.after, draft: followed },
+        step,
+      ).draft;
+
+      expect(values.grind_size).toBe('40');
+      expect(origins.grind_size).toEqual(followed.origins.grind_size);
+    });
+
     it('brings it back beside the burrs it was for, named or not', () => {
       const step = emptyAll(filled());
       const { draft } = step.after;
@@ -389,6 +416,49 @@ describe('"Undo" of an action', () => {
         kind: 'own',
         grindOf: { mill: 'niche', method_of_preparation: 'espresso' },
       });
+    });
+
+    it('marks the grind size of a stored brew where it comes back beside another grinder', () => {
+      const before = entryWith({
+        draft: { ...draftWith(YESTERDAY), entry: 'edit' },
+      });
+      const after = {
+        ...before,
+        draft: enterValue(
+          before.draft,
+          'grind_size',
+          { grind_size: '8' },
+          'measured',
+        ),
+      };
+      const chosen = {
+        ...after,
+        draft: changeMill(after.draft, { mill: 'df64' }, SOURCES),
+      };
+
+      const { draft } = undone(chosen, { before, after });
+
+      expect(draft.values.grind_size).toBe('14');
+      expect(otherGrinder(draft, SOURCES)?.mill).toBe('niche');
+      // Beside its own grinder there is nothing to say.
+      expect(undone(after, { before, after })).toEqual(before);
+    });
+
+    it('keeps a grind size that was typed once more for the other grinder', () => {
+      const before = types(filled(), 'grind_size', { grind_size: '13' });
+      const step = emptyAll(before);
+      const chosen = {
+        ...step.after,
+        draft: changeMill(step.after.draft, { mill: 'df64' }, SOURCES),
+      };
+
+      const back = undone(
+        types(chosen, 'grind_size', { grind_size: '13' }),
+        step,
+      );
+
+      expect(back.draft.values.grind_size).toBe('13');
+      expect(otherGrinder(back.draft, SOURCES)).toBeUndefined();
     });
 
     it('brings accessories only back with their method, also own ones', () => {
@@ -987,6 +1057,26 @@ describe('a shot that is thrown away', () => {
         'own',
       ),
     });
+  });
+
+  it('takes its grind size along where the grinder was put right after it', () => {
+    const step = imported();
+    const brew = new PlayedBrew(step.after).stops();
+    brew.entry = withChoice(
+      brew.entry,
+      changeMill(brew.entry.draft, { mill: 'df64' }, SOURCES),
+    );
+    const { entry } = brew;
+    expect(otherGrinder(entry.draft, SOURCES)?.mill).toBe('niche');
+
+    brew.resets(step);
+
+    const { values, origins } = brew.entry.draft;
+    expect(values.mill).toBe('df64');
+    // Nor does the one from before the import, which belongs to the other grinder.
+    expect(values.grind_size).toBe('');
+    expect(origins.grind_size).toBeUndefined();
+    expect(brew.undoes().entry).toEqual(entry);
   });
 
   it('has all of it back with "Undo"', () => {

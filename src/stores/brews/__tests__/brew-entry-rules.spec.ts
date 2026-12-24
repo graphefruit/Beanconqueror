@@ -4,6 +4,7 @@ import type { Measured } from '../../../brew-session/brew-session';
 import { BREW_QUANTITY_TYPES_ENUM } from '../../../enums/brews/brewQuantityTypes';
 import { PreparationDeviceType } from '../../../enums/preparationDevice/preparationDeviceType';
 import {
+  BrewDraft,
   DRAFT_FIELDS,
   DRAFT_KEYS,
   DraftField,
@@ -639,9 +640,25 @@ describe('a choice corrected once the brew has started', () => {
       mill: 'niche',
       mill_burr: undefined,
     });
+    // Nobody has typed it, and the mark does not say so.
+    expect(
+      shownValues(entryWith({ draft: corrected }), {}).from.grind_size,
+    ).toBe('prefilled');
     expect(
       otherGrinder(changeMill(corrected, { mill: 'niche' }, SOURCES), SOURCES),
     ).toBeUndefined();
+  });
+
+  it('leaves the grind size of a stored brew what it was, marked', () => {
+    const { values } = storedLayers(LATER);
+    const draft: BrewDraft = { entry: 'edit', values, origins: {} };
+    const entry = entryWith({
+      draft: changeMill(draft, { mill: 'df64' }, SOURCES),
+    });
+
+    expect(shownValues(entry, {}).values.grind_size).toBe('13');
+    expect(shownValues(entry, {}).from.grind_size).toBe('prefilled');
+    expect(otherGrinder(entry.draft, SOURCES)?.mill).toBe('niche');
   });
 
   it('is followed again after a reset, but not with its undo', () => {

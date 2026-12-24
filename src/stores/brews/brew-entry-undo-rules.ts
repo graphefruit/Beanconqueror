@@ -3,19 +3,25 @@ import { isEqual, isUndefined, omit, omitBy, union } from 'lodash';
 import type { Shot } from '../../brew-session/brew-session';
 import type { IPreparationDeviceBrew } from '../../interfaces/brew/iPreparationDeviceBrew';
 import type { PhotoOwner } from '../photo-rules';
-import { BrewDraft, DRAFT_FIELDS, DraftChange, DraftField } from './brew-draft';
+import {
+  BrewDraft,
+  DRAFT_FIELDS,
+  DraftChange,
+  DraftField,
+  Origin,
+} from './brew-draft';
 import {
   ChangeSources,
   differs,
   enteredSince,
   undoChange,
   withFieldOf,
+  withGrindOf,
 } from './brew-draft-change-rules';
-import { followingGrind } from './brew-draft-mill-rules';
-import { emptied, isOfParts } from './brew-draft-rules';
+import { followingGrind, groundKey } from './brew-draft-mill-rules';
+import { emptied, isOfParts, originOf } from './brew-draft-rules';
 import type { BrewEntry, UndoStep } from './brew-entry';
 import { withoutShot } from './brew-entry-rules';
-import { millKey } from './brew-prefill-index';
 
 /**
  * What an undo gives back, as pure functions. Each value that still is as the action has
@@ -216,14 +222,10 @@ function undoneDraft(
     const from = since.includes(isOfBeans ? 'bean_type' : field)
       ? [now, before]
       : [before];
-    return withFieldOf(
-      next,
-      field,
-      from.find((one) => fits(field, one, next)) ?? {
-        values: emptied(field),
-        origins: {},
-      },
-    );
+    const found = from.find((one) => fits(field, one, next));
+    return found
+      ? withGrindOf(withFieldOf(next, field, found), found, [field])
+      : withFieldOf(next, field, { values: emptied(field), origins: {} });
   }, now);
   const { brewed } = now.brewed === after.brewed ? before : now;
   const change = undoneChangeLine(now, before, after, since);
@@ -238,8 +240,15 @@ function undoneDraft(
 function isSame(field: DraftField, one: BrewDraft, other: BrewDraft): boolean {
   return (
     !differs(field, one.values, other.values) &&
-    isEqual(one.origins[field], other.origins[field])
+    isSameOrigin(originOf(one, field), originOf(other, field))
   );
+}
+
+/** A grinder that was put right adds what a value was set for; nobody has entered that. */
+function isSameOrigin(one: Origin, other: Origin): boolean {
+  return one.grindOf && other.grindOf
+    ? isEqual(one, other)
+    : isEqual(omit(one, 'grindOf'), omit(other, 'grindOf'));
 }
 
 /**
@@ -253,18 +262,11 @@ function fits(field: DraftField, one: BrewDraft, next: BrewDraft): boolean {
       one.values.method_of_preparation === next.values.method_of_preparation
     );
   }
-  const goesWithGrinder =
-    one.origins[field]?.kind === 'prefilled' &&
-    (followingGrind(one.entry) as readonly DraftField[]).includes(field);
-  return !goesWithGrinder || groundFor(field, one) === groundFor(field, next);
-}
-
-/** What a grind setting goes by; speed and timer stay with another method. */
-function groundFor(field: DraftField, { values }: BrewDraft): string {
-  return millKey(
-    values.mill,
-    values.mill_burr ?? '',
-    field === 'grind_size' ? values.method_of_preparation : '',
+  const grind = followingGrind(one.entry).find((other) => other === field);
+  return (
+    !grind ||
+    originOf(one, grind).kind !== 'prefilled' ||
+    groundKey(grind, one.values) === groundKey(grind, next.values)
   );
 }
 

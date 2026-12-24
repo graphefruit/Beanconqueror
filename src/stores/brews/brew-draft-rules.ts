@@ -193,6 +193,14 @@ export function emptied(field: DraftField): Partial<DraftValues> {
   return jsonCopy(pick(EMPTY_VALUES, valueKeys(field)));
 }
 
+/** Where the value of a field comes from; without an origin the form started with it. */
+export function originOf(
+  { origins }: Pick<BrewDraft, 'origins'>,
+  field: DraftField,
+): Origin {
+  return origins[field] ?? { kind: 'initial' };
+}
+
 /** What a stored brew has in the fields of a form; what it lacks is empty. */
 export function valuesOfBrew(brew: object): DraftValues {
   const stored = pick(storedFields(EMPTY_VALUES, brew), ALL_KEYS);

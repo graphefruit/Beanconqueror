@@ -10,6 +10,7 @@ import {
   FieldChange,
   FieldContent,
   FoundValue,
+  GrindGround,
   Origin,
   Origins,
 } from './brew-draft';
@@ -17,6 +18,7 @@ import {
   fittingGrind,
   followingGrind,
   GRIND_FIELDS,
+  groundKey,
   MillSources,
   onOtherBurrs,
   takenMill,
@@ -30,6 +32,7 @@ import {
   hiddenFields,
   isEmpty,
   isOfParts,
+  originOf,
   sourceOf,
   takenValue,
   TakingBrew,
@@ -107,7 +110,7 @@ export function changeMill(
 ): BrewDraft {
   const chosen = { mill_burr: undefined, ...mill };
   if (!follows(draft)) {
-    return withMarkedGrind(changed(draft, 'mill', chosen), draft.values);
+    return withGrindOf(changed(draft, 'mill', chosen), draft);
   }
   return changed(
     draft,
@@ -131,7 +134,10 @@ export function changePreparation(
   const chosen = { method_of_preparation: uuid };
   const accessories: Offer = { field: 'method_of_preparation_tool' };
   if (!follows(draft)) {
-    return changed(draft, 'method_of_preparation', chosen, [accessories]);
+    return withGrindOf(
+      changed(draft, 'method_of_preparation', chosen, [accessories]),
+      draft,
+    );
   }
   const recipe =
     draft.entry === 'new' ? recipeOffers(draft, uuid, sources) : [];
@@ -219,20 +225,30 @@ function sourceMill(
 }
 
 /**
- * A brew that has started was ground at its grind size, which stays when its grinder is put
- * right. It then says which one it was `set` for, unless an own one does so already.
+ * A draft where grind settings stand beside another grinder or method than in `from`, as
+ * they have not followed: each says then what it was set for, unless it does so already.
  */
-function withMarkedGrind(
+export function withGrindOf(
   draft: BrewDraft,
-  set: Readonly<DraftValues>,
+  from: BrewDraft,
+  fields: readonly DraftField[] = GRIND_FIELDS,
 ): BrewDraft {
-  const origin = draft.origins.grind_size;
-  return set.grind_size === '' || (origin?.kind === 'own' && origin.grindOf)
-    ? draft
-    : {
-        ...draft,
-        origins: { ...draft.origins, grind_size: ownOrigin('grind_size', set) },
-      };
+  const grindOf = groundOf(from.values);
+  const said = GRIND_FIELDS.filter(
+    (field) =>
+      fields.includes(field) &&
+      !isEmpty(field, draft.values) &&
+      !originOf(draft, field).grindOf &&
+      groundKey(field, draft.values) !== groundKey(field, grindOf),
+  ).map((field) => [field, { ...originOf(draft, field), grindOf }]);
+  return {
+    ...draft,
+    origins: { ...draft.origins, ...Object.fromEntries(said) },
+  };
+}
+
+function groundOf(values: Readonly<DraftValues>): GrindGround {
+  return pick(values, ['mill', 'mill_burr', 'method_of_preparation']);
 }
 
 /** Nothing follows in a stored brew, or once a brew has started. */
@@ -456,10 +472,7 @@ function kept(
 
 function ownOrigin(field: DraftField, values: Readonly<DraftValues>): Origin {
   return field === 'grind_size'
-    ? {
-        kind: 'own',
-        grindOf: pick(values, ['mill', 'mill_burr', 'method_of_preparation']),
-      }
+    ? { kind: 'own', grindOf: groundOf(values) }
     : { kind: 'own' };
 }
 

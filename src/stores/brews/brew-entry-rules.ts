@@ -8,16 +8,19 @@ import {
 import { storedNumber } from '../../classes/storedFields';
 import type { IBrew } from '../../interfaces/brew/iBrew';
 import {
+  BrewDraft,
   DRAFT_FIELDS,
   DraftField,
   DraftValues,
   EMPTY_VALUES,
   FieldContent,
+  Origin,
 } from './brew-draft';
 import { differs, enterValue } from './brew-draft-change-rules';
 import {
   emptied,
   isEmpty,
+  originOf,
   takenMachine,
   valueKeys,
   valuesOfBrew,
@@ -217,16 +220,22 @@ function measuredValues(
     : { [key]: value };
 }
 
-function shownFromDraft(
-  field: DraftField,
-  { values, origins }: BrewEntry['draft'],
-): ShownFrom {
-  const origin = origins[field];
-  const isCleared = origin?.kind === 'own' && origin.emptied;
-  if (isEmpty(field, values) && (!origin || isCleared || !isNumber(field))) {
-    return 'empty';
-  }
-  return origin?.kind === 'measured' ? 'device' : (origin?.kind ?? 'prefilled');
+const SHOWN_AS: Readonly<Record<Origin['kind'], ShownFrom>> = {
+  prefilled: 'prefilled',
+  own: 'own',
+  measured: 'device',
+  initial: 'prefilled',
+};
+
+function shownFromDraft(field: DraftField, draft: BrewDraft): ShownFrom {
+  const origin = originOf(draft, field);
+  const isNothing =
+    origin.kind === 'initial' ||
+    (origin.kind === 'own' && origin.emptied) ||
+    !isNumber(field);
+  return isEmpty(field, draft.values) && isNothing
+    ? 'empty'
+    : SHOWN_AS[origin.kind];
 }
 
 /** Only of a number 0 is a value; an empty text or list is nothing. */
