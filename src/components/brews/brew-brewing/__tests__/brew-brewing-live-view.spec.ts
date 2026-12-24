@@ -159,6 +159,24 @@ describe('BrewBrewingComponent full-screen views', () => {
 
       expect(form.recorded()).toEqual([1, 2, 3, 4, 5, 6]);
     });
+
+    it('has the last weight with the next reading of any device when it is opened in the middle', async () => {
+      // This one says no more until something is poured again.
+      const scale = new RecordedScale('scale', { onlyChanges: true });
+      await form.open({
+        scale,
+        settings: { bluetooth_scale_maximize_on_start_timer: false },
+      });
+      await driver.press('start');
+      scale.put({ brew: 18 });
+      await driver.wait(1000);
+
+      await form.openLiveView();
+      form.send(9);
+
+      expect(inLiveView('[data-value=weight]').textContent).toBe('18.0');
+      expect(inLiveView('[data-value=pressure]').textContent).toBe('9.0');
+    });
   });
 
   describe('the live view of a brew on a scale', () => {
