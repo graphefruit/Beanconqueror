@@ -167,11 +167,12 @@ import {
 } from '../../../stores/brews/live-view-rules';
 import { sanremoShotKey } from '../../../stores/brews/sanremo-brew-rules';
 import {
+  followPressure,
   hasShotEndedByPressure,
   hasShotEndedByWeight,
-  pressureRises,
   scaleShowsShotEnd,
   shotEndMinimumWeight,
+  type PressureCourse,
 } from '../../../stores/brews/shot-end-rules';
 import { wholeSecondPauseStart } from '../../../stores/brews/timer-pause-rules';
 import { DeviceState } from '../../../stores/devices/device-state';
@@ -469,10 +470,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   private toldMachineAway = false;
   /** The brew has the name of the profile of its shot. */
   private namedByShot = false;
-  /** Since the brew began or last went on, so the fall of the pressure can end it. */
-  private pressureHasRisen = false;
-  /** The brew went on after a pause and had a pressure before. */
-  private pressurePaused = false;
+  /** So that the fall of the pressure ends the brew, and nothing else does. */
+  private pressureCourse: PressureCourse = 'toRise';
   /**
    * What the weights are compared with, once for the whole shot: null where none
    * stops it, undefined until its machine is there and, in the barista mode, has
@@ -985,14 +984,14 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   private clearRecording(): void {
     this.recorder.clear();
     this.importedSeries.set([]);
-    this.awaitPressureRise(false);
+    this.pressureCourse = 'toRise';
   }
 
   /** In place of what was recorded; a brew that begins in it counts its pressure as well. */
   private loadGraph(flow: BrewFlow): void {
     this.recorder.load(flow);
     this.machineLines = [];
-    this.awaitPressureRise(false);
+    this.pressureCourse = 'toRise';
     this.recordedPressures.forEach(({ actual_pressure }) =>
       this.notePressure(actual_pressure),
     );
@@ -1672,7 +1671,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
   public async timerResumed(_event) {
     this.recorder.closePause();
-    this.awaitPressureRise(this.recordedPressures.length > 0);
+    this.pressureCourse = 'toRise';
     this.toldToStopBefore ||= this.machineStopScriptWasTriggered;
     this.machineStopScriptWasTriggered = false;
     this.recording = true;
@@ -2897,17 +2896,12 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.setActualPressureInformation(pressure);
   }
 
-  /** From now on the pressure has to rise before its fall ends the brew. */
-  private awaitPressureRise(afterPause: boolean): void {
-    this.pressureHasRisen = false;
-    this.pressurePaused = afterPause;
-  }
-
   private notePressure(bar: number): void {
-    this.pressureHasRisen ||= pressureRises(bar, {
-      afterPause: this.pressurePaused,
-      thresholdBar: this.settings?.pressure_threshold_stop_shot_bar,
-    });
+    this.pressureCourse = followPressure(
+      this.pressureCourse,
+      bar,
+      this.settings?.pressure_threshold_stop_shot_bar,
+    );
   }
 
   private __setTemperatureFlow(_temperature: SensorReading) {
@@ -3057,7 +3051,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       active: this.settings.pressure_threshold_stop_shot_active,
       thresholdBar: this.settings.pressure_threshold_stop_shot_bar,
       brewTime: this.data.brew_time,
-      hasRisen: this.pressureHasRisen,
+      course: this.pressureCourse,
     });
   }
 

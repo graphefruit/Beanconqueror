@@ -13,6 +13,12 @@ import { Move2Stub } from './move2-stub';
 import { useBrewSession } from './use-brew-session';
 import { runScript, STOP_SCRIPT, XeniaStub } from './xenia-stub';
 
+/** The brew ends with a fall of the pressure to 4 bar, and not only once it is gone. */
+const AT_4_BAR: Partial<ISettings> = {
+  pressure_threshold_stop_shot_active: true,
+  pressure_threshold_stop_shot_bar: 4,
+};
+
 /**
  * Without a scale the pressure tells that a shot is over. The machine goes on
  * reporting it, and the app reads that ten times a second.
@@ -79,17 +85,17 @@ describe('Ending a brew by the pressure of its machine', () => {
   });
 
   it('stores a shot of the barista mode once', async () => {
-    await openBaristaMode({
-      machine,
-      scale: undefined,
-      settings: {
-        pressure_threshold_stop_shot_active: true,
-        // As much as the machine brews with, so the pressure ends the shot before the machine does.
-        pressure_threshold_stop_shot_bar: 9,
-      },
+    machine = new SanremoStub({
+      mode: SanremoYOUMode.LISTENING,
+      // So the pressure ends the shot before the machine does.
+      bar: (second) => (second < 10 ? 9 : 3),
     });
+    await openBaristaMode({ machine, scale: undefined, settings: AT_4_BAR });
     machine.pressProgram(1);
     await driver.wait(11_500);
+    expect(driver.result().shots.length)
+      .withContext('while the machine brews on')
+      .toBe(1);
     machine.endShot();
     await driver.wait(3000);
 
@@ -122,6 +128,22 @@ describe('Ending a brew by the pressure of its machine', () => {
     await driver.wait(1000);
     expect(phase()).toBe('done');
     expect(driver.result().brew.brew_time).toBe(15);
+  });
+
+  it('comes at a threshold of 4 bar only with the fall to it, not with the 3 bar before the pressure rises', async () => {
+    await startEspresso({
+      machine: new XeniaStub({
+        // From second 40 on a bar less each second.
+        bar: (second) => (second < 15 ? 3 : Math.min(9, 49 - second)),
+      }),
+      scale: undefined,
+      settings: AT_4_BAR,
+    });
+    await driver.wait(44_000);
+    expect(phase()).toBe('running');
+    await driver.wait(2000);
+    expect(phase()).toBe('done');
+    expect(driver.result().brew.brew_time).toBe(45);
   });
 
   describe('in the pause of a script of a Xenia, which presses anew after it,', () => {

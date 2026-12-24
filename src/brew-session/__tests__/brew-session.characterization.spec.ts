@@ -425,6 +425,28 @@ describe('Brew session', () => {
       expect(phase()).toBe('running');
     });
 
+    it('does not end while the pressure has not been above the threshold, only with its fall after that', async () => {
+      await open(ESPRESSO);
+      const shot = pressed(30, (second) =>
+        second < 15 ? 1.4 : second < 25 ? 9 : 0,
+      );
+      await driver.play(shot, { to: 25_000 });
+      expect(phase()).toBe('running');
+      await driver.play(shot, { from: 25_000 });
+      expect(phase()).toBe('done');
+      // The brew began with the first pressure, a moment into the recording.
+      expect(driver.result().brew.brew_time).toBe(24);
+    });
+
+    it('does not end while the pressure rises again after a pause in the first ten seconds', async () => {
+      await open(ESPRESSO);
+      const shot = pressed(30, (second) =>
+        second < 4 ? 9 : second < 10 ? 0 : second < 15 ? 1.4 : 9,
+      );
+      await driver.play(shot);
+      expect(phase()).toBe('running');
+    });
+
     it('does not end by the pressure that the brew before a reset has reached', async () => {
       await open(ESPRESSO);
       await driver.play(pressed(13, (second) => (second < 6 ? 9 : 0)));
