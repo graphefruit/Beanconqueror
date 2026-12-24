@@ -139,42 +139,91 @@ describe('shot loaders', () => {
   });
 
   describe('gaggiuinoLoader', () => {
-    it('loads the last six shots and skips missing ones', async () => {
-      const device = jasmine.createSpyObj<GaggiuinoDevice>('GaggiuinoDevice', [
+    let device: jasmine.SpyObj<GaggiuinoDevice>;
+
+    /** A shot as the machine stores it. */
+    const storedShot = (id: number) => ({
+      id,
+      timestamp: 1000 + id,
+      profile: { id: 1, name: 'Adaptive', waterTemperature: 93 },
+      datapoints: {
+        timeInShot: [10, 300],
+        pumpFlow: [0, 20],
+        shotWeight: [0, 380],
+        pressure: [10, 90],
+        temperature: [930, 930],
+      },
+    });
+    /** One it has not stored completely. */
+    const brokenShot = (id: number) => {
+      const shot = storedShot(id);
+      delete shot.datapoints.pumpFlow;
+      return shot;
+    };
+    /** The last shot has the number 7. */
+    const list = (
+      shot: (id: number) => object | null,
+      cancelled: () => boolean = never,
+    ) => {
+      device.getShotData.and.callFake((id: number) =>
+        Promise.resolve(shot(id)),
+      );
+      return gaggiuinoLoader(device, 0.1).list(noProgress, cancelled);
+    };
+
+    beforeEach(() => {
+      device = jasmine.createSpyObj<GaggiuinoDevice>('GaggiuinoDevice', [
         'getLastShotId',
         'getShotData',
       ]);
       device.getLastShotId.and.resolveTo(7);
-      device.getShotData.and.callFake((id: number) =>
-        Promise.resolve(
-          id === 5
-            ? null
-            : {
-                id,
-                timestamp: 1000 + id,
-                profile: { id: 1, name: 'Adaptive', waterTemperature: 93 },
-                datapoints: {
-                  timeInShot: [10, 300],
-                  pumpFlow: [0, 20],
-                  shotWeight: [0, 380],
-                  pressure: [10, 90],
-                  temperature: [930, 930],
-                },
-              },
-        ),
-      );
+    });
 
-      const page = await gaggiuinoLoader(device, 0.1).list(noProgress, never);
+    it('loads the last six shots and skips missing ones', async () => {
+      const page = await list((id) => (id === 5 ? null : storedShot(id)));
 
       expect(page.entries.map((entry) => entry.id)).toEqual([7, 6, 4, 3, 2]);
       expect(page.entries[0].weight).toBe(38);
       expect(page.entries[0].ms).toBe(30_000);
+      expect(page.problem).toBeUndefined();
+    });
+
+    it('lists the other shots where one was not stored completely', async () => {
+      spyOn(console, 'error');
+
+      const page = await list((id) =>
+        id === 6 ? brokenShot(id) : storedShot(id),
+      );
+
+      expect(page.entries.map((entry) => entry.id)).toEqual([7, 5, 4, 3, 2]);
+      expect(page.problem).toBeUndefined();
+      expect(console.error).toHaveBeenCalledTimes(1);
+    });
+
+    it('says that the shots could not be read where none of them can be', async () => {
+      spyOn(console, 'error');
+
+      const page = await list(brokenShot);
+
+      expect(page).toEqual({
+        entries: [],
+        problem: {
+          key: 'PREPARATION_DEVICE.TYPE_GAGGIUINO.ERROR_RECENT_SHOTS_UNREADABLE',
+        },
+      });
+    });
+
+    it('says nothing of that after "Cancel", nor without any shot', async () => {
+      spyOn(console, 'error');
+      let calls = 0;
+
+      expect(await list(brokenShot, () => calls++ > 0)).toEqual({
+        entries: [],
+      });
+      expect(await list(() => null)).toEqual({ entries: [] });
     });
 
     it('rejects when the Gaggiuino cannot be reached', async () => {
-      const device = jasmine.createSpyObj<GaggiuinoDevice>('GaggiuinoDevice', [
-        'getLastShotId',
-      ]);
       device.getLastShotId.and.resolveTo(null);
 
       await expectAsync(

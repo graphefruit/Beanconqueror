@@ -1290,6 +1290,7 @@
         },
         "TYPE_GAGGIUINO": {
             "TITLE": "Gaggiuino Machine",
+            "ERROR_RECENT_SHOTS_UNREADABLE": "The shots on your Gaggiuino could not be read. Please update BeanConqueror and the Gaggiuino firmware.",
             "ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "The connection to the Gaggiuino machine could not be established. Please make sure you're on the right network (LAN), if you entered the right address, etc."
         },
         "TYPE_MOVE2": {

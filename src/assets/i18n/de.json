@@ -1290,6 +1290,7 @@
         },
         "TYPE_GAGGIUINO": {
             "TITLE": "Gaggiuino Maschine",
+            "ERROR_RECENT_SHOTS_UNREADABLE": "Die Brühungen auf deiner Gaggiuino konnten nicht gelesen werden. Bitte aktualisiere BeanConqueror und die Gaggiuino-Firmware.",
             "ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "Die Verbindung zur Gaggiuino Maschine konnte nicht hergestellt werden. Bitte stelle sicher, dass du im richtigen Netzwerk (LAN) bist, die richtige Adresse eingegeben hast, usw."
         },
         "TYPE_MOVE2": {
