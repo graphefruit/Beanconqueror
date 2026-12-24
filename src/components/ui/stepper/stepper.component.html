@@ -23,7 +23,7 @@
   <span class="number-line" [class.bq-figure]="big()">
     <input
       type="text"
-      inputmode="decimal"
+      [attr.inputmode]="notation() ? 'text' : 'decimal'"
       autocomplete="off"
       [attr.id]="fieldId()"
       [value]="isOff() ? offWord : shown()"

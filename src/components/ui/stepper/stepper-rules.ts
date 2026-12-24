@@ -9,6 +9,21 @@ export interface StepperBounds {
   step: number;
 }
 
+/** How a stepper writes and reads a value that is no plain number, e.g. seconds as "0:06". */
+export interface StepperNotation {
+  /** The value as it stands in the field. */
+  readonly show: (value: number) => string;
+  /** The value as a screen reader says it, with its unit: "6 seconds". */
+  readonly say: (value: number) => string;
+  /** The value that was typed; undefined for a text that is none. */
+  readonly read: (text: string) => number | undefined;
+}
+
+/** A value kept within the bounds and rounded to the decimals of their step. */
+export function keptWithin(value: number, bounds: StepperBounds): number {
+  return steppedRangeValue(value, 'lower', 0, bounds) as number;
+}
+
 /**
  * The number typed into a stepper, kept within its bounds and rounded to the
  * decimals of its step; `null` for "off" (0 or the word for off) where the
@@ -32,7 +47,7 @@ export function parseStepperValue(
   if (!Number.isFinite(typed)) {
     return undefined;
   }
-  return steppedRangeValue(typed, 'lower', 0, bounds) as number;
+  return keptWithin(typed, bounds);
 }
 
 /**

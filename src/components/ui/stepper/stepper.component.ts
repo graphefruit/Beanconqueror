@@ -21,9 +21,11 @@ import {
 } from '../../../directive/range-name.directive';
 import { HoldRepeatDirective } from '../hold-repeat/hold-repeat.directive';
 import {
+  keptWithin,
   parseStepperValue,
   steppedValue,
   StepperBounds,
+  StepperNotation,
 } from './stepper-rules';
 
 /** Live region key of a stepped value: a newer one replaces it while it waits. */
@@ -70,6 +72,8 @@ export class StepperComponent {
   public readonly big = input(false, { transform: booleanAttribute });
   /** Where the value comes from, e.g. "Per bean · P1"; shown below the name of a big one. */
   public readonly source = input('');
+  /** For a value that is no plain number, e.g. a time; null for a number. */
+  public readonly notation = input<StepperNotation | null>(null);
   /** The value is not set yet (with `start`): it shows "–". */
   public readonly unset = input(false);
   /** Whether it is switched off; null for a stepper that cannot be. */
@@ -195,14 +199,7 @@ export class StepperComponent {
   ): void {
     const field = event.target as HTMLInputElement;
     const cleared = this.canUnset() && field.value.trim() === '';
-    const typed = cleared
-      ? null
-      : parseStepperValue(
-          field.value,
-          this.bounds(),
-          documentLanguage(),
-          this.canSwitchOff() ? offWord : this.canUnset() ? '' : undefined,
-        );
+    const typed = cleared ? null : this.read(field.value, offWord);
     const current = this.isOff() || this.isUnset() ? null : this.value();
     const next = typed === undefined ? current : typed;
     // The value input does not change when the typed number is the current
@@ -225,18 +222,38 @@ export class StepperComponent {
     );
   }
 
+  private read(text: string, offWord: string): number | null | undefined {
+    const notation = this.notation();
+    if (notation) {
+      const value = notation.read(text);
+      return value === undefined ? undefined : keptWithin(value, this.bounds());
+    }
+    return parseStepperValue(
+      text,
+      this.bounds(),
+      documentLanguage(),
+      this.canSwitchOff() ? offWord : this.canUnset() ? '' : undefined,
+    );
+  }
+
   private show(value: number): string {
-    return rangeValueText(
-      value,
-      this.step(),
-      '',
-      this.language(),
-      this.fixedDecimals(),
+    return (
+      this.notation()?.show(value) ??
+      rangeValueText(
+        value,
+        this.step(),
+        '',
+        this.language(),
+        this.fixedDecimals(),
+      )
     );
   }
 
   /** Said in the language of the device, which may not be the app's. */
   private say(value: number): string {
-    return spokenValueText(value, this.step(), this.spokenUnit());
+    return (
+      this.notation()?.say(value) ??
+      spokenValueText(value, this.step(), this.spokenUnit())
+    );
   }
 }

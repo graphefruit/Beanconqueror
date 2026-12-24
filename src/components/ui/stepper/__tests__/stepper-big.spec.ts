@@ -8,6 +8,7 @@ import {
   installFakeClock,
   uninstallFakeClock,
 } from '../../../../test-utils/fake-clock';
+import { StepperNotation } from '../stepper-rules';
 import { StepperComponent } from '../stepper.component';
 
 /** A stepper that leads its sheet, with the tokens and shared classes of the app, as its measures are what counts. */
@@ -260,5 +261,105 @@ describe('StepperComponent large', () => {
     await advance(2000);
     expect(host.weight()).toBe(36);
     uninstallFakeClock();
+  });
+});
+
+/** Seconds as a clock, e.g. when the first drip fell. */
+const CLOCK: StepperNotation = {
+  show: (seconds) =>
+    `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`,
+  say: (seconds) => `${seconds} Sekunden`,
+  read: (text) => {
+    const [, minutes = '0', seconds] =
+      /^(?:(\d+):)?(\d{1,2})$/.exec(text.trim()) ?? [];
+    return seconds === undefined ? undefined : 60 * +minutes + +seconds;
+  },
+};
+
+@Component({
+  imports: [StepperComponent],
+  template: `<app-stepper
+    big
+    label="nach dem Start"
+    [notation]="clock"
+    [min]="1"
+    [max]="600"
+    [value]="time()"
+    (valueChange)="time.set($event)"
+    (announce)="heard.push($event)"
+  />`,
+})
+class TimeHostComponent {
+  protected readonly clock = CLOCK;
+  public readonly time = signal(59);
+  public readonly heard: string[] = [];
+}
+
+describe('StepperComponent with a notation of its own', () => {
+  let fixture: ComponentFixture<TimeHostComponent>;
+
+  function element(): HTMLElement {
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  function field(): HTMLInputElement {
+    return element().querySelector('input');
+  }
+
+  async function render(): Promise<void> {
+    fixture.detectChanges();
+    await fixture.whenStable();
+  }
+
+  async function type(text: string): Promise<void> {
+    field().value = text;
+    field().dispatchEvent(new Event('change'));
+    await render();
+  }
+
+  beforeEach(async () => {
+    TestBed.configureTestingModule({
+      providers: [provideTranslateService()],
+      imports: [TimeHostComponent],
+    });
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('de', {
+      A11Y: { STEPPER_INCREASE: '{{name}} {{value}}, erhöhen' },
+    });
+    translate.use('de');
+    fixture = TestBed.createComponent(TimeHostComponent);
+    await render();
+  });
+
+  it('shows and says a time, and steps it by a second', async () => {
+    const more = element().querySelectorAll('button')[1];
+    expect(field().value).toBe('0:59');
+    expect(more.getAttribute('aria-label')).toBe(
+      'nach dem Start 59 Sekunden, erhöhen',
+    );
+
+    more.click();
+    await render();
+    expect(field().value).toBe('1:00');
+    expect(fixture.componentInstance.heard).toEqual([
+      'nach dem Start 60 Sekunden',
+    ]);
+  });
+
+  it('takes a time that is typed, within its bounds, on a keyboard with a colon', async () => {
+    expect(field().inputMode).toBe('text');
+    await type('1:07');
+    expect(fixture.componentInstance.time()).toBe(67);
+
+    await type('12:00');
+    expect(fixture.componentInstance.time()).toBe(600);
+    expect(field().value).toBe('10:00');
+  });
+
+  it('keeps its time for a text that is none', async () => {
+    await type('bald');
+
+    expect(fixture.componentInstance.time()).toBe(59);
+    expect(field().value).toBe('0:59');
   });
 });
