@@ -72,14 +72,26 @@ const OFFERS: Readonly<Record<BrewState['phase'], readonly BrewAction[]>> = {
   done: [],
 };
 
-/** What a brew offers that a tap starts, and that has no field for its marks. */
+/**
+ * What a brew offers that a tap starts, and that has no field for its marks.
+ *
+ * @param isLoaded its shot was given to load(), it has not ended here
+ */
 export function usualOffers(
   state: BrewState,
   { weight, pressure, away }: MeasureSources,
+  isLoaded: boolean,
 ): ReadonlySet<BrewAction> {
   const offers = new Set<BrewAction>(['reset', ...OFFERS[state.phase]]);
   if (state.phase === 'done') {
-    offers.add(state.shot.stoppedBy === null ? 'start' : 'resume');
+    const { stoppedBy, suppliers } = state.shot;
+    // The scale was set to zero since, so the brew would go on from there.
+    const isSetBack = isLoaded && suppliers?.weight === 'scale';
+    if (stoppedBy === null) {
+      offers.add('start');
+    } else if (!isSetBack) {
+      offers.add('resume');
+    }
   }
   if (weight === 'scale' && !away.includes('scale')) {
     if (state.phase === 'running') {
@@ -132,9 +144,10 @@ export class StandInSession implements BrewSession {
   );
   /** The usual ones, or those a test has set, as long as the brew stands there. */
   public readonly offers: WritableSignal<ReadonlySet<BrewAction>> =
-    linkedSignal(() => usualOffers(this.state(), this.sources()), {
-      equal: sameOffers,
-    });
+    linkedSignal(
+      () => usualOffers(this.state(), this.sources(), this.isLoaded()),
+      { equal: sameOffers },
+    );
   public readonly measured = signal<Measured>({});
   public readonly silent = signal<
     Readonly<Partial<Record<SilentDevice, string>>>
@@ -152,6 +165,8 @@ export class StandInSession implements BrewSession {
   /** How the screen has opened it. */
   public options: BrewSessionOptions | undefined;
 
+  /** The shot in it comes from load(), and no brew has gone on from it since. */
+  protected readonly isLoaded = signal(false);
   private readonly told = new Subject<BrewEvent>();
   private readonly sent = new Subject<BrewReading>();
   private latest: BrewReading = { seconds: 0 };
@@ -198,12 +213,7 @@ export class StandInSession implements BrewSession {
     this.clock.set(shot.measured.time ?? ZERO);
     this.hasData.set(hasCurve(shot.flow));
     this.end(shotOf({ stoppedBy: null, ...shot }));
-    if (shot.suppliers?.weight === 'scale') {
-      // The scale was set to zero since, so the brew would go on from there.
-      this.offers.update(
-        (offers) => new Set([...offers].filter((offer) => offer !== 'resume')),
-      );
-    }
+    this.isLoaded.set(true);
     return true;
   }
 
@@ -279,6 +289,7 @@ export class StandInSession implements BrewSession {
       this.ran = state;
     }
     const whole = this.wholeShot(shot);
+    this.isLoaded.set(false);
     this.end(whole);
     this.tell({ kind: 'stopped', shot: whole });
   }
@@ -401,6 +412,7 @@ export class StandInSession implements BrewSession {
     this.clock.reset();
     this.measured.set({});
     this.hasData.set(false);
+    this.isLoaded.set(false);
     this.latest = { seconds: 0 };
     this.taken = undefined;
   }

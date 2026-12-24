@@ -2,6 +2,7 @@ import { signal } from '@angular/core';
 
 import { BREW_FORM } from '../../brew-session/brew-modes';
 import type {
+  BrewAction,
   BrewEvent,
   BrewPlan,
   BrewReading,
@@ -273,11 +274,12 @@ describe('PlayedSession', () => {
     expect(session.hasData()).toBeTrue();
     await advance(100);
     expect(now().weight).toBe(0);
-    expect([...session.offers()].sort()).toEqual([
-      'reset',
-      'tare',
-      'zeroPressure',
-    ]);
+    const offers: BrewAction[] = ['reset', 'tare', 'zeroPressure'];
+    expect([...session.offers()].sort()).toEqual(offers);
+
+    session.enterTime({ seconds: 12, milliseconds: 0 });
+
+    expect([...session.offers()].sort()).toEqual(offers);
   });
 
   describe('while it runs', () => {

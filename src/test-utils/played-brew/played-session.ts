@@ -87,7 +87,7 @@ export class PlayedSession extends StandInSession {
   });
   public override readonly offers = linkedSignal<ReadonlySet<BrewAction>>(
     () => {
-      const offers = usualOffers(this.state(), this.sources());
+      const offers = usualOffers(this.state(), this.sources(), this.isLoaded());
       const marks = this.state().phase === 'running' ? this.openMarks() : [];
       return new Set([...offers, ...marks]);
     },

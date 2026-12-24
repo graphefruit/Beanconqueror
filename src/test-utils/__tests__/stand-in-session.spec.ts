@@ -389,8 +389,24 @@ describe('StandInSession', () => {
       session.reset();
 
       session.load(shot);
-
       expect(offered()).toEqual(['reset', 'tare']);
+
+      session.enterTime({ seconds: 12, milliseconds: 0 });
+      expect(offered()).toEqual(['reset', 'tare']);
+
+      session.sources.set({ ...SCALE, away: ['scale'] });
+      expect(offered()).toEqual(['reset']);
+    });
+
+    it('that goes on where no scale has weighed it, and ends as a brew of its own', () => {
+      session.sources.set(SCALE);
+      session.load(shotOf({ measured: { beverage: 20 } }));
+      expect(session.offers()).toContain('resume');
+
+      session.resume();
+      session.stop({ suppliers: SCALE });
+
+      expect(session.offers()).toContain('resume');
     });
 
     it('for a stored brew, which can only begin anew', () => {
