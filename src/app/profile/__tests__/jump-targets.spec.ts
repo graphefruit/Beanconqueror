@@ -148,6 +148,8 @@ const ALL_ON: Partial<ISettings> = {
   pressure_id: 'P1',
   temperature_id: 'T1',
   refractometer_id: 'R1',
+  // A legacy Acaia connection mode shows the heartbeat slider.
+  bluetooth_scale_acaia_connection_mode: 'V1',
 };
 
 /** The webhook shows the fields of one way to sign in at a time. */

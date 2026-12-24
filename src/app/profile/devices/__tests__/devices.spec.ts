@@ -12,6 +12,7 @@ import { NavController } from '@ionic/angular';
 import { BluetoothTypes } from '../../../../classes/devices';
 import { Logger } from '../../../../classes/devices/common/logger';
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
+import { StorageClass } from '../../../../classes/storageClass';
 import { IPreparation } from '../../../../interfaces/preparation/iPreparation';
 import { IKnownBluetoothDevice } from '../../../../interfaces/settings/iKnownBluetoothDevice';
 import { Announcer } from '../../../../services/a11y/announcer.service';
@@ -25,6 +26,7 @@ import {
 } from '../../../../stores/devices/__tests__/fake-devices';
 import { DeviceState } from '../../../../stores/devices/device-state';
 import { PreparationStore } from '../../../../stores/preparations/preparation.store';
+import { setupValues } from '../../../../stores/settings/scale-role-rules';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
 import {
   nameOf,
@@ -344,6 +346,48 @@ describe('devices group', () => {
         ?.getAttribute('aria-label');
     }
 
+    /** The text below the row of the control `id`. */
+    function textBelow(id: string): string | undefined {
+      return harness.element
+        .querySelector(`[id="${id}"]`)
+        ?.closest('ion-item')
+        ?.nextElementSibling?.textContent.trim();
+    }
+
+    const MODE_HINT =
+      'V3 uses the official Acaia Open Protocol and is recommended for all Acaia scales. Only switch to an older mode if your scale has connection issues.';
+
+    it('shows the Acaia connection mode on Android without scales and hides the heartbeat in the open protocol mode', async () => {
+      await show(
+        ScaleDeviceComponent,
+        { bluetooth_scale_acaia_connection_mode: 'V3' },
+        { platforms: ['android'] },
+      );
+
+      expect(nameOf(item('Troubleshooting & expert'))).toContain(
+        '4 rarely used',
+      );
+      expect(textBelow('scale.acaiaConnectionMode')).toBe(MODE_HINT);
+      expect(
+        harness.element.querySelector('[id="scale.acaiaHeartbeat"]'),
+      ).toBeNull();
+    });
+
+    it('shows the heartbeat timer on Android without scales in legacy mode', async () => {
+      await show(
+        ScaleDeviceComponent,
+        { bluetooth_scale_acaia_connection_mode: 'V1' },
+        { platforms: ['android'] },
+      );
+
+      expect(nameOf(item('Troubleshooting & expert'))).toContain(
+        '5 rarely used',
+      );
+      expect(
+        harness.element.querySelector('[id="scale.acaiaHeartbeat"]'),
+      ).not.toBeNull();
+    });
+
     it('lists one saved scale with the end of its id, its role only beside a second one, with the offer of a second one below it', async () => {
       await show(ScaleDeviceComponent, {
         scale_id: 'S1',
@@ -519,16 +563,15 @@ describe('devices group', () => {
 
         expect(harness.stored().bluetooth_scale_stay_connected).toBeTrue();
         expect(harness.stored().scale_setups).toBeUndefined();
-        // An Acaia shows its values on its page as well.
-        for (const id of [
-          'commandDelay',
-          'acaiaConnectionMode',
-          'acaiaHeartbeat',
-        ]) {
+        // An Acaia in the open protocol mode shows the connection mode, without the legacy heartbeat timer.
+        for (const id of ['commandDelay', 'acaiaConnectionMode']) {
           expect(harness.element.querySelector(`[id="scale.setup.${id}"]`))
             .withContext(id)
             .not.toBeNull();
         }
+        expect(
+          harness.element.querySelector('[id="scale.setup.acaiaHeartbeat"]'),
+        ).toBeNull();
       });
     });
 
@@ -869,13 +912,192 @@ describe('devices group', () => {
         expect(statusLine()).toBe('S2 · Bluetooth is off');
       });
 
-      it('shows the values of Acaia for an Acaia scale', async () => {
+      it('shows the connection mode for an Acaia on Android and hides the heartbeat in the open protocol mode', async () => {
         await show(ScaleSetupComponent, two, {
           inputs: { index: 1 },
-          platforms: ['ios'],
+          platforms: ['android'],
         });
 
-        for (const id of ['acaiaHeartbeat', 'acaiaConnectionMode']) {
+        const modeRow = harness.element.querySelector(
+          '[id="scale.setup.acaiaConnectionMode"]',
+        );
+        expect(modeRow).not.toBeNull();
+        expect(modeRow?.textContent).toContain(
+          'V3 - Acaia Open Protocol (recommended)',
+        );
+        expect(
+          harness.element.querySelector('[id="scale.setup.acaiaHeartbeat"]'),
+        ).toBeNull();
+      });
+
+      it('explains the connection mode below its row, as the scale page does before a scale is set up', async () => {
+        await showSetup(1);
+
+        expect(textBelow('scale.setup.acaiaConnectionMode')).toBe(MODE_HINT);
+      });
+
+      it('shows the old mode and the heartbeat timer on Android when an existing setup stored the former default, and switches to the open protocol mode', async () => {
+        await show(
+          ScaleSetupComponent,
+          { ...two, bluetooth_scale_acaia_connection_mode: 'V2' },
+          {
+            inputs: { index: 1 },
+            platforms: ['android'],
+          },
+        );
+
+        const modeRow = harness.element.querySelector<HTMLElement>(
+          '[id="scale.setup.acaiaConnectionMode"]',
+        );
+        expect(modeRow?.textContent).toContain('V1 - Old connection mode');
+        expect(
+          harness.element.querySelector('[id="scale.setup.acaiaHeartbeat"]'),
+        ).not.toBeNull();
+
+        await harness.choose('Acaia connection mode', 'V3');
+
+        const offered = harness.offered();
+        expect(offered.options.map((o) => o.value)).toEqual(['V3', 'V1']);
+        expect(offered.value).toBe('V1');
+        expect(
+          harness.stored().scale_setups?.find((s) => s.id === 'S2')?.acaia_mode,
+        ).toBe('V3');
+        expect(
+          harness.element.querySelector('[id="scale.setup.acaiaHeartbeat"]'),
+        ).toBeNull();
+      });
+
+      describe('choosing another connection mode', () => {
+        /** The calls to the connection in their order, each with the mode stored by then. */
+        let calls: string[];
+
+        async function given(connectedId?: string): Promise<void> {
+          await show(
+            ScaleSetupComponent,
+            { ...two, bluetooth_scale_acaia_connection_mode: 'V2' },
+            { inputs: { index: 1 }, platforms: ['android'] },
+          );
+          if (connectedId) {
+            TestBed.inject(DeviceState).setScale(new FakeScale(connectedId));
+            await harness.settle();
+          }
+          calls = [];
+          const note = (call: string, id: string) =>
+            calls.push(
+              `${call} ${id} in ${setupValues(harness.stored(), id).acaiaMode}`,
+            );
+          harness.bluetooth.leaveScale.and.callFake((id) => {
+            note('leave', id);
+            return Promise.resolve(true);
+          });
+          harness.bluetooth.connectScale.and.callFake((id) => {
+            note('connect', id);
+            return Promise.resolve('connected' as never);
+          });
+        }
+
+        it('connects the connected scale again once the mode is stored, as a connection keeps the mode it began with', async () => {
+          await given('s2');
+
+          await harness.choose('Acaia connection mode', 'V3');
+
+          expect(calls).toEqual(['leave S2 in V3', 'connect S2 in V3']);
+        });
+
+        for (const [which, connectedId] of [
+          ['no scale is', undefined],
+          ['only the other scale is', 'S1'],
+        ] as const) {
+          it(`only stores the mode while ${which} connected`, async () => {
+            await given(connectedId);
+
+            await harness.choose('Acaia connection mode', 'V3');
+
+            expect(setupValues(harness.stored(), 'S2').acaiaMode).toBe('V3');
+            expect(calls).toEqual([]);
+          });
+        }
+
+        it('keeps the connection when the mode could not be stored', async () => {
+          await given('S2');
+          spyOn(StorageClass, 'getMessagesShown').and.returnValue(0);
+          harness.db.failingWrites.add('SETTINGS');
+
+          await harness.choose('Acaia connection mode', 'V3');
+
+          expect(harness.showMessage.calls.mostRecent().args[0]).toBe(
+            'STORAGE_SAVE_FAILED',
+          );
+          expect(calls).toEqual([]);
+        });
+
+        it('keeps the connection when the same mode is chosen again', async () => {
+          await given('S2');
+
+          await harness.choose('Acaia connection mode', 'V1');
+
+          expect(calls).toEqual([]);
+        });
+      });
+
+      it('shows the heartbeat timer for an Acaia on iOS in legacy modes', async () => {
+        await show(
+          ScaleSetupComponent,
+          { ...two, bluetooth_scale_acaia_connection_mode: 'V2' },
+          {
+            inputs: { index: 1 },
+            platforms: ['ios'],
+          },
+        );
+
+        const modeRow = harness.element.querySelector(
+          '[id="scale.setup.acaiaConnectionMode"]',
+        );
+        expect(modeRow?.textContent).toContain('V2 - Previous connection mode');
+        expect(
+          harness.element.querySelector('[id="scale.setup.acaiaHeartbeat"]'),
+        ).not.toBeNull();
+      });
+
+      for (const [platform, name] of [
+        ['android', 'ACAIAS-P1A2B'],
+        ['ios', 'UMBRA-1A2B'],
+      ] as const) {
+        it(`shows no values of Acaia for ${name} on ${platform}, which always uses the open protocol`, async () => {
+          await show(
+            ScaleSetupComponent,
+            {
+              ...two,
+              bluetooth_scale_acaia_connection_mode: 'V2',
+              known_bluetooth_devices: [
+                known({}),
+                known({ id: 'S2', type: 'LUNAR', name, label: 'Kitchen' }),
+              ],
+            },
+            { inputs: { index: 1 }, platforms: [platform] },
+          );
+
+          for (const id of ['acaiaConnectionMode', 'acaiaHeartbeat']) {
+            expect(harness.element.querySelector(`[id="scale.setup.${id}"]`))
+              .withContext(id)
+              .toBeNull();
+          }
+          expect(
+            harness.element.querySelector('[id="scale.setup.commandDelay"]'),
+          ).not.toBeNull();
+        });
+      }
+
+      it('shows the values of Acaia for a scale whose name is not known', async () => {
+        await showSetup(1, {
+          bluetooth_scale_acaia_connection_mode: 'V2',
+          known_bluetooth_devices: [
+            known({}),
+            known({ id: 'S2', type: 'LUNAR', name: '' }),
+          ],
+        });
+
+        for (const id of ['acaiaConnectionMode', 'acaiaHeartbeat']) {
           expect(harness.element.querySelector(`[id="scale.setup.${id}"]`))
             .withContext(id)
             .not.toBeNull();
@@ -890,6 +1112,11 @@ describe('devices group', () => {
           ],
         });
 
+        expect(
+          harness.element.querySelector(
+            '[id="scale.setup.acaiaConnectionMode"]',
+          ),
+        ).toBeNull();
         expect(
           harness.element.querySelector('[id="scale.setup.acaiaHeartbeat"]'),
         ).toBeNull();
@@ -1051,6 +1278,48 @@ describe('devices group', () => {
         expect(announceUndone).toHaveBeenCalled();
       });
 
+      it('gives both scales their own values back when the swap is undone', async () => {
+        await showSetup(1, {
+          bluetooth_scale_stay_connected: true,
+          bluetooth_command_delay: 120,
+          bluetooth_scale_acaia_connection_mode: 'V2',
+          acaia_heartbeat_command_delay: 700,
+          scale_setups: [
+            { id: 'S1', role: 'all' },
+            {
+              id: 'S2',
+              role: 'filter',
+              stay_connected: false,
+              command_delay: 300,
+              acaia_mode: 'V3',
+              acaia_heartbeat: 500,
+            },
+          ],
+        });
+        const values = () =>
+          ['S1', 'S2'].map((id) => setupValues(harness.stored(), id));
+        const before = values();
+        harness.modal.onWillDismiss.and.resolveTo({
+          data: 'all',
+          role: 'choose',
+        });
+        let swappedDelay: number;
+        undo.and.callFake(() => {
+          swappedDelay = harness.stored().bluetooth_command_delay;
+          return Promise.resolve(true);
+        });
+
+        item('Use for').click();
+        await harness.settle();
+        await harness.fixture.whenStable();
+        await harness.settle();
+
+        // The values of the scale for everything are the global ones.
+        expect(swappedDelay).toBe(300);
+        expect(announceUndone).toHaveBeenCalled();
+        expect(values()).toEqual(before);
+      });
+
       it('keeps its own values, and switches its device keeping the role', async () => {
         await showSetup(1);
 
@@ -1148,7 +1417,7 @@ describe('devices group', () => {
       expect(nameOf(item('Live graph'))).toContain('Full screen on');
     });
 
-    it('counts the rarely used rows off iOS: two values, the log and the reset', async () => {
+    it('counts the rarely used rows in the open protocol mode: two values, the log and the reset', async () => {
       await show(ScaleDeviceComponent);
 
       expect(nameOf(item('Troubleshooting & expert'))).toContain(
@@ -1156,8 +1425,12 @@ describe('devices group', () => {
       );
     });
 
-    it('counts the connection mode on iOS as a fifth', async () => {
-      await show(ScaleDeviceComponent, {}, { platforms: ['ios'] });
+    it('counts the heartbeat timer in a legacy mode as a fifth', async () => {
+      await show(
+        ScaleDeviceComponent,
+        { bluetooth_scale_acaia_connection_mode: 'V2' },
+        { platforms: ['ios'] },
+      );
 
       expect(nameOf(item('Troubleshooting & expert'))).toContain(
         '5 rarely used',

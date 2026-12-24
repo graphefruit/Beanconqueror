@@ -1350,8 +1350,6 @@
     "SMART_SCALE_ESPRESSO_WEIGHT_DOUBLING_JUST_ONE_CUP_DESCRIPTION": "2 杯分のカップが並んでスケールに乗らない場合に使用します。抽出中に 2 杯使用するチェックボックスをオンにすることで、重量が自動的に 2 倍になります。",
     "BEAN_SORT_WEIGHT_REMAINING": "残量",
     "SMART_SCALE_ACAIA_CONNECTION_MODE_TITLE": "Acaia 接続モード",
-    "SMART_SCALE_ACAIA_CONNECTION_MODE_DESCRIPTION": "スケールの接続が不安定な場合、V1 モードに設定してハートビートとコマンドタイマーを調整してみてください。古い接続ルーティンに切り替わります。",
-    "SMART_SCALE_ACAIA_CONNECTION_MODE_V2": "V2 - 新しい接続モード",
     "SMART_SCALE_ACAIA_CONNECTION_MODE_V1": "V1 - 古い接続モード",
     "BEAN_DATA_CO2E_KG": "焙煎豆 1kg あたりの CO2e (kg)",
     "BEAN_DATA_CO2E_KG_TOOLTIP": "焙煎豆 1kg あたりに排出される CO2e (kg)",

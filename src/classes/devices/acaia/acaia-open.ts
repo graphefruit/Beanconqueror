@@ -1,5 +1,6 @@
 import { Capacitor } from '@capacitor/core';
 
+import { isAcaiaOpenMode } from '../../../stores/settings/acaia-mode-rules';
 import { Characteristic, PeripheralData } from '../ble.types';
 import { Logger } from '../common/logger';
 import { sleep, to128bitUUID } from '../common/util';
@@ -13,7 +14,6 @@ import {
 } from './constants';
 import {
   AcaiaFrame,
-  AcaiaModel,
   AcaiaTraits,
   acaiaTraits,
   AcaiaUnit,
@@ -22,6 +22,7 @@ import {
   FrameAssembler,
   heartbeatCommand,
   identifyCommand,
+  isAlwaysOpenAcaia,
   notificationRequestCommand,
   parseEvent,
   parseStatus,
@@ -73,15 +74,6 @@ const CHANNELS: readonly (readonly [string, string])[] = [
   [FE40_NOTIFY_CHARACTERISTIC_UUID, FE40_WRITE_CHARACTERISTIC_UUID],
 ];
 
-/** Scales that take the open protocol by their name; every other name keeps the legacy path. */
-const OPEN_MODELS: readonly AcaiaModel[] = [
-  'pyxis_2',
-  'other',
-  'umbra',
-  'cosmo',
-  'onyx',
-];
-
 const MTU = 247;
 // Without it the weight sometimes never arrived (#753); the reason is unknown.
 const SUBSCRIBE_DELAY_MS = 150;
@@ -93,6 +85,21 @@ const STATUS_REQUEST_MS = 20000;
 const TIMER_SPACING_MS = 250;
 const TIMER_ECHO_MS = 1000;
 const SAME_PRESS_MS = 500;
+const WRITE_TIMEOUT_MS = 2000;
+const WRITE_RETRY_DELAY_MS = 25;
+const MAX_WRITE_RETRIES = 10;
+
+/**
+ * Android's BLE plugin rejects writes while the GATT stack is busy (status 201 on
+ * Android 13+, or plain "Write failed" before Android 13), especially while another
+ * Bluetooth device shares the radio.
+ */
+function isBusyWriteError(error: unknown): boolean {
+  return (
+    typeof error === 'string' &&
+    (error === 'Write failed' || error.includes('status code 201'))
+  );
+}
 
 // Functions, not constants: acaia.ts is still loading when this module starts (import cycle).
 function keyEvent(key: number): EventType | undefined {
@@ -171,21 +178,21 @@ export function acaiaScaleName(
 }
 
 /**
- * The traits for the open protocol, or null when the scale keeps the legacy path: open are the
- * models in OPEN_MODELS and any scale that offers only the FE40 service, which the legacy path
- * cannot open.
+ * The traits for the open protocol, or null when the scale keeps the legacy path: open are
+ * always the scales of isAlwaysOpenAcaia and any scale that offers only the FE40 service (which
+ * the legacy path cannot open), and every Acaia scale when the open protocol mode is selected.
  */
 export function acaiaOpenTraits(
   device: Pick<PeripheralData, 'name' | 'advertising' | 'characteristics'>,
+  mode?: string,
 ): AcaiaTraits | null {
-  const traits = acaiaTraits(acaiaScaleName(device));
+  const name = acaiaScaleName(device);
   const channel = findChannel(device.characteristics);
   const onlyFe40 =
     channel !== null &&
     sameUuid(channel.notify, FE40_NOTIFY_CHARACTERISTIC_UUID);
-  return (traits.model !== null && OPEN_MODELS.includes(traits.model)) ||
-    onlyFe40
-    ? traits
+  return isAcaiaOpenMode(mode) || isAlwaysOpenAcaia(name) || onlyFe40
+    ? acaiaTraits(name)
     : null;
 }
 
@@ -396,6 +403,9 @@ export class AcaiaOpenScale {
   private enqueue(command: () => Uint8Array, isTimer: boolean): void {
     const session = this.session;
     this.queue = this.queue.then(async () => {
+      if (!this.isCurrent(session)) {
+        return;
+      }
       if (isTimer) {
         const wait = this.lastTimerWriteAt + TIMER_SPACING_MS - Date.now();
         if (wait > 0) {
@@ -404,29 +414,79 @@ export class AcaiaOpenScale {
         if (!this.isCurrent(session)) {
           return;
         }
+        // Already here: the scale may answer before the write is confirmed.
         this.lastTimerWriteAt = Date.now();
       }
       if (this.isCurrent(session)) {
-        this.write(command());
+        await this.write(command(), session);
+        if (isTimer) {
+          // A write Android rejects as busy is tried again; the one that went out counts.
+          this.lastTimerWriteAt = Date.now();
+        }
       }
     });
   }
 
-  private write(command: Uint8Array): void {
-    const failed = (error: unknown) =>
+  private async write(command: Uint8Array, session: number): Promise<void> {
+    for (let attempt = 0; attempt <= MAX_WRITE_RETRIES; attempt++) {
+      if (!this.isCurrent(session)) {
+        return;
+      }
+      const error = await this.writeOnce(command);
+      if (error === null || !this.isCurrent(session)) {
+        return;
+      }
+      if (attempt < MAX_WRITE_RETRIES && isBusyWriteError(error)) {
+        if (attempt === 0) {
+          this.logger.info('BLE write busy, retrying', error);
+        }
+        await this.delay(WRITE_RETRY_DELAY_MS);
+        continue;
+      }
       this.logger.error('Failed to write to the scale', error);
-    try {
-      ble().writeWithoutResponse(
-        this.deviceId,
-        this.channel.service,
-        this.channel.write,
-        command.buffer as ArrayBuffer,
-        () => undefined,
-        failed,
-      );
-    } catch (error) {
-      failed(error);
+      return;
     }
+  }
+
+  private writeOnce(command: Uint8Array): Promise<unknown> {
+    return new Promise((resolve) => {
+      let settled = false;
+      const finish = (error: unknown) => {
+        if (!settled) {
+          settled = true;
+          clearTimeout(timeout);
+          this.timeouts.delete(timeout);
+          resolve(error);
+        }
+      };
+      const timeout = setTimeout(() => {
+        this.timeouts.delete(timeout);
+        finish('write timed out');
+      }, WRITE_TIMEOUT_MS);
+      this.timeouts.add(timeout);
+      try {
+        ble().writeWithoutResponse(
+          this.deviceId,
+          this.channel.service,
+          this.channel.write,
+          command.buffer as ArrayBuffer,
+          () => finish(null),
+          (error) => finish(error),
+        );
+      } catch (error) {
+        finish(error);
+      }
+    });
+  }
+
+  private delay(ms: number): Promise<void> {
+    return new Promise((resolve) => {
+      const timeout = setTimeout(() => {
+        this.timeouts.delete(timeout);
+        resolve();
+      }, ms);
+      this.timeouts.add(timeout);
+    });
   }
 
   private later(action: () => void, ms: number): void {

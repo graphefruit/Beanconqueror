@@ -163,17 +163,16 @@
           <p>{{ "SMART_SCALE_COMMAND_DELAY_TOOLTIP" | translate }}</p>
         </ion-label>
       </ion-item>
-      @if (isIos) {
       <ion-item>
         <app-choice-row controlId="scale.acaiaConnectionMode" [label]="'SMART_SCALE_ACAIA_CONNECTION_MODE_TITLE' | translate"
           [valueLabel]="acaiaModeLabel() | translate" (opened)="chooseAcaiaMode()" />
       </ion-item>
       <ion-item lines="none">
         <ion-label class="ion-text-wrap">
-          <p>{{ "SMART_SCALE_ACAIA_CONNECTION_MODE_DESCRIPTION" | translate }}</p>
+          <p>{{ "SMART_SCALE_ACAIA_CONNECTION_MODE_HINT" | translate }}</p>
         </ion-label>
       </ion-item>
-      }
+      @if (showAcaiaHeartbeat()) {
       <ion-item>
         <ion-range id="scale.acaiaHeartbeat" labelPlacement="stacked" [label]="'SMART_SCALE_ACAIA_HEARTBEAT_TIMER' | translate"
           [rangeLabel]="'SMART_SCALE_ACAIA_HEARTBEAT_TIMER' | translate" rangeUnit="ms" [disabled]="scrolling()"
@@ -188,6 +187,7 @@
           <p>{{ "SMART_SCALE_ACAIA_HEARTBEAT_TIMER_TOOLTIP" | translate }}</p>
         </ion-label>
       </ion-item>
+      }
       }
       <app-device-log-link />
       <app-device-reset [kind]="kind" />

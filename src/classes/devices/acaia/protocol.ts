@@ -106,6 +106,24 @@ export function acaiaTraits(name: string): AcaiaTraits {
   };
 }
 
+/** Models that take the open protocol in every connection mode. */
+const OPEN_MODELS: readonly AcaiaModel[] = [
+  'pyxis_2',
+  'other',
+  'umbra',
+  'cosmo',
+  'onyx',
+];
+
+/**
+ * Whether the scale with this name takes the open protocol in every connection mode, so that
+ * neither the mode nor the heartbeat of the legacy modes changes anything for it.
+ */
+export function isAlwaysOpenAcaia(name: string): boolean {
+  const { model } = acaiaTraits(name);
+  return model !== null && OPEN_MODELS.includes(model);
+}
+
 export function checksum(payload: ArrayLike<number>): [number, number] {
   let even = 0;
   let odd = 0;

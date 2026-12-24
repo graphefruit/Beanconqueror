@@ -1350,8 +1350,6 @@
     "SMART_SCALE_ESPRESSO_WEIGHT_DOUBLING_JUST_ONE_CUP_DESCRIPTION": "Hvis bare én kopp passer på vekten din, kan du aktivere denne innstillingen. Dette lar deg aktivere en avkrysningsboks under brygging når du har to kopper, men bare én er på vekten. Når denne innstillingen er aktivert, dobles vekten automatisk for å simulere at det er to kopper på vekten.",
     "BEAN_SORT_WEIGHT_REMAINING": "Gjenværende vekt",
     "SMART_SCALE_ACAIA_CONNECTION_MODE_TITLE": "Acaia tilkoblingsmodus",
-    "SMART_SCALE_ACAIA_CONNECTION_MODE_DESCRIPTION": "Hvis vekten fortsetter å koble seg av og på, kan du prøve å sette modusen til V1 og justere Heartbeat og kommandotimeren. Dette vil bytte til den gamle tilkoblingsrutinen.",
-    "SMART_SCALE_ACAIA_CONNECTION_MODE_V2": "V2 - Ny tilkoblingsmodus",
     "SMART_SCALE_ACAIA_CONNECTION_MODE_V1": "V1 -Gammel tilkoblingsmodus",
     "BEAN_DATA_CO2E_KG": "CO2e (kg) per kg brent kaffe",
     "BEAN_DATA_CO2E_KG_TOOLTIP": "Den frigjorte CO2e (kg) per kg brent kaffe",

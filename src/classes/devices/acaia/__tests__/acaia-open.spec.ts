@@ -80,7 +80,31 @@ describe('Acaia Open Protocol scale', () => {
       }
     });
 
-    it('keeps the legacy path for every other name on a legacy service', () => {
+    it('takes the open protocol for every Acaia scale in the open protocol mode', () => {
+      for (const [name, model] of [
+        ['PYXIS89A81F', 'pyxis'],
+        ['LUNAR-1A2B', 'lunar'],
+        ['PEARLS1A2B', 'pearl_s'],
+        ['ACAIAL1279B', 'lunar'],
+        ['PROCHBT001', 'pearl_or_lunar'],
+        ['CINCO', 'cinco'],
+      ]) {
+        expect(acaiaOpenTraits(device(name, ISSC_CHARACTERISTICS), 'V3')?.model)
+          .withContext(name)
+          .toBe(model);
+        expect(
+          acaiaOpenTraits(device(name, SHORT_1820_CHARACTERISTICS), 'V3')
+            ?.model,
+        )
+          .withContext(name)
+          .toBe(model);
+      }
+      expect(
+        acaiaOpenTraits(device('LUNAR1234', SHORT_1820_CHARACTERISTICS), 'V3'),
+      ).toEqual(jasmine.objectContaining({ model: null }));
+    });
+
+    it('keeps the legacy path for every other name on a legacy service in legacy modes', () => {
       for (const name of [
         'PYXIS89A81F',
         'LUNAR-1A2B',
@@ -91,10 +115,10 @@ describe('Acaia Open Protocol scale', () => {
         'CINCO',
         'INFOS1A2B',
       ]) {
-        expect(acaiaOpenTraits(device(name, ISSC_CHARACTERISTICS)))
+        expect(acaiaOpenTraits(device(name, ISSC_CHARACTERISTICS), 'V2'))
           .withContext(name)
           .toBeNull();
-        expect(acaiaOpenTraits(device(name, SHORT_1820_CHARACTERISTICS)))
+        expect(acaiaOpenTraits(device(name, SHORT_1820_CHARACTERISTICS), 'V1'))
           .withContext(name)
           .toBeNull();
       }
@@ -393,6 +417,111 @@ describe('Acaia Open Protocol scale', () => {
         expect(calls).toBe(3);
         expect(scale.isConnected()).toBeTrue();
       });
+
+      it('retries a write that Android rejects as busy and delivers it once accepted', async () => {
+        let busy = 2;
+        let attempts = 0;
+        api.writeWithoutResponse = (...args: unknown[]) => {
+          attempts++;
+          const data = hex(new Uint8Array(args[3] as ArrayBuffer));
+          if (data === TARE && busy > 0) {
+            busy--;
+            (args[5] as Callback)(
+              busy === 1 ? 'Write failed with status code 201' : 'Write failed',
+            );
+            return;
+          }
+          writes.push({ at: Date.now(), hex: data });
+          (args[4] as Callback)();
+        };
+
+        await connect('PEARLS1A2B', ISSC_CHARACTERISTICS);
+        attempts = 0;
+        scale.tare();
+        await settle(150);
+
+        expect(attempts).toBe(3);
+        expect(commands().map((write) => write.hex)).toEqual([TARE]);
+      });
+
+      it('gives up after repeated busy rejections and continues with the next command', async () => {
+        const errorLog = spyOn(Logger.prototype, 'error');
+        let tareAttempts = 0;
+        api.writeWithoutResponse = (...args: unknown[]) => {
+          const data = hex(new Uint8Array(args[3] as ArrayBuffer));
+          if (data === TARE) {
+            tareAttempts++;
+            (args[5] as Callback)('Write failed with status code 201');
+            return;
+          }
+          writes.push({ at: Date.now(), hex: data });
+          (args[4] as Callback)();
+        };
+
+        await connect('PEARLS1A2B', ISSC_CHARACTERISTICS);
+        scale.tare();
+        scale.startTimer();
+        await settle(600);
+
+        expect(tareAttempts).toBe(11);
+        expect(errorLog).toHaveBeenCalledWith(
+          'Failed to write to the scale',
+          'Write failed with status code 201',
+        );
+        expect(commands().map((write) => write.hex)).toEqual([
+          'EF DD 0D 00 00 00 00',
+        ]);
+      });
+
+      it('unblocks the queue when a write never confirms', async () => {
+        let dropFirst = true;
+        api.writeWithoutResponse = (...args: unknown[]) => {
+          const data = hex(new Uint8Array(args[3] as ArrayBuffer));
+          if (data === TARE && dropFirst) {
+            dropFirst = false;
+            return;
+          }
+          writes.push({ at: Date.now(), hex: data });
+          (args[4] as Callback)();
+        };
+
+        await connect('PEARLS1A2B', ISSC_CHARACTERISTICS);
+        scale.tare();
+        scale.startTimer();
+        await settle(2300);
+
+        expect(commands().map((write) => write.hex)).toEqual([
+          'EF DD 0D 00 00 00 00',
+        ]);
+      });
+
+      it('drops a late busy error after disconnect without retrying or logging', async () => {
+        const errorLog = spyOn(Logger.prototype, 'error');
+        let failTare: Callback | undefined;
+        let tareCalls = 0;
+        api.writeWithoutResponse = (...args: unknown[]) => {
+          const data = hex(new Uint8Array(args[3] as ArrayBuffer));
+          if (data === TARE) {
+            tareCalls++;
+            failTare = args[5] as Callback;
+            return;
+          }
+          writes.push({ at: Date.now(), hex: data });
+          (args[4] as Callback)();
+        };
+
+        await connect('PEARLS1A2B', ISSC_CHARACTERISTICS);
+        scale.tare();
+        await settle(0);
+        expect(tareCalls).toBe(1);
+
+        scale.disconnectTriggered();
+        failTare?.('Write failed with status code 201');
+        await settle(200);
+
+        expect(tareCalls).toBe(1);
+        expect(errorLog).not.toHaveBeenCalled();
+      });
     });
 
     describe('commands', () => {
@@ -424,6 +553,33 @@ describe('Acaia Open Protocol scale', () => {
         expect([tare.hex, stop.hex, reset.hex]).toEqual([
           TARE,
           'EF DD 0D 00 02 00 02',
+          'EF DD 0D 01 01 01 01',
+        ]);
+        expect(reset.at - stop.at).toBeGreaterThanOrEqual(250);
+      });
+
+      it('spaces the next timer command from the end of one Android first rejected as busy', async () => {
+        const stopTimer = 'EF DD 0D 00 02 00 02';
+        let busy = 5;
+        api.writeWithoutResponse = (...args: unknown[]) => {
+          const data = hex(new Uint8Array(args[3] as ArrayBuffer));
+          if (data === stopTimer && busy > 0) {
+            busy--;
+            (args[5] as Callback)('Write failed with status code 201');
+            return;
+          }
+          writes.push({ at: Date.now(), hex: data });
+          (args[4] as Callback)();
+        };
+        await connect('PEARLS1A2B', ISSC_CHARACTERISTICS);
+
+        scale.stopTimer();
+        scale.resetTimer();
+        await settle(1000);
+
+        const [stop, reset] = commands();
+        expect([stop.hex, reset.hex]).toEqual([
+          stopTimer,
           'EF DD 0D 01 01 01 01',
         ]);
         expect(reset.at - stop.at).toBeGreaterThanOrEqual(250);
@@ -665,6 +821,17 @@ describe('Acaia Open Protocol scale', () => {
         await receive(frame(0x0d, [0x00, 0x02]));
 
         expect(events.map(([type]) => type)).toEqual([EventType.TIMER_STOP]);
+      });
+
+      it('ignores the answer of a Pyxis2 to a timer command whose write is not confirmed yet', async () => {
+        await connect('ACAIAS-P1A2B');
+        api.writeWithoutResponse = () => undefined;
+
+        scale.startTimer();
+        await settle(0);
+        await receive(frame(0x0d, [0x00, 0x00]));
+
+        expect(events).toEqual([]);
       });
 
       it('reports a press once when a key item and a timer message tell of it', async () => {

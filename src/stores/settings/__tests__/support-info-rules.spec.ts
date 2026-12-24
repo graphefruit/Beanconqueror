@@ -75,7 +75,7 @@ describe('supportInfo', () => {
       jasmine.objectContaining({
         bluetooth_scale_tare_on_brew: false,
         bluetooth_command_delay: 50,
-        bluetooth_scale_acaia_connection_mode: 'V2',
+        bluetooth_scale_acaia_connection_mode: 'V3',
         pressure_threshold_bar: 2,
         bluetooth_log: false,
       }),

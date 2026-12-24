@@ -1350,8 +1350,6 @@
     "SMART_SCALE_ESPRESSO_WEIGHT_DOUBLING_JUST_ONE_CUP_DESCRIPTION": "Terazinize yalnızca bir fincan sığıyorsa, bu ayarı etkinleştirebilirsiniz. Bu, demleme sırasında iki fincanınız olduğunda ancak terazide yalnızca bir fincan bulunduğunda bir onay kutusunu etkinleştirmenizi sağlar. Bu ayar etkinleştirildiğinde, tartıda iki fincanın varlığını simüle etmek için ağırlık otomatik olarak iki katına çıkacaktır.",
     "BEAN_SORT_WEIGHT_REMAINING": "Kalan ağırlık",
     "SMART_SCALE_ACAIA_CONNECTION_MODE_TITLE": "Acaia bağlantı modu",
-    "SMART_SCALE_ACAIA_CONNECTION_MODE_DESCRIPTION": "Tartınız sürekli olarak bağlanıyor ve bağlantısı kesiliyorsa, modu V1 olarak ayarlamayı ve kalp atışı ile komut zamanlayıcısını ayarlamayı deneyin. Bu, eski bağlantı rutinine geçecektir.",
-    "SMART_SCALE_ACAIA_CONNECTION_MODE_V2": "V2 - Yeni bağlantı modu",
     "SMART_SCALE_ACAIA_CONNECTION_MODE_V1": "V1 - Eski bağlantı modu",
     "BEAN_DATA_CO2E_KG": "Kg kavrulmuş kahve başına CO2e (kg)",
     "BEAN_DATA_CO2E_KG_TOOLTIP": "Kg kavrulmuş kahve başına salınan CO2e (kg)",

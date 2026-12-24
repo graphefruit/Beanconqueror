@@ -1350,8 +1350,6 @@
     "SMART_SCALE_ESPRESSO_WEIGHT_DOUBLING_JUST_ONE_CUP_DESCRIPTION": "Puedes activar esta opción si en tu báscula sólo cabe una taza. El tamaño de la bebida se duplicará automáticamente para simular que la extracción se ha hecho con dos tazas en la báscula en vez de una sola.",
     "BEAN_SORT_WEIGHT_REMAINING": "Cantidad restante",
     "SMART_SCALE_ACAIA_CONNECTION_MODE_TITLE": "Acaia - Modo de conexión",
-    "SMART_SCALE_ACAIA_CONNECTION_MODE_DESCRIPTION": "Si tu báscula tiene problemas de conexión, prueba a usar el modo de conexión antiguo (V1) y a cambiar el tiempo de pulso y entre comandos.",
-    "SMART_SCALE_ACAIA_CONNECTION_MODE_V2": "V2 - Modo de conexión nuevo",
     "SMART_SCALE_ACAIA_CONNECTION_MODE_V1": "V1 - Modo de conexión antiguo",
     "BEAN_DATA_CO2E_KG": "CO2e (kg) por kg de café tostado",
     "BEAN_DATA_CO2E_KG_TOOLTIP": "El CO2e (kg) liberado por kg de café tostado",

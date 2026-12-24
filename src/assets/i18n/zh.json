@@ -1350,8 +1350,6 @@
     "SMART_SCALE_ESPRESSO_WEIGHT_DOUBLING_JUST_ONE_CUP_DESCRIPTION": "如果你的秤上只有一个杯子，你可以启用这个设置。这允许你在冲泡过程中激活一个复选框，当你有两个杯子，但只有一个在秤上。当启用此设置时，重量将自动加倍，以模拟秤上存在两个杯子。",
     "BEAN_SORT_WEIGHT_REMAINING": "剩余的重量",
     "SMART_SCALE_ACAIA_CONNECTION_MODE_TITLE": "Acaia连接方式",
-    "SMART_SCALE_ACAIA_CONNECTION_MODE_DESCRIPTION": "如果您的秤保持连接和断开，请尝试将模式设置为V1并调整心跳和命令计时器。这将切换到旧的连接例程。",
-    "SMART_SCALE_ACAIA_CONNECTION_MODE_V2": "V2—新的连接方式",
     "SMART_SCALE_ACAIA_CONNECTION_MODE_V1": "V1 -旧连接方式",
     "BEAN_DATA_CO2E_KG": "每公斤烘焙咖啡的CO2e （公斤）",
     "BEAN_DATA_CO2E_KG_TOOLTIP": "每千克烘焙咖啡所释放的 CO2e （kg）",

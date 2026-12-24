@@ -1350,8 +1350,6 @@
     "SMART_SCALE_ESPRESSO_WEIGHT_DOUBLING_JUST_ONE_CUP_DESCRIPTION": "Als er maar één kopje op uw weegschaal past, kunt u deze instelling inschakelen. Hiermee kunt u een selectievakje activeren tijdens het zetten wanneer u twee kopjes hebt, maar er maar één op de weegschaal staat. Wanneer deze instelling is ingeschakeld, wordt het gewicht automatisch verdubbeld om de aanwezigheid van twee kopjes op de weegschaal te simuleren.",
     "BEAN_SORT_WEIGHT_REMAINING": "Resterend gewicht",
     "SMART_SCALE_ACAIA_CONNECTION_MODE_TITLE": "Acaia verbindingsmodus",
-    "SMART_SCALE_ACAIA_CONNECTION_MODE_DESCRIPTION": "Als uw weegschaal blijft verbinden en  verbinding verbreken, probeer dan de modus in te stellen op V1 en de hartslag en opdrachttimer aan te passen. Dit schakelt over naar de oude verbindingsroutine.",
-    "SMART_SCALE_ACAIA_CONNECTION_MODE_V2": "V2 - Nieuwe verbindingsmodus",
     "SMART_SCALE_ACAIA_CONNECTION_MODE_V1": "V1 - Oude verbindingsmodus",
     "BEAN_DATA_CO2E_KG": "CO2e (kg) per kg gebrande koffie",
     "BEAN_DATA_CO2E_KG_TOOLTIP": "De vrijgekomen CO2e (kg) per kg gebrande koffie",

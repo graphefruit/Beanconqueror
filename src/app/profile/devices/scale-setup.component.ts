@@ -24,16 +24,18 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { BluetoothTypes } from '../../../classes/devices/types';
 import { ButtonHintComponent } from '../../../components/ui/button-hint/button-hint.component';
 import { ChoiceRowComponent } from '../../../components/ui/choice-row/choice-row.component';
-import {
-  choiceLabel,
-  ChoiceOption,
-} from '../../../components/ui/choice-sheet/choice-sheet.component';
+import { choiceLabel } from '../../../components/ui/choice-sheet/choice-sheet.component';
 import { RangeNameDirective } from '../../../directive/range-name.directive';
 import { Announcer } from '../../../services/a11y/announcer.service';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
 import { UIToast } from '../../../services/uiToast';
 import { DeviceCommands } from '../../../stores/devices/device-commands';
 import { DeviceState } from '../../../stores/devices/device-state';
+import {
+  acaiaModeOptions,
+  effectiveAcaiaMode,
+  isAcaiaOpenMode,
+} from '../../../stores/settings/acaia-mode-rules';
 import {
   deviceLine,
   shortId,
@@ -64,11 +66,6 @@ import { ProfilePane } from '../profile-pane';
 import { DEVICE_SETTING_ID, DEVICES_PATH } from './devices';
 import { LiveWeightComponent } from './live-weight.component';
 import { openScaleRoleSheet } from './scale-role-sheet.component';
-
-const ACAIA_MODES: readonly ChoiceOption<string>[] = [
-  { value: 'V2', label: 'SMART_SCALE_ACAIA_CONNECTION_MODE_V2' },
-  { value: 'V1', label: 'SMART_SCALE_ACAIA_CONNECTION_MODE_V1' },
-];
 
 /**
  * The state word while a search started here looks for the scale, did not
@@ -268,37 +265,42 @@ function knownScale(
           </ion-range>
         </ion-item>
         @if (s.acaia) {
-          @if (isIos) {
+          <ion-item>
+            <app-choice-row
+              controlId="scale.setup.acaiaConnectionMode"
+              [label]="'SMART_SCALE_ACAIA_CONNECTION_MODE_TITLE' | translate"
+              [valueLabel]="acaiaModeLabel() | translate"
+              (opened)="chooseAcaiaMode()"
+            />
+          </ion-item>
+          <ion-item lines="none">
+            <ion-label class="ion-text-wrap">
+              <p>{{ 'SMART_SCALE_ACAIA_CONNECTION_MODE_HINT' | translate }}</p>
+            </ion-label>
+          </ion-item>
+          @if (s.acaiaHeartbeatShown) {
             <ion-item>
-              <app-choice-row
-                controlId="scale.setup.acaiaConnectionMode"
-                [label]="'SMART_SCALE_ACAIA_CONNECTION_MODE_TITLE' | translate"
-                [valueLabel]="acaiaModeLabel() | translate"
-                (opened)="chooseAcaiaMode()"
-              />
+              <ion-range
+                id="scale.setup.acaiaHeartbeat"
+                labelPlacement="stacked"
+                [label]="'SMART_SCALE_ACAIA_HEARTBEAT_TIMER' | translate"
+                [rangeLabel]="'SMART_SCALE_ACAIA_HEARTBEAT_TIMER' | translate"
+                rangeUnit="ms"
+                [disabled]="scrolling()"
+                min="200"
+                max="1000"
+                step="1"
+                snaps="true"
+                #acaiaHeartbeatRange="bqRange"
+                [appSaveOnRelease]="s.values.acaiaHeartbeat"
+                (released)="changeValues({ acaia_heartbeat: $event })"
+              >
+                <span slot="end" aria-hidden="true"
+                  >{{ acaiaHeartbeatRange.shown() }} ms</span
+                >
+              </ion-range>
             </ion-item>
           }
-          <ion-item>
-            <ion-range
-              id="scale.setup.acaiaHeartbeat"
-              labelPlacement="stacked"
-              [label]="'SMART_SCALE_ACAIA_HEARTBEAT_TIMER' | translate"
-              [rangeLabel]="'SMART_SCALE_ACAIA_HEARTBEAT_TIMER' | translate"
-              rangeUnit="ms"
-              [disabled]="scrolling()"
-              min="200"
-              max="1000"
-              step="1"
-              snaps="true"
-              #acaiaHeartbeatRange="bqRange"
-              [appSaveOnRelease]="s.values.acaiaHeartbeat"
-              (released)="changeValues({ acaia_heartbeat: $event })"
-            >
-              <span slot="end" aria-hidden="true"
-                >{{ acaiaHeartbeatRange.shown() }} ms</span
-              >
-            </ion-range>
-          </ion-item>
         }
       </ion-list>
     } @else {
@@ -324,8 +326,9 @@ export class ScaleSetupComponent {
   protected readonly editor = new SettingsEditor();
   private readonly devices = inject(DeviceCommands);
   private readonly actions = new KnownDeviceActions(this.editor);
-  protected readonly isIos = inject(Platform).is('ios');
+  private readonly isIos = inject(Platform).is('ios');
   private readonly searchKeys = this.isIos ? IOS_SEARCH_KEYS : SEARCH_KEYS;
+  private readonly acaiaModes = acaiaModeOptions(this.isIos);
 
   private readonly setups = computed(() => readSetups(this.editor.settings()));
 
@@ -361,6 +364,7 @@ export class ScaleSetupComponent {
             percent: battery,
           }) as string),
     ]);
+    const values = setupValues(settings, setup.id);
     return {
       id: setup.id,
       role: setup.role,
@@ -374,13 +378,17 @@ export class ScaleSetupComponent {
       // With the words below it, so that the name holds what is shown.
       said: `${line.said}, ${this.translate.instant('KNOWN_DEVICES.RENAME_OR_FORGET') as string}`,
       known,
-      acaia: hasAcaiaValues(scaleTypeOf(settings, setup.id)),
-      values: setupValues(settings, setup.id),
+      acaia: hasAcaiaValues(scaleTypeOf(settings, setup.id), known.name),
+      acaiaHeartbeatShown: !isAcaiaOpenMode(values.acaiaMode),
+      values,
     };
   });
 
   protected readonly acaiaModeLabel = computed(() =>
-    choiceLabel(ACAIA_MODES, this.scale()?.values.acaiaMode ?? 'V2'),
+    choiceLabel(
+      this.acaiaModes,
+      effectiveAcaiaMode(this.scale()?.values.acaiaMode, this.isIos),
+    ),
   );
 
   public constructor() {
@@ -442,13 +450,15 @@ export class ScaleSetupComponent {
     }
   }
 
-  protected changeValues(values: ScaleValues): void {
+  /** Resolves whether the values were stored. */
+  protected async changeValues(values: ScaleValues): Promise<boolean> {
     const scale = this.scale();
-    if (scale) {
-      void this.editor.change((current) =>
-        scaleValuesPatch(current, scale.id, values),
-      );
+    if (!scale) {
+      return false;
     }
+    return this.editor.change((current) =>
+      scaleValuesPatch(current, scale.id, values),
+    );
   }
 
   /** A search of its own; while it runs a second one is not started. */
@@ -498,15 +508,28 @@ export class ScaleSetupComponent {
     }
   }
 
+  /** A connection keeps the mode it began with, so a connected scale connects again. */
   protected async chooseAcaiaMode(): Promise<void> {
-    const current = this.scale()?.values.acaiaMode;
+    const current = effectiveAcaiaMode(
+      this.scale()?.values.acaiaMode,
+      this.isIos,
+    );
     const mode = await this.openChoice(
       this.translate.instant('SMART_SCALE_ACAIA_CONNECTION_MODE_TITLE'),
-      ACAIA_MODES,
+      this.acaiaModes,
       current,
     );
-    if (mode !== undefined && mode !== current) {
-      this.changeValues({ acaia_mode: mode });
+    if (
+      mode === undefined ||
+      mode === current ||
+      !(await this.changeValues({ acaia_mode: mode }))
+    ) {
+      return;
+    }
+    const scale = this.scale();
+    if (scale?.connected) {
+      await this.devices.disconnectScaleNow(scale.id);
+      this.devices.connectScaleNow(scale.id);
     }
   }
 }

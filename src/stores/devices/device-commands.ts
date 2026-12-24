@@ -30,6 +30,7 @@ import {
 import {
   addedScalePatch,
   differentRoles,
+  globalValuesPatch,
   readSetups,
   scaleTypeOf,
   setupOf,
@@ -223,7 +224,12 @@ export class DeviceCommands {
 
   /** What a scale role change or forgetting may change, to undo it. */
   public inUseState(type: DeviceType): SettingsPatch {
-    return inUseFields(this.settings(), type);
+    const settings = this.settings();
+    return {
+      // The scale that takes over "Everything" replaces them with its own values.
+      ...(type === BluetoothTypes.SCALE ? globalValuesPatch(settings) : {}),
+      ...inUseFields(settings, type),
+    };
   }
 
   /**
@@ -260,9 +266,9 @@ export class DeviceCommands {
 
   /**
    * Lists a forgotten device again, as it was stored, with the device in use
-   * and the scale roles of `before` (`inUseState`). A field is only written
-   * back while it still holds what forgetting left (`after`): a device
-   * connected in the meantime stays in use.
+   * and the scale roles and values of `before` (`inUseState`). A field is only
+   * written back while it still holds what forgetting left (`after`): a device
+   * connected or a value changed in the meantime stays.
    */
   public restore(
     entry: IKnownBluetoothDevice,
