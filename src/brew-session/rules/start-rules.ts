@@ -4,7 +4,7 @@ import {
   MACHINE_CAPABILITIES,
   readingsOf,
 } from './machine-capabilities';
-import type { Suppliers } from './measure-sources';
+import type { MeasureSources, Suppliers } from './measure-sources';
 
 /**
  * How the app learns that a shot begins: it starts it itself, the machine
@@ -127,7 +127,7 @@ export interface StandingTime {
   readonly measured: boolean;
   /** Someone entered it in this brew. */
   readonly entered: boolean;
-  readonly suppliers: Suppliers;
+  readonly suppliers: Suppliers & Pick<MeasureSources, 'machine'>;
 }
 
 /**
@@ -146,7 +146,7 @@ export function timeAtStart(time: StandingTime): TimeAtStart {
   if (!time.stored && !time.measured && !time.entered) {
     return 'makesWay';
   }
-  const { weight, pressure, temperature } = time.suppliers;
+  const { weight, pressure, temperature, machine } = time.suppliers;
   if (
     [weight, pressure, temperature].some(
       (device) => device !== null && device !== 'machine',
@@ -154,9 +154,10 @@ export function timeAtStart(time: StandingTime): TimeAtStart {
   ) {
     return 'lockedByDevice';
   }
-  // A machine that weighs stands in for the scale. The other machines have
-  // never asked for a reset, though a Sanremo YOU sets the clock to 0 as well.
-  return weight === 'machine' ? 'lockedByMachine' : 'goesOn';
+  // The clock begins at 0 with the shot that such a machine reports.
+  return machine && MACHINE_CAPABILITIES[machine].reportsShot
+    ? 'lockedByMachine'
+    : 'goesOn';
 }
 
 /** What is known of the shot of a brew when its machine is out of reach. */

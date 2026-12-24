@@ -2,7 +2,6 @@ import { PreparationDeviceType } from '../../../enums/preparationDevice/preparat
 import { SanremoYOUMode } from '../../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { NO_SUPPLIERS } from '../../../test-utils/no-suppliers';
 import { MachineChoice } from '../machine-capabilities';
-import type { Suppliers } from '../measure-sources';
 import {
   countsFromTap,
   ShotStart,
@@ -215,7 +214,7 @@ describe('start rules', () => {
       stored: false,
       measured: false,
       entered: false,
-      suppliers: NO_SUPPLIERS,
+      suppliers: { ...NO_SUPPLIERS, machine: null },
     };
     const recorders = (
       [
@@ -228,24 +227,41 @@ describe('start rules', () => {
           'lockedByDevice',
         ],
         [
-          'a machine that weighs',
-          { weight: 'machine', pressure: 'machine' },
+          'a scale beside a Sanremo YOU',
+          { machine: SANREMO_YOU, weight: 'scale', pressure: 'machine' },
+          'lockedByDevice',
+        ],
+        [
+          'a Meticulous',
+          { machine: METICULOUS, weight: 'machine', pressure: 'machine' },
           'lockedByMachine',
         ],
         [
-          'a machine that does not weigh',
-          { pressure: 'machine', temperature: 'machine', water: 'machine' },
+          'a Sanremo YOU',
+          { machine: SANREMO_YOU, pressure: 'machine', water: 'machine' },
+          'lockedByMachine',
+        ],
+        [
+          'a Xenia, which reports no shot,',
+          { machine: XENIA, pressure: 'machine', temperature: 'machine' },
+          'goesOn',
+        ],
+        [
+          'a Move 2, which reports none either,',
+          { machine: MOVE2, pressure: 'machine', temperature: 'machine' },
           'goesOn',
         ],
       ] as const satisfies readonly (readonly [
         name: string,
-        by: Partial<Suppliers>,
+        by: Partial<StandingTime['suppliers']>,
         own: TimeAtStart,
       ])[]
     ).map(([name, by, own]) => ({
       name,
       own,
-      recorder: { suppliers: { ...NO_SUPPLIERS, ...by } },
+      recorder: {
+        suppliers: { ...OF_LAST_BREW.suppliers, ...by },
+      },
     }));
 
     for (const { name, recorder, own } of recorders) {
