@@ -99,11 +99,8 @@ test('brew form per method', async ({ page }) => {
   await shootForm(page, 'add-sanremo');
   await chooseMethod(page, 'V60');
   await shootForm(page, 'add-filter');
+  // With the method it opened with again, the form has no input to ask about.
   await leaveBrewForm(page);
-  await page
-    .getByRole('alertdialog', { name: /^Are you sure\?/ })
-    .getByRole('button', { name: 'Yes' })
-    .click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
   await brewAction(page, 'Edit');
