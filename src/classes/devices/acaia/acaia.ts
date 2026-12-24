@@ -20,6 +20,9 @@ import {
   MAGIC1,
   MAGIC2,
   PYXIS_RX_CHARACTERISTIC_UUID,
+  PYXIS_STM_RX_CHARACTERISTIC_UUID,
+  PYXIS_STM_SERVICE_UUID,
+  PYXIS_STM_TX_CHARACTERISTIC_UUID,
   PYXIS_TX_CHARACTERISTIC_UUID,
   SCALE_CHARACTERISTIC_UUID,
 } from './constants';
@@ -360,6 +363,22 @@ export class AcaiaScale {
       } else if (
         to128bitUUID(char.characteristic) ===
         to128bitUUID(PYXIS_TX_CHARACTERISTIC_UUID)
+      ) {
+        this.tx_char_uuid = char.characteristic.toLowerCase();
+        this.weight_uuid = char.service.toLowerCase();
+        this.isPyxisStyle = true;
+        foundTx = true;
+      } else if (
+        to128bitUUID(char.service) === to128bitUUID(PYXIS_STM_SERVICE_UUID) &&
+        to128bitUUID(char.characteristic) ===
+          to128bitUUID(PYXIS_STM_RX_CHARACTERISTIC_UUID)
+      ) {
+        this.rx_char_uuid = char.characteristic.toLowerCase();
+        foundRx = true;
+      } else if (
+        to128bitUUID(char.service) === to128bitUUID(PYXIS_STM_SERVICE_UUID) &&
+        to128bitUUID(char.characteristic) ===
+          to128bitUUID(PYXIS_STM_TX_CHARACTERISTIC_UUID)
       ) {
         this.tx_char_uuid = char.characteristic.toLowerCase();
         this.weight_uuid = char.service.toLowerCase();
