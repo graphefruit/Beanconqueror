@@ -599,8 +599,12 @@ describe('Brew session', () => {
           [0, START_P1],
           [33060, STOP_P1_OVER_HTTP],
         ]);
-        // Nothing confirms it, so nothing is said of it either.
-        expect(driver.result().messages).toEqual([SHOT_STARTED, INTERRUPTED]);
+        // Nothing confirms it, so nobody can say that the shot has ended.
+        expect(driver.result().messages).toEqual([
+          SHOT_STARTED,
+          INTERRUPTED,
+          `${TEXT}.STOP_SENT`,
+        ]);
       });
 
       it('is stopped with "Done" after a stop at the weight that did not get through', async () => {

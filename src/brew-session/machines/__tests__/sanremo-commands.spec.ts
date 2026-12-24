@@ -33,6 +33,7 @@ const NOT_STARTED = 'PREPARATION_DEVICE.SHOT_START_FAILED';
 const SENT_AGAIN = `${TEXT}.STOP_IGNORED_RESENT`;
 const NOT_CONFIRMED = `${TEXT}.STOP_NOT_CONFIRMED`;
 const SHOT_ENDED = `${TEXT}.SHOT_ENDED`;
+const STOP_SENT = `${TEXT}.STOP_SENT`;
 
 /** What a brew sends its Sanremo YOU, and what it is told of it. */
 describe('SanremoBrewMachine, told', () => {
@@ -227,13 +228,19 @@ describe('SanremoBrewMachine, told', () => {
       expect(beside()).toEqual([]);
     });
 
-    it('goes over HTTP without a socket, where nothing confirms it', async () => {
-      await brewing();
-      stub.dropSocket();
-      expect(await settle(machine.stop('weightReached'))).toBe('sent');
-      expect(stops()).toEqual([STOP_P1_OVER_HTTP]);
-      expect(brew.heard()).not.toContain(SHOT_ENDED);
-    });
+    for (const [cause, heard] of [
+      ['weightReached', [STOP_SENT]],
+      ['ranDry', [STOP_SENT]],
+      ['brewOver', []],
+    ] as const) {
+      it(`goes over HTTP without a socket, where nothing confirms it ("${cause}")`, async () => {
+        await brewing();
+        stub.dropSocket();
+        expect(await settle(machine.stop(cause))).toBe('sent');
+        expect(stops()).toEqual([STOP_P1_OVER_HTTP]);
+        expect(brew.all('notice')).toEqual(heard);
+      });
+    }
 
     it('stays unconfirmed when the connection breaks right after it', async () => {
       await brewing();

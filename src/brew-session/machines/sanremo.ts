@@ -239,6 +239,13 @@ export class SanremoBrewMachine implements BrewMachine {
   }
 }
 
+/** What the user is told of a stop that did not come from a tap, by what became of it. */
+const STOP_NOTICE: Readonly<Partial<Record<MachineStopResult, string>>> = {
+  confirmed: 'PREPARATION_DEVICE.TYPE_SANREMO_YOU.SHOT_ENDED',
+  // Over HTTP nobody confirms it.
+  sent: 'PREPARATION_DEVICE.TYPE_SANREMO_YOU.STOP_SENT',
+};
+
 /** What the user has to know of a stop: that the shot is over, or that it may run on. */
 function stopNotice(
   result: MachineStopResult,
@@ -247,7 +254,5 @@ function stopNotice(
   if (mayBrewOn(result)) {
     return 'PREPARATION_DEVICE.TYPE_SANREMO_YOU.STOP_NOT_CONFIRMED';
   }
-  return result === 'confirmed' && cause !== 'brewOver'
-    ? 'PREPARATION_DEVICE.TYPE_SANREMO_YOU.SHOT_ENDED'
-    : undefined;
+  return cause === 'brewOver' ? undefined : STOP_NOTICE[result];
 }

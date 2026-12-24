@@ -1278,6 +1278,7 @@
             "MODE_LISTENING_AND_CONTROLLING": "Zuhören und Steuern",
             "SHOT_STARTED": "Bezug gestartet",
             "SHOT_ENDED": "Bezug beendet",
+            "STOP_SENT": "Stopp an die Maschine gesendet",
             "STOP_IGNORED_RESENT": "Die Sanremo hat den Stopp ignoriert – Stopp erneut gesendet.",
             "STOP_NOT_CONFIRMED": "Die Sanremo hat den Stopp nicht bestätigt. Bitte den Bezug an der Maschine beenden.",
             "CONNECTION_LOST_PLEASE_RECONNECT": "Leider ist die Verbindung zur Sanremo YOU verloren gegangen, bitte stelle die Verbindung mit dem Button wieder her.",
