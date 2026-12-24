@@ -465,7 +465,7 @@ describe('the devices of a brew', () => {
       expect(warnings(factsOf('SANREMO_YOU'))).toEqual([]);
 
       const facts = factsOf('', { stopsAt: BY_WEBHOOK });
-      expect(cells(facts)).toEqual(['weight –: Waage Nicht eingerichtet']);
+      expect(cells(facts)).toEqual(['weight –: Waage nicht eingerichtet']);
       expect(warnings(facts)).toEqual([
         [
           'Keine Waage eingerichtet',

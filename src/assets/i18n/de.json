@@ -1639,6 +1639,7 @@
     "BREW_DEVICE": {
         "NAME_AND_STATE": "{{name}} {{state}}",
         "WEIGHT_IGNORED": "Gewicht ignoriert",
+        "NOT_SET_UP": "nicht eingerichtet",
         "NO_SCALE": "keine Waage",
         "SCALE_SEARCHING": "Waage sucht …",
         "SCALE_NOT_FOUND": "Waage nicht gefunden",

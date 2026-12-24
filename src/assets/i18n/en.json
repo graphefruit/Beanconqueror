@@ -1639,6 +1639,7 @@
     "BREW_DEVICE": {
         "NAME_AND_STATE": "{{name}} {{state}}",
         "WEIGHT_IGNORED": "weight ignored",
+        "NOT_SET_UP": "not set up",
         "NO_SCALE": "no scale",
         "SCALE_SEARCHING": "Searching for the scale …",
         "SCALE_NOT_FOUND": "Scale not found",

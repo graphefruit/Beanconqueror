@@ -31,7 +31,7 @@ const STANDINGS: Readonly<Record<Standing, string>> = {
   ignored: 'BREW_DEVICE.WEIGHT_IGNORED',
   notConnected: 'BLUETOOTH_DEVICE_CHOOSER.STATUS.NOT_CONNECTED',
   unreachable: 'PREPARATION_MACHINE_STATE_OFFLINE',
-  none: 'DEVICES.STATE.NONE',
+  none: 'BREW_DEVICE.NOT_SET_UP',
   searching: 'SCALE_SEARCH.SEARCHING',
   'not-found': 'BLUETOOTH_DEVICE_CHOOSER.STATUS.NOT_FOUND',
   'bluetooth-off': 'SCALE_SEARCH.BLUETOOTH_OFF',
