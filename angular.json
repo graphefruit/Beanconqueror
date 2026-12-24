@@ -117,7 +117,10 @@
         "serve": {
           "builder": "@angular/build:dev-server",
           "options": {
-            "buildTarget": "app:build"
+            "buildTarget": "app:build",
+            "prebundle": {
+              "exclude": ["@beanconqueror/text-recognition"]
+            }
           },
           "configurations": {
             "production": {
