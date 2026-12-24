@@ -275,6 +275,29 @@ describe('BrewFlowComponent from signals', () => {
     expect(values()).toEqual(['weight', 'flow', 'dripTime']);
   });
 
+  it('shows the times at once when it waits no longer, although no tick tells them', async () => {
+    const painted = () =>
+      new Promise((resolve) => requestAnimationFrame(resolve));
+    brew.time = { seconds: 30, milliseconds: 0 };
+    brew.firstDripAt = 6;
+    brew.connect({ scale: true });
+    brew.bar.buttons.set({
+      phase: 'waiting',
+      side: ['stopWaiting'],
+      main: 'startNow',
+    });
+    fixture.detectChanges();
+    await fixture.componentInstance.ionViewDidEnter();
+    await painted();
+
+    brew.bar.buttons.set({ phase: 'before', side: [], main: 'waitForScale' });
+    fixture.detectChanges();
+    await painted();
+
+    expect(text('.time .num')).toBe('0:30');
+    expect(text('[data-value=dripTime]')).toBe('0:24');
+  });
+
   it('marks the weight while the scale weight is ignored', () => {
     brew.connect({ scale: true });
     brew.bar.ignored.set(true);

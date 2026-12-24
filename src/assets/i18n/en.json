@@ -66,6 +66,7 @@
         "STOP_WAITING_SHORT": "Stop",
         "WAITING": "Start the shot at the machine now",
         "WAITING_STOPPED": "No longer waiting for the machine",
+        "WAITING_FOR_SCALE_STOPPED": "No longer waiting for the scale",
         "TIMER_STARTED": "Timer started",
         "FINISH": "Done"
     },

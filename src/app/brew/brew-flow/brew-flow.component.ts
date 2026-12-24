@@ -1,4 +1,5 @@
 import {
+  afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -11,7 +12,9 @@ import {
   OnInit,
   runInInjectionContext,
   signal,
+  untracked,
   ViewChild,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
@@ -134,8 +137,9 @@ export class BrewFlowComponent implements OnInit, OnDestroy {
   /** The brew it shows and works. */
   public readonly brew = input.required<LiveBrew>();
 
-  @ViewChild('timerElement', { static: false })
-  public timerElement: ElementRef;
+  /** Where the time stands; none while the app waits for the start of the brew. */
+  private readonly timerElement =
+    viewChild<ElementRef<HTMLElement>>('timerElement');
 
   public settings: Settings;
 
@@ -227,6 +231,12 @@ export class BrewFlowComponent implements OnInit, OnDestroy {
       this.settings.maximize_hide_value_cards_on_maximize_screen === true,
     );
     addIcons({ chevronBackOutline, optionsOutline });
+    // After a wait its place is a new one, and a brew that does not run has no tick.
+    afterRenderEffect(() => {
+      if (this.timerElement()) {
+        untracked(() => this.writeTime());
+      }
+    });
   }
 
   public ngOnInit(): void {
@@ -288,8 +298,9 @@ export class BrewFlowComponent implements OnInit, OnDestroy {
     this.dripTaken.set(drip !== undefined);
 
     window.requestAnimationFrame(() => {
-      if (this.timerElement?.nativeElement) {
-        this.timerElement.nativeElement.textContent = text;
+      const element = this.timerElement()?.nativeElement;
+      if (element) {
+        element.textContent = text;
       }
       if (drip !== undefined) {
         this.write('dripTime', brewBarClock(drip));

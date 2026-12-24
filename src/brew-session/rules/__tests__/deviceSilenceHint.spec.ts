@@ -35,4 +35,12 @@ describe('deviceSilenceHint', () => {
       }),
     ).toBeNull();
   });
+
+  it('says it in the brew, too, of a scale that came back into it', () => {
+    const cameBack = { ...silentScale, timerRunning: true, cameBack: true };
+    expect(deviceSilenceHint(cameBack)).toBe('DEVICE_SILENCE_HINT.SCALE');
+    expect(deviceSilenceHint({ ...cameBack, sendsOnlyOnChange: true })).toBe(
+      'DEVICE_SILENCE_HINT.SCALE_ON_CHANGE',
+    );
+  });
 });

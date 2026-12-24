@@ -797,6 +797,6 @@ describe('BrewTimerComponent without zone.js', () => {
 
     await fromCallback(() => component.startListening());
     expect(component.showListeningButton).toBeFalse();
-    expect(buttons()).toEqual(['startNow']);
+    expect(buttons()).toEqual(['stopWaiting', 'startNow']);
   });
 });

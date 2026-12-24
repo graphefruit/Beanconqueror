@@ -1277,7 +1277,7 @@ connected or went, from the start of the form on.
   Another one that connects meanwhile is neither read nor told anything, and is
   left as it is by the reset. For what a Sanremo YOU is told, for the end of a
   barista shot and for what the form offers and says about the weight, that is the
-  same as no scale (`readsConnected()`).
+  same as no scale (`weighs()`).
 - After each command the link waits the command delay of the connected scale. When
   a new brew opens and when a brew is reset, the scale is tared, then its timer is
   stopped and set to zero; for the opening the settings can leave out each of the
@@ -1289,7 +1289,8 @@ connected or went, from the start of the form on.
 - If the settings say so, the start tares the scale and waits until that shows: 3
   readings of 0 g or less, 21 readings of anything, or 3 seconds without one.
 - There is one wait for the first weight at a time, and `waits()` says whether it goes
-  on. It ends with every start, with every reset and with the connection to the scale.
+  on. It ends with every start, with every reset, with the connection to the scale and
+  with "Stop waiting", also when that comes before the scale is ready.
 - A scale that comes back in the middle of a brew is not tared. Its new connection
   knows nothing of the weights before, so they are smoothed from its first one on.
   What came meanwhile shows as the flow of all of that time, and the machine is
@@ -1300,6 +1301,15 @@ connected or went, from the start of the form on.
 - While the scale of a running brew is away, its values and curves stay where they
   are, in the form and in the live view, with the last reading, as those of a
   machine do. Only what needs the scale goes, and the first drip is taken by hand.
+- A scale can come back connected and send nothing, because its own program hangs. So
+  one that joins a running brew counts as away until its first weight (`unheard()`),
+  in the brews after it as well: nothing is decided by a weight from before, neither
+  the end of a brew nor what a machine is told or a lag learns from it. After five
+  seconds the brew says that the scale sends nothing, and the last reading goes, as it
+  is none of now. The 0 g with which most drivers answer a tare themselves, as with
+  each reset, are no weight of such a scale, and nobody hears them. One that falls
+  silent without a break is not noticed, and one that connects while nothing is
+  recorded counts at once: some scales only send what changes.
 
 ### Pressure sensor and thermometer of a brew
 
@@ -1704,7 +1714,7 @@ flowchart LR
 
 - `brewComponent` is passed as `[brewComponent]='this'` from
   `src/components/brews/brew-brewing/brew-brewing.component.html`.
-- `brewComponent` stands in 78 lines of the graph component: half of them go on
+- `brewComponent` stands in 77 lines of the graph component: half of them go on
   to the machine, a third to the timer. The machine part has it in 9 lines and
   reads the form in 28 more through a variable (2026-12-23,
   `grep -c brewComponent <file>`). These numbers only fall: nothing new takes
@@ -1964,6 +1974,12 @@ rules, data classes, interfaces src/stores/**/*-rules.ts, src/brew-session/rules
   (`clear()`), so nothing of a brew reaches the next one. The graph component hands
   it the readings, and whoever saves, exports or edits a brew reads the graph there
   as `flow_profile_raw`; nobody else writes into it.
+- The clock (`src/brew-session/session-clock.ts`) ticks in whole steps from where it
+  began to run last. A tick that comes late, as in the background, moves none of
+  those after it. When the clock stops it shows its true time, and tells it with a
+  last tick where that is another one, before anyone hears of the stop: a brew is
+  stored with every second it has run. The timer of a scale is started and stopped
+  with the brew, not by the ticks.
 - What that folder imports is limited already, so that a brew can be tested
   without a DOM: no screen, no component and no native plugin, and of the
   packages only `rxjs`, `moment` and the signals of Angular. The service that

@@ -53,7 +53,6 @@ describe('BrewBrewingGraphComponent chips', () => {
   let state: DeviceState;
   let component: BrewBrewingGraphComponent;
   let styleType: PREPARATION_STYLE_TYPE | undefined;
-  let weightDelivered: WritableSignal<boolean>;
   let machine: WritableSignal<{
     connected: boolean;
     type: PreparationDeviceType | undefined;
@@ -146,7 +145,6 @@ describe('BrewBrewingGraphComponent chips', () => {
     });
     state = TestBed.inject(DeviceState);
     machine = signal({ connected: false, type: undefined });
-    weightDelivered = signal(false);
     createComponent();
     chooseStyle(PREPARATION_STYLE_TYPE.ESPRESSO);
     setUpSeries();
@@ -161,7 +159,6 @@ describe('BrewBrewingGraphComponent chips', () => {
       // Differs from the stored style on purpose: the chips follow the brew.
       style: signal(PREPARATION_STYLE_TYPE.ESPRESSO),
       preparationDeviceSection: signal({ machine }),
-      weightDelivered,
     } as unknown as BrewBrewingComponent;
     component.data = {
       getPreparation: () => ({
@@ -247,21 +244,17 @@ describe('BrewBrewingGraphComponent chips', () => {
   });
 
   it('tells the form whether a scale or machine delivers the weight', () => {
-    chooseStyle(PREPARATION_STYLE_TYPE.ESPRESSO);
-    expect(weightDelivered()).toBeFalse();
+    expect(component.weightDelivered()).toBeFalse();
 
     state.setScale(new FakeScale());
-    chooseStyle(PREPARATION_STYLE_TYPE.ESPRESSO);
-    expect(weightDelivered()).toBeTrue();
+    expect(component.weightDelivered()).toBeTrue();
 
     state.setScale(null);
     connectMachine(PreparationDeviceType.SANREMO_YOU);
-    chooseStyle(PREPARATION_STYLE_TYPE.ESPRESSO);
-    expect(weightDelivered()).toBeFalse();
+    expect(component.weightDelivered()).toBeFalse();
 
     connectMachine(PreparationDeviceType.METICULOUS);
-    chooseStyle(PREPARATION_STYLE_TYPE.ESPRESSO);
-    expect(weightDelivered()).toBeTrue();
+    expect(component.weightDelivered()).toBeTrue();
   });
 
   it('counts another scale than that of the recording as none that delivers it', () => {
@@ -272,12 +265,10 @@ describe('BrewBrewingGraphComponent chips', () => {
     state.setScale(new RecordedScale('scale'));
     component.scaleLink.holdForRecording();
     state.setScale(new RecordedScale('other'));
-    chooseStyle(PREPARATION_STYLE_TYPE.ESPRESSO);
-    expect(weightDelivered()).toBeFalse();
+    expect(component.weightDelivered()).toBeFalse();
 
     component.scaleLink.releaseRecording();
-    chooseStyle(PREPARATION_STYLE_TYPE.ESPRESSO);
-    expect(weightDelivered()).toBeTrue();
+    expect(component.weightDelivered()).toBeTrue();
   });
 
   it('shows the recorded custom metrics after the fixed series', () => {
