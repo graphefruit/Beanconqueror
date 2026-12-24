@@ -91,7 +91,8 @@ $bq-on-action-primary: #ffffff;
 
   // Brass: the sign of a section, what fills a bar, a star that is given. A bar
   // holds it 4.5:1 against its track; nearly empty it is red, and only what is
-  // frozen is blue. A number or a word beside it says the same.
+  // frozen is blue. A number or a word beside it says the same. The track is for
+  // a card: on the page of light mode it cannot be seen (1.01:1).
   --bq-brass: var(--bq-palette-caramel-aa);
   --bq-track: #e6d8c7;
   --bq-bar-low: var(--bq-action-primary);
