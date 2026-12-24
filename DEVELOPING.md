@@ -1178,6 +1178,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | ----------------------------------------------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------- |
 | Format a number in the app language                                     | `numberText()`, `stepDecimals()`                                       | `src/stores/core/number-text.ts`                              |
 | A time as a clock, "0:42", "62:05", "1:02:03"                           | `clockText()`                                                          | `src/stores/core/clock-text.ts`                               |
+| The colons of a time while its digits are typed ("1030" → "10:30")      | `typedClock()`                                                         | `src/stores/core/clock-text.ts`                               |
 | Read a typed number (comma or point, grouping of the app)               | `typedDecimal()`, `positiveDecimal()`                                  | `src/stores/core/number-text.ts`                              |
 | Round a value of a device to decimals; 0 when it is no number           | `roundedNumber()`                                                      | `src/stores/core/rounded-number.ts`                           |
 | A value of a brew or bean as shown and said (ratio, amount, time …)     | `ratioText()`, `amountText()`, `durationText()`, `dayText()` …         | `src/stores/core/value-text.ts`                               |

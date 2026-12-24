@@ -11,3 +11,31 @@ export function clockText(seconds: number, { hours = false } = {}): string {
     ? `${h}:${String(minutes).padStart(2, '0')}:${secs}`
     : `${minutes}:${secs}`;
 }
+
+/** A time as its field holds it while it is typed; `autoColon` while the app has set its colons. */
+export interface TypedClock {
+  readonly text: string;
+  readonly autoColon: boolean;
+}
+
+/**
+ * A time as it is typed: from three digits on the app sets the colons, one before each two
+ * from the end ("1030" → "10:30"). It takes at most so many `digits`. A colon typed by hand
+ * stays as it is, and so does a time with more parts than these digits give.
+ */
+export function typedClock(
+  typed: string,
+  autoColon: boolean,
+  digits: number,
+): TypedClock {
+  const colons = typed.split(':').length - 1;
+  const colonsOfApp = autoColon ? Math.ceil(digits / 2) - 1 : 0;
+  if (colons > colonsOfApp) {
+    return { text: typed, autoColon: false };
+  }
+  const text = typed
+    .replace(/\D/g, '')
+    .slice(0, digits)
+    .replace(/\B(?=(?:\d{2})+$)/g, ':');
+  return { text, autoColon: text.includes(':') };
+}
