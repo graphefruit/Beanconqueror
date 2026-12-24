@@ -4,16 +4,23 @@ import {
   type MachineReading,
 } from './machine-capabilities';
 
-/** A device that can measure what a brew records. */
+/**
+ * A device by its role in a brew. One device can have two of them, as a sensor
+ * that measures the pressure and the temperature.
+ */
 export type SourceDevice =
   'machine' | 'scale' | 'pressureSensor' | 'thermometer';
 
 /** What is connected at a moment of a brew. */
 export interface BrewDevices {
-  /** The connected machine. */
+  /** The machine of the brew. */
   readonly machine: PreparationDeviceType | undefined;
+  /** It is out of reach and sends nothing until it answers. */
+  readonly machineAway: boolean;
   /** A scale the brew may take: where there are two, a recording keeps its own. */
   readonly scale: boolean;
+  /** It has come back into a brew and sent nothing since. */
+  readonly scaleSilent: boolean;
   /** The scale has two cells, one for the water and one for the coffee. */
   readonly twoWeights: boolean;
   readonly pressureSensor: boolean;
@@ -38,18 +45,18 @@ export type UnusedReason =
   /** A machine is followed only by a brew that began with it. */
   | 'afterStart';
 
-/** For the hint that a connected device is not used for this brew. */
+/**
+ * For the hint that nothing is taken from a role of a connected device. It says
+ * of the value where that comes from, never that the device is not used: in
+ * another role the same one can measure this very brew.
+ */
 export interface UnusedDevice {
   readonly device: SourceDevice;
   readonly why: UnusedReason;
 }
 
 /** Who delivers each value of a brew, null where nobody does. */
-export interface MeasureSources {
-  /** What kind of brew it is; a recording keeps the one it began as. */
-  readonly kind: BrewKind;
-  /** The machine that each 'machine' below stands for. */
-  readonly machine: PreparationDeviceType | null;
+export interface Suppliers {
   /** The weight and its flow. */
   readonly weight: 'machine' | 'scale' | null;
   /** The weight on the second cell and its flow. */
@@ -58,7 +65,24 @@ export interface MeasureSources {
   readonly temperature: 'machine' | 'thermometer' | null;
   /** The water that left the machine and its flow. */
   readonly water: 'machine' | null;
-  /** The value whose readings count the time that all of them are stored with. */
+}
+
+/**
+ * The suppliers of a brew and what follows from them. What shows a value asks
+ * whether it has a supplier; what listens to a device asks whether that device
+ * is the supplier, so that two never write one curve.
+ */
+export interface MeasureSources extends Suppliers {
+  /** What kind of brew it is; a recording keeps the one it began as. */
+  readonly kind: BrewKind;
+  /** The machine that each 'machine' stands for. */
+  readonly machine: PreparationDeviceType | null;
+  /** The suppliers that send nothing at the moment; their values have a gap. */
+  readonly away: readonly SourceDevice[];
+  /**
+   * The first value that comes at the moment. A weight counts the time that all
+   * of them are stored with, and without one each sensor does.
+   */
   readonly clock: 'weight' | 'pressure' | 'temperature' | null;
   /** What can end the shot besides a tap, as far as the settings let it. */
   readonly endBy: {
@@ -74,16 +98,17 @@ export interface MeasureSources {
 }
 
 /** What a recording holds; the rest follows from what is connected at the moment. */
-type Held = Omit<MeasureSources, 'clock' | 'endBy' | 'unused'>;
+type Held = Omit<MeasureSources, 'away' | 'clock' | 'endBy' | 'unused'>;
 
-/** The first of them that is delivered counts the time. */
 const CLOCK_ORDER = ['weight', 'pressure', 'temperature'] as const;
 
 /**
  * Each value comes from one device: from the machine where it sends the value
  * while its shot runs, else from the device beside it. Two in one curve make a
  * saw of it, and a pressure sensor that is connected but not mounted reports
- * 0 bar, which looks like the end of the shot.
+ * 0 bar, which looks like the end of the shot. A machine out of reach leaves
+ * its values to what measures them beside it, and only the rest is awaited from
+ * it.
  */
 export function sourcesOf(now: ConnectedForBrew): MeasureSources {
   const { barista } = now;
@@ -126,21 +151,60 @@ export function recordingSources(
   );
 }
 
+/** Whether any device measures the brew, so that there is something to show of it. */
+export function somethingDelivers({
+  weight,
+  pressure,
+  temperature,
+}: Suppliers): boolean {
+  return [weight, pressure, temperature].some((device) => device !== null);
+}
+
+/** The suppliers without those that are away, as a brew shows them that does not run. */
+export function suppliersInReach({
+  weight,
+  secondWeight,
+  pressure,
+  temperature,
+  water,
+  away,
+}: MeasureSources): Suppliers {
+  const inReach = <D extends SourceDevice>(device: D | null): D | null =>
+    device !== null && away.includes(device) ? null : device;
+  return {
+    weight: inReach(weight),
+    secondWeight: inReach(secondWeight),
+    pressure: inReach(pressure),
+    temperature: inReach(temperature),
+    water: inReach(water),
+  };
+}
+
 function suppliersOf(kind: BrewKind, now: BrewDevices): Held {
   const live = readingsOf(now.machine);
-  const weight = supplier(live.includes('weight'), 'scale', now.scale);
+  const from = <D extends SourceDevice>(
+    value: MachineReading,
+    device: D,
+    counts: boolean,
+  ): 'machine' | D | null => {
+    if (live.includes(value) && !(now.machineAway && counts)) {
+      return 'machine';
+    }
+    return counts ? device : null;
+  };
+  const weight = from('weight', 'scale', now.scale);
   return {
     kind,
     machine: followed(now.machine),
     weight,
     secondWeight: onSecondCell(weight, kind, now),
-    pressure: supplier(
-      live.includes('pressure'),
+    pressure: from(
+      'pressure',
       'pressureSensor',
       now.pressureSensor && kind.espresso,
     ),
     temperature:
-      supplier(live.includes('temperature'), 'thermometer', now.thermometer) ??
+      from('temperature', 'thermometer', now.thermometer) ??
       startTemperatureOf(now.machine),
     water: live.includes('water') ? 'machine' : null,
   };
@@ -158,17 +222,6 @@ function followed(
   machine: PreparationDeviceType | undefined,
 ): PreparationDeviceType | null {
   return machine && readingsOf(machine).length > 0 ? machine : null;
-}
-
-function supplier<D extends SourceDevice>(
-  byMachine: boolean,
-  device: D,
-  counts: boolean,
-): 'machine' | D | null {
-  if (byMachine) {
-    return 'machine';
-  }
-  return counts ? device : null;
 }
 
 /** It stands for the temperature of the shot only until a thermometer measures one. */
@@ -193,23 +246,27 @@ function sourcesFrom(held: Held, now: BrewDevices): MeasureSources {
   const { espresso, barista } = held.kind;
   // Another machine does not stand in for the one the brew began with.
   const machine = held.machine === now.machine ? held.machine : null;
-  const connected: Readonly<Record<SourceDevice, boolean>> = {
-    machine: machine !== null,
-    scale: now.scale,
+  const sends: Readonly<Record<SourceDevice, boolean>> = {
+    machine: machine !== null && !now.machineAway,
+    scale: now.scale && !now.scaleSilent,
     pressureSensor: now.pressureSensor,
     thermometer: now.thermometer,
   };
-  const clock =
-    CLOCK_ORDER.find((value) => {
-      const device = held[value];
-      return device !== null && connected[device];
-    }) ?? null;
+  const comes = (value: 'weight' | 'pressure' | 'temperature') => {
+    const device = held[value];
+    return device !== null && sends[device];
+  };
+  const { weight, pressure, temperature, water } = held;
   return {
     ...held,
-    clock,
+    away: [...new Set([weight, pressure, temperature, water])].filter(
+      (device) => device !== null && !sends[device],
+    ),
+    clock: CLOCK_ORDER.find(comes) ?? null,
     endBy: {
-      weight: espresso && clock === 'weight' && held.weight === 'scale',
-      pressure: espresso && clock === 'pressure',
+      weight: espresso && weight === 'scale' && sends.scale,
+      // Any scale that weighs rules it out, also one that is not the supplier.
+      pressure: espresso && comes('pressure') && !sends.scale,
       machine: endsItsShot(machine, barista),
     },
     unused: unusedDevices(held, now),

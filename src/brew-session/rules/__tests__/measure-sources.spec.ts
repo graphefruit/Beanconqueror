@@ -2,16 +2,20 @@ import { PreparationDeviceType } from '../../../enums/preparationDevice/preparat
 import { MACHINE_CAPABILITIES } from '../machine-capabilities';
 import {
   recordingSources,
+  somethingDelivers,
   sourcesOf,
+  suppliersInReach,
   type ConnectedForBrew,
   type MeasureSources,
+  type Suppliers,
 } from '../measure-sources';
 
 /**
  * The tables are read as they stand: two spaces or more end a cell, a line of
  * one cell is a heading, "-" is nobody. "barista filter" is the barista mode
  * with a method of another style, "cells" a scale with two of them, "sensor" the
- * pressure sensor.
+ * pressure sensor. A machine that is "away" does not answer, and a scale that is
+ * "silent" has sent nothing since it came back.
  */
 function rowsOf(table: string): Record<string, string>[] {
   const [names, ...lines] = table
@@ -30,7 +34,9 @@ function brewWith(kind: string, connected: string): ConnectedForBrew {
     machine: Object.values(PreparationDeviceType).find((type) =>
       words.includes(type),
     ),
+    machineAway: words.includes('away'),
     scale: words.includes('scale') || words.includes('cells'),
+    scaleSilent: words.includes('silent'),
     twoWeights: words.includes('cells'),
     pressureSensor: words.includes('sensor'),
     thermometer: words.includes('thermometer'),
@@ -108,7 +114,7 @@ describe('the sources of a brew', () => {
 
     a machine that weighs
     espresso        METICULOUS cells sensor thermometer   machine  -       machine   thermometer  -        weight       machine           scale sensor
-    espresso        METICULOUS                            machine  -       machine   -            -        weight       machine           -
+    espresso        METICULOUS                            machine  -       machine   -            -        weight       pressure machine  -
     filter          METICULOUS cells sensor thermometer   machine  -       machine   thermometer  -        weight       machine           scale sensor
     filter          METICULOUS                            machine  -       machine   -            -        weight       machine           -
 
@@ -136,6 +142,23 @@ describe('the sources of a brew', () => {
     espresso        GAGGIUINO                             -        -       -         -            -        -            -                 -
     filter          GAGGIUINO cells sensor thermometer    scale    scale   -         thermometer  -        weight       -                 sensor
     filter          GAGGIUINO                             -        -       -         -            -        -            -                 -
+
+    a machine out of reach
+    espresso        SANREMO_YOU away                      -        -       machine   machine      machine  -            -                 -
+    espresso        SANREMO_YOU away scale sensor         scale    -       sensor    machine      machine  weight       weight            -
+    espresso        SANREMO_YOU away sensor thermometer   -        -       sensor    thermometer  machine  pressure     pressure          -
+    filter          SANREMO_YOU away sensor               -        -       machine   machine      machine  -            -                 sensor
+    espresso        METICULOUS away                       machine  -       machine   -            -        -            machine           -
+    espresso        METICULOUS away scale sensor          scale    -       sensor    -            -        weight       weight machine    -
+    espresso        MOVE2 away                            -        -       machine   machine      -        -            -                 -
+    espresso        MOVE2 away sensor                     -        -       sensor    machine      -        pressure     pressure          -
+
+    a scale that is silent
+    espresso        scale silent                          scale    -       -         -            -        -            -                 -
+    espresso        scale silent sensor                   scale    -       sensor    -            -        pressure     pressure          -
+    espresso        SANREMO_YOU scale silent              scale    -       machine   machine      machine  pressure     pressure          -
+    barista         SANREMO_YOU scale silent              scale    -       machine   machine      machine  pressure     pressure machine  -
+    espresso        METICULOUS scale silent               machine  -       machine   -            -        weight       pressure machine  scale
   `)) {
     it(`${brew} with ${connected}`, () => {
       expect(asRow(sourcesOf(brewWith(brew, connected)))).toEqual(sources);
@@ -227,6 +250,8 @@ describe('the sources of a brew that is recorded', () => {
     espresso        METICULOUS thermometer    thermometer                     machine  -       machine   thermometer  -        temperature  -                 -
     espresso        MOVE2 scale               MOVE2                           scale    -       machine   machine      -        pressure     pressure          -
     espresso        MOVE2 thermometer         MOVE2                           -        -       machine   thermometer  -        pressure     pressure          -
+    espresso        MOVE2 sensor              MOVE2 away sensor               -        -       machine   machine      -        -            -                 sensor
+    espresso        scale sensor              scale silent sensor             scale    -       sensor    -            -        pressure     pressure          -
 
     a device joins
     espresso        nothing                   scale sensor thermometer        scale    -       sensor    thermometer  -        weight       weight            -
@@ -237,11 +262,16 @@ describe('the sources of a brew that is recorded', () => {
     filter          scale                     cells                           scale    scale   -         -            -        weight       -                 -
     espresso        SANREMO_YOU               SANREMO_YOU scale sensor        scale    -       machine   machine      machine  weight       weight            sensor
     espresso        METICULOUS                METICULOUS scale sensor         machine  -       machine   -            -        weight       machine           scale sensor
-    espresso        METICULOUS                METICULOUS thermometer          machine  -       machine   thermometer  -        weight       machine           -
+    espresso        METICULOUS                METICULOUS thermometer          machine  -       machine   thermometer  -        weight       pressure machine  -
     filter          METICULOUS                METICULOUS cells                machine  -       machine   -            -        weight       machine           scale
     espresso        MOVE2                     MOVE2 thermometer               -        -       machine   thermometer  -        pressure     pressure          -
     espresso        MOVE2                     thermometer                     -        -       machine   thermometer  -        temperature  -                 -
     espresso        GAGGIMATE                 GAGGIMATE scale sensor          scale    -       sensor    -            -        weight       weight            -
+
+    a machine that did not answer at the start does so
+    espresso        MOVE2 away                MOVE2                           -        -       machine   machine      -        pressure     pressure          -
+    espresso        MOVE2 away sensor         MOVE2 sensor                    -        -       sensor    machine      -        pressure     pressure          -
+    espresso        METICULOUS away scale     METICULOUS scale                scale    -       machine   -            -        weight       weight machine    -
 
     a machine joins, or takes the place of the one before
     espresso        nothing                   METICULOUS                      -        -       -         -            -        -            -                 machine
@@ -335,5 +365,65 @@ describe('the sources of a brew that is recorded', () => {
       brewWith('espresso', 'XENIA'),
     );
     expect(unused).toEqual([{ device: 'machine', why: 'afterStart' }]);
+  });
+});
+
+describe('what a brew shows of its sources', () => {
+  const shown = (kind: string, connected: string): Suppliers =>
+    suppliersInReach(sourcesOf(brewWith(kind, connected)));
+  const NOBODY: Suppliers = {
+    weight: null,
+    secondWeight: null,
+    pressure: null,
+    temperature: null,
+    water: null,
+  };
+
+  it('is every value that has a supplier', () => {
+    expect(shown('filter', 'SANREMO_YOU cells')).toEqual({
+      weight: 'scale',
+      secondWeight: 'scale',
+      pressure: 'machine',
+      temperature: 'machine',
+      water: 'machine',
+    });
+    expect(shown('espresso', 'nothing')).toEqual(NOBODY);
+  });
+
+  it('is nothing of a device that is away', () => {
+    expect(shown('espresso', 'SANREMO_YOU away')).toEqual(NOBODY);
+    expect(shown('filter', 'MOVE2 cells silent')).toEqual({
+      ...NOBODY,
+      pressure: 'machine',
+      temperature: 'machine',
+    });
+    expect(shown('espresso', 'SANREMO_YOU away sensor thermometer')).toEqual({
+      ...NOBODY,
+      pressure: 'pressureSensor',
+      temperature: 'thermometer',
+    });
+  });
+
+  it('is something as soon as one device measures the brew, also while that is away', () => {
+    for (const connected of [
+      'scale',
+      'scale silent',
+      'sensor',
+      'thermometer',
+      'METICULOUS',
+      'MOVE2 away',
+    ]) {
+      expect(somethingDelivers(sourcesOf(brewWith('espresso', connected))))
+        .withContext(connected)
+        .toBeTrue();
+    }
+    for (const connected of ['nothing', 'GAGGIMATE']) {
+      expect(somethingDelivers(sourcesOf(brewWith('espresso', connected))))
+        .withContext(connected)
+        .toBeFalse();
+    }
+    expect(
+      somethingDelivers(sourcesOf(brewWith('filter', 'sensor'))),
+    ).toBeFalse();
   });
 });
