@@ -5,6 +5,7 @@ import type { IMeticulousParams } from '../../interfaces/preparationDevices/meti
 import type { ISanremoYOUParams } from '../../interfaces/preparationDevices/sanremoYOU/iSanremoYOUParams';
 import { sanremoControls } from '../../stores/brews/sanremo-brew-rules';
 import { positiveDecimal } from '../../stores/core/number-text';
+import type { ChosenAtMachine, MachineConnection } from '../brew-session';
 
 /** A value a machine sends while its shot runs. */
 export type MachineReading =
@@ -29,6 +30,23 @@ export type MachineChoice = Partial<
 export interface ChosenMachine {
   readonly type: PreparationDeviceType;
   readonly choice: MachineChoice;
+}
+
+/**
+ * The machine of a brew as the rules ask for it, also while it is out of reach. Undefined
+ * until it has answered, and for a brew that has nothing of a machine, as a stored one
+ * that was made without it.
+ */
+export function chosenMachine(
+  connection: MachineConnection | undefined,
+  chosen: ChosenAtMachine | undefined,
+): ChosenMachine | undefined {
+  if (!connection?.driver || !chosen) {
+    return undefined;
+  }
+  const { type } = connection;
+  const params = chosen.type === type ? chosen.params : undefined;
+  return { type, choice: params ?? {} };
 }
 
 /** What the app can do with a machine, as far as its driver goes. */

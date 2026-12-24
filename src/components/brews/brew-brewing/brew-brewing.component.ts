@@ -86,7 +86,6 @@ import type {
   MachineAtHand,
   MachineMoment,
 } from '../../../brew-session/brew-session';
-import { chosenMachine } from '../../../brew-session/machines/machine-for';
 import {
   aroundBlockGroups,
   BREW_FORM_FIELDS,
@@ -106,7 +105,10 @@ import {
   LagLesson,
   stoppedByWeight,
 } from '../../../brew-session/rules/lag-lesson';
-import { MACHINE_CAPABILITIES } from '../../../brew-session/rules/machine-capabilities';
+import {
+  chosenMachine,
+  MACHINE_CAPABILITIES,
+} from '../../../brew-session/rules/machine-capabilities';
 import type { StopCause } from '../../../brew-session/rules/machine-stop-rules';
 import {
   WEIGHED_AMOUNTS,

@@ -4,7 +4,6 @@ import type { SanremoYOUDevice } from '../../classes/preparationDevice/sanremo/s
 import type { XeniaDevice } from '../../classes/preparationDevice/xenia/xeniaDevice';
 import { PreparationDeviceType } from '../../enums/preparationDevice/preparationDeviceType';
 import type { ChosenAtMachine, MachineConnection } from '../brew-session';
-import type { ChosenMachine } from '../rules/machine-capabilities';
 import type { BrewMachine, MachineListener } from './brew-machine';
 import { MeticulousBrewMachine } from './meticulous';
 import { Move2BrewMachine } from './move2';
@@ -30,23 +29,6 @@ type ByKind = {
 
 function byKind(chosen: ChosenAtMachine | undefined): ByKind {
   return chosen ? { [chosen.type]: chosen.params } : {};
-}
-
-/**
- * The machine of a brew as the rules ask for it, also while it is out of reach. Undefined
- * until it has answered, and for a brew that has nothing of a machine, as a stored one
- * that was made without it.
- */
-export function chosenMachine(
-  connection: MachineConnection | undefined,
-  chosen: ChosenAtMachine | undefined,
-): ChosenMachine | undefined {
-  if (!connection?.driver || !chosen) {
-    return undefined;
-  }
-  const { type } = connection;
-  const params = chosen.type === type ? chosen.params : undefined;
-  return { type, choice: params ?? {} };
 }
 
 /**

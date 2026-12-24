@@ -2,11 +2,8 @@ import { computed } from '@angular/core';
 
 import type { MachineConnection } from './brew-session';
 import type { BrewMachine, MachineListener } from './machines/brew-machine';
-import {
-  chosenMachine,
-  machineFor,
-  type BrewAtMachine,
-} from './machines/machine-for';
+import { machineFor, type BrewAtMachine } from './machines/machine-for';
+import { chosenMachine } from './rules/machine-capabilities';
 import {
   shotStart,
   startAtMachine,

@@ -1,7 +1,10 @@
+import type { PreparationDevice } from '../../../classes/preparationDevice/preparationDevice';
 import { PreparationDeviceType } from '../../../enums/preparationDevice/preparationDeviceType';
 import { SanremoYOUMode } from '../../../enums/preparationDevice/sanremo/sanremoYOUMode';
+import type { ChosenAtMachine, MachineConnection } from '../../brew-session';
 import {
   ChosenMachine,
+  chosenMachine,
   endsAtWeight,
   isStoppedWhenDry,
   isStoppedWhenPressureFalls,
@@ -218,5 +221,51 @@ describe('machine capabilities', () => {
     const itself = { type: XENIA, choice: { scriptStartId: 0 } };
     expect(isStoppedWhenPressureFalls(itself)).toBeFalse();
     expect(isStoppedWhenPressureFalls(undefined)).toBeFalse();
+  });
+});
+
+describe('The machine of a brew, as its rules ask for it', () => {
+  const chosenAt = (type: ChosenAtMachine['type'], params: object) =>
+    ({ type, params }) as ChosenAtMachine;
+  const connection = (
+    different: Partial<MachineConnection> = {},
+  ): MachineConnection => ({
+    type: MOVE2,
+    connected: true,
+    driver: {} as PreparationDevice,
+    lag: () => 1,
+    ...different,
+  });
+  const chosen = chosenAt(MOVE2, { stopAtWeight: 36 });
+
+  it('comes with what the brew has chosen at it, also while it is out of reach', () => {
+    for (const connected of [true, false, undefined]) {
+      expect(chosenMachine(connection({ connected }), chosen))
+        .withContext(`connected: ${connected}`)
+        .toEqual({ type: MOVE2, choice: { stopAtWeight: 36 } });
+    }
+  });
+
+  it('is there with its first answer, and not for a method without one', () => {
+    expect(
+      chosenMachine(connection({ driver: undefined }), chosen),
+    ).toBeUndefined();
+    expect(chosenMachine(undefined, chosen)).toBeUndefined();
+  });
+
+  it('is none of a brew that has nothing of one, as a stored one that was made without it', () => {
+    expect(chosenMachine(connection(), undefined)).toBeUndefined();
+  });
+
+  it('has nothing chosen where that belongs to another kind of machine, or is not there yet', () => {
+    for (const other of [
+      chosenAt(XENIA, { scriptStartId: 1 }),
+      chosenAt(MOVE2, undefined),
+    ]) {
+      expect(chosenMachine(connection(), other)).toEqual({
+        type: MOVE2,
+        choice: {},
+      });
+    }
   });
 });

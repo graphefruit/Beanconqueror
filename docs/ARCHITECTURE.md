@@ -1403,7 +1403,7 @@ the type. Who starts a brew follows from it in `start-rules.ts` beside it: the
 app, a machine that reports the shot started at it, or else a tap or a device
 next to the machine (`shotStart()`, `startTriggers()`). The bar of the brew form
 takes its main button from there and the brew its start, both with what
-`chosenMachine()` (`machine-for.ts`) says of the machine. What starts the brew
+`chosenMachine()` beside the table says of the machine. What starts the brew
 besides a tap is worked out once, `startTriggers` of the graph component: the bar
 offers the wait for the scale by it, and a weight or a sensor starts by it. It is
 asked again with each reading and at the start itself, before which the scale may
