@@ -371,6 +371,23 @@ describe('StandInSession', () => {
       expect(shot.stoppedBy).toBe('button');
     });
 
+    it('with the wait for the first weight, which begins with a reset', () => {
+      const thrownAway: unknown[] = [];
+      session.events$.subscribe((event) => {
+        if (event.kind === 'reset') {
+          thrownAway.push(event.shot);
+        }
+      });
+      session.load({ measured: { beverage: 36 } });
+      const shot = session.shotSoFar();
+
+      session.wait('scale');
+
+      expect(thrownAway).toEqual([shot]);
+      expect(told).toEqual(['reset in before', 'waiting in waiting']);
+      expect(session.measured()).toEqual({});
+    });
+
     it('but has none after a wait', () => {
       session.wait('scale');
 

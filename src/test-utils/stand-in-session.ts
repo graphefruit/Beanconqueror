@@ -253,8 +253,14 @@ export class StandInSession implements BrewSession {
     this.told.next(event);
   }
 
-  /** The brew waits. For its machine the clock runs meanwhile. */
+  /**
+   * The brew waits: for its first weight after a reset, which tells what shot lay
+   * there; for its machine while the clock runs already.
+   */
   public wait(what: 'scale' | 'machine'): void {
+    if (what === 'scale' && untracked(this.state).phase === 'done') {
+      this.reset();
+    }
     this.empty();
     this.state.set({ phase: 'waiting', for: what });
     this.tell({ kind: 'waiting', for: what });
