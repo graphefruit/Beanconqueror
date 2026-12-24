@@ -1354,8 +1354,11 @@ script it can start a brew that does not record it.
   of a machine, all it measures from then on would be too low. The brew does it, and
   only while no machine can press: not from its start until its reset, so not in a
   pause either, nor while the app waits for the first weight, which comes long after
-  the pressure. A sensor that connects then keeps the zero it has and gets its own
-  with the reset, as no start sets it to zero where the pressure starts brews.
+  the pressure. A sensor that connects then keeps the zero it has and gets its
+  own with the reset, as no start sets it to zero where the pressure starts
+  brews. One that takes over from a Sanremo YOU out of reach is not set to zero
+  either: the app has started that over HTTP by then, so it can press already.
+  Whatever such a sensor shows without pressure stays in the curve.
 - The start sets it to zero again. It does not where the pressure starts brews, as
   that may be there already, nor after the wait for the first weight, which has
   begun with a zero.
@@ -1560,8 +1563,15 @@ another style is chosen meanwhile. A device that fails leaves a gap, which no ot
 one fills; one that was missing at the start may join later, but never a machine.
 The temperature that a Move 2 has at the start is no live value: a thermometer that
 joins takes over from it. A machine that could not be reached as the brew began
-leaves its values to the devices beside it, also once it answers, and brings only
-what nobody else measures.
+leaves its values to the devices beside it, and to those that connect before it
+answers. From then on it brings only what nobody else measures.
+
+An attempt to connect can take seconds to fail, and the coffee is in the cup by
+then. So a Meticulous whose connection has broken since the form opened, as its
+driver knows, counts as out of reach from the tap on (`isAway()` of its part): the
+scale is set back and tared, and it measures from the start. Where the machine
+answers before its shot after all (`reachable()`), the brew is its own again, and
+what was measured in its place goes.
 
 The rest follows from the same answer, so that it cannot be decided another way in
 another place:

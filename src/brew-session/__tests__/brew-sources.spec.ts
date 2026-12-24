@@ -100,6 +100,38 @@ describe('BrewSources', () => {
       expect(pressure()).toBe('machine');
       expect(water()).toEqual(['machine']);
     });
+
+    it('take all of it from the machine as well where that answers before its shot', () => {
+      sources.machineReachable();
+      expect(pressure()).toBe('machine');
+      expect(water()).toEqual(['machine']);
+    });
+
+    it('stay with a device that has gone by the time they are told so again', () => {
+      connect({ pressureSensor: false });
+      sources.machineUnreachable();
+      expect(pressure()).toBe('pressureSensor');
+    });
+
+    it('take what they can also from a device that connects before it answers', () => {
+      expect(temperature()).toBe('machine');
+      connect({ thermometer: true });
+      sources.follow();
+      sources.machineAnswered();
+      expect(temperature()).toBe('thermometer');
+    });
+  });
+
+  it('take nothing from a machine either that is out of reach before the brew begins', () => {
+    connect({ machine: SANREMO_YOU, pressureSensor: true });
+    sources.machineUnreachable();
+    expect(pressure()).toBe('pressureSensor');
+    connect({ pressureSensor: false });
+    expect(pressure()).withContext('nothing is held yet').toBe('machine');
+
+    connect({ pressureSensor: true });
+    sources.hold();
+    expect(pressure()).toBe('pressureSensor');
   });
 
   it('hold nothing where nothing is recorded', () => {

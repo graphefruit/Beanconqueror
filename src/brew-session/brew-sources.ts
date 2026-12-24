@@ -20,9 +20,11 @@ export class BrewSources {
   public readonly current: Signal<MeasureSources> = computed(() => {
     const held = this.held();
     const connected = this.connected();
+    const machineMissing = this.machineMissing();
     const now = {
       ...connected,
-      machineAway: connected.machineAway || this.machineMissing(),
+      machineAway: connected.machineAway || machineMissing,
+      machineMissing,
     };
     return held ? recordingSources(held, now) : sourcesOf(now);
   });
@@ -47,18 +49,24 @@ export class BrewSources {
   }
 
   /**
-   * The machine of the brew that begins could not be reached. It has measured
-   * nothing of it yet, so what stands beside it does that in its place, as far as
-   * it can, also once the machine answers.
+   * The machine of the brew that begins, or is about to, is out of reach. As long as
+   * it has measured nothing of it, whatever stands beside it or connects does that in
+   * its place, as far as it can, also once the machine answers.
    */
   public machineUnreachable(): void {
     this.machineMissing.set(true);
-    this.hold();
+    this.follow();
   }
 
   /** It sends something: the brew takes from it what nobody else measures. */
   public machineAnswered(): void {
     this.machineMissing.set(false);
+  }
+
+  /** It answers before anything of its shot was measured, so the recording begins with it after all. */
+  public machineReachable(): void {
+    this.machineAnswered();
+    this.hold();
   }
 
   public release(): void {

@@ -216,6 +216,24 @@ describe('A Meticulous and the devices of its brew', () => {
       });
     });
 
+    it('are let go while the scale is set back for a brew without the machine, and none begins', async () => {
+      const settings: Partial<ISettings> = {
+        bluetooth_command_delay: 1500,
+        bluetooth_scale_tare_on_start_timer: false,
+        haptic_feedback_active: true,
+        haptic_feedback_brew_started: true,
+      };
+      await openEspresso({ machine, ...beside(), settings });
+      machine.loseConnection();
+      machine.stayAway();
+      await driver.tap('start');
+      await driver.wait(1000);
+      expect(phase()).toBe('before');
+      await driver.leave();
+      await driver.wait(5000);
+      expect(driver.result().vibrations).toBe(0);
+    });
+
     it('are let go while its profile loads', async () => {
       await openEspresso({ machine, ...beside() });
       machine.loadsFor = 5000;

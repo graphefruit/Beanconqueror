@@ -1823,10 +1823,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
           begun = true;
           this.shotReported(key, shotToCome);
         }
-        if (profile !== undefined && !this.namedByShot) {
-          this.namedByShot = true;
-          this.data.pressure_profile = profile;
-        }
+        this.takeProfile(profile);
       },
       // The coffee of a barista shot still drips then: it ends while the machine stands.
       shotEnded: () => {
@@ -1853,10 +1850,19 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         }
         lost();
       },
+      reachable: () => this.leaveToMachine(),
       lost,
       notice: (key) => this.machineNotice(key),
       note: (line) => lines.push(this.timedLine(line)),
     };
+  }
+
+  /** Its first shot names the brew. */
+  private takeProfile(profile: string | undefined): void {
+    if (profile !== undefined && !this.namedByShot) {
+      this.namedByShot = true;
+      this.data.pressure_profile = profile;
+    }
   }
 
   /** In passing; the page of the barista mode shows it by itself between two shots. */
@@ -2002,19 +2008,26 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   /**
-   * The machine reports its shot, and the brew begins with it. Not one that
-   * runs already though its shot is left to the machine, as somebody started
-   * the timer in the wait or at the scale, or a sensor did: what was timed and
-   * weighed since then stays, and the values of the machine join it.
+   * The machine reports its shot, and the brew begins with it. What was timed and
+   * weighed in one that somebody has begun by hand stays, and the values of the
+   * machine join it.
    */
   private takeShotReport(wasToCome: boolean): void {
-    const runsAlready =
-      !this.baristamode &&
-      !this.awaitsShot() &&
-      this.whoStartsShot() === 'machine';
-    if (!runsAlready) {
+    if (!this.isBegunByHand()) {
       this.beginShot(wasToCome);
     }
+  }
+
+  /**
+   * The brew runs although its shot is left to the machine: somebody has started
+   * the timer in the wait or at the scale, or a sensor has.
+   */
+  private isBegunByHand(): boolean {
+    return (
+      !this.baristamode &&
+      !this.awaitsShot() &&
+      this.whoStartsShot() === 'machine'
+    );
   }
 
   /**
@@ -2071,7 +2084,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     );
     this.endWait();
     if (this.recording) {
-      this.measureWithoutMachine();
+      this.brewSources.machineUnreachable();
     }
     void this.uiAlert.showMessage(
       'PREPARATION_DEVICE.TYPE_SANREMO_YOU.WE_COULD_NOT_CONNECT',
@@ -2082,19 +2095,30 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   /**
-   * It has measured nothing of this brew yet, so what stands beside it does that
-   * in its place, as far as it can.
+   * The machine is out of reach at the tap. That it does not answer then can show only
+   * with the coffee in the cup, so what stands beside it measures from the start on.
    */
-  private measureWithoutMachine(): void {
-    const { weight: before } = this.sources();
+  private async beginWithoutMachine(): Promise<void> {
     this.brewSources.machineUnreachable();
-    this.setUIParams();
-    if (before === 'machine' && this.sources().weight === 'scale') {
-      void this.tareAtStart();
-      void this.scaleLink.timer(SCALE_TIMER_COMMAND.START);
-      this.attachToScaleWeightChange();
-      this.attachToFlowChange();
+    if (this.scaleLink.needsSetBack()) {
+      // Begun before the message comes: until then it is due for the effect, too.
+      const isSetBack = this.scaleLink.sourcesChanged();
+      await this.uiAlert.withLoadingSpinner(() => isSetBack);
     }
+  }
+
+  /**
+   * It was away at the tap, but is there for its shot. What has measured in its place
+   * until now is out of the brew again, unless somebody has begun that by hand.
+   */
+  private leaveToMachine(): void {
+    if (this.isBegunByHand()) {
+      return;
+    }
+    void this.scaleLink.timer(SCALE_TIMER_COMMAND.STOP);
+    this.deattachToWeightChange();
+    this.brewSources.machineReachable();
+    this.clearRecording();
   }
 
   /**
@@ -2102,6 +2126,9 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
    * shows 0 g. Resolves to false when the brew was left meanwhile.
    */
   public async timerStartPressed(_event): Promise<boolean> {
+    if (this.machineOfBrew()?.isAway?.()) {
+      await this.beginWithoutMachine();
+    }
     if (
       _event === 'AUTO_LISTEN_SCALE' ||
       _event === 'AUTO_START_PRESSURE' ||
@@ -2109,7 +2136,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       _event === SCALE_BUTTON ||
       !this.canTareAtStart()
     ) {
-      return true;
+      return !this.left;
     }
     if (this.scaleLink.weight() !== 0) {
       await this.uiAlert.showLoadingSpinner();

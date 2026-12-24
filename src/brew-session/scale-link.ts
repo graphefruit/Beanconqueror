@@ -330,9 +330,14 @@ export class ScaleLink {
    * left out, unless it has connected anew since.
    */
   public sourcesChanged(): Promise<boolean> {
-    return this.leftOut && this.options.isSource()
+    return this.needsSetBack()
       ? this.setBack(this.leftOut)
       : Promise.resolve(!this.disposed.value);
+  }
+
+  /** Whether sourcesChanged() has something to make up for; no signal. */
+  public needsSetBack(): boolean {
+    return !!this.leftOut && this.options.isSource();
   }
 
   /**

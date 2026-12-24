@@ -79,6 +79,8 @@ import { heardEvents, knownDevices, PhoneBluetooth } from './phone-bluetooth';
 
 /** Every brew starts on the same morning, so none runs over midnight. */
 const MORNING = new Date(2026, 0, 15, 8, 0, 0);
+/** A message to wait is there only after a moment, in which the app goes on. */
+const MESSAGE_COMES_MS = 20;
 /** The uuid of the stored method, and of the one to change to. */
 export const METHOD = 'method';
 export const OTHER_METHOD = 'other method';
@@ -574,6 +576,10 @@ export class BrewSurroundings {
       await tell(message);
       return this.answer;
     };
+    const goOn = () => {
+      this.busy = false;
+      return Promise.resolve();
+    };
     return {
       showLoadingSpinner: wait,
       showLoadingMessage: wait,
@@ -581,9 +587,11 @@ export class BrewSurroundings {
       setLoadingSpinnerMessage: (message: string) => {
         this.waits.push(message);
       },
-      hideLoadingSpinner: () => {
-        this.busy = false;
-        return Promise.resolve();
+      hideLoadingSpinner: goOn,
+      withLoadingSpinner: async <T>(action: () => Promise<T>) => {
+        await wait();
+        await new Promise((resolve) => setTimeout(resolve, MESSAGE_COMES_MS));
+        return action().finally(goOn);
       },
       presentCustomPopover: tell,
       showMessage: tell,

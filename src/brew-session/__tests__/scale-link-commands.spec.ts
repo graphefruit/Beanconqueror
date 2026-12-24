@@ -109,6 +109,7 @@ describe('ScaleLink', () => {
         const steps = { tare: true, stopTimer: false, resetTimer: true };
         link.followScale();
         void link.setBack(steps);
+        expect(link.needsSetBack()).toBeFalse();
         void link.sourcesChanged();
         await advance(0);
         expect(scale.commands).toEqual([]);
@@ -116,9 +117,11 @@ describe('ScaleLink', () => {
       });
 
       it('and makes up for it once, as soon as the brew takes its weight from it', async () => {
+        expect(link.needsSetBack()).toBeTrue();
         const madeUp = answerOf(link.sourcesChanged());
         await advance(2 * DELAY);
         expect([madeUp.given, scale.commands]).toEqual([true, ['TARE', RESET]]);
+        expect(link.needsSetBack()).toBeFalse();
         void link.sourcesChanged();
         expect(scale.commands.length).toBe(2);
       });

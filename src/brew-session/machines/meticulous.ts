@@ -48,6 +48,10 @@ export class MeticulousBrewMachine implements BrewMachine {
     private readonly options: MachineOptions<IMeticulousParams>,
   ) {}
 
+  public isAway(): boolean {
+    return !this.driver.isConnected();
+  }
+
   /**
    * Loads the chosen profile, then starts it, but not for a brew that ended
    * meanwhile, nor long after the tap. Without a profile it does nothing. Its
@@ -101,9 +105,12 @@ export class MeticulousBrewMachine implements BrewMachine {
     listening: MachineListening,
     resumed: boolean,
   ): Promise<void> {
+    const wasAway = this.isAway();
     // The driver says yes at once while an attempt from before is still open.
-    const connected =
-      (await this.driver.connectToSocket()) && this.driver.isConnected();
+    const connected = (await this.driver.connectToSocket()) && !this.isAway();
+    if (connected && wasAway && !resumed) {
+      listening.current?.reachable?.();
+    }
     // A shot that runs while the profile still loads is not the one of the
     // brew. After a start that failed one may still be started at the machine.
     const started = connected && (await this.isStarted());

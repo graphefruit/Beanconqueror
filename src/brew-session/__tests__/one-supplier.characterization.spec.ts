@@ -1,11 +1,13 @@
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { BleThermometer } from './ble-sensors';
-import { inNumbers } from './brew-in-numbers';
+import { inNumbers, weighed } from './brew-in-numbers';
 import { BrewSessionDriver, ENDS_WHEN_DRY } from './brew-session-driver';
 import {
   aMeticulous,
   METICULOUS_SHOT_IN_NUMBERS,
+  MeticulousStub,
   SanremoStub,
+  START_P1,
 } from './machine-stubs';
 import { Move2Stub } from './move2-stub';
 import { RecordedPressure, RecordedScale, SET_BACK } from './recorded-devices';
@@ -388,6 +390,19 @@ describe('The devices of a brew', () => {
       expect(driver.result().flow.waterDispensed.length).toBeGreaterThan(10);
     });
 
+    it('do not set a sensor to zero in the place of a Sanremo YOU, which can brew by then', async () => {
+      const offset = 0.6;
+      const machine = new SanremoStub();
+      sensor.put(offset);
+      await openEspresso({ machine, scale: undefined, pressure: sensor });
+      machine.dropSocket();
+      await driver.press('start');
+      await driver.wait(3000);
+      expect(commands()).toEqual([START_P1]);
+      expect(sensor.commands).toEqual(['DISABLE', 'ENABLE']);
+      expect(new Set(pressures())).toEqual(new Set([offset]));
+    });
+
     it('weigh in the place of a Meticulous, and end the brew once nothing flows any more', async () => {
       const machine = aMeticulous({ chosen: false });
       const scale = new RecordedScale();
@@ -405,18 +420,130 @@ describe('The devices of a brew', () => {
       machine.goAway();
       await driver.press('waitForMachine');
       await driver.wait(1000);
-      expect(scale.commands).toEqual(['TARE', 'START']);
+      expect(scale.commands).toEqual([...SET_BACK, 'START']);
       await driver.play(espresso);
 
       const { brew } = driver.result();
       expect(phase()).toBe('done');
       expect(brew.brew_beverage_quantity).toBeGreaterThan(18);
       expect(weights().length).toBeGreaterThan(200);
-      expect(scale.commands).toEqual(['TARE', 'START', 'STOP']);
+      expect(scale.commands).toEqual([...SET_BACK, 'START', 'STOP']);
 
       // The machine weighs the next one again, but the time of this one stands there.
       await driver.press('reset');
-      expect(scale.commands.slice(3)).toEqual(SET_BACK);
+      expect(scale.commands.slice(5)).toEqual(SET_BACK);
+    });
+  });
+
+  describe('whose Meticulous has lost its connection by the time it begins', () => {
+    let machine: MeticulousStub;
+    let scale: RecordedScale;
+
+    beforeEach(() => (scale = new RecordedScale()));
+
+    /** Opens the form with a cup of 80 g on the scale. The next look for the machine takes `ms`, and may be in vain. */
+    const open = async (
+      { chosen, ms, inVain }: { chosen: boolean; ms: number; inVain: boolean },
+      beside: Parameters<typeof openEspresso>[0] = {},
+    ) => {
+      machine = aMeticulous({ chosen });
+      await openEspresso({
+        machine,
+        scale,
+        settings: {
+          ...ENDS_WHEN_DRY,
+          bluetooth_scale_tare_on_start_timer: true,
+        },
+        ...beside,
+      });
+      scale.put({ vessel: 80 });
+      await driver.wait(300);
+      machine.loseConnection();
+      machine.stayAway();
+      machine.connectsAfter = ms;
+      if (inVain) {
+        machine.goAway();
+      }
+    };
+
+    for (const [start, chosen, firstDrip] of [
+      ['start', true, 8],
+      // As long as the app waits for the machine it looks for no drip.
+      ['waitForMachine', false, 12],
+    ] as const) {
+      it(`weigh from the tap on where that is found out only twelve seconds later ("${start}")`, async () => {
+        expectUnseen([jasmine.stringContaining('could not connect')]);
+        await open({ chosen, ms: 12_000, inVain: true }, { pressure: sensor });
+        await driver.press(start);
+        await driver.play(
+          weighed(28, (second) => Math.max(0, second - 8) * 1.9),
+        );
+        await driver.press('finish');
+
+        const { brew, flow } = driver.result();
+        expect(brew.brew_beverage_quantity).toBe(37.8);
+        expect(brew.coffee_first_drip_time).toBe(firstDrip);
+        expect(weights().length).toBe(281);
+        expect(flow.weight[0].brew_time).toBe('0.0');
+        expect(scale.commands).toEqual([...SET_BACK, 'START', 'STOP']);
+        expect(new Set(pressures())).toEqual(new Set([BAR]));
+        expect(Number(flow.pressureFlow[0].brew_time)).toBeLessThan(1);
+        // Nothing presses on it at the tap.
+        expect(sensor.commands).toEqual(['DISABLE', 'ZERO', 'ENABLE']);
+      });
+
+      it(`leave every number to it all the same where it answers before its shot ("${start}")`, async () => {
+        await open({ chosen, ms: 600, inVain: false }, { pressure: sensor });
+        await driver.tap(start);
+        await driver.wait(200);
+        scale.put({ brew: 30 });
+        if (!chosen) {
+          await driver.wait(10_000);
+          expect(weights()).withContext('before the shot').toEqual([]);
+          machine.brew();
+        }
+        await driver.wait(35_000);
+
+        const { brew, flow } = driver.result();
+        expect(phase()).toBe('done');
+        expect(inNumbers(flow)).toEqual(METICULOUS_SHOT_IN_NUMBERS);
+        expect([brew.brew_time, brew.brew_beverage_quantity]).toEqual([30, 36]);
+        // Until then both have measured.
+        expect(scale.commands).toEqual([...SET_BACK, 'START', 'STOP']);
+        expect(sensor.commands.at(-1)).toBe('DISABLE');
+      });
+    }
+
+    it('take the weight also from a scale that connects while it is looked for in vain', async () => {
+      expectUnseen([jasmine.stringContaining('could not connect')]);
+      await open(
+        { chosen: true, ms: 5000, inVain: true },
+        { scale: undefined, settings: {} },
+      );
+      await driver.press('start');
+      await driver.wait(2000);
+      await driver.connectScale(scale);
+      await driver.wait(6000);
+      // It is left as it is, as every scale that comes to a brew.
+      expect(new Set(weights())).toEqual(new Set([80]));
+      expect(weights().length).toBe(60);
+      expect(scale.commands).toEqual([]);
+    });
+
+    it('go on to weigh where somebody has started the timer by hand before it answers', async () => {
+      await open({ chosen: false, ms: 3000, inVain: false });
+      await driver.press('waitForMachine');
+      await driver.wait(1000);
+      await driver.press('timer');
+      scale.put({ brew: 5 });
+      await driver.wait(4000);
+      expect(weights().length).toBe(40);
+
+      machine.brew();
+      await driver.wait(4000);
+      expect(weights().length).toBe(80);
+      expect(new Set(weights())).toEqual(new Set([5]));
+      expect(pressures().length).toBeGreaterThan(20);
     });
   });
 });

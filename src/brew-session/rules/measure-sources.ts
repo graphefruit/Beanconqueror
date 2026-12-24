@@ -17,6 +17,8 @@ export interface BrewDevices {
   readonly machine: PreparationDeviceType | undefined;
   /** It is out of reach and sends nothing until it answers. */
   readonly machineAway: boolean;
+  /** It has been so from the start of the brew on, so it has measured nothing of it. */
+  readonly machineMissing?: boolean;
   /** A scale the brew may take: where there are two, a recording keeps its own. */
   readonly scale: boolean;
   /** It has come back into a brew and sent nothing since. */
@@ -132,19 +134,26 @@ export function recordingSources(
 ): MeasureSources {
   const { kind, machine, water } = held;
   const joining = suppliersOf(kind, { ...now, machine: undefined });
-  const weight = held.weight ?? joining.weight;
-  // Unlike a live value, the temperature of the start gives way to a thermometer.
-  const temperature = readingsOf(machine).includes('temperature')
-    ? held.temperature
-    : (joining.temperature ?? held.temperature);
+  const supplierOf = <V extends 'weight' | 'pressure' | 'temperature'>(
+    value: V,
+  ): Held[V] => {
+    const before = held[value];
+    // The temperature of the start is no live value.
+    const measures =
+      before === 'machine'
+        ? !now.machineMissing && readingsOf(machine).includes(value)
+        : before !== null;
+    return measures ? before : (joining[value] ?? before);
+  };
+  const weight = supplierOf('weight');
   return sourcesFrom(
     {
       kind,
       machine,
       weight,
       secondWeight: held.secondWeight ?? onSecondCell(weight, kind, now),
-      pressure: held.pressure ?? joining.pressure,
-      temperature,
+      pressure: supplierOf('pressure'),
+      temperature: supplierOf('temperature'),
       water,
     },
     now,
