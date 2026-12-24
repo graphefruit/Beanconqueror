@@ -86,6 +86,8 @@ export class SanremoBrewMachine implements BrewMachine {
   private stoppedShot: SanremoShotReference | undefined;
   /** What the machine had reported when that went out last. */
   private statusAtStop: SanremoShotData | undefined;
+  /** The one that has to wait, until it goes out; aborted where nobody wants its shot any more. */
+  private waitingStart: AbortController | undefined;
   private readonly safeStop: SanremoStop;
 
   public constructor(
@@ -100,13 +102,17 @@ export class SanremoBrewMachine implements BrewMachine {
     if (!this.startsShots()) {
       return;
     }
-    const choice = this.options.choice();
     this.shotStop = new ShotStop();
+    const { underWatch } = this.safeStop;
+    if (underWatch !== undefined && !(await this.isWantedAfter(underWatch))) {
+      return;
+    }
     const hearer = hearerOf(this.listening, this.options);
+    const { selectedMode, slot } = this.options.choice();
     const start =
-      choice.selectedMode === SanremoYOUMode.SLOT_CONTROLLING
-        ? this.driver.startSlot(choice.slot)
-        : this.driver.startShot(choice.selectedMode);
+      selectedMode === SanremoYOUMode.SLOT_CONTROLLING
+        ? this.driver.startSlot(slot)
+        : this.driver.startShot(selectedMode);
     this.safeStop.expectShot(start);
     try {
       await start;
@@ -131,12 +137,13 @@ export class SanremoBrewMachine implements BrewMachine {
       // The shot of the brew before may show for a moment longer. After a break of the
       // connection nobody knows whether the machine has taken its stop, nor whether it is
       // that one at all, as the driver has not seen another one begin. Where the app
-      // starts them, it is the one of this brew.
+      // starts them, it is the one of this brew, but none before that start has gone out.
       isOver: (status) =>
-        this.driver.getShotReference() === stoppedShot &&
-        (status.reconnectionCounter === statusAtStop.reconnectionCounter
-          ? lastStop.isSent
-          : !this.startsShots() && !hasBegunAnew(statusAtStop, status)),
+        this.startWaits ||
+        (this.driver.getShotReference() === stoppedShot &&
+          (status.reconnectionCounter === statusAtStop.reconnectionCounter
+            ? lastStop.isSent
+            : !this.startsShots() && !hasBegunAnew(statusAtStop, status))),
     });
     this.reader.begin();
     return listening.end;
@@ -151,6 +158,7 @@ export class SanremoBrewMachine implements BrewMachine {
    * the button and this one together would start it again.
    */
   public stop(cause: MachineStopCause): Promise<MachineStopResult> {
+    this.waitingStart?.abort();
     const isDry = cause === 'ranDry';
     if (this.onlyRecords() || (isDry && this.reader?.anotherSeen)) {
       return Promise.resolve('notRunning');
@@ -167,7 +175,7 @@ export class SanremoBrewMachine implements BrewMachine {
 
   public weightStop(): WeightStopTarget | null {
     const choice = this.options.choice();
-    if (!choice || this.onlyRecords()) {
+    if (!choice || this.onlyRecords() || this.startWaits) {
       return null;
     }
     if (!this.options.weightPerProgram) {
@@ -205,6 +213,32 @@ export class SanremoBrewMachine implements BrewMachine {
   private startsShots(): boolean {
     const choice = this.options.choice() ?? {};
     return shotStart({ type: this.type, choice }) === 'app';
+  }
+
+  /** The shot of the brew is still to come: what shows or is weighed by then is none of it. */
+  private get startWaits(): boolean {
+    return this.waitingStart?.signal.aborted === false;
+  }
+
+  /**
+   * A start waits for the stop of the shot before, see `underWatch`, and then until the
+   * brew is ready for it. Resolves whether it is still wanted: a stop and the end of the
+   * brew take it back, and so does another choice that the app starts nothing for.
+   */
+  private async isWantedAfter(stop: Promise<unknown>): Promise<boolean> {
+    const { listening } = this;
+    const start = new AbortController();
+    this.waitingStart = start;
+    listening?.onEnd(() => start.abort());
+    const isWanted = () => !start.signal.aborted && this.startsShots();
+    await stop;
+    if (isWanted()) {
+      await listening?.listener.startsLate?.();
+    }
+    if (this.waitingStart === start) {
+      this.waitingStart = undefined;
+    }
+    return isWanted();
   }
 
   private onlyRecords(): boolean {

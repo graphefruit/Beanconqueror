@@ -1,6 +1,10 @@
 import type { ISettings } from '../../interfaces/settings/iSettings';
-import { ChosenMachine, MACHINE_CAPABILITIES } from './machine-capabilities';
-import type { Suppliers } from './measure-sources';
+import {
+  ChosenMachine,
+  MACHINE_CAPABILITIES,
+  readingsOf,
+} from './machine-capabilities';
+import type { MeasureSources, Suppliers } from './measure-sources';
 
 /**
  * How the app learns that a shot begins: it starts it itself, the machine
@@ -24,6 +28,8 @@ export function shotStart(machine: ChosenMachine | undefined): ShotStart {
 export type StartCause =
   /** A tap on the button of the app, also with two fingers where VoiceOver is on. */
   | 'button'
+  /** The same in the wait for the first weight, as the machine may press by then. */
+  | 'startNow'
   /** The first weight on the scale. */
   | 'scaleWeight'
   /** The button of the scale, whose own timer runs already. */
@@ -32,6 +38,11 @@ export type StartCause =
   | 'temperature'
   /** The report of a machine that its shot began. */
   | 'machine';
+
+/** Somebody asks for the start in the app, so the brew may still get ready for it. */
+export function isTap(cause: StartCause): boolean {
+  return cause === 'button' || cause === 'startNow';
+}
 
 /**
  * What a start of the brew means at its machine:
@@ -49,14 +60,15 @@ export function startAtMachine(
   cause: StartCause,
   shot: ShotStart,
 ): StartAtMachine {
-  if (cause !== 'button' || shot === 'unseen') {
+  if (!isTap(cause) || shot === 'unseen') {
     return 'none';
   }
   return shot === 'app' ? 'sent' : 'awaited';
 }
 
 export interface StartInput {
-  readonly shot: ShotStart;
+  /** That of the brew; undefined while none is connected. */
+  readonly machine: ChosenMachine | undefined;
   readonly barista: boolean;
   readonly espresso: boolean;
   readonly devices: {
@@ -80,19 +92,22 @@ export interface StartInput {
  * presses the button of its scale.
  */
 export type StartTriggers = Readonly<
-  Record<Exclude<StartCause, 'button' | 'scaleButton'>, boolean>
+  Record<Exclude<StartCause, 'button' | 'startNow' | 'scaleButton'>, boolean>
 >;
 
 /**
  * A device beside the machine only starts what the app sees no other way: of
  * a shot the app starts, or the machine reports, the first weight is too late,
- * and a start from it would reach the machine in the middle of the shot.
+ * and a start from it would reach the machine in the middle of the shot. Nor does
+ * a pressure sensor where the machine tells the pressure itself, as a Xenia does
+ * that tells nobody of its shot: the brew takes nothing from that sensor.
  */
 export function startTriggers(input: StartInput): StartTriggers {
-  const { devices, settings } = input;
-  const unseen = !input.barista && input.shot === 'unseen';
+  const { machine, devices, settings } = input;
+  const shot = shotStart(machine);
+  const unseen = !input.barista && shot === 'unseen';
   return {
-    machine: input.shot === 'machine',
+    machine: shot === 'machine',
     scaleWeight:
       unseen &&
       devices.scale &&
@@ -101,12 +116,26 @@ export function startTriggers(input: StartInput): StartTriggers {
       unseen &&
       input.espresso &&
       devices.pressureSensor &&
+      !readingsOf(machine?.type).includes('pressure') &&
       settings.pressure_threshold_active === true,
     temperature:
       unseen &&
       devices.thermometer &&
       settings.temperature_threshold_active === true,
   };
+}
+
+/**
+ * Whether the start button of a scale starts the clock of the brew, or lets it go on: only
+ * of a scale that weighs the brew, so not beside a machine that does. And not in the
+ * barista mode, which records the shots of its machine: without one, the button would
+ * only store an empty shot.
+ */
+export function scaleButtonStarts({
+  weight,
+  kind,
+}: Pick<MeasureSources, 'weight' | 'kind'>): boolean {
+  return weight === 'scale' && !kind.barista;
 }
 
 /** The time a brew shows before its start: whose it is, and what would record the brew. */
@@ -118,7 +147,7 @@ export interface StandingTime {
   readonly measured: boolean;
   /** Someone entered it in this brew. */
   readonly entered: boolean;
-  readonly suppliers: Suppliers;
+  readonly suppliers: Suppliers & Pick<MeasureSources, 'machine'>;
 }
 
 /**
@@ -137,7 +166,7 @@ export function timeAtStart(time: StandingTime): TimeAtStart {
   if (!time.stored && !time.measured && !time.entered) {
     return 'makesWay';
   }
-  const { weight, pressure, temperature } = time.suppliers;
+  const { weight, pressure, temperature, machine } = time.suppliers;
   if (
     [weight, pressure, temperature].some(
       (device) => device !== null && device !== 'machine',
@@ -145,9 +174,10 @@ export function timeAtStart(time: StandingTime): TimeAtStart {
   ) {
     return 'lockedByDevice';
   }
-  // A machine that weighs stands in for the scale. The other machines have
-  // never asked for a reset, though a Sanremo YOU sets the clock to 0 as well.
-  return weight === 'machine' ? 'lockedByMachine' : 'goesOn';
+  // The clock begins at 0 with the shot that such a machine reports.
+  return machine && MACHINE_CAPABILITIES[machine].reportsShot
+    ? 'lockedByMachine'
+    : 'goesOn';
 }
 
 /** What is known of the shot of a brew when its machine is out of reach. */

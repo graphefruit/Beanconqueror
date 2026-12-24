@@ -65,6 +65,8 @@ describe('BrewBrewingGraphComponent shot end', () => {
   let bleManager: { getScale: jasmine.Spy };
   let readInternalJSONFile: jasmine.Spy<(path: string) => Promise<BrewFlow>>;
   let isCapacitor: boolean;
+  /** That of the brew. */
+  let machineType: PreparationDeviceType;
   let shotStart: number;
   let lastWeight: number;
 
@@ -94,6 +96,7 @@ describe('BrewBrewingGraphComponent shot end', () => {
     shotStart = Date.now();
     lastWeight = 0;
     isCapacitor = true;
+    machineType = PreparationDeviceType.SANREMO_YOU;
     readInternalJSONFile = jasmine.createSpy('readInternalJSONFile');
 
     settings = new Settings();
@@ -153,7 +156,7 @@ describe('BrewBrewingGraphComponent shot end', () => {
           Math.floor((Date.now() - shotStart) / 1000),
         ),
         ...sourcesWith(() => ({
-          machine: PreparationDeviceType.SANREMO_YOU,
+          machine: machineType,
           scale: bleManager.getScale() !== null,
           espresso: preparation.style_type === PREPARATION_STYLE_TYPE.ESPRESSO,
           barista: component.baristamode,
@@ -233,10 +236,7 @@ describe('BrewBrewingGraphComponent shot end', () => {
   function press(...bars: number[]): void {
     for (const pressure of bars) {
       nextTick();
-      internals().takeMachineFrame(
-        { type: PreparationDeviceType.SANREMO_YOU },
-        { pressure },
-      );
+      internals().takeMachineFrame({ type: machineType }, { pressure });
     }
   }
 
@@ -465,7 +465,11 @@ describe('BrewBrewingGraphComponent shot end', () => {
   });
 
   describe('by pressure without a scale', () => {
-    beforeEach(() => bleManager.getScale.and.returnValue(null));
+    beforeEach(() => {
+      // One that does not report the end of its shot.
+      machineType = PreparationDeviceType.MOVE2;
+      bleManager.getScale.and.returnValue(null);
+    });
 
     it('stops when the pressure falls to the threshold after a shot', () => {
       press(...repeat(9, 110), 5);
@@ -540,9 +544,19 @@ describe('BrewBrewingGraphComponent shot end', () => {
       expect(internals().flow_profile_raw.pressureFlow.length).toBe(100);
       expect(shotEnded()).toBeTrue();
     });
+
+    it('keeps running where the machine reports the end itself', () => {
+      machineType = PreparationDeviceType.SANREMO_YOU;
+
+      press(...repeat(9, 110), 1);
+
+      expect(shotEnded()).toBeFalse();
+    });
   });
 
   it('ignores the pressure for the shot end while a scale is connected', () => {
+    machineType = PreparationDeviceType.MOVE2;
+
     press(...repeat(9, 110), 1);
 
     expect(shotEnded()).toBeFalse();

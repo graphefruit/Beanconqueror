@@ -99,32 +99,35 @@ describe('A sensor beside', () => {
   });
 
   describe('a Xenia without a script for the start, of whose shot nobody else tells,', () => {
-    for (const [measured, device, reach] of [
-      [
-        'pressure',
-        () => ({ pressure }),
-        (on: boolean) => pressure.put(on ? BAR : 0),
-      ],
-      [
-        'temperature',
-        () => ({ thermometer }),
-        (on: boolean) => thermometer.put(on ? HOT : CELSIUS),
-      ],
-    ] as const) {
-      it(`starts the clock with its ${measured}`, async () => {
-        await open(new XeniaStub({ start: 0 }), device(), STARTED_BY_SENSOR);
-        reach(false);
-        await driver.wait(3000);
-        expect(phase()).toBe('before');
+    const openIt = (devices: NearbyDevices) =>
+      open(new XeniaStub({ start: 0 }), devices, STARTED_BY_SENSOR);
 
-        reach(true);
+    it('starts nothing with its pressure, which that machine tells itself, and is told nothing', async () => {
+      const told = await pressure.commandsDuring(async () => {
+        await openIt({ pressure });
+        pressure.put(BAR);
         await driver.wait(3000);
-        expect([phase(), commands()]).toEqual(['running', []]);
-        expect(driver.result().brew.brew_time).toBeGreaterThan(1);
-        expect(pressures()).not.toContain(BAR);
-        expect(temperatures()).not.toContain(HOT);
       });
-    }
+      expect([phase(), commands(), told]).toEqual(['before', [], []]);
+
+      await driver.press('start');
+      await driver.wait(3000);
+      expect(phase()).toBe('running');
+      expect(pressures()).not.toContain(BAR);
+    });
+
+    it('starts the clock with its temperature', async () => {
+      await openIt({ thermometer });
+      thermometer.put(CELSIUS);
+      await driver.wait(3000);
+      expect(phase()).toBe('before');
+
+      thermometer.put(HOT);
+      await driver.wait(3000);
+      expect([phase(), commands()]).toEqual(['running', []]);
+      expect(driver.result().brew.brew_time).toBeGreaterThan(1);
+      expect(temperatures()).not.toContain(HOT);
+    });
   });
 
   for (const [name, make] of STARTED_BY_THE_APP) {

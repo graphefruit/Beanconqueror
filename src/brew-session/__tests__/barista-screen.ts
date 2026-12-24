@@ -33,6 +33,10 @@ export interface BaristaScreen {
   connections(): { readonly machine: boolean; readonly scale: boolean };
   /** Taps the button that connects the machine again. */
   connectMachineAgain(): Promise<void>;
+  /** Whether it offers to look for a scale. */
+  offersScale(): boolean;
+  /** Taps the button that looks for a scale. */
+  lookForScale(): Promise<void>;
   /** Opens the menu to connect and disconnect Bluetooth devices. */
   openDeviceMenu(): Promise<void>;
   /** Tells that only one of the two cups of a shot is on the scale. */

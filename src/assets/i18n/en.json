@@ -1167,6 +1167,7 @@
         },
         "SHOT_START_FAILED": "The shot could not be started.",
         "SHOT_STOP_FAILED": "The shot could not be stopped. Please stop it on the machine.",
+        "NOTED_AS_FAILED": "failed",
         "CONNECTION_INTERRUPTED": "The connection to the machine is interrupted. Until it is back, its values are missing.",
         "TYPE_XENIA": {
             "TITLE": "Xenia Machine",
@@ -1187,6 +1188,7 @@
             "SCRIPT_START_RETRY": "The script did not start, trying again.",
             "SCRIPT_STOP_FAILED": "The script could not be stopped.",
             "SCRIPTS_COULD_NOT_BE_LOADED": "The scripts could not be loaded from the Xenia.",
+            "SCRIPT_BY_NUMBER": "Script {{number}}",
             "LOGS_COULD_NOT_BE_LOADED": "The logs could not be loaded from the Xenia."
         },
         "API_VERSION": "Api Version",
@@ -1750,7 +1752,7 @@
     "PREPARATION_TYPE_GAGGIUINO": "Gaggiuino",
     "NAV_BARISTAMODE_SECTION": "Baristamode",
     "PRESSURE_THRESHOLD_STOP_ACTIVE": "Stop timer with predefined pressure",
-    "PRESSURE_THRESHOLD_STOP_ACTIVE_DESCRIPTION": "This setting is just used for brews of type 'espresso'. The brew will only be stopped when a minimum of 10 seconds has passed, and minimum one time 1 bar of pressure has been reached.After those conditions are met, the minimum pressure threshold rate set here will be checked and if reached the brew will be stopped. ATTENTION: This won't take effect if you have a smart scale connected.",
+    "PRESSURE_THRESHOLD_STOP_ACTIVE_DESCRIPTION": "This setting is just used for brews of type 'espresso'. The brew will only be stopped when a minimum of 10 seconds has passed, and minimum one time 1 bar of pressure has been reached.After those conditions are met, the minimum pressure threshold rate set here will be checked and if reached the brew will be stopped. ATTENTION: This won't take effect if you have a smart scale connected, nor with a Sanremo YOU or a Meticulous, which report the end of the shot themselves.",
     "ANALYTICS": {
         "TURN_ON_TITLE": "Turn on analytics?",
         "ON": "Analytics on",

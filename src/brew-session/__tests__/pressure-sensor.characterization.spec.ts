@@ -181,6 +181,63 @@ describe('A pressure sensor in a brew', () => {
     expect([waiting, starting]).toEqual([['ZERO'], []]);
   });
 
+  describe('in the wait for the first weight, which has begun with a zero,', () => {
+    const openWithWait = (setup: Partial<BrewSetup> = {}) =>
+      open({
+        devices: { pressure: sensor, scale: new BleScale() },
+        ...setup,
+        settings: {
+          bluetooth_scale_listening_threshold_active: true,
+          ...setup.settings,
+        },
+      });
+    /** The machine presses a second after the wait has begun. */
+    const waitUnderPressure = async (setup?: Partial<BrewSetup>) => {
+      await openWithWait(setup);
+      expect(await told(() => driver.press('waitForScale'))).toEqual(['ZERO']);
+      sensor.put(9);
+      await driver.wait(1000);
+    };
+
+    it('is not set to zero again under the pressure by "Start now"', async () => {
+      await waitUnderPressure();
+      const starting = await told(async () => {
+        await driver.press('startNow');
+        await driver.wait(1000);
+      });
+      expect([phase(), starting]).toEqual(['running', []]);
+      expect(pressures().at(-1)).toBeCloseTo(9, 1);
+    });
+
+    it('is not either by a double tap with two fingers, which starts the brew as that does', async () => {
+      await waitUnderPressure({ voiceOver: true });
+      const starting = await told(async () => {
+        await driver.magicTap();
+        await driver.wait(1000);
+      });
+      expect([phase(), starting]).toEqual(['running', []]);
+    });
+
+    it('is not either where "Start now" comes while the scale is still set back', async () => {
+      await openWithWait({ settings: { bluetooth_command_delay: 500 } });
+      const starting = await told(async () => {
+        await driver.tap('waitForScale');
+        await driver.wait(300);
+        await driver.tap('startNow');
+        await driver.wait(5000);
+      });
+      expect([phase(), starting]).toEqual(['running', ['ZERO']]);
+    });
+
+    it('is set to zero as ever by the double tap once the wait was given up', async () => {
+      await openWithWait({ voiceOver: true });
+      await driver.press('waitForScale');
+      await driver.press('stopWaiting');
+      expect(await told(() => driver.magicTap())).toEqual(['ZERO']);
+      expect(phase()).toBe('running');
+    });
+  });
+
   it('is not set to zero under the pressure that comes before the first weight when it is back in that wait', async () => {
     const scale = new BleScale();
     await open({

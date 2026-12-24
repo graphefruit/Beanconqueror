@@ -393,6 +393,54 @@ describe('The devices of a brew', () => {
       expect(driver.result().flow.waterDispensed.length).toBeGreaterThan(10);
     });
 
+    it('end the brew with the fall of the pressure that a sensor measures in its place, as nobody reports the end', async () => {
+      const machine = new SanremoStub();
+      await openEspresso({
+        machine,
+        scale: undefined,
+        pressure: sensor,
+        settings: ENDS_BY_PRESSURE,
+      });
+      machine.dropSocket();
+      await driver.press('start');
+      sensor.put(9);
+      await driver.wait(20_000);
+      expect(phase()).toBe('running');
+      sensor.put(0);
+      await driver.wait(500);
+      expect([phase(), driver.result().stoppedBy]).toEqual([
+        'done',
+        'pressureEnded',
+      ]);
+      expect(commands()).toEqual([START_P1]);
+    });
+
+    it('leave the end to it once it answers', async () => {
+      const machine = new SanremoStub();
+      await openEspresso({
+        machine,
+        scale: undefined,
+        pressure: sensor,
+        settings: ENDS_BY_PRESSURE,
+      });
+      machine.dropSocket();
+      await driver.press('start');
+      sensor.put(9);
+      await driver.wait(1000);
+      machine.takeSockets();
+      await driver.wait(19_000);
+      sensor.put(0);
+      await driver.wait(2000);
+      expect(phase()).toBe('running');
+
+      machine.endShot();
+      await driver.wait(1000);
+      expect([phase(), driver.result().stoppedBy]).toEqual([
+        'done',
+        'machineEnded',
+      ]);
+    });
+
     it('do not set a sensor to zero in the place of a Sanremo YOU, which can brew by then', async () => {
       const offset = 0.6;
       const machine = new SanremoStub();

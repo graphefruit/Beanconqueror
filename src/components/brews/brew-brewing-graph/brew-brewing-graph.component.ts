@@ -94,6 +94,8 @@ import type { ScaleReading } from '../../../brew-session/rules/scale-reading';
 import type { SensorReading } from '../../../brew-session/rules/sensor-reading';
 import {
   countsFromTap,
+  isTap,
+  scaleButtonStarts,
   ShotStart,
   shotStart,
   startAtMachine,
@@ -771,7 +773,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
    */
   public readonly startTriggers = computed(() =>
     startTriggers({
-      shot: this.whoStartsShot(),
+      machine: this.chosenMachine(),
       barista: this.baristamode,
       espresso: this.preparationStyle() === PREPARATION_STYLE_TYPE.ESPRESSO,
       devices: {
@@ -1266,7 +1268,10 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   /** The start button of the scale starts or resumes the brew as the app's does. */
   private startFromScale(): void {
     const timer = this.brewComponent?.timer;
-    if (timer?.isTimerRunning() !== false) {
+    if (
+      !scaleButtonStarts(this.sources()) ||
+      timer?.isTimerRunning() !== false
+    ) {
       return;
     }
     const start = timer.timer.hasStarted
@@ -1826,6 +1831,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
           this.cover = this.uiAlert.showLoadingSpinner(key);
         }
       },
+      startsLate: () => this.beginLate(),
       shotStarted: ({ profile }, key) => {
         endIsKnown = false;
         this.brewEnd.forget();
@@ -1857,7 +1863,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       reachable: () => this.leaveToMachine(),
       lost,
       notice: (key) => this.machineNotice(key),
-      note: (line) => lines.push(this.timedLine(line)),
+      note: (line, taken) => this.noteOrder(lines, line, taken),
     };
   }
 
@@ -2099,6 +2105,21 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.updateChart();
   }
 
+  /**
+   * The machine gets its start only now, so the brew begins as after a tap at this moment.
+   * The graph is cleared only once the scale shows 0 g: the first weights of a new one
+   * count whatever they are, and those of a cup would stop the shot.
+   */
+  private async beginLate(): Promise<void> {
+    const listening = this.endListening;
+    await this.timerStartPressed('button');
+    if (this.endListening === listening) {
+      this.clearRecording();
+      this.brewComponent.forgetWeighed();
+      this.beginShot();
+    }
+  }
+
   /** The app waits no longer and the brew runs, with the report of the machine or without. */
   private endWait(): void {
     if (this.awaitsShot()) {
@@ -2180,7 +2201,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     if (this.machineOfBrew()?.isAway?.()) {
       await this.beginWithoutMachine();
     }
-    if (cause !== 'button' || !this.canTareAtStart()) {
+    if (!isTap(cause) || !this.canTareAtStart()) {
       return !this.left;
     }
     if (this.scaleLink.weight() !== 0) {
@@ -3161,6 +3182,21 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
   public unignoreWeightClicked() {
     this.ignoreScaleWeight = false;
+  }
+
+  /** The line stands there at once, and says later that the machine did not take the order. */
+  private noteOrder(
+    lines: string[],
+    line: string,
+    taken: Promise<unknown>,
+  ): void {
+    const at = lines.push(this.timedLine(line)) - 1;
+    taken.catch(() => {
+      const failed = this.translate.instant(
+        'PREPARATION_DEVICE.NOTED_AS_FAILED',
+      ) as string;
+      lines[at] += ` - ${failed}`;
+    });
   }
 
   /** What the machine is told, with the time of the brew it belongs to. */

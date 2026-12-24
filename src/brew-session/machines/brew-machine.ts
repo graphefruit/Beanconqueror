@@ -56,8 +56,17 @@ export interface MachineListener {
    * meanwhile, if there is something.
    */
   awaitsShot?(key?: string): void;
-  /** A line for the note of the brew, which puts its time before it: what the machine was told. */
-  note?(line: string): void;
+  /**
+   * The start that was asked for had to wait and can go out only now, so nothing that was
+   * timed and measured since belongs to the shot. The brew gets ready as for any other
+   * start and begins anew; the start goes out once this resolves.
+   */
+  startsLate?(): Promise<void>;
+  /**
+   * A line for the note of the brew, which puts its time before it: what the machine was
+   * told. `taken` rejects where the machine did not take that, and the line then says so.
+   */
+  note?(line: string, taken: Promise<unknown>): void;
 }
 
 /** What became of a stop. Only some machines confirm one, the others leave it at `sent`. */
@@ -92,7 +101,9 @@ export interface BrewMachine {
    * Starts the shot the user chose at it. Only for a machine the app starts.
    * Who listens by then hears what becomes of it, so a brew listens first.
    * Rejects when the machine did not take the start; the listener has the
-   * notice for the user by then.
+   * notice for the user by then. One that has to wait for the stop of the shot
+   * before goes out late, see startsLate(), and never once a stop or the end of
+   * the brew comes meanwhile.
    */
   start(): Promise<void>;
   /**

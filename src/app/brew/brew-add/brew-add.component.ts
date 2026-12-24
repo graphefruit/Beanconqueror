@@ -25,6 +25,7 @@ import {
 import { Capacitor } from '@capacitor/core';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
+import type { StartCause } from '../../../brew-session/rules/start-rules';
 import { Bean } from '../../../classes/bean/bean';
 import { Brew } from '../../../classes/brew/brew';
 import { BrewFlow } from '../../../classes/brew/brewFlow';
@@ -319,7 +320,7 @@ export class BrewAddComponent implements OnDestroy {
         this.speakResetFirst(timer.getSeconds());
         return;
       }
-      await this.brewBrewing.timerStartPressed('button');
+      await this.brewBrewing.timerStartPressed(this.causeOfTap());
       // A wait for the machine says itself what to do there.
       if (timer.isTimerRunning() && !awaitsShot()) {
         this.textToSpeech.speakInFull(
@@ -329,6 +330,12 @@ export class BrewAddComponent implements OnDestroy {
     } finally {
       this.magicTapBusy = false;
     }
+  }
+
+  /** The double tap starts a brew as the main button of the bar does. */
+  private causeOfTap(): StartCause {
+    const { main } = this.brewBrewing.barButtons();
+    return main === 'startNow' ? main : 'button';
   }
 
   private speakResetFirst(seconds: number): void {
