@@ -4,8 +4,9 @@ import { TestBed } from '@angular/core/testing';
 import { ModalController, Platform } from '@ionic/angular';
 
 import { TranslateService } from '@ngx-translate/core';
-import { NEVER } from 'rxjs';
+import { NEVER, Subject } from 'rxjs';
 
+import type { MachineMoment } from '../../../../brew-session/brew-session';
 import { Brew } from '../../../../classes/brew/brew';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
 import { Preparation } from '../../../../classes/preparation/preparation';
@@ -753,6 +754,26 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
 
     expect(shown).toHaveBeenCalledTimes(1);
     expect(graph.style.display).toBe('none');
+  });
+
+  it('stops a brew that runs when a Xenia is found, but not once it is left', () => {
+    const moments$ = new Subject<MachineMoment>();
+    const pauseTimer = jasmine.createSpy('pauseTimer');
+    Object.assign(
+      component,
+      machineOfForm(() => undefined, moments$),
+    );
+    Object.assign(component.brewComponent.timer, { pauseTimer });
+    component.ngOnInit();
+    const { XENIA } = PreparationDeviceType;
+
+    moments$.next({ kind: 'comes', type: XENIA });
+    expect(pauseTimer).toHaveBeenCalledOnceWith('machineCame');
+
+    component.destroy();
+    moments$.next({ kind: 'comes', type: XENIA });
+    expect(pauseTimer).toHaveBeenCalledTimes(1);
+    expect(moments$.observed).toBeFalse();
   });
 
   it('leaves the Sanremo YOU connection to the method, which may share it with the machine page', () => {

@@ -1,6 +1,9 @@
-import { NEVER } from 'rxjs';
+import { NEVER, type Observable } from 'rxjs';
 
-import type { MachineConnection } from '../../../../brew-session/brew-session';
+import type {
+  MachineConnection,
+  MachineMoment,
+} from '../../../../brew-session/brew-session';
 import type { MachineLink } from '../../../../brew-session/machine-link';
 import type { PreparationDeviceType } from '../../../../enums/preparationDevice/preparationDeviceType';
 
@@ -25,14 +28,17 @@ const NONE: Now = () => undefined;
  * The machine of the form, as a graph gets it with its inputs. A spec assigns it to a graph
  * that it makes without the form, and it goes with the old graph, as those specs do.
  */
-export function machineOfForm(now: Now) {
+export function machineOfForm(
+  now: Now,
+  moments$: Observable<MachineMoment> = NEVER,
+) {
   return {
     machine: () => ({
       connection: () => {
         const machine = now();
         return machine && { ...machine, lag: machine.lag ?? (() => 1) };
       },
-      moments$: NEVER,
+      moments$,
     }),
     chosenAtMachine: () => () => {
       const { type, params = {} } = now() ?? {};

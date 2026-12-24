@@ -381,6 +381,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
   public PREPARATION_STYLE_TYPE = PREPARATION_STYLE_TYPE;
 
+  /** Both end in destroy(), with all else that the brew listens to. */
   private bluetoothSubscription: Subscription | undefined;
   private machineSubscription: Subscription | undefined;
 
