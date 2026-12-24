@@ -8,8 +8,11 @@ import {
   chooseInBrewSelect,
   expectBrewFormOpen,
   fillBrewField,
+  finishBrew,
   openAddBrew,
   saveBrew,
+  startBrew,
+  startButton,
   WATER,
 } from './support/brew-form';
 import { addCustomMethod } from './support/brew-methods';
@@ -122,9 +125,7 @@ for (const section of SECTIONS) {
       await expect(
         page.getByRole('heading', { name: section.hidden }),
       ).toHaveCount(0);
-      await expect(
-        page.getByRole('button', { name: 'Start timer' }),
-      ).toBeVisible();
+      await expect(startButton(page)).toBeVisible();
       await fillBrewField(page, 'Dose (g)', '16');
       await saveBrew(page);
       await expect.poll(async () => (await storedBrews(page)).length).toBe(2);
@@ -170,8 +171,7 @@ test('a scale records a brew after the method the form opened with hid every tim
   await expect(
     page.getByRole('button', { name: 'Preparation, V60' }),
   ).toBeVisible();
-  await page.getByRole('button', { name: 'Start timer' }).click();
-  await expect(page.getByRole('button', { name: /^Done\b/ })).toBeVisible();
+  await startBrew(page);
   await page.clock.fastForward(5000);
 
   // The web build simulates a scale while the timer runs: its weight lands in
@@ -180,10 +180,7 @@ test('a scale records a brew after the method the form opened with hid every tim
   await expect(
     page.getByRole('button', { name: 'Download flow profile' }),
   ).toBeVisible();
-  await page.getByRole('button', { name: /^Done\b/ }).click();
-  await expect(
-    page.getByRole('button', { name: 'Resume timer' }),
-  ).toBeVisible();
+  await finishBrew(page);
   await saveBrew(page);
 
   await expect.poll(async () => (await storedBrews(page)).length).toBe(2);

@@ -124,6 +124,75 @@ export function mainBrewButton(page: Page): Locator {
   return brewBar(page).getByRole('button').last();
 }
 
+export function startButton(page: Page): Locator {
+  return page.getByRole('button', { name: 'Start timer', exact: true });
+}
+
+/** "Done · 0:24", there while the brew runs. */
+export function doneButton(page: Page): Locator {
+  return page.getByRole('button', { name: /^Done\b/ });
+}
+
+/** There once the brew has stopped. */
+export function resumeButton(page: Page): Locator {
+  return page.getByRole('button', { name: 'Resume timer', exact: true });
+}
+
+/** Opens the live view from the form. */
+export function liveViewButton(page: Page): Locator {
+  return page.getByRole('button', { name: 'Maximize flow graph', exact: true });
+}
+
+/** The way from the live view back into the form, there only while the live view is open. */
+export function backToBrewButton(page: Page): Locator {
+  return page.getByRole('button', { name: 'Back to the brew', exact: true });
+}
+
+/** Starts the brew and waits until it runs, before a test moves the time. */
+export async function startBrew(page: Page): Promise<void> {
+  await startButton(page).click();
+  await expectBrewRuns(page);
+}
+
+/** Ends the brew with "Done", which leads from the live view back into the form. */
+export async function finishBrew(page: Page): Promise<void> {
+  await doneButton(page).click();
+  await expect(backToBrewButton(page)).toHaveCount(0);
+  await expect(resumeButton(page)).toBeVisible();
+}
+
+/** Lets a stopped brew go on. */
+export async function resumeBrew(page: Page): Promise<void> {
+  await resumeButton(page).click();
+  await expectBrewRuns(page);
+}
+
+async function expectBrewRuns(page: Page): Promise<void> {
+  // While a live view comes in with the brew, the form still has the button, too.
+  await expect(doneButton(page).first()).toBeVisible();
+}
+
+/** Takes the time of the brew back, and what was recorded of it. */
+export async function resetBrew(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Reset timer', exact: true }).click();
+  await expect(startButton(page)).toBeVisible();
+}
+
+/**
+ * Opens the live view from the form and waits until it lies over that: only
+ * then a button that both have is found once.
+ */
+export async function openLiveView(page: Page): Promise<void> {
+  await liveViewButton(page).click();
+  await expect(backToBrewButton(page)).toBeVisible();
+}
+
+/** Goes back into the form; a brew that runs goes on there. */
+export async function leaveLiveView(page: Page): Promise<void> {
+  await backToBrewButton(page).click();
+  await expect(backToBrewButton(page)).toHaveCount(0);
+}
+
 export async function saveBrew(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);

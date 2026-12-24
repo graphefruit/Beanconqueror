@@ -11,7 +11,12 @@ import {
   withLiveViewOnStart,
 } from '../perf/live-start';
 import { LIVE_GRAPH, measureStream, type LiveGraphView } from '../perf/perf';
-import { openAddBrew, showBrewsTab } from '../support/brew-form';
+import {
+  openAddBrew,
+  openLiveView,
+  showBrewsTab,
+  startBrew,
+} from '../support/brew-form';
 import { generateDataSet } from '../support/synthetic-data';
 import {
   APKS,
@@ -98,11 +103,9 @@ async function measure(series: Series, view: LiveGraphView): Promise<void> {
   const page = app.page;
   await instrument(page);
   await openForm(app);
-  await page.getByRole('button', { name: 'Start timer' }).click();
-  // While the timer runs, the bar "Brewing" shows "Done · 0:01".
-  await expect(page.getByRole('button', { name: /^Done\b/ })).toBeVisible();
+  await startBrew(page);
   if (view === 'maximized') {
-    await page.getByRole('button', { name: 'Maximize flow graph' }).click();
+    await openLiveView(page);
     await expect(
       page.locator(LIVE_GRAPH.canvases.maximized).first(),
     ).toBeVisible({ timeout: 30_000 });

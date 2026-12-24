@@ -209,6 +209,12 @@ and unawaited Playwright calls; the existing ones are frozen in `eslint-suppress
 locator by tag or class that a test still needs lives in `e2e/support`, next to the screen's other
 helpers, until the screen gives the element a role and name.
 
+A brew is run through `e2e/support/brew-form.ts`, the only file with the names of the buttons for it:
+`openAddBrew()` opens the form, `expectBrewFormOpen()` waits for one that opens another way, and
+`startBrew()`, `finishBrew()`, `resumeBrew()`, `resetBrew()`, `openLiveView()` and `leaveLiveView()`
+each wait for what the tap leads to. Where a test has to look at a button itself, `startButton()` and
+its siblings give it.
+
 `expectScreenContract(page, { heading, items })` from `e2e/support/a11y-contract.ts` checks the
 view on top against the contract every screen keeps, and runs axe on it, which must find nothing:
 

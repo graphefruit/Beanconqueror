@@ -12,7 +12,11 @@ import {
   BREW_TEST_START,
   brewAction,
   brewField,
+  finishBrew,
+  leaveBrewForm,
   openAddBrew,
+  openLiveView,
+  startBrew,
 } from '../support/brew-form';
 import { startWithFirstBrew, type FirstBrewData } from '../support/first-brew';
 import { waitForAnimations } from '../support/layout';
@@ -80,19 +84,14 @@ async function shoot(
   writeFileSync(conceptFile(`${file}-aria.yml`), await item.ariaSnapshot());
 }
 
-async function startTimer(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Start timer' }).click();
-  await expect(page.getByRole('button', { name: /^Done\b/ })).toBeVisible();
-}
-
 test('the form field after "Done" against the concept frame', async ({
   page,
 }, testInfo) => {
   await start(page, testInfo);
   await openAddBrew(page);
-  await startTimer(page);
+  await startBrew(page);
   await page.clock.fastForward(28_000);
-  await page.getByRole('button', { name: /^Done\b/ }).click();
+  await finishBrew(page);
   await expect(timeField(page)).toHaveValue(/^0:(28|29|30)$/);
 
   const file = `brew-time/form-done/${testInfo.project.name}`;
@@ -128,7 +127,7 @@ test('the form field over ten minutes and across the hour', async ({
 }, testInfo) => {
   await start(page, testInfo);
   await openAddBrew(page);
-  await startTimer(page);
+  await startBrew(page);
   await page.clock.fastForward(625_000);
   await expect(timeField(page)).toHaveValue(/^10:2[5-7]$/);
   await shoot(page, testInfo, 'form-1025');
@@ -144,11 +143,8 @@ test('the form field over ten minutes and across the hour', async ({
 test('the live view across the hour', async ({ page }, testInfo) => {
   await start(page, testInfo);
   await openAddBrew(page);
-  await page.getByRole('button', { name: 'Maximize flow graph' }).click();
-  await expect(
-    page.getByRole('button', { name: 'Back to the brew' }),
-  ).toBeVisible();
-  await startTimer(page);
+  await openLiveView(page);
+  await startBrew(page);
   const time = page.locator('brew-flow .measure .time');
   const parts = ['brew-flow .measure .first .time', 'brew-flow .graph-host'];
 
@@ -193,9 +189,9 @@ test('the form field with hundredths of a second', async ({
     });
   });
   await openAddBrew(page);
-  await startTimer(page);
+  await startBrew(page);
   await page.clock.fastForward(25_340);
-  await page.getByRole('button', { name: /^Done\b/ }).click();
+  await finishBrew(page);
   await expect(timeField(page)).toHaveValue(/^0:2[5-7]\.\d\d$/);
   await shoot(page, testInfo, 'form-milliseconds');
 });
@@ -222,7 +218,7 @@ test('a stored brew and one without a time, opened to edit', async ({
   await brewAction(page, 'Edit', 0);
   await expect(timeField(page)).toHaveValue('1:35');
   await shoot(page, testInfo, 'form-stored');
-  await page.getByRole('button', { name: 'Back', exact: true }).last().click();
+  await leaveBrewForm(page);
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
   await brewAction(page, 'Edit', 1);
