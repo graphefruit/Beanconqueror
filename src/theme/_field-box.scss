@@ -24,14 +24,20 @@
   line-height: 1.35;
 }
 
-// Only a word as long as "Mühlengeschwindigkeit" is hyphenated; a shorter one
-// moves down whole, or its box takes a row of its own.
+// Only a word as long as "Extraktionsausbeute" is hyphenated; a shorter one
+// moves down whole, or its box takes a row of its own. A name with a soft hyphen
+// (told by `data-name`) breaks there and nowhere else: WebKit would rather take
+// the last syllable that fits, "Mühlengeschwin-digkeit".
 @mixin label-breaks {
   hyphens: auto;
   hyphenate-limit-chars: 14 7 7;
   -webkit-hyphenate-limit-before: 7;
   -webkit-hyphenate-limit-after: 7;
   overflow-wrap: break-word;
+
+  &[data-name*='\ad'] {
+    hyphens: manual;
+  }
 }
 
 @mixin words {

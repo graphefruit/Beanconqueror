@@ -1,16 +1,19 @@
+@let name = label() | translate;
 @if (readonly()) {
-  @let name =
+  @let nameAndValue =
     'A11Y.CELL_VALUE'
       | translate
         : {
-            label: (label() | translate),
+            label: name,
             value: said() || ('A11Y.CELL_EMPTY' | translate),
           };
-  <div class="parts group" role="group" [attr.aria-label]="name">
+  <div class="parts group" role="group" [attr.aria-label]="nameAndValue">
     <!-- Also as text, for screen readers that skip a group's label. -->
-    <span class="visually-hidden">{{ name }}</span>
+    <span class="visually-hidden">{{ nameAndValue }}</span>
     <span class="label" aria-hidden="true"
-      ><span #labelText>{{ label() | translate }}</span></span
+      ><span #labelText [attr.data-name]="box() ? name : null">{{
+        name
+      }}</span></span
     >
     <span class="line" aria-hidden="true">
       <span class="figure" [class.bq-figure]="inDigits()">
@@ -27,7 +30,7 @@
 } @else {
   <div class="parts" [attr.data-text]="longText()">
     <label class="label" [id]="labelId" [for]="id"
-      ><span #labelText>{{ label() | translate }}</span>
+      ><span #labelText [attr.data-name]="box() ? name : null">{{ name }}</span>
       @if (required()) {
         <span class="required" aria-hidden="true">*</span>
       }

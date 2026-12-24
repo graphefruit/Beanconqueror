@@ -152,6 +152,21 @@ describe('CellComponent as a box', () => {
     );
   });
 
+  it('breaks a long name by its syllables, or only where the name itself says so', async () => {
+    const breaks = () => getComputedStyle(find('.label > span')).hyphens;
+    host.label.set('Mühlengeschwindigkeit');
+    await render();
+    expect(breaks()).toBe('auto');
+
+    host.label.set('Mühlen\u00adgeschwindigkeit');
+    await render();
+    expect(breaks()).toBe('manual');
+
+    host.readonly.set(true);
+    await render();
+    expect(breaks()).toBe('manual');
+  });
+
   it('shows the focus as a ring around the whole box, in place of its edge', async () => {
     field().focus();
     await render();
