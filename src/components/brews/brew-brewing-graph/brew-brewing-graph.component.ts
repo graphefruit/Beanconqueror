@@ -237,8 +237,8 @@ interface ShotTarget extends WeightStopTarget {
 }
 
 /** What the part of a machine says of it now; null where no weight stops it. */
-function targetOf(machine: BrewMachine | undefined): ShotTarget | null {
-  const stop = machine?.weightStop();
+function targetOf(machine: BrewMachine): ShotTarget | null {
+  const stop = machine.weightStop();
   return stop ? { ...stop, machine: machine.type } : null;
 }
 
