@@ -892,6 +892,10 @@ ion-button.ion-color-accent.button-clear {
 
 .bq-on-head {
   @include head-tokens;
+  // The bar at its top: the title, the line below it and "Save" grow a little.
+  --bq-type-head-title: min(var(--bq-type-value), 20px);
+  --bq-type-head-subtitle: min(var(--bq-type-label), 16px);
+  --bq-type-head-action: min(var(--bq-type-body), 22px);
   background: var(--bq-head);
   color: var(--bq-text-primary);
   color-scheme: dark;

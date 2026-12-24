@@ -1222,6 +1222,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Order of a sheet "More actions": head, main action and by use, end      | `sheetGroups()`, `SheetOrder`                                          | `src/stores/core/sheet-order.ts`                              |
 | A measured or set number and its unit, all digits of one width          | `.bq-figure`                                                           | `src/theme/_bq-blocks.scss`                                   |
 | What lies on the dark head of a screen, in both modes                   | `.bq-on-head`                                                          | `src/theme/bq-tokens.scss`                                    |
+| The bar at the top of a dark head: title, a line below it that leads on | `app-header` with `dark`, `start`, `rolled`; `app-head-line`           | `src/components/header/`                                      |
 | An outline for a scale, tare, grinder, stopwatch, pressure, vessel …    | `ion-icon name="beanconqueror-nodo-…"`                                 | `src/assets/custom-ion-icons/`                                |
 | The answers of a sheet below each other, Cancel in ink below the main   | `.bq-answers`                                                          | `src/theme/_bq-blocks.scss`                                   |
 | Full-width Save in a form footer, off while it saves                    | `app-save-line`                                                        | `src/components/ui/save-line/`                                |

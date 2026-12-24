@@ -401,6 +401,64 @@ $bq-page: ':where(.bq-page):is(html *)';
     text-align: start;
   }
 
+  // The bar at the top of a dark head (`app-header` with `dark`): 2 apart, a
+  // symbol of 24 in a target of 44, a word such as "Save" in the ink of the
+  // head. What is pressed gets a ground.
+  app-header.bq-on-head ion-buttons {
+    gap: calc(var(--bq-space-1) / 2);
+
+    ion-button {
+      --padding-start: var(--bq-space-2);
+      --padding-end: var(--bq-space-2);
+      --padding-top: 0;
+      --padding-bottom: 0;
+      --border-radius: var(--bq-radius-pill);
+      --background-activated: var(--bq-surface-fill);
+      --background-activated-opacity: 1;
+      --color: var(--bq-text-primary);
+      height: auto;
+      min-height: var(--bq-touch-target);
+      margin: 0;
+      font-size: var(--bq-type-head-action);
+      font-weight: 600;
+      letter-spacing: normal;
+
+      // Inside its target, as the bar ends close below that.
+      &.ion-focused {
+        --box-shadow: inset 0 0 0 var(--bq-focus-ring-width)
+          var(--bq-focus-ring);
+      }
+    }
+
+    ion-button.button-has-icon-only {
+      --padding-start: 0;
+      --padding-end: 0;
+      width: var(--bq-touch-target);
+      min-width: var(--bq-touch-target);
+      height: var(--bq-touch-target);
+
+      ion-icon {
+        width: var(--bq-space-6);
+        height: var(--bq-space-6);
+      }
+    }
+
+    @container bq-dark-header (max-width: 22.45em) {
+      ion-button {
+        --padding-start: var(--bq-space-1);
+        --padding-end: var(--bq-space-1);
+      }
+    }
+  }
+
+  // What stands in the place of the title once the head has rolled away: each
+  // line ends in an ellipsis.
+  app-header.bq-on-head [header-running] {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
   // ── Head above a card of rows, its count at the end (V5 T9, T11) ──────────
   .bq-rows-head {
     display: flex;
