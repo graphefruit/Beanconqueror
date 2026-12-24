@@ -242,8 +242,8 @@ export class SensorLinks {
 
   /**
    * Returns true the first time: the pressure sensor of an espresso is set to zero
-   * then, and sends. Later it only follows a method that was chosen before the
-   * form was ready, of which nobody tells the links.
+   * then, and sends. Later it only catches up with what has changed in this very
+   * moment, of which the links are told a little later.
    */
   private use(): boolean {
     if (this.inUse) {

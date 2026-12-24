@@ -535,8 +535,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       this.renderers().forEach((renderer) => renderer.setDark(dark));
     });
     effect(() => {
-      // Another device or method can change what a device measures, and another
-      // choice at the machine whether a sensor starts the brew.
+      // The one place that tells them: another device or method can change what a
+      // device measures, and another choice at the machine whether it starts the brew.
       this.sources();
       this.startTriggers();
       const isMachineKnown = !this.looksForMachine();
@@ -2089,7 +2089,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     const { weight: before } = this.sources();
     this.brewSources.machineUnreachable();
     this.setUIParams();
-    void this.sensorLinks.sourcesChanged();
     if (before === 'machine' && this.sources().weight === 'scale') {
       void this.tareAtStart();
       void this.scaleLink.timer(SCALE_TIMER_COMMAND.START);
@@ -2959,9 +2958,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     }
   }
 
-  public async preparationChanged() {
-    this.takeStyle();
-    await this.sensorLinks.sourcesChanged();
+  /** Another style of method was chosen. The devices follow the sources by themselves. */
+  public preparationChanged(): void {
     // The pressure series is drawn for espresso only.
     if (this.brewComponent?.timer?.isTimerRunning() !== true) {
       this.redrawGraph();

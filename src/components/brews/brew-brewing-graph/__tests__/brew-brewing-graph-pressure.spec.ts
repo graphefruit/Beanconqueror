@@ -4,8 +4,6 @@ import { Subject } from 'rxjs';
 
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
 import { CoveredText } from '../covered-text';
-import { linkSensorsOf } from './link-sensors-of';
-import { sourcesWith } from './sources-with';
 
 /** What the pressure sensor is told then is in the specs of whole brews and of SensorLinks. */
 describe('BrewBrewingGraphComponent when another method is chosen', () => {
@@ -17,26 +15,22 @@ describe('BrewBrewingGraphComponent when another method is chosen', () => {
   beforeEach(() => {
     component = Object.assign(
       Object.create(BrewBrewingGraphComponent.prototype),
-      {
-        brewComponent: { timer: { isTimerRunning: () => running } },
-        ...sourcesWith(),
-      },
+      { brewComponent: { timer: { isTimerRunning: () => running } } },
     );
     setUIParams = spyOn<any>(component, 'setUIParams').and.stub();
     redrawGraph = spyOn(component, 'redrawGraph').and.stub();
-    linkSensorsOf(component);
   });
 
-  it('draws the empty graph anew, whose pressure is there for an espresso only', async () => {
+  it('draws the empty graph anew, whose pressure is there for an espresso only', () => {
     running = false;
-    await component.preparationChanged();
+    component.preparationChanged();
     expect(redrawGraph).toHaveBeenCalledTimes(1);
     expect(setUIParams).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps drawing a running brew as it is', async () => {
+  it('keeps drawing a running brew as it is', () => {
     running = true;
-    await component.preparationChanged();
+    component.preparationChanged();
     expect(redrawGraph).not.toHaveBeenCalled();
     expect(setUIParams).toHaveBeenCalledTimes(1);
   });

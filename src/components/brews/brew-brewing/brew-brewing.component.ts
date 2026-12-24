@@ -982,7 +982,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       if (step === 'connect') {
         void _now.graph.instance();
       } else {
-        void _now.graph.preparationChanged();
+        _now.graph.preparationChanged();
       }
     });
   }
