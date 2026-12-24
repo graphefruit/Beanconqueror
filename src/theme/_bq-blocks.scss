@@ -1307,10 +1307,14 @@ $bq-page: ':where(.bq-page):is(html *)';
   // ── A number that is measured or set ──────────────────────────────────────
   // In the digits font, each digit as wide as the next, so a value that runs
   // does not jump; its size comes from its place. The unit stays small and
-  // quiet behind it: <span class="bq-figure">36.4<small> g</small></span>.
+  // quiet behind it: <span class="bq-figure">36.4<small> g</small></span>. On a
+  // filled ground or in a sentence its place gives it the colour of the text
+  // around it: --bq-figure-unit: currentColor.
   // It is read from left to right in every language, or its sign and its unit
-  // would change sides in a line from right to left.
+  // would change sides in a line from right to left. It is no wider than its
+  // text, or it would stand at the far edge of such a line.
   .bq-figure {
+    inline-size: fit-content;
     font-family: var(--bq-font-family-digits);
     font-weight: 600;
     font-variant-numeric: tabular-nums lining-nums;
@@ -1326,7 +1330,7 @@ $bq-page: ':where(.bq-page):is(html *)';
       font-weight: 500;
       font-variant-numeric: normal;
       line-height: 1;
-      color: var(--bq-text-secondary);
+      color: var(--bq-figure-unit, var(--bq-text-secondary));
     }
   }
 
