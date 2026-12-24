@@ -19,6 +19,7 @@ describe('CloudAIBeanImportService', () => {
   let uiLog: { error: jasmine.Spy };
   let extractAllFields: jasmine.Spy;
   let extractFromLabelAndPage: jasmine.Spy;
+  let extractFromPage: jasmine.Spy;
   let readPage: jasmine.Spy;
   let ocrFromPhotoPaths: jasmine.Spy;
   let settings: {
@@ -35,6 +36,9 @@ describe('CloudAIBeanImportService', () => {
     extractFromLabelAndPage = jasmine
       .createSpy('extractFromLabelAndPage')
       .and.resolveTo({ bean: new Bean(), page: 'read' });
+    extractFromPage = jasmine
+      .createSpy('extractFromPage')
+      .and.resolveTo(new Bean());
     readPage = jasmine.createSpy('read').and.resolveTo('page');
     ocrFromPhotoPaths = jasmine
       .createSpy('ocrFromPhotoPaths')
@@ -60,7 +64,11 @@ describe('CloudAIBeanImportService', () => {
         },
         {
           provide: CloudFieldExtractionService,
-          useValue: { extractAllFields, extractFromLabelAndPage },
+          useValue: {
+            extractAllFields,
+            extractFromLabelAndPage,
+            extractFromPage,
+          },
         },
         { provide: ProductPageService, useValue: { read: readPage } },
         { provide: CameraOcrService, useValue: { ocrFromPhotoPaths } },
@@ -140,7 +148,10 @@ describe('CloudAIBeanImportService', () => {
     }
 
     it('hands label and page to the provider in one request', async () => {
-      expect((await run()).page).toBe('read');
+      const { page, pageOnly } = await run();
+
+      expect(page).toBe('read');
+      expect(pageOnly).toBeUndefined();
       expect(readPage).toHaveBeenCalledOnceWith(url, signal);
       expect(stages).toEqual(['read', 'page', 'analyse']);
       expect(extractFromLabelAndPage).toHaveBeenCalledOnceWith(
@@ -151,21 +162,115 @@ describe('CloudAIBeanImportService', () => {
       expect(extractAllFields).not.toHaveBeenCalled();
     });
 
-    it('says when the page is about another coffee', async () => {
-      extractFromLabelAndPage.and.resolveTo({
-        bean: new Bean(),
-        page: 'otherCoffee',
-      });
-
-      expect((await run()).page).toBe('otherCoffee');
-    });
-
     it('goes on with the label alone when the page cannot be read', async () => {
       readPage.and.resolveTo(undefined);
 
       expect((await run()).page).toBe('unreadable');
       expect(extractAllFields).toHaveBeenCalledTimes(1);
       expect(extractFromLabelAndPage).not.toHaveBeenCalled();
+    });
+
+    it('reads from the product page alone when no photos are given', async () => {
+      stages = [];
+      const result = await service.extractBeanDataFromImages(
+        [],
+        (stage) => stages.push(stage),
+        signal,
+        url,
+      );
+
+      expect(result.page).toBe('read');
+      expect(stages).toEqual(['page', 'analyse']);
+      expect(ocrFromPhotoPaths).not.toHaveBeenCalled();
+      expect(extractFromPage).toHaveBeenCalledOnceWith('page', signal);
+    });
+
+    describe('beside photos without text', () => {
+      beforeEach(() => ocrFromPhotoPaths.and.resolveTo({ ocrResults: [] }));
+
+      it('goes on with the page alone and says so', async () => {
+        const { page, pageOnly } = await run();
+
+        expect(page).toBe('read');
+        expect(pageOnly).toBeTrue();
+        expect(stages).toEqual(['read', 'page', 'analyse']);
+        expect(extractFromPage).toHaveBeenCalledOnceWith('page', signal);
+      });
+
+      it('fails at the photos when the page cannot be read either', async () => {
+        readPage.and.resolveTo(undefined);
+
+        await expectAsync(run()).toBeRejectedWith(
+          jasmine.objectContaining({ step: 'ocr' }),
+        );
+        expect(stages).toEqual(['read', 'page']);
+        expect(extractFromPage).not.toHaveBeenCalled();
+      });
+
+      it('fails at the page when it shows no coffee', async () => {
+        extractFromPage.and.resolveTo(undefined);
+
+        await expectAsync(run()).toBeRejectedWith(
+          jasmine.objectContaining({ step: 'page' }),
+        );
+      });
+    });
+
+    for (const cancelledAt of ['read', 'page'] as const) {
+      it(`asks the provider nothing when it is cancelled at the step "${cancelledAt}"`, async () => {
+        const cancel = new AbortController();
+        // As the page service does it: given up at once, with nothing read.
+        readPage.and.callFake(
+          (_: string, given: AbortSignal) =>
+            new Promise((resolve) =>
+              given.addEventListener('abort', () => resolve(undefined)),
+            ),
+        );
+        stages = [];
+
+        await expectAsync(
+          service.extractBeanDataFromImages(
+            ['photo.jpg'],
+            (stage) => {
+              stages.push(stage);
+              if (stage === cancelledAt) {
+                cancel.abort();
+              }
+            },
+            cancel.signal,
+            url,
+          ),
+        ).toBeRejected();
+
+        expect(stages.at(-1)).toBe(cancelledAt);
+        expect(extractAllFields).not.toHaveBeenCalled();
+        expect(uiLog.error).not.toHaveBeenCalled();
+      });
+    }
+
+    it('fails at the page when no photos are given and it cannot be read', async () => {
+      readPage.and.resolveTo(undefined);
+
+      await expectAsync(
+        service.extractBeanDataFromImages([], undefined, signal, url),
+      ).toBeRejectedWith(jasmine.objectContaining({ step: 'page' }));
+      expect(extractFromPage).not.toHaveBeenCalled();
+    });
+
+    it('fails at the page when no photos are given and it shows no coffee', async () => {
+      extractFromPage.and.resolveTo(undefined);
+
+      await expectAsync(
+        service.extractBeanDataFromImages([], undefined, signal, url),
+      ).toBeRejectedWith(jasmine.objectContaining({ step: 'page' }));
+    });
+
+    it('fails at the provider when no photos are given and it does not answer', async () => {
+      extractFromPage.and.rejectWith(new Error('no JSON'));
+
+      await expectAsync(
+        service.extractBeanDataFromImages([], undefined, signal, url),
+      ).toBeRejectedWith(jasmine.objectContaining({ step: 'cloud_api' }));
     });
   });
 

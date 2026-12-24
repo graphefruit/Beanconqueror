@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 
+import { textSummary } from '../../../classes/log/logSummary';
 import { KAFFEESURIUM_PAGE } from '../../../stores/beans/__tests__/product-pages.fixture';
 import { UILog } from '../../uiLog';
 import { ProductPageService } from '../product-page.service';
@@ -53,27 +54,45 @@ describe('ProductPageService', () => {
     expect(JSON.stringify(log.calls.allArgs())).not.toMatch(/roaster|secret/);
   });
 
-  it('reads the text of the page', async () => {
+  it('reads the text of the page without spoofing a browser user agent', async () => {
     get.and.resolveTo(response(PAGE));
 
     expect(await service.read(URL)).toBe(STORY);
     expect(get.calls.mostRecent().args[0]).toBe(URL);
+    const headers = new Headers(get.calls.mostRecent().args[1]?.headers);
+    expect(headers.get('User-Agent')).toBeNull();
     expect(log.calls.allArgs()).toEqual([
       ['[Product page] reading'],
-      [`[Product page] read: ${STORY.length} characters`],
+      [`[Product page] read: ${textSummary(STORY)}`],
     ]);
   });
 
-  it('reads the origin of a shop page', async () => {
+  it('retries once with the browser user agent when a shop answers 403', async () => {
+    get.and.returnValues(
+      Promise.resolve(response('Forbidden', 'text/html', 403)),
+      Promise.resolve(response(PAGE)),
+    );
+
+    expect(await service.read(URL)).toBe(STORY);
+    expect(get).toHaveBeenCalledTimes(2);
+    expect(
+      new Headers(get.calls.argsFor(0)[1]?.headers).get('User-Agent'),
+    ).toBeNull();
+    expect(
+      new Headers(get.calls.argsFor(1)[1]?.headers).get('User-Agent'),
+    ).toBe(navigator.userAgent);
+  });
+
+  it('reads the origin of a shop page but logs only the start of its text', async () => {
     get.and.resolveTo(response(KAFFEESURIUM_PAGE));
 
     const text = await service.read(URL);
 
     expect(text).toContain('Varietät: Castillo, Colombia');
     expect(text).not.toContain('Tzintelaj');
-    expect(log).toHaveBeenCalledWith(
-      `[Product page] read: ${text?.length} characters`,
-    );
+    const logged = log.calls.allArgs().join('\n');
+    expect(logged).toContain(`… (${text?.length} chars)`);
+    expect(logged).not.toContain('Castillo');
   });
 
   it('reads a page in the character set of its header', async () => {
@@ -111,6 +130,23 @@ describe('ProductPageService', () => {
 
     expect(await service.read('http://roaster.example/old')).toBe(STORY);
     expect(get.calls.mostRecent().args[0]).toBe('https://roaster.example/new');
+  });
+
+  it('asks for a page without the fragment of its address, also after a redirect', async () => {
+    get.and.returnValues(
+      Promise.resolve(
+        response('', 'text/html', 301, { Location: '/kiambu-aa#notes' }),
+      ),
+      Promise.resolve(response(PAGE)),
+    );
+
+    expect(
+      await service.read('https://roaster.example/kiambu?lot=3#reviews'),
+    ).toBe(STORY);
+    expect(get.calls.allArgs().map(([url]) => url)).toEqual([
+      'https://roaster.example/kiambu?lot=3',
+      'https://roaster.example/kiambu-aa',
+    ]);
   });
 
   it('gives up on redirects without end or away from the web', async () => {

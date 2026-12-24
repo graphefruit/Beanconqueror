@@ -69,6 +69,7 @@ export type AiImportOutcome =
       readonly bean: IBean;
       /** The photos to attach; none when they are not kept. */
       readonly photos: readonly string[];
+      /** How many photos the bean was read from; 0 where the page alone gave it. */
       readonly photoCount: number;
       /** What came of the product page, where one was given. */
       readonly page?: ProductPageResult;
@@ -87,6 +88,7 @@ export type AiImportOutcome =
 interface ImportAnswer {
   readonly bean: IBean;
   readonly page?: ProductPageResult;
+  readonly pageOnly?: boolean;
 }
 
 /**
@@ -163,6 +165,12 @@ export class AiImportPage {
     }));
   });
   protected readonly empty = computed(() => this.shots().length === 0);
+  protected readonly canStart = computed(
+    () => !this.empty() || (this.cloud() && this.pageTyped().trim() !== ''),
+  );
+  protected readonly leadKey = computed(() =>
+    this.cloud() ? 'AI_IMPORT_LEAD_CLOUD' : 'AI_IMPORT_LEAD',
+  );
   protected readonly full = computed(
     () => this.shots().length >= AI_IMPORT_MAX_PHOTOS,
   );
@@ -172,7 +180,9 @@ export class AiImportPage {
   }));
   protected readonly steps = computed(() => {
     const stage = this.stage();
-    return stage ? aiImportSteps(!this.cloud(), stage, !!this.pageUrl()) : [];
+    return stage
+      ? aiImportSteps(!this.cloud(), stage, !!this.pageUrl(), !this.empty())
+      : [];
   });
   protected readonly waitHint = computed(() =>
     this.cloud() ? 'AI_IMPORT_WAIT_CLOUD_HINT' : 'AI_IMPORT_WAIT_DEVICE_HINT',
@@ -298,9 +308,15 @@ export class AiImportPage {
   /** "Start analysis": the page waits with its steps until the bean is read. */
   protected async analyse(): Promise<void> {
     const photos = this.shots();
-    if (photos.length === 0) {
+    if (!this.canStart()) {
       // The button is only marked off, so it can say why.
-      this.announcer.announce(this.text('AI_IMPORT_NEED_PHOTO'));
+      this.announcer.announce(
+        this.text(
+          this.cloud()
+            ? 'AI_IMPORT_NEED_PHOTO_OR_PAGE'
+            : 'AI_IMPORT_NEED_PHOTO',
+        ),
+      );
       return;
     }
     if (this.stage()) {
@@ -318,11 +334,11 @@ export class AiImportPage {
         this.stage.set(stage);
       }
     };
-    progress('read');
+    progress(photos.length > 0 ? 'read' : 'page');
     this.announcer.announce(this.text('AI_IMPORT_WAIT_TITLE'));
     this.focus('#ai-import-wait');
     try {
-      const { bean, page } = await this.read(photos, progress, run, abort);
+      const answer = await this.read(photos, progress, run, abort);
       if (run !== this.runs) {
         // Cancelled: the answer of the device is dropped.
         return;
@@ -335,10 +351,10 @@ export class AiImportPage {
       const kept = this.attach() ? photos : [];
       this.end({
         kind: 'bean',
-        bean,
+        bean: answer.bean,
         photos: kept,
-        photoCount: photos.length,
-        ...(page ? { page } : {}),
+        photoCount: answer.pageOnly ? 0 : photos.length,
+        ...(answer.page ? { page: answer.page } : {}),
       });
     } catch (error) {
       if (run !== this.runs) {
@@ -420,12 +436,16 @@ export class AiImportPage {
     return reading;
   }
 
-  /** "Cancel" while waiting: back to the photos, which stay. */
+  /** "Cancel" while waiting: back to the photos, which stay, or the address. */
   protected cancelAnalysis(): void {
     this.runs++;
     this.abort?.abort();
     this.stage.set(undefined);
-    this.announcer.announce(this.text('AI_IMPORT_CANCELLED'));
+    this.announcer.announce(
+      this.text(
+        this.empty() ? 'AI_IMPORT_CANCELLED_NO_PHOTO' : 'AI_IMPORT_CANCELLED',
+      ),
+    );
     this.focus(() => this.startButton());
   }
 
@@ -436,7 +456,7 @@ export class AiImportPage {
     const action = await AiImportProblemSheetComponent.ask(
       this.modalController,
       this.tabletLayout.tablet(),
-      view,
+      { ...view, kept: view.kept && !this.empty() },
       this.text(view.title),
       {
         provider: this.text(aiProviderNameKey(settings.ai_provider)),

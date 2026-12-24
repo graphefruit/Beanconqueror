@@ -40,6 +40,9 @@ export function constructBeanFromExtractedData(
   if (topLevelFields.cupping_points != null) {
     bean.cupping_points = String(topLevelFields.cupping_points);
   }
+  if (topLevelFields.note !== undefined) {
+    bean.note = topLevelFields.note;
+  }
   if (topLevelFields.roastingDate != null) {
     bean.roastingDate = topLevelFields.roastingDate;
   }

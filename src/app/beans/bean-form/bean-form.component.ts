@@ -191,7 +191,6 @@ const LABELS: Readonly<Record<string, string>> = {
 const PRODUCT_PAGE_TEXTS: Readonly<Record<ProductPageResult, string>> = {
   read: 'AI_IMPORT_PAGE_READ',
   unreadable: 'AI_IMPORT_PAGE_UNREADABLE',
-  otherCoffee: 'AI_IMPORT_PAGE_OTHER_COFFEE',
 };
 
 const ROASTING_TYPES: readonly ChoiceOption<string>[] = [

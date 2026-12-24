@@ -5,6 +5,7 @@ import { textSummary } from '../../classes/log/logSummary';
 import {
   buildCloudExtractionPrompt,
   buildCloudLabelAndPagePrompt,
+  buildCloudPagePrompt,
   CLOUD_BEAN_IMPORT_SYSTEM_INSTRUCTIONS,
 } from '../../data/ai-import/ai-cloud-prompt';
 import BEAN_TRACKING from '../../data/tracking/beanTracking';
@@ -15,22 +16,24 @@ import type { ProductPageResult } from '../../stores/beans/bean-ai-import-rules'
 import { UIAnalytics } from '../uiAnalytics';
 import { UILog } from '../uiLog';
 import { UISettingsStorage } from '../uiSettingsStorage';
+import { beanAnswer } from './bean-answer';
 import { constructBeanFromExtractedData } from './bean-construction.service';
 import {
   OriginFieldsResult,
   TopLevelFieldsResult,
 } from './bean-extraction-types';
-import { BeanSource, mergeBeanSources } from './bean-source-merge';
+import {
+  BeanSource,
+  hasBeanValue,
+  mergeBeanSources,
+} from './bean-source-merge';
 import {
   CloudLLMConfig,
   CloudLLMDiagnosticEvent,
   CloudLLMDiagnosticHandler,
   sendCloudLLMPrompt,
 } from './cloud-llm-communication.service';
-import {
-  extractJsonFromResponse,
-  isNullLikeValue,
-} from './llm-communication.service';
+import { isNullLikeValue } from './llm-communication.service';
 import { parseWeightToGrams } from './weight-parsing';
 
 // Orchestrates cloud LLM-based extraction of all bean fields from OCR text.
@@ -68,40 +71,53 @@ export class CloudFieldExtractionService {
   }
 
   /**
+   * Extract all bean fields from a product page alone (no photos); nothing
+   * when the page shows no coffee.
+   */
+  public async extractFromPage(
+    pageText: string,
+    signal?: AbortSignal,
+  ): Promise<Bean | undefined> {
+    const answer = await this.ask(
+      (appendix) => buildCloudPagePrompt(pageText, appendix),
+      undefined,
+      undefined,
+      signal,
+    );
+    const source = this.mapPage(answer);
+    if (!source) {
+      return undefined;
+    }
+    delete source.topLevel.roastingDate;
+    return constructBeanFromExtractedData(source.topLevel, source.origin);
+  }
+
+  /**
    * Extract the fields from the label and the product page in one request.
-   * A page about another coffee does not count, nor does one the model left
-   * out of its answer.
+   * A page the model left out of its answer does not count, nor does one it
+   * found no coffee on.
    */
   public async extractFromLabelAndPage(
     ocrText: string,
     pageText: string,
     signal?: AbortSignal,
   ): Promise<{ bean: Bean; page: ProductPageResult }> {
-    const parsed = await this.ask(
+    const answer = await this.ask(
       (appendix) => buildCloudLabelAndPagePrompt(ocrText, pageText, appendix),
       undefined,
       undefined,
       signal,
     );
-    const answer = (Array.isArray(parsed) ? parsed[0] : parsed) as Record<
-      string,
-      unknown
-    >;
     const label = this.mapSource(answer.label ?? answer);
     if (!answer.label) {
       // Fields without their source: the date may be one of the page.
       delete label.topLevel.roastingDate;
     }
-    const otherCoffee =
-      answer.same_coffee === false || answer.same_coffee === 'false';
-    const website = otherCoffee ? undefined : answer.website;
-    const read = website !== null && typeof website === 'object';
-    const { topLevel, origin } = read
-      ? mergeBeanSources(label, this.mapSource(website))
-      : label;
+    const page = this.mapPage(answer.website);
+    const { topLevel, origin } = page ? mergeBeanSources(label, page) : label;
     return {
       bean: constructBeanFromExtractedData(topLevel, origin),
-      page: otherCoffee ? 'otherCoffee' : read ? 'read' : 'unreadable',
+      page: page ? 'read' : 'unreadable',
     };
   }
 
@@ -111,7 +127,7 @@ export class CloudFieldExtractionService {
     config: CloudLLMConfig | undefined,
     logger: { log(msg: string): void } | undefined,
     signal: AbortSignal | undefined,
-  ): Promise<unknown> {
+  ): Promise<Record<string, unknown>> {
     const log = logger ?? this.uiLog ?? { log: () => {} };
     const settings = this.uiSettingsStorage?.getSettings();
 
@@ -154,12 +170,12 @@ export class CloudFieldExtractionService {
 
     // 4. Parse JSON from response (handle potential markdown wrapping)
     // LLM response is unvalidated — all field access below is defensive
-    const parsed = extractJsonFromResponse(response.content);
-    if (!parsed) {
+    const answer = beanAnswer(response.content);
+    if (!answer) {
       throw new Error('Failed to parse JSON from cloud LLM response');
     }
 
-    return parsed;
+    return answer;
   }
 
   private mapSource(parsed: unknown): BeanSource {
@@ -167,6 +183,18 @@ export class CloudFieldExtractionService {
       topLevel: this.mapTopLevelFields(parsed),
       origin: this.mapOriginFields(parsed),
     };
+  }
+
+  /** What the answer says about the product page; nothing without any value. */
+  private mapPage(website: unknown): BeanSource | undefined {
+    if (website === null || typeof website !== 'object') {
+      return undefined;
+    }
+    const page = this.mapSource(website);
+    this.uiLog?.log(
+      `[Product page] extracted: ${filledFields(page) || 'nothing'}`,
+    );
+    return hasBeanValue(page) ? page : undefined;
   }
 
   private createDiagnosticHandler(logger: {
@@ -238,6 +266,9 @@ export class CloudFieldExtractionService {
       result.aromatics = String(rec.aromatics).trim();
     }
 
+    // Note
+    result.note = this.mapNote(rec.note);
+
     // Decaffeinated — JSON returns boolean true/false
     if (rec.decaffeinated === true || rec.decaffeinated === false) {
       result.decaffeinated = rec.decaffeinated;
@@ -267,6 +298,17 @@ export class CloudFieldExtractionService {
     }
 
     return result;
+  }
+
+  /** The note as one text; some models answer with a list of its paragraphs. */
+  private mapNote(note: unknown): string | undefined {
+    const parts: unknown[] = Array.isArray(note) ? note : [note];
+    const paragraphs = parts
+      .filter((part) => typeof part === 'string')
+      .filter((part) => !isNullLikeValue(part));
+    return paragraphs.length > 0
+      ? paragraphs.map((part) => part.trim()).join('\n\n')
+      : undefined;
   }
 
   /**
@@ -368,4 +410,13 @@ export class CloudFieldExtractionService {
         return BEAN_MIX_ENUM.UNKNOWN;
     }
   }
+}
+
+/** The names of the filled fields, for the app log: the values stay out of it. */
+function filledFields({ topLevel, origin }: BeanSource): string {
+  return [topLevel, ...origin.bean_information]
+    .flatMap((fields) => Object.entries(fields))
+    .filter(([, value]) => !!value)
+    .map(([name]) => name)
+    .join(', ');
 }

@@ -22,7 +22,7 @@
         <p class="hint">{{ waitHint() | translate }}</p>
       </div>
     } @else {
-      <p class="bq-lead">{{ 'AI_IMPORT_LEAD' | translate }}</p>
+      <p class="bq-lead">{{ leadKey() | translate }}</p>
       @if (empty()) {
         <app-empty-state
           icon="camera-outline"
@@ -121,9 +121,9 @@
     </div>
   } @else {
     <div class="foot">
-      <!-- Only marked off without a photo: it stays reachable and says why. Ionic reads
+      <!-- Only marked off without input: it stays reachable and says why. Ionic reads
            aria-disabled once, so each state has its own button. -->
-      @if (empty()) {
+      @if (!canStart()) {
         <ion-button class="bq-primary start off" color="accent" expand="block" aria-disabled="true" (click)="analyse()">{{
           'AI_IMPORT_MULTI_START_ANALYSIS' | translate
         }}</ion-button>

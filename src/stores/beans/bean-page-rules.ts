@@ -99,6 +99,7 @@ const RECOGNISABLE = [
   'aromatics',
   'cupping_points',
   'decaffeinated',
+  'note',
 ] as const;
 
 const RECOGNISABLE_ORIGIN = [

@@ -22,19 +22,15 @@ describe('CloudFieldExtractionService', () => {
     model: 'gpt-4o',
   };
 
-  /**
-   * Helper: wrap bean JSON in an OpenAI-compatible API response
-   * and configure fetchSpy to return it.
-   */
-  function mockFetchWithBeanJson(beanJson: object): void {
-    const responseContent = JSON.stringify(beanJson);
+  /** Helper: configure fetchSpy to answer with this text, word for word. */
+  function mockFetchWithContent(content: string): void {
     fetchSpy.and.returnValue(
       Promise.resolve({
         ok: true,
         status: 200,
         json: () =>
           Promise.resolve({
-            choices: [{ message: { content: responseContent } }],
+            choices: [{ message: { content } }],
             model: 'gpt-4o',
             usage: { prompt_tokens: 100, completion_tokens: 50 },
           }),
@@ -43,21 +39,18 @@ describe('CloudFieldExtractionService', () => {
   }
 
   /**
+   * Helper: wrap bean JSON in an OpenAI-compatible API response
+   * and configure fetchSpy to return it.
+   */
+  function mockFetchWithBeanJson(beanJson: object): void {
+    mockFetchWithContent(JSON.stringify(beanJson));
+  }
+
+  /**
    * Helper: wrap bean JSON in markdown code block, then in API response.
    */
   function mockFetchWithMarkdownWrappedJson(beanJson: object): void {
-    const responseContent = '```json\n' + JSON.stringify(beanJson) + '\n```';
-    fetchSpy.and.returnValue(
-      Promise.resolve({
-        ok: true,
-        status: 200,
-        json: () =>
-          Promise.resolve({
-            choices: [{ message: { content: responseContent } }],
-            model: 'gpt-4o',
-          }),
-      } as unknown as Response),
-    );
+    mockFetchWithContent('```json\n' + JSON.stringify(beanJson) + '\n```');
   }
 
   beforeEach(() => {
@@ -126,6 +119,40 @@ describe('CloudFieldExtractionService', () => {
       expect(bean.bean_information[0].farm).toBe('Konga');
       expect(bean.bean_information[0].farmer).toBe('Abebe Bekele');
     });
+
+    it('takes the bean out of a list', async () => {
+      mockFetchWithBeanJson([{ name: 'Guji', note: 'Grown high up.' }]);
+
+      const bean = await service.extractAllFields(
+        'sample OCR text',
+        mockConfig,
+        mockLogger,
+      );
+
+      expect(bean.name).toBe('Guji');
+      expect(bean.note).toBe('Grown high up.');
+    });
+
+    for (const [paragraphs, note] of [
+      [
+        ['Grown high up. ', 'NOT_FOUND', 7, 'Washed.'],
+        'Grown high up.\n\nWashed.',
+      ],
+      [['NOT_FOUND'], ''],
+      [[], ''],
+    ] as const) {
+      it(`joins a note that arrives as the paragraphs ${JSON.stringify(paragraphs)}`, async () => {
+        mockFetchWithBeanJson({ name: 'Guji', note: paragraphs });
+
+        const bean = await service.extractAllFields(
+          'sample OCR text',
+          mockConfig,
+          mockLogger,
+        );
+
+        expect(bean.note).toBe(note);
+      });
+    }
 
     it('should handle markdown-wrapped JSON response', async () => {
       // WHY: Some models wrap their JSON in ```json ... ``` code blocks
@@ -618,6 +645,16 @@ describe('CloudFieldExtractionService', () => {
   // ── Error handling ─────────────────────────────────────────────────
 
   describe('error handling', () => {
+    it('fails for an answer of which only a part can be read', async () => {
+      mockFetchWithContent(
+        '{"name":"Guji","note":"They call it "the best".","origins":[{"country":"Ethiopia"}]}',
+      );
+
+      await expectAsync(
+        service.extractAllFields('sample OCR text', mockConfig, mockLogger),
+      ).toBeRejectedWithError('Failed to parse JSON from cloud LLM response');
+    });
+
     it('should throw on malformed JSON response', async () => {
       // Arrange
       fetchSpy.and.returnValue(
@@ -702,14 +739,17 @@ describe('CloudFieldExtractionService', () => {
       origins: [{ country: 'Kenya' }],
     };
 
+    let logSpy: jasmine.Spy;
+
     beforeEach(() => {
+      logSpy = jasmine.createSpy('log');
       const settings = new Settings();
       settings.ai_provider = AI_PROVIDER_ENUM.OPENAI;
       settings.cloud_ai_api_key = 'test-key';
       settings.cloud_ai_model = 'gpt-4o';
       TestBed.configureTestingModule({
         providers: [
-          { provide: UILog, useValue: { log: () => undefined } },
+          { provide: UILog, useValue: { log: logSpy } },
           { provide: UIAnalytics, useValue: { trackEvent: () => undefined } },
           {
             provide: UISettingsStorage,
@@ -721,7 +761,14 @@ describe('CloudFieldExtractionService', () => {
     });
 
     it('puts both together in one request', async () => {
-      mockFetchWithBeanJson({ label, website, same_coffee: true });
+      mockFetchWithBeanJson({
+        label,
+        website: {
+          ...website,
+          roaster: 'Nord Coffee',
+          note: 'Grown in Tolima.',
+        },
+      });
 
       const { bean, page } = await service.extractFromLabelAndPage(
         'label text',
@@ -730,10 +777,29 @@ describe('CloudFieldExtractionService', () => {
 
       expect(fetchSpy).toHaveBeenCalledTimes(1);
       expect(page).toBe('read');
-      expect(bean.name).toBe('Kiambu');
+      expect(bean.name).toBe('Kiambu AA');
+      expect(bean.roaster).toBe('Nord Coffee');
       expect(bean.roastingDate).toBe('2026-12-01');
       expect(bean.aromatics).toBe('Plum');
+      expect(bean.note).toBe('Grown in Tolima.');
       expect(bean.bean_information[0].country).toBe('Kenya');
+      expect(logSpy).toHaveBeenCalledWith(
+        '[Product page] extracted: name, roaster, aromatics, note, roastingDate, country',
+      );
+      expect(logSpy.calls.allArgs().join('\n')).not.toContain('Tolima');
+    });
+
+    it('reads both sources where the note of the page has raw line breaks', async () => {
+      mockFetchWithContent(`{
+        "label": { "name": "Kiambu", "roasting_date": "2026-12-01" },
+        "website": { "name": "Kiambu AA", "note": "Grown high up.\n\nWashed." }
+      }`);
+
+      const { bean, page } = await service.extractFromLabelAndPage('a', 'b');
+
+      expect(page).toBe('read');
+      expect(bean.note).toBe('Grown high up.\n\nWashed.');
+      expect(bean.roastingDate).toBe('2026-12-01');
     });
 
     it('sends the origin a shop page shows and takes it into the bean', async () => {
@@ -774,7 +840,7 @@ describe('CloudFieldExtractionService', () => {
       ]);
     });
 
-    it('counts the label alone when the page is about another coffee', async () => {
+    it('still merges the page even if the model flags same_coffee false', async () => {
       mockFetchWithBeanJson({ label, website, same_coffee: false });
 
       const { bean, page } = await service.extractFromLabelAndPage(
@@ -782,9 +848,9 @@ describe('CloudFieldExtractionService', () => {
         'page text',
       );
 
-      expect(page).toBe('otherCoffee');
-      expect(bean.aromatics).toBe('');
-      expect(bean.bean_information[0].country).toBe('');
+      expect(page).toBe('read');
+      expect(bean.aromatics).toBe('Plum');
+      expect(bean.bean_information[0].country).toBe('Kenya');
     });
 
     it('takes an answer without the two sources as the label, but not its date', async () => {
@@ -814,11 +880,63 @@ describe('CloudFieldExtractionService', () => {
       expect(bean.name).toBe('Kiambu');
     });
 
+    it('extracts from a product page alone and drops any roasting date', async () => {
+      mockFetchWithBeanJson({
+        ...website,
+        roaster: 'Nord Coffee',
+        note: 'Full coffee story.',
+      });
+
+      const bean = await service.extractFromPage('page text');
+
+      expect(bean?.name).toBe('Kiambu AA');
+      expect(bean?.roaster).toBe('Nord Coffee');
+      expect(bean?.roastingDate).toBe('');
+      expect(bean?.note).toBe('Full coffee story.');
+      expect(logSpy.calls.allArgs().join('\n')).not.toContain('story');
+    });
+
+    describe('that shows no coffee', () => {
+      /** What a model answers for the start page of a shop or a cookie wall. */
+      const nothing = {
+        name: 'NOT_FOUND',
+        roaster: 'NOT_FOUND',
+        weight: 'NOT_FOUND',
+        aromatics: 'NOT_FOUND',
+        note: 'NOT_FOUND',
+        decaffeinated: false,
+        bean_mix: 'SINGLE_ORIGIN',
+        origins: [{ country: 'NOT_FOUND', percentage: 'NOT_FOUND' }],
+      };
+
+      it('gives no bean on its own', async () => {
+        mockFetchWithBeanJson(nothing);
+
+        expect(await service.extractFromPage('page text')).toBeUndefined();
+        expect(logSpy).toHaveBeenCalledWith(
+          '[Product page] extracted: nothing',
+        );
+      });
+
+      it('counts as unreadable beside the label, whose values stay', async () => {
+        mockFetchWithBeanJson({
+          label: { ...label, bean_mix: 'BLEND', origins: [] },
+          website: nothing,
+        });
+
+        const { bean, page } = await service.extractFromLabelAndPage('a', 'b');
+
+        expect(page).toBe('unreadable');
+        expect(bean.name).toBe('Kiambu');
+        expect(bean.beanMix).toBe('BLEND' as never);
+      });
+    });
+
     for (const said of [{}, { decaffeinated: 'NOT_FOUND' }]) {
       it(`takes decaf from the page where the label says ${JSON.stringify(said)}`, async () => {
         mockFetchWithBeanJson({
           label: { ...label, ...said },
-          website: { decaffeinated: true },
+          website: { aromatics: 'Plum', decaffeinated: true },
           same_coffee: true,
         });
 

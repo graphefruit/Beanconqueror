@@ -24,7 +24,7 @@ function named(name: string, message: string): Error {
 
 /** As the import service hands it on: the step and the cause inside. */
 function failedAt(
-  step: 'ocr' | 'cloud_api' | 'processing',
+  step: 'ocr' | 'page' | 'cloud_api' | 'processing',
   cause: unknown,
 ): Error {
   return createAIBeanImportError(`[${step}] failed`, step, cause);
@@ -37,6 +37,11 @@ describe('bean AI import rules', () => {
         'no text on the photos',
         failedAt('ocr', new Error('No text found on the photos')),
         { kind: 'noText' },
+      ],
+      [
+        'a product page that cannot be read',
+        failedAt('page', new Error('Product page could not be read')),
+        { kind: 'pageUnreadable' },
       ],
       [
         'a rejected key (401)',
@@ -82,7 +87,10 @@ describe('bean AI import rules', () => {
         'a time-out',
         failedAt(
           'cloud_api',
-          named('TimeoutError', 'Cloud LLM request timed out after 30 seconds'),
+          named(
+            'TimeoutError',
+            'Cloud LLM request timed out after 120 seconds',
+          ),
         ),
         { kind: 'noAnswer' },
       ],
@@ -115,6 +123,39 @@ describe('bean AI import rules', () => {
     for (const [what, error, problem] of cases) {
       it(`names ${what}`, () => {
         expect(aiImportProblem(error)).toEqual(problem);
+      });
+    }
+
+    // The message of a native error is in the language of the device.
+    const native: [string, string, AiImportProblem][] = [
+      [
+        'NSURLErrorDomain',
+        'Es besteht anscheinend keine Verbindung zum Internet.',
+        { kind: 'noAnswer' },
+      ],
+      [
+        'UnknownHostException',
+        'Unable to resolve host "api.example": No address associated with hostname',
+        { kind: 'noAnswer' },
+      ],
+      [
+        'ConnectException',
+        'Failed to connect to api.example/10.0.0.2:443',
+        { kind: 'noAnswer' },
+      ],
+      [
+        'SocketTimeoutException',
+        'failed to connect to api.example/10.0.0.2 (port 443) after 10000ms',
+        { kind: 'noAnswer' },
+      ],
+      ['SocketException', 'Connection reset', { kind: 'noAnswer' }],
+      ['JSONException', 'End of input at character 0', { kind: 'unreadable' }],
+    ];
+    for (const [code, message, problem] of native) {
+      it(`takes the native error ${code} as ${problem.kind}`, () => {
+        const cause = Object.assign(new Error(message), { code });
+
+        expect(aiImportProblem(failedAt('cloud_api', cause))).toEqual(problem);
       });
     }
 
@@ -162,6 +203,12 @@ describe('bean AI import rules', () => {
         { kind: 'noText' },
         'AI_IMPORT_NO_TEXT_TITLE',
         ['camera', 'close'],
+        { kept: true },
+      ],
+      [
+        { kind: 'pageUnreadable' },
+        'AI_IMPORT_PAGE_UNREADABLE_TITLE',
+        ['retry', 'manual'],
         { kept: true },
       ],
       [

@@ -2,7 +2,7 @@ import { inject, Service } from '@angular/core';
 
 import { CapacitorHttp, HttpResponse } from '@capacitor/core';
 
-import { errorSummary } from '../../classes/log/logSummary';
+import { errorSummary, textSummary } from '../../classes/log/logSummary';
 import {
   productPageText,
   productPageUrl,
@@ -22,8 +22,10 @@ export class ProductPageService {
   private readonly uiLog = inject(UILog);
 
   /**
-   * The text of the page; nothing when it cannot be read, which never fails
-   * the import. The address may hold tokens of the user, so it is not logged.
+   * The text of the page; nothing when it cannot be read, as a label beside
+   * it is enough. The address may hold tokens of the user, so it is not
+   * logged; the page behind it can name the user, so the log keeps only the
+   * start of its text.
    */
   public async read(
     url: string,
@@ -53,7 +55,7 @@ export class ProductPageService {
       this.uiLog.log(
         text === undefined
           ? '[Product page] not readable: hardly any text'
-          : `[Product page] read: ${text.length} characters`,
+          : `[Product page] read: ${textSummary(text)}`,
       );
       return text;
     } catch (error) {
@@ -77,20 +79,38 @@ async function load(
   url: string,
   redirects = MAX_REDIRECTS,
 ): Promise<HttpResponse> {
-  const response = await CapacitorHttp.get({
-    url,
-    responseType: 'arraybuffer',
-    connectTimeout: TIMEOUT_MS,
-    readTimeout: TIMEOUT_MS,
-    // Shops refuse the name of the native client.
-    headers: { 'User-Agent': navigator.userAgent },
-  });
+  const response = await request(url);
   const location = header(response, 'location');
   if (response.status < 300 || response.status > 399 || !location) {
     return response;
   }
   const next = productPageUrl(new URL(location, url).href);
   return next && redirects > 0 ? load(next, redirects - 1) : response;
+}
+
+/**
+ * Sends the native client's own headers first: spoofing a browser User-Agent
+ * from a non-browser TLS stack triggers Cloudflare 403 on Shopify shops.
+ * Falls back once to the browser User-Agent if a shop refuses the native client.
+ */
+async function request(address: string): Promise<HttpResponse> {
+  // iOS sends the fragment along as part of the path, which no shop knows.
+  const url = new URL(address);
+  url.hash = '';
+  const options = {
+    url: url.href,
+    responseType: 'arraybuffer' as const,
+    connectTimeout: TIMEOUT_MS,
+    readTimeout: TIMEOUT_MS,
+  };
+  const response = await CapacitorHttp.get(options);
+  if (response.status !== 403) {
+    return response;
+  }
+  return CapacitorHttp.get({
+    ...options,
+    headers: { 'User-Agent': navigator.userAgent },
+  });
 }
 
 function header(response: HttpResponse, name: string): string {
