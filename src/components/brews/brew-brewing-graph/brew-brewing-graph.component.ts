@@ -552,7 +552,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       drawnMachine = machine;
       wasUnheard = unheard;
       untracked(() => {
-        if (this.brewComponent?.timer?.isTimerRunning() !== true) {
+        if (!this.brewRuns()) {
           this.redrawGraph();
         }
       });
@@ -1294,7 +1294,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   private brewRuns(): boolean {
-    return this.brewComponent.timer?.isTimerRunning() === true;
+    return this.brewComponent?.timer?.isTimerRunning() === true;
   }
 
   /** A button of the scale does what the one of the app does; null where one button starts and stops. */
@@ -1524,9 +1524,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         graphTime: this.liveAxisSettings().graph_time,
         style: this.getPreparation().style_type,
         maximized,
-        timerRunning:
-          this.recording ||
-          this.brewComponent?.timer?.isTimerRunning() === true,
+        timerRunning: this.recording || this.brewRuns(),
         hasSamples: this.liveBuffer.seriesIds().length > 0,
         timerSec: this.axisSec,
       });
@@ -2890,7 +2888,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
           this.webhookTargetWeight > 0 &&
           this.webhookFired === false &&
           !this.cupWeighsIn &&
-          this.brewComponent.timer?.isTimerRunning() &&
+          this.brewRuns() &&
           !this.machineEndsShot()
         ) {
           const cfg = this.settings.brew_by_weight_webhook;
@@ -3130,7 +3128,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   /** Another style of method was chosen. The devices follow the sources by themselves. */
   public preparationChanged(): void {
     // The pressure series is drawn for espresso only.
-    if (this.brewComponent?.timer?.isTimerRunning() !== true) {
+    if (!this.brewRuns()) {
       this.redrawGraph();
     }
     this.setUIParams();
