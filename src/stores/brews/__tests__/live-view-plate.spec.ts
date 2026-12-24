@@ -1,0 +1,846 @@
+import de from '../../../assets/i18n/de.json';
+import type {
+  BrewReading,
+  BrewState,
+  WeightStop,
+} from '../../../brew-session/brew-session';
+import {
+  recordingSources,
+  sourcesOf,
+  type BrewDevices,
+  type ConnectedForBrew,
+  type MeasureSources,
+} from '../../../brew-session/rules/measure-sources';
+import { PreparationDeviceType } from '../../../enums/preparationDevice/preparationDeviceType';
+import { fileTranslator } from '../../../test-utils/translator';
+import { clockText } from '../../core/clock-text';
+import {
+  brewTarget,
+  liveBarShare,
+  livePlate,
+  liveSuppliers,
+  liveTargetRatio,
+  liveTargetText,
+  liveValueName,
+  liveValueText,
+  type BrewTarget,
+  type LivePlate,
+  type LivePlateFacts,
+  type LivePlateValue,
+  type LiveValueFacts,
+} from '../live-view-rules';
+
+const t = fileTranslator(de);
+
+const NOTHING: ConnectedForBrew = {
+  machine: undefined,
+  machineAway: false,
+  scale: false,
+  scaleSilent: false,
+  twoWeights: false,
+  pressureSensor: false,
+  thermometer: false,
+  espresso: true,
+  barista: false,
+};
+
+const FILTER = { espresso: false } as const;
+const SCALE = { scale: true } as const;
+const TWO_CELLS = { scale: true, twoWeights: true } as const;
+const SENSOR = { pressureSensor: true } as const;
+const THERMOMETER = { thermometer: true } as const;
+const ALL_THREE = { ...SCALE, ...SENSOR, ...THERMOMETER } as const;
+const SANREMO = { machine: PreparationDeviceType.SANREMO_YOU } as const;
+const METICULOUS = { machine: PreparationDeviceType.METICULOUS } as const;
+const XENIA = { machine: PreparationDeviceType.XENIA } as const;
+const MOVE2 = { machine: PreparationDeviceType.MOVE2 } as const;
+const GAGGIMATE = { machine: PreparationDeviceType.GAGGIMATE } as const;
+
+/** The sources of a brew with these devices; `later` is what has become of them in it. */
+function sourcesWith(
+  begunWith: Partial<ConnectedForBrew>,
+  later?: Partial<BrewDevices>,
+): MeasureSources {
+  const connected = { ...NOTHING, ...begunWith };
+  const begun = sourcesOf(connected);
+  return later ? recordingSources(begun, { ...connected, ...later }) : begun;
+}
+
+interface ShownBrew {
+  readonly devices: Partial<ConnectedForBrew>;
+  readonly later?: Partial<BrewDevices>;
+  readonly phase?: BrewState['phase'];
+  readonly reading: BrewReading;
+  readonly weightIgnored?: boolean;
+  readonly dose?: number;
+  readonly stop?: WeightStop;
+  readonly water?: number;
+}
+
+const WITHOUT_A_SHARE = { runs: 'wartet', lost: 'fehlt', none: '' } as const;
+
+/**
+ * The plate as it is read, a line for the large numbers, one for the bar and one for each
+ * of the smaller values.
+ */
+function plateInWords(brew: ShownBrew): string[] {
+  const { reading, dose, weightIgnored, phase = 'running' } = brew;
+  const sources = sourcesWith(brew.devices, brew.later);
+  const target = brewTarget(sources, {
+    stopsAt: brew.stop ?? null,
+    water: brew.water ?? 0,
+  });
+  const plate = livePlate(sources, {
+    phase,
+    target,
+    dose,
+    firstDrip: undefined,
+  });
+  const facts: LiveValueFacts = { language: 'de', dose, weightIgnored };
+  const written = (value: LivePlateValue) =>
+    `${liveValueText(value, reading, facts)} ${liveValueName(value, sources).unit}`.trim();
+  const large = (value: LivePlate['main'] | LivePlate['beside']) =>
+    value === 'time' ? clockText(reading.seconds) : value && written(value);
+  const ofRatio = liveTargetRatio(target, dose, 'de');
+  const bar =
+    plate.bar === 'fills'
+      ? `${Math.round(100 * liveBarShare(target, reading))} % von ${liveTargetText(target, sources.kind, 'de')} g`
+      : WITHOUT_A_SHARE[plate.bar];
+  return [
+    [large(plate.main), large(plate.beside)].filter(Boolean).join(' | '),
+    ...(plate.main === 'weight'
+      ? [`${t(liveValueName('weight', sources).label)}: ${bar}`.trim()]
+      : []),
+    ...plate.cells.map(
+      (cell) =>
+        `${t(liveValueName(cell, sources).label)} ${written(cell)}` +
+        (cell === 'ratio' && ofRatio ? ` von ${ofRatio}` : ''),
+    ),
+  ].map((line) => line.replaceAll('\u00a0', ' '));
+}
+
+const STOP_AT_36: WeightStop = { grams: 36, by: 'machine' };
+
+/** The 24th second of an espresso, as a scale and a machine tell it. */
+const ESPRESSO: BrewReading = {
+  seconds: 24,
+  weight: 31.7,
+  counted: 31.7,
+  flow: 1.66,
+  averageFlow: 1.42,
+  pressure: 7.02,
+  temperature: 92.8,
+};
+
+/** A pour over after 1:35. */
+const POUR_OVER: BrewReading = {
+  seconds: 95,
+  weight: 163.2,
+  counted: 163.2,
+  flow: 1.94,
+};
+
+describe('the number plate of a brew', () => {
+  describe('in each state of the live view', () => {
+    it('stands at zero before the start, with what the devices measure already', () => {
+      const ready = {
+        phase: 'before',
+        devices: { ...SANREMO, ...SCALE },
+        reading: { seconds: 0, weight: 0, pressure: 0, temperature: 92.8 },
+        dose: 18,
+        stop: STOP_AT_36,
+      } as const;
+      const atZero = [
+        '0,0 g | 0:00',
+        'Gewicht: 0 % von 36 g',
+        'Fluss 0,0 g/s',
+        'Druck 0,0 bar',
+        'Temperatur 92,8 °C',
+        'Verhältnis – von 1 : 2',
+      ];
+      expect(plateInWords(ready)).toEqual(atZero);
+      expect(plateInWords({ ...ready, phase: 'starting' }))
+        .withContext('while the scale is tared and the delay runs')
+        .toEqual(atZero);
+    });
+
+    it('takes no cup on the scale for coffee before the start', () => {
+      expect(
+        plateInWords({
+          phase: 'before',
+          devices: SCALE,
+          reading: { seconds: 0, weight: 120.4 },
+          dose: 18,
+          stop: STOP_AT_36,
+        }),
+      ).toEqual([
+        '120,4 g | 0:00',
+        'Gewicht: 0 % von 36 g',
+        'Fluss 0,0 g/s',
+        'Verhältnis – von 1 : 2',
+      ]);
+    });
+
+    it('waits for the first weight', () => {
+      expect(
+        plateInWords({
+          phase: 'waiting',
+          devices: { ...FILTER, ...SCALE },
+          reading: { seconds: 0, weight: 0 },
+          dose: 15,
+          water: 250,
+        }),
+      ).toEqual([
+        '0,0 g | 0:00',
+        'Gewicht: wartet',
+        'Fluss 0,0 g/s',
+        'Verhältnis – von 1 : 16,7',
+      ]);
+    });
+
+    it('follows an espresso to the weight at which the machine is stopped or the webhook called', () => {
+      expect(
+        plateInWords({
+          devices: { ...SANREMO, ...SCALE },
+          reading: ESPRESSO,
+          dose: 18,
+          stop: STOP_AT_36,
+        }),
+      ).toEqual([
+        '31,7 g | 0:24',
+        'Gewicht: 88 % von 36 g',
+        'Fluss 1,7 g/s',
+        'Druck 7,0 bar',
+        'Temperatur 92,8 °C',
+        'Verhältnis 1 : 1,8 von 1 : 2',
+      ]);
+      expect(
+        plateInWords({
+          devices: SCALE,
+          reading: ESPRESSO,
+          dose: 18,
+          stop: { grams: 36, by: 'webhook' },
+        }),
+      ).toEqual([
+        '31,7 g | 0:24',
+        'Gewicht: 88 % von 36 g',
+        'Fluss 1,7 g/s',
+        'Verhältnis 1 : 1,8 von 1 : 2',
+      ]);
+    });
+
+    it('names no target where the app only records, nor where it knows no machine', () => {
+      expect(
+        plateInWords({
+          devices: { ...SANREMO, ...SCALE },
+          reading: ESPRESSO,
+          dose: 18,
+        }),
+      ).toEqual([
+        '31,7 g | 0:24',
+        'Gewicht:',
+        'Fluss 1,7 g/s',
+        'Druck 7,0 bar',
+        'Temperatur 92,8 °C',
+        'Verhältnis 1 : 1,8',
+      ]);
+      expect(
+        plateInWords({ devices: SCALE, reading: ESPRESSO, dose: 18 }),
+      ).toEqual([
+        '31,7 g | 0:24',
+        'Gewicht:',
+        'Fluss 1,7 g/s',
+        'Verhältnis 1 : 1,8',
+      ]);
+    });
+
+    it('follows a pour over to its water, a large one too', () => {
+      expect(
+        plateInWords({
+          devices: { ...FILTER, ...SCALE },
+          reading: POUR_OVER,
+          dose: 15,
+          water: 250,
+        }),
+      ).toEqual([
+        '163,2 g | 1:35',
+        'Gewicht: 65 % von 250 g',
+        'Fluss 1,9 g/s',
+        'Verhältnis 1 : 10,9 von 1 : 16,7',
+      ]);
+      expect(
+        plateInWords({
+          devices: { ...FILTER, ...SCALE },
+          reading: { seconds: 165, weight: 1000, counted: 1000, flow: 0 },
+          dose: 60,
+          water: 1000,
+        }),
+      ).toEqual([
+        '1000 g | 2:45',
+        'Gewicht: 100 % von 1000 g',
+        'Fluss 0,0 g/s',
+        'Verhältnis 1 : 16,7 von 1 : 16,7',
+      ]);
+    });
+
+    it('tells water and coffee apart where the scale has two weights', () => {
+      expect(
+        plateInWords({
+          devices: { ...FILTER, ...TWO_CELLS },
+          reading: { ...POUR_OVER, secondWeight: 122.4, secondFlow: 1.3 },
+          dose: 15,
+          water: 250,
+        }),
+      ).toEqual([
+        '163,2 g | 1:35',
+        'Wasser: 65 % von 250 g',
+        'Fluss 1,9 g/s',
+        'Kaffee 122,4 g',
+        'Kaffeefluss 1,3 g/s',
+        'Verhältnis 1 : 10,9 von 1 : 16,7',
+      ]);
+    });
+
+    it('misses water and coffee once a scale with two weights is gone', () => {
+      expect(
+        plateInWords({
+          devices: { ...FILTER, ...TWO_CELLS },
+          later: { scale: false, twoWeights: false },
+          reading: { seconds: 95 },
+          dose: 15,
+          water: 250,
+        }),
+      ).toEqual([
+        '– g | 1:35',
+        'Wasser: fehlt',
+        'Fluss – g/s',
+        'Kaffee – g',
+        'Kaffeefluss – g/s',
+        'Verhältnis – von 1 : 16,7',
+      ]);
+    });
+
+    it('leaves a dash at the place of a sensor that is gone', () => {
+      expect(
+        plateInWords({
+          devices: ALL_THREE,
+          later: { pressureSensor: false },
+          reading: { ...ESPRESSO, pressure: undefined },
+          dose: 18,
+        }),
+      ).toEqual([
+        '31,7 g | 0:24',
+        'Gewicht:',
+        'Fluss 1,7 g/s',
+        'Druck – bar',
+        'Temperatur 92,8 °C',
+        'Verhältnis 1 : 1,8',
+      ]);
+    });
+
+    it('shows no old number of a scale that is gone', () => {
+      const lost = {
+        devices: { ...SANREMO, ...SCALE },
+        later: { scale: false },
+        reading: { seconds: 24, pressure: 7.02, temperature: 92.8 },
+        dose: 18,
+        stop: STOP_AT_36,
+      } as const;
+      const dashes = [
+        '– g | 0:24',
+        'Gewicht: fehlt',
+        'Fluss – g/s',
+        'Druck 7,0 bar',
+        'Temperatur 92,8 °C',
+        'Verhältnis – von 1 : 2',
+      ];
+      expect(plateInWords(lost)).toEqual(dashes);
+      expect(
+        plateInWords({
+          ...lost,
+          reading: { ...lost.reading, counted: 20.1 },
+          weightIgnored: true,
+        }),
+      )
+        .withContext('nor the last one that the brew has taken')
+        .toEqual(dashes);
+    });
+
+    it('holds the last weight of the brew while that of the scale is ignored', () => {
+      expect(
+        plateInWords({
+          devices: { ...SANREMO, ...SCALE },
+          reading: { ...ESPRESSO, counted: 24.4, flow: 0 },
+          weightIgnored: true,
+          dose: 18,
+          stop: STOP_AT_36,
+        }),
+      ).toEqual([
+        '24,4 g | 0:24',
+        'Gewicht: 68 % von 36 g',
+        'Fluss 0,0 g/s',
+        'Druck 7,0 bar',
+        'Temperatur 92,8 °C',
+        'Verhältnis 1 : 1,4 von 1 : 2',
+      ]);
+    });
+
+    it('shows what lies on the scale, but follows only what the brew has taken', () => {
+      expect(
+        plateInWords({
+          devices: SCALE,
+          reading: { ...ESPRESSO, weight: -118.6 },
+          dose: 18,
+          stop: { grams: 36, by: 'webhook' },
+        }),
+      )
+        .withContext('the cup is lifted')
+        .toEqual([
+          '-118,6 g | 0:24',
+          'Gewicht: 88 % von 36 g',
+          'Fluss 1,7 g/s',
+          'Verhältnis 1 : 1,8 von 1 : 2',
+        ]);
+    });
+
+    it('leads with the time where nothing weighs, and has no target there', () => {
+      expect(
+        plateInWords({
+          devices: SANREMO,
+          reading: { seconds: 24, pressure: 7.02, temperature: 92.8 },
+          dose: 18,
+          stop: STOP_AT_36,
+        }),
+      ).toEqual(['0:24 | 7,0 bar', 'Temperatur 92,8 °C']);
+    });
+
+    it('is only the clock without a device', () => {
+      expect(
+        plateInWords({
+          devices: FILTER,
+          reading: { seconds: 72 },
+          dose: 15,
+          water: 250,
+        }),
+      ).toEqual(['1:12']);
+    });
+
+    it('shows flow and pressure alone in the barista mode, its target in tenths', () => {
+      const shot = {
+        devices: { ...SANREMO, ...SCALE, barista: true },
+        reading: { ...ESPRESSO, weight: 31.4, counted: 31.4 },
+        stop: STOP_AT_36,
+      } as const;
+      expect(plateInWords(shot)).toEqual([
+        '31,4 g | 0:24',
+        'Gewicht: 87 % von 36,0 g',
+        'Fluss 1,7 g/s',
+        'Druck 7,0 bar',
+      ]);
+      expect(
+        plateInWords({
+          ...shot,
+          later: { scale: false },
+          reading: { seconds: 24, pressure: 7.02, temperature: 92.8 },
+        }),
+      )
+        .withContext('its scale is gone')
+        .toEqual([
+          '– g | 0:24',
+          'Gewicht: fehlt',
+          'Fluss – g/s',
+          'Druck 7,0 bar',
+        ]);
+      expect(plateInWords({ ...shot, devices: { ...SANREMO, barista: true } }))
+        .withContext('it has none')
+        .toEqual(['0:24 | 7,0 bar']);
+    });
+  });
+
+  describe('with up to five devices', () => {
+    /** The large numbers and the smaller ones, as "weight time: flow ratio". */
+    const layoutOf = (devices: Partial<ConnectedForBrew>) => {
+      const { main, beside, cells } = livePlate(sourcesWith(devices), {
+        phase: 'running',
+        target: null,
+        dose: 18,
+        firstDrip: undefined,
+      });
+      const large = [main, beside].filter(Boolean).join(' ');
+      return [large, ...(cells.length ? [cells.join(' ')] : [])].join(': ');
+    };
+    const ALL = 'weight time: flow pressure temperature ratio';
+    const cases: readonly [string, Partial<ConnectedForBrew>, string][] = [
+      ['nothing', {}, 'time'],
+      ['a machine whose shots are imported', GAGGIMATE, 'time'],
+      ['a scale', SCALE, 'weight time: flow ratio'],
+      ['a pressure sensor', SENSOR, 'time pressure'],
+      ['a pressure sensor at a pour over', { ...SENSOR, ...FILTER }, 'time'],
+      ['a thermometer', THERMOMETER, 'time: temperature'],
+      ['a Sanremo YOU', SANREMO, 'time pressure: temperature'],
+      ['a Xenia', XENIA, 'time pressure: temperature'],
+      [
+        'a Meticulous, which weighs',
+        METICULOUS,
+        'weight time: flow pressure ratio',
+      ],
+      [
+        'a Move 2, which tells the temperature of its start',
+        MOVE2,
+        'time pressure',
+      ],
+      [
+        'a Move 2 and a thermometer',
+        { ...MOVE2, ...THERMOMETER },
+        'time pressure: temperature',
+      ],
+      ['a Sanremo YOU and a scale', { ...SANREMO, ...SCALE }, ALL],
+      ['a scale and both sensors', ALL_THREE, ALL],
+      [
+        'a scale and both sensors at a pour over',
+        { ...ALL_THREE, ...FILTER },
+        'weight time: flow temperature ratio',
+      ],
+      ['two weights at an espresso', TWO_CELLS, 'weight time: flow ratio'],
+      [
+        'two weights and a thermometer at a pour over',
+        { ...FILTER, ...TWO_CELLS, ...THERMOMETER },
+        'weight time: flow temperature secondWeight secondFlow',
+      ],
+      [
+        'a Meticulous, a scale and both sensors',
+        { ...METICULOUS, ...ALL_THREE },
+        ALL,
+      ],
+      // The fifth is a refractometer, which measures only once the brew is done.
+      ['a Xenia, a scale and all sensors', { ...XENIA, ...ALL_THREE }, ALL],
+    ];
+
+    for (const [connected, devices, layout] of cases) {
+      it(`has a place for each value: ${connected}`, () => {
+        expect(layoutOf(devices)).toBe(layout);
+      });
+    }
+  });
+
+  describe('livePlate', () => {
+    const target: BrewTarget = { grams: 36, by: 'machine' };
+    const plateWith = (
+      sources: MeasureSources,
+      facts: Partial<LivePlateFacts> = {},
+    ) =>
+      livePlate(sources, {
+        phase: 'running',
+        target,
+        dose: 18,
+        firstDrip: undefined,
+        ...facts,
+      });
+
+    it('gives up the ratio first where fewer values find room, and never the pressure', () => {
+      const all = sourcesWith({ ...SANREMO, ...FILTER, ...TWO_CELLS });
+      const inRoomOf = (room: number) =>
+        plateWith(all, { room, phase: 'before' });
+      expect(inRoomOf(6)).toEqual(
+        jasmine.objectContaining({
+          cells: [
+            'flow',
+            'pressure',
+            'temperature',
+            'secondWeight',
+            'secondFlow',
+            'ratio',
+          ],
+          more: [],
+        }),
+      );
+      expect(inRoomOf(4)).toEqual(
+        jasmine.objectContaining({
+          cells: ['flow', 'pressure', 'temperature', 'secondWeight'],
+          more: ['secondFlow', 'ratio'],
+        }),
+      );
+      expect(inRoomOf(3)).toEqual(
+        jasmine.objectContaining({
+          cells: ['flow', 'pressure', 'secondWeight'],
+          more: ['temperature', 'secondFlow', 'ratio'],
+        }),
+      );
+      expect(inRoomOf(1).cells).toEqual(['pressure']);
+      expect(plateWith(all).cells)
+        .withContext('four where nobody says how many')
+        .toEqual(inRoomOf(4).cells);
+    });
+
+    it('leaves the average flow and the extraction time of the shot to the sheet', () => {
+      const espresso = sourcesWith({ ...SANREMO, ...SCALE });
+      expect(plateWith(espresso).more).toEqual(['averageFlow']);
+      expect(plateWith(espresso, { firstDrip: 6 }).more).toEqual([
+        'averageFlow',
+        'dripTime',
+      ]);
+      expect(plateWith(sourcesWith(SANREMO), { firstDrip: 6 }).more)
+        .withContext('without a scale the drip is taken by hand')
+        .toEqual(['dripTime']);
+      for (const phase of ['before', 'waiting', 'starting'] as const) {
+        expect(plateWith(espresso, { phase, firstDrip: 6 }).more)
+          .withContext(`${phase}: the drip is that of the last brew`)
+          .toEqual([]);
+      }
+    });
+
+    it('has a place for the ratio as soon as the brew has a dose, also an empty one', () => {
+      const scale = sourcesWith(SCALE);
+      expect(plateWith(scale, { dose: 0 }).cells).toContain('ratio');
+      expect(plateWith(scale, { dose: undefined }).cells).toEqual(['flow']);
+    });
+
+    it('says first that the weight is lost, then that the brew waits', () => {
+      const scale = sourcesWith(SCALE);
+      const lost = sourcesWith(SCALE, { scale: false });
+      expect(plateWith(scale).bar).toBe('fills');
+      expect(plateWith(scale, { target: null }).bar).toBe('none');
+      expect(plateWith(scale, { phase: 'waiting', target: null }).bar).toBe(
+        'runs',
+      );
+      expect(plateWith(lost, { phase: 'waiting' }).bar).toBe('lost');
+      expect(plateWith(lost, { target: null }).bar).toBe('lost');
+      expect(plateWith(sourcesWith(SANREMO), { phase: 'waiting' }).bar)
+        .withContext('without a weight there is no bar')
+        .toBe('none');
+    });
+
+    it('keeps the place of a machine that is gone only in its brew', () => {
+      const gone = sourcesWith(METICULOUS, { machineAway: true });
+      expect(plateWith(gone)).toEqual(
+        jasmine.objectContaining({
+          main: 'weight',
+          bar: 'lost',
+          cells: ['flow', 'pressure', 'ratio'],
+        }),
+      );
+      for (const phase of ['before', 'starting', 'done'] as const) {
+        expect(plateWith(gone, { phase })).withContext(phase).toEqual({
+          main: 'time',
+          beside: null,
+          bar: 'none',
+          cells: [],
+          more: [],
+        });
+      }
+    });
+
+    it('shows a sensor that joins the brew, and one that a screen still awaits', () => {
+      expect(
+        plateWith(sourcesWith(SCALE, { pressureSensor: true })).cells,
+      ).toEqual(['flow', 'pressure', 'ratio']);
+      expect(
+        plateWith(
+          { ...sourcesWith(SCALE), pressure: 'pressureSensor' },
+          { phase: 'before' },
+        ).cells,
+      ).toEqual(['flow', 'pressure', 'ratio']);
+    });
+  });
+
+  describe('liveSuppliers', () => {
+    it('are those of the brew while it runs, else those in reach', () => {
+      const gone = sourcesWith({ ...SANREMO, ...SCALE }, { machineAway: true });
+      for (const phase of ['waiting', 'running'] as const) {
+        expect(liveSuppliers(phase, gone).pressure)
+          .withContext(phase)
+          .toBe('machine');
+      }
+      for (const phase of ['before', 'starting', 'done'] as const) {
+        expect(liveSuppliers(phase, gone))
+          .withContext(phase)
+          .toEqual(
+            jasmine.objectContaining({ weight: 'scale', pressure: null }),
+          );
+      }
+    });
+
+    it('are none for the temperature that a machine tells only at its start', () => {
+      for (const phase of ['before', 'running'] as const) {
+        expect(liveSuppliers(phase, sourcesWith(MOVE2)))
+          .withContext(phase)
+          .toEqual(
+            jasmine.objectContaining({
+              pressure: 'machine',
+              temperature: null,
+            }),
+          );
+      }
+      const measured = sourcesWith({ ...MOVE2, ...THERMOMETER });
+      expect(liveSuppliers('running', measured).temperature).toBe(
+        'thermometer',
+      );
+    });
+  });
+
+  describe('brewTarget', () => {
+    const espresso = sourcesWith({ ...SANREMO, ...SCALE });
+    const pourOver = sourcesWith({ ...FILTER, ...SCALE });
+    const byWebhook: WeightStop = { grams: 36, by: 'webhook' };
+    const nothing = { stopsAt: null, water: 0 } as const;
+
+    it('is the weight at which the machine or the webhook ends an espresso', () => {
+      for (const stopsAt of [STOP_AT_36, byWebhook]) {
+        expect(brewTarget(espresso, { stopsAt, water: 0 })).toEqual(stopsAt);
+      }
+      expect(brewTarget(espresso, nothing)).toBeNull();
+    });
+
+    it('is the water of any other brew', () => {
+      expect(brewTarget(pourOver, { stopsAt: null, water: 250 })).toEqual({
+        grams: 250,
+        by: 'water',
+      });
+      expect(brewTarget(pourOver, nothing)).toBeNull();
+      expect(brewTarget(espresso, { stopsAt: null, water: 250 }))
+        .withContext('an espresso only has it from a brew before')
+        .toBeNull();
+    });
+
+    it('is no weight at which the webhook is called on the way to that water', () => {
+      const water = { stopsAt: byWebhook, water: 250 } as const;
+      expect(brewTarget(pourOver, water)?.grams).toBe(250);
+      expect(brewTarget(pourOver, { ...water, water: 0 })).toEqual(byWebhook);
+      expect(brewTarget(pourOver, { ...water, stopsAt: STOP_AT_36 }))
+        .withContext('a machine does stop there')
+        .toEqual(STOP_AT_36);
+    });
+
+    it('needs something that weighs the brew', () => {
+      expect(
+        brewTarget(sourcesWith(SANREMO), { stopsAt: STOP_AT_36, water: 0 }),
+      ).toBeNull();
+      expect(
+        brewTarget(sourcesWith(FILTER), { stopsAt: null, water: 250 }),
+      ).toBeNull();
+    });
+  });
+
+  describe('liveBarShare', () => {
+    const target: BrewTarget = { grams: 36, by: 'machine' };
+    const at = (counted: number | undefined, weight = 1) =>
+      liveBarShare(target, { seconds: 1, weight, counted });
+
+    it('goes from empty to full and stays in between', () => {
+      expect(at(0)).toBe(0);
+      expect(at(9)).toBe(0.25);
+      expect(at(36)).toBe(1);
+      expect(at(37.4)).withContext('it drips on').toBe(1);
+      expect(at(-3)).toBe(0);
+      expect(at(undefined)).withContext('nothing taken yet').toBe(0);
+    });
+  });
+
+  describe('liveValueText', () => {
+    const write = (
+      value: LivePlateValue,
+      reading: Partial<BrewReading>,
+      facts: Partial<LiveValueFacts> = {},
+    ) =>
+      liveValueText(
+        value,
+        { seconds: 0, ...reading },
+        { language: 'en', ...facts },
+      );
+
+    it('keeps the decimals of a value, so that nothing moves beside it', () => {
+      expect(write('weight', { weight: 36 })).toBe('36.0');
+      expect(write('flow', { flow: 1.64 })).toBe('1.6');
+      expect(write('pressure', { pressure: 9 })).toBe('9.0');
+      expect(write('temperature', { temperature: 93 })).toBe('93.0');
+      expect(write('averageFlow', { averageFlow: 1.6 })).toBe('1.60');
+      expect(write('secondFlow', { secondFlow: 1.25 })).toBe('1.3');
+      expect(write('temperature', { temperature: 71.49 }, { language: 'de' }))
+        .withContext('in the language of the app')
+        .toBe('71,5');
+    });
+
+    it('leaves the decimal of a weight out from a kilogram on, and groups nothing', () => {
+      expect(write('weight', { weight: 999.9 })).toBe('999.9');
+      expect(write('weight', { weight: 999.96 })).toBe('1000');
+      expect(write('secondWeight', { secondWeight: 1204.4 })).toBe('1204');
+      expect(write('weight', { weight: -1204.4 })).toBe('-1204');
+    });
+
+    it('writes no minus before a zero', () => {
+      expect(write('weight', { weight: -0.04 })).toBe('0.0');
+      expect(write('pressure', { pressure: -0.01 })).toBe('0.0');
+      expect(write('weight', { weight: -0.1 })).toBe('-0.1');
+    });
+
+    it('is a dash for each value that nobody sends', () => {
+      const values: LivePlateValue[] = [
+        'weight',
+        'flow',
+        'averageFlow',
+        'secondWeight',
+        'secondFlow',
+        'pressure',
+        'temperature',
+        'ratio',
+        'dripTime',
+      ];
+      for (const value of values) {
+        expect(write(value, {}, { dose: 18 }))
+          .withContext(value)
+          .toBe('–');
+      }
+      expect(write('pressure', { pressure: NaN })).toBe('–');
+    });
+
+    it('takes a flow that is not worked out yet as none, as long as its scale weighs', () => {
+      expect(write('flow', { weight: 0.3 })).toBe('0.0');
+      expect(write('secondFlow', { secondWeight: 0.3 })).toBe('0.0');
+      expect(write('secondFlow', { weight: 0.3 })).toBe('–');
+    });
+
+    it('writes the ratio with one decimal, once there is a dose and something in the cup', () => {
+      const ratio = (counted: number, dose?: number) =>
+        write('ratio', { weight: counted, counted }, { dose }).replaceAll(
+          '\u00a0',
+          ' ',
+        );
+      expect(ratio(36, 18)).toBe('1 : 2.0');
+      expect(ratio(250, 15)).toBe('1 : 16.7');
+      expect(ratio(0, 18)).toBe('–');
+      expect(ratio(36, 0)).toBe('–');
+      expect(ratio(36)).toBe('–');
+    });
+
+    it('counts the extraction time from the first drip on', () => {
+      const seconds = (at: number, firstDrip?: number) =>
+        write('dripTime', { seconds: at }, { firstDrip });
+      expect(seconds(24, 6)).toBe('0:18');
+      expect(seconds(3725, 5)).toBe('1:02:00');
+      expect(seconds(4, 6)).withContext('a corrected one').toBe('0:00');
+      expect(seconds(24, 0)).toBe('–');
+    });
+  });
+
+  describe('the target in words', () => {
+    const plain = (text: string | undefined) => text?.replaceAll('\u00a0', ' ');
+
+    it('has the decimals it was given, in the barista mode always one', () => {
+      const of = (grams: number, barista = false) =>
+        liveTargetText({ grams, by: 'machine' }, { barista }, 'de');
+      expect(of(36)).toBe('36');
+      expect(of(36.5)).toBe('36,5');
+      expect(of(1000)).toBe('1000');
+      expect(of(36, true)).toBe('36,0');
+    });
+
+    it('is a ratio with at most one decimal, where there is a dose', () => {
+      const water: BrewTarget = { grams: 250, by: 'water' };
+      expect(plain(liveTargetRatio(water, 15, 'de'))).toBe('1 : 16,7');
+      expect(plain(liveTargetRatio(water, 125, 'de'))).toBe('1 : 2');
+      expect(liveTargetRatio(water, 0, 'de')).toBeUndefined();
+      expect(liveTargetRatio(water, undefined, 'de')).toBeUndefined();
+      expect(liveTargetRatio(null, 15, 'de')).toBeUndefined();
+    });
+  });
+});
