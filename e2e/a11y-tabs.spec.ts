@@ -511,12 +511,15 @@ for (const language of ['en', 'de'] as const) {
       await brews.focus();
       await page.keyboard.press('Enter');
       const shown = statisticScreen(page, 'page');
+      // The page comes in when its title gets the focus. A row that has it
+      // before that loses it again, and on a busy runner the page waits a
+      // while behind the first one of the start.
       await expect(
         shown.getByRole('heading', {
           level: 1,
           name: t('STATISTIC_TAB_BREWS'),
         }),
-      ).toBeVisible();
+      ).toBeFocused({ timeout: 10_000 });
 
       // The period: a row that opens a sheet; the arrow keys only move the focus.
       const period = shown.getByRole('button', {
