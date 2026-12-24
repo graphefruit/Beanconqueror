@@ -1,7 +1,11 @@
 import { isPressed } from '../../stores/brews/shot-end-rules';
 import type { MachineStopCause } from '../machines/brew-machine';
 import { SWAY } from './flow-rules';
-import { isStoppedWhenDry, type ChosenMachine } from './machine-capabilities';
+import {
+  isStoppedWhenDry,
+  isStoppedWhenPressureFalls,
+  type ChosenMachine,
+} from './machine-capabilities';
 import type { AcceptedWeight } from './weight-filter';
 
 /** What stops a brew. */
@@ -142,7 +146,7 @@ export function machineStopFor(
         ? 'ranDry'
         : null;
     case 'pressureEnded':
-      return isStoppedWhenDry(machine, false) && isPressed(bar)
+      return isStoppedWhenPressureFalls(machine) && isPressed(bar)
         ? 'brewOver'
         : null;
     default:

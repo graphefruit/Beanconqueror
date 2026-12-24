@@ -38,6 +38,11 @@ export interface MachineCapabilities {
    */
   readonly stoppedWhenDry: 'beforeWeight' | 'always' | 'never';
   /**
+   * The app stops a shot that it controls once the pressure has fallen to the threshold
+   * of the settings, as the machine presses on after that into a cup that nothing weighs.
+   */
+  readonly stoppedWhenPressureFalls: boolean;
+  /**
    * Its driver goes on trying after a first connection in vain, also in the
    * middle of a shot: out of reach it is still the machine of the brew.
    */
@@ -53,6 +58,7 @@ const IMPORT_ONLY: MachineCapabilities = {
   startedByApp: () => false,
   stoppedByApp: false,
   stoppedWhenDry: 'never',
+  stoppedWhenPressureFalls: false,
   reconnects: false,
   importOnly: true,
 };
@@ -68,6 +74,7 @@ export const MACHINE_CAPABILITIES: Readonly<
     startedByApp: ({ selectedMode }) => sanremoControls(selectedMode),
     stoppedByApp: true,
     stoppedWhenDry: 'beforeWeight',
+    stoppedWhenPressureFalls: false,
     reconnects: false,
     importOnly: false,
   },
@@ -79,6 +86,7 @@ export const MACHINE_CAPABILITIES: Readonly<
     startedByApp: ({ chosenProfileId }) => !!chosenProfileId,
     stoppedByApp: false,
     stoppedWhenDry: 'never',
+    stoppedWhenPressureFalls: false,
     reconnects: false,
     importOnly: false,
   },
@@ -89,6 +97,7 @@ export const MACHINE_CAPABILITIES: Readonly<
     startedByApp: ({ scriptStartId }) => scriptStartId > 0,
     stoppedByApp: true,
     stoppedWhenDry: 'always',
+    stoppedWhenPressureFalls: true,
     reconnects: false,
     importOnly: false,
   },
@@ -100,6 +109,7 @@ export const MACHINE_CAPABILITIES: Readonly<
     startedByApp: () => true,
     stoppedByApp: true,
     stoppedWhenDry: 'beforeWeight',
+    stoppedWhenPressureFalls: false,
     reconnects: true,
     importOnly: false,
   },
@@ -121,20 +131,28 @@ export function endsShot(
 }
 
 /**
- * Whether the app stops the shot of a brew whose coffee has stopped flowing. One
- * that it does not start with what is chosen, but only records, is left to the user.
+ * A machine whose shot the app controls with what is chosen, also when somebody has
+ * started it there. One that the app only records is left to the user.
  */
+function controlled(
+  machine: ChosenMachine | undefined,
+): MachineCapabilities | undefined {
+  const capabilities = machine && MACHINE_CAPABILITIES[machine.type];
+  return capabilities?.startedByApp(machine.choice) ? capabilities : undefined;
+}
+
+/** Whether the app stops the shot of a brew whose coffee has stopped flowing. */
 export function isStoppedWhenDry(
   machine: ChosenMachine | undefined,
   hasWeight: boolean,
 ): boolean {
-  const capabilities = machine && MACHINE_CAPABILITIES[machine.type];
-  if (!capabilities?.startedByApp(machine.choice)) {
-    return false;
-  }
-  const { stoppedWhenDry } = capabilities;
-  return (
-    stoppedWhenDry === 'always' ||
-    (stoppedWhenDry === 'beforeWeight' && hasWeight)
-  );
+  const when = controlled(machine)?.stoppedWhenDry;
+  return when === 'always' || (when === 'beforeWeight' && hasWeight);
+}
+
+/** Whether it stops the shot of a brew that the fall of the pressure has ended. */
+export function isStoppedWhenPressureFalls(
+  machine: ChosenMachine | undefined,
+): boolean {
+  return controlled(machine)?.stoppedWhenPressureFalls === true;
 }

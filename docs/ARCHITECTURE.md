@@ -1564,7 +1564,8 @@ The fall of the pressure ends the recording, where the settings say so and no sc
 weighs. It is a fall only once the pressure was above the threshold of the settings
 (`followPressure()`). On its way up it passes what lies below a high one as well, in a
 preinfusion and after a pause without pressure. At a threshold of 1 bar or more a script
-presses on after the fall, so a Xenia is told to stop with it. The app cannot see whether
+presses on after the fall, so a Xenia is told to stop with it, and no other machine
+(`stoppedWhenPressureFalls` of the capabilities). The app cannot see whether
 that pressure would rise again, as after a bloom: such a script needs a lower threshold.
 With no pressure left no machine is told to stop: either it stands, or a script makes a
 pause, and a stop would end that before its main part. A Xenia is asked which of both it
