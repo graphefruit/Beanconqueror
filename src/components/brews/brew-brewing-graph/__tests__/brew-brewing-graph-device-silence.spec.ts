@@ -54,7 +54,6 @@ describe('BrewBrewingGraphComponent hint on a silent scale', () => {
         ...sourcesWith(() => ({ scale: true })),
       },
     );
-    spyOn(component, 'setActualSmartInformation').and.stub();
     connect(ScaleType.LUNAR);
   });
 

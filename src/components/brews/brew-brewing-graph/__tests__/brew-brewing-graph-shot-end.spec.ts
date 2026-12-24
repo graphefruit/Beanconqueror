@@ -176,13 +176,7 @@ describe('BrewBrewingGraphComponent shot end', () => {
       },
     );
     linkMachineOf(component, () => connected);
-    for (const method of [
-      'updateChart',
-      'setActualSmartInformation',
-      'setActualPressureInformation',
-      'setActualTemperatureInformation',
-      'timerStarted',
-    ]) {
+    for (const method of ['updateChart', 'timerStarted']) {
       Object.assign(component, { [method]: () => undefined });
     }
     spyOn(SanremoBrewMachine.prototype, 'stop').and.resolveTo('confirmed');

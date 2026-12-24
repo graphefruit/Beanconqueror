@@ -6,6 +6,7 @@ import { ModalController, Platform } from '@ionic/angular';
 import { TranslateService } from '@ngx-translate/core';
 import { NEVER, Subject } from 'rxjs';
 
+import { SayingScale } from '../../../../brew-session/__tests__/linked-scale';
 import type { MachineMoment } from '../../../../brew-session/brew-session';
 import { Brew } from '../../../../classes/brew/brew';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
@@ -30,6 +31,7 @@ import { UIPreparationStorage } from '../../../../services/uiPreparationStorage'
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
 import { UIToast } from '../../../../services/uiToast';
 import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
+import type { LiveReading } from '../../../../stores/brews/live-view-rules';
 import { FakePressure } from '../../../../stores/devices/__tests__/fake-devices';
 import { DeviceState } from '../../../../stores/devices/device-state';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
@@ -333,6 +335,29 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
       expect(Array.from(attached().view('pressure').y)).toEqual([9]);
       // The form offers the download while the brew is still running.
       expect(component.hasFlowProfile()).toBeTrue();
+    });
+
+    it('hands them on for the maximized view, each time all that somebody sends', async () => {
+      const [sensor, scale] = [new FakePressure(), new SayingScale()];
+      const devices = TestBed.inject(DeviceState);
+      devices.setPressureDevice(sensor);
+      devices.setScale(scale);
+      TestBed.inject(CoffeeBluetoothDevicesService).getScale = () => scale;
+      settings.bluetooth_scale_maximize_on_start_timer = false;
+      const shown: LiveReading[] = [];
+      component.readings$.subscribe((reading) => shown.push(reading));
+      await component.timerStarted('button');
+      timerRunning = true;
+
+      sensor.pressureChange.emit({ actual: 8.5, old: 0, date: new Date() });
+      scale.weigh(18.34);
+      sensor.pressureChange.emit({ actual: 9, old: 8.5, date: new Date() });
+
+      expect(shown).toEqual([
+        { pressure: 8.5 },
+        { weight: 18.3, flow: 0, pressure: 8.5 },
+        { weight: 18.3, flow: 0, pressure: 9 },
+      ]);
     });
 
     it('draws an imported shot in place of what was drawn', async () => {

@@ -45,11 +45,12 @@ import {
 } from 'ionicons/icons';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { Subject, Subscription } from 'rxjs';
+import { map, merge, Observable, Subject, Subscription } from 'rxjs';
 
 import { BrewChooseGraphReferenceComponent } from '../../../app/brew/brew-choose-graph-reference/brew-choose-graph-reference.component';
 import { BrewEnd } from '../../../brew-session/brew-end';
 import type {
+  BrewReading,
   BrewSession,
   ChosenAtMachine,
   MachineAtHand,
@@ -407,9 +408,13 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   private maximizedRenderer: UplotRenderer | null = null;
   /** The value tiles of the form, which the maximized view covers. */
   private readonly formText = new CoveredText();
-  private readonly shown = new Subject<LiveReading>();
-  /** What the tiles show, as it comes, for the maximized view. */
-  public readonly readings$ = this.shown.asObservable();
+  /** The scale has come back and sends nothing, so its last weight is none of now. */
+  private readonly weightForgotten = new Subject<LiveReading>();
+  /** What the tiles show, as it comes, for the maximized view. What is left out stays as it is there. */
+  public readonly readings$: Observable<LiveReading> = merge(
+    this.readings.changes$.pipe(map((reading) => this.liveReadingOf(reading))),
+    this.weightForgotten,
+  );
   private readonly seriesDefs = signal<readonly SeriesDef[]>([]);
   private readonly hiddenSeries = signal<ReadonlySet<SeriesId>>(new Set());
   /** What the user has switched on or off in this form, which each new drawing leaves so. */
@@ -573,6 +578,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.machineSubscription = this.machine()?.moments$.subscribe((moment) =>
       this.machineChangesHands(moment),
     );
+    this.readingPath.changes$.subscribe((reading) => this.showReading(reading));
   }
 
   /** Told before it happens, so the listening ends on a machine that is still there. */
@@ -1342,82 +1348,59 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     return this.brewComponent.getTime();
   }
 
-  public getActualSmoothedWeightPerSecond(): number {
-    try {
-      return this.uiHelper.toFixedIfNecessary(
-        this.flow_profile_raw.realtimeFlow[
-          this.flow_profile_raw.realtimeFlow.length - 1
-        ].flow_value,
-        2,
-      );
-    } catch (ex) {
-      return 0;
+  /** A value that nobody sends now stays in its tile as it came last. */
+  private showReading(reading: BrewReading): void {
+    const { temperature, pressure, flow, secondWeight } = reading;
+    if (temperature !== undefined) {
+      this.setActualTemperatureInformation(temperature);
+    }
+    if (pressure !== undefined) {
+      this.setActualPressureInformation(pressure);
+    }
+    // After a reset the scale has to send a weight first, which then has a flow as well.
+    if (flow !== undefined && this.canWePlot()) {
+      this.setActualSmartInformation(reading);
+    }
+    if (secondWeight !== undefined) {
+      this.setActualSmartSecondInformation(reading);
     }
   }
 
-  public getActualSmoothedWeightSecondPerSecond(): number {
-    try {
-      return this.uiHelper.toFixedIfNecessary(
-        this.flow_profile_raw.realtimeFlowSecond[
-          this.flow_profile_raw.realtimeFlowSecond.length - 1
-        ].flow_value,
-        2,
-      );
-    } catch (ex) {
-      return 0;
-    }
+  private liveReadingOf(reading: BrewReading): LiveReading {
+    const { weight, flow, pressure, temperature } = reading;
+    return {
+      ...(flow !== undefined && this.canWePlot() && { weight, flow }),
+      ...(pressure !== undefined && { pressure }),
+      ...(temperature !== undefined && { temperature }),
+    };
   }
 
-  public setActualTemperatureInformation(_temperature) {
-    this.shown.next({ temperature: _temperature });
+  public setActualTemperatureInformation(_temperature: number) {
     this.formText.write(
       this.temperatureEl?.nativeElement,
       _temperature + ' °C',
     );
   }
 
-  public setActualPressureInformation(_pressure) {
-    this.shown.next({ pressure: _pressure });
+  public setActualPressureInformation(_pressure: number) {
     this.formText.write(this.pressureEl?.nativeElement, _pressure + ' bar');
   }
 
-  public getActualScaleWeight() {
-    return this.uiHelper.toFixedIfNecessary(this.scaleLink.weight(), 1);
-  }
-
-  public setActualSmartInformation(_weight: number = null) {
-    if (!this.canWePlot()) {
-      //Ignore this method
-      return;
-    }
-    let actualScaleWeight = this.getActualScaleWeight();
-
-    if (_weight !== null) {
-      actualScaleWeight = _weight;
-    }
-    const actualSmoothedWeightPerSecond =
-      this.getActualSmoothedWeightPerSecond();
-    const avgFlow = this.uiHelper.toFixedIfNecessary(this.getAvgFlow(), 2);
-    this.shown.next({
-      weight: actualScaleWeight,
-      flow: actualSmoothedWeightPerSecond,
-    });
-    this.formText.write(
-      this.smartScaleWeightEl?.nativeElement,
-      actualScaleWeight + ' g',
-    );
+  private setActualSmartInformation(reading: BrewReading) {
+    const { weight, flow, averageFlow } = reading;
+    this.formText.write(this.smartScaleWeightEl?.nativeElement, weight + ' g');
     this.formText.write(
       this.smartScaleWeightPerSecondEl?.nativeElement,
-      actualSmoothedWeightPerSecond + ' g/s',
+      flow + ' g/s',
     );
     this.formText.write(
       this.smartScaleAvgFlowPerSecondEl?.nativeElement,
-      'Ø ' + avgFlow + ' g/s',
+      'Ø ' + averageFlow + ' g/s',
     );
     const grindWeight = this.data?.grind_weight;
     let ratioText = '1 / ?';
-    if (actualScaleWeight > 0 && grindWeight > 0) {
-      ratioText = '1 / ' + (actualScaleWeight / grindWeight).toFixed(2);
+    if (weight > 0 && grindWeight > 0) {
+      ratioText = '1 / ' + (weight / grindWeight).toFixed(2);
     }
     this.formText.write(
       this.smartScaleBrewRatio?.nativeElement,
@@ -1427,7 +1410,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
   /** The tiles and the live view as before the first weight: what they show is none of now. */
   private forgetShownWeight(): void {
-    this.shown.next({ weight: undefined, flow: undefined });
+    this.weightForgotten.next({ weight: undefined, flow: undefined });
     for (const [tile, text] of [
       [this.smartScaleWeightEl, '? g'],
       [this.smartScaleSecondWeightEl, '? g'],
@@ -1439,17 +1422,15 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     }
   }
 
-  public setActualSmartSecondInformation(_weight: number) {
-    const actualScaleWeight = this.uiHelper.toFixedIfNecessary(_weight, 1);
-    const actualSmoothedWeightPerSecond =
-      this.getActualSmoothedWeightSecondPerSecond();
+  private setActualSmartSecondInformation(reading: BrewReading) {
+    const { secondWeight, secondFlow } = reading;
     this.formText.write(
       this.smartScaleSecondWeightEl?.nativeElement,
-      actualScaleWeight + ' g',
+      secondWeight + ' g',
     );
     this.formText.write(
       this.smartScaleWeightSecondPerSecondEl?.nativeElement,
-      actualSmoothedWeightPerSecond + ' g/s',
+      secondFlow + ' g/s',
     );
   }
 
@@ -1871,7 +1852,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     if (flow !== undefined) {
       this.recorder.overrideFlow(flow);
     }
-    this.setActualSmartInformation(weight.actual);
     this.__setScaleWeight(weight.actual);
   }
 
@@ -2207,19 +2187,12 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       this.endScaleView = this.scaleLink.read({
         weight: () => {
           this.scaleSilenceHint.set(null);
-          if (this.sources().weight === 'scale') {
-            this.setActualSmartInformation();
-          }
           this.takeShownWeight();
         },
-        secondWeight: ({ actual }) => {
-          if (this.sources().secondWeight === 'scale') {
-            this.setActualSmartSecondInformation(actual);
-          }
+        secondWeight: ({ actual }) =>
           this.readingPath.take('scale', {
             secondWeight: roundedNumber(actual, 1),
-          });
-        },
+          }),
         silent: () => this.scaleIsSilent(scale),
       });
     }
@@ -2357,8 +2330,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         }
         if (this.sources().weight === 'scale') {
           this.__setFlowProfile(reading);
-          // Both ask the scale, which is not there, so the tile shows 0 g.
-          this.setActualSmartInformation();
+          // That of the scale, which is not there, so the tile shows 0 g.
           this.takeShownWeight();
         }
       },
@@ -2611,7 +2583,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     if (this.hasEspressoShotEndedWithPressure()) {
       void this.endWithPressure(pressure);
     }
-    this.setActualPressureInformation(pressure);
     return pressure;
   }
 
@@ -2653,12 +2624,10 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   private __setTemperatureFlow(_temperature: SensorReading): number {
-    const temperature = this.recorder.temperature(
+    return this.recorder.temperature(
       _temperature,
       this.sources().clock !== 'weight',
     );
-    this.setActualTemperatureInformation(temperature);
-    return temperature;
   }
 
   /** @param reported what the scale said, where the brew takes over another weight */

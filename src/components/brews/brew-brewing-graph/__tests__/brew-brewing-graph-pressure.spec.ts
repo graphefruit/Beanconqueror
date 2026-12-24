@@ -1,7 +1,5 @@
 import { signal } from '@angular/core';
 
-import { Subject } from 'rxjs';
-
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
 import { CoveredText } from '../covered-text';
 
@@ -44,7 +42,6 @@ describe('BrewBrewingGraphComponent live tiles', () => {
       Object.create(BrewBrewingGraphComponent.prototype),
       {
         awaitsShot: signal(false),
-        shown: new Subject(),
         formText: new CoveredText(),
         pressureEl: { nativeElement: pressure },
         temperatureEl: { nativeElement: temperature },
