@@ -93,6 +93,12 @@ describe('machine capabilities', () => {
     ]);
   });
 
+  it('ends a brew that runs by the time it is found only for a Xenia, whose scripts would run in it', () => {
+    expect(machinesThat(({ endsRunningBrew }) => endsRunningBrew)).toEqual([
+      XENIA,
+    ]);
+  });
+
   describe('at the weight of a shot', () => {
     const { LISTENING, PROFILE_P1_CONTROLLING, SLOT_CONTROLLING } =
       SanremoYOUMode;
