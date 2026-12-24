@@ -91,7 +91,7 @@ export interface MeasureSources extends Suppliers {
   readonly endBy: {
     /** Nothing flows onto the scale any more. */
     readonly weight: boolean;
-    /** The pressure is gone. */
+    /** The pressure is gone, where neither a scale nor the machine tells the end. */
     readonly pressure: boolean;
     /** The machine reports the end. What drips onto a scale after it belongs to the brew. */
     readonly machine: boolean;
@@ -260,6 +260,8 @@ function sourcesFrom(held: Held, now: BrewDevices): MeasureSources {
     return device !== null && sends[device];
   };
   const { weight, pressure, temperature, water } = held;
+  const reportsEnd =
+    machine !== null && MACHINE_CAPABILITIES[machine].reportsShot;
   return {
     ...held,
     away: [...new Set([weight, pressure, temperature, water])].filter(
@@ -268,9 +270,14 @@ function sourcesFrom(held: Held, now: BrewDevices): MeasureSources {
     clock: CLOCK_ORDER.find(comes) ?? null,
     endBy: {
       weight: espresso && weight === 'scale' && sends.scale,
-      // Any scale that weighs rules it out, also one that is not the supplier.
-      pressure: espresso && comes('pressure') && !sends.scale,
-      machine: machine !== null && MACHINE_CAPABILITIES[machine].reportsShot,
+      // Any scale that weighs rules it out, also one that is not the supplier. So does a
+      // machine in reach that reports the end: the pressure can fall in the middle of a shot.
+      pressure:
+        espresso &&
+        comes('pressure') &&
+        !sends.scale &&
+        !(reportsEnd && sends.machine),
+      machine: reportsEnd,
     },
     unused: unusedDevices(held, now),
   };
