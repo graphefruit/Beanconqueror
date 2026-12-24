@@ -57,12 +57,19 @@ export interface MachineConnection {
   readonly lag: (program: StopProgram) => number;
 }
 
+/** What happens to the machine. Whether one is there, and in reach, says `connection` alone. */
 export type MachineMoment =
-  /** One was found and is about to be there. */
+  /**
+   * The first search has found it, and its driver is about to be there. After "Connect
+   * again" the driver is there without this moment.
+   */
   | { readonly kind: 'comes'; readonly type: PreparationDeviceType }
-  /** It is there and set up, or was set to another mode. */
+  /**
+   * A series of shots can listen to it: told once it is set up for one, and when another mode
+   * is chosen. A single brew never gets it for a machine that comes: it waits for `connected`.
+   */
   | { readonly kind: 'ready' }
-  /** Its driver is about to be given back. */
+  /** Its driver is about to be given back, also one that has never answered. */
   | { readonly kind: 'goes' };
 
 /** From whoever connects the machine of the method. */

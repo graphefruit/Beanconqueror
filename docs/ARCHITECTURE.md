@@ -1535,13 +1535,19 @@ the settings of a brew as those of the connected machine, also of an edited one 
 kind has made, so they count for the connected one (`chosenAtMachine()`). A machine whose
 shots are only imported has no part.
 
-What is connected a brew learns from a `MachineAtHand` (`src/brew-session/brew-session.ts`).
-The machine part fills that of the form, and form and graph read the machine nowhere else.
-Its `connection` holds the kind of machine, its driver, whether it is in reach, and how
-long the coffee runs on after a stop of each program, for a new brew as it is set and in
-the barista mode as it was learned. Its `moments$` say at once that a machine was found,
-that it is ready, or that it goes, the first and the last before the driver changes hands.
-A brew that runs already stops when a Xenia is found (`endsRunningBrew` of the table).
+What is connected a brew learns from a `MachineAtHand` (`src/brew-session/brew-session.ts`),
+which the machine part fills for the form. To run a brew, form and graph read the machine
+nowhere else. For what is no part of running it the form still asks the machine part itself:
+the name of the start, the import of a shot, and storing a lag that was learned.
+
+The `connection` holds the kind of machine, its driver, whether it is in reach, and how long
+the coffee runs on after a stop of each program, for a new brew as it is set and in the
+barista mode as it was learned. The `moments$` say at once that the first search has found
+the machine, that a series of shots can listen to it, or that it goes, the first and the last
+before the driver changes hands. Whether one is there says only the `connection`: a machine
+that is connected again comes without a moment, and a single brew is not told that its
+machine is ready. A brew that runs already stops when a Xenia is found (`endsRunningBrew` of
+the table).
 
 `MachineLink` (`src/brew-session/machine-link.ts`) is the one place that uses the machine of
 a brew. It makes the part, anew for each driver, and says what a start of the brew means
@@ -1551,28 +1557,27 @@ it leaves that (`leave()`): with each stop and each reset, before the driver goe
 good once the form is left (`dispose()`). In the barista mode, where the next shot begins at
 the machine, it listens between two shots as well.
 
-What the machine reports the graph component hands to the recorder, the clock and the
-end of the brew (`machineListener()`). At which weight
-the machine is stopped is only for its part to say (`weightStop()`); without one,
-nothing is worked out with the weights. While the connection is away
-there are no readings, and the user is told so once in a brew; one that opens late
-is read from then on. The driver of a Move 2 keeps the values from before a loss,
-so its part asks the form whether it is in reach. A Xenia answers an error without
-any value: that is a gap in the graph and not 0 bar, and four seconds without a
-value count as a lost connection. A script or a stop that it answers with an error
-has failed like one that does not get through. A machine that answers only once
-another method was chosen or the form was left is none of this brew (`isGivenBack()`
-of the machine part): nothing reads or starts it, and no message about it follows the
-user. A brew of the form that begins without its machine, or loses it before the
-shot shows, runs on from the tap, and the shot that shows later begins no time
-anew; one that waits for the machine begins with its shot (`countsFromTap()`). So
-does one with a Meticulous, whose shot may begin long after the tap, or only once
-somebody starts it at the machine, where its profile could not be loaded. The part
-says with a call of its own that a machine cannot be reached (`unreachable()`): the
-keys of its texts are for the user alone. The brew leaves a machine at the moment
-that says it goes, so the listening ends on a connection that is still there:
-YOUmod hears that the app holds its weight no more, and a machine that another
-screen goes on using is not recorded any longer.
+What the machine reports the graph component hands to the recorder, the clock and
+the end of the brew (`machineListener()`). At which weight the machine is stopped is
+only for its part to say (`weightStop()`); without one, nothing is worked out with
+the weights. While the connection is away there are no readings, and the user is
+told so once in a brew; one that opens late is read from then on. The driver of a
+Move 2 keeps the values from before a loss, so its part asks the form whether it is
+in reach. A Xenia answers an error without any value: that is a gap in the graph and
+not 0 bar, and four seconds without a value count as a lost connection. A script or
+a stop that it answers with an error has failed like one that does not get through.
+A machine that answers only once another method was chosen or the form was left is
+none of this brew (`isGivenBack()` of the machine part): nothing reads or starts it,
+and no message about it follows the user. A brew of the form that begins without its
+machine, or loses it before the shot shows, runs on from the tap, and the shot that
+shows later begins no time anew; one that waits for the machine begins with its shot
+(`countsFromTap()`). So does one with a Meticulous, whose shot may begin long after
+the tap, or only once somebody starts it at the machine, where its profile could not
+be loaded. The part says with a call of its own that a machine cannot be reached
+(`unreachable()`): the keys of its texts are for the user alone. The brew leaves a
+machine at the moment that says it goes, so the listening ends on a connection that
+is still there: YOUmod hears that the app holds its weight no more, and a machine
+that another screen goes on using is not recorded any longer.
 The barista mode stores a shot under the first program the machine names
 (`shotProgram`), as the weight and the lag of that one stop it, and its page names
 the last shot by the same.

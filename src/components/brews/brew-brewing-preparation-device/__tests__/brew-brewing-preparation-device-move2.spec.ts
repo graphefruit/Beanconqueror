@@ -264,6 +264,25 @@ describe('BrewBrewingPreparationDeviceComponent - Move 2 out of reach', () => {
     expect(document.activeElement?.getAttribute('role')).toBe('heading');
   });
 
+  it('tells the brew with a tap that its driver goes, but not that it is back', async () => {
+    await connect();
+    await lose();
+    const told = jasmine.createSpy('moments');
+    component.moments.subscribe(told);
+
+    again()?.click();
+    ble.inReach = true;
+    await pass(NEXT_TRY_MS);
+
+    expect(component.connection()).toEqual(
+      jasmine.objectContaining({
+        connected: true,
+        driver: jasmine.any(Move2Device),
+      }),
+    );
+    expect(told).toHaveBeenCalledOnceWith({ kind: 'goes' });
+  });
+
   it('leaves the focus in a field the user went on to while it connected', async () => {
     await connect();
     await lose();
