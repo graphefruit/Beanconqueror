@@ -3,12 +3,14 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-/** App sources without their tests. */
+/** App sources without their tests and what only tests use. */
 function sourceFiles(dir) {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const path = join(dir, entry.name);
     if (entry.isDirectory()) {
-      return entry.name === '__tests__' ? [] : sourceFiles(path);
+      return ['__tests__', 'test-utils'].includes(entry.name)
+        ? []
+        : sourceFiles(path);
     }
     return entry.name.endsWith('.ts') && !entry.name.endsWith('.spec.ts')
       ? [path]
