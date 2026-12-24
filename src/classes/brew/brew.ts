@@ -32,13 +32,12 @@ import {
   hasBeanParts,
 } from '../../stores/brews/brew-bean-rules';
 import { isArchived } from '../../stores/core/archive-rules';
-import { numberText } from '../../stores/core/number-text';
+import { NO_VALUE, numberText } from '../../stores/core/number-text';
+import { ratioShown } from '../../stores/core/ratio-text';
 import { roundedNumber } from '../../stores/core/rounded-number';
 import {
   coffeeBrewTimeShown,
   durationShown,
-  NO_VALUE,
-  ratioShown,
 } from '../../stores/core/value-text';
 import { msDigitsOf } from '../../stores/settings/settings-view-rules';
 import { Bean } from '../bean/bean';

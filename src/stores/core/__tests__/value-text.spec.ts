@@ -19,10 +19,8 @@ import {
   grindText,
   heldEmpty,
   millSpeedText,
-  NO_VALUE,
   noteCells,
   ratingText,
-  ratioShown,
   ratioText,
   restText,
   settingsDay,
@@ -72,11 +70,6 @@ describe('value texts', () => {
       expect(words(ratioText(18, 179.8, 'de', t))?.shown).toBe(
         `1${_}:${_}9,99`,
       );
-    });
-
-    it('shows the ratio alone where nothing is said', () => {
-      expect(ratioShown(18, 37.2, 'en')).toBe(`1${_}:${_}2.07`);
-      expect(ratioShown(0, 37.2, 'en')).toBeUndefined();
     });
 
     it('needs a dose and a quantity', () => {
@@ -352,10 +345,6 @@ describe('value texts', () => {
     it('is undefined for a bag without a weight', () => {
       expect(restText(0, 0, 'de', t)).toBeUndefined();
     });
-  });
-
-  it('shows a dash for a value not recorded', () => {
-    expect(NO_VALUE).toBe('–');
   });
 
   describe('figures for the cards', () => {

@@ -16,6 +16,8 @@ import {
   changeBean,
   changeMill,
   changePreparation,
+  changeSource,
+  EarlierBrewSources,
   enterValue,
   PreparationSources,
   takeSuggestion,
@@ -789,6 +791,388 @@ describe('the list of what a choice changed', () => {
     expect(next.values.bean_parts).toBeUndefined();
     expect(next.change.before).toBe(draft);
     expect(draft).toEqual(before);
+  });
+});
+
+describe('another earlier brew to fill from', () => {
+  /** An older espresso of Kenya on the same grinder, finer and hotter. */
+  const YESTERDAY = stored('espresso-yesterday', 8, {
+    ...ESPRESSO,
+    mill: 'niche',
+    grind_size: '15',
+    mill_speed: 700,
+    grind_weight: 17,
+    brew_temperature: 94,
+    brew_quantity: 34,
+    method_of_preparation_tools: ['tamper', 'filter', 'sold'],
+    vessel: 'glass',
+  });
+  /** One on the grinder with two sets of burrs, ground with the original ones. */
+  const ON_DF64 = stored('espresso-df64', 9, {
+    ...ESPRESSO,
+    mill: 'df64',
+    grind_size: '31',
+    mill_speed: 1000,
+    grind_weight: 17,
+  });
+  const from = (changes: Partial<EarlierBrewSources> = {}) => ({
+    ...sources(),
+    tools: ['tamper', 'filter', 'sold'].map((uuid) => ({
+      config: { uuid },
+      archived: uuid === 'sold',
+    })),
+    ...changes,
+  });
+
+  it('brings all that was taken over from the one before', () => {
+    const { values, origins } = changeSource(
+      espresso(TAKEN),
+      YESTERDAY,
+      from(),
+    );
+
+    expect(values).toEqual({
+      ...espresso(TAKEN).values,
+      grind_size: '15',
+      mill_speed: 700,
+      mill_timer: 0,
+      grind_weight: 17,
+      brew_temperature: 94,
+      brew_quantity: 34,
+      method_of_preparation_tools: ['tamper', 'filter'],
+    });
+    expect(origins.grind_weight).toEqual({
+      kind: 'prefilled',
+      rule: 'chosen',
+      brew: 'espresso-yesterday',
+      at: 8,
+    });
+    expect(origins.mill_timer).toBeUndefined();
+  });
+
+  it('is what a brew opened with it would have', () => {
+    const everything = Object.fromEntries(
+      DRAFT_FIELDS.map((field) => [field, true]),
+    );
+    const settings = {
+      manage_parameters: { ...everything, set_last_coffee_brew: true },
+      default_last_coffee_parameters: everything,
+      repeat_coffee_parameters: everything,
+    } as unknown as PrefillSwitches;
+    const preparation: DraftPreparation = {
+      ...settings,
+      use_custom_parameters: false,
+      tools: from().tools,
+    };
+    for (const entry of ['new', 'repeat'] as const) {
+      const openedWith = (brew: object) =>
+        draftFrom(brew, {
+          entry,
+          index: () => INDEX,
+          values: EMPTY_VALUES,
+          preparation,
+          settings,
+          milliseconds: true,
+          openBean: () => true,
+          openPreparation: () => preparation,
+          openMill: grinder,
+          vesselOf: () => 'cup',
+        });
+
+      for (const [name, brew] of Object.entries({ YESTERDAY, ON_DF64 })) {
+        expect(changeSource(openedWith(BREWS.espresso), brew, from()).values)
+          .withContext(`${entry} ${name}`)
+          .toEqual(openedWith(brew).values);
+      }
+    }
+  });
+
+  it('leaves a typed dose, for which it has a suggestion', () => {
+    const draft = enterValue(
+      espresso(TAKEN),
+      'grind_weight',
+      { grind_weight: 18.4 },
+      'own',
+    );
+
+    const next = changeSource(draft, YESTERDAY, from());
+
+    expect(next.values.grind_weight).toBe(18.4);
+    expect(next.origins.grind_weight).toEqual(OWN);
+    expect(changeOf(next, 'grind_weight')).toEqual({
+      field: 'grind_weight',
+      became: 'kept',
+      before: { grind_weight: 18.4 },
+      after: { grind_weight: 18.4 },
+      suggestion: {
+        values: { grind_weight: 17 },
+        source: { rule: 'chosen', brew: 'espresso-yesterday', at: 8 },
+      },
+    });
+    expect(takeSuggestion(next, 'grind_weight').values.grind_weight).toBe(17);
+  });
+
+  it('leaves all that was entered, own accessories as well', () => {
+    for (const origin of [OWN, MEASURED]) {
+      const draft = espresso(origin);
+
+      expect(changeSource(draft, YESTERDAY, from()).values).toEqual(
+        draft.values,
+      );
+    }
+    expect(
+      changeOf(
+        changeSource(espresso(OWN), YESTERDAY, from()),
+        'method_of_preparation_tool',
+      ).suggestion.values,
+    ).toEqual({ method_of_preparation_tools: ['tamper', 'filter'] });
+  });
+
+  it('lists every field with its value before and after', () => {
+    const draft = enterValue(
+      espresso(TAKEN),
+      'brew_temperature',
+      { brew_temperature: 90 },
+      'own',
+    );
+
+    const { of, fields, before } = changeSource(draft, ON_DF64, from()).change;
+
+    expect(of).toBe('source');
+    expect(before).toBe(draft);
+    expect(
+      fields.map(({ field, became, before: old, after: now }) => {
+        const [key] = DRAFT_KEYS[field];
+        return [field, became, old[key], now[key]];
+      }),
+    ).toEqual([
+      ['mill', 'changed', 'niche', 'df64'],
+      ['grind_size', 'changed', '14', '38'],
+      ['grind_weight', 'changed', 18, 17],
+      ['mill_speed', 'changed', 900, 1100],
+      ['mill_timer', 'changed', 12, 9],
+      ['brew_quantity', 'emptied', 36, 0],
+      ['method_of_preparation_tool', 'emptied', ['tamper'], []],
+    ]);
+  });
+
+  it('is empty when the same brew is chosen again', () => {
+    const next = changeSource(espresso(TAKEN), YESTERDAY, from());
+
+    expect(changeSource(next, YESTERDAY, from()).change.fields).toEqual([]);
+  });
+
+  describe('that was ground otherwise', () => {
+    it('brings its grinder with the burrs that are in it, and no grind size of others', () => {
+      const { values } = changeSource(espresso(TAKEN), ON_DF64, from());
+
+      expect(pick(values, ['mill', 'mill_burr', 'grind_size'])).toEqual({
+        mill: 'df64',
+        mill_burr: 'ssp',
+        grind_size: '38',
+      });
+    });
+
+    it('brings a repeated brew its own burrs with their grind size', () => {
+      const { values } = changeSource(
+        espresso(TAKEN, {}, 'repeat'),
+        ON_DF64,
+        from(),
+      );
+
+      expect(
+        pick(values, ['mill', 'mill_burr', 'grind_size', 'mill_speed']),
+      ).toEqual({
+        mill: 'df64',
+        mill_burr: 'df64',
+        grind_size: '31',
+        mill_speed: 1000,
+      });
+      const onSsp = { mill: 'df64', mill_burr: 'ssp' };
+      expect(
+        changeSource(espresso(TAKEN, onSsp, 'repeat'), ON_DF64, from()).values
+          .mill_burr,
+      ).toBe('df64');
+    });
+
+    it('leaves a grinder the user chose, with the grind size that fits it', () => {
+      const chosen = changeMill(
+        espresso(TAKEN, { mill: 'df64' }),
+        { mill: 'niche' },
+        sources(),
+      );
+
+      const next = changeSource(chosen, ON_DF64, from());
+
+      expect(pick(next.values, ['mill', 'grind_size', 'grind_weight'])).toEqual(
+        { mill: 'niche', grind_size: '14', grind_weight: 17 },
+      );
+      expect(changeOf(next, 'mill')).toBeUndefined();
+    });
+
+    it('leaves the grinder where that of the other brew is archived or not taken over', () => {
+      for (const changes of [
+        {
+          openMill: (uuid: string) =>
+            uuid === 'niche' ? grinder(uuid) : undefined,
+        },
+        { fills: (field: DraftField) => field !== 'mill' },
+      ]) {
+        const next = changeSource(espresso(TAKEN), ON_DF64, from(changes));
+
+        expect(
+          pick(next.values, ['mill', 'grind_size', 'grind_weight']),
+        ).toEqual({ mill: 'niche', grind_size: '14', grind_weight: 17 });
+      }
+    });
+
+    it('brings its grinder to a brew that has none', () => {
+      const { values } = changeSource(
+        espresso(TAKEN, { mill: '', grind_size: '' }),
+        YESTERDAY,
+        from(),
+      );
+
+      expect(pick(values, ['mill', 'grind_size'])).toEqual({
+        mill: 'niche',
+        grind_size: '15',
+      });
+    });
+
+    it('does not mention a grinder whose burrs only the draft leaves unnamed', () => {
+      const next = changeSource(
+        espresso(TAKEN, { mill: 'df64', mill_burr: '', grind_size: '38' }),
+        ON_DF64,
+        from(),
+      );
+
+      expect(changeOf(next, 'mill')).toBeUndefined();
+      expect(changeOf(next, 'grind_size')).toBeUndefined();
+    });
+  });
+
+  it('leaves bean and preparation, and the vessel that goes with a preparation', () => {
+    const other = { ...YESTERDAY, bean: 'brazil' };
+
+    const next = changeSource(espresso(TAKEN), other, from());
+    expect(
+      pick(next.values, ['bean', 'method_of_preparation', 'vessel']),
+    ).toEqual({ ...ESPRESSO, bean: 'kenya', vessel: 'cup' });
+
+    // A repeated brew has the vessel of the brew that it repeats.
+    expect(
+      changeSource(espresso(TAKEN, {}, 'repeat'), other, from()).values.vessel,
+    ).toBe('glass');
+  });
+
+  it('fills only what is shown and taken over', () => {
+    const only =
+      (...fields: DraftField[]) =>
+      (field: DraftField) =>
+        fields.includes(field);
+
+    for (const changes of [
+      { fills: only('brew_temperature') },
+      { shows: only('brew_temperature') },
+    ]) {
+      const { values } = changeSource(
+        espresso(TAKEN),
+        YESTERDAY,
+        from(changes),
+      );
+
+      expect(values).toEqual({
+        ...espresso(TAKEN).values,
+        brew_temperature: 94,
+      });
+    }
+  });
+
+  it('leaves the weights of several beans to its parts', () => {
+    const parts = [
+      { bean: 'kenya', grind_weight: 9 },
+      { bean: 'brazil', grind_weight: 9 },
+    ];
+
+    const { values } = changeSource(
+      espresso(TAKEN, { bean_parts: parts }),
+      YESTERDAY,
+      from(),
+    );
+
+    expect(values.grind_weight).toBe(18);
+    expect(values.bean_parts).toEqual(parts);
+    expect(values.brew_temperature).toBe(94);
+  });
+
+  it('takes the times in full seconds without their milliseconds', () => {
+    const timed = { ...YESTERDAY, brew_time: 28, brew_time_milliseconds: 300 };
+    const timeWith = (milliseconds: boolean) => {
+      const { values } = changeSource(
+        espresso(TAKEN),
+        timed,
+        from({ milliseconds }),
+      );
+      return [values.brew_time, values.brew_time_milliseconds];
+    };
+
+    expect(timeWith(true)).toEqual([28, 300]);
+    expect(timeWith(false)).toEqual([28, 0]);
+  });
+
+  it('changes nothing in a stored brew or one that has started', () => {
+    const edited = espresso(undefined, {}, 'edit');
+    const started = { ...espresso(TAKEN), brewed: true };
+
+    expect(changeSource(edited, YESTERDAY, from())).toBe(edited);
+    expect(changeSource(started, YESTERDAY, from())).toBe(started);
+  });
+
+  describe('taken back', () => {
+    const everything = () => true;
+
+    it('gives every value back with where it came from', () => {
+      const draft = espresso(TAKEN);
+
+      expect(undoChange(changeSource(draft, ON_DF64, from()), everything)).toBe(
+        draft,
+      );
+    });
+
+    it('leaves what was entered since, a grind size on the same grinder as well', () => {
+      let draft = changeSource(espresso(TAKEN), YESTERDAY, from());
+      draft = enterValue(draft, 'grind_size', { grind_size: '14.5' }, 'own');
+      draft = enterValue(draft, 'note', { note: 'wet' }, 'own');
+
+      const undone = undoChange(draft, everything);
+
+      expect(
+        pick(undone.values, ['grind_size', 'note', 'grind_weight']),
+      ).toEqual({ grind_size: '14.5', note: 'wet', grind_weight: 18 });
+      expect(undone.origins.grind_size).toEqual(
+        jasmine.objectContaining({ kind: 'own' }),
+      );
+    });
+
+    it('takes a grind size with the grinder it was entered for', () => {
+      const draft = enterValue(
+        changeSource(espresso(TAKEN), ON_DF64, from()),
+        'grind_size',
+        { grind_size: '37' },
+        'own',
+      );
+
+      expect(
+        pick(undoChange(draft, everything).values, ['mill', 'grind_size']),
+      ).toEqual({ mill: 'niche', grind_size: '14' });
+    });
+
+    it('goes back one source at a time', () => {
+      const first = changeSource(espresso(TAKEN), YESTERDAY, from());
+      const second = changeSource(first, ON_DF64, from());
+
+      expect(undoChange(second, everything)).toBe(first);
+    });
   });
 });
 

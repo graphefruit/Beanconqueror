@@ -100,9 +100,12 @@ export const EMPTY_VALUES: Readonly<DraftValues> = {
   note: '',
 };
 
-/** The rule that found a value, and the brew it found it in. */
+/**
+ * The rule that found a value, and the brew it found it in; 'repeated' and
+ * 'chosen' where the user has named the brew.
+ */
 export interface BrewSource extends BrewRef {
-  readonly rule: 'repeated' | BrewRule | PrefillRule;
+  readonly rule: 'repeated' | 'chosen' | BrewRule | PrefillRule;
 }
 
 export type PrefillSource =
@@ -132,7 +135,7 @@ export interface FoundValue {
   readonly source: PrefillSource;
 }
 
-/** What a change of bean, preparation or grinder did to another field. */
+/** What a change of bean, preparation, grinder or source did to another field. */
 export interface FieldChange {
   readonly field: DraftField;
   /**
@@ -147,10 +150,13 @@ export interface FieldChange {
   readonly suggestion?: FoundValue;
 }
 
-/** The last change of bean, preparation or grinder, to show and to undo it. */
+/** The last change of bean, preparation, grinder or source, to show and to undo it. */
 export interface DraftChange {
-  /** What was chosen; `before` still holds the old choice. */
-  readonly of: 'bean_type' | 'method_of_preparation' | 'mill';
+  /**
+   * What was chosen; `before` still holds the old choice. The 'source' is the
+   * earlier brew that the values are taken from.
+   */
+  readonly of: 'bean_type' | 'method_of_preparation' | 'mill' | 'source';
   /** Empty when nothing followed the choice. */
   readonly fields: readonly FieldChange[];
   /** What was entered since then. */

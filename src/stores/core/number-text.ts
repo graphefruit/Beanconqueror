@@ -4,6 +4,9 @@
  * device instead (`rangeValueText`), as TalkBack reads with that voice.
  */
 
+/** Shown where there is no value: none was recorded, or nobody sends one. */
+export const NO_VALUE = '–';
+
 export interface Digits {
   /** Decimals at most. */
   readonly max: number;

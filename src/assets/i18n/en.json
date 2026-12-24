@@ -1630,6 +1630,54 @@
         "SCALE_ON_CHANGE": "The scale is connected but sends the weight only once it changes. Put something on the scale.",
         "PRESSURE": "The pressure sensor is connected but sends no values. Turn the sensor off and on again, BeanConqueror then reconnects by itself."
     },
+    "BREW_BEAN_LINE": {
+        "LEFT": "{{grams}} left",
+        "ONLY_LEFT": "only {{grams}} left",
+        "ONLY_LEFT_IN_BAG": "only {{grams}} left in the bag",
+        "BAG_EMPTY": "the bag is empty"
+    },
+    "BREW_DEVICE": {
+        "NAME_AND_STATE": "{{name}} {{state}}",
+        "WEIGHT_IGNORED": "weight ignored",
+        "NOT_SET_UP": "not set up",
+        "NO_SCALE": "no scale",
+        "SCALE_SEARCHING": "Searching for the scale …",
+        "SCALE_NOT_FOUND": "Scale not found",
+        "GONE": {
+            "MACHINE": "{{machine}} unreachable",
+            "SCALE": "Scale not connected",
+            "PRESSURE": "Pressure sensor not connected",
+            "TEMPERATURE": "Thermometer not connected",
+            "SCALE_PRESSURE": "Scale and pressure sensor not connected",
+            "SCALE_TEMPERATURE": "Scale and thermometer not connected",
+            "PRESSURE_TEMPERATURE": "Pressure sensor and thermometer not connected",
+            "ALL": "Scale, pressure sensor and thermometer not connected"
+        },
+        "MISSING": {
+            "WEIGHT": "The weight is missing.",
+            "PRESSURE": "The pressure is missing in the curve.",
+            "TEMPERATURE": "The temperature is missing.",
+            "WEIGHT_PRESSURE": "Weight and pressure are missing.",
+            "PRESSURE_TEMPERATURE": "Pressure and temperature are missing."
+        },
+        "NO_SCALE_NO_START": "Without a scale the clock does not start.",
+        "NO_SCALE_NO_STOP": "Without a scale the app does not stop.",
+        "NO_SCALE_NO_WEBHOOK": "Without a scale the webhook does not fire.",
+        "NO_WEIGHT_NO_START": "Without a weight the clock does not start.",
+        "NO_WEIGHT_NO_STOP": "Without a weight the app does not stop.",
+        "NO_WEIGHT_NO_WEBHOOK": "Without a weight the webhook does not fire.",
+        "CLOCK_RUNS_ON": "The clock keeps running.",
+        "MEASURES": {
+            "PRESSURE": "measures pressure",
+            "PRESSURE_TEMPERATURE": "measures pressure and temperature",
+            "WEIGHT_PRESSURE": "measures weight and pressure"
+        },
+        "WATER_AND_COFFEE": "weighs water and coffee",
+        "SENDS_NO_WEIGHT": "sends no weight",
+        "SENDS_NOTHING": "sends no values",
+        "READS_TDS": "read the TDS after the brew",
+        "ZERO_PRESSURE": "Zero pressure"
+    },
     "BREW_DEVICE_UNUSED": {
         "FROM_MACHINE": "{{value}} comes from the {{machine}}",
         "ESPRESSO_ONLY": "Pressure is only recorded for espresso",
@@ -4809,6 +4857,9 @@
         "GRAPH_ONLY": "Graph only",
         "CAMERA": "Camera",
         "FLOW": "Flow",
+        "WATER": "Water",
+        "COFFEE": "Coffee",
+        "COFFEE_FLOW": "Coffee flow",
         "IGNORED": "ignored",
         "WAITING": "waiting for {{weight}} g",
         "WAITING_MACHINE": "waiting for the machine",

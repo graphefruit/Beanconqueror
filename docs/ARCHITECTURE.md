@@ -1837,7 +1837,11 @@ Ionic standalone components are imported per component from `@ionic/angular`
 is forced on all platforms, ripple is off and inputs use `useSetInputAPI` so
 signal inputs work in modals (`src/main.ts`).
 Custom icons are registered once in `AppComponent.addAllCustomIcons()` from
-`src/generated/icon-registry.ts`.
+`src/generated/icon-registry.ts`. The outlines that go with Ionicons (scale,
+grinder, stopwatch …) come from Nodo and keep the name they have there:
+`beanconqueror-nodo-<name>`. `e2e/source.check.ts` holds the registry to the
+folder and the names in the code to the registry, as an icon that is missing
+leaves an empty place and no error.
 
 ### Design tokens
 
@@ -1858,6 +1862,16 @@ file maps them onto Ionic's variables at the end.
   applied to Ionic's custom colour `accent` (`ionic-accent` mixin and
   `.ion-color-accent`). Ionic's built-in `primary` still comes from
   `variables.scss`.
+- The dark head of a screen: what lies on it carries the class `bq-on-head`
+  (`bq-tokens.scss`). All that changes with the mode has its dark value there in
+  both modes, also the names that Ionic reads by itself (`--ion-item-background`,
+  `--ion-color-danger`, `--ion-color-primary` …), and the usual names
+  (`--bq-text-primary`, `--bq-border-strong`, `--bq-brass` …) stand for the
+  colours of the head. So a building block does not ask where it stands. A custom
+  property is resolved where it is declared: a new token that changes with the
+  mode, or that `:root` works out from another one, is declared in `.bq-on-head`
+  again. `e2e/tokens.check.ts` fails without that, and holds the contrasts on the
+  page, the card and the head.
 
 ### Accessibility
 
@@ -1931,7 +1945,11 @@ The type scale is in `rem` (`--bq-type-*` in `src/theme/bq-tokens.scss`), so
 text follows the system text size. Inputs never go below 16 px (iOS zoom on
 focus); tab labels and the screen title are capped so bar chrome does not
 clip. CJK languages get system fonts first (`:root:lang(ja)` etc.). Tabular
-figures are used for live readings. `e2e/typography.spec.ts` checks the layout
+figures are used for live readings. A measured or set value carries the class
+`bq-figure` (`src/theme/_bq-blocks.scss`): its digits are set in a font of their
+own, `--bq-font-family-digits`, its unit in the text font. The font files are cut
+to the characters named in `tools/fonts/subset_fonts.py`; the `unicode-range` in
+the tokens names the same ones. `e2e/typography.spec.ts` checks the layout
 at 200 % text size. Stylelint (`pnpm lint`) rejects `px` for `font`, `font-size`
 and `line-height` in SCSS; icon sizes and the brew and device screens are
 marked as exceptions. Inline styles in templates and `px` held in SCSS

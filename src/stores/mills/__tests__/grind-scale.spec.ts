@@ -10,8 +10,10 @@ import {
   grindSteps,
   hearGrind,
   parseGrind,
+  sameGrind,
   shownGrind,
   TEXT_SCALE,
+  writtenGrind,
 } from '../grind-scale';
 
 const CLICKS: IGrindScale = { kind: 'clicks', step: 1, min: 0, max: 40 };
@@ -198,6 +200,77 @@ describe('shownGrind', () => {
     expect(shownGrind('2.6', TEXT_SCALE, 'de')).toBe('2.6');
     expect(shownGrind(null, NICHE, 'de')).toBe('');
     expect(shownGrind(undefined, NICHE, 'de')).toBe('');
+  });
+});
+
+describe('writtenGrind', () => {
+  it('reads the number and the unit behind it without a scale', () => {
+    for (const [text, number, unit] of [
+      ['22', '22', ''],
+      [' 14,5 ', '14,5', ''],
+      ['14.25', '14.25', ''],
+      ['2.4.7', '2.4.7', ''],
+      ['20 Klicks', '20', ' Klicks'],
+      ['1 click', '1', ' click'],
+      ['20clicks', '20', 'clicks'],
+      ['350 µm', '350', ' µm'],
+      ['350um', '350', 'um'],
+    ]) {
+      expect(writtenGrind(text)).withContext(text).toEqual({ number, unit });
+    }
+  });
+
+  it('reads no number in words, however many there are in them', () => {
+    for (const text of [
+      '',
+      '  ',
+      'fine',
+      'Klicks',
+      'etwas unter 4',
+      '24 fein',
+      '23-24',
+      '12 @ 900',
+      '1.2.3.4',
+      '1e3',
+      '-3',
+      '14,',
+    ]) {
+      expect(writtenGrind(text)).withContext(text).toBeUndefined();
+    }
+  });
+});
+
+describe('sameGrind', () => {
+  it('compares two settings on the scale, however they are written', () => {
+    expect(sameGrind('24', '24 Klicks', CLICKS)).toBeTrue();
+    expect(sameGrind('12,5', '12.5', NICHE)).toBeTrue();
+    expect(sameGrind('2.4', '2.4.0', J_MAX)).toBeTrue();
+    expect(sameGrind('420', '420 µm', MOTTO)).toBeTrue();
+    expect(sameGrind('24', '25', CLICKS)).toBeFalse();
+    expect(sameGrind('2.4.7', '2.4.8', J_MAX)).toBeFalse();
+  });
+
+  it('compares what fits no scale by the number, else word by word', () => {
+    expect(sameGrind('14,5', '14.5')).toBeTrue();
+    expect(sameGrind('14,0', '14')).toBeTrue();
+    expect(sameGrind('24 Klicks', '24')).toBeTrue();
+    expect(sameGrind('2,4,7', '2.4.7')).toBeTrue();
+    expect(sameGrind(' fine ', 'fine')).toBeTrue();
+    expect(sameGrind('14,5', '14')).toBeFalse();
+    expect(sameGrind('2.4', '2.4.0')).toBeFalse();
+    expect(sameGrind('fine', 'coarse')).toBeFalse();
+    expect(sameGrind('12.25', '12,25', NICHE)).toBeTrue();
+  });
+
+  it('gives the same answer the other way round', () => {
+    for (const [one, other, scale] of [
+      ['24 µm', '24', CLICKS],
+      ['24', 'fine', CLICKS],
+      ['2.4', '2.4.0', J_MAX],
+      ['14,5', '14.5', TEXT_SCALE],
+    ] as const) {
+      expect(sameGrind(one, other, scale)).toBe(sameGrind(other, one, scale));
+    }
   });
 });
 

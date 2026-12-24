@@ -1630,6 +1630,54 @@
         "SCALE_ON_CHANGE": "Die Waage ist verbunden, sendet das Gewicht aber erst, wenn es sich ändert. Leg etwas auf die Waage.",
         "PRESSURE": "Der Drucksensor ist verbunden, sendet aber keine Werte. Schalte den Sensor aus und wieder ein, BeanConqueror verbindet sich dann von selbst neu."
     },
+    "BREW_BEAN_LINE": {
+        "LEFT": "noch {{grams}}",
+        "ONLY_LEFT": "nur noch {{grams}}",
+        "ONLY_LEFT_IN_BAG": "nur noch {{grams}} in der Packung",
+        "BAG_EMPTY": "die Packung ist leer"
+    },
+    "BREW_DEVICE": {
+        "NAME_AND_STATE": "{{name}} {{state}}",
+        "WEIGHT_IGNORED": "Gewicht ignoriert",
+        "NOT_SET_UP": "nicht eingerichtet",
+        "NO_SCALE": "keine Waage",
+        "SCALE_SEARCHING": "Waage sucht …",
+        "SCALE_NOT_FOUND": "Waage nicht gefunden",
+        "GONE": {
+            "MACHINE": "{{machine}} nicht erreichbar",
+            "SCALE": "Waage nicht verbunden",
+            "PRESSURE": "Drucksensor nicht verbunden",
+            "TEMPERATURE": "Thermometer nicht verbunden",
+            "SCALE_PRESSURE": "Waage und Drucksensor nicht verbunden",
+            "SCALE_TEMPERATURE": "Waage und Thermometer nicht verbunden",
+            "PRESSURE_TEMPERATURE": "Drucksensor und Thermometer nicht verbunden",
+            "ALL": "Waage, Drucksensor und Thermometer nicht verbunden"
+        },
+        "MISSING": {
+            "WEIGHT": "Das Gewicht fehlt.",
+            "PRESSURE": "Der Druck fehlt in der Kurve.",
+            "TEMPERATURE": "Die Temperatur fehlt.",
+            "WEIGHT_PRESSURE": "Gewicht und Druck fehlen.",
+            "PRESSURE_TEMPERATURE": "Druck und Temperatur fehlen."
+        },
+        "NO_SCALE_NO_START": "Ohne Waage startet die Uhr nicht.",
+        "NO_SCALE_NO_STOP": "Ohne Waage stoppt die App nicht.",
+        "NO_SCALE_NO_WEBHOOK": "Ohne Waage löst der Webhook nicht aus.",
+        "NO_WEIGHT_NO_START": "Ohne Gewicht startet die Uhr nicht.",
+        "NO_WEIGHT_NO_STOP": "Ohne Gewicht stoppt die App nicht.",
+        "NO_WEIGHT_NO_WEBHOOK": "Ohne Gewicht löst der Webhook nicht aus.",
+        "CLOCK_RUNS_ON": "Die Uhr läuft weiter.",
+        "MEASURES": {
+            "PRESSURE": "misst Druck",
+            "PRESSURE_TEMPERATURE": "misst Druck und Temperatur",
+            "WEIGHT_PRESSURE": "misst Gewicht und Druck"
+        },
+        "WATER_AND_COFFEE": "wiegt Wasser und Kaffee",
+        "SENDS_NO_WEIGHT": "sendet kein Gewicht",
+        "SENDS_NOTHING": "sendet keine Werte",
+        "READS_TDS": "TDS nach der Brühung lesen",
+        "ZERO_PRESSURE": "Druck auf null"
+    },
     "BREW_DEVICE_UNUSED": {
         "FROM_MACHINE": "{{value}} kommt von der {{machine}}",
         "ESPRESSO_ONLY": "Druck wird nur bei Espresso aufgezeichnet",
@@ -4809,6 +4857,9 @@
         "GRAPH_ONLY": "Nur Graph",
         "CAMERA": "Kamera",
         "FLOW": "Fluss",
+        "WATER": "Wasser",
+        "COFFEE": "Kaffee",
+        "COFFEE_FLOW": "Kaffeefluss",
         "IGNORED": "ignoriert",
         "WAITING": "wartet auf {{weight}} g",
         "WAITING_MACHINE": "wartet auf die Maschine",

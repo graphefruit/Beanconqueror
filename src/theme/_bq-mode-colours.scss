@@ -17,6 +17,10 @@ $text-accent-light: #9e2d45;
 $text-accent-dark: #ff7a88;
 // A warning that is no error on the dark page (amber).
 $warn-dark: #f2b866;
+// Signs and bars, what is frozen, and the edge of a field, on a dark ground.
+$brass-dark: #d9b48a;
+$ice-dark: #9cc4d8;
+$field-edge-dark: #a58d79;
 
 @mixin light {
   --bq-surface-page: #{$cream-200};
