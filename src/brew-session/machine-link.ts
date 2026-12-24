@@ -250,9 +250,9 @@ export class MachineLink {
    * The brew was stopped: so is its machine, unless its shot is over or was told to stop
    * before. One that the app has stopped then hears what is in the cup.
    */
-  public brewStopped(cause: StopCause, brew: BrewAtItsEnd): void {
+  public brewStopped(cause: StopCause, atItsEnd: BrewAtItsEnd): void {
     const machine = this.part();
-    const stop = machine && machineStopFor(cause, this.chosen(), brew);
+    const stop = machine && machineStopFor(cause, this.chosen(), atItsEnd);
     if (stop) {
       this.stop(stop);
     }
@@ -272,7 +272,7 @@ export class MachineLink {
     return this.lines;
   }
 
-  /** Another recording lies there. */
+  /** Another recording takes the place of this one, as that of a stored or an imported shot. */
   public forgetNotes(): void {
     this.lines = [];
   }
