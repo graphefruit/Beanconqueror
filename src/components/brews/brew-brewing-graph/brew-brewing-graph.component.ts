@@ -82,7 +82,7 @@ import {
   type Suppliers,
 } from '../../../brew-session/rules/measure-sources';
 import {
-  amountOnSecondCell,
+  AMOUNT_ON_SECOND_CELL,
   weighedAmount,
   type WeighedAmount,
 } from '../../../brew-session/rules/measured-weight';
@@ -1326,7 +1326,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     ) {
       return;
     }
-    this.data[weighedAmount(this.data.getPreparation().style_type)] = 0;
+    this.data[weighedAmount(this.sources().kind)] = 0;
     this.changeDetectorRef.markForCheck();
   }
 
@@ -2956,10 +2956,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   private __setScaleWeight(_weight: number) {
-    this.takeAmount(
-      weighedAmount(this.data.getPreparation().style_type),
-      _weight,
-    );
+    this.takeAmount(weighedAmount(this.sources().kind), _weight);
     this.brewComponent.checkChanges();
   }
 
@@ -2972,10 +2969,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   private __setScaleSecondWeight(_weight: number) {
-    const amount = amountOnSecondCell(this.data.getPreparation().style_type);
-    if (amount) {
-      this.takeAmount(amount, _weight);
-    }
+    this.takeAmount(AMOUNT_ON_SECOND_CELL, _weight);
   }
 
   /**

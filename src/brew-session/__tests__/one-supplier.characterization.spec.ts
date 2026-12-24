@@ -277,6 +277,31 @@ describe('The devices of a brew', () => {
       expect(phase()).toBe('done');
     });
 
+    for (const [kind, style, chosen, water, beverage] of [
+      ['the beverage of an espresso', ESPRESSO, POUR_OVER, 0, 30],
+      ['the water of a filter brew', POUR_OVER, ESPRESSO, 30, 0],
+    ] as const) {
+      it(`go on to weigh ${kind}`, async () => {
+        const scale = new RecordedScale();
+        await driver.open({
+          mode: 'form',
+          style,
+          scale,
+          otherMethod: { style: chosen },
+        });
+        await driver.press('start');
+        scale.put({ brew: 20 });
+        await driver.wait(2000);
+        await driver.changeMethod();
+        scale.put({ brew: 30 });
+        await driver.wait(2000);
+        await driver.press('finish');
+        const { brew } = driver.result();
+        expect(brew.brew_quantity).toBe(water);
+        expect(brew.brew_beverage_quantity).toBe(beverage);
+      });
+    }
+
     it('go on as those of a filter brew, which has no pressure', async () => {
       await open(POUR_OVER);
       await driver.press('start');
