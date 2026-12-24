@@ -485,13 +485,15 @@ export class ScaleSetupComponent {
     }
   }
 
-  protected changeValues(values: ScaleValues): void {
+  /** Resolves whether the values were stored. */
+  protected async changeValues(values: ScaleValues): Promise<boolean> {
     const scale = this.scale();
-    if (scale) {
-      void this.editor.change((current) =>
-        scaleValuesPatch(current, scale.id, values),
-      );
+    if (!scale) {
+      return false;
     }
+    return this.editor.change((current) =>
+      scaleValuesPatch(current, scale.id, values),
+    );
   }
 
   /** A search of its own; while it runs a second one is not started. */
@@ -547,6 +549,7 @@ export class ScaleSetupComponent {
     }
   }
 
+  /** A connection keeps the mode it began with, so a connected scale connects again. */
   protected async chooseAcaiaMode(): Promise<void> {
     const current = effectiveAcaiaMode(
       this.scale()?.values.acaiaMode,
@@ -557,8 +560,17 @@ export class ScaleSetupComponent {
       this.acaiaModes,
       current,
     );
-    if (mode !== undefined && mode !== current) {
-      this.changeValues({ acaia_mode: mode });
+    if (
+      mode === undefined ||
+      mode === current ||
+      !(await this.changeValues({ acaia_mode: mode }))
+    ) {
+      return;
+    }
+    const scale = this.scale();
+    if (scale?.connected) {
+      await this.devices.disconnectScaleNow(scale.id);
+      this.devices.connectScaleNow(scale.id);
     }
   }
 }

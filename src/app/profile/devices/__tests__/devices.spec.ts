@@ -7,6 +7,7 @@ import { AlertController, NavController } from '@ionic/angular';
 import { BluetoothTypes } from '../../../../classes/devices';
 import { Logger } from '../../../../classes/devices/common/logger';
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
+import { StorageClass } from '../../../../classes/storageClass';
 import { IPreparation } from '../../../../interfaces/preparation/iPreparation';
 import { IKnownBluetoothDevice } from '../../../../interfaces/settings/iKnownBluetoothDevice';
 import { Announcer } from '../../../../services/a11y/announcer.service';
@@ -21,6 +22,7 @@ import {
 } from '../../../../stores/devices/__tests__/fake-devices';
 import { DeviceState } from '../../../../stores/devices/device-state';
 import { PreparationStore } from '../../../../stores/preparations/preparation.store';
+import { setupValues } from '../../../../stores/settings/scale-role-rules';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
 import {
   nameOf,
@@ -951,6 +953,79 @@ describe('devices group', () => {
         expect(
           harness.element.querySelector('[id="scale.setup.acaiaHeartbeat"]'),
         ).toBeNull();
+      });
+
+      describe('choosing another connection mode', () => {
+        /** The calls to the connection in their order, each with the mode stored by then. */
+        let calls: string[];
+
+        async function given(connectedId?: string): Promise<void> {
+          await show(
+            ScaleSetupComponent,
+            { ...two, bluetooth_scale_acaia_connection_mode: 'V2' },
+            { inputs: { index: 1 }, platforms: ['android'] },
+          );
+          if (connectedId) {
+            TestBed.inject(DeviceState).setScale(new FakeScale(connectedId));
+            await harness.settle();
+          }
+          calls = [];
+          const note = (call: string, id: string) =>
+            calls.push(
+              `${call} ${id} in ${setupValues(harness.stored(), id).acaiaMode}`,
+            );
+          harness.bluetooth.leaveScale.and.callFake((id) => {
+            note('leave', id);
+            return Promise.resolve(true);
+          });
+          harness.bluetooth.connectScale.and.callFake((id) => {
+            note('connect', id);
+            return Promise.resolve('connected' as never);
+          });
+        }
+
+        it('connects the connected scale again once the mode is stored, as a connection keeps the mode it began with', async () => {
+          await given('s2');
+
+          await harness.choose('Acaia connection mode', 'V3');
+
+          expect(calls).toEqual(['leave S2 in V3', 'connect S2 in V3']);
+        });
+
+        for (const [which, connectedId] of [
+          ['no scale is', undefined],
+          ['only the other scale is', 'S1'],
+        ] as const) {
+          it(`only stores the mode while ${which} connected`, async () => {
+            await given(connectedId);
+
+            await harness.choose('Acaia connection mode', 'V3');
+
+            expect(setupValues(harness.stored(), 'S2').acaiaMode).toBe('V3');
+            expect(calls).toEqual([]);
+          });
+        }
+
+        it('keeps the connection when the mode could not be stored', async () => {
+          await given('S2');
+          spyOn(StorageClass, 'getMessagesShown').and.returnValue(0);
+          harness.db.failingWrites.add('SETTINGS');
+
+          await harness.choose('Acaia connection mode', 'V3');
+
+          expect(harness.showMessage.calls.mostRecent().args[0]).toBe(
+            'STORAGE_SAVE_FAILED',
+          );
+          expect(calls).toEqual([]);
+        });
+
+        it('keeps the connection when the same mode is chosen again', async () => {
+          await given('S2');
+
+          await harness.choose('Acaia connection mode', 'V1');
+
+          expect(calls).toEqual([]);
+        });
       });
 
       it('shows the heartbeat timer for an Acaia on iOS in legacy modes', async () => {
