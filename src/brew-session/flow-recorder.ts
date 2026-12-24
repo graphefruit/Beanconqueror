@@ -149,6 +149,12 @@ export class FlowRecorder {
     return this.time.now() - this.paused;
   }
 
+  /** Milliseconds since the last weight, without the pauses; 0 before there was one. */
+  public get quietMs(): number {
+    const last = this.accepted.at(-1);
+    return last ? this.now - last.unixTime : 0;
+  }
+
   /** The weight that the brew took last as its amount, 0 before there was one. */
   public get amount(): number {
     return this.amountTaken;

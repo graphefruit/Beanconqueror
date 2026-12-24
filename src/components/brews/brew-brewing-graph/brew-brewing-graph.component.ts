@@ -1897,6 +1897,12 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     }
   }
 
+  /** With no more g/s than that the settings call a coffee dry. */
+  private get leastFlow(): number {
+    return this.settings
+      .bluetooth_scale_espresso_stop_on_no_weight_change_min_flow;
+  }
+
   /** The machine has told so, or it was told to stop and nobody hears of its end. */
   private machineIsDone(): boolean {
     return (
@@ -1910,16 +1916,14 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
    * end that the machine reports, and from then on with each weight and each tick.
    */
   private endWithMachine(): void {
-    const { accepted, now, flow } = this.recorder;
+    const { flow, quietMs } = this.recorder;
     const weighed = this.weighsForBrew();
     const isOver = isOverWithMachine(flow.weight, flow.realtimeFlow, {
       machineIsDone: this.machineIsDone(),
       running: this.brewRuns(),
       weighed,
-      quietMs: now - (accepted.at(-1)?.unixTime ?? now),
-      minFlow:
-        this.settings
-          .bluetooth_scale_espresso_stop_on_no_weight_change_min_flow,
+      quietMs,
+      minFlow: this.leastFlow,
       brewTime: this.data.brew_time,
     });
     if (!isOver) {
@@ -2022,9 +2026,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     const stop = machineStopFor(cause, this.chosenMachine(), {
       weights: this.recorder.accepted,
       heardFor: this.scaleLink.heardFor(),
-      minFlow:
-        this.settings
-          .bluetooth_scale_espresso_stop_on_no_weight_change_min_flow,
+      minFlow: this.leastFlow,
       hasTarget: !!this.shotTarget && this.stillStops(this.shotTarget),
       bar: this.recordedPressures.at(-1)?.actual_pressure ?? 0,
     });
@@ -3119,9 +3121,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       {
         stopOnSteadyWeight:
           this.settings.bluetooth_scale_espresso_stop_on_no_weight_change,
-        minFlow:
-          this.settings
-            .bluetooth_scale_espresso_stop_on_no_weight_change_min_flow,
+        minFlow: this.leastFlow,
         brewTime: this.data.brew_time,
         minimumWeight: shotEndMinimumWeight(
           this.data.grind_weight,
