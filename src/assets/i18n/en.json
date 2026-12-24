@@ -1630,6 +1630,12 @@
         "SCALE_ON_CHANGE": "The scale is connected but sends the weight only once it changes. Put something on the scale.",
         "PRESSURE": "The pressure sensor is connected but sends no values. Turn the sensor off and on again, BeanConqueror then reconnects by itself."
     },
+    "BREW_BEAN_LINE": {
+        "LEFT": "{{grams}} left",
+        "ONLY_LEFT": "only {{grams}} left",
+        "ONLY_LEFT_IN_BAG": "only {{grams}} left in the bag",
+        "BAG_EMPTY": "the bag is empty"
+    },
     "BREW_DEVICE": {
         "NAME_AND_STATE": "{{name}} {{state}}",
         "WEIGHT_IGNORED": "weight ignored",
