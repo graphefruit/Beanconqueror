@@ -451,6 +451,7 @@ export class BrewAddComponent implements OnDestroy {
       machineNotes: graph?.machineNotes,
       reference: this.brew_flow_preset && graph?.reference_profile_raw,
       readMachineLog: this.machineLogReader(),
+      suppliers: graph?.sources(),
     });
   }
 

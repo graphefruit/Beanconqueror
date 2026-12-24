@@ -8,6 +8,7 @@ import { Subject } from 'rxjs';
 import { BrewAddComponent } from '../../app/brew/brew-add/brew-add.component';
 import { BrewEditComponent } from '../../app/brew/brew-edit/brew-edit.component';
 import { BrewRatingComponent } from '../../app/brew/brew-rating/brew-rating.component';
+import type { Suppliers } from '../../brew-session/rules/measure-sources';
 import { Bean } from '../../classes/bean/bean';
 import { Brew } from '../../classes/brew/brew';
 import { Mill } from '../../classes/mill/mill';
@@ -27,6 +28,7 @@ import { MEASURED_BREW_FIELDS } from '../../stores/brews/brew-visibility-rules';
 import { MillStore } from '../../stores/mills/mill.store';
 import { PreparationStore } from '../../stores/preparations/preparation.store';
 import { WaterStore } from '../../stores/waters/water.store';
+import { NO_SUPPLIERS } from '../../test-utils/no-suppliers';
 import { CoffeeBluetoothDevicesService } from '../coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { UIAlert } from '../uiAlert';
 import { UIAnalytics } from '../uiAnalytics';
@@ -1399,10 +1401,11 @@ describe('UIBrewHelper brew data', () => {
       connectedScale = { device_name: 'LUNAR-1A2B3C' };
       connectedPressureDevice = { device_name: 'PRS12345' };
 
-      const brew = recordedBrew();
-      brew.preparationDeviceBrew.type = PreparationDeviceType.NONE;
-
-      helper.logUsedBrewParameters(link(brew));
+      helper.logUsedBrewParameters(link(recordedBrew()), {
+        ...NO_SUPPLIERS,
+        weight: 'scale',
+        pressure: 'pressureSensor',
+      });
 
       expect(trackedEvents()).toEqual([
         customParameters(false),
@@ -1411,35 +1414,28 @@ describe('UIBrewHelper brew data', () => {
       ]);
     });
 
-    it('leaves out a device beside a machine that measured the same', () => {
-      preparation.style_type = PREPARATION_STYLE_TYPE.ESPRESSO;
+    it('leaves out a connected device that has measured nothing of the brew', () => {
       connectedScale = { device_name: 'LUNAR-1A2B3C' };
       connectedPressureDevice = { device_name: 'PRS12345' };
-
-      for (const [type, devices] of [
+      const cases: readonly [Partial<Suppliers> | undefined, unknown[]][] = [
         [
-          PreparationDeviceType.SANREMO_YOU,
+          { weight: 'scale', pressure: 'machine' },
           [used('SCALE_DEVICE_LUNAR-1A2B3C')],
         ],
-        [PreparationDeviceType.METICULOUS, []],
-      ] as const) {
-        const brew = recordedBrew();
-        brew.preparationDeviceBrew.type = type;
+        [{ weight: 'machine', pressure: 'machine' }, []],
+        [undefined, []],
+      ];
+
+      for (const [suppliers, devices] of cases) {
         trackBulkEvents.calls.reset();
-        helper.logUsedBrewParameters(link(brew));
+        helper.logUsedBrewParameters(
+          link(recordedBrew()),
+          suppliers && { ...NO_SUPPLIERS, ...suppliers },
+        );
         expect(trackedEvents())
-          .withContext(type)
+          .withContext(JSON.stringify(suppliers))
           .toEqual([customParameters(false), ...devices]);
       }
-    });
-
-    it('leaves out the pressure device for a preparation that is no espresso', () => {
-      preparation.style_type = PREPARATION_STYLE_TYPE.POUR_OVER;
-      connectedPressureDevice = { device_name: 'PRS12345' };
-
-      helper.logUsedBrewParameters(link(recordedBrew()));
-
-      expect(trackedEvents()).toEqual([customParameters(false)]);
     });
 
     // The only place where a whole brew reaches Matomo.
@@ -1465,11 +1461,14 @@ describe('UIBrewHelper brew data', () => {
       }
     });
 
-    it('leaves out devices that are not connected', () => {
-      preparation.style_type = PREPARATION_STYLE_TYPE.ESPRESSO;
+    it('leaves out devices that have gone since they measured the brew', () => {
       settings.manage_parameters.note = true;
 
-      helper.logUsedBrewParameters(link(recordedBrew()));
+      helper.logUsedBrewParameters(link(recordedBrew()), {
+        ...NO_SUPPLIERS,
+        weight: 'scale',
+        pressure: 'pressureSensor',
+      });
 
       expect(trackedEvents()).toEqual([customParameters(false), used('note')]);
     });
