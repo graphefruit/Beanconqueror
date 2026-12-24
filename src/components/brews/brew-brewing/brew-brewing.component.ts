@@ -1902,7 +1902,8 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
 
   /**
    * Counts the seconds down that the settings put before the start, no longer
-   * than the form is there. Resolves whether it still is.
+   * than the form is there. Resolves whether it still is, once the devices are
+   * ready for the start.
    */
   private async startDelay(): Promise<boolean> {
     const seconds = this.settings.brew_timer_start_delay_time;
@@ -1923,7 +1924,9 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     // A message that is still coming in cannot be hidden.
     await shown;
     void this.uiAlert.hideLoadingSpinner();
-    return !this.destroyRef.destroyed;
+    return (
+      !this.destroyRef.destroyed && this.brewBrewingGraphEl.startDelayOver()
+    );
   }
 
   /**

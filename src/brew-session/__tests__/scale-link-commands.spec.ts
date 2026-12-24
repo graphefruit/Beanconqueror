@@ -117,6 +117,7 @@ describe('ScaleLink', () => {
       });
 
       it('and makes up for it once, as soon as the brew takes its weight from it', async () => {
+        scale.weigh(0);
         expect(link.needsSetBack()).toBeTrue();
         const madeUp = answerOf(link.sourcesChanged());
         await advance(2 * DELAY);
@@ -124,6 +125,13 @@ describe('ScaleLink', () => {
         expect(link.needsSetBack()).toBeFalse();
         void link.sourcesChanged();
         expect(scale.commands.length).toBe(2);
+      });
+
+      it('and leaves to the start of the brew then to tare what lies on it', async () => {
+        const madeUp = answerOf(link.sourcesChanged());
+        await advance(DELAY);
+        expect([madeUp.given, scale.commands]).toEqual([true, [RESET]]);
+        expect([link.weight(), link.taredWithLoad]).toEqual([120, false]);
       });
 
       it('for good where a brew has begun since, whose reset does that', async () => {

@@ -164,6 +164,14 @@ export class XeniaBrewMachine implements BrewMachine {
       : null;
   }
 
+  public async brewsOn(): Promise<boolean> {
+    try {
+      return (await this.status()) === RUNS_SCRIPT;
+    } catch {
+      return false;
+    }
+  }
+
   /** Rejects as start() does. A time that is taken back can bring another one in the same shot. */
   public async firstDrip(): Promise<void> {
     const { scriptAtFirstDripId } = this.choice();
@@ -230,16 +238,21 @@ export class XeniaBrewMachine implements BrewMachine {
     );
   }
 
+  /** Undefined where the answer is an error, which says nothing about the script. */
+  private async status(): Promise<number | undefined> {
+    const { MA_STATUS } = (await this.driver.getOverview()) as {
+      MA_STATUS?: number;
+    };
+    return MA_STATUS;
+  }
+
   /** Starts a script that does not run a second time, but not a third. */
   private async startAgain(listening: MachineListening): Promise<void> {
     try {
-      const { MA_STATUS } = (await this.driver.getOverview()) as {
-        MA_STATUS?: number;
-      };
+      const status = await this.status();
       if (
-        // An answer that is an error lacks it, and says nothing about the script.
-        MA_STATUS !== undefined &&
-        MA_STATUS !== RUNS_SCRIPT &&
+        status !== undefined &&
+        status !== RUNS_SCRIPT &&
         !listening.ended &&
         this.mayRunScripts()
       ) {

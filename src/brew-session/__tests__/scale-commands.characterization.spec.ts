@@ -130,6 +130,36 @@ describe('A scale in a brew', () => {
       );
     });
 
+    for (const [when, before] of [
+      ['since the form is open', () => driver.wait(0)],
+      [
+        'since the brew was reset',
+        async () => {
+          await driver.press('start');
+          await driver.press('finish');
+          await driver.press('reset');
+        },
+      ],
+    ] as const) {
+      it(`is not tared where beans are weighed on it ${when}, only its timer is set back`, async () => {
+        const scale = await openBeside();
+        await before();
+        scale.put({ brew: 18 });
+        await driver.wait(500);
+        const change = () => driver.changeMethod();
+        expect(await scale.commandsDuring(change)).toEqual(['STOP', 'RESET']);
+        expect(driver.result().live.weight).toBe(18);
+
+        scale.put({ brew: 0 });
+        await driver.wait(500);
+        expect(driver.result().live.weight).toBe(0);
+        scale.put({ vessel: 80 });
+        await driver.wait(500);
+        const start = () => driver.press('start');
+        expect(await scale.commandsDuring(start)).toEqual(['TARE', 'START']);
+      });
+    }
+
     it('is set back once, with the reset, where the method was changed in the brew', async () => {
       const scale = await openBeside();
       await driver.press('start');

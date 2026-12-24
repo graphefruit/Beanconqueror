@@ -4,10 +4,11 @@ import {
   IBrewWeightFlow,
 } from '../../../classes/brew/brewFlow';
 import {
+  followPressure,
   hasShotEndedByPressure,
   hasShotEndedByWeight,
   machineFlow,
-  pressureRises,
+  PressureCourse,
   scaleShowsShotEnd,
   ShotEndByWeight,
   shotEndMinimumWeight,
@@ -126,28 +127,32 @@ describe('shot end rules', () => {
     });
   });
 
-  describe('pressureRises', () => {
-    const rises = (bar: number, afterPause = false, thresholdBar = 2) =>
-      pressureRises(bar, { afterPause, thresholdBar });
+  describe('followPressure', () => {
+    /** Where the pressure stands after these values of a brew. */
+    const after = (thresholdBar: number, ...bars: number[]) =>
+      bars.reduce<PressureCourse>(
+        (course, bar) => followPressure(course, bar, thresholdBar),
+        'toRise',
+      );
 
-    it('takes 1 bar for a shot, whatever the threshold is', () => {
-      expect([0.99, 1, 9].map((bar) => rises(bar))).toEqual([
-        false,
-        true,
-        true,
-      ]);
+    it('takes only more than the threshold for a rise', () => {
+      expect(after(2, 0, 0.99, 1, 2, 0)).toBe('toRise');
+      expect(after(2, 1, 2.1)).toBe('risen');
     });
 
-    it('takes only more than the threshold after a pause, and 1 bar at least', () => {
-      expect([1, 2, 2.1].map((bar) => rises(bar, true))).toEqual([
-        false,
-        false,
-        true,
-      ]);
-      expect([0.9, 1].map((bar) => rises(bar, true, 0.5))).toEqual([
-        false,
-        true,
-      ]);
+    it('takes 1 bar at least for it, however low the threshold is', () => {
+      expect(after(0.1, 0.2, 0.99, 0)).toBe('toRise');
+      expect(after(0.1, 1)).toBe('risen');
+    });
+
+    it('goes on with the rise while the pressure falls to 1 bar', () => {
+      expect(after(2, 9, 2, 1)).toBe('risen');
+    });
+
+    it('is gone below 1 bar, until it is above the threshold again', () => {
+      expect(after(2, 9, 0.99)).toBe('gone');
+      expect(after(2, 9, 0, 1, 2)).toBe('gone');
+      expect(after(2, 9, 0, 1, 2.1)).toBe('risen');
     });
   });
 
@@ -156,8 +161,8 @@ describe('shot end rules', () => {
       active: true,
       thresholdBar: 2,
       brewTime: 30,
-      hasRisen: true,
-    };
+      course: 'risen',
+    } as const;
 
     it('ends when the pressure fell to the threshold after a shot', () => {
       expect(
@@ -175,9 +180,19 @@ describe('shot end rules', () => {
       expect(
         hasShotEndedByPressure(pressures(...repeat(9, 99), 2), {
           ...RULE,
-          hasRisen: false,
+          course: 'toRise',
         }),
       ).toBeFalse();
+    });
+
+    it('ends without any pressure, but not with one that rises again after that', () => {
+      const [gone, rising] = [0.5, 2].map((bar) =>
+        hasShotEndedByPressure(pressures(9, 0, bar), {
+          ...RULE,
+          course: 'gone',
+        }),
+      );
+      expect([gone, rising]).toEqual([true, false]);
     });
 
     it('waits for 10 s of brew time, however few readings there are by then', () => {

@@ -47,7 +47,7 @@ export interface MachineListener {
   unreachable(): void;
   /**
    * It was away when the brew began to listen, see isAway(), and answers: all is told
-   * as ever from now on. Not to a brew that goes on.
+   * as ever from now on, also the shot that runs by then. Not to a brew that goes on.
    */
   reachable?(): void;
   /** It answers no more, and there are no frames until it does again. */
@@ -66,7 +66,7 @@ export interface MachineListener {
 
 /**
  * Why the app stops a shot: its weight is reached, its coffee has stopped flowing
- * before that, or somebody ends the brew.
+ * before that, or the brew is over.
  */
 export type MachineStopCause = 'weightReached' | 'ranDry' | 'brewOver';
 
@@ -131,6 +131,11 @@ export interface BrewMachine {
    * change only with the next look at it.
    */
   runningShot?(): ReportedShot | undefined;
+  /**
+   * Whether its shot goes on although nothing presses, as in the pause of a script.
+   * Only of a machine that reports no shots but can be asked; false without an answer.
+   */
+  brewsOn?(): Promise<boolean>;
   /** The first drip fell, seconds into the brew. Only the first call of a shot counts. */
   firstDrip?(seconds: number): Promise<void>;
   /** The coffee in the cup after a shot the app stopped. */

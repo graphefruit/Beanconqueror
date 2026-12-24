@@ -170,11 +170,13 @@ import {
 } from '../../../stores/brews/live-view-rules';
 import { sanremoShotKey } from '../../../stores/brews/sanremo-brew-rules';
 import {
+  followPressure,
   hasShotEndedByPressure,
   hasShotEndedByWeight,
-  pressureRises,
+  isPressed,
   scaleShowsShotEnd,
   shotEndMinimumWeight,
+  type PressureCourse,
 } from '../../../stores/brews/shot-end-rules';
 import { wholeSecondPauseStart } from '../../../stores/brews/timer-pause-rules';
 import { DeviceState } from '../../../stores/devices/device-state';
@@ -448,6 +450,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     | undefined;
   /** Ends the listening to that machine. */
   private endListening: (() => void) | undefined;
+  /** The listening in which that machine was asked whether it brews on, until it answers. */
+  private askedIn: (() => void) | undefined;
   /** The message that the shot starts soon, as long as it covers the app. */
   private cover: Promise<void> | undefined;
   /** The user knows that the machine is away; a brew says it once, until its reset. */
@@ -456,10 +460,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   private startSent = false;
   /** The brew has the name of the profile of its shot. */
   private namedByShot = false;
-  /** Since the brew began or last went on, so the fall of the pressure can end it. */
-  private pressureHasRisen = false;
-  /** The brew went on after a pause and had a pressure before. */
-  private pressurePaused = false;
+  /** So that the fall of the pressure ends the brew, and nothing else does. */
+  private pressureCourse: PressureCourse = 'toRise';
   /**
    * What the weights are compared with, once for the whole shot: null where none
    * stops it, undefined until its machine is there and, in the barista mode, has
@@ -972,7 +974,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   private clearRecording(): void {
     this.recorder.clear();
     this.importedSeries.set([]);
-    this.awaitPressureRise(false);
+    this.pressureCourse = 'toRise';
   }
 
   /** In place of what was recorded; a brew that begins in it counts its pressure as well. */
@@ -980,7 +982,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.recorder.load(flow);
     this.machineLines = [];
     this.brewEnd.forget();
-    this.awaitPressureRise(false);
+    this.pressureCourse = 'toRise';
     this.recordedPressures.forEach(({ actual_pressure }) =>
       this.notePressure(actual_pressure),
     );
@@ -1663,7 +1665,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   public async timerResumed(cause: StartCause = 'button') {
     this.brewEnd.forget();
     this.recorder.closePause();
-    this.awaitPressureRise(this.recordedPressures.length > 0);
+    this.pressureCourse = 'toRise';
     this.toldToStopBefore ||= this.machineStopScriptWasTriggered;
     this.machineStopScriptWasTriggered = false;
     this.recording = true;
@@ -2009,6 +2011,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         this.settings
           .bluetooth_scale_espresso_stop_on_no_weight_change_min_flow,
       hasTarget: !!this.shotTarget && this.stillStops(this.shotTarget),
+      bar: this.recordedPressures.at(-1)?.actual_pressure ?? 0,
     });
     if (stop) {
       this.machineStopScriptWasTriggered = true;
@@ -2139,8 +2142,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   /**
-   * It was away at the tap, but is there for its shot. What has measured in its place
-   * until now is out of the brew again, unless somebody has begun that by hand.
+   * It was away at the start, but answers. What has measured in its place until now is
+   * out of the brew again, unless somebody has begun that by hand.
    */
   private leaveToMachine(): void {
     if (this.isBegunByHand()) {
@@ -2173,6 +2176,19 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     return !this.left;
   }
 
+  /**
+   * To call when the settings put a delay before the start, once that is over. The
+   * machine can have gone in it although it was there at the tap. Resolves to false
+   * when the brew was left meanwhile.
+   */
+  public startDelayOver(): Promise<boolean> {
+    const hasGone =
+      this.sources().weight === 'machine' && this.machineOfBrew()?.isAway?.();
+    return hasGone
+      ? this.timerStartPressed('button')
+      : Promise.resolve(!this.left);
+  }
+
   public async timerStarted(cause: StartCause) {
     if (this.left || this.brewComponent.timer?.isTimerRunning()) {
       //Maybe we got temperature threshold, bar threshold, and weight threshold, it could be three triggers. so we ignore that one
@@ -2183,7 +2199,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.holdTarget();
     this.scaleLink.releaseRecording();
     this.holdScale();
-    this.brewSources.hold();
+    this.holdSources();
     this.timerTouched = true;
     this.namedByShot = false;
 
@@ -2372,6 +2388,14 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         this.data.getPreparation().style_type ===
           PREPARATION_STYLE_TYPE.ESPRESSO,
     );
+  }
+
+  /** A machine that was away at the tap can be back by the start, and measures all of it then. */
+  private holdSources(): void {
+    if (!this.machineOfBrew()?.isAway?.()) {
+      this.brewSources.machineAnswered();
+    }
+    this.brewSources.hold();
   }
 
   /**
@@ -2900,26 +2924,50 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   private __setPressureFlow(_pressure: SensorReading) {
-    const { clock, endBy } = this.sources();
+    const { clock } = this.sources();
     const pressure = this.recorder.pressure(_pressure, clock !== 'weight');
     this.notePressure(pressure);
-    if (endBy.pressure && this.hasEspressoShotEndedWithPressure()) {
-      this.endShot('pressureEnded');
+    if (this.hasEspressoShotEndedWithPressure()) {
+      void this.endWithPressure(pressure);
     }
     this.setActualPressureInformation(pressure);
   }
 
-  /** From now on the pressure has to rise before its fall ends the brew. */
-  private awaitPressureRise(afterPause: boolean): void {
-    this.pressureHasRisen = false;
-    this.pressurePaused = afterPause;
+  /**
+   * At a high threshold the machine still presses with its last value. Without any
+   * pressure the brew ends only once a machine that can tell does not brew on.
+   */
+  private async endWithPressure(bar: number): Promise<void> {
+    if (isPressed(bar)) {
+      this.endShot('pressureEnded');
+      return;
+    }
+    const listening = this.endListening;
+    const machine = listening && this.machineOfBrew();
+    if (machine?.brewsOn) {
+      if (this.askedIn === listening) {
+        return;
+      }
+      this.askedIn = listening;
+      const brewsOn = await machine.brewsOn();
+      // That can take seconds: the brew may be over by then, or the pressure back.
+      if (this.endListening !== listening) {
+        return;
+      }
+      this.askedIn = undefined;
+      if (brewsOn || !this.hasEspressoShotEndedWithPressure()) {
+        return;
+      }
+    }
+    this.endShot('pressureEnded');
   }
 
   private notePressure(bar: number): void {
-    this.pressureHasRisen ||= pressureRises(bar, {
-      afterPause: this.pressurePaused,
-      thresholdBar: this.settings?.pressure_threshold_stop_shot_bar,
-    });
+    this.pressureCourse = followPressure(
+      this.pressureCourse,
+      bar,
+      this.settings?.pressure_threshold_stop_shot_bar,
+    );
   }
 
   private __setTemperatureFlow(_temperature: SensorReading) {
@@ -3074,14 +3122,14 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   private hasEspressoShotEndedWithPressure(): boolean {
-    if (this.awaitsShot()) {
+    if (this.awaitsShot() || !this.sources().endBy.pressure) {
       return false;
     }
     return hasShotEndedByPressure(this.flow_profile_raw.pressureFlow, {
       active: this.settings.pressure_threshold_stop_shot_active,
       thresholdBar: this.settings.pressure_threshold_stop_shot_bar,
       brewTime: this.data.brew_time,
-      hasRisen: this.pressureHasRisen,
+      course: this.pressureCourse,
     });
   }
 

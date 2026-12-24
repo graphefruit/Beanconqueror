@@ -78,6 +78,16 @@ describe('XeniaBrewMachine, told what to do', () => {
         ]);
       });
 
+      it('tells whether a script runs, also in its pause without pressure', async () => {
+        await connect({ bar: () => 0 }, Stub);
+        expect(await xenia.machine.brewsOn()).toBeFalse();
+        await start();
+        await advance(5000);
+        expect(await xenia.machine.brewsOn()).toBeTrue();
+        await xenia.machine.stop('brewOver');
+        expect(await xenia.machine.brewsOn()).toBeFalse();
+      });
+
       it('is stopped at the weight without a script for it, without any more flow, or by hand', async () => {
         await connect({ grams: 34 }, Stub);
         for (const [cause, note] of [
@@ -284,6 +294,15 @@ describe('XeniaBrewMachine, told what to do', () => {
       expect(notes()).toEqual(['Start script - Script not found (7)']);
     });
   });
+
+  for (const way of ['silent', 'failing'] as const) {
+    it(`counts as one that stands where it does not tell whether a script runs (${way})`, async () => {
+      await connect();
+      await start();
+      xenia.stub[way].add(OVERVIEW);
+      expect(await xenia.machine.brewsOn()).toBeFalse();
+    });
+  }
 
   it('runs also the first script of the machine, which has the id 1', async () => {
     await connect({ start: 1, firstDrip: 1, atWeight: 1, grams: 34 });

@@ -4,6 +4,7 @@ import type { ChosenMachine } from '../machine-capabilities';
 import {
   hasRunDry,
   machineStopFor,
+  type BrewAtItsEnd,
   type SeenWeight,
   type StopCause,
 } from '../machine-stop-rules';
@@ -93,19 +94,25 @@ describe('machineStopFor', () => {
   const stopFor = (
     cause: StopCause,
     machine: ChosenMachine | undefined,
-    weights: readonly SeenWeight[] = DRY,
-    hasTarget = true,
-  ) => machineStopFor(cause, machine, { weights, minFlow: 0.1, hasTarget });
+    different: Partial<BrewAtItsEnd> = {},
+  ) =>
+    machineStopFor(cause, machine, {
+      weights: DRY,
+      minFlow: 0.1,
+      hasTarget: true,
+      bar: 0,
+      ...different,
+    });
   /** The machines that are told to stop once this has stopped their brew. */
-  const stoppedAfter = (cause: StopCause, weights?: readonly SeenWeight[]) =>
-    MACHINES.filter((machine) => stopFor(cause, machine, weights) !== null).map(
-      ({ type }) => type,
-    );
+  const stoppedAfter = (cause: StopCause, different?: Partial<BrewAtItsEnd>) =>
+    MACHINES.filter(
+      (machine) => stopFor(cause, machine, different) !== null,
+    ).map(({ type }) => type);
 
   for (const cause of ['button', 'saving', 'scaleButton'] as const) {
     it(`leaves it to each machine what a brew that somebody ends means for it (${cause})`, () => {
       for (const machine of [...MACHINES, undefined]) {
-        expect(stopFor(cause, machine, [])).toBe('brewOver');
+        expect(stopFor(cause, machine, { weights: [] })).toBe('brewOver');
       }
     });
   }
@@ -125,12 +132,21 @@ describe('machineStopFor', () => {
     expect(stoppedAfter('flowEnded')).toEqual([SANREMO_YOU, XENIA, MOVE2]);
     const [sanremo] = MACHINES;
     expect(stopFor('flowEnded', sanremo)).toBe('ranDry');
-    expect(stopFor('flowEnded', sanremo, DRY, false)).toBeNull();
+    expect(stopFor('flowEnded', sanremo, { hasTarget: false })).toBeNull();
     expect(stopFor('flowEnded', { type: SANREMO_YOU, choice: {} })).toBeNull();
     expect(stopFor('flowEnded', undefined)).toBeNull();
   });
 
   it('stops none where only the flow says so, and not the weights', () => {
-    expect(stoppedAfter('flowEnded', DRY.slice(0, 35))).toEqual([]);
+    expect(stoppedAfter('flowEnded', { weights: DRY.slice(0, 35) })).toEqual(
+      [],
+    );
+  });
+
+  it('stops a Xenia whose script presses on after the fall of the pressure, and no other machine', () => {
+    expect(stoppedAfter('pressureEnded', { bar: 1 })).toEqual([XENIA]);
+    expect(stoppedAfter('pressureEnded', { bar: 0.9 })).toEqual([]);
+    const itself = { type: XENIA, choice: { scriptStartId: 0 } };
+    expect(stopFor('pressureEnded', itself, { bar: 4 })).toBeNull();
   });
 });

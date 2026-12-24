@@ -1,3 +1,4 @@
+import { isPressed } from '../../stores/brews/shot-end-rules';
 import type { MachineStopCause } from '../machines/brew-machine';
 import { SWAY } from './flow-rules';
 import { isStoppedWhenDry, type ChosenMachine } from './machine-capabilities';
@@ -29,14 +30,16 @@ export interface SeenWeight extends AcceptedWeight {
   readonly reported: number;
 }
 
-/** What a coffee is judged by that ends its brew. */
-export interface DryCoffee {
-  /** Those of the brew, the last one last. */
+/** What a brew has measured by the time something ends it. */
+export interface BrewAtItsEnd {
+  /** The last one last. */
   readonly weights: readonly SeenWeight[];
-  /** The g/s from which on the settings call it dry. */
+  /** The g/s from which on the settings call its coffee dry. */
   readonly minFlow: number;
   /** The shot is to be stopped at a weight. */
   readonly hasTarget: boolean;
+  /** The last pressure; 0 where nothing measures one. */
+  readonly bar: number;
 }
 
 /** So long nothing may have come into the cup. */
@@ -58,7 +61,7 @@ const MOST_BETWEEN_MS = 1500;
 export function hasRunDry({
   weights,
   minFlow,
-}: Omit<DryCoffee, 'hasTarget'>): boolean {
+}: Pick<BrewAtItsEnd, 'weights' | 'minFlow'>): boolean {
   const last = weights.at(-1);
   let next = last;
   for (let i = weights.length - 1; i >= 0; i--) {
@@ -83,14 +86,14 @@ export function hasRunDry({
 
 /**
  * What a machine is told once this has stopped its brew; null where it is told
- * nothing, as it stands or was told to stop already. The fall of the pressure
- * stops none: a script can make a pause without any, which a stop would turn
- * into its end.
+ * nothing, as it stands or was told to stop already. Where the pressure is gone it
+ * may only make a pause, which a stop would turn into its end. But at a high
+ * threshold a script presses on after the fall, into a cup that nothing weighs.
  */
 export function machineStopFor(
   cause: StopCause,
   machine: ChosenMachine | undefined,
-  coffee: DryCoffee,
+  { bar, hasTarget, ...coffee }: BrewAtItsEnd,
 ): MachineStopCause | null {
   switch (cause) {
     case 'button':
@@ -98,8 +101,12 @@ export function machineStopFor(
     case 'scaleButton':
       return 'brewOver';
     case 'flowEnded':
-      return isStoppedWhenDry(machine, coffee.hasTarget) && hasRunDry(coffee)
+      return isStoppedWhenDry(machine, hasTarget) && hasRunDry(coffee)
         ? 'ranDry'
+        : null;
+    case 'pressureEnded':
+      return isStoppedWhenDry(machine, false) && isPressed(bar)
+        ? 'brewOver'
         : null;
     default:
       return null;
