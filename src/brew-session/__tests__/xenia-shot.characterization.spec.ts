@@ -1,7 +1,9 @@
 import { Settings } from '../../classes/settings/settings';
+import { PreparationDeviceType } from '../../enums/preparationDevice/preparationDeviceType';
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { ISettings } from '../../interfaces/settings/iSettings';
 import { madeWith } from '../../test-utils/brew-form-data';
+import { itKnownWrong } from '../../test-utils/known-wrong';
 import { inNumbers } from './brew-in-numbers';
 import { BrewSessionDriver, ENDS_WHEN_DRY } from './brew-session-driver';
 import { aMeticulous, MachineStub, SanremoStub } from './machine-stubs';
@@ -604,6 +606,23 @@ describe('Brew session', () => {
           expect(pressures().slice(0, 7)).toEqual([0, 0.5, 1, 1.5, 2, 2.5, 3]);
         });
       }
+
+      itKnownWrong(
+        'is what a brew is stored with once it was recorded anew on it',
+        'the brew keeps the kind of the machine before, with the scripts of the Xenia',
+        async () => {
+          await edit(new SanremoStub());
+          await chooseStartScript(driver, 3);
+          await recordAnew();
+          await driver.press('finish');
+          await driver.press('save');
+
+          const [{ brew }] = driver.result().brews;
+          expect(brew.preparationDeviceBrew.type).toBe(
+            PreparationDeviceType.XENIA,
+          );
+        },
+      );
 
       it('is neither started nor read by one that was made without a machine', async () => {
         await edit();
