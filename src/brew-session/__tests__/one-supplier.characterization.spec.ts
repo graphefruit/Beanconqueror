@@ -1,4 +1,5 @@
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
+import { BleThermometer } from './ble-sensors';
 import { inNumbers } from './brew-in-numbers';
 import { BrewSessionDriver, ENDS_WHEN_DRY } from './brew-session-driver';
 import {
@@ -36,6 +37,7 @@ describe('The devices of a brew', () => {
     phase,
     commands,
     pressures,
+    temperatures,
   } = useBrewSession((own) => (driver = own));
 
   let sensor: RecordedPressure;
@@ -228,6 +230,34 @@ describe('The devices of a brew', () => {
       scale.put({ brew: 12 });
       await driver.wait(1000);
       expect(new Set(weights())).toEqual(new Set([12]));
+    });
+
+    it('leave a gap as well when they fail again, also a thermometer in place of the first value of a Move 2', async () => {
+      const thermometer = new BleThermometer();
+      thermometer.put(60);
+      thermometer.switchOff();
+      await openEspresso({
+        machine: new Move2Stub(),
+        scale: undefined,
+        devices: { thermometer },
+      });
+      await driver.press('start');
+      await driver.wait(2000);
+      expect(temperatures().length).toBeGreaterThan(8);
+      expect(temperatures()).not.toContain(60);
+
+      thermometer.switchOn();
+      await driver.wait(3000);
+      expect(temperatures().at(-1)).toBe(60);
+
+      thermometer.switchOff();
+      await driver.wait(1000);
+      const { length } = temperatures();
+      await driver.wait(3000);
+      expect(temperatures().length).toBe(length);
+      thermometer.switchOn();
+      await driver.wait(6000);
+      expect(temperatures().at(-1)).toBe(60);
     });
 
     it('count for nothing where they are a machine', async () => {

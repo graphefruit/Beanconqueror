@@ -1327,9 +1327,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.deattachToWeightChange();
     this.deattachToFlowChange();
     this.deattachToTextToSpeedChange();
-    if (this.sources().weight === 'scale') {
-      this.takeLastAmount();
-    }
+    this.takeLastAmount();
     this.showDevices(false);
   }
 
@@ -2110,7 +2108,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.holdTarget();
     this.scaleLink.releaseRecording();
     this.holdScale();
-    this.takeStyle();
     this.machineUnreachable.set(false);
     this.brewSources.hold();
     this.timerTouched = true;

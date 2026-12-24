@@ -468,7 +468,7 @@ describe('SensorLinks and the sensors', () => {
       expect(brew.commands()).toEqual([]);
     });
 
-    it('can start a brew, but are not recorded by it', () => {
+    it('can start a brew, but are not recorded by it', async () => {
       brew.startsAt = { pressure: 3 };
       brew.links.open();
       expect(brew.commands()).toEqual(OPENED);
@@ -477,6 +477,8 @@ describe('SensorLinks and the sensors', () => {
       brew.report('pressure', 9);
       brew.report('temperature', 93);
       expect(brew.news()).toEqual([['pressure', 'reached']]);
+      await brew.links.sourcesChanged();
+      expect(brew.listeners()).toEqual([0, 0]);
 
       brew.reset();
       brew.report('pressure', 9);

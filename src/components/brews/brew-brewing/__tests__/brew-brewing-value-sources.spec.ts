@@ -210,14 +210,14 @@ describe('BrewBrewingComponent and where its values come from', () => {
       machine: new XeniaStub({ start: 0 }),
       settings: { pressure_threshold_active: true },
     });
-    const { commands } = form.sensor;
-    expect(commands).toEqual(['ZERO', 'ENABLE']);
+    const asOpened = ['ZERO', 'ENABLE'];
+    expect(form.sensor.commands).toEqual(asOpened);
 
     valueTiles()
       .find((tile) => tile.textContent.includes(PRESSURE))
       .click();
     await form.settle();
-    expect(form.sensor.commands).toEqual(commands);
+    expect(form.sensor.commands).toEqual(asOpened);
   });
 
   describe('beside a machine whose shots are only imported', () => {
