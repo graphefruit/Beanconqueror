@@ -426,6 +426,16 @@ describe('StandInSession', () => {
       expect(session.offers()).toContain('resume');
     });
 
+    it('and does not take the next one for it', () => {
+      const shot = shotOf({ suppliers: SCALE });
+      session.load(shot);
+      session.reset();
+
+      session.state.set({ phase: 'done', shot });
+
+      expect(session.offers()).toContain('resume');
+    });
+
     it('for a stored brew, which can only begin anew', () => {
       const measured = { time: { seconds: 27, milliseconds: 0 }, beverage: 36 };
 
