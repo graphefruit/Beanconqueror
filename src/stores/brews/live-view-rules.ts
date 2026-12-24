@@ -160,9 +160,9 @@ export interface BrewTargetFacts {
 
 /**
  * The target of a brew, null without one and where nothing weighs the brew, as nothing
- * would fill the bar. The webhook is called in a pour over as well, by default at the
- * weight of a cup: how far that brew is, its water says. That of an espresso is left
- * over from a brew before.
+ * would fill the bar. A pour over that no machine ends is on its way to its water alone:
+ * the webhook is called there as well, but by default at the weight of a cup. The water of
+ * an espresso is left over from a brew before.
  */
 export function brewTarget(
   { weight, kind }: Pick<MeasureSources, 'weight' | 'kind'>,
@@ -171,9 +171,10 @@ export function brewTarget(
   if (weight === null) {
     return null;
   }
-  const poured: BrewTarget | null =
-    !kind.espresso && water > 0 ? { grams: water, by: 'water' } : null;
-  return stopsAt?.by === 'machine' ? stopsAt : (poured ?? stopsAt);
+  if (kind.espresso || stopsAt?.by === 'machine') {
+    return stopsAt;
+  }
+  return water > 0 ? { grams: water, by: 'water' } : null;
 }
 
 /** A number of the plate; what a device sends is named as in a BrewReading. */

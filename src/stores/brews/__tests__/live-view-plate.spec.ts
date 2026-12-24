@@ -254,6 +254,22 @@ describe('the number plate of a brew', () => {
       ]);
     });
 
+    it('names none for a pour over without its water, also where the webhook is called', () => {
+      expect(
+        plateInWords({
+          devices: { ...FILTER, ...SCALE },
+          reading: POUR_OVER,
+          dose: 15,
+          stop: { grams: 36, by: 'webhook' },
+        }),
+      ).toEqual([
+        '163,2 g | 1:35',
+        'Gewicht:',
+        'Fluss 1,9 g/s',
+        'Verhältnis 1 : 10,9',
+      ]);
+    });
+
     it('follows a pour over to its water, a large one too', () => {
       expect(
         plateInWords({
@@ -705,10 +721,14 @@ describe('the number plate of a brew', () => {
     it('is no weight at which the webhook is called on the way to that water', () => {
       const water = { stopsAt: byWebhook, water: 250 } as const;
       expect(brewTarget(pourOver, water)?.grams).toBe(250);
-      expect(brewTarget(pourOver, { ...water, water: 0 })).toEqual(byWebhook);
-      expect(brewTarget(pourOver, { ...water, stopsAt: STOP_AT_36 }))
-        .withContext('a machine does stop there')
-        .toEqual(STOP_AT_36);
+      expect(brewTarget(pourOver, { ...water, water: 0 }))
+        .withContext('nor where nobody has entered the water')
+        .toBeNull();
+      for (const grams of [250, 0]) {
+        expect(brewTarget(pourOver, { stopsAt: STOP_AT_36, water: grams }))
+          .withContext(`a machine does stop there, water ${grams}`)
+          .toEqual(STOP_AT_36);
+      }
     });
 
     it('needs something that weighs the brew', () => {
