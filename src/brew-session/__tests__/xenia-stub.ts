@@ -87,6 +87,11 @@ export class XeniaStub implements MachineStub {
     answerAt(XENIA_URL, (path, request) => this.answer(path, request));
   }
 
+  /** Its script is over. */
+  public endShot(): void {
+    this.from = undefined;
+  }
+
   private async answer(path: string, request: RequestInit): Promise<Response> {
     if (this.answersAfter > 0) {
       await new Promise((resolve) => setTimeout(resolve, this.answersAfter));

@@ -411,11 +411,12 @@ describe('Brew session', () => {
       expect(driver.result().brew.brew_time).toBe(11);
     });
 
-    it('does not end before the sensor has reported a hundred times', async () => {
+    it('ends with the fall of the pressure also when the sensor reports less often', async () => {
       await open(ESPRESSO);
-      await driver.play(pressed(25, (second) => (second < 12 ? 9 : 0), 200));
+      await driver.play(pressed(25, (second) => (second < 14 ? 9 : 0), 200));
       expect(phase()).toBe('done');
-      expect(driver.result().flow.pressureFlow.length).toBe(100);
+      // The brew began with the first pressure, a moment into the recording.
+      expect(driver.result().brew.brew_time).toBe(13);
     });
 
     it('does not end when the pressure never reached one bar', async () => {

@@ -84,17 +84,25 @@ export function pressureRises(
   return bar >= 1 && (!afterPause || bar > thresholdBar);
 }
 
-/** Asked with each pressure, so it looks at the last one only. */
+/**
+ * Asked with each pressure, so it looks at the first and the last one only. The
+ * shot has to run for ten seconds, and to have a pressure for as long: a brew
+ * that is edited goes on from its time, and a sensor can come later. How many
+ * there are by then says nothing, as a sensor reports ten in a second and a
+ * Xenia two.
+ */
 export function hasShotEndedByPressure(
   pressures: readonly IBrewPressureFlow[],
   rule: ShotEndByPressure,
 ): boolean {
+  if (rule.active === false || !rule.hasRisen || pressures.length === 0) {
+    return false;
+  }
+  const since = Number.parseInt(pressures[0].brew_time, 10) || 0;
   return (
-    rule.active !== false &&
-    rule.hasRisen &&
-    pressures.length >= 100 &&
     rule.brewTime > 10 &&
-    pressures[pressures.length - 1].actual_pressure <= rule.thresholdBar
+    rule.brewTime - since >= 10 &&
+    pressures.at(-1).actual_pressure <= rule.thresholdBar
   );
 }
 

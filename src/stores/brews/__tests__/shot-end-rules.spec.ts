@@ -180,13 +180,28 @@ describe('shot end rules', () => {
       ).toBeFalse();
     });
 
-    it('waits for 100 readings and 10 s of brew time', () => {
-      const shot = pressures(...repeat(9, 99), 1);
+    it('waits for 10 s of brew time, however few readings there are by then', () => {
+      const shot = pressures(9, 1);
 
-      expect(hasShotEndedByPressure(shot.slice(1), RULE)).toBeFalse();
       expect(
         hasShotEndedByPressure(shot, { ...RULE, brewTime: 10 }),
       ).toBeFalse();
+      expect(
+        hasShotEndedByPressure(shot, { ...RULE, brewTime: 11 }),
+      ).toBeTrue();
+      expect(hasShotEndedByPressure([], RULE)).toBeFalse();
+    });
+
+    it('waits for 10 s of pressure where that began later than the clock', () => {
+      const [first, last] = pressures(9, 1);
+      const shot = [{ ...first, brew_time: '30.04' }, last];
+
+      expect(
+        hasShotEndedByPressure(shot, { ...RULE, brewTime: 39 }),
+      ).toBeFalse();
+      expect(
+        hasShotEndedByPressure(shot, { ...RULE, brewTime: 40 }),
+      ).toBeTrue();
     });
 
     it('keeps running when stopping by pressure is off', () => {
