@@ -107,7 +107,7 @@ export function changeMill(
 ): BrewDraft {
   const chosen = { mill_burr: undefined, ...mill };
   if (!follows(draft)) {
-    return changed(draft, 'mill', chosen);
+    return withMarkedGrind(changed(draft, 'mill', chosen), draft.values);
   }
   return changed(
     draft,
@@ -216,6 +216,23 @@ function sourceMill(
     (before.mill === '' ||
       onOtherBurrs(before, { ...before, ...found.values }, taking));
   return isOther ? { field: 'mill', found } : undefined;
+}
+
+/**
+ * A brew that has started was ground at its grind size, which stays when its grinder is put
+ * right. It then says which one it was `set` for, unless an own one does so already.
+ */
+function withMarkedGrind(
+  draft: BrewDraft,
+  set: Readonly<DraftValues>,
+): BrewDraft {
+  const origin = draft.origins.grind_size;
+  return set.grind_size === '' || (origin?.kind === 'own' && origin.grindOf)
+    ? draft
+    : {
+        ...draft,
+        origins: { ...draft.origins, grind_size: ownOrigin('grind_size', set) },
+      };
 }
 
 /** Nothing follows in a stored brew, or once a brew has started. */

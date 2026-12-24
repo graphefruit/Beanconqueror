@@ -90,6 +90,21 @@ export function onOtherBurrs(
   );
 }
 
+/**
+ * The grinder with the burrs that the grind size of a brew was set for, where the brew has
+ * others: the number means nothing on them. One that was taken over goes with its grinder.
+ */
+export function otherGrinder(
+  { values, origins }: BrewDraft,
+  sources: MillSources,
+): MillValues | undefined {
+  const origin = origins.grind_size;
+  const grindOf = origin?.kind === 'own' ? origin.grindOf : undefined;
+  return grindOf && onOtherBurrs(values, grindOf, sources)
+    ? { mill: grindOf.mill, mill_burr: grindOf.mill_burr }
+    : undefined;
+}
+
 /** What the grind settings of a brew go by: its bean, grinder, burrs and preparation. */
 export function grindChoice(
   values: Readonly<DraftValues>,

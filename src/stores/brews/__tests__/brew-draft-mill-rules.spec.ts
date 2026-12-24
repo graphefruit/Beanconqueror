@@ -1,12 +1,13 @@
 import { IMillBurr } from '../../../interfaces/mill/iMill';
 import { BurrMill } from '../../mills/burr-rules';
-import { EMPTY_VALUES } from '../brew-draft';
+import { BrewDraft, EMPTY_VALUES, Origin } from '../brew-draft';
 import {
   fittingGrind,
   followingGrind,
   grindChoice,
   MillSources,
   onOtherBurrs,
+  otherGrinder,
   takenMill,
 } from '../brew-draft-mill-rules';
 import { prefillIndex } from '../brew-prefill-index';
@@ -108,6 +109,61 @@ describe('onOtherBurrs', () => {
     expect(other({ mill: 'niche' }, {}, plain)).toBeTrue();
     expect(other({}, { mill: '' }, plain)).toBeTrue();
     expect(other({ mill: '' }, {}, plain)).toBeFalse();
+  });
+});
+
+describe('otherGrinder', () => {
+  const ON_NICHE = { mill: 'niche', method_of_preparation: 'espresso' };
+
+  /** The grinder that a grind size is marked with in a brew on the DF64. */
+  function markOf(origin: Origin | undefined, mill_burr = 'df64') {
+    const draft: BrewDraft = {
+      entry: 'new',
+      values: {
+        ...EMPTY_VALUES,
+        mill: 'df64',
+        mill_burr,
+        method_of_preparation: 'v60',
+        grind_size: '14',
+      },
+      origins: origin ? { grind_size: origin } : {},
+    };
+    return otherGrinder(draft, sources(df64(), brewOn('ssp', 400)));
+  }
+
+  it('is the one that a grind size was set for, with its burrs', () => {
+    expect(markOf({ kind: 'own', grindOf: ON_NICHE })).toEqual({
+      mill: 'niche',
+      mill_burr: undefined,
+    });
+    expect(
+      markOf({
+        kind: 'own',
+        grindOf: { ...ON_NICHE, mill: 'df64', mill_burr: 'ssp' },
+      }),
+    ).toEqual({ mill: 'df64', mill_burr: 'ssp' });
+  });
+
+  it('is none on the same grinder, whatever the method', () => {
+    const grindOf = { ...ON_NICHE, mill: 'df64', mill_burr: 'df64' };
+
+    expect(markOf({ kind: 'own', grindOf })).toBeUndefined();
+    expect(markOf({ kind: 'own', grindOf }, 'ssp')).toEqual({
+      mill: 'df64',
+      mill_burr: 'df64',
+    });
+  });
+
+  it('is none for one that was taken over, which follows its grinder', () => {
+    expect(markOf(undefined)).toBeUndefined();
+    expect(markOf({ kind: 'measured' })).toBeUndefined();
+    expect(
+      markOf({ kind: 'prefilled', rule: 'last-brew', brew: 'last', at: 1 }),
+    ).toBeUndefined();
+  });
+
+  it('is none for a field that was cleared', () => {
+    expect(markOf({ kind: 'own', emptied: true })).toBeUndefined();
   });
 });
 
