@@ -10,7 +10,6 @@ import {
   LIVE_SERIES_IDS,
   seriesToHide,
   shownReferenceDefs,
-  type LiveCurve,
 } from '../../brew-brewing-graph/live-series-state';
 import type { ChartAnnotation, Viewport } from '../../graph/brew-chart-port';
 import { brewMarks } from '../../graph/brew-marks';
@@ -18,7 +17,6 @@ import {
   FIXED_SERIES_IDS,
   fixedSeriesDef,
   isCustomId,
-  seriesColour,
   seriesDefsFor,
   type SeriesDef,
   type SeriesId,
@@ -118,21 +116,6 @@ export function hiddenLines(
     settings,
     new Map([...HIDDEN_AT_FIRST, ...switched]),
   );
-}
-
-/** Lines as the sheet "View" and the chips list them, each with its id as the key. */
-export function curvesOf(
-  defs: readonly SeriesDef[],
-  hidden: ReadonlySet<SeriesId>,
-  dark: boolean,
-): LiveCurve[] {
-  return defs.map((def) => ({
-    key: def.id,
-    name: def.label,
-    color: seriesColour(def, dark),
-    visible: !hidden.has(def.id),
-    custom: isCustomId(def.id),
-  }));
 }
 
 /** What a brew has to mark, its times as the session has measured them or as corrected. */

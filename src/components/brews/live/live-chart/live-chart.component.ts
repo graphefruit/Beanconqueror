@@ -25,6 +25,7 @@ import type {
   Viewport,
 } from '../../graph/brew-chart-port';
 import type { FlowSeriesBuffer } from '../../graph/flow-series-buffer';
+import { curvesOf } from '../../graph/graph-curves';
 import { describeMarks } from '../../graph/graph-text-alternative';
 import { graphSettingsFor, type SeriesId } from '../../graph/series-def';
 import { UplotRenderer } from '../../graph/uplot-renderer';
@@ -34,7 +35,6 @@ import {
   availableLines,
   chartSeries,
   choosableLines,
-  curvesOf,
   hiddenLines,
   sameMarks,
   windowBesideSamples,

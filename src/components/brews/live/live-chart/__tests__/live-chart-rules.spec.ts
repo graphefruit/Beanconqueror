@@ -24,7 +24,6 @@ import {
   availableLines,
   chartSeries,
   choosableLines,
-  curvesOf,
   hiddenLines,
   liveMarks,
   sameMarks,
@@ -254,45 +253,6 @@ describe('hiddenLines', () => {
         ]),
       ),
     ).toEqual(['weight', 'waterDispensedFlowSecond']);
-  });
-});
-
-describe('curvesOf', () => {
-  it('names each line with its colour in the mode and says whether it is shown', () => {
-    const [weight, flow] = seriesOf();
-    const curves = (dark: boolean) =>
-      curvesOf([weight, flow], new Set<SeriesId>(['weightSecond']), dark);
-    expect(curves(false)).toEqual([
-      {
-        key: 'weight',
-        name: 'BREW_FLOW_WEIGHT',
-        color: DEFAULT_GRAPH_COLORS.weight.active.light,
-        visible: true,
-        custom: false,
-      },
-      {
-        key: 'weightSecond',
-        name: 'BREW_FLOW_WEIGHT_SECOND',
-        color: DEFAULT_GRAPH_COLORS.weightSecond.active.light,
-        visible: false,
-        custom: false,
-      },
-    ]);
-    expect(curves(true).map(({ color }) => color)).toEqual([
-      DEFAULT_GRAPH_COLORS.weight.active.dark,
-      DEFAULT_GRAPH_COLORS.weightSecond.active.dark,
-    ]);
-  });
-
-  it('tells a value of an imported shot from the line of the app with that name', () => {
-    const defs = seriesOf({ live: bufferWith('custom:waterDispensed') });
-    const water = curvesOf(defs, new Set(), false).filter(
-      ({ name }) => name === 'BREW_FLOW_WATER_DISPENSED_VOLUME',
-    );
-    expect(water.map(({ key, custom }) => [key, custom])).toEqual([
-      ['waterDispensed', false],
-      ['custom:waterDispensed', true],
-    ]);
   });
 });
 

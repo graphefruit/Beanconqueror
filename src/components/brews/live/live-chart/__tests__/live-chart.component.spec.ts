@@ -416,7 +416,11 @@ describe('LiveChartComponent', () => {
       host.chart().toggleCurve(key);
       await settle();
     };
-    const OF_A_SCALE = ['weight', 'flowPerSecond', 'realtimeFlow'];
+    const OF_A_SCALE: readonly SeriesId[] = [
+      'weight',
+      'flowPerSecond',
+      'realtimeFlow',
+    ];
 
     it('are those of what the devices send', async () => {
       await create({ suppliers: NO_SUPPLIERS });
@@ -494,7 +498,7 @@ describe('LiveChartComponent', () => {
     it('stay as they were switched with another device, after a reset and for a method of another style', async () => {
       await create();
       await toggle('weight');
-      const others = ['flowPerSecond', 'realtimeFlow'];
+      const others: SeriesId[] = ['flowPerSecond', 'realtimeFlow'];
       expect(shown()).toEqual(others);
 
       await set({ suppliers: SCALE_AND_SENSOR });
