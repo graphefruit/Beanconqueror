@@ -384,11 +384,11 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
         new Promise<void>((resolve) => (devicesSetBack = resolve)),
     });
     component.noteMeasured('brew_time');
-    component.takeWeighed('brew_quantity', 250);
+    component.takeWeighed('water', 250);
 
     const reset = component.timerReset('');
     expect(data.brew_quantity).toBe(0);
-    component.takeWeighed('brew_quantity', 3);
+    component.takeWeighed('water', 3);
     devicesSetBack();
     await reset;
 

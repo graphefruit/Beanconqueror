@@ -112,7 +112,6 @@ import {
 } from '../../../brew-session/rules/machine-capabilities';
 import type { StopCause } from '../../../brew-session/rules/machine-stop-rules';
 import {
-  MEASURED_AS,
   WEIGHED_AMOUNTS,
   type WeighedAmount,
 } from '../../../brew-session/rules/measured-weight';
@@ -315,6 +314,12 @@ const START_LOCKED: Partial<Record<TimeAtStart, string>> = {
   lockedByMachine:
     'BREW_CANT_START_BECAUSE_TIMER_NOT_RESETTED_GENERAL_DESCRIPTION',
 };
+
+/** The field of a brew that each amount from a scale goes into. */
+const FIELD_OF_AMOUNT = {
+  water: 'brew_quantity',
+  beverage: 'brew_beverage_quantity',
+} as const satisfies Record<WeighedAmount, MeasuredBrewField>;
 
 /** Fields built per frame when the form opens, see buildNextFields. */
 const FIELDS_PER_FRAME = 2;
@@ -1603,14 +1608,15 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
 
   /** Takes over what a device weighed; a reset gives back what stood there before. */
   public takeWeighed(amount: WeighedAmount, grams: number): void {
-    this.noteMeasured(amount);
-    this.data[amount] = grams;
+    const field = FIELD_OF_AMOUNT[amount];
+    this.noteMeasured(field);
+    this.data[field] = grams;
   }
 
   /** What devices have measured goes into the brew. Nobody but the form writes there. */
   public takeMeasured(values: Measured): void {
     for (const amount of WEIGHED_AMOUNTS) {
-      const grams = values[MEASURED_AS[amount]];
+      const grams = values[amount];
       if (grams !== undefined) {
         this.takeWeighed(amount, grams);
       }
@@ -1624,7 +1630,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   }
 
   protected scaleTared(amount: WeighedAmount): void {
-    this.data[amount] = 0;
+    this.data[FIELD_OF_AMOUNT[amount]] = 0;
   }
 
   /**
@@ -1649,9 +1655,9 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
 
   /** What was weighed so far was none of the brew: what stood there before comes back. */
   public forgetWeighed(): void {
-    for (const amount of WEIGHED_AMOUNTS) {
-      if (this.measured.has(amount)) {
-        this.data[amount] = this.measured.get(amount);
+    for (const field of Object.values(FIELD_OF_AMOUNT)) {
+      if (this.measured.has(field)) {
+        this.data[field] = this.measured.get(field);
       }
     }
   }
@@ -1719,7 +1725,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   }
 
   public bluetoothScaleSetBrewQuantityWeight() {
-    this.takeWeighed('brew_quantity', this.getActualBluetoothWeight());
+    this.takeWeighed('water', this.getActualBluetoothWeight());
     this.speakCurrentScaleWeight(this.data.brew_quantity);
     this.checkChanges();
   }
@@ -1741,7 +1747,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       this.graph()?.scaleTaredWithLoad === true,
     );
     this.takeWeighed(
-      'brew_beverage_quantity',
+      'beverage',
       this.uiHelper.toFixedIfNecessary(taken.quantity, 2),
     );
     this.showBeverageNote(taken.note, vesselWeight);

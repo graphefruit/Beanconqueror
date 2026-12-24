@@ -21,10 +21,10 @@ describe('What devices have measured of a brew', () => {
   });
 
   const weigh = (...grams: number[]) =>
-    grams.forEach((each) => values.weighed('brew_beverage_quantity', each));
+    grams.forEach((each) => values.weighed('beverage', each));
 
   it('are the amounts to a tenth of a gram, water in and beverage out', () => {
-    values.weighed('brew_quantity', 250.04);
+    values.weighed('water', 250.04);
     weigh(36.16);
 
     expect(taken).toEqual([{ water: 250 }, { beverage: 36.2 }]);

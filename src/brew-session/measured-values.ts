@@ -2,7 +2,7 @@ import { signal } from '@angular/core';
 
 import { roundedNumber } from '../stores/core/rounded-number';
 import type { Measured } from './brew-session';
-import { MEASURED_AS, type WeighedAmount } from './rules/measured-weight';
+import type { WeighedAmount } from './rules/measured-weight';
 
 /** What the values ask the brew each time they need it. */
 export interface MeasuredValuesOptions {
@@ -49,7 +49,7 @@ export class MeasuredValues {
    */
   public weighed(amount: WeighedAmount, grams: number): void {
     if (grams > 0 && !this.options.awaitsShot()) {
-      this.take({ [MEASURED_AS[amount]]: roundedNumber(grams, 1) });
+      this.take({ [amount]: roundedNumber(grams, 1) });
     }
   }
 
