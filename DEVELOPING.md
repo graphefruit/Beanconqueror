@@ -1039,13 +1039,15 @@ change that rebuilds one of them, in addition to the rules above.
 - Why: The brewing and graph specs build components with `Object.create(prototype)` and set private
   fields; they cannot survive a rebuild and would hide what changed.
 - Enforced by: review; the rebuild change shows the pinning specs green before and after. The fields
-  of the brew form are filled in and read by their names (`src/test-utils/brew-form-harness.ts`);
-  only `brew-form-fields.ts` knows how the form is built, and a new form replaces that. The specs of
-  whole brews are in `src/brew-session/__tests__`: recorded readings and taps go through a driver, and
-  what the phone does around a brew (it vibrates, speaks and keeps its screen on) comes out of it too.
-  Its contract is `brew-session-driver.ts`, with `barista-screen.ts` for what the page of the barista
-  mode shows; `rendered-brew-driver.ts` is the driver of the rendered form and page. A rebuild brings
-  a driver of its own and changes neither the contract nor the tests.
+  of the brew form are filled in and read by their names (`src/test-utils/brew-form-harness.ts`). The
+  specs of whole brews are in `src/brew-session/__tests__`: recorded readings and taps go through a
+  driver, and what the phone does around a brew (it vibrates, speaks and keeps its screen on) comes
+  out of it too. Its contract is `brew-session-driver.ts`, with `barista-screen.ts` for what the page
+  of the barista mode shows; `rendered-brew-driver.ts` is the driver of the rendered form and page.
+  One file, `src/test-utils/brew-screen-drivers.ts`, says which classes work the screens of a brew for
+  all these specs: the driver, the fields of the form (`BrewFormFields`) and what a harness needs of
+  the form besides (`BrewFormPage`). A rebuild brings its own of each with another file of the same
+  names, and changes neither a contract nor a test.
   The app around a brew is `brew-surroundings.ts`: real storages on a database in memory, and stand-ins
   for files, dialogs, messages, Bluetooth and the phone. The driver and the harnesses of the form, of
   saving and of the live view build on it, so what a test needs beside a brew is added there.

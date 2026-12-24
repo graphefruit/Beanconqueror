@@ -1,9 +1,6 @@
 import { ComponentRef, Provider, Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
-import { BrewAddComponent } from '../app/brew/brew-add/brew-add.component';
-import { BrewEditComponent } from '../app/brew/brew-edit/brew-edit.component';
-import { BrewFlowComponent } from '../app/brew/brew-flow/brew-flow.component';
 import { BrewSurroundings } from '../brew-session/__tests__/brew-surroundings';
 import { RecordedScale } from '../brew-session/__tests__/recorded-devices';
 import { RenderedDialogs } from '../brew-session/__tests__/rendered-dialogs';
@@ -18,7 +15,6 @@ import { Water } from '../classes/water/water';
 import { loadUplot } from '../components/brews/graph/uplot-renderer';
 import { CHOSEN_ROLE } from '../components/ui/choice-sheet/choice-sheet.component';
 import { IBrew } from '../interfaces/brew/iBrew';
-import { DatetimePopoverComponent } from '../popover/datetime-popover/datetime-popover.component';
 import { IntentHandlerService } from '../services/intentHandler/intent-handler.service';
 import { UIBeanStorage } from '../services/uiBeanStorage';
 import { UIBrewHelper } from '../services/uiBrewHelper';
@@ -26,7 +22,9 @@ import { UIBrewStorage } from '../services/uiBrewStorage';
 import { UIHelper } from '../services/uiHelper';
 import { UIPreparationStorage } from '../services/uiPreparationStorage';
 import { jsonCopy } from '../stores/core/read-only';
-import { BrewFormFields } from './brew-form-fields';
+import type { BrewFormFields } from './brew-form-fields';
+import type { BrewFormPage } from './brew-form-page';
+import { BrewFields, BrewForm } from './brew-screen-drivers';
 import { advance } from './fake-clock';
 import { tap } from './tap';
 
@@ -68,36 +66,29 @@ export interface WayIn {
   readonly link?: string;
 }
 
-type BrewForm = BrewAddComponent | BrewEditComponent;
-const FORMS: readonly Type<BrewForm>[] = [BrewAddComponent, BrewEditComponent];
-
 /**
  * Opens the form of a brew on stored data, as the app does, and saves it. A
  * test names what is stored, how the user came to the form and what is entered
- * there; which components take it in is known only here and in its fields.
+ * there; which components take it in is known only to `brew-screen-drivers.ts`.
  */
 export class BrewFormHarness {
-  /** The form, its live view and the dialog of a time; every other dialog is only answered. */
+  /** The form with the dialogs that belong to it; every other one is only answered. */
   private readonly dialogs = new RenderedDialogs({
-    only: [...FORMS, BrewFlowComponent, DatetimePopoverComponent],
+    only: [BrewForm.ofNew, BrewForm.ofStored, ...BrewForm.dialogs],
     drawn: (view) => {
-      if (
-        view instanceof BrewAddComponent ||
-        view instanceof BrewEditComponent
-      ) {
-        this.filled = spyOn(view, 'brewLoaded').and.callThrough();
+      if (view === this.form?.instance) {
+        this.page = new BrewForm(this.form);
       }
     },
   });
   private readonly around = new BrewSurroundings({ screen: this.dialogs });
-  /** Called once the form has filled itself in. */
-  private filled: jasmine.Spy | undefined;
+  /** The form that was opened last. */
+  private page: BrewFormPage | undefined;
   private scale: RecordedScale | undefined;
 
   /** The fields of the form that is open. */
-  public readonly fields = new BrewFormFields({
+  public readonly fields: BrewFormFields = new BrewFields({
     form: () => elementOf(this.form),
-    dialog: () => elementOf(this.dialogs.open(DatetimePopoverComponent)),
     chosen: (names) => this.closeChooser(names),
   });
 
@@ -142,14 +133,14 @@ export class BrewFormHarness {
     way: WayIn = {},
     shownFor = TIMES_SHOWN_MS,
   ): Promise<Readonly<IBrew> | undefined> {
-    this.filled = undefined;
+    this.page = undefined;
     void goIn(way);
-    const filled = () => this.filled?.calls.any() === true;
+    const filled = () => this.page?.filled() === true;
     for (let frame = 0; frame < FRAMES_TO_OPEN && !filled(); frame++) {
       await advance();
       await this.around.untilLoaded();
     }
-    if (!this.form) {
+    if (!this.page) {
       return undefined;
     }
     for (let report = 0; report < REPORTS_TO_OPEN && !filled(); report++) {
@@ -159,12 +150,12 @@ export class BrewFormHarness {
       throw new Error('The form did not fill itself in');
     }
     await advance(shownFor);
-    return this.form.instance.data;
+    return this.page.brew();
   }
 
   /** Taps a button of the form or of the bar below it, or of the live view while it is open. */
   public async tap(name: string): Promise<void> {
-    tap(elementOf(this.liveView ?? this.form), name);
+    tap(this.page.front(), name);
     await advance();
   }
 
@@ -177,16 +168,12 @@ export class BrewFormHarness {
 
   /** The names of the values the live view shows beside the time. */
   public liveValues(): string[] {
-    if (!this.liveView) {
-      throw new Error('The live view is not open');
-    }
-    const cells = elementOf(this.liveView).querySelectorAll('.cell:not(.time)');
-    return [...cells].map((cell) => cell.firstElementChild.textContent.trim());
+    return this.page.liveValues();
   }
 
   /** Takes back what was recorded of a stored brew, to record it once more. */
   public async recordAnew(): Promise<void> {
-    await this.tap('Reset timer');
+    this.page.press('reset');
     await this.wait(RESET_MS);
   }
 
@@ -203,7 +190,7 @@ export class BrewFormHarness {
   /** The user taps "Save"; the brew as it is stored then. */
   public async save(): Promise<IBrew> {
     const { db } = this.around;
-    const { uuid } = this.form.instance.data.config;
+    const { uuid } = this.page.brew().config;
     const before = db.uuids('BREWS');
     await this.tap('Save');
     await this.wait(SAVING_MS);
@@ -216,7 +203,7 @@ export class BrewFormHarness {
 
   /** The user leaves the form; a question about what was entered is answered with yes. */
   public async leave(): Promise<void> {
-    if (this.liveView) {
+    if (this.page?.liveViewOpen()) {
       await this.tap('Back to the brew');
     }
     if (this.form) {
@@ -257,13 +244,9 @@ export class BrewFormHarness {
     return text === undefined ? undefined : (JSON.parse(text) as unknown);
   }
 
-  private get form(): ComponentRef<BrewForm> | undefined {
-    return this.dialogs.open(...FORMS);
-  }
-
-  /** Lies over the form while it is open. */
-  private get liveView(): ComponentRef<BrewFlowComponent> | undefined {
-    return this.dialogs.open(BrewFlowComponent);
+  /** Undefined once it is closed. */
+  private get form() {
+    return this.dialogs.open(BrewForm.ofNew, BrewForm.ofStored);
   }
 
   /** Every chooser closes with the uuids of what was chosen, the one of the vessels with it alone. */

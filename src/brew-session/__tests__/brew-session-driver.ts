@@ -10,12 +10,12 @@ import { ISettings } from '../../interfaces/settings/iSettings';
 import type { LiveReading } from '../../stores/brews/live-view-rules';
 import { StopValues } from '../../stores/preparations/machine-rules';
 import { StopProgram } from '../../stores/preparations/stop-weight-rules';
+import { BrewDriver } from '../../test-utils/brew-screen-drivers';
 import type { StopCause } from '../rules/machine-stop-rules';
 import { BaristaScreen } from './barista-screen';
 import { MachineStub } from './machine-stubs';
 import { NearbyDevices } from './phone-bluetooth';
 import { RecordedPressure, RecordedScale } from './recorded-devices';
-import { RenderedBrewDriver } from './rendered-brew-driver';
 
 /** Readings of a brew, `[ms, value]` from its start: grams as the scale sent them, and bar. */
 export interface Recording {
@@ -264,5 +264,5 @@ export interface BrewSessionDriver {
 
 /** The driver of what runs a brew today. */
 export function brewSessionDriver(): BrewSessionDriver {
-  return new RenderedBrewDriver();
+  return new BrewDriver();
 }
