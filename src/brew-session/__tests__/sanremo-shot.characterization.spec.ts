@@ -662,6 +662,27 @@ describe('Brew session', () => {
         expect(driver.result().messages).toEqual([SHOT_STARTED, INTERRUPTED]);
       });
 
+      it('is read in the next brew as soon as it is back, also when that began without it', async () => {
+        expectUnseen([AWAY_LOGGED]);
+        const machine = new SanremoStub();
+        await startEspresso({ machine, scale: undefined });
+        await driver.wait(5000);
+        machine.dropSocket();
+        await driver.press('finish');
+        await driver.wait(2000);
+        await driver.press('reset');
+        await driver.press('start');
+        await driver.wait(2000);
+        expect(commands()).toEqual([START_P1, STOP_P1_OVER_HTTP, START_P1]);
+
+        machine.takeSockets();
+        await driver.wait(4000);
+        expect(pressures().length).toBeGreaterThan(0);
+        machine.endShot();
+        await driver.wait(500);
+        expect(phase()).toBe('done');
+      });
+
       it('is stopped with "Done" after a stop at the weight that did not get through', async () => {
         expectUnseen([
           'SanremoYOUDevice: /api/action/p1/stop failed: UNREACHABLE: Failed to fetch',

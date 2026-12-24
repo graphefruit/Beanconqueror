@@ -54,10 +54,9 @@ const STILL_MS = 1000;
 const UNDISTURBED_MS = 3000;
 /** A scale that sends all the time does so more often, also a slow one. */
 const MOST_BETWEEN_MS = 1500;
-/** Nothing changes for so long without a pause only on a scale that sends all the time. */
-const AT_REST_MS = 3000;
-/** Grams, as an empty scale goes to and fro by a tenth. */
-const AT_REST = 0.15;
+/** And none that goes on is suddenly so many times as slow as in the seconds before. */
+const MOST_TIMES_SLOWER = 3;
+const SECONDS_BEFORE_MS = 2000;
 
 /**
  * Whether the weights show by themselves that no coffee flows any more. The flow
@@ -66,9 +65,9 @@ const AT_REST = 0.15;
  * after a gap in which much has flowed. None of this may stop a machine, nor may
  * what a scale says that has only just come back.
  *
- * A scale that sends all the time was held up in a pause, and what it says first after
- * it can be older than that. One that reports only what changes had nothing to say, so
- * the pause counts for no time: the coffee has to have been still before it, too.
+ * In a pause, often of no more than a second, the scale was held up, and what it says
+ * first after that can be older. Or it reports only what changes and had nothing to say.
+ * Such a pause counts for no time: the coffee has to have been still before it, too.
  */
 export function hasRunDry({
   weights,
@@ -86,9 +85,10 @@ export function hasRunDry({
     const seen = weights[i];
     const { weight, reported, unixTime } = seen;
     const between = next.unixTime - unixTime;
-    if (between <= MOST_BETWEEN_MS) {
+    const untilThen = weights.slice(0, i + 1);
+    if (!isPause(between, untilThen)) {
       before += between;
-    } else if (sendsAllTheTime(weights)) {
+    } else if (!fellSilent(untilThen)) {
       return false;
     }
     const isUndisturbed = reported === weight && weight <= last.weight + SWAY;
@@ -104,22 +104,34 @@ export function hasRunDry({
   return false;
 }
 
-/** Whether the scale has once gone on saying the same, as before the first drip. */
-function sendsAllTheTime(weights: readonly SeenWeight[]): boolean {
-  let from = weights[0];
-  let before = from;
-  for (const seen of weights) {
-    const isAtRest =
-      Math.abs(seen.reported - from.reported) <= AT_REST &&
-      seen.unixTime - before.unixTime <= MOST_BETWEEN_MS;
-    if (!isAtRest) {
-      from = seen;
-    } else if (seen.unixTime - from.unixTime >= AT_REST_MS) {
-      return true;
-    }
-    before = seen;
-  }
-  return false;
+/** Whether a scale that goes on would have said more in so many milliseconds after these weights. */
+function isPause(ms: number, weights: readonly SeenWeight[]): boolean {
+  const { unixTime: last } = weights.at(-1);
+  const lately = weights.filter(
+    ({ unixTime }) => last - unixTime <= SECONDS_BEFORE_MS,
+  );
+  const gaps = lately
+    .slice(1)
+    .map(({ unixTime }, i) => unixTime - lately[i].unixTime);
+  return (
+    ms > MOST_BETWEEN_MS ||
+    (gaps.length > 0 && ms > MOST_TIMES_SLOWER * Math.max(...gaps))
+  );
+}
+
+/**
+ * Whether the scale had nothing more to say after the last of these weights. It comes to
+ * that bit by bit, as the last drips change less and less: in the second before, it says
+ * not even a third of what is usual. One that is held up has gone on until then, which is
+ * more than that also in a slow shot.
+ */
+function fellSilent(weights: readonly SeenWeight[]): boolean {
+  const { unixTime: last } = weights.at(-1);
+  const lately = weights.filter(({ unixTime }) => last - unixTime < STILL_MS);
+  const seconds = new Set(
+    weights.map(({ unixTime }) => Math.floor(unixTime / 1000)),
+  );
+  return lately.length < weights.length / seconds.size / 3;
 }
 
 /**

@@ -57,8 +57,8 @@ export interface SanremoReading {
   readonly paddleCounts: boolean;
   /** The brew goes on, and knows its shot. */
   readonly resumed: boolean;
-  /** Whether this shot was told to stop before: it does not begin again. */
-  readonly isOver: (shot: SanremoShotReference) => boolean;
+  /** Whether this is still the shot that was told to stop before: it does not begin again. */
+  readonly isOver: (status: SanremoShotData) => boolean;
 }
 
 /**
@@ -150,10 +150,11 @@ export class SanremoReader {
     }
   }
 
-  private isNoShot({ groupStatus, statusPhase }: SanremoShotData): boolean {
+  private isNoShot(status: SanremoShotData): boolean {
+    const { groupStatus, statusPhase } = status;
     const { isOver, paddleCounts } = this.reading;
     return (
-      (statusPhase !== 0 && isOver(this.driver.getShotReference())) ||
+      (statusPhase !== 0 && !this.shotSeen && isOver(status)) ||
       (groupStatus > LAST_PROGRAM && !(paddleCounts && groupStatus === PADDLE))
     );
   }

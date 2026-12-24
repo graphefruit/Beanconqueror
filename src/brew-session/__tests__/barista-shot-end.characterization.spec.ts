@@ -1,7 +1,7 @@
 import { SCALE_TIMER_COMMAND } from '../../classes/devices/bluetoothDevice';
 import { ISettings } from '../../interfaces/settings/iSettings';
 import { itKnownWrong } from '../../test-utils/known-wrong';
-import { useBaristaMode } from './barista-mode';
+import { OpenBarista, useBaristaMode } from './barista-mode';
 import { inNumbers, weighed } from './brew-in-numbers';
 import { BrewSessionDriver, ENDS_WHEN_DRY } from './brew-session-driver';
 import { SHOT_ENDED, SHOT_STARTED, STOP_P1, stopOf } from './machine-stubs';
@@ -102,11 +102,13 @@ describe('A barista shot', () => {
       ms: number,
       unseen: readonly string[],
       settings = SETTING_OFF,
+      ignoresStops = false,
     ) => {
       const opened = await open({
         settings,
         unseen: unseen.map((text) => jasmine.stringContaining(text)),
       });
+      opened.machine.ignoresStops = ignoresStops;
       opened.machine.pressProgram(1);
       await opened.driver.play(stopAtWeight, { to: ms });
       opened.machine.dropSocket();
@@ -156,13 +158,72 @@ describe('A barista shot', () => {
       await driver.wait(5000);
     });
 
+    /** After the stop, which the machine may not have taken. */
+    const flowsOn = weighed(18, (second) => Math.min(60, 36 + 1.5 * second));
+
     it('goes on while the coffee flows, as the machine may not have taken the stop', async () => {
       const { driver } = await loseMachine(33_300, [STOP_UNSEEN]);
-      const coffee = weighed(18, (second) => Math.min(60, 36 + 1.5 * second));
-      await driver.play(coffee, { to: 16_000 });
+      await driver.play(flowsOn, { to: 16_000 });
       expect(stored(driver)).toEqual([]);
-      await driver.play(coffee, { from: 16_000 });
+      await driver.play(flowsOn, { from: 16_000 });
       expect(stored(driver)).toEqual([['P1', 50, 60]]);
+    });
+
+    const ENDS: readonly [
+      name: string,
+      end: (opened: OpenBarista) => Promise<void> | void,
+      unseen?: string,
+    ][] = [
+      ['its cup is lifted', ({ scale }) => scale.put({ vessel: -200 })],
+      ['its scale is lost', ({ driver }) => driver.disconnectScale()],
+      ['its scale falls silent', ({ scale }) => void (scale.silent = true)],
+      [
+        'the button of the scale is pressed',
+        ({ scale }) => scale.pressButton(SCALE_TIMER_COMMAND.STOP),
+        'Stop not sent',
+      ],
+    ];
+    for (const [name, end, ...unseen] of ENDS) {
+      it(`is stored once when ${name} while it flows on, also once the machine is back`, async () => {
+        const opened = await loseMachine(
+          33_300,
+          [STOP_UNSEEN, NOT_FOUND, ...unseen],
+          SETTING_OFF,
+          true,
+        );
+        const { driver, machine } = opened;
+        await driver.play(flowsOn, { to: 1500 });
+        await end(opened);
+        await driver.play(flowsOn, { from: 1500, to: 9000 });
+        const [first, ...others] = stored(driver);
+        expect([first[0], others]).toEqual(['P1', []]);
+
+        machine.takeSockets();
+        await driver.play(flowsOn, { from: 9000 });
+        expect([machine.connected, machine.brews]).toEqual([true, true]);
+        machine.endShot();
+        await driver.wait(5000);
+        expect(stored(driver)).toEqual([first]);
+        const { messages } = driver.result();
+        expect(messages.filter((key) => key === SHOT_STARTED).length).toBe(1);
+      });
+    }
+
+    it('is followed by another one also when somebody starts that before the machine is back', async () => {
+      const { driver, machine, scale } = await loseMachine(33_300, [
+        STOP_UNSEEN,
+        NOT_FOUND,
+      ]);
+      await driver.play(stopAtWeight, { from: 33_300 });
+      await driver.wait(3000);
+      scale.put({ brew: 0 });
+      machine.pressProgram(2);
+      await driver.play(fastShot, { to: 2000 });
+      machine.takeSockets();
+      await driver.play(fastShot, { from: 2000 });
+      machine.endShot();
+      await driver.wait(5000);
+      expect(stored(driver).map(([program]) => program)).toEqual(['P1', 'P2']);
     });
   });
 
