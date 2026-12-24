@@ -536,6 +536,9 @@ brew-timer,
   --motion-live-ease: cubic-bezier(0.3, 0, 0.1, 1);
   // A bar from one reading of the scale to the next, at an even pace.
   --motion-reading: 120ms;
+  // One run of a part through a bar while something is waited for.
+  --motion-waiting: 1900ms;
+  --motion-waiting-ease: cubic-bezier(0.45, 0.05, 0.55, 0.95);
 }
 
 @mixin dark-tokens {
