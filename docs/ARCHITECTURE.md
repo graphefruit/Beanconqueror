@@ -1863,12 +1863,15 @@ file maps them onto Ionic's variables at the end.
   `.ion-color-accent`). Ionic's built-in `primary` still comes from
   `variables.scss`.
 - The dark head of a screen: what lies on it carries the class `bq-on-head`
-  (`bq-tokens.scss`). There the usual names (`--bq-text-primary`,
-  `--bq-border-strong`, `--bq-brass` …) stand for the colours of the head in
-  both modes, so a building block does not ask where it stands. A custom
-  property is resolved where it is declared: a new token that `:root` works out
-  from another one is worked out in `.bq-on-head` again. `e2e/tokens.check.ts`
-  fails without that, and holds the contrasts on the page, the card and the head.
+  (`bq-tokens.scss`). All that changes with the mode has its dark value there in
+  both modes, also the names that Ionic reads by itself (`--ion-item-background`,
+  `--ion-color-danger`, `--ion-color-primary` …), and the usual names
+  (`--bq-text-primary`, `--bq-border-strong`, `--bq-brass` …) stand for the
+  colours of the head. So a building block does not ask where it stands. A custom
+  property is resolved where it is declared: a new token that changes with the
+  mode, or that `:root` works out from another one, is declared in `.bq-on-head`
+  again. `e2e/tokens.check.ts` fails without that, and holds the contrasts on the
+  page, the card and the head.
 
 ### Accessibility
 

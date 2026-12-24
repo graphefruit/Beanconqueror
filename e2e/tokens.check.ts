@@ -7,10 +7,10 @@ import { fileURLToPath } from 'node:url';
 import { compile } from 'sass';
 
 /**
- * The design tokens as the app gets them: src/theme/bq-tokens.scss compiled,
- * with the custom properties of each mode resolved. Contrast is measured on
- * these values, and the copies outside CSS (native resources, index.html) are
- * held to them.
+ * The design tokens as the app gets them: src/theme/bq-tokens.scss compiled
+ * over the older palette of src/theme/variables.scss, with the custom
+ * properties of each mode resolved. Contrast is measured on these values, and
+ * the copies outside CSS (native resources, index.html) are held to them.
  */
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -19,7 +19,11 @@ function read(path: string): string {
   return readFileSync(join(ROOT, path), 'utf8');
 }
 
-const CSS = compile(join(ROOT, 'src/theme/bq-tokens.scss')).css;
+function stylesheet(path: string): string {
+  return compile(join(ROOT, path)).css.replace(/\/\*[\s\S]*?\*\//g, '');
+}
+
+const CSS = stylesheet('src/theme/bq-tokens.scss');
 
 type Mode = 'light' | 'dark';
 const MODES: readonly Mode[] = ['light', 'dark'];
@@ -27,10 +31,13 @@ const MODES: readonly Mode[] = ['light', 'dark'];
 // Ascending specificity: a later selector wins over an earlier one.
 const SCOPES: Record<Mode, readonly string[]> = {
   light: [':root', ':root.md'],
-  dark: [':root', ':root.md', ':root.ion-palette-dark.md'],
+  dark: [':root', '.ion-palette-dark', ':root.md', ':root.ion-palette-dark.md'],
 };
 
-const RULES = [...CSS.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(
+// In the order in which the app loads them (angular.json).
+const LOADED = stylesheet('src/theme/variables.scss') + CSS;
+
+const RULES = [...LOADED.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(
   ([, selectors, body]) => ({
     selectors: selectors.split(',').map((selector) => selector.trim()),
     declarations: [...body.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)].map(
@@ -244,15 +251,15 @@ describe('contrast of the token pairs (WCAG AA)', () => {
 describe('what lies on the dark head', () => {
   const HEAD = declared(['.bq-on-head']);
 
-  /**
-   * What a name comes to on the head. A value is worked out where it is
-   * declared, so a name the head does not declare keeps that of the page.
-   */
+  /** A value worked out on the head, from what the names in it come to there. */
+  function workedOut(mode: Mode, value: string): string {
+    return value.replace(REFERENCE, (_, inner: string) => onHead(mode, inner));
+  }
+
+  /** What a name comes to on the head: one it does not declare, as on the page. */
   function onHead(mode: Mode, name: string): string {
     const own = HEAD.get(name);
-    return own
-      ? own.replace(REFERENCE, (_, inner: string) => onHead(mode, inner))
-      : token(mode, name);
+    return own ? workedOut(mode, own) : token(mode, name);
   }
 
   // Whatever a block takes as its ground.
@@ -263,6 +270,9 @@ describe('what lies on the dark head', () => {
     '--bq-surface-icon',
     '--ion-background-color',
     '--ion-toolbar-background',
+    '--ion-item-background',
+    '--ion-card-background',
+    '--ion-color-light',
   ];
   const PAIRS: Pair[] = [
     ['--bq-text-primary', GROUNDS, TEXT],
@@ -284,6 +294,14 @@ describe('what lies on the dark head', () => {
     ['--bq-brass', [...GROUNDS, '--bq-track'], UI],
     ['--bq-bar-low', ['--bq-track'], UI],
     ['--bq-ice', [...GROUNDS, '--bq-track'], UI],
+    // What Ionic colours by itself: a link and the line of a field in use, a
+    // field in error, a note.
+    ['--ion-color-primary', GROUNDS, TEXT],
+    ['--ion-color-primary-contrast', ['--ion-color-primary'], TEXT],
+    ['--ion-color-danger', GROUNDS, TEXT],
+    ['--ion-color-danger-contrast', ['--ion-color-danger'], TEXT],
+    ['--ion-color-dark', GROUNDS, TEXT],
+    ['--ion-text-color-step-400', GROUNDS, TEXT],
   ];
 
   for (const mode of MODES) {
@@ -295,22 +313,25 @@ describe('what lies on the dark head', () => {
     });
   }
 
-  test('keeps no colour that was worked out for the page', () => {
-    const ofThePage = [...DECLARED.light]
-      .filter(([name, value]) => {
-        const from = [...value.matchAll(REFERENCE)].map(([, inner]) => inner);
-        return !HEAD.has(name) && from.some((inner) => HEAD.has(inner));
-      })
+  // What dark mode declares, worked out on the head, is right there in either
+  // mode. A name that comes to something else has to be declared on it.
+  test('keeps no colour of the page', () => {
+    const ofThePage = [...DECLARED.dark]
+      .filter(([name]) => !HEAD.has(name))
+      .filter(([name, value]) =>
+        MODES.some((mode) => workedOut(mode, value) !== token(mode, name)),
+      )
       .map(([name]) => name);
-    // Dialogs, sheets and the tab bar never lie on a head.
+
+    // The head itself and the sand behind a picture follow the mode of the app;
+    // dialogs and sheets never lie on a head.
     assert.deepEqual(ofThePage.sort(), [
+      '--bq-head',
+      '--bq-head-fill',
       '--bq-overlay-border',
       '--bq-surface-overlay',
       '--bq-surface-sheet',
-      '--ion-backdrop-color',
-      '--ion-backdrop-opacity',
-      '--ion-tab-bar-color',
-      '--ion-tab-bar-color-selected',
+      '--bq-tile',
     ]);
   });
 });

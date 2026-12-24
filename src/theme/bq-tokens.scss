@@ -623,64 +623,6 @@ brew-timer,
   --bq-head-fill: var(--bq-palette-espresso-1000);
 }
 
-// The colours on the dark head of a screen: those of dark mode in both modes,
-// and those of the head under the names that every block reads, so a block
-// looks right there without asking where it stands. A name that :root works out
-// from another one is worked out here again: a custom property is resolved where
-// it is declared.
-@mixin head-tokens {
-  @include dark-tokens;
-
-  // A box on the head has an edge, no ground of its own.
-  --bq-surface-page: var(--bq-head);
-  --bq-surface-card: var(--bq-head);
-  --bq-surface-fill: var(--bq-head-fill);
-  --bq-surface-icon: var(--bq-head-fill);
-
-  --bq-text-primary: var(--bq-head-text);
-  --bq-text-secondary: var(--bq-head-text-quiet);
-  --bq-text-placeholder: var(--bq-head-text-quiet);
-  --bq-text-accent: var(--bq-head-accent);
-  --bq-text-link: var(--bq-head-accent);
-  --bq-control-error: var(--bq-head-accent);
-
-  --bq-border-strong: var(--bq-head-border);
-  --bq-border-field: var(--bq-head-border);
-  --bq-border-subtle: var(--bq-head-divider);
-  --bq-card-line: var(--bq-head-divider);
-  --bq-control-border: var(--bq-head-text-quiet);
-  --bq-focus-ring: var(--bq-head-text);
-  --bq-focus-ring-gap: var(--bq-head);
-
-  --bq-brass: var(--bq-head-brass);
-  --bq-track: var(--bq-head-track);
-  --bq-bar-low: var(--bq-head-accent);
-  --bq-ice: var(--bq-head-ice);
-
-  --bq-selected-fill: var(--bq-head-text);
-  --bq-selected-text: var(--bq-head);
-  --bq-segment-ground: transparent;
-  --bq-segment-track: var(--bq-surface-mid);
-
-  --beanconqueror-icon-color: var(--bq-head-text);
-  --beanconqueror-icon-glyph-color: var(--bq-head);
-
-  // A toolbar takes its ground from the page, a title its colour from the text.
-  --ion-background-color: var(--bq-head);
-  --ion-header-background-color: var(--bq-head);
-  --ion-toolbar-background: var(--bq-head);
-  --ion-text-color: var(--bq-head-text);
-  --ion-toolbar-color: var(--bq-head-text);
-}
-
-// What lies on the head: the title row and the parts of the screen below it.
-.bq-on-head {
-  @include head-tokens;
-  background: var(--bq-head);
-  color: var(--bq-text-primary);
-  color-scheme: dark;
-}
-
 // ── Ionic base mapping ──────────────────────────────────────────────────────
 // Surfaces, text, bars and borders. The accent (call to action) follows below.
 @mixin ionic-base($background, $text, $card, $border) {
@@ -882,4 +824,74 @@ ion-button.ion-color-accent.button-outline,
 ion-button.ion-color-accent.button-clear {
   --ion-color-base: var(--bq-text-accent);
   --ion-color-contrast: var(--bq-surface-card);
+}
+
+// ── The dark head of a screen ───────────────────────────────────────────────
+// Dark in both modes: all that changes with the mode has its dark value there,
+// also what Ionic colours by itself, and the colours of the head stand under the
+// names that every block reads. So a block looks right without asking where it
+// stands. A name that :root works out from another one is worked out here again:
+// a custom property is resolved where it is declared.
+@mixin head-tokens {
+  @include dark-tokens;
+  @include dark-colours;
+  // A box on the head has an edge, no ground of its own.
+  @include ionic-base(
+    mode.$espresso-900,
+    mode.$white,
+    mode.$espresso-900,
+    var(--bq-head-divider)
+  );
+  // Ionic draws a link and the line under a field in use in its primary, which
+  // is an ink for light pages.
+  @include colour-set('--ion-color-primary', mode.$white, mode.$espresso-900);
+
+  --bq-surface-page: var(--bq-head);
+  --bq-surface-card: var(--bq-head);
+  --bq-surface-fill: var(--bq-head-fill);
+  --bq-surface-icon: var(--bq-head-fill);
+
+  --bq-text-primary: var(--bq-head-text);
+  --bq-text-secondary: var(--bq-head-text-quiet);
+  --bq-text-placeholder: var(--bq-head-text-quiet);
+  --bq-text-accent: var(--bq-head-accent);
+  --bq-text-link: var(--bq-head-accent);
+  --bq-control-error: var(--bq-head-accent);
+
+  --bq-border-strong: var(--bq-head-border);
+  --bq-border-field: var(--bq-head-border);
+  --bq-border-subtle: var(--bq-head-divider);
+  --bq-card-line: var(--bq-head-divider);
+  --bq-control-border: var(--bq-head-text-quiet);
+  --bq-focus-ring: var(--bq-head-text);
+  --bq-focus-ring-gap: var(--bq-head);
+
+  --bq-brass: var(--bq-head-brass);
+  --bq-track: var(--bq-head-track);
+  --bq-bar-low: var(--bq-head-accent);
+  --bq-ice: var(--bq-head-ice);
+
+  --bq-selected-fill: var(--bq-head-text);
+  --bq-selected-text: var(--bq-head);
+  --bq-segment-ground: transparent;
+  --bq-segment-track: var(--bq-surface-mid);
+
+  --beanconqueror-icon-color: var(--bq-head-text);
+  --beanconqueror-icon-glyph-color: var(--bq-head);
+
+  // Mixed above for the head of light mode; that of dark mode is darker still.
+  --ion-background-color: var(--bq-head);
+  --ion-header-background-color: var(--bq-head);
+  --ion-toolbar-background: var(--bq-head);
+  --ion-card-background: var(--bq-head);
+  --ion-item-background: var(--bq-head);
+  --ion-text-color: var(--bq-head-text);
+  --ion-toolbar-color: var(--bq-head-text);
+}
+
+.bq-on-head {
+  @include head-tokens;
+  background: var(--bq-head);
+  color: var(--bq-text-primary);
+  color-scheme: dark;
 }
