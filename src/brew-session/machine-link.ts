@@ -1,5 +1,7 @@
 import { computed } from '@angular/core';
 
+import { Subscription, timer } from 'rxjs';
+
 import type { PreparationDeviceType } from '../enums/preparationDevice/preparationDeviceType';
 import type { MachineConnection } from './brew-session';
 import type {
@@ -116,7 +118,8 @@ export class MachineLink {
   private stopIsUnderWay = false;
   /** The weight that has stopped it; 0 before that, and when it did not take the stop. */
   private stoppedAt = 0;
-  private disposed = false;
+  /** Closed once the brew was left; that ends what still waits. */
+  private readonly life = new Subscription();
 
   constructor(
     private readonly options: MachineLinkOptions,
@@ -160,7 +163,7 @@ export class MachineLink {
   /** The brew has begun. In the barista mode it listens already, as the shot has begun it. */
   public begin(): void {
     const machine = this.part();
-    if (!machine || this.disposed) {
+    if (!machine || this.life.closed) {
       return;
     }
     const { barista, log } = this.options;
@@ -255,7 +258,9 @@ export class MachineLink {
     }
     if (machine && this.toldToStop && this.options.hasWeighed()) {
       // The weight that has stopped the brew is recorded only after this.
-      setTimeout(() => machine.finalWeight?.(this.options.cup()), 0);
+      this.life.add(
+        timer(0).subscribe(() => machine.finalWeight?.(this.options.cup())),
+      );
     }
   }
 
@@ -291,7 +296,7 @@ export class MachineLink {
 
   /** The brew is left: it starts no machine and listens to none any more, whatever is under way. */
   public dispose(): void {
-    this.disposed = true;
+    this.life.unsubscribe();
     this.leave();
   }
 
@@ -301,7 +306,7 @@ export class MachineLink {
    */
   private listen(resumed = false): void {
     this.leave();
-    const machine = this.disposed ? undefined : this.part();
+    const machine = this.life.closed ? undefined : this.part();
     this.endListening = machine?.listen(this.hear(machine, resumed), resumed);
   }
 

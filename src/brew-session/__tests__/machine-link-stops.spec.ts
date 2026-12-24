@@ -1,6 +1,10 @@
 import type { PreparationDevice } from '../../classes/preparationDevice/preparationDevice';
 import { PreparationDeviceType } from '../../enums/preparationDevice/preparationDeviceType';
-import { advance, useFakeClock } from '../../test-utils/fake-clock';
+import {
+  advance,
+  pendingTimers,
+  useFakeClock,
+} from '../../test-utils/fake-clock';
 import type { ChosenAtMachine } from '../brew-session';
 import { MachineLink } from '../machine-link';
 import type { BrewMachine, MachineStopResult } from '../machines/brew-machine';
@@ -298,6 +302,15 @@ describe('The stops that a machine was sent', () => {
       hasWeighed = false;
       await end('button', BREW);
 
+      expect(toMachine).toEqual([['stop', 'brewOver']]);
+    });
+
+    it('nor once the brew is left, after which nothing runs', async () => {
+      link.brewStopped('button', BREW);
+      link.dispose();
+      expect(pendingTimers()).toEqual([]);
+
+      await advance(0);
       expect(toMachine).toEqual([['stop', 'brewOver']]);
     });
 
