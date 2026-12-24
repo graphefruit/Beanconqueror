@@ -8,7 +8,14 @@ import type {
   MachineListener,
 } from './machines/brew-machine';
 import { machineFor, type BrewAtMachine } from './machines/machine-for';
+import { mayBrewOn } from './machines/shot-stop';
 import { chosenMachine } from './rules/machine-capabilities';
+import {
+  machineStopFor,
+  type BrewAtItsEnd,
+  type MachineStopCause,
+  type StopCause,
+} from './rules/machine-stop-rules';
 import {
   countsFromTap,
   shotStart,
@@ -33,8 +40,8 @@ export interface MachineLinkOptions extends Omit<
   readonly awaitsShot: () => boolean;
   /** From its start to its stop, also in that wait. */
   readonly records: () => boolean;
-  /** A stop was sent to the machine, which has not answered what became of it. */
-  readonly stopIsUnderWay: () => boolean;
+  /** Grams in the cup by now. */
+  readonly cup: () => number;
   /** The time of the brew, as a line of its note begins. */
   readonly time: () => string;
   /** How such a line ends where the machine did not take the order. */
@@ -67,6 +74,8 @@ export interface MachineLinkListener {
   unreachable(type: PreparationDeviceType): void;
   /** It answers after all, and what was measured in its place is out of the brew again. */
   reachable(): void;
+  /** It has not taken the last stop, or its shot was over by then: that has ended nothing. */
+  stopTookNothing(): void;
   /** The user has to wait for the shot, as the text of `key` says; undefined once that is over. */
   busy(key: string | undefined): void;
   /** Something that the user has to know, also once the brew is over; the key of its text. */
@@ -74,9 +83,9 @@ export interface MachineLinkListener {
 }
 
 /**
- * The machine of one brew: the part that uses it, the start that the brew sends it, how
- * long the brew listens to it and what it takes from the reports. Nothing else in a brew
- * does any of that.
+ * The machine of one brew: the part that uses it, the start and the stops that the brew
+ * sends it, how long the brew listens to it and what it takes from the reports. Nothing
+ * else in a brew does any of that.
  *
  * Another machine can be connected while the brew is open. Whoever runs the brew leaves
  * the one before as its driver is about to go, see MachineAtHand.
@@ -99,6 +108,14 @@ export class MachineLink {
   private isAwayTold = false;
   /** One array for each recording: a line that comes after its reset is in no other. */
   private lines: string[] = [];
+  /** It was told to stop since the brew began or last went on. */
+  private toldToStop = false;
+  /** It was told so before the brew went on, which starts nothing there. */
+  private toldBefore = false;
+  /** It has not answered yet what became of its stop. */
+  private stopIsUnderWay = false;
+  /** The weight that has stopped it; 0 before that, and when it did not take the stop. */
+  private stoppedAt = 0;
   private disposed = false;
 
   constructor(
@@ -129,13 +146,14 @@ export class MachineLink {
   }
 
   /**
-   * What this start of the brew means at its machine. begin() sends it there, once scale
-   * and sensors have begun.
+   * A brew begins, whose machine was told nothing yet: what this start means there. begin()
+   * sends it, once scale and sensors have begun.
    */
   public prepareStart(cause: StartCause): StartAtMachine {
+    this.forgetStops();
+    this.isNamed = false;
     const start = startAtMachine(cause, shotStart(this.chosen()));
     this.sendsStart = start === 'sent';
-    this.isNamed = false;
     return start;
   }
 
@@ -157,13 +175,15 @@ export class MachineLink {
   }
 
   /**
-   * Listens until leave(), and only once however often it is called. A brew that is
-   * `resumed` reads on: neither the machine nor its times begin anew.
+   * The brew goes on, which starts nothing at its machine: one that was told to stop stands,
+   * as far as the app knows. The brew reads on, and none of its times begins anew.
    */
-  public listen(resumed = false): void {
-    this.leave();
-    const machine = this.disposed ? undefined : this.part();
-    this.endListening = machine?.listen(this.hear(machine, resumed), resumed);
+  public resume(): void {
+    this.toldBefore ||= this.toldToStop;
+    this.toldToStop = false;
+    if (!this.options.barista()) {
+      this.listen(true);
+    }
   }
 
   /** The barista mode hears its machine between two shots as well, as the next begins there. */
@@ -183,8 +203,60 @@ export class MachineLink {
   /** The recording is thrown away, and with it what the machine was told in it. */
   public reset(): void {
     this.leave();
+    this.forgetStops();
     this.forgetNotes();
     this.isAwayTold = false;
+  }
+
+  /**
+   * The clock of the brew runs, but its shot does not: the app waits for the report of the
+   * machine, or the start still waits for the stop of the shot before. What is weighed by
+   * then is no coffee.
+   */
+  public shotIsToCome(): boolean {
+    return this.options.awaitsShot() || this.part()?.startWaits?.() === true;
+  }
+
+  /**
+   * Whether the shot may be stopped at that weight now. A weight stops a shot once. "Resume"
+   * starts no machine, so one that was told to stop stands after it. A machine that reports
+   * its shots is stopped again only while it shows one: the same, as it has not taken the
+   * stop, or one that somebody has started since. Of the others nobody knows. After "Done"
+   * the weight stops them all the same, but none of them twice at the same one.
+   */
+  public mayStopAt(grams: number): boolean {
+    if (this.toldToStop) {
+      return false;
+    }
+    if (!this.toldBefore) {
+      return true;
+    }
+    const machine = this.part();
+    return machine?.runningShot
+      ? !this.stopIsUnderWay && machine.runningShot() !== undefined
+      : grams > this.stoppedAt;
+  }
+
+  /** The shot has reached its weight. To be asked before: mayStopAt(). */
+  public stopAt(grams: number): void {
+    this.stoppedAt = grams;
+    this.stop('weightReached');
+  }
+
+  /**
+   * The brew was stopped: so is its machine, unless its shot is over or was told to stop
+   * before. One that the app has stopped then hears what is in the cup.
+   */
+  public brewStopped(cause: StopCause, brew: BrewAtItsEnd): void {
+    const machine = this.part();
+    const stop = machine && machineStopFor(cause, this.chosen(), brew);
+    if (stop) {
+      this.stop(stop);
+    }
+    if (machine && this.toldToStop && this.options.hasWeighed()) {
+      // The weight that has stopped the brew is recorded only after this.
+      setTimeout(() => machine.finalWeight?.(this.options.cup()), 0);
+    }
   }
 
   /**
@@ -223,15 +295,25 @@ export class MachineLink {
     this.leave();
   }
 
+  /**
+   * Listens until leave(), and only once however often it is called. A brew that is
+   * `resumed` reads on: neither the machine nor its times begin anew.
+   */
+  private listen(resumed = false): void {
+    this.leave();
+    const machine = this.disposed ? undefined : this.part();
+    this.endListening = machine?.listen(this.hear(machine, resumed), resumed);
+  }
+
   /** What the reports of one listening mean for the brew. */
   private hear(machine: BrewMachine, resumed: boolean): MachineListener {
     const { brew, lines } = this;
-    const { barista, awaitsShot, stopIsUnderWay } = this.options;
+    const { barista, awaitsShot } = this.options;
     // With a shot, or from the tap on.
     let begun = resumed;
     let isToCome = false;
     // The end that a stop from before "Resume" brings about is no news.
-    let endIsKnown = resumed && stopIsUnderWay();
+    let endIsKnown = resumed && this.stopIsUnderWay;
     const lost = () => {
       this.endBusy();
       this.tellAway();
@@ -263,7 +345,7 @@ export class MachineLink {
         this.takeProfile(profile);
       },
       shotEnded: () => {
-        if (!endIsKnown || !stopIsUnderWay()) {
+        if (!endIsKnown || !this.stopIsUnderWay) {
           brew.shotEnded();
         }
       },
@@ -326,6 +408,30 @@ export class MachineLink {
       this.isNamed = true;
       this.brew.profile(profile);
     }
+  }
+
+  /** Only of a machine that is there. */
+  private stop(cause: MachineStopCause): void {
+    this.toldToStop = true;
+    this.stopIsUnderWay = true;
+    void this.part()
+      .stop(cause)
+      .then((result) => {
+        this.stopIsUnderWay = false;
+        if (mayBrewOn(result)) {
+          this.stoppedAt = 0;
+        }
+        if (mayBrewOn(result) || result === 'notRunning') {
+          this.brew.stopTookNothing();
+        }
+        this.options.log(`Stop of the machine, ${cause}: ${result}`);
+      });
+  }
+
+  private forgetStops(): void {
+    this.toldToStop = false;
+    this.toldBefore = false;
+    this.stoppedAt = 0;
   }
 
   /** The line stands there at once, and says later that the machine did not take the order. */

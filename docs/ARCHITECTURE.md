@@ -1450,7 +1450,7 @@ machine starts once that shows. The graph is cleared only then, as the first wei
 new one count whatever they are, and those of a cup would stop the shot at once. The
 amounts that were weighed by then go with it (`forgetWeighed()` of the form). Until then
 `startWaits()` of the machine says that its shot is still to come, and as in the wait for
-a report no weight stops it nor calls the webhook (`shotIsToCome()`).
+a report no weight stops it nor calls the webhook (`shotIsToCome()` of `MachineLink`).
 
 Every stop of a brew ends the reading of its machine (`leave()` of
 `MachineLink`), whether the app told that one to stop or not: what it
@@ -1555,7 +1555,8 @@ there (`prepareStart()`). Once scale and sensors have begun, `begin()` listens t
 machine and only then sends it the start. The brew listens to one machine at a time, until
 it leaves that (`leave()`): with each stop and each reset, before the driver goes, and for
 good once the form is left (`dispose()`). In the barista mode, where the next shot begins at
-the machine, it listens between two shots as well.
+the machine, it listens between two shots as well. With the stop of a brew it tells the
+machine to stop, where what has stopped the brew asks for that (`brewStopped()`).
 
 What a report means for the brew, `MachineLink` says as well (`MachineLinkListener`):
 whether the brew begins with the shot or the machine only joins one that somebody has
@@ -1595,15 +1596,14 @@ scale. Program and weight stay together until the reset, whatever somebody begin
 at the machine meanwhile: the shot is stored under the program whose weight and
 lag have stopped it, and teaches that one its lag.
 
-The stop at that weight goes out once (`stopIsDue()`). "Resume" starts no machine,
-so after one that was told to stop the brew only records on, also past the weight.
+The stop at that weight goes out once (`mayStopAt()` of `MachineLink`). "Resume" starts no
+machine, so after one that was told to stop the brew only records on, also past the weight.
 A Sanremo YOU gets another stop only while it shows a shot: its own, if it has not
 taken the first stop, or one that somebody has started since. A Xenia and a Move 2
 do not tell whether they brew, and after "Done" somebody may have started them
 again by hand. So the weight stops them all the same then, but not twice at the
-same one. The parts do not know which weight has stopped a shot, so the graph
-component keeps that, and whether the machine was told to stop before the brew went
-on.
+same one. A part knows only its shot, so `MachineLink` keeps for the whole brew which
+weight has stopped the machine, and whether it was told to stop before the brew went on.
 
 An espresso can stop flowing before that weight. The app then stops the machine as
 well, but only one that it controls with what is chosen, also when somebody has started

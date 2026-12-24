@@ -17,7 +17,7 @@ import { Move2BrewMachine, type Move2Driver } from '../machines/move2';
 import { SanremoBrewMachine, type SanremoDriver } from '../machines/sanremo';
 import { XeniaBrewMachine } from '../machines/xenia';
 import type { StartAtMachine, StartCause } from '../rules/start-rules';
-import { notedInto } from './told-of-machine';
+import { asksBrew, notedInto } from './told-of-machine';
 
 const { SANREMO_YOU, METICULOUS, XENIA, MOVE2, GAGGIUINO } =
   PreparationDeviceType;
@@ -44,19 +44,12 @@ describe('The link of a brew to its machine', () => {
     noteListening(Move2BrewMachine.prototype);
     noteListening(SanremoBrewMachine.prototype);
     link = new MachineLink(
-      {
+      asksBrew({
         connection,
         choice: chosen,
         barista: () => barista,
-        awaitsShot: () => false,
-        records: () => true,
-        stopIsUnderWay: () => false,
-        hasWeighed: () => false,
-        time: () => '0',
-        nameOfGeneral: String,
-        failed: () => 'failed',
         log: (line) => happened.push(line),
-      },
+      }),
       {
         ...notedInto([]),
         frame: (_machine, frame) => brews.at(-1).frame(frame),
@@ -354,7 +347,7 @@ describe('The link of a brew to its machine', () => {
     beforeEach(() => connect(MOVE2, driver));
 
     it('until the brew leaves the machine, and nothing runs after that', async () => {
-      link.listen();
+      link.begin();
       await advance(300);
       link.leave();
       expect(pendingTimers()).toEqual([]);
@@ -365,32 +358,32 @@ describe('The link of a brew to its machine', () => {
     });
 
     it('once, however often it begins to', async () => {
-      link.listen();
+      link.begin();
       await advance(200);
-      link.listen(true);
+      link.resume();
       expect(pendingTimers().length).toBe(1);
       await advance(300);
 
       expect(framesOf()).toEqual([2, 3]);
-      expect(happened).toEqual(['listens', 'listens on']);
+      expect(happened.slice(1)).toEqual(['listens', 'listens on']);
     });
 
     it('under a name of its own each time, for what has waited meanwhile', () => {
       expect(link.listening).toBeUndefined();
-      link.listen();
+      link.begin();
       const first = link.listening;
       expect(first).toBeDefined();
       expect(link.listening).toBe(first);
 
-      link.listen();
+      link.begin();
       expect(link.listening).toBeDefined();
       expect(link.listening).not.toBe(first);
     });
 
     it('to the machine that is connected by now', async () => {
-      link.listen();
+      link.begin();
       connect(MOVE2, { ...driver, getPressure: () => 4 });
-      link.listen();
+      link.begin();
       await advance(100);
 
       expect(brews.map((brew) => brew.frames())).toEqual([
@@ -410,12 +403,13 @@ describe('The link of a brew to its machine', () => {
 
     it('to nothing any more once the brew is left, and starts nothing, whatever was under way', async () => {
       barista = true;
-      link.listen();
+      link.listenBetweenShots();
       link.prepareStart('button');
       link.dispose();
       link.begin();
       link.listenBetweenShots();
-      link.listen(true);
+      barista = false;
+      link.resume();
       await advance(1000);
 
       expect(happened).toEqual(['listens']);

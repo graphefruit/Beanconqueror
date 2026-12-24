@@ -6,6 +6,8 @@ import {
 } from '../../../../brew-session/__tests__/linked-scale';
 import type { FlowRecorder } from '../../../../brew-session/flow-recorder';
 import type { BrewMachine } from '../../../../brew-session/machines/brew-machine';
+import { Move2BrewMachine } from '../../../../brew-session/machines/move2';
+import { SanremoBrewMachine } from '../../../../brew-session/machines/sanremo';
 import { Brew } from '../../../../classes/brew/brew';
 import { ScaleType } from '../../../../classes/devices/types';
 import { Preparation } from '../../../../classes/preparation/preparation';
@@ -58,7 +60,6 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
         settings,
         baristamode: false,
         ignoreScaleWeight: false,
-        machineStopScriptWasTriggered: false,
         webhookFired: false,
         webhookTargetWeight: 0,
         ...recording,
@@ -72,7 +73,10 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
         uiHelper: Object.create(UIHelper.prototype),
         uiLog: jasmine.createSpyObj('UILog', ['log', 'error']),
         brewComponent: {
-          timer: { isTimerRunning: () => timerRunning },
+          timer: {
+            isTimerRunning: () => timerRunning,
+            pauseTimer: () => undefined,
+          },
           getTime: () => 20,
         },
       },
@@ -263,7 +267,9 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
     });
 
     it('stops a Move 2 once, also after the scale attached again', () => {
-      const stop = spyOn(component, 'stopAtWeight' as never);
+      const stop = spyOn(Move2BrewMachine.prototype, 'stop').and.resolveTo(
+        'sent',
+      );
       calculateBrewByWeight.and.returnValue(true);
       connect(
         PreparationDeviceType.MOVE2,
@@ -319,7 +325,9 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
       let stop: jasmine.Spy;
 
       beforeEach(() => {
-        stop = spyOn(component, 'stopAtWeight' as never);
+        stop = spyOn(SanremoBrewMachine.prototype, 'stop').and.resolveTo(
+          'confirmed',
+        );
         calculateBrewByWeight.and.returnValue(true);
       });
 

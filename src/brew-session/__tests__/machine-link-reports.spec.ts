@@ -6,10 +6,13 @@ import { SanremoYOUMode } from '../../enums/preparationDevice/sanremo/sanremoYOU
 import type { ISanremoYOUParams } from '../../interfaces/preparationDevices/sanremoYOU/iSanremoYOUParams';
 import { drainMicrotasks } from '../../test-utils/fake-clock';
 import { MachineLink } from '../machine-link';
-import type { MachineListener } from '../machines/brew-machine';
+import type {
+  MachineListener,
+  MachineStopResult,
+} from '../machines/brew-machine';
 import { SanremoBrewMachine } from '../machines/sanremo';
 import type { StartCause } from '../rules/start-rules';
-import { notedInto, type ToldOfMachine } from './told-of-machine';
+import { asksBrew, notedInto, type ToldOfMachine } from './told-of-machine';
 
 const { SANREMO_YOU } = PreparationDeviceType;
 const { LISTENING, PROFILE_P1_CONTROLLING } = SanremoYOUMode;
@@ -34,7 +37,7 @@ describe('What a machine reports', () => {
   let barista: boolean;
   let awaitsShot: boolean;
   let records: boolean;
-  let stopIsUnderWay: boolean;
+  let answerStop: (result: MachineStopResult) => void;
   let seconds: number;
   let logged: string[];
   let link: MachineLink;
@@ -45,17 +48,19 @@ describe('What a machine reports', () => {
     barista = false;
     awaitsShot = false;
     records = false;
-    stopIsUnderWay = false;
     seconds = 0;
     logged = [];
     const part = SanremoBrewMachine.prototype;
     spyOn(part, 'start').and.resolveTo();
+    spyOn(part, 'stop').and.returnValue(
+      new Promise((resolve) => (answerStop = resolve)),
+    );
     spyOn(part, 'listen').and.callFake((listener) => {
       machine = listener;
       return () => undefined;
     });
     link = new MachineLink(
-      {
+      asksBrew({
         connection: () => ({
           type: SANREMO_YOU,
           connected: true,
@@ -69,13 +74,9 @@ describe('What a machine reports', () => {
         barista: () => barista,
         awaitsShot: () => awaitsShot,
         records: () => records,
-        stopIsUnderWay: () => stopIsUnderWay,
-        hasWeighed: () => false,
         time: () => `${seconds}`,
-        nameOfGeneral: String,
-        failed: () => 'failed',
         log: (line) => logged.push(line),
-      },
+      }),
       notedInto(told),
     );
   });
@@ -189,7 +190,7 @@ describe('What a machine reports', () => {
       begin('button');
       shot('Turbo')();
       link.leave();
-      link.listen(true);
+      link.resume();
 
       expect(heard(shot('Bloom'))).toEqual([['shotStarted', false]]);
     });
@@ -219,10 +220,16 @@ describe('What a machine reports', () => {
       expect(heard(ends)).toEqual([['shotEnded']]);
     });
 
-    it('is no news to a brew that goes on while its stop from before is under way', () => {
+    /** "Resume" soon after a stop that the machine has not answered yet. */
+    const goOn = () => {
       begin('button');
-      stopIsUnderWay = true;
-      link.listen(true);
+      link.stopAt(36);
+      link.leave();
+      link.resume();
+    };
+
+    it('is no news to a brew that goes on while its stop from before is under way', () => {
+      goOn();
       expect(heard(ends)).toEqual([]);
 
       // The next one is none of that stop.
@@ -230,11 +237,10 @@ describe('What a machine reports', () => {
       expect(heard(ends)).toEqual([['shotEnded']]);
     });
 
-    it('is news once the machine has answered that stop', () => {
-      begin('button');
-      stopIsUnderWay = true;
-      link.listen(true);
-      stopIsUnderWay = false;
+    it('is news once the machine has answered that stop', async () => {
+      goOn();
+      answerStop('confirmed');
+      await drainMicrotasks();
 
       expect(heard(ends)).toEqual([['shotEnded']]);
     });
@@ -263,7 +269,7 @@ describe('What a machine reports', () => {
       expect(heard(lost)).toEqual([['notice', INTERRUPTED, 'toast']]);
       expect(heard(lost)).toEqual([]);
       link.leave();
-      link.listen(true);
+      link.resume();
       expect(heard(lost)).toEqual([]);
 
       link.reset();
@@ -290,7 +296,8 @@ describe('What a machine reports', () => {
 
     it('lays no dialog over a brew that goes on, which had its machine', () => {
       begin('button');
-      link.listen(true);
+      link.leave();
+      link.resume();
 
       expect(heard(unreachable)).toEqual([['notice', INTERRUPTED, 'toast']]);
     });

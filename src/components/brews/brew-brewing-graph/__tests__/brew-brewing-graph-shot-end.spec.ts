@@ -8,6 +8,7 @@ import type {
   BrewMachine,
   MachineFrame,
 } from '../../../../brew-session/machines/brew-machine';
+import { SanremoBrewMachine } from '../../../../brew-session/machines/sanremo';
 import type { WeighedAmount } from '../../../../brew-session/rules/measured-weight';
 import { Brew } from '../../../../classes/brew/brew';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
@@ -136,7 +137,6 @@ describe('BrewBrewingGraphComponent shot end', () => {
         baristamode: false,
         ignoreScaleWeight: false,
         pressureCourse: 'toRise',
-        machineStopScriptWasTriggered: false,
         webhookFired: false,
         webhookTargetWeight: 0,
         ...recorderWith(new BrewFlow(), () =>
@@ -184,10 +184,10 @@ describe('BrewBrewingGraphComponent shot end', () => {
       'setActualPressureInformation',
       'setActualTemperatureInformation',
       'timerStarted',
-      'stopMachine',
     ]) {
       Object.assign(component, { [method]: () => undefined });
     }
+    spyOn(SanremoBrewMachine.prototype, 'stop').and.resolveTo('confirmed');
   });
 
   afterEach(() => {
