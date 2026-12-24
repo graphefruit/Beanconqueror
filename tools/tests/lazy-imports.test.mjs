@@ -61,6 +61,9 @@ test('the brew form, edit, detail and the barista mode load only on demand', () 
     'brew-edit/brew-edit.component',
     'brew-detail/brew-detail.component',
     'barista/barista.page',
+    'brew-form/brew-new.page',
+    'brew-form/brew-stored.page',
+    'barista-live/barista-live.page',
   ];
   assert.deepEqual(
     staticImporters(files, `[^'"]*\\/(?:${pages.join('|')})`),

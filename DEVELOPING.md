@@ -228,6 +228,28 @@ view on top against the contract every screen keeps, and runs axe on it, which m
 The rules are pure functions in `e2e/support/a11y-contract-rules.ts`, tested by
 `e2e/a11y-contract.check.ts`. Call it in the list test of a new or redesigned screen.
 
+#### The brew form that is built anew
+
+The form of a brew, its live view and the page of the barista mode are being built anew beside those
+of today, in `src/app/brew/brew-form/` and the folders that `BREW_PARTS` in `eslint.config.mjs`
+names. An app holds one of the two forms and never both, and its build decides which: only
+`src/app/brew/brew-screens.ts` says which screens the app opens, and the configurations `new-brew`
+of `angular.json` take `brew-screens.new.ts` in its place. The app has no switch, and nothing of the
+swap is left once the form of today goes (R6).
+
+| To                                                      | Command                                                         |
+| ------------------------------------------------------- | --------------------------------------------------------------- |
+| look at the new form                                    | `pnpm exec ng serve --configuration new-brew`                   |
+| run the browser tests on it                             | `pnpm run build:new-brew`, then `E2E_BREW=new pnpm e2e`         |
+| run the unit tests of whole brews and of the form on it | `pnpm test:new-brew`                                            |
+| put it on a phone or measure it                         | `pnpm run build:new-brew:release`, which writes into `www`, too |
+
+The unit tests of whole brews and of the form, and the browser tests, hold for both forms.
+`WAITING_SPECS` and `WAITING_BROWSER_SPECS` in `e2e/tools/new-brew.ts` name those that the new form
+cannot pass yet; whoever builds what one of them asks for lets it run there as well, so both lists
+only get shorter. A browser test for the new form alone ends in `.new.spec.ts`. The web server of the
+browser tests refuses a build that holds anything of the other form.
+
 #### Accessibility baseline
 
 `e2e/accessibility.spec.ts` runs axe (WCAG 2.2 AA and best practices) on the main areas in light
