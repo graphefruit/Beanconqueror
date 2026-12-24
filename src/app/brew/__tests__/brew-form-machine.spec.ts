@@ -246,6 +246,26 @@ describe('The machine of a brew', () => {
     });
   });
 
+  describe('a Move 2', () => {
+    it('leaves the form open with what was entered when it goes out of reach before the start', async () => {
+      const machine = new Move2Stub();
+      const fields = await brewOn(machine);
+      await fields.type('Dose (g)', '18,5');
+      await fields.type('Notes', 'Written before the shot');
+
+      machine.goAway();
+      // The driver looks for it meanwhile, and gives up.
+      await form.wait(30_000);
+
+      expect(fields.machine()).toContain('Not reachable');
+      expect(form.opened).toEqual(['brew-add']);
+      expect(await fields.shown('Dose (g)')).toBe('18.5');
+      expect(await fields.shown('Notes')).toBe('Written before the shot');
+      const { grind_weight, note } = await form.save();
+      expect([grind_weight, note]).toEqual([18.5, 'Written before the shot']);
+    });
+  });
+
   describe('of a brew that is stored already', () => {
     const profiles = { classic: 'Classic', bloom: 'Long bloom' };
 
