@@ -1862,7 +1862,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       reachable: () => this.leaveToMachine(),
       lost,
       notice: (key) => this.machineNotice(key),
-      note: (line) => lines.push(this.timedLine(line)),
+      note: (line, taken) => this.noteOrder(lines, line, taken),
     };
   }
 
@@ -3166,6 +3166,21 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
   public unignoreWeightClicked() {
     this.ignoreScaleWeight = false;
+  }
+
+  /** The line stands there at once, and says later that the machine did not take the order. */
+  private noteOrder(
+    lines: string[],
+    line: string,
+    taken: Promise<unknown>,
+  ): void {
+    const at = lines.push(this.timedLine(line)) - 1;
+    taken.catch(() => {
+      const failed = this.translate.instant(
+        'PREPARATION_DEVICE.NOTED_AS_FAILED',
+      ) as string;
+      lines[at] += ` - ${failed}`;
+    });
   }
 
   /** What the machine is told, with the time of the brew it belongs to. */

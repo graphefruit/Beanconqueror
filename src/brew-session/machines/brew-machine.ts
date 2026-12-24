@@ -56,8 +56,11 @@ export interface MachineListener {
    * meanwhile, if there is something.
    */
   awaitsShot?(key?: string): void;
-  /** A line for the note of the brew, which puts its time before it: what the machine was told. */
-  note?(line: string): void;
+  /**
+   * A line for the note of the brew, which puts its time before it: what the machine was
+   * told. `taken` rejects where the machine did not take that, and the line then says so.
+   */
+  note?(line: string, taken: Promise<unknown>): void;
 }
 
 /** What became of a stop. Only some machines confirm one, the others leave it at `sent`. */

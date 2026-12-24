@@ -1167,6 +1167,7 @@
         },
         "SHOT_START_FAILED": "Der Bezug konnte nicht gestartet werden.",
         "SHOT_STOP_FAILED": "Der Bezug konnte nicht gestoppt werden. Bitte an der Maschine beenden.",
+        "NOTED_AS_FAILED": "fehlgeschlagen",
         "CONNECTION_INTERRUPTED": "Die Verbindung zur Maschine ist unterbrochen. Bis sie wieder steht, fehlen ihre Werte.",
         "TYPE_XENIA": {
             "TITLE": "Xenia Maschine",

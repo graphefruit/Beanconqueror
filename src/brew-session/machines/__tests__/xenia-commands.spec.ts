@@ -130,7 +130,7 @@ describe('XeniaBrewMachine, told what to do', () => {
       ]);
     });
 
-    it('is told to have failed each time, and noted all the same', async () => {
+    it('is told to have failed each time, and noted so', async () => {
       await connect();
       xenia.stub.silent.add(EXECUTE);
       listen();
@@ -141,10 +141,10 @@ describe('XeniaBrewMachine, told what to do', () => {
 
       expect(commands()).toEqual([runScript(3), runScript(3)]);
       expect(xenia.brew.news()).toEqual([
-        [0, 'note', 'Start script - Bloom (3)'],
+        [0, 'note', 'Start script - Bloom (3) - failed'],
         [0, 'notice', START_FAILED],
         [2000, 'notice', START_RETRY],
-        [2000, 'note', 'Start script - again - Bloom (3)'],
+        [2000, 'note', 'Start script - again - Bloom (3) - failed'],
         [2000, 'notice', START_FAILED],
       ]);
     });
@@ -324,14 +324,14 @@ describe('XeniaBrewMachine, told what to do', () => {
   });
 
   describe('its script for the first drip', () => {
-    it('is told to have failed, and noted all the same', async () => {
+    it('is told to have failed, and noted so', async () => {
       await connect({ firstDrip: 4 });
       await start();
       xenia.stub.silent.add(EXECUTE);
       const dripped = xenia.machine.firstDrip();
       xenia.end();
       await expectAsync(dripped).toBeRejectedWithError('Failed to fetch');
-      expect(notes().at(-1)).toBe('First drip script - Long pull (4)');
+      expect(notes().at(-1)).toBe('First drip script - Long pull (4) - failed');
       expect(notices()).toEqual([START_FAILED]);
     });
 
@@ -449,7 +449,7 @@ describe('XeniaBrewMachine, told what to do', () => {
         note: 'Stop script (Pause button) - general STOP (0)',
       },
     ] as const) {
-      it(`tells that ${stop} did not get through, also after the end, and notes it`, async () => {
+      it(`tells that ${stop} did not get through, also after the end, and notes it so`, async () => {
         await connect(options);
         await start();
         xenia.stub.silent.add(path);
@@ -457,7 +457,7 @@ describe('XeniaBrewMachine, told what to do', () => {
         xenia.end();
         expect(await stopped).toBe('failed');
         expect(notices()).toEqual([notice]);
-        expect(notes().at(-1)).toBe(note);
+        expect(notes().at(-1)).toBe(`${note} - failed`);
       });
     }
 

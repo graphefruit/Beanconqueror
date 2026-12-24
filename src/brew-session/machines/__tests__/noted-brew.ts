@@ -75,8 +75,14 @@ export class NotedBrew implements MachineListener {
     this.add('awaitsShot', key);
   }
 
-  public note(line: string): void {
+  /** As in the brew the line changes once the order has failed. */
+  public note(line: string, taken: Promise<unknown>): void {
+    const at = this.told.length;
     this.add('note', line);
+    taken.catch(() => {
+      const [ms, what] = this.told[at];
+      this.told[at] = [ms, what, `${line} - failed`];
+    });
   }
 
   public frames(): MachineFrame[] {

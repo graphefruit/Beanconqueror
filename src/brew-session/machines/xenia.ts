@@ -76,7 +76,7 @@ function toHundredth(value: unknown): number | undefined {
  * A Xenia, which brews by scripts: the app runs one at the start, one at the
  * first drip and one at the weight, or stops the one that runs. It reports no
  * shot, so the app looks whether its script runs. The note of the brew lists
- * what the machine was told, whatever became of it.
+ * what the machine was told, also what it did not take.
  */
 export class XeniaBrewMachine implements BrewMachine {
   public readonly type = PreparationDeviceType.XENIA;
@@ -302,7 +302,7 @@ export class XeniaBrewMachine implements BrewMachine {
     failed: string,
   ): Promise<void> {
     const listener = this.listening?.listener;
-    listener?.note?.(note);
+    listener?.note?.(note, order);
     try {
       await order;
     } catch (error) {

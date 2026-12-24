@@ -1167,6 +1167,7 @@
         },
         "SHOT_START_FAILED": "The shot could not be started.",
         "SHOT_STOP_FAILED": "The shot could not be stopped. Please stop it on the machine.",
+        "NOTED_AS_FAILED": "failed",
         "CONNECTION_INTERRUPTED": "The connection to the machine is interrupted. Until it is back, its values are missing.",
         "TYPE_XENIA": {
             "TITLE": "Xenia Machine",
