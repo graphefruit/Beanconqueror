@@ -1402,8 +1402,8 @@ machine gets its line there, and new code asks the table instead of comparing
 the type. Who starts a brew follows from it in `start-rules.ts` beside it: the
 app, a machine that reports the shot started at it, or else a tap or a device
 next to the machine (`shotStart()`, `startTriggers()`). The bar of the brew form
-takes its main button from there and the graph component the start itself, both
-from the same machine (`chosenMachine` of the form). What starts the brew
+takes its main button from there and the brew its start, both with what
+`chosenMachine()` (`machine-for.ts`) says of the machine. What starts the brew
 besides a tap is worked out once, `startTriggers` of the graph component: the bar
 offers the wait for the scale by it, and a weight or a sensor starts by it. It is
 asked again with each reading and at the start itself, before which the scale may
@@ -1452,8 +1452,8 @@ amounts that were weighed by then go with it (`forgetWeighed()` of the form). Un
 `startWaits()` of the machine says that its shot is still to come, and as in the wait for
 a report no weight stops it nor calls the webhook (`shotIsToCome()`).
 
-Every stop of a brew ends the reading of its machine (`leaveMachine()` of the
-graph component), whether the app told that one to stop or not: what it
+Every stop of a brew ends the reading of its machine (`leave()` of
+`MachineLink`), whether the app told that one to stop or not: what it
 reports afterwards is no part of the brew, and its next shot would begin in it.
 The barista mode, whose next shot begins with a report, reads the machine anew
 with its reset a second later, once the scale is set back. "Resume" reads the
@@ -1540,8 +1540,16 @@ the barista mode as it was learned. Its `moments$` say at once that a machine wa
 that it is ready, or that it goes, the first and the last before the driver changes hands.
 A brew that runs already stops when a Xenia is found (`endsRunningBrew` of the table).
 
-The graph component makes the part anew for each driver, and hands what it reports to
-the recorder, the clock and the end of the brew (`machineListener()`). At which weight
+`MachineLink` (`src/brew-session/machine-link.ts`) is the one place that uses the machine of
+a brew. It makes the part, anew for each driver, and says what a start of the brew means
+there (`prepareStart()`). Once scale and sensors have begun, `begin()` listens to the
+machine and only then sends it the start. The brew listens to one machine at a time, until
+it leaves that (`leave()`): with each stop and each reset, before the driver goes, and for
+good once the form is left (`dispose()`). In the barista mode, where the next shot begins at
+the machine, it listens between two shots as well.
+
+What the machine reports the graph component hands to the recorder, the clock and the
+end of the brew (`machineListener()`). At which weight
 the machine is stopped is only for its part to say (`weightStop()`); without one,
 nothing is worked out with the weights. While the connection is away
 there are no readings, and the user is told so once in a brew; one that opens late
@@ -1558,7 +1566,7 @@ anew; one that waits for the machine begins with its shot (`countsFromTap()`). S
 does one with a Meticulous, whose shot may begin long after the tap, or only once
 somebody starts it at the machine, where its profile could not be loaded. The part
 says with a call of its own that a machine cannot be reached (`unreachable()`): the
-keys of its texts are for the user alone. The graph leaves a machine at the moment
+keys of its texts are for the user alone. The brew leaves a machine at the moment
 that says it goes, so the listening ends on a connection that is still there:
 YOUmod hears that the app holds its weight no more, and a machine that another
 screen goes on using is not recorded any longer.
@@ -1949,8 +1957,8 @@ flowchart LR
 
 - `brewComponent` is passed as `[brewComponent]='this'` from
   `src/components/brews/brew-brewing/brew-brewing.component.html`.
-- `brewComponent` stands in 38 lines of the graph component: more than a third of them
-  go on to the timer, an eighth to the machine. The machine part has it in 6 lines and
+- `brewComponent` stands in 34 lines of the graph component: nearly half of them go on
+  to the timer. The machine comes to it as an input. The machine part has it in 6 lines and
   reads the form in 28 more through a variable (2026-12-24,
   `grep -c brewComponent <file>`). These numbers only fall: nothing new takes
   `brewComponent`.
@@ -2181,9 +2189,9 @@ rules, data classes, interfaces src/stores/**/*-rules.ts, src/brew-session/rules
 - The brew session will run a brew without a screen: clock, recording, scale,
   sensors and machine. So far its folder holds the clock that the timers of the
   brew form run on, the recorder of its graph component, its links to the
-  [scale](#scale-of-a-brew) and to
-  [pressure sensor and thermometer](#pressure-sensor-and-thermometer-of-a-brew),
-  the [machines](#preparation-devices-machines), from which of them
+  [scale](#scale-of-a-brew), to
+  [pressure sensor and thermometer](#pressure-sensor-and-thermometer-of-a-brew)
+  and to the [machine](#preparation-devices-machines), from which of them
   [each value](#one-supplier-per-value) comes, and rules. Those of a recording
   say which weight a brew takes over (`weight-filter.ts`), when it has to stop
   ahead of its target weight (`weight-stop.ts`), what flows (`flow-rules.ts`),

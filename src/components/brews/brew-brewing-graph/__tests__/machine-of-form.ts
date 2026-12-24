@@ -1,10 +1,7 @@
 import { NEVER } from 'rxjs';
 
-import type {
-  ChosenAtMachine,
-  MachineConnection,
-} from '../../../../brew-session/brew-session';
-import { chosenMachine } from '../../../../brew-session/machines/machine-for';
+import type { MachineConnection } from '../../../../brew-session/brew-session';
+import type { MachineLink } from '../../../../brew-session/machine-link';
 import type { PreparationDeviceType } from '../../../../enums/preparationDevice/preparationDeviceType';
 
 /** The machine of a method, as a spec says it is. */
@@ -20,29 +17,34 @@ export interface FormMachine {
   readonly lag?: MachineConnection['lag'];
 }
 
+/** Undefined for a method without one; asked each time, as a machine comes and goes. */
+type Now = () => FormMachine | undefined;
+const NONE: Now = () => undefined;
+
 /**
- * The machine of the form for a graph that a spec makes without one. It is spread
- * into `brewComponent`. `now` is asked each time, as a machine comes and goes; it gives
- * undefined for a method without one. It goes with the old graph, as those specs do.
+ * The machine of the form, as a graph gets it with its inputs. A spec assigns it to a graph
+ * that it makes without the form, and it goes with the old graph, as those specs do.
  */
-export function machineOfForm(
-  now: () => FormMachine | undefined = () => undefined,
-) {
-  const connection = () => {
-    const machine = now();
-    return machine && { ...machine, lag: machine.lag ?? (() => 1) };
-  };
-  const chosenAtMachine = () => {
-    const { type, params = {} } = now() ?? {};
-    return type && { type, params };
-  };
+export function machineOfForm(now: Now) {
   return {
-    machine: { connection, moments$: NEVER },
-    chosenAtMachine,
-    chosenMachine: () =>
-      chosenMachine(
-        connection() as MachineConnection,
-        chosenAtMachine() as ChosenAtMachine,
-      ),
+    machine: () => ({
+      connection: () => {
+        const machine = now();
+        return machine && { ...machine, lag: machine.lag ?? (() => 1) };
+      },
+      moments$: NEVER,
+    }),
+    chosenAtMachine: () => () => {
+      const { type, params = {} } = now() ?? {};
+      return type && { type, params };
+    },
   };
+}
+
+/** The same for a graph that is made without Angular: it gets its link to the machine, too. */
+export function linkMachineOf(graph: object, now = NONE): void {
+  const linked = Object.assign(graph, machineOfForm(now)) as unknown as {
+    linkMachine(): MachineLink;
+  };
+  Object.assign(linked, { machineLink: linked.linkMachine() });
 }

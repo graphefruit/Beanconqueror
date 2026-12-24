@@ -19,7 +19,7 @@ import { SanremoYOUMode } from '../../../../enums/preparationDevice/sanremo/sanr
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
 import { UIHelper } from '../../../../services/uiHelper';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
-import { machineOfForm, type FormMachine } from './machine-of-form';
+import { linkMachineOf, type FormMachine } from './machine-of-form';
 import { recorderWith } from './recorder-with';
 import { sourcesWith } from './sources-with';
 
@@ -77,10 +77,10 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
         brewComponent: {
           timer: { isTimerRunning: () => timerRunning },
           getTime: () => 20,
-          ...machineOfForm(() => connected),
         },
       },
     );
+    linkMachineOf(component, () => connected);
     setFlowProfile = spyOn(component, '__setFlowProfile' as never);
     setFlowSecondProfile = spyOn(component, '__setFlowSecondProfile' as never);
     calculateBrewByWeight = spyOn(

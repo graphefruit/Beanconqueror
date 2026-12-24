@@ -206,8 +206,8 @@ describe('BrewBrewingGraphComponent devices on the first render', () => {
       component = create();
       component.brewComponent = {
         timer: { isTimerRunning: () => running },
-        ...machineOfForm(machine),
       } as unknown as BrewBrewingComponent;
+      Object.assign(component, machineOfForm(machine));
       redraw = spyOn(component, 'redrawGraph');
       TestBed.tick();
     });

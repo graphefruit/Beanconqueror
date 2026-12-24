@@ -51,20 +51,18 @@ import { BrewChooseGraphReferenceComponent } from '../../../app/brew/brew-choose
 import { BrewEnd } from '../../../brew-session/brew-end';
 import type {
   ChosenAtMachine,
+  MachineAtHand,
   MachineConnection,
   MachineMoment,
 } from '../../../brew-session/brew-session';
 import { BrewSources } from '../../../brew-session/brew-sources';
 import { FlowRecorder } from '../../../brew-session/flow-recorder';
+import { MachineLink } from '../../../brew-session/machine-link';
 import type {
   BrewMachine,
   MachineFrame,
   MachineListener,
 } from '../../../brew-session/machines/brew-machine';
-import {
-  machineFor,
-  type BrewAtMachine,
-} from '../../../brew-session/machines/machine-for';
 import { mayBrewOn } from '../../../brew-session/machines/shot-stop';
 import {
   DEVICE_SILENCE_MS,
@@ -73,7 +71,6 @@ import {
 } from '../../../brew-session/rules/deviceSilenceHint';
 import { firstDripReached } from '../../../brew-session/rules/first-drip';
 import {
-  ChosenMachine,
   endsAtWeight,
   endsItself,
   MACHINE_CAPABILITIES,
@@ -100,9 +97,6 @@ import {
   countsFromTap,
   isTap,
   scaleButtonStarts,
-  ShotStart,
-  shotStart,
-  startAtMachine,
   startTriggers,
   type StartCause,
   type StartTriggers,
@@ -137,7 +131,6 @@ import { Settings } from '../../../classes/settings/settings';
 import { ChipButtonDirective } from '../../../directive/chip-button.directive';
 import { BREW_FUNCTION_PIPE_ENUM } from '../../../enums/brews/brewFunctionPipe';
 import { REFERENCE_GRAPH_TYPE } from '../../../enums/brews/referenceGraphType';
-import { SanremoYOUMode } from '../../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import { BrewFunction } from '../../../pipes/brew/brewFunction';
 import { Announcer } from '../../../services/a11y/announcer.service';
@@ -356,6 +349,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   private endScaleWait: (() => void) | undefined;
   /** Reads the pressure sensor and the thermometer; nothing else in a brew does. */
   private readonly sensorLinks = this.linkSensors();
+  /** The machine of the brew, if it has one; nothing else in a brew starts it or listens to it. */
+  private readonly machineLink = this.linkMachine();
 
   @Input() public data: Brew;
   /** The barista page opened the graph, so it can be sized to the room left. */
@@ -370,6 +365,10 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   @Input() public baristamode = false;
   /** The brew of the form runs. */
   public readonly brewRunning = input(false);
+  /** The machine of the method, from the part of the form that connects it. */
+  public readonly machine = input<MachineAtHand>();
+  /** Asked each time: what the brew has chosen at that machine by now. */
+  public readonly chosenAtMachine = input<() => ChosenAtMachine | undefined>();
   /**
    * The one a shot of the barista mode is stored with: the first the machine
    * names, as its weight and its lag stop the shot. For a place it names none.
@@ -444,20 +443,12 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   private graphSizes: ResizeObserver | null = null;
 
   private graphTimerTest: any = undefined;
-  /** What machineOfBrew() made last, and for which driver. */
-  private usedMachine:
-    | { readonly driver: object; readonly machine: BrewMachine | undefined }
-    | undefined;
-  /** Ends the listening to that machine. */
-  private endListening: (() => void) | undefined;
-  /** The listening in which that machine was asked whether it brews on, until it answers. */
-  private askedIn: (() => void) | undefined;
+  /** The listening in which the machine was asked whether it brews on, until it answers. */
+  private askedIn: object | undefined;
   /** The message that the shot starts soon, as long as it covers the app. */
   private cover: Promise<void> | undefined;
   /** The user knows that the machine is away; a brew says it once, until its reset. */
   private toldMachineAway = false;
-  /** The app has started the shot of the brew at its machine. */
-  private startSent = false;
   /** The brew has the name of the profile of its shot. */
   private namedByShot = false;
   /** So that the fall of the pressure ends the brew, and nothing else does. */
@@ -643,8 +634,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.bluetoothSubscription = this.bleManager
       .attachOnEvent()
       .subscribe((event) => this.deviceCameOrWent(event));
-    this.machineSubscription = this.brewComponent?.machine?.moments$.subscribe(
-      (moment) => this.machineChangesHands(moment),
+    this.machineSubscription = this.machine()?.moments$.subscribe((moment) =>
+      this.machineChangesHands(moment),
     );
   }
 
@@ -657,7 +648,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         }
         break;
       case 'ready':
-        this.sanremoYOUModeSelected();
+        this.machineLink.listenBetweenShots();
         break;
       case 'goes':
         this.leaveMachine();
@@ -804,7 +795,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
    */
   public readonly startTriggers = computed(() =>
     startTriggers({
-      machine: this.chosenMachine(),
+      machine: this.machineLink.chosen(),
       barista: this.baristamode,
       espresso: this.preparationStyle() === PREPARATION_STYLE_TYPE.ESPRESSO,
       devices: {
@@ -847,14 +838,11 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
   /** The machine of the method, as the form has connected it; read from signals. */
   private get machineConnection(): MachineConnection | undefined {
-    return this.brewComponent?.machine?.connection();
-  }
-  private chosenAtMachine(): ChosenAtMachine | undefined {
-    return this.brewComponent?.chosenAtMachine?.();
+    return this.machine()?.connection();
   }
   private devicesOfBrew(): ConnectedForBrew {
     return {
-      machine: this.chosenMachine()?.type,
+      machine: this.machineLink.chosen()?.type,
       machineAway: this.machineConnection?.connected === false,
       scale: this.allDevicesShown || this.scaleLink.readsConnected(),
       scaleSilent: !this.allDevicesShown && this.scaleLink.unheard(),
@@ -1636,9 +1624,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
    * count as the next. Of any other the part of the machine knows that it is over.
    */
   private lookForNextShot(): void {
-    if (this.baristamode && !this.left) {
-      this.listenToMachine();
-    }
+    this.machineLink.listenBetweenShots();
   }
 
   /** The scale is shown all the time; a sensor only where it can start the next brew. */
@@ -1729,68 +1715,34 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     }
     this.sensorLinks.resume();
     if (!this.baristamode) {
-      this.listenToMachine(true);
+      this.machineLink.listen(true);
     }
     this.updateChart();
   }
 
-  /** The barista mode listens to its machine as soon as the form has connected it. */
-  public sanremoYOUModeSelected() {
-    if (
-      this.data.preparationDeviceBrew?.params.selectedMode ===
-      SanremoYOUMode.LISTENING_AND_CONTROLLING
-    ) {
-      this.listenToMachine();
-    }
-  }
-
-  /**
-   * The machine of the brew, made anew when the form connects another one.
-   * Undefined without one, and for one whose shots are only imported.
-   */
-  private machineOfBrew(): BrewMachine | undefined {
-    // Another method takes away what is chosen before its machine goes.
-    const driver = this.chosenAtMachine() && this.machineConnection?.driver;
-    if (!driver) {
-      return undefined;
-    }
-    if (this.usedMachine?.driver !== driver) {
-      this.usedMachine = {
-        driver,
-        machine: machineFor(() => this.machineConnection, this.brewAtMachine()),
-      };
-    }
-    return this.usedMachine.machine;
-  }
-
-  /** What the part of a machine asks this brew. */
-  private brewAtMachine(): BrewAtMachine {
-    return {
-      choice: () => this.chosenAtMachine(),
-      barista: this.baristamode,
+  private linkMachine(): MachineLink {
+    return new MachineLink({
+      connection: () => this.machineConnection,
+      choice: () => this.chosenAtMachine()?.(),
+      barista: () => this.baristamode,
       hasWeighed: () => this.scaleLink.hasWeighed(),
       nameOfGeneral: (script) =>
         this.translate.instant(
           'PREPARATION_DEVICE.TYPE_XENIA.SCRIPT_LIST_GENERAL_' + script,
         ) as string,
+      listener: (machine, resumed) => this.machineListener(machine, resumed),
       notice: (key) => this.machineNotice(key),
-    };
+      log: (line) => this.uiLog.log(line),
+    });
   }
 
-  /** A brew that is `resumed` reads on: neither the machine nor its times begin anew. */
-  private listenToMachine(resumed = false): void {
-    this.leaveMachine();
-    const machine = this.machineOfBrew();
-    this.endListening = machine?.listen(
-      this.machineListener(machine, resumed),
-      resumed,
-    );
+  private machineOfBrew(): BrewMachine | undefined {
+    return this.machineLink.part();
   }
 
-  /** From then on the brew takes nothing more of what the machine reports. */
-  public leaveMachine(): void {
-    this.endListening?.();
-    this.endListening = undefined;
+  /** The machine is read no more, and no message waits for its shot. */
+  private leaveMachine(): void {
+    this.machineLink.leave();
     this.uncover();
   }
 
@@ -1992,19 +1944,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     void this.uiToast.showInfoToast(key);
   }
 
-  private beginAtMachine(): void {
-    this.uiLog.log(`Brew begun, start sent to its machine: ${this.startSent}`);
-    // First the listening: YOUmod has to hear before the shot that the app stops it.
-    if (!this.baristamode) {
-      this.listenToMachine();
-    }
-    if (this.startSent) {
-      this.machineOfBrew()
-        .start()
-        .catch((error) => this.uiLog.log(`The shot did not start: ${error}`));
-    }
-  }
-
   private stopMachine(cause: MachineStopCause): void {
     this.stopUnderWay = true;
     void this.machineOfBrew()
@@ -2027,7 +1966,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     if (!machine) {
       return;
     }
-    const stop = machineStopFor(cause, this.chosenMachine(), {
+    const stop = machineStopFor(cause, this.machineLink.chosen(), {
       weights: this.recorder.accepted,
       heardFor: this.scaleLink.heardFor(),
       minFlow: this.leastFlow,
@@ -2069,7 +2008,9 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
    * the timer in the wait or at the scale, or a sensor has.
    */
   private isBegunByHand(): boolean {
-    return !this.baristamode && !this.awaitsShot() && !this.startSent;
+    return (
+      !this.baristamode && !this.awaitsShot() && !this.machineLink.startSent
+    );
   }
 
   /**
@@ -2109,9 +2050,9 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
    * count whatever they are, and those of a cup would stop the shot.
    */
   private async beginLate(): Promise<void> {
-    const listening = this.endListening;
+    const { listening } = this.machineLink;
     await this.timerStartPressed('button');
-    if (this.endListening === listening) {
+    if (this.machineLink.listening === listening) {
       this.clearRecording();
       this.brewComponent.forgetWeighed();
       this.beginShot();
@@ -2245,9 +2186,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     // Capture target weight now, before brew_beverage_quantity gets
     // overwritten with the live scale reading during the shot.
     this.webhookTargetWeight = this.webhookTargetAsSet();
-    const start = startAtMachine(cause, this.whoStartsShot());
-    this.startSent = start === 'sent';
-    this.awaitsShot.set(start === 'awaited');
+    this.awaitsShot.set(this.machineLink.prepareStart(cause) === 'awaited');
     this.cupWeighsIn = this.awaitsShot();
     if (this.awaitsShot()) {
       void this.uiToast.showInfoToast('BREW_BAR.WAITING');
@@ -2342,9 +2281,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       this.attachToTextToSpeechChange();
     }
     this.sensorLinks.start(cause);
-    if (this.machineOfBrew()) {
-      this.beginAtMachine();
-    }
+    this.machineLink.begin();
   }
 
   public getAvgFlow(): number {
@@ -2832,7 +2769,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
    * stops the next one.
    */
   private machineEndsShot(): boolean {
-    const machine = this.chosenMachine();
+    const machine = this.machineLink.chosen();
     return (
       endsAtWeight(machine) &&
       (!this.recording || this.isStoppedAtWeight() || endsItself(machine))
@@ -2846,15 +2783,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   /** The app holds a weight for the machine of the shot, for its stop or for a script. */
   public get machineHasWeight(): boolean {
     return !!this.shotTarget;
-  }
-
-  private chosenMachine(): ChosenMachine | undefined {
-    return this.brewComponent?.chosenMachine?.();
-  }
-
-  /** The bar takes its main button from the same machine and rule. */
-  private whoStartsShot(): ShotStart {
-    return shotStart(this.chosenMachine());
   }
 
   /** The brew runs: from the start on, or once the wait for the machine is over. */
@@ -2972,7 +2900,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.deattachToFlowChange();
     this.deattachToTextToSpeedChange();
     this.scaleLink.dispose();
-    this.leaveMachine();
+    this.machineLink.dispose();
+    this.uncover();
 
     if (this.settings?.text_to_speech_active) {
       this.textToSpeech.end();
@@ -3024,7 +2953,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       this.endShot('pressureEnded');
       return;
     }
-    const listening = this.endListening;
+    const { listening } = this.machineLink;
     const machine = listening && this.machineOfBrew();
     if (machine?.brewsOn) {
       if (this.askedIn === listening) {
@@ -3033,7 +2962,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       this.askedIn = listening;
       const brewsOn = await machine.brewsOn();
       // That can take seconds: the brew may be over by then, or the pressure back.
-      if (this.endListening !== listening) {
+      if (this.machineLink.listening !== listening) {
         return;
       }
       this.askedIn = undefined;
@@ -3293,11 +3222,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
   /** The first drip fell, for which a machine can have a script. */
   public setFirstDripFromMachine(): void {
-    this.machineOfBrew()
-      ?.firstDrip?.(this.data.coffee_first_drip_time)
-      .catch((error) =>
-        this.uiLog.log(`The machine did not take the first drip: ${error}`),
-      );
+    this.machineLink.firstDrip(this.data.coffee_first_drip_time);
   }
 
   /** The page of the barista mode shows the shot as it is stored. */

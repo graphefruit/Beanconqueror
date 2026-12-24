@@ -13,7 +13,7 @@ import { Settings } from '../../../../classes/settings/settings';
 import { SanremoYOUMode } from '../../../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
 import { linkSensorsOf } from './link-sensors-of';
-import { machineOfForm } from './machine-of-form';
+import { linkMachineOf } from './machine-of-form';
 import { recorderWith } from './recorder-with';
 
 describe('BrewBrewingGraphComponent final weight to YOUmod', () => {
@@ -55,12 +55,6 @@ describe('BrewBrewingGraphComponent final weight to YOUmod', () => {
         ...recorderWith(),
         brewComponent: {
           timer: jasmine.createSpyObj('Timer', ['reset', 'pauseTimer']),
-          ...machineOfForm(() => ({
-            type: PreparationDeviceType.SANREMO_YOU,
-            connected: true,
-            driver: device,
-            params,
-          })),
         },
         data: {
           preparationDeviceBrew: {
@@ -82,6 +76,12 @@ describe('BrewBrewingGraphComponent final weight to YOUmod', () => {
       },
     ) as unknown as typeof component;
     linkSensorsOf(component);
+    linkMachineOf(component, () => ({
+      type: PreparationDeviceType.SANREMO_YOU,
+      connected: true,
+      driver: device,
+      params,
+    }));
   });
 
   afterEach(() => {

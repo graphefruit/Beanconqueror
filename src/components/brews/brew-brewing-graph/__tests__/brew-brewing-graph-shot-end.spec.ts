@@ -3,6 +3,7 @@ import { signal } from '@angular/core';
 import { Subject } from 'rxjs';
 
 import { linkScale } from '../../../../brew-session/__tests__/linked-scale';
+import type { MachineLink } from '../../../../brew-session/machine-link';
 import type {
   BrewMachine,
   MachineFrame,
@@ -22,7 +23,7 @@ import { UIBrewHelper } from '../../../../services/uiBrewHelper';
 import { UIHelper } from '../../../../services/uiHelper';
 import { FlowSeriesBuffer } from '../../graph/flow-series-buffer';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
-import { machineOfForm, type FormMachine } from './machine-of-form';
+import { linkMachineOf, type FormMachine } from './machine-of-form';
 import { recorderWith } from './recorder-with';
 import { sourcesWith } from './sources-with';
 
@@ -79,6 +80,7 @@ describe('BrewBrewingGraphComponent shot end', () => {
     component as unknown as {
       liveBuffer: FlowSeriesBuffer;
       flow_profile_raw: BrewFlow;
+      machineLink: MachineLink;
       takeMachineFrame(
         machine: Pick<BrewMachine, 'type'>,
         frame: MachineFrame,
@@ -169,13 +171,13 @@ describe('BrewBrewingGraphComponent shot end', () => {
             data[amount] = grams;
           },
           choosenPreparation: preparation,
-          ...machineOfForm(() => connected),
           getTime: () => Math.floor((Date.now() - shotStart) / 1000),
           firstDripDetected: () => undefined,
           checkChanges: () => undefined,
         },
       },
     );
+    linkMachineOf(component, () => connected);
     for (const method of [
       'updateChart',
       'setActualSmartInformation',
@@ -190,7 +192,7 @@ describe('BrewBrewingGraphComponent shot end', () => {
 
   afterEach(() => {
     component.deattachToWeightChange();
-    component.leaveMachine();
+    internals().machineLink.dispose();
     component.scaleLink.dispose();
     jasmine.clock().uninstall();
   });
@@ -346,7 +348,7 @@ describe('BrewBrewingGraphComponent shot end', () => {
       component.scaleLink.holdForRecording();
       component.attachToScaleWeightChange();
       // From its next report on the shot has a program.
-      component.sanremoYOUModeSelected();
+      internals().machineLink.listenBetweenShots();
       await Promise.resolve();
     });
 
@@ -394,7 +396,7 @@ describe('BrewBrewingGraphComponent shot end', () => {
 
       beforeEach(async () => {
         timer.running = false;
-        component.sanremoYOUModeSelected();
+        internals().machineLink.listenBetweenShots();
         await Promise.resolve();
       });
 

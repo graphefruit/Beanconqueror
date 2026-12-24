@@ -16,6 +16,7 @@ import {
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
 import { CoveredText } from '../covered-text';
 import { linkSensorsOf } from './link-sensors-of';
+import { linkMachineOf } from './machine-of-form';
 import { recorderWith } from './recorder-with';
 import { sourcesWith } from './sources-with';
 
@@ -95,6 +96,7 @@ describe('BrewBrewingGraphComponent spoken scale weight', () => {
       spyOn(component, method).and.stub();
     }
     linkSensorsOf(component);
+    linkMachineOf(component);
   }
 
   const said = () => textToSpeech.speak.calls.allArgs().map(([text]) => text);

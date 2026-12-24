@@ -158,8 +158,8 @@ describe('BrewBrewingGraphComponent chips', () => {
       timer: { isTimerRunning: () => true },
       // Differs from the stored style on purpose: the chips follow the brew.
       style: signal(PREPARATION_STYLE_TYPE.ESPRESSO),
-      ...machineOfForm(machine),
     } as unknown as BrewBrewingComponent;
+    Object.assign(component, machineOfForm(machine));
     component.data = {
       getPreparation: () => ({
         style_type: styleType,
@@ -245,6 +245,25 @@ describe('BrewBrewingGraphComponent chips', () => {
       'waterDispensed',
       'waterDispensedFlowSecond',
     ]);
+  });
+
+  it('keeps those of a machine that goes out of reach while the brew runs, and its tiles', () => {
+    const running = signal(false);
+    Object.assign(component, { brewRunning: running });
+    connectMachine(PreparationDeviceType.MOVE2);
+    const shown = () => {
+      const { pressure, temperature } = component.shownSources();
+      return [pressure, temperature, ...keys()];
+    };
+    const both = ['machine', 'machine', 'pressure', 'temperature'];
+    expect(shown()).toEqual(both);
+
+    running.set(true);
+    machine.update((now) => ({ ...now, connected: false }));
+    expect(shown()).toEqual(both);
+
+    running.set(false);
+    expect(shown()).toEqual([null, null]);
   });
 
   it('shows none of a GaggiMate, whose shots are only imported', () => {

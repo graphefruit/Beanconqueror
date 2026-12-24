@@ -757,13 +757,14 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
 
   it('leaves the Sanremo YOU connection to the method, which may share it with the machine page', () => {
     const disconnectSocket = jasmine.createSpy('disconnectSocket');
-    Object.assign(internals(), {
-      brewComponent: machineOfForm(() => ({
+    Object.assign(
+      component,
+      machineOfForm(() => ({
         type: PreparationDeviceType.SANREMO_YOU,
         connected: true,
         driver: { disconnectSocket },
       })),
-    });
+    );
 
     component.destroy();
 

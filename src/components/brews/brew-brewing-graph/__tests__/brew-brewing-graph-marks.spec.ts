@@ -11,7 +11,7 @@ import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparati
 import type { Box, ChartAnnotation } from '../../graph/brew-chart-port';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
 import { linkSensorsOf } from './link-sensors-of';
-import { machineOfForm } from './machine-of-form';
+import { linkMachineOf } from './machine-of-form';
 import { recorderWith } from './recorder-with';
 import { sourcesWith } from './sources-with';
 
@@ -88,6 +88,7 @@ describe('BrewBrewingGraphComponent marks', () => {
         },
       },
     );
+    linkMachineOf(component);
   });
 
   it('hands the marks to both graphs only when they change', () => {
@@ -133,7 +134,7 @@ describe('BrewBrewingGraphComponent marks', () => {
   });
 
   it('marks the barista program weight while the machine is connected', () => {
-    Object.assign(component.brewComponent, machineOfForm(sanremo));
+    linkMachineOf(component, sanremo);
     Object.assign(component, {
       baristamode: true,
       shotTarget: { grams: 38 },
@@ -150,7 +151,7 @@ describe('BrewBrewingGraphComponent marks', () => {
   });
 
   it('marks no barista program weight for a shot without a scale, as nothing stops', () => {
-    Object.assign(component.brewComponent, machineOfForm(sanremo));
+    linkMachineOf(component, sanremo);
     Object.assign(component, {
       baristamode: true,
       shotTarget: { grams: 38 },
@@ -161,7 +162,6 @@ describe('BrewBrewingGraphComponent marks', () => {
   });
 
   it('marks no barista program weight while the machine is not connected, as nothing stops', () => {
-    Object.assign(component.brewComponent, machineOfForm());
     Object.assign(component, {
       baristamode: true,
       shotTarget: { grams: 38 },
@@ -181,14 +181,11 @@ describe('BrewBrewingGraphComponent marks', () => {
       };
       data.getPreparation().connectedPreparationDevice.type =
         PreparationDeviceType.MOVE2;
-      Object.assign(
-        component.brewComponent,
-        machineOfForm(() => ({
-          ...data.preparationDeviceBrew,
-          connected,
-          driver: connected ? {} : undefined,
-        })),
-      );
+      linkMachineOf(component, () => ({
+        ...data.preparationDeviceBrew,
+        connected,
+        driver: connected ? {} : undefined,
+      }));
     });
 
     it('is marked while the machine is connected and can stop the brew', () => {
@@ -360,6 +357,7 @@ describe('BrewBrewingGraphComponent new timer run', () => {
       spyOn(component, method).and.stub();
     }
     linkSensorsOf(component);
+    linkMachineOf(component);
   });
 
   afterEach(() => component.scaleLink.dispose());
