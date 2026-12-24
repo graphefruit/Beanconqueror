@@ -1570,6 +1570,10 @@ begins while the coffee drips is recorded as well, and a brew that goes on after
 "Resume" ends with the next one. The end that comes from "Done" may show only after a
 quick "Resume", and does not count then.
 
+The stop at the weight ends such a shot as well, but the last drips come after it. The
+barista mode always records them, and the brew form where its settings end an espresso
+by its flow. Where they do not, the form ends with the stop.
+
 A shot ends once. Whatever stops a brew hands on its cause (`StopCause`), and the
 first one stops it: `pauseTimer()` does nothing for a brew that stands. After the stop
 at the weight the coffee drips on, though, and what ends the recording then is not
@@ -1839,7 +1843,7 @@ The brew form and its parts reference each other directly, up and down the
 ```mermaid
 flowchart LR
     Form[BrewBrewingComponent<br/>brew form, 2600 lines]
-    Graph[BrewBrewingGraphComponent<br/>graph, scale and machine control, 3100 lines]
+    Graph[BrewBrewingGraphComponent<br/>graph, scale and machine control, 3200 lines]
     Dev[BrewBrewingPreparationDeviceComponent<br/>machine of the brew, 1800 lines]
     Timer[BrewTimerComponent<br/>timer of the brew]
     Flow[BrewFlowComponent<br/>live view, a modal]
@@ -1857,8 +1861,8 @@ flowchart LR
 
 - `brewComponent` is passed as `[brewComponent]='this'` from
   `src/components/brews/brew-brewing/brew-brewing.component.html`.
-- `brewComponent` stands in 44 lines of the graph component: two fifths of them go
-  on to the timer, a sixth to the machine. The machine part has it in 9 lines and
+- `brewComponent` stands in 41 lines of the graph component: more than a third of them
+  go on to the timer, an eighth to the machine. The machine part has it in 9 lines and
   reads the form in 28 more through a variable (2026-12-24,
   `grep -c brewComponent <file>`). These numbers only fall: nothing new takes
   `brewComponent`.

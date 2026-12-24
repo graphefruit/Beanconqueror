@@ -143,7 +143,11 @@ describe('Coffee that stops flowing before the weight', () => {
     it(`stops ${name} once, and tells so`, async () => {
       await startEspresso({ machine: make() });
       const started = commands();
-      await driver.play(gap);
+      await driver.play(gap, { to: 31_000 });
+      expect([phase(), commands()])
+        .withContext('long after the gap in its weights')
+        .toEqual(['running', started]);
+      await driver.play(gap, { from: 31_000 });
       await driver.wait(4000);
 
       expect(phase()).toBe('done');
