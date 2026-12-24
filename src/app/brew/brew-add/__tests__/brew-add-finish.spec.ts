@@ -173,6 +173,7 @@ describe('BrewAddComponent finish', () => {
     brewing = {
       endAutomaticSave: jasmine.createSpy('endAutomaticSave'),
       timer: { isTimerRunning: () => false },
+      takeRunningClocks: () => undefined,
       measured: new Map(),
       shotImport: () => undefined,
       customCreationDate: CUSTOM_DATE,

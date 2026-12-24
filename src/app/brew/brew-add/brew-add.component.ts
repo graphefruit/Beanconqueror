@@ -435,6 +435,7 @@ export class BrewAddComponent implements OnDestroy {
     await this.uiAlert.showLoadingMessage(undefined, undefined, true);
     await sleep(50);
     await this.manageBrewBrewingTimer();
+    this.brewBrewing?.takeRunningClocks();
     this.uiBrewHelper.cleanInvisibleBrewData(
       this.data,
       new Set(this.brewBrewing?.measured.keys()),

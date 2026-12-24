@@ -2220,6 +2220,12 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     await reset;
   }
 
+  /** The brew is saved: what the clocks of the user count until now belongs to it. */
+  public takeRunningClocks(): void {
+    this.brewMillTimer?.tellRunningTime();
+    this.brewTemperatureTime?.tellRunningTime();
+  }
+
   public temperatureTimeChanged(_event): void {
     if (this.brewTemperatureTime) {
       this.data.brew_temperature_time = this.brewTemperatureTime.getSeconds();

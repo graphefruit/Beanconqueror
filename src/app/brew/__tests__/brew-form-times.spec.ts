@@ -183,6 +183,40 @@ describe('The times of a brew', () => {
       expect([brew[key], brew[`${key}_milliseconds`]]).toEqual([7, 750]);
     });
 
+    for (const [milliseconds, counted] of [
+      [false, 0],
+      [true, 300],
+    ] as const) {
+      const shown = milliseconds ? 'with' : 'without';
+
+      it(`count while their clock still runs, ${shown} milliseconds: ${field}`, async () => {
+        stored.settings.brew_milliseconds = milliseconds;
+        await openNew();
+        await form.tap(`Start timer: ${field}`);
+        await form.wait(4300);
+
+        const brew = await form.save();
+
+        const key = TIMES[field];
+        expect(brew[key]).toBe(4);
+        // The app waits a moment before it stores the brew.
+        const fraction = brew[`${key}_milliseconds`];
+        expect(Math.floor(fraction / 100) * 100).toBe(counted);
+      });
+
+      it(`count in a stored brew while their clock still runs, ${shown} milliseconds: ${field}`, async () => {
+        stored.settings.brew_milliseconds = milliseconds;
+        const key = TIMES[field];
+        await edit({ ...SHOT, [key]: 20 });
+        await form.tap(`Start timer: ${field}`);
+        await form.wait(4300);
+
+        const brew = await form.save();
+
+        expect([brew[key], brew[`${key}_milliseconds`]]).toEqual([24, counted]);
+      });
+    }
+
     it(`are empty again once their clock is reset: ${field}`, async () => {
       const fields = await openNew();
       await form.tap(`Start timer: ${field}`);
