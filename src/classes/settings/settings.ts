@@ -694,8 +694,11 @@ export class Settings implements ISettings {
     if (!this.visualizer_url) {
       this.visualizer_url = 'https://visualizer.coffee/';
     }
-    if (!this.bluetooth_scale_acaia_connection_mode) {
-      this.bluetooth_scale_acaia_connection_mode = 'V3';
+    // Settings stored without a mode are from a version before it could be
+    // chosen: they keep the routine their scales connect with, only a new
+    // installation starts with the open protocol.
+    if (!settingsObj.bluetooth_scale_acaia_connection_mode) {
+      this.bluetooth_scale_acaia_connection_mode = 'V2';
     }
     // Safety check if graph_colors is missing (e.g. old backup)
     if (!this.graph_colors) {

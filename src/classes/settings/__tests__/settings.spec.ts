@@ -391,17 +391,26 @@ describe('Settings', () => {
       expect(new Settings().bluetooth_scale_acaia_connection_mode).toBe('V3');
     });
 
-    it('falls back to the open protocol mode when a stored mode is empty', () => {
-      const stored = JSON.parse(JSON.stringify(new Settings())) as Settings;
-      stored.bluetooth_scale_acaia_connection_mode = '';
-      const settings = new Settings();
+    for (const [label, mode] of [
+      ['no mode, as versions before the choice stored them', undefined],
+      ['an empty mode', ''],
+    ] as const) {
+      it(`keeps the former routine for settings with ${label}`, () => {
+        const stored = JSON.parse(
+          JSON.stringify({
+            ...new Settings(),
+            bluetooth_scale_acaia_connection_mode: mode,
+          }),
+        ) as Settings;
+        const settings = new Settings();
 
-      settings.initializeByObject(stored);
+        settings.initializeByObject(stored);
 
-      expect(settings.bluetooth_scale_acaia_connection_mode).toBe('V3');
-    });
+        expect(settings.bluetooth_scale_acaia_connection_mode).toBe('V2');
+      });
+    }
 
-    for (const mode of ['V1', 'V2']) {
+    for (const mode of ['V1', 'V2', 'V3']) {
       it(`keeps an existing stored mode ${mode}`, () => {
         const stored = JSON.parse(JSON.stringify(new Settings())) as Settings;
         stored.bluetooth_scale_acaia_connection_mode = mode;
