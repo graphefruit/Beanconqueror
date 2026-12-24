@@ -20,6 +20,19 @@ export function shotStart(machine: ChosenMachine | undefined): ShotStart {
   return capabilities.reportsShot ? 'machine' : 'unseen';
 }
 
+/** What starts a brew. */
+export type StartCause =
+  /** A tap on the button of the app, also with two fingers where VoiceOver is on. */
+  | 'button'
+  /** The first weight on the scale. */
+  | 'scaleWeight'
+  /** The button of the scale, whose own timer runs already. */
+  | 'scaleButton'
+  | 'pressure'
+  | 'temperature'
+  /** The report of a machine that its shot began. */
+  | 'machine';
+
 export interface StartInput {
   readonly shot: ShotStart;
   readonly barista: boolean;

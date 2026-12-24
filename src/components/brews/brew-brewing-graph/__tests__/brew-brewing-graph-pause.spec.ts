@@ -60,9 +60,9 @@ describe('BrewBrewingGraphComponent timer pause', () => {
   it('keeps where the timer paused and for how long', async () => {
     brew.brew_time = 12;
     brew.brew_time_milliseconds = 300;
-    await component.timerPaused('click');
+    await component.timerPaused('button');
     now += 4500;
-    await component.timerResumed(undefined);
+    await component.timerResumed();
 
     const pause = { start: 12.3, duration: 4.5 };
     expect(component.flow_profile_raw.pauses).toEqual([pause]);
@@ -76,9 +76,9 @@ describe('BrewBrewingGraphComponent timer pause', () => {
     Object.assign(component, { settings: { brew_milliseconds: false } });
     brew.brew_time = 12;
     brew.brew_time_milliseconds = 300;
-    await component.timerPaused('click');
+    await component.timerPaused('button');
     now += 2000;
-    await component.timerResumed(undefined);
+    await component.timerResumed();
     // A drip tapped in second 12 after the resume lies after the pause.
     expect(component.flow_profile_raw.pauses).toEqual([
       { start: 11.999, duration: 2 },
@@ -89,9 +89,9 @@ describe('BrewBrewingGraphComponent timer pause', () => {
     Object.assign(component, { settings: { brew_milliseconds: false } });
     brew.brew_time = 12;
     brew.coffee_first_drip_time = 12;
-    await component.timerPaused('click');
+    await component.timerPaused('button');
     now += 2000;
-    await component.timerResumed(undefined);
+    await component.timerResumed();
     expect(component.flow_profile_raw.pauses).toEqual([
       { start: 12, duration: 2 },
     ]);
@@ -99,12 +99,12 @@ describe('BrewBrewingGraphComponent timer pause', () => {
 
   it('keeps no pause for a timer that was not running or never resumes', async () => {
     Object.assign(component, { recording: false });
-    await component.timerPaused('shot_ended');
-    await component.timerResumed(undefined);
+    await component.timerPaused('flowEnded');
+    await component.timerResumed();
     expect(component.flow_profile_raw.pauses).toBeUndefined();
 
     Object.assign(component, { recording: true });
-    await component.timerPaused('click');
+    await component.timerPaused('button');
     expect(component.flow_profile_raw.pauses).toBeUndefined();
   });
 
@@ -114,18 +114,18 @@ describe('BrewBrewingGraphComponent timer pause', () => {
       awaitsShot: signal(true),
       brewComponent: { checkChanges: () => undefined },
     });
-    await expectAsync(component.timerPaused('click')).toBeResolved();
+    await expectAsync(component.timerPaused('button')).toBeResolved();
     expect(component.awaitsShot()).toBeFalse();
   });
 
   it('goes on also in the graph of an older brew, whose file lacks the pressure', async () => {
     Object.assign(component, recorderWith({ weight: [] } as BrewFlow));
-    await expectAsync(component.timerResumed(undefined)).toBeResolved();
+    await expectAsync(component.timerResumed()).toBeResolved();
   });
 
   it('drops the pauses of the run before on reset, also without samples', async () => {
-    await component.timerPaused('click');
-    await component.timerResumed(undefined);
+    await component.timerPaused('button');
+    await component.timerResumed();
     await component.timerReset(undefined);
     expect(component.flow_profile_raw.pauses).toBeUndefined();
     expect(

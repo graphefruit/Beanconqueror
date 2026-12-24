@@ -20,6 +20,7 @@ import { IonInput, IonItem, ModalController, Platform } from '@ionic/angular';
 import { Device } from '@capacitor/device';
 import moment from 'moment';
 
+import type { StopCause } from '../../brew-session/rules/machine-stop-rules';
 import {
   clockTimeOf,
   timerDisplayFormat,
@@ -57,7 +58,7 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
   public readonly initialMilliseconds = input<number>();
 
   @Output() public timerStarted = new EventEmitter();
-  @Output() public timerPaused = new EventEmitter();
+  @Output() public timerPaused = new EventEmitter<StopCause>();
   @Output() public timerReset = new EventEmitter();
   @Output() public timerResumed = new EventEmitter();
   @Output() public timerTicked = new EventEmitter();
@@ -275,13 +276,13 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
    * again: a machine goes on reporting its end, also after a tap on "Done",
    * and each report would count as another end of the brew.
    */
-  public pauseTimer(_type = 'click', _event = null): void {
+  public pauseTimer(_cause: StopCause = 'button', _event = null): void {
     this.__preventEventClickOnIos(_event);
     if (!this.isTimerRunning()) {
       return;
     }
     this.clock.pause();
-    this.timerPaused.emit(_type);
+    this.timerPaused.emit(_cause);
     this.changeEvent();
   }
 

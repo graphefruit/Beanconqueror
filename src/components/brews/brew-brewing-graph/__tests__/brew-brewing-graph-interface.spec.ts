@@ -321,7 +321,7 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
       const sensor = new FakePressure();
       TestBed.inject(DeviceState).setPressureDevice(sensor);
       settings.bluetooth_scale_maximize_on_start_timer = false;
-      await component.timerStarted(undefined);
+      await component.timerStarted('button');
       timerRunning = true;
       sensor.pressureChange.emit({ actual: 9, old: 0, date: new Date() });
 
@@ -400,10 +400,10 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
     it('shows the whole brew once the timer is paused, without any device', async () => {
       component.showShot(flowWithMetric());
       await draw();
-      await component.timerResumed(undefined);
+      await component.timerResumed('button');
       expect(lastViewport().mode).toBe('grow');
 
-      await component.timerPaused(undefined);
+      await component.timerPaused('button');
 
       expect(lastViewport()).toEqual({ mode: 'fitAll' });
     });

@@ -149,7 +149,7 @@ describe('BrewBrewingGraphComponent with a Move 2', () => {
   });
 
   it('starts the machine and records its values', async () => {
-    await graph.timerStarted(undefined);
+    await graph.timerStarted('button');
     await advance(300);
 
     expect(startShot).toHaveBeenCalledTimes(1);
@@ -161,7 +161,7 @@ describe('BrewBrewingGraphComponent with a Move 2', () => {
   it('records nothing of a machine out of reach, and says that it did not start', async () => {
     switchMachine(false);
 
-    await graph.timerStarted(undefined);
+    await graph.timerStarted('button');
     await advance(300);
 
     expect(pressures()).toEqual([]);
@@ -173,7 +173,7 @@ describe('BrewBrewingGraphComponent with a Move 2', () => {
 
   it('records a machine that comes into reach during the brew', async () => {
     switchMachine(false);
-    await graph.timerStarted(undefined);
+    await graph.timerStarted('button');
     await advance(300);
 
     driver = { pressure: 2.1, temperature: 91 };
@@ -185,7 +185,7 @@ describe('BrewBrewingGraphComponent with a Move 2', () => {
   });
 
   it('leaves out the time in which the machine is out of reach', async () => {
-    await graph.timerStarted(undefined);
+    await graph.timerStarted('button');
     await advance(200);
 
     switchMachine(false);

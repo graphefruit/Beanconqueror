@@ -100,6 +100,7 @@ import {
   LagLesson,
   stoppedByWeight,
 } from '../../../brew-session/rules/lag-lesson';
+import type { StopCause } from '../../../brew-session/rules/machine-stop-rules';
 import {
   WEIGHED_AMOUNTS,
   type WeighedAmount,
@@ -109,6 +110,7 @@ import {
   StandingTime,
   TimeAtStart,
   timeAtStart,
+  type StartCause,
 } from '../../../brew-session/rules/start-rules';
 import {
   brewStart,
@@ -265,10 +267,7 @@ import {
   BeanPartScaleRequest,
   BrewBeanPartsComponent,
 } from '../brew-bean-parts/brew-bean-parts.component';
-import {
-  BrewBrewingGraphComponent,
-  SCALE_BUTTON,
-} from '../brew-brewing-graph/brew-brewing-graph.component';
+import { BrewBrewingGraphComponent } from '../brew-brewing-graph/brew-brewing-graph.component';
 import { liveCurves } from '../brew-brewing-graph/live-series-state';
 import { BrewBrewingPreparationDeviceComponent } from '../brew-brewing-preparation-device/brew-brewing-preparation-device.component';
 import { BrewScaleRowComponent } from '../brew-scale-row/brew-scale-row.component';
@@ -288,16 +287,13 @@ const TIMER_BAR_ACTIONS: Partial<
   start: (_timer) => _timer.__startTimer(undefined),
   waitForMachine: (_timer) => _timer.__startTimer(undefined),
   waitForScale: (_timer) => _timer.startListening(),
-  finish: (_timer) => _timer.pauseTimer('click'),
+  finish: (_timer) => _timer.pauseTimer('button'),
   resume: (_timer) => _timer.__resumeTimer(),
   reset: (_timer) => _timer.reset(true),
   tare: (_timer) => _timer.__tareScale(),
   bloom: (_timer) => _timer.bloomTime(),
   drip: (_timer) => _timer.dripTime(),
 };
-
-/** Why the timer stops when a running brew is saved by hand. */
-export const STOP_TO_SAVE = 'save';
 
 /** Why the time shown has to be reset before the start, by who records the brew. */
 const START_LOCKED: Partial<Record<TimeAtStart, string>> = {
@@ -1727,12 +1723,12 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     this.brewBrewingGraphEl.startListeningToScaleChange($event);
   }
 
-  public async timerStarted(_event) {
+  public async timerStarted(_cause: StartCause) {
     if (this.timer.isTimerRunning()) {
       //Maybe we got temperature threshold, bar threshold, and weight threshold, it could be three triggers. so we ignore that one
       return;
     }
-    this.brewBrewingGraphEl.timerStarted(_event);
+    this.brewBrewingGraphEl.timerStarted(_cause);
     this.scaleRecording.set(true);
     if (!this.brewBrewingGraphEl.awaitsShot()) {
       this.feelStart();
@@ -1839,7 +1835,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     }
   }
 
-  public async timerStartPressed(_event) {
+  public async timerStartPressed(_cause: StartCause = 'button') {
     // Without the brew time parameter there is no timer, and a brew records
     // only while it runs: a pressure or temperature threshold starts nothing.
     // The graph has said so when the device connected.
@@ -1852,7 +1848,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     }
     this.startPressedRunning = true;
     try {
-      await this.startPressed(_event);
+      await this.startPressed(_cause);
     } finally {
       this.startPressedRunning = false;
     }
@@ -1868,7 +1864,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     };
   }
 
-  private async startPressed(_event) {
+  private async startPressed(_cause: StartCause) {
     const time = timeAtStart(this.standingTime());
     if (time === 'makesWay') {
       this.timer.resetWithoutEmit(false);
@@ -1883,16 +1879,13 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       );
       return;
     }
-    const open = await this.brewBrewingGraphEl.timerStartPressed(_event);
+    const open = await this.brewBrewingGraphEl.timerStartPressed(_cause);
     if (!open) {
       return;
     }
 
     if (
-      _event !== 'AUTO_LISTEN_SCALE' &&
-      _event !== 'AUTO_START_PRESSURE' &&
-      _event !== 'AUTO_START_TEMPERATURE' &&
-      _event !== SCALE_BUTTON &&
+      _cause === 'button' &&
       this.settings.brew_timer_start_delay_active &&
       !(await this.startDelay())
     ) {
@@ -1902,7 +1895,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     /** We need to do check changes, because the resolve with the timer start delay, destroys the angualr focus, so the graph does not update anymore when you come from the Detail-Repeat view (Don't ask me why) **/
     this.checkChanges();
 
-    await this.timerStarted(_event);
+    await this.timerStarted(_cause);
     this.timer.startTimer();
   }
 
@@ -1950,17 +1943,17 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     }
   }
 
-  public async timerResumedPressed(_event) {
-    await this.timerResumed(_event);
+  public async timerResumedPressed(_cause: StartCause = 'button') {
+    await this.timerResumed(_cause);
     this.timer.resumeTimer();
     if (this.liveViewReturns) {
       void this.maximizeFlowGraph();
     }
   }
 
-  public async timerResumed(_event) {
+  public async timerResumed(_cause: StartCause = 'button') {
     this.endAutomaticSave();
-    await this.brewBrewingGraphEl.timerResumed(_event);
+    await this.brewBrewingGraphEl.timerResumed(_cause);
   }
 
   public ignoreWeightClicked() {
@@ -1971,13 +1964,13 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     this.brewBrewingGraphEl.unignoreWeightClicked();
   }
 
-  public async timerPaused(_event) {
+  public async timerPaused(_cause: StopCause) {
     // Before the first wait: what ends the countdown can come while the
     // devices still stop.
-    const countdown = this.claimCountdown(_event);
+    const countdown = this.claimCountdown(_cause);
     let ranOut: boolean;
     try {
-      await this.followStop(_event);
+      await this.followStop(_cause);
       ranOut = !!countdown && (await this.countDown(countdown.signal));
     } finally {
       if (this.savingCountdown === countdown) {
@@ -1989,7 +1982,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       void this.closeIfOpen(BrewFlowComponent.COMPONENT_ID);
       void this.closeIfOpen(BrewMaximizeControlsComponent.COMPONENT_ID);
       this.automaticSave.emit();
-    } else if (this.waitsInForm(_event, countdown?.signal)) {
+    } else if (this.waitsInForm(_cause, countdown?.signal)) {
       this.stopped.next();
     }
   }
@@ -2000,18 +1993,18 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
    * reset during its own countdown. The barista mode goes on with the next
    * shot, so its live view stays.
    */
-  private waitsInForm(_stop: unknown, _countdown?: AbortSignal): boolean {
+  private waitsInForm(_cause: StopCause, _countdown?: AbortSignal): boolean {
     return (
       !this.baristamode &&
-      _stop !== STOP_TO_SAVE &&
+      _cause !== 'saving' &&
       !this.savingCountdown &&
       !_countdown?.aborted
     );
   }
 
   /** The devices stop, the lag is learned and the barista mode gets its shot. */
-  private async followStop(_event: unknown): Promise<void> {
-    await this.brewBrewingGraphEl.timerPaused(_event);
+  private async followStop(_cause: StopCause): Promise<void> {
+    await this.brewBrewingGraphEl.timerPaused(_cause);
     await this.learnWebhookLag();
     if (this.baristamode) {
       const prepSanremoDeviceCall: SanremoYOUDevice = this
@@ -2084,12 +2077,12 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
    * is saved once a countdown has run out. A brew saved by hand needs none,
    * and a machine that reports its end several times gets no second one.
    */
-  private claimCountdown(_stop: unknown): AbortController | undefined {
+  private claimCountdown(_cause: StopCause): AbortController | undefined {
     if (
       !this.settings.brew_save_automatic_active ||
       this.baristamode ||
       this.isEdit ||
-      _stop === STOP_TO_SAVE ||
+      _cause === 'saving' ||
       this.savingCountdown
     ) {
       return undefined;

@@ -859,7 +859,7 @@ export class BrewBrewingPreparationDeviceComponent
 
     if (this.brewComponent.timer?.isTimerRunning()) {
       //If timer is running, we need to stop, else scripts would get execute which would get realy bad in the end :O
-      this.brewComponent.timer?.pauseTimer();
+      this.brewComponent.timer?.pauseTimer('machineCame');
     }
     const xenia = connectedDevice as XeniaDevice;
     this.device.set(xenia);

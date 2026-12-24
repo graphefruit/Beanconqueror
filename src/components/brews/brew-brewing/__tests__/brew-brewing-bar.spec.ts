@@ -77,7 +77,7 @@ describe('BrewBrewingComponent bar', () => {
     component.barPressed('start');
     expect(timer.__startTimer).toHaveBeenCalledTimes(1);
     component.barPressed('finish');
-    expect(timer.pauseTimer).toHaveBeenCalledWith('click');
+    expect(timer.pauseTimer).toHaveBeenCalledWith('button');
     component.barPressed('resume');
     expect(timer.__resumeTimer).toHaveBeenCalledTimes(1);
     component.barPressed('reset');

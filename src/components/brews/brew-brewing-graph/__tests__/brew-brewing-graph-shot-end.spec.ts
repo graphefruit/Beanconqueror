@@ -22,10 +22,7 @@ import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparati
 import { UIBrewHelper } from '../../../../services/uiBrewHelper';
 import { UIHelper } from '../../../../services/uiHelper';
 import { FlowSeriesBuffer } from '../../graph/flow-series-buffer';
-import {
-  BrewBrewingGraphComponent,
-  MACHINE_STOPPED,
-} from '../brew-brewing-graph.component';
+import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
 import { recorderWith } from './recorder-with';
 import { sourcesWith } from './sources-with';
 
@@ -254,7 +251,7 @@ describe('BrewBrewingGraphComponent shot end', () => {
   const shotEnded = () =>
     timer.pauseTimer.calls
       .allArgs()
-      .some(([reason]) => ['shot_ended', 'pressure_gone'].includes(reason));
+      .some(([cause]) => ['flowEnded', 'pressureEnded'].includes(cause));
 
   describe('by weight', () => {
     beforeEach(() => component.attachToScaleWeightChange());
@@ -412,7 +409,7 @@ describe('BrewBrewingGraphComponent shot end', () => {
       const pausedBySanremo = () =>
         timer.pauseTimer.calls
           .allArgs()
-          .some(([reason]) => reason === MACHINE_STOPPED);
+          .some(([cause]) => cause === 'machineEnded');
 
       beforeEach(async () => {
         timer.running = false;

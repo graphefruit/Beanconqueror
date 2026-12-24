@@ -32,16 +32,16 @@ describe('BrewBrewingComponent without the brew time parameter', () => {
     return { component, graph };
   }
 
-  for (const event of [
-    'AUTO_START_PRESSURE',
-    'AUTO_START_TEMPERATURE',
-    'AUTO_LISTEN_SCALE',
-    undefined,
-  ]) {
-    it(`starts no recording on ${event ?? 'a button'}`, async () => {
+  for (const cause of [
+    'pressure',
+    'temperature',
+    'scaleWeight',
+    'button',
+  ] as const) {
+    it(`starts no recording on ${cause}`, async () => {
       const { component, graph } = brewing(undefined);
 
-      await expectAsync(component.timerStartPressed(event)).toBeResolved();
+      await expectAsync(component.timerStartPressed(cause)).toBeResolved();
       expect(graph.timerStartPressed).not.toHaveBeenCalled();
       expect(graph.timerStarted).not.toHaveBeenCalled();
     });
@@ -51,9 +51,9 @@ describe('BrewBrewingComponent without the brew time parameter', () => {
     const timer = { startTimer: jasmine.createSpy('startTimer') };
     const { component, graph } = brewing(timer);
 
-    await component.timerStartPressed('AUTO_START_PRESSURE');
+    await component.timerStartPressed('pressure');
 
-    expect(graph.timerStarted).toHaveBeenCalledOnceWith('AUTO_START_PRESSURE');
+    expect(graph.timerStarted).toHaveBeenCalledOnceWith('pressure');
     expect(timer.startTimer).toHaveBeenCalledTimes(1);
   });
 });

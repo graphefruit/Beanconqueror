@@ -13,7 +13,6 @@ import { BrewFlow } from '../../../../classes/brew/brewFlow';
 import { Mill } from '../../../../classes/mill/mill';
 import { Settings } from '../../../../classes/settings/settings';
 import { Water } from '../../../../classes/water/water';
-import { STOP_TO_SAVE } from '../../../../components/brews/brew-brewing/brew-brewing.component';
 import { REFERENCE_GRAPH_TYPE } from '../../../../enums/brews/referenceGraphType';
 import { BrewTrackingService } from '../../../../services/brewTracking/brew-tracking.service';
 import { DeviceIdentityService } from '../../../../services/deviceIdentity/device-identity.service';
@@ -269,7 +268,7 @@ describe('BrewAddComponent finish', () => {
 
     await component.finish();
 
-    expect(pauseTimer).toHaveBeenCalledOnceWith(STOP_TO_SAVE);
+    expect(pauseTimer).toHaveBeenCalledOnceWith('saving');
     expect(brewStorage.getAllEntries().length).toBe(1);
   });
 
@@ -851,7 +850,7 @@ describe('BrewAddComponent finish', () => {
 
     await component.finish();
 
-    expect(pauseTimer).toHaveBeenCalledOnceWith(STOP_TO_SAVE);
+    expect(pauseTimer).toHaveBeenCalledOnceWith('saving');
     expect(writesBeforePause).toBe(0);
     expect(mockUIStorage.set.calls.count()).toBe(1);
   });
