@@ -1,12 +1,20 @@
 import { Settings } from '../../classes/settings/settings';
+import { PreparationDeviceType } from '../../enums/preparationDevice/preparationDeviceType';
+import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { ISettings } from '../../interfaces/settings/iSettings';
+import { madeWith } from '../../test-utils/brew-form-data';
+import { itKnownWrong } from '../../test-utils/known-wrong';
 import { inNumbers } from './brew-in-numbers';
 import { BrewSessionDriver, ENDS_WHEN_DRY } from './brew-session-driver';
+import { aMeticulous, MachineStub, SanremoStub } from './machine-stubs';
+import { Move2Stub } from './move2-stub';
 import { RecordedScale } from './recorded-devices';
 import gap from './recordings/gap.json';
 import stopAtWeight from './recordings/stop-at-weight.json';
+import { importedMachineStub } from './silent-machine-stubs';
 import { useBrewSession } from './use-brew-session';
 import {
+  chooseStartScript,
   OVERVIEW,
   runScript,
   SCRIPTS,
@@ -558,6 +566,71 @@ describe('Brew session', () => {
         await driver.play(stopAtWeight);
         expect(driver.result().messages).toEqual([missing]);
         expect(commands()).toEqual([runScript(3), runScript(4), STOP_SCRIPT]);
+      });
+    });
+
+    describe('that the method of a stored brew has by now', () => {
+      const edit = (made?: MachineStub) =>
+        driver.open({
+          mode: 'edit',
+          style: PREPARATION_STYLE_TYPE.ESPRESSO,
+          machine: new XeniaStub(),
+          scale: new RecordedScale(),
+          stored: made && {
+            preparationDeviceBrew: madeWith(made).preparationDeviceBrew,
+          },
+        });
+      const recordAnew = async () => {
+        await driver.press('reset');
+        await driver.press('start');
+        await driver.play(stopAtWeight, { to: 34_000 });
+      };
+
+      // The form shows the settings of the brew as those of the Xenia, and changes them there.
+      for (const [name, other] of [
+        ['a Sanremo YOU', () => new SanremoStub()],
+        ['a Meticulous', () => aMeticulous()],
+        ['a Move 2', () => new Move2Stub()],
+        ['a GaggiMate', () => importedMachineStub('GAGGIMATE')],
+      ] as const) {
+        it(`runs what is chosen for it there, though the brew was made with ${name}`, async () => {
+          await edit(other());
+          await chooseStartScript(driver, 3);
+          await driver.enter('stopWeightOfXenia', '34');
+          await recordAnew();
+
+          expect(received()).toEqual([
+            [0, runScript(3)],
+            [32968, STOP_SCRIPT],
+          ]);
+          expect(pressures().slice(0, 7)).toEqual([0, 0.5, 1, 1.5, 2, 2.5, 3]);
+        });
+      }
+
+      itKnownWrong(
+        'is what a brew is stored with once it was recorded anew on it',
+        'the brew keeps the kind of the machine before, with the scripts of the Xenia',
+        async () => {
+          await edit(new SanremoStub());
+          await chooseStartScript(driver, 3);
+          await recordAnew();
+          await driver.press('finish');
+          await driver.press('save');
+
+          const [{ brew }] = driver.result().brews;
+          expect(brew.preparationDeviceBrew.type).toBe(
+            PreparationDeviceType.XENIA,
+          );
+        },
+      );
+
+      it('is neither started nor read by one that was made without a machine', async () => {
+        await edit();
+        await recordAnew();
+
+        expect(commands()).toEqual([]);
+        expect(pressures()).toEqual([]);
+        expect(driver.result().flow.weight.length).toBeGreaterThan(300);
       });
     });
 

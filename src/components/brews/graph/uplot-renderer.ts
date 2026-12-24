@@ -71,6 +71,12 @@ export interface UplotRendererOptions {
   /** Injected for tests; defaults to window.requestAnimationFrame. */
   requestFrame?: (callback: FrameRequestCallback) => number;
   cancelFrame?: (handle: number) => void;
+  /**
+   * Only the lines that are shown make the axes of a live graph longer; a
+   * hidden one does so once it is shown again, with all that came meanwhile.
+   * By default every line does, hidden or not.
+   */
+  growsWithShown?: boolean;
 }
 
 export const MAX_PIXEL_RATIO = 2;
@@ -238,6 +244,7 @@ interface Look {
 export class UplotRenderer implements BrewChartPort {
   private readonly requestFrame: (callback: FrameRequestCallback) => number;
   private readonly cancelFrame: (handle: number) => void;
+  private readonly growsWithShown: boolean;
 
   private lib: UPlotCtor | null = null;
   private el: HTMLElement | null = null;
@@ -288,6 +295,7 @@ export class UplotRenderer implements BrewChartPort {
       options.requestFrame ?? ((cb) => window.requestAnimationFrame(cb));
     this.cancelFrame =
       options.cancelFrame ?? ((h) => window.cancelAnimationFrame(h));
+    this.growsWithShown = options.growsWithShown ?? false;
   }
 
   public async mount(el: HTMLElement, opts: MountOptions): Promise<void> {
@@ -653,9 +661,14 @@ export class UplotRenderer implements BrewChartPort {
     return kind === 'live' ? this.live : this.ref;
   }
 
+  /** Whether what comes for a series makes its live axis longer now. */
+  private stretchesAxis({ kind, id }: SeriesDef): boolean {
+    return kind === 'live' && !(this.growsWithShown && this.hidden.has(id));
+  }
+
   /**
    * Extent of the data and the dashed lines on an axis. A fitted axis leaves hidden series out; a
-   * live axis does not, so a series shown again later is not clipped.
+   * live axis does so only with growsWithShown, and a series shown again later is not clipped.
    * `from` gives the first sample index to look at per series.
    */
   private extentOn(
@@ -706,7 +719,7 @@ export class UplotRenderer implements BrewChartPort {
             def,
           );
         const fresh = this.extentOn(axisId, true, (d) =>
-          d.kind === 'live'
+          this.stretchesAxis(d)
             ? (this.consumed.get(d.id) ?? 0)
             : Number.MAX_SAFE_INTEGER,
         );
@@ -714,7 +727,7 @@ export class UplotRenderer implements BrewChartPort {
         this.liveRanges.set(axisId, range);
       }
       for (const def of this.layout.drawn) {
-        if (def.kind === 'live') {
+        if (this.stretchesAxis(def)) {
           this.consumed.set(def.id, this.live?.length(def.id) ?? 0);
         }
       }

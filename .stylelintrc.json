@@ -20,10 +20,15 @@
   "overrides": [
     {
       "files": [
+        "src/app/baristamode/barista-live/**/*.scss",
         "src/app/beans/ai-import/**/*.scss",
         "src/app/beans/bean-form/**/*.scss",
         "src/app/beans/bean-freeze/**/*.scss",
         "src/app/beans/bean-scan/**/*.scss",
+        "src/app/brew/brew-form/**/*.scss",
+        "src/app/brew/live/**/*.scss",
+        "src/app/brew/machines/**/*.scss",
+        "src/app/brew/sheets/**/*.scss",
         "src/app/helper/**/*.scss",
         "src/app/info/**/*.scss",
         "src/app/mill/**/*.scss",
@@ -39,6 +44,10 @@
         "src/app/statistic/**/*.scss",
         "src/app/roasting-section/roast/**/*.scss",
         "src/app/water-section/water/water-form/**/*.scss",
+        "src/components/brews/devices-sheet/**/*.scss",
+        "src/components/brews/graph/line-chips/**/*.scss",
+        "src/components/brews/live/**/*.scss",
+        "src/components/brews/note-line/**/*.scss",
         "src/components/ui/**/*.scss",
         "src/theme/_bq-blocks.scss"
       ],

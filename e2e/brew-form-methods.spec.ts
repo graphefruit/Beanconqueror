@@ -6,8 +6,12 @@ import {
   BREW_TEST_START,
   brewAction,
   brewField,
+  expectBrewFormOpen,
   leaveBrewForm,
+  liveViewButton,
+  mainBrewButton,
   openAddBrew,
+  startButton,
   vesselField,
   WATER,
 } from './support/brew-form';
@@ -105,7 +109,7 @@ async function expectMethodView(page: Page, kind: Kind): Promise<void> {
   await expect(button(page, 'Temperature')).toBeVisible();
   await shown(button(page, 'Pressure'), espresso);
   await expect(button(page, 'Choose reference curve')).toBeVisible();
-  await expect(button(page, 'Maximize flow graph')).toBeVisible();
+  await expect(liveViewButton(page)).toBeVisible();
   await expect(button(page, 'Maximize controls')).toHaveCount(0);
   // The graph and its buttons are a named group, also for a screen reader.
   await expect(
@@ -149,13 +153,9 @@ async function expectMethodView(page: Page, kind: Kind): Promise<void> {
   }
 }
 
-async function openForm(page: Page, open: () => Promise<void>): Promise<void> {
-  await open();
-  // A trial click waits until the modal has finished sliding in.
-  await page.getByRole('button', { name: 'Save' }).click({ trial: true });
-  await expect(
-    page.getByRole('button', { name: /^Bean Type, / }),
-  ).toBeVisible();
+async function openEdit(page: Page): Promise<void> {
+  await brewAction(page, 'Edit');
+  await expectBrewFormOpen(page);
 }
 
 /**
@@ -173,14 +173,6 @@ async function cancelForm(page: Page, asks: boolean): Promise<void> {
   await expect(page.getByRole('dialog')).toHaveCount(0);
 }
 
-const openAdd = (page: Page) =>
-  openForm(page, () =>
-    page
-      .getByRole('button', { name: 'New brew' })
-      .filter({ visible: true })
-      .click(),
-  );
-
 test('each kind of method shows its fields, scale buttons and devices, and switches them in the open form', async ({
   page,
 }) => {
@@ -193,7 +185,7 @@ test('each kind of method shows its fields, scale buttons and devices, and switc
   });
 
   // A new brew opens with the method used last, the V60.
-  await openAdd(page);
+  await openAddBrew(page);
   await expect(
     page.getByRole('button', { name: 'Preparation, V60' }),
   ).toBeVisible();
@@ -212,7 +204,7 @@ test('each kind of method shows its fields, scale buttons and devices, and switc
   await cancelForm(page, false);
 
   // The stored brew was made with the V60.
-  await openForm(page, () => brewAction(page, 'Edit'));
+  await openEdit(page);
   await expectMethodView(page, 'filter');
   await chooseMethod(page, 'Sanremo');
   await expectMethodView(page, 'sanremo');
@@ -240,7 +232,7 @@ test.describe('the Sanremo YOU check', () => {
     const machine = machineGroup(page);
 
     // Switched on or off it answers, and the form shows the machine; the chip says when it is off.
-    await openAdd(page);
+    await openAddBrew(page);
     for (const [answer, chip, offShown] of [
       ['on', 'Device connection: Connected', false],
       ['off', 'Device connection: Connected, off', true],
@@ -290,7 +282,7 @@ test.describe('the Sanremo YOU check', () => {
     // The spinner of the check hides the form from the accessibility tree, the attribute not.
     const chipName = page.locator('brew-device-chip ion-chip');
 
-    await openAdd(page);
+    await openAddBrew(page);
     for (const answer of ['on', 'unreachable'] as const) {
       await connectSanremo(page, 'on');
       await chooseMethod(page, 'Sanremo');
@@ -337,14 +329,11 @@ test('the Sanremo YOU starts a program, and with YOUmod a place 1–16 chosen in
   await startWithFirstBrew(page, BREW_TEST_START, (data) => {
     addSanremo(data);
   });
-  await openAdd(page);
+  await openAddBrew(page);
   await chooseMethod(page, 'Sanremo');
 
   // Only recorded, the shot is started at the machine.
-  const main = page
-    .getByRole('region', { name: 'Brewing' })
-    .getByRole('button')
-    .last();
+  const main = mainBrewButton(page);
   await expect(main).toHaveAccessibleName('Wait for the machine, Sanremo YOU');
 
   // The standard firmware: the keys and manual, no place.
@@ -427,12 +416,12 @@ test('the parameters of a method hide its fields but keep graph and timer until 
     }
     await expect(vesselField(page)).toHaveCount(0);
     // Without any timed field the graph and the timer stay with the devices.
-    await expect(button(page, 'Start timer')).toBeVisible();
+    await expect(startButton(page)).toBeVisible();
     await expect(button(page, 'Choose reference curve')).toBeVisible();
     await expect(button(page, 'Brew options')).toBeVisible();
   };
   const expectGlobalParameters = async () => {
-    await expect(button(page, 'Start timer')).toBeVisible();
+    await expect(startButton(page)).toBeVisible();
     // The suggestion fields in the stored order: profile and vessel of the
     // recipe, the coffee type after the time.
     await expectAbove(page, [
@@ -443,7 +432,7 @@ test('the parameters of a method hide its fields but keep graph and timer until 
     ]);
   };
 
-  await openAdd(page);
+  await openAddBrew(page);
   await chooseMethod(page, 'Kalita Wave');
   await expect(
     page.getByRole('button', { name: 'Preparation, Kalita Wave' }),
@@ -456,7 +445,7 @@ test('the parameters of a method hide its fields but keep graph and timer until 
   // The form opened with the V60, used last.
   await cancelForm(page, true);
 
-  await openForm(page, () => brewAction(page, 'Edit'));
+  await openEdit(page);
   await expectGlobalParameters();
   await chooseMethod(page, 'Kalita Wave');
   await expectOwnParameters();
@@ -479,7 +468,7 @@ test('the profile alone shows its field with the graph, without the time', async
   await expectNoSections(page);
   // The graph and the timer stay with the devices.
   await expect(button(page, 'Choose reference curve')).toBeVisible();
-  await expect(button(page, 'Start timer')).toBeVisible();
+  await expect(startButton(page)).toBeVisible();
   await expect(brewField(page, 'Bloom Time / Pre-infusion')).toHaveCount(0);
   await expect(brewField(page, 'Brew profile')).toBeVisible();
 });

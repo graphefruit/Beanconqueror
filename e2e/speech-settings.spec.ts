@@ -1,7 +1,12 @@
 import type { Locator, Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
-import { BREW_TEST_START, openAddBrew } from './support/brew-form';
+import {
+  BREW_TEST_START,
+  finishBrew,
+  openAddBrew,
+  startBrew,
+} from './support/brew-form';
 import { startWithFirstBrew } from './support/first-brew';
 import { openFromProfile } from './support/profile';
 import { settingSwitch } from './support/settings';
@@ -89,14 +94,13 @@ test('says the brew start, the brew time the timer shows and the brew end', asyn
   await expect
     .poll(() => page.evaluate(() => Date.now()), { timeout: 10_000 })
     .toBeGreaterThan(opened + 1500);
-  await page.getByRole('button', { name: 'Start timer' }).click();
-  await expect(page.getByRole('button', { name: /^Done\b/ })).toBeVisible();
+  await startBrew(page);
   const spoken = () =>
     page.evaluate(() => (window as unknown as Spoken).spoken);
   // Every tick of the timer runs, as on a device.
   await page.clock.runFor(10_500);
   await expect.poll(spoken).toEqual(['Brew started', 'Time 5', 'Time 10']);
-  await page.getByRole('button', { name: /^Done\b/ }).click();
+  await finishBrew(page);
   await expect
     .poll(spoken)
     .toEqual(['Brew started', 'Time 5', 'Time 10', 'Brew end']);

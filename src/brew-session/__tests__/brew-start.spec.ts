@@ -85,9 +85,6 @@ describe('Starting a brew', () => {
   const open = (setup: Parameters<typeof openEspresso>[0]) =>
     openEspresso({ scale: undefined, settings: {}, ...setup });
   const main = () => driver.buttons().main;
-  /** What a screen reader calls the main button: its key, as no texts are loaded. */
-  const mainName = () =>
-    document.querySelector('app-brew-bar .main').getAttribute('aria-label');
 
   const machines: readonly [
     name: string,
@@ -177,7 +174,7 @@ describe('Starting a brew', () => {
     });
 
     expect(main()).toBe('start');
-    expect(mainName()).toBe('SANREMO_BREW.START_PLACE_SPOKEN');
+    expect(driver.mainName()).toBe('SANREMO_BREW.START_PLACE_SPOKEN');
   });
 
   for (const machine of ['GAGGIMATE', 'GAGGIUINO'] as const) {
@@ -268,11 +265,7 @@ describe('Starting a brew', () => {
       await waitForIt({ machine, unanswered: true });
 
       machine.comeBack();
-      [...document.querySelectorAll('ion-item')]
-        .find(({ textContent }) =>
-          textContent.includes('PREPARATION_MACHINE_RECONNECT'),
-        )
-        .click();
+      await driver.connectMachineAgain();
       await driver.wait(2000);
       await isOver();
     });
@@ -304,7 +297,7 @@ describe('Starting a brew', () => {
     await open({ machine: sanremo(PROFILE_P1_CONTROLLING) });
 
     expect(main()).toBe('start');
-    expect(mainName()).toBe('A11Y.START_TIMER');
+    expect(driver.mainName()).toBe('A11Y.START_TIMER');
   });
 
   for (const [name, make, { prototype }] of [
@@ -430,7 +423,7 @@ describe('Starting a brew', () => {
         setup: Parameters<typeof open>[0] = {},
       ): Promise<void> => {
         await open({ machine, ...setup });
-        expect(mainName()).toBe('BREW_BAR.WAIT_FOR_MACHINE_SPOKEN');
+        expect(driver.mainName()).toBe('BREW_BAR.WAIT_FOR_MACHINE_SPOKEN');
         await driver.press('waitForMachine');
       };
 
@@ -530,9 +523,7 @@ describe('Starting a brew', () => {
         expect(phase()).toBe('running');
         expect(driver.result().brew.brew_time).toBe(2);
         expect(driver.result().said).toEqual(['BREW_BAR.TIMER_STARTED']);
-        expect(document.activeElement).toBe(
-          document.querySelector('app-brew-bar .main'),
-        );
+        expect(driver.focused()).toBe(main());
       });
 
       it('is timed from the tap on when the machine cannot be reached', async () => {
@@ -869,7 +860,7 @@ describe('Starting a brew', () => {
       await driver.wait(200);
       expect(driver.result().messages).toEqual([TIMER_NOT_RESET]);
       expect(driver.result().brew.brew_time).toBe(31);
-      document.querySelector<HTMLElement>('.import-undo').click();
+      await driver.undoImport();
       await driver.wait(200);
       expect(driver.result().brew.brew_time).toBe(27);
 

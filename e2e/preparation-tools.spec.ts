@@ -6,6 +6,7 @@ import {
   backToBrews,
   brewAction,
   chooseInBrewSelect,
+  openAddBrew,
   openFieldsTemplate,
   saveBrew,
   setInForm,
@@ -468,10 +469,7 @@ test('the brew form offers the tools of the chosen method, the archived ones in 
 }) => {
   const data = createPreparationDataSetWithTools();
   await startAppWith(page, data);
-  await page
-    .getByRole('button', { name: 'New brew' })
-    .filter({ visible: true })
-    .click();
+  await openAddBrew(page);
   // Its own parameters leave the tools out.
   await chooseInBrewSelect(page, 'Preparation', PREPARATIONS.jebena);
   await expect(

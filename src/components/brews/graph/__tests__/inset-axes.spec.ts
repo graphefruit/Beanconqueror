@@ -44,6 +44,7 @@ function fakeChart(shown: Record<number, boolean>): {
     fillStyle: '',
     save: () => undefined,
     restore: () => undefined,
+    setLineDash: () => undefined,
     // Every character 6 canvas px wide.
     measureText: (text: string) => {
       measured.push(text);

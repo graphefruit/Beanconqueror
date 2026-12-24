@@ -371,6 +371,8 @@ export function strokeAxisLines(
   ctx.save();
   ctx.strokeStyle = colour;
   ctx.lineWidth = width;
+  // uPlot leaves the dash of the last line of the frame before on the context.
+  ctx.setLineDash([]);
   ctx.beginPath();
   ctx.moveTo(left, top);
   ctx.lineTo(left, bottom);

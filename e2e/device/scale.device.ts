@@ -1,9 +1,14 @@
 import { expect, type Page } from '@playwright/test';
 
 import {
+  backToBrewButton,
   BREW_FORM,
+  doneButton,
+  finishBrew,
+  resumeButton,
   saveBrew,
   showBrewsTab,
+  startButton,
   tapAddBrew,
 } from '../support/brew-form';
 import { chooseMethod } from '../support/brew-methods';
@@ -55,9 +60,6 @@ import { lastBrew, type StoredBrew } from './stored-brew';
 test.skip(!SCALE_NAME, 'DEVICE_SCALE names no scale');
 test.describe.configure({ timeout: 3 * 60_000 });
 
-const START = { name: 'Start timer', exact: true };
-/** While the clock runs, the button "Done" shows it. */
-const DONE = { name: /^Done\b/ };
 /** Longer without a reading, and the app would stop a machine too late. */
 const MOST_SILENCE_MS = 1_500;
 /** After that long without a reading the app itself says that its scale is silent. */
@@ -75,14 +77,7 @@ const ESPRESSO = {
 
 /** The live view, which "Start" has opened, goes back into the form once the clock stands. */
 async function backInForm(page: Page, timeout?: number): Promise<void> {
-  await expect(
-    page.getByRole('button', { name: 'Back to the brew' }),
-  ).toHaveCount(0, { timeout });
-}
-
-async function finishBrew(page: Page): Promise<void> {
-  await page.getByRole('button', DONE).click();
-  await backInForm(page);
+  await expect(backToBrewButton(page)).toHaveCount(0, { timeout });
 }
 
 /** Starts an espresso: its first drip comes after some four seconds, and 36 g within 15 s more. */
@@ -93,7 +88,7 @@ async function pullShot(
   await chooseMethod(page, 'Portafilter');
   const from = await phoneTime(page);
   await pour(page, 0);
-  await page.getByRole('button', START).click();
+  await startButton(page).click();
   await pause(4_300);
   await pour(page, 36, 15_000);
   return { from, flowsUntil: (await phoneTime(page)) + 15_000 };
@@ -185,12 +180,12 @@ test('a brew stores each reading, its amount and its pause', async ({
   await openForm(page);
   const from = await phoneTime(page);
   await pour(page, 0);
-  await page.getByRole('button', START).click();
+  await startButton(page).click();
   await pour(page, 100, 10_000);
   await pause(12_000);
   await finishBrew(page);
   await pause(4_000);
-  await page.getByRole('button', { name: 'Resume timer' }).click();
+  await resumeButton(page).click();
   await pour(page, 150, 6_000);
   await pause(8_000);
   await finishBrew(page);
@@ -248,7 +243,7 @@ test('a brew that waits for the first weight starts with it, not before', async 
   expect(ordersOf(atRest), 'orders at 0 g').not.toContain('START');
 
   await pour(page, 5);
-  await expect(page.getByRole('button', DONE)).toBeVisible();
+  await expect(doneButton(page)).toBeVisible();
   await pause(2_000);
   await finishBrew(page);
   await saveWhole(page);
@@ -294,7 +289,7 @@ test('a brew is weighed on while the app is in the background', async ({
 }) => {
   const page = await start();
   await openForm(page);
-  await page.getByRole('button', START).click();
+  await startButton(page).click();
   await pause(5_000);
   const away = await phoneTime(page);
   await leaveApp();
@@ -354,7 +349,7 @@ for (const [how, toldAfterMs] of [
     await openForm(page);
     await pour(page, 0);
     const from = await phoneTime(page);
-    await page.getByRole('button', START).click();
+    await startButton(page).click();
     await pour(page, 60, 4_000);
     await pause(6_000);
     const cut = await phoneTime(page);

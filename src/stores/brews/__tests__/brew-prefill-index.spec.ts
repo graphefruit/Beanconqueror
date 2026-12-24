@@ -1,3 +1,4 @@
+import { generateDataSet } from '../../../../e2e/support/synthetic-data';
 import { PreparationDeviceType } from '../../../classes/preparationDevice';
 import {
   DatedBrew,
@@ -154,6 +155,87 @@ describe('prefillIndex', () => {
     expect(burrUsesByMill.get('niche')).toEqual(
       new Map([['niche', { lastAt: 9 }]]),
     );
+  });
+
+  describe('of the brews that a bean was ground for', () => {
+    /** Ground on the Niche for a V60 of Kenya. */
+    const ground = (
+      grind_size: string | number | null,
+      at: number | string,
+      fields: Record<string, unknown> = {},
+    ) =>
+      brew(`${grind_size} at ${at}`, at, {
+        mill: 'niche',
+        grind_size,
+        ...fields,
+      });
+    const ofKenya = (brews: readonly unknown[]) =>
+      prefillIndex(brews).byGroupMillPreparation.get(
+        groupKey('kenya', millKey('niche', '', 'v60')),
+      );
+    const listed = (...brews: unknown[]) =>
+      (ofKenya(brews)?.brews ?? []).map(uuidOf);
+
+    it('lists them with their time, the newest first', () => {
+      const brews = [
+        ground('14', 1_560_000_000_000),
+        ground('15', 1_710_000_000),
+        ground('14', '1700000000'),
+      ];
+      const grinds = ofKenya(brews);
+
+      expect(grinds.brews).toEqual([
+        { brew: brews[1], at: 1_710_000_000 },
+        { brew: brews[2], at: 1_700_000_000 },
+        { brew: brews[0], at: 1_560_000_000 },
+      ]);
+      // Put in order once for all who ask.
+      expect(grinds.brews).toBe(grinds.brews);
+    });
+
+    it('lists the one stored first before others of the same time, as the newest value', () => {
+      const same = ofKenya([ground('15', 7), ground('14', 7)]);
+
+      expect(same.brews.map(uuidOf)).toEqual(['15 at 7', '14 at 7']);
+      expect(same.grind_size.brew).toBe('15 at 7');
+    });
+
+    it('keeps the grinder, its burrs, the preparation and the bean apart', () => {
+      expect(
+        listed(
+          ground('14', 1),
+          ground('20', 2, { mill: 'c40' }),
+          ground('21', 3, { mill_burr: 'ssp' }),
+          ground('22', 4, { method_of_preparation: 'espresso' }),
+          ground('23', 5, { bean: 'brazil' }),
+          ground('24', 6, { bean: '' }),
+        ),
+      ).toEqual(['14 at 1']);
+    });
+
+    it('passes over a brew without a grind size', () => {
+      expect(
+        listed(ground('14', 1), ground('', 2), ground('0', 3), ground(null, 4)),
+      ).toEqual(['14 at 1']);
+      expect(listed(ground('', 1, { mill_speed: 900 }))).toEqual([]);
+    });
+  });
+
+  it('is built from 30,000 brews in one pass, whose time is printed', () => {
+    const { BREWS } = generateDataSet({ brews: 30_000 });
+    const times = Array.from({ length: 9 }, () => {
+      const start = performance.now();
+      prefillIndex(BREWS);
+      return performance.now() - start;
+    }).sort((a, b) => a - b);
+    const [fastest] = times;
+    const median = times[4];
+
+    console.info(
+      `PERF ${JSON.stringify({ measure: 'prefill index', brews: BREWS.length, fastest, median })}`,
+    );
+    expect(prefillIndex(BREWS).byGroupMillPreparation.size).toBeGreaterThan(0);
+    expect(median).toBeLessThan(1000);
   });
 
   describe('of the machines', () => {

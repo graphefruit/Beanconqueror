@@ -3,7 +3,7 @@ import { accessibleName } from './accessible-name';
 type Button = HTMLButtonElement | HTMLIonButtonElement | HTMLIonItemElement;
 
 /** What a screen reader says for a button; Ionic hands an aria-label on to the button it renders. */
-function buttonName(button: Button): string {
+export function buttonName(button: Button): string {
   const rendered = button.shadowRoot?.querySelector('button');
   return rendered?.ariaLabel ?? button.ariaLabel ?? accessibleName(button);
 }

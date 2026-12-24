@@ -156,3 +156,44 @@ jobs:
             playwright-report-layout/
             test-results-layout/
           retention-days: 7
+
+  # The brew form that is built anew, on builds that hold it in place of the one of today
+  # (e2e/tools/new-brew.ts). The job goes with that one.
+  new-brew:
+    runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.1-noble
+      # Playwright starts its browser without the shared memory of the container, Karma does not.
+      options: --user 1001 --shm-size=1g
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install pnpm
+        uses: pnpm/action-setup@v5
+        with:
+          version: 10
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: 'pnpm'
+      - run: pnpm install
+        timeout-minutes: 3
+      # Without --browsers: karma.conf.js names the browser that starts in a container, too.
+      - run: CHROME_BIN="$(node -p "require('@playwright/test').chromium.executablePath()")" pnpm exec ng test --watch=false --configuration new-brew
+        timeout-minutes: 6
+      - run: pnpm run build:new-brew
+        timeout-minutes: 4
+      # Two workers, as WebKit runs here as well (see the job e2e).
+      - run: pnpm e2e:area @brew @barista --workers=2 --reporter=github,html
+        timeout-minutes: 10
+        env:
+          E2E_BREW: new
+          TZ: Europe/Berlin
+      - uses: actions/upload-artifact@v6
+        if: failure()
+        with:
+          name: playwright-report-new-brew
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7

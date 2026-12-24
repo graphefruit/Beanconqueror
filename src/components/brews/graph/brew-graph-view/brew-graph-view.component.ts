@@ -30,9 +30,9 @@ import { ThemeService } from '../../../../services/theme/theme.service';
 import { UILog } from '../../../../services/uiLog';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
 import { pluralKey } from '../../../../stores/core/plural-key';
-import type { LiveCurve } from '../../brew-brewing-graph/live-series-state';
 import type { ChartAnnotation } from '../brew-chart-port';
 import { FlowSeriesBuffer } from '../flow-series-buffer';
+import { curvesOf } from '../graph-curves';
 import {
   cursorClock,
   cursorStep,
@@ -49,8 +49,6 @@ import { describeCursor, describeFlowGraph } from '../graph-text-alternative';
 import { CursorLinePlugin } from '../overlays/cursor-line';
 import {
   initiallyVisible,
-  isCustomId,
-  seriesColour,
   seriesDefsFor,
   type SeriesDef,
   type SeriesId,
@@ -142,19 +140,13 @@ export class BrewGraphViewComponent {
   });
 
   /** Each line of the brew in its colour and whether it shows. */
-  public readonly curves = computed<LiveCurve[]>(() => {
-    const dark = this.theme.dark();
-    const hidden = this.hidden();
-    return this.defs()
-      .filter((d) => d.kind === 'live')
-      .map((d) => ({
-        key: d.id,
-        name: d.label,
-        color: seriesColour(d, dark),
-        visible: !hidden.has(d.id),
-        custom: isCustomId(d.id),
-      }));
-  });
+  public readonly curves = computed(() =>
+    curvesOf(
+      this.defs().filter((d) => d.kind === 'live'),
+      this.hidden(),
+      this.theme.dark(),
+    ),
+  );
   protected readonly end = computed(() =>
     tenths(Math.max(this.live()?.endTime() ?? 0, this.ref()?.endTime() ?? 0)),
   );
@@ -219,9 +211,7 @@ export class BrewGraphViewComponent {
   private readonly beside = computed(() =>
     namesBeside(
       this.textScale(),
-      this.named().map(
-        (c) => this.nameHeights().get(c.key as SeriesId) ?? this.nameLine(),
-      ),
+      this.named().map((c) => this.nameHeights().get(c.key) ?? this.nameLine()),
       this.size().height,
     ),
   );
@@ -233,7 +223,7 @@ export class BrewGraphViewComponent {
     }
     const colours = new Map(curves.map((c) => [c.key, c.color]));
     return lineEndNames(
-      curves.map((c) => ({ id: c.key as SeriesId, label: c.name })),
+      curves.map((c) => ({ id: c.key, label: c.name })),
       this.ends(),
       this.size().height,
       this.nameLine(),

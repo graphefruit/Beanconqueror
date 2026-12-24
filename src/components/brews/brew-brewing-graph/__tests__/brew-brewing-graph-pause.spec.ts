@@ -6,6 +6,7 @@ import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparati
 import { FlowSeriesBuffer } from '../../graph/flow-series-buffer';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
 import { linkSensorsOf } from './link-sensors-of';
+import { linkMachineOf } from './machine-of-form';
 import { recorderWith } from './recorder-with';
 import { sourcesWith } from './sources-with';
 
@@ -49,6 +50,7 @@ describe('BrewBrewingGraphComponent timer pause', () => {
       },
     );
     linkSensorsOf(component);
+    linkMachineOf(component);
     const stubs = component as unknown as Record<
       'speakBrewEnd' | 'updateChart',
       () => void

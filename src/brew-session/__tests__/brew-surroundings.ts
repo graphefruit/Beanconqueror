@@ -164,13 +164,13 @@ export function storedData(setup: BrewSetup): Record<string, unknown[]> {
     ],
     BREWS: [
       ...((machine || setup.before) && setup.mode === 'form' ? [before] : []),
-      ...(setup.mode === 'edit' ? [storedBrew()] : []),
+      ...(setup.mode === 'edit' ? [storedBrew(setup.stored)] : []),
     ],
   });
 }
 
 /** A brew of yesterday without a graph. */
-function storedBrew(): Brew {
+function storedBrew(different: BrewSetup['stored']): Brew {
   const brew = withUuid(new Brew(), STORED_BREW, {
     bean: 'bean',
     mill: 'mill',
@@ -178,6 +178,7 @@ function storedBrew(): Brew {
     grind_weight: 18,
     brew_time: 30,
     brew_beverage_quantity: 36,
+    ...different,
   });
   brew.config.unix_timestamp = MORNING.getTime() / 1000 - 24 * 60 * 60;
   return brew;
@@ -399,6 +400,11 @@ export class BrewSurroundings {
   public openDialog(id: string, content: Element): Promise<object> {
     this.shown.push({ id, content });
     return this.untilClosed(id);
+  }
+
+  /** The app has opened the dialog, and it is not closed yet. */
+  public isOpen(id: string): boolean {
+    return this.dialogs.has(id);
   }
 
   /** Closes a dialog, by the app or by a tap in it; false when it is not open. */

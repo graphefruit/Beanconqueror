@@ -9,6 +9,7 @@ import { BrewFlow } from '../../../../classes/brew/brewFlow';
 import { useRunningClock } from '../../../../test-utils/fake-clock';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
 import { linkSensorsOf } from './link-sensors-of';
+import { linkMachineOf } from './machine-of-form';
 import { recorderWith } from './recorder-with';
 import { sourcesWith } from './sources-with';
 
@@ -79,6 +80,7 @@ describe('BrewBrewingGraphComponent reset while editing', () => {
       spyOn(component, method).and.stub();
     }
     linkSensorsOf(component);
+    linkMachineOf(component);
     redrawGraph = spyOn(component, 'redrawGraph').and.stub();
     readReference = spyOn<any>(
       component,
