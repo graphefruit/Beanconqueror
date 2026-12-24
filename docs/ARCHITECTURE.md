@@ -2021,10 +2021,10 @@ flowchart LR
   it runs. The countdown of a brew that saves itself, the live view, the shots of
   the barista mode, the voice and the vibration rely on that (`brew-end.spec.ts`).
 - The live view goes back to the form after every stop: "Done", a device or the
-  machine. A brew that is about to save itself keeps it until it is saved, and
-  so does the barista mode, which has no form to go back to. It comes in again
-  when the brew goes on, e.g. after a pause at the scale, but not after "Done",
-  with which the user chose the form.
+  machine. A brew that ended without "Done" and is about to save itself keeps it
+  until it is saved, and so does the barista mode, which has no form to go back
+  to. It comes in again when the brew goes on, e.g. after a pause at the scale,
+  but not after "Done", with which the user chose the form.
 - The live view draws the graph a second time from the same buffers, and the
   graph it covers rests, so only one of them paints. A reading goes into the
   record and the buffers whatever is open (`brew-brewing-live-view.spec.ts`).
