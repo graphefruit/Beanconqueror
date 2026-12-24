@@ -57,10 +57,8 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
   public readonly initialSeconds = input<number>();
   public readonly initialMilliseconds = input<number>();
 
-  @Output() public timerStarted = new EventEmitter();
   @Output() public timerPaused = new EventEmitter<StopCause>();
   @Output() public timerReset = new EventEmitter();
-  @Output() public timerResumed = new EventEmitter();
   @Output() public timerTicked = new EventEmitter();
   @Output() public bloomTimer = new EventEmitter();
   @Output() public dripTimer = new EventEmitter();
@@ -254,14 +252,11 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
       this.startTimer();
     }
   }
-  public startTimer(_resumed: boolean = false, _emit: boolean = true): void {
+  public startTimer(_resumed: boolean = false): void {
     if (_resumed) {
       this.clock.resume();
     } else {
       this.clock.start();
-      if (_emit && this.timerStartPressed.observers.length <= 0) {
-        this.timerStarted.emit();
-      }
     }
     this.changeEvent();
   }
@@ -325,9 +320,6 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
 
   public resumeTimer(): void {
     this.startTimer(true);
-    if (this.timerResumedPressed.observers.length <= 0) {
-      this.timerResumed.emit();
-    }
   }
 
   public getSeconds(): number {

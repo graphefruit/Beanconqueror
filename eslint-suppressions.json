@@ -1927,7 +1927,7 @@
   },
   "src/components/brew-timer/brew-timer.component.ts": {
     "@angular-eslint/prefer-output-emitter-ref": {
-      "count": 13
+      "count": 11
     },
     "@angular-eslint/prefer-signals": {
       "count": 3

@@ -505,7 +505,7 @@ describe('BrewTimerComponent', () => {
     // The barista mode resets a second after a shot, the next shot starts the time over.
     timer.reset();
     timer.initTimer(false);
-    timer.startTimer(false, false);
+    timer.startTimer();
 
     expect(uninstallFakeClock).not.toThrow();
   });
@@ -576,7 +576,7 @@ describe('BrewTimerComponent', () => {
     await settle(2.4);
     // The machine reports its shot; the time starts over with it.
     fixture.componentInstance.initTimer(false);
-    fixture.componentInstance.startTimer(false, false);
+    fixture.componentInstance.startTimer();
     await settle(2);
 
     expect(ticks.slice(3)).toEqual([

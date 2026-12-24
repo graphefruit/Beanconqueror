@@ -2089,7 +2089,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     if (this.baristamode) {
       this.timerStarted('machine');
     }
-    timer?.startTimer(false, false);
+    timer?.startTimer();
     if (hasWaited) {
       this.dropReadingsOfWait();
     }
