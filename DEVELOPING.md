@@ -1472,6 +1472,9 @@ the maintainer decides to use it, and only if the fallback build passed its test
     Android.
   - Keep the credentials stored on the device when importing: files written by 9.0 hold them
     empty, and 8.8 would overwrite the stored ones.
+  - Store the time of a cut graph once, as whole seconds and the rest below 1000 ms
+    (`brew-popover-cut.component.ts`). 8.8 stores it twice, and UPDATE_21, which repairs that, does
+    not run again at a start.
   - Remove the `LAST_RESTORE` value on start. 8.8 does not stamp changed entries, so 9.0 could
     take the data for an unchanged import and delete that backup first when rotating.
 - [ ] Version above the broken 9.0 in every number (`versionName`, `versionCode`,
@@ -1481,5 +1484,5 @@ the maintainer decides to use it, and only if the fallback build passed its test
       the backups in `pre-import/` stay. Unlike 9.0, 8.8 deletes daily backups older than eight
       days. Entries added or changed in 8.8 have no or outdated change info.
 - [ ] The fixed 9.0 (for example 9.0.2) adds a new data update step that fills in the missing
-      change info, after the backup like every update step. UPDATE_16 to UPDATE_19 count as done
+      change info, after the backup like every update step. UPDATE_16 to UPDATE_21 count as done
       and do not run again.

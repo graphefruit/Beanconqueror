@@ -791,9 +791,9 @@ export class UIUpdate {
             }
             break;
           case 'UPDATE_21': {
-            // Gives the brews whose graph was cut in 8.8 the time they were
-            // cut to; they showed about twice of it. They keep their change
-            // info: every device repairs its own copy the same way.
+            // Gives the brews whose graph was cut in 8.8 their right time;
+            // they showed about twice of it. They keep their change info:
+            // every device repairs its own copy the same way.
             let repaired = 0;
             const saved = await this.uiBrewStorage.backfillWithoutTouch(
               (_brews) => (repaired = repairCutTimes(_brews)),
