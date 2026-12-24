@@ -155,6 +155,21 @@ describe('Brew session', () => {
       expect(commands()).toEqual([runScript(3), STOP_SCRIPT]);
     });
 
+    it('is started by none of its scripts after a stop when another method was chosen before the brew goes on', async () => {
+      await startEspresso({
+        machine: new XeniaStub({ firstDrip: 4, atWeight: 5, grams: 34 }),
+        otherMethod: {},
+      });
+      await driver.play(stopAtWeight, { to: 4000 });
+      await driver.press('finish');
+      await driver.changeMethod();
+      await driver.changeMethod();
+      await driver.press('resume');
+      await driver.play(stopAtWeight, { from: 4000, to: 36_000 });
+      expect(driver.result().brew.coffee_first_drip_time).toBe(7);
+      expect(commands()).toEqual([runScript(3), STOP_SCRIPT, STOP_SCRIPT]);
+    });
+
     // It says when it dripped, and is no moment to start anything.
     describe('when the time of the first drip is entered', () => {
       beforeEach(() =>

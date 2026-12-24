@@ -10,7 +10,13 @@ import { RecordedScale } from './recorded-devices';
 import stopAtWeight from './recordings/stop-at-weight.json';
 import { importedMachineStub } from './silent-machine-stubs';
 import { useBrewSession } from './use-brew-session';
-import { OVERVIEW, runScript, SCRIPTS, XeniaStub } from './xenia-stub';
+import {
+  OVERVIEW,
+  runScript,
+  SCRIPTS,
+  STOP_SCRIPT,
+  XeniaStub,
+} from './xenia-stub';
 
 /** One whose shots are only imported, and which the app knows to be there or away after three seconds. */
 const importedLate = (type: 'GAGGIMATE' | 'GAGGIUINO', isThere = true) => {
@@ -131,7 +137,7 @@ describe('Brew session', () => {
 
   describe('a Xenia that answers only once the timer runs', () => {
     beforeEach(async () => {
-      const machine = new XeniaStub();
+      const machine = new XeniaStub({ firstDrip: 4, atWeight: 5, grams: 34 });
       machine.answersAfter = 3000;
       const scale = new RecordedScale();
       await openEspresso({ scale, otherMethod: { machine } });
@@ -150,13 +156,18 @@ describe('Brew session', () => {
       expect(driver.result().messages).toEqual([]);
     });
 
-    it('is still told nothing when the brew then goes on', async () => {
+    it('runs none of them either when the brew then goes on, and is only stopped at the weight', async () => {
       await driver.press('resume');
       await driver.play(stopAtWeight, { to: 20_000 });
       expect(phase()).toBe('running');
-      expect(driver.result().brew.brew_time).toBe(22);
-      expect(driver.result().flow.weight.length).toBeGreaterThan(190);
+      const { brew, flow } = driver.result();
+      expect(brew.brew_time).toBe(22);
+      expect(brew.coffee_first_drip_time).toBeGreaterThan(2);
+      expect(flow.weight.length).toBeGreaterThan(190);
       expect(commands()).toEqual([]);
+
+      await driver.play(stopAtWeight, { from: 20_000, to: 36_000 });
+      expect(commands()).toEqual([STOP_SCRIPT]);
     });
   });
 

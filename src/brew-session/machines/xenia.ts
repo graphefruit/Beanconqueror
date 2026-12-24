@@ -84,8 +84,12 @@ export class XeniaBrewMachine implements BrewMachine {
   private beat$: Observable<number> | undefined;
   /** The stop, or the script in its place. */
   private shotStop = new ShotStop();
-  /** It was told to stop before the brew went on, so it may stand since then. */
-  private mayStand = false;
+  /**
+   * It was started for this shot and not told to stop since, as far as this part
+   * knows. In every other brew, as one that goes on after "Done" or that came to
+   * this machine in the middle, it may stand, and a script would start it.
+   */
+  private brews = false;
   /** The brew has told of the first drip of the shot. */
   private hasDripped = false;
   /** Beats since its last value. */
@@ -107,6 +111,7 @@ export class XeniaBrewMachine implements BrewMachine {
     }
     const { listening } = this;
     this.expectShot();
+    this.brews = true;
     listening?.follow(
       this.beat$.pipe(elementAt(LOOK_BEAT)),
       () => void this.startAgain(listening),
@@ -118,7 +123,6 @@ export class XeniaBrewMachine implements BrewMachine {
     const listening = MachineListening.inPlaceOf(this.listening, listener);
     this.listening = listening;
     if (resumed) {
-      this.mayStand ||= this.shotStop.asked;
       this.shotStop = new ShotStop();
     } else {
       this.expectShot();
@@ -137,7 +141,13 @@ export class XeniaBrewMachine implements BrewMachine {
   }
 
   public stop(cause: MachineStopCause): Promise<MachineStopResult> {
-    return this.shotStop.ask(() => this.sendStop(cause));
+    const script =
+      cause === 'weightReached' && this.mayRunScripts()
+        ? this.choice().scriptAtWeightReachedId
+        : 0;
+    // It may stand from now on, whatever becomes of the stop.
+    this.brews = false;
+    return this.shotStop.ask(() => this.sendStop(cause, script));
   }
 
   public weightStop(): WeightStopTarget | null {
@@ -171,7 +181,7 @@ export class XeniaBrewMachine implements BrewMachine {
   /** Nothing of the shot before counts for the next one. */
   private expectShot(): void {
     this.shotStop = new ShotStop();
-    this.mayStand = false;
+    this.brews = false;
     this.hasDripped = false;
   }
 
@@ -183,9 +193,8 @@ export class XeniaBrewMachine implements BrewMachine {
     return shotStart({ type: this.type, choice: this.choice() }) === 'app';
   }
 
-  /** A script that comes after a stop would start the machine once more, and nothing would stop it. */
   private mayRunScripts(): boolean {
-    return this.isStartedByApp() && !this.shotStop.asked && !this.mayStand;
+    return this.brews && this.isStartedByApp();
   }
 
   private read(listening: MachineListening): void {
@@ -244,15 +253,14 @@ export class XeniaBrewMachine implements BrewMachine {
     }
   }
 
-  private async sendStop(cause: MachineStopCause): Promise<MachineStopResult> {
-    const { scriptAtWeightReachedId } = this.choice();
+  /** @param script the one to run in place of the stop; 0 for none */
+  private async sendStop(
+    cause: MachineStopCause,
+    script: number,
+  ): Promise<MachineStopResult> {
     try {
-      if (
-        cause === 'weightReached' &&
-        scriptAtWeightReachedId > 0 &&
-        !this.mayStand
-      ) {
-        await this.run('Weight reached script', scriptAtWeightReachedId);
+      if (script > 0) {
+        await this.run('Weight reached script', script);
       } else {
         await this.give(
           this.driver.stopScript(),

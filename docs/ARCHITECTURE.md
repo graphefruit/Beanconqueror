@@ -1415,10 +1415,9 @@ stop. What the brew chose at the machine, and how long its coffee runs on after 
 stop, the part asks for each time it needs it. All parts share two things. What
 runs for a brew that listens ends with it (`machine-listening.ts`). And a brew may
 ask for the stop at any time and again: it goes out once for a shot, and another
-time only when the machine may brew on after it (`shot-stop.ts`), so no caller
-keeps book of it. The Move 2 also gets it again when it came before the start was
-through, and once it or a Xenia was asked to stop, the app starts nothing of that
-shot any more. Their files are `move2.ts` and `xenia.ts`.
+time only when the machine may brew on after it (`shot-stop.ts`). The Move 2 also
+gets it again when it came before the start was through. Their files are `move2.ts`
+and `xenia.ts`.
 
 The part of the Sanremo YOU has three files: `sanremo.ts` starts it and tells
 YOUmod, its other firmware, that the app holds a weight; `sanremo-reader.ts` makes
@@ -1490,9 +1489,16 @@ A Sanremo YOU gets another stop only while it shows a shot: its own, if it has n
 taken the first stop, or one that somebody has started since. A Xenia and a Move 2
 do not tell whether they brew, and after "Done" somebody may have started them
 again by hand. So the weight stops them all the same then, but not twice at the
-same one. A Xenia runs no script any more once it was told to stop, neither for
-the weight nor for the first drip, as that would start one that stands. Nor does
-the look two seconds after the start, whether its script runs, start it again then.
+same one. The parts do not know which weight has stopped a shot, so the graph
+component keeps that, and whether the machine was told to stop before the brew went
+on.
+
+A Xenia runs scripts only in a shot that the app has started at it and not told to
+stop since, as a script starts one that stands. That goes for the script of the
+first drip, for that of the weight, in whose place the machine is stopped then, and
+for the look two seconds after the start, which runs the first script once more
+where it does not run. A brew that goes on after "Done", or that came to the
+machine in the middle, starts nothing there, whatever was chosen in between.
 
 What a Xenia was told in a shot belongs to its result, a line each with the time of
 the brew. The graph component keeps the lines beside the recording (`machineNotes`)

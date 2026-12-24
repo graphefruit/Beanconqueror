@@ -293,6 +293,16 @@ describe('XeniaBrewMachine, told what to do', () => {
     expect(notes().at(-1)).toBe('Weight reached script - general 1 (1)');
   });
 
+  it('runs none of its scripts in a brew that goes on with it without a start by the app, and is stopped at the weight', async () => {
+    await connect({ firstDrip: 4, atWeight: 5, grams: 34 });
+    listen(true);
+    await xenia.machine.firstDrip();
+    await advance(5000);
+    expect(commands()).toEqual([]);
+    expect(await xenia.machine.stop('weightReached')).toBe('sent');
+    expect(commands()).toEqual([STOP_SCRIPT]);
+  });
+
   describe('its script for the first drip', () => {
     it('is told to have failed, and noted all the same', async () => {
       await connect({ firstDrip: 4 });
