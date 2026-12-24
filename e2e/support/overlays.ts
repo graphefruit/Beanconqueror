@@ -94,8 +94,26 @@ export async function showDataLoss(
   return { answer };
 }
 
-/** Opens the page the start shows when the database cannot be read; it stays open. */
-export async function showDatabaseNotRead(page: Page): Promise<void> {
+/** What the start finds to help against a database it cannot use. */
+export type DatabaseWay = 'restart' | 'choose' | 'renew' | 'rescue';
+
+/**
+ * Opens the page the start shows when the database cannot be read; it stays open. `way` is what
+ * the start found to help: the database of the test works, so it would find nothing wrong.
+ */
+export async function showDatabaseNotRead(
+  page: Page,
+  way: DatabaseWay = 'choose',
+): Promise<void> {
+  await page.evaluate((found) => {
+    const ng = (window as unknown as { ng: AngularDevHooks }).ng;
+    const app = ng.getComponent(document.querySelector('app-root')!) as {
+      uiExportImportHelper: {
+        databaseRenewal: { way: () => Promise<DatabaseWay> };
+      };
+    };
+    app.uiExportImportHelper.databaseRenewal.way = () => Promise.resolve(found);
+  }, way);
   // The page stays open: the step ends only with the test, which rejects it.
   runStartStep(page, '__importChosenBackupOfUnreadableDatabase', []).catch(
     () => undefined,

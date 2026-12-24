@@ -9,6 +9,7 @@ import { StartPage } from '../../popover/start-data/start-page';
 import { FakeStartPage } from '../../test-utils/fake-start-page';
 import { createLegacyData } from '../../test-utils/legacy-data-fixture';
 import { withoutRetryDelay } from '../../test-utils/without-retry-delay';
+import { DatabaseRenewal } from '../database-renewal';
 import { EventQueueService } from '../queueService/queue-service.service';
 import { UIAlert } from '../uiAlert';
 import { UIBrewStorage } from '../uiBrewStorage';
@@ -76,7 +77,12 @@ function createLog() {
 describe('Checking the internal backup at start-up with a database that cannot be read', () => {
   const INTERNAL_BACKUP_URI = 'file:///data/Beanconqueror.zip';
 
-  beforeEach(() => withoutRetryDelay());
+  let noteStart: jasmine.Spy;
+
+  beforeEach(() => {
+    withoutRetryDelay();
+    noteStart = jasmine.createSpy('noteStart');
+  });
 
   /**
    * The app on a device storing `_stored`, with `_backupFile` as its
@@ -182,6 +188,14 @@ describe('Checking the internal backup at start-up with a database that cannot b
         { provide: ModalController, useValue: { create: createModal } },
         // The page was loaded again before, and that did not help.
         { provide: ViewReload, useValue: { isFirstLoad: () => false } },
+        // It opens, so a backup can be imported over what cannot be read.
+        {
+          provide: DatabaseRenewal,
+          useValue: {
+            noteStart,
+            way: () => Promise.resolve('choose'),
+          },
+        },
       ],
     });
     await TestBed.inject(UIStorage).init();
@@ -212,6 +226,13 @@ describe('Checking the internal backup at start-up with a database that cannot b
     return new Uint8Array(await (await helper.buildExportZIP()).arrayBuffer());
   }
 
+  /** How often the page offered the backups; it is open before that already. */
+  function timesAsked(_startPage: FakeStartPage): number {
+    return _startPage
+      .views('unreadable')
+      .filter((_view) => _view.way === 'choose').length;
+  }
+
   /** Writes the automatic backups as the app does after a change. */
   async function saveAutomaticBackups(
     _helper: UIExportImportHelper,
@@ -233,7 +254,10 @@ describe('Checking the internal backup at start-up with a database that cannot b
     await waitUntil(() => startPage.shown.length > 0);
     await new Promise((_resolve) => setTimeout(_resolve, 20));
 
-    expect(startPage.shown).toEqual([{ kind: 'unreadable' }]);
+    expect(startPage.shown).toEqual([
+      { kind: 'unreadable', way: 'restart' },
+      { kind: 'unreadable', way: 'choose' },
+    ]);
     expect(started).toBeFalse();
     // Nothing is imported by itself.
     expect(importBackup).not.toHaveBeenCalled();
@@ -252,8 +276,10 @@ describe('Checking the internal backup at start-up with a database that cannot b
 
     await helper.checkDatabaseReadable();
 
-    expect(startPage.views('unreadable').length).toBe(1);
+    expect(timesAsked(startPage)).toBe(1);
     expect(importBackup).toHaveBeenCalledTimes(1);
+    // The app can be used again: this start does not count as a failed one.
+    expect(noteStart.calls.allArgs()).toEqual([[false], [true]]);
     // Nothing is saved first, as the data cannot be read.
     expect(startPage.views('running')).toEqual([
       { kind: 'running', steps: ['replace'], current: 'replace' },
@@ -363,18 +389,17 @@ describe('Checking the internal backup at start-up with a database that cannot b
       VERSION: [{ updatedDataVersions: ['UPDATE_1'] }],
     };
     const backupFile = await writeBackupFile(data);
-    const { helper, importBackup, popover, showIOSIndexedDBIssues } =
-      await startApp(
-        data,
-        { readable: true, unreadableKeys: ['BREWS'] },
-        backupFile,
-        [INTERNAL_BACKUP_URI],
-      );
+    const { helper, importBackup, popover, startPage } = await startApp(
+      data,
+      { readable: true, unreadableKeys: ['BREWS'] },
+      backupFile,
+      [INTERNAL_BACKUP_URI],
+    );
 
     await helper.checkBackup();
 
     expect(popover).not.toHaveBeenCalled();
-    expect(showIOSIndexedDBIssues).toHaveBeenCalledTimes(1);
+    expect(startPage.shown[0].kind).toBe('unreadable');
     expect(importBackup).toHaveBeenCalledTimes(1);
     // A backup of the current data would fail and stop the import.
     expect(importBackup.calls.mostRecent().args[3]).toBeTrue();
@@ -392,7 +417,7 @@ describe('Checking the internal backup at start-up with a database that cannot b
 
     await helper.checkBackup();
 
-    expect(startPage.views('unreadable').length).toBe(2);
+    expect(timesAsked(startPage)).toBe(2);
     expect(importBackup).toHaveBeenCalledTimes(1);
   });
 
@@ -417,7 +442,7 @@ describe('Checking the internal backup at start-up with a database that cannot b
       cause,
       'DATA_BACKUP.NOTHING_CHANGED_TITLE',
     );
-    expect(startPage.views('unreadable').length).toBe(2);
+    expect(timesAsked(startPage)).toBe(2);
     expect(importBackup).toHaveBeenCalledTimes(2);
   });
 
@@ -451,7 +476,7 @@ describe('Checking the internal backup at start-up with a database that cannot b
       expect(startPage.views('failed')).toEqual([
         { kind: 'failed', messageKey: message, previous: false },
       ]);
-      expect(startPage.views('unreadable').length).toBe(2);
+      expect(timesAsked(startPage)).toBe(2);
       expect(importBackup).toHaveBeenCalledTimes(2);
     });
   }
@@ -480,7 +505,7 @@ describe('Checking the internal backup at start-up with a database that cannot b
       'ERROR_ON_FILE_READING',
       jasmine.any(Error),
     );
-    expect(startPage.views('unreadable').length).toBe(2);
+    expect(timesAsked(startPage)).toBe(2);
     expect(importBackup).toHaveBeenCalledTimes(1);
   });
 

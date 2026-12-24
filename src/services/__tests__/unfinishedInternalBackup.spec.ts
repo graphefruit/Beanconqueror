@@ -5,6 +5,7 @@ import { Storage } from '@ionic/storage';
 
 import { StartPage } from '../../popover/start-data/start-page';
 import { answering, FakeStartPage } from '../../test-utils/fake-start-page';
+import { DatabaseRenewal } from '../database-renewal';
 import { PRE_IMPORT_BACKUP_FILES } from '../preImportBackup/pre-import-backup-files';
 import { EventQueueService } from '../queueService/queue-service.service';
 import { UIAlert } from '../uiAlert';
@@ -141,6 +142,14 @@ async function startApp(
   TestBed.configureTestingModule({
     providers: [
       { provide: ViewReload, useValue: { isFirstLoad: () => false } },
+      // Its database is the one of the browser, not that of this test.
+      {
+        provide: DatabaseRenewal,
+        useValue: {
+          noteStart: () => undefined,
+          way: () => Promise.resolve('choose'),
+        },
+      },
       UIExportImportHelper,
       UIStorage,
       {

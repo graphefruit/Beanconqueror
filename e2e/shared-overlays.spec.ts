@@ -388,6 +388,43 @@ test.describe('dialogs of a damaged installation', () => {
       ).toBeVisible();
     });
 
+    test('a database that never opens again is replaced only after a yes, and never when it opens after all', async ({
+      page,
+    }) => {
+      await showDatabaseNotRead(page, 'renew');
+      const renew = page.getByRole('button', { name: 'Make a new database' });
+      await renew.click();
+
+      // The browser holds no backup.
+      const question = page.getByRole('heading', {
+        name: 'Make a new database?',
+      });
+      await expect(question).toBeVisible();
+      await expect(
+        page.getByText('finds no readable latest backup'),
+      ).toBeVisible();
+      await expect(
+        page.getByRole('button', { name: 'Unsure? Write to us' }),
+      ).toBeVisible();
+      await page.getByRole('button', { name: 'Back', exact: true }).click();
+      await expect(question).toBeHidden();
+      await expect(renew).toBeVisible();
+
+      await renew.click();
+      const loaded = page.waitForEvent('load');
+      await page.getByRole('button', { name: 'Delete and make new' }).click();
+      // The database of the test opens, so it is kept and only the page loaded again.
+      await loaded;
+      await expect(
+        page.getByRole('tab', { name: 'Brews' }).first(),
+      ).toBeVisible();
+      expect(
+        await page.evaluate(async () =>
+          (await indexedDB.databases()).map(({ name }) => name),
+        ),
+      ).toContain('__baristaDB');
+    });
+
     test('data restored without asking is shown with its numbers until "Next"', async ({
       page,
     }) => {

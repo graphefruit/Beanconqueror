@@ -1,6 +1,17 @@
-import { EnvironmentProviders, makeEnvironmentProviders } from '@angular/core';
+import {
+  EnvironmentProviders,
+  inject,
+  InjectionToken,
+  makeEnvironmentProviders,
+} from '@angular/core';
 
 import { Drivers, Storage } from '@ionic/storage';
+
+/** The name of the database; tests use one of their own. */
+export const DATABASE_NAME = new InjectionToken<string>('DATABASE_NAME', {
+  providedIn: 'root',
+  factory: () => '__baristaDB',
+});
 
 /**
  * The database every install has used since the start. Name, the default
@@ -19,7 +30,7 @@ export function provideAppStorage(): EnvironmentProviders {
       provide: Storage,
       useFactory: () =>
         new Storage({
-          name: '__baristaDB',
+          name: inject(DATABASE_NAME),
           driverOrder: [
             window.indexedDB ? Drivers.IndexedDB : Drivers.LocalStorage,
           ],

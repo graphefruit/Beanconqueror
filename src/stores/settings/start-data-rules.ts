@@ -66,6 +66,58 @@ export function backupDate(
   };
 }
 
+/** What a database that the start cannot use answers when it is asked directly. */
+export type DatabaseAnswer =
+  /** It opens and can be read; a new page reaches it as well. */
+  | 'works'
+  /** It opens, but reading it fails. */
+  | 'unreadable'
+  /** An error instead of the database. */
+  | 'refused'
+  /** Nothing in time, which says nothing about the database. */
+  | 'silent';
+
+/** What helps against a database the start cannot use. */
+export type DatabaseWay =
+  /** Starting the app again, which mostly helps; nothing else is offered yet. */
+  | 'restart'
+  /** It opens but cannot be read, or not by the start: a backup can be imported over it. */
+  | 'choose'
+  /** It does not open start after start: a new one. */
+  | 'renew'
+  /** Nothing helps from here: the backup can be shared before a new installation. */
+  | 'rescue';
+
+/**
+ * `failedStarts` counts the starts of the app in a row that could not use the
+ * database, this one included. iOS often fails to open a healthy one until
+ * the app is started again, so a new one is never offered at the first.
+ */
+export function databaseWay(found: {
+  readonly answer: DatabaseAnswer;
+  /** A database or file of its own can be made, so the storage works. */
+  readonly storageWorks: boolean;
+  readonly failedStarts: number;
+}): DatabaseWay {
+  if (found.answer === 'unreadable') {
+    return 'choose';
+  }
+  if (found.failedStarts < 2) {
+    return 'restart';
+  }
+  if (found.answer === 'works') {
+    // Read again before an import, which then saves it first.
+    return 'choose';
+  }
+  return found.answer === 'refused' && found.storageWorks ? 'renew' : 'rescue';
+}
+
+/** The internal backup, as the start restores it into a new database. */
+export interface StartBackup {
+  readonly date: BackupDate;
+  readonly counts: EntryCounts;
+}
+
 /** How an import at the start ended. */
 export type StartImportOutcome =
   | { readonly kind: 'imported'; readonly backupWritten: boolean }
@@ -91,7 +143,18 @@ export type StartView =
       readonly rows: readonly LossRow[];
       readonly date: BackupDate;
     }
-  | { readonly kind: 'unreadable' }
+  | {
+      readonly kind: 'unreadable';
+      readonly way: DatabaseWay;
+      /** The latest backup cannot be read either, so an older one is needed. */
+      readonly backupNotRead?: boolean;
+    }
+  | {
+      /** Asks before the database is deleted for a new one. */
+      readonly kind: 'renew';
+      /** What comes back; undefined when there is no readable backup. */
+      readonly backup: StartBackup | undefined;
+    }
   | {
       readonly kind: 'running';
       readonly steps: readonly ImportStep[];
@@ -114,7 +177,16 @@ export type StartView =
     };
 
 /** The answers a page of the start gives; the rest it handles itself. */
-export type StartAnswer = 'import' | 'keep' | 'choose' | 'previous' | 'next';
+export type StartAnswer =
+  | 'import'
+  | 'keep'
+  | 'choose'
+  | 'previous'
+  | 'next'
+  /** Show what a new database would hold. */
+  | 'renew'
+  /** Delete the database for a new one. */
+  | 'delete';
 
 /**
  * The steps of an import at the start: saving the current data when it is

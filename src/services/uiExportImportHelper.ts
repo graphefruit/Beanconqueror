@@ -22,8 +22,10 @@ import {
 import { storedLanguage } from '../stores/settings/settings-rules';
 import {
   backupDate,
+  DatabaseWay,
   lossRows,
   START_COUNTED,
+  StartBackup,
   StartFile,
   StartImportOutcome,
   startSteps,
@@ -51,6 +53,7 @@ import {
   NotABackupError,
   splitExportJoinProblem,
 } from './backup-format-rules';
+import { DatabaseRenewal } from './database-renewal';
 import { appLanguageOfSystem } from './i18n/start-language-rules';
 import {
   PreImportBackupError,
@@ -174,6 +177,7 @@ export class UIExportImportHelper {
   private readonly uiLog = inject(UILog);
   private readonly platform = inject(Platform);
   private readonly viewReload = inject(ViewReload);
+  private readonly databaseRenewal = inject(DatabaseRenewal);
   private readonly uiFileHelper = inject(UIFileHelper);
   private readonly uiAlert = inject(UIAlert);
   private readonly uiSettingsStorage = inject(UISettingsStorage);
@@ -600,6 +604,7 @@ export class UIExportImportHelper {
   private async __getBiggerFileBackupOrAutomatic(): Promise<{
     fileData: any;
     isAutomaticBackup: boolean;
+    unreadable: boolean;
   }> {
     const parsedJSON: any = await this.readBackupZIPFile();
 
@@ -617,7 +622,7 @@ export class UIExportImportHelper {
     ) {
       fileData = parsedJSON;
     }
-    return { fileData, isAutomaticBackup };
+    return { fileData, isAutomaticBackup, unreadable: parsedJSON === null };
   }
   private async checkBackupAndSeeIfDataAreCorrupted() {
     try {
@@ -665,7 +670,7 @@ export class UIExportImportHelper {
       }
 
       // Otherwise the file decides, as it is the one restored.
-      const { fileData, isAutomaticBackup }: any = await (backup ??
+      const { fileData, isAutomaticBackup, unreadable }: any = await (backup ??
         this.__getBiggerFileBackupOrAutomatic());
 
       if (fileData) {
@@ -712,6 +717,10 @@ export class UIExportImportHelper {
         this.uiLog.log(
           "checkBackupAndSeeIfDataAreCorrupted - We didn't find any json backup data so we can't do any checks",
         );
+        // Here with a summary, the file held more than the device.
+        if (unreadable && (!hasData || summary)) {
+          await this.__keepUnreadableInternalBackup();
+        }
       }
     } catch (ex) {
       this.uiLog.log(
@@ -722,21 +731,46 @@ export class UIExportImportHelper {
   }
 
   /**
+   * Beanconqueror.zip is there but cannot be read as a backup, while the
+   * database is empty or held less. The automatic backups replace the file
+   * within seconds, so it is copied as it is first: parts of it may still be
+   * saved. Says so once. Never rejects.
+   */
+  private async __keepUnreadableInternalBackup(): Promise<void> {
+    if (!(await this.uiFileHelper.statInternalFile(INTERNAL_BACKUP_ZIP))) {
+      return;
+    }
+    const kept = await this.__keepInternalBackup(() =>
+      this.preImportBackup.copyDeclined(INTERNAL_BACKUP_ZIP),
+    );
+    if (kept !== 'before') {
+      await this.__useStartLanguage(true);
+      await this.__sayAtStart(
+        kept === 'now'
+          ? 'START_DATA.BACKUP_NOT_READ_KEPT'
+          : 'START_DATA.BACKUP_NOT_READ',
+      );
+    }
+  }
+
+  /**
    * The internal backup the user chose not to restore holds entries the
    * device lacks, and the next automatic backup replaces it and the backup
-   * of the day. So it is written as a backup file first, listed with those
-   * to import and never deleted by the app (PreImportBackupService
+   * of the day. So `_write` writes it as a backup file first, listed with
+   * those to import and never deleted by the app (PreImportBackupService
    * .writeDeclined). Until Beanconqueror.zip changes, every start offers it
    * again; one written since its last change is kept and no other is
    * written. When writing fails, the automatic backups leave
    * Beanconqueror.zip alone for this session, and the next start offers it
-   * again. Never rejects.
+   * again. Resolves when it was kept; never rejects.
    */
-  private async __keepDeclinedInternalBackup(_backup: unknown): Promise<void> {
+  private async __keepInternalBackup(
+    _write: () => Promise<string>,
+  ): Promise<'now' | 'before' | 'not'> {
     if (!this.preImportBackup.isAvailable()) {
       // The browser has no file system, and so no internal backup either.
       this.uiLog.info('Declined internal backup - kept, no file system');
-      return;
+      return 'before';
     }
     try {
       const internalBackup =
@@ -750,18 +784,17 @@ export class UIExportImportHelper {
         this.uiLog.log(
           'Declined internal backup - kept at an earlier start, not written again',
         );
-        return;
+        return 'before';
       }
-      const written = await this.preImportBackup.writeDeclined(
-        await this.buildExportZIP(_backup),
-      );
-      this.uiLog.log(`Declined internal backup - kept in ${written}`);
+      this.uiLog.log(`Declined internal backup - kept in ${await _write()}`);
+      return 'now';
     } catch (ex) {
       this.declinedInternalBackupNotKept = true;
       this.uiLog.error(
         'Declined internal backup - could not be written, Beanconqueror.zip is kept',
         ex,
       );
+      return 'not';
     }
   }
 
@@ -808,7 +841,9 @@ export class UIExportImportHelper {
     );
     this.uiLog.log(`Data loss at start-up - ${end}`);
     if (end === 'kept') {
-      await this.__keepDeclinedInternalBackup(_backup);
+      await this.__keepInternalBackup(async () =>
+        this.preImportBackup.writeDeclined(await this.buildExportZIP(_backup)),
+      );
     }
     // Also kept after a failed restore: its data may be needed again.
     if (end === 'other' || (end === 'kept' && failed)) {
@@ -822,8 +857,9 @@ export class UIExportImportHelper {
    * the list, the one written before the last import already chosen for
    * `previous`. After an import that changed nothing the page from before
    * shows again; "Next" after a failed import goes on with the start, or
-   * back to the database that cannot be read. Resolves which data is on the
-   * device: kept, the internal backup or something else.
+   * back to what was last found about a database that cannot be read.
+   * Resolves which data is on the device: kept, the internal backup or
+   * something else.
    */
   private async __decideOnStartPage(
     _first: StartView,
@@ -831,6 +867,7 @@ export class UIExportImportHelper {
   ): Promise<'kept' | 'internal' | 'other'> {
     const page = this.startPage;
     const state: StartPageState = { current: _first };
+    let unreadable = _first;
     await page.show(_first);
     for (;;) {
       const answer = await page.answer();
@@ -846,11 +883,73 @@ export class UIExportImportHelper {
         return state.imported ?? 'other';
       }
       if (answer === 'next') {
-        state.current = _first;
+        state.current = unreadable;
+      } else if (answer === 'renew' || answer === 'delete') {
+        state.current = await this.__renewOnStartPage(answer);
+        if (state.current.kind === 'unreadable') {
+          unreadable = state.current;
+        }
       } else {
         await this.__importOnStartPage(answer, _internal, state);
       }
       await page.show(state.current);
+    }
+  }
+
+  /**
+   * For a database that does not open any more: `renew` shows which backup
+   * comes back, `delete` deletes the database and loads the page again. That
+   * start finds no data and restores the internal backup by itself
+   * (__restoreSilently), also when the app is closed in between. Resolves
+   * the page to show next.
+   */
+  private async __renewOnStartPage(
+    _answer: 'renew' | 'delete',
+  ): Promise<StartView> {
+    if (_answer === 'renew') {
+      return { kind: 'renew', backup: await this.__internalBackupToRestore() };
+    }
+    try {
+      await this.uiAlert.showLoadingSpinner();
+      await this.databaseRenewal.renew();
+    } catch (ex) {
+      this.uiLog.error('The database could not be deleted', ex);
+      await this.__sayAtStart('START_DATA.NOT_RENEWED', ex);
+    }
+    // Trying again would fail alike; the backups can be shared from there.
+    return this.__unreadableView('rescue');
+  }
+
+  /** Before the app is deleted, the user has to know which backup is good. */
+  private async __unreadableView(_way: DatabaseWay): Promise<StartView> {
+    const view = { kind: 'unreadable', way: _way } as const;
+    if (_way !== 'rescue') {
+      return view;
+    }
+    const { fileData } = await this.__getBiggerFileBackupOrAutomatic();
+    return { ...view, backupNotRead: !fileData };
+  }
+
+  /** What the start restores into an empty database, when there is something. */
+  private async __internalBackupToRestore(): Promise<StartBackup | undefined> {
+    await this.uiAlert.showLoadingSpinner();
+    try {
+      const { fileData } = await this.__getBiggerFileBackupOrAutomatic();
+      if (!fileData) {
+        return undefined;
+      }
+      // Counted as the start restores it.
+      await this.uiStorage.removeDuplicateEntries(fileData);
+      return {
+        date: backupDate(
+          await this.__internalBackupTime(),
+          undefined,
+          undefined,
+        ),
+        counts: startFileOf(fileData).counts,
+      };
+    } finally {
+      await this.uiAlert.hideLoadingSpinner();
     }
   }
 
@@ -870,6 +969,8 @@ export class UIExportImportHelper {
         ? _internal
         : await this.__chooseAtStart(
             _answer === 'previous' ? _state.written : undefined,
+            _state.current.kind === 'unreadable' &&
+              _state.current.way === 'rescue',
           );
     if (!chosen) {
       return;
@@ -952,19 +1053,23 @@ export class UIExportImportHelper {
    * Opens the list of backups, `_written` chosen already, and reads the one
    * chosen; undefined when none was chosen or it cannot be read, after
    * saying why. The current data is only imported over without a backup of
-   * it when it still cannot be read.
+   * it when it still cannot be read. With `_onlyToShare` nothing can be
+   * imported, and the list says that sharing is what it is for.
    */
   private async __chooseAtStart(
     _written: string | undefined,
+    _onlyToShare: boolean,
   ): Promise<StartImport | undefined> {
     const modal = await this.modalController.create({
       component: SettingsChooseAutomaticBackupToImportComponent,
       id: SettingsChooseAutomaticBackupToImportComponent.POPOVER_ID,
       componentProps: {
         chosen: _written?.substring(_written.lastIndexOf('/') + 1),
-        hintKey: this.databaseNotRead
-          ? 'START_DATA.LIST_HINT_UNREADABLE'
-          : 'START_DATA.IMPORT_HINT',
+        hintKey: _onlyToShare
+          ? 'START_DATA.LIST_HINT_RESCUE'
+          : this.databaseNotRead
+            ? 'START_DATA.LIST_HINT_UNREADABLE'
+            : 'START_DATA.IMPORT_HINT',
       },
     });
     await modal.present();
@@ -1079,6 +1184,7 @@ export class UIExportImportHelper {
   public async checkDatabaseReadable(): Promise<void> {
     await this.__nameCompleteUnfinishedInternalBackup();
     const state = await this.uiStorage.getDataStateAtStart();
+    this.databaseRenewal.noteStart(state === 'data' || state === 'empty');
     if (state === 'unknown') {
       await this.__reloadOrAskAboutUnreadableDatabase();
     } else if (state === 'unanswered') {
@@ -1112,7 +1218,17 @@ export class UIExportImportHelper {
       'The database could not be read, the internal backup is not imported by itself and kept as it is',
     );
     await this.__useStartLanguage(false);
-    await this.__decideOnStartPage({ kind: 'unreadable' });
+    // Android takes seconds to tell what else helps, so the page is open meanwhile.
+    const restart: StartView = { kind: 'unreadable', way: 'restart' };
+    await this.startPage.show(restart);
+    const way = await this.databaseRenewal.way(
+      this.uiStorage.getStorage() !== null,
+    );
+    await this.__decideOnStartPage(
+      way === 'restart' ? restart : await this.__unreadableView(way),
+    );
+    // The start goes on with the backup that was chosen.
+    this.databaseRenewal.noteStart(true);
   }
 
   /**

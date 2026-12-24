@@ -97,6 +97,22 @@ test.describe('pages of the start about the data', () => {
     await shot(page, 'start-database-not-read');
   });
 
+  for (const way of ['restart', 'renew', 'rescue'] as const) {
+    test(`database not opened, ${way}`, async ({ page }) => {
+      await fixClock(page);
+      await startWithFirstBrew(page, BREW_TEST_START);
+      await showDatabaseNotRead(page, way);
+      await shot(page, `start-database-${way}`);
+      if (way === 'renew') {
+        await page.getByRole('button', { name: 'Make a new database' }).click();
+        await expect(
+          page.getByRole('heading', { name: 'Make a new database?' }),
+        ).toBeVisible();
+        await shot(page, 'start-database-renew-question');
+      }
+    });
+  }
+
   test('data restored', async ({ page }) => {
     await fixClock(page);
     await startWithFirstBrew(page, BREW_TEST_START);

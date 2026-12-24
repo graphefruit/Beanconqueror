@@ -43,12 +43,14 @@ for (const language of ['en', 'de'] as const) {
     let give: jasmine.Spy;
     let confirm: jasmine.Spy;
     let unsubscribe: jasmine.Spy;
+    let system: 'ios' | 'android';
     let t: (key: string, params?: Record<string, unknown>) => string;
 
     beforeEach(async () => {
       give = jasmine.createSpy('give');
       confirm = jasmine.createSpy('confirm').and.resolveTo('NO');
       unsubscribe = jasmine.createSpy('unsubscribe');
+      system = 'android';
       TestBed.configureTestingModule({
         imports: [StartDataPageComponent],
         providers: [
@@ -57,6 +59,7 @@ for (const language of ['en', 'de'] as const) {
           {
             provide: Platform,
             useValue: {
+              is: (_name: string) => _name === system,
               backButton: {
                 subscribeWithPriority: () => ({ unsubscribe }),
               },
@@ -396,7 +399,7 @@ for (const language of ['en', 'de'] as const) {
         StartDataPageComponent.prototype as unknown as { reload(): void },
         'reload',
       );
-      await show({ kind: 'unreadable' });
+      await show({ kind: 'unreadable', way: 'choose' });
 
       expect(readable(host().querySelector('h1'))).toBe(
         t('START_DATA.UNREADABLE_TITLE'),
@@ -414,8 +417,125 @@ for (const language of ['en', 'de'] as const) {
       expect(give.calls.allArgs()).toEqual([['choose']]);
     });
 
+    it('offers only to load the page again the first time the database does not open', async () => {
+      await show({ kind: 'unreadable', way: 'restart' });
+
+      expect([...host().querySelectorAll('.text')].map(readable)).toEqual([
+        t('START_DATA.UNREADABLE_TEXT'),
+        t('START_DATA.UNREADABLE_AGAIN'),
+      ]);
+      expect([...host().querySelectorAll('ion-button')].map(readable)).toEqual([
+        t('IOS_DATABASE_ISSUE_RELOAD_VIEW_BUTTON'),
+      ]);
+    });
+
+    it('offers a new database when it does not open start after start', async () => {
+      await show({ kind: 'unreadable', way: 'renew' });
+
+      expect([...host().querySelectorAll('.text')].map(readable)).toEqual([
+        t('START_DATA.UNREADABLE_TEXT'),
+        t('START_DATA.UNREADABLE_AGAIN'),
+      ]);
+      const renew = button(t('START_DATA.RENEW'));
+      expect(said(renew, 'aria-description')).toBe(t('START_DATA.RENEW_HINT'));
+      renew.click();
+      expect(give.calls.allArgs()).toEqual([['renew']]);
+    });
+
+    it('says how to save the backup when no database opens at all', async () => {
+      await show({ kind: 'unreadable', way: 'rescue' });
+
+      expect([...host().querySelectorAll('.text')].map(readable)).toEqual([
+        t('START_DATA.UNREADABLE_TEXT'),
+        t('START_DATA.UNREADABLE_AGAIN'),
+      ]);
+      const choose = button(t('CHOOSE_BACKUP'));
+      expect(said(choose, 'aria-description')).toBe(
+        t('START_DATA.RESCUE_HINT'),
+      );
+      choose.click();
+      expect(give.calls.allArgs()).toEqual([['choose']]);
+    });
+
+    it('says how to keep photos and graphs as well on iOS, where the Files app shows them', async () => {
+      system = 'ios';
+      fixture = TestBed.createComponent(StartDataPageComponent);
+      fixture.componentRef.setInput('flow', { view, give });
+
+      await show({ kind: 'unreadable', way: 'rescue' });
+
+      expect(said(button(t('CHOOSE_BACKUP')), 'aria-description')).toBe(
+        t('START_DATA.RESCUE_HINT_IOS'),
+      );
+      // The names of the folder import and of the section with it.
+      for (const key of ['FULL_IMPORT_FROM_DIRECTORY', 'SETTINGS_GROUP.DATA']) {
+        expect(t('START_DATA.RESCUE_HINT_IOS')).toContain(t(key));
+      }
+    });
+
+    it('asks to keep an older backup as well when the latest cannot be read, before the app is deleted', async () => {
+      await show({ kind: 'unreadable', way: 'rescue', backupNotRead: true });
+
+      expect(said(button(t('CHOOSE_BACKUP')), 'aria-description')).toBe(
+        `${t('START_DATA.RESCUE_NOT_READ')} ${t('START_DATA.RESCUE_HINT')}`,
+      );
+    });
+
+    it('shows the backup a new database starts with and what is lost, before it is deleted', async () => {
+      await show({
+        kind: 'renew',
+        backup: {
+          date: {
+            kind: 'known',
+            time: new Date(2026, 11, 22, 21, 30).getTime(),
+            older: false,
+          },
+          counts: { BEANS: 312, BREWS: 4210, PREPARATION: 6, MILL: 3 },
+        },
+      });
+
+      expect(readable(host().querySelector('h1'))).toBe(
+        t('START_DATA.RENEW_TITLE'),
+      );
+      expect(readable(host().querySelector('.sub'))).toContain('21:30');
+      expect([...host().querySelectorAll('.counts li')].map(readable)).toEqual([
+        `${t('NAV_BEANS')}312`,
+        `${t('NAV_BREWS')}${THOUSANDS[language]}`,
+        `${t('NAV_PREPARATION')}6`,
+        `${t('NAV_MILL')}3`,
+      ]);
+      expect([...host().querySelectorAll('.text')].map(readable)).toEqual([
+        t('START_DATA.RENEW_TEXT'),
+        t('START_DATA.RENEW_LOST'),
+      ]);
+      button(t('BACK')).click();
+      button(t('START_DATA.RENEW_CONFIRM')).click();
+      expect(give.calls.allArgs()).toEqual([['next'], ['delete']]);
+      button(t('START_DATA.UNSURE')).click();
+      expect(confirm).toHaveBeenCalledTimes(1);
+    });
+
+    it('says when the date of that backup is not known, and when there is none', async () => {
+      await show({
+        kind: 'renew',
+        backup: {
+          date: { kind: 'unknown' },
+          counts: { BEANS: 1, BREWS: 0, PREPARATION: 1, MILL: 1 },
+        },
+      });
+      expect(readable(host().querySelector('.sub'))).toBe(
+        t('START_DATA.DATE_UNKNOWN'),
+      );
+
+      await show({ kind: 'renew', backup: undefined });
+      expect(host().querySelector('.counts')).toBeNull();
+      expect([...host().querySelectorAll('.text')].map(readable)).toEqual([
+        t('START_DATA.RENEW_TEXT_EMPTY'),
+      ]);
+    });
+
     it('focuses the title of each view it shows', async () => {
-      await show({ kind: 'unreadable' });
+      await show({ kind: 'unreadable', way: 'choose' });
       await new Promise((resolve) => requestAnimationFrame(resolve));
       await fixture.whenStable();
       expect(document.activeElement?.textContent?.trim()).toBe(

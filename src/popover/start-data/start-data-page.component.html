@@ -62,10 +62,41 @@
         @case ('unreadable') {
           <h1 class="title" tabindex="-1">{{ 'START_DATA.UNREADABLE_TITLE' | translate }}</h1>
           <p class="text">{{ 'START_DATA.UNREADABLE_TEXT' | translate }}</p>
+          @if (view.way !== 'choose') {
+            <p class="text">{{ 'START_DATA.UNREADABLE_AGAIN' | translate }}</p>
+          }
           <div class="answers">
             <ion-button class="bq-primary" color="accent" (click)="reload()">{{ 'IOS_DATABASE_ISSUE_RELOAD_VIEW_BUTTON' | translate }}</ion-button>
-            <ion-button id="start-choose" class="bq-secondary" fill="outline" (click)="give('choose')">{{ 'CHOOSE_BACKUP' | translate }}</ion-button>
-            <app-button-hint class="hint" button="start-choose" [text]="'START_DATA.UNREADABLE_HINT' | translate" />
+            @if (view.way === 'renew') {
+              <ion-button id="start-renew" class="bq-secondary" fill="outline" (click)="give('renew')">{{ 'START_DATA.RENEW' | translate }}</ion-button>
+              <app-button-hint class="hint" button="start-renew" [text]="'START_DATA.RENEW_HINT' | translate" />
+            } @else if (view.way !== 'restart') {
+              <ion-button id="start-choose" class="bq-secondary" fill="outline" (click)="give('choose')">{{ 'CHOOSE_BACKUP' | translate }}</ion-button>
+              @let chooseHint = (view.way === 'rescue' ? rescueHintKey : 'START_DATA.UNREADABLE_HINT') | translate;
+              <app-button-hint class="hint" button="start-choose" [text]="view.backupNotRead ? ('START_DATA.RESCUE_NOT_READ' | translate) + ' ' + chooseHint : chooseHint" />
+            }
+          </div>
+        }
+        @case ('renew') {
+          <h1 class="title" tabindex="-1">{{ 'START_DATA.RENEW_TITLE' | translate }}</h1>
+          @if (renewal(); as backup) {
+            <p class="text">{{ 'START_DATA.RENEW_TEXT' | translate }}</p>
+            <p class="sub">
+              @if (backup.date) {
+                {{ 'START_DATA.BACKUP_FROM' | translate: { date: backup.date } }}
+              } @else {
+                {{ 'START_DATA.DATE_UNKNOWN' | translate }}
+              }
+            </p>
+            <ng-container [ngTemplateOutlet]="counts" [ngTemplateOutletContext]="{ rows: backup.rows, label: 'START_DATA.IN_BACKUP' }" />
+            <p class="text follow">{{ 'START_DATA.RENEW_LOST' | translate }}</p>
+          } @else {
+            <p class="text">{{ 'START_DATA.RENEW_TEXT_EMPTY' | translate }}</p>
+          }
+          <div class="answers">
+            <ion-button class="bq-primary" color="accent" (click)="give('delete')">{{ 'START_DATA.RENEW_CONFIRM' | translate }}</ion-button>
+            <ion-button class="bq-secondary" fill="outline" (click)="give('next')">{{ 'BACK' | translate }}</ion-button>
+            <ion-button class="contact bq-text" fill="clear" (click)="contact()">{{ 'START_DATA.UNSURE' | translate }}</ion-button>
           </div>
         }
         @case ('running') {
@@ -80,11 +111,7 @@
             <p class="sub centred">
               {{ 'START_DATA.AS_OF' | translate: { date: result.asOf ?? ('DATA_BACKUP.COMPARE_DATE_UNKNOWN' | translate) } }}
             </p>
-            <ul class="card counts" [attr.aria-label]="'START_DATA.ON_DEVICE' | translate">
-              @for (row of result.counts; track row.labelKey) {
-                <li><span>{{ row.labelKey | translate }}</span><span class="number">{{ row.count | appNumber }}</span></li>
-              }
-            </ul>
+            <ng-container [ngTemplateOutlet]="counts" [ngTemplateOutletContext]="{ rows: result.rows, label: 'START_DATA.ON_DEVICE' }" />
           }
           @if (view.backedUp) {
             <ion-list class="bq-rows before" inset lines="none">
@@ -121,6 +148,13 @@
     </ion-footer>
   }
 }
+<ng-template #counts let-rows="rows" let-label="label">
+  <ul class="card counts" [attr.aria-label]="label | translate">
+    @for (row of rows; track row.labelKey) {
+      <li><span>{{ row.labelKey | translate }}</span><span class="number">{{ row.count | appNumber }}</span></li>
+    }
+  </ul>
+</ng-template>
 <!-- Each button says what follows; the sentence shown is hidden from screen readers so it is not read twice. -->
 <ng-template #choice>
   <ion-button class="bq-primary" color="accent" [attr.aria-description]="'START_DATA.IMPORT_HINT' | translate" (click)="give('import')">{{ 'DATA_CORRUPTION_FOUND.IMPORT' | translate }}</ion-button>

@@ -405,12 +405,10 @@ export class UIStorage {
 
   /** Whether a part that could not be read still cannot. */
   private async __isPartUnreadable(): Promise<boolean> {
-    if (this.partUnreadable) {
-      this.partUnreadable = await this.readValues().then(
-        () => false,
-        () => true,
-      );
-    }
+    this.partUnreadable &&= await this.readValues().then(
+      () => false,
+      () => true,
+    );
     return this.partUnreadable;
   }
 
@@ -574,7 +572,10 @@ export class UIStorage {
     const previousNote: unknown = _backup?.[LAST_RESTORE_STORAGE_KEY];
     let importData: any;
     try {
-      importData = this.__asImported(_data, _backup);
+      importData = this.__asImported(
+        _data,
+        _backup ?? (await this.__settingsAlone()),
+      );
       await this.removeDuplicateEntries(importData);
       this.__fillMissingChangeInfo(importData);
       if (previousNote !== undefined) {
@@ -823,6 +824,17 @@ export class UIStorage {
       );
       return undefined;
     }
+  }
+
+  /**
+   * The settings when not all of the data can be read: they often still can,
+   * and hold passwords and keys no backup brings back.
+   */
+  private __settingsAlone(): Promise<unknown> {
+    return this._storage.get('SETTINGS').then(
+      (SETTINGS) => ({ SETTINGS }),
+      () => undefined,
+    );
   }
 
   /**

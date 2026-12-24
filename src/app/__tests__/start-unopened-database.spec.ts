@@ -1,9 +1,14 @@
 import { TestBed } from '@angular/core/testing';
 
 import { ModalController, Platform } from '@ionic/angular';
-import { Storage, StorageConfig } from '@ionic/storage';
+import { Storage } from '@ionic/storage';
 
-import { provideAppStorage } from '../../classes/angular/app-storage';
+import {
+  DATABASE_NAME,
+  provideAppStorage,
+} from '../../classes/angular/app-storage';
+import { StartPage } from '../../popover/start-data/start-page';
+import { DatabaseRenewal } from '../../services/database-renewal';
 import { EventQueueService } from '../../services/queueService/queue-service.service';
 import { UIAlert } from '../../services/uiAlert';
 import { UIBrewStorage } from '../../services/uiBrewStorage';
@@ -13,7 +18,9 @@ import { UILog } from '../../services/uiLog';
 import { UISettingsStorage } from '../../services/uiSettingsStorage';
 import { ImportNotRolledBackError, UIStorage } from '../../services/uiStorage';
 import { ViewReload } from '../../services/view-reload';
+import { StartAnswer } from '../../stores/settings/start-data-rules';
 import { createMockUILog } from '../../test-utils';
+import { FakeStartPage } from '../../test-utils/fake-start-page';
 import { createLegacyData } from '../../test-utils/legacy-data-fixture';
 import { withoutRetryDelay } from '../../test-utils/without-retry-delay';
 import { AppComponent } from '../app.component';
@@ -85,6 +92,10 @@ function refusedOpening(): IDBOpenDBRequest {
 /** A request the web view never answers, as iOS leaves it when it suspends the process of the storage. */
 const UNANSWERED = {} as IDBOpenDBRequest;
 
+/** What the internal backup holds, and when it was written. */
+const BACKUP = { brews: 5, beans: 2 };
+const BACKUP_TIME = new Date(2026, 11, 22, 21, 30).getTime();
+
 type StartEnd = 'loads the page again' | 'asks' | 'goes on';
 
 /**
@@ -100,6 +111,8 @@ describe('Opening the database at the start', () => {
   let failing: number;
   let uiStorage: UIStorage;
   let helper: UIExportImportHelper;
+  /** The page of the start; it asks and nobody answers, unless a test does. */
+  let startPage: FakeStartPage;
   /** How long a second lasts in which the start waits for the database, in ms. */
   let second: number;
   let system: 'ios' | 'android';
@@ -133,9 +146,21 @@ describe('Opening the database at the start', () => {
       };
     });
 
+    startPage = new FakeStartPage(() => {
+      void end('asks');
+      return undefined;
+    });
+    const backupFile = async () =>
+      new Uint8Array(
+        await (
+          await helper.buildExportZIP(createLegacyData(BACKUP))
+        ).arrayBuffer(),
+      );
+
     TestBed.configureTestingModule({
       providers: [
         provideAppStorage(),
+        { provide: DATABASE_NAME, useValue: name },
         {
           provide: Platform,
           useValue: {
@@ -158,6 +183,7 @@ describe('Opening the database at the start', () => {
           },
         },
         { provide: ModalController, useValue: { create: () => end('asks') } },
+        { provide: StartPage, useFactory: () => startPage },
         {
           provide: ViewReload,
           useValue: {
@@ -168,29 +194,20 @@ describe('Opening the database at the start', () => {
         {
           provide: UIFileHelper,
           useValue: {
-            statInternalFile: () => Promise.resolve({}),
+            statInternalFile: () => Promise.resolve({ mtime: BACKUP_TIME }),
             readInternalFileAsText: () => Promise.reject(new Error('no file')),
-            readInternalFileAsUint8Array: async () =>
-              new Uint8Array(
-                await (
-                  await helper.buildExportZIP(
-                    createLegacyData({ brews: 5, beans: 2 }),
-                  )
-                ).arrayBuffer(),
-              ),
+            readInternalFileAsUint8Array: backupFile,
+            readFileAsUint8Array: backupFile,
           },
         },
       ],
     });
-    const storage = TestBed.inject(Storage) as unknown as {
-      _config: StorageConfig;
-    };
-    storage._config.name = name;
     uiStorage = TestBed.inject(UIStorage);
     helper = TestBed.inject(UIExportImportHelper);
   });
 
   afterEach(async () => {
+    localStorage.removeItem('database-failed-starts');
     Object.keys(inLocalStorage(name)).forEach((key) =>
       localStorage.removeItem(key),
     );
@@ -251,7 +268,7 @@ describe('Opening the database at the start', () => {
     await expectNothingWritten();
   });
 
-  it('tries to open the database only once before it asks, as that can take seconds', async () => {
+  it('tries to open the database only once to read it and once to find what helps, as that can take seconds', async () => {
     failing = Infinity;
 
     await start();
@@ -259,7 +276,7 @@ describe('Opening the database at the start', () => {
     const openings = (indexedDB.open as jasmine.Spy).calls
       .allArgs()
       .filter(([_name]) => _name === name);
-    expect(openings.length).toBe(1);
+    expect(openings.length).toBe(2);
   });
 
   it('loads the page again also when the database opens but cannot be read', async () => {
@@ -272,12 +289,26 @@ describe('Opening the database at the start', () => {
   it('asks without loading the page again when the database never answers', async () => {
     second = 10;
     firstLoad = true;
-    (indexedDB.open as jasmine.Spy).and.callFake((_name, _version) =>
-      _name === name ? UNANSWERED : openDatabase(_name, _version),
+    const open = (indexedDB.open as jasmine.Spy).and.callFake(
+      (_name, _version) =>
+        _name === name ? UNANSWERED : openDatabase(_name, _version),
     );
 
     expect(await start()).toBe('asks');
+    // Nor does it wait for it a second time to find what helps.
+    expect(open).toHaveBeenCalledTimes(1);
     await expectNothingWritten();
+  });
+
+  it('shows the page while it still finds out what helps, as that takes seconds on Android', async () => {
+    failing = Infinity;
+    spyOn(TestBed.inject(DatabaseRenewal), 'way').and.callFake(() =>
+      end('asks'),
+    );
+
+    expect(await start()).toBe('asks');
+
+    expect(startPage.shown).toEqual([{ kind: 'unreadable', way: 'restart' }]);
   });
 
   it('asks without loading the page again when the database opens but answers no read', async () => {
@@ -290,6 +321,177 @@ describe('Opening the database at the start', () => {
     expect(await start()).toBe('asks');
     // Nothing waits for an answer any more, but every read is refused.
     expect(await uiStorage.getDataState()).toBe('unknown');
+  });
+
+  it('counts a start that fails', async () => {
+    firstLoad = true;
+    failing = Infinity;
+
+    await start();
+
+    expect(localStorage.getItem('database-failed-starts')).toBe('1');
+  });
+
+  it('forgets the starts that failed once one works', async () => {
+    localStorage.setItem('database-failed-starts', '1');
+
+    expect(await start()).toBe('goes on');
+
+    expect(localStorage.getItem('database-failed-starts')).toBeNull();
+  });
+
+  describe('that never opens again', () => {
+    beforeEach(() => {
+      failing = Infinity;
+      // This start and the one before.
+      localStorage.setItem('database-failed-starts', '2');
+    });
+
+    function shownKinds(): string[] {
+      return startPage.shown.map((_view) => _view.kind);
+    }
+
+    it('is deleted once the user saw what comes back and agreed, and the page is loaded again', async () => {
+      const backup = createLegacyData(BACKUP) as Record<string, unknown[]>;
+      // The start restores no identical copies, so the page counts none.
+      await uiStorage.removeDuplicateEntries(backup);
+      startPage.answers = (_view) =>
+        _view.kind === 'unreadable' ? 'renew' : 'delete';
+
+      expect(await start()).toBe('loads the page again');
+
+      expect(startPage.shown).toEqual([
+        { kind: 'unreadable', way: 'restart' },
+        { kind: 'unreadable', way: 'renew' },
+        {
+          kind: 'renew',
+          backup: {
+            date: { kind: 'known', time: BACKUP_TIME, older: false },
+            counts: {
+              BEANS: backup['BEANS'].length,
+              BREWS: backup['BREWS'].length,
+              PREPARATION: backup['PREPARATION'].length,
+              MILL: backup['MILL'].length,
+            },
+          },
+        },
+      ]);
+      const names = (await indexedDB.databases()).map((_db) => _db.name);
+      expect(names).not.toContain(name);
+    });
+
+    it('stays as it is when the user goes back', async () => {
+      startPage.answers = (_view, _first) => {
+        if (_view.kind === 'renew') {
+          return 'next';
+        }
+        if (_first) {
+          return 'renew';
+        }
+        void end('asks');
+        return undefined;
+      };
+
+      expect(await start()).toBe('asks');
+
+      expect(shownKinds()).toEqual([
+        'unreadable',
+        'unreadable',
+        'renew',
+        'unreadable',
+      ]);
+      await expectNothingWritten();
+    });
+
+    it('is said to be still there when it cannot be deleted', async () => {
+      const holding = await resultOf(openDatabase(name));
+      const uiAlert = TestBed.inject(UIAlert);
+      const steps: unknown[] = [];
+      spyOn(uiAlert, 'showLoadingSpinner').and.callFake(async () => {
+        steps.push('spinner');
+      });
+      spyOn(uiAlert, 'hideLoadingSpinner').and.callFake(async () => {
+        steps.push('no spinner');
+      });
+      spyOn(uiAlert, 'showMessageWithDetails').and.callFake(
+        async (_message, _details) => {
+          steps.push([_message, _details]);
+        },
+      );
+      startPage.answers = (_view, _first) => {
+        if (_view.kind === 'unreadable' && !_first) {
+          return 'choose';
+        }
+        steps.length = 0;
+        return _view.kind === 'unreadable' ? 'renew' : 'delete';
+      };
+      const list = spyOn(
+        TestBed.inject(ModalController),
+        'create',
+      ).and.callFake(() => end('asks'));
+
+      expect(await start()).toBe('asks');
+      holding.close();
+
+      expect(steps).toEqual([
+        'spinner',
+        'no spinner',
+        ['START_DATA.NOT_RENEWED', jasmine.any(Error)],
+      ]);
+      // From there the backups can be shared, importing one would fail.
+      expect(startPage.shown.at(-1)).toEqual({
+        kind: 'unreadable',
+        way: 'rescue',
+        backupNotRead: false,
+      });
+      expect(list.calls.mostRecent().args[0].componentProps).toEqual(
+        jasmine.objectContaining({ hintKey: 'START_DATA.LIST_HINT_RESCUE' }),
+      );
+    });
+
+    it('leads back to the backups after an import that failed there, not to the deletion that failed', async () => {
+      const holding = await resultOf(openDatabase(name));
+      const list = spyOn(TestBed.inject(ModalController), 'create');
+      list.and.resolveTo({
+        present: () => Promise.resolve(),
+        onWillDismiss: () => Promise.resolve({ data: { choosenURI: 'a.zip' } }),
+      } as unknown as HTMLIonModalElement);
+      spyOn(helper, 'importBackup').and.rejectWith(
+        new ImportNotRolledBackError(false),
+      );
+      const answers: StartAnswer[] = ['renew', 'delete', 'choose', 'next'];
+      startPage.answers = () => {
+        const next = answers.shift();
+        if (!next) {
+          void end('asks');
+        }
+        return next;
+      };
+
+      expect(await start()).toBe('asks');
+      holding.close();
+
+      expect(startPage.shown.slice(-2)).toEqual([
+        jasmine.objectContaining({ kind: 'failed' }),
+        { kind: 'unreadable', way: 'rescue', backupNotRead: false },
+      ]);
+    });
+
+    it('is not deleted without saying that the latest backup cannot be read either', async () => {
+      const uiFileHelper = TestBed.inject(UIFileHelper);
+      spyOn(uiFileHelper, 'readInternalFileAsUint8Array').and.resolveTo(
+        new Uint8Array([80, 75]),
+      );
+      spyOn(TestBed.inject(DatabaseRenewal), 'way').and.resolveTo('rescue');
+
+      expect(await start()).toBe('asks');
+
+      expect(startPage.shown.at(-1)).toEqual({
+        kind: 'unreadable',
+        way: 'rescue',
+        backupNotRead: true,
+      });
+    });
   });
 
   it('asks the user as well when the storage library finds no database at all', async () => {

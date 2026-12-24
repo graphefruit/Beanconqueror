@@ -26,7 +26,7 @@ describe('StartPage', () => {
   });
 
   it('opens the page with the first view and changes only the view after it', async () => {
-    await page.show({ kind: 'unreadable' });
+    await page.show({ kind: 'unreadable', way: 'choose' });
     await page.show({
       kind: 'running',
       steps: ['replace'],
@@ -50,7 +50,7 @@ describe('StartPage', () => {
   });
 
   it('can only be closed by the start', async () => {
-    await page.show({ kind: 'unreadable' });
+    await page.show({ kind: 'unreadable', way: 'choose' });
     const { canDismiss } = create.calls.mostRecent().args[0] as {
       canDismiss: (_data: unknown, _role?: string) => Promise<boolean>;
     };
@@ -70,19 +70,19 @@ describe('StartPage', () => {
   });
 
   it('closes the page and opens a new one with the next view', async () => {
-    await page.show({ kind: 'unreadable' });
+    await page.show({ kind: 'unreadable', way: 'choose' });
     await page.close();
 
     expect(modal.dismiss).toHaveBeenCalledOnceWith(undefined, 'start');
     expect(page.view()).toBeUndefined();
 
-    await page.show({ kind: 'unreadable' });
+    await page.show({ kind: 'unreadable', way: 'choose' });
     expect(create).toHaveBeenCalledTimes(2);
   });
 
   it('does not reject when the page cannot be closed', async () => {
     modal.dismiss.and.rejectWith(new Error('gone'));
-    await page.show({ kind: 'unreadable' });
+    await page.show({ kind: 'unreadable', way: 'choose' });
 
     await expectAsync(page.close()).toBeResolved();
     expect(page.view()).toBeUndefined();
