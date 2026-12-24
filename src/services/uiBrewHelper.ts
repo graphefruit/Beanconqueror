@@ -11,6 +11,7 @@ import { BrewDetailComponent } from '../app/brew/brew-detail/brew-detail.compone
 import { BrewEditComponent } from '../app/brew/brew-edit/brew-edit.component';
 import { BrewRatingComponent } from '../app/brew/brew-rating/brew-rating.component';
 import { CuppingPageComponent } from '../app/cupping/cupping-page/cupping-page.component';
+import { sourcesOf } from '../brew-session/rules/measure-sources';
 import { Bean } from '../classes/bean/bean';
 import { Brew } from '../classes/brew/brew';
 import { BrewFlow } from '../classes/brew/brewFlow';
@@ -315,7 +316,21 @@ export class UIBrewHelper {
     }
 
     const scaleDevice: BluetoothScale = this.bleManager.getScale();
-    if (!!scaleDevice) {
+    const pressureDevice: PressureDevice = this.bleManager.getPressureDevice();
+    // One beside a machine that measures the same was connected, but not used.
+    const { weight, pressure } = sourcesOf({
+      machine: _brew.preparationDeviceBrew?.type,
+      machineAway: false,
+      scale: !!scaleDevice,
+      scaleSilent: false,
+      twoWeights: false,
+      pressureSensor: !!pressureDevice,
+      thermometer: false,
+      espresso:
+        _brew.getPreparation().style_type === PREPARATION_STYLE_TYPE.ESPRESSO,
+      barista: false,
+    });
+    if (weight === 'scale') {
       eventsToTrack.push({
         category: BREW_TRACKING.TITLE,
         action: BREW_TRACKING.ACTIONS.PARAMETER_USED + '_' + preparationName,
@@ -323,16 +338,12 @@ export class UIBrewHelper {
       });
     }
 
-    if (_brew.getPreparation().style_type === PREPARATION_STYLE_TYPE.ESPRESSO) {
-      const pressureDevice: PressureDevice =
-        this.bleManager.getPressureDevice();
-      if (!!pressureDevice) {
-        eventsToTrack.push({
-          category: BREW_TRACKING.TITLE,
-          action: BREW_TRACKING.ACTIONS.PARAMETER_USED + '_' + preparationName,
-          name: 'PRESSURE_DEVICE' + '_' + pressureDevice.device_name,
-        });
-      }
+    if (pressure === 'pressureSensor') {
+      eventsToTrack.push({
+        category: BREW_TRACKING.TITLE,
+        action: BREW_TRACKING.ACTIONS.PARAMETER_USED + '_' + preparationName,
+        name: 'PRESSURE_DEVICE' + '_' + pressureDevice.device_name,
+      });
     }
 
     const keys = Object.keys(checkData.manage_parameters);

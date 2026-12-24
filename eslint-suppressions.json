@@ -2699,9 +2699,6 @@
     },
     "no-async-promise-executor": {
       "count": 1
-    },
-    "no-extra-boolean-cast": {
-      "count": 2
     }
   },
   "src/services/uiBrewStorage.ts": {

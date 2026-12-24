@@ -1399,13 +1399,38 @@ describe('UIBrewHelper brew data', () => {
       connectedScale = { device_name: 'LUNAR-1A2B3C' };
       connectedPressureDevice = { device_name: 'PRS12345' };
 
-      helper.logUsedBrewParameters(link(recordedBrew()));
+      const brew = recordedBrew();
+      brew.preparationDeviceBrew.type = PreparationDeviceType.NONE;
+
+      helper.logUsedBrewParameters(link(brew));
 
       expect(trackedEvents()).toEqual([
         customParameters(false),
         used('SCALE_DEVICE_LUNAR-1A2B3C', 'Annas Bialetti'),
         used('PRESSURE_DEVICE_PRS12345', 'Annas Bialetti'),
       ]);
+    });
+
+    it('leaves out a device beside a machine that measured the same', () => {
+      preparation.style_type = PREPARATION_STYLE_TYPE.ESPRESSO;
+      connectedScale = { device_name: 'LUNAR-1A2B3C' };
+      connectedPressureDevice = { device_name: 'PRS12345' };
+
+      for (const [type, devices] of [
+        [
+          PreparationDeviceType.SANREMO_YOU,
+          [used('SCALE_DEVICE_LUNAR-1A2B3C')],
+        ],
+        [PreparationDeviceType.METICULOUS, []],
+      ] as const) {
+        const brew = recordedBrew();
+        brew.preparationDeviceBrew.type = type;
+        trackBulkEvents.calls.reset();
+        helper.logUsedBrewParameters(link(brew));
+        expect(trackedEvents())
+          .withContext(type)
+          .toEqual([customParameters(false), ...devices]);
+      }
     });
 
     it('leaves out the pressure device for a preparation that is no espresso', () => {
