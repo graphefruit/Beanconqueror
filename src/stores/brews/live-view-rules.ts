@@ -463,7 +463,11 @@ export function liveTargetRatio(
   return ratioShown(dose, target?.grams, language, { max: 1 });
 }
 
-/** What the brew has of the weight: no lifted cup, nothing of a scale that is gone. */
+/**
+ * What the brew has of the weight. `counted` is the last weight that it has taken: it
+ * stays while the scale is ignored and while a reading is refused, as that of a lifted
+ * cup, and there is none before the start. Of a scale that is gone it says nothing now.
+ */
 function taken({ weight, counted }: BrewReading): number | undefined {
   return weight === undefined ? undefined : counted;
 }
