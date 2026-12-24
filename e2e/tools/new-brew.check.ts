@@ -122,9 +122,10 @@ describe('formProblem', () => {
     // The stylesheets of all components are in the report, whether an app holds them or not.
     'src/app/brew/brew-add/brew-add.component.scss',
     'src/components/brews/graph/uplot-renderer.ts',
-    // Beside components of the form of today, but the large graph and the new live view need them.
+    // Beside components of the form of today, but the large graph and the new form need them as well.
     'src/app/brew/brew-flow/live-view-sheet.component.ts',
     'src/components/brews/brew-brewing-graph/live-series-state.ts',
+    'src/components/brews/brew-brewing-preparation-device/sanremo-place-sheet.component.ts',
   ];
   const today = [
     'src/app/brew/brew-add/brew-add.component.ts',

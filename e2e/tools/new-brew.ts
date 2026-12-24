@@ -8,7 +8,8 @@ export const NEW_BREW = process.env['E2E_BREW'] === 'new';
 
 /**
  * What only one of the two forms brings into an app, below src/: folders, and a component alone where
- * something beside it serves the other form as well. What both use has no place here.
+ * something beside it serves both. A part that both are to use lies outside of the folders of the new
+ * one, as long as there are two.
  */
 export const PARTS = {
   today: [
@@ -23,7 +24,7 @@ export const PARTS = {
     'components/brews/brew-bean-parts/',
     'components/brews/brew-brewing/',
     'components/brews/brew-brewing-graph/brew-brewing-graph.component.ts',
-    'components/brews/brew-brewing-preparation-device/',
+    'components/brews/brew-brewing-preparation-device/brew-brewing-preparation-device.component.ts',
     'components/brews/brew-device-chip/',
     'components/brews/brew-scale-row/',
     'components/brews/brew-unused-devices/',
