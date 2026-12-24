@@ -214,15 +214,12 @@ export class StandInSession implements BrewSession {
         return state.shot;
       case 'waiting':
         return undefined;
-      default: {
-        const time = this.clock.now();
-        return state.phase === 'running' || time.seconds > 0
-          ? shotOf({
-              measured: { ...untracked(this.measured), time },
-              stoppedBy: null,
-            })
+      case 'running':
+        return this.shotNow({ ...this.recorded(), stoppedBy: null });
+      default:
+        return this.clock.now().seconds > 0
+          ? this.shotNow({ stoppedBy: null })
           : undefined;
-      }
     }
   }
 
@@ -281,15 +278,7 @@ export class StandInSession implements BrewSession {
     if (state.phase === 'running') {
       this.ran = state;
     }
-    this.clock.pause();
-    const whole = shotOf({
-      ...shot,
-      measured: {
-        ...untracked(this.measured),
-        time: this.clock.now(),
-        ...shot.measured,
-      },
-    });
+    const whole = this.wholeShot(shot);
     this.end(whole);
     this.tell({ kind: 'stopped', shot: whole });
   }
@@ -309,13 +298,12 @@ export class StandInSession implements BrewSession {
   /** All that was measured is thrown away, as a shot where a brew ran or was over. */
   public reset(): void {
     const { phase } = untracked(this.state);
-    const shot = this.shotSoFar();
+    const shot = phase === 'running' ? this.wholeShot() : this.shotSoFar();
     this.empty();
     this.state.set({ phase: 'before' });
     this.tell({
       kind: 'reset',
-      ...(phase === 'running' && { shot: { ...shot, stoppedBy: 'button' } }),
-      ...(phase === 'done' && { shot }),
+      ...((phase === 'running' || phase === 'done') && { shot }),
     });
   }
 
@@ -358,6 +346,29 @@ export class StandInSession implements BrewSession {
     this.clock.dispose();
     this.told.complete();
     this.sent.complete();
+  }
+
+  /** What a brew that runs has recorded beside what is measured: here nothing. */
+  protected recorded(): Partial<Shot> {
+    return {};
+  }
+
+  /** A brew that runs ends here: its shot, with what a test says of it. */
+  protected wholeShot(shot: Partial<Shot> = {}): Shot {
+    this.clock.pause();
+    return this.shotNow({ ...this.recorded(), ...shot });
+  }
+
+  /** A shot with all that is measured by now. */
+  private shotNow(shot: Partial<Shot>): Shot {
+    return shotOf({
+      ...shot,
+      measured: {
+        ...untracked(this.measured),
+        time: this.clock.now(),
+        ...shot.measured,
+      },
+    });
   }
 
   /**

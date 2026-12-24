@@ -11,6 +11,7 @@ import type {
   BrewSessionOptions,
   LoadedShot,
   Measured,
+  Shot,
   WeightStop,
 } from '../../brew-session/brew-session';
 import {
@@ -19,7 +20,6 @@ import {
   type WeightSource,
 } from '../../brew-session/flow-recorder';
 import { firstDripReached } from '../../brew-session/rules/first-drip';
-import type { StopCause } from '../../brew-session/rules/machine-stop-rules';
 import type { ScaleReading } from '../../brew-session/rules/scale-reading';
 import type { SensorReading } from '../../brew-session/rules/sensor-reading';
 import { filterWeight } from '../../brew-session/rules/weight-filter';
@@ -108,7 +108,7 @@ export class PlayedSession extends StandInSession {
 
   private readonly answers: Partial<Record<BrewAction, () => void>> = {
     start: () => this.begin(),
-    finish: () => this.finish('button'),
+    finish: () => this.stop(),
     resume: () => this.goOn(),
     reset: () => this.reset(),
     tare: () => {
@@ -167,6 +167,28 @@ export class PlayedSession extends StandInSession {
     super.dispose();
   }
 
+  protected override recorded(): Partial<Shot> {
+    return untracked(() => ({
+      flow: this.recorder.flow,
+      averageFlow: this.recorder.averageFlow(),
+      suppliers: this.sources(),
+      target: this.stopsAt() ?? undefined,
+      beganAt: this.beganAt,
+    }));
+  }
+
+  /** Has the weights of the second that is not over yet as well; "Resume" goes on from here. */
+  protected override wholeShot(shot?: Partial<Shot>): Shot {
+    const amount = this.recorder.lastAmount();
+    const whole = super.wholeShot({
+      measured: amount === undefined ? {} : this.amountOf(amount),
+      endedAt: Date.now(),
+      ...shot,
+    });
+    this.recorder.openPause(whole.measured.time.seconds);
+    return whole;
+  }
+
   private isEspresso(): boolean {
     return this.options.plan().style === PREPARATION_STYLE_TYPE.ESPRESSO;
   }
@@ -211,21 +233,6 @@ export class PlayedSession extends StandInSession {
   private goOn(): void {
     this.recorder.closePause();
     this.resume();
-  }
-
-  private finish(stoppedBy: StopCause): void {
-    const amount = this.recorder.lastAmount() ?? this.recorder.amount;
-    this.recorder.openPause(this.clock.seconds());
-    this.stop({
-      stoppedBy,
-      measured: this.amountOf(amount),
-      flow: this.recorder.flow,
-      averageFlow: this.recorder.averageFlow(),
-      suppliers: this.sources(),
-      target: this.stopsAt() ?? undefined,
-      beganAt: this.beganAt,
-      endedAt: Date.now(),
-    });
   }
 
   /** The devices send what is on them now. */
@@ -319,7 +326,7 @@ export class PlayedSession extends StandInSession {
       this.mark('firstDrip', 'scale');
     }
     if (weight >= this.stopsAt()?.grams) {
-      this.finish('weightReached');
+      this.stop({ stoppedBy: 'weightReached' });
     }
   }
 

@@ -280,6 +280,79 @@ describe('PlayedSession', () => {
     ]);
   });
 
+  describe('while it runs', () => {
+    /** What every shot has of an espresso that has run for 20 seconds. */
+    const recorded = () =>
+      jasmine.objectContaining<Shot>({
+        measured: {
+          beverage: 19.8,
+          firstDrip: { seconds: 6, milliseconds: 0 },
+          time: { seconds: 20, milliseconds: 0 },
+        },
+        suppliers: session.sources(),
+        target: { grams: 36, by: 'webhook' },
+      });
+
+    beforeEach(async () => {
+      open({ ...ESPRESSO, beverage: 36 });
+      session.press('start');
+      await advance(20_000);
+    });
+
+    it('says what is recorded so far', () => {
+      const soFar = session.shotSoFar();
+
+      expect(soFar).toEqual(recorded());
+      expect(soFar.stoppedBy).toBeNull();
+      expect(soFar.flow.weight.length).toBe(200);
+      expect(tenths(soFar.averageFlow)).toBe(1.4);
+      expect(session.state().phase).toBe('running');
+    });
+
+    it('keeps what a reset throws away, its curve as well', async () => {
+      session.press('reset');
+      const [last] = events.slice(-1);
+      const thrownAway = last.kind === 'reset' ? last.shot : undefined;
+      expect(thrownAway).toEqual(recorded());
+      expect(thrownAway.stoppedBy).toBe('button');
+      expect(thrownAway.endedAt - thrownAway.beganAt).toBe(20_000);
+      await advance(100);
+      expect(chart.length('weight')).toBe(0);
+
+      session.load(thrownAway);
+
+      expect(chart.length('weight')).toBe(200);
+      expect(session.hasData()).toBeTrue();
+      expect(session.state()).toEqual({ phase: 'done', shot: thrownAway });
+    });
+
+    it('ends for a save with all that is recorded, and can go on after it', async () => {
+      const saved = session.endForSaving();
+
+      expect(saved).toEqual(recorded());
+      expect(saved.stoppedBy).toBe('saving');
+      expect(saved.flow.weight.length).toBe(200);
+      expect(tenths(saved.averageFlow)).toBe(1.4);
+      expect(events.at(-1)).toEqual({ kind: 'stopped', shot: saved });
+
+      await advance(5000);
+      session.press('resume');
+      expect(session.shotSoFar().flow.pauses).toEqual([
+        { start: 20, duration: 5 },
+      ]);
+    });
+  });
+
+  it('has no amount where it ends before the scale has given one', async () => {
+    open(ESPRESSO);
+    session.press('start');
+    await advance(500);
+
+    session.press('finish');
+
+    expect(shot().measured).toEqual({ time: { seconds: 0, milliseconds: 0 } });
+  });
+
   it('counts the brew after a reset from 0 g again', async () => {
     open(ESPRESSO);
     session.press('start');
