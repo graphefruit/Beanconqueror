@@ -173,7 +173,8 @@ const UNITS: ReadonlySet<keyof DraftValues> = new Set([
   'brew_beverage_quantity_type',
 ]);
 
-function valueKeys(field: DraftField): (keyof DraftValues)[] {
+/** What a brew stores of a field but its unit. */
+export function valueKeys(field: DraftField): (keyof DraftValues)[] {
   return DRAFT_KEYS[field].filter((key) => !UNITS.has(key));
 }
 

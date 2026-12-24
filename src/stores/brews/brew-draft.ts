@@ -113,11 +113,16 @@ export type PrefillSource =
   /** The vessel used last with the preparation, whatever the last brew had. */
   | { readonly rule: 'vessel-of-preparation' };
 
+/** What goes into a field; 'emptied' once the user has cleared it, as 0 is a value. */
+export type FieldContent = Readonly<Partial<DraftValues>> | 'emptied';
+
 /** Where a value comes from: an earlier brew, the user, or a device. */
 export type Origin =
   | ({ readonly kind: 'prefilled' } & PrefillSource)
   | {
       readonly kind: 'own';
+      /** The user has cleared the field, which stays as it is like any own value. */
+      readonly emptied?: true;
       /** What a grind size was entered for: on another grinder it means nothing. */
       readonly grindOf?: Pick<
         DraftValues,

@@ -1209,6 +1209,54 @@ describe('enterValue', () => {
     });
   });
 
+  it('tells a field that was cleared from one with a typed 0', () => {
+    const cleared = enterValue(espresso(TAKEN), 'brew_time', 'emptied', 'own');
+    expect(cleared.values.brew_time).toBe(0);
+    expect(cleared.origins.brew_time).toEqual({ kind: 'own', emptied: true });
+
+    const draft = enterValue(espresso(TAKEN), 'grind_weight', 'emptied', 'own');
+    const next = changePreparation(draft, 'v60', sources());
+    expect(next.values.grind_weight).toBe(0);
+    expect(next.origins.grind_weight).toEqual({ kind: 'own', emptied: true });
+    expect(changeOf(next, 'grind_weight').became).toBe('kept');
+    expect(changeOf(next, 'grind_weight').suggestion.values).toEqual({
+      grind_weight: 15,
+    });
+
+    const typed = enterValue(draft, 'grind_weight', { grind_weight: 0 }, 'own');
+    expect(typed.origins.grind_weight).toEqual(OWN);
+  });
+
+  it('leaves the unit of an amount that was cleared', () => {
+    const ml = 'ML' as DraftValues['brew_quantity_type'];
+    const draft = espresso(TAKEN, { brew_quantity_type: ml });
+
+    const { values } = enterValue(draft, 'brew_quantity', 'emptied', 'own');
+
+    expect([values.brew_quantity, values.brew_quantity_type]).toEqual([0, ml]);
+  });
+
+  it('chooses a unit without making a value of an empty field', () => {
+    const ml = {
+      brew_quantity_type: 'ML' as DraftValues['brew_quantity_type'],
+    };
+    const amount = (brew_quantity: number, origin: Origin | undefined) => {
+      const { values, origins } = enterValue(
+        espresso(origin, { brew_quantity }),
+        'brew_quantity',
+        ml,
+        'own',
+      );
+      expect(values.brew_quantity_type).toBe(ml.brew_quantity_type);
+      return [values.brew_quantity, origins.brew_quantity];
+    };
+
+    expect(amount(0, undefined)).toEqual([0, undefined]);
+    expect(amount(250, TAKEN)).toEqual([250, OWN]);
+    const cleared: Origin = { kind: 'own', emptied: true };
+    expect(amount(0, cleared)).toEqual([0, cleared]);
+  });
+
   it('remembers what a grind size was entered for', () => {
     const draft = enterValue(
       espresso(TAKEN, { mill: 'df64', mill_burr: 'ssp' }),
@@ -1313,6 +1361,39 @@ describe('undoChange', () => {
     expect(undone.origins.note).toEqual(OWN);
     expect(undone.origins.grind_weight).toEqual(MEASURED);
     expect(undone.change).toBeUndefined();
+  });
+
+  it('keeps a field that was cleared since as it is', () => {
+    const next = after('preparation', 'new', TAKEN);
+
+    const undone = undoChange(
+      enterValue(next, 'brew_temperature', 'emptied', 'own'),
+      everything,
+    );
+
+    expect(undone.values.brew_temperature).toBe(0);
+    expect(undone.origins.brew_temperature).toEqual({
+      kind: 'own',
+      emptied: true,
+    });
+  });
+
+  it('gives several beans back with the weights of their parts', () => {
+    const mixed = espresso(TAKEN, {
+      bean_parts: [
+        { bean: 'kenya', grind_weight: 10 },
+        { bean: 'brazil', grind_weight: 8 },
+      ],
+    });
+    const next = changeBean(mixed, { bean: 'brazil' }, sources());
+
+    const undone = undoChange(
+      enterValue(next, 'grind_weight', { grind_weight: 17 }, 'own'),
+      everything,
+    );
+
+    expect(undone.values.bean_parts).toEqual(mixed.values.bean_parts);
+    expect(undone.values.grind_weight).toBe(18);
   });
 
   it('gives accessories back with their preparation, and leaves them with a bean', () => {
