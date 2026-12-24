@@ -25,10 +25,12 @@ export class LunarScale extends BluetoothScale {
     return (
       device &&
       device.name &&
-      ['ACAIA', 'LUNAR', 'PYXIS', 'PROCH', 'PEARL', 'CINCO'].includes(
+      (['ACAIA', 'LUNAR', 'PYXIS', 'PROCH', 'PEARL', 'CINCO'].includes(
         device.name.slice(0, 5),
-      )
-    );
+      ) ||
+      // La Marzocco Connected Scale (Acaia Lunar hardware, advertises as "LMZ-xxxxxx")
+      device.name.startsWith('LMZ-'))
+      );
   }
 
   public override disconnectTriggered(): void {
