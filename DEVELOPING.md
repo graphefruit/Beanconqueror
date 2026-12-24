@@ -1223,6 +1223,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Ticks, chosen row and result of an equipment chooser                    | `selectionState()`, `selectResult()`                                   | `src/app/equipment/selection-state.ts`                        |
 | Rows, chips, empty state, list head, split view                         | the building blocks                                                    | `src/components/ui/`                                          |
 | A form value as a cell; cells in columns by width                       | `app-cell`, `app-cell-grid`                                            | `src/components/ui/cell/`, `cell-grid/`                       |
+| A form value, or a choice, as a box; boxes side by side as they fit     | `app-cell` and `app-cell-grid` with `box`, `.bq-pick.box`              | `src/components/ui/cell/`, `_bq-blocks.scss`                  |
 | Symbol of the currency of the settings                                  | `currencySymbol()`                                                     | `src/stores/core/currency.ts`                                 |
 | A single value of a form as a row, label and value                      | `app-field-row`                                                        | `src/components/ui/field-row/`                                |
 | One of a few short words (segment), "More fields · n"                   | `app-segment`, `app-more-row`                                          | `src/components/ui/segment/`, `more-row/`                     |
