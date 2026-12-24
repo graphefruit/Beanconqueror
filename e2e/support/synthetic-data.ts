@@ -325,6 +325,8 @@ export interface SyntheticSettings {
   matomo_analytics_last_question: number;
   /** `BREW_VIEW_ENUM.SINGLE_PAGE`. */
   brew_view: '0';
+  /** Whether "Start" opens the live view; it does by default. */
+  bluetooth_scale_maximize_on_start_timer: boolean;
   /** Shows the waters in the profile; the app leaves them out by default. */
   show_water_section?: boolean;
   /** Shows the frozen beans, and the tab for them in the bean form. */
@@ -474,6 +476,9 @@ export function generateDataSet(options: DataSetOptions): SyntheticDataSet {
         // ahead keeps the question away whenever the tests run.
         matomo_analytics_last_question: ANALYTICS_ASKED_LATER,
         brew_view: '0',
+        // The browser build pretends a scale and sensors. "Start" would open the
+        // live view for them, over the form that the tests go on with.
+        bluetooth_scale_maximize_on_start_timer: false,
         user: {
           experience_mode: 'advanced',
           nickname: '',
