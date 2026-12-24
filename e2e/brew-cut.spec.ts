@@ -76,7 +76,7 @@ test('both knobs move by keyboard and the new duration and weight follow', async
   );
   await expect(end).toHaveAttribute(
     'aria-valuetext',
-    '186.3 s, new duration 184.1 s, new weight 700.7 g',
+    '186.3 s, new duration 184.1 s, Amount of water: 700.7 g',
   );
   // The graph stays the same canvas; only the markers move.
   await expect(graph).toHaveCount(1);

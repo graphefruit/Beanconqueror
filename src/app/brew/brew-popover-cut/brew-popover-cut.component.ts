@@ -76,6 +76,7 @@ interface CutRange {
 
 /** A weighed amount of the brew after the cut. */
 interface NewWeight {
+  /** The text key of its name, as in the brew form. */
   readonly name: string;
   /** Undefined where the brew keeps the amount it has. */
   readonly grams: number | undefined;
@@ -144,24 +145,23 @@ export class BrewPopoverCutComponent {
   /** Ionic draws two knobs wrong while the modal still moves in. */
   public readonly loaded = signal(false);
 
-  /** What the knobs say after their value: the result of the cut. */
-  public readonly cutSummary = (range: CutRange): string => {
-    const duration = spokenValueText(range.upper - range.lower, 0.01, 's');
-    const weight = this.newWeightsAt(range.upper)
-      .filter(({ grams }) => grams)
-      .map(({ grams }) => spokenValueText(grams, 0.01, 'g'))
-      .join(', ');
-    return String(
-      weight
-        ? this.translate.instant('A11Y.CUT_FLOW_PROFILE_RESULT', {
-            duration,
-            weight,
-          })
-        : this.translate.instant('A11Y.CUT_FLOW_PROFILE_NEW_DURATION', {
-            duration,
+  /** What the knobs say after their value: the result of the cut, as shown. */
+  public readonly cutSummary = ({ lower, upper }: CutRange): string =>
+    [
+      this.translate.instant('A11Y.CUT_FLOW_PROFILE_NEW_DURATION', {
+        duration: spokenValueText(upper - lower, 0.01, 's'),
+      }),
+      ...this.newWeightsAt(upper).map(({ name, grams }) =>
+        String(
+          this.translate.instant('A11Y.CELL_VALUE', {
+            label: this.translate.instant(name),
+            value: grams
+              ? spokenValueText(grams, 0.01, 'g')
+              : this.translate.instant('CUT_FLOW_PROFILE_WEIGHT_UNCHANGED'),
           }),
-    );
-  };
+        ),
+      ),
+    ].join(', ');
 
   private readonly width = signal(0);
   private renderer: UplotRenderer | null = null;

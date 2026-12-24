@@ -3913,7 +3913,6 @@
         "STARS": "{{name}}: {{rating}} of {{max}} stars",
         "RANGE_FROM_VALUE": "from {{value}}",
         "RANGE_TO_VALUE": "to {{value}}",
-        "CUT_FLOW_PROFILE_RESULT": "new duration {{duration}}, new weight {{weight}}",
         "CUT_FLOW_PROFILE_NEW_DURATION": "new duration {{duration}}",
         "RANGE_VALUE_OF_MAX": "{{value}} of {{max}}",
         "ROAST_DATE_FROM": "Roast date from",

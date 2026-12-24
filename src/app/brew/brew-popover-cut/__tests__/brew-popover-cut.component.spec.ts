@@ -358,61 +358,59 @@ describe('BrewPopoverCutComponent', () => {
     expect(dismiss).toHaveBeenCalled();
   });
 
-  it('says the new duration and weight after a knob value, in the language of the device', () => {
-    spyOnProperty(navigator, 'language').and.returnValue('en-US');
-    create(legacyShot(), brew(ESPRESSO, { brew_beverage_quantity: 24 }));
-    const translate = TestBed.inject(TranslateService);
-    translate.setTranslation('de', {
-      A11Y: {
-        CUT_FLOW_PROFILE_RESULT:
-          'neue Dauer {{duration}}, neues Gewicht {{weight}}',
-      },
-    });
-    translate.use('de');
-
-    expect(component.cutSummary({ lower: 1.25, upper: 2 })).toBe(
-      'neue Dauer 0.75 s, neues Gewicht 12 g',
-    );
-  });
-
-  it('says both weights of a brew with two scales after a knob value', () => {
-    spyOnProperty(navigator, 'language').and.returnValue('en-US');
-    create(
-      Object.assign(new BrewFlow(), {
-        weight: weights(0, 150, 290),
-        weightSecond: weights(0, 80, 235),
-      }),
-      brew(POUR_OVER, { brew_quantity: 290, brew_beverage_quantity: 235 }),
-    );
-    TestBed.inject(TranslateService).setTranslation('en', {
-      A11Y: { CUT_FLOW_PROFILE_RESULT: '{{duration}}, {{weight}}' },
-    });
-    TestBed.inject(TranslateService).use('en');
-
-    expect(component.cutSummary({ lower: 0, upper: 1 })).toBe(
-      '1 s, 150 g, 80 g',
-    );
-  });
-
-  for (const [what, curve] of [
-    ['nothing was weighed', { pressureFlow: legacyShot().pressureFlow }],
-    ['the cup is lifted', { weight: weights(0, 150, -480) }],
-  ] as const) {
-    it(`says the new duration alone after a knob value where ${what}`, () => {
+  describe('what a knob says after its value', () => {
+    // In the words of the app, with the numbers of the device.
+    beforeEach(() => {
       spyOnProperty(navigator, 'language').and.returnValue('en-US');
-      create(
-        Object.assign(new BrewFlow(), curve),
-        brew(POUR_OVER, { brew_quantity: 300 }),
-      );
       const translate = TestBed.inject(TranslateService);
       translate.setTranslation('de', de);
       translate.use('de');
+    });
 
-      expect(component.cutSummary({ lower: 0, upper: 2 })).toBe(
-        'neue Dauer 2 s',
+    it('is the new duration and the new weight with the name of its amount', () => {
+      create(legacyShot(), brew(ESPRESSO, { brew_beverage_quantity: 24 }));
+
+      expect(component.cutSummary({ lower: 1.25, upper: 2 })).toBe(
+        'neue Dauer 0.75 s, Getränkemenge: 12 g',
       );
     });
-  }
+
+    it('names both weights of a brew with two scales', () => {
+      create(
+        Object.assign(new BrewFlow(), {
+          weight: weights(0, 150, 290),
+          weightSecond: weights(0, 80, 235),
+        }),
+        brew(POUR_OVER, { brew_quantity: 290, brew_beverage_quantity: 235 }),
+      );
+
+      expect(component.cutSummary({ lower: 0, upper: 1 })).toBe(
+        'neue Dauer 1 s, Wassermenge: 150 g, Getränkemenge: 80 g',
+      );
+    });
+
+    for (const [what, curve, said] of [
+      [
+        'names the amount that stays where the cup is lifted',
+        { weight: weights(0, 150, -480) },
+        'neue Dauer 2 s, Wassermenge: unverändert',
+      ],
+      [
+        'is the new duration alone where nothing was weighed',
+        { pressureFlow: legacyShot().pressureFlow },
+        'neue Dauer 2 s',
+      ],
+    ] as const) {
+      it(what, () => {
+        create(
+          Object.assign(new BrewFlow(), curve),
+          brew(POUR_OVER, { brew_quantity: 300 }),
+        );
+
+        expect(component.cutSummary({ lower: 0, upper: 2 })).toBe(said);
+      });
+    }
+  });
 
   describe('the amounts of the brew', () => {
     const water = weights(0, 150, 290, 300);

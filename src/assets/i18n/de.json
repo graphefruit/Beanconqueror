@@ -3913,7 +3913,6 @@
         "STARS": "{{name}}: {{rating}} von {{max}} Sternen",
         "RANGE_FROM_VALUE": "von {{value}}",
         "RANGE_TO_VALUE": "bis {{value}}",
-        "CUT_FLOW_PROFILE_RESULT": "neue Dauer {{duration}}, neues Gewicht {{weight}}",
         "CUT_FLOW_PROFILE_NEW_DURATION": "neue Dauer {{duration}}",
         "RANGE_VALUE_OF_MAX": "{{value}} von {{max}}",
         "ROAST_DATE_FROM": "Röstdatum von",
