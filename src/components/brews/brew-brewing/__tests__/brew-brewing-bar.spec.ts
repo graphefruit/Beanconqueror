@@ -2,6 +2,7 @@ import { signal } from '@angular/core';
 
 import { TranslateService } from '@ngx-translate/core';
 
+import type { StartCause } from '../../../../brew-session/rules/start-rules';
 import { Brew } from '../../../../classes/brew/brew';
 import { BrewBrewingComponent } from '../brew-brewing.component';
 
@@ -12,7 +13,7 @@ import { BrewBrewingComponent } from '../brew-brewing.component';
 describe('BrewBrewingComponent bar', () => {
   let component: BrewBrewingComponent;
   let timer: jasmine.SpyObj<{
-    __startTimer: (_event: unknown) => void;
+    __startTimer: (_event: unknown, _cause?: StartCause) => void;
     startListening: () => void;
     pauseTimer: (_type: string) => void;
     __resumeTimer: () => void;
@@ -92,7 +93,7 @@ describe('BrewBrewingComponent bar', () => {
 
     component.barPressed('startNow');
     expect(graph.deattachToScaleListening).toHaveBeenCalledTimes(1);
-    expect(timer.__startTimer).toHaveBeenCalledTimes(1);
+    expect(timer.__startTimer).toHaveBeenCalledOnceWith(undefined, 'startNow');
   });
 
   it('stops waiting for the scale, which the timer has no part in, and says so', () => {

@@ -246,6 +246,7 @@ describe('SensorLinks', () => {
       ['machine', undefined, ['ZERO']],
       // The app did so when it began to wait for that weight.
       ['scaleWeight', undefined, []],
+      ['startNow', undefined, []],
       // The pressure may be there already.
       ['button', 0.5, []],
       ['pressure', 0.5, []],

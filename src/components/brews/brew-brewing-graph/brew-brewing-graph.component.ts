@@ -94,6 +94,7 @@ import type { ScaleReading } from '../../../brew-session/rules/scale-reading';
 import type { SensorReading } from '../../../brew-session/rules/sensor-reading';
 import {
   countsFromTap,
+  isTap,
   scaleButtonStarts,
   ShotStart,
   shotStart,
@@ -2184,7 +2185,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     if (this.machineOfBrew()?.isAway?.()) {
       await this.beginWithoutMachine();
     }
-    if (cause !== 'button' || !this.canTareAtStart()) {
+    if (!isTap(cause) || !this.canTareAtStart()) {
       return !this.left;
     }
     if (this.scaleLink.weight() !== 0) {

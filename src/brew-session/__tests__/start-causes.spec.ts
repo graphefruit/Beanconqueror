@@ -38,7 +38,9 @@ const STARTED_BY_ALL: Partial<ISettings> = {
 /** What comes of a cause: the brew begins, with a start for the machine or without, or it does not. */
 type Outcome =
   'the brew' | 'the brew and the machine' | 'the wait for it' | 'nothing';
-type Row = Readonly<Record<StartCause, Outcome>>;
+/** "Start now" is what the main button offers in the wait for the first weight. */
+type Cause = Exclude<StartCause, 'startNow'>;
+type Row = Readonly<Record<Cause, Outcome>>;
 
 /** The shot of the brew is one that nobody tells the app of. */
 const UNSEEN: Row = {
@@ -145,7 +147,7 @@ describe('What starts a brew', () => {
     }
   };
 
-  const HAPPENS: Readonly<Record<StartCause, () => Promise<void> | void>> = {
+  const HAPPENS: Readonly<Record<Cause, () => Promise<void> | void>> = {
     button: async () => {
       await waitForScale();
       const { main } = driver.buttons();
@@ -179,7 +181,7 @@ describe('What starts a brew', () => {
     );
   };
   /** Lets it happen and sets the form back. */
-  const outcomeOf = async (cause: StartCause): Promise<Outcome> => {
+  const outcomeOf = async (cause: Cause): Promise<Outcome> => {
     const { length } = commands();
     await HAPPENS[cause]();
     await driver.wait(2000);
@@ -217,7 +219,7 @@ describe('What starts a brew', () => {
         );
         await calmDown();
 
-        const outcomes = {} as Record<StartCause, Outcome>;
+        const outcomes = {} as Record<Cause, Outcome>;
         for (const cause of [
           'machine',
           'pressure',
@@ -302,7 +304,7 @@ describe('What starts a brew', () => {
     });
     await calmDown();
 
-    const begun: StartCause[] = [];
+    const begun: Cause[] = [];
     for (const cause of [
       'pressure',
       'temperature',

@@ -247,9 +247,9 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
     } catch (ex) {}
   }
 
-  public __startTimer(_event) {
+  public __startTimer(_event, _cause: StartCause = 'button') {
     this.__preventEventClickOnIos(_event);
-    this.timerStartPressed.emit('button');
+    this.timerStartPressed.emit(_cause);
   }
   public startTimer(_resumed: boolean = false): void {
     if (_resumed) {

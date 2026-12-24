@@ -28,6 +28,8 @@ export function shotStart(machine: ChosenMachine | undefined): ShotStart {
 export type StartCause =
   /** A tap on the button of the app, also with two fingers where VoiceOver is on. */
   | 'button'
+  /** The same in the wait for the first weight, as the machine may press by then. */
+  | 'startNow'
   /** The first weight on the scale. */
   | 'scaleWeight'
   /** The button of the scale, whose own timer runs already. */
@@ -36,6 +38,11 @@ export type StartCause =
   | 'temperature'
   /** The report of a machine that its shot began. */
   | 'machine';
+
+/** Somebody asks for the start in the app, so the brew may still get ready for it. */
+export function isTap(cause: StartCause): boolean {
+  return cause === 'button' || cause === 'startNow';
+}
 
 /**
  * What a start of the brew means at its machine:
@@ -53,7 +60,7 @@ export function startAtMachine(
   cause: StartCause,
   shot: ShotStart,
 ): StartAtMachine {
-  if (cause !== 'button' || shot === 'unseen') {
+  if (!isTap(cause) || shot === 'unseen') {
     return 'none';
   }
   return shot === 'app' ? 'sent' : 'awaited';
@@ -85,7 +92,7 @@ export interface StartInput {
  * presses the button of its scale.
  */
 export type StartTriggers = Readonly<
-  Record<Exclude<StartCause, 'button' | 'scaleButton'>, boolean>
+  Record<Exclude<StartCause, 'button' | 'startNow' | 'scaleButton'>, boolean>
 >;
 
 /**

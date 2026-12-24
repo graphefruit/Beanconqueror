@@ -91,9 +91,11 @@ describe('start rules', () => {
 
   describe('startAtMachine', () => {
     it('sends a start or waits for the shot only with a tap', () => {
-      expect(startAtMachine('button', 'app')).toBe('sent');
-      expect(startAtMachine('button', 'machine')).toBe('awaited');
-      expect(startAtMachine('button', 'unseen')).toBe('none');
+      for (const tap of ['button', 'startNow'] as const) {
+        expect(startAtMachine(tap, 'app')).toBe('sent');
+        expect(startAtMachine(tap, 'machine')).toBe('awaited');
+        expect(startAtMachine(tap, 'unseen')).toBe('none');
+      }
     });
 
     for (const cause of [

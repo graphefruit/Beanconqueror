@@ -106,6 +106,7 @@ import {
   type WeighedAmount,
 } from '../../../brew-session/rules/measured-weight';
 import {
+  isTap,
   shotStart,
   StandingTime,
   TimeAtStart,
@@ -751,7 +752,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
         break;
       case 'startNow':
         this.brewBrewingGraphEl?.deattachToScaleListening();
-        timer.__startTimer(undefined);
+        timer.__startTimer(undefined, 'startNow');
         break;
       case 'ignore':
         if (this.barIgnored()) {
@@ -1886,7 +1887,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     }
 
     if (
-      _cause === 'button' &&
+      isTap(_cause) &&
       this.settings.brew_timer_start_delay_active &&
       !(await this.startDelay())
     ) {
