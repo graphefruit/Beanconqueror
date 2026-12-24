@@ -39,9 +39,10 @@ const RULES = [...CSS.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(
   }),
 );
 
-function declared(mode: Mode): Map<string, string> {
+/** The custom properties that these selectors declare, the later one winning. */
+function declared(scopes: readonly string[]): Map<string, string> {
   const values = new Map<string, string>();
-  for (const scope of SCOPES[mode]) {
+  for (const scope of scopes) {
     for (const rule of RULES.filter((r) => r.selectors.includes(scope))) {
       for (const [name, value] of rule.declarations) values.set(name, value);
     }
@@ -50,16 +51,16 @@ function declared(mode: Mode): Map<string, string> {
 }
 
 const DECLARED: Record<Mode, Map<string, string>> = {
-  light: declared('light'),
-  dark: declared('dark'),
+  light: declared(SCOPES.light),
+  dark: declared(SCOPES.dark),
 };
+
+const REFERENCE = /var\((--[\w-]+)\)/g;
 
 function token(mode: Mode, name: string): string {
   const value = DECLARED[mode].get(name);
   assert.ok(value, `${name} is not declared in ${mode} mode`);
-  return value.replace(/var\((--[\w-]+)\)/g, (_, inner: string) =>
-    token(mode, inner),
-  );
+  return value.replace(REFERENCE, (_, inner: string) => token(mode, inner));
 }
 
 type Rgba = [number, number, number, number];
@@ -115,6 +116,28 @@ function contrast(foreground: string, background: string): number {
 const TEXT = 4.5;
 const UI = 3;
 
+/** A colour, the grounds it is read on, and the least contrast there. */
+type Pair = [string, string[], number];
+
+/** The pairs that miss their contrast, with the colours that `colour` gives. */
+function tooFaint(
+  pairs: readonly Pair[],
+  colour: (name: string) => string,
+): string[] {
+  return pairs.flatMap(([foreground, grounds, minimum]) =>
+    grounds
+      .map((ground) => ({
+        ground,
+        ratio: contrast(colour(foreground), colour(ground)),
+      }))
+      .filter(({ ratio }) => ratio < minimum)
+      .map(
+        ({ ground, ratio }) =>
+          `${foreground} on ${ground}: ${ratio.toFixed(2)}`,
+      ),
+  );
+}
+
 describe('the call to action colour', () => {
   const SUFFIXES = [
     '',
@@ -163,8 +186,7 @@ describe('the call to action colour', () => {
 
 describe('contrast of the token pairs (WCAG AA)', () => {
   const GROUNDS = ['--bq-surface-page', '--bq-surface-card'];
-  // [foreground, backgrounds, minimum]
-  const PAIRS: [string, string[], number][] = [
+  const PAIRS: Pair[] = [
     ['--bq-text-primary', GROUNDS, TEXT],
     // Quiet text: secondary lines, captions, placeholders.
     ['--bq-text-secondary', GROUNDS, TEXT],
@@ -192,25 +214,105 @@ describe('contrast of the token pairs (WCAG AA)', () => {
     ],
     // Edges that carry a control's shape, and the focus ring.
     ['--bq-border-strong', GROUNDS, UI],
+    ['--bq-border-field', GROUNDS, UI],
     ['--bq-control-border', GROUNDS, UI],
     ['--bq-control-track', GROUNDS, UI],
     ['--bq-focus-ring', GROUNDS, UI],
+    // A value that is only to read, and what is chosen.
+    ['--bq-text-primary', ['--bq-surface-fill'], TEXT],
+    ['--bq-text-secondary', ['--bq-surface-fill'], TEXT],
+    ['--bq-text-placeholder', ['--bq-surface-fill'], TEXT],
+    ['--bq-selected-text', ['--bq-selected-fill'], TEXT],
+    // Signs, and what a bar holds against its track.
+    ['--bq-brass', [...GROUNDS, '--bq-track'], UI],
+    ['--bq-bar-low', ['--bq-surface-card', '--bq-track'], UI],
+    ['--bq-ice', ['--bq-surface-card'], TEXT],
+    ['--bq-ice', ['--bq-track'], UI],
+    ['--bq-tile-symbol', ['--bq-tile'], UI],
   ];
 
   for (const mode of MODES) {
     test(`${mode} mode`, () => {
-      const failing: string[] = [];
-      for (const [foreground, grounds, minimum] of PAIRS) {
-        for (const ground of grounds) {
-          const ratio = contrast(token(mode, foreground), token(mode, ground));
-          if (ratio < minimum) {
-            failing.push(`${foreground} on ${ground}: ${ratio.toFixed(2)}`);
-          }
-        }
-      }
-      assert.deepEqual(failing, []);
+      assert.deepEqual(
+        tooFaint(PAIRS, (name) => token(mode, name)),
+        [],
+      );
     });
   }
+});
+
+describe('what lies on the dark head', () => {
+  const HEAD = declared(['.bq-on-head']);
+
+  /**
+   * What a name comes to on the head. A value is worked out where it is
+   * declared, so a name the head does not declare keeps that of the page.
+   */
+  function onHead(mode: Mode, name: string): string {
+    const own = HEAD.get(name);
+    return own
+      ? own.replace(REFERENCE, (_, inner: string) => onHead(mode, inner))
+      : token(mode, name);
+  }
+
+  // Whatever a block takes as its ground.
+  const GROUNDS = [
+    '--bq-surface-page',
+    '--bq-surface-card',
+    '--bq-surface-fill',
+    '--bq-surface-icon',
+    '--ion-background-color',
+    '--ion-toolbar-background',
+  ];
+  const PAIRS: Pair[] = [
+    ['--bq-text-primary', GROUNDS, TEXT],
+    ['--bq-text-secondary', GROUNDS, TEXT],
+    ['--bq-text-placeholder', GROUNDS, TEXT],
+    ['--bq-text-accent', GROUNDS, TEXT],
+    ['--bq-text-link', GROUNDS, TEXT],
+    ['--bq-text-ok', GROUNDS, TEXT],
+    ['--bq-warn', GROUNDS, TEXT],
+    ['--bq-control-error', GROUNDS, TEXT],
+    ['--ion-text-color', GROUNDS, TEXT],
+    ['--ion-toolbar-color', GROUNDS, TEXT],
+    ['--beanconqueror-icon-color', GROUNDS, UI],
+    ['--bq-selected-text', ['--bq-selected-fill'], TEXT],
+    ['--bq-border-strong', GROUNDS, UI],
+    ['--bq-border-field', GROUNDS, UI],
+    ['--bq-control-border', GROUNDS, UI],
+    ['--bq-focus-ring', [...GROUNDS, '--bq-focus-ring-gap'], UI],
+    ['--bq-brass', [...GROUNDS, '--bq-track'], UI],
+    ['--bq-bar-low', ['--bq-track'], UI],
+    ['--bq-ice', [...GROUNDS, '--bq-track'], UI],
+  ];
+
+  for (const mode of MODES) {
+    test(`can be read in ${mode} mode`, () => {
+      assert.deepEqual(
+        tooFaint(PAIRS, (name) => onHead(mode, name)),
+        [],
+      );
+    });
+  }
+
+  test('keeps no colour that was worked out for the page', () => {
+    const ofThePage = [...DECLARED.light]
+      .filter(([name, value]) => {
+        const from = [...value.matchAll(REFERENCE)].map(([, inner]) => inner);
+        return !HEAD.has(name) && from.some((inner) => HEAD.has(inner));
+      })
+      .map(([name]) => name);
+    // Dialogs, sheets and the tab bar never lie on a head.
+    assert.deepEqual(ofThePage.sort(), [
+      '--bq-overlay-border',
+      '--bq-surface-overlay',
+      '--bq-surface-sheet',
+      '--ion-backdrop-color',
+      '--ion-backdrop-opacity',
+      '--ion-tab-bar-color',
+      '--ion-tab-bar-color-selected',
+    ]);
+  });
 });
 
 describe('the screen dark in both modes (photos)', () => {
@@ -222,14 +324,7 @@ describe('the screen dark in both modes (photos)', () => {
 
   for (const mode of MODES) {
     test(`reads its red as text on its page in ${mode} mode`, () => {
-      const values = new Map<string, string>();
-      for (const scope of SCOPES_BY_MODE[mode]) {
-        for (const rule of RULES.filter((r) => r.selectors.includes(scope))) {
-          for (const [name, value] of rule.declarations) {
-            values.set(name, value);
-          }
-        }
-      }
+      const values = declared(SCOPES_BY_MODE[mode]);
       const red = values.get('--ion-color-danger');
       const page = values.get('--bq-surface-page');
       assert.ok(red && page, 'the modal declares its red and its page');
