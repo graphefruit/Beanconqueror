@@ -118,6 +118,19 @@ export function startTriggers(input: StartInput): StartTriggers {
   };
 }
 
+/**
+ * Whether the start button of a scale starts the clock of the brew, or lets it go on: only
+ * of a scale that weighs the brew, so not beside a machine that does. And not in the
+ * barista mode, which records the shots of its machine: without one, the button would
+ * only store an empty shot.
+ */
+export function scaleButtonStarts({
+  weight,
+  kind,
+}: Pick<MeasureSources, 'weight' | 'kind'>): boolean {
+  return weight === 'scale' && !kind.barista;
+}
+
 /** The time a brew shows before its start: whose it is, and what would record the brew. */
 export interface StandingTime {
   readonly seconds: number;

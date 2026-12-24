@@ -4,6 +4,7 @@ import { NO_SUPPLIERS } from '../../../test-utils/no-suppliers';
 import { MachineChoice } from '../machine-capabilities';
 import {
   countsFromTap,
+  scaleButtonStarts,
   ShotStart,
   shotStart,
   StandingTime,
@@ -206,6 +207,27 @@ describe('start rules', () => {
         startTriggers({ ...ALL, settings: {} as StartInput['settings'] }),
       ).toEqual(NOTHING);
     });
+  });
+
+  describe('scaleButtonStarts', () => {
+    const FORM = { espresso: true, barista: false };
+    const BARISTA = { espresso: true, barista: true };
+
+    for (const [name, weight, kind, expected] of [
+      ['starts the clock of a brew that the scale weighs', 'scale', FORM, true],
+      [
+        'does nothing beside a Meticulous, which weighs',
+        'machine',
+        FORM,
+        false,
+      ],
+      ['does nothing in the barista mode', 'scale', BARISTA, false],
+      ['is no button of the brew where nothing weighs it', null, FORM, false],
+    ] as const) {
+      it(name, () => {
+        expect(scaleButtonStarts({ weight, kind })).toBe(expected);
+      });
+    }
   });
 
   describe('timeAtStart', () => {

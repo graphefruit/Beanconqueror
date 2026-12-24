@@ -94,6 +94,7 @@ import type { ScaleReading } from '../../../brew-session/rules/scale-reading';
 import type { SensorReading } from '../../../brew-session/rules/sensor-reading';
 import {
   countsFromTap,
+  scaleButtonStarts,
   ShotStart,
   shotStart,
   startAtMachine,
@@ -1266,7 +1267,10 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   /** The start button of the scale starts or resumes the brew as the app's does. */
   private startFromScale(): void {
     const timer = this.brewComponent?.timer;
-    if (timer?.isTimerRunning() !== false) {
+    if (
+      !scaleButtonStarts(this.sources()) ||
+      timer?.isTimerRunning() !== false
+    ) {
       return;
     }
     const start = timer.timer.hasStarted

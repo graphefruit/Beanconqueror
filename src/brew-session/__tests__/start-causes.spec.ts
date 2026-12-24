@@ -10,6 +10,7 @@ import {
   MachineStub,
   MeticulousStub,
   SanremoStub,
+  STOP_P1,
 } from './machine-stubs';
 import { Move2Stub } from './move2-stub';
 import { importedMachineStub } from './silent-machine-stubs';
@@ -291,7 +292,7 @@ describe('What starts a brew', () => {
     });
   });
 
-  it('in the barista mode, which has no button for it: the machine, and still the button of the scale', async () => {
+  it('in the barista mode, which has no button for it: the machine alone, not even the button of the scale', async () => {
     machine = new SanremoStub({ stored: { stopAtWeightP1: 36 } });
     await openBaristaMode({
       machine,
@@ -318,11 +319,13 @@ describe('What starts a brew', () => {
       if (driver.result().brew.brew_time > 0) {
         begun.push(cause);
         scale.pressButton('stop');
+        await driver.wait(1500);
       }
       await calmDown();
       await driver.wait(3000);
     }
 
-    expect(begun).toEqual(['scaleButton', 'machine']);
+    expect(begun).toEqual(['machine']);
+    expect(commands()).withContext('with its stop button').toEqual([STOP_P1]);
   });
 });

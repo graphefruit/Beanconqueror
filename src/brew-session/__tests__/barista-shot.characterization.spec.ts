@@ -1,4 +1,3 @@
-import { SCALE_TIMER_COMMAND } from '../../classes/devices/bluetoothDevice';
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { itKnownWrong } from '../../test-utils/known-wrong';
 import { inNumbers, least, weighed } from './brew-in-numbers';
@@ -19,6 +18,7 @@ import fastShot from './recordings/fast-shot.json';
 import lateStop from './recordings/late-stop.json';
 import stopAtWeight from './recordings/stop-at-weight.json';
 import { useBrewSession } from './use-brew-session';
+import { YoumodStub } from './youmod-stub';
 
 /**
  * Whole shots in the barista mode, which start and end at the machine. Read
@@ -233,16 +233,17 @@ describe('Brew session', () => {
     });
 
     it('works out no stop as long as the machine names no program', async () => {
-      await open({
-        machine: new SanremoStub({ stored: { stopAtWeightP1: 36 } }),
+      const machine = new YoumodStub({
+        stored: { stopAtWeightP1: 36 },
+        placeReports: 0,
       });
-      // The button of the scale starts the recording without a shot.
-      scale.pressButton(SCALE_TIMER_COMMAND.START);
+      await open({ machine });
+      machine.pressPlace();
       await driver.play(weighed(20, (second) => 2 * second));
       const { flow, toMachine } = driver.result();
       expect(flow.weight.length).toBeGreaterThan(190);
       expect(flow.brewbyweight).toEqual([]);
-      expect(toMachine).toEqual([]);
+      expect(toMachine.filter(([ms]) => ms > 0)).toEqual([]);
     });
 
     it('is stopped by no weight in its first six seconds', async () => {
