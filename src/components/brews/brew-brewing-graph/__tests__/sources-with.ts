@@ -32,8 +32,13 @@ export function sourcesWith(
     sources,
     weighedByScale: () => suppliersInReach(sources()).weight === 'scale',
     // Which of them a recording holds is in the specs of BrewSources and of whole brews.
-    brewSources: { hold: nothing, follow: nothing, release: nothing },
+    brewSources: {
+      hold: nothing,
+      follow: nothing,
+      release: nothing,
+      machineUnreachable: nothing,
+      machineAnswered: nothing,
+    },
     preparationStyle: signal(undefined),
-    machineUnreachable: signal(false),
   };
 }

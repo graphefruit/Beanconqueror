@@ -72,6 +72,36 @@ describe('BrewSources', () => {
     expect(pressure()).toBe('machine');
   });
 
+  describe('when the machine cannot be reached as the brew begins', () => {
+    const water = () =>
+      [sources.current().water, ...sources.current().away] as const;
+
+    beforeEach(() => {
+      connect({ machine: SANREMO_YOU, pressureSensor: true });
+      sources.hold();
+      expect(pressure()).toBe('machine');
+      sources.machineUnreachable();
+    });
+
+    it('take what they can from the devices beside it, and await the rest from it', () => {
+      expect(pressure()).toBe('pressureSensor');
+      expect(water()).toEqual(['machine', 'machine']);
+    });
+
+    it('stay with those once it answers, which then brings the rest', () => {
+      sources.machineAnswered();
+      sources.follow();
+      expect(pressure()).toBe('pressureSensor');
+      expect(water()).toEqual(['machine']);
+    });
+
+    it('take all of it from the machine again after the release', () => {
+      sources.release();
+      expect(pressure()).toBe('machine');
+      expect(water()).toEqual(['machine']);
+    });
+  });
+
   it('hold nothing where nothing is recorded', () => {
     connect({ pressureSensor: true });
     sources.follow();

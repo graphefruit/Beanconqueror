@@ -15,9 +15,15 @@ import {
 export class BrewSources {
   /** The last answer of a recording, undefined without one. */
   private readonly held = signal<MeasureSources | undefined>(undefined);
+  /** The brew began without its machine, which has sent nothing since. */
+  private readonly machineMissing = signal(false);
   public readonly current: Signal<MeasureSources> = computed(() => {
     const held = this.held();
-    const now = this.connected();
+    const connected = this.connected();
+    const now = {
+      ...connected,
+      machineAway: connected.machineAway || this.machineMissing(),
+    };
     return held ? recordingSources(held, now) : sourcesOf(now);
   });
 
@@ -40,7 +46,23 @@ export class BrewSources {
     }
   }
 
+  /**
+   * The machine of the brew that begins could not be reached. It has measured
+   * nothing of it yet, so what stands beside it does that in its place, as far as
+   * it can, also once the machine answers.
+   */
+  public machineUnreachable(): void {
+    this.machineMissing.set(true);
+    this.hold();
+  }
+
+  /** It sends something: the brew takes from it what nobody else measures. */
+  public machineAnswered(): void {
+    this.machineMissing.set(false);
+  }
+
   public release(): void {
+    this.machineMissing.set(false);
     this.held.set(undefined);
   }
 }

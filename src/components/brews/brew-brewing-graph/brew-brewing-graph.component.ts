@@ -736,8 +736,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   private readonly preparationStyle = signal<
     PREPARATION_STYLE_TYPE | undefined
   >(undefined);
-  /** The machine could not be reached as the brew began, and has sent nothing since. */
-  private readonly machineUnreachable = signal(false);
   private readonly brewSources = new BrewSources(() => this.devicesOfBrew());
   /** Which device each value of the brew comes from, from its start to its reset the same. */
   public readonly sources = this.brewSources.current;
@@ -797,8 +795,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     const section = this.brewComponent?.preparationDeviceSection?.();
     return {
       machine: section?.brewMachine()?.type,
-      machineAway:
-        this.machineUnreachable() || section?.machine().connected === false,
+      machineAway: section?.machine().connected === false,
       scale: this.allDevicesShown || this.scaleLink.readsConnected(),
       scaleSilent: !this.allDevicesShown && this.scaleLink.unheard(),
       twoWeights: this.scaleLink.twoWeights(),
@@ -1524,7 +1521,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     const setsScaleBack = this.scaleLink.readsConnected();
     this.scaleLink.releaseRecording();
     this.brewSources.release();
-    this.machineUnreachable.set(false);
     this.timerTouched = true;
     // At once: the next brew can begin while the devices are still set back.
     const hadData = this.recorder.hasData();
@@ -1883,7 +1879,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
   /** One that came to the brew after its start delivers nothing to it. */
   private takeMachineFrame({ type }: BrewMachine, frame: MachineFrame): void {
-    this.machineUnreachable.set(false);
+    this.brewSources.machineAnswered();
     if (frame.targetTemperature !== undefined) {
       this.data.brew_temperature = frame.targetTemperature;
     }
@@ -2062,8 +2058,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
    */
   private measureWithoutMachine(): void {
     const { weight: before } = this.sources();
-    this.machineUnreachable.set(true);
-    this.brewSources.hold();
+    this.brewSources.machineUnreachable();
     this.setUIParams();
     void this.sensorLinks.sourcesChanged();
     if (before === 'machine' && this.sources().weight === 'scale') {
@@ -2108,7 +2103,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.holdTarget();
     this.scaleLink.releaseRecording();
     this.holdScale();
-    this.machineUnreachable.set(false);
     this.brewSources.hold();
     this.timerTouched = true;
     this.namedByShot = false;
