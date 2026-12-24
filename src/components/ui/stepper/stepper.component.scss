@@ -217,3 +217,10 @@ input:focus-visible {
     line-height: 1.35;
   }
 }
+
+// A low screen, e.g. a phone on its side, needs the room for what stands below.
+@media (max-height: 600px) {
+  :host(.big) {
+    padding-block: calc(var(--bq-space-1) * 1.5) calc(var(--bq-space-1) / 2);
+  }
+}
