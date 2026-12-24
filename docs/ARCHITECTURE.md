@@ -1487,9 +1487,16 @@ as well. The driver watches a stop for two seconds or more, and would take a sho
 begins meanwhile for the one before, running again, and stop it. So the start goes out
 once that stop is settled (`underWatch`) and the brew is ready for it, and not at all
 when "Done" or the end of the brew comes first. The brew hears nothing of a shot that
-shows by then, and no weight stops one, as its own is still to come. The brew form and
-the barista mode differ in two options: whether the paddle counts as a shot, and whether
-each program stops at a weight of its own.
+shows by then, and no weight stops one, as its own is still to come.
+
+A start waits only for a stop that the driver holds, not for one that the app itself still
+holds back: for a shot that does not show yet, after a stop that nothing has confirmed,
+or for a dry coffee. It takes that back and goes out at once. So the machine can get it
+while it brews or is about to, and is not stopped before. What a real one does with a
+second start is not known.
+
+The brew form and the barista mode differ in two options: whether the paddle counts as a
+shot, and whether each program stops at a weight of its own.
 
 The part of the Meticulous has two: `meticulous.ts` loads the chosen profile and
 starts it, or nothing where that fails or takes more than twenty seconds, as a

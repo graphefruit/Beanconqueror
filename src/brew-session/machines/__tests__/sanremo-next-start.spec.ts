@@ -227,6 +227,56 @@ describe('SanremoBrewMachine, started again right after a stop', () => {
     });
   });
 
+  describe('is started with the tap itself, which takes back a stop that the app still holds back,', () => {
+    /** A shot whose start was asked for so long ago; resolves how its brew ends. */
+    const brewFor = async (ms: number, answersAfter = 0) => {
+      stub = new SanremoStub();
+      machine = await brewAt(stub);
+      const end = await listenTo(machine);
+      stub.answersAfter = answersAfter;
+      void machine.start();
+      await advance(ms);
+      return end;
+    };
+    const expectStarted = async (held: ReturnType<typeof machine.stop>) => {
+      const before = received();
+      const at = Date.now() + stub.answersAfter;
+      void startAgain();
+      expect(await settle(held)).toBe('notRunning');
+      await advance(10_000);
+      expect(received()).toEqual([...before, START_P1]);
+      expect(stub.received.at(-1).at).toBe(at);
+      expect(stub.brews).toBeTrue();
+    };
+
+    it('as the shot before does not show yet', async () => {
+      const end = await brewFor(1200, 1000);
+      const held = machine.stop('brewOver');
+      end();
+      await advance(200);
+      await expectStarted(held);
+    });
+
+    it('as nothing has confirmed the stop before that', async () => {
+      const end = await brewFor(3000);
+      const unconfirmed = machine.stop('weightReached');
+      stub.silent = true;
+      expect(await settle(unconfirmed)).toBe('failed');
+      const held = machine.stop('brewOver');
+      end();
+      stub.silent = false;
+      await expectStarted(held);
+    });
+
+    it('as the coffee has only run dry', async () => {
+      const end = await brewFor(3000);
+      const held = machine.stop('ranDry');
+      end();
+      await advance(300);
+      await expectStarted(held);
+    });
+  });
+
   describe('is not started any more', () => {
     beforeEach(async () => {
       await brewAndStop(new SanremoStub());

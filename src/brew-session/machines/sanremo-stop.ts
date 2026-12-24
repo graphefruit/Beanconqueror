@@ -69,6 +69,10 @@ export class SanremoStop {
    * Resolves once the driver has done with the stop that it watches; undefined while it
    * watches none. A shot that begins before that looks to it like the one it has stopped,
    * running again, and it stops that as well.
+   *
+   * That is not so for a stop which still waits here, until the shot shows or the machine
+   * has reported anew. The driver knows nothing of it, and expectShot() takes it back: the
+   * next shot is safe from it, though its start can reach a machine that brews.
    */
   public get underWatch(): Promise<unknown> | undefined {
     return this.watched;
