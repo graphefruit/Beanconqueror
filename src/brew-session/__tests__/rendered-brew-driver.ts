@@ -397,6 +397,11 @@ export class RenderedBrewDriver implements BrewSessionDriver {
     await advance();
   }
 
+  /** Without a `screen` there is no view that would close itself with a stop. */
+  public liveViewOpen(): boolean {
+    return this.around.isOpen(BrewFlowComponent.COMPONENT_ID);
+  }
+
   public async closeLiveView(): Promise<void> {
     if (!this.around.closeDialog(BrewFlowComponent.COMPONENT_ID)) {
       throw new Error('The live view is not open');

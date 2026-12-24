@@ -514,11 +514,13 @@ describe('A pressure sensor in a brew', () => {
 
   it('stays off after a brew with its live view was left', async () => {
     await open();
+    expect(driver.liveViewOpen()).toBeFalse();
     await driver.press('start');
-    expect(driver.result().dialogs).toEqual(['brew-flow']);
+    expect(driver.liveViewOpen()).toBeTrue();
     await driver.wait(2000);
     await driver.press('finish');
     await driver.closeLiveView();
+    expect(driver.liveViewOpen()).toBeFalse();
     await driver.leave();
     await driver.wait(3000);
     expect(sensor.commands.at(-1)).toBe('OFF');

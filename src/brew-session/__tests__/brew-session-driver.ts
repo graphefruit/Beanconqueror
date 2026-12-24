@@ -220,6 +220,8 @@ export interface BrewSessionDriver {
   failStoring(what: 'shots' | 'graphs'): void;
   /** The phone is that slow to store something from now on. */
   storeSlowly(ms: number): void;
+  /** The live view lies over the form. */
+  liveViewOpen(): boolean;
   /** Closes the live view, which opens with the start; the brew goes on in the form. */
   closeLiveView(): Promise<void>;
   /** Taps the button that takes the concentration from the refractometer. */
