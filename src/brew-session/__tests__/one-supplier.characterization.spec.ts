@@ -1,6 +1,6 @@
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { inNumbers } from './brew-in-numbers';
-import { BrewSessionDriver } from './brew-session-driver';
+import { BrewSessionDriver, ENDS_WHEN_DRY } from './brew-session-driver';
 import {
   aMeticulous,
   METICULOUS_SHOT_IN_NUMBERS,
@@ -251,6 +251,26 @@ describe('The devices of a brew', () => {
       expect(new Set(pressures())).toEqual(new Set([BAR]));
       expect([flow.temperatureFlow, flow.waterDispensed]).toEqual([[], []]);
     });
+
+    it('count for nothing either in the place of the machine it began with', async () => {
+      const other = new SanremoStub();
+      await openEspresso({
+        machine: new XeniaStub(),
+        scale: undefined,
+        otherMethod: { machine: other },
+      });
+      other.install();
+      await driver.press('start');
+      await driver.wait(3000);
+      expect(pressures().length).toBeGreaterThan(0);
+
+      await driver.changeMethod();
+      await driver.press('finish');
+      await driver.press('resume');
+      other.pressProgram(1);
+      expect(await pressuresWithin(3000)).toEqual([]);
+      expect(driver.result().flow.waterDispensed).toEqual([]);
+    });
   });
 
   describe('for which another method is chosen in the middle of it', () => {
@@ -341,16 +361,28 @@ describe('The devices of a brew', () => {
     it('weigh in the place of a Meticulous, and end the brew once nothing flows any more', async () => {
       const machine = aMeticulous({ chosen: false });
       const scale = new RecordedScale();
-      await openEspresso({ machine, scale });
+      await openEspresso({
+        machine,
+        scale,
+        settings: {
+          ...ENDS_WHEN_DRY,
+          bluetooth_scale_tare_on_start_timer: true,
+        },
+      });
+      scale.put({ vessel: 80 });
+      await driver.wait(300);
+      expect(scale.commands).toEqual([]);
       machine.goAway();
       await driver.press('waitForMachine');
       await driver.wait(1000);
+      expect(scale.commands).toEqual(['TARE', 'START']);
       await driver.play(espresso);
 
       const { brew } = driver.result();
       expect(phase()).toBe('done');
       expect(brew.brew_beverage_quantity).toBeGreaterThan(18);
       expect(weights().length).toBeGreaterThan(200);
+      expect(scale.commands).toEqual(['TARE', 'START', 'STOP']);
     });
   });
 });
