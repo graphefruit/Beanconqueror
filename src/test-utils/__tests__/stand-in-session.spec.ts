@@ -202,6 +202,7 @@ describe('StandInSession', () => {
       await advance(3000);
 
       expect(session.clock.seconds()).toBe(0);
+      expect(told).toEqual(['waiting in waiting']);
     });
 
     it('on after its end, from the time it had', async () => {
@@ -386,6 +387,15 @@ describe('StandInSession', () => {
 
       expect(thrownAway).toEqual([shot]);
       expect(told).toEqual(['reset in before', 'waiting in waiting']);
+      expect(session.measured()).toEqual({});
+    });
+
+    it('but not with the wait for the machine, which is a start', () => {
+      session.load({ measured: { beverage: 36 } });
+
+      session.wait('machine');
+
+      expect(told).toEqual(['waiting in waiting']);
       expect(session.measured()).toEqual({});
     });
 
