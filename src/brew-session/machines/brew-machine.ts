@@ -128,6 +128,11 @@ export interface BrewMachine {
    * change only with the next look at it.
    */
   runningShot?(): ReportedShot | undefined;
+  /**
+   * Whether its shot goes on although nothing presses, as in the pause of a script.
+   * Only of a machine that reports no shots but can be asked; false without an answer.
+   */
+  brewsOn?(): Promise<boolean>;
   /** The first drip fell, seconds into the brew. Only the first call of a shot counts. */
   firstDrip?(seconds: number): Promise<void>;
   /** The coffee in the cup after a shot the app stopped. */

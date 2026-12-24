@@ -257,8 +257,8 @@ export const SCALE_BUTTON = 'SCALE_BUTTON';
 /** Pause event of a machine that stands, or was told to stop already. */
 export const MACHINE_STOPPED = 'machine_stopped';
 /**
- * Pause event of a brew whose pressure is gone. Either its machine stands, or a
- * script makes a pause, which a stop would turn into its end.
+ * Pause event of a brew whose pressure is gone. Its machine stands, or does not tell
+ * that it only makes a pause, which a stop would turn into the end of its shot.
  */
 const PRESSURE_GONE = 'pressure_gone';
 /** Who starts a brew, by the event of its start; a tap comes without one. */
@@ -465,6 +465,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     | undefined;
   /** Ends the listening to that machine. */
   private endListening: (() => void) | undefined;
+  /** The listening in which that machine was asked whether it brews on, until it answers. */
+  private askedIn: (() => void) | undefined;
   /** The message that the shot starts soon, as long as it covers the app. */
   private cover: Promise<void> | undefined;
   /** The user knows that the machine is away; a brew says it once, until its reset. */
@@ -2888,22 +2890,42 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   private __setPressureFlow(_pressure: SensorReading) {
-    const { clock, endBy } = this.sources();
+    const { clock } = this.sources();
     const pressure = this.recorder.pressure(_pressure, clock !== 'weight');
     this.notePressure(pressure);
-    if (endBy.pressure && this.hasEspressoShotEndedWithPressure()) {
-      this.endWithPressure(pressure);
+    if (this.hasEspressoShotEndedWithPressure()) {
+      void this.endWithPressure(pressure);
     }
     this.setActualPressureInformation(pressure);
   }
 
-  /** At a high threshold the machine still presses with its last value. */
-  private endWithPressure(bar: number): void {
+  /**
+   * At a high threshold the machine still presses with its last value. Without any
+   * pressure the brew ends only once a machine that can tell does not brew on.
+   */
+  private async endWithPressure(bar: number): Promise<void> {
     if (isPressed(bar)) {
       this.endShot();
-    } else {
-      this.endShot(PRESSURE_GONE);
+      return;
     }
+    const listening = this.endListening;
+    const machine = listening && this.machineOfBrew();
+    if (machine?.brewsOn) {
+      if (this.askedIn === listening) {
+        return;
+      }
+      this.askedIn = listening;
+      const brewsOn = await machine.brewsOn();
+      // That can take seconds: the brew may be over by then, or the pressure back.
+      if (this.endListening !== listening) {
+        return;
+      }
+      this.askedIn = undefined;
+      if (brewsOn || !this.hasEspressoShotEndedWithPressure()) {
+        return;
+      }
+    }
+    this.endShot(PRESSURE_GONE);
   }
 
   private notePressure(bar: number): void {
@@ -3054,7 +3076,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   private hasEspressoShotEndedWithPressure(): boolean {
-    if (this.awaitsShot()) {
+    if (this.awaitsShot() || !this.sources().endBy.pressure) {
       return false;
     }
     return hasShotEndedByPressure(this.flow_profile_raw.pressureFlow, {

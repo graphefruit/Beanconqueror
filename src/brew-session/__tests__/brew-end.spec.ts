@@ -1,7 +1,6 @@
 import { SanremoYOUMode } from '../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { ISettings } from '../../interfaces/settings/iSettings';
-import { itKnownWrong } from '../../test-utils/known-wrong';
 import { weighed } from './brew-in-numbers';
 import {
   BrewSessionDriver,
@@ -11,7 +10,7 @@ import {
 import { MachineStub, SanremoStub, START_P1 } from './machine-stubs';
 import { MOVE2_STARTED, Move2Stub } from './move2-stub';
 import { useBrewSession } from './use-brew-session';
-import { runScript, STOP_SCRIPT, XeniaStub } from './xenia-stub';
+import { OVERVIEW, runScript, STOP_SCRIPT, XeniaStub } from './xenia-stub';
 
 /** The brew ends with a fall of the pressure to 4 bar, and not only once it is gone. */
 const AT_4_BAR: Partial<ISettings> = {
@@ -186,19 +185,78 @@ describe('Ending a brew by the pressure of its machine', () => {
     });
   });
 
+  it('comes at a threshold of 4 bar neither in the pause of a script nor with the rise after it', async () => {
+    await startEspresso({
+      machine: new XeniaStub({
+        // After the pause a bar more with each value, and from second 40 on one less each second.
+        bar: (second) =>
+          second < 8
+            ? 6
+            : second < 20
+              ? 0
+              : Math.min(2 * (second - 20), 9, 49 - second),
+      }),
+      scale: undefined,
+      settings: AT_4_BAR,
+    });
+    await driver.wait(44_000);
+    expect(phase()).toBe('running');
+    await driver.wait(2000);
+    expect(phase()).toBe('done');
+    expect(received()).toEqual([
+      [0, runScript(3)],
+      [45_000, STOP_SCRIPT],
+    ]);
+  });
+
   describe('in the pause of a script of a Xenia, which presses anew after it,', () => {
+    let xenia: XeniaStub;
+    /** Happens in second 11, once the first value is told that can end the brew. */
+    let then: () => void;
+
     beforeEach(async () => {
+      then = () => undefined;
+      xenia = new XeniaStub({
+        bar: (second) => {
+          if (second >= 11) {
+            then();
+            then = () => undefined;
+          }
+          return second < 8 ? 3 : second < 20 ? 0 : 9;
+        },
+      });
       await startEspresso({
-        machine: new XeniaStub({
-          bar: (second) => (second < 8 ? 3 : second < 20 ? 0 : 9),
-        }),
+        machine: xenia,
         scale: undefined,
         settings: { pressure_threshold_stop_shot_active: true },
       });
-      await driver.wait(15_000);
     });
 
-    it('stops no more than the recording, which can go on with the script', async () => {
+    it('does not come at all, but with the end of the script', async () => {
+      await driver.wait(30_000);
+      expect([phase(), pressures().at(-1)]).toEqual(['running', 9]);
+      expect(pressures().filter((bar) => bar === 0).length).toBe(24);
+
+      xenia.endShot();
+      await driver.wait(1000);
+      expect(phase()).toBe('done');
+      expect(driver.result().brew.brew_time).toBe(30);
+      expect(commands()).toEqual([runScript(3)]);
+    });
+
+    it('comes with the end of the script where that is stopped in it', async () => {
+      await driver.wait(15_000);
+      xenia.endShot();
+      await driver.wait(1000);
+      expect(phase()).toBe('done');
+      expect(driver.result().brew.brew_time).toBe(15);
+      expect(commands()).toEqual([runScript(3)]);
+    });
+
+    it('stops no more than the recording where the machine does not tell that it brews on, and that can go on with the script', async () => {
+      then = () => xenia.failing.add(OVERVIEW);
+      await driver.wait(15_000);
+      xenia.failing.clear();
       expect(commands()).toEqual([runScript(3)]);
       expect(driver.result().brew.brew_time).toBe(11);
 
@@ -211,13 +269,48 @@ describe('Ending a brew by the pressure of its machine', () => {
       expect(commands()).toEqual([runScript(3), STOP_SCRIPT]);
     });
 
-    itKnownWrong(
-      'does not come at all',
-      'without a scale nothing but the pressure tells of the end, and a pause looks like it',
-      () => {
-        expect(phase()).toBe('running');
-      },
-    );
+    describe('when that answers only much later whether it brews on,', () => {
+      let answered: number;
+
+      beforeEach(async () => {
+        then = () => {
+          xenia.answersAfter = 17_000;
+          answered = Date.now() + xenia.answersAfter;
+          setTimeout(() => (xenia.answersAfter = 0));
+        };
+        await driver.wait(11_100);
+      });
+
+      /** Until it has answered with an error, which does not tell that it brews on. */
+      const untilAnswer = async () => {
+        await driver.wait(answered - 100 - Date.now());
+        xenia.failing.add(OVERVIEW);
+        await driver.wait(200);
+        xenia.failing.clear();
+        await driver.wait(1000);
+      };
+
+      it('asks for nothing more until then but its values', async () => {
+        const { length } = xenia.asked;
+        await driver.wait(8000);
+        expect(xenia.asked.length).toBe(length + 16);
+        await untilAnswer();
+      });
+
+      it('does not come where the pressure is back by then', async () => {
+        await untilAnswer();
+        expect([phase(), pressures().at(-1)]).toEqual(['running', 9]);
+      });
+
+      it('does not come where the next brew is in its pause by then', async () => {
+        await driver.press('finish');
+        await driver.press('reset');
+        await driver.press('start');
+        await untilAnswer();
+        expect([phase(), pressures().at(-1)]).toEqual(['running', 0]);
+        expect(driver.result().brew.brew_time).toBeGreaterThan(10);
+      });
+    });
   });
 
   it('waits for ten seconds of pressure, also in an edited brew that goes on from its time', async () => {
