@@ -11,7 +11,7 @@
   "
   [attr.aria-disabled]="atMin()"
   [holdRepeats]="big()"
-  (appHoldRepeat)="change(-1, offSaid, unsetWord)"
+  (appHoldRepeat)="change(-1, field, offWord, offSaid, unsetWord)"
 >
   @if (big()) {
     <ion-icon name="remove-outline" aria-hidden="true" />
@@ -78,7 +78,7 @@
   "
   [attr.aria-disabled]="atMax()"
   [holdRepeats]="big()"
-  (appHoldRepeat)="change(1, offSaid, unsetWord)"
+  (appHoldRepeat)="change(1, field, offWord, offSaid, unsetWord)"
 >
   @if (big()) {
     <ion-icon name="add-outline" aria-hidden="true" />

@@ -256,6 +256,39 @@ describe('StepperComponent large', () => {
     expect(find('.unit').textContent).toBe('g');
   });
 
+  // iOS leaves the focus in the field when a key is tapped, so no change of the
+  // field comes before the step.
+  for (const { was, typed, key, value, shown } of [
+    { was: 36, typed: '40', key: 1, value: 40.5, shown: '40,5' },
+    { was: 36, typed: '40', key: 0, value: 39.5, shown: '39,5' },
+    { was: 40.5, typed: '40', key: 1, value: 40.5, shown: '40,5' },
+    { was: 200, typed: '40', key: 1, value: 40.5, shown: '40,5' },
+    { was: 36, typed: '400', key: 1, value: 200, shown: '200,0' },
+    { was: 36, typed: 'viel', key: 1, value: 36.5, shown: '36,5' },
+    { was: 50, typed: '', key: 1, value: 36, shown: '36,0' },
+    { was: null, typed: '40', key: 1, value: 40.5, shown: '40,5' },
+  ]) {
+    it(`steps from "${typed}" that is still being typed over ${was} to ${value}`, async () => {
+      host.weight.set(was);
+      await render();
+      field().value = typed;
+      field().dispatchEvent(new Event('input'));
+      await render();
+      keys()[key].click();
+      await render();
+
+      expect(host.weight()).toBe(value);
+      expect(field().value).toBe(shown);
+      expect(host.heard.at(-1)).toBe(
+        `Stopp bei Gewicht ${String(value).replace('.', ',')} Gramm`,
+      );
+
+      keys()[0].click();
+      await render();
+      expect(host.weight()).toBe(value - 0.5);
+    });
+  }
+
   it('has room for the word where it is switched off', async () => {
     host.off.set(true);
     await render();

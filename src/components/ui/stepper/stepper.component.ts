@@ -162,27 +162,30 @@ export class StepperComponent {
 
   protected change(
     direction: -1 | 1,
+    field: HTMLInputElement,
+    offWord: string,
     offSaid: string,
     unsetWord: string,
   ): void {
-    if (direction < 0 ? this.atMin() : this.atMax()) {
+    const typed = this.stillTyped(offWord);
+    if (typed === undefined && (direction < 0 ? this.atMin() : this.atMax())) {
       return;
     }
-    if (this.isUnset()) {
-      this.set(this.start(), offSaid, unsetWord);
-      return;
+    const unset =
+      typed === undefined ? this.isUnset() : typed === null && this.canUnset();
+    const next = unset
+      ? this.start()
+      : steppedValue(
+          typed ?? this.value(),
+          this.isOff() || typed === null,
+          direction,
+          { ...this.bounds(), min: this.stepMin() ?? this.min() },
+          this.canSwitchOff(),
+        );
+    if (typed !== undefined) {
+      this.write(field, next, offWord);
     }
-    this.set(
-      steppedValue(
-        this.value(),
-        this.isOff(),
-        direction,
-        { ...this.bounds(), min: this.stepMin() ?? this.min() },
-        this.canSwitchOff(),
-      ),
-      offSaid,
-      unsetWord,
-    );
+    this.set(next, offSaid, unsetWord);
   }
 
   /**
@@ -200,18 +203,38 @@ export class StepperComponent {
     offSaid: string,
     unsetWord: string,
   ): void {
-    const cleared = this.canUnset() && field.value.trim() === '';
-    const typed = cleared ? null : this.read(field.value, offWord);
+    const typed = this.read(field.value, offWord);
     const current = this.isOff() || this.isUnset() ? null : this.value();
     const next = typed === undefined ? current : typed;
-    // The value input does not change when the typed number is the current
-    // one or is kept within the bounds to it, so the field is written here.
-    field.value =
-      next === null ? (this.canUnset() ? '' : offWord) : this.show(next);
-    this.typed.set(field.value);
+    this.write(field, next, offWord);
     if (next !== current) {
       this.set(next, offSaid, unsetWord);
     }
+  }
+
+  /**
+   * What stands in a big field and has not been taken yet; undefined for none.
+   * WebKit leaves the focus in the field when a key is tapped, and the typed
+   * number would be lost to the step.
+   */
+  private stillTyped(offWord: string): number | null | undefined {
+    return this.big() && this.typed() !== this.shown()
+      ? this.read(this.typed(), offWord)
+      : undefined;
+  }
+
+  /**
+   * The value input does not change when a typed number is the current one or
+   * is kept within the bounds to it, so the field is written here.
+   */
+  private write(
+    field: HTMLInputElement,
+    value: number | null,
+    offWord: string,
+  ): void {
+    field.value =
+      value === null ? (this.canUnset() ? '' : offWord) : this.show(value);
+    this.typed.set(field.value);
   }
 
   private set(next: number | null, offSaid: string, unsetWord: string): void {
@@ -226,6 +249,9 @@ export class StepperComponent {
   }
 
   private read(text: string, offWord: string): number | null | undefined {
+    if (this.canUnset() && text.trim() === '') {
+      return null;
+    }
     const notation = this.notation();
     if (notation) {
       const value = notation.read(text);
