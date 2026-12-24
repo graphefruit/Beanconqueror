@@ -16,9 +16,14 @@ import { MOVE2, Move2Stub } from './move2-stub';
 import { RecordedScale } from './recorded-devices';
 import { importedMachineStub } from './silent-machine-stubs';
 import { useBrewSession } from './use-brew-session';
-import { runScript, STOP_SCRIPT, XeniaStub } from './xenia-stub';
+import {
+  chooseScriptAtWeight,
+  runScript,
+  STOP_SCRIPT,
+  XeniaStub,
+} from './xenia-stub';
 
-/** Grams at which the app stops a machine, not those of the webhook. */
+/** Grams that are set at a machine, not those of the webhook. */
 const OF_MACHINE = 37;
 
 /** What stands beside the webhook. */
@@ -29,6 +34,8 @@ interface Beside {
   readonly start?: BrewBarAction;
   /** What happens at the machine once the brew has begun. */
   readonly then?: (machine: MachineStub) => void;
+  /** What the app tells the machine at the weight that is set there. */
+  readonly told?: string;
 }
 
 const RECORDED: Beside = {
@@ -36,6 +43,12 @@ const RECORDED: Beside = {
   machine: () => new SanremoStub({ mode: SanremoYOUMode.LISTENING }),
   start: 'waitForMachine',
   then: (machine) => (machine as SanremoStub).pressProgram(1),
+};
+
+const RUNS_SCRIPT: Beside = {
+  name: 'a Xenia that runs a script of its own at its weight',
+  machine: () => new XeniaStub({ start: 1, atWeight: 5, grams: OF_MACHINE }),
+  told: runScript(5),
 };
 
 const NOBODY_STOPS: readonly Beside[] = [
@@ -63,6 +76,7 @@ const NOBODY_STOPS: readonly Beside[] = [
     name: 'a Xenia without a weight to stop at',
     machine: () => new XeniaStub({ start: 1 }),
   },
+  RUNS_SCRIPT,
   {
     name: 'a Move 2 without a weight to stop at',
     machine: () => new Move2Stub(),
@@ -70,8 +84,6 @@ const NOBODY_STOPS: readonly Beside[] = [
 ];
 
 interface Stopped extends Beside {
-  /** What the app tells the machine at the weight. */
-  readonly stop?: string;
   /** The line of the graph, at the weight of the machine. */
   readonly line?: number;
 }
@@ -79,7 +91,7 @@ interface Stopped extends Beside {
 const STOPPED_BY_APP: Stopped = {
   name: 'a Sanremo YOU',
   machine: () => new SanremoStub({ stopAtWeight: OF_MACHINE }),
-  stop: STOP_P1,
+  told: STOP_P1,
   line: OF_MACHINE,
 };
 
@@ -88,18 +100,13 @@ const STOPPED: readonly Stopped[] = [
   {
     name: 'a Xenia',
     machine: () => new XeniaStub({ start: 1, grams: OF_MACHINE }),
-    stop: STOP_SCRIPT,
+    told: STOP_SCRIPT,
     line: OF_MACHINE,
-  },
-  {
-    name: 'a Xenia that runs a script of its own there',
-    machine: () => new XeniaStub({ start: 1, atWeight: 5, grams: OF_MACHINE }),
-    stop: runScript(5),
   },
   {
     name: 'a Move 2',
     machine: () => new Move2Stub({ stopAtWeight: OF_MACHINE }),
-    stop: MOVE2.STOP,
+    told: MOVE2.STOP,
     line: OF_MACHINE,
   },
   { name: 'a Meticulous', machine: () => aMeticulous() },
@@ -111,8 +118,8 @@ const STOPPED: readonly Stopped[] = [
   },
 ];
 
-/** What ends a shot at a machine. */
-const STOPS = [STOP_P1, STOP_SCRIPT, runScript(5), MOVE2.STOP];
+/** What a machine can be told at a weight. */
+const AT_WEIGHT = [STOP_P1, STOP_SCRIPT, runScript(5), MOVE2.STOP];
 
 /** A webhook, e.g. of a smart plug, stops what neither the app nor the machine ends at a weight. */
 describe('The webhook at the weight of a brew', () => {
@@ -153,7 +160,8 @@ describe('The webhook at the weight of a brew', () => {
     await driver.play(POUR);
     return prefilled;
   };
-  const stops = () => commands().filter((command) => STOPS.includes(command));
+  const toldAtWeight = () =>
+    commands().filter((command) => AT_WEIGHT.includes(command));
   /** The weights at which the graph says that the shot is stopped. */
   const lines = () => {
     const [marks] = (
@@ -162,21 +170,21 @@ describe('The webhook at the weight of a brew', () => {
     return marks.filter(({ id }) => id === 'target').map(({ y }) => y);
   };
 
-  for (const beside of NOBODY_STOPS) {
+  for (const { told, ...beside } of NOBODY_STOPS) {
     it(`is called once with ${beside.name}, and a new brew shows its weight`, async () => {
       expect(await brewBeside(beside)).toBe('36');
       expect(plug.calls).toBe(1);
       expect(lines()).toEqual([36]);
-      expect(stops()).toEqual([]);
+      expect(toldAtWeight()).toEqual(told ? [told] : []);
     });
   }
 
-  for (const { stop, line, ...beside } of STOPPED) {
+  for (const { told, line, ...beside } of STOPPED) {
     it(`is not called with ${beside.name}, and a new brew does not show its weight`, async () => {
       expect(await brewBeside(beside)).toBe('0');
       expect(plug.calls).toBe(0);
       expect(lines()).toEqual(line ? [line] : []);
-      expect(stops()).toEqual(stop ? [stop] : []);
+      expect(toldAtWeight()).toEqual(told ? [told] : []);
     });
   }
 
@@ -226,7 +234,7 @@ describe('The webhook at the weight of a brew', () => {
       await driver.play(POUR, { from: 3000 });
       expect(plug.calls).toBe(1);
       expect(lines()).toEqual([36]);
-      expect(stops()).toEqual([]);
+      expect(toldAtWeight()).toEqual([]);
     });
 
     it('and is not called where that was typed in a pause, as the app stops the shot then', async () => {
@@ -238,7 +246,17 @@ describe('The webhook at the weight of a brew', () => {
       await driver.press('resume');
       await driver.play(POUR, { from: 3000 });
       expect(plug.calls).toBe(0);
-      expect(stops()).toEqual([MOVE2.STOP, MOVE2.STOP]);
+      expect(toldAtWeight()).toEqual([MOVE2.STOP, MOVE2.STOP]);
+    });
+
+    it('and is not called where a Xenia gets the stop in place of its script only then, as the app stops it', async () => {
+      await open(RUNS_SCRIPT.machine());
+      await driver.press('start');
+      await driver.play(POUR, { to: 3000 });
+      await chooseScriptAtWeight(driver, 0);
+      await driver.play(POUR, { from: 3000 });
+      expect(plug.calls).toBe(0);
+      expect(toldAtWeight()).toEqual([STOP_SCRIPT]);
     });
 
     for (const [name, chosen, calls] of [
@@ -251,7 +269,7 @@ describe('The webhook at the weight of a brew', () => {
         await driver.changeMethod();
         await driver.play(POUR);
         expect(plug.calls).toBe(calls);
-        expect(stops()).toEqual([]);
+        expect(toldAtWeight()).toEqual([]);
       });
     }
   });
@@ -269,9 +287,16 @@ describe('The webhook at the weight of a brew', () => {
       expect(learned()).toBeGreaterThan(0.5);
     });
 
+    it('learns nothing from one in which a Xenia ran a script at its weight, which has a lag of its own', async () => {
+      await brewBeside(RUNS_SCRIPT);
+      await driver.press('finish');
+      expect(plug.calls).toBe(1);
+      expect(learned()).toBe(0.5);
+    });
+
     it('learns nothing from one that the app has stopped, also once its weight is taken back', async () => {
       await brewBeside(STOPPED_BY_APP);
-      expect(stops()).toEqual([STOP_P1]);
+      expect(toldAtWeight()).toEqual([STOP_P1]);
       await driver.enter('stopWeightOfSanremo', '0');
       await driver.press('finish');
       expect(learned()).toBe(0.5);

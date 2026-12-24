@@ -17,7 +17,12 @@ export type MachineReading =
 export type MachineChoice = Partial<
   Pick<ISanremoYOUParams, 'selectedMode' | 'stopAtWeight'> &
     Pick<IMeticulousParams, 'chosenProfileId'> &
-    Pick<IXeniaParams, 'scriptStartId' | 'scriptAtWeightReachedNumber'>
+    Pick<
+      IXeniaParams,
+      | 'scriptStartId'
+      | 'scriptAtWeightReachedId'
+      | 'scriptAtWeightReachedNumber'
+    >
 >;
 
 /** The machine of a brew with what the brew chose at it. */
@@ -37,8 +42,8 @@ export interface MachineCapabilities {
   readonly startedByApp: (choice: MachineChoice) => boolean;
   readonly stoppedByApp: boolean;
   /**
-   * Whether the app stops its shot at a weight, or runs a script there. As long as the
-   * field has the focus, the weight is still text.
+   * Whether the app stops its shot at a weight. A script of its own that it runs there
+   * instead need not stop it. As long as the field has the focus, the weight is still text.
    */
   readonly stoppedAtWeight: (choice: MachineChoice) => boolean;
   /**
@@ -103,8 +108,14 @@ export const MACHINE_CAPABILITIES: Readonly<
     reportsShot: false,
     startedByApp: ({ scriptStartId }) => scriptStartId > 0,
     stoppedByApp: true,
-    stoppedAtWeight: ({ scriptStartId, scriptAtWeightReachedNumber }) =>
-      scriptStartId > 0 && positiveDecimal(scriptAtWeightReachedNumber) > 0,
+    stoppedAtWeight: ({
+      scriptStartId,
+      scriptAtWeightReachedId,
+      scriptAtWeightReachedNumber,
+    }) =>
+      scriptStartId > 0 &&
+      !(scriptAtWeightReachedId > 0) &&
+      positiveDecimal(scriptAtWeightReachedNumber) > 0,
     stoppedWhenDry: 'always',
     stoppedWhenPressureFalls: true,
     importOnly: false,

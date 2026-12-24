@@ -296,7 +296,9 @@ export function webhookTarget(brew: {
 
 /**
  * Whether a finished shot teaches the webhook its lag: only one that it was
- * called in, ahead of the weight, so that the prediction wrote its frames.
+ * called in, ahead of the weight, so that the prediction wrote its frames, and
+ * no other one did. A script that a Xenia runs at its own weight also changes
+ * how the coffee flows on after the call.
  */
 export function webhookLearns(shot: {
   readonly webhook:
@@ -304,12 +306,15 @@ export function webhookLearns(shot: {
   readonly baristaMode: boolean;
   /** The webhook was called in it; else a machine or a hand has ended it. */
   readonly called: boolean;
+  /** The app held a weight for the machine as well, for a stop or for a script. */
+  readonly machineHadWeight: boolean;
   readonly frames: number;
 }): boolean {
-  const { webhook, baristaMode, called, frames } = shot;
+  const { webhook, baristaMode, called, machineHadWeight, frames } = shot;
   return (
     isWebhookOn(webhook, baristaMode) &&
     called &&
+    !machineHadWeight &&
     webhook.predictiveMode === true &&
     frames > 0
   );

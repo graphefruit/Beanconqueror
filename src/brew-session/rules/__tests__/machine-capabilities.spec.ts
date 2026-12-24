@@ -128,6 +128,17 @@ describe('machine capabilities', () => {
       ).toEqual([XENIA, METICULOUS]);
     });
 
+    it('leaves the end open of a Xenia that runs a script of its own there, which need not stop it', () => {
+      const weight = { scriptStartId: 1, scriptAtWeightReachedNumber: 36 };
+      expect(ended({ ...weight, scriptAtWeightReachedId: 5 })).toEqual([
+        METICULOUS,
+      ]);
+      expect(ended({ ...weight, scriptAtWeightReachedId: 0 })).toEqual([
+        XENIA,
+        METICULOUS,
+      ]);
+    });
+
     it('leaves the end open of a shot that the app only records, whatever weight stands there', () => {
       expect(
         endsAtWeight({

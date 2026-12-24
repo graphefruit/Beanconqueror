@@ -42,7 +42,8 @@ function machinesWith(choice: MachineChoice): readonly BrewMachine[] {
 
 /**
  * The webhook goes by the table, and the app stops a shot by the part of its machine.
- * Where the two differ, both stop it, or nobody does.
+ * Where the two differ, both stop it, or nobody does. Only a script that a Xenia runs at
+ * its weight is no stop.
  */
 describe('The weight a machine is stopped at', () => {
   const weights = [undefined, null, 0, 36, '', '0', '36', '36,5'];
@@ -59,6 +60,7 @@ describe('The weight a machine is stopped at', () => {
         const chosen = {
           ...choice,
           stopAtWeight: weight,
+          scriptAtWeightReachedId: 0,
           scriptAtWeightReachedNumber: weight,
         };
         for (const machine of machinesWith(chosen)) {
@@ -74,5 +76,20 @@ describe('The weight a machine is stopped at', () => {
       PreparationDeviceType.XENIA,
       PreparationDeviceType.MOVE2,
     ]);
+  });
+
+  it('is set for the part of a Xenia alone where a script of its own runs there', () => {
+    const chosen = {
+      scriptStartId: 1,
+      scriptAtWeightReachedId: 5,
+      scriptAtWeightReachedNumber: 36,
+    };
+    const xenia = machinesWith(chosen).find(
+      ({ type }) => type === PreparationDeviceType.XENIA,
+    );
+    expect(xenia.weightStop().grams).toBe(36);
+    expect(
+      MACHINE_CAPABILITIES[xenia.type].stoppedAtWeight(chosen),
+    ).toBeFalse();
   });
 });

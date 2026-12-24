@@ -2165,6 +2165,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
         webhook: webhookCfg,
         baristaMode: this.baristamode,
         called: this.brewBrewingGraphEl.webhookWasCalled,
+        machineHadWeight: this.brewBrewingGraphEl.machineHasWeight,
         frames: flow?.brewbyweight?.length ?? 0,
       })
     ) {

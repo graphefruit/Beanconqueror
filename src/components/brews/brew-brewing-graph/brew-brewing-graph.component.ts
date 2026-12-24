@@ -2771,7 +2771,10 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     }
   }
 
-  /** The app stops the shot that runs, or has just run, at a weight. */
+  /**
+   * The app stops the shot that runs, or has just run, at a weight. The script that a
+   * Xenia can run there instead counts as well.
+   */
   private isStoppedAtWeight(): boolean {
     return !!this.shotTarget && this.stillStops(this.shotTarget);
   }
@@ -2830,18 +2833,28 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   /**
-   * The webhook has nothing to stop then. While the brew runs, only the weight counts
-   * that the app holds for its shot: one that is set meanwhile stops the next one.
+   * The webhook has nothing to stop then, with what is chosen now. While the brew runs,
+   * only the weight counts that the app holds for its shot: one that is set meanwhile
+   * stops the next one.
    */
   private machineEndsShot(): boolean {
-    return this.recording
-      ? this.isStoppedAtWeight() || endsItself(this.chosenMachine())
-      : !!this.brewComponent?.brewBrewingPreparationDeviceEl?.machineEndsShot();
+    const endsAsChosen =
+      this.brewComponent?.brewBrewingPreparationDeviceEl?.machineEndsShot();
+    return (
+      !!endsAsChosen &&
+      (!this.recording ||
+        this.isStoppedAtWeight() ||
+        endsItself(this.chosenMachine()))
+    );
   }
 
-  /** The webhook has stopped the shot, so what was worked out for its stop is its own. */
   public get webhookWasCalled(): boolean {
     return this.webhookFired;
+  }
+
+  /** The app holds a weight for the machine of the shot, for its stop or for a script. */
+  public get machineHasWeight(): boolean {
+    return !!this.shotTarget;
   }
 
   private chosenMachine(): ChosenMachine | undefined {

@@ -1415,8 +1415,9 @@ that somebody starts there (`startAtMachine()`). A brew that begins with the but
 of its scale, with a weight or by a sensor listens to its machine and tells it
 nothing. `endsAtWeight()` tells the brew-by-weight webhook whether the shot ends at its
 weight without it: the app stops the machine there with what is chosen, or that ends each
-shot itself, as a Meticulous does. Beside every other one it is called, also beside a
-Sanremo YOU that the app only records, and its weight stands in a new brew. While the brew
+shot itself, as a Meticulous does. Beside every other one it is called, and its weight
+stands in a new brew: also beside a Sanremo YOU that the app only records, and beside a
+Xenia that runs a script of its own at the weight, which need not stop it. While the brew
 runs it goes by the weight that the app holds for the shot. `timeAtStart()` says
 what the start does with a time the brew already shows, whoever starts it: one of
 this brew has to be reset first where a device records it, one taken over from
@@ -1709,7 +1710,8 @@ one setting of it (`withParams`, `withLearnedLag`). A shot teaches the lag once,
 starting from the one its recording says it ran with
 (`src/brew-session/rules/lag-lesson.ts`); one that was set since stays. The lag
 the webhook learns is one field of the settings, written through
-`SettingsCommands`.
+`SettingsCommands`. It learns from no shot in which the app held a weight for
+the machine as well: the recording mixes what was worked out for both.
 
 What the machine screen does is pinned by whole shots in
 `src/brew-session/__tests__/barista-*.characterization.spec.ts`. They reach it
