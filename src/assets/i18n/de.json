@@ -339,6 +339,7 @@
     "BREW_DATA_CALCULATED_COFFEE_BREW_TIME": "Kaffeebezugszeit",
     "BREW_DATA_TDS": "Gelöste Stoffe (TDS %)",
     "BREW_DATA_CALCULATED_EXTRACTION_YIELD": "Extraktionsausbeute %",
+    "BREW_DATA_GRAMS_PER_LITER": "Kaffee je Liter",
     "BREW_INFORMATION_BREW_RATIO": "Brühverhältnis",
     "BREW_INFORMATION_BEAN_AGE": "Bohnenalter (Tage)",
     "BREW_DATA_TDS_EY": "TDS \/ %EY",

@@ -23,23 +23,13 @@ import {
   valuesOfBrew,
 } from './brew-draft-rules';
 import type { BrewEntry, Corrections, UndoStep } from './brew-entry';
+import { BREW_FIELDS } from './brew-fields';
 
 /**
  * How the layers of a brew lie over each other, as pure functions: into which of them a
  * value goes, what is shown of them all, and what goes with the start, with "Resume" and
  * with a reset. What was measured comes in as the brew session tells it.
  */
-
-/** The value of the brew session that covers a field. */
-const MEASURED_AS: Readonly<Partial<Record<DraftField, keyof Measured>>> = {
-  brew_time: 'time',
-  coffee_blooming_time: 'bloom',
-  coffee_first_drip_time: 'firstDrip',
-  brew_quantity: 'water',
-  brew_beverage_quantity: 'beverage',
-  brew_temperature: 'temperature',
-  pressure_profile: 'profile',
-};
 
 /** What the machine tells as the shot begins: it was set for the shot, not its result. */
 const TOLD_BY_MACHINE: ReadonlySet<DraftField> = new Set([
@@ -109,8 +99,16 @@ function isCorrection(
     return true;
   }
   return TOLD_BY_MACHINE.has(field)
-    ? measured[MEASURED_AS[field]] !== undefined
+    ? measuredFor(field, measured) !== undefined
     : (CORRECTS_IN[field]?.includes(phase) ?? false);
+}
+
+/** What the brew session has measured for a field. */
+function measuredFor(
+  field: DraftField,
+  measured: Measured,
+): Measured[keyof Measured] | undefined {
+  return measured[BREW_FIELDS[field].measuredAs];
 }
 
 /** Nobody measures a unit, so there is nothing to correct in it: it is set. */
@@ -197,7 +195,7 @@ function shownValue(
   if (correction) {
     return { values: correction, from: 'corrected' };
   }
-  const value = measured[MEASURED_AS[field]];
+  const value = measuredFor(field, measured);
   if (value === undefined) {
     return { from: shownFromDraft(field, draft) };
   }
@@ -252,7 +250,7 @@ export interface StoredLayers {
 export function storedLayers(brew: object): StoredLayers {
   const values = valuesOfBrew(brew);
   const results = DRAFT_FIELDS.filter(
-    (field) => MEASURED_AS[field] && !TOLD_BY_MACHINE.has(field),
+    (field) => BREW_FIELDS[field].measuredAs && !TOLD_BY_MACHINE.has(field),
   );
   const tds = storedNumber(values.tds);
   return {
@@ -263,7 +261,10 @@ export function storedLayers(brew: object): StoredLayers {
     corrected: tds > 0 ? { tds: { tds } } : {},
     measured: Object.fromEntries(
       results
-        .map((field) => [MEASURED_AS[field], storedResult(field, values)])
+        .map((field) => [
+          BREW_FIELDS[field].measuredAs,
+          storedResult(field, values),
+        ])
         .filter(([, result]) => result !== undefined),
     ) as Measured,
   };
@@ -302,7 +303,7 @@ export function resumed(entry: BrewEntry, measured: Measured): BrewEntry {
     ...entry,
     corrected: omit(
       entry.corrected,
-      WEIGHED.filter((field) => measured[MEASURED_AS[field]] !== undefined),
+      WEIGHED.filter((field) => measuredFor(field, measured) !== undefined),
     ),
   };
 }
