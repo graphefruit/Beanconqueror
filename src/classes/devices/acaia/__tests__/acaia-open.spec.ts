@@ -558,6 +558,33 @@ describe('Acaia Open Protocol scale', () => {
         expect(reset.at - stop.at).toBeGreaterThanOrEqual(250);
       });
 
+      it('spaces the next timer command from the end of one Android first rejected as busy', async () => {
+        const stopTimer = 'EF DD 0D 00 02 00 02';
+        let busy = 5;
+        api.writeWithoutResponse = (...args: unknown[]) => {
+          const data = hex(new Uint8Array(args[3] as ArrayBuffer));
+          if (data === stopTimer && busy > 0) {
+            busy--;
+            (args[5] as Callback)('Write failed with status code 201');
+            return;
+          }
+          writes.push({ at: Date.now(), hex: data });
+          (args[4] as Callback)();
+        };
+        await connect('PEARLS1A2B', ISSC_CHARACTERISTICS);
+
+        scale.stopTimer();
+        scale.resetTimer();
+        await settle(1000);
+
+        const [stop, reset] = commands();
+        expect([stop.hex, reset.hex]).toEqual([
+          stopTimer,
+          'EF DD 0D 01 01 01 01',
+        ]);
+        expect(reset.at - stop.at).toBeGreaterThanOrEqual(250);
+      });
+
       it('sends no timer command to a scale of unknown model (section 5.5)', async () => {
         await connect('ACAIA');
 
@@ -794,6 +821,17 @@ describe('Acaia Open Protocol scale', () => {
         await receive(frame(0x0d, [0x00, 0x02]));
 
         expect(events.map(([type]) => type)).toEqual([EventType.TIMER_STOP]);
+      });
+
+      it('ignores the answer of a Pyxis2 to a timer command whose write is not confirmed yet', async () => {
+        await connect('ACAIAS-P1A2B');
+        api.writeWithoutResponse = () => undefined;
+
+        scale.startTimer();
+        await settle(0);
+        await receive(frame(0x0d, [0x00, 0x00]));
+
+        expect(events).toEqual([]);
       });
 
       it('reports a press once when a key item and a timer message tell of it', async () => {

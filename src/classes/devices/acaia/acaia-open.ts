@@ -425,10 +425,15 @@ export class AcaiaOpenScale {
         if (!this.isCurrent(session)) {
           return;
         }
+        // Already here: the scale may answer before the write is confirmed.
         this.lastTimerWriteAt = Date.now();
       }
       if (this.isCurrent(session)) {
         await this.write(command(), session);
+        if (isTimer) {
+          // A write Android rejects as busy is tried again; the one that went out counts.
+          this.lastTimerWriteAt = Date.now();
+        }
       }
     });
   }
