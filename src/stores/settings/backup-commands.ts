@@ -8,6 +8,7 @@ import { Share } from '@capacitor/share';
 import { Brew } from '../../classes/brew/brew';
 import { BrewFlow } from '../../classes/brew/brewFlow';
 import { resolveForStat } from '../../classes/changeTracking/attachmentRefs';
+import { ImportNotRolledBackError } from '../../classes/importNotRolledBackError';
 import { StorageClass } from '../../classes/storageClass';
 import { AndroidNativeCalls } from '../../native/android-native-calls-plugin';
 import {
@@ -54,7 +55,6 @@ import { UIMillStorage } from '../../services/uiMillStorage';
 import { UIPreparationStorage } from '../../services/uiPreparationStorage';
 import { UIRoastingMachineStorage } from '../../services/uiRoastingMachineStorage';
 import { UISettingsStorage } from '../../services/uiSettingsStorage';
-import { ImportNotRolledBackError } from '../../services/uiStorage';
 import { UIUpdate } from '../../services/uiUpdate';
 import { UiVersionStorage } from '../../services/uiVersionStorage';
 import { UIVesselStorage } from '../../services/uiVesselStorage';

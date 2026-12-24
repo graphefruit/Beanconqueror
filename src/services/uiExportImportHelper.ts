@@ -20,6 +20,7 @@ import * as zip from '@zip.js/zip.js';
 import moment from 'moment';
 import { firstValueFrom } from 'rxjs';
 
+import { ImportNotRolledBackError } from '../classes/importNotRolledBackError';
 import { RESTORE_SOURCE } from '../interfaces/changeTracking/iRestoreNote';
 import { SettingsChooseAutomaticBackupToImportComponent } from '../popover/settings-choose-automatic-backup-to-import/settings-choose-automatic-backup-to-import.component';
 import { StartPage } from '../popover/start-data/start-page';
@@ -72,12 +73,7 @@ import { UIBrewStorage } from './uiBrewStorage';
 import { UIFileHelper } from './uiFileHelper';
 import { UILog } from './uiLog';
 import { UISettingsStorage } from './uiSettingsStorage';
-import {
-  ImportNotRolledBackError,
-  ImportResult,
-  StoredValues,
-  UIStorage,
-} from './uiStorage';
+import { ImportResult, StoredValues, UIStorage } from './uiStorage';
 import { ViewReload } from './view-reload';
 
 const EXPORT_MAIN_FILE_NAME = 'Beanconqueror.json';

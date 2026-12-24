@@ -7,6 +7,7 @@ import { BlobWriter, TextReader, ZipWriter } from '@zip.js/zip.js';
 
 import de from '../../../assets/i18n/de.json';
 import en from '../../../assets/i18n/en.json';
+import { ImportNotRolledBackError } from '../../../classes/importNotRolledBackError';
 import { Settings } from '../../../classes/settings/settings';
 import { StorageClass } from '../../../classes/storageClass';
 import { Version } from '../../../classes/version/iVersion';
@@ -24,10 +25,7 @@ import { UILog } from '../../../services/uiLog';
 import { UIMillStorage } from '../../../services/uiMillStorage';
 import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
-import {
-  ImportNotRolledBackError,
-  UIStorage,
-} from '../../../services/uiStorage';
+import { UIStorage } from '../../../services/uiStorage';
 import { UIUpdate } from '../../../services/uiUpdate';
 import { UiVersionStorage } from '../../../services/uiVersionStorage';
 import { FakeStoreSource } from '../../../stores/core/__tests__/fake-store-source';

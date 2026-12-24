@@ -7,6 +7,7 @@ import {
   DATABASE_NAME,
   provideAppStorage,
 } from '../../classes/angular/app-storage';
+import { ImportNotRolledBackError } from '../../classes/importNotRolledBackError';
 import { StartPage } from '../../popover/start-data/start-page';
 import { DatabaseRenewal } from '../../services/database-renewal';
 import { EventQueueService } from '../../services/queueService/queue-service.service';
@@ -16,7 +17,7 @@ import { UIExportImportHelper } from '../../services/uiExportImportHelper';
 import { UIFileHelper } from '../../services/uiFileHelper';
 import { UILog } from '../../services/uiLog';
 import { UISettingsStorage } from '../../services/uiSettingsStorage';
-import { ImportNotRolledBackError, UIStorage } from '../../services/uiStorage';
+import { UIStorage } from '../../services/uiStorage';
 import { ViewReload } from '../../services/view-reload';
 import { StartAnswer } from '../../stores/settings/start-data-rules';
 import { createMockUILog } from '../../test-utils';
@@ -368,10 +369,10 @@ describe('Opening the database at the start', () => {
           backup: {
             date: { kind: 'known', time: BACKUP_TIME, older: false },
             counts: {
-              BEANS: backup['BEANS'].length,
-              BREWS: backup['BREWS'].length,
-              PREPARATION: backup['PREPARATION'].length,
-              MILL: backup['MILL'].length,
+              BEANS: backup.BEANS.length,
+              BREWS: backup.BREWS.length,
+              PREPARATION: backup.PREPARATION.length,
+              MILL: backup.MILL.length,
             },
           },
         },

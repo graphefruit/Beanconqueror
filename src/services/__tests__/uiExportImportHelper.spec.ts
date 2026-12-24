@@ -10,6 +10,7 @@ import {
   DELETION_JOURNAL_STORAGE_KEY,
   DEVICE_STORAGE_KEY,
 } from '../../classes/changeTracking/localStorageKeys';
+import { ImportNotRolledBackError } from '../../classes/importNotRolledBackError';
 import { StartPage } from '../../popover/start-data/start-page';
 import { answering, FakeStartPage } from '../../test-utils/fake-start-page';
 import { UIAlert } from '../uiAlert';
@@ -19,7 +20,7 @@ import { UIFileHelper } from '../uiFileHelper';
 import { UIHelper } from '../uiHelper';
 import { UILog } from '../uiLog';
 import { UISettingsStorage } from '../uiSettingsStorage';
-import { ImportNotRolledBackError, UIStorage } from '../uiStorage';
+import { UIStorage } from '../uiStorage';
 
 function entries(prefix: string, count: number) {
   return Array.from({ length: count }, (_, i) => ({
