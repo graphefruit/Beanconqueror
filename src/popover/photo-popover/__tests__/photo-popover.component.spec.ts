@@ -13,8 +13,11 @@ import { PhotoPopoverComponent } from '../photo-popover.component';
 // The app registers Swiper's elements once at its start (AppComponent).
 register();
 
-/** Photos from the web show; any other path stands for a missing file. */
-const WEB = 'https://example.com/';
+/** The files of these photos are there; any other path stands for a missing one. */
+const THERE = 'photo_';
+/** What they show. An address of the web would fail once its answer comes. */
+const PIXEL =
+  'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 
 describe('PhotoPopoverComponent', () => {
   let fixture: ComponentFixture<PhotoPopoverComponent>;
@@ -31,7 +34,10 @@ describe('PhotoPopoverComponent', () => {
         { provide: Announcer, useValue: { announce } },
         {
           provide: UIFileHelper,
-          useValue: { getInternalFileSrc: () => Promise.resolve('') },
+          useValue: {
+            getInternalFileSrc: (path: string) =>
+              Promise.resolve(path.startsWith(THERE) ? PIXEL : ''),
+          },
         },
       ],
     });
@@ -83,7 +89,7 @@ describe('PhotoPopoverComponent', () => {
   }
 
   describe('the photos of an entry', () => {
-    const four = ['a', 'b', 'c', 'd'].map((name) => `${WEB}${name}.png`);
+    const four = ['a', 'b', 'c', 'd'].map((name) => `${THERE}${name}.png`);
 
     it('is named after the entry and closes with ×', async () => {
       await show(four, { title: 'Kiambu AA' });
@@ -250,7 +256,7 @@ describe('PhotoPopoverComponent', () => {
   });
 
   describe('a photo of a form', () => {
-    const three = ['a', 'b', 'c'].map((name) => `${WEB}${name}.png`);
+    const three = ['a', 'b', 'c'].map((name) => `${THERE}${name}.png`);
 
     it('shows only that photo, named after the entry, and says which one it is', async () => {
       await show(three, { index: 1, single: true, title: 'Kiambu AA' });

@@ -493,6 +493,69 @@ describe('texts in the source', () => {
   });
 });
 
+describe('the icons of the app', () => {
+  const FOLDER = 'src/assets/custom-ion-icons';
+  const files = readdirSync(join(ROOT, FOLDER)).filter((file) =>
+    file.endsWith('.svg'),
+  );
+  const registered = [
+    ...read('src/generated/icon-registry.ts').matchAll(
+      /name: '([^']+)',\s*path: '([^']+)'/g,
+    ),
+  ].map(([, name, path]) => ({ name, path }));
+
+  // An icon that lies in the folder alone, or is listed alone, is an empty
+  // place on a screen and no error anywhere.
+  test('are registered as they lie in the folder', () => {
+    assert.deepEqual(
+      registered,
+      [...files]
+        .sort((a, b) => a.localeCompare(b))
+        .map((path) => ({ name: path.replace(/\.svg$/, ''), path })),
+    );
+  });
+
+  test('are there under each name the code asks for', () => {
+    const missing = sources(/\.(html|ts)$/).flatMap(({ path, text }) =>
+      [
+        ...withoutComments(text).matchAll(
+          /['"`](beanconqueror-[a-z\d-]*)(\$\{)?/g,
+        ),
+      ]
+        // The start of a name that is put together needs one that begins so.
+        .filter(([, name, start]) =>
+          registered.every((icon) =>
+            start ? !icon.name.startsWith(name) : icon.name !== name,
+          ),
+        )
+        .map(([, name]) => `${path}: ${name}`),
+    );
+    // The year in review has never shown the logo it asks for.
+    assert.deepEqual(missing, [
+      'src/app/unwrapped/unwrapped-modal.component.html: beanconqueror-logo',
+    ]);
+  });
+
+  // They stand beside Ionicons, which are drawn the same way.
+  test('from Nodo are outlines in the colour of their place', () => {
+    const nodo = files.filter((file) => file.includes('-nodo-'));
+    assert.notEqual(nodo.length, 0);
+    for (const file of nodo) {
+      const svg = read(`${FOLDER}/${file}`);
+      const [root] = svg.match(/^<svg [^>]*>/) ?? [''];
+      for (const attribute of [
+        'viewBox="0 0 24 24"',
+        'fill="none"',
+        'stroke="currentColor"',
+        'stroke-width="1.5"',
+      ]) {
+        assert.ok(root.includes(attribute), `${file}: ${attribute}`);
+      }
+      assert.doesNotMatch(svg, /#[\da-f]{3}|\bid=|xlink|<script|<style/i, file);
+    }
+  });
+});
+
 /** The attributes of each `<meta name="…">` tag of src/index.html. */
 function metaTags(name: string): Record<string, string>[] {
   const tags = read('src/index.html').match(/<meta\b[^>]*>/g) ?? [];

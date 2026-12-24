@@ -67,6 +67,92 @@ test('English text is set in the bundled Inter font', async ({ page }) => {
   );
 });
 
+test('a value is set in the digits font, all beside its digits in a text font', async ({
+  page,
+}) => {
+  await startWithSkippedFirstRun(page);
+  await page.evaluate(async () => {
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      '<p class="bq-figure"><span>36.4</span><small>g</small></p><p class="bq-figure">٣٦٫٤</p>',
+    );
+    await document.fonts.load('600 1rem "BQ Digits"', '36.4');
+    await document.fonts.ready;
+  });
+
+  for (const [text, family] of [
+    ['36.4', /^Barlow Semi Condensed/],
+    ['g', /^Inter/],
+    ['٣٦٫٤', /^Noto Sans Arabic/],
+  ] as const) {
+    expect(await renderedFontsOfText(page, text), text).toEqual([
+      expect.objectContaining({
+        familyName: expect.stringMatching(family),
+        isCustomFont: true,
+      }),
+    ]);
+  }
+});
+
+for (const weight of [500, 600]) {
+  test(`every digit of a value is as wide as the next, in weight ${weight}`, async ({
+    page,
+  }) => {
+    await startWithSkippedFirstRun(page);
+
+    const { files, widths } = await page.evaluate(async (fontWeight) => {
+      const digits = [...'0123456789'];
+      const loaded = await document.fonts.load(
+        `${fontWeight} 1rem "BQ Digits"`,
+        digits.join(''),
+      );
+      return {
+        files: loaded.length,
+        widths: digits.map((digit) => {
+          const value = document.createElement('span');
+          value.className = 'bq-figure';
+          value.style.fontWeight = `${fontWeight}`;
+          value.textContent = digit.repeat(10);
+          document.body.append(value);
+          return value.getBoundingClientRect().width;
+        }),
+      };
+    }, weight);
+
+    expect(files).toBe(1);
+    expect(widths[0]).toBeGreaterThan(0);
+    expect(widths).toEqual(widths.map(() => widths[0]));
+  });
+}
+
+for (const dir of ['ltr', 'rtl']) {
+  test(`a value on a line of its own begins where its label begins, ${dir}`, async ({
+    page,
+  }) => {
+    await startWithSkippedFirstRun(page);
+
+    // The label, then the value as part of a column and as a block.
+    const [label, ...values] = await page.evaluate((direction) => {
+      document.body.insertAdjacentHTML(
+        'beforeend',
+        `<div dir="${direction}" style="display: flex; flex-direction: column">
+          <span>Ratio</span>
+          <span class="bq-figure">1 : 2</span>
+          <div><b class="bq-figure" style="display: block">1 : 2</b></div>
+        </div>`,
+      );
+      return [...document.body.lastElementChild!.children].map((line) => {
+        const text = document.createRange();
+        text.selectNodeContents(line.querySelector('.bq-figure') ?? line);
+        const { left, right } = text.getBoundingClientRect();
+        return direction === 'rtl' ? right : left;
+      });
+    }, dir);
+
+    expect(values).toEqual([label, label]);
+  });
+}
+
 test('Japanese puts a Japanese system font first', async ({ page }) => {
   await startWithSkippedFirstRun(page);
   await openSettings(page);

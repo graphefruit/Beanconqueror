@@ -977,7 +977,8 @@ description. Lint suppressions follow [Running tests](#running-tests).
 - Rule: Transitions use only `transform` and `opacity`; no `backdrop-filter`; no `infinite` unless
   it is bound to a running process. `shouldReduceMotion(system, setting)` sets
   `data-pref-reduce-motion` and controls `animated` on the router outlet and on overlays. Durations
-  only as `--motion-*` tokens. Every swipe action has an alternative without the gesture.
+  and curves only as `--motion-*` tokens (`bq-tokens.scss`). Every swipe action has an alternative
+  without the gesture.
 - Why: Reduced motion is part of the decided design, but the code has no `reduced-motion` at all, and
   `animated: true` is fixed in `src/main.ts`. The Pixel 2 XL stutters with blur and layout
   animation.
@@ -1211,6 +1212,9 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Open a sheet (phone height, tablet dialog) and close it                 | `openSheet()`, `closeSheet()`                                          | `src/components/ui/sheet/open-sheet.ts`                       |
 | The symbol of "Share" in a head or a sheet of actions                   | `SHARE_ICON`, `addShareIcon()`                                         | `src/components/ui/share-icon.ts`                             |
 | Order of a sheet "More actions": head, main action and by use, end      | `sheetGroups()`, `SheetOrder`                                          | `src/stores/core/sheet-order.ts`                              |
+| A measured or set number and its unit, all digits of one width          | `.bq-figure`                                                           | `src/theme/_bq-blocks.scss`                                   |
+| What lies on the dark head of a screen, in both modes                   | `.bq-on-head`                                                          | `src/theme/bq-tokens.scss`                                    |
+| An outline for a scale, tare, grinder, stopwatch, pressure, vessel …    | `ion-icon name="beanconqueror-nodo-…"`                                 | `src/assets/custom-ion-icons/`                                |
 | The answers of a sheet below each other, Cancel in ink below the main   | `.bq-answers`                                                          | `src/theme/_bq-blocks.scss`                                   |
 | Full-width Save in a form footer, off while it saves                    | `app-save-line`                                                        | `src/components/ui/save-line/`                                |
 | Choose one or several values in a sheet                                 | `choice-sheet`, `choice-multi-sheet`                                   | `src/components/ui/`                                          |

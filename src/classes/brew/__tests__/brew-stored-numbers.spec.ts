@@ -1,5 +1,5 @@
 import { IBrew } from '../../../interfaces/brew/iBrew';
-import { ratioShown } from '../../../stores/core/value-text';
+import { ratioShown } from '../../../stores/core/ratio-text';
 import { Brew } from '../brew';
 
 /**
