@@ -1,18 +1,28 @@
 import { PreparationDeviceType } from '../../enums/preparationDevice/preparationDeviceType';
+import { SanremoYOUMode } from '../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import type { IXeniaParams } from '../../interfaces/preparationDevices/iXeniaParams';
 import type { IMeticulousParams } from '../../interfaces/preparationDevices/meticulous/iMeticulousParams';
 import type { ISanremoYOUParams } from '../../interfaces/preparationDevices/sanremoYOU/iSanremoYOUParams';
 import { sanremoControls } from '../../stores/brews/sanremo-brew-rules';
+import { positiveDecimal } from '../../stores/core/number-text';
 
 /** A value a machine sends while its shot runs. */
 export type MachineReading =
   'weight' | 'flow' | 'pressure' | 'temperature' | 'water';
 
-/** What a brew chose at its machine, as far as the start depends on it. */
+/**
+ * What a brew chose at its machine, as far as its start and its end at a weight depend
+ * on it. Sanremo YOU and Move 2 name that weight alike.
+ */
 export type MachineChoice = Partial<
-  Pick<ISanremoYOUParams, 'selectedMode'> &
+  Pick<ISanremoYOUParams, 'selectedMode' | 'stopAtWeight'> &
     Pick<IMeticulousParams, 'chosenProfileId'> &
-    Pick<IXeniaParams, 'scriptStartId'>
+    Pick<
+      IXeniaParams,
+      | 'scriptStartId'
+      | 'scriptAtWeightReachedId'
+      | 'scriptAtWeightReachedNumber'
+    >
 >;
 
 /** The machine of a brew with what the brew chose at it. */
@@ -32,6 +42,11 @@ export interface MachineCapabilities {
   readonly startedByApp: (choice: MachineChoice) => boolean;
   readonly stoppedByApp: boolean;
   /**
+   * Whether the app stops its shot at a weight. A script of its own that it runs there
+   * instead need not stop it. As long as the field has the focus, the weight is still text.
+   */
+  readonly stoppedAtWeight: (choice: MachineChoice) => boolean;
+  /**
    * When the app stops a shot that it controls because the coffee has stopped
    * flowing: only before a weight that is set for it, as it runs to its own end
    * without one, or in any case.
@@ -42,11 +57,6 @@ export interface MachineCapabilities {
    * of the settings, as the machine presses on after that into a cup that nothing weighs.
    */
   readonly stoppedWhenPressureFalls: boolean;
-  /**
-   * Its driver goes on trying after a first connection in vain, also in the
-   * middle of a shot: out of reach it is still the machine of the brew.
-   */
-  readonly reconnects: boolean;
   /** The app follows none of its shots and takes them over afterwards. */
   readonly importOnly: boolean;
 }
@@ -57,9 +67,9 @@ const IMPORT_ONLY: MachineCapabilities = {
   reportsShot: false,
   startedByApp: () => false,
   stoppedByApp: false,
+  stoppedAtWeight: () => false,
   stoppedWhenDry: 'never',
   stoppedWhenPressureFalls: false,
-  reconnects: false,
   importOnly: true,
 };
 
@@ -73,9 +83,11 @@ export const MACHINE_CAPABILITIES: Readonly<
     reportsShot: true,
     startedByApp: ({ selectedMode }) => sanremoControls(selectedMode),
     stoppedByApp: true,
+    stoppedAtWeight: ({ selectedMode, stopAtWeight }) =>
+      selectedMode !== SanremoYOUMode.LISTENING &&
+      positiveDecimal(stopAtWeight) > 0,
     stoppedWhenDry: 'beforeWeight',
     stoppedWhenPressureFalls: false,
-    reconnects: false,
     importOnly: false,
   },
   // Ends each shot itself, by its profile.
@@ -85,9 +97,9 @@ export const MACHINE_CAPABILITIES: Readonly<
     reportsShot: true,
     startedByApp: ({ chosenProfileId }) => !!chosenProfileId,
     stoppedByApp: false,
+    stoppedAtWeight: () => false,
     stoppedWhenDry: 'never',
     stoppedWhenPressureFalls: false,
-    reconnects: false,
     importOnly: false,
   },
   [PreparationDeviceType.XENIA]: {
@@ -96,9 +108,16 @@ export const MACHINE_CAPABILITIES: Readonly<
     reportsShot: false,
     startedByApp: ({ scriptStartId }) => scriptStartId > 0,
     stoppedByApp: true,
+    stoppedAtWeight: ({
+      scriptStartId,
+      scriptAtWeightReachedId,
+      scriptAtWeightReachedNumber,
+    }) =>
+      scriptStartId > 0 &&
+      !(scriptAtWeightReachedId > 0) &&
+      positiveDecimal(scriptAtWeightReachedNumber) > 0,
     stoppedWhenDry: 'always',
     stoppedWhenPressureFalls: true,
-    reconnects: false,
     importOnly: false,
   },
   [PreparationDeviceType.MOVE2]: {
@@ -108,9 +127,9 @@ export const MACHINE_CAPABILITIES: Readonly<
     reportsShot: false,
     startedByApp: () => true,
     stoppedByApp: true,
+    stoppedAtWeight: ({ stopAtWeight }) => positiveDecimal(stopAtWeight) > 0,
     stoppedWhenDry: 'beforeWeight',
     stoppedWhenPressureFalls: false,
-    reconnects: true,
     importOnly: false,
   },
   [PreparationDeviceType.GAGGIUINO]: IMPORT_ONLY,
@@ -124,16 +143,24 @@ export function readingsOf(
   return (type && MACHINE_CAPABILITIES[type]?.live) ?? [];
 }
 
-/** Whether the app stops the shot of a brew at its machine, or follows it to its own end. */
-export function endsShot(
-  type: PreparationDeviceType | undefined,
-  connected: boolean,
-): boolean {
-  const machine = type && MACHINE_CAPABILITIES[type];
+/**
+ * Whether a machine ends its shots itself, as by their profile: the app follows them,
+ * but cannot stop it.
+ */
+export function endsItself(machine: ChosenMachine | undefined): boolean {
+  const capabilities = machine && MACHINE_CAPABILITIES[machine.type];
+  return capabilities?.reportsShot === true && !capabilities.stoppedByApp;
+}
+
+/**
+ * Whether the shot of a brew ends at its weight with what is chosen: the app stops the
+ * machine there, or that ends it itself. A webhook has nothing to stop then.
+ */
+export function endsAtWeight(machine: ChosenMachine | undefined): boolean {
+  const capabilities = machine && MACHINE_CAPABILITIES[machine.type];
   return (
-    !!machine &&
-    (connected || machine.reconnects) &&
-    (machine.stoppedByApp || machine.reportsShot)
+    endsItself(machine) ||
+    capabilities?.stoppedAtWeight(machine.choice) === true
   );
 }
 

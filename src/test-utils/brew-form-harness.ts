@@ -20,7 +20,6 @@ import { CHOSEN_ROLE } from '../components/ui/choice-sheet/choice-sheet.componen
 import { IBrew } from '../interfaces/brew/iBrew';
 import { DatetimePopoverComponent } from '../popover/datetime-popover/datetime-popover.component';
 import { IntentHandlerService } from '../services/intentHandler/intent-handler.service';
-import { ScreenLoader } from '../services/screenLoader/screen-loader.service';
 import { UIBeanStorage } from '../services/uiBeanStorage';
 import { UIBrewHelper } from '../services/uiBrewHelper';
 import { UIBrewStorage } from '../services/uiBrewStorage';
@@ -91,8 +90,6 @@ export class BrewFormHarness {
     },
   });
   private readonly around = new BrewSurroundings({ screen: this.dialogs });
-  /** The app loads the code of a form when it opens one. */
-  private loads: jasmine.Spy<ScreenLoader['load']>;
   /** Called once the form has filled itself in. */
   private filled: jasmine.Spy | undefined;
   private scale: RecordedScale | undefined;
@@ -127,7 +124,6 @@ export class BrewFormHarness {
       instead,
     );
     this.around.speakEnglish();
-    this.loads = spyOn(TestBed.inject(ScreenLoader), 'load').and.callThrough();
     TestBed.inject(UIHelper).setAppReady(2);
   }
 
@@ -151,8 +147,7 @@ export class BrewFormHarness {
     const filled = () => this.filled?.calls.any() === true;
     for (let frame = 0; frame < FRAMES_TO_OPEN && !filled(); frame++) {
       await advance();
-      // In real time, however often the clock goes on meanwhile.
-      await Promise.all(this.loads.calls.all().map((load) => load.returnValue));
+      await this.around.untilLoaded();
     }
     if (!this.form) {
       return undefined;
@@ -170,6 +165,13 @@ export class BrewFormHarness {
   /** Taps a button of the form or of the bar below it, or of the live view while it is open. */
   public async tap(name: string): Promise<void> {
     tap(elementOf(this.liveView ?? this.form), name);
+    await advance();
+  }
+
+  /** Takes a choice in the sheet a button of the form has opened. */
+  public async chooseInSheet(choice: unknown): Promise<void> {
+    const answer = { data: choice, role: CHOSEN_ROLE };
+    this.around.closeDialog(this.around.opened.at(-1), answer);
     await advance();
   }
 
@@ -237,6 +239,11 @@ export class BrewFormHarness {
       this.dialogs.clear();
       this.around.tearDown();
     }
+  }
+
+  /** Ids of the dialogs the app opened. */
+  public get opened(): readonly string[] {
+    return this.around.opened;
   }
 
   /** What the app told the user, as keys of its texts. */

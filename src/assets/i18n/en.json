@@ -1282,6 +1282,7 @@
             "MODE_LISTENING_AND_CONTROLLING": "Listening and Controlling",
             "SHOT_STARTED": "Shot started",
             "SHOT_ENDED": "Shot ended",
+            "STOP_SENT": "Stop sent to the machine",
             "STOP_IGNORED_RESENT": "The Sanremo ignored the stop – stop sent again.",
             "STOP_NOT_CONFIRMED": "The Sanremo did not confirm the stop. Please stop the shot on the machine.",
             "CONNECTION_LOST_PLEASE_RECONNECT": "Sadly the connection to the Sanremo YOU has been lost, please reconnect with the button.",
@@ -1294,6 +1295,7 @@
         },
         "TYPE_GAGGIUINO": {
             "TITLE": "Gaggiuino Machine",
+            "ERROR_RECENT_SHOTS_UNREADABLE": "The shots on your Gaggiuino could not be read. Please update BeanConqueror and the Gaggiuino firmware.",
             "ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "The connection to the Gaggiuino machine could not be established. Please make sure you're on the right network (LAN), if you entered the right address, etc."
         },
         "TYPE_MOVE2": {
@@ -4027,7 +4029,7 @@
         "PREDICTIVE_MODE": "Predictive stop (learns from each brew)",
         "PREDICTIVE_MODE_TOOLTIP": "Instead of firing at exactly the target weight, the app fires slightly early to compensate for drip-through. The lead time is learned automatically across shots — set 36g, first shot delivers 38g, next shot ~37g, converging to 36g.",
         "LAG_HINT": "adjusted after every brew the webhook stopped",
-        "NOT_FIRING": "It does not fire while BeanConqueror controls a connected machine itself, nor in the barista mode."
+        "NOT_FIRING": "It does not fire when BeanConqueror stops a connected machine at its weight itself, when a Meticulous ends the shot, or in the barista mode."
     },
     "VESSEL": {
         "NAV": "Vessels",

@@ -385,7 +385,8 @@ describe('webhookLearns', () => {
   const shot = {
     webhook: { active: true, predictiveMode: true },
     baristaMode: false,
-    machineEnds: false,
+    called: true,
+    machineHadWeight: false,
     frames: 12,
   };
 
@@ -397,9 +398,14 @@ describe('webhookLearns', () => {
     expect(webhookLearns({ ...shot, baristaMode: true })).toBeFalse();
   });
 
-  it('learns nothing when the app stops a machine itself', () => {
+  it('learns nothing from a shot it was not called in, as one whose machine the app stops itself', () => {
     // Then the frames are those of the machine, not of the webhook.
-    expect(webhookLearns({ ...shot, machineEnds: true })).toBeFalse();
+    expect(webhookLearns({ ...shot, called: false })).toBeFalse();
+  });
+
+  it('learns nothing where the machine had a weight, too, as a Xenia for a script of its own', () => {
+    // Then the first frame that is enough can be that of the script.
+    expect(webhookLearns({ ...shot, machineHadWeight: true })).toBeFalse();
   });
 
   it('learns nothing without predictive mode, webhook or frames', () => {

@@ -2170,8 +2170,8 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       !webhookLearns({
         webhook: webhookCfg,
         baristaMode: this.baristamode,
-        machineEnds:
-          this.brewBrewingPreparationDeviceEl?.machineEndsShot() ?? false,
+        called: this.brewBrewingGraphEl.webhookWasCalled,
+        machineHadWeight: this.brewBrewingGraphEl.machineHasWeight,
         frames: flow?.brewbyweight?.length ?? 0,
       })
     ) {
@@ -2225,6 +2225,12 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     this.scaleRecording.set(false);
     this.liveViewReturns = false;
     await reset;
+  }
+
+  /** The brew is saved: what the clocks of the user count until now belongs to it. */
+  public takeRunningClocks(): void {
+    this.brewMillTimer?.tellRunningTime();
+    this.brewTemperatureTime?.tellRunningTime();
   }
 
   public temperatureTimeChanged(_event): void {

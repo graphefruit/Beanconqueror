@@ -28,9 +28,11 @@ export function sourcesWith(
   connected: () => Partial<ConnectedForBrew> = () => ({}),
 ) {
   const sources = () => sourcesOf({ ...NOTHING, ...connected() });
+  const sourcesInReach = () => suppliersInReach(sources());
   return {
     sources,
-    weighedByScale: () => suppliersInReach(sources()).weight === 'scale',
+    sourcesInReach,
+    weighedByScale: () => sourcesInReach().weight === 'scale',
     // Which of them a recording holds is in the specs of BrewSources and of whole brews.
     brewSources: {
       hold: nothing,

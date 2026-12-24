@@ -545,7 +545,12 @@ export class AppComponent implements AfterViewInit, OnInit {
       );
       return;
     }
-    if (target.view === STARTUP_VIEW_ENUM.ADD_BREW) {
+    // Who comes with a link wants what that brings and nothing else. Beside this form its
+    // brew would not even open.
+    if (
+      target.view === STARTUP_VIEW_ENUM.ADD_BREW &&
+      !this.intentHandlerService.hadLink()
+    ) {
       await this.__trackNewBrew();
     }
   }

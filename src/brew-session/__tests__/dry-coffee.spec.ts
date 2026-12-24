@@ -371,6 +371,9 @@ describe('Coffee that stops flowing before the weight', () => {
       await driver.wait(4000);
       expect(commands()).toEqual([START_P1, STOP_P1_OVER_HTTP]);
       expect(machine.brews).toBeFalse();
+      expect(driver.result().messages.at(-1)).toBe(
+        'PREPARATION_DEVICE.TYPE_SANREMO_YOU.STOP_SENT',
+      );
     });
   });
 

@@ -25,6 +25,9 @@ interface Pace {
 
 type Point = readonly [x: number, y: number];
 
+/** The driver of a scale answers a tare with 0 g, and the scale itself shows it only later. */
+const WEIGHTS_OF_TARED_CUP = 3;
+
 /** Milliseconds without a weight after which a scale counts as held up. */
 const HELD_UP = 500;
 /**
@@ -74,6 +77,21 @@ export function predictStop(
       average_flow_rate: flow,
     },
   };
+}
+
+/**
+ * Whether the last weights are all below the target. Whatever reaches it after them is
+ * coffee, and no cup that somebody has put on the scale and that is not tared yet.
+ */
+export function staysBelow(
+  grams: number,
+  recorded: readonly CupWeight[],
+): boolean {
+  const last = recorded.slice(-WEIGHTS_OF_TARED_CUP);
+  return (
+    last.length === WEIGHTS_OF_TARED_CUP &&
+    last.every(({ weight }) => weight < grams)
+  );
 }
 
 /**

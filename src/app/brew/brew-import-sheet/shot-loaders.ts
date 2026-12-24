@@ -26,9 +26,11 @@ export interface ShotPage {
   readonly entries: readonly ShotEntry[];
   /** Older shots of a machine that lists in pages (Meticulous). */
   readonly more?: () => Promise<ShotPage>;
-  /** Shots were there, but none could be read (GaggiMate firmware). */
+  /** Shots were there, but none could be read (as with another firmware). */
   readonly problem?: { readonly key: string; readonly params?: object };
 }
+
+type Progress = (current: number, total: number) => void;
 
 /** Lists the shots of one machine; a failing connection rejects. */
 export interface ShotLoader {
@@ -37,10 +39,7 @@ export interface ShotLoader {
   readonly machine: string;
   /** The text shown when the machine cannot be reached. */
   readonly unreachableKey: string;
-  list(
-    progress: (current: number, total: number) => void,
-    cancelled: () => boolean,
-  ): Promise<ShotPage>;
+  list(progress: Progress, cancelled: () => boolean): Promise<ShotPage>;
 }
 
 /** How a shot of the GaggiMate is taken over, from the settings of the app. */
@@ -65,6 +64,41 @@ function entryOf(_shot: ShotImport): ShotEntry {
   };
 }
 
+/** How the shots of a machine are loaded that gives each of them for itself. */
+interface OneByOne<T> {
+  readonly machine: string;
+  /** Undefined for a shot that the machine does not have any more. */
+  readonly load: (shot: T) => Promise<ShotImport | undefined>;
+  /** Shown when no shot can be read. */
+  readonly problem: ShotPage['problem'];
+  readonly progress: Progress;
+  readonly cancelled: () => boolean;
+}
+
+/** That is slow, so with progress. One shot that cannot be read does not hide the others. */
+async function loadOneByOne<T>(
+  shots: readonly T[],
+  { machine, load, problem, progress, cancelled }: OneByOne<T>,
+): Promise<ShotPage> {
+  const entries: ShotEntry[] = [];
+  let isUnreadable = false;
+  for (let i = 0; i < shots.length && !cancelled(); i++) {
+    progress(i + 1, shots.length);
+    try {
+      const shot = await load(shots[i]);
+      if (shot) {
+        entries.push(entryOf(shot));
+      }
+    } catch (error) {
+      isUnreadable = true;
+      console.error(`There was a problem fetching from ${machine}:`, error);
+    }
+  }
+  return entries.length === 0 && isUnreadable && !cancelled()
+    ? { entries, problem }
+    : { entries };
+}
+
 interface GaggimateIndexShot {
   readonly id: number | string;
   readonly timestamp: number;
@@ -76,8 +110,8 @@ interface GaggimateIndexShot {
 }
 
 /**
- * The latest shots of the GaggiMate with their curve and notes, loaded one
- * by one (slow, so with progress); the shot imported into this brew first.
+ * The latest shots of the GaggiMate with their curve and notes; the shot
+ * imported into this brew first.
  */
 export function gaggimateLoader(
   _device: GaggimateDevice,
@@ -99,26 +133,15 @@ export function gaggimateLoader(
       }
       const toFetch = recentShots.slice(0, _device.getLatestShotsToImport());
       await addImportedShot(_device, _options, toFetch, recentShots);
-      const entries: ShotEntry[] = [];
-      for (let i = 0; i < toFetch.length && !cancelled(); i++) {
-        progress(i + 1, toFetch.length);
-        try {
-          entries.push(
-            entryOf(await gaggimateShot(_device, _options, toFetch[i])),
-          );
-        } catch (error) {
-          // One unreadable shot does not hide the others.
-          console.error('There was a problem fetching from GaggiMate:', error);
-        }
-      }
-      return entries.length > 0 || cancelled()
-        ? { entries }
-        : {
-            entries,
-            problem: {
-              key: 'PREPARATION_DEVICE.TYPE_GAGGIMATE.ERROR_RECENT_SHOTS_UNREADABLE',
-            },
-          };
+      return loadOneByOne(toFetch, {
+        machine: 'GaggiMate',
+        load: (shot) => gaggimateShot(_device, _options, shot),
+        problem: {
+          key: 'PREPARATION_DEVICE.TYPE_GAGGIMATE.ERROR_RECENT_SHOTS_UNREADABLE',
+        },
+        progress,
+        cancelled,
+      });
     },
   };
 }
@@ -205,29 +228,37 @@ export function gaggiuinoLoader(
       for (let id = lastId; id >= Math.max(1, lastId - 5); id--) {
         ids.push(id);
       }
-      const entries: ShotEntry[] = [];
-      for (let i = 0; i < ids.length && !cancelled(); i++) {
-        progress(i + 1, ids.length);
-        const data = await _device.getShotData(ids[i]);
-        if (data?.datapoints) {
-          entries.push(
-            entryOf(
-              gaggiuinoShotImport(
-                {
-                  id: ids[i],
-                  timestamp: data.timestamp,
-                  brewFlow: GaggiuinoDevice.returnBrewFlowForShotData(data),
-                  rawData: data,
-                },
-                _threshold,
-              ),
-            ),
-          );
-        }
-      }
-      return { entries };
+      return loadOneByOne(ids, {
+        machine: 'Gaggiuino',
+        load: (id) => gaggiuinoShot(_device, id, _threshold),
+        problem: {
+          key: 'PREPARATION_DEVICE.TYPE_GAGGIUINO.ERROR_RECENT_SHOTS_UNREADABLE',
+        },
+        progress,
+        cancelled,
+      });
     },
   };
+}
+
+async function gaggiuinoShot(
+  _device: GaggiuinoDevice,
+  _id: number,
+  _threshold: number,
+): Promise<ShotImport | undefined> {
+  const data = await _device.getShotData(_id);
+  if (!data?.datapoints) {
+    return undefined;
+  }
+  return gaggiuinoShotImport(
+    {
+      id: _id,
+      timestamp: data.timestamp,
+      brewFlow: GaggiuinoDevice.returnBrewFlowForShotData(data),
+      rawData: data,
+    },
+    _threshold,
+  );
 }
 
 /** The whole history of the Meticulous in pages; the curve on choosing. */

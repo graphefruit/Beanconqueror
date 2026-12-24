@@ -1,6 +1,7 @@
 import { pick } from 'lodash';
 
 import { IBrew } from '../../../interfaces/brew/iBrew';
+import { UIAnalytics } from '../../../services/uiAnalytics';
 import { DRAFT_KEYS, EMPTY_VALUES } from '../../../stores/brews/brew-draft';
 import { kitchen, withBrew } from '../../../test-utils/brew-form-data';
 import { BrewFormFields } from '../../../test-utils/brew-form-fields';
@@ -10,6 +11,7 @@ import {
 } from '../../../test-utils/brew-form-harness';
 import { itKnownWrong } from '../../../test-utils/known-wrong';
 import { STORED_BREW, switchAll } from '../../../test-utils/stored-entries';
+import { BrewPopoverExtractionComponent } from '../brew-popover-extraction/brew-popover-extraction.component';
 
 /** What is entered into a field, what it shows then, and what the brew has of it. */
 interface Entry {
@@ -339,6 +341,45 @@ describe('The fields of a brew', () => {
       expect(await Promise.all(shown)).toEqual(MEASURED.map(() => '–'));
     },
   );
+
+  it('take a note of any length as sentences, which the phone corrects', async () => {
+    const fields = await openNew('V60');
+
+    expect(await fields.writing('Notes')).toEqual({
+      capitals: 'sentences',
+      corrected: true,
+      spellchecked: true,
+      grows: true,
+    });
+  });
+
+  it('take the name of a brew profile without correcting it', async () => {
+    const fields = await openNew('V60');
+
+    expect(await fields.writing('Brew profile')).toEqual({
+      capitals: 'sentences',
+      corrected: false,
+      spellchecked: false,
+      grows: false,
+    });
+  });
+
+  it('show the extraction of the brew in a chart, which is counted', async () => {
+    const trackEvent = jasmine.createSpy('trackEvent');
+    const measured = { grind_weight: 18, brew_beverage_quantity: 36, tds: 9 };
+    await form.store(withBrew(stored, { ...BEFORE, ...measured }), [
+      { provide: UIAnalytics, useValue: { trackEvent } },
+    ]);
+    await form.open({ edit: STORED_BREW });
+    trackEvent.calls.reset();
+
+    await form.tap('Show extraction chart');
+
+    expect(form.opened.at(-1)).toBe(
+      BrewPopoverExtractionComponent.COMPONENT_ID,
+    );
+    expect(trackEvent).toHaveBeenCalledOnceWith('BREW', 'EXTRACTION_GRAPH');
+  });
 
   describe('for the grind size', () => {
     it('take any text, and bring up the keyboard for texts', async () => {

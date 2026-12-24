@@ -3,11 +3,17 @@ import {
   BlePressureSensor,
   BleThermometer,
 } from '../../../../brew-session/__tests__/ble-sensors';
-import type { BrewSessionDriver } from '../../../../brew-session/__tests__/brew-session-driver';
+import type {
+  BrewSessionDriver,
+  BrewSetup,
+} from '../../../../brew-session/__tests__/brew-session-driver';
 import { SanremoStub } from '../../../../brew-session/__tests__/machine-stubs';
 import type { NearbyDevices } from '../../../../brew-session/__tests__/phone-bluetooth';
 import { RecordedScale } from '../../../../brew-session/__tests__/recorded-devices';
 import { twoScales } from '../../../../brew-session/__tests__/two-scales';
+import { BrewFlow } from '../../../../classes/brew/brewFlow';
+import { Settings } from '../../../../classes/settings/settings';
+import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
 import type { FakeBleDevice } from '../../../../test-utils/fake-bluetooth';
 import { LiveViewHarness } from '../../../../test-utils/live-view-harness';
 import {
@@ -17,8 +23,10 @@ import {
   tileWidths,
   valueTiles,
 } from '../../../../test-utils/shown-values';
-import { buttonsIn } from '../../../../test-utils/tap';
+import { buttonsIn, tap } from '../../../../test-utils/tap';
+import { FlowProfileReader } from '../../graph/flow-profile-reader.service';
 import { loadUplot, UplotRenderer } from '../../graph/uplot-renderer';
+import { ReferenceChoiceSheetComponent } from '../../reference-choice/reference-choice-sheet.component';
 
 /** Milliseconds of real time in which the browser paints. */
 const LONGEST_PAINT_MS = 2000;
@@ -96,6 +104,11 @@ describe('BrewBrewingComponent with devices that come and go', () => {
   const graph = () => document.querySelector<HTMLElement>('brew-brewing-graph');
   const curves = () =>
     curveNames(curveChips().filter((chip) => chip.ariaPressed === 'true'));
+  const tapChip = async (name: string) => {
+    const chip = curveChips().find(({ textContent }) => textContent === name);
+    (chip as HTMLElement).click();
+    await form.settle();
+  };
   const isDrawn = () => graph().querySelector('canvas') !== null;
   /** A hidden graph is drawn once the browser has given it a size, for which the clock of a test does not wait. */
   const untilDrawn = async () => {
@@ -344,6 +357,93 @@ describe('BrewBrewingComponent with devices that come and go', () => {
     expect(saysWhereFrom()).toBeTrue();
   });
 
+  describe('with a scale alone and a graph to compare with, which has more than that', () => {
+    const at = { timestamp: '08:00:01.000', brew_time: '1.0' };
+    const compareWith: BrewFlow = Object.assign(new BrewFlow(), {
+      weight: [{ ...at, actual_weight: 20 }],
+      waterFlow: [{ ...at, value: 2 }],
+      realtimeFlow: [{ ...at, flow_value: 2 }],
+      pressureFlow: [{ ...at, actual_pressure: 9 }],
+      temperatureFlow: [{ ...at, actual_temperature: 93 }],
+    });
+    const PRESSURE = 'BREW_PRESSURE_FLOW';
+    const TEMPERATURE = 'BREW_TEMPERATURE_REALTIME';
+    let setSeries: jasmine.Spy<UplotRenderer['setSeries']>;
+    let setVisible: jasmine.Spy<UplotRenderer['setVisible']>;
+
+    beforeEach(() => {
+      setSeries = spyOn(UplotRenderer.prototype, 'setSeries').and.callThrough();
+      setVisible = spyOn(
+        UplotRenderer.prototype,
+        'setVisible',
+      ).and.callThrough();
+    });
+
+    const openBeside = (settings: BrewSetup['settings'] = {}) =>
+      form.open({
+        pressure: undefined,
+        scale: new RecordedScale(),
+        compareWith,
+        settings,
+      });
+    /** The lines of the other graph that the user sees. */
+    const compared = () => {
+      const visible = new Map(setVisible.calls.allArgs());
+      return setSeries.calls
+        .mostRecent()
+        .args[0].filter(
+          ({ kind, id }) => kind === 'reference' && visible.get(id),
+        )
+        .map(({ id }) => id);
+    };
+    /** Chooses a stored graph with the button of the form. */
+    const chooseAnother = async () => {
+      spyOn(FlowProfileReader.prototype, 'read').and.resolveTo(compareWith);
+      spyOn(ReferenceChoiceSheetComponent, 'open').and.resolveTo({
+        role: 'chosen',
+        key: 'graph:other',
+        name: 'Other',
+      });
+      tap(document.body, 'A11Y.CHOOSE_REFERENCE_GRAPH');
+      await form.settle();
+    };
+
+    it('shows every line of that, and a chip for each', async () => {
+      await openBeside();
+      expect(compared()).toEqual([
+        'weight',
+        'flowPerSecond',
+        'realtimeFlow',
+        'pressure',
+        'temperature',
+      ]);
+      expect(curves()).toEqual([...KINDS[0].curves, PRESSURE, TEMPERATURE]);
+    });
+
+    it('leaves out what the settings hide, until its chip is tapped', async () => {
+      const { graph } = new Settings();
+      graph.ESPRESSO.pressure = false;
+      await openBeside({ graph });
+      expect(compared()).not.toContain('pressure');
+      expect(compared()).toContain('temperature');
+      expect(curves()).not.toContain(PRESSURE);
+
+      await tapChip(PRESSURE);
+      expect(compared()).toContain('pressure');
+    });
+
+    it('leaves out what the user has hidden, also of the next graph to compare with', async () => {
+      await openBeside();
+      await tapChip(PRESSURE);
+      expect(compared()).not.toContain('pressure');
+
+      await chooseAnother();
+      expect(compared()).toContain('temperature');
+      expect(compared()).not.toContain('pressure');
+      expect(curves()).not.toContain(PRESSURE);
+    });
+  });
+
   it('leaves the curves of a running brew as they were chosen when another device connects', async () => {
     const thermometer = new BleThermometer();
     thermometer.switchOff();
@@ -364,5 +464,55 @@ describe('BrewBrewingComponent with devices that come and go', () => {
     expect(tileWidths())
       .withContext('there is room for its tile')
       .toEqual(new Set(['4']));
+  });
+
+  it('shows a curve that is switched on while the form still waits for its machine, before the graph is there', async () => {
+    const machine = new SanremoStub();
+    machine.answersAfter = 5000;
+    await form.open({
+      pressure: undefined,
+      scale: new RecordedScale(),
+      machine,
+      unanswered: true,
+    });
+    expect(isDrawn()).toBeFalse();
+    const [weight] = KINDS[0].curves;
+    expect(curveNames()).toContain(weight);
+    expect(curves()).not.toContain(weight);
+
+    await tapChip(weight);
+    await driver.wait(6000);
+    expect(curves()).toContain(weight);
+  });
+
+  it('leaves the curves as they were chosen when a device connects before the brew, and when that is reset', async () => {
+    const thermometer = new BleThermometer();
+    thermometer.switchOff();
+    await openWith({ scale: new BleScale(), thermometer });
+    const [weight, ...others] = KINDS[0].curves;
+    await tapChip(weight);
+    expect(curves()).toEqual(others);
+
+    thermometer.switchOn();
+    await driver.wait(1000);
+    const chosen = [...others, 'BREW_TEMPERATURE_REALTIME'];
+    expect(curves()).withContext('with another device').toEqual(chosen);
+
+    await driver.press('start');
+    await driver.closeLiveView();
+    await driver.press('finish');
+    await driver.press('reset');
+    expect(curves()).withContext('after the reset').toEqual(chosen);
+  });
+
+  it('leaves a curve switched off for a method of another style, beside what its settings hide', async () => {
+    await form.open({
+      pressure: undefined,
+      scale: new RecordedScale(),
+      otherMethod: { style: PREPARATION_STYLE_TYPE.POUR_OVER },
+    });
+    await tapChip('BREW_FLOW_WEIGHT');
+    await driver.changeMethod();
+    expect(curves()).toEqual(['BREW_FLOW_WEIGHT_PER_SECOND']);
   });
 });

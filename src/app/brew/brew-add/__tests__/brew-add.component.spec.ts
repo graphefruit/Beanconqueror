@@ -11,6 +11,8 @@ describe('BrewAddComponent VoiceOver Magic Tap', () => {
   let modal: HTMLElement;
   let textToSpeech: jasmine.SpyObj<any>;
   let scale: ReturnType<typeof linkScale>;
+  /** Grams that the brew has taken over. */
+  let taken: number | undefined;
   let awaitsShot: boolean;
 
   beforeEach(() => {
@@ -37,11 +39,12 @@ describe('BrewAddComponent VoiceOver Magic Tap', () => {
     brewing.barButtons.and.returnValue({ main: 'start' });
     awaitsShot = false;
     scale = linkScale(null);
+    taken = undefined;
     brewing.brewBrewingGraphEl = {
       awaitsShot: () => awaitsShot,
       flow_profile_raw: { weight: [], pressureFlow: [], temperatureFlow: [] },
-      scaleLink: scale.link,
       weighedByScale: () => scale.link.weighs(),
+      weightOfBrew: () => taken,
     };
     brewing.timerReset.and.resolveTo();
     brewing.timerStartPressed.and.callFake(() => {
@@ -64,11 +67,12 @@ describe('BrewAddComponent VoiceOver Magic Tap', () => {
     });
   });
 
-  /** A scale is connected that shows `grams`. */
-  function weigh(grams: number): void {
+  /** A scale is connected that shows 99 g, but only `grams` count for the brew. */
+  function weigh(grams?: number): void {
     const connected = new SayingScale();
-    connected.weigh(grams);
+    connected.weigh(99);
     scale.connect(connected);
+    taken = grams;
   }
 
   it('uses the normal start path for a zero-time timer', async () => {
@@ -146,6 +150,17 @@ describe('BrewAddComponent VoiceOver Magic Tap', () => {
 
     expect(textToSpeech.speakInFull).toHaveBeenCalledOnceWith(
       'TEXT_TO_SPEECH.MAGIC_TAP_STOPPED_WITH_WEIGHT 0:42 18,3',
+    );
+  });
+
+  it('says the time alone when the brew has no weight yet', async () => {
+    timer.isTimerRunning.and.returnValue(true);
+    weigh();
+
+    await component.handleVoiceOverMagicTap();
+
+    expect(textToSpeech.speakInFull).toHaveBeenCalledOnceWith(
+      'TEXT_TO_SPEECH.MAGIC_TAP_STOPPED 0:00',
     );
   });
 

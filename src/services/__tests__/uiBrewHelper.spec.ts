@@ -12,6 +12,7 @@ import { BrewFlow } from '../../classes/brew/brewFlow';
 import { Preparation } from '../../classes/preparation/preparation';
 import { Settings } from '../../classes/settings/settings';
 import { BrewRecordings } from '../../stores/brews/brew-recordings';
+import { advance, withMockClock } from '../../test-utils/fake-clock';
 import { CoffeeBluetoothDevicesService } from '../coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { UIAlert } from '../uiAlert';
 import { UIAnalytics } from '../uiAnalytics';
@@ -29,6 +30,7 @@ import { UIToast } from '../uiToast';
 interface IModalOptions {
   component: unknown;
   componentProps?: Record<string, unknown>;
+  backdropDismiss?: boolean;
 }
 
 /**
@@ -38,10 +40,13 @@ interface IModalOptions {
 class FakeModal {
   public presented = false;
   public dismissed = false;
-  public backdropDismiss = false;
+  /** A tap beside it closes it. */
+  public backdropDismiss: boolean;
   private willDismissListeners: ((detail: { data?: unknown }) => void)[] = [];
 
-  constructor(public readonly options: IModalOptions) {}
+  constructor(public readonly options: IModalOptions) {
+    this.backdropDismiss = options.backdropDismiss ?? true;
+  }
 
   public present(): Promise<void> {
     this.presented = true;
@@ -103,6 +108,7 @@ describe('UIBrewHelper opening the brew form', () => {
   let recordings: BrewRecordings;
   let modalController: FakeModalController;
   let showInfoToast: jasmine.Spy;
+  let trackEvent: jasmine.Spy;
 
   const bean = {
     config: { uuid: 'bean-1' },
@@ -129,6 +135,7 @@ describe('UIBrewHelper opening the brew form', () => {
     });
     modalController = new FakeModalController();
     showInfoToast = jasmine.createSpy('showInfoToast');
+    trackEvent = jasmine.createSpy('trackEvent');
     spyOn(UIBeanHelper, 'getInstance').and.returnValue({
       getAllBrewsForThisBean: () => [lastBrew],
     } as unknown as UIBeanHelper);
@@ -156,10 +163,7 @@ describe('UIBrewHelper opening the brew form', () => {
             showMessageWithDetails: Promise.resolve(),
           }),
         },
-        {
-          provide: UIAnalytics,
-          useValue: jasmine.createSpyObj('UIAnalytics', ['trackEvent']),
-        },
+        { provide: UIAnalytics, useValue: { trackEvent } },
         { provide: TranslateService, useValue: {} },
         {
           provide: UILog,
@@ -331,6 +335,33 @@ describe('UIBrewHelper opening the brew form', () => {
 
     expect(modalController.preparationChoosers().length).toBe(0);
     expect(modalController.brewForms().length).toBe(1);
+  });
+
+  describe('after a long press on "+"', () => {
+    it(
+      'keeps the preparation chooser for three seconds, as lifting the finger is a tap beside it',
+      withMockClock(async () => {
+        void helper.longPressAddBrew();
+        await advance();
+        const [chooser] = modalController.preparationChoosers();
+        expect(chooser.presented).toBeTrue();
+        expect(chooser.backdropDismiss).withContext('at once').toBeFalse();
+
+        await advance(2999);
+        expect(chooser.backdropDismiss).withContext('just before').toBeFalse();
+        await advance(1);
+        expect(chooser.backdropDismiss).withContext('after that').toBeTrue();
+      }),
+    );
+
+    it('counts it as one, but not where the chooser does not open', async () => {
+      void helper.longPressAddBrew();
+      await settle();
+      void helper.longPressAddBrew();
+      await settle();
+
+      expect(trackEvent).toHaveBeenCalledOnceWith('BREW', 'LONG_PRESS_ADD');
+    });
   });
 
   it('opens the brew form with the preparation picked in the chooser', async () => {

@@ -43,6 +43,7 @@ import {
   CoffeeBluetoothDevicesService,
   CoffeeBluetoothServiceEvent,
 } from '../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
+import { ScreenLoader } from '../../services/screenLoader/screen-loader.service';
 import { ThemeService } from '../../services/theme/theme.service';
 import { UIAlert } from '../../services/uiAlert';
 import { UIAnalytics } from '../../services/uiAnalytics';
@@ -329,6 +330,8 @@ export class BrewSurroundings {
   private readonly formDialog = new EventTarget() as HTMLIonModalElement;
   private answerCountdown: (role: string) => void = nothing;
   private removeIcons: () => void = nothing;
+  /** The app loads the code of a form or a page when it opens one. */
+  private loads: jasmine.Spy<ScreenLoader['load']>;
   private readonly cacheSubscriptions: Subscription[] = [];
 
   public constructor(private readonly options: SurroundingsOptions = {}) {
@@ -359,6 +362,15 @@ export class BrewSurroundings {
       this.db.values.set(key, entries);
     }
     await this.readStorages();
+    this.loads = spyOn(TestBed.inject(ScreenLoader), 'load').and.callThrough();
+  }
+
+  /**
+   * Resolves once the code of what the app opens is there. That takes real
+   * time, however often the clock goes on meanwhile.
+   */
+  public async untilLoaded(): Promise<void> {
+    await Promise.all(this.loads.calls.all().map((load) => load.returnValue));
   }
 
   /** Timers that are due and events the app listens to. */

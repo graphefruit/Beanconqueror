@@ -134,14 +134,21 @@ export function liveCurves(
   return [...fixed, ...custom];
 }
 
-/** Series the brew form starts with hidden, per settings.graph of its preparation style. */
-export function initiallyHidden(
+/**
+ * Series that the brew form hides: those that the user has switched off there, and of
+ * the ones left as they were, what settings.graph of the preparation style hides.
+ */
+export function seriesToHide(
   defs: readonly SeriesDef[],
   graphSettings: IBrewGraphs,
+  switched: ReadonlyMap<SeriesId, boolean>,
 ): Set<SeriesId> {
   return new Set(
     defs
-      .filter((def) => !initiallyVisible(def, graphSettings))
+      .filter(
+        (def) =>
+          !(switched.get(def.id) ?? initiallyVisible(def, graphSettings)),
+      )
       .map((def) => def.id),
   );
 }
@@ -181,32 +188,20 @@ export function liveTileColumns({
 }
 
 /**
- * The reference series drawn under the live graph, as the brew form had them:
- * weight, flow and water always, pressure and temperature only where the graph
- * `shows` such a series itself, a custom metric only next to a live one of the
- * same key, and the second scale never.
+ * The reference series drawn under the live graph: each line that the reference has, also
+ * of a value that nothing measures in this brew. But a custom metric only next to a live
+ * one of the same key, and the second scale never.
  */
 export function shownReferenceDefs(
   references: readonly SeriesDef[],
   live: readonly SeriesDef[],
-  shows: ReadonlySet<SeriesId>,
 ): SeriesDef[] {
   const liveIds = new Set(live.map((def) => def.id));
-  return references.filter((def) => {
-    if (isCustomId(def.id)) {
-      return liveIds.has(def.id);
-    }
-    switch (def.id) {
-      case 'pressure':
-      case 'temperature':
-        return shows.has(def.id);
-      case 'weightSecond':
-      case 'realtimeFlowSecond':
-        return false;
-      default:
-        return true;
-    }
-  });
+  return references.filter(({ id }) =>
+    isCustomId(id)
+      ? liveIds.has(id)
+      : id !== 'weightSecond' && id !== 'realtimeFlowSecond',
+  );
 }
 
 /** What decides the visible time range of the live graph. */

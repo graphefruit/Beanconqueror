@@ -814,6 +814,25 @@ describe('UplotRenderer', () => {
     expect(plot().axes[2].show).withContext('hidden temperature').toBeFalse();
   });
 
+  it('shows the axis of a reference line whose value no device delivers', async () => {
+    const reference = new FlowSeriesBuffer();
+    reference.append('pressure', 0, 9);
+    reference.append('pressure', 1, 9);
+    await mount();
+    renderer.setSeries([
+      ...defs('live', 'weight', 'pressure'),
+      ...defs('reference', 'pressure'),
+    ]);
+    renderer.setAwaited(new Set(['weight']));
+    renderer.setReferences(reference);
+    await frames.run();
+    expect(plot().axes[2].show).withContext('pressure axis').toBeTrue();
+
+    renderer.setVisible('pressure', false);
+    await frames.run();
+    expect(plot().axes[2].show).withContext('hidden pressure').toBeFalse();
+  });
+
   it('shows no axis of a saved brew without data', async () => {
     await mount('detail');
     await frames.run();

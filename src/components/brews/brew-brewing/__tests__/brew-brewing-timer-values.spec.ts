@@ -565,11 +565,11 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     settingsCommands: Pick<SettingsCommands, 'change'>,
   ): void {
     graph.flow_profile_raw = webhookShot();
+    Object.assign(graph, { webhookWasCalled: true });
     Object.assign(component, {
       baristamode: false,
       settingsCommands,
       brewBrewingPreparationDeviceEl: {
-        machineEndsShot: () => false,
         instancePreparationDevice: () => Promise.resolve(),
       },
     });
@@ -1192,7 +1192,6 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
         baristamode: true,
         lastShotInformation: { emit: () => undefined },
         brewBrewingPreparationDeviceEl: {
-          machineEndsShot: () => true,
           preparationDevice: { getActualShotData: () => ({ counterVol: 0 }) },
           setResidualLagTimeByProgram: () => Promise.resolve(),
         },
@@ -1205,9 +1204,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     });
 
     it('learns nothing when the machine ended the shot', async () => {
-      Object.assign(component, {
-        brewBrewingPreparationDeviceEl: { machineEndsShot: () => true },
-      });
+      Object.assign(graph, { webhookWasCalled: false });
 
       await component.timerPaused('button');
 

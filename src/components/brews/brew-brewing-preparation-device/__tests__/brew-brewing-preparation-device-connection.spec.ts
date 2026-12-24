@@ -286,13 +286,29 @@ describe('BrewBrewingPreparationDeviceComponent - connecting the machine', () =>
         PreparationDeviceType.GAGGIMATE,
       ].includes(kind.type);
       expect(component.importOffered()).toBe(imported);
-      expect(component.machineEndsShot()).toBe(!imported);
+      expect(component.machineEndsShot())
+        .withContext('without a weight')
+        .toBe(kind.type === PreparationDeviceType.METICULOUS);
+      chooseWeight();
+      expect(component.machineEndsShot())
+        .withContext('with a weight')
+        .toBe(!imported);
 
       await component.ngOnDestroy();
 
       expect(component.importOffered()).toBeFalse();
     });
   }
+
+  /** Of each machine that takes one, for a shot that the app starts. */
+  const chooseWeight = () => {
+    Object.assign(component.data.preparationDeviceBrew.params, {
+      selectedMode: SanremoYOUMode.PROFILE_P1_CONTROLLING,
+      stopAtWeight: 36,
+      scriptStartId: 1,
+      scriptAtWeightReachedNumber: 36,
+    });
+  };
 
   it('is the machine of the start while it is connected, with what the brew chose at it', async () => {
     expect(component.brewMachine()).toBeUndefined();
@@ -347,6 +363,7 @@ describe('BrewBrewingPreparationDeviceComponent - connecting the machine', () =>
     expect(component.preparationDevice).toBeUndefined();
     expect(component.uiPreparationDeviceConnected).toBeFalse();
     expect(component.uiHasAPreparationDeviceSet).toBeTrue();
+    chooseWeight();
     expect(component.machineEndsShot()).toBeFalse();
   });
 
@@ -468,9 +485,10 @@ describe('BrewBrewingPreparationDeviceComponent - connecting the machine', () =>
     );
     expect(component.preparationDevice).toBeUndefined();
     expect(component.uiPreparationDeviceConnected).toBeFalse();
+    chooseWeight();
     expect(component.machineEndsShot())
-      .withContext('still the machine of the brew')
-      .toBeTrue();
+      .withContext('its driver was let go, so nobody stops it')
+      .toBeFalse();
   });
 
   describe('target values', () => {

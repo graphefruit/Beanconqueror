@@ -55,7 +55,7 @@ import { LAST_GENERAL_SCRIPT } from '../../../brew-session/machines/xenia';
 import type { LagLesson } from '../../../brew-session/rules/lag-lesson';
 import {
   ChosenMachine,
-  endsShot,
+  endsAtWeight,
   MACHINE_CAPABILITIES,
 } from '../../../brew-session/rules/machine-capabilities';
 import { Bean } from '../../../classes/bean/bean';
@@ -1825,12 +1825,9 @@ export class BrewBrewingPreparationDeviceComponent
     );
   }
 
-  /** The app or the machine of this brew ends the shot. */
+  /** With what is chosen now, the app or the machine of this brew ends the shot at its weight. */
   public machineEndsShot(): boolean {
-    return endsShot(
-      this.getDataPreparationDeviceType(),
-      this.preparationDeviceConnected(),
-    );
+    return endsAtWeight(this.brewMachine());
   }
 
   public preinfusionPauseStartBlur() {

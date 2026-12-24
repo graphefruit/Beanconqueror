@@ -68,6 +68,8 @@ export interface BrewSetup {
   readonly inBrowser?: boolean;
   /** The app runs on an iPhone with VoiceOver, and in English: what is said are its texts, not their keys. */
   readonly voiceOver?: boolean;
+  /** Milliseconds the phone takes to say a text; without them each is said at once. */
+  readonly speaksFor?: number;
   /** Grams of coffee, typed into the form before the start. */
   readonly dose?: number;
   /** Goes on before the machine or a device has answered, so the brew is not ready yet. */
@@ -135,6 +137,8 @@ export interface BrewResult {
   readonly said: readonly string[];
   /** What the phone said aloud: the values of the brew, and what VoiceOver is given to say. */
   readonly spoken: readonly string[];
+  /** What it is saying at this moment. */
+  readonly saying: string | undefined;
   /** How often the phone has vibrated. */
   readonly vibrations: number;
   /** The app keeps the screen on. */

@@ -1282,6 +1282,7 @@
             "MODE_LISTENING_AND_CONTROLLING": "Zuhören und Steuern",
             "SHOT_STARTED": "Bezug gestartet",
             "SHOT_ENDED": "Bezug beendet",
+            "STOP_SENT": "Stopp an die Maschine gesendet",
             "STOP_IGNORED_RESENT": "Die Sanremo hat den Stopp ignoriert – Stopp erneut gesendet.",
             "STOP_NOT_CONFIRMED": "Die Sanremo hat den Stopp nicht bestätigt. Bitte den Bezug an der Maschine beenden.",
             "CONNECTION_LOST_PLEASE_RECONNECT": "Leider ist die Verbindung zur Sanremo YOU verloren gegangen, bitte stelle die Verbindung mit dem Button wieder her.",
@@ -1294,6 +1295,7 @@
         },
         "TYPE_GAGGIUINO": {
             "TITLE": "Gaggiuino Maschine",
+            "ERROR_RECENT_SHOTS_UNREADABLE": "Die Brühungen auf deiner Gaggiuino konnten nicht gelesen werden. Bitte aktualisiere BeanConqueror und die Gaggiuino-Firmware.",
             "ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED": "Die Verbindung zur Gaggiuino Maschine konnte nicht hergestellt werden. Bitte stelle sicher, dass du im richtigen Netzwerk (LAN) bist, die richtige Adresse eingegeben hast, usw."
         },
         "TYPE_MOVE2": {
@@ -4027,7 +4029,7 @@
         "PREDICTIVE_MODE": "Vorausschauender Stopp (lernt aus jedem Brühvorgang)",
         "PREDICTIVE_MODE_TOOLTIP": "Anstatt exakt beim Zielgewicht auszulösen, feuert die App etwas früher, um den Nachlauf auszugleichen. Die Vorlaufzeit wird automatisch über die Brühungen hinweg gelernt – eingestellt auf 36 g, liefert der erste Schuss z.B. 38 g, der nächste Schuss etwa 37 g, bis sich das Gewicht auf 36 g einpendelt hat.",
         "LAG_HINT": "wird nach jeder Brühung nachgestellt, die der Webhook gestoppt hat",
-        "NOT_FIRING": "Er löst nicht aus, solange BeanConqueror eine verbundene Maschine selbst steuert, und nicht im Barista-Modus."
+        "NOT_FIRING": "Er löst nicht aus, wenn BeanConqueror eine verbundene Maschine selbst bei Gewicht stoppt, wenn eine Meticulous den Bezug beendet, und nicht im Barista-Modus."
     },
     "VESSEL": {
         "NAV": "Gefäße",

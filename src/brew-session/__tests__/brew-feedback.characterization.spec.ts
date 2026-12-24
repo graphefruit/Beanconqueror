@@ -7,7 +7,7 @@ import {
   BrewSetup,
   ENDS_WHEN_DRY,
 } from './brew-session-driver';
-import { MeticulousStub, SanremoStub } from './machine-stubs';
+import { aMeticulous, MeticulousStub, SanremoStub } from './machine-stubs';
 import { Move2Stub } from './move2-stub';
 import { RecordedPressure, RecordedScale } from './recorded-devices';
 import espresso from './recordings/espresso.json';
@@ -298,6 +298,21 @@ describe('Brew session', () => {
       });
     }
 
+    it('ends when the brew is left, also in the middle of a text, and what waits is not said', async () => {
+      await openPourOver({
+        speaksFor: 6000,
+        settings: { ...FELT_AND_HEARD, text_to_speech_brew_time: true },
+      });
+      await driver.press('start');
+      await driver.wait(5500);
+      expect(driver.result().saying).toBe(STARTED);
+
+      await driver.leave();
+      expect(driver.result().saying).toBeUndefined();
+      await driver.wait(20_000);
+      expect(spoken()).toEqual([STARTED]);
+    });
+
     describe('the weight', () => {
       const WEIGHT_ALONE: Partial<ISettings> = {
         text_to_speech_active: true,
@@ -330,6 +345,78 @@ describe('Brew session', () => {
         await driver.connectScale(scale.connectedAgain());
         await driver.wait(1000);
         expect(spoken()).toEqual(['18.3', '20', '31.5']);
+      });
+
+      it('is the one that counts for the brew, not that of the scale, once it is ignored', async () => {
+        await openPourOver({
+          scale,
+          settings: {
+            ...WEIGHT_ALONE,
+            bluetooth_scale_ignore_weight_button_active: true,
+          },
+        });
+        await driver.press('start');
+        scale.put({ brew: 36.6 });
+        await driver.wait(1000);
+        await driver.press('ignore');
+        scale.put({ brew: 46.2 });
+        await driver.wait(3000);
+        expect(spoken().at(-1)).toBe('36.6');
+
+        scale.put({ brew: 37 });
+        await driver.press('ignore');
+        await driver.wait(1000);
+        expect(spoken().slice(-2)).toEqual(['36.6', '37']);
+      });
+
+      it('is the one that counts for an espresso where the brew refuses what the scale shows', async () => {
+        await openEspresso({ scale, settings: WEIGHT_ALONE });
+        await driver.press('start');
+        await driver.play(weighed(10, (second) => 2 * second));
+        await driver.wait(1000);
+        const { length } = spoken();
+        scale.put({ brew: 462 });
+        await driver.wait(3000);
+        expect(driver.result().flow.weight.at(-1).actual_weight).toBe(19.8);
+        expect(spoken().slice(length - 1)).toEqual(['19.8']);
+      });
+
+      for (const [beside, connected] of [
+        ['without a scale', () => undefined],
+        ['also with a scale beside it', () => scale],
+      ] as const) {
+        it(`is that of a Meticulous while its shot runs, ${beside}`, async () => {
+          await openEspresso({
+            machine: aMeticulous(),
+            scale: connected(),
+            settings: WEIGHT_ALONE,
+          });
+          const { length } = spoken();
+          await driver.press('start');
+          scale.put({ brew: 150 });
+          await driver.wait(35_000);
+          expect(phase()).toBe('done');
+
+          const said = spoken().slice(length).map(Number);
+          expect(said.length).toBeGreaterThan(15);
+          expect(said).toEqual([...said].sort((a, b) => a - b));
+          expect(said.at(-1)).toBeGreaterThan(33);
+          expect(Math.max(...said)).toBeLessThanOrEqual(36);
+        });
+      }
+
+      it('goes on beside a Meticulous whose scale is gone', async () => {
+        await openEspresso({
+          machine: aMeticulous(),
+          scale,
+          settings: WEIGHT_ALONE,
+        });
+        await driver.press('start');
+        await driver.wait(12_000);
+        await driver.disconnectScale();
+        const { length } = spoken();
+        await driver.wait(5000);
+        expect(spoken().length).toBeGreaterThan(length + 3);
       });
 
       it('is told also of a brew that the button of the scale has started', async () => {
