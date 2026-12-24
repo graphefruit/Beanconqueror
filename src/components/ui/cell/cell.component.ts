@@ -41,6 +41,7 @@ let nextId = 0;
     RecognisedMarkComponent,
     TypeaheadComponent,
   ],
+  templateUrl: './cell.component.html',
   styleUrl: './cell.component.scss',
   host: {
     '[style.grid-column]': 'gridColumn()',
@@ -54,124 +55,6 @@ let nextId = 0;
     '[class.beside]': 'beside()',
     '(click)': 'focusField($event)',
   },
-  template: `
-    @if (readonly()) {
-      @let name =
-        'A11Y.CELL_VALUE'
-          | translate
-            : {
-                label: (label() | translate),
-                value: said() || ('A11Y.CELL_EMPTY' | translate),
-              };
-      <div class="group" role="group" [attr.aria-label]="name">
-        <!-- Also as text, for screen readers that skip a group's label. -->
-        <span class="visually-hidden">{{ name }}</span>
-        <span class="label" aria-hidden="true"
-          ><span #labelText>{{ label() | translate }}</span></span
-        >
-        <span class="line" aria-hidden="true">
-          <span class="value" [class.empty]="value() === ''">{{
-            shown()
-          }}</span>
-          @if (unitShown()) {
-            <span class="unit">{{ unit() }}</span>
-          }
-        </span>
-        @if (source()) {
-          <span class="note" aria-hidden="true">{{ source() }}</span>
-        }
-      </div>
-    } @else {
-      <label class="label" [id]="labelId" [for]="id"
-        ><span #labelText>{{ label() | translate }}</span>
-        @if (required()) {
-          <span class="required" aria-hidden="true">*</span>
-        }
-        @if (recognised()) {
-          <app-recognised-mark />
-        }
-      </label>
-      <span class="line">
-        @if (suggest(); as suggest) {
-          <app-typeahead
-            class="suggest"
-            [suggest]="suggest"
-            (picked)="value.set($event)"
-            (countChange)="suggestionCount.emit($event)"
-          >
-            <ng-container *ngTemplateOutlet="fieldTemplate" />
-          </app-typeahead>
-        } @else {
-          <ng-container *ngTemplateOutlet="fieldTemplate" />
-        }
-        @if (unitShown()) {
-          <span class="unit" [attr.aria-hidden]="unitSaid() ? true : null">{{
-            unit()
-          }}</span>
-        }
-        @if (scaleLabel()) {
-          <button
-            type="button"
-            class="scale"
-            [attr.aria-label]="scaleLabel() | translate"
-            (click)="scalePressed.emit()"
-          >
-            <ion-icon name="beanconqueror-scale-outline" aria-hidden="true" />
-          </button>
-        }
-      </span>
-      @if (error()) {
-        <span class="note" [id]="noteId">{{ error() | translate }}</span>
-      } @else if (source()) {
-        <span class="note" [id]="noteId">{{ source() }}</span>
-      }
-      @if (unitShown() && unitSaid()) {
-        <span class="visually-hidden" [id]="unitId">{{ unitSaid() }}</span>
-      }
-      @if (labelSaid()) {
-        <span class="visually-hidden" [id]="saidId">{{ labelSaid() }}</span>
-      }
-    }
-    <ng-template #fieldTemplate>
-      <!-- A text with suggestions is a line: a combobox cannot be a text area. -->
-      @if (multiline() && !suggest()) {
-        <textarea
-          #field
-          class="value text"
-          rows="1"
-          placeholder="–"
-          autocomplete="off"
-          [id]="id"
-          [value]="value()"
-          [attr.aria-labelledby]="labelledBy()"
-          [attr.aria-describedby]="describedBy()"
-          [attr.aria-invalid]="error() || warnedBy() ? true : null"
-          [attr.aria-required]="required() || null"
-          (input)="typed($event)"
-          (blur)="leave()"
-        ></textarea>
-      } @else {
-        <input
-          #field
-          class="value"
-          placeholder="–"
-          autocomplete="off"
-          [id]="id"
-          [attr.inputmode]="kind() === 'text' ? null : kind()"
-          [attr.autocapitalize]="literal() ? 'none' : null"
-          [attr.autocorrect]="literal() ? 'off' : null"
-          [attr.spellcheck]="literal() ? false : null"
-          [value]="oneLine()"
-          [attr.aria-labelledby]="labelledBy()"
-          [attr.aria-describedby]="describedBy()"
-          [attr.aria-invalid]="error() || warnedBy() ? true : null"
-          [attr.aria-required]="required() || null"
-          (input)="typed($event)"
-          (blur)="leave()"
-        />
-      }
-    </ng-template>
-  `,
 })
 export class CellComponent {
   /** Translation key of the label. */
