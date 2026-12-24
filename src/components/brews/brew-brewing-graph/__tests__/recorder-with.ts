@@ -1,5 +1,6 @@
 import { signal } from '@angular/core';
 
+import { BrewEnd } from '../../../../brew-session/brew-end';
 import { FlowRecorder } from '../../../../brew-session/flow-recorder';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
 import { FlowSeriesBuffer } from '../../graph/flow-series-buffer';
@@ -21,6 +22,7 @@ export function recorderWith(flow = new BrewFlow(), seconds = () => 0) {
   return {
     recorder,
     liveBuffer,
+    brewEnd: new BrewEnd(),
     hasFlowProfile: recorder.hasData,
     importedSeries: signal<readonly SeriesId[]>([]),
   };

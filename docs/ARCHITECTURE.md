@@ -1556,6 +1556,13 @@ weighs, but it stops no machine. A script can make a pause without pressure, and
 stop would end it before its main part. The app cannot tell that pause from the end:
 the recording stops in it as well, and goes on with "Resume".
 
+A shot ends once. Whatever stops a brew hands on its cause (`StopCause`), and the
+first one stops it: `pauseTimer()` does nothing for a brew that stands. After the stop
+at the weight the coffee drips on, though, and what ends the recording then is not
+what has ended the shot. So `BrewEnd` (`src/brew-session/brew-end.ts`) keeps the first
+cause beside the recording, until the brew goes on or is reset (`stoppedBy` of the
+graph component). It is not stored, and nothing shows it yet.
+
 What a Xenia was told in a shot belongs to its result, a line each with the time of
 the brew. The graph component keeps the lines beside the recording (`machineNotes`)
 and loses them with it, at a reset. The brew stays as it was entered until it is

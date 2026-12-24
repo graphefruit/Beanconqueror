@@ -435,6 +435,7 @@ export class RenderedBrewDriver implements BrewSessionDriver {
       brew: page.data,
       flow: this.graph.flow_profile_raw,
       machineNotes: this.graph.machineNotes,
+      stoppedBy: this.graph.stoppedBy(),
       live: this.live,
       brews: around.db
         .entries<IBrew>('BREWS')

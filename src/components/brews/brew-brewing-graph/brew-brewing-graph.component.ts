@@ -48,6 +48,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Subject, Subscription } from 'rxjs';
 
 import { BrewChooseGraphReferenceComponent } from '../../../app/brew/brew-choose-graph-reference/brew-choose-graph-reference.component';
+import { BrewEnd } from '../../../brew-session/brew-end';
 import { BrewSources } from '../../../brew-session/brew-sources';
 import { FlowRecorder } from '../../../brew-session/flow-recorder';
 import type {
@@ -404,6 +405,9 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   public get machineNotes(): readonly string[] {
     return this.machineLines;
   }
+  /** Belongs to the recording as well, but is stored nowhere. */
+  private readonly brewEnd = new BrewEnd();
+  public readonly stoppedBy = this.brewEnd.stoppedBy;
   public reference_profile_raw: BrewFlow = new BrewFlow();
 
   private readonly referenceBuffer = new FlowSeriesBuffer();
@@ -975,6 +979,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   private loadGraph(flow: BrewFlow): void {
     this.recorder.load(flow);
     this.machineLines = [];
+    this.brewEnd.forget();
     this.awaitPressureRise(false);
     this.recordedPressures.forEach(({ actual_pressure }) =>
       this.notePressure(actual_pressure),
@@ -1543,6 +1548,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     const hadData = this.recorder.hasData();
     this.clearRecording();
     this.machineLines = [];
+    this.brewEnd.forget();
 
     this.leaveMachine();
 
@@ -1616,6 +1622,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   public async timerPaused(cause: StopCause) {
+    this.brewEnd.stopped(cause);
     if (this.awaitsShot()) {
       this.awaitsShot.set(false);
       // No report came: what was weighed since the tap is the brew.
@@ -1654,6 +1661,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   public async timerResumed(cause: StartCause = 'button') {
+    this.brewEnd.forget();
     this.recorder.closePause();
     this.awaitPressureRise(this.recordedPressures.length > 0);
     this.toldToStopBefore ||= this.machineStopScriptWasTriggered;
@@ -1968,6 +1976,9 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         this.stopUnderWay = false;
         if (mayBrewOn(result)) {
           this.stoppedAt = 0;
+        }
+        if (mayBrewOn(result) || result === 'notRunning') {
+          this.brewEnd.weightStoppedNothing();
         }
         this.uiLog.log(`Stop of the machine, ${cause}: ${result}`);
       });
@@ -2706,6 +2717,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
   private stopAtWeight(grams: number): void {
     this.uiLog.log(`Stop of the machine at ${grams} g`);
+    this.brewEnd.weightReached();
     this.stopMachine('weightReached');
     // Else the brew goes on until the coffee is dry.
     if (
