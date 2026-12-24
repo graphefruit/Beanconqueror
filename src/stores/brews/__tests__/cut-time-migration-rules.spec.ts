@@ -50,13 +50,32 @@ describe('repairCutTimes', () => {
     expect(brew).toEqual(timed(28, 500));
   });
 
-  it('leaves measured and typed times and times of another shape alone', () => {
+  it('takes the time that was typed in after the cut', () => {
+    // 8.8 showed 57.5 s; typing 29 s there kept the hidden milliseconds.
+    const brews = [
+      timed(29.543, 28543),
+      timed(28.543, 28543),
+      timed(40, 28500),
+      timed(20.5, 28500),
+    ];
+
+    expect(repairCutTimes(brews)).toBe(4);
+
+    expect(brews).toEqual([
+      timed(29, 543),
+      timed(28, 543),
+      timed(40, 0),
+      timed(20, 500),
+    ]);
+  });
+
+  it('leaves measured and typed times alone, and a cut one whose sum was typed right', () => {
     const brews = [
       timed(28, 500),
       timed(1, 999),
       timed(0, 0),
       timed(57.5, 0),
-      timed(40, 28500),
+      timed(0.5, 28500),
       timed(0, 28500),
     ];
     const before = structuredClone(brews);
@@ -67,7 +86,7 @@ describe('repairCutTimes', () => {
   });
 
   it('changes nothing in a second run', () => {
-    const brews = [cutIn88(0, 28.5), timed(31, 250)];
+    const brews = [cutIn88(0, 28.5), timed(29.543, 28543), timed(31, 250)];
     repairCutTimes(brews);
     const once = structuredClone(brews);
 
@@ -108,6 +127,8 @@ describe('repairCutTimes', () => {
       timed(29, null),
       timed(Number.NaN, 28500),
       timed(Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY),
+      timed(Number.POSITIVE_INFINITY, 28500),
+      timed(29, Number.POSITIVE_INFINITY),
     ];
     const before = structuredClone(brews);
 
