@@ -297,6 +297,21 @@ describe('Brew session', () => {
       });
     }
 
+    it('ends when the brew is left, also in the middle of a text, and what waits is not said', async () => {
+      await openPourOver({
+        speaksFor: 6000,
+        settings: { ...FELT_AND_HEARD, text_to_speech_brew_time: true },
+      });
+      await driver.press('start');
+      await driver.wait(5500);
+      expect(driver.result().saying).toBe(STARTED);
+
+      await driver.leave();
+      expect(driver.result().saying).toBeUndefined();
+      await driver.wait(20_000);
+      expect(spoken()).toEqual([STARTED]);
+    });
+
     describe('the weight', () => {
       const WEIGHT_ALONE: Partial<ISettings> = {
         text_to_speech_active: true,

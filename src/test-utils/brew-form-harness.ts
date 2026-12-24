@@ -167,6 +167,13 @@ export class BrewFormHarness {
     await advance();
   }
 
+  /** Takes a choice in the sheet a button of the form has opened. */
+  public async chooseInSheet(choice: unknown): Promise<void> {
+    const answer = { data: choice, role: CHOSEN_ROLE };
+    this.around.closeDialog(this.around.opened.at(-1), answer);
+    await advance();
+  }
+
   /** The names of the values the live view shows beside the time. */
   public liveValues(): string[] {
     if (!this.liveView) {
@@ -231,6 +238,11 @@ export class BrewFormHarness {
       this.dialogs.clear();
       this.around.tearDown();
     }
+  }
+
+  /** Ids of the dialogs the app opened. */
+  public get opened(): readonly string[] {
+    return this.around.opened;
   }
 
   /** What the app told the user, as keys of its texts. */

@@ -92,6 +92,18 @@ describe('The times of a brew', () => {
     expect((await form.save()).brew_time).toBe(28);
   });
 
+  // The time of the brew and the others each have a timer of their own kind.
+  for (const field of ['Brew time', 'Grind Time']) {
+    it(`open one dialog when a tap comes twice: ${field}`, async () => {
+      const fields = await openNew();
+
+      await fields.tapTimeTwice(field);
+
+      const dialogs = form.opened.filter((id) => id === 'datetime-popover');
+      expect(dialogs.length).toBe(1);
+    });
+  }
+
   it('are gone with their milliseconds once they are deleted', async () => {
     stored.settings.brew_milliseconds = true;
     const fields = await edit(SHOT);
