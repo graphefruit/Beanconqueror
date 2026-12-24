@@ -19,7 +19,6 @@ import { UIToast } from '../../../../services/uiToast';
 import { prefillIndex } from '../../../../stores/brews/brew-prefill-index';
 import { BrewPrefillStore } from '../../../../stores/brews/brew-prefill.store';
 import { SanremoMachines } from '../../../../stores/sanremo/sanremo-machines.service';
-import { BrewBrewingComponent } from '../../brew-brewing/brew-brewing.component';
 import { BrewBrewingPreparationDeviceComponent } from '../brew-brewing-preparation-device.component';
 
 function brew(
@@ -122,9 +121,6 @@ describe('BrewBrewingPreparationDeviceComponent - settings of the last brew with
       () => new BrewBrewingPreparationDeviceComponent(),
     );
     component.data = new Brew();
-    component.brewComponent = {
-      timer: { isTimerRunning: () => false },
-    } as BrewBrewingComponent;
   });
 
   it('takes the settings of the newest brew that used the machine', async () => {

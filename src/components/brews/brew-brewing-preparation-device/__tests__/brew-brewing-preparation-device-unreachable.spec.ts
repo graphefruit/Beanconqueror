@@ -30,7 +30,6 @@ import { BrewPrefillStore } from '../../../../stores/brews/brew-prefill.store';
 import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
 import { SanremoMachines } from '../../../../stores/sanremo/sanremo-machines.service';
 import { SanremoProfileStore } from '../../../../stores/sanremo/sanremo-profile.store';
-import { BrewBrewingComponent } from '../../brew-brewing/brew-brewing.component';
 import { BrewBrewingPreparationDeviceComponent } from '../brew-brewing-preparation-device.component';
 
 /**
@@ -101,7 +100,6 @@ describe('BrewBrewingPreparationDeviceComponent - unreachable Sanremo YOU', () =
 
     fixture = TestBed.createComponent(BrewBrewingPreparationDeviceComponent);
     const component = fixture.componentInstance;
-    component.brewComponent = {} as BrewBrewingComponent;
 
     const preparation = {
       config: { uuid: 'espresso' },

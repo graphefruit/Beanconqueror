@@ -59,13 +59,13 @@ function withoutComments(source: string): string {
 
 const KEY = /^[A-Z0-9_]+(\.[A-Z0-9_]+)*$/;
 
-/** Calls that show or speak their first argument, translated as a key. */
+/** Calls that have their first argument shown or spoken, translated as a key. */
 const MESSAGE_CALL =
-  /\.(?:showInfoToast|showInfoToastBottom|showMessage|showMessageWithDetails|showUndoToast|showLoadingSpinner|setLoadingSpinnerMessage|showLoadingMessage|showConfirm)\(\s*(['`])([^'`]*)\1/g;
+  /\.(?:showInfoToast|showInfoToastBottom|showMessage|showMessageWithDetails|showUndoToast|showLoadingSpinner|setLoadingSpinnerMessage|showLoadingMessage|showConfirm|notice)\(\s*(['`])([^'`]*)\1/g;
 
 /** The start of every call that shows or speaks a message. */
 const MESSAGE_CALL_START =
-  /\.(?:showInfoToast|showInfoToastBottom|showMessage|showLoadingSpinner|setLoadingSpinnerMessage|showLoadingMessage|showConfirm)\(/g;
+  /\.(?:showInfoToast|showInfoToastBottom|showMessage|showLoadingSpinner|setLoadingSpinnerMessage|showLoadingMessage|showConfirm|notice)\(/g;
 
 /** The index of the quote that ends the text starting at `start`. */
 function endOfText(source: string, start: number): number {
@@ -256,7 +256,7 @@ function composedKeys(source: string): {
 function plainKeys(code: string): [string, boolean][] {
   const keys = translatedExpressions(code).flatMap(quotedKeys);
   for (const match of code.matchAll(
-    /translate\.(?:instant|get|stream)\(|\.(?:showInfoToast|showInfoToastBottom|showMessage|showMessageWithDetails|showUndoToast|showLoadingSpinner|setLoadingSpinnerMessage|showLoadingMessage|showConfirm)\(/g,
+    /translate\.(?:instant|get|stream)\(|\.(?:showInfoToast|showInfoToastBottom|showMessage|showMessageWithDetails|showUndoToast|showLoadingSpinner|setLoadingSpinnerMessage|showLoadingMessage|showConfirm|notice)\(/g,
   )) {
     keys.push(
       ...quotedKeys(firstArgument(code, match.index + match[0].length)),
@@ -280,6 +280,31 @@ function plainKeys(code: string): [string, boolean][] {
 function keysUsed(source: string): [string, boolean][] {
   const { keys, code } = composedKeys(source);
   return [...keys, ...plainKeys(code)];
+}
+
+/** Every key up to each of its dots and underlines, with that sign and without. */
+const STARTS_OF_KEYS = new Set(
+  [...KEYS_OF.en].flatMap((key) =>
+    [...key.matchAll(/[._]/g)].flatMap(({ index }) => [
+      key.slice(0, index),
+      key.slice(0, index + 1),
+    ]),
+  ),
+);
+
+/**
+ * The texts that begin like a key and are none, nor the start of one. Nothing else finds a
+ * key in a constant, in a table or in a call that only hands it on.
+ */
+function misspelledKeys(code: string): string[] {
+  return quotedKeys(code)
+    .map(([key]) => key)
+    .filter(
+      (key) =>
+        STARTS_OF_KEYS.has(key.replace(/\..*/, '.')) &&
+        !KEYS_OF.en.has(key) &&
+        !STARTS_OF_KEYS.has(key),
+    );
 }
 
 /** Groups the app reads as a whole at run time, not key by key. */
@@ -332,6 +357,32 @@ describe('texts in the source', () => {
       }
     }
     assert.deepEqual([...new Set(missing)], []);
+  });
+
+  test('a text that begins like a key is one, or the start of one', () => {
+    const misspelled = sources(/\.(html|ts)$/).flatMap(({ path, text }) =>
+      misspelledKeys(withoutComments(text)).map((key) => `${path}: ${key}`),
+    );
+    assert.deepEqual([...new Set(misspelled)], []);
+  });
+
+  test('a misspelled key is found wherever it stands', () => {
+    const misspelled = misspelledKeys(`
+      const LOST = 'PREPARATION_DEVICE.CONNECTION_LOOST';
+      const TOLD = { sent: "PREPARATION_DEVICE.SEND" };
+      listener.shotStarted(shot, 'PREPARATION_DEVICE.STARTET');
+      countKey('BEAN_AGE.DAYS', days); dayText(day, 'DD.MM.YYYY'); note('STOP');
+    `);
+    assert.deepEqual(misspelled, [
+      'PREPARATION_DEVICE.CONNECTION_LOOST',
+      'PREPARATION_DEVICE.SEND',
+      'PREPARATION_DEVICE.STARTET',
+    ]);
+  });
+
+  test('keys that a notice hands on are found too', () => {
+    const keys = keysUsed("listener?.notice('A.LOST', 'toast');");
+    assert.deepEqual(keys, [['A.LOST', false]]);
   });
 
   test('keys translated in the parameters of the pipe are found too', () => {

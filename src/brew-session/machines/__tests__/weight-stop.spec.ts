@@ -1,43 +1,33 @@
-import type { Move2Params } from '../../../classes/preparationDevice/move2/move2Device';
+import type { PreparationDevice } from '../../../classes/preparationDevice/preparationDevice';
 import { PreparationDeviceType } from '../../../enums/preparationDevice/preparationDeviceType';
 import { SanremoYOUMode } from '../../../enums/preparationDevice/sanremo/sanremoYOUMode';
-import type { ISanremoYOUParams } from '../../../interfaces/preparationDevices/sanremoYOU/iSanremoYOUParams';
+import type { ChosenAtMachine } from '../../brew-session';
 import {
   MACHINE_CAPABILITIES,
   type MachineChoice,
 } from '../../rules/machine-capabilities';
 import type { BrewMachine } from '../brew-machine';
-import { MeticulousBrewMachine } from '../meticulous';
-import { Move2BrewMachine, type Move2Driver } from '../move2';
-import { SanremoBrewMachine } from '../sanremo';
-import { XeniaBrewMachine, type XeniaChoice, type XeniaDriver } from '../xenia';
+import { machineFor } from '../machine-for';
 
 /** The parts of the machines, as the brew form makes them, with what is chosen in it. */
 function machinesWith(choice: MachineChoice): readonly BrewMachine[] {
-  const chosen = choice as unknown as ISanremoYOUParams &
-    XeniaChoice &
-    Move2Params;
-  const lag = { getResidualLagTime: () => 1 };
+  const driver = {
+    getResidualLagTime: () => 1,
+  } as unknown as PreparationDevice;
   return [
-    new SanremoBrewMachine(undefined, {
-      choice: () => chosen,
-      lag: () => 1,
-      scaleConnected: () => true,
-      paddleCounts: true,
-      weightPerProgram: false,
-      notice: () => undefined,
-    }),
-    new MeticulousBrewMachine(undefined, { choice: () => undefined }),
-    new XeniaBrewMachine(lag as XeniaDriver, {
-      choice: () => chosen,
+    PreparationDeviceType.SANREMO_YOU,
+    PreparationDeviceType.METICULOUS,
+    PreparationDeviceType.XENIA,
+    PreparationDeviceType.MOVE2,
+  ].map((type) =>
+    machineFor(() => ({ type, connected: true, driver, lag: () => 1 }), {
+      choice: () => ({ type, params: choice }) as ChosenAtMachine,
+      barista: false,
+      hasWeighed: () => true,
       nameOfGeneral: String,
-    }),
-    new Move2BrewMachine(lag as Move2Driver, {
-      choice: () => chosen,
-      inReach: () => true,
       notice: () => undefined,
     }),
-  ];
+  );
 }
 
 /**

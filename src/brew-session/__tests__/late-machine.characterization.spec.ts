@@ -214,6 +214,21 @@ describe('Brew session', () => {
     });
   });
 
+  it('stops a Move 2 that is chosen in the middle of a brew at its weight once the scale has come back since', async () => {
+    const machine = new Move2Stub({ stopAtWeight: 36 });
+    const scale = new RecordedScale();
+    await openEspresso({ scale, otherMethod: { machine } });
+    await driver.press('start');
+    await driver.changeMethod();
+    await driver.play(stopAtWeight, { to: 20_000 });
+    await driver.disconnectScale();
+    await driver.connectScale(scale.connectedAgain());
+    expect(commands()).not.toContain(MOVE2.STOP);
+
+    await driver.play(stopAtWeight, { from: 20_000 });
+    expect(commands().at(-1)).toBe(MOVE2.STOP);
+  });
+
   describe('a Xenia that answers only once the timer runs', () => {
     beforeEach(async () => {
       const machine = new XeniaStub({ firstDrip: 4, atWeight: 5, grams: 34 });

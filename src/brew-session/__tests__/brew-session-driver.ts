@@ -60,6 +60,8 @@ export interface BrewSetup {
   readonly devices?: NearbyDevices;
   /** Values of the brew before, which a new one takes over as the settings say. */
   readonly before?: Partial<IBrew>;
+  /** What differs from the brew that mode 'edit' opens: one of yesterday, made without a machine. */
+  readonly stored?: Partial<IBrew>;
   /** A graph to compare with, as a link to a shot on Visualizer brings it. */
   readonly compareWith?: BrewFlow;
   /** What differs from the settings of a new installation. */
@@ -179,6 +181,8 @@ export interface BrewSessionDriver {
   shows(key: string): boolean;
   /** Chooses the other method, or the first one again, whose machine then has a second to connect. */
   changeMethod(): Promise<void>;
+  /** Taps "Connect again" at a machine that is out of reach; the form goes on meanwhile. */
+  connectMachineAgain(): Promise<void>;
   /**
    * Plays the readings between `from` and `to`; the clock runs with them, and
    * those of `devices` it has none of go on reporting what they last had.

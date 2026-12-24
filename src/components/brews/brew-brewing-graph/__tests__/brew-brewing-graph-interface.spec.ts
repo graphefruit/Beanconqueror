@@ -4,8 +4,9 @@ import { TestBed } from '@angular/core/testing';
 import { ModalController, Platform } from '@ionic/angular';
 
 import { TranslateService } from '@ngx-translate/core';
-import { NEVER } from 'rxjs';
+import { NEVER, Subject } from 'rxjs';
 
+import type { MachineMoment } from '../../../../brew-session/brew-session';
 import { Brew } from '../../../../classes/brew/brew';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
 import { Preparation } from '../../../../classes/preparation/preparation';
@@ -37,6 +38,7 @@ import type { FlowSeriesBuffer } from '../../graph/flow-series-buffer';
 import type { SeriesDef } from '../../graph/series-def';
 import { UplotRenderer } from '../../graph/uplot-renderer';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
+import { machineOfForm } from './machine-of-form';
 
 /** A brew file with a custom metric whose axis hides it at first. */
 function flowWithMetric(): BrewFlow {
@@ -754,17 +756,36 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
     expect(graph.style.display).toBe('none');
   });
 
+  it('stops a brew that runs when a Xenia is found, but not once it is left', () => {
+    const moments$ = new Subject<MachineMoment>();
+    const pauseTimer = jasmine.createSpy('pauseTimer');
+    Object.assign(
+      component,
+      machineOfForm(() => undefined, moments$),
+    );
+    Object.assign(component.brewComponent.timer, { pauseTimer });
+    component.ngOnInit();
+    const { XENIA } = PreparationDeviceType;
+
+    moments$.next({ kind: 'comes', type: XENIA });
+    expect(pauseTimer).toHaveBeenCalledOnceWith('machineCame');
+
+    component.destroy();
+    moments$.next({ kind: 'comes', type: XENIA });
+    expect(pauseTimer).toHaveBeenCalledTimes(1);
+    expect(moments$.observed).toBeFalse();
+  });
+
   it('leaves the Sanremo YOU connection to the method, which may share it with the machine page', () => {
     const disconnectSocket = jasmine.createSpy('disconnectSocket');
-    Object.assign(internals(), {
-      brewComponent: {
-        brewBrewingPreparationDeviceEl: {
-          preparationDeviceConnected: () => true,
-          getPreparationDeviceType: () => PreparationDeviceType.SANREMO_YOU,
-          preparationDevice: { disconnectSocket },
-        },
-      },
-    });
+    Object.assign(
+      component,
+      machineOfForm(() => ({
+        type: PreparationDeviceType.SANREMO_YOU,
+        connected: true,
+        driver: { disconnectSocket },
+      })),
+    );
 
     component.destroy();
 
