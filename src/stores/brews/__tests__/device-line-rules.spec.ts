@@ -409,6 +409,15 @@ describe('the devices of a brew', () => {
       ]);
     });
 
+    it('do not miss one that the user has taken out of the app since the brew', () => {
+      const facts = running('filter cells thermometer', 'filter thermometer', {
+        state: STATES.done,
+      });
+
+      expect(cells(facts)).toEqual(['temperature: Combustion verbunden']);
+      expect(warnings(facts)).toEqual([]);
+    });
+
     it('do not miss one that would not count', () => {
       for (const [brew, name, reason] of [
         [
