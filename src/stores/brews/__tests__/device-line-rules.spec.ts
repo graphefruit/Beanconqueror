@@ -113,10 +113,23 @@ function running(
   now: string,
   changes: Partial<DeviceFacts> = {},
 ): DeviceFacts {
+  const start = connected(before);
+  const rest = connected(now);
   return factsOf(now, {
     state: STATES.running,
-    sources: recordingSources(sourcesOf(connected(before)), connected(now)),
+    sources: recordingSources(sourcesOf(start), {
+      ...rest,
+      machineMissing: start.machineAway && rest.machineAway,
+    }),
     ...changes,
+  });
+}
+
+/** The same brew a moment later, with what `now` says. */
+function later({ state, sources }: DeviceFacts, now: string): DeviceFacts {
+  return factsOf(now, {
+    state,
+    sources: recordingSources(sources, connected(now)),
   });
 }
 
@@ -780,6 +793,39 @@ describe('the devices of a brew', () => {
       ]);
     });
 
+    it('say of a machine that came late only what nobody measures in its place', () => {
+      const away = '-METICULOUS pressureSensor';
+      const found = running(away, 'METICULOUS pressureSensor');
+
+      expect(cells(found)).toEqual([
+        'weight: Meticulous verbunden',
+        'pressure: Popsicle verbunden',
+      ]);
+      expect(warnings(later(found, away))).toEqual([
+        ['Meticulous nicht erreichbar', 'Das Gewicht fehlt.'],
+      ]);
+    });
+
+    it('say of two values without a sentence together that each is missing', () => {
+      const facts = running(
+        'SANREMO_YOU scale pressureSensor',
+        '-SANREMO_YOU scale pressureSensor',
+      );
+      // No machine of today sends just these two.
+      const sources = {
+        ...facts.sources,
+        weight: 'machine',
+        pressure: 'pressureSensor',
+      } as const;
+
+      expect(warnings({ ...facts, sources })).toEqual([
+        [
+          'Sanremo YOU nicht erreichbar',
+          'Das Gewicht fehlt. Die Temperatur fehlt.',
+        ],
+      ]);
+    });
+
     it('no longer miss what was not there as it began', () => {
       const facts = running('scale -thermometer', 'scale -thermometer');
 
@@ -993,7 +1039,10 @@ describe('the devices of a brew', () => {
  * a device that nobody explains.
  */
 describe('whatever is set up', () => {
-  const STOPS = [null, BY_MACHINE, BY_WEBHOOK];
+  const MOMENTS = EVERY_STATE.flatMap((state) =>
+    [null, BY_MACHINE, BY_WEBHOOK].map((stopsAt) => ({ state, stopsAt })),
+  );
+  const OFFERS: ReadonlySet<BrewAction> = new Set(['tare', 'zeroPressure']);
 
   /** What a scale can say besides that it is connected or not. */
   const scaleStates = (setup: string): Partial<DeviceFacts>[] => {
@@ -1017,56 +1066,82 @@ describe('whatever is set up', () => {
     found.flatMap((setup) => words.map((word) => `${setup} ${word}`)),
   );
 
-  /** What the user is told of each of them, by one name for all the facts. */
-  const everySetup = (words: typeof GERMAN) =>
-    setups.flatMap((setup) =>
-      EVERY_STATE.flatMap((state) =>
-        STOPS.flatMap((stopsAt) =>
-          scaleStates(setup).map((ofScale) => {
-            const changes: Partial<DeviceFacts> = {
-              state,
-              stopsAt,
-              offers: new Set(['tare', 'zeroPressure']),
-              ...ofScale,
-            };
-            // One that runs began with all of them connected.
-            const facts =
-              state.phase === 'waiting' || state.phase === 'running'
-                ? running(setup.replaceAll('-', ''), setup, changes)
-                : factsOf(`${setup} refractometer`, changes);
-            return {
-              name: `${setup} ${JSON.stringify({ state, stopsAt, ...ofScale })}`,
-              facts,
-              places: readingCells(facts, words),
-              wrong: deviceWarnings(facts, words),
-              rows: deviceLines(facts, words),
-              status: deviceStatus(facts, words),
-            };
-          }),
-        ),
-      ),
-    );
-  type Told = ReturnType<typeof everySetup>[number];
+  /**
+   * What a brew with this setup can have begun with: all of it, all but its machine, and
+   * no more than there is now.
+   */
+  const beginningsOf = (setup: string) => {
+    const all = setup.replaceAll('-', '');
+    // Only machines are written in capitals.
+    return new Set([all, all.replace(/\b(?=[A-Z])/, '-'), setup]);
+  };
+
+  /** The facts of a setup around its brew, and in the brew with each of its beginnings. */
+  const setupIn = (setup: string) => {
+    const around = [{ name: setup, facts: factsOf(`${setup} refractometer`) }];
+    const inBrew = [...beginningsOf(setup)].map((before) => ({
+      name: `${setup}, began with ${before}`,
+      facts: running(before, setup),
+    }));
+    return ({ phase }: BrewState) =>
+      phase === 'waiting' || phase === 'running' ? inBrew : around;
+  };
 
   const asked = new Set<string>();
-  let told: Told[];
-  beforeAll(() => {
-    told = everySetup({
-      ...GERMAN,
-      t: (key, values) => {
-        asked.add(key);
-        return GERMAN.t(key, values);
-      },
+  const words: typeof GERMAN = {
+    ...GERMAN,
+    t: (key, values) => {
+      asked.add(key);
+      return GERMAN.t(key, values);
+    },
+  };
+  /** What the user is told, by one name for all the facts. */
+  const toldOf = (name: string, facts: DeviceFacts) => {
+    try {
+      return {
+        name,
+        facts,
+        places: readingCells(facts, words),
+        wrong: deviceWarnings(facts, words),
+        rows: deviceLines(facts, words),
+        status: deviceStatus(facts, words),
+      };
+    } catch (error) {
+      throw new Error(`${name}: ${String(error)}`, { cause: error });
+    }
+  };
+  type Told = ReturnType<typeof toldOf>;
+
+  const everySetup = (): Told[] =>
+    setups.flatMap((setup) => {
+      const factsIn = setupIn(setup);
+      return MOMENTS.flatMap((moment) =>
+        factsIn(moment.state).flatMap(({ name, facts }) =>
+          scaleStates(setup).map((ofScale) => {
+            const now = { ...moment, ...ofScale };
+            return toldOf(`${name} ${JSON.stringify(now)}`, {
+              ...facts,
+              offers: OFFERS,
+              ...now,
+            });
+          }),
+        ),
+      );
     });
-  });
+  let told: Told[] | undefined;
+  /** For all cases once, by the first of them: an error in a beforeAll() ends the whole run. */
+  const everyOne = () => (told ??= everySetup());
   afterAll(() => {
-    told = [];
+    told = undefined;
   });
 
   const namesOf = (isBroken: (one: Told) => boolean) =>
-    told.filter(isBroken).map(({ name }) => name);
+    everyOne()
+      .filter(isBroken)
+      .map(({ name }) => name);
 
   it('each sentence has its text in both languages, and none is left over', () => {
+    everyOne();
     for (const key of asked) {
       expect(() => ENGLISH.t(key))
         .withContext(key)

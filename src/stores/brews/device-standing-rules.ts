@@ -70,7 +70,7 @@ export const VALUE_OF = {
   pressureSensor: 'pressure',
   thermometer: 'temperature',
 } as const satisfies Record<BesideDevice, string>;
-type FirstValue = (typeof VALUE_OF)[BesideDevice];
+export type FirstValue = (typeof VALUE_OF)[BesideDevice];
 
 /** A value with a place of its own, by its name in a BrewReading. */
 export type CellValue = FirstValue | 'secondWeight';

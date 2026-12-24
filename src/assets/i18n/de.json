@@ -1653,6 +1653,7 @@
             "ALL": "Waage, Drucksensor und Thermometer nicht verbunden"
         },
         "MISSING": {
+            "WEIGHT": "Das Gewicht fehlt.",
             "PRESSURE": "Der Druck fehlt in der Kurve.",
             "TEMPERATURE": "Die Temperatur fehlt.",
             "WEIGHT_PRESSURE": "Gewicht und Druck fehlen.",

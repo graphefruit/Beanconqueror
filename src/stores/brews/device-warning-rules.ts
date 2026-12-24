@@ -3,6 +3,7 @@ import { listText } from '../core/list-text';
 import { languageTag } from '../core/number-text';
 import {
   DeviceFacts,
+  FirstValue,
   isBrewing,
   isInReach,
   isLocked,
@@ -11,6 +12,7 @@ import {
   placesOf,
   silenceOf,
   standingOf,
+  VALUE_OF,
   waitsForScale,
 } from './device-standing-rules';
 import {
@@ -186,24 +188,36 @@ function lostWarnings(
     .map((group) => gone.filter((device) => group.includes(device)))
     .filter((devices) => devices.length > 0)
     .map((devices) => {
-      const values = places
-        .filter(({ device }) => devices.includes(device))
-        .map(({ value }) => value);
+      const lost = places.filter(({ device }) => devices.includes(device));
       const loss = devices.includes('scale')
         ? (withoutText('scale', facts, words) ??
           words.t('BREW_DEVICE.CLOCK_RUNS_ON'))
-        : words.t(MISSING[values.join(' ')]);
+        : missingText(lost, words);
       return warningOf(devices, goneText(devices, facts, words), [loss]);
     });
 }
 
-/** By the values that the curve lacks, in the order of their places. */
-const MISSING: Readonly<Record<string, string>> = {
+/** By the values that the curve lacks: a sentence for each, and one for some pairs. */
+const MISSING: Readonly<Record<string, string> & Record<FirstValue, string>> = {
+  weight: 'BREW_DEVICE.MISSING.WEIGHT',
   pressure: 'BREW_DEVICE.MISSING.PRESSURE',
   temperature: 'BREW_DEVICE.MISSING.TEMPERATURE',
   'weight pressure': 'BREW_DEVICE.MISSING.WEIGHT_PRESSURE',
   'pressure temperature': 'BREW_DEVICE.MISSING.PRESSURE_TEMPERATURE',
 };
+
+/**
+ * What stands beside a machine can measure any of its values in its place, so any of them
+ * can be missing together.
+ */
+function missingText(places: readonly Place[], { t }: DeviceWords): string {
+  const values = Object.values(VALUE_OF).filter((value) =>
+    places.some((place) => place.value === value),
+  );
+  const shared = MISSING[values.join(' ')];
+  const sentences = shared ? [shared] : values.map((value) => MISSING[value]);
+  return sentences.map((sentence) => t(sentence)).join(' ');
+}
 
 /** By the devices that are gone, in the order of their values. */
 const GONE: Readonly<Record<string, string>> = {

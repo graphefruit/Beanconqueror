@@ -1653,6 +1653,7 @@
             "ALL": "Scale, pressure sensor and thermometer not connected"
         },
         "MISSING": {
+            "WEIGHT": "The weight is missing.",
             "PRESSURE": "The pressure is missing in the curve.",
             "TEMPERATURE": "The temperature is missing.",
             "WEIGHT_PRESSURE": "Weight and pressure are missing.",
