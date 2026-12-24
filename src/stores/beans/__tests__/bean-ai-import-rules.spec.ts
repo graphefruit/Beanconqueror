@@ -126,6 +126,39 @@ describe('bean AI import rules', () => {
       });
     }
 
+    // The message of a native error is in the language of the device.
+    const native: [string, string, AiImportProblem][] = [
+      [
+        'NSURLErrorDomain',
+        'Es besteht anscheinend keine Verbindung zum Internet.',
+        { kind: 'noAnswer' },
+      ],
+      [
+        'UnknownHostException',
+        'Unable to resolve host "api.example": No address associated with hostname',
+        { kind: 'noAnswer' },
+      ],
+      [
+        'ConnectException',
+        'Failed to connect to api.example/10.0.0.2:443',
+        { kind: 'noAnswer' },
+      ],
+      [
+        'SocketTimeoutException',
+        'failed to connect to api.example/10.0.0.2 (port 443) after 10000ms',
+        { kind: 'noAnswer' },
+      ],
+      ['SocketException', 'Connection reset', { kind: 'noAnswer' }],
+      ['JSONException', 'End of input at character 0', { kind: 'unreadable' }],
+    ];
+    for (const [code, message, problem] of native) {
+      it(`takes the native error ${code} as ${problem.kind}`, () => {
+        const cause = Object.assign(new Error(message), { code });
+
+        expect(aiImportProblem(failedAt('cloud_api', cause))).toEqual(problem);
+      });
+    }
+
     it('reads the status of an error that wraps itself no deeper than five', () => {
       let error: object = http(401);
       for (let i = 0; i < 6; i++) {

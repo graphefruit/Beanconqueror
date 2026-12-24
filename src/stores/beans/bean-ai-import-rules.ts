@@ -59,6 +59,8 @@ export interface AiImportProblemView {
 interface ErrorLike {
   readonly name?: unknown;
   readonly message?: unknown;
+  /** Names the kind of an error of the native request. */
+  readonly code?: unknown;
   readonly status?: unknown;
   readonly step?: unknown;
   readonly originalError?: unknown;
@@ -78,6 +80,17 @@ function errorChain(error: unknown): ErrorLike[] {
 
 /** Network gone, no answer in time or the connection refused. */
 const NO_ANSWER = /timed? ?out|network|failed to fetch|load failed|offline/i;
+/**
+ * The same from the native request, whose message is in the language of the
+ * device: the domain of the error on iOS, its class on Android.
+ */
+const NO_ANSWER_CODES: ReadonlySet<unknown> = new Set([
+  'NSURLErrorDomain',
+  'UnknownHostException',
+  'ConnectException',
+  'SocketTimeoutException',
+  'SocketException',
+]);
 
 /**
  * The cause of a failed import: the step that read no text or no product
@@ -115,6 +128,7 @@ export function aiImportProblem(error: unknown): AiImportProblem {
   const noAnswer = chain.some(
     (one) =>
       one.name === 'TimeoutError' ||
+      NO_ANSWER_CODES.has(one.code) ||
       (typeof one.message === 'string' && NO_ANSWER.test(one.message)),
   );
   return noAnswer ? { kind: 'noAnswer' } : { kind: 'unreadable' };
