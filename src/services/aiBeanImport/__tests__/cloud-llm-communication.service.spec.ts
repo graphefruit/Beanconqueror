@@ -408,6 +408,36 @@ describe('cloud-llm-communication.service', () => {
       // Assert
       expect(result.content).toBe('');
     });
+
+    /** An answer of each protocol with the reason why the model stopped. */
+    function endedWith(protocol: string, reason: string): object {
+      const start = '{"label":{"name":"Guji"},"website":{"note":"Grown';
+      return protocol === 'Anthropic'
+        ? { content: [{ type: 'text', text: start }], stop_reason: reason }
+        : {
+            choices: [{ message: { content: start }, finish_reason: reason }],
+          };
+    }
+
+    for (const [protocol, provider, cutOff, done] of [
+      ['Anthropic', AI_PROVIDER_ENUM.ANTHROPIC, 'max_tokens', 'end_turn'],
+      ['OpenAI-compatible', AI_PROVIDER_ENUM.GOOGLE, 'length', 'stop'],
+    ] as const) {
+      it(`fails for an ${protocol} answer cut off at its limit, not for one the model ended`, async () => {
+        fetchSpy.and.returnValues(
+          Promise.resolve(mockFetchResponse(endedWith(protocol, cutOff))),
+          Promise.resolve(mockFetchResponse(endedWith(protocol, done))),
+        );
+
+        // The app log keeps only the type of the error; it names the cause.
+        await expectAsync(
+          sendCloudLLMPrompt(createConfig({ provider }), messages),
+        ).toBeRejectedWith(jasmine.objectContaining({ name: 'CutOffError' }));
+        await expectAsync(
+          sendCloudLLMPrompt(createConfig({ provider }), messages),
+        ).toBeResolved();
+      });
+    }
   });
 
   // ── Diagnostics ───────────────────────────────────────────────────

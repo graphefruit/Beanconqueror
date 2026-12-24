@@ -70,6 +70,8 @@ interface ProviderProtocol {
     messages: CloudLLMMessage[],
     options: BuildOptions,
   ): object;
+  /** Whether the answer ends where its limit was reached, not where the model was done. */
+  isCutOff(body: unknown): boolean;
   parseResponse(body: unknown): CloudLLMResponse;
 }
 
@@ -120,6 +122,10 @@ class OpenAICompatibleProtocol implements ProviderProtocol {
     };
   }
 
+  isCutOff(body: unknown): boolean {
+    return dig(body, 'choices', 0, 'finish_reason') === 'length';
+  }
+
   // API response shape is not validated — access defensively.
   parseResponse(body: unknown): CloudLLMResponse {
     const usage = dig(body, 'usage') as
@@ -168,6 +174,10 @@ class AnthropicProtocol implements ProviderProtocol {
       system: systemMsg?.content ?? '',
       messages: userMsgs.map((m) => ({ role: m.role, content: m.content })),
     };
+  }
+
+  isCutOff(body: unknown): boolean {
+    return dig(body, 'stop_reason') === 'max_tokens';
   }
 
   // API response shape is not validated — access defensively.
@@ -318,6 +328,13 @@ async function sendOnce(
     }
 
     const body: unknown = await response.json();
+    if (protocol.isCutOff(body)) {
+      // What can be read of it is a part, such as the label without the page.
+      const cutOff = new Error('Cloud LLM answer was cut off at its limit');
+      // The app log keeps only the name of an error.
+      cutOff.name = 'CutOffError';
+      throw cutOff;
+    }
     return protocol.parseResponse(body);
   } catch (error: unknown) {
     if (signal?.aborted) {
