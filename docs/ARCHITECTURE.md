@@ -95,7 +95,7 @@ The native splash screen stays until the first page is rendered, so no empty
 screen shows between the two: `StartSplashService` hides it after the render
 that follows the first `NavigationEnd`, earlier when an Ionic overlay is about
 to present (`willPresent`: the database dialog, the backup restore, the welcome
-and update screens, error messages), and at the latest after 10 s, so a start
+and update screens, error messages), and at the latest after 20 s, so a start
 that hangs is not hidden behind it. A failed bootstrap hides it in
 `showStartFailure()`.
 

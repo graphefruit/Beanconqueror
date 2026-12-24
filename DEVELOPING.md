@@ -551,7 +551,7 @@ Measure the same flows there:
      `adb shell am start -W -n com.beanconqueror.app/com.beanconqueror.MainActivity` prints
      `TotalTime`. It ends with the app's first frame, which the splash screen holds back until
      the app hides it: once the start page is rendered (or a dialog of the start opens, at the
-     latest after 10 s, `StartSplashService`), so the value includes the web start up to the
+     latest after 20 s, `StartSplashService`), so the value includes the web start up to the
      start page.
    - Brews tab, then scroll down about 300 screens (the distance `pnpm e2e:perf` measures).
    - Search for `syrupy` in the brew list (the word occurs only in brew notes).
