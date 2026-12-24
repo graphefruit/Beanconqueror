@@ -14,6 +14,7 @@ import {
 import { BrewEntry, UndoStep } from '../brew-entry';
 import {
   enter,
+  isBegun,
   resumed,
   ShotNow,
   ShownFrom,
@@ -111,6 +112,7 @@ export class PlayedBrew {
     const time = this.phase === 'before' ? this.measured.time : CLOCK_AT_0;
     this.entry = started(this.entry);
     this.measured = { time };
+    this.thrownAway = undefined;
     this.phase = 'running';
     return this;
   }
@@ -144,8 +146,15 @@ export class PlayedBrew {
   public undoes(): this {
     this.entry = undone(this.entry, this.thrownAway);
     this.measured = this.thrownAway.shot.measured;
+    this.thrownAway = undefined;
     this.phase = 'done';
     return this;
+  }
+
+  /** Whether it is another brew now than the one that was opened. */
+  public isBegunSince(opened: BrewEntry): boolean {
+    const { measured, thrownAway: undo } = this;
+    return isBegun(this.entry, opened, { measured, undo });
   }
 
   /** What a field shows and where that comes from. */

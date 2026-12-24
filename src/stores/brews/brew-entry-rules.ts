@@ -380,46 +380,46 @@ export function asOpened(entry: BrewEntry): BrewEntry {
 
 /** What a form holds of a brew beside its entry. */
 export interface BesideEntry {
-  /** What the clock of the session shows; left out where it shows none. */
-  readonly time?: ClockTime;
+  /** As for `shownValues()`, with the clock. */
+  readonly measured: Measured;
   /** What "Undo" would take back. */
   readonly undo?: UndoStep;
 }
 
 /**
  * Whether something would be lost when the form closes: a value, a choice, a photo, a time
- * that somebody typed, or a shot, also one that was thrown away. The place does not count,
- * as nobody has entered it. What the machine changes in a choice once it has answered goes
- * into both entries.
+ * that somebody typed, or a shot, also one that was thrown away. A value counts by what is
+ * shown, so one that was typed back is none. The place does not count, as nobody has
+ * entered it. What the machine changes in a choice once it has answered goes into both
+ * entries.
  */
 export function isBegun(
   entry: BrewEntry,
   opened: BrewEntry,
-  { time, undo }: BesideEntry = {},
+  { measured, undo }: BesideEntry,
 ): boolean {
-  const openedTime = clockTimeIn(opened.stored ?? opened.draft.values);
+  const now = shownValues(entry, measured).values;
+  const first = shownValues(opened, measuredIn(opened.stored)).values;
   return (
-    DRAFT_FIELDS.some(
-      (field) =>
-        field !== 'brew_time' &&
-        differs(field, entry.draft.values, opened.draft.values),
-    ) ||
-    !isEqual(aroundDraft(entry), aroundDraft(opened)) ||
-    (time !== undefined &&
-      inMilliseconds(time) !== inMilliseconds(openedTime)) ||
+    DRAFT_FIELDS.some((field) => differs(field, now, first)) ||
+    !isEqual(aroundValues(entry), aroundValues(opened)) ||
     undo?.shot !== undefined
   );
 }
 
-function aroundDraft(entry: BrewEntry) {
-  const { corrected, machine, webhookGrams, oneOfTwoCups, at } = entry;
+/** What the session was given of a stored brew as it was opened. */
+function measuredIn(stored: IBrew | undefined): Measured {
+  return stored ? storedLayers(stored).measured : {};
+}
+
+function aroundValues(entry: BrewEntry) {
+  const { machine, webhookGrams, oneOfTwoCups, at, reference } = entry;
   return {
-    corrected,
     machine,
     webhookGrams,
     oneOfTwoCups,
     at,
-    reference: entry.reference,
+    reference,
     photos: entry.photos.attachments,
     // A new shot can have measured the same, and its curve lies in the session.
     hasShot: entry.draft.brewed === true,

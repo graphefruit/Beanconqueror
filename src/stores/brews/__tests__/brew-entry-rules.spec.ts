@@ -894,18 +894,17 @@ describe('whether a brew was begun', () => {
       params: { selectedMode: 'P1', stopAtWeight: 36 },
     },
   });
-  const begun = (
-    entry: Partial<BrewEntry>,
-    beside?: Parameters<typeof isBegun>[2],
-  ) => isBegun({ ...asOpened(OPENED), ...entry }, asOpened(OPENED), beside);
-  const typed = (field: DraftField, content: Partial<DraftValues>) =>
-    enter(OPENED, { field, content, by: 'own' }, NOTHING_YET).entry;
+  const isBegunWith = (changes: Partial<BrewEntry>) =>
+    new PlayedBrew({ ...asOpened(OPENED), ...changes }).isBegunSince(
+      asOpened(OPENED),
+    );
+  const isBegunAfter = (field: DraftField, content: FieldContent) =>
+    new PlayedBrew(OPENED).types(field, content).isBegunSince(asOpened(OPENED));
 
-  it('is so with another value, in the draft or in the result', () => {
-    expect(begun({})).toBeFalse();
-    expect(begun(typed('note', { note: 'sweet' }))).toBeTrue();
-    expect(begun({ corrected: { tds: { tds: 9.1 } } })).toBeTrue();
-    expect(begun({ corrected: { brew_quantity: 'emptied' } })).toBeTrue();
+  it('is so with another value', () => {
+    expect(isBegunWith({})).toBeFalse();
+    expect(isBegunAfter('note', { note: 'sweet' })).toBeTrue();
+    expect(isBegunAfter('grind_weight', 'emptied')).toBeTrue();
   });
 
   it('is so with another choice at the machine or anything else around the draft', () => {
@@ -925,30 +924,32 @@ describe('whether a brew was begun', () => {
       { reference: { kind: 'imported' } },
       { photos: { config: { uuid: 'brew' }, attachments: ['photo.jpg'] } },
     ] satisfies Partial<BrewEntry>[]) {
-      expect(begun(changes)).withContext(JSON.stringify(changes)).toBeTrue();
+      expect(isBegunWith(changes))
+        .withContext(JSON.stringify(changes))
+        .toBeTrue();
     }
   });
 
   it('is not so with the value that stood there, or an empty one typed as 0', () => {
-    expect(begun(typed('grind_size', { grind_size: '14' }))).toBeFalse();
-    expect(begun(typed('brew_quantity', { brew_quantity: 0 }))).toBeFalse();
+    expect(isBegunAfter('grind_size', { grind_size: '14' })).toBeFalse();
+    expect(isBegunAfter('brew_quantity', { brew_quantity: 0 })).toBeFalse();
   });
 
   it('sees a photo that came into the one list of the entry', () => {
-    const entry = entryWith();
-    const { photos } = entry;
-    const opened = asOpened(entry);
+    const brew = new PlayedBrew();
+    const { photos } = brew.entry;
+    const opened = asOpened(brew.entry);
 
-    expect(entry.photos).toBe(photos);
+    expect(brew.entry.photos).toBe(photos);
     photos.attachments.push('photo.jpg');
-    expect(isBegun(entry, opened)).toBeTrue();
+    expect(brew.isBegunSince(opened)).toBeTrue();
     photos.attachments.pop();
-    expect(isBegun(entry, opened)).toBeFalse();
+    expect(brew.isBegunSince(opened)).toBeFalse();
   });
 
   it('counts neither the place nor who was left out', () => {
     expect(
-      begun({
+      isBegunWith({
         place: { latitude: 1, longitude: 2 } as BrewEntry['place'],
         leftOut: [{ name: 'Kiambu AA', archived: true }],
       }),
@@ -956,72 +957,109 @@ describe('whether a brew was begun', () => {
   });
 
   it('counts no answer of the machine that both have', () => {
-    const answered = (entry: BrewEntry): BrewEntry => ({
-      ...entry,
-      machine: { ...entry.machine, params: { selectedMode: 'P1' } },
-    });
-
-    expect(isBegun(answered(OPENED), asOpened(answered(OPENED)))).toBeFalse();
-  });
-
-  it('is so with a time that somebody typed', () => {
-    const typedTime = (content: FieldContent) => {
-      const { entry, time } = enter(
-        OPENED,
-        { field: 'brew_time', content, by: 'own' },
-        NOTHING_YET,
-      );
-      return isBegun(entry, asOpened(OPENED), { time });
+    const answered = {
+      ...OPENED,
+      machine: { ...OPENED.machine, params: { selectedMode: 'P1' } },
     };
 
-    expect(typedTime({ brew_time: 240 })).toBeTrue();
-    expect(typedTime('emptied')).toBeTrue();
-    expect(typedTime({ brew_time: 28 }))
+    expect(
+      new PlayedBrew(answered).isBegunSince(asOpened(answered)),
+    ).toBeFalse();
+  });
+
+  it('is so with a time that somebody typed or cleared', () => {
+    expect(isBegunAfter('brew_time', { brew_time: 240 })).toBeTrue();
+    expect(isBegunAfter('brew_time', 'emptied')).toBeTrue();
+    expect(isBegunAfter('brew_time', { brew_time: 28 }))
       .withContext('the one that was taken over')
       .toBeFalse();
   });
 
-  it('is so with a shot that was thrown away', () => {
+  it('is so with a shot, also one that was thrown away', () => {
+    const brew = new PlayedBrew(OPENED).starts();
+    expect(brew.isBegunSince(asOpened(OPENED))).toBeTrue();
+    expect(brew.stops().resets().isBegunSince(asOpened(OPENED))).toBeTrue();
+  });
+
+  it('is not so with an undo that has no shot', () => {
     const undo = { before: OPENED, after: OPENED };
 
-    expect(begun({}, { undo: { ...undo, shot: shotWith({}) } })).toBeTrue();
-    expect(begun({}, { undo })).toBeFalse();
+    expect(
+      isBegun(OPENED, asOpened(OPENED), { measured: {}, undo }),
+    ).toBeFalse();
   });
 
   describe('of a stored one', () => {
-    const stored = {
+    const STORED = {
       brew_time: 28,
       brew_time_milliseconds: 500,
+      brew_beverage_quantity: 36,
+      tds: 9.1,
       flow_profile: 'brews/stored_flow_profile.json',
     };
-    const { values, corrected } = storedLayers(stored);
-    const entry = entryWith({
-      draft: { entry: 'edit', values, origins: {} },
-      corrected,
-      stored: stored as BrewEntry['stored'],
+
+    function opened(stored: Partial<typeof STORED> = STORED): PlayedBrew {
+      const { values, corrected, measured } = storedLayers(stored);
+      return new PlayedBrew(
+        entryWith({
+          draft: { entry: 'edit', values, origins: {} },
+          corrected,
+          stored: stored as BrewEntry['stored'],
+        }),
+      )
+        .measures(measured)
+        .stops();
+    }
+    const isBegunNow = (brew: PlayedBrew, stored = STORED) =>
+      brew.isBegunSince(asOpened(opened(stored).entry));
+
+    it('is so with another result', () => {
+      expect(isBegunNow(opened())).toBeFalse();
+      for (const [field, content] of [
+        ['brew_time', { brew_time: 30 }],
+        ['brew_time', 'emptied'],
+        ['brew_beverage_quantity', { brew_beverage_quantity: 37 }],
+        ['brew_beverage_quantity', 'emptied'],
+        ['tds', { tds: 9.4 }],
+        ['coffee_blooming_time', { coffee_blooming_time: 40 }],
+      ] as const) {
+        expect(isBegunNow(opened().types(field, content)))
+          .withContext(field)
+          .toBeTrue();
+      }
     });
-    const SAME_TIME = { seconds: 28, milliseconds: 500 };
-    const isBegunWith = (now: BrewEntry, time: ClockTime) =>
-      isBegun(now, asOpened(entry), { time });
 
-    it('is so with another time', () => {
-      expect(isBegunWith(entry, SAME_TIME)).toBeFalse();
-      expect(isBegunWith(entry, { seconds: 30, milliseconds: 0 })).toBeTrue();
-      expect(isBegunWith(entry, { seconds: 0, milliseconds: 0 })).toBeTrue();
+    it('is not so with a result that was typed back, or cleared where there was none', () => {
+      const back = opened()
+        .types('brew_beverage_quantity', { brew_beverage_quantity: 37 })
+        .types('brew_beverage_quantity', { brew_beverage_quantity: 36 })
+        .types('coffee_blooming_time', { coffee_blooming_time: 40 })
+        .types('coffee_blooming_time', 'emptied')
+        .types('brew_time', { brew_time: 30 })
+        .types('brew_time', { brew_time: 28, brew_time_milliseconds: 500 });
+
+      expect(isBegunNow(back)).toBeFalse();
     });
 
-    it('is so once it is recorded anew, also in the same time', () => {
-      const withoutItsCurve = withoutShot(entry);
+    it('is so once it is recorded anew, also where the new shot has measured the same', () => {
+      const { measured } = storedLayers(STORED);
+      for (const stored of [STORED, { ...STORED, flow_profile: '' }]) {
+        const again = opened(stored).resets();
+        expect(isBegunNow(again, stored)).toBeTrue();
 
-      expect(isBegunWith(withoutItsCurve, SAME_TIME)).toBeTrue();
-      expect(isBegunWith(started(withoutItsCurve), SAME_TIME)).toBeTrue();
+        again.starts().measures(measured).stops().types('tds', { tds: 9.1 });
+
+        expect(again.stored).toEqual(opened(stored).stored);
+        expect(isBegunNow(again, stored)).toBeTrue();
+      }
     });
 
-    it('is so with a shot in a brew that had no curve', () => {
-      const plain = { ...entry, stored: { ...entry.stored, flow_profile: '' } };
+    it('is so without its curve, where it has nothing else to lose', () => {
+      const curveAlone = { flow_profile: STORED.flow_profile };
+      const { entry } = opened(curveAlone).resets();
 
       expect(
-        isBegun(started(plain), asOpened(plain), { time: SAME_TIME }),
+        isBegun(entry, opened(curveAlone).entry, { measured: {} }),
       ).toBeTrue();
     });
   });
