@@ -1187,6 +1187,7 @@
             "SCRIPT_START_RETRY": "The script did not start, trying again.",
             "SCRIPT_STOP_FAILED": "The script could not be stopped.",
             "SCRIPTS_COULD_NOT_BE_LOADED": "The scripts could not be loaded from the Xenia.",
+            "SCRIPT_BY_NUMBER": "Script {{number}}",
             "LOGS_COULD_NOT_BE_LOADED": "The logs could not be loaded from the Xenia."
         },
         "API_VERSION": "Api Version",

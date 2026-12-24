@@ -1187,6 +1187,7 @@
             "SCRIPT_START_RETRY": "Das Skript ist nicht gestartet, neuer Versuch.",
             "SCRIPT_STOP_FAILED": "Das Skript konnte nicht gestoppt werden.",
             "SCRIPTS_COULD_NOT_BE_LOADED": "Die Skripte konnten nicht von der Xenia geladen werden.",
+            "SCRIPT_BY_NUMBER": "Skript {{number}}",
             "LOGS_COULD_NOT_BE_LOADED": "Die Logs konnten nicht von der Xenia geladen werden."
         },
         "API_VERSION": "API Version",

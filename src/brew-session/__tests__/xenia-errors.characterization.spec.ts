@@ -228,6 +228,70 @@ describe('Brew session', () => {
       });
     });
 
+    for (const [way, unseen] of [
+      ['silent', [away('getScripts')]],
+      ['failing', []],
+    ] as const) {
+      describe(`whose list of scripts did not load (${way})`, () => {
+        beforeEach(async () => {
+          expectUnseen(unseen);
+          const machine = new XeniaStub({
+            start: 3,
+            firstDrip: 4,
+            atWeight: 5,
+            grams: 34,
+          });
+          machine[way].add(SCRIPTS);
+          // In English, as the names of the scripts are in question.
+          await openEspresso({ machine, voiceOver: true });
+        });
+
+        it('shows the script of the start, which nobody can name, by its number', () => {
+          const choice = [...document.querySelectorAll('ion-select')].find(
+            ({ label }) => label === 'Start script on start',
+          );
+          const shown = [...choice.querySelectorAll('ion-select-option')].find(
+            ({ value }) => value === choice.value,
+          );
+          expect(choice.value).toBe(3);
+          expect(shown?.textContent.trim()).toBe('Script 3');
+        });
+
+        it('runs every script that is chosen, and notes them by their numbers', async () => {
+          await driver.press('start');
+          await driver.play(stopAtWeight);
+          expect(commands()).toEqual([
+            runScript(3),
+            runScript(4),
+            runScript(5),
+          ]);
+          expect(note().map((line) => line.replace(/^\d+: /, ''))).toEqual([
+            'Start script - Script 3 (3)',
+            'First drip script - Script 4 (4)',
+            'Weight reached script - Script 5 (5)',
+          ]);
+          expect(driver.result().messages).toEqual([
+            `${TEXT}.SCRIPTS_COULD_NOT_BE_LOADED`,
+          ]);
+        });
+
+        it('leaves them chosen for the next brew', async () => {
+          await driver.press('start');
+          await driver.wait(3000);
+          await driver.press('finish');
+          await driver.press('save');
+          const [{ brew }] = driver.result().brews;
+          expect(brew.preparationDeviceBrew.params).toEqual(
+            jasmine.objectContaining({
+              scriptStartId: 3,
+              scriptAtFirstDripId: 4,
+              scriptAtWeightReachedId: 5,
+            }),
+          );
+        });
+      });
+    }
+
     for (const { order, chosen, done, path, ...comes } of ORDERS) {
       /** A shot whose machine does not answer the order, or with an error. */
       const failAt = async (way: 'silent' | 'failing') => {

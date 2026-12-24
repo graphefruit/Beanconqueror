@@ -51,6 +51,7 @@ import {
   meticulousLoader,
   ShotLoader,
 } from '../../../app/brew/brew-import-sheet/shot-loaders';
+import { LAST_GENERAL_SCRIPT } from '../../../brew-session/machines/xenia';
 import type { LagLesson } from '../../../brew-session/rules/lag-lesson';
 import {
   ChosenMachine,
@@ -182,6 +183,13 @@ type MachineTargets = XeniaParams &
     // Stored with Xenia brews, but not declared in XeniaParams
     brew_by_weight_active?: boolean;
   };
+
+/** The scripts that a brew chooses at a Xenia, each by its number. */
+const CHOSEN_SCRIPTS = [
+  'scriptStartId',
+  'scriptAtFirstDripId',
+  'scriptAtWeightReachedId',
+] as const satisfies readonly (keyof XeniaParams)[];
 
 /** The values of the brew a shot import changes, kept for "Undo". */
 const IMPORTED_BREW_VALUES = [
@@ -867,7 +875,7 @@ export class BrewBrewingPreparationDeviceComponent
       'PREPARATION_DEVICE.TYPE_XENIA.GRABING_SCRIPTS',
       true,
     );
-    await this.loadScripts(xenia);
+    const areScriptsKnown = await this.loadScripts(xenia);
     try {
       // We didn't set any data yet
       if (
@@ -908,47 +916,8 @@ export class BrewBrewingPreparationDeviceComponent
               //Something completly broke. reset.
               this.data.preparationDeviceBrew.params = new XeniaParams();
             }
-            //Check if all scripts exists
-            let isAScriptMissing = false;
-            const xeniaParams: XeniaParams = this.data.preparationDeviceBrew
-              .params as XeniaParams;
-            if (
-              xeniaParams.scriptStartId > 2 &&
-              xenia.scriptList.findIndex(
-                (e) => e.INDEX === xeniaParams.scriptStartId,
-              ) === -1
-            ) {
-              // Script not found.
-              this.data.preparationDeviceBrew.params.scriptStartId = 0;
-              isAScriptMissing = true;
-            }
-            if (
-              xeniaParams.scriptAtFirstDripId > 2 &&
-              xenia.scriptList.findIndex(
-                (e) => e.INDEX === xeniaParams.scriptAtFirstDripId,
-              ) === -1
-            ) {
-              // Script not found.
-              this.data.preparationDeviceBrew.params.scriptAtFirstDripId = 0;
-              isAScriptMissing = true;
-            }
-            if (
-              xeniaParams.scriptAtWeightReachedId > 2 &&
-              xenia.scriptList.findIndex(
-                (e) => e.INDEX === xeniaParams.scriptAtWeightReachedId,
-              ) === -1
-            ) {
-              // Script not found.
-              this.data.preparationDeviceBrew.params.scriptAtWeightReachedId = 0;
-              isAScriptMissing = true;
-            }
-            if (isAScriptMissing) {
-              this.uiAlert.showMessage(
-                'PREPARATION_DEVICE.TYPE_XENIA.ERROR_NOT_ALL_SCRIPTS_FOUND',
-                'CARE',
-                undefined,
-                true,
-              );
+            if (areScriptsKnown) {
+              this.resetMissingScripts(xenia);
             }
           } else {
             this.data.preparationDeviceBrew.type = PreparationDeviceType.XENIA;
@@ -958,6 +927,9 @@ export class BrewBrewingPreparationDeviceComponent
           this.startStop();
         }
       }
+      if (!areScriptsKnown && !this.isGivenBack(xenia)) {
+        this.nameScriptsByNumber(xenia);
+      }
     } catch (ex) {
       this.uiLog.error('Xenia - settings of the brew could not be set', ex);
     }
@@ -965,9 +937,11 @@ export class BrewBrewingPreparationDeviceComponent
     await this.uiAlert.hideLoadingSpinner();
   }
 
-  private async loadScripts(xenia: XeniaDevice): Promise<void> {
+  /** Resolves whether the machine has told which scripts it has. */
+  private async loadScripts(xenia: XeniaDevice): Promise<boolean> {
     try {
       xenia.mapScriptsAndSaveTemp(await xenia.getScripts());
+      return true;
     } catch (ex) {
       this.uiLog.warn('Xenia - could not load scripts', ex);
       if (!this.isGivenBack(xenia)) {
@@ -975,7 +949,51 @@ export class BrewBrewingPreparationDeviceComponent
           'PREPARATION_DEVICE.TYPE_XENIA.SCRIPTS_COULD_NOT_BE_LOADED',
         );
       }
+      return false;
     }
+  }
+
+  /** The last brew can have chosen a script that the machine does not have any more. */
+  private resetMissingScripts(xenia: XeniaDevice): void {
+    const params = this.data.preparationDeviceBrew.params as XeniaParams;
+    const missing = CHOSEN_SCRIPTS.filter(
+      (script) =>
+        params[script] > LAST_GENERAL_SCRIPT &&
+        !xenia.scriptList.some(({ INDEX }) => INDEX === params[script]),
+    );
+    if (missing.length === 0) {
+      return;
+    }
+    for (const script of missing) {
+      params[script] = 0;
+    }
+    void this.uiAlert.showMessage(
+      'PREPARATION_DEVICE.TYPE_XENIA.ERROR_NOT_ALL_SCRIPTS_FOUND',
+      'CARE',
+      undefined,
+      true,
+    );
+  }
+
+  /**
+   * Without its list nobody knows which scripts the machine has. Those the brew has chosen
+   * stay so, and the form and the note call them by their numbers.
+   */
+  private nameScriptsByNumber(xenia: XeniaDevice): void {
+    const params: Partial<XeniaParams> =
+      this.data.preparationDeviceBrew.params ?? {};
+    const chosen = CHOSEN_SCRIPTS.map((script) => params[script]);
+    const own = [...new Set(chosen)].filter((id) => id > LAST_GENERAL_SCRIPT);
+    const translate = this.injector.get(TranslateService);
+    xenia.mapScriptsAndSaveTemp({
+      index_list: own,
+      title_list: own.map(
+        (number) =>
+          translate.instant('PREPARATION_DEVICE.TYPE_XENIA.SCRIPT_BY_NUMBER', {
+            number,
+          }) as string,
+      ),
+    });
   }
 
   /**

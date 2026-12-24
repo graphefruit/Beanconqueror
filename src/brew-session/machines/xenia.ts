@@ -30,7 +30,7 @@ const STANDBY_CELSIUS = 70;
 /** What a Xenia that runs a script gives as its MA_STATUS. */
 const RUNS_SCRIPT = 3;
 /** The scripts up to this one are on every Xenia; the others are those of its owner. */
-const LAST_GENERAL_SCRIPT = 2;
+export const LAST_GENERAL_SCRIPT = 2;
 
 /** How the note of a brew calls the ways to end a script. */
 const STOP_NOTE: Readonly<Record<MachineStopCause, string>> = {
