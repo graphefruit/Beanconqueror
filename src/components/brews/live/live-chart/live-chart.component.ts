@@ -42,10 +42,11 @@ import {
 } from './live-chart-rules';
 
 /**
- * The graph of a brew that is about to begin, runs or is over. It is drawn before the
- * start and is the same one to the end: a reading goes from the buffer of the brew to the
- * canvas, past every signal, and only another line, mode or text size builds it anew. It
- * takes the size of its place.
+ * The graph of a live view and of the barista mode, from before the start of a brew until
+ * after its end. It is the same one all the time: a reading goes from the buffer of the
+ * brew to the canvas, past every signal, and only another line, mode or text size builds
+ * it anew. It takes the size of its place. Everywhere else a brew that is over has
+ * BrewGraphViewComponent, whose axes fit it and which shows its reference to the end.
  */
 @Component({
   selector: 'app-live-chart',
