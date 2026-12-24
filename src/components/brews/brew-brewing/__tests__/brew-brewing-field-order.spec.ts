@@ -1262,17 +1262,26 @@ describe('BrewBrewingComponent field order', () => {
     expect(download()).toBeNull();
   });
 
-  it('suggests the pressure profiles and coffee types of the stored brews', () => {
-    const stored = Object.assign(new Brew(), {
-      pressure_profile: 'Turbo ',
-      coffee_type: 'Lungo',
-    });
+  it('suggests the pressure profiles and coffee types of the stored brews, the newest first', () => {
+    const stored = (
+      unix_timestamp: number,
+      pressure_profile: string,
+      coffee_type: string,
+    ) => {
+      const brew = new Brew();
+      brew.config.unix_timestamp = unix_timestamp;
+      return Object.assign(brew, { pressure_profile, coffee_type });
+    };
     const brewStorage = TestBed.inject(
       UIBrewStorage,
     ) as jasmine.SpyObj<UIBrewStorage>;
-    brewStorage.getAllEntries.and.returnValue([stored, new Brew()]);
+    brewStorage.getAllEntries.and.returnValue([
+      stored(100, 'Classic', 'Lungo'),
+      stored(200, 'Turbo ', 'Lungo'),
+      new Brew(),
+    ]);
 
-    expect(component.storedPressureProfiles()).toEqual(['Turbo']);
+    expect(component.storedPressureProfiles()).toEqual(['Turbo', 'Classic']);
     expect(component.storedCoffeeTypes()).toEqual(['Lungo']);
   });
 });
