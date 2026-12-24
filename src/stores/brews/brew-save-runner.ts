@@ -1,12 +1,11 @@
 import { inject, Service, WritableSignal } from '@angular/core';
 
-import { firstValueFrom, from, timeout } from 'rxjs';
-
 import type { Suppliers } from '../../brew-session/rules/measure-sources';
 import type { Brew } from '../../classes/brew/brew';
 import type { BrewFlow } from '../../classes/brew/brewFlow';
 import { StorageAddOptions, StorageClass } from '../../classes/storageClass';
 import { storedOrReported } from '../../classes/storedOrReported';
+import { withinTime } from '../../classes/withinTime';
 import { BREW_GRAPH_TYPE } from '../../enums/brews/brewGraphType';
 import { REFERENCE_GRAPH_TYPE } from '../../enums/brews/referenceGraphType';
 import { UIAlert } from '../../services/uiAlert';
@@ -267,8 +266,10 @@ export class BrewSaveRunner {
       return true;
     }
     try {
-      const log = await firstValueFrom(
-        from(readMachineLog()).pipe(timeout(MACHINE_LOG_LIMIT_MS)),
+      const log = await withinTime(
+        readMachineLog(),
+        MACHINE_LOG_LIMIT_MS,
+        'No log from the machine in time',
       );
       // Some machines keep none.
       if (log !== undefined) {
