@@ -59,8 +59,6 @@ describe('BrewAddComponent finish', () => {
     manage_parameters?: { set_custom_brew_time: boolean };
   };
   let uiBrewHelper: Record<string, jasmine.Spy>;
-  /** The beans whose package looked empty, so that the user was asked. */
-  let askedAbout: unknown[];
   let brewing: any;
   let component: BrewAddComponent;
   let dismiss: jasmine.Spy;
@@ -106,21 +104,11 @@ describe('BrewAddComponent finish', () => {
     settings = new Settings();
     settings.bean_manage_parameters.openDate = false;
     preparation = { use_custom_parameters: false };
-    askedAbout = [];
     uiBrewHelper = jasmine.createSpyObj('UIBrewHelper', {
       cleanInvisibleBrewData: undefined,
       logUsedBrewParameters: undefined,
-      checkIfBeanPackageIsConsumed: false,
-      checkIfBeanPackageIsConsumedTriggerMessageAndArchive: undefined,
+      checkIfBeanPackageIsConsumedTriggerMessageAndArchive: Promise.resolve(),
     });
-    uiBrewHelper.checkIfBeanPackageIsConsumedTriggerMessageAndArchive.and.callFake(
-      (_bean: unknown) => {
-        if (uiBrewHelper.checkIfBeanPackageIsConsumed(_bean)) {
-          askedAbout.push(_bean);
-        }
-        return Promise.resolve();
-      },
-    );
     TestBed.configureTestingModule({
       providers: [
         ...brewAddStubs(),
@@ -273,22 +261,17 @@ describe('BrewAddComponent finish', () => {
     expect(brewStorage.getAllEntries().length).toBe(1);
   });
 
-  it('asks about the package of each bean of the brew that looks consumed', async () => {
+  it('asks about the package of each bean of the brew', async () => {
     const kenya = { name: 'Kenya' };
     const brazil = { name: 'Brazil' };
     spyOn(Brew.prototype, 'getBeans').and.returnValue([kenya, brazil] as any);
     component = createComponent(false);
-    uiBrewHelper.checkIfBeanPackageIsConsumed.and.callFake(
-      (_bean: unknown) => _bean === brazil,
-    );
 
     await component.finish();
 
-    expect(uiBrewHelper.checkIfBeanPackageIsConsumed.calls.allArgs()).toEqual([
-      [kenya],
-      [brazil],
-    ]);
-    expect(askedAbout).toEqual([brazil]);
+    expect(
+      uiBrewHelper.checkIfBeanPackageIsConsumedTriggerMessageAndArchive.calls.allArgs(),
+    ).toEqual([[kenya], [brazil]]);
   });
 
   it('counts the devices that have measured the brew', async () => {
@@ -610,7 +593,9 @@ describe('BrewAddComponent finish', () => {
       },
       {
         name: 'the question about the empty package',
-        fails: () => service(UIBrewHelper).checkIfBeanPackageIsConsumed,
+        fails: () =>
+          service(UIBrewHelper)
+            .checkIfBeanPackageIsConsumedTriggerMessageAndArchive,
       },
       {
         name: 'the statistics of the fields used',

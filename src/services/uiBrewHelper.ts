@@ -204,10 +204,6 @@ export class UIBrewHelper {
     );
   }
 
-  public checkIfBeanPackageIsConsumed(_bean: Bean): boolean {
-    return this.beanPackageLeft(_bean) !== undefined;
-  }
-
   /**
    * After a brew left at most 5 g in the bag of the bean: the archive sheet
    * with the rest, unless it was asked at this weight of the bag before.

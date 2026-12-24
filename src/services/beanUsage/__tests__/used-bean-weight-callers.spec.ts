@@ -49,13 +49,18 @@ describe('used bean weight of a single bag', () => {
     );
   });
 
-  it('marks a bag as consumed from five grams left', () => {
+  it('marks a bag as consumed from five grams left', async () => {
+    const archiveEmpty = jasmine.createSpy('archiveEmpty').and.resolveTo(true);
     const helper = withFields(UIBrewHelper, {
       uiBrewStorage: { getRawEntries: () => brews },
+      injector: { get: () => ({ archiveEmpty }) },
     });
+    const consumed = bean('open', 58.5);
 
-    expect(helper.checkIfBeanPackageIsConsumed(bean('open', 58.5))).toBeTrue();
-    expect(helper.checkIfBeanPackageIsConsumed(bean('open', 58.6))).toBeFalse();
-    expect(helper.checkIfBeanPackageIsConsumed(bean('open', 0))).toBeFalse();
+    for (const bag of [consumed, bean('open', 58.6), bean('open', 0)]) {
+      await helper.checkIfBeanPackageIsConsumedTriggerMessageAndArchive(bag);
+    }
+
+    expect(archiveEmpty).toHaveBeenCalledOnceWith(consumed, 5);
   });
 });

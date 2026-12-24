@@ -891,6 +891,15 @@ describe('UIBrewHelper brew data', () => {
   });
 
   describe('noticing an emptied bean package', () => {
+    let archiveEmpty: jasmine.Spy;
+
+    beforeEach(() => {
+      archiveEmpty = spyOn(
+        TestBed.inject(BeanArchiveFlow),
+        'archiveEmpty',
+      ).and.resolveTo(true);
+    });
+
     function brewOf(beanUuid: string, dose: number, groundWeight = 0): Brew {
       const brew = new Brew();
       brew.bean = beanUuid;
@@ -900,46 +909,49 @@ describe('UIBrewHelper brew data', () => {
       return brew;
     }
 
-    function consumed(weight: number): boolean {
+    /** Whether the app asks about a bag of this weight. */
+    async function consumed(weight: number): Promise<boolean> {
       bean.weight = weight;
-      return helper.checkIfBeanPackageIsConsumed(bean);
+      archiveEmpty.calls.reset();
+      await helper.checkIfBeanPackageIsConsumedTriggerMessageAndArchive(bean);
+      return archiveEmpty.calls.any();
     }
 
-    it('never asks for a bean without a package weight', () => {
+    it('never asks for a bean without a package weight', async () => {
       brews.entries = [brewOf('bean-1', 500)];
 
-      expect(consumed(0)).toBeFalse();
+      expect(await consumed(0)).toBeFalse();
     });
 
-    it('starts at exactly five grams left', () => {
+    it('starts at exactly five grams left', async () => {
       brews.entries = [brewOf('bean-1', 18)];
 
-      expect(consumed(23.01)).toBeFalse();
-      expect(consumed(23)).toBeTrue();
-      expect(consumed(22.99)).toBeTrue();
+      expect(await consumed(23.01)).toBeFalse();
+      expect(await consumed(23)).toBeTrue();
+      expect(await consumed(22.99)).toBeTrue();
     });
 
-    it('counts a package that was used beyond its weight as consumed', () => {
+    it('counts a package that was used beyond its weight as consumed', async () => {
       brews.entries = [brewOf('bean-1', 18), brewOf('bean-1', 18)];
 
-      expect(consumed(20)).toBeTrue();
+      expect(await consumed(20)).toBeTrue();
     });
 
-    it('counts a small package as consumed before its first brew', () => {
-      expect(consumed(5)).toBeTrue();
-      expect(consumed(5.01)).toBeFalse();
+    it('counts a small package as consumed before its first brew', async () => {
+      expect(await consumed(5)).toBeTrue();
+      expect(await consumed(5.01)).toBeFalse();
     });
 
-    it('only counts the brews of this bean', () => {
+    it('only counts the brews of this bean', async () => {
       brews.entries = [brewOf('bean-1', 18), brewOf('bean-2', 200)];
 
       // 200 g of the other bean would leave less than five grams of these.
-      expect(consumed(220)).toBeFalse();
-      expect(consumed(23.01)).toBeFalse();
-      expect(consumed(23)).toBeTrue();
+      expect(await consumed(220)).toBeFalse();
+      expect(await consumed(23.01)).toBeFalse();
+      expect(await consumed(23)).toBeTrue();
     });
 
-    it('counts only the share of this bean in a brew of several beans', () => {
+    it('counts only the share of this bean in a brew of several beans', async () => {
       const both = brewOf('bean-2', 0, 18);
       both.bean_parts = [
         { bean: 'bean-2', grind_weight: 9 },
@@ -947,26 +959,20 @@ describe('UIBrewHelper brew data', () => {
       ];
       brews.entries = [both];
 
-      expect(consumed(14.01)).toBeFalse();
-      expect(consumed(14)).toBeTrue();
+      expect(await consumed(14.01)).toBeFalse();
+      expect(await consumed(14)).toBeTrue();
     });
 
-    it('counts the dose of a brew, and the ground weight only without a dose', () => {
+    it('counts the dose of a brew, and the ground weight only without a dose', async () => {
       // 18 (dose wins over 30 ground) + 17 (ground, no dose) = 35
       brews.entries = [brewOf('bean-1', 18, 30), brewOf('bean-1', 0, 17)];
 
-      expect(consumed(40.01)).toBeFalse();
-      expect(consumed(40)).toBeTrue();
+      expect(await consumed(40.01)).toBeFalse();
+      expect(await consumed(40)).toBeTrue();
     });
 
     describe('and offering to archive it', () => {
-      let archiveEmpty: jasmine.Spy;
-
       beforeEach(() => {
-        archiveEmpty = spyOn(
-          TestBed.inject(BeanArchiveFlow),
-          'archiveEmpty',
-        ).and.resolveTo(true);
         bean.weight = 20;
         brews.entries = [brewOf('bean-1', 18)];
       });

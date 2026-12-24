@@ -2,6 +2,7 @@ import { Provider } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 
+import { BeanArchiveFlow } from '../app/beans/bean-archive/bean-archive-flow';
 import { BrewAddComponent } from '../app/brew/brew-add/brew-add.component';
 import { BrewEditComponent } from '../app/brew/brew-edit/brew-edit.component';
 import { BrewSurroundings } from '../brew-session/__tests__/brew-surroundings';
@@ -23,7 +24,6 @@ import { IBrew } from '../interfaces/brew/iBrew';
 import { BrewTrackingService } from '../services/brewTracking/brew-tracking.service';
 import { ServerCommunicationService } from '../services/serverCommunication/server-communication.service';
 import { UIAnalytics } from '../services/uiAnalytics';
-import { UIBrewHelper } from '../services/uiBrewHelper';
 import { UIBrewStorage } from '../services/uiBrewStorage';
 import { UIHealthKit } from '../services/uiHealthKit';
 import { UIPreparationHelper } from '../services/uiPreparationHelper';
@@ -323,16 +323,12 @@ export class BrewSaveHarness {
       machine.push(brew.config.uuid);
       return Promise.resolve();
     });
-    const helper = TestBed.inject(UIBrewHelper);
-    spyOn(
-      helper,
-      'checkIfBeanPackageIsConsumedTriggerMessageAndArchive',
-    ).and.callFake((bean: Bean) => {
-      if (helper.checkIfBeanPackageIsConsumed(bean)) {
+    spyOn(TestBed.inject(BeanArchiveFlow), 'archiveEmpty').and.callFake(
+      (bean) => {
         asked.push(bean.name);
-      }
-      return Promise.resolve();
-    });
+        return Promise.resolve(false);
+      },
+    );
   }
 
   /** What the app reaches outside itself. */
