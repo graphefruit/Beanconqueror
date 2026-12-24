@@ -29,7 +29,7 @@
        aria-label of an ion-card into its shadow root, where it names nothing. Hidden, not removed, while it shows
        nothing: the graph keeps the devices. -->
   <div role="group" [attr.aria-label]="'PREPARATION_MACHINE_DEVICES' | translate"
-       [hidden]="!blocksHead && !scaleRowShown() && brewTimeShown() && !graph()?.deviceSilenceHints()?.length">
+       [hidden]="!blocksHead && !scaleRowShown() && brewTimeShown() && !graph()?.deviceSilenceHints()?.length && !unusedDevices()">
   <ion-card class="popover" style="display:flex; flex-direction: column;">
     @if(blocksHead) {
       <ion-item lines="none">
@@ -53,6 +53,9 @@
     <!-- With two scales: which one fits the method, and when it was not found; editing a brew looks for none. -->
     @if(scaleRowShown()) {
       <brew-scale-row [started]="scaleRecording()" />
+    }
+    @if(unusedDevices(); as sources) {
+      <brew-unused-devices [sources]="sources" [machine]="preparationDeviceSection()?.brewMachine()?.type" />
     }
     <brew-brewing-graph #brewBrewingGraphEl [isEdit]='isEdit' [brewRunning]="running" [brewComponent]='this' [data]='data' (shotBegan)="feelStart()" />
     <!-- The timer records the brew with the devices; without the field "Time" it stays here. -->

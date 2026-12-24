@@ -83,6 +83,7 @@ import { PreparationStore } from '../../../../stores/preparations/preparation.st
 import { SettingsStore } from '../../../../stores/settings/settings.store';
 import { VesselStore } from '../../../../stores/vessels/vessel.store';
 import { createMockUISettingsStorage } from '../../../../test-utils';
+import { NO_SUPPLIERS } from '../../../../test-utils/no-suppliers';
 import { TimerComponent } from '../../../timer/timer.component';
 import { BrewBrewingComponent } from '../brew-brewing.component';
 
@@ -118,6 +119,10 @@ class BrewBrewingGraphStubComponent implements OnDestroy {
   public readonly hasFlowProfile = signal(false);
   public readonly deviceSilenceHints = signal<string[]>([]);
   public readonly weightDelivered = signal(false);
+  public readonly weighedByScale = signal(false);
+  public readonly sources = signal({ unused: [] });
+  public readonly shownSources = signal(NO_SUPPLIERS);
+  public readonly startTriggers = signal({ weight: false });
   public readonly awaitsShot = signal(false);
   public flow_profile_raw = {
     weight: [],

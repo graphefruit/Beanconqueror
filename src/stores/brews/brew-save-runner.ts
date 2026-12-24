@@ -2,6 +2,7 @@ import { inject, Service, WritableSignal } from '@angular/core';
 
 import { firstValueFrom, from, timeout } from 'rxjs';
 
+import type { Suppliers } from '../../brew-session/rules/measure-sources';
 import type { Brew } from '../../classes/brew/brew';
 import type { BrewFlow } from '../../classes/brew/brewFlow';
 import { StorageAddOptions, StorageClass } from '../../classes/storageClass';
@@ -42,6 +43,8 @@ export interface NewBrew extends BrewToSave {
   readonly reference?: BrewFlow;
   /** Reads the log of the machine, where the user wants it in the note. */
   readonly readMachineLog?: () => Promise<unknown>;
+  /** Who has measured it, which its stored graph does not say. */
+  readonly suppliers?: Suppliers;
 }
 
 /** An edited brew that is to be stored in its place. */
@@ -112,7 +115,7 @@ export class BrewSaveRunner {
    * `toAdd` is as before, for another try.
    */
   public async add(toAdd: NewBrew): Promise<SavedBrew | undefined> {
-    const { uuid, unixTimestamp } = toAdd;
+    const { uuid, unixTimestamp, suppliers } = toAdd;
     const brew = StorageClass.cloneData(toAdd.brew);
     const note = this.noteOf(toAdd);
     brew.note = note;
@@ -129,7 +132,7 @@ export class BrewSaveRunner {
     }
     // The log is for the user alone: what follows gets the note without it.
     stored.note = note;
-    return { brew: stored, flowProfileLost, machineLogLost };
+    return { brew: stored, flowProfileLost, machineLogLost, suppliers };
   }
 
   /** Saves the copy of a brew that is repeated without its form. */

@@ -172,12 +172,12 @@ export class BrewFlowComponent implements OnInit, OnDestroy {
 
   /** A tap on the pressure of a pressure sensor sets it to zero. */
   protected readonly pressureZeroable = computed(
-    () => this.brew().devices().pressure,
+    () => this.brew().suppliers().pressure === 'pressureSensor',
   );
 
   protected readonly measureRow = computed(() =>
     liveMeasureRow(
-      this.brew().devices(),
+      this.brew().suppliers(),
       // Until the shot begins the brew can have the first drip of the last one.
       this.dripTaken() && this.waitingFor() === undefined,
     ),
@@ -186,8 +186,8 @@ export class BrewFlowComponent implements OnInit, OnDestroy {
   /** What a screen reader says after each value: its device, always. */
   protected readonly spokenSource = computed(() => {
     const spoken: Partial<Record<LiveValue, string>> = {};
-    for (const source of this.brew().sources()) {
-      spoken[source.value] = source.names.join(', ');
+    for (const { value, name } of this.brew().sources()) {
+      spoken[value] = name;
     }
     spoken.flow = spoken.weight;
     return spoken;
@@ -202,8 +202,8 @@ export class BrewFlowComponent implements OnInit, OnDestroy {
     }
     return sources()
       .map(
-        (source) =>
-          `${this.translate.instant(LIVE_LABEL[source.value])}: ${source.names.join(', ')}`,
+        ({ value, name }) =>
+          `${this.translate.instant(LIVE_LABEL[value])}: ${name}`,
       )
       .join(' · ');
   });

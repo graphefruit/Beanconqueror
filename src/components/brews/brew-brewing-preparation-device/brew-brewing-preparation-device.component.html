@@ -56,7 +56,7 @@
           </ion-select>
         </ion-item>
         <ion-item
-          [disabled]="!(params.scriptStartId > 0 && brewComponent?.brewBrewingGraphEl?.uiSmartScaleConnected)"
+          [disabled]="!(params.scriptStartId > 0 && brewComponent?.brewBrewingGraphEl?.weighedByScale())"
           lines="none">
           <ion-input [label]="'PREPARATION_DEVICE.TYPE_XENIA.SCRIPT_AT_WEIGHT' | translate" label-placement="stacked"
                      [(ngModel)]="params.scriptAtWeightReachedNumber"
@@ -64,7 +64,7 @@
                      prevent-characters remove-empty-number type="text" />
         </ion-item>
         <ion-item
-          [disabled]="!(params.scriptStartId > 0 && brewComponent?.brewBrewingGraphEl?.uiSmartScaleConnected && params.scriptAtWeightReachedNumber>0)"
+          [disabled]="!(params.scriptStartId > 0 && brewComponent?.brewBrewingGraphEl?.weighedByScale() && params.scriptAtWeightReachedNumber>0)"
           lines="inset">
           <ion-select cancelText="{{'CANCEL' | translate}}" okText="{{'CHOOSE' | translate}}" [label]="'PREPARATION_DEVICE.TYPE_XENIA.CHOOSE_SCRIPT_AT_WEIGHT' | translate"
                       label-placement="stacked"
@@ -82,7 +82,7 @@
           </ion-select>
         </ion-item>
         <ion-item
-          [disabled]="!(params.scriptStartId > 0 && brewComponent?.brewBrewingGraphEl?.uiSmartScaleConnected && params.scriptAtWeightReachedNumber>0)"
+          [disabled]="!(params.scriptStartId > 0 && brewComponent?.brewBrewingGraphEl?.weighedByScale() && params.scriptAtWeightReachedNumber>0)"
           lines="inset">
           <ion-checkbox [(ngModel)]="params.brew_by_weight_active">{{
               "PREPARATION_DEVICE.TYPE_XENIA.BREW_BY_WEIGHT_ACTIVE" | translate
@@ -258,7 +258,7 @@
                 </ion-label>
               </ion-item>
             }
-            <ion-item lines="none" [disabled]="!(brewComponent?.brewBrewingGraphEl?.uiSmartScaleConnected)">
+            <ion-item lines="none" [disabled]="!(brewComponent?.brewBrewingGraphEl?.weighedByScale())">
               <ion-input [label]="'PREPARATION_DEVICE.TYPE_SANREMO_YOU.STOP_AT_WEIGHT' | translate"
                          label-placement="stacked"
                          [(ngModel)]="params.stopAtWeight" inputmode="decimal"
@@ -327,7 +327,7 @@
                        prevent-characters remove-empty-number type="text" />
           </ion-item>
         }
-        <ion-item [disabled]="!(brewComponent?.brewBrewingGraphEl?.uiSmartScaleConnected)" lines="inset">
+        <ion-item [disabled]="!(brewComponent?.brewBrewingGraphEl?.weighedByScale())" lines="inset">
           <ion-input [label]="'PREPARATION_DEVICE.TYPE_MOVE2.STOP_AT_WEIGHT' | translate"
                      label-placement="stacked"
                      [(ngModel)]="params.stopAtWeight" inputmode="decimal"

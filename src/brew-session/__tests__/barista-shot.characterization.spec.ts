@@ -1,4 +1,5 @@
 import { SCALE_TIMER_COMMAND } from '../../classes/devices/bluetoothDevice';
+import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { itKnownWrong } from '../../test-utils/known-wrong';
 import { inNumbers, least, weighed } from './brew-in-numbers';
 import {
@@ -326,7 +327,7 @@ describe('Brew session', () => {
       await driver.play(stopAtWeight, { to: 20_000 });
       await driver.leave();
       const left = driver.result();
-      expect(left.toSensor.at(-1)).toBe('DISABLE');
+      expect(left.toSensor).withContext('has no part in it').toEqual([]);
 
       // The coffee flows on, past the weight the app would have stopped it at.
       await driver.play(stopAtWeight, { from: 20_000 });
@@ -431,6 +432,24 @@ describe('Brew session', () => {
         ).toEqual([35.7]);
       },
     );
+
+    it('is an espresso whatever the style of its method is', async () => {
+      const machine = new SanremoStub({ stored: { stopAtWeightP1: 36 } });
+      scale = new RecordedScale('scale', { twoCells: true });
+      await driver.open({
+        mode: 'barista',
+        style: PREPARATION_STYLE_TYPE.POUR_OVER,
+        machine,
+        scale,
+        settings: ENDS_WHEN_DRY,
+      });
+      machine.pressProgram(1);
+      await driver.play(stopAtWeight);
+      await driver.wait(3000);
+      const [{ brew, flow }] = driver.result().shots;
+      expect([brew.brew_time, brew.brew_beverage_quantity]).toEqual([37, 35.9]);
+      expect(flow.weightSecond).toEqual([]);
+    });
 
     it('weighs nothing without a scale', async () => {
       const machine = new SanremoStub({ stored: { stopAtWeightP1: 36 } });

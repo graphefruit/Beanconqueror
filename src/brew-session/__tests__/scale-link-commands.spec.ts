@@ -81,6 +81,80 @@ describe('ScaleLink', () => {
     });
   });
 
+  describe('beside a machine that weighs the brew itself', () => {
+    beforeEach(() => {
+      app.isSource = false;
+      scale.weigh(120);
+    });
+
+    it('tells the scale nothing, and waits for nothing', async () => {
+      const all = answerOf(link.setBack());
+      void link.timer(START);
+      void link.tare();
+      await advance(0);
+      expect(all.given).toBeTrue();
+      expect(scale.commands).toEqual([]);
+      expect(link.canTare()).toBeFalse();
+      expect(link.taredWithLoad).toBeFalse();
+    });
+
+    it('sets the scale back after a brew that it has weighed in the place of that', async () => {
+      const all = answerOf(link.setBackAfterBrew());
+      await advance(3 * DELAY);
+      expect([all.given, scale.commands]).toEqual([true, SET_BACK]);
+    });
+
+    describe('leaves out to set the scale back', () => {
+      beforeEach(async () => {
+        const steps = { tare: true, stopTimer: false, resetTimer: true };
+        link.followScale();
+        void link.setBack(steps);
+        expect(link.needsSetBack()).toBeFalse();
+        void link.sourcesChanged();
+        await advance(0);
+        expect(scale.commands).toEqual([]);
+        app.isSource = true;
+      });
+
+      it('and makes up for it once, as soon as the brew takes its weight from it', async () => {
+        expect(link.needsSetBack()).toBeTrue();
+        const madeUp = answerOf(link.sourcesChanged());
+        await advance(2 * DELAY);
+        expect([madeUp.given, scale.commands]).toEqual([true, ['TARE', RESET]]);
+        expect(link.needsSetBack()).toBeFalse();
+        void link.sourcesChanged();
+        expect(scale.commands.length).toBe(2);
+      });
+
+      it('for good where a brew has begun since, whose reset does that', async () => {
+        link.holdForRecording();
+        link.releaseRecording();
+        void link.sourcesChanged();
+        await advance(0);
+        expect(scale.commands).toEqual([]);
+      });
+
+      it('for good where another scale has come by then, which is left as it is', async () => {
+        const other = new SayingScale('other');
+        connect(other);
+        void link.sourcesChanged();
+        await advance(0);
+        expect([scale.commands, other.commands]).toEqual([[], []]);
+      });
+    });
+
+    it('goes on reading the scale, on which beans are weighed', () => {
+      const weights: number[] = [];
+      link.read({ weight: ({ actual }) => weights.push(actual) });
+      scale.weigh(18.4);
+      expect([weights, link.weight(), link.weighs()]).toEqual([
+        [18.4],
+        18.4,
+        true,
+      ]);
+    });
+  });
+
   it('remembers for the rest of the brew that it tared something', async () => {
     for (const nothing of [0, -3]) {
       scale.weigh(nothing);

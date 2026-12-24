@@ -6,7 +6,6 @@ import { ModalController, Platform } from '@ionic/angular';
 import { provideTranslateService, TranslatePipe } from '@ngx-translate/core';
 import { Subscription } from 'rxjs';
 
-import { PreparationDeviceType } from '../../../../classes/preparationDevice';
 import { Settings } from '../../../../classes/settings/settings';
 import { Announcer } from '../../../../services/a11y/announcer.service';
 import { UIAlert } from '../../../../services/uiAlert';
@@ -135,14 +134,14 @@ describe('BrewFlowComponent from signals', () => {
   it('shows the values of the devices that connect in one measure row', () => {
     expect(values()).toEqual([]);
 
-    brew.connect({ scale: true, pressure: true });
+    brew.supply({ weight: 'scale', pressure: 'pressureSensor' });
     fixture.detectChanges();
 
     expect(values()).toEqual(['weight', 'flow', 'pressure']);
   });
 
   it('sets the pressure of a pressure sensor to zero on a tap or a key', () => {
-    brew.connect({ scale: true, pressure: true });
+    brew.supply({ weight: 'scale', pressure: 'pressureSensor' });
     fixture.detectChanges();
     expect(element().querySelectorAll('[role=button]').length).toBe(1);
     const pressure = element().querySelector<HTMLElement>(
@@ -158,14 +157,14 @@ describe('BrewFlowComponent from signals', () => {
     expect(space.defaultPrevented).toBeTrue();
 
     // Without a scale the pressure stands first.
-    brew.connect({ scale: false });
+    brew.supply({ weight: null });
     fixture.detectChanges();
     element().querySelector<HTMLElement>('.first [role=button]')?.click();
     expect(brew.zeroPressure).toHaveBeenCalledTimes(3);
   });
 
   it('names each smaller value above its number, so it is read first', () => {
-    brew.connect({ scale: true, pressure: true });
+    brew.supply({ weight: 'scale', pressure: 'pressureSensor' });
     fixture.detectChanges();
 
     const cells = Array.from(
@@ -178,7 +177,7 @@ describe('BrewFlowComponent from signals', () => {
   });
 
   it('keeps a space between each number and its unit', () => {
-    brew.connect({ scale: true, pressure: true });
+    brew.supply({ weight: 'scale', pressure: 'pressureSensor' });
     fixture.detectChanges();
 
     expect(text('.first .big')).toContain('– g');
@@ -186,7 +185,7 @@ describe('BrewFlowComponent from signals', () => {
   });
 
   it('writes the readings with one decimal', async () => {
-    brew.connect({ scale: true, pressure: true });
+    brew.supply({ weight: 'scale', pressure: 'pressureSensor' });
     fixture.detectChanges();
     await fixture.componentInstance.ionViewDidEnter();
 
@@ -198,23 +197,28 @@ describe('BrewFlowComponent from signals', () => {
     expect(text('[data-value=pressure]')).toBe('12.4');
   });
 
-  it('weighs with the Meticulous and shows its pressure', () => {
-    brew.connect({ machine: PreparationDeviceType.METICULOUS });
+  it('leaves the pressure of a machine alone when it is tapped', () => {
+    brew.supply({ weight: 'machine', pressure: 'machine' });
     fixture.detectChanges();
-
     expect(values()).toEqual(['weight', 'flow', 'pressure']);
+    expect(element().querySelector('[role=button]')).toBeNull();
+
+    for (const cell of element().querySelectorAll<HTMLElement>('.cell')) {
+      cell.click();
+    }
+    expect(brew.zeroPressure).not.toHaveBeenCalled();
   });
 
   it('names the devices before the start and says them with every value', () => {
-    brew.connect({ scale: true, pressure: true });
+    brew.supply({ weight: 'scale', pressure: 'pressureSensor' });
     brew.sources.set([
-      { value: 'weight', names: ['Bookoo Themis'] },
-      { value: 'pressure', names: ['Bookoo Pressure', 'Sanremo YOU'] },
+      { value: 'weight', name: 'Bookoo Themis' },
+      { value: 'pressure', name: 'Sanremo YOU' },
     ]);
     fixture.detectChanges();
 
     expect(text('.sources')).toBe(
-      'BREW_FLOW_WEIGHT: Bookoo Themis · BREW_PRESSURE_FLOW: Bookoo Pressure, Sanremo YOU',
+      'BREW_FLOW_WEIGHT: Bookoo Themis · BREW_PRESSURE_FLOW: Sanremo YOU',
     );
     expect(text('.first .cell')).toContain('LIVE.FROM');
 
@@ -225,7 +229,7 @@ describe('BrewFlowComponent from signals', () => {
 
   // The graph says the fault once through the announcer; a second live region would say it twice.
   it('shows a device that stopped sending in the place of the sources', () => {
-    brew.connect({ scale: true });
+    brew.supply({ weight: 'scale' });
     brew.bar.buttons.set({ phase: 'running', side: [], main: 'finish' });
     brew.faults.set(['SCALE_SILENT']);
     fixture.detectChanges();
@@ -237,7 +241,7 @@ describe('BrewFlowComponent from signals', () => {
   });
 
   it('waits for the scale in the place of the time', () => {
-    brew.connect({ scale: true });
+    brew.supply({ weight: 'scale' });
     brew.bar.buttons.set({ phase: 'waiting', side: [], main: 'startNow' });
     fixture.detectChanges();
 
@@ -246,7 +250,7 @@ describe('BrewFlowComponent from signals', () => {
   });
 
   it('waits for the machine in the place of the time', () => {
-    brew.connect({ scale: true });
+    brew.supply({ weight: 'scale' });
     brew.bar.buttons.set({
       phase: 'waiting',
       side: ['timer'],
@@ -260,7 +264,7 @@ describe('BrewFlowComponent from signals', () => {
 
   it('counts no time since the first drip while it waits, as that is of the last brew', async () => {
     brew.firstDripAt = 6;
-    brew.connect({ scale: true });
+    brew.supply({ weight: 'scale' });
     brew.bar.buttons.set({
       phase: 'waiting',
       side: ['timer'],
@@ -280,7 +284,7 @@ describe('BrewFlowComponent from signals', () => {
       new Promise((resolve) => requestAnimationFrame(resolve));
     brew.time = { seconds: 30, milliseconds: 0 };
     brew.firstDripAt = 6;
-    brew.connect({ scale: true });
+    brew.supply({ weight: 'scale' });
     brew.bar.buttons.set({
       phase: 'waiting',
       side: ['stopWaiting'],
@@ -299,7 +303,7 @@ describe('BrewFlowComponent from signals', () => {
   });
 
   it('marks the weight while the scale weight is ignored', () => {
-    brew.connect({ scale: true });
+    brew.supply({ weight: 'scale' });
     brew.bar.ignored.set(true);
     fixture.detectChanges();
 

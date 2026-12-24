@@ -343,15 +343,15 @@ export class BrewAddComponent implements OnDestroy {
 
   private speakMagicTapStop(seconds: number): void {
     const time = spokenStopTime(seconds);
-    const scale = this.brewBrewing.brewBrewingGraphEl?.scaleLink;
+    const graph = this.brewBrewing.brewBrewingGraphEl;
     this.textToSpeech.speakInFull(
-      scale?.weighs()
+      graph?.weighedByScale()
         ? this.translate.instant(
             'TEXT_TO_SPEECH.MAGIC_TAP_STOPPED_WITH_WEIGHT',
             {
               time,
               weight: spokenWeight(
-                scale.weight(),
+                graph.scaleLink.weight(),
                 spokenWeightDecimals(this.settings.text_to_speech_whole_grams),
                 this.settings.language,
               ),
@@ -451,6 +451,7 @@ export class BrewAddComponent implements OnDestroy {
       machineNotes: graph?.machineNotes,
       reference: this.brew_flow_preset && graph?.reference_profile_raw,
       readMachineLog: this.machineLogReader(),
+      suppliers: graph?.sources(),
     });
   }
 

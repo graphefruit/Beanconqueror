@@ -11,6 +11,7 @@ import { BrewDetailComponent } from '../app/brew/brew-detail/brew-detail.compone
 import { BrewEditComponent } from '../app/brew/brew-edit/brew-edit.component';
 import { BrewRatingComponent } from '../app/brew/brew-rating/brew-rating.component';
 import { CuppingPageComponent } from '../app/cupping/cupping-page/cupping-page.component';
+import type { Suppliers } from '../brew-session/rules/measure-sources';
 import { Bean } from '../classes/bean/bean';
 import { Brew } from '../classes/brew/brew';
 import { BrewFlow } from '../classes/brew/brewFlow';
@@ -20,7 +21,6 @@ import { Preparation } from '../classes/preparation/preparation';
 import { PreparationDeviceType } from '../classes/preparationDevice';
 import { Settings } from '../classes/settings/settings';
 import BREW_TRACKING from '../data/tracking/brewTracking';
-import { PREPARATION_STYLE_TYPE } from '../enums/preparations/preparationStyleTypes';
 import { IBean } from '../interfaces/bean/iBean';
 import { IBrew } from '../interfaces/brew/iBrew';
 import { IMill } from '../interfaces/mill/iMill';
@@ -294,7 +294,8 @@ export class UIBrewHelper {
     return repeatBrew;
   }
 
-  public logUsedBrewParameters(_brew: Brew) {
+  /** Counts the shown parameters and the devices that have measured the brew. */
+  public logUsedBrewParameters(_brew: Brew, _suppliers?: Suppliers) {
     const settingsObj: Settings = this.uiSettingsStorage.getSettings();
     let checkData: Settings | Preparation;
     const preparationName = _brew.getPreparation().name;
@@ -314,8 +315,10 @@ export class UIBrewHelper {
       checkData = settingsObj;
     }
 
+    // One that has gone since has no name here.
     const scaleDevice: BluetoothScale = this.bleManager.getScale();
-    if (!!scaleDevice) {
+    const pressureDevice: PressureDevice = this.bleManager.getPressureDevice();
+    if (_suppliers?.weight === 'scale' && scaleDevice) {
       eventsToTrack.push({
         category: BREW_TRACKING.TITLE,
         action: BREW_TRACKING.ACTIONS.PARAMETER_USED + '_' + preparationName,
@@ -323,16 +326,12 @@ export class UIBrewHelper {
       });
     }
 
-    if (_brew.getPreparation().style_type === PREPARATION_STYLE_TYPE.ESPRESSO) {
-      const pressureDevice: PressureDevice =
-        this.bleManager.getPressureDevice();
-      if (!!pressureDevice) {
-        eventsToTrack.push({
-          category: BREW_TRACKING.TITLE,
-          action: BREW_TRACKING.ACTIONS.PARAMETER_USED + '_' + preparationName,
-          name: 'PRESSURE_DEVICE' + '_' + pressureDevice.device_name,
-        });
-      }
+    if (_suppliers?.pressure === 'pressureSensor' && pressureDevice) {
+      eventsToTrack.push({
+        category: BREW_TRACKING.TITLE,
+        action: BREW_TRACKING.ACTIONS.PARAMETER_USED + '_' + preparationName,
+        name: 'PRESSURE_DEVICE' + '_' + pressureDevice.device_name,
+      });
     }
 
     const keys = Object.keys(checkData.manage_parameters);

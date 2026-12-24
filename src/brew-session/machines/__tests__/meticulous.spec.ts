@@ -429,7 +429,38 @@ describe('MeticulousBrewMachine', () => {
       listen();
       await advance(1000);
       expect(stub.connections).toBe(1);
-      expect(brew.told).toEqual([[20, 'awaitsShot', AWAITED]]);
+      expect(brew.told).toEqual([
+        [20, 'reachable'],
+        [20, 'awaitsShot', AWAITED],
+      ]);
+    });
+
+    describe('that the driver has given up before a brew listens', () => {
+      beforeEach(async () => {
+        await connect();
+        expect(machine.isAway()).toBeFalse();
+        stub.loseConnection();
+        stub.stayAway();
+        expect(machine.isAway()).toBeTrue();
+      });
+
+      it('is told as soon as it is there again, long before the profile is loaded', async () => {
+        stub.loadsFor = 2000;
+        listen();
+        void machine.start();
+        await advance(2000);
+        expect(brew.told).toEqual([
+          [20, 'reachable'],
+          [2000, 'awaitsShot', AWAITED],
+        ]);
+      });
+
+      it('is no news for a brew that goes on', async () => {
+        listen(true);
+        await advance(1000);
+        expect(machine.isAway()).toBeFalse();
+        expect(brew.told).toEqual([]);
+      });
     });
 
     it('is told once when it does not open, and is looked for until the end', async () => {

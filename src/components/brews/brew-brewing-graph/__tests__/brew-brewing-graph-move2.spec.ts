@@ -24,6 +24,7 @@ import { UIPreparationHelper } from '../../../../services/uiPreparationHelper';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
 import { UIToast } from '../../../../services/uiToast';
 import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
+import { SettingsStore } from '../../../../stores/settings/settings.store';
 import {
   advance,
   installFakeClock,
@@ -82,6 +83,7 @@ describe('BrewBrewingGraphComponent with a Move 2', () => {
       providers: [
         stub(Platform, { is: () => true }),
         stub(ThemeService, { dark: signal(false) }),
+        stub(SettingsStore, { settings: signal(new Settings()) }),
         stub(TranslateService, { instant: (key: string) => key }),
         stub(UILog, jasmine.createSpyObj('UILog', ['log', 'error'])),
         stub(UIToast, { showInfoToast }),
@@ -202,17 +204,17 @@ describe('BrewBrewingGraphComponent with a Move 2', () => {
   it('keeps the tiles of the machine in place while it is out of reach in the running brew', () => {
     const running = signal(false);
     Object.assign(graph, { brewRunning: running });
-    const shown = () => [
-      graph.uiPreparationDeviceConnected,
-      graph.uiPreparationDeviceType,
-    ];
-    expect(shown()).toEqual([true, PreparationDeviceType.MOVE2]);
+    const shown = () => {
+      const { pressure, temperature } = graph.shownSources();
+      return [pressure, temperature];
+    };
+    expect(shown()).toEqual(['machine', 'machine']);
 
     running.set(true);
     switchMachine(false);
-    expect(shown()).toEqual([true, PreparationDeviceType.MOVE2]);
+    expect(shown()).toEqual(['machine', 'machine']);
 
     running.set(false);
-    expect(shown()).toEqual([false, undefined]);
+    expect(shown()).toEqual([null, null]);
   });
 });

@@ -183,6 +183,22 @@ describe('Brew session', () => {
         });
       });
 
+      it('is told nothing of a scale that has sent no weight, and nothing of a cup', async () => {
+        const scale = new RecordedScale();
+        scale.silent = true;
+        const machine = new YoumodStub({ stopAtWeight: 36 });
+        await openEspresso({ machine, scale });
+        const leaveScreen = driver.shareMachine();
+        await driver.wait(2000);
+        await driver.enter('beverageQuantity', '36');
+        await driver.press('start');
+        await driver.wait(15_000);
+        await driver.press('finish');
+        await driver.wait(5000);
+        expect(commands()).toEqual([START_P1, STOP_P1]);
+        leaveScreen();
+      });
+
       it('is told nothing without a weight to stop at', async () => {
         const machine = new YoumodStub();
         await openEspresso({ machine });
@@ -321,6 +337,60 @@ describe('Brew session', () => {
         [39898, HOLD],
         [46798, HOLD],
       ]);
+    });
+
+    describe('keeps the limit of the machine while the scale has sent no weight since it connected', () => {
+      const open = async (scale: RecordedScale) => {
+        const machine = new YoumodStub({ stored: { stopAtWeightP1: 36 } });
+        await openBaristaMode({ machine, scale });
+        return machine;
+      };
+      const holds = () => commands().filter((command) => command === HOLD);
+      /** Its next weight is said to the machine with the next check. */
+      const expectHeldOnce = async (scale: RecordedScale) => {
+        const { length } = holds();
+        scale.silent = false;
+        await driver.wait(1100);
+        expect(commands().at(-1)).toBe(HOLD);
+        expect(holds().length).toBe(length + 1);
+      };
+
+      it('before the first shot', async () => {
+        const scale = new RecordedScale();
+        scale.silent = true;
+        await open(scale);
+        await driver.wait(20_000);
+        expect(commands()).toEqual([]);
+        await expectHeldOnce(scale);
+      });
+
+      it('between two shots', async () => {
+        const scale = new RecordedScale();
+        const machine = await open(scale);
+        machine.pressProgram(1);
+        await driver.play(stopAtWeight);
+        await driver.wait(10_000);
+        expect(commands().at(-1)).toBe(HOLD);
+        const { length } = holds();
+
+        await driver.disconnectScale();
+        const back = scale.connectedAgain();
+        back.silent = true;
+        await driver.connectScale(back);
+        await driver.wait(20_000);
+        expect(commands().at(-1)).toBe(LET_GO);
+        expect(holds().length).toBe(length);
+        await expectHeldOnce(back);
+      });
+
+      it('though its driver answers the tare of a page that opens with 0 g', async () => {
+        const scale = new RecordedScale();
+        scale.silent = true;
+        await open(scale);
+        expect(scale.commands).toContain('TARE');
+        await driver.wait(9000);
+        expect(commands()).toEqual([]);
+      });
     });
 
     it('is stored and shown under no program when it came from a place that reports none', async () => {

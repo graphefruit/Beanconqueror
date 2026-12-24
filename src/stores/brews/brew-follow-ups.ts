@@ -1,5 +1,6 @@
 import { inject, Service } from '@angular/core';
 
+import type { Suppliers } from '../../brew-session/rules/measure-sources';
 import type { Brew } from '../../classes/brew/brew';
 import { sleep } from '../../classes/devices';
 import { BrewTrackingService } from '../../services/brewTracking/brew-tracking.service';
@@ -24,6 +25,8 @@ export interface SavedBrew {
   readonly flowProfileLost: boolean;
   /** The user wants the log of the machine in the note, and it could not be read. */
   readonly machineLogLost?: boolean;
+  /** Who has measured a new one, where it comes from its form. */
+  readonly suppliers?: Suppliers;
 }
 
 /** How a brew came to be stored. */
@@ -147,8 +150,8 @@ export class BrewFollowUps {
     'tracking the caffeine': (saved) => this.trackCaffeine(saved),
     'setting the opening dates': (saved) => this.openPackages(saved),
     'telling the roaster': ({ brew }) => this.brewTracking.trackBrew(brew),
-    'counting the fields used': ({ brew }) =>
-      this.uiBrewHelper.logUsedBrewParameters(brew),
+    'counting the fields used': ({ brew, suppliers }) =>
+      this.uiBrewHelper.logUsedBrewParameters(brew, suppliers),
     'counting the new brew': ({ brew }) =>
       this.uiAnalytics.trackBulkEvents(addedBrewEvents(brew)),
     'counting the edited brew': ({ brew }) => {

@@ -45,6 +45,11 @@ export interface MachineListener {
    * be waited for. It is looked for on, and all is told as ever once it answers.
    */
   unreachable(): void;
+  /**
+   * It was away when the brew began to listen, see isAway(), and answers: all is told
+   * as ever from now on. Not to a brew that goes on.
+   */
+  reachable?(): void;
   /** It answers no more, and there are no frames until it does again. */
   lost(): void;
   /** Something the user has to know; the key of its text. It is nothing the brew has to act on. */
@@ -85,6 +90,11 @@ export type MachineStopResult =
  */
 export interface BrewMachine {
   readonly type: PreparationDeviceType;
+  /**
+   * Its connection has broken since the form opened, and nobody looks for it until
+   * a brew listens. Only of a machine whose driver tells that before.
+   */
+  isAway?(): boolean;
   /**
    * Starts the shot the user chose at it. Only for a machine the app starts.
    * Who listens by then hears what becomes of it, so a brew listens first.

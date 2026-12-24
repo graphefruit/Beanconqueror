@@ -1,6 +1,7 @@
 import { signal } from '@angular/core';
 
 import { Brew } from '../../../../classes/brew/brew';
+import { NO_SUPPLIERS } from '../../../../test-utils/no-suppliers';
 import { BrewBrewingComponent } from '../brew-brewing.component';
 
 describe('BrewBrewingComponent without the brew time parameter', () => {
@@ -9,10 +10,8 @@ describe('BrewBrewingComponent without the brew time parameter', () => {
       'timerStartPressed',
       'timerStarted',
       'awaitsShot',
-      'smartScaleConnected',
-      'pressureDeviceConnected',
-      'temperatureDeviceConnected',
     ]);
+    graph.sources = () => NO_SUPPLIERS;
     graph.timerStartPressed.and.resolveTo(true);
     const component = Object.assign(
       Object.create(BrewBrewingComponent.prototype),

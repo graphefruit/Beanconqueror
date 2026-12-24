@@ -311,31 +311,49 @@ describe('A barista shot', () => {
       return pressure;
     };
 
-    itKnownWrong(
-      'is recorded with the pressure of the machine alone',
-      'the sensor writes into the same curve',
-      async () => {
-        const { driver, machine } = await open({ pressure: sensor() });
-        machine.pressProgram(1);
-        await driver.wait(10_000);
-        const bars = driver
-          .result()
-          .flow.pressureFlow.map(({ actual_pressure }) => actual_pressure);
-        expect(bars).not.toContain(4.2);
-      },
-    );
+    it('is recorded with the pressure of the machine alone', async () => {
+      const { driver, machine } = await open({ pressure: sensor() });
+      machine.pressProgram(1);
+      await driver.wait(10_000);
+      const bars = driver
+        .result()
+        .flow.pressureFlow.map(({ actual_pressure }) => actual_pressure);
+      expect(bars).not.toContain(4.2);
+    });
 
-    itKnownWrong(
-      'begins with the machine alone',
-      'a pressure over the threshold starts the clock without a shot',
-      async () => {
-        const { driver } = await open({
-          pressure: sensor(),
-          settings: { pressure_threshold_active: true },
-        });
-        await driver.wait(3000);
-        expect(driver.result().brew.brew_time).toBe(0);
-      },
-    );
+    it('is recorded so as well when the machine was out of reach before it', async () => {
+      const { driver, machine, scale } = await open({
+        pressure: sensor(),
+        unseen: [jasmine.stringContaining('could not connect')],
+      });
+      driver.answerQuestions('no');
+      machine.pressProgram(1);
+      await driver.wait(5000);
+      machine.dropSocket();
+      machine.endShot();
+      await driver.wait(1000);
+      // The page looks for the next shot then, and does not reach the machine.
+      scale.pressButton(SCALE_TIMER_COMMAND.STOP);
+      await driver.wait(3000);
+      machine.takeSockets();
+      await driver.wait(5000);
+
+      machine.pressProgram(1);
+      await driver.wait(10_000);
+      const bars = driver
+        .result()
+        .flow.pressureFlow.map(({ actual_pressure }) => actual_pressure);
+      expect(bars.length).toBeGreaterThan(90);
+      expect(bars).not.toContain(4.2);
+    });
+
+    it('begins with the machine alone', async () => {
+      const { driver } = await open({
+        pressure: sensor(),
+        settings: { pressure_threshold_active: true },
+      });
+      await driver.wait(3000);
+      expect(driver.result().brew.brew_time).toBe(0);
+    });
   });
 });

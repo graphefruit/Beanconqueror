@@ -10,6 +10,13 @@ import { RecordedScale } from '../../../../brew-session/__tests__/recorded-devic
 import { twoScales } from '../../../../brew-session/__tests__/two-scales';
 import type { FakeBleDevice } from '../../../../test-utils/fake-bluetooth';
 import { LiveViewHarness } from '../../../../test-utils/live-view-harness';
+import {
+  curveChips,
+  curveNames,
+  tileNames,
+  tileWidths,
+  valueTiles,
+} from '../../../../test-utils/shown-values';
 import { buttonsIn } from '../../../../test-utils/tap';
 import { loadUplot, UplotRenderer } from '../../graph/uplot-renderer';
 
@@ -87,19 +94,8 @@ describe('BrewBrewingComponent with devices that come and go', () => {
     });
 
   const graph = () => document.querySelector<HTMLElement>('brew-brewing-graph');
-  const tiles = () =>
-    [...graph().querySelectorAll<HTMLIonColElement>('ion-col')].filter((tile) =>
-      tile.querySelector('ion-card'),
-    );
-  const tileNames = () =>
-    tiles().map((tile) => tile.querySelector('.visually-hidden').textContent);
-  /** The width of each tile, in twelfths of the form. */
-  const widths = () => new Set(tiles().map(({ size }) => size));
-  const chips = () => [...graph().querySelectorAll('ion-chip')];
   const curves = () =>
-    chips()
-      .filter((chip) => chip.ariaPressed === 'true')
-      .map((chip) => chip.textContent);
+    curveNames(curveChips().filter((chip) => chip.ariaPressed === 'true'));
   const isDrawn = () => graph().querySelector('canvas') !== null;
   /** A hidden graph is drawn once the browser has given it a size, for which the clock of a test does not wait. */
   const untilDrawn = async () => {
@@ -115,7 +111,7 @@ describe('BrewBrewingComponent with devices that come and go', () => {
       Object.fromEntries(KINDS.map(({ name, make }) => [name, make()])),
     );
     expect(tileNames()).toEqual(KINDS.flatMap((kind) => kind.tiles));
-    expect(widths()).toEqual(new Set(['3']));
+    expect(tileWidths()).toEqual(new Set(['3']));
     expect(curves()).toEqual(KINDS.flatMap((kind) => kind.curves));
     expect(await untilDrawn()).toBeTrue();
   });
@@ -138,7 +134,7 @@ describe('BrewBrewingComponent with devices that come and go', () => {
         await driver.wait(1000);
 
         expect(tileNames()).toEqual(shown.tiles);
-        expect(widths()).toEqual(new Set([`${12 / shown.tiles.length}`]));
+        expect(tileWidths()).toEqual(new Set([`${12 / shown.tiles.length}`]));
         expect(curves()).toEqual(shown.curves);
         expect(await untilDrawn()).toBeTrue();
       });
@@ -180,7 +176,7 @@ describe('BrewBrewingComponent with devices that come and go', () => {
     await driver.wait(1000);
 
     expect(tileNames()).toEqual(KINDS[0].tiles);
-    expect(widths()).toEqual(new Set(['6']));
+    expect(tileWidths()).toEqual(new Set(['6']));
     expect(await untilDrawn()).toBeTrue();
   });
 
@@ -208,7 +204,7 @@ describe('BrewBrewingComponent with devices that come and go', () => {
       await driver.press('start');
       scale.put({ brew: 12 });
       await driver.wait(2000);
-      [weight] = tiles();
+      [weight] = valueTiles();
     });
 
     afterEach(findAgain);
@@ -216,10 +212,10 @@ describe('BrewBrewingComponent with devices that come and go', () => {
     it('leaves its tiles with the last reading, its curves and the line about the recording where they are', async () => {
       await driver.closeLiveView();
       const expectAsBefore = () => {
-        expect(tiles()[0]).withContext('not built anew').toBe(weight);
+        expect(valueTiles()[0]).withContext('not built anew').toBe(weight);
         expect(weight.textContent).toContain('12 g');
         expect(tileNames()).toEqual(KINDS[0].tiles);
-        expect(widths()).toEqual(new Set(['6']));
+        expect(tileWidths()).toEqual(new Set(['6']));
         expect(curves()).toEqual(KINDS[0].curves);
         expect(line()).not.toBeNull();
       };
@@ -243,7 +239,7 @@ describe('BrewBrewingComponent with devices that come and go', () => {
 
     it('takes its last reading along once it is back but sends nothing, which the form and the live view say', async () => {
       const hint = 'DEVICE_SILENCE_HINT.SCALE';
-      const flow = tiles()[1];
+      const flow = valueTiles()[1];
       scale.switchOff();
       scale.silent = true;
       await findAgain();
@@ -281,7 +277,7 @@ describe('BrewBrewingComponent with devices that come and go', () => {
 
       await driver.press('start');
       expect(tileNames()).toEqual(KINDS[0].tiles);
-      expect(widths()).toEqual(new Set(['6']));
+      expect(tileWidths()).toEqual(new Set(['6']));
       await driver.press('finish');
       await driver.press('reset');
 
@@ -354,18 +350,18 @@ describe('BrewBrewingComponent with devices that come and go', () => {
     await openWith({ scale: new BleScale(), thermometer });
     await driver.press('start');
     await driver.closeLiveView();
-    const [weight] = chips() as HTMLElement[];
+    const [weight] = curveChips() as HTMLElement[];
     weight.click();
     await form.settle();
     const [, ...others] = KINDS[0].curves;
     expect(curves()).toEqual(others);
-    expect(widths()).toEqual(new Set(['6']));
+    expect(tileWidths()).toEqual(new Set(['6']));
 
     thermometer.switchOn();
     await driver.wait(1000);
 
     expect(curves()).toEqual([...others, 'BREW_TEMPERATURE_REALTIME']);
-    expect(widths())
+    expect(tileWidths())
       .withContext('there is room for its tile')
       .toEqual(new Set(['4']));
   });

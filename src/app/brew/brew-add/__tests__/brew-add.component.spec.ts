@@ -39,6 +39,7 @@ describe('BrewAddComponent VoiceOver Magic Tap', () => {
       awaitsShot: () => awaitsShot,
       flow_profile_raw: { weight: [], pressureFlow: [], temperatureFlow: [] },
       scaleLink: scale.link,
+      weighedByScale: () => scale.link.weighs(),
     };
     brewing.timerReset.and.resolveTo();
     brewing.timerStartPressed.and.callFake(() => {

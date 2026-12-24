@@ -1,6 +1,8 @@
 import { PreparationDeviceType } from '../../../enums/preparationDevice/preparationDeviceType';
 import { SanremoYOUMode } from '../../../enums/preparationDevice/sanremo/sanremoYOUMode';
+import { NO_SUPPLIERS } from '../../../test-utils/no-suppliers';
 import { MachineChoice } from '../machine-capabilities';
+import type { Suppliers } from '../measure-sources';
 import {
   countsFromTap,
   ShotStart,
@@ -170,29 +172,40 @@ describe('start rules', () => {
       stored: false,
       measured: false,
       entered: false,
-      device: false,
-      machine: undefined,
+      suppliers: NO_SUPPLIERS,
     };
-    const recorders: readonly [
-      name: string,
-      recorder: Partial<StandingTime>,
-      own: TimeAtStart,
-    ][] = [
-      ['only the clock', {}, 'goesOn'],
-      ['a scale or a sensor', { device: true }, 'lockedByDevice'],
-      ['a Meticulous', { machine: METICULOUS }, 'lockedByMachine'],
+    const recorders = (
       [
-        'a scale beside a Meticulous',
-        { device: true, machine: METICULOUS },
-        'lockedByDevice',
-      ],
-      ['a Sanremo YOU', { machine: SANREMO_YOU }, 'goesOn'],
-      ['a Xenia', { machine: XENIA }, 'goesOn'],
-      ['a Move 2', { machine: MOVE2 }, 'goesOn'],
-      ['a GaggiMate', { machine: GAGGIMATE }, 'goesOn'],
-    ];
+        ['only the clock', {}, 'goesOn'],
+        ['a scale', { weight: 'scale' }, 'lockedByDevice'],
+        ['a pressure sensor', { pressure: 'pressureSensor' }, 'lockedByDevice'],
+        [
+          'a machine beside a thermometer',
+          { pressure: 'machine', temperature: 'thermometer' },
+          'lockedByDevice',
+        ],
+        [
+          'a machine that weighs',
+          { weight: 'machine', pressure: 'machine' },
+          'lockedByMachine',
+        ],
+        [
+          'a machine that does not weigh',
+          { pressure: 'machine', temperature: 'machine', water: 'machine' },
+          'goesOn',
+        ],
+      ] as const satisfies readonly (readonly [
+        name: string,
+        by: Partial<Suppliers>,
+        own: TimeAtStart,
+      ])[]
+    ).map(([name, by, own]) => ({
+      name,
+      own,
+      recorder: { suppliers: { ...NO_SUPPLIERS, ...by } },
+    }));
 
-    for (const [name, recorder, own] of recorders) {
+    for (const { name, recorder, own } of recorders) {
       it(`is "${own}" for a time of this brew that ${name} records`, () => {
         for (const origin of ['stored', 'measured', 'entered'] as const) {
           expect(timeAtStart({ ...OF_LAST_BREW, ...recorder, [origin]: true }))
@@ -203,7 +216,7 @@ describe('start rules', () => {
     }
 
     it('gives up a time of the last brew, whoever records this one', () => {
-      for (const [name, recorder] of recorders) {
+      for (const { name, recorder } of recorders) {
         expect(timeAtStart({ ...OF_LAST_BREW, ...recorder }))
           .withContext(name)
           .toBe('makesWay');
@@ -211,7 +224,7 @@ describe('start rules', () => {
     });
 
     it('starts without a time at once, whoever records the brew', () => {
-      for (const [name, recorder] of recorders) {
+      for (const { name, recorder } of recorders) {
         for (const seconds of [0, undefined]) {
           expect(
             timeAtStart({

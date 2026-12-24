@@ -1,5 +1,7 @@
 import { SanremoYOUMode } from '../../enums/preparationDevice/sanremo/sanremoYOUMode';
+import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { ISettings } from '../../interfaces/settings/iSettings';
+import { itKnownWrong } from '../../test-utils/known-wrong';
 import { weighed } from './brew-in-numbers';
 import {
   BrewSessionDriver,
@@ -7,8 +9,9 @@ import {
   SAVES_ITSELF,
 } from './brew-session-driver';
 import { SanremoStub } from './machine-stubs';
+import { Move2Stub } from './move2-stub';
 import { useBrewSession } from './use-brew-session';
-import { STOP_SCRIPT, XeniaStub } from './xenia-stub';
+import { runScript, STOP_SCRIPT, XeniaStub } from './xenia-stub';
 
 /**
  * Without a scale the pressure tells that a shot is over. The machine goes on
@@ -17,8 +20,14 @@ import { STOP_SCRIPT, XeniaStub } from './xenia-stub';
 describe('Ending a brew by the pressure of its machine', () => {
   let driver: BrewSessionDriver;
   let machine: SanremoStub;
-  const { awaitShot, startEspresso, openBaristaMode, phase, commands } =
-    useBrewSession((own) => (driver = own));
+  const {
+    awaitShot,
+    startEspresso,
+    openBaristaMode,
+    phase,
+    commands,
+    pressures,
+  } = useBrewSession((own) => (driver = own));
 
   beforeEach(() => {
     machine = new SanremoStub({ mode: SanremoYOUMode.LISTENING });
@@ -99,13 +108,81 @@ describe('Ending a brew by the pressure of its machine', () => {
     expect(driver.result().flow).toEqual(flow);
   });
 
+  it('comes as soon as that of a Xenia falls, although it is asked only twice a second', async () => {
+    const xenia = new XeniaStub();
+    await startEspresso({
+      machine: xenia,
+      scale: undefined,
+      settings: { pressure_threshold_stop_shot_active: true },
+    });
+    await driver.wait(15_000);
+    expect(phase()).toBe('running');
+
+    xenia.endShot();
+    await driver.wait(1000);
+    expect(phase()).toBe('done');
+    expect(driver.result().brew.brew_time).toBe(15);
+  });
+
+  describe('in the pause of a script of a Xenia, which presses anew after it,', () => {
+    beforeEach(async () => {
+      await startEspresso({
+        machine: new XeniaStub({
+          bar: (second) => (second < 8 ? 3 : second < 20 ? 0 : 9),
+        }),
+        scale: undefined,
+        settings: { pressure_threshold_stop_shot_active: true },
+      });
+      await driver.wait(15_000);
+    });
+
+    it('stops no more than the recording, which can go on with the script', async () => {
+      expect(commands()).toEqual([runScript(3)]);
+      expect(driver.result().brew.brew_time).toBe(11);
+
+      await driver.press('resume');
+      await driver.wait(15_000);
+      expect([phase(), commands()]).toEqual(['running', [runScript(3)]]);
+      expect(pressures().at(-1)).toBe(9);
+
+      await driver.press('finish');
+      expect(commands()).toEqual([runScript(3), STOP_SCRIPT]);
+    });
+
+    itKnownWrong(
+      'does not come at all',
+      'without a scale nothing but the pressure tells of the end, and a pause looks like it',
+      () => {
+        expect(phase()).toBe('running');
+      },
+    );
+  });
+
+  it('waits for ten seconds of pressure, also in an edited brew that goes on from its time', async () => {
+    const move2 = new Move2Stub();
+    await driver.open({
+      mode: 'edit',
+      style: PREPARATION_STYLE_TYPE.ESPRESSO,
+      machine: move2,
+      settings: { pressure_threshold_stop_shot_active: true },
+    });
+    expect(driver.result().brew.brew_time).toBe(30);
+    await driver.press('start');
+    await driver.wait(4000);
+
+    move2.endShot();
+    await driver.wait(5000);
+    expect(phase()).toBe('running');
+    await driver.wait(3000);
+    expect(phase()).toBe('done');
+  });
+
   it('asks a Xenia for nothing more, also when the weight had stopped it before', async () => {
     const xenia = new XeniaStub({ grams: 34 });
     await startEspresso({
       machine: xenia,
       settings: { ...ENDS_WHEN_DRY, pressure_threshold_stop_shot_active: true },
     });
-    // It is asked twice a second, and the rule wants a hundred values.
     await driver.play(weighed(53, (second) => second * 0.65));
     expect(commands().at(-1)).toBe(STOP_SCRIPT);
     // The coffee cannot stand still any more; the pressure has gone.

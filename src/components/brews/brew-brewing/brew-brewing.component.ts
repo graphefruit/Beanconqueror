@@ -107,7 +107,6 @@ import {
 import {
   shotStart,
   StandingTime,
-  startTriggers,
   TimeAtStart,
   timeAtStart,
 } from '../../../brew-session/rules/start-rules';
@@ -219,7 +218,6 @@ import {
   MeasuredBrewField,
 } from '../../../stores/brews/brew-visibility-rules';
 import {
-  LiveDevices,
   liveRecordingRow,
   liveSources,
 } from '../../../stores/brews/live-view-rules';
@@ -274,6 +272,7 @@ import {
 import { liveCurves } from '../brew-brewing-graph/live-series-state';
 import { BrewBrewingPreparationDeviceComponent } from '../brew-brewing-preparation-device/brew-brewing-preparation-device.component';
 import { BrewScaleRowComponent } from '../brew-scale-row/brew-scale-row.component';
+import { BrewUnusedDevicesComponent } from '../brew-unused-devices/brew-unused-devices.component';
 
 declare var cordova;
 
@@ -332,6 +331,7 @@ let noPreparation: Preparation | undefined;
   changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     BrewScaleRowComponent,
+    BrewUnusedDevicesComponent,
     FormsModule,
     NgTemplateOutlet,
     PreventCharacterDirective,
@@ -693,23 +693,11 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   private readonly timerSeconds = signal(0);
   /** How the bar offers the start, by who starts the brew: a tap, the machine or the scale. */
   private readonly offeredStart = computed(() => {
-    const graph = this.graph();
     const section = this.preparationDeviceSection();
     const machine = section?.brewMachine();
     const shot = shotStart(machine);
-    const triggers = startTriggers({
-      shot,
-      barista: this.baristamode,
-      espresso: this.espresso(),
-      devices: {
-        scale: graph?.uiSmartScaleConnected === true,
-        pressureSensor: graph?.uiPressureConnected === true,
-        thermometer: graph?.uiTemperatureConnected === true,
-      },
-      settings: this.layoutSettings(),
-    });
     return {
-      waitsForScale: triggers.weight,
+      waitsForScale: this.graph()?.startTriggers().weight === true,
       waitsForMachine:
         shot === 'machine'
           ? (this.translate.instant(MACHINE_TYPE_KEYS[machine.type]) as string)
@@ -729,7 +717,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       hasTime: status.hasTime,
       listening: start.waitsForScale && timer?.showListeningButton === false,
       awaitsShot: graph?.awaitsShot() === true,
-      scale: graph?.uiSmartScaleRead === true,
+      scale: graph?.weighedByScale() === true,
       canTare: graph?.uiSmartScaleSupportsTaring === true,
       ...start,
       ignoreOffered:
@@ -838,29 +826,22 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     }
   }
 
-  /** The graph publishes the devices, so this follows one that comes or goes. */
-  private readonly liveDevices = computed<LiveDevices>(() => {
-    const graph = this.graph();
-    return {
-      scale: graph?.uiSmartScaleShown === true,
-      pressure: graph?.uiPressureConnected === true,
-      temperature: graph?.uiTemperatureConnected === true,
-      machine: graph?.uiPreparationDeviceType ?? null,
-      espresso: this.espresso(),
-    };
+  /** The sources of a new brew that takes nothing from some of the connected devices, else undefined. */
+  protected readonly unusedDevices = computed(() => {
+    const sources = this.isEdit ? undefined : this.graph()?.sources();
+    return sources?.unused.length > 0 ? sources : undefined;
   });
-  /** Who delivers each value, by name. */
+  /** The names of who delivers a value at the moment. */
   private readonly valueSources = computed(() => {
-    const devices = this.liveDevices();
-    return liveSources(devices, {
-      scale: this.graph()?.uiSmartScaleRead
-        ? this.deviceState.scale()?.device_name
-        : undefined,
-      pressure: this.deviceState.pressureDevice()?.device_name,
-      temperature: this.deviceState.temperatureDevice()?.device_name,
-      machine: devices.machine
-        ? (this.translate.instant(MACHINE_TYPE_KEYS[devices.machine]) as string)
-        : undefined,
+    const graph = this.graph();
+    const { machine } = graph.sources();
+    return liveSources(graph.sourcesInReach(), {
+      scale: this.deviceState.scale()?.device_name,
+      pressureSensor: this.deviceState.pressureDevice()?.device_name,
+      thermometer: this.deviceState.temperatureDevice()?.device_name,
+      machine:
+        machine &&
+        (this.translate.instant(MACHINE_TYPE_KEYS[machine]) as string),
     });
   });
 
@@ -868,13 +849,17 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
    * "Recording · 0:24 · Live ›" at the top of the form while the brew runs
    * with a device and the live view is closed.
    */
-  protected readonly recordingRow = computed(() =>
-    liveRecordingRow(
-      this.liveDevices(),
-      this.barButtons().phase,
-      this.liveOpen(),
-    ),
-  );
+  protected readonly recordingRow = computed(() => {
+    const graph = this.graph();
+    return (
+      !!graph &&
+      liveRecordingRow(
+        graph.shownSources(),
+        this.barButtons().phase,
+        this.liveOpen(),
+      )
+    );
+  });
 
   /** The scale reached the first drip threshold of an espresso. */
   public firstDripDetected(): void {
@@ -997,7 +982,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       if (step === 'connect') {
         void _now.graph.instance();
       } else {
-        void _now.graph.preparationChanged();
+        _now.graph.preparationChanged();
       }
     });
   }
@@ -1262,7 +1247,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
         press: (action) => this.barPressed(action),
       },
       timer: this.liveTimer,
-      devices: this.liveDevices,
+      suppliers: graph.shownSources,
       sources: this.valueSources,
       faults: graph.deviceSilenceHints,
       readings$: graph.readings$,
@@ -1874,18 +1859,12 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   }
 
   private standingTime(): StandingTime {
-    const graph = this.brewBrewingGraphEl;
     return {
       seconds: this.data.brew_time,
       stored: this.isEdit,
       measured: this.measured.has('brew_time'),
       entered: this.brewTimeEntered,
-      device:
-        graph.smartScaleConnected() ||
-        graph.pressureDeviceConnected() ||
-        graph.temperatureDeviceConnected() ||
-        !this.platform.is('capacitor'),
-      machine: this.brewBrewingPreparationDeviceEl?.brewMachine()?.type,
+      suppliers: this.brewBrewingGraphEl.sources(),
     };
   }
 

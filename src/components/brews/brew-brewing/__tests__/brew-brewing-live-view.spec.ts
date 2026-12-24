@@ -69,7 +69,7 @@ describe('BrewBrewingComponent full-screen views', () => {
       expect(inLiveView('.sources').textContent).toBe(
         [
           'BREW_FLOW_WEIGHT: Fake scale',
-          `BREW_PRESSURE_FLOW: Fake pressure, ${machine}`,
+          `BREW_PRESSURE_FLOW: ${machine}`,
           `BREW_TEMPERATURE_REALTIME: ${machine}`,
         ].join(' · '),
       );

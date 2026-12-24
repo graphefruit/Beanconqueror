@@ -350,6 +350,20 @@ const METICULOUS_SHOT: readonly (readonly [
   [30, 9, 2],
 ];
 
+/** What that shot leaves in the graph of a brew, see inNumbers(). */
+export const METICULOUS_SHOT_IN_NUMBERS: Record<string, [number, number]> = {
+  readAt: [300, 899990000],
+  weightTime: [300, 877540.4],
+  weight: [300, 903006],
+  weightBefore: [300, 896228],
+  smoothed: [300, 886339.2],
+  raw: [300, 903006],
+  flow: [300, 70181.667],
+  flowPerSecond: [290, 61870],
+  pressureTime: [300, 877540.4],
+  pressure: [300, 330770],
+};
+
 /** A Meticulous with one profile; without a chosen one the app waits for the machine. */
 export const aMeticulous = ({ chosen = true } = {}) =>
   new MeticulousStub({

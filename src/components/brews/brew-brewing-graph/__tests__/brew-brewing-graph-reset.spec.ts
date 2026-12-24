@@ -10,6 +10,7 @@ import { useRunningClock } from '../../../../test-utils/fake-clock';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
 import { linkSensorsOf } from './link-sensors-of';
 import { recorderWith } from './recorder-with';
+import { sourcesWith } from './sources-with';
 
 describe('BrewBrewingGraphComponent reset while editing', () => {
   useRunningClock();
@@ -56,6 +57,7 @@ describe('BrewBrewingGraphComponent reset while editing', () => {
         isEdit: true,
         data,
         ...recorderWith(recordedFlow()),
+        ...sourcesWith(() => ({ scale: bleManager.getScale() !== null })),
         uiFileHelper,
         bleManager,
         scaleLink: link,

@@ -37,6 +37,7 @@ export class XeniaStub implements MachineStub {
 
   private readonly scripts: Readonly<Record<number, string>>;
   private readonly celsius: number;
+  private readonly bar: (second: number) => number;
   private readonly log: object;
   private from: number | undefined;
 
@@ -48,6 +49,7 @@ export class XeniaStub implements MachineStub {
     grams = 0,
     brewByWeight = false,
     celsius = 93.4,
+    bar = (second) => Math.min(9, second),
     scripts = { 3: 'Bloom', 4: 'Long pull', 5: 'Ramp down' },
     log = [],
     stored = {},
@@ -60,6 +62,8 @@ export class XeniaStub implements MachineStub {
     brewByWeight?: boolean;
     /** The temperature it is set to. */
     celsius?: number;
+    /** What its script presses with in each second. */
+    bar?: (second: number) => number;
     /** Those of its owner by id, beside the two it came with. */
     scripts?: Record<number, string>;
     /** What it has noted down of its shots. */
@@ -68,6 +72,7 @@ export class XeniaStub implements MachineStub {
   } = {}) {
     this.scripts = scripts;
     this.celsius = celsius;
+    this.bar = bar;
     this.log = log;
     this.connection = {
       type: PreparationDeviceType.XENIA,
@@ -85,6 +90,11 @@ export class XeniaStub implements MachineStub {
 
   public install(): void {
     answerAt(XENIA_URL, (path, request) => this.answer(path, request));
+  }
+
+  /** Its script is over. */
+  public endShot(): void {
+    this.from = undefined;
   }
 
   private async answer(path: string, request: RequestInit): Promise<Response> {
@@ -118,7 +128,10 @@ export class XeniaStub implements MachineStub {
         return {
           MA_STATUS: this.from === undefined ? ON : RUNS_SCRIPT,
           BG_SENS_TEMP_A: 92.7,
-          PU_SENS_PRESS: this.bar(),
+          PU_SENS_PRESS:
+            this.from === undefined
+              ? 0
+              : this.bar((Date.now() - this.from) / 1000),
         };
       case SET_VALUES:
         return { BG_SET_TEMP: this.celsius };
@@ -132,11 +145,5 @@ export class XeniaStub implements MachineStub {
       default:
         return {};
     }
-  }
-
-  private bar(): number {
-    return this.from === undefined
-      ? 0
-      : Math.min(9, (Date.now() - this.from) / 1000);
   }
 }

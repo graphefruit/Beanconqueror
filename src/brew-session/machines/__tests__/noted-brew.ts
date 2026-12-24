@@ -55,6 +55,10 @@ export class NotedBrew implements MachineListener {
     this.add('unreachable');
   }
 
+  public reachable(): void {
+    this.add('reachable');
+  }
+
   public lost(): void {
     this.add('lost');
   }

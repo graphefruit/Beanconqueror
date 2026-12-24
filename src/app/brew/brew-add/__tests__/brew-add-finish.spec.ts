@@ -6,6 +6,7 @@ import { Platform } from '@ionic/angular';
 import { TranslateService } from '@ngx-translate/core';
 import moment from 'moment';
 
+import type { Suppliers } from '../../../../brew-session/rules/measure-sources';
 import { Bean } from '../../../../classes/bean/bean';
 import { Brew } from '../../../../classes/brew/brew';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
@@ -39,8 +40,11 @@ import {
 } from '../../../../test-utils';
 import { useRunningClock } from '../../../../test-utils/fake-clock';
 import { FakeDisk } from '../../../../test-utils/fake-disk';
+import { NO_SUPPLIERS } from '../../../../test-utils/no-suppliers';
 import { BrewAddComponent } from '../brew-add.component';
 import { brewAddStubs, stub } from './brew-add-stubs';
+
+const MEASURED_BY: Suppliers = { ...NO_SUPPLIERS, weight: 'scale' };
 
 describe('BrewAddComponent finish', () => {
   useRunningClock();
@@ -182,6 +186,7 @@ describe('BrewAddComponent finish', () => {
         },
         reference_profile_raw: { weight: [2] },
         stopScaleTimer: () => undefined,
+        sources: () => MEASURED_BY,
       },
     };
   });
@@ -284,6 +289,15 @@ describe('BrewAddComponent finish', () => {
       [brazil],
     ]);
     expect(askedAbout).toEqual([brazil]);
+  });
+
+  it('counts the devices that have measured the brew', async () => {
+    component = createComponent(false);
+    await component.finish();
+    expect(uiBrewHelper.logUsedBrewParameters).toHaveBeenCalledOnceWith(
+      brewStorage.getAllEntries()[0],
+      MEASURED_BY,
+    );
   });
 
   describe('what is tracked', () => {

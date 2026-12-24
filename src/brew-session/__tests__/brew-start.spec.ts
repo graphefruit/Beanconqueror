@@ -76,9 +76,8 @@ const sanremoPlace = () => {
  */
 describe('Starting a brew', () => {
   let driver: BrewSessionDriver;
-  const { expectUnseen, openEspresso, phase, commands } = useBrewSession(
-    (own) => (driver = own),
-  );
+  const { expectUnseen, openEspresso, openPourOver, phase, commands } =
+    useBrewSession((own) => (driver = own));
 
   /** Opens the form with nothing beside it, as a scale can start a brew too. */
   const open = (setup: Parameters<typeof openEspresso>[0]) =>
@@ -93,6 +92,8 @@ describe('Starting a brew', () => {
     machine: () => MachineStub | undefined,
     offered: BrewBarMain,
     told: readonly string[],
+    /** It weighs the coffee itself, so the scale beside it is of no use. */
+    weighs?: true,
   ][] = [
     ['no machine', () => undefined, 'waitForScale', []],
     [
@@ -118,12 +119,14 @@ describe('Starting a brew', () => {
       () => meticulous('evening'),
       'start',
       ['load evening', 'start'],
+      true,
     ],
     [
       'a Meticulous without a profile',
       () => meticulous(),
       'waitForMachine',
       [],
+      true,
     ],
     [
       'the start script of a Xenia',
@@ -145,7 +148,7 @@ describe('Starting a brew', () => {
     ],
   ];
 
-  for (const [name, make, offered, told] of machines) {
+  for (const [name, make, offered, told, weighs] of machines) {
     it(`offers "${offered}" for ${name}, where the weight could start it too`, async () => {
       await open({
         machine: make(),
@@ -154,7 +157,7 @@ describe('Starting a brew', () => {
       });
       expect(driver.buttons()).toEqual({
         phase: 'before',
-        side: ['tare'],
+        side: weighs ? [] : ['tare'],
         main: offered,
       });
 
@@ -593,45 +596,6 @@ describe('Starting a brew', () => {
         expect(driver.result().brew.brew_time).toBe(14);
       });
 
-      it('is not waited for when a button of the scale starts the timer', async () => {
-        const scale = new RecordedScale();
-        await open({ machine, scale });
-
-        scale.pressButton(SCALE_TIMER_COMMAND.START);
-        await driver.wait(2000);
-
-        expect(phase()).toBe('running');
-        expect(driver.result().messages).toEqual([]);
-      });
-
-      it('leaves what was recorded to be saved when the scale stops the timer', async () => {
-        const scale = new RecordedScale();
-        await waitForIt({ scale });
-        scale.put({ brew: 5 });
-        await driver.wait(3000);
-
-        scale.pressButton(SCALE_TIMER_COMMAND.STOP);
-        await driver.wait(100);
-
-        expect(phase()).toBe('done');
-        expect(main()).toBe('save');
-        expect(driver.result().brew.brew_beverage_quantity).toBe(5);
-      });
-
-      it('leaves the amount as it was in the cup when that is lifted and the scale then stops the timer', async () => {
-        const scale = new RecordedScale();
-        await waitForIt({ scale });
-        scale.put({ brew: 5 });
-        await driver.wait(3500);
-        scale.put({ brew: 2 });
-        await driver.wait(200);
-
-        scale.pressButton(SCALE_TIMER_COMMAND.STOP);
-        await driver.wait(100);
-
-        expect(driver.result().brew.brew_beverage_quantity).toBe(5);
-      });
-
       it('is not waited for once the form was left', async () => {
         await waitForIt();
         await driver.leave();
@@ -643,6 +607,52 @@ describe('Starting a brew', () => {
       });
     });
   }
+
+  describe('a shot started at a Sanremo YOU beside a scale', () => {
+    const waitBeside = async (scale: RecordedScale) => {
+      await open({ machine: sanremo(LISTENING), scale });
+      await driver.press('waitForMachine');
+    };
+
+    it('is not waited for when a button of the scale starts the timer', async () => {
+      const scale = new RecordedScale();
+      await open({ machine: sanremo(LISTENING), scale });
+
+      scale.pressButton(SCALE_TIMER_COMMAND.START);
+      await driver.wait(2000);
+
+      expect(phase()).toBe('running');
+      expect(driver.result().messages).toEqual([]);
+    });
+
+    it('leaves what was recorded to be saved when the scale stops the timer', async () => {
+      const scale = new RecordedScale();
+      await waitBeside(scale);
+      scale.put({ brew: 5 });
+      await driver.wait(3000);
+
+      scale.pressButton(SCALE_TIMER_COMMAND.STOP);
+      await driver.wait(100);
+
+      expect(phase()).toBe('done');
+      expect(main()).toBe('save');
+      expect(driver.result().brew.brew_beverage_quantity).toBe(5);
+    });
+
+    it('leaves the amount as it was in the cup when that is lifted and the scale then stops the timer', async () => {
+      const scale = new RecordedScale();
+      await waitBeside(scale);
+      scale.put({ brew: 5 });
+      await driver.wait(3500);
+      scale.put({ brew: 2 });
+      await driver.wait(200);
+
+      scale.pressButton(SCALE_TIMER_COMMAND.STOP);
+      await driver.wait(100);
+
+      expect(driver.result().brew.brew_beverage_quantity).toBe(5);
+    });
+  });
 
   for (const seconds of [0, 1]) {
     it(`weighs only the coffee of an awaited shot with the cup put on ${seconds} s after the tap`, async () => {
@@ -811,6 +821,20 @@ describe('Starting a brew', () => {
       expect(driver.result().messages).toEqual([TIMER_NOT_RESET]);
       expect(phase()).toBe('before');
       expect(driver.result().brew.brew_time).toBe(25);
+    });
+
+    it('counts on when it is entered and nothing measures the brew, as a pressure sensor does not for a filter one', async () => {
+      await openPourOver({
+        scale: undefined,
+        pressure: new RecordedPressure(),
+      });
+      await driver.enterTime('time', 25);
+
+      await driver.press('start');
+      await driver.wait(3000);
+
+      expect(driver.result().messages).toEqual([]);
+      expect(driver.result().brew.brew_time).toBe(28);
     });
 
     for (const [name, make, drip] of [

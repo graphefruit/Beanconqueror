@@ -507,7 +507,7 @@ describe('Brew session', () => {
       });
     });
 
-    it('gives the app free again when the scale stops the clock before its shot shows', async () => {
+    it('is awaited on when a button of the scale beside it is pressed before its shot shows', async () => {
       const scale = new RecordedScale();
       await open({}, { scale });
       machine.failing.add('start');
@@ -515,8 +515,12 @@ describe('Brew session', () => {
       await driver.wait(2000);
       scale.pressButton(SCALE_TIMER_COMMAND.STOP);
       await driver.wait(1000);
-      await driver.press('resume');
-      expect(phase()).toBe('running');
+      expect([phase(), driver.isCovered()]).toEqual(['running', true]);
+
+      machine.brew();
+      await driver.wait(3000);
+      expect(driver.isCovered()).toBeFalse();
+      expect(driver.result().brew.brew_time).toBe(1);
     });
 
     it('is read no more once another method is chosen in the middle of its shot', async () => {

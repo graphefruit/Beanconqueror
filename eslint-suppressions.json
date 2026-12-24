@@ -1966,7 +1966,7 @@
       "count": 2
     },
     "complexity": {
-      "count": 3
+      "count": 1
     },
     "eqeqeq": {
       "count": 1
@@ -2699,9 +2699,6 @@
     },
     "no-async-promise-executor": {
       "count": 1
-    },
-    "no-extra-boolean-cast": {
-      "count": 2
     }
   },
   "src/services/uiBrewStorage.ts": {

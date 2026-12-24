@@ -5,8 +5,8 @@ import { Told } from '../../test-utils/fake-bluetooth';
 import { itKnownWrong, wrongToday } from '../../test-utils/known-wrong';
 import { BleScale, SCALES } from './ble-scales';
 import { BlePressureSensor } from './ble-sensors';
-import { BrewSessionDriver } from './brew-session-driver';
-import { SanremoStub } from './machine-stubs';
+import { BrewSessionDriver, BrewSetup } from './brew-session-driver';
+import { aMeticulous, MeticulousStub, SanremoStub } from './machine-stubs';
 import { SET_BACK } from './recorded-devices';
 import { twoScales } from './two-scales';
 import { useBrewWithDevices } from './use-brew-with-devices';
@@ -82,6 +82,84 @@ describe('A scale in a brew', () => {
     it('is left alone while all three are off', async () => {
       const off = Object.fromEntries(switches.map(([key]) => [key, false]));
       expect(await toldOnOpening(off)).toEqual([]);
+    });
+  });
+
+  describe('that opens beside a Meticulous, which weighs the coffee itself,', () => {
+    let machine: MeticulousStub;
+
+    beforeEach(() => (machine = aMeticulous()));
+
+    /** Opens the form with that method and one without a machine, unless `other` has one. */
+    const openBeside = async (
+      other: BrewSetup['otherMethod'] = {},
+      settings: Partial<ISettings> = {},
+    ) => {
+      const scale = new BleScale();
+      const told = await scale.commandsDuring(() =>
+        openWith(
+          { scale },
+          { style: ESPRESSO, machine, otherMethod: other, settings },
+        ),
+      );
+      expect(told).withContext('beside it').toEqual([]);
+      return scale;
+    };
+
+    it('is set back once a method without a machine is chosen, before the brew starts its timer', async () => {
+      const scale = await openBeside();
+      const change = () => scale.commandsDuring(() => driver.changeMethod());
+      expect(await change()).toEqual(SET_BACK);
+      expect([await change(), await change()])
+        .withContext('there and back')
+        .toEqual([[], []]);
+      expect(await scale.commandsDuring(() => driver.press('start'))).toEqual([
+        'START',
+      ]);
+    });
+
+    it('is set back as well where the brew was reset before', async () => {
+      const scale = await openBeside();
+      await driver.press('start');
+      await driver.wait(3000);
+      await driver.press('finish');
+      await driver.press('reset');
+      expect(scale.commands).toEqual([]);
+      expect(await scale.commandsDuring(() => driver.changeMethod())).toEqual(
+        SET_BACK,
+      );
+    });
+
+    it('is set back once, with the reset, where the method was changed in the brew', async () => {
+      const scale = await openBeside();
+      await driver.press('start');
+      await driver.changeMethod();
+      await driver.press('finish');
+      expect(scale.commands).toEqual([]);
+      expect(await scale.commandsDuring(() => driver.press('reset'))).toEqual(
+        SET_BACK,
+      );
+    });
+
+    it('is then told only what the settings say for a brew that opens', async () => {
+      const scale = await openBeside(
+        {},
+        {
+          bluetooth_scale_tare_on_brew: false,
+          bluetooth_scale_stop_timer_on_brew: false,
+        },
+      );
+      expect(await scale.commandsDuring(() => driver.changeMethod())).toEqual([
+        'RESET',
+      ]);
+    });
+
+    it('is left alone when the other method has one as well, also while that connects', async () => {
+      const scale = await openBeside({ machine });
+      machine.connectsAfter = 700;
+      expect(await scale.commandsDuring(() => driver.changeMethod())).toEqual(
+        [],
+      );
     });
   });
 

@@ -11,6 +11,7 @@ import {
   uninstallFakeClock,
 } from '../../../../test-utils/fake-clock';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
+import { sourcesWith } from './sources-with';
 
 /** That of a pressure sensor is in the specs of SensorLinks and of whole brews. */
 describe('BrewBrewingGraphComponent hint on a silent scale', () => {
@@ -49,6 +50,7 @@ describe('BrewBrewingGraphComponent hint on a silent scale', () => {
         announcer: { announce },
         uiLog: { warn },
         scaleSilenceHint: signal<string | null>(null),
+        ...sourcesWith(() => ({ scale: true })),
       },
     );
     spyOn(component, 'setActualSmartInformation').and.stub();
