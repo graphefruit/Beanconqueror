@@ -132,6 +132,23 @@ describe('ProductPageService', () => {
     expect(get.calls.mostRecent().args[0]).toBe('https://roaster.example/new');
   });
 
+  it('asks for a page without the fragment of its address, also after a redirect', async () => {
+    get.and.returnValues(
+      Promise.resolve(
+        response('', 'text/html', 301, { Location: '/kiambu-aa#notes' }),
+      ),
+      Promise.resolve(response(PAGE)),
+    );
+
+    expect(
+      await service.read('https://roaster.example/kiambu?lot=3#reviews'),
+    ).toBe(STORY);
+    expect(get.calls.allArgs().map(([url]) => url)).toEqual([
+      'https://roaster.example/kiambu?lot=3',
+      'https://roaster.example/kiambu-aa',
+    ]);
+  });
+
   it('gives up on redirects without end or away from the web', async () => {
     const to = (location: string) => () =>
       Promise.resolve(response('', 'text/html', 302, { Location: location }));

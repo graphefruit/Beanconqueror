@@ -608,12 +608,12 @@ describe('AiImportPage', () => {
           pageResult = result;
           bean.url = 'https://label.example/';
           await open(['a.jpg']);
-          type('https://roaster.example/kiambu');
+          type('https://roaster.example/kiambu#notes');
 
           start();
           await settle();
 
-          expect(bean.url).toBe('https://roaster.example/kiambu');
+          expect(bean.url).toBe('https://roaster.example/kiambu#notes');
         });
       }
 

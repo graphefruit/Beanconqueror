@@ -93,9 +93,12 @@ async function load(
  * from a non-browser TLS stack triggers Cloudflare 403 on Shopify shops.
  * Falls back once to the browser User-Agent if a shop refuses the native client.
  */
-async function request(url: string): Promise<HttpResponse> {
+async function request(address: string): Promise<HttpResponse> {
+  // iOS sends the fragment along as part of the path, which no shop knows.
+  const url = new URL(address);
+  url.hash = '';
   const options = {
-    url,
+    url: url.href,
     responseType: 'arraybuffer' as const,
     connectTimeout: TIMEOUT_MS,
     readTimeout: TIMEOUT_MS,
