@@ -214,6 +214,7 @@ describe('The data updates of 9.0', () => {
         'UPDATE_18',
         'UPDATE_19',
         'UPDATE_20',
+        'UPDATE_21',
       ]),
     );
     for (const method of FILE_CHANGES) {
@@ -288,7 +289,7 @@ describe('The data updates without the list of the done ones, on an iPhone', () 
 
   it('all run after the import of a backup that has none, although this installation has done them', async () => {
     const device = await startInstallation(
-      createLegacyData({ brews: 1, beans: 1, dataUpdatesDone: 20 }),
+      createLegacyData({ brews: 1, beans: 1, dataUpdatesDone: 21 }),
       jasmine.createSpy('backup').and.resolveTo(true),
     );
     // Its beans keep their photo and their origin in fields of their own.
@@ -446,6 +447,41 @@ describe('The vessels of the brews of a backup', () => {
     expect(vesselOf(oldMug.config.uuid)).toBe(mug);
     expect(vesselOf(otherMug.config.uuid)).toBe(mug);
     expect(brewsOf(device).filter(hasLegacyVessel)).toEqual([]);
+  });
+});
+
+describe('The cut brews of a backup', () => {
+  it('get the time they were cut to, also when the backup says the update is done', async () => {
+    spyOn(
+      StorageClass.prototype as unknown as {
+        showAlertSafely: () => Promise<void>;
+      },
+      'showAlertSafely',
+    ).and.resolveTo();
+    // 8.8 was installed over the newer app again, and a graph was cut there.
+    const backup = createLegacyData({
+      brews: 2,
+      beans: 1,
+      dataUpdatesDone: 21,
+    });
+    Object.assign(backup.BREWS[0], {
+      brew_time: 29,
+      brew_time_milliseconds: 28500,
+    });
+    const device = await startInstallation(
+      backup,
+      jasmine.createSpy('backup').and.resolveTo(true),
+    );
+
+    await TestBed.inject(UIUpdate).checkUpdate(true);
+
+    const timeOf = (_brew: Record<string, unknown>) => [
+      _brew.brew_time,
+      _brew.brew_time_milliseconds,
+    ];
+    const [cut, other] = device.data.get('BREWS') as Record<string, unknown>[];
+    expect(timeOf(cut)).toEqual([28, 500]);
+    expect(timeOf(other)).toEqual(timeOf(backup.BREWS[1]));
   });
 });
 
