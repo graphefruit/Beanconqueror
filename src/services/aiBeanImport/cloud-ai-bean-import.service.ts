@@ -139,6 +139,7 @@ export class CloudAIBeanImportService {
       setStep('ocr');
       progress?.('read');
       ({ ocrResults } = await this.cameraOcr.ocrFromPhotoPaths(photoPaths));
+      signal?.throwIfAborted();
     } else {
       setStep('page');
     }
@@ -147,6 +148,7 @@ export class CloudAIBeanImportService {
     if (pageText !== undefined) {
       progress?.('page');
       page = await pageText;
+      signal?.throwIfAborted();
     }
     if (ocrResults.length === 0 && page === undefined) {
       throw new Error('No text found on the photos or the product page');

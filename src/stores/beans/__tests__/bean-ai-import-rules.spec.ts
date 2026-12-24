@@ -87,7 +87,10 @@ describe('bean AI import rules', () => {
         'a time-out',
         failedAt(
           'cloud_api',
-          named('TimeoutError', 'Cloud LLM request timed out after 30 seconds'),
+          named(
+            'TimeoutError',
+            'Cloud LLM request timed out after 120 seconds',
+          ),
         ),
         { kind: 'noAnswer' },
       ],

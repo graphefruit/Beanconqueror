@@ -1044,8 +1044,8 @@ describe('cloud-llm-communication.service', () => {
       ).toBeRejectedWithError('Cloud LLM API error (403): ');
     });
 
-    it('should throw timeout error when request exceeds 30 seconds', async () => {
-      // WHY: We use AbortController to enforce a 30s timeout
+    it('should throw timeout error when request exceeds 120 seconds', async () => {
+      // WHY: We use AbortController to enforce a 120s timeout
 
       // Arrange
       const config = createConfig();
@@ -1060,7 +1060,7 @@ describe('cloud-llm-communication.service', () => {
 
       // Assert
       await expectAsync(request).toBeRejectedWithError(
-        'Cloud LLM request timed out after 30 seconds',
+        'Cloud LLM request timed out after 120 seconds',
       );
       // The app log keeps only the type of the error; it names the cause.
       await expectAsync(request).toBeRejectedWith(
@@ -1130,7 +1130,54 @@ describe('cloud-llm-communication.service', () => {
             cancel.signal,
           ),
         ).toBeRejectedWith(jasmine.objectContaining({ name: 'AbortError' }));
+        expect(fetchSpy).not.toHaveBeenCalled();
       });
+    });
+
+    describe('on a device, whose native request does not know the signal', () => {
+      const never = new Promise<never>(() => undefined);
+
+      beforeEach(() => {
+        jasmine.clock().install();
+        fetchSpy.and.returnValue(never);
+      });
+
+      afterEach(() => jasmine.clock().uninstall());
+
+      it('is given up at once when the user cancels', async () => {
+        const cancel = new AbortController();
+        const request = sendCloudLLMPrompt(
+          createConfig(),
+          messages,
+          undefined,
+          cancel.signal,
+        );
+        await expectAsync(request).toBePending();
+
+        cancel.abort();
+
+        await expectAsync(request).toBeRejectedWith(
+          jasmine.objectContaining({ name: 'AbortError' }),
+        );
+      });
+
+      for (const [what, response] of [
+        ['no answer comes', never],
+        ['its answer does not end', { ok: true, json: () => never }],
+      ] as const) {
+        it(`is given up after two minutes when ${what}`, async () => {
+          fetchSpy.and.returnValue(response);
+          const request = sendCloudLLMPrompt(createConfig(), messages);
+
+          jasmine.clock().tick(119_999);
+          await expectAsync(request).toBePending();
+          jasmine.clock().tick(1);
+
+          await expectAsync(request).toBeRejectedWith(
+            jasmine.objectContaining({ name: 'TimeoutError' }),
+          );
+        });
+      }
     });
   });
 });

@@ -1,6 +1,8 @@
 import { AI_PROVIDER_ENUM } from '../../enums/settings/aiProvider';
 
 const DEFAULT_TEMPERATURE = 0.1;
+/** A model that thinks first or copies a long note can take over a minute. */
+const REQUEST_TIMEOUT_MS = 120_000;
 const TEMPERATURE_REJECTION_PATTERNS: readonly RegExp[] = [
   /["'`]?\btemperature\b["'`]?(?:\s+(?:parameter|setting|value))?\s+(?:is\s+)?(?:unsupported|not supported|deprecated)\b/i,
   /\b(?:unsupported|not supported|deprecated)\b(?:\s+(?:parameter|setting|value))?[\s:'"`-]*\btemperature\b["'`]?/i,
@@ -298,6 +300,35 @@ function isTemperatureRejection(error: unknown): boolean {
   );
 }
 
+/** Sends the request once and reads the answer. */
+async function request(
+  protocol: ProviderProtocol,
+  requestBody: object,
+  signal: AbortSignal,
+): Promise<CloudLLMResponse> {
+  const response = await fetch(protocol.url, {
+    method: 'POST',
+    headers: protocol.headers,
+    body: JSON.stringify(requestBody),
+    signal,
+  });
+
+  if (!response.ok) {
+    const errorBody = await response.text().catch(() => '');
+    throw new CloudLLMHttpError(response.status, errorBody);
+  }
+
+  const body: unknown = await response.json();
+  if (protocol.isCutOff(body)) {
+    // What can be read of it is a part, such as the label without the page.
+    const cutOff = new Error('Cloud LLM answer was cut off at its limit');
+    // The app log keeps only the name of an error.
+    cutOff.name = 'CutOffError';
+    throw cutOff;
+  }
+  return protocol.parseResponse(body);
+}
+
 async function sendOnce(
   protocol: ProviderProtocol,
   model: string,
@@ -305,37 +336,24 @@ async function sendOnce(
   options: BuildOptions,
   signal?: AbortSignal,
 ): Promise<CloudLLMResponse> {
+  signal?.throwIfAborted();
   const requestBody = protocol.buildRequestBody(model, messages, options);
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 30000);
+  const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   const cancel = () => controller.abort();
   signal?.addEventListener('abort', cancel);
-  if (signal?.aborted) {
-    controller.abort();
-  }
+  // The native request does not know the signal; its late answer is dropped.
+  const aborted = new Promise<never>((_, reject) => {
+    controller.signal.addEventListener('abort', () =>
+      reject(new DOMException('', 'AbortError')),
+    );
+  });
 
   try {
-    const response = await fetch(protocol.url, {
-      method: 'POST',
-      headers: protocol.headers,
-      body: JSON.stringify(requestBody),
-      signal: controller.signal,
-    });
-
-    if (!response.ok) {
-      const errorBody = await response.text().catch(() => '');
-      throw new CloudLLMHttpError(response.status, errorBody);
-    }
-
-    const body: unknown = await response.json();
-    if (protocol.isCutOff(body)) {
-      // What can be read of it is a part, such as the label without the page.
-      const cutOff = new Error('Cloud LLM answer was cut off at its limit');
-      // The app log keeps only the name of an error.
-      cutOff.name = 'CutOffError';
-      throw cutOff;
-    }
-    return protocol.parseResponse(body);
+    return await Promise.race([
+      aborted,
+      request(protocol, requestBody, controller.signal),
+    ]);
   } catch (error: unknown) {
     if (signal?.aborted) {
       // Cancelled by the user: no time-out to report.
@@ -343,7 +361,7 @@ async function sendOnce(
     }
     if (error instanceof Error && error.name === 'AbortError') {
       const timeoutError = new Error(
-        'Cloud LLM request timed out after 30 seconds',
+        `Cloud LLM request timed out after ${REQUEST_TIMEOUT_MS / 1000} seconds`,
       );
       // The app log keeps only the name of an error.
       timeoutError.name = 'TimeoutError';

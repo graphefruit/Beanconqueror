@@ -216,6 +216,38 @@ describe('CloudAIBeanImportService', () => {
       });
     });
 
+    for (const cancelledAt of ['read', 'page'] as const) {
+      it(`asks the provider nothing when it is cancelled at the step "${cancelledAt}"`, async () => {
+        const cancel = new AbortController();
+        // As the page service does it: given up at once, with nothing read.
+        readPage.and.callFake(
+          (_: string, given: AbortSignal) =>
+            new Promise((resolve) =>
+              given.addEventListener('abort', () => resolve(undefined)),
+            ),
+        );
+        stages = [];
+
+        await expectAsync(
+          service.extractBeanDataFromImages(
+            ['photo.jpg'],
+            (stage) => {
+              stages.push(stage);
+              if (stage === cancelledAt) {
+                cancel.abort();
+              }
+            },
+            cancel.signal,
+            url,
+          ),
+        ).toBeRejected();
+
+        expect(stages.at(-1)).toBe(cancelledAt);
+        expect(extractAllFields).not.toHaveBeenCalled();
+        expect(uiLog.error).not.toHaveBeenCalled();
+      });
+    }
+
     it('fails at the page when no photos are given and it cannot be read', async () => {
       readPage.and.resolveTo(undefined);
 
