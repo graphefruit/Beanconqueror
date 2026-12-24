@@ -2,6 +2,7 @@ import de from '../../../assets/i18n/de.json';
 import en from '../../../assets/i18n/en.json';
 import es from '../../../assets/i18n/es.json';
 import ja from '../../../assets/i18n/ja.json';
+import { BluetoothTypes, ScaleType } from '../../../classes/devices/types';
 import { Settings } from '../../../classes/settings/settings';
 import { ISettings } from '../../../interfaces/settings/iSettings';
 import {
@@ -248,6 +249,33 @@ describe('settings search', () => {
         'scale.commandDelay',
       ),
     ).toBeUndefined();
+  });
+
+  it('leads a search for the heartbeat to the connection mode that hides it', () => {
+    const found = (fields: Partial<ISettings>) =>
+      searchSettings('heartbeat', en, en, settings(fields)).map(({ id }) => id);
+
+    expect(found({ bluetooth_scale_acaia_connection_mode: 'V3' })).toEqual([
+      'scale.acaiaConnectionMode',
+    ]);
+    // On the page of an Acaia that always uses the open protocol, no mode shows either.
+    expect(
+      found({
+        scale_id: 'S1',
+        bluetooth_scale_acaia_connection_mode: 'V1',
+        known_bluetooth_devices: [
+          {
+            kind: BluetoothTypes.SCALE,
+            type: ScaleType.LUNAR,
+            id: 'S1',
+            name: 'ACAIAS-P1A2B',
+            label: '',
+            last_connected: 0,
+            platform: '',
+          },
+        ],
+      }),
+    ).toEqual(['devices.scale']);
   });
 
   it('sorts by score, best first', () => {

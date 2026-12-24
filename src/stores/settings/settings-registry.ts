@@ -239,7 +239,7 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
       visible: (s) =>
         globalScaleValueShown(s, true) &&
         !isAcaiaOpenMode(s.bluetooth_scale_acaia_connection_mode),
-      parent: 'devices.scale',
+      parent: 'scale.acaiaConnectionMode',
       field: 'acaia_heartbeat_command_delay',
       labelKey: 'SMART_SCALE_ACAIA_HEARTBEAT_TIMER',
       descKey: 'SMART_SCALE_ACAIA_HEARTBEAT_TIMER_TOOLTIP',
