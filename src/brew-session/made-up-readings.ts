@@ -24,6 +24,7 @@ export class MadeUpReadings {
 
   /** The brew begins: the weight rises from 0 g on, the sensors go on from anywhere. */
   public start(): void {
+    this.stop();
     let grams = 0;
     let bar = between(0, HIGHEST_BAR);
     let celsius = between(0, HIGHEST_CELSIUS);

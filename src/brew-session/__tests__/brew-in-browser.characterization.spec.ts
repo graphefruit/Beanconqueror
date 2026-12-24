@@ -9,8 +9,9 @@ const IN_BROWSER = { inBrowser: true, scale: undefined } as const;
 /** Where the app has no Bluetooth it makes readings up, so that a brew can be looked at all the same. */
 describe('Brew session in a browser', () => {
   let driver: BrewSessionDriver;
-  const { expectUnseen, startEspresso, awaitShot, openPourOver, pressures } =
-    useBrewSession((own) => (driver = own));
+  const { startEspresso, awaitShot, openPourOver, pressures } = useBrewSession(
+    (own) => (driver = own),
+  );
 
   const brewFor = async (ms: number) => {
     await driver.wait(ms);
@@ -98,37 +99,24 @@ describe('Brew session in a browser', () => {
     },
   );
 
-  describe('that nobody goes on with', () => {
-    beforeEach(() =>
-      expectUnseen(
-        jasmine.arrayContaining([jasmine.stringContaining('100 ms')]),
-      ),
-    );
+  it('measures nothing once it is left', async () => {
+    await startEspresso(IN_BROWSER);
+    await driver.wait(2000);
+    await driver.leave();
+    const left = samples();
+    await driver.wait(6000);
 
-    itKnownWrong(
-      'measures nothing once it is left',
-      'it goes on for ever',
-      async () => {
-        await startEspresso(IN_BROWSER);
-        await driver.wait(2000);
-        await driver.leave();
+    expect(samples()).toEqual(left);
+    expect(driver.running()).toEqual([]);
+  });
 
-        expect(driver.running()).toEqual([]);
-      },
-    );
+  it('measures nothing any more once "Stop waiting" has ended the wait for its machine', async () => {
+    const machine = new SanremoStub({ mode: SanremoYOUMode.LISTENING });
+    await awaitShot({ ...IN_BROWSER, machine });
+    await driver.wait(2000);
+    await driver.press('stopWaiting');
+    await driver.wait(2000);
 
-    itKnownWrong(
-      'measures nothing any more once "Stop waiting" has ended the wait for its machine',
-      'it goes on for ever',
-      async () => {
-        const machine = new SanremoStub({ mode: SanremoYOUMode.LISTENING });
-        await awaitShot({ ...IN_BROWSER, machine });
-        await driver.wait(2000);
-        await driver.press('stopWaiting');
-        await driver.wait(2000);
-
-        expect(samples()).toEqual([0, 0, 0]);
-      },
-    );
+    expect(samples()).toEqual([0, 0, 0]);
   });
 });

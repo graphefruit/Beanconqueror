@@ -1489,6 +1489,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.awaitsShot.set(false);
     this.weightStops.forget();
     this.recording = false;
+    this.madeUpReadings?.stop();
     // From its release on, another scale can be heard, too. That one had no part
     // in the brew, so it is not set back.
     this.deattachToWeightChange();
@@ -2513,6 +2514,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.deattachToTextToSpeedChange();
     this.scaleLink.dispose();
     this.machineLink.dispose();
+    this.madeUpReadings?.stop();
 
     if (this.settings?.text_to_speech_active) {
       this.textToSpeech.end();

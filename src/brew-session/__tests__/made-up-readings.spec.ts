@@ -86,4 +86,11 @@ describe('The readings that a browser makes up', () => {
     await advance(100);
     expect(valuesOf('weight')[0]).toBeLessThan(2.01);
   });
+
+  it('come once also where nobody has ended those of the brew before', async () => {
+    readings.start();
+    await advance(1000);
+
+    expect(made.length).toBe(30);
+  });
 });
