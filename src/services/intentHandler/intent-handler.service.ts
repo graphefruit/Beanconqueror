@@ -118,6 +118,7 @@ export class IntentHandlerService {
    * rather than the last link, so two links before the next run both count.
    */
   private readonly openedLinks = signal<readonly string[]>([]);
+  private linkCame = false;
 
   constructor() {
     effect(() => {
@@ -150,7 +151,13 @@ export class IntentHandlerService {
 
   /** Opens a link that a native callback hands over, see `openedLinks`. */
   public openLink(url: string): void {
+    this.linkCame = true;
     this.openedLinks.update((links) => [...links, url]);
+  }
+
+  /** Whether a link came since the app started, so also the one that opened it. */
+  public hadLink(): boolean {
+    return this.linkCame;
   }
 
   public async handleQRCodeLink(_url) {

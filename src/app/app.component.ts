@@ -523,7 +523,11 @@ export class AppComponent implements AfterViewInit {
       );
       return;
     }
-    if (target.view === STARTUP_VIEW_ENUM.ADD_BREW) {
+    // Beside this form the brew of a link would not open.
+    if (
+      target.view === STARTUP_VIEW_ENUM.ADD_BREW &&
+      !this.intentHandlerService.hadLink()
+    ) {
       await this.__trackNewBrew();
     }
   }

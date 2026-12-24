@@ -79,8 +79,9 @@ sequenceDiagram
     App->>App: __setDeviceLanguage(), so messages of the migrations are in the app language
     App->>Update: __checkUpdate() → UIUpdate.checkUpdate() (migrations)
     App->>Storage: DeleteCommands.finishInterrupted()
-    App->>App: __initApp(): analytics, ThemeService.initialize(),<br/>welcome/update screens, Bluetooth reconnect (after 3 s), startup view
+    App->>App: __initApp(): analytics, ThemeService.initialize(),<br/>welcome/update screens, Bluetooth reconnect (after 3 s)
     App->>Helper: setAppReady(1)
+    App->>App: __checkStartupView(): start view, without the form of a new brew<br/>when a link opened the app
     App->>App: AttachmentManifestService.start() (background, native only)
 ```
 
@@ -1971,7 +1972,8 @@ Re-count a row with, for example:
 
 Links from the OS (`appUrlOpen`) and from NFC tags arrive in native callbacks outside
 Angular. `IntentHandlerService.openLink` queues them in a signal, and an effect handles them
-within the next change detection run.
+within the next change detection run. One that opened the app waits until the app is ready; the
+start view then leaves out its form of a new brew (`hadLink()`), as only one such form opens.
 
 The other native callbacks and event sources, and whether what they change reaches a
 template. Only a signal, `markForCheck`, a view being added or removed, a

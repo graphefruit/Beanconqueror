@@ -32,6 +32,7 @@ describe('AppComponent start view', () => {
       uiAnalytics: { trackEvent },
       uiLog: jasmine.createSpyObj('UILog', ['log', 'info', 'error']),
       uiAlert: { showMessage },
+      intentHandlerService: { hadLink: () => false },
       __trackNewBrew: trackNewBrew,
       uiPreparationStorage: {
         getAllEntries: () => preparations,
