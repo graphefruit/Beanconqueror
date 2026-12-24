@@ -1,4 +1,5 @@
 import { advance } from '../../test-utils/fake-clock';
+import { buttonsIn, tap } from '../../test-utils/tap';
 import { typeInto } from '../../test-utils/type-into';
 import type {
   BaristaScreen,
@@ -19,6 +20,7 @@ const PROGRAM_OF_NAME = new Map<string, Program | undefined>([
   ['SANREMO_BREW.PROGRAM_MANUAL', 'M'],
   ['SANREMO_BREW.PROGRAM_UNKNOWN', undefined],
 ]);
+const LOOK_FOR_SCALE = 'CONNECT_SCALE';
 /** Longer than a long press takes, and than the app waits for the click of the lifted finger. */
 const LONG_PRESS_MS = 600;
 
@@ -52,6 +54,18 @@ export class RenderedBaristaScreen implements BaristaScreen {
       'ion-card[color=danger] ion-button',
       'button to connect the machine again',
     ).click();
+    await advance();
+  }
+
+  public offersScale(): boolean {
+    return buttonsIn(this.page).some(
+      ({ button, name }) =>
+        name === LOOK_FOR_SCALE && !button.closest('[hidden]'),
+    );
+  }
+
+  public async lookForScale(): Promise<void> {
+    tap(this.page, LOOK_FOR_SCALE);
     await advance();
   }
 

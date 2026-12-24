@@ -2,6 +2,7 @@ import {
   AfterViewInit,
   ChangeDetectionStrategy,
   Component,
+  computed,
   DestroyRef,
   ElementRef,
   HostListener,
@@ -54,7 +55,6 @@ import { HeaderComponent } from '../../../components/header/header.component';
 import { ChipButtonDirective } from '../../../directive/chip-button.directive';
 import { LongPressDirective } from '../../../directive/long-press.directive';
 import { BREW_QUANTITY_TYPES_ENUM } from '../../../enums/brews/brewQuantityTypes';
-import { BluetoothDeviceChooserPopoverComponent } from '../../../popover/bluetooth-device-chooser-popover/bluetooth-device-chooser-popover.component';
 import { Announcer } from '../../../services/a11y/announcer.service';
 import {
   CoffeeBluetoothDevicesService,
@@ -76,9 +76,11 @@ import {
 } from '../../../stores/baristamode/baristamode-brew-commands';
 import { toLegacyShot } from '../../../stores/baristamode/baristamode-brew.store';
 import { BeanStore } from '../../../stores/beans/bean.store';
+import { DeviceCommands } from '../../../stores/devices/device-commands';
 import { MillStore } from '../../../stores/mills/mill.store';
 import { PreparationStore } from '../../../stores/preparations/preparation.store';
 import { scaleTitle } from '../../../stores/settings/scale-role-rules';
+import { SettingsStore } from '../../../stores/settings/settings.store';
 import { SettingsPopoverBluetoothActionsComponent } from '../../settings/settings-popover-bluetooth-actions/settings-popover-bluetooth-actions.component';
 import { baristaGraphHeight } from './barista-graph-height';
 
@@ -126,11 +128,17 @@ export class BaristaPage implements OnInit, AfterViewInit, OnDestroy {
   private readonly announcer = inject(Announcer);
   private readonly translate = inject(TranslateService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly devices = inject(DeviceCommands);
+  private readonly storedSettings = inject(SettingsStore).settings;
   public data: Brew = new Brew();
 
   /** Undefined until the first reading, so that opening the screen announces nothing. */
   protected readonly machineConnected = signal<boolean | undefined>(undefined);
   protected readonly scaleConnected = signal<boolean | undefined>(undefined);
+  /** The app looks by itself for one that is set up. */
+  protected readonly lacksScale = computed(
+    () => !this.scaleConnected() && !this.storedSettings().scale_id,
+  );
 
   @ViewChild('ionHeader', { read: ElementRef, static: true })
   public ionHeader: ElementRef;
@@ -201,7 +209,7 @@ export class BaristaPage implements OnInit, AfterViewInit, OnDestroy {
     });
   }
 
-  async ngOnInit() {
+  public ngOnInit(): void {
     this.uiHelper.deviceKeepAwake();
     this.refreshScaleConnection();
     this.bleManager
@@ -217,14 +225,6 @@ export class BaristaPage implements OnInit, AfterViewInit, OnDestroy {
       this.refreshMachineConnection();
       this.refreshScaleConnection();
     }, CONNECTION_CHECK_MS);
-
-    if (this.platform.is('capacitor')) {
-      await this.checkIfScaleIsConnected();
-      // Left while the dialog was open: nothing may start after ngOnDestroy.
-      if (this.destroyRef.destroyed) {
-        return;
-      }
-    }
 
     this.__connectSmartScale();
 
@@ -577,31 +577,10 @@ export class BaristaPage implements OnInit, AfterViewInit, OnDestroy {
     this.brewBrewing?.brewBrewingPreparationDeviceEl?.baristaWeightsFromMachine();
   }
 
-  private async checkIfScaleIsConnected() {
-    const checkDevices = this.uiSettingsStorage.getSettings();
-    const scale_id: string = checkDevices.scale_id;
-    if (scale_id) {
-      //We got an scale, just needs to be connected
-    } else {
-      //We got no scale, so ask user to connect one.
-      await this.uiAlert.showMessage(
-        'PREPARATION_DEVICE.TYPE_SANREMO_YOU.NO_SCALE_CONNECTED_PLEASE_CONNECT_ONE',
-        undefined,
-        undefined,
-        true,
-      );
-      await this.connectDevice(BluetoothTypes.SCALE);
-    }
+  protected connectScale(): Promise<void> {
+    return this.devices.connect(BluetoothTypes.SCALE);
   }
-  public async connectDevice(_type: BluetoothTypes) {
-    const modal = await this.modalController.create({
-      component: BluetoothDeviceChooserPopoverComponent,
-      id: BluetoothDeviceChooserPopoverComponent.POPOVER_ID,
-      componentProps: { bluetoothTypeSearch: _type },
-    });
-    await modal.present();
-    await modal.onWillDismiss();
-  }
+
   private async updateSanremoYOUDoses(_doses) {
     const doses = _doses;
 

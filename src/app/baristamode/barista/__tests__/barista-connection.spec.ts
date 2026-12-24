@@ -1,4 +1,11 @@
-import { Component, input, model, output, signal } from '@angular/core';
+import {
+  Component,
+  input,
+  model,
+  output,
+  signal,
+  WritableSignal,
+} from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
 
@@ -13,6 +20,7 @@ import { BluetoothTypes } from '../../../../classes/devices/types';
 import { Settings } from '../../../../classes/settings/settings';
 import { BrewBrewingComponent } from '../../../../components/brews/brew-brewing/brew-brewing.component';
 import { PREPARATION_TYPES } from '../../../../enums/preparations/preparationTypes';
+import { ISettings } from '../../../../interfaces/settings/iSettings';
 import { Announcer } from '../../../../services/a11y/announcer.service';
 import {
   CoffeeBluetoothDevicesService,
@@ -26,11 +34,14 @@ import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
 import { VisualizerService } from '../../../../services/visualizerService/visualizer-service.service';
 import { BaristamodeBrewCommands } from '../../../../stores/baristamode/baristamode-brew-commands';
 import { BeanStore, ingestBean } from '../../../../stores/beans/bean.store';
+import { DeviceCommands } from '../../../../stores/devices/device-commands';
 import { ingestMill, MillStore } from '../../../../stores/mills/mill.store';
 import {
   ingestPreparation,
   PreparationStore,
 } from '../../../../stores/preparations/preparation.store';
+import { SettingsStore } from '../../../../stores/settings/settings.store';
+import { buttonsIn, tap } from '../../../../test-utils/tap';
 import { BaristaPage } from '../barista.page';
 
 /** The embedded brew is not part of these tests; the page asks the machine through its own method. */
@@ -53,6 +64,9 @@ describe('BaristaPage connections', () => {
   let bluetoothEvents: Subject<CoffeeBluetoothServiceEvent>;
   let announce: jasmine.Spy;
   let settings: Settings;
+  /** The same as a store holds them; a change is seen at once. */
+  let storedSettings: WritableSignal<Pick<ISettings, 'scale_id'>>;
+  let lookFor: jasmine.Spy<DeviceCommands['connect']>;
   let showMessage: jasmine.Spy;
   let queryParams: Record<string, string>;
 
@@ -64,6 +78,12 @@ describe('BaristaPage connections', () => {
     return Array.from(
       (fixture.nativeElement as HTMLElement).querySelectorAll('ion-chip'),
     ).map((chip) => chip.getAttribute('aria-label'));
+  }
+
+  function offersScale(): boolean {
+    return buttonsIn(fixture.nativeElement as HTMLElement).some(
+      ({ name }) => name === 'CONNECT_SCALE',
+    );
   }
 
   function brewCardHidden(): boolean {
@@ -98,6 +118,10 @@ describe('BaristaPage connections', () => {
     announce = jasmine.createSpy('announce').and.returnValue(true);
     settings = new Settings();
     settings.scale_id = 'scale';
+    storedSettings = signal({ scale_id: 'scale' });
+    lookFor = jasmine
+      .createSpy<DeviceCommands['connect']>('connect')
+      .and.resolveTo();
     showMessage = jasmine.createSpy('showMessage').and.resolveTo();
 
     TestBed.overrideComponent(BaristaPage, {
@@ -130,6 +154,8 @@ describe('BaristaPage connections', () => {
           provide: UISettingsStorage,
           useValue: { getSettings: () => settings },
         },
+        { provide: SettingsStore, useValue: { settings: storedSettings } },
+        { provide: DeviceCommands, useValue: { connect: lookFor } },
         {
           provide: UIHelper,
           useValue: jasmine.createSpyObj('UIHelper', [
@@ -402,27 +428,56 @@ describe('BaristaPage connections', () => {
     expect(bluetoothEvents.observed).toBeFalse();
   });
 
-  it('starts nothing more when it is left while asking for a scale', async () => {
+  it('offers to connect a scale as long as none is set up, and none in a browser', async () => {
     onDevice = true;
-    settings.scale_id = undefined;
-    let closeMessage: () => void = () => undefined;
-    showMessage.and.returnValue(
-      new Promise<void>((resolve) => (closeMessage = resolve)),
-    );
-    const modal = {
-      present: jasmine.createSpy('present').and.resolveTo(),
-      onWillDismiss: jasmine.createSpy('onWillDismiss').and.resolveTo({}),
-    };
-    (TestBed.inject(ModalController).create as jasmine.Spy).and.resolveTo(
-      modal,
-    );
-    fixture = TestBed.createComponent(BaristaPage);
-    page = fixture.componentInstance;
-    askedMachine = spyOn(page, 'isWebSocketConnected').and.returnValue(false);
+    storedSettings.set({ scale_id: '' });
+    await open();
+    expect(offersScale()).withContext('none is set up').toBeTrue();
+
+    scale = new SayingScale();
+    bluetoothEvents.next(CoffeeBluetoothServiceEvent.CONNECTED_SCALE);
+    storedSettings.set({ scale_id: 'scale' });
     fixture.detectChanges();
+    expect(offersScale()).withContext('it is connected').toBeFalse();
+
+    scale = undefined;
+    after(250);
+    expect(offersScale()).withContext('it is only away').toBeFalse();
+
+    storedSettings.set({ scale_id: '' });
+    fixture.detectChanges();
+    expect(offersScale()).withContext('it is forgotten').toBeTrue();
 
     fixture.destroy();
-    closeMessage();
+    onDevice = false;
+    await open();
+    expect(offersScale()).withContext('in a browser').toBeFalse();
+  });
+
+  it('looks for a scale only once that is tapped', async () => {
+    onDevice = true;
+    storedSettings.set({ scale_id: '' });
+    await open();
+    after(10_000);
+    expect(showMessage).not.toHaveBeenCalled();
+    expect(lookFor).not.toHaveBeenCalled();
+
+    tap(fixture.nativeElement as HTMLElement, 'CONNECT_SCALE');
+    expect(lookFor).toHaveBeenCalledOnceWith(BluetoothTypes.SCALE);
+  });
+
+  it('starts nothing more when it is left while it looks for a scale', async () => {
+    onDevice = true;
+    storedSettings.set({ scale_id: '' });
+    let closeSearch: () => void = () => undefined;
+    lookFor.and.returnValue(
+      new Promise<void>((resolve) => (closeSearch = resolve)),
+    );
+    await open();
+    tap(fixture.nativeElement as HTMLElement, 'CONNECT_SCALE');
+
+    fixture.destroy();
+    closeSearch();
     await fixture.whenStable();
     await new Promise<void>((resolve) => queueMicrotask(resolve));
     const asked = askedMachine.calls.count();
