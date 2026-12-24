@@ -1,10 +1,10 @@
+import type { WeightStop } from '../../../../brew-session/brew-session';
 import type { Suppliers } from '../../../../brew-session/rules/measure-sources';
 import type { ClockTime } from '../../../../brew-session/rules/timer-status';
 import type { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
 import type { IBrewGraphs } from '../../../../interfaces/brew/iBrewGraphs';
 import type { AppText } from '../../../../interfaces/i18n/appText';
 import type { IGraphColors } from '../../../../interfaces/settings/iGraphColors';
-import type { BrewTarget } from '../../../../stores/brews/live-view-rules';
 import {
   awaitedLiveSeries,
   LIVE_SERIES_IDS,
@@ -139,16 +139,18 @@ export function curvesOf(
 export interface MarkedMoments {
   readonly bloom?: ClockTime;
   readonly firstDrip?: ClockTime;
-  /** See brewTarget(). */
-  readonly target?: BrewTarget | null;
+  /** Where the app ends the brew, see BrewSession. */
+  readonly stopsAt?: WeightStop | null;
 }
 
 /**
- * The marks of a brew that a session runs. The target is a line only where something ends
- * the brew: at the water that somebody wants to pour nothing does.
+ * The marks of a brew that a session runs. The line at a weight says where the app stops
+ * it, not where its bar leads: that of a pour over goes to its water, past the weight at
+ * which the webhook is called. Where nobody weighs the brew, nothing stops it at a weight.
  */
 export function liveMarks(
-  { bloom, firstDrip, target }: MarkedMoments,
+  { weight }: Pick<Suppliers, 'weight'>,
+  { bloom, firstDrip, stopsAt }: MarkedMoments,
   style: PREPARATION_STYLE_TYPE | undefined,
   text: AppText,
   language: string,
@@ -164,7 +166,7 @@ export function liveMarks(
     style,
     text,
     language,
-    { programTarget: target && target.by !== 'water' ? target.grams : 0 },
+    { programTarget: weight === null ? 0 : (stopsAt?.grams ?? 0) },
   );
 }
 

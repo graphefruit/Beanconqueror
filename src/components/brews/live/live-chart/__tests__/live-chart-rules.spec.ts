@@ -1,11 +1,17 @@
 import en from '../../../../../assets/i18n/en.json';
-import type { Suppliers } from '../../../../../brew-session/rules/measure-sources';
+import type { WeightStop } from '../../../../../brew-session/brew-session';
+import type {
+  MeasureSources,
+  Suppliers,
+} from '../../../../../brew-session/rules/measure-sources';
 import { Settings } from '../../../../../classes/settings/settings';
 import { DEFAULT_GRAPH_COLORS } from '../../../../../data/defaultGraphColors';
 import { PREPARATION_STYLE_TYPE } from '../../../../../enums/preparations/preparationStyleTypes';
-import type { BrewTarget } from '../../../../../stores/brews/live-view-rules';
+import { webhookTarget } from '../../../../../stores/settings/settings-rules';
 import { NO_SUPPLIERS } from '../../../../../test-utils/no-suppliers';
+import { sourcesWith } from '../../../../../test-utils/sources-with';
 import { fileTranslator } from '../../../../../test-utils/translator';
+import { brewMarks } from '../../../graph/brew-marks';
 import { FlowSeriesBuffer } from '../../../graph/flow-series-buffer';
 import { FIXED_SERIES_IDS, type SeriesId } from '../../../graph/series-def';
 import {
@@ -24,6 +30,7 @@ import {
 const { ESPRESSO, POUR_OVER } = PREPARATION_STYLE_TYPE;
 const text = fileTranslator(en);
 const NOTHING_SWITCHED: SwitchedLines = new Map();
+const WEIGHED = sourcesWith({ scale: true });
 
 /** A buffer with one sample of each line. */
 function bufferWith(...ids: SeriesId[]): FlowSeriesBuffer {
@@ -254,12 +261,13 @@ describe('curvesOf', () => {
 
 describe('liveMarks', () => {
   const at = (seconds: number, milliseconds = 0) => ({ seconds, milliseconds });
-  const STOP: BrewTarget = { grams: 36, by: 'machine' };
+  const AT_36: WeightStop = { grams: 36, by: 'machine' };
 
   it('marks the pre-infusion of an espresso from the start, its first drip and where it stops', () => {
     expect(
       liveMarks(
-        { bloom: at(4, 500), firstDrip: at(7), target: STOP },
+        WEIGHED,
+        { bloom: at(4, 500), firstDrip: at(7), stopsAt: AT_36 },
         ESPRESSO,
         text,
         'en',
@@ -292,22 +300,68 @@ describe('liveMarks', () => {
   });
 
   it('marks the end of the bloom of any other brew', () => {
-    const [bloom] = liveMarks({ bloom: at(35) }, POUR_OVER, text, 'en');
+    const [bloom] = liveMarks(
+      WEIGHED,
+      { bloom: at(35) },
+      POUR_OVER,
+      text,
+      'en',
+    );
     expect(bloom).toEqual(jasmine.objectContaining({ kind: 'vline', t: 35 }));
   });
 
-  it('marks where the webhook stops as well, but not the water that somebody wants to pour', () => {
-    const ids = (target: BrewTarget | null) =>
-      liveMarks({ target }, POUR_OVER, text, 'en').map(({ id }) => id);
-    expect(ids({ grams: 36, by: 'webhook' })).toEqual(['target']);
-    expect(ids({ grams: 250, by: 'water' })).toEqual([]);
-    expect(ids(null)).toEqual([]);
+  it('marks where the webhook is called in a pour over as well, as the graph of the brew form does', () => {
+    const grams = webhookTarget({
+      webhook: { active: true, url: 'http://plug', defaultTargetWeight: 36 },
+      baristaMode: false,
+      machineEnds: false,
+      quantity: 0,
+    });
+    const known = brewMarks(
+      {
+        coffee_blooming_time: 0,
+        coffee_blooming_time_milliseconds: 0,
+        coffee_first_drip_time: 0,
+        coffee_first_drip_time_milliseconds: 0,
+        preparationDeviceBrew: undefined,
+      },
+      POUR_OVER,
+      text,
+      'en',
+      { machineEnds: false, webhookTarget: grams },
+    );
+    expect(known.map(({ id, y }) => [id, y])).toEqual([['target', 36]]);
+    expect(
+      liveMarks(
+        sourcesWith({ espresso: false, scale: true }),
+        { stopsAt: { grams, by: 'webhook' } },
+        POUR_OVER,
+        text,
+        'en',
+      ),
+    ).toEqual(known);
+  });
+
+  it('marks no weight where nothing stops the brew, nor where nobody weighs it', () => {
+    const stops = (sources: MeasureSources, stopsAt: WeightStop | null) =>
+      liveMarks(sources, { stopsAt }, ESPRESSO, text, 'en').map(({ y }) => y);
+    expect(stops(WEIGHED, null)).toEqual([]);
+    expect(stops(sourcesWith({ pressureSensor: true }), AT_36)).toEqual([]);
+    expect(stops(sourcesWith({ scale: true }, { scale: false }), AT_36))
+      .withContext('a scale that fails in the shot keeps its line')
+      .toEqual([36]);
   });
 
   it('marks nothing before anything is measured', () => {
-    expect(liveMarks({}, ESPRESSO, text, 'en')).toEqual([]);
+    expect(liveMarks(WEIGHED, {}, ESPRESSO, text, 'en')).toEqual([]);
     expect(
-      liveMarks({ bloom: at(0), firstDrip: at(0) }, ESPRESSO, text, 'en'),
+      liveMarks(
+        WEIGHED,
+        { bloom: at(0), firstDrip: at(0) },
+        ESPRESSO,
+        text,
+        'en',
+      ),
     ).toEqual([]);
   });
 });
@@ -316,6 +370,7 @@ describe('sameMarks', () => {
   it('goes by what is marked, not by who has made the list', () => {
     const marks = (seconds: number) =>
       liveMarks(
+        WEIGHED,
         { firstDrip: { seconds, milliseconds: 0 } },
         ESPRESSO,
         text,

@@ -217,8 +217,10 @@ describe('LiveChartComponent', () => {
     });
 
     it('has the line where the brew stops', async () => {
-      const target = { grams: 36, by: 'machine' } as const;
-      await create({ marks: liveMarks({ target }, ESPRESSO, text, 'en') });
+      const stopsAt = { grams: 36, by: 'machine' } as const;
+      await create({
+        marks: liveMarks(SCALE, { stopsAt }, ESPRESSO, text, 'en'),
+      });
       expect(texts()).toContain('Stop at weight 36.0 g');
     });
 
@@ -272,6 +274,7 @@ describe('LiveChartComponent', () => {
       await set({
         viewport: running(50),
         marks: liveMarks(
+          SCALE_AND_SENSOR,
           { firstDrip: { seconds: 6, milliseconds: 0 } },
           ESPRESSO,
           text,
@@ -367,9 +370,10 @@ describe('LiveChartComponent', () => {
   describe('marks', () => {
     const marksAt = (firstDrip: number) =>
       liveMarks(
+        SCALE,
         {
           firstDrip: { seconds: firstDrip, milliseconds: 0 },
-          target: { grams: 36, by: 'webhook' },
+          stopsAt: { grams: 36, by: 'webhook' },
         },
         ESPRESSO,
         text,

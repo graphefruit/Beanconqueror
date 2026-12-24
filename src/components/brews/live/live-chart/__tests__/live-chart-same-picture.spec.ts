@@ -13,17 +13,25 @@ import type {
   BrewSetup,
 } from '../../../../../brew-session/__tests__/brew-session-driver';
 import { METHOD } from '../../../../../brew-session/__tests__/brew-surroundings';
-import { SanremoStub } from '../../../../../brew-session/__tests__/machine-stubs';
+import {
+  PlugStub,
+  SanremoStub,
+} from '../../../../../brew-session/__tests__/machine-stubs';
 import { RecordedScale } from '../../../../../brew-session/__tests__/recorded-devices';
 import espresso from '../../../../../brew-session/__tests__/recordings/espresso.json';
 import filter from '../../../../../brew-session/__tests__/recordings/filter.json';
-import type { Suppliers } from '../../../../../brew-session/rules/measure-sources';
+import type { WeightStop } from '../../../../../brew-session/brew-session';
+import type {
+  ConnectedForBrew,
+  MeasureSources,
+} from '../../../../../brew-session/rules/measure-sources';
 import { BrewFlow } from '../../../../../classes/brew/brewFlow';
 import { Settings } from '../../../../../classes/settings/settings';
+import { PreparationDeviceType } from '../../../../../enums/preparationDevice/preparationDeviceType';
 import { PREPARATION_STYLE_TYPE } from '../../../../../enums/preparations/preparationStyleTypes';
-import type { BrewTarget } from '../../../../../stores/brews/live-view-rules';
+import { liveSuppliers } from '../../../../../stores/brews/live-view-rules';
 import { LiveViewHarness } from '../../../../../test-utils/live-view-harness';
-import { NO_SUPPLIERS } from '../../../../../test-utils/no-suppliers';
+import { sourcesWith } from '../../../../../test-utils/sources-with';
 import { liveViewport } from '../../../brew-brewing-graph/live-series-state';
 import type { ChartAnnotation } from '../../../graph/brew-chart-port';
 import type { SeriesId } from '../../../graph/series-def';
@@ -88,14 +96,16 @@ describe('LiveChartComponent beside the graph of the brew form', () => {
   let chart: ComponentRef<LiveChartComponent>;
   let place: HTMLElement;
   let style: PREPARATION_STYLE_TYPE;
-  let target: BrewTarget | null;
+  /** What the session tells of the brew. */
+  let sources: MeasureSources;
+  let stopsAt: WeightStop | null;
 
   beforeAll(() => loadUplot());
 
   beforeEach(() => {
     form = new LiveViewHarness();
     ({ driver } = form);
-    target = null;
+    stopsAt = null;
     const { prototype } = UplotRenderer;
     given = {
       attach: spyOn(prototype, 'attach').and.callThrough(),
@@ -127,13 +137,14 @@ describe('LiveChartComponent beside the graph of the brew form', () => {
       .at(-1).args[0];
   };
 
-  /** Shows the chart beside the live view; `from` names the devices as the session does. */
+  /** Shows the chart beside the live view; `devices` are those of `setup`. */
   async function open(
     setup: Partial<BrewSetup>,
-    from: Partial<Suppliers>,
+    devices: Partial<ConnectedForBrew>,
     switched: readonly SeriesId[] = [],
   ): Promise<void> {
     style = setup.style ?? ESPRESSO;
+    sources = sourcesWith({ espresso: style === ESPRESSO, ...devices });
     await form.open({ scale: new RecordedScale(), ...setup });
     await form.openLiveView();
     chart = createComponent(LiveChartComponent, {
@@ -146,7 +157,6 @@ describe('LiveChartComponent beside the graph of the brew form', () => {
       config: { uuid: METHOD, unix_timestamp: 0 },
       style_type: style,
     });
-    chart.setInput('suppliers', { ...NO_SUPPLIERS, ...from });
     chart.setInput('switched', new Map(switched.map((id) => [id, true])));
     chart.setInput('buffer', lastGiven('attach'));
     chart.setInput('reference', lastGiven('setReferences'));
@@ -160,6 +170,7 @@ describe('LiveChartComponent beside the graph of the brew form', () => {
     const { brew } = driver.result();
     const translate = TestBed.inject(TranslateService);
     return liveMarks(
+      sources,
       {
         bloom: {
           seconds: brew.coffee_blooming_time,
@@ -169,7 +180,7 @@ describe('LiveChartComponent beside the graph of the brew form', () => {
           seconds: brew.coffee_first_drip_time,
           milliseconds: brew.coffee_first_drip_time_milliseconds,
         },
-        target,
+        stopsAt,
       },
       style,
       (key, params) => translate.instant(key, params) as string,
@@ -180,7 +191,9 @@ describe('LiveChartComponent beside the graph of the brew form', () => {
   /** Gives the chart what the brew is at now and the size of the graph beside it. */
   function followBrew(marks: readonly ChartAnnotation[]): void {
     const { brew, settings } = driver.result();
-    const timerRunning = driver.buttons().phase === 'running';
+    const { phase } = driver.buttons();
+    const timerRunning = phase === 'running';
+    chart.setInput('suppliers', liveSuppliers(phase, sources));
     chart.setInput(
       'viewport',
       liveViewport({
@@ -195,6 +208,12 @@ describe('LiveChartComponent beside the graph of the brew form', () => {
     chart.setInput('marks', marks);
     place.style.width = `${known().offsetWidth}px`;
     place.style.height = `${known().offsetHeight}px`;
+  }
+
+  /** As the screen does, the chart hears of the start before anything is measured. */
+  async function start(): Promise<void> {
+    await driver.press('start');
+    followBrew(knownMarks());
   }
 
   /** Ends the test at the first picture that differs, as each one after it would be waited for again. */
@@ -215,11 +234,11 @@ describe('LiveChartComponent beside the graph of the brew form', () => {
   }
 
   it('is the same from before an espresso to its end, over a pause, and is not built anew', async () => {
-    await open({}, { weight: 'scale', pressure: 'pressureSensor' });
+    await open({}, { scale: true, pressureSensor: true });
     await expectSamePicture('before the start');
     const prepared = own();
 
-    await driver.press('start');
+    await start();
     await driver.play(espresso, { to: 3000 });
     await expectSamePicture('after 3 s');
     await driver.play(espresso, { from: 3000, to: 24_000 });
@@ -236,38 +255,40 @@ describe('LiveChartComponent beside the graph of the brew form', () => {
   });
 
   it('is the same for a Sanremo that stops at a weight, over a reference, with the water switched on', async () => {
-    target = { grams: 36, by: 'machine' };
+    stopsAt = { grams: 36, by: 'machine' };
     await open(
       {
         pressure: undefined,
         machine: new SanremoStub({ stopAtWeight: 36 }),
         compareWith: risingFlow(),
       },
-      {
-        weight: 'scale',
-        pressure: 'machine',
-        temperature: 'machine',
-        water: 'machine',
-      },
+      { machine: PreparationDeviceType.SANREMO_YOU, scale: true },
       ['waterDispensed', 'waterDispensedFlowSecond'],
     );
     await expectSamePicture('before the start');
     const prepared = own();
 
-    await driver.press('start');
+    await start();
     await driver.play({ readings: espresso.readings }, { to: 20_000 });
     await expectSamePicture('in the shot');
     expect(own()).toBe(prepared);
   });
 
-  it('is the same for a pour over whose flow is shown with each reading', async () => {
+  it('is the same for a pour over whose flow is shown with each reading, and in which a webhook is called', async () => {
+    const plug = new PlugStub(36);
+    plug.install();
+    stopsAt = { grams: 36, by: 'webhook' };
     const { graph } = new Settings();
     graph.FILTER.realtime_flow = true;
     await open(
-      { style: POUR_OVER, pressure: undefined, settings: { graph } },
-      { weight: 'scale' },
+      {
+        style: POUR_OVER,
+        pressure: undefined,
+        settings: { graph, brew_by_weight_webhook: plug.webhook },
+      },
+      { scale: true },
     );
-    await driver.press('start');
+    await start();
     await driver.play(filter, { to: 30_000 });
     await driver.press('bloom');
     await driver.play(filter, { from: 30_000, to: 90_000 });
