@@ -43,7 +43,7 @@ import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
 describe('BrewBrewingGraphComponent devices on the first render', () => {
   const NOTHING_STARTS = {
     machine: false,
-    weight: false,
+    scaleWeight: false,
     pressure: false,
     temperature: false,
   };
@@ -146,7 +146,7 @@ describe('BrewBrewingGraphComponent devices on the first render', () => {
     expect(component.uiSmartScaleConnected).toBeTrue();
     expect(component.startTriggers()).toEqual({
       ...NOTHING_STARTS,
-      weight: true,
+      scaleWeight: true,
       temperature: true,
     });
     // Its pressure sensor, too, though there is no espresso yet.

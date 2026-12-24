@@ -5,13 +5,13 @@ import { PreparationDeviceType } from '../../enums/preparationDevice/preparation
 import type { IXeniaParams } from '../../interfaces/preparationDevices/iXeniaParams';
 import { positiveDecimal } from '../../stores/core/number-text';
 import { roundedNumber } from '../../stores/core/rounded-number';
+import type { MachineStopCause } from '../rules/machine-stop-rules';
 import { shotStart } from '../rules/start-rules';
 import type { WeightStopTarget } from '../rules/weight-stop';
 import type {
   BrewMachine,
   MachineListener,
   MachineOptions,
-  MachineStopCause,
   MachineStopResult,
 } from './brew-machine';
 import { MachineListening } from './machine-listening';
@@ -32,9 +32,10 @@ const RUNS_SCRIPT = 3;
 /** The scripts up to this one are on every Xenia; the others are those of its owner. */
 const LAST_GENERAL_SCRIPT = 2;
 
-/** How the note of a brew calls the two ways to end a script. */
+/** How the note of a brew calls the ways to end a script. */
 const STOP_NOTE: Readonly<Record<MachineStopCause, string>> = {
   weightReached: 'Stop script (Weight reached)',
+  ranDry: 'Stop script (No more flow)',
   brewOver: 'Stop script (Pause button)',
 };
 

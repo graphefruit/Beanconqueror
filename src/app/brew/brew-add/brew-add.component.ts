@@ -33,10 +33,7 @@ import { Preparation } from '../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../classes/preparationDevice';
 import { XeniaDevice } from '../../../classes/preparationDevice/xenia/xeniaDevice';
 import { Settings } from '../../../classes/settings/settings';
-import {
-  BrewBrewingComponent,
-  STOP_TO_SAVE,
-} from '../../../components/brews/brew-brewing/brew-brewing.component';
+import { BrewBrewingComponent } from '../../../components/brews/brew-brewing/brew-brewing.component';
 import { BrewDeviceChipComponent } from '../../../components/brews/brew-device-chip/brew-device-chip.component';
 import { HeaderButtonComponent } from '../../../components/header/header-button.component';
 import { HeaderDismissButtonComponent } from '../../../components/header/header-dismiss-button.component';
@@ -314,7 +311,7 @@ export class BrewAddComponent implements OnDestroy {
       }
       if (action === 'stop') {
         // Pausing says the brew end first, so this follows it.
-        timer.pauseTimer('click');
+        timer.pauseTimer('button');
         this.speakMagicTapStop(timer.getSeconds());
         return;
       }
@@ -322,7 +319,7 @@ export class BrewAddComponent implements OnDestroy {
         this.speakResetFirst(timer.getSeconds());
         return;
       }
-      await this.brewBrewing.timerStartPressed(undefined);
+      await this.brewBrewing.timerStartPressed('button');
       // A wait for the machine says itself what to do there.
       if (timer.isTimerRunning() && !awaitsShot()) {
         this.textToSpeech.speakInFull(
@@ -490,7 +487,7 @@ export class BrewAddComponent implements OnDestroy {
 
   private async manageBrewBrewingTimer() {
     if (this.brewBrewing?.timer?.isTimerRunning()) {
-      this.brewBrewing.timer.pauseTimer(STOP_TO_SAVE);
+      this.brewBrewing.timer.pauseTimer('saving');
 
       //Don't ask we why we sleep here, but looks like we need it
       await sleep(100);

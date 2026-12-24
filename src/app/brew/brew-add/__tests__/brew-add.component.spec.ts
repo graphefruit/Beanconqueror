@@ -72,7 +72,7 @@ describe('BrewAddComponent VoiceOver Magic Tap', () => {
   it('uses the normal start path for a zero-time timer', async () => {
     await component.handleVoiceOverMagicTap();
 
-    expect(brewing.timerStartPressed).toHaveBeenCalledOnceWith(undefined);
+    expect(brewing.timerStartPressed).toHaveBeenCalledOnceWith('button');
     expect(timer.resetWithoutEmit).not.toHaveBeenCalled();
     expect(brewing.timerReset).not.toHaveBeenCalled();
   });
@@ -84,7 +84,7 @@ describe('BrewAddComponent VoiceOver Magic Tap', () => {
 
     expect(timer.resetWithoutEmit).not.toHaveBeenCalled();
     expect(brewing.timerReset).not.toHaveBeenCalled();
-    expect(brewing.timerStartPressed).toHaveBeenCalledOnceWith(undefined);
+    expect(brewing.timerStartPressed).toHaveBeenCalledOnceWith('button');
     expect(textToSpeech.speakInFull).toHaveBeenCalledOnceWith(
       'TEXT_TO_SPEECH.MAGIC_TAP_TIMER_STARTED',
     );
@@ -119,7 +119,7 @@ describe('BrewAddComponent VoiceOver Magic Tap', () => {
 
     await component.handleVoiceOverMagicTap();
 
-    expect(timer.pauseTimer).toHaveBeenCalledOnceWith('click');
+    expect(timer.pauseTimer).toHaveBeenCalledOnceWith('button');
     expect(timer.resetWithoutEmit).not.toHaveBeenCalled();
     expect(brewing.timerStartPressed).not.toHaveBeenCalled();
     expect(textToSpeech.speakInFull).toHaveBeenCalledOnceWith(

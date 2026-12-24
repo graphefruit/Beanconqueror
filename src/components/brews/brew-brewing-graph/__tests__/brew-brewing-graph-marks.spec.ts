@@ -372,7 +372,7 @@ describe('BrewBrewingGraphComponent new timer run', () => {
   }
 
   it('clears the first drip of a repeated espresso when the timer starts', async () => {
-    await component.timerStarted(undefined);
+    await component.timerStarted('button');
 
     expect(drip()).toEqual([0, 0]);
     expect(initTimer).toHaveBeenCalledTimes(1);
@@ -387,19 +387,19 @@ describe('BrewBrewingGraphComponent new timer run', () => {
 
   it('keeps the first drip where the app does not find it itself', async () => {
     style = PREPARATION_STYLE_TYPE.POUR_OVER;
-    await component.timerStarted(undefined);
+    await component.timerStarted('button');
     expect(drip()).withContext('filter').toEqual([8, 300]);
 
     style = PREPARATION_STYLE_TYPE.ESPRESSO;
     Object.assign(component, { weightDelivered: signal(false) });
-    await component.timerStarted(undefined);
+    await component.timerStarted('button');
     expect(drip()).withContext('no weight').toEqual([8, 300]);
 
     Object.assign(component, {
       weightDelivered: signal(true),
       baristamode: true,
     });
-    await component.timerStarted(undefined);
+    await component.timerStarted('button');
     expect(drip()).withContext('barista page').toEqual([8, 300]);
 
     Object.assign(component, {
@@ -409,7 +409,7 @@ describe('BrewBrewingGraphComponent new timer run', () => {
         brewFirstDripTime: undefined,
       },
     });
-    await component.timerStarted(undefined);
+    await component.timerStarted('button');
     expect(drip()).withContext('no field').toEqual([8, 300]);
     expect(initTimer).not.toHaveBeenCalled();
   });
@@ -445,7 +445,7 @@ describe('BrewBrewingGraphComponent new timer run', () => {
     ): Promise<readonly ChartAnnotation[]> {
       data.brew_beverage_quantity = 40;
       Object.assign(component, values);
-      await component.timerStarted(undefined);
+      await component.timerStarted('button');
       component.ngDoCheck();
       return form.marks[0].filter((mark) => mark.id === 'target');
     }

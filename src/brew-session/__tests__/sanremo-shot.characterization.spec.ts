@@ -1,7 +1,7 @@
 import { SCALE_TIMER_COMMAND } from '../../classes/devices/bluetoothDevice';
 import { SanremoYOUMode } from '../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { itKnownWrong } from '../../test-utils/known-wrong';
-import { inNumbers } from './brew-in-numbers';
+import { inNumbers, weighed } from './brew-in-numbers';
 import { BrewSessionDriver } from './brew-session-driver';
 import {
   INTERRUPTED,
@@ -165,10 +165,11 @@ describe('Brew session', () => {
 
     it('is sent no stop by "Done" once its program has ended, as that would start it', async () => {
       const machine = new SanremoStub();
-      await startEspresso({ machine, scale: undefined });
-      await driver.wait(20_000);
+      await startEspresso({ machine });
+      await driver.play(stopAtWeight, { to: 32_500 });
       machine.endShot();
-      await driver.wait(1000);
+      // It still drips.
+      await driver.play(stopAtWeight, { from: 32_500, to: 33_500 });
       await driver.press('finish');
       await driver.wait(5000);
 
@@ -204,19 +205,6 @@ describe('Brew session', () => {
       expect(driver.result().messages).toEqual([SHOT_STARTED]);
     });
 
-    itKnownWrong(
-      'ends the brew with its program where there is no scale',
-      'the time runs on until a tap',
-      async () => {
-        const machine = new SanremoStub();
-        await startEspresso({ machine, scale: undefined });
-        await driver.wait(20_000);
-        machine.endShot();
-        await driver.wait(3000);
-        expect(phase()).toBe('done');
-      },
-    );
-
     describe('whose coffee stops flowing before the target', () => {
       beforeEach(async () => {
         await startEspresso({ machine: new SanremoStub({ stopAtWeight: 60 }) });
@@ -226,11 +214,7 @@ describe('Brew session', () => {
 
       it('is recorded until then', () => expect(phase()).toBe('done'));
 
-      itKnownWrong(
-        'is stopped',
-        'only the recording ends, and the machine runs on',
-        () => expect(commands()).toEqual([START_P1, STOP_P1]),
-      );
+      it('is stopped', () => expect(commands()).toEqual([START_P1, STOP_P1]));
     });
 
     it('takes a rinse for no shot, but the paddle for one', async () => {
@@ -619,6 +603,27 @@ describe('Brew session', () => {
         expect(driver.result().messages).toEqual([SHOT_STARTED, INTERRUPTED]);
       });
 
+      it('is read in the next brew as soon as it is back, also when that began without it', async () => {
+        expectUnseen([AWAY_LOGGED]);
+        const machine = new SanremoStub();
+        await startEspresso({ machine, scale: undefined });
+        await driver.wait(5000);
+        machine.dropSocket();
+        await driver.press('finish');
+        await driver.wait(2000);
+        await driver.press('reset');
+        await driver.press('start');
+        await driver.wait(2000);
+        expect(commands()).toEqual([START_P1, STOP_P1_OVER_HTTP, START_P1]);
+
+        machine.takeSockets();
+        await driver.wait(4000);
+        expect(pressures().length).toBeGreaterThan(0);
+        machine.endShot();
+        await driver.wait(500);
+        expect(phase()).toBe('done');
+      });
+
       it('is stopped with "Done" after a stop at the weight that did not get through', async () => {
         expectUnseen([
           'SanremoYOUDevice: /api/action/p1/stop failed: UNREACHABLE: Failed to fetch',
@@ -1004,7 +1009,8 @@ describe('Brew session', () => {
       await driver.play(lateStop, { to: 47_000 });
       machine.dropSocket();
       await driver.play(lateStop, { from: 47_000 });
-      await driver.wait(3000);
+      // It brews on.
+      await driver.play(weighed(3, (second) => 44 + second));
       expect(received()).toEqual([]);
       expect(driver.result().messages).toEqual([
         SHOT_STARTED,

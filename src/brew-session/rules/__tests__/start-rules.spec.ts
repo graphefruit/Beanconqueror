@@ -8,6 +8,7 @@ import {
   ShotStart,
   shotStart,
   StandingTime,
+  startAtMachine,
   StartInput,
   StartTriggers,
   startTriggers,
@@ -88,6 +89,28 @@ describe('start rules', () => {
     });
   });
 
+  describe('startAtMachine', () => {
+    it('sends a start or waits for the shot only with a tap', () => {
+      expect(startAtMachine('button', 'app')).toBe('sent');
+      expect(startAtMachine('button', 'machine')).toBe('awaited');
+      expect(startAtMachine('button', 'unseen')).toBe('none');
+    });
+
+    for (const cause of [
+      'scaleWeight',
+      'scaleButton',
+      'pressure',
+      'temperature',
+      'machine',
+    ] as const) {
+      it(`does neither with a start by ${cause}`, () => {
+        for (const shot of ['app', 'machine', 'unseen'] as const) {
+          expect(startAtMachine(cause, shot)).toBe('none');
+        }
+      });
+    }
+  });
+
   describe('startTriggers', () => {
     const ALL: StartInput = {
       shot: 'unseen',
@@ -102,7 +125,7 @@ describe('start rules', () => {
     };
     const NOTHING: StartTriggers = {
       machine: false,
-      weight: false,
+      scaleWeight: false,
       pressure: false,
       temperature: false,
     };
@@ -110,7 +133,7 @@ describe('start rules', () => {
     it('lets every device with its setting start a shot the app does not see', () => {
       expect(startTriggers(ALL)).toEqual({
         machine: false,
-        weight: true,
+        scaleWeight: true,
         pressure: true,
         temperature: true,
       });
@@ -134,7 +157,7 @@ describe('start rules', () => {
     it('takes the pressure for espresso only', () => {
       expect(startTriggers({ ...ALL, espresso: false })).toEqual({
         machine: false,
-        weight: true,
+        scaleWeight: true,
         pressure: false,
         temperature: true,
       });

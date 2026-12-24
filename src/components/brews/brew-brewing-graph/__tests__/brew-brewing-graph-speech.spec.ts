@@ -145,7 +145,7 @@ describe('BrewBrewingGraphComponent spoken scale values', () => {
       create({ text_to_speech_brew_start_end: startAndEnd });
       withoutDevices();
 
-      await component.timerStarted(undefined);
+      await component.timerStarted('button');
 
       expect(textToSpeech.speakInFull.calls.allArgs())
         .withContext(`start and end ${startAndEnd}`)
@@ -156,7 +156,7 @@ describe('BrewBrewingGraphComponent spoken scale values', () => {
   it('announces the brew end with the scale values', async () => {
     create({});
 
-    await component.timerPaused(undefined);
+    await component.timerPaused('button');
 
     expect(scale.commands).toEqual(['STOP']);
     expect(textToSpeech.speak.calls.allArgs()).toEqual([
@@ -168,7 +168,7 @@ describe('BrewBrewingGraphComponent spoken scale values', () => {
     create({});
     withoutDevices();
 
-    await component.timerPaused(undefined);
+    await component.timerPaused('button');
 
     expect(textToSpeech.speak.calls.allArgs()).toEqual([
       ['TEXT_TO_SPEECH.BREW_ENDED', true],
@@ -178,7 +178,7 @@ describe('BrewBrewingGraphComponent spoken scale values', () => {
   it('only stops what is said at the brew end when its switch is off', async () => {
     create({ text_to_speech_brew_start_end: false });
 
-    await component.timerPaused(undefined);
+    await component.timerPaused('button');
 
     expect(textToSpeech.speak.calls.count()).toBe(0);
     expect(textToSpeech.end.calls.count()).toBe(1);

@@ -40,11 +40,9 @@ export function hasShotEndedByWeight(
   flows: readonly IBrewRealtimeWaterFlow[],
   rule: ShotEndByWeight,
 ): boolean {
-  // At least 50 readings (about 5 s) and 5 s of brew time.
   if (
     rule.stopOnSteadyWeight === false ||
-    weights.length < 50 ||
-    rule.brewTime <= 5
+    !hasStoppedFlowing(weights, flows, rule)
   ) {
     return false;
   }
@@ -52,15 +50,25 @@ export function hasShotEndedByWeight(
   const reached = weights.find(
     (w, i) => i >= 15 && w.actual_weight >= rule.minimumWeight,
   );
-  if (
-    (reached === undefined || reached.actual_weight === null) &&
-    !rule.endsBelowMinimumWeight()
-  ) {
-    return false;
-  }
-  // The flow of the first 25 readings never counts.
   return (
-    flows.length > 25 && flows[flows.length - 1].flow_value <= rule.minFlow
+    (reached !== undefined && reached.actual_weight !== null) ||
+    rule.endsBelowMinimumWeight()
+  );
+}
+
+/** Nothing flows onto the scale with its last weight, and it has had the time to say so. */
+function hasStoppedFlowing(
+  weights: readonly IBrewWeightFlow[],
+  flows: readonly IBrewRealtimeWaterFlow[],
+  { minFlow, brewTime }: Pick<ShotEndByWeight, 'minFlow' | 'brewTime'>,
+): boolean {
+  return (
+    // At least 50 readings (about 5 s) and 5 s of brew time.
+    weights.length >= 50 &&
+    brewTime > 5 &&
+    // The flow of the first 25 readings never counts.
+    flows.length > 25 &&
+    flows[flows.length - 1].flow_value <= minFlow
   );
 }
 
@@ -126,13 +134,46 @@ export function hasShotEndedByPressure(
   );
 }
 
+/** What is known of a brew whose machine may be done with the shot. */
+export interface BrewWithMachine extends Pick<
+  ShotEndByWeight,
+  'minFlow' | 'brewTime'
+> {
+  /** It is: whatever comes now drips. */
+  machineIsDone: boolean;
+  /** The clock of the brew runs. */
+  running: boolean;
+  /** A scale weighs the brew, and so shows what still drips. */
+  weighed: boolean;
+  /** Milliseconds since its last weight. */
+  quietMs: number;
+}
+
+/** Even a slow drip changes the weight more often than that. */
+const QUIET_MS = 5000;
+
 /**
- * The machine finished the shot, but the timer still runs: the scale was
- * tared (cup lifted) or never weighed anything.
+ * Whether a brew is over once its machine is done with the shot. Without a scale it is
+ * at once: its clock would run on for ever and take in the next shot. A scale has to
+ * show that nothing drips any more, however little is in the cup.
  */
-export function scaleShowsShotEnd(
+export function isOverWithMachine(
   weights: readonly IBrewWeightFlow[],
+  flows: readonly IBrewRealtimeWaterFlow[],
+  brew: BrewWithMachine,
 ): boolean {
+  return (
+    brew.machineIsDone &&
+    brew.running &&
+    (!brew.weighed ||
+      brew.quietMs >= QUIET_MS ||
+      isCupGone(weights) ||
+      hasStoppedFlowing(weights, flows, brew))
+  );
+}
+
+/** The scale was tared or the cup lifted, or it never weighed anything. */
+function isCupGone(weights: readonly IBrewWeightFlow[]): boolean {
   if (weights.length === 0) {
     return true;
   }

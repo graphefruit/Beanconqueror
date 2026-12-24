@@ -1,6 +1,7 @@
 import type { PressureDevice } from '../../classes/devices/pressureBluetoothDevice';
 import { FakeThermometer } from '../../stores/devices/__tests__/fake-devices';
-import { SensorLinks, type Sensor, type StartCause } from '../sensor-links';
+import type { StartCause } from '../rules/start-rules';
+import { SensorLinks, type Sensor } from '../sensor-links';
 import { RecordedPressure } from './recorded-devices';
 
 /** What an espresso tells its pressure sensor when it opens. */

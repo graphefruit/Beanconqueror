@@ -66,6 +66,7 @@ describe('BrewBrewingGraphComponent automatic start', () => {
         uiLog,
         changeDetectorRef: { markForCheck },
         scaleSilenceHint: signal(null),
+        startTriggers: () => ({ scaleWeight: true }),
         resetRecording: () => Promise.resolve(),
       },
     );
@@ -86,7 +87,7 @@ describe('BrewBrewingGraphComponent automatic start', () => {
     scale.weigh(1.2, 2);
     await settle();
 
-    expect(timerStartPressed).toHaveBeenCalledOnceWith('AUTO_LISTEN_SCALE');
+    expect(timerStartPressed).toHaveBeenCalledOnceWith('scaleWeight');
     expect(markForCheck).toHaveBeenCalled();
   });
 
@@ -139,7 +140,7 @@ describe('BrewBrewingGraphComponent automatic start', () => {
     Object.assign(component.brewComponent, { checkChanges: () => undefined });
     scale.weigh(250);
 
-    const open = component.timerStartPressed(undefined);
+    const open = component.timerStartPressed('button');
     await afterCommand();
     scale.weigh(0, 0, 0);
 

@@ -6,7 +6,7 @@ import {
   XeniaStub,
 } from '../../__tests__/xenia-stub';
 import { advance } from '../../../test-utils/fake-clock';
-import type { MachineStopCause } from '../brew-machine';
+import type { MachineStopCause } from '../../rules/machine-stop-rules';
 import { FirstXeniaStub } from './first-xenia-stub';
 import { Told } from './noted-brew';
 import { useXenia } from './use-xenia';
@@ -88,10 +88,11 @@ describe('XeniaBrewMachine, told what to do', () => {
         expect(await xenia.machine.brewsOn()).toBeFalse();
       });
 
-      it('is stopped at the weight without a script for it, or by hand', async () => {
+      it('is stopped at the weight without a script for it, without any more flow, or by hand', async () => {
         await connect({ grams: 34 }, Stub);
         for (const [cause, note] of [
           ['weightReached', 'Weight reached'],
+          ['ranDry', 'No more flow'],
           ['brewOver', 'Pause button'],
         ] as [MachineStopCause, string][]) {
           await start();

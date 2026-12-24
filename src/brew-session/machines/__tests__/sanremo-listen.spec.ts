@@ -1,12 +1,13 @@
 import { SanremoStub } from '../../__tests__/machine-stubs';
 import { YoumodStub } from '../../__tests__/youmod-stub';
 import { SanremoYOUMode } from '../../../enums/preparationDevice/sanremo/sanremoYOUMode';
-import { advance } from '../../../test-utils/fake-clock';
+import { advance, settle } from '../../../test-utils/fake-clock';
 import type { SanremoBrewMachine } from '../sanremo';
 import { NotedBrew } from './noted-brew';
 import { BARISTA, useSanremo } from './use-sanremo';
 
-const { LISTENING, SLOT_CONTROLLING } = SanremoYOUMode;
+const { LISTENING, LISTENING_AND_CONTROLLING, SLOT_CONTROLLING } =
+  SanremoYOUMode;
 
 /** How a brew hears of its Sanremo YOU: its shots, and what it measures meanwhile. */
 describe('SanremoBrewMachine, listened to', () => {
@@ -79,6 +80,102 @@ describe('SanremoBrewMachine, listened to', () => {
     await listenTo(machine, brew);
     await advance(1000);
     expect(brew.heard()).toEqual(['P3 started']);
+  });
+
+  it('tells the next brew nothing of the shot that was told to stop and still shows, but the one after it', async () => {
+    const machine = await brewAt(stub, {
+      params: { selectedMode: LISTENING_AND_CONTROLLING },
+    });
+    const end = await listenTo(machine);
+    stub.pressProgram(1);
+    await advance(3000);
+    const stopped = machine.stop('brewOver');
+    end();
+    await listenTo(machine, brew);
+    expect(await settle(stopped)).toBe('confirmed');
+    expect(brew.heard()).toEqual([]);
+
+    stub.pressProgram(3);
+    await advance(1000);
+    expect(brew.heard()).toEqual(['P3 started']);
+  });
+
+  describe('by the brew after one that has lost it before the stop', () => {
+    let machine: SanremoBrewMachine;
+
+    /** The machine never hears of the stop, or by another way, and the next brew listens by then. */
+    const loseItAfter = async (ms: number) => {
+      await advance(ms);
+      stub.dropSocket();
+      await advance(100);
+      const stopped = machine.stop('brewOver');
+      await listenTo(machine, brew);
+      await settle(stopped);
+      brew.forget();
+    };
+    const comesBack = async () => {
+      stub.takeSockets();
+      await advance(5000);
+      expect(stub.connected).toBeTrue();
+    };
+
+    describe('in the barista mode', () => {
+      beforeEach(async () => {
+        const params = { selectedMode: LISTENING_AND_CONTROLLING };
+        machine = await brewAt(stub, { ...BARISTA, params });
+        await listenTo(machine);
+        stub.pressProgram(1);
+        await loseItAfter(5000);
+      });
+
+      it('tells nothing of the shot that the machine still brews, but the one after it', async () => {
+        await comesBack();
+        expect(stub.brews).toBeTrue();
+        expect(brew.heard()).toEqual([]);
+        expect(brew.frames()).toEqual([]);
+
+        stub.endShot();
+        await advance(1000);
+        stub.pressProgram(3);
+        await advance(1000);
+        expect(brew.heard()).toEqual(['P3 started']);
+      });
+
+      it('tells the one that somebody has started meanwhile, and reads it to its end', async () => {
+        stub.pressProgram(2);
+        await comesBack();
+        expect(brew.heard()).toEqual(['P2 started']);
+        // By then more has gone through than in the first one.
+        await advance(20_000);
+        expect(await readingsInASecond()).toBe(10);
+        stub.endShot();
+        await advance(1000);
+        expect(brew.heard()).toEqual(['P2 started', 'ended']);
+      });
+
+      it('tells none as long as no volume shows, which the machine may clear at the end', async () => {
+        stub.takeSockets();
+        while (!stub.connected) {
+          stub.pressProgram(1);
+          await advance(20);
+        }
+        stub.endShot();
+        await advance(2000);
+        expect(brew.heard()).toEqual([]);
+      });
+    });
+
+    it('tells the one that the app has started since, however little the first one has brewed', async () => {
+      stub = new SanremoStub();
+      machine = await brewAt(stub);
+      await listenTo(machine);
+      await machine.start();
+      await loseItAfter(700);
+      await machine.start();
+      await advance(1000);
+      await comesBack();
+      expect(brew.heard()).toEqual(['P1 started']);
+    });
   });
 
   it('tells each shot on one connection with its own program', async () => {
@@ -183,6 +280,50 @@ describe('SanremoBrewMachine, listened to', () => {
     });
   });
 
+  describe('and asked whether its shot ends unseen', () => {
+    let machine: SanremoBrewMachine;
+
+    beforeEach(async () => {
+      machine = await brewAt(stub, {
+        params: { selectedMode: LISTENING_AND_CONTROLLING },
+      });
+      await listenTo(machine);
+      stub.pressProgram(1);
+      await advance(3000);
+    });
+
+    const loseIt = async () => {
+      stub.dropSocket();
+      await advance(100);
+    };
+
+    it('says so while its connection is away after a stop', async () => {
+      const stopped = machine.stop('weightReached');
+      expect(machine.endsUnseen()).withContext('seen').toBeFalse();
+      await loseIt();
+      expect(await settle(stopped)).toBe('connectionLost');
+      expect(machine.endsUnseen()).toBeTrue();
+
+      stub.takeSockets();
+      await advance(1000);
+      expect(stub.connected).toBeTrue();
+      expect(machine.endsUnseen()).withContext('seen again').toBeFalse();
+    });
+
+    it('does not where nobody has told it to stop', async () => {
+      await loseIt();
+      expect(machine.endsUnseen()).toBeFalse();
+    });
+
+    it('does not once somebody has started another one', async () => {
+      expect(await settle(machine.stop('weightReached'))).toBe('confirmed');
+      stub.pressProgram(2);
+      await advance(1000);
+      await loseIt();
+      expect(machine.endsUnseen()).toBeFalse();
+    });
+  });
+
   describe('by a brew that ended meanwhile', () => {
     it('is not read when the connection opens only then', async () => {
       const machine = await brewAt(stub);
@@ -270,30 +411,6 @@ describe('SanremoBrewMachine, listened to', () => {
       await advance(1000);
       expect(brew.heard()).toEqual(['P2 started']);
     });
-  });
-
-  it('tells with each look that it stands after a shot, also while its connection is away', async () => {
-    let looks = 0;
-    Object.assign(brew, { stands: () => looks++ });
-    await listenTo(await brewAt(stub), brew);
-    const looksInASecond = async () => {
-      looks = 0;
-      await advance(1000);
-      return looks;
-    };
-    expect(await looksInASecond())
-      .withContext('before the shot')
-      .toBe(0);
-    stub.pressProgram(1);
-    await advance(1000);
-    expect(await looksInASecond())
-      .withContext('while it runs')
-      .toBe(0);
-    stub.endShot();
-    await advance(1000);
-    expect(await looksInASecond()).toBe(10);
-    stub.dropSocket();
-    expect(await looksInASecond()).toBe(10);
   });
 
   describe('while its connection is away', () => {

@@ -31,7 +31,7 @@ const STANDSTILLS = 5;
 /** Grams that water or coffee can add from one reading to the next at most. */
 const MOST_AT_ONCE = 5;
 /** Grams a scale goes back now and then although nothing is taken off. */
-const SWAY = 0.5;
+export const SWAY = 0.5;
 /**
  * Milliseconds that lie between two weights to work a flow out of. Readings
  * that a scale was held up with come at once or nearly so, and what flowed in a

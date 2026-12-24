@@ -26,6 +26,11 @@ export class ShotStop {
     return this.wanted;
   }
 
+  /** It is on its way or has got through: nobody knows of a machine that brews on after it. */
+  public get isSent(): boolean {
+    return this.sent !== undefined;
+  }
+
   /** Sends it, or tells what becomes of the one that is sent. */
   public ask(
     send: () => Promise<MachineStopResult>,

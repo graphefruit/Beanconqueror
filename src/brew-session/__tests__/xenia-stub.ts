@@ -1,5 +1,6 @@
 import { PreparationDeviceType } from '../../classes/preparationDevice';
 import { PREPARATION_TYPES } from '../../enums/preparations/preparationTypes';
+import type { BrewSessionDriver } from './brew-session-driver';
 import { answerAt, jsonResponse, unreachable } from './fake-network';
 import { Command, MachineStub } from './machine-stubs';
 
@@ -13,6 +14,21 @@ const STOP = '/api/v2/scripts/stop';
 /** What it tells it to do. */
 export const runScript = (id: number) => `POST ${EXECUTE} {"ID":${id}}`;
 export const STOP_SCRIPT = `GET ${STOP}`;
+
+/** Chooses in the form the script that "Start" runs; 0 for none. */
+export async function chooseStartScript(
+  driver: BrewSessionDriver,
+  script: number,
+): Promise<void> {
+  const choice = [...document.querySelectorAll('ion-select')].find(
+    ({ label }) => label === 'PREPARATION_DEVICE.TYPE_XENIA.PRESS_START_SCRIPT',
+  );
+  choice.value = script;
+  choice.dispatchEvent(
+    new CustomEvent('ionChange', { detail: { value: script } }),
+  );
+  await driver.wait(200);
+}
 
 const XENIA_URL = 'http://xenia.test';
 /** MA_STATUS of a machine that is on, and of one that runs a script. */

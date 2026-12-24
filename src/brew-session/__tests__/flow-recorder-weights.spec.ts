@@ -520,6 +520,23 @@ describe('FlowRecorder with weights', () => {
     });
   });
 
+  it('says for how long there was no weight, and counts no pause', () => {
+    brew.at(4000);
+    expect(recorder.quietMs).withContext('before the first one').toBe(0);
+    brew.weigh(5000, [1, 1.5]);
+    expect(recorder.quietMs).toBe(0);
+    brew.at(8100);
+    expect(recorder.quietMs).toBe(3000);
+
+    recorder.openPause(8);
+    brew.pauseFor(20_000);
+    recorder.closePause();
+    brew.at(9100);
+    expect(recorder.quietMs).toBe(4000);
+    recorder.clear();
+    expect(recorder.quietMs).toBe(0);
+  });
+
   describe('the time between two weights', () => {
     // Anywhere in a second: after its first weight, between two and at its end.
     for (const ms of [2000, 2500, 2900, 2950]) {

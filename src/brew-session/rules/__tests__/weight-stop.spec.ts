@@ -4,12 +4,8 @@ import fastShot from '../../__tests__/recordings/fast-shot.json';
 import gap from '../../__tests__/recordings/gap.json';
 import slowScale from '../../__tests__/recordings/slow-scale.json';
 import stopAtWeight from '../../__tests__/recordings/stop-at-weight.json';
-import {
-  predictStop,
-  slope,
-  type CupWeight,
-  type WeightStopTarget,
-} from '../weight-stop';
+import type { CupWeight } from '../weight-filter';
+import { predictStop, slope, type WeightStopTarget } from '../weight-stop';
 import { inSeconds } from './in-seconds';
 
 const TARGET: WeightStopTarget = { grams: 36, lag: 0.9, ahead: true };

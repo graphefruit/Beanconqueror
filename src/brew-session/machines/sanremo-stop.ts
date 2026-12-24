@@ -92,6 +92,22 @@ export class SanremoStop {
     return result;
   }
 
+  /**
+   * Stops a shot whose coffee has run dry. That is what one looks like as well that
+   * the machine has ended by itself, and nobody is there who has asked for the stop.
+   * So a status from before counts for nothing: it may show a shot that is over.
+   */
+  public async sendIfItBrewsOn(
+    onResend: () => void,
+  ): Promise<SanremoStopResult> {
+    const { signal } = this.waiting;
+    const shot = this.driver.getShotReference();
+    await this.untilItWouldShow();
+    return signal.aborted || this.driver.getShotReference() !== shot
+      ? 'not_running'
+      : this.send(onResend);
+  }
+
   /** At once, or as soon as the shot of a start shows. */
   private async stopOnceShown(
     onResend: () => void,
@@ -113,8 +129,8 @@ export class SanremoStop {
   }
 
   /**
-   * Until the machine has reported again for a moment. What comes first was
-   * held up on its way, and may be older than the stop. Where its connection
+   * Until the machine has reported again for a moment. What comes first may have
+   * been held up on its way, and be older than this call. Where its connection
    * is away, the driver stops it another way, or waits for the next one itself.
    */
   private async untilItWouldShow(): Promise<void> {

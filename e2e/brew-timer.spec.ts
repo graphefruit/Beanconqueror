@@ -138,9 +138,9 @@ async function endByDevice(page: Page): Promise<void> {
       ng: { getComponent(element: Element): unknown };
     };
     const timer = ng.getComponent(document.querySelector('brew-timer')!) as {
-      pauseTimer(reason: string): void;
+      pauseTimer(cause: string): void;
     };
-    timer.pauseTimer('shot_ended');
+    timer.pauseTimer('machineEnded');
   });
 }
 

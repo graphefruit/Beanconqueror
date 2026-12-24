@@ -1,4 +1,4 @@
-import { computed, signal, type Signal } from '@angular/core';
+import { computed, signal, untracked, type Signal } from '@angular/core';
 
 import {
   timer as after,
@@ -104,7 +104,8 @@ const ALL_STEPS: SetBackSteps = {
  */
 export class ScaleLink {
   private readonly joinedSilent = signal(false);
-  private readonly sentWeight = signal(false);
+  /** When the first weight of this connection came; undefined before that. */
+  private readonly firstWeightAt = signal<number | undefined>(undefined);
 
   // All of the connected scale, also while the recording keeps another.
   public readonly connected = computed(() => !!this.options.scale());
@@ -134,7 +135,7 @@ export class ScaleLink {
    * weight of the app, and with a silent scale nobody would stop its shot.
    */
   public readonly hasWeighed = computed(
-    () => this.weighs() && this.sentWeight(),
+    () => this.weighs() && this.firstWeightAt() !== undefined,
   );
   /** Not of one that is unheard: its driver says 0 g to a tare, whatever the scale does. */
   public readonly canTare = computed(
@@ -294,6 +295,15 @@ export class ScaleLink {
   /** What the connected scale shows now, 0 g without one; no signal. */
   public weight(): number {
     return this.options.scale()?.getWeight() ?? 0;
+  }
+
+  /**
+   * Milliseconds since the first weight of this connection, 0 before one; no signal. For
+   * so long the scale has told all that has happened on it.
+   */
+  public heardFor(): number {
+    const since = untracked(this.firstWeightAt);
+    return since === undefined ? 0 : Date.now() - since;
   }
 
   public tare(): Promise<boolean> {
@@ -462,7 +472,7 @@ export class ScaleLink {
   private awaitFirstWeight(joinsRecording: boolean): void {
     this.firstWeight.unsubscribe();
     this.unanswered = 0;
-    this.sentWeight.set(false);
+    this.firstWeightAt.set(undefined);
     this.joinedSilent.set(joinsRecording);
     if (joinsRecording) {
       this.firstWeight = this.weight$
@@ -478,14 +488,14 @@ export class ScaleLink {
    * asked once for each weight, as it counts the answers.
    */
   private passes(grams: number): boolean {
-    if (this.sentWeight()) {
+    if (this.firstWeightAt() !== undefined) {
       return true;
     }
     if (grams === 0 && this.unanswered > 0) {
       this.unanswered--;
       return !this.unheard();
     }
-    this.sentWeight.set(true);
+    this.firstWeightAt.set(Date.now());
     return true;
   }
 

@@ -25,6 +25,8 @@ const AT_4_BAR: Partial<ISettings> = {
 describe('Ending a brew by the pressure of its machine', () => {
   let driver: BrewSessionDriver;
   let machine: SanremoStub;
+  /** What the machine reports. It brews on, or the end of its shot would end the brew. */
+  let bar: number;
   const {
     awaitShot,
     startEspresso,
@@ -36,7 +38,11 @@ describe('Ending a brew by the pressure of its machine', () => {
   } = useBrewSession((own) => (driver = own));
 
   beforeEach(() => {
-    machine = new SanremoStub({ mode: SanremoYOUMode.LISTENING });
+    bar = 9;
+    machine = new SanremoStub({
+      mode: SanremoYOUMode.LISTENING,
+      bar: () => bar,
+    });
   });
 
   /** An espresso that was started at the machine and runs for 15 seconds. */
@@ -62,7 +68,7 @@ describe('Ending a brew by the pressure of its machine', () => {
 
   it('leaves the brew unsaved once its countdown is cancelled', async () => {
     await brew(SAVES_ITSELF);
-    machine.endShot();
+    bar = 0;
     await driver.wait(1000);
     expect(phase()).toBe('done');
     expect(saving()).toEqual({ countdowns: 1, stored: 0 });
@@ -78,7 +84,7 @@ describe('Ending a brew by the pressure of its machine', () => {
     await driver.press('finish');
     await driver.answerSaveCountdown('cancel');
 
-    machine.endShot();
+    bar = 0;
     await driver.wait(6000);
 
     expect(saving()).toEqual({ countdowns: 1, stored: 0 });
@@ -104,10 +110,11 @@ describe('Ending a brew by the pressure of its machine', () => {
 
   it('ends the recording as well', async () => {
     await brew();
-    machine.endShot();
+    bar = 0;
     await driver.wait(1000);
     expect(phase()).toBe('done');
-    const { flow } = driver.result();
+    const { flow, stoppedBy } = driver.result();
+    expect(stoppedBy).toBe('pressureEnded');
 
     await driver.wait(3000);
 
@@ -152,7 +159,7 @@ describe('Ending a brew by the pressure of its machine', () => {
 
   describe('at a threshold of 4 bar, to which it falls while the machine presses on,', () => {
     /** It falls slowly from 9 bar on and is at 4 bar in second 25. */
-    const bar = (second: number) =>
+    const falls = (second: number) =>
       Math.min(2 * second, Math.max(3, 9 - (second - 5) / 4));
     const brewDown = async (falling: MachineStub) => {
       await startEspresso({
@@ -165,7 +172,7 @@ describe('Ending a brew by the pressure of its machine', () => {
     };
 
     it('stops a Xenia, whose script would brew on into the cup', async () => {
-      await brewDown(new XeniaStub({ bar }));
+      await brewDown(new XeniaStub({ bar: falls }));
       expect(received()).toEqual([
         [0, runScript(3)],
         [25_000, STOP_SCRIPT],
@@ -175,12 +182,12 @@ describe('Ending a brew by the pressure of its machine', () => {
     });
 
     it('tells a Sanremo YOU nothing', async () => {
-      await brewDown(new SanremoStub({ bar }));
+      await brewDown(new SanremoStub({ bar: falls }));
       expect(commands()).toEqual([START_P1]);
     });
 
     it('tells a Move 2 nothing', async () => {
-      await brewDown(new Move2Stub({ bar }));
+      await brewDown(new Move2Stub({ bar: falls }));
       expect(commands().slice(1)).toEqual(MOVE2_STARTED);
     });
   });
