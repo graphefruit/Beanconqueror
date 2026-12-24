@@ -22,7 +22,11 @@ import {
   OriginFieldsResult,
   TopLevelFieldsResult,
 } from './bean-extraction-types';
-import { BeanSource, mergeBeanSources } from './bean-source-merge';
+import {
+  BeanSource,
+  hasBeanValue,
+  mergeBeanSources,
+} from './bean-source-merge';
 import {
   CloudLLMConfig,
   CloudLLMDiagnosticEvent,
@@ -66,26 +70,32 @@ export class CloudFieldExtractionService {
     return constructBeanFromExtractedData(topLevel, origin);
   }
 
-  /** Extract all bean fields from a product page alone (no photos). */
+  /**
+   * Extract all bean fields from a product page alone (no photos); nothing
+   * when the page shows no coffee.
+   */
   public async extractFromPage(
     pageText: string,
     signal?: AbortSignal,
-  ): Promise<Bean> {
-    const parsed = await this.ask(
+  ): Promise<Bean | undefined> {
+    const answer = await this.ask(
       (appendix) => buildCloudPagePrompt(pageText, appendix),
       undefined,
       undefined,
       signal,
     );
-    const source = this.mapSource(parsed);
+    const source = this.mapPage(answer);
+    if (!source) {
+      return undefined;
+    }
     delete source.topLevel.roastingDate;
-    this.uiLog?.log(`[Product page] extracted: ${JSON.stringify(source)}`);
     return constructBeanFromExtractedData(source.topLevel, source.origin);
   }
 
   /**
    * Extract the fields from the label and the product page in one request.
-   * A page the model left out of its answer does not count.
+   * A page the model left out of its answer does not count, nor does one it
+   * found no coffee on.
    */
   public async extractFromLabelAndPage(
     ocrText: string,
@@ -103,20 +113,11 @@ export class CloudFieldExtractionService {
       // Fields without their source: the date may be one of the page.
       delete label.topLevel.roastingDate;
     }
-    const website = answer.website;
-    const read = website !== null && typeof website === 'object';
-    const websiteSource = read ? this.mapSource(website) : undefined;
-    if (websiteSource) {
-      this.uiLog?.log(
-        `[Product page] extracted: ${JSON.stringify(websiteSource)}`,
-      );
-    }
-    const { topLevel, origin } = websiteSource
-      ? mergeBeanSources(label, websiteSource)
-      : label;
+    const page = this.mapPage(answer.website);
+    const { topLevel, origin } = page ? mergeBeanSources(label, page) : label;
     return {
       bean: constructBeanFromExtractedData(topLevel, origin),
-      page: read ? 'read' : 'unreadable',
+      page: page ? 'read' : 'unreadable',
     };
   }
 
@@ -182,6 +183,16 @@ export class CloudFieldExtractionService {
       topLevel: this.mapTopLevelFields(parsed),
       origin: this.mapOriginFields(parsed),
     };
+  }
+
+  /** What the answer says about the product page; nothing without any value. */
+  private mapPage(website: unknown): BeanSource | undefined {
+    if (website === null || typeof website !== 'object') {
+      return undefined;
+    }
+    const page = this.mapSource(website);
+    this.uiLog?.log(`[Product page] extracted: ${JSON.stringify(page)}`);
+    return hasBeanValue(page) ? page : undefined;
   }
 
   private createDiagnosticHandler(logger: {

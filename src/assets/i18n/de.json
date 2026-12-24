@@ -2976,6 +2976,8 @@
     "AI_IMPORT_THE_PROVIDER": "Der Anbieter",
     "AI_IMPORT_NO_TEXT_TITLE": "Kein Text gefunden",
     "AI_IMPORT_NO_TEXT_TEXT": "Halte das Etikett gerade und nah, bei gutem Licht.",
+    "AI_IMPORT_PAGE_UNREADABLE_TITLE": "Webseite nicht lesbar",
+    "AI_IMPORT_PAGE_UNREADABLE_TEXT": "Prüfe die Adresse und die Internetverbindung. Die Seite muss einen Kaffee zeigen.",
     "AI_IMPORT_KEY_TITLE": "API-Schlüssel abgelehnt",
     "AI_IMPORT_KEY_TEXT": "{{provider}} nimmt den Schlüssel nicht an.",
     "AI_IMPORT_MODEL_TITLE": "Modell nicht gefunden",

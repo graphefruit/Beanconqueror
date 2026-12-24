@@ -890,10 +890,10 @@ describe('CloudFieldExtractionService', () => {
 
       const bean = await service.extractFromPage('page text');
 
-      expect(bean.name).toBe('Kiambu AA');
-      expect(bean.roaster).toBe('Nord Coffee');
-      expect(bean.roastingDate).toBe('');
-      expect(bean.note).toBe('Full coffee story.');
+      expect(bean?.name).toBe('Kiambu AA');
+      expect(bean?.roaster).toBe('Nord Coffee');
+      expect(bean?.roastingDate).toBe('');
+      expect(bean?.note).toBe('Full coffee story.');
       expect(logSpy).toHaveBeenCalledWith(
         jasmine.stringMatching(
           /^\[Product page\] extracted: \{.*"Full coffee story\.".*\}$/,
@@ -901,11 +901,44 @@ describe('CloudFieldExtractionService', () => {
       );
     });
 
+    describe('that shows no coffee', () => {
+      /** What a model answers for the start page of a shop or a cookie wall. */
+      const nothing = {
+        name: 'NOT_FOUND',
+        roaster: 'NOT_FOUND',
+        weight: 'NOT_FOUND',
+        aromatics: 'NOT_FOUND',
+        note: 'NOT_FOUND',
+        decaffeinated: false,
+        bean_mix: 'SINGLE_ORIGIN',
+        origins: [{ country: 'NOT_FOUND', percentage: 'NOT_FOUND' }],
+      };
+
+      it('gives no bean on its own', async () => {
+        mockFetchWithBeanJson(nothing);
+
+        expect(await service.extractFromPage('page text')).toBeUndefined();
+      });
+
+      it('counts as unreadable beside the label, whose values stay', async () => {
+        mockFetchWithBeanJson({
+          label: { ...label, bean_mix: 'BLEND', origins: [] },
+          website: nothing,
+        });
+
+        const { bean, page } = await service.extractFromLabelAndPage('a', 'b');
+
+        expect(page).toBe('unreadable');
+        expect(bean.name).toBe('Kiambu');
+        expect(bean.beanMix).toBe('BLEND' as never);
+      });
+    });
+
     for (const said of [{}, { decaffeinated: 'NOT_FOUND' }]) {
       it(`takes decaf from the page where the label says ${JSON.stringify(said)}`, async () => {
         mockFetchWithBeanJson({
           label: { ...label, ...said },
-          website: { decaffeinated: true },
+          website: { aromatics: 'Plum', decaffeinated: true },
           same_coffee: true,
         });
 

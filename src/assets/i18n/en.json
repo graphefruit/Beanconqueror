@@ -2976,6 +2976,8 @@
     "AI_IMPORT_THE_PROVIDER": "The provider",
     "AI_IMPORT_NO_TEXT_TITLE": "No text found",
     "AI_IMPORT_NO_TEXT_TEXT": "Hold the label straight and close, in good light.",
+    "AI_IMPORT_PAGE_UNREADABLE_TITLE": "Website not readable",
+    "AI_IMPORT_PAGE_UNREADABLE_TEXT": "Check the address and the internet connection. The page has to show a coffee.",
     "AI_IMPORT_KEY_TITLE": "API key rejected",
     "AI_IMPORT_KEY_TEXT": "{{provider}} does not accept the key.",
     "AI_IMPORT_MODEL_TITLE": "Model not found",

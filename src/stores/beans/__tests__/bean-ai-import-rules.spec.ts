@@ -24,7 +24,7 @@ function named(name: string, message: string): Error {
 
 /** As the import service hands it on: the step and the cause inside. */
 function failedAt(
-  step: 'ocr' | 'cloud_api' | 'processing',
+  step: 'ocr' | 'page' | 'cloud_api' | 'processing',
   cause: unknown,
 ): Error {
   return createAIBeanImportError(`[${step}] failed`, step, cause);
@@ -37,6 +37,11 @@ describe('bean AI import rules', () => {
         'no text on the photos',
         failedAt('ocr', new Error('No text found on the photos')),
         { kind: 'noText' },
+      ],
+      [
+        'a product page that cannot be read',
+        failedAt('page', new Error('Product page could not be read')),
+        { kind: 'pageUnreadable' },
       ],
       [
         'a rejected key (401)',
@@ -162,6 +167,12 @@ describe('bean AI import rules', () => {
         { kind: 'noText' },
         'AI_IMPORT_NO_TEXT_TITLE',
         ['camera', 'close'],
+        { kept: true },
+      ],
+      [
+        { kind: 'pageUnreadable' },
+        'AI_IMPORT_PAGE_UNREADABLE_TITLE',
+        ['retry', 'manual'],
         { kept: true },
       ],
       [

@@ -127,14 +127,17 @@ export class CloudAIBeanImportService {
     }
   }
 
-  /** Reads and analyses a product page without photos. */
+  /**
+   * Reads and analyses a product page without photos. One that shows no
+   * coffee is no better than one that cannot be read.
+   */
   private async extractFromPageOnly(
     pageText: Promise<string | undefined>,
     progress: AiImportProgress | undefined,
     signal: AbortSignal | undefined,
     setStep: (step: AIImportStep) => void,
   ): Promise<CloudBeanImport> {
-    setStep('processing');
+    setStep('page');
     progress?.('page');
     const page = await pageText;
     if (page === undefined) {
@@ -142,10 +145,12 @@ export class CloudAIBeanImportService {
     }
     setStep('cloud_api');
     progress?.('analyse');
-    return {
-      bean: await this.cloudFieldExtraction.extractFromPage(page, signal),
-      page: 'read',
-    };
+    const bean = await this.cloudFieldExtraction.extractFromPage(page, signal);
+    if (!bean) {
+      setStep('page');
+      throw new Error('Product page shows no coffee');
+    }
+    return { bean, page: 'read' };
   }
 
   /** Asks the provider about the label, with the text of the page where it was read. */

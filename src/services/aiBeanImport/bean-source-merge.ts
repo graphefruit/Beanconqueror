@@ -51,6 +51,24 @@ export function mergeBeanSources(
   };
 }
 
+/**
+ * Whether a source says anything about a coffee. Roast type, mix and decaf do
+ * not count, as a model answers them for any page of a shop, nor does a roast
+ * date, which no page is asked for.
+ */
+export function hasBeanValue({ topLevel, origin }: BeanSource): boolean {
+  return (
+    [
+      topLevel.name,
+      topLevel.roaster,
+      topLevel.weight,
+      topLevel.aromatics,
+      topLevel.cupping_points,
+      topLevel.note,
+    ].some((value) => !!value) || origin.bean_information.some(filled)
+  );
+}
+
 function knownRoast(
   type: BEAN_ROASTING_TYPE_ENUM | undefined,
 ): BEAN_ROASTING_TYPE_ENUM | undefined {

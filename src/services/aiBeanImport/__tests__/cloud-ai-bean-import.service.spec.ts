@@ -182,12 +182,29 @@ describe('CloudAIBeanImportService', () => {
       expect(extractFromPage).toHaveBeenCalledOnceWith('page', signal);
     });
 
-    it('fails when no photos are given and the product page cannot be read', async () => {
+    it('fails at the page when no photos are given and it cannot be read', async () => {
       readPage.and.resolveTo(undefined);
 
       await expectAsync(
         service.extractBeanDataFromImages([], undefined, signal, url),
-      ).toBeRejectedWith(jasmine.objectContaining({ step: 'processing' }));
+      ).toBeRejectedWith(jasmine.objectContaining({ step: 'page' }));
+      expect(extractFromPage).not.toHaveBeenCalled();
+    });
+
+    it('fails at the page when no photos are given and it shows no coffee', async () => {
+      extractFromPage.and.resolveTo(undefined);
+
+      await expectAsync(
+        service.extractBeanDataFromImages([], undefined, signal, url),
+      ).toBeRejectedWith(jasmine.objectContaining({ step: 'page' }));
+    });
+
+    it('fails at the provider when no photos are given and it does not answer', async () => {
+      extractFromPage.and.rejectWith(new Error('no JSON'));
+
+      await expectAsync(
+        service.extractBeanDataFromImages([], undefined, signal, url),
+      ).toBeRejectedWith(jasmine.objectContaining({ step: 'cloud_api' }));
     });
   });
 

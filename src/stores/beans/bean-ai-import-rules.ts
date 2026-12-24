@@ -12,6 +12,8 @@ export type ProductPageResult = 'read' | 'unreadable';
 /** Why the AI import stopped, from the answer of the provider or the device. */
 export type AiImportProblem =
   | { readonly kind: 'noText' }
+  /** The product page, the only source, cannot be read or shows no coffee. */
+  | { readonly kind: 'pageUnreadable' }
   | {
       readonly kind: 'key' | 'model' | 'limit' | 'rejected' | 'providerDown';
       /** The HTTP status the provider answered with. */
@@ -78,15 +80,19 @@ function errorChain(error: unknown): ErrorLike[] {
 const NO_ANSWER = /timed? ?out|network|failed to fetch|load failed|offline/i;
 
 /**
- * The cause of a failed import: the step that read no text, the HTTP status
- * of the provider (401/403 key, 404 model, 429 limit, 408 no answer, other
- * 4xx rejected, 5xx disturbed), a time-out or no network; an answer that is
- * not JSON, or anything else, is "not readable".
+ * The cause of a failed import: the step that read no text or no product
+ * page, the HTTP status of the provider (401/403 key, 404 model, 429 limit,
+ * 408 no answer, other 4xx rejected, 5xx disturbed), a time-out or no
+ * network; an answer that is not JSON, or anything else, is "not readable".
  */
 export function aiImportProblem(error: unknown): AiImportProblem {
   const chain = errorChain(error);
-  if (chain[0]?.step === 'ocr') {
+  const step = chain[0]?.step;
+  if (step === 'ocr') {
     return { kind: 'noText' };
+  }
+  if (step === 'page') {
+    return { kind: 'pageUnreadable' };
   }
   const status = chain
     .map((one) => one.status)
@@ -136,6 +142,7 @@ export function readinessProblem(reason: string | undefined): AiImportProblem {
 const CLOSE = { action: 'close', label: 'CLOSE' } as const;
 const OK = { action: 'close', label: 'OK' } as const;
 const RETRY = { action: 'retry', label: 'AI_IMPORT_RETRY' } as const;
+const BY_HAND = { action: 'manual', label: 'AI_IMPORT_BY_HAND' } as const;
 
 /** Title, sentence and the ways on of a problem. */
 export function aiImportProblemView(
@@ -149,12 +156,19 @@ export function aiImportProblemView(
         kept: true,
         actions: [{ action: 'camera', label: 'AI_IMPORT_NEW_PHOTO' }, CLOSE],
       };
+    case 'pageUnreadable':
+      return {
+        title: 'AI_IMPORT_PAGE_UNREADABLE_TITLE',
+        text: 'AI_IMPORT_PAGE_UNREADABLE_TEXT',
+        kept: true,
+        actions: [RETRY, BY_HAND],
+      };
     case 'unreadable':
       return {
         title: 'AI_IMPORT_UNREADABLE_TITLE',
         text: 'AI_IMPORT_UNREADABLE_TEXT',
         kept: true,
-        actions: [RETRY, { action: 'manual', label: 'AI_IMPORT_BY_HAND' }],
+        actions: [RETRY, BY_HAND],
       };
     default:
       return answerView(problem);

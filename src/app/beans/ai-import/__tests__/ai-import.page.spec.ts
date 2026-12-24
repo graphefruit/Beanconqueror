@@ -648,6 +648,33 @@ describe('AiImportPage', () => {
         );
       });
 
+      it('says that it could not be read when it was the only source, and hands on its address', async () => {
+        cloudExtract.and.rejectWith(
+          createAIBeanImportError('[page] none', 'page', new Error('none')),
+        );
+        ask.and.resolveTo('manual');
+        await open([]);
+        type('https://roaster.example/kiambu');
+
+        start();
+        await settle();
+
+        expect(ask).toHaveBeenCalledOnceWith(
+          jasmine.anything(),
+          false,
+          jasmine.objectContaining({
+            title: 'AI_IMPORT_PAGE_UNREADABLE_TITLE',
+          }),
+          'Website not readable',
+          jasmine.anything(),
+        );
+        expect(dismiss).toHaveBeenCalledOnceWith(
+          { kind: 'manual', photos: [], url: 'https://roaster.example/kiambu' },
+          'done',
+          AiImportPage.COMPONENT_ID,
+        );
+      });
+
       it('closes the keyboard on Enter without starting', async () => {
         await open(['a.jpg']);
         const blur = spyOn(field(), 'blur');

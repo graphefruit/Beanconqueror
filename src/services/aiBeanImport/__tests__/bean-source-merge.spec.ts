@@ -3,7 +3,11 @@ import { BEAN_MIX_ENUM } from '../../../enums/beans/mix';
 import { IBeanInformation } from '../../../interfaces/bean/iBeanInformation';
 import { emptyOrigin } from '../../../stores/beans/bean-origin-rules';
 import { TopLevelFieldsResult } from '../bean-extraction-types';
-import { BeanSource, mergeBeanSources } from '../bean-source-merge';
+import {
+  BeanSource,
+  hasBeanValue,
+  mergeBeanSources,
+} from '../bean-source-merge';
 
 function source(
   topLevel: Partial<TopLevelFieldsResult> = {},
@@ -119,5 +123,37 @@ describe('mergeBeanSources', () => {
     expect(mergeBeanSources(label, page).origin.bean_information).toEqual(
       label.origin.bean_information,
     );
+  });
+});
+
+describe('hasBeanValue', () => {
+  const said: [string, BeanSource][] = [
+    ['a name', source({ name: 'Kiambu' })],
+    ['a roaster', source({ roaster: 'Nord' })],
+    ['a weight', source({ weight: 250 })],
+    ['aromas', source({ aromatics: 'Plum' })],
+    ['cupping points', source({ cupping_points: 86 })],
+    ['a note', source({ note: 'Grown high up.' })],
+    ['an origin', source({}, [{}, { region: 'Kiambu' }])],
+  ];
+  for (const [what, one] of said) {
+    it(`is given with ${what} alone`, () => {
+      expect(hasBeanValue(one)).toBeTrue();
+    });
+  }
+
+  it('is not given with what any page of a shop can say', () => {
+    const empty = source(
+      {
+        bean_roasting_type: BEAN_ROASTING_TYPE_ENUM.ESPRESSO,
+        decaffeinated: false,
+        cupping_points: 0,
+        roastingDate: '2026-12-20',
+      },
+      [{}],
+      BEAN_MIX_ENUM.SINGLE_ORIGIN,
+    );
+
+    expect(hasBeanValue(empty)).toBeFalse();
   });
 });
