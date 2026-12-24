@@ -2,7 +2,6 @@ import { estimateCreatedAt } from '../../classes/changeTracking/changeTracking';
 import type { PreparationDeviceType } from '../../enums/preparationDevice/preparationDeviceType';
 import { field, isStoredObject, textField } from '../core/stored-entry-fields';
 import type { BurrUse } from '../mills/burr-rules';
-import { sameGrind } from '../mills/grind-scale';
 import type { StoredBrew } from './brew-overview-rules';
 
 /**
@@ -39,10 +38,8 @@ export interface GrindValues {
 
 /** The same for one bean, with the brews it was ground for. */
 export interface BeanGrindValues extends GrindValues {
-  /** Those with a grind size, in the order they are stored in. */
-  readonly brews: readonly StoredBrew[];
-  /** The three newest grind sizes, each once, the newest first. */
-  readonly lastGrinds: readonly Newest<string>[];
+  /** Those with a grind size, the newest first; of the same time the one stored first. */
+  readonly brews: readonly DatedBrew[];
 }
 
 /** A stored brew with its time in unix seconds; 0 without one. */
@@ -150,42 +147,25 @@ function keepNewer(
   }
 }
 
-const LAST_GRINDS = 3;
-
 /**
- * The newest grind sizes of `brews`, each once. Of brews made at the same time
- * the one stored first counts as the newer.
- */
-function lastGrindsOf(brews: readonly StoredBrew[]): Newest<string>[] {
-  const newestFirst = brews
-    .map((brew) => ({ value: grindOf(brew), ...brewRef(brew) }))
-    .sort((a, b) => b.at - a.at);
-  const last: Newest<string>[] = [];
-  for (const ground of newestFirst) {
-    if (last.length === LAST_GRINDS) {
-      break;
-    }
-    if (!last.some(({ value }) => sameGrind(value, ground.value))) {
-      last.push(ground);
-    }
-  }
-  return last;
-}
-
-/**
- * What a bean was ground at. The pass over the brews only notes which they are:
- * telling their grind sizes apart would take almost as long as all the rest of
- * it, and only a few beans are ever asked for.
+ * What a bean was ground at. The pass over the brews only notes which they are;
+ * they are put in order for the few beans that somebody asks for.
  */
 class BeanGrinds implements BeanGrindValues {
   public grind_size?: Newest<string>;
   public mill_speed?: Newest<number>;
   public mill_timer?: Newest<MillTimer>;
-  public readonly brews: StoredBrew[] = [];
-  private last?: readonly Newest<string>[];
+  private readonly noted: StoredBrew[] = [];
+  private newestFirst?: readonly DatedBrew[];
 
-  public get lastGrinds(): readonly Newest<string>[] {
-    return (this.last ??= lastGrindsOf(this.brews));
+  public note(brew: StoredBrew): void {
+    this.noted.push(brew);
+  }
+
+  public get brews(): readonly DatedBrew[] {
+    return (this.newestFirst ??= this.noted
+      .map((brew) => ({ brew, at: brewRef(brew).at }))
+      .sort((a, b) => b.at - a.at));
   }
 }
 
@@ -251,7 +231,7 @@ function addGrind(
     );
     targets.push(ofBean);
     if (grind !== undefined) {
-      ofBean.brews.push(brew);
+      ofBean.note(brew);
     }
   }
   for (const values of targets) {

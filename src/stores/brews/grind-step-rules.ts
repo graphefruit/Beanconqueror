@@ -112,14 +112,19 @@ export function lastGrinds(
   choice: GrindChoice,
   { grind, scale }: { readonly grind: string; readonly scale: IGrindScale },
 ): readonly Newest<string>[] {
+  const enough = grind.trim() === '' ? 3 : 2;
   const others: Newest<string>[] = [];
-  for (const last of grindsOfBean(index, choice)?.lastGrinds ?? []) {
-    const named = [grind, ...others.map(({ value }) => value)];
-    if (!named.some((one) => sameGrind(one, last.value, scale))) {
-      others.push(last);
+  for (const { brew } of grindsOfBean(index, choice)?.brews ?? []) {
+    if (others.length === enough) {
+      break;
+    }
+    const value = textField(brew, 'grind_size');
+    const named = [grind, ...others.map((other) => other.value)];
+    if (!named.some((one) => sameGrind(one, value, scale))) {
+      others.push({ value, ...brewRef(brew) });
     }
   }
-  return others.slice(0, grind.trim() === '' ? 3 : 2);
+  return others;
 }
 
 /** A brew with its grind size and what came of it. */
@@ -158,7 +163,7 @@ export function grindHistory(
   choice: GrindChoice,
   espresso: boolean,
 ): GroundBrew[] {
-  return (grindsOfBean(index, choice)?.brews ?? [])
-    .map((brew) => groundBrew(brew, espresso))
-    .sort((a, b) => b.at - a.at);
+  return (grindsOfBean(index, choice)?.brews ?? []).map(({ brew }) =>
+    groundBrew(brew, espresso),
+  );
 }

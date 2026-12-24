@@ -198,19 +198,65 @@ describe('lastGrinds', () => {
     expect(last('14,5', NICHE, ...BREWS)).toEqual(['14', '16']);
     expect(last('14,5', TEXT_SCALE, ...BREWS)).toEqual(['14', '16']);
     expect(last('24', COMANDANTE, brew(1, '24 Klicks'))).toEqual([]);
+    const written = [
+      brew(1, '14,5'),
+      brew(2, '14.5'),
+      brew(3, '24 Klicks'),
+      brew(4, '24'),
+      brew(5, 13),
+    ];
+    expect(last('', TEXT_SCALE, ...written)).toEqual(['13', '24', '14.5']);
   });
 
   it('names two texts once that only the scale shows to be one setting', () => {
-    expect(last('', J_MAX, brew(1, '2.4'), brew(2, '2.4.0'))).toEqual([
-      '2.4.0',
-    ]);
-    expect(last('', TEXT_SCALE, brew(1, '2.4'), brew(2, '2.4.0'))).toEqual([
-      '2.4.0',
-      '2.4',
-    ]);
+    const turned = [
+      brew(1, '2.6.0'),
+      brew(2, '2.5.0'),
+      brew(3, '2.4'),
+      brew(4, '2.4.0'),
+    ];
+
+    // The second takes no place of an older setting.
+    expect(last('', J_MAX, ...turned)).toEqual(['2.4.0', '2.5.0', '2.6.0']);
+    expect(last('2.4.0', J_MAX, ...turned)).toEqual(['2.5.0', '2.6.0']);
+    expect(last('', TEXT_SCALE, ...turned)).toEqual(['2.4.0', '2.4', '2.5.0']);
   });
 
-  it('says which brew each comes from', () => {
+  it('names two settings apart that would be one number without the scale', () => {
+    const TWELVE: IGrindScale = { ...J_MAX, numbers: 12 };
+
+    // Number 1 of the second turn, and number 10.
+    expect(last('', TWELVE, brew(1, '2.1'), brew(2, '2.10'))).toEqual([
+      '2.10',
+      '2.1',
+    ]);
+    expect(last('', NICHE, brew(1, '2.1'), brew(2, '2.10'))).toEqual(['2.10']);
+  });
+
+  it('are the same whatever order the brews are stored in', () => {
+    // Numbers that look at random, but are the same in every run.
+    let seed = 7;
+    const next = (below: number) => {
+      seed = (seed * 48_271) % 2_147_483_647;
+      return seed % below;
+    };
+
+    for (let round = 0; round < 200; round++) {
+      const made = Array.from({ length: 12 }, () => ({
+        grind: String(12 + next(6)),
+        at: 1 + next(8),
+      }));
+      const newestFirst = [...made]
+        .sort((a, b) => b.at - a.at)
+        .map(({ grind }) => grind);
+
+      expect(
+        last('', NICHE, ...made.map(({ grind, at }) => brew(at, grind))),
+      ).toEqual([...new Set(newestFirst)].slice(0, 3));
+    }
+  });
+
+  it('says which brew each comes from, the last that had it', () => {
     expect(
       lastGrinds(prefillIndex(BREWS), ESPRESSO, { grind: '14', scale: NICHE }),
     ).toEqual([
