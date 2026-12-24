@@ -401,6 +401,11 @@ export class BrewSurroundings {
     return this.untilClosed(id);
   }
 
+  /** The app has opened the dialog, and it is not closed yet. */
+  public isOpen(id: string): boolean {
+    return this.dialogs.has(id);
+  }
+
   /** Closes a dialog, by the app or by a tap in it; false when it is not open. */
   public closeDialog(id: string, result: object = {}): boolean {
     const close = this.dialogs.get(id);

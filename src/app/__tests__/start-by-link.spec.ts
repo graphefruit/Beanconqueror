@@ -17,10 +17,10 @@ import { UISettingsStorage } from '../../services/uiSettingsStorage';
 import { VisualizerService } from '../../services/visualizerService/visualizer-service.service';
 import { jsonCopy } from '../../stores/core/read-only';
 import { kitchen } from '../../test-utils/brew-form-data';
+import { BrewForm } from '../../test-utils/brew-screen-drivers';
 import { advance } from '../../test-utils/fake-clock';
 import { AppComponent } from '../app.component';
 import { BeansDetailComponent } from '../beans/beans-detail/beans-detail.component';
-import { BrewAddComponent } from '../brew/brew-add/brew-add.component';
 
 /** The page below the form is there before a shot from the network is. */
 const PAGE_LOADS_MS = 200;
@@ -51,7 +51,7 @@ describe('AppComponent starting with the form of a new brew', () => {
     around = new BrewSurroundings({
       screen: {
         show: ({ component, componentProps = {} }) => {
-          if (component === BrewAddComponent) {
+          if (component === BrewForm.ofNew) {
             forms.push(componentProps);
           } else {
             others.push(component);

@@ -1,7 +1,12 @@
 import type { Page, TestInfo } from '@playwright/test';
 
 import { expect, test } from '../fixtures';
-import { openAddBrew, showBrewsTab } from '../support/brew-form';
+import {
+  openAddBrew,
+  openLiveView,
+  showBrewsTab,
+  startBrew,
+} from '../support/brew-form';
 import { generateDataSet } from '../support/synthetic-data';
 import { LIVE_GRAPH_BUDGETS, type LiveGraphBudget } from './budgets';
 import {
@@ -73,12 +78,10 @@ async function openThrottledForm(page: Page) {
   await throttleCpu(page);
 }
 
-async function startBrew(page: Page, testInfo: TestInfo) {
+async function startInForm(page: Page, testInfo: TestInfo) {
   await startApp(page, testInfo, DATA);
   await openThrottledForm(page);
-  await page.getByRole('button', { name: 'Start timer' }).click();
-  // While the timer runs, the bar shows "Done · 0:01".
-  await expect(page.getByRole('button', { name: /^Done\b/ })).toBeVisible();
+  await startBrew(page);
 }
 
 /** Starts a brew whose live view opens by itself. */
@@ -133,15 +136,15 @@ function checkBudget(
 test('live graph in the brew form while values stream in', async ({
   page,
 }, testInfo) => {
-  await startBrew(page, testInfo);
+  await startInForm(page, testInfo);
   await measureWindows(page, testInfo, 'form');
 });
 
 test('maximized live graph while values stream in', async ({
   page,
 }, testInfo) => {
-  await startBrew(page, testInfo);
-  await page.getByRole('button', { name: 'Maximize flow graph' }).click();
+  await startInForm(page, testInfo);
+  await openLiveView(page);
   await expect(page.locator(LIVE_GRAPH.canvases.maximized).first()).toBeVisible(
     { timeout: 10_000 },
   );

@@ -55,6 +55,13 @@ $bq-on-action-primary: #ffffff;
     var(--bq-palette-cream-200) 60%,
     var(--bq-palette-white)
   );
+  // A value that is only to read, and what is set apart inside a card: text
+  // 15.3:1, quiet text 9.8:1.
+  --bq-surface-fill: #f7f0e7;
+  // The sand behind a picture, light in dark mode too, and a sign that stands
+  // there instead of one: 5.9:1 (dark 5.2:1).
+  --bq-tile: #f3e9dc;
+  --bq-tile-symbol: #6b5344;
   // Status and navigation bar, browser theme-color: the page colour of each
   // mode. Both live on :root so the theme service can read the target mode's
   // value before the palette class switches. Native plugins take plain hex, so
@@ -82,6 +89,21 @@ $bq-on-action-primary: #ffffff;
   --bq-chart-bar: var(--bq-palette-caramel-aa);
   --bq-chart-track: var(--bq-surface-icon);
 
+  // Brass: the sign of a section, what fills a bar, a star that is given. A bar
+  // holds it 4.5:1 against its track; nearly empty it is red, and only what is
+  // frozen is blue. A number or a word beside it says the same. The track is for
+  // a card: on the page of light mode it cannot be seen (1.01:1).
+  --bq-brass: var(--bq-palette-caramel-aa);
+  --bq-track: #e6d8c7;
+  --bq-bar-low: var(--bq-action-primary);
+  --bq-ice: #2f6078;
+  --bq-rating-empty: #dccbb7;
+
+  // What is chosen is filled, in the colour of the text, not in red.
+  --bq-selected-fill: var(--bq-text-primary);
+  --bq-selected-text: var(--bq-surface-card);
+  --bq-segment-ground: var(--bq-surface-card);
+
   // Actions. The fill and its label, shade and tint are Ionic's `accent`.
   @include colour-set(
     '--bq-action-primary',
@@ -90,11 +112,33 @@ $bq-on-action-primary: #ffffff;
   );
   --bq-action-secondary: var(--bq-palette-caramel-aa);
 
+  // The dark head of a screen: its title row and what belongs to it below. It is
+  // dark in both modes, and darker than the page in dark mode. Blocks do not
+  // read these names: on the head the usual ones stand for them (.bq-on-head).
+  // White is 17.3:1 (dark 20.0:1), quiet text 11.6:1 (13.4:1).
+  --bq-head: var(--bq-palette-espresso-900);
+  --bq-head-text: var(--bq-palette-white);
+  --bq-head-text-quiet: var(--bq-palette-cream-300);
+  --bq-head-accent: #{mode.$text-accent-dark};
+  // The line that ends the head, 2 high.
+  --bq-head-line: var(--bq-action-primary);
+  --bq-head-divider: rgba(255, 255, 255, 0.2);
+  --bq-head-fill: #3a2c22;
+  // The edge of a field or button: 5.5:1 (6.4:1).
+  --bq-head-border: #{mode.$field-edge-dark};
+  // On its track brass is 5.0:1, ice 5.3:1 and the red of "nearly empty" 3.9:1.
+  --bq-head-brass: #{mode.$brass-dark};
+  --bq-head-ice: #{mode.$ice-dark};
+  --bq-head-track: #54402f;
+
   // Borders and focus
   --bq-border-subtle: rgba(33, 25, 20, 0.1);
   // A solid edge where the border is the element's outline (UI 3:1): 4.41:1
   // on cards, 3.20:1 on the page. The translucent espresso reached ~1.3:1.
   --bq-border-strong: #8a7464;
+  // The edge of a field drawn as a box and of a round button. In dark mode it
+  // stands off the card more than the strong border does.
+  --bq-border-field: var(--bq-border-strong);
   --bq-border-card: rgba(33, 25, 20, 0.1);
   // Cards and cards of rows stand off the page by a shadow in light mode and
   // by an edge in dark mode. The edge is drawn inside (inset shadow), so
@@ -324,6 +368,22 @@ $bq-on-action-primary: #ffffff;
   unicode-range: U+0590-05FF, U+200C-2010, U+20AA, U+25CC, U+FB1D-FB4F;
 }
 
+// The digits of values (.bq-figure). Two small files hold what numbers are
+// written with; a unit, a word or the digits of another script fall through to
+// the text font behind them.
+@each $weight, $cut in (500: 'Medium', 600: 'SemiBold') {
+  @font-face {
+    font-family: 'BQ Digits';
+    src: url('../assets/fonts/barlow-semi-condensed/BarlowSemiCondensed-#{$cut}.woff2')
+      format('woff2');
+    font-weight: $weight;
+    font-style: normal;
+    font-display: swap;
+    unicode-range:
+      U+0020, U+0025, U+002B-003A, U+00A0, U+00B0, U+00D7, U+2013, U+2212;
+  }
+}
+
 // Every translation lists the language names in their own script, so the
 // stack has to cover Arabic and Hebrew in every UI language.
 $bq-font-stack-base:
@@ -352,6 +412,11 @@ $bq-font-stack-base:
   --bq-type-caption: 0.875rem;
   // A heading of a group of values in a detail, and its action: 15.
   --bq-type-group: 0.9375rem;
+  // The name over or below a value, and the unit behind it: 13.
+  --bq-type-label: 0.8125rem;
+  // A value at its place on a card (22), and on the head of a screen (28).
+  --bq-type-card-value: 1.375rem;
+  --bq-type-head-value: 1.75rem;
   --bq-type-micro: 0.75rem;
   // Fields stay readable at 16px, even when the root size is lowered.
   --bq-type-input: max(1rem, 16px);
@@ -403,6 +468,7 @@ $bq-font-stack-base:
 
 :root {
   --bq-font-family-brand: #{$bq-font-stack-base};
+  --bq-font-family-digits: 'BQ Digits', var(--bq-font-family-brand);
   // Model names, keys and other text that is typed exactly as shown.
   --bq-font-family-code: ui-monospace, Menlo, Consolas, monospace;
   // Disambiguation set: I with serifs, l with a tail, so I/l/1 never look
@@ -449,10 +515,32 @@ brew-timer,
   font-variant-numeric: tabular-nums;
 }
 
+// ── Motion ──────────────────────────────────────────────────────────────────
+// Durations and curves of the app's own motion, which moves only by transform
+// and opacity. "Reduce motion" stops what CSS moves (variables.scss); what runs
+// through element.animate() has to ask ReducedMotion itself.
+:root {
+  // A sign or a word gives way to another; a part opens or turns.
+  --motion-fast: 160ms;
+  --motion-base: 220ms;
+  // A bar fills once, as it comes into sight.
+  --motion-bar: 600ms;
+  // Quick to begin, soft to arrive.
+  --motion-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  // From the brew form into the live view and back: numbers and bar cross half
+  // the screen, so they also begin softly.
+  --motion-live-open: 400ms;
+  --motion-live-close: 360ms;
+  --motion-live-ease: cubic-bezier(0.3, 0, 0.1, 1);
+  // A bar from one reading of the scale to the next, at an even pace.
+  --motion-reading: 120ms;
+}
+
 @mixin dark-tokens {
   @include mode.dark;
   --bq-surface-icon: rgba(194, 133, 89, 0.2);
   --bq-surface-mid: #3a2f26;
+  --bq-surface-fill: #372b22;
 
   // 9.38:1 on the page, 7.89:1 on the tab bar.
   --bq-nav-inactive: #c4b5a6;
@@ -464,6 +552,12 @@ brew-timer,
   // 7.06:1 on the card, 5.82:1 on the track.
   --bq-chart-bar: #d9a27a;
   --bq-chart-track: var(--bq-surface-mid);
+  // Brass 5.4:1 on the track, 8.1:1 on the card.
+  --bq-brass: #{mode.$brass-dark};
+  --bq-track: #4d3c30;
+  --bq-bar-low: var(--bq-text-accent);
+  --bq-ice: #{mode.$ice-dark};
+  --bq-rating-empty: #5a4738;
 
   --bq-action-secondary: #925c38;
 
@@ -471,6 +565,8 @@ brew-timer,
   // A solid edge where the border is the element's outline (UI 3:1): 4.56:1
   // on the page, 3.84:1 on cards. Translucent white only reached ~1.3:1.
   --bq-border-strong: #8c7a6a;
+  // 5.0:1 on cards.
+  --bq-border-field: #{mode.$field-edge-dark};
   --bq-border-card: rgba(234, 217, 196, 0.14);
   --bq-shadow-card: 0 0 transparent;
   // Dark cards are a lighter surface without an outline.
@@ -521,6 +617,11 @@ brew-timer,
 :root.ion-palette-dark.md,
 :root.ion-palette-dark.ios {
   @include dark-tokens;
+  // What is dark in both modes takes the tokens above in light mode, too. These
+  // follow the mode of the app.
+  --bq-tile: #e8dac8;
+  --bq-head: #0b0807;
+  --bq-head-fill: var(--bq-palette-espresso-1000);
 }
 
 // ── Ionic base mapping ──────────────────────────────────────────────────────
@@ -724,4 +825,74 @@ ion-button.ion-color-accent.button-outline,
 ion-button.ion-color-accent.button-clear {
   --ion-color-base: var(--bq-text-accent);
   --ion-color-contrast: var(--bq-surface-card);
+}
+
+// ── The dark head of a screen ───────────────────────────────────────────────
+// Dark in both modes: all that changes with the mode has its dark value there,
+// also what Ionic colours by itself, and the colours of the head stand under the
+// names that every block reads. So a block looks right without asking where it
+// stands. A name that :root works out from another one is worked out here again:
+// a custom property is resolved where it is declared.
+@mixin head-tokens {
+  @include dark-tokens;
+  @include dark-colours;
+  // A box on the head has an edge, no ground of its own.
+  @include ionic-base(
+    mode.$espresso-900,
+    mode.$white,
+    mode.$espresso-900,
+    var(--bq-head-divider)
+  );
+  // Ionic draws a link and the line under a field in use in its primary, which
+  // is an ink for light pages.
+  @include colour-set('--ion-color-primary', mode.$white, mode.$espresso-900);
+
+  --bq-surface-page: var(--bq-head);
+  --bq-surface-card: var(--bq-head);
+  --bq-surface-fill: var(--bq-head-fill);
+  --bq-surface-icon: var(--bq-head-fill);
+
+  --bq-text-primary: var(--bq-head-text);
+  --bq-text-secondary: var(--bq-head-text-quiet);
+  --bq-text-placeholder: var(--bq-head-text-quiet);
+  --bq-text-accent: var(--bq-head-accent);
+  --bq-text-link: var(--bq-head-accent);
+  --bq-control-error: var(--bq-head-accent);
+
+  --bq-border-strong: var(--bq-head-border);
+  --bq-border-field: var(--bq-head-border);
+  --bq-border-subtle: var(--bq-head-divider);
+  --bq-card-line: var(--bq-head-divider);
+  --bq-control-border: var(--bq-head-text-quiet);
+  --bq-focus-ring: var(--bq-head-text);
+  --bq-focus-ring-gap: var(--bq-head);
+
+  --bq-brass: var(--bq-head-brass);
+  --bq-track: var(--bq-head-track);
+  --bq-bar-low: var(--bq-head-accent);
+  --bq-ice: var(--bq-head-ice);
+
+  --bq-selected-fill: var(--bq-head-text);
+  --bq-selected-text: var(--bq-head);
+  --bq-segment-ground: transparent;
+  --bq-segment-track: var(--bq-surface-mid);
+
+  --beanconqueror-icon-color: var(--bq-head-text);
+  --beanconqueror-icon-glyph-color: var(--bq-head);
+
+  // Mixed above for the head of light mode; that of dark mode is darker still.
+  --ion-background-color: var(--bq-head);
+  --ion-header-background-color: var(--bq-head);
+  --ion-toolbar-background: var(--bq-head);
+  --ion-card-background: var(--bq-head);
+  --ion-item-background: var(--bq-head);
+  --ion-text-color: var(--bq-head-text);
+  --ion-toolbar-color: var(--bq-head-text);
+}
+
+.bq-on-head {
+  @include head-tokens;
+  background: var(--bq-head);
+  color: var(--bq-text-primary);
+  color-scheme: dark;
 }

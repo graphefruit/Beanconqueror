@@ -1,6 +1,12 @@
 import { expect, type Page } from '@playwright/test';
 
-import { BREW_FORM, saveBrew, uncovered } from '../support/brew-form';
+import {
+  BREW_FORM,
+  doneButton,
+  saveBrew,
+  startButton,
+  uncovered,
+} from '../support/brew-form';
 import type { SyntheticDataSet } from '../support/synthetic-data';
 import {
   LIVE_GRAPH,
@@ -150,7 +156,7 @@ export async function measureLiveStart(page: Page): Promise<LiveStart> {
   await recordReadings(page);
   const opening = await measureTap(
     page,
-    () => page.getByRole('button', { name: 'Start timer' }).click(),
+    () => startButton(page).click(),
     { selector: LIVE_GRAPH.canvases.maximized },
     'quiet',
   );
@@ -164,7 +170,7 @@ export async function measureLiveStart(page: Page): Promise<LiveStart> {
 export function measureBackToForm(page: Page): Promise<TapTiming> {
   return measureTap(
     page,
-    () => page.getByRole('button', { name: /^Done\b/ }).click(),
+    () => doneButton(page).click(),
     { selector: uncovered(BREW_FORM.save) },
     'quiet',
   );
@@ -172,7 +178,11 @@ export function measureBackToForm(page: Page): Promise<TapTiming> {
 
 /** Notes from now on when the simulation sends readings and when the live view draws them. */
 async function recordReadings(page: Page): Promise<void> {
-  await page.evaluate((period) => {
+  const watched = {
+    period: SIMULATION_MS,
+    canvas: LIVE_GRAPH.canvases.maximized,
+  };
+  await page.evaluate(({ period, canvas }) => {
     const readings: LiveStartWindow['__readings'] = { sent: [], drawn: [] };
     (window as unknown as LiveStartWindow).__readings = readings;
 
@@ -194,12 +204,12 @@ async function recordReadings(page: Page): Promise<void> {
     const stroke = context.stroke as (...path: [] | [Path2D]) => void;
     context.stroke = function (...path: [] | [Path2D]) {
       // The graph draws the line of a series as a path of its own, axes and marks without one.
-      if (path.length > 0 && this.canvas.closest('brew-flow')) {
+      if (path.length > 0 && this.canvas.matches(canvas)) {
         readings.drawn.push(performance.now());
       }
       stroke.apply(this, path);
     };
-  }, SIMULATION_MS);
+  }, watched);
 }
 
 /**

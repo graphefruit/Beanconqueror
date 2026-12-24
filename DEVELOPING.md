@@ -209,6 +209,12 @@ and unawaited Playwright calls; the existing ones are frozen in `eslint-suppress
 locator by tag or class that a test still needs lives in `e2e/support`, next to the screen's other
 helpers, until the screen gives the element a role and name.
 
+A brew is run through `e2e/support/brew-form.ts`, the only file with the names of the buttons for it:
+`openAddBrew()` opens the form, `expectBrewFormOpen()` waits for one that opens another way, and
+`startBrew()`, `finishBrew()`, `resumeBrew()`, `resetBrew()`, `openLiveView()` and `leaveLiveView()`
+each wait for what the tap leads to. Where a test has to look at a button itself, `startButton()` and
+its siblings give it.
+
 `expectScreenContract(page, { heading, items })` from `e2e/support/a11y-contract.ts` checks the
 view on top against the contract every screen keeps, and runs axe on it, which must find nothing:
 
@@ -977,7 +983,8 @@ description. Lint suppressions follow [Running tests](#running-tests).
 - Rule: Transitions use only `transform` and `opacity`; no `backdrop-filter`; no `infinite` unless
   it is bound to a running process. `shouldReduceMotion(system, setting)` sets
   `data-pref-reduce-motion` and controls `animated` on the router outlet and on overlays. Durations
-  only as `--motion-*` tokens. Every swipe action has an alternative without the gesture.
+  and curves only as `--motion-*` tokens (`bq-tokens.scss`). Every swipe action has an alternative
+  without the gesture.
 - Why: Reduced motion is part of the decided design, but the code has no `reduced-motion` at all, and
   `animated: true` is fixed in `src/main.ts`. The Pixel 2 XL stutters with blur and layout
   animation.
@@ -1039,13 +1046,15 @@ change that rebuilds one of them, in addition to the rules above.
 - Why: The brewing and graph specs build components with `Object.create(prototype)` and set private
   fields; they cannot survive a rebuild and would hide what changed.
 - Enforced by: review; the rebuild change shows the pinning specs green before and after. The fields
-  of the brew form are filled in and read by their names (`src/test-utils/brew-form-harness.ts`);
-  only `brew-form-fields.ts` knows how the form is built, and a new form replaces that. The specs of
-  whole brews are in `src/brew-session/__tests__`: recorded readings and taps go through a driver, and
-  what the phone does around a brew (it vibrates, speaks and keeps its screen on) comes out of it too.
-  Its contract is `brew-session-driver.ts`, with `barista-screen.ts` for what the page of the barista
-  mode shows; `rendered-brew-driver.ts` is the driver of the rendered form and page. A rebuild brings
-  a driver of its own and changes neither the contract nor the tests.
+  of the brew form are filled in and read by their names (`src/test-utils/brew-form-harness.ts`). The
+  specs of whole brews are in `src/brew-session/__tests__`: recorded readings and taps go through a
+  driver, and what the phone does around a brew (it vibrates, speaks and keeps its screen on) comes
+  out of it too. Its contract is `brew-session-driver.ts`, with `barista-screen.ts` for what the page
+  of the barista mode shows; `rendered-brew-driver.ts` is the driver of the rendered form and page.
+  One file, `src/test-utils/brew-screen-drivers.ts`, says which classes work the screens of a brew for
+  all these specs: the driver, the fields of the form (`BrewFormFields`) and what a harness needs of
+  the form besides (`BrewFormPage`). A rebuild brings its own of each with another file of the same
+  names, and changes neither a contract nor a test.
   The app around a brew is `brew-surroundings.ts`: real storages on a database in memory, and stand-ins
   for files, dialogs, messages, Bluetooth and the phone. The driver and the harnesses of the form, of
   saving and of the live view build on it, so what a test needs beside a brew is added there.
@@ -1211,6 +1220,9 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Open a sheet (phone height, tablet dialog) and close it                 | `openSheet()`, `closeSheet()`                                          | `src/components/ui/sheet/open-sheet.ts`                       |
 | The symbol of "Share" in a head or a sheet of actions                   | `SHARE_ICON`, `addShareIcon()`                                         | `src/components/ui/share-icon.ts`                             |
 | Order of a sheet "More actions": head, main action and by use, end      | `sheetGroups()`, `SheetOrder`                                          | `src/stores/core/sheet-order.ts`                              |
+| A measured or set number and its unit, all digits of one width          | `.bq-figure`                                                           | `src/theme/_bq-blocks.scss`                                   |
+| What lies on the dark head of a screen, in both modes                   | `.bq-on-head`                                                          | `src/theme/bq-tokens.scss`                                    |
+| An outline for a scale, tare, grinder, stopwatch, pressure, vessel …    | `ion-icon name="beanconqueror-nodo-…"`                                 | `src/assets/custom-ion-icons/`                                |
 | The answers of a sheet below each other, Cancel in ink below the main   | `.bq-answers`                                                          | `src/theme/_bq-blocks.scss`                                   |
 | Full-width Save in a form footer, off while it saves                    | `app-save-line`                                                        | `src/components/ui/save-line/`                                |
 | Choose one or several values in a sheet                                 | `choice-sheet`, `choice-multi-sheet`                                   | `src/components/ui/`                                          |

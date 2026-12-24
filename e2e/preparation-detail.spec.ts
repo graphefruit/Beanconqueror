@@ -1,7 +1,7 @@
 import { expect, test } from './fixtures';
 import { expectNoAxeViolations } from './support/axe';
 import { connectMachine } from './support/baristamode';
-import { brewField } from './support/brew-form';
+import { expectBrewFormOpen } from './support/brew-form';
 import {
   BREW_PREPARATIONS,
   brewCardAction,
@@ -101,7 +101,7 @@ test('the detail is a page of its own with "Brew" in its foot', async ({
   await expectNoAxeViolations(page);
 
   await page.getByRole('button', { name: 'Brew', exact: true }).click();
-  await expect(brewField(page, 'Creation Date')).toBeVisible();
+  await expectBrewFormOpen(page);
 });
 
 test('opened from the details of a brew, the method is a dialog that Back closes', async ({

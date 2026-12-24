@@ -8,6 +8,8 @@ import {
   BREW_TEST_START,
   chooseInBrewSelect,
   openAddBrew,
+  openLiveView as openFromForm,
+  startBrew,
 } from '../support/brew-form';
 import { startWithFirstBrew } from '../support/first-brew';
 import { waitForAnimations } from '../support/layout';
@@ -98,10 +100,7 @@ export async function openLiveView(
   await addPreparationMethod(page, 'Espresso Machine');
   await openAddBrew(page);
   await chooseInBrewSelect(page, 'Preparation', 'Espresso Machine');
-  await page.getByRole('button', { name: 'Maximize flow graph' }).click();
-  await expect(
-    page.getByRole('button', { name: 'Back to the brew' }),
-  ).toBeVisible();
+  await openFromForm(page);
   await settle(page, LIVE_SETTLED);
 }
 
@@ -139,8 +138,7 @@ export async function settle(page: Page, selectors: string[]): Promise<void> {
 
 /** Starts the timer in the live view and lets the shot run `seconds`. */
 export async function runShot(page: Page, seconds: number): Promise<void> {
-  await page.getByRole('button', { name: 'Start timer' }).click();
-  await expect(page.getByRole('button', { name: /^Done\b/ })).toBeVisible();
+  await startBrew(page);
   await page.clock.fastForward(seconds * 1000);
   await settle(page, LIVE_SETTLED);
 }

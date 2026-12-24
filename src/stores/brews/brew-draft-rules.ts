@@ -260,7 +260,7 @@ export function draftFrom(brew: object, start: DraftStart): BrewDraft {
     field === 'method_of_preparation'
       ? brought !== undefined
       : start.always?.has(field) === true || switchedOn(field);
-  const from: Earlier = {
+  const from: EarlierBrew = {
     values: takes('bean_type')
       ? withOpenBeans(earlier, takes, start.openBean)
       : earlier,
@@ -323,21 +323,25 @@ function withOpenBeans(
 }
 
 /** What the fields are taken from, with the preparation the brew gets. */
-interface Earlier {
+export interface EarlierBrew {
   readonly values: DraftValues;
   readonly source: BrewSource;
   readonly method: string;
   readonly tools: DraftPreparation['tools'];
 }
 
+/** What a brew that takes values over has or asks for besides. */
+export type TakingBrew = MillSources &
+  Pick<DraftStart, 'entry' | 'milliseconds' | 'vesselOf'>;
+
 /**
  * What `field` takes over and from where; undefined when the brew keeps what it
  * has. `brew` is what it got so far.
  */
-function takenValue(
+export function takenValue(
   field: DraftField,
-  from: Earlier,
-  start: DraftStart,
+  from: EarlierBrew,
+  start: TakingBrew,
   brew: Readonly<DraftValues>,
 ): FoundValue | undefined {
   const { values, source, method, tools } = from;
@@ -381,8 +385,8 @@ function takenValue(
  */
 function takenGrind(
   field: GrindField,
-  { values, source }: Earlier,
-  start: DraftStart,
+  { values, source }: EarlierBrew,
+  start: TakingBrew,
   brew: Readonly<DraftValues>,
 ): FoundValue {
   const follows =

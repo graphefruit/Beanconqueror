@@ -204,7 +204,7 @@ describe('Brew session', () => {
         await openPourOver({ voiceOver: true });
         await driver.press('start');
         await driver.play(filter, { to: 5000 });
-        expect(driver.result().dialogs).toEqual(['brew-flow']);
+        expect(driver.liveViewOpen()).toBeTrue();
       });
 
       itKnownWrong(

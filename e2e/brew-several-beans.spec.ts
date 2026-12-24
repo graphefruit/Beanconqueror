@@ -5,6 +5,7 @@ import {
   backToBrews,
   brewAction,
   brewField,
+  expectBrewFormOpen,
   openAddBrew,
   openFieldSheet,
   openFieldsTemplate,
@@ -140,10 +141,7 @@ test('removing a bean in the form and leaving it keeps the stored brew', async (
   await brewAction(page, 'Edit');
   await expect(page.getByText('Edit brew')).toBeVisible();
   // The form takes its starting point once it has filled itself in.
-  await expect(page.locator('brew-brewing')).toHaveAttribute(
-    'aria-busy',
-    'false',
-  );
+  await expectBrewFormOpen(page);
   const remove = page.getByRole('button', {
     name: `Remove this bean (${first})`,
   });

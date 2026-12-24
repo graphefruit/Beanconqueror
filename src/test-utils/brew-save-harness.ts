@@ -1,10 +1,7 @@
 import { Provider } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { By } from '@angular/platform-browser';
 
 import { BeanArchiveFlow } from '../app/beans/bean-archive/bean-archive-flow';
-import { BrewAddComponent } from '../app/brew/brew-add/brew-add.component';
-import { BrewEditComponent } from '../app/brew/brew-edit/brew-edit.component';
 import { BrewSurroundings } from '../brew-session/__tests__/brew-surroundings';
 import type { MachineStub } from '../brew-session/__tests__/machine-stubs';
 import { Bean } from '../classes/bean/bean';
@@ -14,8 +11,6 @@ import { Mill } from '../classes/mill/mill';
 import { Preparation } from '../classes/preparation/preparation';
 import { ServerBrew } from '../classes/server/brew/brew';
 import { Settings } from '../classes/settings/settings';
-import { BrewBarComponent } from '../components/ui/brew-bar/brew-bar.component';
-import { TransformDateDirective } from '../directive/transform-date';
 import { BREW_ACTION } from '../enums/brews/brewAction';
 import { PREPARATION_STYLE_TYPE } from '../enums/preparations/preparationStyleTypes';
 import { PREPARATION_TYPES } from '../enums/preparations/preparationTypes';
@@ -30,6 +25,8 @@ import { UIPreparationHelper } from '../services/uiPreparationHelper';
 import { VisualizerService } from '../services/visualizerService/visualizer-service.service';
 import { BrewActionRunner } from '../stores/brews/brew-action-runner';
 import { jsonCopy } from '../stores/core/read-only';
+import type { BrewFormPage } from './brew-form-page';
+import { BrewForm } from './brew-screen-drivers';
 import { advance, settle } from './fake-clock';
 import { withUuid } from './stored-entries';
 
@@ -78,8 +75,8 @@ export function recordedFlow(grams = 36): BrewFlow {
 /**
  * Saves brews as the app does: its forms, storages and helpers are the real
  * ones, on a database and a disk in memory. What leaves the app and what the
- * user is told is kept in `followUps()`. How a form is opened and saved is
- * known only here.
+ * user is told is kept in `followUps()`. How a form is started and saved is
+ * known only to `brew-screen-drivers.ts`.
  *
  * Stored are two beans without an opening date, "Kenya", scanned and with 20 g
  * in its package, and "Brazil", and the brew "last" of 9 g of each.
@@ -106,8 +103,8 @@ export class BrewSaveHarness {
     statistics: [],
   };
   private machine: MachineStub | undefined;
-  private fixture:
-    ComponentFixture<BrewAddComponent | BrewEditComponent> | undefined;
+  private fixture: ComponentFixture<unknown> | undefined;
+  private form: BrewFormPage | undefined;
 
   constructor() {
     Object.assign(this.settings, {
@@ -159,74 +156,61 @@ export class BrewSaveHarness {
 
   /** The form of a new brew, or of one that repeats the brew "last". */
   public async openNew(way: 'new' | 'repeat' = 'new'): Promise<void> {
-    const fixture = TestBed.createComponent(BrewAddComponent);
-    if (way === 'repeat') {
-      fixture.componentInstance.brew_template = this.lastBrew();
-    }
-    await this.show(fixture, BrewAddComponent.COMPONENT_ID);
+    await this.show(
+      BrewForm.ofNew,
+      way === 'repeat' ? { brew_template: this.lastBrew() } : {},
+    );
   }
 
   /** The form of the brew "last". */
   public async openEdit(): Promise<void> {
-    const fixture = TestBed.createComponent(BrewEditComponent);
-    fixture.componentInstance.brew = this.lastBrew();
-    await this.show(fixture, BrewEditComponent.COMPONENT_ID);
+    await this.show(BrewForm.ofStored, { brew: this.lastBrew() });
   }
 
   /** Puts a graph into the open form, as a connected scale does. */
   public record(flow = recordedFlow()): void {
-    const { brewBrewing } = this.fixture.componentInstance;
-    brewBrewing.brewBrewingGraphEl.showShot(flow);
-    brewBrewing.checkChanges();
+    this.form.record(flow);
   }
 
   /** The time in the field "Creation Date", ISO. */
   public async shownTime(): Promise<string> {
     await advance();
-    return this.fixture.debugElement
-      .queryAll(By.directive(TransformDateDirective))
-      .map((field) => field.injector.get(TransformDateDirective))
-      .find(({ transformDate }) => transformDate !== 'timer').data;
+    return this.form.madeAt();
   }
 
   /** The user taps "Save"; resolves once all that follows is done. */
   public async save(): Promise<void> {
-    const form = this.fixture.componentInstance;
-    await settle(
-      form instanceof BrewAddComponent ? form.finish() : form.updateBrew(),
-    );
+    await settle(this.form.save());
     await advance(AFTERWARDS_MS);
   }
 
-  /** The user taps "Save" in the bar below a new brew, twice in a row. */
+  /** The user taps "Save" twice in a row in the bar, which has it once the timer ran. */
   public async saveInBarTwice(): Promise<void> {
-    const bar = this.fixture.debugElement.query(By.directive(BrewBarComponent))
-      .componentInstance as BrewBarComponent;
-    bar.pressed.emit('save');
-    bar.pressed.emit('save');
+    await this.brew();
+    this.form.press('save');
+    this.form.press('save');
     await until(() => this.formClosed());
     await advance(AFTERWARDS_MS);
   }
 
   /** The user taps "Start timer". */
   public async startTimer(): Promise<void> {
-    const { brewBrewing } = this.fixture.componentInstance;
-    brewBrewing.barPressed('start');
-    await until(() => brewBrewing.timer.isTimerRunning());
+    this.form.press('start');
+    await until(() => this.form.runs());
   }
 
   /** The timer runs for five seconds, from "Start timer" to "Done". */
   public async brew(): Promise<void> {
     await this.startTimer();
     await advance(5000);
-    this.fixture.componentInstance.brewBrewing.barPressed('finish');
+    this.form.press('finish');
     await advance();
   }
 
   /** The timer runs and stops, and nobody ends the countdown after it. */
   public async brewUntilItSavesItself(): Promise<void> {
     await this.startTimer();
-    this.fixture.componentInstance.brewBrewing.barPressed('finish');
+    this.form.press('finish');
     await until(() => this.formClosed() || this.around.alerts.length > 0);
     await advance(AFTERWARDS_MS);
   }
@@ -243,8 +227,8 @@ export class BrewSaveHarness {
   }
 
   public formClosed(): boolean {
-    return [BrewAddComponent, BrewEditComponent].some((form) =>
-      this.around.closed.includes(form.COMPONENT_ID),
+    return [BrewForm.ofNew, BrewForm.ofStored].some(({ COMPONENT_ID }) =>
+      this.around.closed.includes(COMPONENT_ID),
     );
   }
 
@@ -261,16 +245,20 @@ export class BrewSaveHarness {
 
   /** Shows a form as a dialog; resolves once it has filled itself in. */
   private async show(
-    fixture: ComponentFixture<BrewAddComponent | BrewEditComponent>,
-    id: string,
+    form: typeof BrewForm.ofNew,
+    inputs: Readonly<Record<string, unknown>>,
   ): Promise<void> {
+    const fixture = TestBed.createComponent(form);
+    for (const [name, value] of Object.entries(inputs)) {
+      fixture.componentRef.setInput(name, value);
+    }
     this.fixture = fixture;
-    void this.around.openDialog(id, fixture.nativeElement as HTMLElement);
-    const filled = spyOn(
-      fixture.componentInstance,
-      'brewLoaded',
-    ).and.callThrough();
-    await until(() => filled.calls.any());
+    void this.around.openDialog(
+      form.COMPONENT_ID,
+      fixture.nativeElement as HTMLElement,
+    );
+    this.form = new BrewForm(fixture.componentRef);
+    await until(() => this.form.filled());
   }
 
   private lastBrew(): Brew {

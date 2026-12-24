@@ -4,6 +4,7 @@ import { EMPTY_VALUES } from '../brew-draft';
 import {
   fittingGrind,
   followingGrind,
+  grindChoice,
   MillSources,
   onOtherBurrs,
   takenMill,
@@ -118,6 +119,30 @@ describe('followingGrind', () => {
       'mill_speed',
       'mill_timer',
     ]);
+  });
+});
+
+describe('grindChoice', () => {
+  it('names the burrs of the brew, else those that are in its grinder', () => {
+    const values = {
+      ...EMPTY_VALUES,
+      bean: 'kenya',
+      mill: 'df64',
+      method_of_preparation: 'v60',
+    };
+    const from = sources(df64(), brewOn('ssp', 400));
+    const chosen = { group: 'kenya', mill: 'df64', preparation: 'v60' };
+
+    expect(grindChoice({ ...values, mill_burr: 'df64' }, from)).toEqual({
+      ...chosen,
+      burr: 'df64',
+    });
+    expect(grindChoice(values, from)).toEqual({ ...chosen, burr: 'ssp' });
+    expect(grindChoice({ ...values, mill: 'gone' }, from)).toEqual({
+      ...chosen,
+      mill: 'gone',
+      burr: undefined,
+    });
   });
 });
 

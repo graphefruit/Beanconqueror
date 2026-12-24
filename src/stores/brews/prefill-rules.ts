@@ -1,5 +1,6 @@
 import { BurrMill, installedBurr, showsBurrChoice } from '../mills/burr-rules';
 import {
+  BeanGrindValues,
   BrewRef,
   DatedBrew,
   GrindField,
@@ -38,6 +39,22 @@ export interface GrindChoice {
   readonly preparation: string;
 }
 
+function millKeyOf({ mill, burr, preparation }: GrindChoice): string {
+  return millKey(mill, burr ?? '', preparation);
+}
+
+/** What the bean of `choice` was ground at with grinder, burrs and preparation. */
+export function grindsOfBean(
+  index: PrefillIndex,
+  choice: GrindChoice,
+): BeanGrindValues | undefined {
+  return choice.group === ''
+    ? undefined
+    : index.byGroupMillPreparation.get(
+        groupKey(choice.group, millKeyOf(choice)),
+      );
+}
+
 /**
  * Grind size, speed and timer for a brew with `choice`: the newest value of
  * the same group, grinder, burrs and preparation, else of the same grinder,
@@ -49,21 +66,9 @@ export function grindChain(
   index: PrefillIndex,
   choice: GrindChoice,
 ): GrindPrefill {
-  const millPreparation = millKey(
-    choice.mill,
-    choice.burr ?? '',
-    choice.preparation,
-  );
   const stages: [PrefillRule, GrindValues | undefined][] = [
-    [
-      'group-mill-preparation',
-      choice.group === ''
-        ? undefined
-        : index.byGroupMillPreparation.get(
-            groupKey(choice.group, millPreparation),
-          ),
-    ],
-    ['mill-preparation', index.byMillPreparation.get(millPreparation)],
+    ['group-mill-preparation', grindsOfBean(index, choice)],
+    ['mill-preparation', index.byMillPreparation.get(millKeyOf(choice))],
   ];
   const pick = <F extends GrindField>(
     name: F,
