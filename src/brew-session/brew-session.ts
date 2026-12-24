@@ -52,7 +52,8 @@ export interface MachineConnection {
   readonly driver: PreparationDevice | undefined;
   /**
    * Seconds the coffee runs on after a stop of this program of a Sanremo YOU, as set or as
-   * learned. The other machines have one lag, which their part asks the driver for.
+   * learned: to be asked only where there is a `driver`, which knows the learned ones. The
+   * other machines have one lag, which their part asks the driver for.
    */
   readonly lag: (program: StopProgram) => number;
 }

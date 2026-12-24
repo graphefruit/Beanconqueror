@@ -378,12 +378,14 @@ export class BrewBrewingPreparationDeviceComponent
   /** The machine of the method; undefined for one that has none. */
   public readonly connection = computed<MachineConnection | undefined>(() => {
     const { connected, type, deviceSet } = this.shownMachine();
+    const driver = this.device();
     return deviceSet
       ? {
           type,
           connected,
-          driver: this.device(),
-          lag: (program) => this.sanremoLag(program),
+          driver,
+          lag: (program) =>
+            this.sanremoLag(driver as SanremoYOUDevice, program),
         }
       : undefined;
   });
@@ -547,10 +549,10 @@ export class BrewBrewingPreparationDeviceComponent
    * Seconds the coffee runs on after a stop: for a new brew those set for the
    * program on the page of the machine, in the barista mode those it learned.
    */
-  private sanremoLag(program: StopProgram): number {
+  private sanremoLag(driver: SanremoYOUDevice, program: StopProgram): number {
     const learned = this.baristamode ? sanremoProgramNamed(program) : undefined;
     return learned
-      ? this.sanremoYOU().getResidualLagTimeByProgram(learned.number)
+      ? driver.getResidualLagTimeByProgram(learned.number)
       : sanremoBrewLag(
           this.data.getPreparation().connectedPreparationDevice.customParams ??
             {},
