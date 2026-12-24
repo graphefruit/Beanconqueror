@@ -1362,7 +1362,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.scaleLink.followScale();
     this.deattachToWeightChange();
     this.deattachToFlowChange();
-    this.deattachToTextToSpeedChange();
+    // A machine that weighs the brew itself is still heard.
+    this.attachToTextToSpeechChange();
     this.takeLastAmount();
     this.showDevices(false);
   }
@@ -2335,8 +2336,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       if (scale) {
         this.attachToScaleWeightChange();
         this.attachToFlowChange();
-        this.attachToTextToSpeechChange();
       }
+      this.attachToTextToSpeechChange();
     }
     this.sensorLinks.start(cause);
     if (this.machineOfBrew()) {
@@ -2529,37 +2530,51 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     );
   }
 
-  /**
-   * Says the weight the scale shows, before and during the brew; beside a machine
-   * that weighs the brew itself only before it, for the beans. The graph value
-   * is filtered and can freeze, and a start from the scale button skips timerStarted.
-   */
+  /** Says the weight again and again, before the brew and in it, see weightToSay(). */
   public attachToTextToSpeechChange() {
     this.deattachToTextToSpeedChange();
-    if (
-      !this.scaleLink.connected() ||
-      !spokenBrewValues(this.settings).weight
-    ) {
+    const somethingWeighs =
+      this.scaleLink.connected() || this.sources().weight === 'machine';
+    if (!somethingWeighs || !spokenBrewValues(this.settings).weight) {
       return;
     }
     this.textToSpeechWeightInterval = setInterval(() => {
-      const timer = this.brewComponent.timer;
-      const hasStarted = timer?.timer?.hasStarted === true;
-      // A paused brew is silent.
-      if (
-        !this.scaleLink.weighs() ||
-        (hasStarted && !(this.weighedByScale() && timer.isTimerRunning()))
-      ) {
+      const grams = this.weightToSay();
+      if (grams === undefined) {
         return;
       }
       this.textToSpeech.speak(
         spokenWeight(
-          this.scaleLink.weight(),
+          grams,
           spokenWeightDecimals(this.settings.text_to_speech_whole_grams),
           this.settings.language,
         ),
       );
     }, this.settings.text_to_speech_interval_rate);
+  }
+
+  /**
+   * Before the brew the weight on the scale, as beans are weighed there, also beside a
+   * machine that weighs the brew itself; then the one that counts for the brew. Undefined
+   * in a pause and while nothing that weighs is in reach.
+   */
+  private weightToSay(): number | undefined {
+    const timer = this.brewComponent.timer;
+    if (timer?.timer?.hasStarted !== true) {
+      return this.scaleLink.weighs() ? this.scaleLink.weight() : undefined;
+    }
+    const isWeighed = this.sourcesInReach().weight !== null;
+    return isWeighed && timer.isTimerRunning()
+      ? this.weightOfBrew()
+      : undefined;
+  }
+
+  /**
+   * Grams that the brew has taken over last, from the scale or from its machine. What the
+   * scale shows beside that is refused or ignored. Undefined before the first ones.
+   */
+  public weightOfBrew(): number | undefined {
+    return this.recorder.accepted.at(-1)?.weight;
   }
 
   /** What the sensors ask of the brew, and what becomes of what they tell. */

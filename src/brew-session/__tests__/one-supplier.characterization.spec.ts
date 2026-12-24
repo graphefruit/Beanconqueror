@@ -101,7 +101,9 @@ describe('The devices of a brew', () => {
       await driver.press('start');
       scale.put({ brew: 250 });
       await driver.wait(5000);
-      expect(driver.result().spoken).toEqual(spoken);
+      expect(driver.result().spoken)
+        .withContext('then the machine tells, which has no coffee yet')
+        .toEqual([...spoken, '0']);
     });
 
     it('say no weight of the scale either when a double tap stops the brew', async () => {

@@ -67,6 +67,27 @@ describe('Brew session', () => {
       expect(spoken()).toEqual([`Stopped at 0:20, ${actual_weight} grams`]);
     });
 
+    it('says how much counts for the brew where the weight of the scale is ignored', async () => {
+      const scale = new RecordedScale();
+      await openPourOver({
+        scale,
+        voiceOver: true,
+        settings: {
+          ...IN_THE_FORM,
+          bluetooth_scale_ignore_weight_button_active: true,
+        },
+      });
+      await driver.press('start');
+      await driver.play(filter, { to: 20_000 });
+      const [{ actual_weight }] = driver.result().flow.weight.slice(-1);
+      await driver.press('ignore');
+      scale.put({ vessel: 300 });
+      await driver.wait(1000);
+
+      await driver.magicTap();
+      expect(spoken()).toEqual([`Stopped at 0:21, ${actual_weight} grams`]);
+    });
+
     it('says the time alone where there is no scale', async () => {
       await openPourOver({ voiceOver: true, scale: undefined });
       await driver.magicTap();
