@@ -2960,7 +2960,7 @@
     "AI_IMPORT_WAIT_READ": "Reading text",
     "AI_IMPORT_WAIT_PAGE": "Reading website",
     "AI_IMPORT_PAGE": "Product page (optional)",
-    "AI_IMPORT_PAGE_HINT": "Origin and aromas then come from the website, roast date and weight from the bag.",
+    "AI_IMPORT_PAGE_HINT": "Name, roaster, origin, aromas and notes then come from the website, roast date and weight from the bag.",
     "AI_IMPORT_PAGE_INVALID": "This is not a web address. Check it or clear the field.",
     "AI_IMPORT_PAGE_READ": "Completed with details from the website.",
     "AI_IMPORT_PAGE_UNREADABLE": "The website could not be read. All details come from the bag.",

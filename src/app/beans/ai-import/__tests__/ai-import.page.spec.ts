@@ -5,6 +5,7 @@ import { ModalController, Platform } from '@ionic/angular';
 
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
+import de from '../../../../assets/i18n/de.json';
 import en from '../../../../assets/i18n/en.json';
 import { Bean } from '../../../../classes/bean/bean';
 import { AI_PROVIDER_ENUM } from '../../../../enums/settings/aiProvider';
@@ -700,6 +701,29 @@ describe('AiImportPage', () => {
           AiImportPage.COMPONENT_ID,
         );
       });
+
+      for (const [language, texts, hint] of [
+        [
+          'en',
+          en,
+          'Name, roaster, origin, aromas and notes then come from the website, roast date and weight from the bag.',
+        ],
+        [
+          'de',
+          de,
+          'Name, Röster, Herkunft, Aromen und Notizen kommen dann von der Webseite, Röstdatum und Gewicht von der Packung.',
+        ],
+      ] as const) {
+        it(`says under its field what then comes from it, in "${language}"`, async () => {
+          const translate = TestBed.inject(TranslateService);
+          translate.setTranslation(language, texts);
+          translate.use(language);
+
+          await open(['a.jpg']);
+
+          expect(text('#ai-import-page-hint')).toBe(hint);
+        });
+      }
 
       it('closes the keyboard on Enter without starting', async () => {
         await open(['a.jpg']);

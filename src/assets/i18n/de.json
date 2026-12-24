@@ -2960,7 +2960,7 @@
     "AI_IMPORT_WAIT_READ": "Text lesen",
     "AI_IMPORT_WAIT_PAGE": "Webseite lesen",
     "AI_IMPORT_PAGE": "Produktseite (optional)",
-    "AI_IMPORT_PAGE_HINT": "Herkunft und Aromen kommen dann von der Webseite, Röstdatum und Gewicht von der Packung.",
+    "AI_IMPORT_PAGE_HINT": "Name, Röster, Herkunft, Aromen und Notizen kommen dann von der Webseite, Röstdatum und Gewicht von der Packung.",
     "AI_IMPORT_PAGE_INVALID": "Das ist keine Webadresse. Prüfe sie oder leere das Feld.",
     "AI_IMPORT_PAGE_READ": "Mit Angaben der Webseite ergänzt.",
     "AI_IMPORT_PAGE_UNREADABLE": "Die Webseite war nicht lesbar. Alle Angaben kommen von der Packung.",
