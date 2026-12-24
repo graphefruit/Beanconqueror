@@ -8,6 +8,7 @@ import {
   installFakeClock,
   uninstallFakeClock,
 } from '../../../../test-utils/fake-clock';
+import { tapField, typeKeys } from '../../select-on-focus/__tests__/tap-field';
 import { StepperNotation } from '../stepper-rules';
 import { StepperComponent } from '../stepper.component';
 
@@ -168,6 +169,16 @@ describe('StepperComponent large', () => {
 
     find('.name').click();
     expect(document.activeElement).toBe(field());
+  });
+
+  it('has its number replaced by what is typed after a tap', async () => {
+    tapField(field(), 2);
+    typeKeys('4');
+    expect(field().value).toBe('4');
+
+    field().blur();
+    await render();
+    expect(host.weight()).toBe(4);
   });
 
   it('is as wide as its number while it is typed, the unit right after it', async () => {

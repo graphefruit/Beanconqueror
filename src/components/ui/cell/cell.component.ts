@@ -22,6 +22,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { Suggest } from '../../../interfaces/suggestion/iSuggestion';
 import { CELL_TRACKS, CellPlace } from '../cell-grid/cell-grid-layout';
 import { RecognisedMarkComponent } from '../recognised-mark/recognised-mark.component';
+import { SelectOnFocusDirective } from '../select-on-focus/select-on-focus.directive';
 import { TypeaheadComponent } from '../typeahead/typeahead.component';
 
 let nextId = 0;
@@ -37,9 +38,9 @@ const NO_VALUE = '–';
  * `app-cell-grid` the grid places it; anywhere else it takes the full width.
  *
  * With `box` it is drawn as a box with an edge, a value to read as a tint
- * without one. Up to two keys of 44 find room at its end, behind name and
- * value: `<button bqEnd …>`, e.g. those of a clock. Such a box takes a row of
- * its own.
+ * without one. A tap selects its number, so what is typed takes its place. Up to
+ * two keys of 44 find room at its end, behind name and value:
+ * `<button bqEnd …>`, e.g. those of a clock. Such a box takes a row of its own.
  */
 @Component({
   selector: 'app-cell',
@@ -49,6 +50,7 @@ const NO_VALUE = '–';
     TranslatePipe,
     NgTemplateOutlet,
     RecognisedMarkComponent,
+    SelectOnFocusDirective,
     TypeaheadComponent,
   ],
   templateUrl: './cell.component.html',

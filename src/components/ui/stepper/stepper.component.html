@@ -31,6 +31,7 @@
     <input
       #field
       type="text"
+      [appSelectOnFocus]="big()"
       [attr.inputmode]="notation() ? 'text' : 'decimal'"
       autocomplete="off"
       [attr.id]="fieldId()"

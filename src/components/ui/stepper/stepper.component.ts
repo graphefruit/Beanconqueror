@@ -26,6 +26,7 @@ import {
   DigitStep,
 } from '../digit-roll/digit-roll.component';
 import { HoldRepeatDirective } from '../hold-repeat/hold-repeat.directive';
+import { SelectOnFocusDirective } from '../select-on-focus/select-on-focus.directive';
 import {
   numberReader,
   parseStepperValue,
@@ -64,7 +65,13 @@ function documentLanguage(): string {
 @Component({
   selector: 'app-stepper',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DigitRollComponent, HoldRepeatDirective, IonIcon, TranslatePipe],
+  imports: [
+    DigitRollComponent,
+    HoldRepeatDirective,
+    IonIcon,
+    SelectOnFocusDirective,
+    TranslatePipe,
+  ],
   templateUrl: './stepper.component.html',
   styleUrl: './stepper.component.scss',
   host: { '[class.big]': 'big()' },

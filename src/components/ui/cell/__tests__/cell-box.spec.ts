@@ -4,6 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import { Suggest } from '../../../../interfaces/suggestion/iSuggestion';
+import { tapField, typeKeys } from '../../select-on-focus/__tests__/tap-field';
 import { CellComponent } from '../cell.component';
 
 /** A cell drawn as a box, with the tokens and shared classes of the app, as its measures are what counts. */
@@ -276,6 +277,27 @@ describe('CellComponent as a box', () => {
     );
     expect(find('.scale').getBoundingClientRect().height).toBe(44);
     expect(height()).toBe(56);
+  });
+
+  it('has its number replaced by what is typed after a tap, a text corrected', async () => {
+    host.value.set('18,4');
+    await render();
+    tapField(field(), 2);
+    typeKeys('4');
+    expect(host.value()).toBe('4');
+
+    field().blur();
+    find('.unit').click();
+    typeKeys('5');
+    expect(host.value()).toBe('5');
+
+    field().blur();
+    host.kind.set('text');
+    host.value.set('mild');
+    await render();
+    tapField(field(), 2);
+    typeKeys('l');
+    expect(host.value()).toBe('milld');
   });
 
   it('has a place for a key at its end, which name and value leave free', async () => {
