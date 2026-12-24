@@ -298,6 +298,46 @@ describe('StepperComponent large', () => {
     expect(element().querySelector('.unit')).toBeNull();
   });
 
+  it('rolls the digits a key changes, in place of the number', async () => {
+    const rolling = () =>
+      [...element().querySelectorAll('.rolling .digit:not(.still)')].map(
+        (digit) => digit.textContent,
+      );
+    installFakeClock();
+    keys()[1].click();
+    fixture.detectChanges();
+    await advance(0);
+
+    expect(rolling()).toEqual(['05']);
+    expect(getComputedStyle(field()).color).toBe('rgba(0, 0, 0, 0)');
+    expect(box('app-digit-roll').left).toBe(box('input').left);
+    expect(box('app-digit-roll').width).toBeCloseTo(box('input').width - 2, 1);
+
+    await advance(400);
+    fixture.detectChanges();
+    expect(rolling()).toEqual([]);
+    expect(getComputedStyle(field()).color).not.toBe('rgba(0, 0, 0, 0)');
+
+    // A number that is typed stands there at once.
+    field().value = '40';
+    field().dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    await advance(0);
+    expect(field().value).toBe('40,0');
+    expect(rolling()).toEqual([]);
+
+    // From one still being typed only the step rolls.
+    field().value = '41';
+    field().dispatchEvent(new Event('input'));
+    keys()[0].click();
+    fixture.detectChanges();
+    await advance(0);
+    expect(field().value).toBe('40,5');
+    expect(rolling()).toEqual(['10', '05']);
+    await advance(400);
+    uninstallFakeClock();
+  });
+
   it('goes on while a key is held down, to the end and no further', async () => {
     host.weight.set(198.5);
     await render();
@@ -321,7 +361,9 @@ describe('StepperComponent large', () => {
     host.big.set(false);
     await render();
 
-    expect(element().querySelector('.name, .source, ion-icon')).toBeNull();
+    expect(
+      element().querySelector('.name, .source, ion-icon, app-digit-roll'),
+    ).toBeNull();
     expect(keys().map((key) => key.textContent.trim())).toEqual(['−', '+']);
     expect(box('app-stepper').width).toBeLessThan(358);
     expect(field().hasAttribute('id')).toBeFalse();

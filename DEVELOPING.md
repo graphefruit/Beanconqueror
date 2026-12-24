@@ -1227,6 +1227,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | How full something is, or that it is waited for, as a quiet bar         | `app-rest-bar`: `value`, `waiting`, or `--bq-rest` written to it       | `src/components/ui/rest-bar/`                                 |
 | An exact number set with − and +; large where it leads its sheet        | `app-stepper`; `big` with `source`, `notation` e.g. for a time         | `src/components/ui/stepper/`                                  |
 | A key that steps a value and goes on while it is held down              | `(appHoldRepeat)`                                                      | `src/components/ui/hold-repeat/`                              |
+| The digits a step has changed roll to their place                       | `app-digit-roll`: `step` with `from`, `to`, `by`                       | `src/components/ui/digit-roll/`                               |
 | A field as wide as the number typed in it, in every web view            | mixins `number-line`, `typed-copy`, `typed-field` (`data-text`)        | `src/theme/_field-box.scss`                                   |
 | Symbol of the currency of the settings                                  | `currencySymbol()`                                                     | `src/stores/core/currency.ts`                                 |
 | A single value of a form as a row, label and value                      | `app-field-row`                                                        | `src/components/ui/field-row/`                                |

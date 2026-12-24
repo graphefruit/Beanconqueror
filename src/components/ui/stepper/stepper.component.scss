@@ -178,6 +178,11 @@ input:focus-visible {
     }
   }
 
+  // The digits of a step roll in place of the number.
+  app-digit-roll.rolling + input {
+    color: transparent;
+  }
+
   .unit {
     margin-inline: 0.25rem 0;
   }

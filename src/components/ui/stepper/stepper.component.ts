@@ -7,6 +7,7 @@ import {
   input,
   linkedSignal,
   output,
+  signal,
   viewChild,
 } from '@angular/core';
 
@@ -20,6 +21,10 @@ import {
   rangeValueText,
   spokenValueText,
 } from '../../../directive/range-name.directive';
+import {
+  DigitRollComponent,
+  DigitStep,
+} from '../digit-roll/digit-roll.component';
 import { HoldRepeatDirective } from '../hold-repeat/hold-repeat.directive';
 import {
   keptWithin,
@@ -59,7 +64,7 @@ function documentLanguage(): string {
 @Component({
   selector: 'app-stepper',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [HoldRepeatDirective, IonIcon, TranslatePipe],
+  imports: [DigitRollComponent, HoldRepeatDirective, IonIcon, TranslatePipe],
   templateUrl: './stepper.component.html',
   styleUrl: './stepper.component.scss',
   host: { '[class.big]': 'big()' },
@@ -146,6 +151,8 @@ export class StepperComponent {
   );
   /** The text of the field, which a big one is as wide as. */
   protected readonly typed = linkedSignal(() => this.shown());
+  /** The last step of a key in a big one, where its digits roll. */
+  protected readonly stepped = signal<DigitStep | null>(null);
   /** Characters of the shown value, for the width of its field. */
   protected readonly chars = computed(() => Math.max(this.shown().length, 1));
   /** The value as said; undefined when not set. */
@@ -184,6 +191,10 @@ export class StepperComponent {
         );
     if (typed !== undefined) {
       this.write(field, next, offWord);
+    }
+    if (this.big() && next !== null) {
+      const from = unset ? '' : this.show(typed ?? this.value());
+      this.stepped.set({ from, to: this.show(next), by: direction });
     }
     this.set(next, offSaid, unsetWord);
   }

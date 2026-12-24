@@ -25,6 +25,9 @@
     [class.bq-figure]="big()"
     [attr.data-text]="big() ? (isOff() ? offWord : typed() || '–') : null"
   >
+    @if (big()) {
+      <app-digit-roll [step]="stepped()" />
+    }
     <input
       #field
       type="text"
