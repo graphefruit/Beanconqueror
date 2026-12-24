@@ -16,6 +16,7 @@ import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
 import { CoveredText } from '../covered-text';
 import { linkSensorsOf } from './link-sensors-of';
 import { recorderWith } from './recorder-with';
+import { sourcesWith } from './sources-with';
 
 describe('BrewBrewingGraphComponent spoken scale weight', () => {
   let component: BrewBrewingGraphComponent;
@@ -46,6 +47,7 @@ describe('BrewBrewingGraphComponent spoken scale weight', () => {
         scaleLink: linkScale(withScale ? scale : null).link,
         formText: new CoveredText(),
         ...recording,
+        ...sourcesWith(() => ({ scale: withScale, espresso: false })),
         brewComponent: {
           timer: {
             timer,

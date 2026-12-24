@@ -410,18 +410,30 @@ describe('A pressure sensor in a brew', () => {
         await driver.changeMethod();
       };
 
-      it('is recorded once the form is ready for an espresso', async () => {
+      it('has no part in a brew that began as a filter brew, until the next one', async () => {
         await begin(POUR_OVER, ESPRESSO);
-        expect(await told(() => driver.wait(8000))).toEqual(['OFF', 'ON']);
+        expect(await told(() => driver.wait(8000))).toEqual([]);
+        expect(pressures()).toEqual([]);
+
+        await driver.press('finish');
+        const next = await told(async () => {
+          await driver.press('reset');
+          await driver.press('start');
+          await driver.wait(3000);
+        });
+        expect(next).toContain('ON');
         expect(pressures().length).toBeGreaterThan(20);
       });
 
-      it('is turned off then for a filter brew', async () => {
+      it('goes on with a brew that began as an espresso, and is turned off with its reset', async () => {
         await begin(ESPRESSO, POUR_OVER);
-        expect(await told(() => driver.wait(8000))).toEqual(['OFF']);
+        expect(await told(() => driver.wait(8000))).toEqual([]);
         const { length } = pressures();
         await driver.wait(1000);
-        expect(pressures().length).toBe(length);
+        expect(pressures().length).toBe(length + 10);
+
+        await driver.press('finish');
+        expect(await told(() => driver.press('reset'))).toEqual(['OFF']);
       });
     });
   });

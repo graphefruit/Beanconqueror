@@ -145,18 +145,6 @@ describe('A button of the scale', () => {
       );
     }
 
-    itKnownWrong(
-      'starts the clock beside a Meticulous, which weighs itself, but not its profile',
-      'the chosen profile is loaded and started as well',
-      async () => {
-        const machine = aMeticulous();
-        await open('lunar', { style: ESPRESSO, machine });
-        scale.pressButton('start');
-        await driver.wait(1000);
-        expect([phase(), commands()]).toEqual(['running', []]);
-      },
-    );
-
     it('ends the waiting for the first weight', async () => {
       await waitForScale();
       scale.pressButton('start');
@@ -298,6 +286,49 @@ describe('A button of the scale', () => {
       expect(resuming).toEqual([]);
     });
   }
+
+  describe('beside a Meticulous, which weighs the coffee itself,', () => {
+    const buttons: readonly ScaleButton[] = ['start', 'stop', 'reset', 'tare'];
+    const pressAll = async () => {
+      for (const button of buttons) {
+        scale.pressButton(button);
+        await driver.wait(500);
+      }
+    };
+
+    for (const chosen of [true, false]) {
+      it(`starts nothing (${chosen ? 'with' : 'without'} a chosen profile)`, async () => {
+        const machine = aMeticulous({ chosen });
+        await open('lunar', { style: ESPRESSO, machine });
+        const { brew, messages } = driver.result();
+        await pressAll();
+        expect([phase(), commands()]).toEqual(['before', []]);
+        expect(driver.result()).toEqual(
+          jasmine.objectContaining({ brew, messages }),
+        );
+      });
+    }
+
+    it('changes nothing of a brew that runs or is over', async () => {
+      await open('lunar', { style: ESPRESSO, machine: aMeticulous() });
+      await driver.press('start');
+      await driver.wait(14_000);
+      const { messages } = driver.result();
+      await pressAll();
+      expect(phase()).toBe('running');
+      await driver.wait(20_000);
+      expect(phase()).toBe('done');
+      const { brew } = driver.result();
+      expect([brew.brew_time, brew.brew_beverage_quantity]).toEqual([30, 36]);
+
+      await pressAll();
+      expect(phase()).toBe('done');
+      expect(driver.result().brew).toEqual(brew);
+      expect(driver.result().messages.slice(messages.length)).toEqual([
+        'PREPARATION_DEVICE.TYPE_METICULOUS.SHOT_ENDED',
+      ]);
+    });
+  });
 
   it('that sets its timer back ends the waiting for the first weight with a yes', async () => {
     await waitForScale();

@@ -158,7 +158,13 @@ describe('BrewBrewingGraphComponent chips', () => {
       timer: { isTimerRunning: () => true },
       // Differs from the stored style on purpose: the chips follow the brew.
       style: signal(PREPARATION_STYLE_TYPE.ESPRESSO),
-      preparationDeviceSection: signal({ machine }),
+      preparationDeviceSection: signal({
+        machine,
+        brewMachine: () => {
+          const { connected, type } = machine();
+          return connected ? { type, choice: {} } : undefined;
+        },
+      }),
     } as unknown as BrewBrewingComponent;
     component.data = {
       getPreparation: () => ({

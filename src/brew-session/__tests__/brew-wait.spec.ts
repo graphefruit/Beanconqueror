@@ -1,3 +1,4 @@
+import { BrewFlow } from '../../classes/brew/brewFlow';
 import { SCALE_TIMER_COMMAND } from '../../classes/devices/bluetoothDevice';
 import { SanremoYOUMode } from '../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
@@ -17,13 +18,19 @@ interface StartedThere {
   readonly begin: () => void;
 }
 
-const STARTED_THERE: readonly [name: string, make: () => StartedThere][] = [
+const STARTED_THERE: readonly [
+  name: string,
+  make: () => StartedThere,
+  /** It weighs the coffee itself, so the scale beside it is of no use. */
+  weighs: boolean,
+][] = [
   [
     'a Sanremo YOU that is only recorded',
     () => {
       const machine = new SanremoStub({ mode: SanremoYOUMode.LISTENING });
       return { machine, begin: () => machine.pressProgram(1) };
     },
+    false,
   ],
   [
     'a Meticulous without a profile',
@@ -31,6 +38,7 @@ const STARTED_THERE: readonly [name: string, make: () => StartedThere][] = [
       const machine = aMeticulous({ chosen: false });
       return { machine, begin: () => machine.brew() };
     },
+    true,
   ],
 ];
 
@@ -54,7 +62,7 @@ describe('Waiting for the start of a brew', () => {
     (own) => (driver = own),
   );
 
-  for (const [name, make] of STARTED_THERE) {
+  for (const [name, make, weighs] of STARTED_THERE) {
     describe(`at ${name}`, () => {
       let machine: MachineStub;
       let begin: () => void;
@@ -68,86 +76,105 @@ describe('Waiting for the start of a brew', () => {
       const open = (setup: Parameters<typeof openEspresso>[0] = {}) =>
         openEspresso({ machine, scale, settings: {}, ...setup });
 
-      for (const [how, end] of [
-        [
-          'with the stop button of the scale',
-          () => scale.pressButton(SCALE_TIMER_COMMAND.STOP),
-        ],
-        [
-          'with "Done" after the timer was started by hand',
-          async () => {
-            await driver.press('timer');
-            await driver.wait(2050);
-            await driver.press('bloom');
-            scale.put({ brew: 9 });
-            await driver.wait(2000);
-            await driver.press('finish');
-          },
-        ],
-      ] as const) {
-        it(`leaves a brew alone that ended ${how}, whatever shot begins then`, async () => {
-          await open({ settings: SAVES_ITSELF });
-          await driver.press('waitForMachine');
-          scale.put({ brew: 5 });
-          await driver.wait(3000);
-          await end();
-          await driver.wait(200);
-          const ended = driver.result();
-          expect(phase()).toBe('done');
-          expect(ended.brew.brew_time).toBeGreaterThan(2);
+      const waitFor3Seconds = async () => {
+        await open({ settings: SAVES_ITSELF });
+        await driver.press('waitForMachine');
+        scale.put({ brew: 5 });
+        await driver.wait(3000);
+      };
+      /** The brew ends, and a shot that begins at the machine then changes nothing of it. */
+      const expectLeftAlone = async (end: () => Promise<void> | void) => {
+        await end();
+        await driver.wait(200);
+        const ended = driver.result();
+        expect(phase()).toBe('done');
+        expect(ended.brew.brew_time).toBeGreaterThan(2);
 
-          begin();
-          await driver.wait(3000);
-          expect(phase()).withContext('while it counts down').toBe('done');
+        begin();
+        await driver.wait(3000);
+        expect(phase()).withContext('while it counts down').toBe('done');
 
-          await driver.wait(3000);
-          const { brews } = driver.result();
-          expect(brews.length).toBe(1);
-          expect(measured(brews[0].brew)).toEqual(measured(ended.brew));
-          expect(brews[0].flow).toEqual(ended.flow);
-        });
-      }
+        await driver.wait(3000);
+        const { brews } = driver.result();
+        expect(brews.length).toBe(1);
+        expect(measured(brews[0].brew)).toEqual(measured(ended.brew));
+        // Without a value there is no file for the graph.
+        expect(brews[0].flow ?? { ...new BrewFlow() }).toEqual(ended.flow);
+      };
+      /** The timer runs, and a shot that begins at the machine later joins the brew. */
+      const expectOneRun = async () => {
+        await driver.wait(2000);
+        scale.put({ brew: 2 });
+        await driver.wait(3000);
+        const times = () => {
+          const { brew_time, coffee_first_drip_time } = driver.result().brew;
+          return [brew_time, coffee_first_drip_time];
+        };
+        const drip = weighs ? 0 : 2;
+        expect(times()).toEqual([5, drip]);
 
-      for (const [how, start] of [
-        [
-          'by hand in the wait',
-          async () => {
-            await driver.press('waitForMachine');
-            await driver.wait(2000);
-            await driver.press('timer');
-          },
-        ],
-        ['at the scale', () => scale.pressButton(SCALE_TIMER_COMMAND.START)],
-      ] as const) {
-        it(`leaves the times alone of a timer that was started ${how} when the shot begins later`, async () => {
-          await open();
-          await start();
+        begin();
+        await driver.wait(5000);
+
+        expect(phase()).toBe('running');
+        expect(times()).toEqual([10, drip]);
+        const { flow } = driver.result();
+        const second = ({ brew_time }: { brew_time: string }) =>
+          parseInt(brew_time, 10);
+        const seconds = flow.weight.map(second);
+        expect(seconds.length).toBeGreaterThan(20);
+        expect(seconds)
+          .withContext('of one run')
+          .toEqual([...seconds].sort((a, b) => a - b));
+        expect(second(flow.pressureFlow[0]))
+          .withContext('of the first pressure')
+          .toBeGreaterThanOrEqual(5);
+      };
+
+      it('leaves a brew alone that ended with "Done" after the timer was started by hand, whatever shot begins then', async () => {
+        await waitFor3Seconds();
+        await expectLeftAlone(async () => {
+          await driver.press('timer');
+          await driver.wait(2050);
+          await driver.press('bloom');
+          scale.put({ brew: 9 });
           await driver.wait(2000);
-          scale.put({ brew: 2 });
-          await driver.wait(3000);
-          const times = () => {
-            const { brew_time, coffee_first_drip_time } = driver.result().brew;
-            return [brew_time, coffee_first_drip_time];
-          };
-          expect(times()).toEqual([5, 2]);
-
-          begin();
-          await driver.wait(5000);
-
-          expect(phase()).toBe('running');
-          expect(times()).toEqual([10, 2]);
-          const { flow } = driver.result();
-          const second = ({ brew_time }: { brew_time: string }) =>
-            parseInt(brew_time, 10);
-          const seconds = flow.weight.map(second);
-          expect(seconds)
-            .withContext('of one run')
-            .toEqual([...seconds].sort((a, b) => a - b));
-          expect(second(flow.pressureFlow[0]))
-            .withContext('of the first pressure')
-            .toBeGreaterThanOrEqual(5);
+          await driver.press('finish');
         });
+      });
+
+      it('leaves the times alone of a timer that was started by hand in the wait when the shot begins later', async () => {
+        await open();
+        await driver.press('waitForMachine');
+        await driver.wait(2000);
+        await driver.press('timer');
+        await expectOneRun();
+      });
+
+      if (weighs) {
+        it('goes on whatever button of the scale beside it is pressed', async () => {
+          await waitFor3Seconds();
+          scale.pressButton(SCALE_TIMER_COMMAND.STOP);
+          scale.pressButton(SCALE_TIMER_COMMAND.START);
+          await driver.wait(200);
+          expect(phase()).toBe('waiting');
+          expect(driver.result().brew.brew_time).toBe(3);
+        });
+        return;
       }
+
+      it('leaves a brew alone that ended with the stop button of the scale, whatever shot begins then', async () => {
+        await waitFor3Seconds();
+        await expectLeftAlone(() =>
+          scale.pressButton(SCALE_TIMER_COMMAND.STOP),
+        );
+      });
+
+      it('leaves the times alone of a timer that was started at the scale when the shot begins later', async () => {
+        await open();
+        scale.pressButton(SCALE_TIMER_COMMAND.START);
+        await expectOneRun();
+      });
     });
   }
 

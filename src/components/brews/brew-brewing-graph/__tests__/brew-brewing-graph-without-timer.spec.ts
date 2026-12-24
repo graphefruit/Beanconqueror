@@ -1,5 +1,3 @@
-import { signal } from '@angular/core';
-
 import { config, NEVER } from 'rxjs';
 
 import {
@@ -14,6 +12,7 @@ import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparati
 import { BrewBrewingComponent } from '../../brew-brewing/brew-brewing.component';
 import { FlowSeriesBuffer } from '../../graph/flow-series-buffer';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
+import { sourcesWith } from './sources-with';
 
 describe('BrewBrewingGraphComponent before the form has its timer', () => {
   let component: BrewBrewingGraphComponent;
@@ -42,7 +41,7 @@ describe('BrewBrewingGraphComponent before the form has its timer', () => {
         platform: { is: () => false },
         uiSettingsStorage: { getSettings: () => new Settings() },
         canvaContainer: { nativeElement: document.createElement('div') },
-        preparationStyle: signal(undefined),
+        ...sourcesWith(() => ({ scale: true })),
         uiAlert: { showConfirm: () => Promise.resolve('YES') },
         changeDetectorRef: { markForCheck: () => undefined },
       },

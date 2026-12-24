@@ -81,6 +81,35 @@ describe('ScaleLink', () => {
     });
   });
 
+  describe('beside a machine that weighs the brew itself', () => {
+    beforeEach(() => {
+      app.isSource = false;
+      scale.weigh(120);
+    });
+
+    it('tells the scale nothing, and waits for nothing', async () => {
+      const all = answerOf(link.setBack());
+      void link.timer(START);
+      void link.tare();
+      await advance(0);
+      expect(all.given).toBeTrue();
+      expect(scale.commands).toEqual([]);
+      expect(link.canTare()).toBeFalse();
+      expect(link.taredWithLoad).toBeFalse();
+    });
+
+    it('goes on reading the scale, on which beans are weighed', () => {
+      const weights: number[] = [];
+      link.read({ weight: ({ actual }) => weights.push(actual) });
+      scale.weigh(18.4);
+      expect([weights, link.weight(), link.weighs()]).toEqual([
+        [18.4],
+        18.4,
+        true,
+      ]);
+    });
+  });
+
   it('remembers for the rest of the brew that it tared something', async () => {
     for (const nothing of [0, -3]) {
       scale.weigh(nothing);

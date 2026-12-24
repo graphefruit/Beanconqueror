@@ -311,19 +311,15 @@ describe('A barista shot', () => {
       return pressure;
     };
 
-    itKnownWrong(
-      'is recorded with the pressure of the machine alone',
-      'the sensor writes into the same curve',
-      async () => {
-        const { driver, machine } = await open({ pressure: sensor() });
-        machine.pressProgram(1);
-        await driver.wait(10_000);
-        const bars = driver
-          .result()
-          .flow.pressureFlow.map(({ actual_pressure }) => actual_pressure);
-        expect(bars).not.toContain(4.2);
-      },
-    );
+    it('is recorded with the pressure of the machine alone', async () => {
+      const { driver, machine } = await open({ pressure: sensor() });
+      machine.pressProgram(1);
+      await driver.wait(10_000);
+      const bars = driver
+        .result()
+        .flow.pressureFlow.map(({ actual_pressure }) => actual_pressure);
+      expect(bars).not.toContain(4.2);
+    });
 
     it('begins with the machine alone', async () => {
       const { driver } = await open({

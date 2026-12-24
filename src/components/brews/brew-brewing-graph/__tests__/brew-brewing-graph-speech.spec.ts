@@ -14,6 +14,7 @@ import {
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
 import { linkSensorsOf } from './link-sensors-of';
 import { recorderWith } from './recorder-with';
+import { sourcesWith } from './sources-with';
 
 describe('BrewBrewingGraphComponent spoken scale values', () => {
   let component: BrewBrewingGraphComponent;
@@ -48,6 +49,7 @@ describe('BrewBrewingGraphComponent spoken scale values', () => {
           getPreparation: () => ({ style_type: styleType }),
         },
         ...recorderWith(),
+        ...sourcesWith(() => ({ scale: true })),
         settings: {
           text_to_speech_active: true,
           text_to_speech_weight: true,

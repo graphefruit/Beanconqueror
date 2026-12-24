@@ -7,6 +7,7 @@ import { FlowSeriesBuffer } from '../../graph/flow-series-buffer';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
 import { linkSensorsOf } from './link-sensors-of';
 import { recorderWith } from './recorder-with';
+import { sourcesWith } from './sources-with';
 
 /** A paused timer: the graph's clock runs on, so the pause is kept with the brew. */
 describe('BrewBrewingGraphComponent timer pause', () => {
@@ -37,6 +38,7 @@ describe('BrewBrewingGraphComponent timer pause', () => {
         awaitsShot: signal(false),
         recording: true,
         ...recorderWith(),
+        ...sourcesWith(),
         bleManager,
         scaleLink: linkScale(null).link,
         settings: { brew_milliseconds: true },

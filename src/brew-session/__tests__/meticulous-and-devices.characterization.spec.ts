@@ -4,7 +4,7 @@ import { BleScale } from './ble-scales';
 import { BlePressureSensor, BleThermometer } from './ble-sensors';
 import { BrewSessionDriver, ENDS_WHEN_DRY } from './brew-session-driver';
 import { aMeticulous, MeticulousStub } from './machine-stubs';
-import { RecordedPressure, RecordedScale, SET_BACK } from './recorded-devices';
+import { RecordedPressure, RecordedScale } from './recorded-devices';
 import { twoScales } from './two-scales';
 import { useBrewSession } from './use-brew-session';
 
@@ -76,7 +76,6 @@ describe('A Meticulous and the devices of its brew', () => {
   it('leave a brew that is over as it is when the scale goes and comes back', async () => {
     await startEspresso({ machine, scale });
     await driver.wait(WHOLE_SHOT_MS);
-    expect(scale.commands).toEqual([...SET_BACK, 'START', 'STOP']);
     const { brew, flow, toScale } = driver.result();
     await driver.disconnectScale();
     await driver.wait(1000);
@@ -88,14 +87,15 @@ describe('A Meticulous and the devices of its brew', () => {
     expectWholeShot();
   });
 
-  it('weigh on after its end with "Resume", until "Done"', async () => {
+  it('go on after its end with "Resume", until "Done", without a weight of the scale', async () => {
     await startEspresso({ machine, scale });
     await driver.wait(WHOLE_SHOT_MS);
     const { length } = weights();
     await driver.press('resume');
+    scale.put({ brew: 90 });
     await driver.wait(20_000);
     expect(phase()).toBe('running');
-    expect(weights().length).toBe(length + 200);
+    expect(weights().length).toBe(length);
 
     await driver.press('finish');
     expect(phase()).toBe('done');
@@ -137,7 +137,6 @@ describe('A Meticulous and the devices of its brew', () => {
       expect(phase()).toBe('done');
       expect(commands()).toEqual(BEGUN);
       expect(weights().length).toBe(length);
-      expect(scale.commands).toEqual(['TARE', 'STOP', 'START', 'STOP']);
       expect(driver.result().messages).toEqual([STARTED]);
     });
 
@@ -155,7 +154,7 @@ describe('A Meticulous and the devices of its brew', () => {
     ['the machine heats up first', 'start'],
     ['its profile was refused and somebody starts it by hand', 'load'],
   ] as const) {
-    it(`begin the graph with the shot, and tare the cup that stands there by then, when ${why}`, async () => {
+    it(`begin the graph with the shot, whatever stands on the scale by then, when ${why}`, async () => {
       machine.failing.add(request);
       await openEspresso({ machine, scale });
       await driver.tap('start');
@@ -168,22 +167,24 @@ describe('A Meticulous and the devices of its brew', () => {
       const seconds = weights().map(({ brew_time }) => parseInt(brew_time, 10));
       expect([...new Set(seconds)]).toEqual([0, 1, 2]);
       expect(driver.result().brew.brew_time).toBe(2);
-      expect(scale.commands).toEqual([...SET_BACK, 'START', 'TARE']);
+      expect(weights().map(({ actual_weight }) => actual_weight)).not.toContain(
+        250,
+      );
     });
   }
 
-  it('set a pressure sensor to zero before the shot and never in it', async () => {
+  it('tell neither the scale nor a pressure sensor anything, from the opening to the reset', async () => {
     const pressure = new RecordedPressure();
-    await startEspresso({ machine, scale: undefined, pressure });
-    const { toSensor } = driver.result();
-    expect(toSensor).toEqual(['ZERO', 'ENABLE', 'ZERO']);
+    await startEspresso({ machine, scale, pressure });
     await driver.wait(12_000);
     await driver.press('finish');
     await driver.press('resume');
     await driver.wait(WHOLE_SHOT_MS - 12_000);
-
     expect(phase()).toBe('done');
-    expect(driver.result().toSensor).toEqual(toSensor);
+    await driver.press('reset');
+
+    const { toScale, toSensor } = driver.result();
+    expect([toScale, toSensor]).toEqual([[], []]);
     expect(commands()).toEqual(BEGUN);
   });
 
@@ -251,7 +252,7 @@ describe('A Meticulous and the devices of its brew', () => {
     expect(driver.result().messages).toEqual([STARTED, ENDED]);
   });
 
-  it('are told nothing by a stored brew that is edited, until it is recorded anew', async () => {
+  it('are told nothing by a stored brew that is edited, which can be recorded anew', async () => {
     const pressure = new RecordedPressure();
     await driver.open({
       mode: 'edit',
@@ -266,7 +267,6 @@ describe('A Meticulous and the devices of its brew', () => {
     expect(commands()).toEqual([]);
 
     await driver.press('reset');
-    expect(scale.commands).toEqual(SET_BACK);
     await driver.press('waitForMachine');
     machine.brew();
     await driver.wait(WHOLE_SHOT_MS);

@@ -3,7 +3,10 @@ import { signal } from '@angular/core';
 import { Subject } from 'rxjs';
 
 import { linkScale } from '../../../../brew-session/__tests__/linked-scale';
-import type { MachineFrame } from '../../../../brew-session/machines/brew-machine';
+import type {
+  BrewMachine,
+  MachineFrame,
+} from '../../../../brew-session/machines/brew-machine';
 import type { ChosenMachine } from '../../../../brew-session/rules/machine-capabilities';
 import type { WeighedAmount } from '../../../../brew-session/rules/measured-weight';
 import { Brew } from '../../../../classes/brew/brew';
@@ -24,6 +27,7 @@ import {
   MACHINE_STOPPED,
 } from '../brew-brewing-graph.component';
 import { recorderWith } from './recorder-with';
+import { sourcesWith } from './sources-with';
 
 interface ScaleSample {
   actual: number;
@@ -81,7 +85,10 @@ describe('BrewBrewingGraphComponent shot end', () => {
     component as unknown as {
       liveBuffer: FlowSeriesBuffer;
       flow_profile_raw: BrewFlow;
-      takeMachineFrame(frame: MachineFrame): void;
+      takeMachineFrame(
+        machine: Pick<BrewMachine, 'type'>,
+        frame: MachineFrame,
+      ): void;
     };
 
   beforeEach(() => {
@@ -147,6 +154,12 @@ describe('BrewBrewingGraphComponent shot end', () => {
         ...recorderWith(new BrewFlow(), () =>
           Math.floor((Date.now() - shotStart) / 1000),
         ),
+        ...sourcesWith(() => ({
+          machine: PreparationDeviceType.SANREMO_YOU,
+          scale: bleManager.getScale() !== null,
+          espresso: preparation.style_type === PREPARATION_STYLE_TYPE.ESPRESSO,
+          barista: component.baristamode,
+        })),
         platform: { is: () => isCapacitor },
         bleManager,
         scaleLink: linkScale(scale as unknown as BluetoothScale).link,
@@ -222,7 +235,10 @@ describe('BrewBrewingGraphComponent shot end', () => {
   function press(...bars: number[]): void {
     for (const pressure of bars) {
       nextTick();
-      internals().takeMachineFrame({ pressure });
+      internals().takeMachineFrame(
+        { type: PreparationDeviceType.SANREMO_YOU },
+        { pressure },
+      );
     }
   }
 

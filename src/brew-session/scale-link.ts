@@ -54,6 +54,12 @@ export interface ScaleLinkOptions {
   readonly twoScales: () => boolean;
   /** Milliseconds a scale needs for a command; '' stands for one that is gone. */
   readonly commandDelay: (scaleId: string) => number;
+  /**
+   * Whether the brew takes its weight from the scale. Beside a machine that
+   * weighs itself it does not: the scale is read then, as beans are weighed on
+   * it, but told nothing.
+   */
+  readonly isSource: () => boolean;
 }
 
 /** What someone wants to hear of the scale. */
@@ -122,7 +128,10 @@ export class ScaleLink {
   );
   /** Not of one that is unheard: its driver says 0 g to a tare, whatever the scale does. */
   public readonly canTare = computed(
-    () => this.weighs() && this.options.scale()?.supportsTaring === true,
+    () =>
+      this.weighs() &&
+      this.options.isSource() &&
+      this.options.scale()?.supportsTaring === true,
   );
   /** While none is there, of the one that takes part in the recording. */
   public readonly twoWeights = computed(
@@ -454,6 +463,9 @@ export class ScaleLink {
     scale: BluetoothScale | null,
     command: SCALE_TIMER_COMMAND | 'TARE',
   ): Promise<boolean> {
+    if (!this.options.isSource()) {
+      return !this.disposed.value;
+    }
     if (scale && this.joins(scale) && !this.disposed.value) {
       if (command === 'TARE') {
         this.lastTared = scale;

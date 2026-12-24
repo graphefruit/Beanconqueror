@@ -50,16 +50,17 @@ export interface SensorLinksOptions {
   /** The sensor that is connected now. A brew can begin without one and get it later. */
   readonly pressureSensor: () => PressureSensor | null;
   readonly thermometer: () => Thermometer | null;
-  /**
-   * Whether the brew takes the value from this sensor, once it is connected.
-   * A pressure sensor that it does not take it from is told nothing.
-   */
+  /** Whether the brew takes the value from this sensor, once it is connected. */
   readonly isSource: (sensor: Sensor) => boolean;
   /** Whether the clock of the brew runs. */
   readonly running: () => boolean;
   /** Whether the app waits for the first weight, which comes long after the pressure. */
   readonly waitsForWeight: () => boolean;
-  /** The value from which on a sensor starts the brew; undefined where it starts none. */
+  /**
+   * The value from which on a sensor starts the brew; undefined where it starts
+   * none. It may do so also where the brew does not take the value from it. A
+   * pressure sensor that does neither is told nothing.
+   */
   readonly startsAt: () => Readonly<Partial<Record<Sensor, number>>>;
 }
 
@@ -90,8 +91,10 @@ export class SensorLinks {
   private readonly listening: Partial<Record<Sensor, Subscription>> = {};
   /** The brew uses its sensors: it has opened, began before that or was reset. */
   private inUse = false;
-  /** The pressure sensor was told to send, or would have been if there were one. */
+  /** The pressure sensor was told to send, or is about to be. */
   private pressureIsOn = false;
+  /** The one that was told to stop and is to send again in a moment. */
+  private restarting: PressureSensor | undefined;
   /** It was to be set to zero after it had connected, but could be under pressure then. */
   private zeroIsDue = false;
   /** The second that a pressure sensor gets until then. */
@@ -147,23 +150,24 @@ export class SensorLinks {
 
   /**
    * To call when isSource() or startsAt() may answer otherwise, as after another
-   * method or machine was chosen: the pressure sensor is switched on or off, once
-   * for each change, and before a brew only a sensor is heard that may start it.
-   * A thermometer, which every brew has taken its temperature from so far, would
-   * follow another source only with the next start, resume or reset. Resolves as
+   * method or machine was chosen: a sensor is listened to, or no more, and the
+   * pressure sensor is switched on or off, once for each change. Resolves as
    * connected() does.
    */
   public async sourcesChanged(): Promise<void> {
     if (!this.inUse) {
       return;
     }
-    SENSORS.forEach((sensor) => this.followStart(sensor));
-    const isSource = this.options.isSource('pressure');
-    if (isSource === this.pressureIsOn) {
+    this.follow('temperature');
+    const isNeeded = this.needs('pressure');
+    if (isNeeded === this.pressureIsOn) {
+      if (!this.restarting) {
+        this.follow('pressure');
+      }
       return;
     }
-    this.pressureIsOn = isSource;
-    if (isSource) {
+    this.pressureIsOn = isNeeded;
+    if (isNeeded) {
       await this.restartPressure();
     } else {
       this.detach('pressure');
@@ -247,26 +251,34 @@ export class SensorLinks {
       return false;
     }
     this.inUse = true;
-    this.pressureIsOn = this.options.isSource('pressure');
+    this.pressureIsOn = this.needs('pressure');
     this.zeroPressure();
     void this.tell(this.pressureSensor(), 'enableValueTransmission');
     return true;
   }
 
-  /** The one the brew is measured with: none for a filter brew, nor once it was left. */
+  /** The one the brew has a use for: none for a filter brew, nor once it was left. */
   private pressureSensor(): PressureSensor | null {
-    return this.takes('pressure') ? this.options.pressureSensor() : null;
+    return this.needs('pressure') ? this.options.pressureSensor() : null;
   }
 
   private thermometer(): Thermometer | null {
-    return this.takes('temperature') ? this.options.thermometer() : null;
+    return this.needs('temperature') ? this.options.thermometer() : null;
   }
 
-  private takes(sensor: Sensor): boolean {
-    return !this.life.closed && this.options.isSource(sensor);
+  /** It measures the brew, or starts it. */
+  private needs(sensor: Sensor): boolean {
+    return (
+      !this.life.closed &&
+      (this.options.isSource(sensor) || this.starts(sensor))
+    );
   }
 
-  /** Also where the brew takes its value no more. */
+  private starts(sensor: Sensor): boolean {
+    return this.options.startsAt()[sensor] !== undefined;
+  }
+
+  /** Also where the brew has no use for it any more. */
   private turnPressureOff(): void {
     void this.tell(this.options.pressureSensor(), 'disableValueTransmission');
   }
@@ -295,10 +307,14 @@ export class SensorLinks {
       return;
     }
     this.pressureIsOn = true;
+    this.restarting = sensor;
     this.zeroOnceSettled();
     this.detach('pressure');
     await this.tell(sensor, 'disableValueTransmission');
     await this.wait(RESTART_MS);
+    if (this.restarting === sensor) {
+      this.restarting = undefined;
+    }
     if (this.pressureSensor() !== sensor) {
       // It went away meanwhile, another one came, or another method was chosen.
       return;
@@ -336,23 +352,27 @@ export class SensorLinks {
     });
   }
 
-  /** From now on a sensor is listened to while the clock runs or where it starts the brew, else no more. */
+  /** From now on a sensor is listened to where something comes of its readings, else no more. */
   private join(sensor: Sensor): void {
-    if (
-      this.options.running() ||
-      this.options.startsAt()[sensor] !== undefined
-    ) {
+    if (this.counts(sensor)) {
       this.attach(sensor);
     } else {
       this.detach(sensor);
     }
   }
 
-  /** Before the start a sensor is heard only where it may bring that about. */
-  private followStart(sensor: Sensor): void {
+  /** While the clock runs it has to measure the brew, and before that to start it. */
+  private counts(sensor: Sensor): boolean {
+    return this.options.running()
+      ? this.options.isSource(sensor)
+      : this.starts(sensor);
+  }
+
+  /** Joins it where that has changed. In a pause nobody is heard. */
+  private follow(sensor: Sensor): void {
+    const isPaused = this.begun && !this.options.running();
     const isHeard = this.listening[sensor]?.closed === false;
-    const mayStart = this.options.startsAt()[sensor] !== undefined;
-    if (!this.begun && !this.options.running() && isHeard !== mayStart) {
+    if (!isPaused && isHeard !== this.counts(sensor)) {
       this.join(sensor);
     }
   }
@@ -399,7 +419,10 @@ export class SensorLinks {
     let reached = false;
     return (reading) => {
       if (this.options.running()) {
-        this.listener[sensor](reading);
+        // One that has only started the brew is not recorded.
+        if (this.options.isSource(sensor)) {
+          this.listener[sensor](reading);
+        }
         return;
       }
       const startsAt = this.options.startsAt()[sensor];

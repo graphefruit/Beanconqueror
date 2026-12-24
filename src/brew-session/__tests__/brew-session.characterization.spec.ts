@@ -21,6 +21,7 @@ import {
 } from './brew-session-driver';
 import {
   MachineStub,
+  METICULOUS_SHOT_IN_NUMBERS,
   MeticulousStub,
   PlugStub,
   SanremoStub,
@@ -815,18 +816,7 @@ describe('Brew session', () => {
       expect(brew.brew_time).toBe(30);
       expect(brew.brew_beverage_quantity).toBe(36);
       expect(brew.coffee_first_drip_time).toBe(8);
-      expect(inNumbers(flow)).toEqual({
-        readAt: [300, 899990000],
-        weightTime: [300, 877540.4],
-        weight: [300, 903006],
-        weightBefore: [300, 896228],
-        smoothed: [300, 886339.2],
-        raw: [300, 903006],
-        flow: [300, 70181.667],
-        flowPerSecond: [290, 61870],
-        pressureTime: [300, 877540.4],
-        pressure: [300, 330770],
-      });
+      expect(inNumbers(flow)).toEqual(METICULOUS_SHOT_IN_NUMBERS);
       expect(waits).toEqual([
         'PREPARATION_DEVICE.TYPE_METICULOUS.PROFILE_LOADED_SHOT_STARTING',
       ]);
@@ -1364,7 +1354,7 @@ describe('Brew session', () => {
     expect(left.messages).toEqual([SHOT_STARTED, 'PAGE_BREW_DISCARD_CONFIRM']);
     expect(left.toScale).toEqual([...SET_BACK, 'START', 'STOP']);
     expect(left.toMachine).toEqual([[0, START_P1]]);
-    expect(left.toSensor.at(-1)).toBe('DISABLE');
+    expect(left.toSensor).withContext('has no part in it').toEqual([]);
 
     // The coffee flows on, past the weight the app would have stopped it at.
     await driver.play(stopAtWeight, { from: 20_000 });

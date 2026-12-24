@@ -20,8 +20,11 @@ export class BrewWithSensors {
   public sensor: RecordedPressure | null = new RecordedPressure();
   public thermometer: FakeThermometer | null = new FakeThermometer();
   public espresso = true;
+  /** A machine beside the sensors measures the same. */
+  public machine = false;
   public running = false;
   public waitsForWeight = false;
+  /** From which values on a sensor starts a brew; the pressure starts an espresso only. */
   public startsAt: Partial<Record<Sensor, number>> = {};
   public readonly links: SensorLinks;
   private readonly told: unknown[] = [];
@@ -33,10 +36,14 @@ export class BrewWithSensors {
       {
         pressureSensor,
         thermometer: () => this.thermometer,
-        isSource: (sensor) => sensor !== 'pressure' || this.espresso,
+        isSource: (sensor) =>
+          !this.machine && (sensor !== 'pressure' || this.espresso),
         running: () => this.running,
         waitsForWeight: () => this.waitsForWeight,
-        startsAt: () => this.startsAt,
+        startsAt: () =>
+          this.espresso
+            ? this.startsAt
+            : { temperature: this.startsAt.temperature },
       },
       {
         pressure: (reading) => this.told.push(['pressure', reading]),

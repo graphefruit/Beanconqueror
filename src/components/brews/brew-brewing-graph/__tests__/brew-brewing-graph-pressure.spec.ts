@@ -5,6 +5,7 @@ import { Subject } from 'rxjs';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
 import { CoveredText } from '../covered-text';
 import { linkSensorsOf } from './link-sensors-of';
+import { sourcesWith } from './sources-with';
 
 /** What the pressure sensor is told then is in the specs of whole brews and of SensorLinks. */
 describe('BrewBrewingGraphComponent when another method is chosen', () => {
@@ -16,7 +17,10 @@ describe('BrewBrewingGraphComponent when another method is chosen', () => {
   beforeEach(() => {
     component = Object.assign(
       Object.create(BrewBrewingGraphComponent.prototype),
-      { brewComponent: { timer: { isTimerRunning: () => running } } },
+      {
+        brewComponent: { timer: { isTimerRunning: () => running } },
+        ...sourcesWith(),
+      },
     );
     setUIParams = spyOn<any>(component, 'setUIParams').and.stub();
     redrawGraph = spyOn(component, 'redrawGraph').and.stub();

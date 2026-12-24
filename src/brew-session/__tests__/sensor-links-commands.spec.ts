@@ -450,6 +450,70 @@ describe('SensorLinks and the sensors', () => {
     });
   });
 
+  describe('beside a machine that measures the same', () => {
+    beforeEach(() => (brew.machine = true));
+
+    it('are told nothing and not listened to, whatever happens to the brew', async () => {
+      brew.links.open();
+      comeAnew();
+      await advance(SETTLE_MS);
+      brew.start();
+      brew.pause();
+      brew.resume();
+      await brew.links.sourcesChanged();
+      expect(brew.listeners()).toEqual([0, 0]);
+      brew.reset();
+      brew.links.zeroPressure();
+      brew.links.dispose();
+      expect(brew.commands()).toEqual([]);
+    });
+
+    it('can start a brew, but are not recorded by it', () => {
+      brew.startsAt = { pressure: 3 };
+      brew.links.open();
+      expect(brew.commands()).toEqual(OPENED);
+      brew.report('pressure', 3);
+      brew.start('pressure');
+      brew.report('pressure', 9);
+      brew.report('temperature', 93);
+      expect(brew.news()).toEqual([['pressure', 'reached']]);
+
+      brew.reset();
+      brew.report('pressure', 9);
+      expect(brew.news()).toEqual([['pressure', 'reached']]);
+      expect(brew.commands()).toEqual([]);
+    });
+
+    it('take over in the brew that runs when it leaves the values to them', async () => {
+      brew.links.open();
+      brew.start();
+      brew.machine = false;
+      void brew.links.sourcesChanged();
+      expect(brew.listeners()).toEqual([0, 1]);
+      // Asked again before the pressure sensor is told to send.
+      await advance(RESTART_MS - 1);
+      void brew.links.sourcesChanged();
+      expect(brew.listeners()).toEqual([0, 1]);
+      await advance(1);
+      expect(brew.listeners()).toEqual([1, 1]);
+      expect(brew.commands()).toEqual(RESTARTED);
+    });
+
+    it('are let go once it is chosen while they wait to start a brew', () => {
+      brew.machine = false;
+      brew.startsAt = { pressure: 3, temperature: 90 };
+      brew.links.open();
+      brew.commands();
+      expect(brew.listeners()).toEqual([1, 1]);
+
+      brew.machine = true;
+      brew.startsAt = {};
+      void brew.links.sourcesChanged();
+      expect(brew.listeners()).toEqual([0, 0]);
+      expect(brew.commands()).toEqual(['DISABLE']);
+    });
+  });
+
   describe('a command that is not taken', () => {
     const ZERO = 'Pressure device - set to zero failed';
     const ON = 'Pressure device - enable transmission failed';

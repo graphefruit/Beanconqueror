@@ -20,6 +20,7 @@ import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparati
 import { UIHelper } from '../../../../services/uiHelper';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
 import { recorderWith } from './recorder-with';
+import { sourcesWith } from './sources-with';
 
 /**
  * What the graph does with the weights when it attaches to the scale: which it
@@ -79,6 +80,11 @@ describe('BrewBrewingGraphComponent attached to the scale', () => {
         webhookFired: false,
         webhookTargetWeight: 0,
         ...recording,
+        ...sourcesWith(() => ({
+          scale: true,
+          twoWeights: true,
+          espresso: preparation.style_type === PREPARATION_STYLE_TYPE.ESPRESSO,
+        })),
         scaleLink: linkScale(scale).link,
         bleManager: { getScale: () => scale },
         uiHelper: Object.create(UIHelper.prototype),

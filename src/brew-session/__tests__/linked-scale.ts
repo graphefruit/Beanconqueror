@@ -18,7 +18,7 @@ export class SayingScale extends RecordedScale {
 /** A link with as much of the app around it as it asks for. */
 export function linkScale(first: BluetoothScale | null) {
   const connected = signal(first);
-  const app = { awaited: '', twoScales: false };
+  const app = { awaited: '', twoScales: false, isSource: true };
   /** What the listeners of listen() heard, in turn. */
   const heard: string[] = [];
   const link = new ScaleLink({
@@ -26,6 +26,7 @@ export function linkScale(first: BluetoothScale | null) {
     awaitedScale: () => app.awaited,
     twoScales: () => app.twoScales,
     commandDelay: (id) => (id === 'other' ? OTHER_DELAY : DELAY),
+    isSource: () => app.isSource,
   });
   return {
     link,

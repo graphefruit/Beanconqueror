@@ -117,13 +117,3 @@ export function endsShot(
 export function isStoppedWhenDry(machine: ChosenMachine | undefined): boolean {
   return machine?.type === PreparationDeviceType.XENIA;
 }
-
-/**
- * Whether its shots end by themselves alone, as the app cannot stop them. A
- * brew ends with the end that such a machine reports, and not with a weight
- * that stands still: the profile may only pause the coffee.
- */
-export function endsByItself(type: PreparationDeviceType | undefined): boolean {
-  const machine = type && MACHINE_CAPABILITIES[type];
-  return !!machine && machine.reportsShot && !machine.stoppedByApp;
-}

@@ -326,7 +326,7 @@ describe('Brew session', () => {
       await driver.play(stopAtWeight, { to: 20_000 });
       await driver.leave();
       const left = driver.result();
-      expect(left.toSensor.at(-1)).toBe('DISABLE');
+      expect(left.toSensor).withContext('has no part in it').toEqual([]);
 
       // The coffee flows on, past the weight the app would have stopped it at.
       await driver.play(stopAtWeight, { from: 20_000 });

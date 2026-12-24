@@ -1,6 +1,5 @@
 import { PreparationDeviceType } from '../../../enums/preparationDevice/preparationDeviceType';
 import {
-  endsByItself,
   endsShot,
   isStoppedWhenDry,
   MACHINE_CAPABILITIES,
@@ -96,14 +95,6 @@ describe('machine capabilities', () => {
     );
     expect(ended).toEqual([XENIA, METICULOUS, SANREMO_YOU, MOVE2]);
     expect(endsShot(undefined, true)).toBeFalse();
-  });
-
-  it('leaves the end of a brew to the report of a Meticulous alone', () => {
-    const byThemselves = Object.values(PreparationDeviceType).filter((type) =>
-      endsByItself(type),
-    );
-    expect(byThemselves).toEqual([METICULOUS]);
-    expect(endsByItself(undefined)).toBeFalse();
   });
 
   it('stops of all machines only a Xenia once its coffee has stopped flowing', () => {
