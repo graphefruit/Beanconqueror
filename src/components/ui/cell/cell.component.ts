@@ -1,5 +1,6 @@
 import { NgTemplateOutlet } from '@angular/common';
 import {
+  booleanAttribute,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -13,23 +14,33 @@ import {
 } from '@angular/core';
 
 import { IonIcon } from '@ionic/angular';
+import { addIcons } from 'ionicons';
+import { warningOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { Suggest } from '../../../interfaces/suggestion/iSuggestion';
 import { CELL_TRACKS, CellPlace } from '../cell-grid/cell-grid-layout';
 import { RecognisedMarkComponent } from '../recognised-mark/recognised-mark.component';
+import { SelectOnFocusDirective } from '../select-on-focus/select-on-focus.directive';
 import { TypeaheadComponent } from '../typeahead/typeahead.component';
 
 let nextId = 0;
 
+/** What an empty value shows. */
+const NO_VALUE = '–';
+
 /**
- * A value of a form as a cell without a box: its label over the value, and
- * the cell is the field. An empty field shows "–", a unit only next to a
- * value. Beside the value an outlined button may switch the unit and a
- * button may take the weight from the scale; below it a short line says
- * where the value came from, or what is wrong with it. In `app-cell-grid`
- * the grid places it; anywhere else it takes the full width.
+ * A value of a form: its label over the value, and the cell is the field. An
+ * empty field shows "–", a unit only next to a value. Beside the value a
+ * button may take the weight from the scale; below it a short line says where
+ * the value came from, what to look at, or what is wrong with it. In
+ * `app-cell-grid` the grid places it; anywhere else it takes the full width.
+ *
+ * With `box` it is drawn as a box with an edge, a value to read as a tint
+ * without one. A tap selects its number, so what is typed takes its place. Up to
+ * two keys of 44 find room at its end, behind name and value:
+ * `<button bqEnd …>`, e.g. those of a clock. Such a box takes a row of its own.
  */
 @Component({
   selector: 'app-cell',
@@ -39,11 +50,18 @@ let nextId = 0;
     TranslatePipe,
     NgTemplateOutlet,
     RecognisedMarkComponent,
+    SelectOnFocusDirective,
     TypeaheadComponent,
   ],
-  styleUrl: './cell.component.scss',
+  templateUrl: './cell.component.html',
+  styleUrls: ['./cell.component.scss', './cell-box.scss'],
   host: {
     '[style.grid-column]': 'gridColumn()',
+    '[class.box]': 'box()',
+    '[style.flex-basis]': 'box() && wide() ? "100%" : null',
+    '[style.min-width]': 'heldWidth()',
+    '[class.held]': 'heldWidth() !== null',
+    '[class.fresh]': 'fresh()',
     '[class.top]': 'place().top',
     '[class.start]': 'place().start',
     '[class.end]': 'place().end',
@@ -54,138 +72,28 @@ let nextId = 0;
     '[class.beside]': 'beside()',
     '(click)': 'focusField($event)',
   },
-  template: `
-    @if (readonly()) {
-      @let name =
-        'A11Y.CELL_VALUE'
-          | translate
-            : {
-                label: (label() | translate),
-                value: said() || ('A11Y.CELL_EMPTY' | translate),
-              };
-      <div class="group" role="group" [attr.aria-label]="name">
-        <!-- Also as text, for screen readers that skip a group's label. -->
-        <span class="visually-hidden">{{ name }}</span>
-        <span class="label" aria-hidden="true"
-          ><span #labelText>{{ label() | translate }}</span></span
-        >
-        <span class="line" aria-hidden="true">
-          <span class="value" [class.empty]="value() === ''">{{
-            shown()
-          }}</span>
-          @if (unitShown()) {
-            <span class="unit">{{ unit() }}</span>
-          }
-        </span>
-        @if (source()) {
-          <span class="note" aria-hidden="true">{{ source() }}</span>
-        }
-      </div>
-    } @else {
-      <label class="label" [id]="labelId" [for]="id"
-        ><span #labelText>{{ label() | translate }}</span>
-        @if (required()) {
-          <span class="required" aria-hidden="true">*</span>
-        }
-        @if (recognised()) {
-          <app-recognised-mark />
-        }
-      </label>
-      <span class="line">
-        @if (suggest(); as suggest) {
-          <app-typeahead
-            class="suggest"
-            [suggest]="suggest"
-            (picked)="value.set($event)"
-            (countChange)="suggestionCount.emit($event)"
-          >
-            <ng-container *ngTemplateOutlet="fieldTemplate" />
-          </app-typeahead>
-        } @else {
-          <ng-container *ngTemplateOutlet="fieldTemplate" />
-        }
-        @if (unitShown()) {
-          <span class="unit" [attr.aria-hidden]="unitSaid() ? true : null">{{
-            unit()
-          }}</span>
-        }
-        @if (scaleLabel()) {
-          <button
-            type="button"
-            class="scale"
-            [attr.aria-label]="scaleLabel() | translate"
-            (click)="scalePressed.emit()"
-          >
-            <ion-icon name="beanconqueror-scale-outline" aria-hidden="true" />
-          </button>
-        }
-      </span>
-      @if (error()) {
-        <span class="note" [id]="noteId">{{ error() | translate }}</span>
-      } @else if (source()) {
-        <span class="note" [id]="noteId">{{ source() }}</span>
-      }
-      @if (unitShown() && unitSaid()) {
-        <span class="visually-hidden" [id]="unitId">{{ unitSaid() }}</span>
-      }
-      @if (labelSaid()) {
-        <span class="visually-hidden" [id]="saidId">{{ labelSaid() }}</span>
-      }
-    }
-    <ng-template #fieldTemplate>
-      <!-- A text with suggestions is a line: a combobox cannot be a text area. -->
-      @if (multiline() && !suggest()) {
-        <textarea
-          #field
-          class="value text"
-          rows="1"
-          placeholder="–"
-          autocomplete="off"
-          [id]="id"
-          [value]="value()"
-          [attr.aria-labelledby]="labelledBy()"
-          [attr.aria-describedby]="describedBy()"
-          [attr.aria-invalid]="error() || warnedBy() ? true : null"
-          [attr.aria-required]="required() || null"
-          (input)="typed($event)"
-          (blur)="leave()"
-        ></textarea>
-      } @else {
-        <input
-          #field
-          class="value"
-          placeholder="–"
-          autocomplete="off"
-          [id]="id"
-          [attr.inputmode]="kind() === 'text' ? null : kind()"
-          [attr.autocapitalize]="literal() ? 'none' : null"
-          [attr.autocorrect]="literal() ? 'off' : null"
-          [attr.spellcheck]="literal() ? false : null"
-          [value]="oneLine()"
-          [attr.aria-labelledby]="labelledBy()"
-          [attr.aria-describedby]="describedBy()"
-          [attr.aria-invalid]="error() || warnedBy() ? true : null"
-          [attr.aria-required]="required() || null"
-          (input)="typed($event)"
-          (blur)="leave()"
-        />
-      }
-    </ng-template>
-  `,
 })
 export class CellComponent {
   /** Translation key of the label. */
   public readonly label = input.required<string>();
   /** The value as typed; '' shows "–". */
   public readonly value = model('');
-  /** 'decimal', 'numeric' and 'url' choose the keyboard; 'text' and 'url' are words. */
-  public readonly kind = input<'decimal' | 'numeric' | 'text' | 'url'>(
-    'decimal',
-  );
+  /** Drawn as a box, see above. */
+  public readonly box = input(false, { transform: booleanAttribute });
+  /**
+   * 'decimal', 'numeric' and 'url' choose the keyboard; 'text' and 'url' are
+   * words. 'figure' is a number with more in it, e.g. "2.4.7": it looks like
+   * a number and is typed on the keyboard of words.
+   */
+  public readonly kind = input<
+    'decimal' | 'numeric' | 'figure' | 'text' | 'url'
+  >('decimal');
   /** A text over several lines, e.g. a note; any other field is one line, where Enter breaks nothing. */
   public readonly multiline = input(false);
   /** A value typed as it is, e.g. a web address or a code: no capitals, corrections or spelling marks. */
   public readonly literal = input(false);
+  /** What the empty field shows, where "–" does not say enough. */
+  public readonly placeholder = input(NO_VALUE);
   /** Shown after a value, e.g. "g". */
   public readonly unit = input('');
   /** Words a screen reader adds to the label, e.g. "in minutes and seconds". */
@@ -196,8 +104,12 @@ export class CellComponent {
   public readonly scaleLabel = input('');
   /** A short line below the value, e.g. "from the scale". */
   public readonly source = input('');
+  /** What to look at, e.g. "only 9 g left in the bag"; it holds nothing up. Replaces the source. */
+  public readonly hint = input('');
+  /** New since something else was chosen: a line under the value. */
+  public readonly fresh = input(false);
   public readonly required = input(false);
-  /** Translation key of what is wrong with the value; replaces the source. */
+  /** Translation key of what is wrong with the value; replaces source and hint. */
   public readonly error = input('');
   /** Id of a warning about the value shown outside the cell, e.g. on a row below. */
   public readonly warnedBy = input('');
@@ -242,15 +154,26 @@ export class CellComponent {
   private readonly field =
     viewChild<ElementRef<HTMLInputElement | HTMLTextAreaElement>>('field');
 
-  protected readonly gridColumn = computed(() => `span ${this.place().span}`);
+  protected readonly gridColumn = computed(() =>
+    this.box() ? null : `span ${this.place().span}`,
+  );
   protected readonly unitShown = computed(
     () => this.unit() !== '' && this.value() !== '',
   );
-  protected readonly shown = computed(() => this.value() || '–');
+  protected readonly shown = computed(() => this.value() || NO_VALUE);
   /** Words rather than a number: the grid measures them. */
   public readonly words = computed(
     () => this.kind() === 'text' || this.kind() === 'url',
   );
+  protected readonly inDigits = computed(() => this.box() && !this.words());
+  /** A text with suggestions is a line: a combobox cannot be a text area. */
+  protected readonly isArea = computed(
+    () => this.multiline() && !this.suggest(),
+  );
+  protected readonly keyboard = computed(() => {
+    const kind = this.kind();
+    return kind === 'text' || kind === 'figure' ? null : kind;
+  });
   /**
    * A line break stored by an older version shows as a space in a field of
    * one line, which would drop it; the stored value stays until it is typed in.
@@ -269,6 +192,18 @@ export class CellComponent {
     computation: (value, previous) =>
       this.typing && previous ? previous.value : value,
   });
+  /** The same for a number, which gives its box the width by itself: the one from before its first key. */
+  protected readonly heldWidth = signal<string | null>(null);
+  /** A number or a text of several lines: its box grows with it as it is typed. */
+  protected readonly typedText = computed(() =>
+    this.box() && (this.isArea() || !this.words())
+      ? this.value() || this.placeholder()
+      : null,
+  );
+  /** A line of words: one longer than its box takes a row of its own once it settled. */
+  protected readonly longText = computed(() =>
+    this.box() && this.words() && !this.isArea() ? this.settled() : null,
+  );
   /** A value to read as said: with its unit in words where given. */
   protected readonly said = computed(() => {
     const value = this.value();
@@ -284,10 +219,17 @@ export class CellComponent {
   );
   protected readonly describedBy = computed(
     () =>
-      [this.error() || this.source() ? this.noteId : '', this.warnedBy()]
+      [
+        this.error() || this.hint() || this.source() ? this.noteId : '',
+        this.warnedBy(),
+      ]
         .filter((id) => id)
         .join(' ') || null,
   );
+
+  public constructor() {
+    addIcons({ warningOutline });
+  }
 
   /**
    * Whether the label needs more than two lines, or the label or a text has
@@ -328,6 +270,11 @@ export class CellComponent {
       // not write it back, and the field would keep the typed text.
       field.value = format(field.value);
     }
+    if (!this.typing && this.inDigits()) {
+      const { width } = field.closest('app-cell').getBoundingClientRect();
+      // A pixel less, or rounding might break the row.
+      this.heldWidth.set(`min(100%, ${width - 1}px)`);
+    }
     this.typing = true;
     this.value.set(field.value);
   }
@@ -335,6 +282,7 @@ export class CellComponent {
   protected leave(): void {
     this.typing = false;
     this.settled.set(this.value());
+    this.heldWidth.set(null);
     this.left.emit();
   }
 }

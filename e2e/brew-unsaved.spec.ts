@@ -5,10 +5,14 @@ import { expectNoAxeViolations } from './support/axe';
 import {
   BREW_TEST_START,
   brewAction,
-  brewField,
+  doneButton,
+  expectBrewFormOpen,
   fillBrewField,
+  finishBrew,
   openAddBrew,
+  resumeBrew,
   saveBrew,
+  startBrew,
 } from './support/brew-form';
 import { chooseMethod } from './support/brew-methods';
 import { startWithFirstBrew, type FirstBrewData } from './support/first-brew';
@@ -37,16 +41,8 @@ const saveAutomatically = (data: FirstBrewData): void => {
 
 const seconds = (page: Page, count: number) =>
   page.clock.fastForward(count * 1000);
-const done = (page: Page) => page.getByRole('button', { name: /^Done\b/ });
-const button = (page: Page, name: string) =>
-  page.getByRole('button', { name, exact: true });
 const countdown = (page: Page) => toast(page, 'Saving brew in');
 const forms = (page: Page) => page.getByRole('dialog');
-
-async function startTimer(page: Page): Promise<void> {
-  await button(page, 'Start timer').click();
-  await expect(done(page)).toBeVisible();
-}
 
 /** The brews in the database. */
 async function storedBrews(
@@ -61,9 +57,9 @@ test.describe('saving automatically', () => {
   }) => {
     await start(page, saveAutomatically);
     await openAddBrew(page);
-    await startTimer(page);
+    await startBrew(page);
     await seconds(page, 5);
-    await done(page).click();
+    await finishBrew(page);
     await expect(countdown(page)).toBeVisible();
 
     await seconds(page, 6);
@@ -77,30 +73,30 @@ test.describe('saving automatically', () => {
   }) => {
     await start(page, saveAutomatically);
     await openAddBrew(page);
-    await startTimer(page);
+    await startBrew(page);
     await seconds(page, 5);
-    await done(page).click();
+    await finishBrew(page);
     await expect(countdown(page)).toBeVisible();
 
-    await button(page, 'Resume timer').click();
+    await resumeBrew(page);
     await expect(countdown(page)).toHaveCount(0);
     await seconds(page, 10);
-    await expect(done(page)).toBeVisible();
+    await expect(doneButton(page)).toBeVisible();
     expect(await storedBrews(page)).toHaveLength(1);
 
-    await done(page).click();
+    await finishBrew(page);
     await expect(countdown(page)).toBeVisible();
-    await button(page, 'Cancel').click();
+    await page.getByRole('button', { name: 'Cancel', exact: true }).click();
     await expect(countdown(page)).toHaveCount(0);
-    await button(page, 'Resume timer').click();
-    await done(page).click();
+    await resumeBrew(page);
+    await finishBrew(page);
     await expect(countdown(page)).toBeVisible();
     await saveBrew(page);
     await expect(countdown(page)).toHaveCount(0);
 
     await openAddBrew(page);
     await seconds(page, 10);
-    await expect(brewField(page, 'Creation Date')).toBeVisible();
+    await expectBrewFormOpen(page);
     expect(await storedBrews(page)).toHaveLength(2);
   });
 
@@ -109,10 +105,9 @@ test.describe('saving automatically', () => {
   }) => {
     await start(page, saveAutomatically);
     await brewAction(page, 'Edit');
-    await startTimer(page);
+    await startBrew(page);
     await seconds(page, 5);
-    await done(page).click();
-    await expect(button(page, 'Resume timer')).toBeVisible();
+    await finishBrew(page);
     await seconds(page, 1);
 
     await expect(countdown(page)).toHaveCount(0);
@@ -130,7 +125,7 @@ test.describe('another way in during a recording', () => {
     await native.mockCapacitor('QuickAction', {});
     await start(page);
     await brewAction(page, 'Edit');
-    await startTimer(page);
+    await startBrew(page);
 
     await native.emit('QuickAction', 'quickAction', { type: 'Brew' });
 
@@ -138,7 +133,7 @@ test.describe('another way in during a recording', () => {
       toast(page, 'A recording is still running. Finish it first.'),
     ).toBeVisible();
     await expect(forms(page)).toHaveCount(1);
-    await expect(done(page)).toBeVisible();
+    await expect(doneButton(page)).toBeVisible();
   });
 });
 
@@ -156,10 +151,9 @@ test.describe('a Move 2 that is switched off after the shot', () => {
     await openAddBrew(page);
     await chooseMethod(page, 'Move 2');
     await expect(settings(page)).toBeVisible();
-    await startTimer(page);
+    await startBrew(page);
     await seconds(page, 25);
-    await done(page).click();
-    await expect(button(page, 'Resume timer')).toBeVisible();
+    await finishBrew(page);
 
     await switchMove2(page, false);
 
@@ -219,7 +213,7 @@ test.describe('a Move 2 that is switched off after the shot', () => {
     await page.clock.runFor(30_000);
     await expect(again).toBeVisible();
 
-    await startTimer(page);
+    await startBrew(page);
     await expect(toast(page, 'The shot could not be started.')).toBeVisible();
     // The driver goes on by itself while the brew runs.
     await expect(group(page)).toContainText('Not reachable');
@@ -228,6 +222,6 @@ test.describe('a Move 2 that is switched off after the shot', () => {
     await switchMove2(page, true);
     await page.clock.runFor(15_000);
     await expect(settings(page)).toBeVisible();
-    await expect(done(page)).toBeVisible();
+    await expect(doneButton(page)).toBeVisible();
   });
 });

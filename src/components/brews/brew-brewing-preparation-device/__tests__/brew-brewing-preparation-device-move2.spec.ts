@@ -264,6 +264,25 @@ describe('BrewBrewingPreparationDeviceComponent - Move 2 out of reach', () => {
     expect(document.activeElement?.getAttribute('role')).toBe('heading');
   });
 
+  it('tells the brew with a tap that its driver goes, but not that it is back', async () => {
+    await connect();
+    await lose();
+    const told = jasmine.createSpy('moments');
+    component.moments.subscribe(told);
+
+    again()?.click();
+    ble.inReach = true;
+    await pass(NEXT_TRY_MS);
+
+    expect(component.connection()).toEqual(
+      jasmine.objectContaining({
+        connected: true,
+        driver: jasmine.any(Move2Device),
+      }),
+    );
+    expect(told).toHaveBeenCalledOnceWith({ kind: 'goes' });
+  });
+
   it('leaves the focus in a field the user went on to while it connected', async () => {
     await connect();
     await lose();
@@ -307,19 +326,22 @@ describe('BrewBrewingPreparationDeviceComponent - Move 2 out of reach', () => {
   it('holds the machine a tap asks, so that a brew started meanwhile asks it for the shot', async () => {
     await connect();
     await lose();
-    const holdsMachine = () => [
-      component.preparationDeviceConnected(),
-      component.getPreparationDeviceType(),
+    const { driver } = component.connection();
+    /** Whether the brew has a machine to ask, and whether that is in reach. */
+    const machine = () => [
+      component.connection().driver instanceof Move2Device,
+      component.connection().connected,
     ];
-    expect(holdsMachine()).toEqual([true, PreparationDeviceType.MOVE2]);
+    expect(machine()).toEqual([true, false]);
 
     again()?.click();
     await pass();
-    expect(holdsMachine()).toEqual([true, PreparationDeviceType.MOVE2]);
+    expect(machine()).toEqual([true, false]);
+    expect(component.connection().driver).not.toBe(driver);
 
     await pass(NO_ANSWER_MS);
     expect(again()?.textContent).toContain('PREPARATION_MACHINE_RECONNECT');
-    expect(holdsMachine()).toEqual([true, PreparationDeviceType.MOVE2]);
+    expect(machine()).toEqual([true, false]);
   });
 
   it('can connect again when the machine did not answer on opening', async () => {

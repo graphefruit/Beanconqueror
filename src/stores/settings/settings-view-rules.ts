@@ -352,17 +352,9 @@ interface Bounds {
   upper: number;
 }
 
-interface ScreenTimes {
-  NORMAL_SCREEN: number;
-  FULL_SCREEN: number;
-}
-
-/** The axis settings the live graph reads. */
-export interface LiveAxisSettings {
+/** What a start weight goes into; the settings of the other axes may stand beside it. */
+interface WeightAxes {
   graph_weight: { ESPRESSO: Bounds; FILTER: Bounds };
-  graph_flow: { ESPRESSO: Bounds; FILTER: Bounds };
-  graph_pressure: Bounds;
-  graph_time: { ESPRESSO: ScreenTimes; FILTER: ScreenTimes };
 }
 
 /**
@@ -370,7 +362,7 @@ export interface LiveAxisSettings {
  * kind of brew; time, flow, pressure and the rest stay as stored. The weight
  * keeps its stored lower end and is used only above it.
  */
-export function withStartAxes<T extends DeepReadonly<LiveAxisSettings>>(
+export function withStartAxes<T extends DeepReadonly<WeightAxes>>(
   settings: T,
   espresso: boolean,
   axes: StartAxes,

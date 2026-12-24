@@ -8,7 +8,7 @@ import {
   dialogsClosed,
   openBeansTab,
 } from './support/beans';
-import { brewField, saveBrew } from './support/brew-form';
+import { expectBrewFormOpen, saveBrew } from './support/brew-form';
 import {
   brewCardHeart,
   openBrewCard,
@@ -215,7 +215,7 @@ test('without a brew but with all a brew needs, the empty Home starts a new brew
     empty.getByRole('heading', { level: 2, name: 'No brew yet.' }),
   ).toBeVisible();
   await empty.getByRole('button', { name: 'New brew', exact: true }).click();
-  await expect(brewField(page, 'Creation Date')).toBeVisible();
+  await expectBrewFormOpen(page);
 });
 
 test('the tab bar and Home follow the archiving of the last available bean', async ({
@@ -272,7 +272,7 @@ test('Home follows a favourite, a repeated and a deleted brew, and stays after t
   await expect(brewCardHeart(newest)).toHaveAttribute('aria-pressed', 'true');
 
   await repeatRows(page).click();
-  await expect(brewField(page, 'Creation Date')).toBeVisible();
+  await expectBrewFormOpen(page);
   await saveBrew(page);
   await expect(page).toHaveURL(/\/home\/dashboard$/);
   await expect(currentMainNavItem(page, 'Home')).toBeVisible();

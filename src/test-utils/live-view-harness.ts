@@ -4,9 +4,9 @@ import type {
 } from '../brew-session/__tests__/brew-session-driver';
 import type { DialogOptions } from '../brew-session/__tests__/brew-surroundings';
 import { RecordedPressure } from '../brew-session/__tests__/recorded-devices';
-import { RenderedBrewDriver } from '../brew-session/__tests__/rendered-brew-driver';
 import { RenderedDialogs } from '../brew-session/__tests__/rendered-dialogs';
 import { PREPARATION_STYLE_TYPE } from '../enums/preparations/preparationStyleTypes';
+import { BrewDriver } from './brew-screen-drivers';
 import { advance, drainMicrotasks } from './fake-clock';
 import { buttonsIn, tap } from './tap';
 
@@ -25,9 +25,7 @@ const TURNS_TO_A_BUTTON = 500;
 export class LiveViewHarness {
   public readonly sensor = new RecordedPressure();
   private readonly dialogs = new RenderedDialogs();
-  public readonly driver: BrewSessionDriver = new RenderedBrewDriver(
-    this.dialogs,
-  );
+  public readonly driver: BrewSessionDriver = new BrewDriver(this.dialogs);
   /** A graph clears its canvas before it paints. */
   private readonly cleared = spyOn(
     CanvasRenderingContext2D.prototype,

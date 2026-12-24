@@ -1,4 +1,4 @@
-import { inject, Injector, Service } from '@angular/core';
+import { inject, Injector, Service, type Type } from '@angular/core';
 
 import { ModalController } from '@ionic/angular';
 
@@ -8,6 +8,7 @@ import { BeanArchiveFlow } from '../app/beans/bean-archive/bean-archive-flow';
 import { AssociatedBrewsComponent } from '../app/brew/associated-brews/associated-brews.component';
 import { BrewChoosePreparationToBrewComponent } from '../app/brew/brew-choose-preparation-to-brew/brew-choose-preparation-to-brew.component';
 import { BrewRatingComponent } from '../app/brew/brew-rating/brew-rating.component';
+import { newBrewPage, storedBrewPage } from '../app/brew/brew-screens';
 import { CuppingPageComponent } from '../app/cupping/cupping-page/cupping-page.component';
 import type { Suppliers } from '../brew-session/rules/measure-sources';
 import { Bean } from '../classes/bean/bean';
@@ -71,6 +72,10 @@ interface IEventPayload {
   name?: string;
   value?: number;
 }
+
+/** A page that opens as a dialog, by whose id it is closed again. */
+type DialogPage = Type<unknown> & { readonly COMPONENT_ID: string };
+
 @Service()
 export class UIBrewHelper {
   private readonly uiBeanStorage = inject(UIBeanStorage);
@@ -365,8 +370,8 @@ export class UIBrewHelper {
    * bundle leaves them out. The app calls this after its first frame, so the
    * first tap on "Brew" does not wait for the form's code.
    */
-  public loadBrewForm() {
-    return import('../app/brew/brew-add/brew-add.component');
+  public loadBrewForm(): Promise<DialogPage> {
+    return newBrewPage();
   }
 
   public canOpenBrewFormIfNotShowMessage(): boolean {
@@ -394,10 +399,9 @@ export class UIBrewHelper {
       if (!form) {
         return false;
       }
-      const { BrewAddComponent } = form;
       const modal = await this.modalController.create({
-        component: BrewAddComponent,
-        id: BrewAddComponent.COMPONENT_ID,
+        component: form,
+        id: form.COMPONENT_ID,
         componentProps: _componentProps,
       });
       // Listen before presenting, else a dismiss during the opening is missed
@@ -543,16 +547,13 @@ export class UIBrewHelper {
     }
   }
   public async editBrew(_brew: Brew): Promise<Brew> {
-    const loaded = await this.screens.load(
-      () => import('../app/brew/brew-edit/brew-edit.component'),
-    );
-    if (!loaded) {
+    const form = await this.screens.load<DialogPage>(storedBrewPage);
+    if (!form) {
       return _brew;
     }
-    const { BrewEditComponent } = loaded;
     const modal = await this.modalController.create({
-      component: BrewEditComponent,
-      id: BrewEditComponent.COMPONENT_ID,
+      component: form,
+      id: form.COMPONENT_ID,
       componentProps: { brew: _brew },
     });
     await modal.present();

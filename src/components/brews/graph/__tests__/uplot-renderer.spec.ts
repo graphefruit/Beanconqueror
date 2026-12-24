@@ -27,6 +27,7 @@ import {
   loadUplot,
   UplotRenderer,
   viewportRange,
+  type UplotRendererOptions,
 } from '../uplot-renderer';
 
 class FakeFrames {
@@ -99,11 +100,16 @@ describe('UplotRenderer', () => {
   let buffer: FlowSeriesBuffer;
   let probe: Probe;
 
-  async function mount(mode: ChartMode = 'live', dark = false): Promise<void> {
+  async function mount(
+    mode: ChartMode = 'live',
+    dark = false,
+    options: UplotRendererOptions = {},
+  ): Promise<void> {
     probe = new Probe();
     renderer = new UplotRenderer([probe], {
       requestFrame: frames.request,
       cancelFrame: frames.cancel,
+      ...options,
     });
     await renderer.mount(host, {
       width: 400,
@@ -303,6 +309,50 @@ describe('UplotRenderer', () => {
     expect(plot().scales.pressure.max).toBe(11);
   });
 
+  describe('a hidden line on an axis that it shares', () => {
+    const flowEnd = () => plot().scales.flow.max;
+
+    /** Two flows on one axis, that of each reading hidden, and it peaks at 8 g/s. */
+    async function brew(options: UplotRendererOptions = {}): Promise<void> {
+      await mount('live', false, options);
+      renderer.setSeries(defs('live', 'flowPerSecond', 'realtimeFlow'));
+      renderer.setVisible('realtimeFlow', false);
+      buffer.append('flowPerSecond', 1, 2);
+      buffer.append('realtimeFlow', 1, 8);
+      await frames.run();
+    }
+
+    it('stretches the axis', async () => {
+      await brew();
+      expect(flowEnd()).toBe(10);
+    });
+
+    it('leaves it alone where the axes grow with what is shown', async () => {
+      await brew({ growsWithShown: true });
+      expect(flowEnd()).toBe(2.5);
+    });
+
+    it('is not cut off once it is shown', async () => {
+      await brew({ growsWithShown: true });
+      buffer.append('realtimeFlow', 2, 4);
+      await frames.run();
+
+      renderer.setVisible('realtimeFlow', true);
+      await frames.run();
+      expect(flowEnd()).toBe(10);
+    });
+
+    it('leaves the axis as long as it has made it when it is hidden only later', async () => {
+      await brew({ growsWithShown: true });
+      renderer.setVisible('realtimeFlow', true);
+      await frames.run();
+      renderer.setVisible('realtimeFlow', false);
+      buffer.append('realtimeFlow', 2, 30);
+      await frames.run();
+      expect(flowEnd()).toBe(10);
+    });
+  });
+
   it('draws reference lines dashed and live lines solid', async () => {
     await mount();
     renderer.setSeries([
@@ -314,6 +364,33 @@ describe('UplotRenderer', () => {
     await frames.run();
     expect(plot().series[1].dash?.length).toBe(2);
     expect(plot().series[2].dash).toBeUndefined();
+  });
+
+  it('draws the axis lines solid where a dashed reference is all there is', async () => {
+    const line = COLORS.weight.reference.light;
+    const dashes = { reference: [] as number[], axes: [] as number[] };
+    spyOn(CanvasRenderingContext2D.prototype, 'stroke').and.callFake(function (
+      this: CanvasRenderingContext2D,
+    ) {
+      const drawn = this.strokeStyle === line ? 'reference' : 'axes';
+      dashes[drawn].push(this.getLineDash().length);
+    });
+    const reference = new FlowSeriesBuffer();
+    feed(reference, 0, 30);
+    await mount();
+    renderer.setSeries([
+      ...defs('reference', 'weight'),
+      ...defs('live', 'weight'),
+    ]);
+    renderer.setReferences(reference);
+    await frames.run();
+    dashes.reference = [];
+    dashes.axes = [];
+
+    // The frame before has left the dash of its last line on the canvas.
+    renderer.setViewport({ mode: 'grow', startSec: 60 });
+    await frames.run();
+    expect(dashes).toEqual({ reference: [2], axes: [0] });
   });
 
   it('starts over when the live buffer is cleared', async () => {

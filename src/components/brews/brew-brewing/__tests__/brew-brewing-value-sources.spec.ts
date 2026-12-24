@@ -28,7 +28,7 @@ import {
   tileNames,
   valueTiles,
 } from '../../../../test-utils/shown-values';
-import { buttonsIn, tap } from '../../../../test-utils/tap';
+import { buttonsIn } from '../../../../test-utils/tap';
 import { loadUplot } from '../../graph/uplot-renderer';
 
 const { ESPRESSO, POUR_OVER } = PREPARATION_STYLE_TYPE;
@@ -247,7 +247,7 @@ describe('BrewBrewingComponent and where its values come from', () => {
       expect(curveNames()).toContain('BREW_FLOW_WEIGHT');
       expect(tileNames()).withContext('nothing comes live').toEqual([]);
 
-      tap(document.body, 'SHOT_IMPORT.UNDO_SPOKEN');
+      await driver.undoImport();
       await form.settle();
       expect(curveNames()).toEqual([]);
     });

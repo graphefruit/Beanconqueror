@@ -94,6 +94,20 @@ test('a value is set in the digits font, all beside its digits in a text font', 
   }
 });
 
+test('the digits of values are there before a screen shows the first one', async ({
+  page,
+}) => {
+  await startWithSkippedFirstRun(page);
+
+  const loaded = await page.evaluate(async () => {
+    await document.fonts.ready;
+    return ['500', '600'].filter((weight) =>
+      document.fonts.check(`${weight} 1rem "BQ Digits"`, '0'),
+    );
+  });
+  expect(loaded).toEqual(['500', '600']);
+});
+
 for (const weight of [500, 600]) {
   test(`every digit of a value is as wide as the next, in weight ${weight}`, async ({
     page,

@@ -7,9 +7,11 @@ import {
   BREW_TEST_START,
   brewAction,
   brewField,
+  liveViewButton,
   openAddBrew,
   openFieldsTemplate,
   setInForm,
+  startButton,
   WATER,
 } from './support/brew-form';
 import {
@@ -204,10 +206,8 @@ test('the brew graph stays in the brew form when the brew time is hidden', async
   // brew. The web build reports the scale as connected, so the block offers
   // the controls of the graph.
   await expect(topModal(page).locator('brew-brewing-graph')).toHaveCount(1);
-  await expect(page.getByRole('button', { name: 'Start timer' })).toBeVisible();
-  await expect(
-    page.getByRole('button', { name: 'Maximize flow graph' }),
-  ).toBeVisible();
+  await expect(startButton(page)).toBeVisible();
+  await expect(liveViewButton(page)).toBeVisible();
   await expectReadingOrder(page);
 });
 

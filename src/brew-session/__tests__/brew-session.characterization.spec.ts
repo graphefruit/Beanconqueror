@@ -124,7 +124,7 @@ describe('Brew session', () => {
     it('runs the timer of the scale along and opens the live view', async () => {
       await driver.play(filter, { to: 3000 });
       expect(driver.result().toScale).toEqual([...SET_BACK, 'START']);
-      expect(driver.result().dialogs).toEqual(['brew-flow']);
+      expect(driver.liveViewOpen()).toBeTrue();
 
       await driver.press('finish');
       expect(driver.result().toScale).toEqual([...SET_BACK, 'START', 'STOP']);

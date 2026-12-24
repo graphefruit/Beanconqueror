@@ -111,7 +111,7 @@
   },
   "e2e/brew-several-beans.spec.ts": {
     "playwright/no-raw-locators": {
-      "count": 5
+      "count": 4
     }
   },
   "e2e/brew-timer.spec.ts": {
@@ -1799,7 +1799,7 @@
       "count": 1
     },
     "max-lines-per-function": {
-      "count": 2
+      "count": 1
     },
     "no-empty": {
       "count": 1

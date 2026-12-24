@@ -10,12 +10,12 @@ import { ISettings } from '../../interfaces/settings/iSettings';
 import type { LiveReading } from '../../stores/brews/live-view-rules';
 import { StopValues } from '../../stores/preparations/machine-rules';
 import { StopProgram } from '../../stores/preparations/stop-weight-rules';
+import { BrewDriver } from '../../test-utils/brew-screen-drivers';
 import type { StopCause } from '../rules/machine-stop-rules';
 import { BaristaScreen } from './barista-screen';
 import { MachineStub } from './machine-stubs';
 import { NearbyDevices } from './phone-bluetooth';
 import { RecordedPressure, RecordedScale } from './recorded-devices';
-import { RenderedBrewDriver } from './rendered-brew-driver';
 
 /** Readings of a brew, `[ms, value]` from its start: grams as the scale sent them, and bar. */
 export interface Recording {
@@ -39,6 +39,8 @@ export type BrewField =
   | 'stopWeightOfXenia'
   | 'stopWeightOfMove2';
 export type TimeField = Extract<BrewField, 'time' | 'bloomTime' | 'firstDrip'>;
+/** A script of a Xenia that is chosen in the form, by what lets the app run it. */
+export type XeniaScript = 'start' | 'atWeight';
 
 export interface BrewSetup {
   /** A new brew in the form, a stored one opened to edit it, or the page of the barista mode. */
@@ -60,6 +62,8 @@ export interface BrewSetup {
   readonly devices?: NearbyDevices;
   /** Values of the brew before, which a new one takes over as the settings say. */
   readonly before?: Partial<IBrew>;
+  /** What differs from the brew that mode 'edit' opens: one of yesterday, made without a machine. */
+  readonly stored?: Partial<IBrew>;
   /** A graph to compare with, as a link to a shot on Visualizer brings it. */
   readonly compareWith?: BrewFlow;
   /** What differs from the settings of a new installation. */
@@ -163,6 +167,8 @@ export interface BrewSessionDriver {
   open(setup: BrewSetup): Promise<void>;
   /** What the bar at the foot of the form offers. */
   buttons(): BrewBarButtons;
+  /** What a screen reader calls the main button of the bar. */
+  mainName(): string;
   /** Taps a button, "Save" also at the top of the form, and waits as long as the app asks to. */
   press(action: BrewBarAction): Promise<void>;
   /** Taps a button, whatever the app then shows. */
@@ -175,10 +181,16 @@ export interface BrewSessionDriver {
   enterTime(field: TimeField, seconds: number): Promise<void>;
   /** What a field shows. */
   shown(field: BrewField): Promise<string>;
+  /** Chooses a script by its number at once, 0 for none, and gives the form a moment to follow. */
+  chooseScript(script: XeniaScript, id: number): Promise<void>;
+  /** The script that is chosen, as the form names it. */
+  shownScript(script: XeniaScript): string;
   /** The form shows the text with this key. */
   shows(key: string): boolean;
   /** Chooses the other method, or the first one again, whose machine then has a second to connect. */
   changeMethod(): Promise<void>;
+  /** Taps "Connect again" at a machine that is out of reach; the form goes on meanwhile. */
+  connectMachineAgain(): Promise<void>;
   /**
    * Plays the readings between `from` and `to`; the clock runs with them, and
    * those of `devices` it has none of go on reporting what they last had.
@@ -210,12 +222,21 @@ export interface BrewSessionDriver {
   failStoring(what: 'shots' | 'graphs'): void;
   /** The phone is that slow to store something from now on. */
   storeSlowly(ms: number): void;
-  /** Closes the live view, which opens with the start; the brew goes on in the form. */
+  /** The live view lies over the form. */
+  liveViewOpen(): boolean;
+  /**
+   * Closes the live view, which opens with the start; the brew goes on in the
+   * form. After a stop the view may be gone by itself, and this does nothing.
+   */
   closeLiveView(): Promise<void>;
   /** Taps the button that takes the concentration from the refractometer. */
   askRefractometer(): Promise<void>;
   /** Taps the pressure in the form, which says that this sets its sensor to zero. */
   tapPressure(): Promise<void>;
+  /** Takes back the shot that was imported. */
+  undoImport(): Promise<void>;
+  /** Tells that only one of the two cups of an espresso is on the scale. */
+  weighOneOfTwoCups(): Promise<void>;
   /** The phone shows another app, or this one again. */
   showApp(shown: boolean): Promise<void>;
   /** Taps twice with two fingers, which VoiceOver hands to the app. */
@@ -248,5 +269,5 @@ export interface BrewSessionDriver {
 
 /** The driver of what runs a brew today. */
 export function brewSessionDriver(): BrewSessionDriver {
-  return new RenderedBrewDriver();
+  return new BrewDriver();
 }

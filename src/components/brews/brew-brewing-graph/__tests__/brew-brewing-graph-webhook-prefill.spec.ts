@@ -8,6 +8,7 @@ import { Preparation } from '../../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
 import { Settings } from '../../../../classes/settings/settings';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
+import { linkMachineOf } from './machine-of-form';
 
 /** The default target weight of the webhook fills the weight of a new brew. */
 describe('BrewBrewingGraphComponent prefill of the webhook', () => {
@@ -39,6 +40,7 @@ describe('BrewBrewingGraphComponent prefill of the webhook', () => {
         bleManager: { attachOnEvent: () => NEVER },
       },
     );
+    linkMachineOf(component);
   });
 
   afterEach(() => component['graphSizes']?.disconnect());

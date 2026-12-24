@@ -88,6 +88,13 @@ helps, all in `src/test-utils`:
 What the app loads only when it needs it takes real time all the same: load it before the case
 (`beforeAll`), or wait for what it brings, not for a number of frames.
 
+A part or a page that shows a running brew is tested on a `StandInSession`
+(`src/test-utils/stand-in-session.ts`), which `provideStandIn()` gives to whoever opens a brew
+session. The case says where the brew stands, what it offers and what is measured. Steps such as
+`start()` and `stop()` do what a session does then, its event included; what the screen has asked for
+is only noted, in `pressed`. `measuredBy()` gives the sources of a brew with some devices, `shotOf()`
+a shot.
+
 In a git worktree, Angular keeps the build cache in the main checkout, so all worktrees share it.
 Its entries are keyed by file content, but code instrumented for coverage contains the file path:
 another worktree with the same file would report coverage under its own path, and new code would
@@ -112,8 +119,9 @@ pnpm exec eslint "src/**/*.ts" "src/**/*.html" "e2e/**/*.ts" --suppress-rule <ru
 ```
 
 `pnpm lint` also runs `pnpm lint:clones`: jscpd fails on any block of 60 tokens or more that occurs
-twice in `src/stores` or `src/brew-session`, test files excepted. Move the shared part into a
-function both use; add a new folder of new code to the script.
+twice in the folders of `.jscpd.json`, among them `src/stores`, `src/brew-session` and those of the
+brew screens; test files and the older ones of these screens are left out. Move the shared part into
+a function both use; add a new folder of new code to that file.
 
 `pnpm lint` also fails on references to private notes in comments and test titles
 (`tools/private-ids.mjs`): concept versions and frames, bundle names, names of people and dates of
@@ -209,6 +217,12 @@ and unawaited Playwright calls; the existing ones are frozen in `eslint-suppress
 locator by tag or class that a test still needs lives in `e2e/support`, next to the screen's other
 helpers, until the screen gives the element a role and name.
 
+A brew is run through `e2e/support/brew-form.ts`, the only file with the names of the buttons for it:
+`openAddBrew()` opens the form, `expectBrewFormOpen()` waits for one that opens another way, and
+`startBrew()`, `finishBrew()`, `resumeBrew()`, `resetBrew()`, `openLiveView()` and `leaveLiveView()`
+each wait for what the tap leads to. Where a test has to look at a button itself, `startButton()` and
+its siblings give it.
+
 `expectScreenContract(page, { heading, items })` from `e2e/support/a11y-contract.ts` checks the
 view on top against the contract every screen keeps, and runs axe on it, which must find nothing:
 
@@ -220,6 +234,32 @@ view on top against the contract every screen keeps, and runs axe on it, which m
 
 The rules are pure functions in `e2e/support/a11y-contract-rules.ts`, tested by
 `e2e/a11y-contract.check.ts`. Call it in the list test of a new or redesigned screen.
+
+#### The brew form that is built anew
+
+The form of a brew, its live view and the page of the barista mode are being built anew beside those
+of today, in `src/app/brew/brew-form/` and the folders that `BREW_PARTS` in `eslint.config.mjs`
+names. An app holds one of the two forms and never both, and its build decides which: only
+`src/app/brew/brew-screens.ts` says which screens the app opens, and the configurations `new-brew`
+of `angular.json` take `brew-screens.new.ts` in its place. The app has no switch, and nothing of the
+swap is left once the form of today goes (R6).
+
+| To                                                      | Command                                                         |
+| ------------------------------------------------------- | --------------------------------------------------------------- |
+| look at the new form                                    | `pnpm exec ng serve --configuration new-brew`                   |
+| run the browser tests on it                             | `pnpm run build:new-brew`, then `E2E_BREW=new pnpm e2e`         |
+| run the unit tests of whole brews and of the form on it | `pnpm test:new-brew`                                            |
+| put it on a phone or measure it                         | `pnpm run build:new-brew:release`, which writes into `www`, too |
+
+As long as no brew session runs a brew, these builds play a recorded espresso or pour over to their
+screens (`src/test-utils/played-brew/`), so there is something to look at.
+
+The unit tests of whole brews and of the form, and the browser tests, hold for both forms.
+`WAITING_SPECS` and `WAITING_BROWSER_SPECS` in `e2e/tools/new-brew.ts` name those that the new form
+cannot pass yet; whoever builds what one of them asks for lets it run there as well, so both lists
+only get shorter. A browser test for the new form alone ends in `.new.spec.ts`. The web server of the
+browser tests refuses a build that holds a part of the other form; `PARTS` in the same file names
+them, so a new folder that only one of the two forms uses belongs there.
 
 #### Accessibility baseline
 
@@ -875,7 +915,7 @@ description. Lint suppressions follow [Running tests](#running-tests).
 **R7. Size and clones are limited.**
 
 - Rule: Outside test files a function has at most 60 lines (blank and comment lines do not count)
-  and a complexity of at most 15. `src/stores` and `src/brew-session` hold no copied code. No commented-out code; a TODO names the
+  and a complexity of at most 15. The folders of `.jscpd.json` hold no copied code. No commented-out code; a TODO names the
   condition under which it is done. Names and folders follow
   [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#names-and-places). Stored fields are never renamed.
 - Why: 155 functions have more than 60 lines; the migration switch in `src/services/uiUpdate.ts`
@@ -884,8 +924,9 @@ description. Lint suppressions follow [Running tests](#running-tests).
 - Enforced by: ESLint (`max-lines-per-function`, `complexity`; the 127 longer and 76 more complex
   functions of the trial run on 03.12.2026 are frozen) and `pnpm lint:clones` (jscpd, 60 tokens),
   both in `pnpm lint`. `max-lines` keeps new files at 600 lines (blank and comment lines do not
-  count); the larger files of before are named in `LARGE_FILES`. `max-depth` is left out, `complexity`
-  covers it.
+  count); the larger files of before are named in `LARGE_FILES`. The parts of a brew that are built
+  anew (`BREW_PARTS`) have at most 250 lines, and 150 in a template. `max-depth` is left out,
+  `complexity` covers it.
 
 ### Data and robustness
 
@@ -1025,7 +1066,9 @@ description. Lint suppressions follow [Running tests](#running-tests).
   `translate.instant`/`get`/`stream` and of the message calls, as the text value of `key`, `label`
   or `title` properties, and given to the functions in `KEY_COMPOSERS` (with their plural endings).
   A prefix such as `'BEAN_MIX_' + …` needs at least one key that completes it. A new function that
-  appends an ending to a key goes into `KEY_COMPOSERS`.
+  appends an ending to a key goes into `KEY_COMPOSERS`. Wherever else a text begins like a key, as
+  far as its first dot, it has to be one or the start of one: the brew session hands its keys on in
+  tables and calls of its own.
 
 ### Rebuilding brews and beans
 
@@ -1040,13 +1083,15 @@ change that rebuilds one of them, in addition to the rules above.
 - Why: The brewing and graph specs build components with `Object.create(prototype)` and set private
   fields; they cannot survive a rebuild and would hide what changed.
 - Enforced by: review; the rebuild change shows the pinning specs green before and after. The fields
-  of the brew form are filled in and read by their names (`src/test-utils/brew-form-harness.ts`);
-  only `brew-form-fields.ts` knows how the form is built, and a new form replaces that. The specs of
-  whole brews are in `src/brew-session/__tests__`: recorded readings and taps go through a driver, and
-  what the phone does around a brew (it vibrates, speaks and keeps its screen on) comes out of it too.
-  Its contract is `brew-session-driver.ts`, with `barista-screen.ts` for what the page of the barista
-  mode shows; `rendered-brew-driver.ts` is the driver of the rendered form and page. A rebuild brings
-  a driver of its own and changes neither the contract nor the tests.
+  of the brew form are filled in and read by their names (`src/test-utils/brew-form-harness.ts`). The
+  specs of whole brews are in `src/brew-session/__tests__`: recorded readings and taps go through a
+  driver, and what the phone does around a brew (it vibrates, speaks and keeps its screen on) comes
+  out of it too. Its contract is `brew-session-driver.ts`, with `barista-screen.ts` for what the page
+  of the barista mode shows; `rendered-brew-driver.ts` is the driver of the rendered form and page.
+  One file, `src/test-utils/brew-screen-drivers.ts`, says which classes work the screens of a brew for
+  all these specs: the driver, the fields of the form (`BrewFormFields`) and what a harness needs of
+  the form besides (`BrewFormPage`). A rebuild brings its own of each with another file of the same
+  names, and changes neither a contract nor a test.
   The app around a brew is `brew-surroundings.ts`: real storages on a database in memory, and stand-ins
   for files, dialogs, messages, Bluetooth and the phone. The driver and the harnesses of the form, of
   saving and of the live view build on it, so what a test needs beside a brew is added there.
@@ -1162,7 +1207,10 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Whether a shot ends at its weight without the webhook                   | `endsAtWeight()`                                                       | `src/brew-session/rules/machine-capabilities.ts`              |
 | Who delivers each value of a brew as devices come and go; what ends it  | `BrewSources`: `hold()` to `release()`, `follow()` with each of them   | `src/brew-session/`, `rules/measure-sources.ts`               |
 | Whether anything measures a brew; who of them is in reach               | `somethingDelivers()`, `suppliersInReach()`                            | `src/brew-session/rules/measure-sources.ts`                   |
-| Use a machine in a brew: start, listen, stop, stop at a weight          | `BrewMachine`, e.g. `SanremoBrewMachine`                               | `src/brew-session/machines/`                                  |
+| What is connected for a brew; that a machine is found or goes           | `MachineAtHand`: `connection`, `moments$`                              | `src/brew-session/brew-session.ts`                            |
+| The machine of an open brew: start, reports, stops, lines of the note   | `MachineLink`: `prepareStart()`, `begin()`, `mayStopAt()`, `notes` …   | `src/brew-session/machine-link.ts`                            |
+| The weights at which machine and webhook end the shot of an open brew   | `WeightStops`: `start()`, `follow()`, `program`, `webhookWeight` …     | `src/brew-session/weight-stops.ts`                            |
+| Use a machine in a brew: start, listen, stop, stop at a weight          | `BrewMachine`, made by `machineFor()` for the one that is connected    | `src/brew-session/machines/`                                  |
 | What a machine is told for a cause that starts or stops a brew          | `startTriggers()`, `isTap()`, `startAtMachine()`, `machineStopFor()`   | `src/brew-session/rules/`                                     |
 | What has ended a brew; whether its machine is done and it only drips    | `BrewEnd`: `stoppedBy`, `machineIsDone`                                | `src/brew-session/brew-end.ts`                                |
 | Whether a brew is over: by weight, by pressure or with its machine      | `hasShotEndedByWeight()`, `isOverWithMachine()` …                      | `src/stores/brews/shot-end-rules.ts`                          |
@@ -1226,6 +1274,13 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Ticks, chosen row and result of an equipment chooser                    | `selectionState()`, `selectResult()`                                   | `src/app/equipment/selection-state.ts`                        |
 | Rows, chips, empty state, list head, split view                         | the building blocks                                                    | `src/components/ui/`                                          |
 | A form value as a cell; cells in columns by width                       | `app-cell`, `app-cell-grid`                                            | `src/components/ui/cell/`, `cell-grid/`                       |
+| A form value, or a choice, as a box; boxes side by side as they fit     | `app-cell` and `app-cell-grid` with `box`, `.bq-pick.box`              | `src/components/ui/cell/`, `_bq-blocks.scss`                  |
+| How full something is, or that it is waited for, as a quiet bar         | `app-rest-bar`: `value`, `waiting`, or `--bq-rest` written to it       | `src/components/ui/rest-bar/`                                 |
+| An exact number set with − and +; large where it leads its sheet        | `app-stepper`; `big` with `source`, `notation` e.g. for a time         | `src/components/ui/stepper/`                                  |
+| A key that steps a value and goes on while it is held down              | `(appHoldRepeat)`                                                      | `src/components/ui/hold-repeat/`                              |
+| The digits a step has changed roll to their place                       | `app-digit-roll`: `step` with `from`, `to`, `by`                       | `src/components/ui/digit-roll/`                               |
+| A field as wide as the number typed in it, in every web view            | mixins `number-line`, `typed-copy`, `typed-field` (`data-text`)        | `src/theme/_field-box.scss`                                   |
+| A field whose number is replaced by what is typed after a tap           | `[appSelectOnFocus]`                                                   | `src/components/ui/select-on-focus/`                          |
 | Symbol of the currency of the settings                                  | `currencySymbol()`                                                     | `src/stores/core/currency.ts`                                 |
 | A single value of a form as a row, label and value                      | `app-field-row`                                                        | `src/components/ui/field-row/`                                |
 | One of a few short words (segment), "More fields · n"                   | `app-segment`, `app-more-row`                                          | `src/components/ui/segment/`, `more-row/`                     |
