@@ -434,26 +434,30 @@ writes:
     refused write once per session, a failed save once).
     `StorageClass.getMessagesShown()` tells a caller whether it did, so the
     caller shows its own message only when the collection stayed silent.
-- Freezing a bean into bags (`bean-popover-freeze`) is one `applyChanges`:
-  all bags are added and the bean they are taken from is reduced, emptied or
-  removed with the same save. A bean that the bags use up and that has no
-  brews is asked about before anything is stored. The photos of the bags
-  are copied before the save and deleted again when it fails. After a
-  failure nothing is frozen and the bean of the dialog is the one from
-  before, as `BEAN_FREEZE_NOTHING_FROZEN` tells the user; the dialog stays
-  open for another try. That message is shown also when the collection has
-  reported the failed save itself. Unfreezing a part of a bag
-  (`bean-popover-unfreeze`) is one `applyChanges` as well: the part is added
-  and the bag gets its group and loses the weight of the part with the same
-  save. When that fails, or a photo cannot be copied, the copies are deleted,
-  the bean of the dialog is the one from before, the user gets one message
-  (`storedOrReported()`) and the dialog stays open; unfreezing the whole bag
-  does the same with its single write. Marking a best brew
-  (`BrewCommands.setBestBrew`) saves the brew and the one that loses the mark
-  with one `applyChanges`. The Excel import (`uiExcel.ts`) stores the beans of a
-  file with one `addMany`: all of them or none, so no import is partly
-  stored, and it shows its own message only when the collection stayed
-  silent.
+- Freezing a bean in portions (`BeanFreezeFlow` with its sheet in
+  `src/app/beans/bean-freeze/`) is one `applyChanges` of `BeanFreezeCommands`
+  (`src/stores/beans/bean-freeze-commands.ts`): all portions are added and the
+  bag they are taken from is reduced, emptied or removed with the same save.
+  The sheet says which of these it will be before anything is stored. A bag
+  that the portions use up is only removed when it has no brews and holds no
+  photo and no code; one with brews is offered to the archive afterwards.
+  Photos that the portions are to have are copied before the save, but for one
+  that cannot be read, and the copies are deleted again when it fails. After a
+  failure nothing is frozen, as `BEAN_FREEZE_NOTHING_FROZEN` tells the user,
+  and the sheet stays open for another try. That message is shown also when the
+  collection has reported the failed save itself. Thawing a part of a frozen
+  bean (`BeanThawFlow`) is one `applyChanges` as well: the part is added and
+  the frozen bean loses its weight with the same save, and both are in one
+  group from then on. When that fails, or a copy of a photo cannot be written,
+  the copies are deleted, `BEAN_THAW_NOTHING_THAWED` tells the user and the
+  sheet stays open. Freezing or thawing the whole bean does the same with its
+  single write. "Undo" afterwards takes either back with one save
+  (`BeanFreezeCommands.undo()`), unless a portion was brewed with meanwhile.
+  Marking a best brew (`BrewCommands.setBestBrew`) saves the brew and the one
+  that loses the mark with one `applyChanges`. The Excel import (`uiExcel.ts`)
+  stores the beans of a file with one `addMany`: all of them or none, so no
+  import is partly stored, and it shows its own message only when the
+  collection stayed silent.
 - `removeManyByUUID(uuids)` removes several entries with one save, one
   `DELETE` event and one journal write. `DeleteCommands`
   (`src/stores/delete-commands.ts`) deletes with it what takes other entries
