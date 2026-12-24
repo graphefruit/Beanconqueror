@@ -1,3 +1,4 @@
+import cupRemoved from '../../__tests__/recordings/cup-removed.json';
 import { PreparationDeviceType } from '../../../enums/preparationDevice/preparationDeviceType';
 import { SanremoYOUMode } from '../../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import type { ChosenMachine } from '../machine-capabilities';
@@ -26,9 +27,14 @@ const MACHINES: readonly ChosenMachine[] = [
   },
 }));
 
+const asSeen = ([unixTime, weight]: readonly number[]): SeenWeight => ({
+  unixTime,
+  weight,
+  reported: weight,
+});
 /** Weights with so many milliseconds between them, as the brew took them over from the scale. */
 const weighed = (grams: readonly number[], every = 100): SeenWeight[] =>
-  grams.map((weight, i) => ({ unixTime: i * every, weight, reported: weight }));
+  grams.map((weight, i) => asSeen([i * every, weight]));
 const same = (grams: number, count: number) => Array<number>(count).fill(grams);
 /** 0.15 g with each of `count` weights up to 36 g. */
 const rising = (count: number) =>
@@ -49,6 +55,12 @@ describe('hasRunDry', () => {
 
   it('says so of a scale that sends once a second as well', () => {
     expect(isDry(weighed([30, 34, 36, 36, 36], 1000))).toBeTrue();
+    const sixAtOnce = [30, 34, 36, 36, 36, 36].flatMap((grams, second) =>
+      same(grams, 6).map((weight, i) =>
+        asSeen([second * 1000 + i * 5, weight]),
+      ),
+    );
+    expect(isDry(sixAtOnce)).withContext('six at once').toBeTrue();
   });
 
   it('does not while the weight still rises, unless that is what the settings call dry', () => {
@@ -82,43 +94,91 @@ describe('hasRunDry', () => {
   });
 
   describe('where the scale has said nothing in between', () => {
-    /** Two seconds later than `before` come `count` weights of 36 g. */
-    const paused = (count: number, before = DRY) => [
-      ...before,
-      ...weighed(same(36, count)).map((seen) => ({
-        ...seen,
-        unixTime: before.at(-1).unixTime + 2000 + seen.unixTime,
-      })),
-    ];
-    /** What a scale that sends all the time says for three seconds before the first drip. */
-    const atRest = [0, 0.1, 0, ...same(0, 28)];
+    /** More weights, each so many milliseconds after the one before. */
+    const andThen = (
+      before: readonly SeenWeight[],
+      ...later: readonly (readonly [after: number, grams: number])[]
+    ) =>
+      later.reduce<SeenWeight[]>(
+        (weights, [after, grams]) => [
+          ...weights,
+          asSeen([weights.at(-1).unixTime + after, grams]),
+        ],
+        [...before],
+      );
+    /** So many milliseconds later than `before` come `count` weights of 36 g. */
+    const paused = (count: number, before = DRY, ms = 2000) =>
+      andThen(
+        before,
+        [ms, 36],
+        ...same(36, count - 1).map((grams) => [100, grams] as const),
+      );
+    const all = DRY.map(({ weight }) => weight);
 
     it('says so of one that reports only what changes, and so falls silent', () => {
-      expect(isDry(paused(1))).toBeTrue();
-      const fading = weighed([34.6, 35, 35.3, 35.5, 35.7, 35.8], 700);
+      const fading = andThen(
+        weighed(rising(30)),
+        [290, 36],
+        [400, 36.1],
+        [600, 36.2],
+        [800, 36.3],
+      );
       expect(isDry(paused(1, fading))).toBeTrue();
+      const real = cupRemoved.readings.filter(([ms]) => ms < 38_400);
+      expect(isDry(real.map(asSeen)))
+        .withContext('a real one, which says the same tenth now and then')
+        .toBeTrue();
     });
 
     it('does not where the coffee still flowed when it fell silent', () => {
-      const flowing = weighed(rising(40));
-      expect(isDry(paused(1, flowing))).toBeFalse();
-      expect(isDry(paused(12, flowing)))
+      const flowing = andThen(
+        weighed(rising(30)),
+        [200, 36],
+        [300, 36.3],
+        [500, 36.8],
+        [600, 37.4],
+      );
+      expect(isDry(andThen(flowing, [2000, 37.5]))).toBeFalse();
+      expect(isDry(andThen(flowing, [2000, 37.5], [600, 37.4], [600, 37.5])))
         .withContext('and has stood still for a second since')
         .toBeTrue();
     });
 
-    it('does not of one that sends all the time, as it was held up', () => {
-      const all = DRY.map(({ weight }) => weight);
-      const before = weighed([...atRest, ...all]);
-      expect(isDry(paused(1, before))).toBeFalse();
-      expect(isDry(before)).withContext('without the pause').toBeTrue();
-      expect(isDry(paused(31, before)))
-        .withContext('more than three seconds after it')
-        .toBeTrue();
-      const shorter = weighed([...atRest.slice(1), ...all]);
-      expect(isDry(paused(1, shorter)))
-        .withContext('nobody can tell yet that it sends all the time')
-        .toBeTrue();
+    for (const [rest, before] of [
+      ['it was at rest before the first drip', [0, 0.1, 0, ...same(0, 28)]],
+      ['its first drip came at once', []],
+      ['it sways at rest', same(0, 8).flatMap(() => [0, 0.2, 0.1, 0.2])],
+    ] as const) {
+      it(`does not of one that sends all the time, as it was held up (${rest})`, () => {
+        const steady = weighed([...before, ...all]);
+        for (const ms of [350, 1200, 2000]) {
+          expect(isDry(paused(1, steady, ms)))
+            .withContext(`for ${ms} ms`)
+            .toBeFalse();
+        }
+        const { length } = steady;
+        const lossy = steady.filter((_, i) => i < length - 10 || i % 3 > 0);
+        expect(isDry(paused(1, lossy)))
+          .withContext('with some of its last weights lost')
+          .toBeFalse();
+        expect(isDry(steady)).withContext('without the pause').toBeTrue();
+        expect(isDry(paused(31, steady)))
+          .withContext('more than three seconds after it')
+          .toBeTrue();
+      });
+    }
+
+    it('does not of one that has said as much as a slow coffee gives it to say', () => {
+      const slowly = (every: number, grams: number) =>
+        Array.from({ length: 12 }, (_, i) => [every, 36 + i * grams] as const);
+      const once = andThen([asSeen([0, 35.75])], ...slowly(1000, 0.25));
+      expect(isDry(andThen(once, [2500, 39])))
+        .withContext('one that sends once a second')
+        .toBeFalse();
+      const changes = andThen(weighed(rising(100)), ...slowly(400, 0.1));
+      expect(isDry(andThen(changes, [2500, 37.2])))
+        .withContext('one that reports only what changes')
+        .toBeFalse();
     });
   });
 

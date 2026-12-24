@@ -44,8 +44,17 @@ const disturbedBy = (shows: (grams: number) => number): Recording =>
   );
 
 /** The same up to 19.5 g, and from then on so slowly that a few seconds bring little. */
-const slowCoffee = (second: number) =>
-  coffee(second, 18) + Math.max(0, second - 18) * 0.4;
+const slowCoffee = (second: number, flow = 0.4) =>
+  coffee(second, 18) + Math.max(0, second - 18) * flow;
+/** What the scale weighs from second 24 on comes only at `until`, all at once. */
+const heldUp = (
+  grams: (second: number) => number = slowCoffee,
+  until = 30_000,
+): Recording => ({
+  readings: weighed(36, grams).readings.map(([ms, shown]) =>
+    ms > 24_000 && ms <= until ? [until + ms / 1000, shown] : [ms, shown],
+  ),
+});
 
 /** It fades out from second 22 on, with 27.4 g in the cup. */
 const FADING = weighed(45, (second) =>
@@ -128,14 +137,31 @@ describe('Coffee that stops flowing before the weight', () => {
     ],
     [
       'the scale was held up, and says first what it had weighed before that',
+      () => driver.play(heldUp()),
+    ],
+    [
+      'the scale was held up for little more than a second',
+      () => driver.play(heldUp((second) => slowCoffee(second, 0.25), 25_300)),
+    ],
+    [
+      'the scale was held up in a shot whose first drip came soon after the start',
+      () => driver.play(heldUp((second) => slowCoffee(second + 3.5))),
+    ],
+    [
+      'a scale that sways by 0.2 g while it is empty was held up',
       () =>
-        driver.play({
-          readings: weighed(36, slowCoffee).readings.map(([ms, grams]) =>
-            ms > 24_000 && ms <= 30_000
-              ? [30_000 + ms / 1000, grams]
-              : [ms, grams],
+        driver.play(
+          heldUp((second) =>
+            second < 5
+              ? [0, 0.2, 0, 0.1][Math.round(second * 10) % 4]
+              : slowCoffee(second),
           ),
-        }),
+        ),
+    ],
+    [
+      'a scale that reports only what changes was held up',
+      () => driver.play(heldUp()),
+      { onlyChanges: true },
     ],
     [
       'the scale was ignored for as long',
