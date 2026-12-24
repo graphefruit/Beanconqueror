@@ -1,0 +1,60 @@
+@let offWord = 'STEPPER.VALUE_OFF' | translate;
+@let offSaid = 'A11Y.STEPPER_OFF_SAID' | translate: { name: label() };
+@let unsetWord = 'A11Y.STEPPER_UNSET' | translate;
+<button
+  type="button"
+  [attr.aria-label]="
+    isOff()
+      ? ('A11Y.STEPPER_OFF_DECREASE' | translate: { name: label() })
+      : ('A11Y.STEPPER_DECREASE'
+        | translate: { name: label(), value: spoken() ?? unsetWord })
+  "
+  [attr.aria-disabled]="atMin()"
+  (click)="change(-1, offSaid, unsetWord)"
+>
+  <span aria-hidden="true">−</span>
+</button>
+<span class="value">
+  <input
+    type="text"
+    inputmode="decimal"
+    autocomplete="off"
+    [attr.id]="controlId()"
+    [value]="isOff() ? offWord : shown()"
+    [attr.placeholder]="canUnset() ? '–' : null"
+    [attr.enterkeyhint]="enterKeyHint()"
+    [style.--bq-stepper-chars]="isOff() ? offWord.length : chars()"
+    [attr.aria-label]="fieldName()"
+    [attr.aria-description]="isUnset() ? unsetWord : null"
+    (change)="type($event, offWord, offSaid, unsetWord)"
+  />
+  @if (unit() && !isOff()) {
+    <span class="unit" aria-hidden="true">{{ unit() }}</span>
+  }
+</span>
+@if (canSwitchOff() && !isOff()) {
+  <button
+    type="button"
+    class="switch-off"
+    [attr.aria-label]="
+      'A11Y.STEPPER_SWITCH_OFF' | translate: { name: label() }
+    "
+    (click)="switchOff()"
+  >
+    <span aria-hidden="true">×</span>
+  </button>
+}
+<button
+  #increase
+  type="button"
+  [attr.aria-label]="
+    isOff()
+      ? ('A11Y.STEPPER_OFF_INCREASE' | translate: { name: label() })
+      : ('A11Y.STEPPER_INCREASE'
+        | translate: { name: label(), value: spoken() ?? unsetWord })
+  "
+  [attr.aria-disabled]="atMax()"
+  (click)="change(1, offSaid, unsetWord)"
+>
+  <span aria-hidden="true">+</span>
+</button>
