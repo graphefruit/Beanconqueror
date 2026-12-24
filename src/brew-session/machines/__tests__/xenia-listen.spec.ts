@@ -65,6 +65,14 @@ describe('XeniaBrewMachine, listened to', () => {
       });
     }
 
+    it('say that it is lost after four seconds also where none has come at all', async () => {
+      await connect();
+      xenia.stub.silent.add(OVERVIEW);
+      listen();
+      await advance(10_000);
+      expect(xenia.brew.news()).toEqual([[4000, 'lost']]);
+    });
+
     it('leave out what an answer lacks', async () => {
       await connect();
       const answer = (values: object) =>

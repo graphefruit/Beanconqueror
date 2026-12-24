@@ -92,7 +92,7 @@ export class XeniaBrewMachine implements BrewMachine {
   private brews = false;
   /** The brew has told of the first drip of the shot. */
   private hasDripped = false;
-  /** Beats since its last value. */
+  /** Beats since its last value, or since the first beat. */
   private quietFor = 0;
 
   constructor(
@@ -127,7 +127,6 @@ export class XeniaBrewMachine implements BrewMachine {
     } else {
       this.expectShot();
     }
-    this.quietFor = 0;
     // At once, but after a start in the same turn: its script goes out first.
     const beat$ = timer(0, BEAT_MS).pipe(share());
     this.beat$ = beat$;
@@ -136,7 +135,7 @@ export class XeniaBrewMachine implements BrewMachine {
         this.readTargetTemperature(listening),
       );
     }
-    listening.follow(beat$, () => this.read(listening));
+    listening.follow(beat$, (beat) => this.read(listening, beat));
     return listening.end;
   }
 
@@ -197,8 +196,8 @@ export class XeniaBrewMachine implements BrewMachine {
     return this.brews && this.isStartedByApp();
   }
 
-  private read(listening: MachineListening): void {
-    this.quietFor++;
+  private read(listening: MachineListening, beat: number): void {
+    this.quietFor = beat === 0 ? 0 : this.quietFor + 1;
     if (this.quietFor === BEATS_UNTIL_LOST) {
       listening.current?.lost();
     }
