@@ -896,6 +896,37 @@ describe('"Undo" at the machine', () => {
     expect(undone(now, { before, after }).stopFrom).toBe('fixed');
   });
 
+  it('keeps where the weight of a machine comes from that was set aside', () => {
+    const typed = filled({
+      machine: machine(SANREMO_YOU, { selectedMode: 'P1', stopAtWeight: 38 }),
+      stopFrom: 'own',
+    });
+    const other = withChoice(
+      typed,
+      changePreparation(typed.draft, 'other', SOURCES),
+      {
+        machine: machine(XENIA, { scriptAtWeightReachedNumber: 36 }),
+        stopFrom: 'fixed',
+        aside: typed.machine,
+        asideStopFrom: 'own',
+      },
+    );
+    expect(other.asideStopFrom).toBe('own');
+    expect(undoneChange(other, () => true)).toEqual(typed);
+
+    // That one was set aside for a third since, and its weight was typed as well.
+    const third = {
+      ...other,
+      draft: changePreparation(other.draft, 'third', SOURCES),
+      machine: undefined,
+      aside: other.machine,
+    };
+    const back = undone(third, { before: typed, after: other });
+
+    expect(back.aside).toEqual(other.machine);
+    expect(back.asideStopFrom).toBe('own');
+  });
+
   it('makes up no settings for a brew that had none', () => {
     const before = filled({ machine: machine(GAGGIMATE, undefined) });
     const after = { ...before, machine: machine(GAGGIMATE, { shotId: 7 }) };

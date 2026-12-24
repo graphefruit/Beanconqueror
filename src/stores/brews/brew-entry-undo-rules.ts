@@ -55,7 +55,10 @@ export function photosSince(now: BrewEntry, step: UndoStep): readonly string[] {
 
 /** What goes with a choice besides the draft; undefined takes it out of the entry. */
 export type BesideChoice = Partial<
-  Pick<BrewEntry, 'machine' | 'aside' | 'stopFrom' | 'webhookGrams'>
+  Pick<
+    BrewEntry,
+    'machine' | 'aside' | 'stopFrom' | 'asideStopFrom' | 'webhookGrams'
+  >
 >;
 
 /**
@@ -143,7 +146,7 @@ function ownerAfter(
   return comesBack ? before.photos : photos;
 }
 
-const AT_MACHINE = ['machine', 'aside', 'stopFrom'] as const;
+const AT_MACHINE = ['machine', 'aside', 'stopFrom', 'asideStopFrom'] as const;
 
 /**
  * The choice at the machine goes with the method: it comes back with that of before, and
@@ -173,6 +176,7 @@ function undoneAtMachine(
       machine: settings('machine'),
       aside: settings('aside'),
       stopFrom: (isWeightBack ? before : now).stopFrom,
+      asideStopFrom: (isBack ? before : now).asideStopFrom,
     },
     isUndefined,
   );

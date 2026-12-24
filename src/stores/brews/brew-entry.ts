@@ -52,6 +52,8 @@ export interface BrewEntry {
    * when bean or program change; 'form' came with the brew that this one started from.
    */
   readonly stopFrom?: 'own' | StartStop['from'] | 'form';
+  /** The same for the machine that is set aside. */
+  readonly asideStopFrom?: BrewEntry['stopFrom'];
   /** What the last choice has changed besides the draft, as long as that tells of it. */
   readonly changed?: UndoStep;
   /** Grams that the webhook stops at. */
