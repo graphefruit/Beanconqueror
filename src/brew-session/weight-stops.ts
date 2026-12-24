@@ -190,18 +190,12 @@ export class WeightStops {
    * the brew, the webhook has nothing to end any more.
    */
   public follow(weight: number): void {
-    const { held } = this;
-    if (held && this.isMachineDue(weight, held)) {
-      this.brew.due('machine', held.grams, weight);
-    }
+    this.followForMachine(weight);
     const { recorder, shotIsToCome } = this.options;
     this.cupWeighsIn =
       shotIsToCome() ||
       (this.cupWeighsIn && !staysBelow(this.webhookGrams, recorder.accepted));
-    if (this.isWebhookDue(weight)) {
-      this.isWebhookCalled = true;
-      this.brew.due('webhook', this.webhookGrams, weight);
-    }
+    this.followForWebhook(weight);
   }
 
   /**
@@ -261,22 +255,24 @@ export class WeightStops {
       : this.asSet()?.machine === machine;
   }
 
-  private isMachineDue(weight: number, held: ShotTarget): boolean {
+  private followForMachine(weight: number): void {
+    const { held } = this;
     const { mayStopAt, runs, shotIsToCome } = this.options;
-    return (
-      runs() &&
-      !shotIsToCome() &&
-      this.stillStops(held) &&
-      this.isReached(weight, held) &&
-      mayStopAt(held.grams)
-    );
+    if (!held || !runs() || shotIsToCome() || !this.stillStops(held)) {
+      return;
+    }
+    // Before mayStopAt(), as the lag is learned from what is worked out after the stop, too.
+    const isReached = this.workOut(weight, held);
+    if (isReached && mayStopAt(held.grams)) {
+      this.brew.due('machine', held.grams, weight);
+    }
   }
 
   /**
    * A machine that ends the shot may come only now, so it is asked for with each weight. Only
    * a webhook that looks ahead writes into the recording what its lag is learned from.
    */
-  private isWebhookDue(weight: number): boolean {
+  private followForWebhook(weight: number): void {
     const { runs, webhook } = this.options;
     const grams = this.webhookGrams;
     if (
@@ -286,20 +282,23 @@ export class WeightStops {
       !runs() ||
       this.machineEndsShot()
     ) {
-      return false;
+      return;
     }
     const settings = webhook();
-    return settings.predictiveMode
-      ? this.isReached(weight, {
-          grams,
-          lag: webhookLag(settings),
-          ahead: true,
-        })
+    const isReached = settings.predictiveMode
+      ? this.workOut(weight, { grams, lag: webhookLag(settings), ahead: true })
       : weight >= grams;
+    if (isReached) {
+      this.isWebhookCalled = true;
+      this.brew.due('webhook', grams, weight);
+    }
   }
 
-  /** Whether the shot has to end at this weight; what that follows from is kept with the brew. */
-  private isReached(weight: number, target: WeightStopTarget): boolean {
+  /**
+   * Works out whether the shot has to end at this weight. What that follows from goes into
+   * the recording, as the lag is learned from it.
+   */
+  private workOut(weight: number, target: WeightStopTarget): boolean {
     const { ignored, recorder, scaleType, settled } = this.options;
     const { accepted, now, readingsPerSecond } = recorder;
     if (!settled() || accepted.length === 0) {
