@@ -1,5 +1,6 @@
 import type { PreparationDeviceType } from '../../enums/preparationDevice/preparationDeviceType';
 import type { StopProgram } from '../../stores/preparations/stop-weight-rules';
+import type { MachineStopCause } from '../rules/machine-stop-rules';
 import type { ScaleReading } from '../rules/scale-reading';
 import type { WeightStopTarget } from '../rules/weight-stop';
 
@@ -58,12 +59,6 @@ export interface MachineListener {
   /** A line for the note of the brew, which puts its time before it: what the machine was told. */
   note?(line: string): void;
 }
-
-/**
- * Why the app stops a shot: its weight is reached, its coffee has stopped flowing
- * before that, or the brew is over.
- */
-export type MachineStopCause = 'weightReached' | 'ranDry' | 'brewOver';
 
 /** What became of a stop. Only some machines confirm one, the others leave it at `sent`. */
 export type MachineStopResult =

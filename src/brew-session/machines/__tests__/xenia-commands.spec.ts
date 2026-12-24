@@ -6,7 +6,7 @@ import {
   XeniaStub,
 } from '../../__tests__/xenia-stub';
 import { advance } from '../../../test-utils/fake-clock';
-import type { MachineStopCause } from '../brew-machine';
+import type { MachineStopCause } from '../../rules/machine-stop-rules';
 import { FirstXeniaStub } from './first-xenia-stub';
 import { Told } from './noted-brew';
 import { useXenia } from './use-xenia';

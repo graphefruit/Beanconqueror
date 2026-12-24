@@ -15,13 +15,13 @@ import {
   brewStopProgram,
   type StopProgram,
 } from '../../stores/preparations/stop-weight-rules';
+import type { MachineStopCause } from '../rules/machine-stop-rules';
 import { shotStart } from '../rules/start-rules';
 import type { WeightStopTarget } from '../rules/weight-stop';
 import type {
   BrewMachine,
   LateMachineOptions,
   MachineListener,
-  MachineStopCause,
   MachineStopResult,
   ReportedShot,
 } from './brew-machine';

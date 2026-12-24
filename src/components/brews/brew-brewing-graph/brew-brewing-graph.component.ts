@@ -55,7 +55,6 @@ import type {
   BrewMachine,
   MachineFrame,
   MachineListener,
-  MachineStopCause,
 } from '../../../brew-session/machines/brew-machine';
 import { MeticulousBrewMachine } from '../../../brew-session/machines/meticulous';
 import { Move2BrewMachine } from '../../../brew-session/machines/move2';
@@ -77,6 +76,7 @@ import {
 } from '../../../brew-session/rules/machine-capabilities';
 import {
   machineStopFor,
+  type MachineStopCause,
   type StopCause,
 } from '../../../brew-session/rules/machine-stop-rules';
 import {

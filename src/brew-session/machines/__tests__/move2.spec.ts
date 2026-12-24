@@ -8,7 +8,7 @@ import {
   pendingTimers,
   useFakeClock,
 } from '../../../test-utils/fake-clock';
-import type { MachineStopCause } from '../brew-machine';
+import type { MachineStopCause } from '../../rules/machine-stop-rules';
 import { Move2BrewMachine } from '../move2';
 import { methodOf, NotedBrew } from './noted-brew';
 

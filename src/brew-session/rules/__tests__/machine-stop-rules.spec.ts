@@ -5,9 +5,9 @@ import {
   hasRunDry,
   machineStopFor,
   type BrewAtItsEnd,
-  type SeenWeight,
   type StopCause,
 } from '../machine-stop-rules';
+import type { SeenWeight } from '../weight-filter';
 
 const { SANREMO_YOU, METICULOUS, XENIA, MOVE2 } = PreparationDeviceType;
 

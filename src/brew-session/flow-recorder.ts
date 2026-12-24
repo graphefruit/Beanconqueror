@@ -15,10 +15,9 @@ import {
   secondState,
   type TimedWeight,
 } from './rules/flow-rules';
-import type { SeenWeight } from './rules/machine-stop-rules';
 import { inTenths, type ScaleReading } from './rules/scale-reading';
 import type { SensorReading } from './rules/sensor-reading';
-import type { WeightFilter } from './rules/weight-filter';
+import type { SeenWeight, WeightFilter } from './rules/weight-filter';
 import type { StopSample } from './rules/weight-stop';
 
 /** Where the recorder gets the time from: it reads no clock of its own. */

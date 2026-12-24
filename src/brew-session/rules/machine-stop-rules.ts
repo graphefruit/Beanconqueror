@@ -1,12 +1,11 @@
 import { isPressed } from '../../stores/brews/shot-end-rules';
-import type { MachineStopCause } from '../machines/brew-machine';
 import { SWAY } from './flow-rules';
 import {
   isStoppedWhenDry,
   isStoppedWhenPressureFalls,
   type ChosenMachine,
 } from './machine-capabilities';
-import type { AcceptedWeight } from './weight-filter';
+import type { SeenWeight } from './weight-filter';
 
 /** What stops a brew. */
 export type StopCause =
@@ -26,13 +25,11 @@ export type StopCause =
   /** A Xenia was found only now, whose scripts would run in the middle of the brew. */
   | 'machineCame';
 
-/** A weight of the brew beside the one that the scale said. */
-export interface SeenWeight extends AcceptedWeight {
-  /** Milliseconds of the clock of the brew. */
-  readonly unixTime: number;
-  /** Another one where the brew has refused or ignored it. */
-  readonly reported: number;
-}
+/**
+ * Why the app stops a shot at its machine: its weight is reached, its coffee has
+ * stopped flowing before that, or the brew is over.
+ */
+export type MachineStopCause = 'weightReached' | 'ranDry' | 'brewOver';
 
 /** What a brew has measured by the time something ends it. */
 export interface BrewAtItsEnd {

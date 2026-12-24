@@ -5,13 +5,13 @@ import { PreparationDeviceType } from '../../enums/preparationDevice/preparation
 import type { IXeniaParams } from '../../interfaces/preparationDevices/iXeniaParams';
 import { positiveDecimal } from '../../stores/core/number-text';
 import { roundedNumber } from '../../stores/core/rounded-number';
+import type { MachineStopCause } from '../rules/machine-stop-rules';
 import { shotStart } from '../rules/start-rules';
 import type { WeightStopTarget } from '../rules/weight-stop';
 import type {
   BrewMachine,
   MachineListener,
   MachineOptions,
-  MachineStopCause,
   MachineStopResult,
 } from './brew-machine';
 import { MachineListening } from './machine-listening';

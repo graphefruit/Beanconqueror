@@ -13,7 +13,7 @@ import {
 } from '../../__tests__/youmod-stub';
 import { SanremoYOUMode } from '../../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { advance, settle } from '../../../test-utils/fake-clock';
-import type { MachineStopCause } from '../brew-machine';
+import type { MachineStopCause } from '../../rules/machine-stop-rules';
 import type { SanremoBrewMachine } from '../sanremo';
 import { NotedBrew } from './noted-brew';
 import { useSanremo } from './use-sanremo';
