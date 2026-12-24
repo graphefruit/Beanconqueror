@@ -2732,8 +2732,10 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.uiLog.log(`Stop of the machine at ${grams} g`);
     this.brewEnd.weightReached();
     this.stopMachine('weightReached');
-    // Else the brew goes on until the coffee is dry.
+    // Else the last drips are recorded, as always in the barista mode: that looks for
+    // the next shot after this one, and would take the machine that still runs for it.
     if (
+      !this.baristamode &&
       this.settings.bluetooth_scale_espresso_stop_on_no_weight_change === false
     ) {
       this.leaveMachine();

@@ -42,6 +42,21 @@ describe('A barista shot', () => {
     expect(messages).toEqual([SHOT_STARTED]);
   });
 
+  it('is recorded to its last drop also with the setting off, and teaches the lag from it', async () => {
+    const { driver, pull } = await open({ settings: SETTING_OFF });
+    await pull(1, stopAtWeight);
+    const { shots, toMachine, machine } = driver.result();
+    expect(toMachine).toEqual([[33060, STOP_P1]]);
+    expect(shots.map(({ brew }) => brew)).toEqual([
+      jasmine.objectContaining({
+        brew_time: 37,
+        brew_beverage_quantity: 35.9,
+        stopped_by_weight: true,
+      }),
+    ]);
+    expect(machine).toEqual({ stopAtWeightP1: 36, residualLagTimeP1: 0.85 });
+  });
+
   it('does not end while the machine runs, also when the coffee pauses', async () => {
     const { driver, pull } = await open({ stored: {} });
     const grams = (second: number) =>
@@ -328,17 +343,13 @@ describe('A barista shot', () => {
       expect(driver.result().shots.length).toBe(1);
     });
 
-    itKnownWrong(
-      'is not the same one once more either with a scale that is set back at once',
-      'what the machine still reports a second after the stop counts as another shot',
-      async () => {
-        const { driver, pull } = await open({
-          settings: { ...SETTING_OFF, bluetooth_command_delay: 0 },
-        });
-        await pull(1, fastShot);
-        await driver.wait(3000);
-        expect(driver.result().shots.length).toBe(1);
-      },
-    );
+    it('is not the same one once more either with a scale that is set back at once', async () => {
+      const { driver, pull } = await open({
+        settings: { ...SETTING_OFF, bluetooth_command_delay: 0 },
+      });
+      await pull(1, fastShot);
+      await driver.wait(3000);
+      expect(driver.result().shots.length).toBe(1);
+    });
   });
 });
