@@ -123,19 +123,15 @@ export class SanremoReader {
   private read(): void {
     this.noteConnection();
     // While the connection is away, the driver keeps the status from before.
-    const status = this.driver.hasStatus()
-      ? this.driver.getActualShotData()
-      : undefined;
-    if (status && this.isNoShot(status)) {
+    if (!this.driver.hasStatus()) {
       return;
     }
-    if (status) {
-      this.noteShot(status.statusPhase !== 0);
+    const status = this.driver.getActualShotData();
+    if (this.isNoShot(status)) {
+      return;
     }
-    if (this.shotSeen && this.shotRuns === false) {
-      this.listening.current?.stands?.();
-    }
-    if (this.shotSeen && status) {
+    this.noteShot(status.statusPhase !== 0);
+    if (this.shotSeen) {
       this.listening.current?.frame({
         pressure: status.pumpPress,
         temperature: status.tempBoilerCoffe,

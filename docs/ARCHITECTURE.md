@@ -1569,14 +1569,15 @@ machine, and goes on with "Resume".
 A Sanremo YOU and a Meticulous report the end of a shot, whether it ended by itself
 or somebody pressed the button at the machine. Without a scale the brew ends with it.
 Where one weighs it, the last drips belong to the brew: it goes on until they are over,
-also below the dose and where the settings do not end an espresso by its flow
-(`hasShotEnded()` of the graph component), or until the cup is gone. A scale that
-reports only what changes says nothing any more by then, so five seconds without a
-weight count as well (`scaleShowsShotEnd()`). A machine that is done is told nothing
-any more. The end counts for its shot alone: another one that begins while the coffee
-drips is recorded as well, and a brew that goes on after "Resume" ends with the next
-one. The end that comes from "Done" may show only after a quick "Resume", and does not
-count then.
+also below the dose and where the settings do not end an espresso by its flow, or until
+the cup or the scale is gone. A scale that reports only what changes says nothing any
+more by then, so five seconds without a weight count as well (`isOverWithMachine()`).
+The brew asks for that with each weight and each tick of its clock, whoever still reads
+the machine: that of a Meticulous ends with the shot. A machine that is done is told
+nothing any more. The end counts for its shot alone: another one that a Sanremo YOU
+begins while the coffee drips is recorded as well, and a brew that goes on after "Resume"
+ends with the next one. The end that comes from "Done" may show only after a quick
+"Resume", and does not count then.
 
 The stop at the weight ends such a shot as well, but the last drips come after it. The
 barista mode always records them, and the brew form where its settings end an espresso

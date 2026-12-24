@@ -1477,11 +1477,15 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     );
   }
 
-  /**
-   * Carries the time axis with the timer while no sample moves it, once per
-   * second; with milliseconds shown the timer ticks every 10 ms.
-   */
+  /** Once per second; with milliseconds shown the timer ticks every 10 ms. */
   public timerTicked(): void {
+    // Also when nobody reads the machine any more and its scale says nothing.
+    this.endWithMachine();
+    this.moveTimeAxis();
+  }
+
+  /** Carries the time axis with the timer while no sample moves it, once per second. */
+  private moveTimeAxis(): void {
     const timer = this.brewComponent?.timer;
     const sec = timer?.isTimerRunning() ? timer.getSeconds() : 0;
     if (sec === this.axisSec) {
@@ -1836,7 +1840,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
           this.takeShotEnd();
         }
       },
-      stands: () => this.endWithMachine(),
       frame: (frame) => {
         if (this.baristamode) {
           this.nameShot(machine);
@@ -1893,15 +1896,22 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     }
   }
 
-  /** Ends the brew once its machine is done; its last weights end it as well, see hasShotEnded(). */
+  /**
+   * Ends the brew once its machine is done and nothing drips any more. Asked with the
+   * end that the machine reports, and from then on with each weight and each tick.
+   */
   private endWithMachine(): void {
     const { accepted, now, flow } = this.recorder;
     const weighed = this.weighsForBrew();
-    const isOver = isOverWithMachine(flow.weight, {
+    const isOver = isOverWithMachine(flow.weight, flow.realtimeFlow, {
       machineIsDone: this.brewEnd.machineIsDone,
       running: this.brewRuns(),
       weighed,
       quietMs: now - (accepted.at(-1)?.unixTime ?? now),
+      minFlow:
+        this.settings
+          .bluetooth_scale_espresso_stop_on_no_weight_change_min_flow,
+      brewTime: this.data.brew_time,
     });
     if (!isOver) {
       return;
@@ -3014,9 +3024,10 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       this.changeDetectorRef.markForCheck();
     }
 
-    const { machineIsDone } = this.brewEnd;
-    if ((endBy.weight || machineIsDone) && this.hasShotEnded()) {
-      this.endShot(machineIsDone ? 'machineEnded' : 'flowEnded');
+    if (this.brewEnd.machineIsDone) {
+      this.endWithMachine();
+    } else if (endBy.weight && this.hasShotEnded()) {
+      this.endShot('flowEnded');
     }
 
     if (!this.recording) {
@@ -3079,15 +3090,13 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.changeDetectorRef.markForCheck();
   }
 
-  /** Whether nothing flows onto the scale any more: in an espresso, or once its machine is done. */
+  /** Whether nothing flows onto the scale any more, so that an espresso is over. */
   private hasShotEnded(): boolean {
-    // Minimum 50 scale values which means atleast 5 seconds
     // Ignored, the weight stands still although the coffee flows on.
     if (this.awaitsShot() || this.ignoreScaleWeight) {
       return false;
     }
 
-    const { machineIsDone } = this.brewEnd;
     // Do not end the shot if the machine is still actively extracting in Barista Mode
     const machine = this.baristamode ? this.machineOfBrew() : undefined;
     if (machine?.runningShot?.()) {
@@ -3099,7 +3108,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       this.flow_profile_raw.realtimeFlow,
       {
         stopOnSteadyWeight:
-          machineIsDone ||
           this.settings.bluetooth_scale_espresso_stop_on_no_weight_change,
         minFlow:
           this.settings
@@ -3111,7 +3119,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
           this.baristaModeTargetWeight,
         ),
         // A machine that stopped ends the shot below the minimum weight.
-        endsBelowMinimumWeight: () => machineIsDone || machine !== undefined,
+        endsBelowMinimumWeight: () => machine !== undefined,
       },
     );
   }

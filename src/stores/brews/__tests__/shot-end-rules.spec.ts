@@ -244,16 +244,20 @@ describe('shot end rules', () => {
 
   describe('isOverWithMachine', () => {
     const cup = repeat(20, 41);
-    /** With a cup on a scale that has just sent the last weight, but for what is different. */
+    const FLOWS = repeat(2, 60);
+    /** While coffee still flows into a cup on a scale, but for what is different. */
     const isOver = (
       last: readonly number[],
       different: Partial<BrewWithMachine> = {},
+      flowing = FLOWS,
     ) =>
-      isOverWithMachine(weights(...last), {
+      isOverWithMachine(weights(...last), flows(...flowing), {
         machineIsDone: true,
         running: true,
         weighed: true,
         quietMs: 0,
+        minFlow: 0.5,
+        brewTime: 30,
         ...different,
       });
 
@@ -291,6 +295,15 @@ describe('shot end rules', () => {
       expect(isOver(cup, { quietMs: 4999 })).toBeFalse();
       expect(isOver(cup, { quietMs: 5000 })).toBeTrue();
       expect(isOver([20], { quietMs: 5000 })).toBeTrue();
+    });
+
+    it('ends when nothing flows any more, however little is in the cup', () => {
+      const little = repeat(4, 50);
+      const dry = [...FLOWS, 0.5];
+      expect(isOver(little, {}, dry)).toBeTrue();
+      expect(isOver(little, { minFlow: 0.4 }, dry)).toBeFalse();
+      expect(isOver(little, { brewTime: 5 }, dry)).toBeFalse();
+      expect(isOver(little.slice(1), {}, dry)).toBeFalse();
     });
 
     it('keeps running while the cup holds the shot', () => {

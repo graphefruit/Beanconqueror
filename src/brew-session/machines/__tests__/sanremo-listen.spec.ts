@@ -291,30 +291,6 @@ describe('SanremoBrewMachine, listened to', () => {
     });
   });
 
-  it('tells with each look that it stands after a shot, also while its connection is away', async () => {
-    let looks = 0;
-    Object.assign(brew, { stands: () => looks++ });
-    await listenTo(await brewAt(stub), brew);
-    const looksInASecond = async () => {
-      looks = 0;
-      await advance(1000);
-      return looks;
-    };
-    expect(await looksInASecond())
-      .withContext('before the shot')
-      .toBe(0);
-    stub.pressProgram(1);
-    await advance(1000);
-    expect(await looksInASecond())
-      .withContext('while it runs')
-      .toBe(0);
-    stub.endShot();
-    await advance(1000);
-    expect(await looksInASecond()).toBe(10);
-    stub.dropSocket();
-    expect(await looksInASecond()).toBe(10);
-  });
-
   describe('while its connection is away', () => {
     let machine: SanremoBrewMachine;
 

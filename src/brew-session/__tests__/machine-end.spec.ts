@@ -194,7 +194,18 @@ describe('The end that a machine reports in the brew form', () => {
       scale.silent = true;
       await driver.wait(4500);
       expectRunning();
-      await driver.wait(1000);
+      // The brew looks once a second.
+      await driver.wait(1500);
+      expectEnded();
+    });
+
+    it('ends the brew so also when the connection of the machine breaks right after its end', async () => {
+      await brewToItsEnd({ settings: ENDS_WHEN_DRY });
+      machine.dropSocket();
+      scale.silent = true;
+      await driver.wait(4500);
+      expectRunning();
+      await driver.wait(1500);
       expectEnded();
     });
 
@@ -251,23 +262,56 @@ describe('The end that a machine reports in the brew form', () => {
       expect(commands()).toEqual([START_P1, STOP_P1]);
     });
 
-    it('lets the brew of a Meticulous go on as well, for which the scale weighs as it was away at the start', async () => {
-      expectUnseen([jasmine.stringContaining('could not connect')]);
-      const meticulous = aMeticulous();
-      await openEspresso({ machine: meticulous, scale });
-      meticulous.goAway();
-      await driver.press('start');
-      await driver.play(stopAtWeight, { to: 2000 });
-      meticulous.brew();
-      await driver.play(stopAtWeight, { from: 2000, to: 10_000 });
-      meticulous.comeBack();
-      meticulous.connectAgain();
-      await driver.play(stopAtWeight, { from: 10_000, to: 34_000 });
-      expectRunning();
-      await driver.play(stopAtWeight, { from: 34_000 });
-      await driver.wait(3000);
-      expectEnded();
-      expect(driver.result().brew.brew_beverage_quantity).toBe(35.9);
+    describe('of a Meticulous, for which the scale weighs as it was away at the start,', () => {
+      /** Its shot is over by then, and the coffee still drips. */
+      beforeEach(async () => {
+        expectUnseen([jasmine.stringContaining('could not connect')]);
+        const meticulous = aMeticulous();
+        await openEspresso({
+          machine: meticulous,
+          scale,
+          settings: {
+            ...ENDS_WHEN_DRY,
+            bluetooth_scale_ignore_weight_button_active: true,
+          },
+        });
+        meticulous.goAway();
+        await driver.press('start');
+        await driver.play(stopAtWeight, { to: 2000 });
+        meticulous.brew();
+        await driver.play(stopAtWeight, { from: 2000, to: 10_000 });
+        meticulous.comeBack();
+        meticulous.connectAgain();
+        await driver.play(stopAtWeight, { from: 10_000, to: 34_000 });
+        expectRunning();
+      });
+
+      it('lets the brew go on until the coffee is dry', async () => {
+        await driver.play(stopAtWeight, { from: 34_000 });
+        await driver.wait(3000);
+        expectEnded();
+        expect(driver.result().brew.brew_beverage_quantity).toBe(35.9);
+      });
+
+      it('ends the brew once the scale has gone', async () => {
+        await driver.disconnectScale();
+        await driver.wait(1000);
+        expectEnded();
+      });
+
+      it('ends the brew once its weight is ignored', async () => {
+        await driver.press('ignore');
+        await driver.wait(1000);
+        expectEnded();
+      });
+
+      it('ends the brew once a scale that reports only what changes has said nothing for five seconds', async () => {
+        scale.silent = true;
+        await driver.wait(4500);
+        expectRunning();
+        await driver.wait(1500);
+        expectEnded();
+      });
     });
 
     it('lets a brew with another kind of method go on as long, too', async () => {

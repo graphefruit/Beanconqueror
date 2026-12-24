@@ -36,11 +36,6 @@ export interface MachineListener {
   shotStarted(shot: ReportedShot, key: string): void;
   shotEnded(): void;
   /**
-   * With each look at it from the end of a shot on, also while its connection
-   * is away, as long as it stands.
-   */
-  stands?(): void;
-  /**
    * It could not be reached when the brew began to listen, so no report is to
    * be waited for. It is looked for on, and all is told as ever once it answers.
    */
