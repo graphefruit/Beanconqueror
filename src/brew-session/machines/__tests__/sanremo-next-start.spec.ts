@@ -74,6 +74,22 @@ describe('SanremoBrewMachine, started again right after a stop', () => {
     });
   }
 
+  it('tells the brew nothing of the shot before, also where that shows only now as it was stopped so early', async () => {
+    stub = new SanremoStub();
+    machine = await brewAt(stub);
+    const end = await listenTo(machine);
+    const first = machine.start();
+    void machine.stop('brewOver');
+    end();
+    await advance(700);
+    expect(received()).toEqual([START_P1, STOP_P1]);
+
+    await settle(Promise.all([first, startAgain().started]));
+    await advance(3000);
+    expect(received()).toEqual([START_P1, STOP_P1, START_P1]);
+    expect(brew.heard()).toEqual(['P1 started']);
+  });
+
   it('brews one of a place as well, which takes another way to the machine', async () => {
     const mode = SanremoYOUMode.SLOT_CONTROLLING;
     await brewAndStop(new YoumodStub({ mode, place: 12 }));

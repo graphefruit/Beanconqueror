@@ -395,6 +395,22 @@ describe('Brew session', () => {
       expect(machine.connections).toBe(1);
     });
 
+    it('brews on when it is started again right after a "Done" from before it showed its shot', async () => {
+      const machine = new SanremoStub();
+      await startEspresso({ machine, scale: undefined });
+      await driver.wait(300);
+      await driver.press('finish');
+      await driver.wait(300);
+      await driver.press('reset');
+      await driver.press('start');
+      await driver.wait(10_000);
+
+      expect(commands()).toEqual([START_P1, STOP_P1, START_P1]);
+      expect(phase()).toBe('running');
+      expect(pressures().at(-1)).toBe(9);
+      expect(driver.result().messages).toEqual([SHOT_STARTED]);
+    });
+
     describe('that is started again right after "Done" and "Reset"', () => {
       let machine: SanremoStub;
 

@@ -83,7 +83,7 @@ export class SanremoBrewMachine implements BrewMachine {
   private shotStop = new ShotStop();
   /** The shot that was shown when its stop was asked for. */
   private stoppedShot: SanremoShotReference | undefined;
-  /** The last one that had to wait; aborted where nobody wants its shot any more. */
+  /** The one that has to wait, until it goes out; aborted where nobody wants its shot any more. */
   private waitingStart: AbortController | undefined;
   private readonly safeStop: SanremoStop;
 
@@ -131,8 +131,11 @@ export class SanremoBrewMachine implements BrewMachine {
     this.reader = new SanremoReader(this.driver, listening, {
       paddleCounts: this.options.paddleCounts,
       resumed,
-      // The shot of the brew before may show for a moment longer.
-      isOver: (shot) => !resumed && shot === stoppedShot && lastStop.isSent,
+      isOver: (shot) =>
+        !resumed &&
+        (this.startWaits ||
+          // The shot of the brew before may show for a moment longer.
+          (shot === stoppedShot && lastStop.isSent)),
     });
     this.reader.begin();
     return listening.end;
@@ -198,6 +201,11 @@ export class SanremoBrewMachine implements BrewMachine {
     }
   }
 
+  /** The shot of the brew is still to come, so whatever shows by then is none of it. */
+  private get startWaits(): boolean {
+    return this.waitingStart?.signal.aborted === false;
+  }
+
   private isStartedByApp(): boolean {
     const choice: Partial<ISanremoYOUParams> = this.options.choice() ?? {};
     return shotStart({ type: this.type, choice }) === 'app';
@@ -213,6 +221,9 @@ export class SanremoBrewMachine implements BrewMachine {
     this.waitingStart = start;
     this.listening?.onEnd(() => start.abort());
     await stop;
+    if (this.waitingStart === start) {
+      this.waitingStart = undefined;
+    }
     return !start.signal.aborted && this.isStartedByApp();
   }
 
