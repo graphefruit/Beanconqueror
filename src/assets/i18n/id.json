@@ -1369,8 +1369,6 @@
     "SMART_SCALE_ESPRESSO_WEIGHT_DOUBLING_JUST_ONE_CUP_DESCRIPTION": "Jika hanya satu cangkir yang muat di timbangan, Anda dapat mengaktifkan pengaturan ini. Ini memungkinkan Anda untuk mengaktifkan kotak centang selama menyeduh saat Anda memiliki dua cangkir tetapi hanya satu yang ada di timbangan. Saat pengaturan ini diaktifkan, beratnya akan otomatis berlipat ganda untuk mensimulasikan keberadaan dua cangkir di timbangan.",
     "BEAN_SORT_WEIGHT_REMAINING": "Berat yang tersisa",
     "SMART_SCALE_ACAIA_CONNECTION_MODE_TITLE": "Mode koneksi Acaia",
-    "SMART_SCALE_ACAIA_CONNECTION_MODE_DESCRIPTION": "Jika timbangan Anda terus menerus terputus, cobalah mengatur mode ke V1 dan menyesuaikan fitur heartbeat dan pengatur waktu perintah. Ini akan beralih ke mode koneksi lama.",
-    "SMART_SCALE_ACAIA_CONNECTION_MODE_V2": "V2 - Mode koneksi baru",
     "SMART_SCALE_ACAIA_CONNECTION_MODE_V1": "V1 - Mode koneksi lama",
     "BEAN_DATA_CO2E_KG": "CO2e (kg) per kg kopi sangrai",
     "BEAN_DATA_CO2E_KG_TOOLTIP": "CO2e yang dilepaskan (kg) yang dilepaskan per kg kopi sangrai",

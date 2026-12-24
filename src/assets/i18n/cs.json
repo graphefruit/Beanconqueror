@@ -1369,8 +1369,6 @@
     "SMART_SCALE_ESPRESSO_WEIGHT_DOUBLING_JUST_ONE_CUP_DESCRIPTION": "Pokud se na vaši váhu vejde pouze jeden šálek, můžete tuto možnost zapnout. Díky tomu můžete během cuppingu zaškrtnout políčko v případě, že máte dva šálky, ale na váze je jen jeden. Když je tato možnost aktivní, hmotnost se automaticky zdvojnásobí, aby simulovala přítomnost dvou šálků na váze.",
     "BEAN_SORT_WEIGHT_REMAINING": "Zbývající hmotnost",
     "SMART_SCALE_ACAIA_CONNECTION_MODE_TITLE": "Režim připojení Acaia",
-    "SMART_SCALE_ACAIA_CONNECTION_MODE_DESCRIPTION": "Pokud se vaše váha neustále připojuje a odpojuje, zkuste nastavit režim na V1 a upravit heartbeat a časovač příkazů. Tím přepnete na starý způsob připojování.",
-    "SMART_SCALE_ACAIA_CONNECTION_MODE_V2": "V2 – nový režim připojení",
     "SMART_SCALE_ACAIA_CONNECTION_MODE_V1": "V1 – starý režim připojení",
     "BEAN_DATA_CO2E_KG": "CO2e (kg) na 1 kg pražené kávy",
     "BEAN_DATA_CO2E_KG_TOOLTIP": "Uvolněné CO2e (kg) na 1 kg pražené kávy",

@@ -20,7 +20,14 @@ export function acaiaModeOptions(
   };
   const v1 = { value: 'V1', label: 'SMART_SCALE_ACAIA_CONNECTION_MODE_V1' };
   return isIos
-    ? [open, { value: 'V2', label: 'SMART_SCALE_ACAIA_CONNECTION_MODE_V2' }, v1]
+    ? [
+        open,
+        {
+          value: 'V2',
+          label: 'SMART_SCALE_ACAIA_CONNECTION_MODE_V2_PREVIOUS',
+        },
+        v1,
+      ]
     : [open, v1];
 }
 

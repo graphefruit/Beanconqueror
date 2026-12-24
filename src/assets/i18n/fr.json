@@ -1369,8 +1369,6 @@
     "SMART_SCALE_ESPRESSO_WEIGHT_DOUBLING_JUST_ONE_CUP_DESCRIPTION": "Si une seule tasse peut être placée sur votre balance, vous pouvez activer ce paramètre. Cela vous permet d'activer une case à cocher pendant la préparation lorsque vous avez deux tasses mais qu'une seule se trouve sur la balance. Lorsque ce paramètre est activé, le poids doublera automatiquement pour simuler la présence de deux tasses sur la balance.",
     "BEAN_SORT_WEIGHT_REMAINING": "Poids restant",
     "SMART_SCALE_ACAIA_CONNECTION_MODE_TITLE": "Mode de connexion Acaia",
-    "SMART_SCALE_ACAIA_CONNECTION_MODE_DESCRIPTION": "Si votre balance se connecte et se déconnecte sans cesse, essayez de régler le mode sur V1 et d'ajuster le heartbeat et le command timer. Cela permettra de revenir à l'ancienne routine de connexion.",
-    "SMART_SCALE_ACAIA_CONNECTION_MODE_V2": "V2 - Nouveau mode de connexion",
     "SMART_SCALE_ACAIA_CONNECTION_MODE_V1": "V1 - Ancien mode de connexion",
     "BEAN_DATA_CO2E_KG": "CO2e (kg) par kilo de café torréfié",
     "BEAN_DATA_CO2E_KG_TOOLTIP": "Le CO2e (kg) rejeté par kilo de café torréfié",

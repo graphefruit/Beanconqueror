@@ -1369,8 +1369,6 @@
     "SMART_SCALE_ESPRESSO_WEIGHT_DOUBLING_JUST_ONE_CUP_DESCRIPTION": "Puoi abilitare una casella di controllo per indicare che solo una delle due tazze è sulla bilancia (ad esempio se non c'è spazio a sufficienza). Quando questa impostazione è abilitata, il peso raddoppierà automaticamente per simulare la presenza di due tazze sulla bilancia.",
     "BEAN_SORT_WEIGHT_REMAINING": "Peso rimanente",
     "SMART_SCALE_ACAIA_CONNECTION_MODE_TITLE": "Modalità di connessione per Acaia",
-    "SMART_SCALE_ACAIA_CONNECTION_MODE_DESCRIPTION": "Se la bilancia continua a connettersi e disconnettersi, prova a tornare alla versione precedente impostando la modalità V1. Ricordati di regolare l'heartbeat e il timer dei comandi.",
-    "SMART_SCALE_ACAIA_CONNECTION_MODE_V2": "V2 - Nuova modalità di connessione",
     "SMART_SCALE_ACAIA_CONNECTION_MODE_V1": "V1 - Vecchia modalità di connessione",
     "BEAN_DATA_CO2E_KG": "CO2e (kg) rilasciata",
     "BEAN_DATA_CO2E_KG_TOOLTIP": "CO2e (kg) rilasciata",

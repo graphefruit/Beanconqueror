@@ -1369,8 +1369,6 @@
     "SMART_SCALE_ESPRESSO_WEIGHT_DOUBLING_JUST_ONE_CUP_DESCRIPTION": "Se apenas uma xícara couber na sua balança, esta configuração pode ser habilitada. Isso permite que uma caixa de seleção seja ativada durante o preparo quando houverem duas xícaras, mas apenas uma estiver na balança. Quando esta configuração estiver habilitada, o peso dobrará automaticamente para simular a presença de duas xícaras na balança.",
     "BEAN_SORT_WEIGHT_REMAINING": "Peso restante",
     "SMART_SCALE_ACAIA_CONNECTION_MODE_TITLE": "Modo de conexão Acaia",
-    "SMART_SCALE_ACAIA_CONNECTION_MODE_DESCRIPTION": "Se a sua balança continuar conectando e desconectando, tente definir o modo para V1 e ajustar a pulsação e o temporizador de comando. Isso mudará para a rotina de conexão antiga.",
-    "SMART_SCALE_ACAIA_CONNECTION_MODE_V2": "V2 - Novo modo de conexão",
     "SMART_SCALE_ACAIA_CONNECTION_MODE_V1": "V1 - Modo de conexão antigo",
     "BEAN_DATA_CO2E_KG": "CO2e (kg) por kg de café torrado",
     "BEAN_DATA_CO2E_KG_TOOLTIP": "O CO2e (kg) liberado por kg de café torrado",

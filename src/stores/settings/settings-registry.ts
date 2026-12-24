@@ -231,7 +231,7 @@ export const SETTINGS_REGISTRY: readonly SettingEntry[] = [
       parent: 'devices.scale',
       field: 'bluetooth_scale_acaia_connection_mode',
       labelKey: 'SMART_SCALE_ACAIA_CONNECTION_MODE_TITLE',
-      descKey: 'SMART_SCALE_ACAIA_CONNECTION_MODE_DESCRIPTION',
+      descKey: 'SMART_SCALE_ACAIA_CONNECTION_MODE_HINT',
     },
     {
       id: 'scale.acaiaHeartbeat',

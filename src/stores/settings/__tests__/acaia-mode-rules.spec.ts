@@ -1,8 +1,11 @@
+import fr from '../../../assets/i18n/fr.json';
 import {
   acaiaModeOptions,
   effectiveAcaiaMode,
   isAcaiaOpenMode,
 } from '../acaia-mode-rules';
+import { settingEntry } from '../settings-registry';
+import { translated } from '../settings-search';
 
 describe('Acaia connection modes', () => {
   it('recognises the open protocol mode', () => {
@@ -19,6 +22,14 @@ describe('Acaia connection modes', () => {
       'V1',
     ]);
     expect(acaiaModeOptions(false).map((o) => o.value)).toEqual(['V3', 'V1']);
+  });
+
+  it('shows no text of before in a language that still called the previous mode the new one', () => {
+    const previous = acaiaModeOptions(true).find(({ value }) => value === 'V2');
+    const hint = settingEntry('scale.acaiaConnectionMode')?.descKey;
+
+    expect(translated(fr, previous.label) ?? '').not.toContain('Nouveau');
+    expect(translated(fr, hint) ?? '').not.toContain('V1');
   });
 
   it('maps the stored previous mode to the old mode on Android and keeps every iOS choice', () => {

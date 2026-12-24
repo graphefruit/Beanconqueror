@@ -1354,8 +1354,6 @@
     "SMART_SCALE_ESPRESSO_WEIGHT_DOUBLING_JUST_ONE_CUP_DESCRIPTION": "",
     "BEAN_SORT_WEIGHT_REMAINING": "Zostávajúca hmotnosť",
     "SMART_SCALE_ACAIA_CONNECTION_MODE_TITLE": "Režim pripojenia Acaia",
-    "SMART_SCALE_ACAIA_CONNECTION_MODE_DESCRIPTION": "Ak sa vaša váha neustále pripája a odpája, skúste nastaviť režim na V1 a upraviť časovač srdcového tepu a príkazov. Týmto sa prepne na starý postup pripájania.",
-    "SMART_SCALE_ACAIA_CONNECTION_MODE_V2": "V2 - Nový režim pripojenia",
     "SMART_SCALE_ACAIA_CONNECTION_MODE_V1": "V1 - Starý režim pripojenia",
     "BEAN_DATA_CO2E_KG": "CO2e (kg) na kg praženej kávy",
     "BEAN_DATA_CO2E_KG_TOOLTIP": "Uvoľnený CO2e (kg) na kg praženej kávy",
