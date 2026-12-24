@@ -1938,7 +1938,11 @@ The type scale is in `rem` (`--bq-type-*` in `src/theme/bq-tokens.scss`), so
 text follows the system text size. Inputs never go below 16 px (iOS zoom on
 focus); tab labels and the screen title are capped so bar chrome does not
 clip. CJK languages get system fonts first (`:root:lang(ja)` etc.). Tabular
-figures are used for live readings. `e2e/typography.spec.ts` checks the layout
+figures are used for live readings. A measured or set value carries the class
+`bq-figure` (`src/theme/_bq-blocks.scss`): its digits are set in a font of their
+own, `--bq-font-family-digits`, its unit in the text font. The font files are cut
+to the characters named in `tools/fonts/subset_fonts.py`; the `unicode-range` in
+the tokens names the same ones. `e2e/typography.spec.ts` checks the layout
 at 200 % text size. Stylelint (`pnpm lint`) rejects `px` for `font`, `font-size`
 and `line-height` in SCSS; icon sizes and the brew and device screens are
 marked as exceptions. Inline styles in templates and `px` held in SCSS

@@ -67,6 +67,33 @@ test('English text is set in the bundled Inter font', async ({ page }) => {
   );
 });
 
+test('a value is set in the digits font, all beside its digits in a text font', async ({
+  page,
+}) => {
+  await startWithSkippedFirstRun(page);
+  await page.evaluate(async () => {
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      '<p class="bq-figure"><span>36.4</span><small>g</small></p><p class="bq-figure">٣٦٫٤</p>',
+    );
+    await document.fonts.load('600 1rem "BQ Digits"', '36.4');
+    await document.fonts.ready;
+  });
+
+  for (const [text, family] of [
+    ['36.4', /^Barlow Semi Condensed/],
+    ['g', /^Inter/],
+    ['٣٦٫٤', /^Noto Sans Arabic/],
+  ] as const) {
+    expect(await renderedFontsOfText(page, text), text).toEqual([
+      expect.objectContaining({
+        familyName: expect.stringMatching(family),
+        isCustomFont: true,
+      }),
+    ]);
+  }
+});
+
 test('Japanese puts a Japanese system font first', async ({ page }) => {
   await startWithSkippedFirstRun(page);
   await openSettings(page);

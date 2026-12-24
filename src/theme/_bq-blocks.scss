@@ -1304,6 +1304,32 @@ $bq-page: ':where(.bq-page):is(html *)';
     font-variant-numeric: tabular-nums;
   }
 
+  // ── A number that is measured or set ──────────────────────────────────────
+  // In the digits font, each digit as wide as the next, so a value that runs
+  // does not jump; its size comes from its place. The unit stays small and
+  // quiet behind it: <span class="bq-figure">36.4<small> g</small></span>.
+  // It is read from left to right in every language, or its sign and its unit
+  // would change sides in a line from right to left.
+  .bq-figure {
+    font-family: var(--bq-font-family-digits);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums lining-nums;
+    line-height: 1.1;
+    white-space: nowrap;
+    direction: ltr;
+    unicode-bidi: isolate;
+
+    small {
+      margin-inline-start: 0.04em;
+      font-family: var(--bq-font-family-brand);
+      font-size: var(--bq-type-label);
+      font-weight: 500;
+      font-variant-numeric: normal;
+      line-height: 1;
+      color: var(--bq-text-secondary);
+    }
+  }
+
   // ── Values of an opened card (V5 T1 point 4) ──────────────────────────────
   // A list of terms: label at the start, value at the end of each line, at
   // the edge of the buttons below; at large text sizes the value moves below.

@@ -479,6 +479,40 @@ function androidColours(path: string): Record<string, string> {
   );
 }
 
+describe('the bundled fonts', () => {
+  const list = (ranges: string) => ranges.split(',').map((one) => one.trim());
+
+  test('offer the characters their files were cut to', () => {
+    const tool = read('tools/fonts/subset_fonts.py');
+    const sets = new Map(
+      [...tool.matchAll(/^(\w+_UNICODES) = (\([^)]*\)|'[^']*')/gm)].map(
+        ([, name, text]) => [name, text.replace(/[^\w+,-]/g, '')],
+      ),
+    );
+    const cut = [
+      ...tool.matchAll(/'unicodes': (\w+),[^}]*'out': '([^']+)'/g),
+    ].map(([, set, file]) => [file, list(sets.get(set) ?? '')]);
+    const offered = [...CSS.matchAll(/@font-face \{([^}]*)\}/g)].map(
+      ([, face]) => [
+        face.match(/assets\/fonts\/([^'"]+)/)?.[1],
+        list(face.match(/unicode-range: ([^;]+)/)?.[1] ?? ''),
+      ],
+    );
+
+    assert.deepEqual(offered, cut);
+  });
+
+  test('keep the two files of the digits light', () => {
+    const folder = 'src/assets/fonts/barlow-semi-condensed';
+    const bytes = readdirSync(join(ROOT, folder))
+      .filter((file) => file.endsWith('.woff2'))
+      .map((file) => readFileSync(join(ROOT, folder, file)).length);
+
+    assert.equal(bytes.length, 2);
+    assert.ok(bytes[0] + bytes[1] < 30_000, `${bytes.join(' + ')} bytes`);
+  });
+});
+
 describe('copies of the tokens outside CSS', () => {
   const light = (name: string) => hex(token('light', name));
   const dark = (name: string) => hex(token('dark', name));

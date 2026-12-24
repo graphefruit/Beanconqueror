@@ -367,6 +367,22 @@ $bq-on-action-primary: #ffffff;
   unicode-range: U+0590-05FF, U+200C-2010, U+20AA, U+25CC, U+FB1D-FB4F;
 }
 
+// The digits of values (.bq-figure). Two small files hold what numbers are
+// written with; a unit, a word or the digits of another script fall through to
+// the text font behind them.
+@each $weight, $cut in (500: 'Medium', 600: 'SemiBold') {
+  @font-face {
+    font-family: 'BQ Digits';
+    src: url('../assets/fonts/barlow-semi-condensed/BarlowSemiCondensed-#{$cut}.woff2')
+      format('woff2');
+    font-weight: $weight;
+    font-style: normal;
+    font-display: swap;
+    unicode-range:
+      U+0020, U+0025, U+002B-003A, U+00A0, U+00B0, U+00D7, U+2013, U+2212;
+  }
+}
+
 // Every translation lists the language names in their own script, so the
 // stack has to cover Arabic and Hebrew in every UI language.
 $bq-font-stack-base:
@@ -395,6 +411,11 @@ $bq-font-stack-base:
   --bq-type-caption: 0.875rem;
   // A heading of a group of values in a detail, and its action: 15.
   --bq-type-group: 0.9375rem;
+  // The name over or below a value, and the unit behind it: 13.
+  --bq-type-label: 0.8125rem;
+  // A value at its place on a card (22), and on the head of a screen (28).
+  --bq-type-card-value: 1.375rem;
+  --bq-type-head-value: 1.75rem;
   --bq-type-micro: 0.75rem;
   // Fields stay readable at 16px, even when the root size is lowered.
   --bq-type-input: max(1rem, 16px);
@@ -446,6 +467,7 @@ $bq-font-stack-base:
 
 :root {
   --bq-font-family-brand: #{$bq-font-stack-base};
+  --bq-font-family-digits: 'BQ Digits', var(--bq-font-family-brand);
   // Model names, keys and other text that is typed exactly as shown.
   --bq-font-family-code: ui-monospace, Menlo, Consolas, monospace;
   // Disambiguation set: I with serifs, l with a tail, so I/l/1 never look

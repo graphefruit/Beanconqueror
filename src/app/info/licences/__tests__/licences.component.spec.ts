@@ -45,7 +45,7 @@ describe('LicencesComponent', () => {
   }
 
   it('lists every licence with its title as a heading and its text closed', () => {
-    expect(cards().length).toBe(14);
+    expect(cards().length).toBe(15);
     expect(cards()[0].querySelector('h2').textContent.trim()).toBe(
       'Ionic Framework',
     );
@@ -87,6 +87,19 @@ describe('LicencesComponent', () => {
     expect(
       second.querySelector('ion-icon[slot="start"]').getAttribute('name'),
     ).toBe('chevron-down-outline');
+  });
+
+  it('holds the whole licence of the font of the digits', async () => {
+    const barlow = cards().find((card) =>
+      card.querySelector('h2').textContent.includes('Barlow'),
+    );
+    toggle(barlow).click();
+    await fixture.whenStable();
+
+    const text = barlow.querySelector('ion-card-content').textContent;
+    expect(text).toContain('Copyright 2017 The Barlow Project Authors');
+    expect(text).toContain('PERMISSION & CONDITIONS');
+    expect(text).toContain('OTHER DEALINGS IN THE FONT SOFTWARE.');
   });
 
   it('opens the project page of a licence', async () => {
