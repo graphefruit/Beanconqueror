@@ -14,6 +14,7 @@ import { TextReader, Uint8ArrayWriter, ZipWriter } from '@zip.js/zip.js';
 import de from '../../../../assets/i18n/de.json';
 import en from '../../../../assets/i18n/en.json';
 import { ATTACHMENT_MANIFEST_STORAGE_KEY } from '../../../../classes/changeTracking/localStorageKeys';
+import { ImportNotRolledBackError } from '../../../../classes/importNotRolledBackError';
 import { Settings } from '../../../../classes/settings/settings';
 import { StorageClass } from '../../../../classes/storageClass';
 import {
@@ -35,7 +36,6 @@ import { UILog } from '../../../../services/uiLog';
 import { UIMillStorage } from '../../../../services/uiMillStorage';
 import { UIPreparationStorage } from '../../../../services/uiPreparationStorage';
 import { UIRoastingMachineStorage } from '../../../../services/uiRoastingMachineStorage';
-import { ImportNotRolledBackError } from '../../../../services/uiStorage';
 import { UIVesselStorage } from '../../../../services/uiVesselStorage';
 import { UIWaterStorage } from '../../../../services/uiWaterStorage';
 import { StoreHub } from '../../../../stores/core/store-hub';

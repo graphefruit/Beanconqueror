@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { ModalController, Platform } from '@ionic/angular';
 import { Storage } from '@ionic/storage';
 
+import { ImportNotRolledBackError } from '../../classes/importNotRolledBackError';
 import { StorageClass } from '../../classes/storageClass';
 import { SettingsChooseAutomaticBackupToImportComponent } from '../../popover/settings-choose-automatic-backup-to-import/settings-choose-automatic-backup-to-import.component';
 import { StartPage } from '../../popover/start-data/start-page';
@@ -18,7 +19,7 @@ import { UIFileHelper } from '../uiFileHelper';
 import { UIHelper } from '../uiHelper';
 import { UILog } from '../uiLog';
 import { UISettingsStorage } from '../uiSettingsStorage';
-import { ImportNotRolledBackError, UIStorage } from '../uiStorage';
+import { UIStorage } from '../uiStorage';
 import { UiVersionStorage } from '../uiVersionStorage';
 import { ViewReload } from '../view-reload';
 

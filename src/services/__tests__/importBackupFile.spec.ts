@@ -18,6 +18,7 @@ import {
   isLocalOnlyStorageKey,
   LAST_RESTORE_STORAGE_KEY,
 } from '../../classes/changeTracking/localStorageKeys';
+import { ImportNotRolledBackError } from '../../classes/importNotRolledBackError';
 import { withoutSettingsSecrets } from '../../classes/settings/settingsSecrets';
 import { EXPERIENCE_MODE_ENUM } from '../../enums/settings/experienceMode';
 import {
@@ -55,7 +56,7 @@ import { UILog } from '../uiLog';
 import { UIMillStorage } from '../uiMillStorage';
 import { UIPreparationStorage } from '../uiPreparationStorage';
 import { UISettingsStorage } from '../uiSettingsStorage';
-import { ImportNotRolledBackError, UIStorage } from '../uiStorage';
+import { UIStorage } from '../uiStorage';
 
 const BACKUP_FILE_PATTERN =
   /^pre-import\/Beanconqueror_pre_import_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}-\d{3}Z(_imported)?\.zip$/;
