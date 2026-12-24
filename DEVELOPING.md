@@ -251,6 +251,9 @@ swap is left once the form of today goes (R6).
 | run the unit tests of whole brews and of the form on it | `pnpm test:new-brew`                                            |
 | put it on a phone or measure it                         | `pnpm run build:new-brew:release`, which writes into `www`, too |
 
+As long as no brew session runs a brew, these builds play a recorded espresso or pour over to their
+screens (`src/test-utils/played-brew/`), so there is something to look at.
+
 The unit tests of whole brews and of the form, and the browser tests, hold for both forms.
 `WAITING_SPECS` and `WAITING_BROWSER_SPECS` in `e2e/tools/new-brew.ts` name those that the new form
 cannot pass yet; whoever builds what one of them asks for lets it run there as well, so both lists
