@@ -12,10 +12,7 @@ export interface FlowCutBrewTimes {
 }
 
 /** The amounts of a brew that are weighed. */
-export const WEIGHED_AMOUNTS = [
-  'brew_quantity',
-  'brew_beverage_quantity',
-] as const;
+const WEIGHED_AMOUNTS = ['brew_quantity', 'brew_beverage_quantity'] as const;
 export type WeighedAmount = (typeof WEIGHED_AMOUNTS)[number];
 
 /** The weights at the end of a cut, by the amount of the brew each one is. */
@@ -161,16 +158,27 @@ export function cutWeights(
 }
 
 /**
- * The amounts of `brew` that the weights of a cut replace: one that was not
- * entered stays empty, and as in a recording only a weight above 0 is one.
+ * The amounts of `brew` that its graph weighs, without one that was not
+ * entered: a cut leaves it empty.
+ */
+export function weighedAmounts(
+  brew: FlowCutWeights,
+  weights: FlowCutWeights,
+): WeighedAmount[] {
+  return WEIGHED_AMOUNTS.filter(
+    (amount) => brew[amount] > 0 && weights[amount] !== undefined,
+  );
+}
+
+/**
+ * The amounts of `brew` that the weights of a cut replace: as in a recording,
+ * only a weight above 0 is one. The brew keeps the others.
  */
 export function replacedAmounts(
   brew: FlowCutWeights,
   weights: FlowCutWeights,
 ): WeighedAmount[] {
-  return WEIGHED_AMOUNTS.filter(
-    (amount) => brew[amount] > 0 && weights[amount] > 0,
-  );
+  return weighedAmounts(brew, weights).filter((amount) => weights[amount] > 0);
 }
 
 /** A time in seconds and milliseconds, moved `shiftMs` earlier, not below 0. */

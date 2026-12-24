@@ -56,8 +56,8 @@ import {
   FlowCutWeights,
   performFlowCut,
   replacedAmounts,
-  WEIGHED_AMOUNTS,
   WeighedAmount,
+  weighedAmounts,
 } from '../../../stores/brews/flow-cut-rules';
 
 const CHART_HEIGHT = 200;
@@ -74,12 +74,11 @@ interface CutRange {
   upper: number;
 }
 
-/** A weight at the end of the cut. */
+/** A weighed amount of the brew after the cut. */
 interface NewWeight {
-  readonly amount: WeighedAmount;
-  readonly grams: number;
-  /** The name of the amount it is saved as; none when the brew keeps its own. */
-  readonly savedAs: string | undefined;
+  readonly name: string;
+  /** Undefined where the brew keeps the amount it has. */
+  readonly grams: number | undefined;
 }
 
 @Component({
@@ -149,6 +148,7 @@ export class BrewPopoverCutComponent {
   public readonly cutSummary = (range: CutRange): string => {
     const duration = spokenValueText(range.upper - range.lower, 0.01, 's');
     const weight = this.newWeightsAt(range.upper)
+      .filter(({ grams }) => grams)
       .map(({ grams }) => spokenValueText(grams, 0.01, 'g'))
       .join(', ');
     return weight
@@ -249,15 +249,17 @@ export class BrewPopoverCutComponent {
     });
   }
 
+  /**
+   * One for each weighed amount wherever the knobs are: a row that came and
+   * went would move the slider below it under the finger.
+   */
   private newWeightsAt(upper: number): NewWeight[] {
+    const brew = this.brew();
     const weights = this.weightsAt(upper);
-    const replaced = replacedAmounts(this.brew(), weights);
-    return WEIGHED_AMOUNTS.filter(
-      (amount) => weights[amount] !== undefined,
-    ).map((amount) => ({
-      amount,
-      grams: weights[amount],
-      savedAs: replaced.includes(amount) ? AMOUNT_NAMES[amount] : undefined,
+    const replaced = replacedAmounts(brew, weights);
+    return weighedAmounts(brew, weights).map((amount) => ({
+      name: AMOUNT_NAMES[amount],
+      grams: replaced.includes(amount) ? weights[amount] : undefined,
     }));
   }
 

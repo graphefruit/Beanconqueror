@@ -8,14 +8,17 @@
 <ion-card>
 
   <div #chart class="chart" [style.height.px]="chartHeight" role="img" [attr.aria-label]="'A11Y.GRAPH_VALUES_AS_TEXT' | translate: { graph: ('CUT_FLOW_PROFILE' | translate) }"></div>
-  @for (weight of newWeights(); track weight.amount) {
+  @for (weight of newWeights(); track weight.name) {
     <ion-item >
       <ion-label>
         <div class="field-label">
-          {{ "CUT_FLOW_PROFILE_NEW_WEIGHT" | translate }}
-          @if (weight.savedAs) { ({{ weight.savedAs | translate }}) }
+          {{ "CUT_FLOW_PROFILE_NEW_WEIGHT" | translate }} ({{ weight.name | translate }})
         </div>
-        <p>{{ weight.grams | number:'.1-2' }} g</p>
+        @if (weight.grams) {
+          <p>{{ weight.grams | number:'.1-2' }} g</p>
+        } @else {
+          <p>{{ "CUT_FLOW_PROFILE_WEIGHT_UNCHANGED" | translate }}</p>
+        }
       </ion-label>
     </ion-item>
   }

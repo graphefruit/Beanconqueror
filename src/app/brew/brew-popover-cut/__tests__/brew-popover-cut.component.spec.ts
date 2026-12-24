@@ -25,6 +25,8 @@ import {
 } from '../../../../stores/brews/flow-cut-rules';
 import { BrewPopoverCutComponent } from '../brew-popover-cut.component';
 
+const { ESPRESSO, POUR_OVER } = PREPARATION_STYLE_TYPE;
+
 /** A Meticulous shot of 30 s whose times have to be recovered for the cut. */
 function legacyShot(): BrewFlow {
   const flow = MeticulousDevice.returnBrewFlowForShotData(
@@ -61,10 +63,7 @@ function shotWithMetric(): BrewFlow {
   return flow;
 }
 
-function brew(
-  style_type = PREPARATION_STYLE_TYPE.ESPRESSO,
-  values: Partial<Brew> = {},
-): Brew {
+function brew(style_type = ESPRESSO, values: Partial<Brew> = {}): Brew {
   return {
     ...values,
     getPreparation: () => ({ style_type }),
@@ -188,7 +187,7 @@ describe('BrewPopoverCutComponent', () => {
   });
 
   it('offers the whole profile, previews the weight and saves the cut', () => {
-    create(legacyShot());
+    create(legacyShot(), brew(ESPRESSO, { brew_beverage_quantity: 24 }));
 
     expect(component.maxTime()).toBe(30.025);
     expect(component.cutRange()).toEqual({ lower: 0, upper: 30.025 });
@@ -213,7 +212,7 @@ describe('BrewPopoverCutComponent', () => {
   });
 
   it('shows the new weight and duration as text', async () => {
-    create(legacyShot());
+    create(legacyShot(), brew(ESPRESSO, { brew_beverage_quantity: 24 }));
     component.onRangeInput(rangeInput(1.25, 2));
     await until(() => component.loaded());
     await frame();
@@ -355,7 +354,7 @@ describe('BrewPopoverCutComponent', () => {
 
   it('says the new duration and weight after a knob value, in the language of the device', () => {
     spyOnProperty(navigator, 'language').and.returnValue('en-US');
-    create(legacyShot());
+    create(legacyShot(), brew(ESPRESSO, { brew_beverage_quantity: 24 }));
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('de', {
       A11Y: {
@@ -377,7 +376,7 @@ describe('BrewPopoverCutComponent', () => {
         weight: weights(0, 150, 290),
         weightSecond: weights(0, 80, 235),
       }),
-      brew(PREPARATION_STYLE_TYPE.POUR_OVER),
+      brew(POUR_OVER, { brew_quantity: 290, brew_beverage_quantity: 235 }),
     );
     TestBed.inject(TranslateService).setTranslation('en', {
       A11Y: { CUT_FLOW_PROFILE_RESULT: '{{duration}}, {{weight}}' },
@@ -390,7 +389,6 @@ describe('BrewPopoverCutComponent', () => {
   });
 
   describe('the amounts of the brew', () => {
-    const { ESPRESSO, POUR_OVER } = PREPARATION_STYLE_TYPE;
     const water = weights(0, 150, 290, 300);
     let filter: Brew;
 
@@ -512,6 +510,7 @@ describe('BrewPopoverCutComponent', () => {
 
     describe('as the dialog tells them', () => {
       const NEW_WEIGHT = 'CUT_FLOW_PROFILE_NEW_WEIGHT';
+      const UNCHANGED = 'CUT_FLOW_PROFILE_WEIGHT_UNCHANGED';
       const NEW_DURATION = 'CUT_FLOW_PROFILE_NEW_DURATION 2.0s';
       const WATER = 'BREW_DATA_BREW_QUANTITY';
       const BEVERAGE = 'BREW_DATA_BREW_BEVERAGE_QUANTITY';
@@ -546,16 +545,32 @@ describe('BrewPopoverCutComponent', () => {
         ]);
       });
 
-      it('are none for a weight that no amount is saved from', async () => {
+      it('leave out one that was not entered, which the cut leaves empty', async () => {
         filter.brew_quantity = 0;
-        open(filter, { weight: water, weightSecond: weights(0, 0, 0, 0) });
+        open(filter, { weight: water, weightSecond: weights(0, 80, 235, 260) });
 
         expect(await told(2)).toEqual([
-          `${NEW_WEIGHT} 290.0 g`,
-          `${NEW_WEIGHT} 0.0 g`,
+          `${NEW_WEIGHT} (${BEVERAGE}) 235.0 g`,
           NEW_DURATION,
         ]);
       });
+
+      for (const [what, grams] of [
+        ['a machine without a scale records 0 g', [0, 0, 0, 0]],
+        ['the cup is lifted', [0, 150, -480, -480]],
+      ] as const) {
+        it(`are unchanged where ${what}, also in what a knob says`, async () => {
+          open(filter, { weight: weights(...grams) });
+
+          expect(await told(2)).toEqual([
+            `${NEW_WEIGHT} (${WATER}) ${UNCHANGED}`,
+            NEW_DURATION,
+          ]);
+          expect(component.cutSummary({ lower: 0, upper: 2 })).toBe(
+            'CUT_FLOW_PROFILE_NEW_DURATION 2 s',
+          );
+        });
+      }
 
       it('are missing where nothing was weighed, also in what a knob says', async () => {
         const pressureFlow = legacyShot().pressureFlow.slice(0, 2);

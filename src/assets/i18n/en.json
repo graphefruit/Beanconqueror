@@ -3203,6 +3203,7 @@
     "CANT_IMPORT_BREW_DESCRIPTION": "To import a brew, please create one bean and one preparation first.",
     "CUT_FLOW_PROFILE": "Cut Flow Profile",
     "CUT_FLOW_PROFILE_NEW_WEIGHT": "New Weight Preview",
+    "CUT_FLOW_PROFILE_WEIGHT_UNCHANGED": "unchanged",
     "CUT_FLOW_PROFILE_NEW_DURATION": "New Duration",
     "CUT_FLOW_PROFILE_LEFT_RIGHT": "Cut from left and right (Start and End)",
     "CUT_FLOW_PROFILE_SAVE_FAILED": "The cut could not be saved. The brew and its flow profile are unchanged.",
