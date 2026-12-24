@@ -1,3 +1,4 @@
+import { generateDataSet } from '../../../../e2e/support/synthetic-data';
 import { PreparationDeviceType } from '../../../classes/preparationDevice';
 import {
   DatedBrew,
@@ -154,6 +155,136 @@ describe('prefillIndex', () => {
     expect(burrUsesByMill.get('niche')).toEqual(
       new Map([['niche', { lastAt: 9 }]]),
     );
+  });
+
+  describe('of the last grind sizes of a bean', () => {
+    /** Ground on the Niche for a V60 of Kenya. */
+    const ground = (
+      grind_size: string | number | null,
+      at: number,
+      fields: Record<string, unknown> = {},
+    ) =>
+      brew(`${grind_size} at ${at}`, at, {
+        mill: 'niche',
+        grind_size,
+        ...fields,
+      });
+    const ofKenya = (brews: readonly unknown[]) =>
+      prefillIndex(brews).byGroupMillPreparation.get(
+        groupKey('kenya', millKey('niche', '', 'v60')),
+      );
+    const last = (...brews: unknown[]) =>
+      (ofKenya(brews)?.lastGrinds ?? []).map(({ value }) => value);
+
+    it('keeps the three newest, each once, the newest first', () => {
+      expect(
+        last(
+          ground('16', 1),
+          ground('13', 2),
+          ground('14', 3),
+          ground('14.5', 4),
+          ground('14', 5),
+          ground('14.5', 6),
+        ),
+      ).toEqual(['14.5', '14', '13']);
+      expect(last(ground('14', 1), ground('14', 2))).toEqual(['14']);
+    });
+
+    it('says of each which brew had it last', () => {
+      const grinds = ofKenya([
+        ground('14', 1),
+        ground('15', 2),
+        ground('14', 3),
+      ]);
+
+      expect(grinds.lastGrinds).toEqual([
+        { value: '14', brew: '14 at 3', at: 3 },
+        { value: '15', brew: '15 at 2', at: 2 },
+      ]);
+      expect(grinds.lastGrinds[0]).toEqual(grinds.grind_size);
+      // Told apart once for all who ask.
+      expect(grinds.lastGrinds).toBe(grinds.lastGrinds);
+    });
+
+    it('come with the brews they were found in, as those are stored', () => {
+      const brews = [ground('15', 2), ground('', 3), ground('14', 1)];
+
+      expect(ofKenya(brews).brews).toEqual([brews[0], brews[2]]);
+    });
+
+    it('counts one setting once, however it is written', () => {
+      expect(
+        last(
+          ground('14,5', 1),
+          ground('14.5', 2),
+          ground('24 Klicks', 3),
+          ground('24', 4),
+          ground(13, 5),
+        ),
+      ).toEqual(['13', '24', '14.5']);
+    });
+
+    it('keeps the grinder, its burrs, the preparation and the bean apart', () => {
+      expect(
+        last(
+          ground('14', 1),
+          ground('20', 2, { mill: 'c40' }),
+          ground('21', 3, { mill_burr: 'ssp' }),
+          ground('22', 4, { method_of_preparation: 'espresso' }),
+          ground('23', 5, { bean: 'brazil' }),
+          ground('24', 6, { bean: '' }),
+        ),
+      ).toEqual(['14']);
+    });
+
+    it('passes over a brew without a grind size', () => {
+      expect(
+        last(ground('14', 1), ground('', 2), ground('0', 3), ground(null, 4)),
+      ).toEqual(['14']);
+      expect(ofKenya([ground('', 1, { mill_speed: 900 })]).lastGrinds).toEqual(
+        [],
+      );
+    });
+
+    it('are the same whatever order the brews are stored in', () => {
+      // Numbers that look at random, but are the same in every run.
+      let seed = 7;
+      const next = (below: number) => {
+        seed = (seed * 48_271) % 2_147_483_647;
+        return seed % below;
+      };
+
+      for (let round = 0; round < 200; round++) {
+        const made = Array.from({ length: 12 }, () => ({
+          grind: String(12 + next(6)),
+          at: 1 + next(8),
+        }));
+        const newestFirst = [...made]
+          .sort((a, b) => b.at - a.at)
+          .map(({ grind }) => grind);
+
+        expect(last(...made.map(({ grind, at }) => ground(grind, at)))).toEqual(
+          [...new Set(newestFirst)].slice(0, 3),
+        );
+      }
+    });
+  });
+
+  it('is built from 30,000 brews in one pass, whose time is printed', () => {
+    const { BREWS } = generateDataSet({ brews: 30_000 });
+    const times = Array.from({ length: 9 }, () => {
+      const start = performance.now();
+      prefillIndex(BREWS);
+      return performance.now() - start;
+    }).sort((a, b) => a - b);
+    const [fastest] = times;
+    const median = times[4];
+
+    console.info(
+      `PERF ${JSON.stringify({ measure: 'prefill index', brews: BREWS.length, fastest, median })}`,
+    );
+    expect(prefillIndex(BREWS).byGroupMillPreparation.size).toBeGreaterThan(0);
+    expect(median).toBeLessThan(1000);
   });
 
   describe('of the machines', () => {

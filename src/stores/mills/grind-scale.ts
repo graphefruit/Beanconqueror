@@ -214,6 +214,9 @@ export function sameGrind(
   other: string,
   scale: IGrindScale = TEXT_SCALE,
 ): boolean {
+  if (one === other) {
+    return true;
+  }
   const setting = parseGrind(one, scale);
   const otherSetting = parseGrind(other, scale);
   return setting === undefined && otherSetting === undefined

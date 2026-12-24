@@ -2,6 +2,7 @@ import { estimateCreatedAt } from '../../classes/changeTracking/changeTracking';
 import type { PreparationDeviceType } from '../../enums/preparationDevice/preparationDeviceType';
 import { field, isStoredObject, textField } from '../core/stored-entry-fields';
 import type { BurrUse } from '../mills/burr-rules';
+import { sameGrind } from '../mills/grind-scale';
 import type { StoredBrew } from './brew-overview-rules';
 
 /**
@@ -36,6 +37,14 @@ export interface GrindValues {
   mill_timer?: Newest<MillTimer>;
 }
 
+/** The same for one bean, with the brews it was ground for. */
+export interface BeanGrindValues extends GrindValues {
+  /** Those with a grind size, in the order they are stored in. */
+  readonly brews: readonly StoredBrew[];
+  /** The three newest grind sizes, each once, the newest first. */
+  readonly lastGrinds: readonly Newest<string>[];
+}
+
 /** A stored brew with its time in unix seconds; 0 without one. */
 export interface DatedBrew {
   readonly brew: StoredBrew;
@@ -62,7 +71,7 @@ export interface PrefillIndex {
   /** Newest value of each field per grinder, burrs and preparation. */
   readonly byMillPreparation: ReadonlyMap<string, GrindValues>;
   /** The same per group, grinder, burrs and preparation. */
-  readonly byGroupMillPreparation: ReadonlyMap<string, GrindValues>;
+  readonly byGroupMillPreparation: ReadonlyMap<string, BeanGrindValues>;
   /**
    * When each grinder was used last with each of its burrs, as `burrUses`
    * tells it for one grinder: the base burrs under the uuid of the grinder.
@@ -80,7 +89,7 @@ interface Filling extends PrefillIndex {
   readonly byGroupPreparation: Map<string, DatedBrew>;
   readonly byMachine: Map<PreparationDeviceType, DatedBrew>;
   readonly byMillPreparation: Map<string, GrindValues>;
-  readonly byGroupMillPreparation: Map<string, GrindValues>;
+  readonly byGroupMillPreparation: Map<string, BeanGrinds>;
   readonly burrUsesByMill: Map<string, Map<string, { lastAt: number }>>;
 }
 
@@ -141,6 +150,45 @@ function keepNewer(
   }
 }
 
+const LAST_GRINDS = 3;
+
+/**
+ * The newest grind sizes of `brews`, each once. Of brews made at the same time
+ * the one stored first counts as the newer.
+ */
+function lastGrindsOf(brews: readonly StoredBrew[]): Newest<string>[] {
+  const newestFirst = brews
+    .map((brew) => ({ value: grindOf(brew), ...brewRef(brew) }))
+    .sort((a, b) => b.at - a.at);
+  const last: Newest<string>[] = [];
+  for (const ground of newestFirst) {
+    if (last.length === LAST_GRINDS) {
+      break;
+    }
+    if (!last.some(({ value }) => sameGrind(value, ground.value))) {
+      last.push(ground);
+    }
+  }
+  return last;
+}
+
+/**
+ * What a bean was ground at. The pass over the brews only notes which they are:
+ * telling their grind sizes apart would take almost as long as all the rest of
+ * it, and only a few beans are ever asked for.
+ */
+class BeanGrinds implements BeanGrindValues {
+  public grind_size?: Newest<string>;
+  public mill_speed?: Newest<number>;
+  public mill_timer?: Newest<MillTimer>;
+  public readonly brews: StoredBrew[] = [];
+  private last?: readonly Newest<string>[];
+
+  public get lastGrinds(): readonly Newest<string>[] {
+    return (this.last ??= lastGrindsOf(this.brews));
+  }
+}
+
 /** What `map` has under `key`; an empty one is put there when it has none. */
 function entryIn<V>(map: Map<string, V>, key: string, empty: () => V): V {
   let entry = map.get(key);
@@ -152,6 +200,7 @@ function entryIn<V>(map: Map<string, V>, key: string, empty: () => V): V {
 }
 
 const noValues = (): GrindValues => ({});
+const noBeanGrinds = () => new BeanGrinds();
 const neverUsed = () => ({ lastAt: 0 });
 const noUses = () => new Map<string, { lastAt: number }>();
 
@@ -191,11 +240,19 @@ function addGrind(
     return;
   }
   const key = millKey(mill, burr, preparation);
-  const targets = [entryIn(index.byMillPreparation, key, noValues)];
+  const targets: GrindValues[] = [
+    entryIn(index.byMillPreparation, key, noValues),
+  ];
   if (group !== '') {
-    targets.push(
-      entryIn(index.byGroupMillPreparation, groupKey(group, key), noValues),
+    const ofBean = entryIn(
+      index.byGroupMillPreparation,
+      groupKey(group, key),
+      noBeanGrinds,
     );
+    targets.push(ofBean);
+    if (grind !== undefined) {
+      ofBean.brews.push(brew);
+    }
   }
   for (const values of targets) {
     keepNewer(values, 'grind_size', grind, made);
