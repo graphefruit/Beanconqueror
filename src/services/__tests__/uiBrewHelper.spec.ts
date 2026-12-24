@@ -175,7 +175,7 @@ describe('UIBrewHelper opening the brew form', () => {
     });
     helper = TestBed.inject(UIBrewHelper);
     // Already loaded here; a real load would outlast settle().
-    spyOn(helper, 'loadBrewForm').and.resolveTo({ BrewAddComponent });
+    spyOn(helper, 'loadBrewForm').and.resolveTo(BrewAddComponent);
     recordings = TestBed.inject(BrewRecordings);
   });
 
@@ -248,7 +248,7 @@ describe('UIBrewHelper opening the brew form', () => {
     expect(uiAlert.showMessageWithDetails.calls.allArgs()).toEqual([
       ['ERROR_OCCURED', failure],
     ]);
-    (helper.loadBrewForm as jasmine.Spy).and.resolveTo({ BrewAddComponent });
+    (helper.loadBrewForm as jasmine.Spy).and.resolveTo(BrewAddComponent);
     void helper.addBrew();
     await settle();
     expect(modalController.brewForms().length).toBe(1);

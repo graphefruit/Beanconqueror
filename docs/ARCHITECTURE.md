@@ -145,6 +145,9 @@ layer").
 - Most create, edit and detail screens are modals opened through helper services
   (for example `src/services/uiBrewHelper.ts`, `src/services/uiBeanHelper.ts`),
   not routes.
+- `src/app/brew/brew-screens.ts` alone names the screens that a brew is entered
+  or recorded in: the form of a new and of a stored brew, which the helper opens,
+  and the page of the barista mode, which its route shows.
 
 ### Folder structure
 

@@ -1,5 +1,7 @@
 import { Routes } from '@angular/router';
 
+import { baristaPage } from '../brew/brew-screens';
+
 export const routes: Routes = [
   {
     path: '',
@@ -8,7 +10,7 @@ export const routes: Routes = [
   },
   {
     path: 'barista',
-    loadComponent: () => import('./barista/barista.page'),
+    loadComponent: baristaPage,
   },
   {
     path: 'brews',

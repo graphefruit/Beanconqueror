@@ -53,13 +53,17 @@ test('Swiper loads only on demand', () => {
 });
 
 // The brew form, edit and detail with their graphs are a fifth of the start bundle; they load when
-// first opened, and the app loads the form after its first frame (UIBrewHelper.loadBrewForm).
-test('the brew form, edit and detail load only on demand', () => {
+// first opened, and the app loads the form after its first frame (UIBrewHelper.loadBrewForm). The
+// page of the barista mode holds the form as well, and the start bundle names it (brew-screens.ts).
+test('the brew form, edit, detail and the barista mode load only on demand', () => {
+  const pages = [
+    'brew-add/brew-add.component',
+    'brew-edit/brew-edit.component',
+    'brew-detail/brew-detail.component',
+    'barista/barista.page',
+  ];
   assert.deepEqual(
-    staticImporters(
-      files,
-      '[^\'"]*\\/brew-(?:add\\/brew-add|edit\\/brew-edit|detail\\/brew-detail)\\.component',
-    ),
+    staticImporters(files, `[^'"]*\\/(?:${pages.join('|')})`),
     [],
   );
 });
