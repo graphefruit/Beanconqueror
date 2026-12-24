@@ -20,7 +20,7 @@
   z-index: 10;
   max-block-size: min(
     60vh,
-    calc(var(--typeahead-room, 100vh) - var(--bq-space-2))
+    var(--typeahead-room, 100vh) - var(--typeahead-gap, 0px) - var(--bq-space-2)
   );
   overflow-y: auto;
   border: 1px solid var(--bq-overlay-border);

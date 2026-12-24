@@ -313,32 +313,57 @@ describe('CellComponent as a box', () => {
     expect(find('.key').closest('[aria-hidden="true"]')).toBeNull();
   });
 
-  it('opens its suggestions below the box, as wide as it', async () => {
-    host.kind.set('text');
-    host.suggest.set(() => ({
-      own: [
-        {
-          value: 'Filter',
-          text: 'Filter',
+  describe('with suggestions', () => {
+    /** Types into the field and gives where its box and the list lie. */
+    async function open(suggestions: readonly string[]) {
+      host.kind.set('text');
+      host.suggest.set(() => ({
+        own: suggestions.map((value) => ({
+          value,
+          text: value,
           before: '',
-          match: 'F',
-          after: 'ilter',
+          match: value.slice(0, 1),
+          after: value.slice(1),
           alias: '',
           count: 2,
-        },
-      ],
-      known: [],
-    }));
-    await render();
-    await fixture.whenStable();
-    field().focus();
-    await type('F');
-    const box = find('app-cell').getBoundingClientRect();
-    const list = find('[role="listbox"]').getBoundingClientRect();
+        })),
+        known: [],
+      }));
+      await render();
+      await fixture.whenStable();
+      field().focus();
+      await type('F');
+      return {
+        box: find('app-cell').getBoundingClientRect(),
+        list: find('[role="listbox"]').getBoundingClientRect(),
+      };
+    }
 
-    // Below the ring of 3 around the box.
-    expect(list.top).toBeGreaterThanOrEqual(box.bottom + 3);
-    expect(list.top).toBeLessThan(box.bottom + 8);
-    expect(list.width).toBeCloseTo(box.width - 2, 0);
+    it('opens them below the box, as wide as it', async () => {
+      const { box, list } = await open(['Filter']);
+
+      // Below the ring of 3 around the box.
+      expect(list.top).toBeGreaterThanOrEqual(box.bottom + 3);
+      expect(list.top).toBeLessThan(box.bottom + 8);
+      expect(list.width).toBeCloseTo(box.width - 2, 0);
+    });
+
+    it('opens them above a box low on the screen, and none runs off its top', async () => {
+      // The keyboard leaves this much of the screen.
+      spyOnProperty(window.visualViewport, 'height').and.returnValue(220);
+      host.label.set('Kind of coffee it was in the end');
+      element().style.cssText = 'position: fixed; inset: 130px auto auto 0;';
+      const { box, list } = await open(
+        'Filter,Flat White,Freddo,Frappé,Fredo'.split(','),
+      );
+
+      expect(list.bottom).toBeLessThanOrEqual(box.top - 3);
+      expect(list.bottom).toBeGreaterThan(box.top - 8);
+      expect(list.top).toBeGreaterThanOrEqual(0);
+      // What does not fit is reached by scrolling.
+      expect(find('[role="listbox"]').scrollHeight).toBeGreaterThan(
+        list.height,
+      );
+    });
   });
 });

@@ -163,9 +163,10 @@ export class TypeaheadComponent implements AfterViewInit {
         this.groups();
         const list = this.list()?.nativeElement;
         const field = this.field();
+        // The list hangs at the field, or at the box the field is a part of.
         return list && field
           ? listPlace(
-              field.getBoundingClientRect(),
+              (list.offsetParent ?? field).getBoundingClientRect(),
               visibleSpan(field),
               list.scrollHeight,
             )
