@@ -114,6 +114,11 @@ const MACHINE_SHOTS: Record<string, (grams: number[]) => BrewFlow> = {
   },
 };
 
+/** The text of `part` as it is read, every gap one space. */
+function textOf(part: Element): string {
+  return part.textContent.replace(/\s+/g, ' ').trim();
+}
+
 function rangeInput(lower: number, upper: number): Event {
   return { detail: { value: { lower, upper } } } as unknown as Event;
 }
@@ -217,7 +222,7 @@ describe('BrewPopoverCutComponent', () => {
     await until(() => component.loaded());
     await frame();
 
-    const text = element().textContent;
+    const text = textOf(element());
     expect(text).toContain('12.0 g');
     expect(text).toContain('0.75s');
     expect(text).toContain('1.250s');
@@ -511,48 +516,48 @@ describe('BrewPopoverCutComponent', () => {
     describe('as the dialog tells them', () => {
       const NEW_WEIGHT = 'CUT_FLOW_PROFILE_NEW_WEIGHT';
       const UNCHANGED = 'CUT_FLOW_PROFILE_WEIGHT_UNCHANGED';
-      const NEW_DURATION = 'CUT_FLOW_PROFILE_NEW_DURATION 2.0s';
+      const NEW_DURATION = 'CUT_FLOW_PROFILE_NEW_DURATION';
       const WATER = 'BREW_DATA_BREW_QUANTITY';
       const BEVERAGE = 'BREW_DATA_BREW_BEVERAGE_QUANTITY';
 
-      /** Each new value under its label, for a cut that ends at `upper` seconds. */
-      async function told(upper: number): Promise<string[]> {
+      /** The lines below each label, for a cut that ends at `upper` seconds. */
+      async function told(upper: number): Promise<Record<string, string[]>> {
         component.onRangeInput(rangeInput(0, upper));
         await fixture.whenStable();
-        return [...element().querySelectorAll('ion-item p')].map((value) =>
-          [...value.parentElement.children]
-            .map((part) => part.textContent.replace(/\s+/g, ' ').trim())
-            .join(' '),
+        return Object.fromEntries(
+          [...element().querySelectorAll('.field-label')].map((label) => [
+            textOf(label),
+            [...label.parentElement.querySelectorAll('p')].map(textOf),
+          ]),
         );
       }
 
       it('are the water alone of a filter brew that one scale weighed', async () => {
         open(filter, { weight: water });
 
-        expect(await told(2)).toEqual([
-          `${NEW_WEIGHT} (${WATER}) 290.0 g`,
-          NEW_DURATION,
-        ]);
+        expect(await told(2)).toEqual({
+          [NEW_WEIGHT]: [`${WATER}: 290.0 g`],
+          [NEW_DURATION]: ['2.0s'],
+        });
       });
 
       it('are the water and the beverage when a second scale weighed too', async () => {
         open(filter, { weight: water, weightSecond: weights(0, 80, 235, 260) });
 
-        expect(await told(2)).toEqual([
-          `${NEW_WEIGHT} (${WATER}) 290.0 g`,
-          `${NEW_WEIGHT} (${BEVERAGE}) 235.0 g`,
-          NEW_DURATION,
-        ]);
+        expect(await told(2)).toEqual({
+          [NEW_WEIGHT]: [`${WATER}: 290.0 g`, `${BEVERAGE}: 235.0 g`],
+          [NEW_DURATION]: ['2.0s'],
+        });
       });
 
       it('leave out one that was not entered, which the cut leaves empty', async () => {
         filter.brew_quantity = 0;
         open(filter, { weight: water, weightSecond: weights(0, 80, 235, 260) });
 
-        expect(await told(2)).toEqual([
-          `${NEW_WEIGHT} (${BEVERAGE}) 235.0 g`,
-          NEW_DURATION,
-        ]);
+        expect(await told(2)).toEqual({
+          [NEW_WEIGHT]: [`${BEVERAGE}: 235.0 g`],
+          [NEW_DURATION]: ['2.0s'],
+        });
       });
 
       for (const [what, grams] of [
@@ -562,10 +567,10 @@ describe('BrewPopoverCutComponent', () => {
         it(`are unchanged where ${what}, also in what a knob says`, async () => {
           open(filter, { weight: weights(...grams) });
 
-          expect(await told(2)).toEqual([
-            `${NEW_WEIGHT} (${WATER}) ${UNCHANGED}`,
-            NEW_DURATION,
-          ]);
+          expect(await told(2)).toEqual({
+            [NEW_WEIGHT]: [`${WATER}: ${UNCHANGED}`],
+            [NEW_DURATION]: ['2.0s'],
+          });
           expect(component.cutSummary({ lower: 0, upper: 2 })).toBe(
             'CUT_FLOW_PROFILE_NEW_DURATION 2 s',
           );
@@ -576,7 +581,7 @@ describe('BrewPopoverCutComponent', () => {
         const pressureFlow = legacyShot().pressureFlow.slice(0, 2);
         open(filter, { pressureFlow });
 
-        expect(await told(2)).toEqual([NEW_DURATION]);
+        expect(await told(2)).toEqual({ [NEW_DURATION]: ['2.0s'] });
         expect(component.cutSummary({ lower: 0, upper: 2 })).toBe(
           'CUT_FLOW_PROFILE_NEW_DURATION 2 s',
         );

@@ -52,9 +52,9 @@ test('both knobs move by keyboard and the new duration and weight follow', async
   const graph = dialog.locator('.chart .uplot canvas');
   await expect(graph).toBeVisible();
   await expect(shown(dialog, 'New Duration')).toHaveText('189.4s');
-  await expect(
-    shown(dialog, 'New Weight Preview (Amount of water)'),
-  ).toHaveText('700.6 g');
+  await expect(shown(dialog, 'New Weight Preview')).toHaveText(
+    'Amount of water: 700.6 g',
+  );
 
   const start = dialog.getByRole('slider', { name: `${RANGE}, from` });
   const end = dialog.getByRole('slider', { name: `${RANGE}, to` });
@@ -71,7 +71,9 @@ test('both knobs move by keyboard and the new duration and weight follow', async
   await expect(start).toHaveAttribute('aria-valuenow', '2.2');
   await expect(end).toHaveAttribute('aria-valuenow', '186.3');
   await expect(shown(dialog, 'New Duration')).toHaveText('184.1s');
-  await expect(shown(dialog, 'New Weight Preview')).toHaveText('700.7 g');
+  await expect(shown(dialog, 'New Weight Preview')).toHaveText(
+    'Amount of water: 700.7 g',
+  );
   await expect(end).toHaveAttribute(
     'aria-valuetext',
     '186.3 s, new duration 184.1 s, new weight 700.7 g',
