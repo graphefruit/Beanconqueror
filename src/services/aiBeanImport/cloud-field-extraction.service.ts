@@ -16,6 +16,7 @@ import type { ProductPageResult } from '../../stores/beans/bean-ai-import-rules'
 import { UIAnalytics } from '../uiAnalytics';
 import { UILog } from '../uiLog';
 import { UISettingsStorage } from '../uiSettingsStorage';
+import { beanAnswer } from './bean-answer';
 import { constructBeanFromExtractedData } from './bean-construction.service';
 import {
   OriginFieldsResult,
@@ -28,10 +29,7 @@ import {
   CloudLLMDiagnosticHandler,
   sendCloudLLMPrompt,
 } from './cloud-llm-communication.service';
-import {
-  extractJsonFromResponse,
-  isNullLikeValue,
-} from './llm-communication.service';
+import { isNullLikeValue } from './llm-communication.service';
 import { parseWeightToGrams } from './weight-parsing';
 
 // Orchestrates cloud LLM-based extraction of all bean fields from OCR text.
@@ -79,7 +77,7 @@ export class CloudFieldExtractionService {
       undefined,
       signal,
     );
-    const source = this.mapSource(Array.isArray(parsed) ? parsed[0] : parsed);
+    const source = this.mapSource(parsed);
     delete source.topLevel.roastingDate;
     this.uiLog?.log(`[Product page] extracted: ${JSON.stringify(source)}`);
     return constructBeanFromExtractedData(source.topLevel, source.origin);
@@ -94,16 +92,12 @@ export class CloudFieldExtractionService {
     pageText: string,
     signal?: AbortSignal,
   ): Promise<{ bean: Bean; page: ProductPageResult }> {
-    const parsed = await this.ask(
+    const answer = await this.ask(
       (appendix) => buildCloudLabelAndPagePrompt(ocrText, pageText, appendix),
       undefined,
       undefined,
       signal,
     );
-    const answer = (Array.isArray(parsed) ? parsed[0] : parsed) as Record<
-      string,
-      unknown
-    >;
     const label = this.mapSource(answer.label ?? answer);
     if (!answer.label) {
       // Fields without their source: the date may be one of the page.
@@ -132,7 +126,7 @@ export class CloudFieldExtractionService {
     config: CloudLLMConfig | undefined,
     logger: { log(msg: string): void } | undefined,
     signal: AbortSignal | undefined,
-  ): Promise<unknown> {
+  ): Promise<Record<string, unknown>> {
     const log = logger ?? this.uiLog ?? { log: () => {} };
     const settings = this.uiSettingsStorage?.getSettings();
 
@@ -175,12 +169,12 @@ export class CloudFieldExtractionService {
 
     // 4. Parse JSON from response (handle potential markdown wrapping)
     // LLM response is unvalidated — all field access below is defensive
-    const parsed = extractJsonFromResponse(response.content);
-    if (!parsed) {
+    const answer = beanAnswer(response.content);
+    if (!answer) {
       throw new Error('Failed to parse JSON from cloud LLM response');
     }
 
-    return parsed;
+    return answer;
   }
 
   private mapSource(parsed: unknown): BeanSource {
@@ -260,9 +254,7 @@ export class CloudFieldExtractionService {
     }
 
     // Note
-    if (typeof rec.note === 'string' && !isNullLikeValue(rec.note)) {
-      result.note = rec.note.trim();
-    }
+    result.note = this.mapNote(rec.note);
 
     // Decaffeinated — JSON returns boolean true/false
     if (rec.decaffeinated === true || rec.decaffeinated === false) {
@@ -293,6 +285,17 @@ export class CloudFieldExtractionService {
     }
 
     return result;
+  }
+
+  /** The note as one text; some models answer with a list of its paragraphs. */
+  private mapNote(note: unknown): string | undefined {
+    const parts: unknown[] = Array.isArray(note) ? note : [note];
+    const paragraphs = parts
+      .filter((part) => typeof part === 'string')
+      .filter((part) => !isNullLikeValue(part));
+    return paragraphs.length > 0
+      ? paragraphs.map((part) => part.trim()).join('\n\n')
+      : undefined;
   }
 
   /**

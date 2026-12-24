@@ -21,6 +21,18 @@ describe('Cloud Bean Import Prompt', () => {
     });
   });
 
+  it('asks in every prompt to escape what would break the JSON', () => {
+    for (const prompt of [
+      buildCloudExtractionPrompt('label'),
+      buildCloudPagePrompt('page'),
+      buildCloudLabelAndPagePrompt('label', 'page'),
+    ]) {
+      expect(prompt).toContain(
+        'Inside strings, escape every quote as \\" and every line break as \\n.',
+      );
+    }
+  });
+
   describe('buildCloudExtractionPrompt', () => {
     const sampleOcrText =
       'LARGE: Ethiopia Yirgacheffe\nMEDIUM: Roasted by Coffee Co\nSMALL: 250g';

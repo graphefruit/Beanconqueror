@@ -37,6 +37,7 @@ const JSON_SCHEMA = `{
   ]
 }
 
+Inside strings, escape every quote as \\" and every line break as \\n.
 For blends: one object per component in "origins". For single origin: one object.`;
 
 /**

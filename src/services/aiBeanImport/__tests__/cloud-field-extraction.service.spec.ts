@@ -22,19 +22,15 @@ describe('CloudFieldExtractionService', () => {
     model: 'gpt-4o',
   };
 
-  /**
-   * Helper: wrap bean JSON in an OpenAI-compatible API response
-   * and configure fetchSpy to return it.
-   */
-  function mockFetchWithBeanJson(beanJson: object): void {
-    const responseContent = JSON.stringify(beanJson);
+  /** Helper: configure fetchSpy to answer with this text, word for word. */
+  function mockFetchWithContent(content: string): void {
     fetchSpy.and.returnValue(
       Promise.resolve({
         ok: true,
         status: 200,
         json: () =>
           Promise.resolve({
-            choices: [{ message: { content: responseContent } }],
+            choices: [{ message: { content } }],
             model: 'gpt-4o',
             usage: { prompt_tokens: 100, completion_tokens: 50 },
           }),
@@ -43,21 +39,18 @@ describe('CloudFieldExtractionService', () => {
   }
 
   /**
+   * Helper: wrap bean JSON in an OpenAI-compatible API response
+   * and configure fetchSpy to return it.
+   */
+  function mockFetchWithBeanJson(beanJson: object): void {
+    mockFetchWithContent(JSON.stringify(beanJson));
+  }
+
+  /**
    * Helper: wrap bean JSON in markdown code block, then in API response.
    */
   function mockFetchWithMarkdownWrappedJson(beanJson: object): void {
-    const responseContent = '```json\n' + JSON.stringify(beanJson) + '\n```';
-    fetchSpy.and.returnValue(
-      Promise.resolve({
-        ok: true,
-        status: 200,
-        json: () =>
-          Promise.resolve({
-            choices: [{ message: { content: responseContent } }],
-            model: 'gpt-4o',
-          }),
-      } as unknown as Response),
-    );
+    mockFetchWithContent('```json\n' + JSON.stringify(beanJson) + '\n```');
   }
 
   beforeEach(() => {
@@ -126,6 +119,40 @@ describe('CloudFieldExtractionService', () => {
       expect(bean.bean_information[0].farm).toBe('Konga');
       expect(bean.bean_information[0].farmer).toBe('Abebe Bekele');
     });
+
+    it('takes the bean out of a list', async () => {
+      mockFetchWithBeanJson([{ name: 'Guji', note: 'Grown high up.' }]);
+
+      const bean = await service.extractAllFields(
+        'sample OCR text',
+        mockConfig,
+        mockLogger,
+      );
+
+      expect(bean.name).toBe('Guji');
+      expect(bean.note).toBe('Grown high up.');
+    });
+
+    for (const [paragraphs, note] of [
+      [
+        ['Grown high up. ', 'NOT_FOUND', 7, 'Washed.'],
+        'Grown high up.\n\nWashed.',
+      ],
+      [['NOT_FOUND'], ''],
+      [[], ''],
+    ] as const) {
+      it(`joins a note that arrives as the paragraphs ${JSON.stringify(paragraphs)}`, async () => {
+        mockFetchWithBeanJson({ name: 'Guji', note: paragraphs });
+
+        const bean = await service.extractAllFields(
+          'sample OCR text',
+          mockConfig,
+          mockLogger,
+        );
+
+        expect(bean.note).toBe(note);
+      });
+    }
 
     it('should handle markdown-wrapped JSON response', async () => {
       // WHY: Some models wrap their JSON in ```json ... ``` code blocks
@@ -618,6 +645,16 @@ describe('CloudFieldExtractionService', () => {
   // ── Error handling ─────────────────────────────────────────────────
 
   describe('error handling', () => {
+    it('fails for an answer of which only a part can be read', async () => {
+      mockFetchWithContent(
+        '{"name":"Guji","note":"They call it "the best".","origins":[{"country":"Ethiopia"}]}',
+      );
+
+      await expectAsync(
+        service.extractAllFields('sample OCR text', mockConfig, mockLogger),
+      ).toBeRejectedWithError('Failed to parse JSON from cloud LLM response');
+    });
+
     it('should throw on malformed JSON response', async () => {
       // Arrange
       fetchSpy.and.returnValue(
@@ -751,6 +788,19 @@ describe('CloudFieldExtractionService', () => {
           /^\[Product page\] extracted: \{.*"Grown in Tolima\.".*\}$/,
         ),
       );
+    });
+
+    it('reads both sources where the note of the page has raw line breaks', async () => {
+      mockFetchWithContent(`{
+        "label": { "name": "Kiambu", "roasting_date": "2026-12-01" },
+        "website": { "name": "Kiambu AA", "note": "Grown high up.\n\nWashed." }
+      }`);
+
+      const { bean, page } = await service.extractFromLabelAndPage('a', 'b');
+
+      expect(page).toBe('read');
+      expect(bean.note).toBe('Grown high up.\n\nWashed.');
+      expect(bean.roastingDate).toBe('2026-12-01');
     });
 
     it('sends the origin a shop page shows and takes it into the bean', async () => {
