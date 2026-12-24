@@ -230,6 +230,8 @@ export interface BrewSessionDriver {
   tapPressure(): Promise<void>;
   /** Takes back the shot that was imported. */
   undoImport(): Promise<void>;
+  /** Tells that only one of the two cups of an espresso is on the scale. */
+  weighOneOfTwoCups(): Promise<void>;
   /** The phone shows another app, or this one again. */
   showApp(shown: boolean): Promise<void>;
   /** Taps twice with two fingers, which VoiceOver hands to the app. */

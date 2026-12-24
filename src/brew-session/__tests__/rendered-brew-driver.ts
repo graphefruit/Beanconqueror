@@ -435,6 +435,14 @@ export class RenderedBrewDriver implements BrewSessionDriver {
     await advance();
   }
 
+  public async weighOneOfTwoCups(): Promise<void> {
+    this.find(
+      'brew-brewing-graph ion-checkbox',
+      'box for one of two cups',
+    ).click();
+    await advance();
+  }
+
   public async showApp(shown: boolean): Promise<void> {
     await this.radio.showApp(shown);
     await advance();
