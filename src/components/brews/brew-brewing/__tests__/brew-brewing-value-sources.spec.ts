@@ -19,6 +19,7 @@ import {
 } from '../../../../brew-session/__tests__/silent-machine-stubs';
 import { twoScales } from '../../../../brew-session/__tests__/two-scales';
 import { XeniaStub } from '../../../../brew-session/__tests__/xenia-stub';
+import { SCALE_TIMER_COMMAND } from '../../../../classes/devices/bluetoothDevice';
 import { GaggimateDevice } from '../../../../classes/preparationDevice/gaggimate/gaggimateDevice';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
 import { LiveViewHarness } from '../../../../test-utils/live-view-harness';
@@ -204,10 +205,34 @@ describe('BrewBrewingComponent and where its values come from', () => {
     expect(curveNames()).toEqual([]);
   });
 
+  it('leaves a sensor as it is that only starts the brew beside a machine, also when the pressure is tapped', async () => {
+    await form.open({
+      machine: new XeniaStub({ start: 0 }),
+      settings: { pressure_threshold_active: true },
+    });
+    const { commands } = form.sensor;
+    expect(commands).toEqual(['ZERO', 'ENABLE']);
+
+    valueTiles()
+      .find((tile) => tile.textContent.includes(PRESSURE))
+      .click();
+    await form.settle();
+    expect(form.sensor.commands).toEqual(commands);
+  });
+
   describe('beside a machine whose shots are only imported', () => {
-    beforeEach(() => open({ machine: importedMachineStub('GAGGIMATE') }));
+    const SAMPLES = [0, 250, 500].map((t) => ({ t, cp: 9, ct: 93, v: 12 }));
+    const importIt = () => {
+      spyOn(GaggimateDevice.prototype, 'getRecentShots').and.resolveTo('[]');
+      return importShot(driver, {
+        ms: 500,
+        beverageQuantity: 12,
+        flow: GaggimateDevice.returnBrewFlowForShotData(SAMPLES, 5),
+      });
+    };
 
     it('shows nothing live, as it tells nothing', async () => {
+      await open({ machine: importedMachineStub('GAGGIMATE') });
       expect(tileNames()).toEqual([]);
       expect(curveNames()).toEqual([]);
       await driver.press('timer');
@@ -216,13 +241,8 @@ describe('BrewBrewingComponent and where its values come from', () => {
     });
 
     it('has a chip for each curve of the shot that was imported, until that is taken back', async () => {
-      spyOn(GaggimateDevice.prototype, 'getRecentShots').and.resolveTo('[]');
-      const samples = [0, 250, 500].map((t) => ({ t, cp: 9, ct: 93, v: 12 }));
-      await importShot(driver, {
-        ms: 500,
-        beverageQuantity: 12,
-        flow: GaggimateDevice.returnBrewFlowForShotData(samples, 5),
-      });
+      await open({ machine: importedMachineStub('GAGGIMATE') });
+      await importIt();
       expect(curveNames()).toContain(PRESSURE);
       expect(curveNames()).toContain(TEMPERATURE);
       expect(curveNames()).toContain('BREW_FLOW_WEIGHT');
@@ -231,6 +251,17 @@ describe('BrewBrewingComponent and where its values come from', () => {
       tap(document.body, 'SHOT_IMPORT.UNDO_SPOKEN');
       await form.settle();
       expect(curveNames()).toEqual([]);
+    });
+
+    it('has only those of the scale again once the brew is reset at that', async () => {
+      const scale = new RecordedScale();
+      await open({ machine: importedMachineStub('GAGGIMATE'), scale });
+      await importIt();
+      expect(curveNames()).toContain(PRESSURE);
+
+      scale.pressButton(SCALE_TIMER_COMMAND.RESET);
+      await driver.wait(1000);
+      expect(curveNames()).toEqual(WEIGHT_CURVES);
     });
   });
 
