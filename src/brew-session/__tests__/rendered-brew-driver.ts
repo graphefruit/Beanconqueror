@@ -31,14 +31,13 @@ import {
 } from '../../stores/preparations/machine-rules';
 import { PreparationStore } from '../../stores/preparations/preparation.store';
 import { StopProgram } from '../../stores/preparations/stop-weight-rules';
-import { accessibleName } from '../../test-utils/accessible-name';
 import {
   advance,
   drainMicrotasks,
   suspendFor,
 } from '../../test-utils/fake-clock';
 import { STORED_BREW } from '../../test-utils/stored-entries';
-import { tap as tapByName } from '../../test-utils/tap';
+import { buttonName, tap as tapByName } from '../../test-utils/tap';
 import { typeText } from '../../test-utils/type-into';
 import type { BaristaScreen } from './barista-screen';
 import type {
@@ -178,8 +177,7 @@ export class RenderedBrewDriver implements BrewSessionDriver {
   }
 
   public mainName(): string {
-    const main = this.bar().querySelector('.main');
-    return main.ariaLabel ?? accessibleName(main);
+    return buttonName(this.bar().querySelector<HTMLButtonElement>('.main'));
   }
 
   public async tap(action: BrewBarAction): Promise<void> {
