@@ -1842,8 +1842,9 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     if (!this.timer) {
       return;
     }
-    // The app and the scale button may both start while one still tares or waits.
-    if (this.startPressedRunning) {
+    // A tap, the button of the scale and a sensor can all ask for the start, also
+    // while one of them still tares or waits. The clock belongs to the first.
+    if (this.startPressedRunning || this.timer.isTimerRunning()) {
       return;
     }
     this.startPressedRunning = true;

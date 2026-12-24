@@ -4,7 +4,7 @@ import { ISettings } from '../../interfaces/settings/iSettings';
 import type { StartCause } from '../rules/start-rules';
 import { BleScale, SCALES } from './ble-scales';
 import { BlePressureSensor, BleThermometer } from './ble-sensors';
-import { BrewSessionDriver } from './brew-session-driver';
+import { BrewSessionDriver, BrewSetup } from './brew-session-driver';
 import {
   aMeticulous,
   MachineStub,
@@ -226,6 +226,53 @@ describe('What starts a brew', () => {
       });
     }
   }
+
+  describe('while the scale still gets its time for the tare that a hot thermometer asks for', () => {
+    const openWithCup = async (setup: Partial<BrewSetup> = {}) => {
+      await openWith(
+        { scale, pressure, thermometer },
+        {
+          style: ESPRESSO,
+          // Such a scale is not set back yet when the form is there.
+          unanswered: true,
+          ...setup,
+          settings: {
+            pressure_threshold_active: true,
+            temperature_threshold_active: true,
+            ...setup.settings,
+          },
+        },
+      );
+      scale.put({ vessel: 250 });
+      thermometer.put(60);
+      await driver.wait(5000);
+    };
+    const heatUp = async () => {
+      thermometer.put(95);
+      await driver.wait(300);
+      expect(phase()).withContext('with the tare under way').toBe('before');
+    };
+
+    for (const [name, happens] of [
+      ['the pressure', () => pressure.put(9)],
+      ['the button of the scale', () => scale.pressButton('start')],
+      ['a tap', () => driver.press('start')],
+    ] as const) {
+      for (const bluetooth_command_delay of [900, 1500]) {
+        it(`${name}, whose clock runs on when the thermometer comes ${bluetooth_command_delay} ms later`, async () => {
+          await openWithCup({ settings: { bluetooth_command_delay } });
+          const told = driver.result().messages;
+          await heatUp();
+          await happens();
+          await driver.wait(2150);
+
+          const { brew, messages } = driver.result();
+          expect([phase(), brew.brew_time]).toEqual(['running', 2]);
+          expect(messages).toEqual(told);
+        });
+      }
+    }
+  });
 
   it('in the barista mode, which has no button for it: the machine, and still the button of the scale', async () => {
     machine = new SanremoStub({ stored: { stopAtWeightP1: 36 } });
