@@ -259,13 +259,13 @@ export function performFlowCut(
 
 /**
  * Sets the brew values of a saved cut on `brew`. A quantity that was not
- * entered stays empty.
+ * entered stays empty, and as in a recording only a weight above 0 is one.
  */
 export function applyFlowCut(brew: FlowCutBrewFields, cut: FlowCutSave): void {
   brew.brew_time = cut.brew_time;
   brew.brew_time_milliseconds = cut.brew_time_milliseconds;
   for (const amount of WEIGHED_AMOUNTS) {
-    if (cut[amount] !== undefined && brew[amount] > 0) {
+    if (cut[amount] > 0 && brew[amount] > 0) {
       brew[amount] = cut[amount];
     }
   }

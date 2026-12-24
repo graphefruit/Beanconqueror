@@ -414,6 +414,19 @@ describe('BrewPopoverCutComponent', () => {
       expect(cutAt(2, filter)).toEqual([300, 260]);
     });
 
+    for (const [what, grams] of [
+      ['whose machine has no scale', [0, 0, 0, 0]],
+      ['whose cup was lifted before the end', [0, 36, -150, -150]],
+    ] as const) {
+      it(`keeps the beverage of a shot ${what}`, () => {
+        const espresso = brew(ESPRESSO, { brew_beverage_quantity: 36 });
+        open(espresso, { weight: weights(...grams) });
+        cutAt(2, espresso);
+
+        expect(espresso.brew_beverage_quantity).toBe(36);
+      });
+    }
+
     it('leaves an amount empty that was not entered', () => {
       const empty = brew(POUR_OVER, {
         brew_quantity: 0,
