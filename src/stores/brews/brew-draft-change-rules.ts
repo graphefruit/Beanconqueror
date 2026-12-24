@@ -17,28 +17,33 @@ import {
   followingGrind,
   GRIND_FIELDS,
   MillSources,
+  onOtherBurrs,
   takenMill,
 } from './brew-draft-mill-rules';
 import {
   copiedValues,
+  DraftPreparation,
   DraftStart,
+  EarlierBrew,
   emptied,
   hiddenFields,
   isEmpty,
   isOfParts,
   sourceOf,
+  takenValue,
+  TakingBrew,
   valuesOfBrew,
 } from './brew-draft-rules';
 import { beanAsGroup, GrindField } from './brew-prefill-index';
 import { newestWith } from './prefill-rules';
 
 /**
- * What follows when bean, preparation or grinder of a brew change, as pure
- * functions. What was taken over follows. What the user or a device entered
- * stays, and a value of the user gets the other one as a suggestion. A grind
- * size never comes from another grinder, other burrs or another preparation,
- * and one that was taken over does not stay beside them. The bean never
- * follows.
+ * What follows when bean, preparation or grinder of a brew change, or the
+ * earlier brew it is filled from, as pure functions. What was taken over
+ * follows. What the user or a device entered stays, and a value of the user
+ * gets the other one as a suggestion. A grind size never comes from another
+ * grinder, other burrs or another preparation, and one that was taken over does
+ * not stay beside them. The bean never follows.
  */
 
 export interface ChangeSources extends MillSources {
@@ -51,6 +56,11 @@ export interface ChangeSources extends MillSources {
 /** What a change of the preparation asks besides. */
 export type PreparationSources = ChangeSources &
   Pick<DraftStart, 'milliseconds' | 'vesselOf'>;
+
+/** What a change of the source asks besides: the accessories of the preparation. */
+export type EarlierBrewSources = ChangeSources &
+  Pick<DraftStart, 'milliseconds'> &
+  Pick<DraftPreparation, 'tools'>;
 
 /** What the choice means for a field; without a value found it is emptied. */
 interface Offer {
@@ -143,8 +153,73 @@ export function changePreparation(
   );
 }
 
+/** Fields that follow another earlier brew in a way of their own, or never. */
+const NOT_OF_SOURCE: ReadonlySet<DraftField> = new Set<DraftField>([
+  'bean_type',
+  'method_of_preparation',
+  'mill',
+]);
+
+/**
+ * Another earlier brew with the preparation of this one to take the values
+ * from: this brew then holds what it would have if it had been opened with
+ * that one. Its bean and preparation stay, which the user has chosen.
+ */
+export function changeSource(
+  draft: BrewDraft,
+  brew: object,
+  sources: EarlierBrewSources,
+): BrewDraft {
+  if (!follows(draft)) {
+    return draft;
+  }
+  const from: EarlierBrew = {
+    values: valuesOfBrew(brew),
+    source: sourceOf(brew, 'chosen'),
+    method: draft.values.method_of_preparation,
+    tools: sources.tools,
+  };
+  const taking: TakingBrew = { ...sources, entry: draft.entry };
+  const mill = sourceMill(draft, from, taking, sources);
+  const values = { ...draft.values, ...mill?.found.values };
+  const others = DRAFT_FIELDS.filter(
+    (field) =>
+      sources.shows(field) &&
+      sources.fills(field) &&
+      !NOT_OF_SOURCE.has(field) &&
+      !isOfParts(field, draft.values) &&
+      // That of a new brew goes with its preparation, whatever brew it is.
+      (field !== 'vessel' || draft.entry === 'repeat'),
+  ).map((field): Offer => {
+    const found = takenValue(field, from, taking, values);
+    return isEmpty(field, found.values) ? { field } : { field, found };
+  });
+  return changed(draft, 'source', {}, mill ? [mill, ...others] : others);
+}
+
+/** The grinder of the earlier brew, when it is another one or has other burrs. */
+function sourceMill(
+  draft: BrewDraft,
+  from: EarlierBrew,
+  taking: TakingBrew,
+  { shows, fills }: ChangeSources,
+): Offer | undefined {
+  const found =
+    shows('mill') && fills('mill') && !isEntered(draft, 'mill')
+      ? takenValue('mill', from, taking, draft.values)
+      : undefined;
+  const before = draft.values;
+  const isOther =
+    found !== undefined &&
+    (before.mill === '' ||
+      onOtherBurrs(before, { ...before, ...found.values }, taking));
+  return isOther ? { field: 'mill', found } : undefined;
+}
+
 /** Nothing follows in a stored brew, or once a brew has started. */
-function follows(draft: BrewDraft): boolean {
+function follows(
+  draft: BrewDraft,
+): draft is BrewDraft & { readonly entry: 'new' | 'repeat' } {
   return draft.entry !== 'edit' && !draft.brewed;
 }
 
@@ -272,7 +347,9 @@ function changed(
   const taken = open.filter(
     ({ field }) =>
       // Accessories belong to the preparation, also those the user chose.
-      field === 'method_of_preparation_tool' || !isEntered(draft, field),
+      (of === 'method_of_preparation' &&
+        field === 'method_of_preparation_tool') ||
+      !isEntered(draft, field),
   );
   const values = Object.assign(
     { ...draft.values, ...chosen },
@@ -294,7 +371,8 @@ function changed(
     origins: {
       ...omit(draft.origins, [...taken.map(({ field }) => field), ...dropped]),
       ...originsOf(taken),
-      [of]: { kind: 'own' },
+      // The source is no field, each value names it itself.
+      ...(of !== 'source' && { [of]: { kind: 'own' } }),
     },
     change: {
       of,
@@ -426,9 +504,17 @@ export function undoChange(
   if (!change || draft.brewed) {
     return draft;
   }
-  const goes: DraftField[] = [...hidden(draft, shows), 'grind_size'];
+  const goes = hidden(draft, shows);
   if (change.of === 'method_of_preparation') {
     goes.push('method_of_preparation_tool');
+  }
+  // Another source leaves bean and preparation, so a grind size only goes with
+  // the grinder that it may have brought.
+  if (
+    change.of !== 'source' ||
+    differs('mill', change.before.values, draft.values)
+  ) {
+    goes.push('grind_size');
   }
   return difference(change.entered, goes).reduce(
     (restored, field) =>
