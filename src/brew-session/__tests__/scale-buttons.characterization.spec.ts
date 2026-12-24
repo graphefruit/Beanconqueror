@@ -68,6 +68,21 @@ describe('A button of the scale', () => {
       });
     }
 
+    it('starts clock and recording also on the open protocol, where that is chosen for the scale (lunar)', async () => {
+      await open('lunarOpen', {
+        settings: { bluetooth_scale_acaia_connection_mode: 'V3' },
+      });
+      const told = await scale.commandsDuring(async () => {
+        scale.pressButton('start');
+        await pourFrom(0, 3);
+      });
+
+      expect(phase()).toBe('running');
+      expect(driver.result().brew.brew_time).toBe(3);
+      expect(weights().at(-1)).toBe(14.5);
+      expect(told).toEqual([]);
+    });
+
     it('starts nothing a second time when a DiFluid only repeats the start of the app', async () => {
       await open('difluid');
       const told = await scale.commandsDuring(async () => {

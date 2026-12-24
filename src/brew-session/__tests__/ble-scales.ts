@@ -86,6 +86,26 @@ const DIFLUID: Omit<ScaleKind, 'type' | 'name'> = {
   buttons: { start: [0xdf, 0xdf, 0x03, 0x02, 0x01, 0x02, 0xc6] },
 };
 
+/** What an Acaia takes and tells on the open protocol; its timer needs a quarter of a second for each command. */
+const ACAIA_OPEN: Omit<ScaleKind, 'name' | 'characteristics'> = {
+  type: ScaleType.LUNAR,
+  commands: {
+    TARE: /^EF DD 04 00 00 00$/,
+    // With a count and its checksum.
+    START: /^EF DD 0D .. 00 .. 00$/,
+    STOP: /^EF DD 0D .. 02 .. 02$/,
+    RESET: /^EF DD 0D .. 01 .. 01$/,
+  },
+  besides: /^EF DD (06|0B|0C) /,
+  weight: (grams) => acaiaEvent(5, ...acaiaWeight(grams)),
+  buttons: {
+    tare: acaiaEvent(8, 0),
+    start: acaiaEvent(8, 8),
+    stop: acaiaEvent(8, 10),
+    reset: acaiaEvent(8, 9),
+  },
+};
+
 export const SCALES = {
   /** A scale with a timer that takes each command once and reports no button. */
   eureka: {
@@ -177,9 +197,9 @@ export const SCALES = {
       reset: acaiaEvent(8, 9, 7, ...NO_TIME, ...acaiaWeight(0)),
     },
   },
-  /** An Acaia on the open protocol, whose timer needs a quarter of a second for each command. */
+  /** An Acaia that has always been on the open protocol, whatever connection mode is chosen. */
   pyxis: {
-    type: ScaleType.LUNAR,
+    ...ACAIA_OPEN,
     name: 'ACAIAS-P1A2B',
     characteristics: [
       {
@@ -191,21 +211,12 @@ export const SCALES = {
         characteristic: '0000FE41-8E22-4541-9D4C-21EDAE82ED19',
       },
     ],
-    commands: {
-      TARE: /^EF DD 04 00 00 00$/,
-      // With a count and its checksum.
-      START: /^EF DD 0D .. 00 .. 00$/,
-      STOP: /^EF DD 0D .. 02 .. 02$/,
-      RESET: /^EF DD 0D .. 01 .. 01$/,
-    },
-    besides: /^EF DD (06|0B|0C) /,
-    weight: (grams) => acaiaEvent(5, ...acaiaWeight(grams)),
-    buttons: {
-      tare: acaiaEvent(8, 0),
-      start: acaiaEvent(8, 8),
-      stop: acaiaEvent(8, 10),
-      reset: acaiaEvent(8, 9),
-    },
+  },
+  /** The scale of `lunar` as a new installation connects it: on the open protocol. */
+  lunarOpen: {
+    ...ACAIA_OPEN,
+    name: 'LUNAR-1A2B',
+    characteristics: [{ service: '1820', characteristic: '2A80' }],
   },
 } satisfies Record<string, ScaleKind>;
 

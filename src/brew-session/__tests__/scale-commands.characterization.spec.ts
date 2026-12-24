@@ -195,7 +195,10 @@ describe('A scale in a brew', () => {
 
   describe('from the start to leaving', () => {
     /** Runs a brew that goes on after "Done" and is reset in the end. */
-    const toldInSteps = async (scale: BleScale) => {
+    const toldInSteps = async (
+      scale: BleScale,
+      settings: Partial<ISettings> = {},
+    ) => {
       const step = (run: () => Promise<void>) =>
         scale.toldDuring(async () => {
           await run();
@@ -203,7 +206,7 @@ describe('A scale in a brew', () => {
           await driver.wait(500);
         });
       return {
-        open: await step(() => openWith({ scale })),
+        open: await step(() => openWith({ scale }, { settings })),
         start: await step(() => driver.press('start')),
         finish: await step(() => driver.press('finish')),
         resume: await step(() => driver.press('resume')),
@@ -270,19 +273,26 @@ describe('A scale in a brew', () => {
       ['difluid', setBackWith('TARE', 'STOP')],
       ['difluidTi', setBackWith('TARE', 'STOP')],
     ];
+    const wordsOf = (told: Awaited<ReturnType<typeof toldInSteps>>) =>
+      Object.fromEntries(
+        Object.entries(told).map(([step, commandsOfIt]) => [
+          step,
+          commandsOfIt.map(([, command]) => command),
+        ]),
+      );
     for (const [kind, commands] of kinds) {
       it(`is told so in its own words (${kind})`, async () => {
         const told = await toldInSteps(new BleScale(SCALES[kind]));
-        expect(
-          Object.fromEntries(
-            Object.entries(told).map(([step, commandsOfIt]) => [
-              step,
-              commandsOfIt.map(([, command]) => command),
-            ]),
-          ),
-        ).toEqual(commands);
+        expect(wordsOf(told)).toEqual(commands);
       });
     }
+
+    it('is told so on the open protocol where that is chosen for it (lunar)', async () => {
+      const told = await toldInSteps(new BleScale(SCALES.lunarOpen), {
+        bluetooth_scale_acaia_connection_mode: 'V3',
+      });
+      expect(wordsOf(told)).toEqual(ONCE);
+    });
 
     itKnownWrong(
       VARIA_RESET,
