@@ -212,19 +212,24 @@ export class SanremoBrewMachine implements BrewMachine {
   }
 
   /**
-   * A start waits for the stop of the shot before, see `underWatch`. Resolves whether it is
-   * still wanted then: a stop and the end of the brew take it back, and so does another
-   * choice that the app starts nothing for.
+   * A start waits for the stop of the shot before, see `underWatch`, and then until the
+   * brew is ready for it. Resolves whether it is still wanted: a stop and the end of the
+   * brew take it back, and so does another choice that the app starts nothing for.
    */
   private async isWantedAfter(stop: Promise<unknown>): Promise<boolean> {
+    const { listening } = this;
     const start = new AbortController();
     this.waitingStart = start;
-    this.listening?.onEnd(() => start.abort());
+    listening?.onEnd(() => start.abort());
+    const isWanted = () => !start.signal.aborted && this.isStartedByApp();
     await stop;
+    if (isWanted()) {
+      await listening?.listener.startsLate?.();
+    }
     if (this.waitingStart === start) {
       this.waitingStart = undefined;
     }
-    return !start.signal.aborted && this.isStartedByApp();
+    return isWanted();
   }
 
   private onlyRecords(): boolean {

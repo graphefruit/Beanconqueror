@@ -70,9 +70,57 @@ describe('SanremoBrewMachine, started again right after a stop', () => {
       await advance(10_000);
       expect(received().length).toBe(3);
       expect(stub.brews).toBeTrue();
-      expect(brew.heard()).toEqual(['P1 started']);
+      const isLate = sentAfter > ms;
+      expect(brew.heard()).toEqual(
+        isLate ? ['startsLate', 'P1 started'] : ['P1 started'],
+      );
     });
   }
+
+  describe('waits for the brew to get ready as well', () => {
+    let late: ReturnType<typeof startAgain>;
+    let asked: jasmine.Spy<NotedBrew['startsLate']>;
+    let ready: () => void;
+
+    beforeEach(async () => {
+      await brewAndStop(new SanremoStub());
+      await advance(700);
+      late = startAgain();
+      asked = spyOn(brew, 'startsLate').and.returnValue(
+        new Promise((resolve) => (ready = resolve)),
+      );
+    });
+
+    it('from the moment on in which the stop is confirmed', async () => {
+      await advance(1299);
+      expect(asked).not.toHaveBeenCalled();
+      await advance(1);
+      expect(asked).toHaveBeenCalledTimes(1);
+      await advance(500);
+      expect(received()).toEqual([START_P1, STOP_P1]);
+
+      ready();
+      await settle(late.started);
+      expect(received()).toEqual([START_P1, STOP_P1, START_P1]);
+      expect(waited()).toBe(2500);
+    });
+
+    for (const [name, end] of [
+      ['its own stop is asked for', () => void machine.stop('brewOver')],
+      ['the brew has ended', () => late.end()],
+      ['the app is to record only', () => choose(SanremoYOUMode.LISTENING)],
+    ] as const) {
+      it(`and is not started any more once ${name} by then`, async () => {
+        await advance(1500);
+        end();
+        ready();
+        await settle(late.started);
+        await advance(10_000);
+        expect(received()).toEqual([START_P1, STOP_P1]);
+        expect(stub.brews).toBeFalse();
+      });
+    }
+  });
 
   it('tells the brew nothing of the shot before, also where that shows only now as it was stopped so early', async () => {
     stub = new SanremoStub();
@@ -87,7 +135,7 @@ describe('SanremoBrewMachine, started again right after a stop', () => {
     await settle(Promise.all([first, startAgain().started]));
     await advance(3000);
     expect(received()).toEqual([START_P1, STOP_P1, START_P1]);
-    expect(brew.heard()).toEqual(['P1 started']);
+    expect(brew.heard()).toEqual(['startsLate', 'P1 started']);
   });
 
   it('brews one of a place as well, which takes another way to the machine', async () => {
@@ -131,6 +179,7 @@ describe('SanremoBrewMachine, started again right after a stop', () => {
       void startAgain();
       await advance();
       expect(stub.received.at(-1)).toEqual({ at, command: START_P1 });
+      expect(brew.heard()).withContext('the brew is ready').toEqual([]);
     };
 
     it('after a shot that has ended by itself, for which no stop was needed', async () => {

@@ -75,6 +75,12 @@ export class NotedBrew implements MachineListener {
     this.add('awaitsShot', key);
   }
 
+  /** Ready at once, as on a scale that shows 0 g. */
+  public startsLate(): Promise<void> {
+    this.add('startsLate');
+    return Promise.resolve();
+  }
+
   /** As in the brew the line changes once the order has failed. */
   public note(line: string, taken: Promise<unknown>): void {
     const at = this.told.length;

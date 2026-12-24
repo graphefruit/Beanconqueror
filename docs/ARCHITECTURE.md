@@ -1434,6 +1434,15 @@ the button of the scale or by a sensor: a report that comes later takes back
 nothing of what was timed and weighed since, and the values of the machine join
 it. That goes for a machine as well which a tap would have started.
 
+A Sanremo YOU can get its start seconds after the tap as well, as that waits until the
+shot before has stopped for good. There the brew throws away what it has measured since
+the tap as soon as this start can go out, and not with the report (`startsLate()` of the
+listener, `beginLate()` of the graph component): where the connection breaks by then, the
+report comes in the middle of the shot, and a tare would take off what is in the cup. It
+gets ready as after any tap: what was put on the scale meanwhile is tared, and the
+machine starts once that shows. The graph is cleared only then, as the first weights of a
+new one count whatever they are, and those of a cup would stop the shot at once.
+
 Every stop of a brew ends the reading of its machine (`leaveMachine()` of the
 graph component), whether the app told that one to stop or not: what it
 reports afterwards is no part of the brew, and its next shot would begin in it.
@@ -1476,10 +1485,11 @@ moment after its stop. The next brew, for which the barista mode listens a secon
 later, does not take it for a new one, unless the stop has failed. Its start has to wait
 as well. The driver watches a stop for two seconds or more, and would take a shot that
 begins meanwhile for the one before, running again, and stop it. So the start goes out
-once that stop is settled (`underWatch`), and not at all when "Done" or the end of the
-brew comes first. The brew hears nothing of a shot that shows by then, as its own is
-still to come. The brew form and the barista mode differ in two options: whether the
-paddle counts as a shot, and whether each program stops at a weight of its own.
+once that stop is settled (`underWatch`) and the brew is ready for it, and not at all
+when "Done" or the end of the brew comes first. The brew hears nothing of a shot that
+shows by then, as its own is still to come. The brew form and the barista mode differ in
+two options: whether the paddle counts as a shot, and whether each program stops at a
+weight of its own.
 
 The part of the Meticulous has two: `meticulous.ts` loads the chosen profile and
 starts it, or nothing where that fails or takes more than twenty seconds, as a

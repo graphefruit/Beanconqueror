@@ -1831,6 +1831,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
           this.cover = this.uiAlert.showLoadingSpinner(key);
         }
       },
+      startsLate: () => this.beginLate(),
       shotStarted: ({ profile }, key) => {
         endIsKnown = false;
         this.brewEnd.forget();
@@ -2102,6 +2103,20 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       this.dropReadingsOfWait();
     }
     this.updateChart();
+  }
+
+  /**
+   * The machine gets its start only now, so the brew begins as after a tap at this moment.
+   * The graph is cleared only once the scale shows 0 g: the first weights of a new one
+   * count whatever they are, and those of a cup would stop the shot.
+   */
+  private async beginLate(): Promise<void> {
+    const listening = this.endListening;
+    await this.timerStartPressed('button');
+    if (this.endListening === listening) {
+      this.clearRecording();
+      this.beginShot();
+    }
   }
 
   /** The app waits no longer and the brew runs, with the report of the machine or without. */
