@@ -1,7 +1,7 @@
-import { PreparationDeviceType } from '../../../../classes/preparationDevice';
 import { Settings } from '../../../../classes/settings/settings';
 import { DEFAULT_GRAPH_COLORS } from '../../../../data/defaultGraphColors';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
+import { NO_SUPPLIERS } from '../../../../test-utils/no-suppliers';
 import {
   customSeriesDef,
   fixedSeriesDef,
@@ -19,7 +19,6 @@ import {
   liveTileColumns,
   liveViewport,
   shownReferenceDefs,
-  type ConnectedDevices,
 } from '../live-series-state';
 
 const translate = (key: string): string => `t(${key})`;
@@ -286,57 +285,22 @@ describe('initiallyHidden', () => {
 });
 
 describe('awaitedLiveSeries', () => {
-  const none: ConnectedDevices = {
-    scale: false,
-    scaleTwoWeights: false,
-    pressure: false,
-    temperature: false,
-    machine: undefined,
-    style: PREPARATION_STYLE_TYPE.ESPRESSO,
-  };
-  const ids = (devices: Partial<ConnectedDevices>): SeriesId[] => [
-    ...awaitedLiveSeries({ ...none, ...devices }),
-  ];
-
-  it('awaits weight and both flows from a scale', () => {
-    expect(ids({ scale: true })).toEqual([
-      'weight',
-      'flowPerSecond',
-      'realtimeFlow',
-    ]);
-    expect(ids({})).toEqual([]);
-  });
-
-  it('awaits pressure from a sensor only for espresso, temperature always', () => {
-    expect(ids({ pressure: true, temperature: true })).toEqual([
-      'pressure',
-      'temperature',
-    ]);
-    expect(
-      ids({ pressure: true, style: PREPARATION_STYLE_TYPE.POUR_OVER }),
-    ).toEqual([]);
-  });
-
-  it('awaits what a machine and a scale with two weights deliver', () => {
-    expect(ids({ machine: PreparationDeviceType.METICULOUS })).toEqual([
-      'weight',
-      'flowPerSecond',
-      'realtimeFlow',
-      'pressure',
-    ]);
-    expect(ids({ machine: PreparationDeviceType.SANREMO_YOU })).toEqual([
-      'pressure',
-      'temperature',
-      'waterDispensed',
-      'waterDispensedFlowSecond',
-    ]);
-    expect(ids({ machine: PreparationDeviceType.GAGGIMATE })).toContain(
-      'waterDispensed',
-    );
-    expect(ids({ scaleTwoWeights: true })).toEqual([
-      'weightSecond',
-      'realtimeFlowSecond',
-    ]);
+  it('are the series of each value that somebody delivers, whoever that is', () => {
+    expect(awaitedLiveSeries(NO_SUPPLIERS)).toEqual([]);
+    for (const [by, ids] of [
+      [{ weight: 'scale' }, ['weight', 'flowPerSecond', 'realtimeFlow']],
+      [{ weight: 'machine' }, ['weight', 'flowPerSecond', 'realtimeFlow']],
+      [{ secondWeight: 'scale' }, ['weightSecond', 'realtimeFlowSecond']],
+      [
+        { pressure: 'pressureSensor', temperature: 'machine' },
+        ['pressure', 'temperature'],
+      ],
+      [{ water: 'machine' }, ['waterDispensed', 'waterDispensedFlowSecond']],
+    ] as const) {
+      expect(awaitedLiveSeries({ ...NO_SUPPLIERS, ...by }))
+        .withContext(JSON.stringify(by))
+        .toEqual([...ids]);
+    }
   });
 });
 
@@ -360,30 +324,29 @@ describe('shownReferenceDefs', () => {
   const live = [...fixed('live', 'weight'), custom('live', 'boiler')];
   const ids = (defs: SeriesDef[]): SeriesId[] => defs.map((def) => def.id);
 
-  it('shows pressure and temperature only with such a sensor, never the second scale', () => {
-    expect(
-      ids(
-        shownReferenceDefs(references, live, {
-          pressure: false,
-          temperature: false,
-        }),
-      ),
-    ).toEqual([
+  it('shows pressure and temperature only beside such a live series, never the second scale', () => {
+    const always = [
       'weight',
       'flowPerSecond',
       'realtimeFlow',
       'waterDispensed',
       'waterDispensedFlowSecond',
       'custom:boiler',
-    ]);
-    const withSensors = ids(
-      shownReferenceDefs(references, live, {
-        pressure: true,
-        temperature: true,
-      }),
+    ];
+    expect(ids(shownReferenceDefs(references, live, new Set()))).toEqual(
+      always as SeriesId[],
     );
-    expect(withSensors).toContain('pressure');
-    expect(withSensors).toContain('temperature');
+    const shown = ids(
+      shownReferenceDefs(
+        references,
+        live,
+        new Set<SeriesId>(['pressure', 'temperature', 'weightSecond']),
+      ),
+    );
+    expect(shown.filter((id) => !always.includes(id))).toEqual([
+      'pressure',
+      'temperature',
+    ]);
   });
 });
 
@@ -439,60 +402,18 @@ describe('liveViewport', () => {
 });
 
 describe('liveTileColumns', () => {
-  const none = {
-    scale: false,
-    pressure: false,
-    temperature: false,
-    machine: undefined,
-    style: PREPARATION_STYLE_TYPE.ESPRESSO,
-  };
-
-  it('gives a connected Meticulous three tiles of four columns', () => {
-    expect(
-      liveTileColumns({ ...none, machine: PreparationDeviceType.METICULOUS }),
-    ).toBe(4);
-  });
-
-  it('fits scale, pressure and temperature in four tiles of three', () => {
-    expect(
-      liveTileColumns({
-        ...none,
-        scale: true,
-        pressure: true,
-        temperature: true,
-      }),
-    ).toBe(3);
-  });
-
-  it('splits the row in halves for the scale alone', () => {
-    expect(liveTileColumns({ ...none, scale: true })).toBe(6);
-  });
-
-  it('uses the full row without a device', () => {
-    expect(liveTileColumns(none)).toBe(12);
-  });
-
-  it('counts pressure only for espresso', () => {
-    const scaleAndPressure = { ...none, scale: true, pressure: true };
-    expect(liveTileColumns(scaleAndPressure)).toBe(4);
-    expect(
-      liveTileColumns({
-        ...scaleAndPressure,
-        style: PREPARATION_STYLE_TYPE.POUR_OVER,
-      }),
-    ).toBe(6);
-  });
-
-  it('lets another machine deliver pressure and temperature', () => {
-    expect(
-      liveTileColumns({ ...none, machine: PreparationDeviceType.XENIA }),
-    ).toBe(6);
-    expect(
-      liveTileColumns({
-        ...none,
-        machine: PreparationDeviceType.XENIA,
-        style: PREPARATION_STYLE_TYPE.POUR_OVER,
-      }),
-    ).toBe(12);
+  it('fills the row: two tiles for a weight, one each for pressure and temperature', () => {
+    for (const [by, columns] of [
+      [{}, 12],
+      [{ temperature: 'thermometer' }, 12],
+      [{ weight: 'scale' }, 6],
+      [{ pressure: 'machine', temperature: 'machine' }, 6],
+      [{ weight: 'machine', pressure: 'machine' }, 4],
+      [{ weight: 'scale', pressure: 'machine', temperature: 'thermometer' }, 3],
+    ] as const) {
+      expect(liveTileColumns({ ...NO_SUPPLIERS, ...by }))
+        .withContext(JSON.stringify(by))
+        .toBe(columns);
+    }
   });
 });

@@ -1,6 +1,9 @@
+import { signal } from '@angular/core';
+
 import { FlowRecorder } from '../../../../brew-session/flow-recorder';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
 import { FlowSeriesBuffer } from '../../graph/flow-series-buffer';
+import type { SeriesId } from '../../graph/series-def';
 
 /**
  * What a graph records with, for a spec that makes one without Angular. It is
@@ -15,5 +18,10 @@ export function recorderWith(flow = new BrewFlow(), seconds = () => 0) {
     liveBuffer,
   );
   recorder.load(flow);
-  return { recorder, liveBuffer, hasFlowProfile: recorder.hasData };
+  return {
+    recorder,
+    liveBuffer,
+    hasFlowProfile: recorder.hasData,
+    importedSeries: signal<readonly SeriesId[]>([]),
+  };
 }

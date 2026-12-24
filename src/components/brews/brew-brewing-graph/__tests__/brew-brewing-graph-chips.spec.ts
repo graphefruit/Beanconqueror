@@ -184,18 +184,28 @@ describe('BrewBrewingGraphComponent chips', () => {
     expect(keys()).toEqual(['weight', 'calc_flow', 'realtime_flow']);
   });
 
-  it('adds the second weight and its flow of a scale that weighs twice', () => {
-    const scale = new FakeScale();
-    scale.supportsTwoWeights = true;
-    state.setScale(scale);
+  describe('of a scale that weighs twice', () => {
+    beforeEach(() => {
+      const scale = new FakeScale();
+      scale.supportsTwoWeights = true;
+      state.setScale(scale);
+    });
 
-    expect(keys()).toEqual([
-      'weight',
-      'calc_flow',
-      'realtime_flow',
-      'weightSecond',
-      'realtimeFlowSecond',
-    ]);
+    it('add the second weight and its flow for a filter method', () => {
+      chooseStyle(PREPARATION_STYLE_TYPE.POUR_OVER);
+
+      expect(keys()).toEqual([
+        'weight',
+        'calc_flow',
+        'realtime_flow',
+        'weightSecond',
+        'realtimeFlowSecond',
+      ]);
+    });
+
+    it('leave them out for an espresso, which has no water on it', () => {
+      expect(keys()).toEqual(['weight', 'calc_flow', 'realtime_flow']);
+    });
   });
 
   it('shows the pressure of a pressure sensor for espresso only', () => {
@@ -243,10 +253,10 @@ describe('BrewBrewingGraphComponent chips', () => {
     ]);
   });
 
-  it('shows the water of a GaggiMate', () => {
+  it('shows none of a GaggiMate, whose shots are only imported', () => {
     connectMachine(PreparationDeviceType.GAGGIMATE);
 
-    expect(keys()).toEqual(['pressure', 'temperature', 'waterDispensed']);
+    expect(keys()).toEqual([]);
   });
 
   it('tells the form whether a scale or machine delivers the weight', () => {

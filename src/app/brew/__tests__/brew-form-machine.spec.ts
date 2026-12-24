@@ -86,13 +86,18 @@ describe('The machine of a brew', () => {
       expect(await fields.names()).not.toContain('Stop at weight');
     });
 
-    it('shows no pressure while a filter brew runs on it', async () => {
+    it('shows its pressure also while a filter brew runs on it, as it is recorded', async () => {
       await brewOn(new SanremoStub(), 'V60');
 
       await form.tap('Start, P1');
       await form.wait(2000);
 
-      expect(form.liveValues()).toEqual(['Weight', 'Flow', 'Temperature']);
+      expect(form.liveValues()).toEqual([
+        'Weight',
+        'Flow',
+        'Pressure',
+        'Temperature',
+      ]);
     });
   });
 

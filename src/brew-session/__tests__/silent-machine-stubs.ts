@@ -38,14 +38,19 @@ export function importedMachineStub(
 /** Taps "Import brew" and chooses a shot of that length and weight from the list of a GaggiMate. */
 export async function importShot(
   driver: BrewSessionDriver,
-  { ms, beverageQuantity }: Pick<ShotImport, 'ms' | 'beverageQuantity'>,
+  {
+    ms,
+    beverageQuantity,
+    flow = new BrewFlow(),
+  }: Pick<ShotImport, 'ms' | 'beverageQuantity'> &
+    Partial<Pick<ShotImport, 'flow'>>,
 ): Promise<void> {
   const shot: ShotImport = {
     source: 'GAGGIMATE',
     id: 7,
     timestamp: 0,
     profile: '',
-    flow: new BrewFlow(),
+    flow,
     ms,
     beverageQuantity,
   };

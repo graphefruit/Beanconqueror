@@ -1,5 +1,3 @@
-import { signal } from '@angular/core';
-
 import { Brew } from '../../../../classes/brew/brew';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
 import { Preparation } from '../../../../classes/preparation/preparation';
@@ -7,6 +5,7 @@ import { PreparationDeviceType } from '../../../../classes/preparationDevice';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
 import { recorderWith } from './recorder-with';
+import { sourcesWith } from './sources-with';
 
 interface Devices {
   scale?: boolean;
@@ -51,9 +50,7 @@ describe('BrewBrewingGraphComponent graph visibility', () => {
       Object.assign(component, {
         isEdit: _isEdit,
         ...recorderWith(_raw),
-        scaleShown: signal(false),
-        temperatureShown: signal(false),
-        pressureShown: signal(false),
+        ...sourcesWith(),
       });
       component.brewComponent = {
         choosenPreparation: undefined,

@@ -28,6 +28,7 @@ import {
   FakeScale,
 } from '../../../../stores/devices/__tests__/fake-devices';
 import { DeviceState } from '../../../../stores/devices/device-state';
+import { NO_SUPPLIERS } from '../../../../test-utils/no-suppliers';
 import { BrewBrewingPreparationDeviceComponent } from '../../brew-brewing-preparation-device/brew-brewing-preparation-device.component';
 import { BrewBrewingComponent } from '../../brew-brewing/brew-brewing.component';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
@@ -106,19 +107,18 @@ describe('BrewBrewingGraphComponent devices on the first render', () => {
     const shown = computed(() => [
       component.uiSmartScaleConnected,
       component.uiSmartScaleSupportsTaring,
-      component.uiSmartScaleConnectedSupportsTwoWeights,
       component.uiPressureConnected,
     ]);
-    expect(shown()).toEqual([false, false, false, false]);
+    expect(shown()).toEqual([false, false, false]);
 
     state.setScale(new FakeScale());
     state.setPressureDevice(new FakePressure());
 
-    expect(shown()).toEqual([true, true, false, true]);
+    expect(shown()).toEqual([true, true, true]);
 
     state.setScale(null);
 
-    expect(shown()).toEqual([false, false, false, true]);
+    expect(shown()).toEqual([false, false, true]);
   });
 
   it('shows every device in the web build, which has no Bluetooth', () => {
@@ -207,16 +207,18 @@ describe('BrewBrewingGraphComponent devices on the first render', () => {
     }
 
     it('shows its tiles and chips and draws its series', async () => {
-      const shown = computed(() => [
-        component.uiPreparationDeviceConnected,
-        component.uiPreparationDeviceType,
-      ]);
-      expect(shown()).toEqual([false, undefined]);
+      const shown = computed(() => component.shownSources());
+      expect(shown()).toEqual(NO_SUPPLIERS);
       expect(redraw).not.toHaveBeenCalled();
 
       await connectSanremo();
 
-      expect(shown()).toEqual([true, PreparationDeviceType.SANREMO_YOU]);
+      expect(shown()).toEqual({
+        ...NO_SUPPLIERS,
+        pressure: 'machine',
+        temperature: 'machine',
+        water: 'machine',
+      });
       expect(redraw).toHaveBeenCalledTimes(1);
     });
 
@@ -232,7 +234,7 @@ describe('BrewBrewingGraphComponent devices on the first render', () => {
       });
       TestBed.tick();
 
-      expect(component.uiPreparationDeviceConnected).toBeFalse();
+      expect(component.shownSources()).toEqual(NO_SUPPLIERS);
       expect(redraw).toHaveBeenCalledTimes(2);
     });
 
@@ -241,9 +243,7 @@ describe('BrewBrewingGraphComponent devices on the first render', () => {
 
       await connectSanremo();
 
-      expect(component.uiPreparationDeviceType).toBe(
-        PreparationDeviceType.SANREMO_YOU,
-      );
+      expect(component.shownSources().pressure).toBe('machine');
       expect(redraw).not.toHaveBeenCalled();
     });
 

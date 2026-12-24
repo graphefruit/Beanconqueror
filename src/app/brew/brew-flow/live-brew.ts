@@ -2,6 +2,7 @@ import type { Signal } from '@angular/core';
 
 import type { Observable } from 'rxjs';
 
+import type { Suppliers } from '../../../brew-session/rules/measure-sources';
 import type {
   ClockTime,
   TimerStatus,
@@ -13,7 +14,6 @@ import type {
   BrewBarButtons,
 } from '../../../interfaces/brew/brew-bar';
 import type {
-  LiveDevices,
   LiveReading,
   LiveSource,
 } from '../../../stores/brews/live-view-rules';
@@ -71,9 +71,9 @@ export interface LiveBrew {
   readonly title: Signal<string>;
   readonly bar: LiveBar;
   readonly timer: LiveTimer;
-  /** What is connected, and so which values come. */
-  readonly devices: Signal<LiveDevices>;
-  /** Who delivers each of them, by name. */
+  /** What kind of device delivers each value, and so which values come. */
+  readonly suppliers: Signal<Suppliers>;
+  /** The names of those devices. */
   readonly sources: Signal<readonly LiveSource[]>;
   /** Connected devices that send nothing, each as the key of its text. */
   readonly faults: Signal<readonly string[]>;

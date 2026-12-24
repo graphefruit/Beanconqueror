@@ -219,7 +219,6 @@ import {
   MeasuredBrewField,
 } from '../../../stores/brews/brew-visibility-rules';
 import {
-  LiveDevices,
   liveRecordingRow,
   liveSources,
 } from '../../../stores/brews/live-view-rules';
@@ -838,29 +837,17 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     }
   }
 
-  /** The graph publishes the devices, so this follows one that comes or goes. */
-  private readonly liveDevices = computed<LiveDevices>(() => {
-    const graph = this.graph();
-    return {
-      scale: graph?.uiSmartScaleShown === true,
-      pressure: graph?.uiPressureConnected === true,
-      temperature: graph?.uiTemperatureConnected === true,
-      machine: graph?.uiPreparationDeviceType ?? null,
-      espresso: this.espresso(),
-    };
-  });
-  /** Who delivers each value, by name. */
+  /** The names of who delivers a value at the moment. */
   private readonly valueSources = computed(() => {
-    const devices = this.liveDevices();
-    return liveSources(devices, {
-      scale: this.graph()?.uiSmartScaleRead
-        ? this.deviceState.scale()?.device_name
-        : undefined,
-      pressure: this.deviceState.pressureDevice()?.device_name,
-      temperature: this.deviceState.temperatureDevice()?.device_name,
-      machine: devices.machine
-        ? (this.translate.instant(MACHINE_TYPE_KEYS[devices.machine]) as string)
-        : undefined,
+    const graph = this.graph();
+    const { machine } = graph.sources();
+    return liveSources(graph.sourcesInReach(), {
+      scale: this.deviceState.scale()?.device_name,
+      pressureSensor: this.deviceState.pressureDevice()?.device_name,
+      thermometer: this.deviceState.temperatureDevice()?.device_name,
+      machine:
+        machine &&
+        (this.translate.instant(MACHINE_TYPE_KEYS[machine]) as string),
     });
   });
 
@@ -868,13 +855,17 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
    * "Recording · 0:24 · Live ›" at the top of the form while the brew runs
    * with a device and the live view is closed.
    */
-  protected readonly recordingRow = computed(() =>
-    liveRecordingRow(
-      this.liveDevices(),
-      this.barButtons().phase,
-      this.liveOpen(),
-    ),
-  );
+  protected readonly recordingRow = computed(() => {
+    const graph = this.graph();
+    return (
+      !!graph &&
+      liveRecordingRow(
+        graph.shownSources(),
+        this.barButtons().phase,
+        this.liveOpen(),
+      )
+    );
+  });
 
   /** The scale reached the first drip threshold of an espresso. */
   public firstDripDetected(): void {
@@ -1262,7 +1253,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
         press: (action) => this.barPressed(action),
       },
       timer: this.liveTimer,
-      devices: this.liveDevices,
+      suppliers: graph.shownSources,
       sources: this.valueSources,
       faults: graph.deviceSilenceHints,
       readings$: graph.readings$,
