@@ -88,6 +88,13 @@ helps, all in `src/test-utils`:
 What the app loads only when it needs it takes real time all the same: load it before the case
 (`beforeAll`), or wait for what it brings, not for a number of frames.
 
+A part or a page that shows a running brew is tested on a `StandInSession`
+(`src/test-utils/stand-in-session.ts`), which `provideStandIn()` gives to whoever opens a brew
+session. The case says where the brew stands, what it offers and what is measured. Steps such as
+`start()` and `stop()` do what a session does then, its event included; what the screen has asked for
+is only noted, in `pressed`. `measuredBy()` gives the sources of a brew with some devices, `shotOf()`
+a shot.
+
 In a git worktree, Angular keeps the build cache in the main checkout, so all worktrees share it.
 Its entries are keyed by file content, but code instrumented for coverage contains the file path:
 another worktree with the same file would report coverage under its own path, and new code would
