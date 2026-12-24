@@ -19,24 +19,24 @@ export interface StepperNotation {
   readonly read: (text: string) => number | undefined;
 }
 
-/** A value kept within the bounds and rounded to the decimals of their step. */
-export function keptWithin(value: number, bounds: StepperBounds): number {
-  return steppedRangeValue(value, 'lower', 0, bounds) as number;
+/** Reads a number with a decimal comma as well as a point and the grouping of `language`. */
+export function numberReader(language: string): StepperNotation['read'] {
+  return (text) => typedRangeValue(text, language);
 }
 
 /**
- * The number typed into a stepper, kept within its bounds and rounded to the
- * decimals of its step; `null` for "off" (0 or the word for off) where the
- * stepper can be switched off; undefined if the text is no number. Takes a
- * decimal comma as well as a point and the grouping of `language`.
+ * The value typed into a stepper, as `read` finds it in the text, kept within
+ * its bounds and rounded to the decimals of its step; `null` for "off" (0 or
+ * the word for off) where the stepper can be switched off; undefined for a text
+ * that is no value.
  */
 export function parseStepperValue(
   text: string,
   bounds: StepperBounds,
-  language: string,
+  read: StepperNotation['read'],
   offWord?: string,
 ): number | null | undefined {
-  const typed = typedRangeValue(text, language);
+  const typed = read(text);
   if (
     offWord !== undefined &&
     (text.replace(/\s/g, '').toLowerCase() === offWord.toLowerCase() ||
@@ -44,10 +44,9 @@ export function parseStepperValue(
   ) {
     return null;
   }
-  if (!Number.isFinite(typed)) {
-    return undefined;
-  }
-  return keptWithin(typed, bounds);
+  return Number.isFinite(typed)
+    ? (steppedRangeValue(typed, 'lower', 0, bounds) as number)
+    : undefined;
 }
 
 /**

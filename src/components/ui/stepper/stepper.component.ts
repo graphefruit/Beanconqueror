@@ -27,7 +27,7 @@ import {
 } from '../digit-roll/digit-roll.component';
 import { HoldRepeatDirective } from '../hold-repeat/hold-repeat.directive';
 import {
-  keptWithin,
+  numberReader,
   parseStepperValue,
   steppedValue,
   StepperBounds,
@@ -263,15 +263,10 @@ export class StepperComponent {
     if (this.canUnset() && text.trim() === '') {
       return null;
     }
-    const notation = this.notation();
-    if (notation) {
-      const value = notation.read(text);
-      return value === undefined ? undefined : keptWithin(value, this.bounds());
-    }
     return parseStepperValue(
       text,
       this.bounds(),
-      documentLanguage(),
+      this.notation()?.read ?? numberReader(documentLanguage()),
       this.canSwitchOff() ? offWord : this.canUnset() ? '' : undefined,
     );
   }

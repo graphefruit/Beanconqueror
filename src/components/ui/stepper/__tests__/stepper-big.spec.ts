@@ -397,14 +397,19 @@ const CLOCK: StepperNotation = {
     [notation]="clock"
     [min]="1"
     [max]="600"
-    [value]="time()"
+    [value]="time() ?? 59"
+    [unset]="time() === null"
+    [start]="start()"
+    [off]="off()"
     (valueChange)="time.set($event)"
     (announce)="heard.push($event)"
   />`,
 })
 class TimeHostComponent {
   protected readonly clock = CLOCK;
-  public readonly time = signal(59);
+  public readonly time = signal<number | null>(59);
+  public readonly start = signal<number | null>(null);
+  public readonly off = signal<boolean | null>(null);
   public readonly heard: string[] = [];
 }
 
@@ -437,6 +442,7 @@ describe('StepperComponent with a notation of its own', () => {
     });
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('de', {
+      STEPPER: { VALUE_OFF: 'Aus' },
       A11Y: { STEPPER_INCREASE: '{{name}} {{value}}, erhöhen' },
     });
     translate.use('de');
@@ -475,4 +481,24 @@ describe('StepperComponent with a notation of its own', () => {
     expect(fixture.componentInstance.time()).toBe(59);
     expect(field().value).toBe('0:59');
   });
+
+  it('is not set after a typed 0, like a number', async () => {
+    fixture.componentInstance.start.set(6);
+    await render();
+    await type('0:00');
+
+    expect(fixture.componentInstance.time()).toBeNull();
+    expect(field().value).toBe('');
+  });
+
+  for (const typed of ['aus', '0:00']) {
+    it(`is switched off by "${typed}", like a number`, async () => {
+      fixture.componentInstance.off.set(false);
+      await render();
+      await type(typed);
+
+      expect(fixture.componentInstance.time()).toBeNull();
+      expect(field().value).toBe('Aus');
+    });
+  }
 });
