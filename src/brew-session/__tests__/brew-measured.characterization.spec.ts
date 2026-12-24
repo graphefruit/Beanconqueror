@@ -87,6 +87,41 @@ describe('What devices have measured of a brew', () => {
     expect(phase()).toBe('running');
   });
 
+  describe('when somebody tares the scale with its button', () => {
+    let scale: RecordedScale;
+
+    beforeEach(async () => {
+      scale = new RecordedScale();
+      await openPourOver({ scale });
+      await driver.enter('waterQuantity', '250');
+    });
+
+    const tareAtScale = () => {
+      scale.tareByHand();
+      scale.tareEvent.emit();
+    };
+
+    it('counts the amount from 0 g again, as the brew does', async () => {
+      await driver.press('start');
+      await driver.play(STEADY_POUR, { to: 3000 });
+      expect(driver.measured()).toEqual({ water: 10 });
+
+      tareAtScale();
+      expect(driver.measured()).toEqual({ water: 0 });
+      expect(driver.result().brew.brew_quantity).toBe(0);
+
+      await driver.play(STEADY_POUR, { from: 3000, to: 6000 });
+      const { brew_quantity: water } = driver.result().brew;
+      expect(driver.measured()).toEqual({ water });
+      expect(water).toBeGreaterThan(0);
+    });
+
+    it('has none before the brew, so that a screen goes on showing the one that was typed', () => {
+      tareAtScale();
+      expect(driver.measured()).toEqual({});
+    });
+  });
+
   it('is nothing of what was weighed before a start that had to wait for the stop of the shot before', async () => {
     const machine = new SanremoStub();
     const scale = new RecordedScale();

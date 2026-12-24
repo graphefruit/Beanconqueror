@@ -377,6 +377,17 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     expect(data.brew_temperature).toBe(93);
   });
 
+  it('gives an amount back with the reset also where a machine has weighed next to nothing', async () => {
+    Object.assign(graph, { timerReset: () => Promise.resolve() });
+    data.brew_beverage_quantity = 31.3;
+    component.noteMeasured('brew_time');
+    component.takeMeasured({ beverage: 0 });
+    expect(data.brew_beverage_quantity).toBe(0);
+
+    await component.timerReset('');
+    expect(data.brew_beverage_quantity).toBe(31.3);
+  });
+
   it('forgets a brew at once, as the next one can weigh while the devices are still set back', async () => {
     let devicesSetBack: () => void;
     Object.assign(graph, {

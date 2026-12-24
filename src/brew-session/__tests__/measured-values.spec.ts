@@ -50,6 +50,27 @@ describe('What devices have measured of a brew', () => {
     expect(values.measured()).toEqual({});
   });
 
+  describe('once somebody has tared the scale with its button', () => {
+    it('count from 0 g again, for a view at once', () => {
+      weigh(14, 14.2);
+      values.tared('beverage');
+      expect(values.measured()).toEqual({ beverage: 0 });
+
+      brew.seconds = 1;
+      weigh(0.4);
+      expect(values.measured()).toEqual({ beverage: 0.4 });
+      expect(taken)
+        .withContext('what the brew is told: weights')
+        .toEqual([{ beverage: 14 }, { beverage: 14.2 }, { beverage: 0.4 }]);
+    });
+
+    it('have no amount that was not weighed before', () => {
+      weigh(14);
+      values.tared('water');
+      expect(values.measured()).toEqual({ beverage: 14 });
+    });
+  });
+
   describe('for a view', () => {
     it('change once a second at most while the clock runs, and with the first value of a second', () => {
       weigh(10);

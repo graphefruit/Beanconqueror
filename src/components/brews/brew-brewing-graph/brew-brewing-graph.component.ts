@@ -1266,7 +1266,9 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     ) {
       return;
     }
-    this.taredAtScale.emit(weighedAmount(this.sources().kind));
+    const amount = weighedAmount(this.sources().kind);
+    this.measuredValues.tared(amount);
+    this.taredAtScale.emit(amount);
     this.changeDetectorRef.markForCheck();
   }
 

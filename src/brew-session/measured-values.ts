@@ -29,8 +29,8 @@ const NOTHING: Measured = {};
 export class MeasuredValues {
   private readonly told = signal(NOTHING);
   /**
-   * For a view. It changes once a second at most while the clock runs: a machine that weighs
-   * tells another weight ten times in that, and each would render the view.
+   * For a view. It changes once a second at most while the clock runs, but for a tare: a
+   * machine that weighs tells another weight ten times in that, and each would render the view.
    */
   public readonly measured = this.told.asReadonly();
   private values = NOTHING;
@@ -55,12 +55,21 @@ export class MeasuredValues {
 
   public take(values: Measured): void {
     this.brew.taken(values);
-    const names = Object.keys(values) as (keyof Measured)[];
-    if (names.some((name) => values[name] !== this.values[name])) {
-      this.values = { ...this.values, ...values };
-      this.hasNews = true;
-    }
+    this.note(values);
     if (!this.options.runs() || this.options.seconds() !== this.toldIn) {
+      this.tell();
+    }
+  }
+
+  /**
+   * Somebody has tared the scale with its own button, so an amount that it has weighed counts
+   * from 0 g again, for a view at once. One that nobody has weighed stays none: a view goes on
+   * showing what was typed. The owner of the brew has to hear of the tare by itself, as a
+   * machine can weigh 0 g as well.
+   */
+  public tared(amount: WeighedAmount): void {
+    if (amount in this.values) {
+      this.note({ [amount]: 0 });
       this.tell();
     }
   }
@@ -87,5 +96,13 @@ export class MeasuredValues {
     this.hasNews = false;
     this.toldIn = undefined;
     this.told.set(NOTHING);
+  }
+
+  private note(values: Measured): void {
+    const names = Object.keys(values) as (keyof Measured)[];
+    if (names.some((name) => values[name] !== this.values[name])) {
+      this.values = { ...this.values, ...values };
+      this.hasNews = true;
+    }
   }
 }

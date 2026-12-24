@@ -239,6 +239,7 @@ export type BrewEvent =
       readonly at: ClockTime;
       readonly by: 'user' | 'scale';
     }
+  /** 'scale': with its own button. An amount that was weighed is 0 g in measured() by then. */
   | { readonly kind: 'tared'; readonly by: 'app' | 'scale' }
   /**
    * Somebody pressed it at the scale, whose timer is at 0 already: ask, and with a yes
@@ -274,7 +275,8 @@ export interface BrewSession {
   readonly offers: Signal<ReadonlySet<BrewAction>>;
   /**
    * Once a second at most while the brew runs, in 'done' only with 'resume', 'reset',
-   * load() or enterTime().
+   * load() or enterTime(). In both also at once where somebody tares the scale with its own
+   * button: an amount that was weighed counts from 0 g again.
    */
   readonly measured: Signal<Measured>;
   /**
