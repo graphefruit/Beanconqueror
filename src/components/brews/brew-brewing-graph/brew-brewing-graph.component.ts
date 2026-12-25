@@ -586,7 +586,9 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       if (!this.isEdit && !(await this.setScaleBack())) {
         return;
       }
-      this.showScale();
+      this.readingPath.showScale();
+      this.attachToTextToSpeechChange();
+      this.changeDetectorRef.markForCheck();
     }
     if (!this.isEdit) {
       this.sensorLinks.open();
@@ -1242,8 +1244,11 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.readingPath.stopRecording();
     if (this.brewRuns()) {
       this.readingPath.recordScale();
+    } else {
+      this.readingPath.showScale();
     }
-    this.showScale();
+    this.attachToTextToSpeechChange();
+    this.changeDetectorRef.markForCheck();
     this.showDevices(true);
   }
 
@@ -1254,12 +1259,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.attachToTextToSpeechChange();
     this.readingPath.takeLastAmount();
     this.showDevices(false);
-  }
-
-  private showScale(): void {
-    this.readingPath.showScale();
-    this.attachToTextToSpeechChange();
-    this.changeDetectorRef.markForCheck();
   }
 
   /** What the scale is told when a brew opens; resolves whether the brew is still there then. */
