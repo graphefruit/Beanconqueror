@@ -108,7 +108,11 @@ export type LoadedShot = Partial<Shot> & Pick<Shot, 'measured'>;
 export interface BrewReading {
   /** Of the clock of the brew, whole. */
   readonly seconds: number;
-  /** As its supplier shows it. */
+  /**
+   * As its supplier shows it. One that has ended the brew is told only where the brew is
+   * stored with it: that of a cup that was lifted leaves the one before. What a brew that
+   * is over weighs is in its shot, as this and `counted` can be another weight.
+   */
   readonly weight?: number;
   /**
    * The last weight that the brew has taken. Bar and ratio of a live view rest on it, and
