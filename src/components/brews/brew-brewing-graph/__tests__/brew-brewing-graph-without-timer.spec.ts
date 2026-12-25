@@ -12,6 +12,7 @@ import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparati
 import { BrewBrewingComponent } from '../../brew-brewing/brew-brewing.component';
 import { FlowSeriesBuffer } from '../../graph/flow-series-buffer';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
+import { linkMachineOf } from './machine-of-form';
 import { sourcesWith } from './sources-with';
 
 describe('BrewBrewingGraphComponent before the form has its timer', () => {
@@ -51,6 +52,7 @@ describe('BrewBrewingGraphComponent before the form has its timer', () => {
         style_type: PREPARATION_STYLE_TYPE.ESPRESSO,
       }),
     );
+    linkMachineOf(component);
     component.ngOnInit();
   });
 

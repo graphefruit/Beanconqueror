@@ -173,7 +173,8 @@ const UNITS: ReadonlySet<keyof DraftValues> = new Set([
   'brew_beverage_quantity_type',
 ]);
 
-function valueKeys(field: DraftField): (keyof DraftValues)[] {
+/** What a brew stores of a field but its unit. */
+export function valueKeys(field: DraftField): (keyof DraftValues)[] {
   return DRAFT_KEYS[field].filter((key) => !UNITS.has(key));
 }
 
@@ -190,6 +191,14 @@ export function isEmpty(
 /** The field without a value; its unit stays as chosen. */
 export function emptied(field: DraftField): Partial<DraftValues> {
   return jsonCopy(pick(EMPTY_VALUES, valueKeys(field)));
+}
+
+/** Where the value of a field comes from; without an origin the form started with it. */
+export function originOf(
+  { origins }: Pick<BrewDraft, 'origins'>,
+  field: DraftField,
+): Origin {
+  return origins[field] ?? { kind: 'initial' };
 }
 
 /** What a stored brew has in the fields of a form; what it lacks is empty. */
@@ -245,6 +254,14 @@ export interface DraftStart extends MillSources {
   readonly openPreparation: (uuid: string) => DraftPreparation | undefined;
   /** The vessel used last with a preparation; only a new brew asks for it. */
   readonly vesselOf?: (preparation: string) => string;
+  /**
+   * Whether the form of a brew with this preparation and grinder has a field; a value that
+   * nobody would see is not taken over. Left out, the switches alone decide.
+   */
+  readonly shows?: (
+    field: DraftField,
+    brew: Readonly<Pick<DraftValues, 'method_of_preparation' | 'mill'>>,
+  ) => boolean;
 }
 
 /**
@@ -270,10 +287,14 @@ export function draftFrom(brew: object, start: DraftStart): BrewDraft {
   };
 
   const values = pick(start.values, ALL_KEYS) as DraftValues;
+  const isSeen = (field: DraftField) =>
+    start.always?.has(field) === true || start.shows?.(field, values) !== false;
   const origins: Partial<Record<DraftField, Origin>> = {};
-  // Bean, preparation and grinder come first: the grind size depends on them.
+  // Bean, preparation and grinder come first: the others depend on them.
   for (const field of DRAFT_FIELDS.filter(takes)) {
-    const taken = takenValue(field, from, start, values);
+    const taken = isSeen(field)
+      ? takenValue(field, from, start, values)
+      : undefined;
     Object.assign(values, taken?.values);
     if (taken && !isEmpty(field, taken.values)) {
       origins[field] = { kind: 'prefilled', ...taken.source };

@@ -7,6 +7,15 @@ import { photoPathCandidates } from '../services/photoPath/photo-path';
  */
 
 /**
+ * Whose photos a form changes. They are changed in place: `UIImage` knows by this object
+ * which files were added and removed, so it is the same one until the entry is saved.
+ */
+export interface PhotoOwner {
+  readonly config: { readonly uuid: string };
+  attachments: string[];
+}
+
+/**
  * Puts the photos `added` first, the first of them as the cover photo; the
  * others stay behind them, so changing the photo loses none.
  */

@@ -265,6 +265,21 @@ describe('The webhook at the weight of a brew', () => {
     expect(plug.calls).toBe(1);
   });
 
+  it('is called once in a brew, also when that goes on after a pause', async () => {
+    await open(undefined);
+    await driver.press('start');
+    await driver.play(POUR);
+    await driver.press('finish');
+    expect(plug.calls).toBe(1);
+
+    await driver.press('resume');
+    await driver.play(weighed(4, (second) => 40 + 5 * second));
+    expect(driver.result().flow.weight.at(-1).actual_weight).toBeGreaterThan(
+      55,
+    );
+    expect(plug.calls).toBe(1);
+  });
+
   describe('goes by what the app holds for a shot that runs', () => {
     it('and is called where a weight is typed only then, which stops the next one', async () => {
       await open(new Move2Stub());

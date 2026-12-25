@@ -352,6 +352,7 @@
     "BREW_DATA_CALCULATED_COFFEE_BREW_TIME": "Kaffeebezugszeit",
     "BREW_DATA_TDS": "Gelöste Stoffe (TDS %)",
     "BREW_DATA_CALCULATED_EXTRACTION_YIELD": "Extraktionsausbeute %",
+    "BREW_DATA_GRAMS_PER_LITER": "Kaffee je Liter",
     "BREW_INFORMATION_BREW_RATIO": "Brühverhältnis",
     "BREW_INFORMATION_BEAN_AGE": "Bohnenalter (Tage)",
     "BREW_DATA_TDS_EY": "TDS \/ %EY",
@@ -1648,6 +1649,20 @@
         "ONLY_LEFT": "nur noch {{grams}}",
         "ONLY_LEFT_IN_BAG": "nur noch {{grams}} in der Packung",
         "BAG_EMPTY": "die Packung ist leer"
+    },
+    "BREW_FIELD": {
+        "MILL_SPEED": "Mühlen\u00adgeschwindigkeit",
+        "CLICKS": "Klicks",
+        "MILLILITRES_SAID": "Milliliter",
+        "GRAMS_PER_LITRE_SAID": "Gramm pro Liter",
+        "DELETED": "gelöscht",
+        "RUNS": "läuft",
+        "SCALE_GONE": "Waage fehlt",
+        "GRIND_FOR": "für {{mill}}",
+        "OWN_GRIND_FOR": "von dir · für {{mill}}",
+        "VESSEL_TAKEN_OFF": "{{grams}} abgezogen",
+        "LOCKED": "während der Brühung gesperrt",
+        "NOTHING_TO_CHOOSE": "noch keins angelegt"
     },
     "BREW_DEVICE": {
         "NAME_AND_STATE": "{{name}} {{state}}",

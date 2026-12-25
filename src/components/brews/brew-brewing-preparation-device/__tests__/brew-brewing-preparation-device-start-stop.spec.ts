@@ -26,7 +26,6 @@ import { prefillIndex } from '../../../../stores/brews/brew-prefill-index';
 import { BrewPrefillStore } from '../../../../stores/brews/brew-prefill.store';
 import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
 import { SanremoMachines } from '../../../../stores/sanremo/sanremo-machines.service';
-import { BrewBrewingComponent } from '../../brew-brewing/brew-brewing.component';
 import { BrewBrewingPreparationDeviceComponent } from '../brew-brewing-preparation-device.component';
 
 /** A brew of method `m1` as the storage holds it. */
@@ -170,10 +169,6 @@ describe('BrewBrewingPreparationDeviceComponent - stop of a new brew', () => {
     component.data = new Brew();
     component.data.bean = 'daterra';
     spyOn(component.data, 'getPreparation').and.returnValue(preparation);
-    component.brewComponent = {
-      timer: { isTimerRunning: () => false },
-      brewBrewingGraphEl: { sanremoYOUModeSelected: () => undefined },
-    } as unknown as BrewBrewingComponent;
     starting = component as unknown as Starting;
     starting.startsStop = true;
   });

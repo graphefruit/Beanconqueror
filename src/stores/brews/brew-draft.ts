@@ -113,18 +113,33 @@ export type PrefillSource =
   /** The vessel used last with the preparation, whatever the last brew had. */
   | { readonly rule: 'vessel-of-preparation' };
 
+/** What goes into a field; 'emptied' once the user has cleared it, as 0 is a value. */
+export type FieldContent = Readonly<Partial<DraftValues>> | 'emptied';
+
+/** What a grind setting goes by: with others it means nothing. */
+export type GrindGround = Pick<
+  DraftValues,
+  'mill' | 'mill_burr' | 'method_of_preparation'
+>;
+
 /** Where a value comes from: an earlier brew, the user, or a device. */
-export type Origin =
+export type Origin = (
   | ({ readonly kind: 'prefilled' } & PrefillSource)
   | {
       readonly kind: 'own';
-      /** What a grind size was entered for: on another grinder it means nothing. */
-      readonly grindOf?: Pick<
-        DraftValues,
-        'mill' | 'mill_burr' | 'method_of_preparation'
-      >;
+      /** The user has cleared the field, which stays as it is like any own value. */
+      readonly emptied?: true;
     }
-  | { readonly kind: 'measured' };
+  | { readonly kind: 'measured' }
+  /** What the form started with; only named where there is more to say of it. */
+  | { readonly kind: 'initial' }
+) & {
+  /**
+   * What a grind setting was set for. A typed grind size says so at once, any other setting
+   * once it stands beside another grinder that it has not followed.
+   */
+  readonly grindOf?: GrindGround;
+};
 
 /** A field without an origin is empty or holds what the form started with. */
 export type Origins = Readonly<Partial<Record<DraftField, Origin>>>;

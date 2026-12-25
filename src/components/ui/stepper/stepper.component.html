@@ -1,0 +1,92 @@
+@let offWord = 'STEPPER.VALUE_OFF' | translate;
+@let offSaid = 'A11Y.STEPPER_OFF_SAID' | translate: { name: label() };
+@let unsetWord = 'A11Y.STEPPER_UNSET' | translate;
+<button
+  type="button"
+  [attr.aria-label]="
+    isOff()
+      ? ('A11Y.STEPPER_OFF_DECREASE' | translate: { name: label() })
+      : ('A11Y.STEPPER_DECREASE'
+        | translate: { name: label(), value: spoken() ?? unsetWord })
+  "
+  [attr.aria-disabled]="atMin()"
+  [holdRepeats]="big()"
+  (appHoldRepeat)="change(-1, field, offWord, offSaid, unsetWord)"
+>
+  @if (big()) {
+    <ion-icon name="remove-outline" aria-hidden="true" />
+  } @else {
+    <span aria-hidden="true">−</span>
+  }
+</button>
+<span class="value">
+  <span
+    class="number-line"
+    [class.bq-figure]="big()"
+    [attr.data-text]="big() ? (isOff() ? offWord : typed() || '–') : null"
+  >
+    @if (big()) {
+      <app-digit-roll [step]="stepped()" />
+    }
+    <input
+      #field
+      type="text"
+      [appSelectOnFocus]="big()"
+      [attr.inputmode]="notation() ? 'text' : 'decimal'"
+      autocomplete="off"
+      [attr.id]="fieldId()"
+      [value]="isOff() ? offWord : shown()"
+      [attr.placeholder]="canUnset() ? '–' : null"
+      [attr.enterkeyhint]="enterKeyHint()"
+      [style.--bq-stepper-chars]="isOff() ? offWord.length : chars()"
+      [attr.aria-label]="fieldName()"
+      [attr.aria-description]="isUnset() ? unsetWord : null"
+      [attr.aria-describedby]="big() && source() ? sourceId : null"
+      (input)="typed.set(field.value)"
+      (change)="type(field, offWord, offSaid, unsetWord)"
+    />
+    @if (unitShown()) {
+      <small class="unit" aria-hidden="true">{{ unit() }}</small>
+    }
+  </span>
+  @if (big()) {
+    <!-- The field says its name itself. -->
+    <label class="name" aria-hidden="true" [attr.for]="fieldId()">{{
+      label()
+    }}</label>
+    @if (source()) {
+      <span class="source" [id]="sourceId">{{ source() }}</span>
+    }
+  }
+</span>
+@if (canSwitchOff() && !isOff()) {
+  <button
+    type="button"
+    class="switch-off"
+    [attr.aria-label]="
+      'A11Y.STEPPER_SWITCH_OFF' | translate: { name: label() }
+    "
+    (click)="switchOff()"
+  >
+    <span aria-hidden="true">×</span>
+  </button>
+}
+<button
+  #increase
+  type="button"
+  [attr.aria-label]="
+    isOff()
+      ? ('A11Y.STEPPER_OFF_INCREASE' | translate: { name: label() })
+      : ('A11Y.STEPPER_INCREASE'
+        | translate: { name: label(), value: spoken() ?? unsetWord })
+  "
+  [attr.aria-disabled]="atMax()"
+  [holdRepeats]="big()"
+  (appHoldRepeat)="change(1, field, offWord, offSaid, unsetWord)"
+>
+  @if (big()) {
+    <ion-icon name="add-outline" aria-hidden="true" />
+  } @else {
+    <span aria-hidden="true">+</span>
+  }
+</button>

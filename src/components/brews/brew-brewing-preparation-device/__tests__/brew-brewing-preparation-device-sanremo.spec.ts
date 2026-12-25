@@ -31,7 +31,6 @@ import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
 import { SanremoMachines } from '../../../../stores/sanremo/sanremo-machines.service';
 import { SanremoProfileStore } from '../../../../stores/sanremo/sanremo-profile.store';
 import { ChoiceOption } from '../../../ui/choice-sheet/choice-sheet.component';
-import { BrewBrewingComponent } from '../../brew-brewing/brew-brewing.component';
 import { BrewBrewingPreparationDeviceComponent } from '../brew-brewing-preparation-device.component';
 import { SanremoPlaceSheetComponent } from '../sanremo-place-sheet.component';
 
@@ -159,7 +158,6 @@ describe('BrewBrewingPreparationDeviceComponent - Sanremo group', () => {
     component = TestBed.runInInjectionContext(
       () => new BrewBrewingPreparationDeviceComponent(),
     );
-    component.brewComponent = {} as BrewBrewingComponent;
     form = component as unknown as SanremoForm;
 
     const preparation = {
@@ -291,16 +289,43 @@ describe('BrewBrewingPreparationDeviceComponent - Sanremo group', () => {
     );
   });
 
+  describe('says how long the coffee runs on after a stop', () => {
+    const lags = () => {
+      const { lag } = component.connection();
+      return [lag('P1'), lag('P2'), lag('M'), lag('single')];
+    };
+
+    beforeEach(() => {
+      const { connectedPreparationDevice } = component.data.getPreparation();
+      connectedPreparationDevice.customParams = {
+        residualLagTime: 1.1,
+        brewResidualLagTimeP2: 0.7,
+        residualLagTimeP1: 0.4,
+        residualLagTimeP2: 0.5,
+      };
+    });
+
+    it('for a new brew as it is set, a program without a value of its own by the one for all', () => {
+      expect(lags()).toEqual([1.1, 0.7, 1.1, 1.1]);
+    });
+
+    it('in the barista mode as each program has learned it, and for a place as in the form', () => {
+      component.baristamode = true;
+
+      expect(lags()).toEqual([0.4, 0.5, 0.9, 1.1]);
+    });
+  });
+
   it('shares the machine with the profile screens and gives it back instead of closing it', async () => {
     expect(hold).toHaveBeenCalledTimes(1);
     expect(giveBack).not.toHaveBeenCalled();
-    const told = jasmine.createSpy('givesMachineBack');
-    component.givesMachineBack.subscribe(told);
+    const told = jasmine.createSpy('moments');
+    component.moments.subscribe(told);
 
     await component.ngOnDestroy();
     await component.ngOnDestroy();
 
-    expect(told).toHaveBeenCalledTimes(1);
+    expect(told).toHaveBeenCalledOnceWith({ kind: 'goes' });
     expect(told).toHaveBeenCalledBefore(giveBack);
     expect(giveBack).toHaveBeenCalledTimes(1);
     expect(disconnectSocket).not.toHaveBeenCalled();

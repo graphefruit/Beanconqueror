@@ -1,9 +1,11 @@
-import { signal } from '@angular/core';
+import { signal, type WritableSignal } from '@angular/core';
 
 import {
   linkScale,
   SayingScale,
 } from '../../../../brew-session/__tests__/linked-scale';
+import type { BrewMachine } from '../../../../brew-session/machines/brew-machine';
+import type { WeightStops } from '../../../../brew-session/weight-stops';
 import { Brew } from '../../../../classes/brew/brew';
 import { Preparation } from '../../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
@@ -11,6 +13,7 @@ import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparati
 import type { Box, ChartAnnotation } from '../../graph/brew-chart-port';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
 import { linkSensorsOf } from './link-sensors-of';
+import { linkMachineOf } from './machine-of-form';
 import { recorderWith } from './recorder-with';
 import { sourcesWith } from './sources-with';
 
@@ -24,6 +27,12 @@ const TEXTS: Record<string, string> = {
   'A11Y.GRAPH_MARK_STOP_AT_WEIGHT': 'Stop at weight {{weight}} grams',
   'A11Y.GRAPH_MARK_CHANGE': '{{name}} {{time}}, change',
 };
+
+const sanremo = () => ({
+  type: PreparationDeviceType.SANREMO_YOU,
+  connected: true,
+  driver: {},
+});
 
 class FakeRenderer {
   public readonly marks: (readonly ChartAnnotation[])[] = [];
@@ -66,7 +75,6 @@ describe('BrewBrewingGraphComponent marks', () => {
         graphLabel: signal(''),
         firstDripButton: signal<string | null>(null),
         scaleLink: link,
-        webhookTargetWeight: 0,
         // A configured webhook, so every test shows where it does not count.
         settings: {
           brew_by_weight_webhook: { active: true, url: 'https://example.org' },
@@ -81,7 +89,28 @@ describe('BrewBrewingGraphComponent marks', () => {
         },
       },
     );
+    linkMachineOf(component);
   });
+
+  const stopsOf = (graph: BrewBrewingGraphComponent) =>
+    (graph as unknown as { weightStops: WeightStops }).weightStops;
+
+  /** The brew has begun without a machine to end it, so the webhook does at so many grams. */
+  function holdWebhook(grams: number): void {
+    data.brew_beverage_quantity = grams;
+    stopsOf(component).start();
+  }
+
+  /** The machine names the program of a barista shot, which is stopped at so many grams; null for none. */
+  function nameShot(grams: number | null): void {
+    const weightStops = stopsOf(component);
+    component.baristamode = true;
+    weightStops.forget();
+    weightStops.nameShot({
+      runningShot: () => ({ program: 'P1' }),
+      weightStop: () => grams && { grams, lag: 1, ahead: true },
+    } as unknown as BrewMachine);
+  }
 
   it('hands the marks to both graphs only when they change', () => {
     data.coffee_first_drip_time = 7;
@@ -108,7 +137,7 @@ describe('BrewBrewingGraphComponent marks', () => {
 
   it('names the marks for screen readers and offers the first drip button', () => {
     data.coffee_first_drip_time = 7;
-    Object.assign(component, { webhookTargetWeight: 36 });
+    holdWebhook(36);
     component.ngDoCheck();
 
     expect(component.graphLabel()).toBe(
@@ -118,7 +147,7 @@ describe('BrewBrewingGraphComponent marks', () => {
   });
 
   it('marks the webhook weight the brew started with, without a machine', () => {
-    Object.assign(component, { webhookTargetWeight: 40 });
+    holdWebhook(40);
     component.ngDoCheck();
     expect(form.marks[0][0]).toEqual(
       jasmine.objectContaining({ id: 'target', y: 40 }),
@@ -126,76 +155,49 @@ describe('BrewBrewingGraphComponent marks', () => {
   });
 
   it('marks the barista program weight while the machine is connected', () => {
-    Object.assign(component.brewComponent, {
-      brewBrewingPreparationDeviceEl: {
-        preparationDeviceConnected: () => true,
-        machineEndsShot: () => true,
-      },
-    });
-    Object.assign(component, {
-      baristamode: true,
-      shotTarget: { grams: 38 },
-      webhookTargetWeight: 30,
-    });
+    linkMachineOf(component, sanremo);
+    holdWebhook(30);
+    nameShot(38);
     component.ngDoCheck();
     expect(form.marks[0]).toEqual([
       jasmine.objectContaining({ id: 'target', y: 38 }),
     ]);
 
-    Object.assign(component, { shotTarget: null });
+    nameShot(null);
     component.ngDoCheck();
     expect(form.marks[1]).toEqual([]);
   });
 
   it('marks no barista program weight for a shot without a scale, as nothing stops', () => {
-    Object.assign(component.brewComponent, {
-      brewBrewingPreparationDeviceEl: {
-        preparationDeviceConnected: () => true,
-        machineEndsShot: () => true,
-      },
-    });
-    Object.assign(component, {
-      baristamode: true,
-      shotTarget: { grams: 38 },
-      scaleLink: linkScale(null).link,
-    });
+    linkMachineOf(component, sanremo);
+    Object.assign(component, { scaleLink: linkScale(null).link });
+    nameShot(38);
     component.ngDoCheck();
     expect(form.marks[0]).toEqual([]);
   });
 
   it('marks no barista program weight while the machine is not connected, as nothing stops', () => {
-    Object.assign(component.brewComponent, {
-      brewBrewingPreparationDeviceEl: {
-        preparationDeviceConnected: () => false,
-      },
-    });
-    Object.assign(component, {
-      baristamode: true,
-      shotTarget: { grams: 38 },
-    });
+    nameShot(38);
     component.ngDoCheck();
     expect(form.marks[0]).toEqual([]);
   });
 
   describe('stop weight of the machine', () => {
-    let connected: boolean;
-    let endsShot: boolean;
+    let connected: WritableSignal<boolean>;
 
     beforeEach(() => {
-      connected = true;
-      endsShot = true;
+      connected = signal(true);
       data.preparationDeviceBrew = {
         type: PreparationDeviceType.MOVE2,
         params: { stopAtWeight: 36 },
       };
       data.getPreparation().connectedPreparationDevice.type =
         PreparationDeviceType.MOVE2;
-      Object.assign(component.brewComponent, {
-        brewBrewingPreparationDeviceEl: {
-          preparationDeviceConnected: () => connected,
-          machineEndsShot: () => endsShot,
-        },
-      });
+      linkMachineOf(component, () => ({
+        ...data.preparationDeviceBrew,
+        connected: connected(),
+        driver: connected() ? {} : undefined,
+      }));
     });
 
     it('is marked while the machine is connected and can stop the brew', () => {
@@ -206,13 +208,13 @@ describe('BrewBrewingGraphComponent marks', () => {
     });
 
     it('is not marked while the machine is not connected, as nothing stops', () => {
-      connected = false;
+      connected.set(false);
       component.ngDoCheck();
       expect(form.marks[0]).toEqual([]);
     });
 
     it('is marked for a saved brew being edited, connected or not, like in its details', () => {
-      connected = false;
+      connected.set(false);
       Object.assign(component, { isEdit: true });
       component.ngDoCheck();
       expect(form.marks[0]).toEqual([
@@ -221,7 +223,9 @@ describe('BrewBrewingGraphComponent marks', () => {
     });
 
     it('ignores a webhook that would fire earlier, as the machine stops the brew', () => {
-      Object.assign(component, { webhookTargetWeight: 30 });
+      connected.set(false);
+      holdWebhook(30);
+      connected.set(true);
       component.ngDoCheck();
       expect(form.marks[0]).toEqual([
         jasmine.objectContaining({ id: 'target', y: 36 }),
@@ -229,10 +233,8 @@ describe('BrewBrewingGraphComponent marks', () => {
     });
 
     it('is the stop weight chosen for a new brew, not a barista program weight', () => {
-      Object.assign(component, {
-        baristamode: false,
-        shotTarget: { grams: 38 },
-      });
+      nameShot(38);
+      component.baristamode = false;
       component.ngDoCheck();
       expect(form.marks[0]).toEqual([
         jasmine.objectContaining({ id: 'target', y: 36 }),
@@ -240,7 +242,6 @@ describe('BrewBrewingGraphComponent marks', () => {
     });
 
     it('is none for a Xenia that runs a script of its own at weight, beside which the webhook stops the brew', () => {
-      endsShot = false;
       data.preparationDeviceBrew = {
         type: PreparationDeviceType.XENIA,
         params: {
@@ -254,7 +255,9 @@ describe('BrewBrewingGraphComponent marks', () => {
       component.ngDoCheck();
       expect(form.marks[0]).toEqual([]);
 
-      Object.assign(component, { webhookTargetWeight: 30 });
+      connected.set(false);
+      holdWebhook(30);
+      connected.set(true);
       component.ngDoCheck();
       expect(form.marks[1]).toEqual([
         jasmine.objectContaining({ id: 'target', y: 30 }),
@@ -368,6 +371,7 @@ describe('BrewBrewingGraphComponent new timer run', () => {
       spyOn(component, method).and.stub();
     }
     linkSensorsOf(component);
+    linkMachineOf(component);
   });
 
   afterEach(() => component.scaleLink.dispose());

@@ -1,0 +1,145 @@
+@let name = label() | translate;
+@if (readonly()) {
+  @let nameAndValue =
+    'A11Y.CELL_VALUE'
+      | translate
+        : {
+            label: name,
+            value: said() || ('A11Y.CELL_EMPTY' | translate),
+          };
+  <div class="parts group" role="group" [attr.aria-label]="nameAndValue">
+    <!-- Also as text, for screen readers that skip a group's label. -->
+    <span class="visually-hidden">{{ nameAndValue }}</span>
+    <span class="label" aria-hidden="true"
+      ><span #labelText [attr.data-name]="box() ? name : null">{{
+        name
+      }}</span></span
+    >
+    <span class="line" aria-hidden="true">
+      <span class="figure" [class.bq-figure]="inDigits()">
+        <span class="value" [class.empty]="value() === ''">{{
+          shown()
+        }}</span>
+        @if (unitShown()) {
+          <small class="unit">{{ unit() }}</small>
+        }
+      </span>
+    </span>
+    <ng-container *ngTemplateOutlet="noteTemplate" />
+  </div>
+} @else {
+  <div class="parts" [attr.data-text]="longText()">
+    <label class="label" [id]="labelId" [for]="id"
+      ><span #labelText [attr.data-name]="box() ? name : null">{{ name }}</span>
+      @if (required()) {
+        <span class="required" aria-hidden="true">*</span>
+      }
+      @if (recognised()) {
+        <app-recognised-mark />
+      }
+    </label>
+    <span class="line">
+      <span
+        class="figure"
+        [class.bq-figure]="inDigits()"
+        [attr.data-text]="typedText()"
+      >
+        @if (suggest(); as suggest) {
+          <app-typeahead
+            class="suggest"
+            [suggest]="suggest"
+            (picked)="value.set($event)"
+            (countChange)="suggestionCount.emit($event)"
+          >
+            <ng-container *ngTemplateOutlet="fieldTemplate" />
+          </app-typeahead>
+        } @else {
+          <ng-container *ngTemplateOutlet="fieldTemplate" />
+        }
+        @if (unitShown()) {
+          <small class="unit" [attr.aria-hidden]="unitSaid() ? true : null">{{
+            unit()
+          }}</small>
+        }
+      </span>
+      @if (scaleLabel()) {
+        <button
+          type="button"
+          class="scale"
+          [attr.aria-label]="scaleLabel() | translate"
+          (click)="scalePressed.emit()"
+        >
+          <ion-icon
+            [name]="
+              box()
+                ? 'beanconqueror-nodo-kitchen-scale'
+                : 'beanconqueror-scale-outline'
+            "
+            aria-hidden="true"
+          />
+        </button>
+      }
+    </span>
+    <ng-container *ngTemplateOutlet="noteTemplate" />
+    @if (unitShown() && unitSaid()) {
+      <span class="visually-hidden" [id]="unitId">{{ unitSaid() }}</span>
+    }
+    @if (labelSaid()) {
+      <span class="visually-hidden" [id]="saidId">{{ labelSaid() }}</span>
+    }
+  </div>
+}
+<span class="keys"><ng-content select="[bqEnd]" /></span>
+
+<!-- What is wrong with the value, else what to look at, else where it came from. -->
+<ng-template #noteTemplate>
+  @if (error()) {
+    <span class="note" [id]="noteId">{{ error() | translate }}</span>
+  } @else if (hint()) {
+    <span class="note hint" [id]="noteId"
+      ><ion-icon name="warning-outline" aria-hidden="true" />{{ hint() }}</span
+    >
+  } @else if (source()) {
+    <span class="note" [id]="noteId">{{ source() }}</span>
+  }
+</ng-template>
+
+<ng-template #fieldTemplate>
+  @if (isArea()) {
+    <textarea
+      #field
+      class="value text"
+      rows="1"
+      autocomplete="off"
+      [placeholder]="placeholder()"
+      [id]="id"
+      [value]="value()"
+      [attr.aria-labelledby]="labelledBy()"
+      [attr.aria-describedby]="describedBy()"
+      [attr.aria-invalid]="error() || warnedBy() ? true : null"
+      [attr.aria-required]="required() || null"
+      (input)="typed($event)"
+      (blur)="leave()"
+    ></textarea>
+  } @else {
+    <input
+      #field
+      class="value"
+      autocomplete="off"
+      [appSelectOnFocus]="inDigits()"
+      [placeholder]="placeholder()"
+      [id]="id"
+      [attr.inputmode]="keyboard()"
+      [attr.autocapitalize]="literal() ? 'none' : null"
+      [attr.autocorrect]="literal() ? 'off' : null"
+      [attr.spellcheck]="literal() ? false : null"
+      [value]="oneLine()"
+      [attr.aria-labelledby]="labelledBy()"
+      [attr.aria-describedby]="describedBy()"
+      [attr.aria-invalid]="error() || warnedBy() ? true : null"
+      [attr.aria-required]="required() || null"
+      (input)="typed($event)"
+      (blur)="leave()"
+    />
+  }
+</ng-template>

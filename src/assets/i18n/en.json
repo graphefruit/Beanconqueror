@@ -352,6 +352,7 @@
     "BREW_DATA_CALCULATED_COFFEE_BREW_TIME": "Coffee Brew Time",
     "BREW_DATA_TDS": "Total dissolved solids %",
     "BREW_DATA_CALCULATED_EXTRACTION_YIELD": "Extraction Yield %",
+    "BREW_DATA_GRAMS_PER_LITER": "Coffee per litre",
     "BREW_INFORMATION_BREW_RATIO": "Brew ratio",
     "BREW_INFORMATION_BEAN_AGE": "Bean Age",
     "BREW_DATA_TDS_EY": "TDS \/ %EY",
@@ -1648,6 +1649,20 @@
         "ONLY_LEFT": "only {{grams}} left",
         "ONLY_LEFT_IN_BAG": "only {{grams}} left in the bag",
         "BAG_EMPTY": "the bag is empty"
+    },
+    "BREW_FIELD": {
+        "MILL_SPEED": "Grind speed",
+        "CLICKS": "clicks",
+        "MILLILITRES_SAID": "millilitres",
+        "GRAMS_PER_LITRE_SAID": "grams per litre",
+        "DELETED": "deleted",
+        "RUNS": "running",
+        "SCALE_GONE": "scale missing",
+        "GRIND_FOR": "for {{mill}}",
+        "OWN_GRIND_FOR": "yours · for {{mill}}",
+        "VESSEL_TAKEN_OFF": "{{grams}} taken off",
+        "LOCKED": "locked during the brew",
+        "NOTHING_TO_CHOOSE": "none added yet"
     },
     "BREW_DEVICE": {
         "NAME_AND_STATE": "{{name}} {{state}}",

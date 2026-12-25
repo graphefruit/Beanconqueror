@@ -79,6 +79,37 @@
             },
             "ci": {
               "progress": false
+            },
+            "new-brew": {
+              "outputPath": {
+                "base": "www-new"
+              },
+              "fileReplacements": [
+                {
+                  "replace": "src/app/brew/brew-screens.ts",
+                  "with": "src/app/brew/brew-screens.new.ts"
+                },
+                {
+                  "replace": "src/brew-session/brew-sessions.service.ts",
+                  "with": "src/test-utils/played-brew/brew-sessions.service.ts"
+                }
+              ]
+            },
+            "new-brew-release": {
+              "fileReplacements": [
+                {
+                  "replace": "src/environments/environment.ts",
+                  "with": "src/environments/environment.prod.ts"
+                },
+                {
+                  "replace": "src/app/brew/brew-screens.ts",
+                  "with": "src/app/brew/brew-screens.new.ts"
+                },
+                {
+                  "replace": "src/brew-session/brew-sessions.service.ts",
+                  "with": "src/test-utils/played-brew/brew-sessions.service.ts"
+                }
+              ]
             }
           },
           "defaultConfiguration": ""
@@ -86,13 +117,19 @@
         "serve": {
           "builder": "@angular/build:dev-server",
           "options": {
-            "buildTarget": "app:build"
+            "buildTarget": "app:build",
+            "prebundle": {
+              "exclude": ["@beanconqueror/text-recognition"]
+            }
           },
           "configurations": {
             "production": {
               "buildTarget": "app:build:production"
             },
-            "ci": {}
+            "ci": {},
+            "new-brew": {
+              "buildTarget": "app:build:new-brew"
+            }
           }
         },
         "extract-i18n": {
@@ -133,6 +170,26 @@
                 "progress",
                 "coverage-istanbul",
                 "new-code-coverage"
+              ]
+            },
+            "new-brew": {
+              "fileReplacements": [
+                {
+                  "replace": "src/app/brew/brew-screens.ts",
+                  "with": "src/app/brew/brew-screens.new.ts"
+                },
+                {
+                  "replace": "src/test-utils/brew-screen-drivers.ts",
+                  "with": "src/test-utils/brew-screen-drivers.new.ts"
+                }
+              ],
+              "define": {
+                "NEW_BREW": "true"
+              },
+              "include": [
+                "src/app/__tests__/start-by-link.spec.ts",
+                "src/stores/brews/__tests__/brew-quick-repeat-save.spec.ts",
+                "src/test-utils/__tests__/brew-screen-drivers.spec.ts"
               ]
             }
           }

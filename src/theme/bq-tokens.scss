@@ -210,6 +210,8 @@ $bq-on-action-primary: #ffffff;
   --bq-touch-target: 44px;
   // Height of a button with words: main, outline and text buttons.
   --bq-button-height: 48px;
+  // Least height of a field drawn as a box, its name in it.
+  --bq-field-height: 56px;
   // The five fields of the roast degree, light to dark, the same in both
   // modes; the tick on the two light ones is ink (5.1:1 at the second), on
   // the dark ones white (5.9:1 at the third).
@@ -389,6 +391,24 @@ $bq-on-action-primary: #ffffff;
   }
 }
 
+// Both cuts load with the app instead of with the first number: a grid that was
+// laid out before its font was there keeps the widths of the font behind it in
+// WebKit (seen on iOS 18 and 26), and a unit would stand far off its number.
+body::before,
+body::after {
+  content: '0';
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  visibility: hidden;
+  font-family: 'BQ Digits';
+  font-weight: 500;
+}
+
+body::after {
+  font-weight: 600;
+}
+
 // Every translation lists the language names in their own script, so the
 // stack has to cover Arabic and Hebrew in every UI language.
 $bq-font-stack-base:
@@ -546,6 +566,12 @@ brew-timer,
   --motion-live-ease: cubic-bezier(0.3, 0, 0.1, 1);
   // A bar from one reading of the scale to the next, at an even pace.
   --motion-reading: 120ms;
+  // The digits that a step of − or + changes roll to their new place.
+  --motion-roll: 150ms;
+  --motion-roll-ease: cubic-bezier(0.3, 0, 0.2, 1);
+  // One run of a part through a bar while something is waited for.
+  --motion-waiting: 1900ms;
+  --motion-waiting-ease: cubic-bezier(0.45, 0.05, 0.55, 0.95);
 }
 
 @mixin dark-tokens {

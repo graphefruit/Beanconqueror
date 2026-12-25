@@ -209,6 +209,13 @@ describe('LiveChartComponent beside the graph of the brew form', () => {
     chart.setInput('marks', marks);
     place.style.width = `${known().offsetWidth}px`;
     place.style.height = `${known().offsetHeight}px`;
+    // Texts on a canvas are smoothed as those around it: the card of the form does so
+    // once Ionic has loaded it, for whichever spec.
+    const smoothing = '-webkit-font-smoothing';
+    place.style.setProperty(
+      smoothing,
+      getComputedStyle(known()).getPropertyValue(smoothing),
+    );
   }
 
   /** As the screen does, the chart hears of the start before anything is measured. */
@@ -223,10 +230,11 @@ describe('LiveChartComponent beside the graph of the brew form', () => {
     expect(marksOfBrew())
       .withContext(`marks ${moment}`)
       .toEqual(marks.map(untappable));
-    followBrew(marks);
     const differing = () => (own() ? differences(known(), own()) : Infinity);
     const asked = performance.now();
     do {
+      // Again each time: the view beside it can still come in, go or get its size.
+      followBrew(marks);
       await form.settle();
     } while (differing() > 0 && performance.now() - asked < LONGEST_PAINT_MS);
     if (differing() > 0) {

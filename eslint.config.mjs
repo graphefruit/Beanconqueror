@@ -91,6 +91,59 @@ const REDESIGN_SYNTAX = [
   },
 ];
 
+/**
+ * Where the form of a brew, its live view and the page of the barista mode are built anew. They
+ * consist of small parts, each with one task, so their files are kept shorter than others.
+ */
+const BREW_PARTS = [
+  'src/app/baristamode/barista-live',
+  'src/app/brew/brew-form',
+  'src/app/brew/live',
+  'src/app/brew/machines',
+  'src/app/brew/sheets',
+  'src/components/brews/devices-sheet',
+  'src/components/brews/graph/line-chips',
+  'src/components/brews/live',
+  'src/components/brews/note-line',
+];
+const inBrewParts = (files) => BREW_PARTS.map((folder) => `${folder}/${files}`);
+
+/** Imports all of these do without: only the brew session hears a device or tells it something. */
+const BREW_PART_IMPORTS = [
+  ...REDESIGN_IMPORTS,
+  {
+    regex: '/classes/(devices(/(?!types$)|$)|preparationDevice(/|$))',
+    allowTypeImports: true,
+    message:
+      'What a device measures comes from the brew session, which also tells it what to do; import a type with "import type" (R3).',
+  },
+];
+
+/** Beside them, what has a template. */
+const BREW_COMPONENT_IMPORTS = [
+  ...BREW_PART_IMPORTS,
+  {
+    regex: '/classes/brew/brew$',
+    message:
+      'A component gets what it shows as plain data, and the state of the form alone writes a brew (R2).',
+  },
+];
+
+/** And what stands in the form or the live view: it tells what was done, and the page does it. */
+const BREW_FIELD_IMPORTS = [
+  ...BREW_COMPONENT_IMPORTS,
+  {
+    group: ['**/*-commands', '**/*-runner', '**/open-sheet'],
+    message:
+      'Tell the page through output() what was done; it saves and opens.',
+  },
+  {
+    regex: '^@ionic/angular$',
+    importNamePattern: 'Controller$',
+    message: 'Tell the page through output() what is to open.',
+  },
+];
+
 /** Imports the brew session, a layer below the screens, does without (DEVELOPING.md, R4). */
 const SESSION_IMPORTS = [
   ...REDESIGN_IMPORTS,
@@ -451,6 +504,35 @@ export default defineConfig(
     },
   },
   {
+    files: inBrewParts('**/*.ts'),
+    ignores: ['**/*.spec.ts', '**/__tests__/**'],
+    rules: {
+      'max-lines': [
+        'error',
+        { max: 250, skipBlankLines: true, skipComments: true },
+      ],
+      'no-restricted-imports': ['error', { patterns: BREW_PART_IMPORTS }],
+    },
+  },
+  {
+    files: inBrewParts('**/*.{component,page}.ts'),
+    ignores: ['**/__tests__/**'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: BREW_COMPONENT_IMPORTS }],
+    },
+  },
+  {
+    files: [
+      'src/app/brew/brew-form/{cards,fields,plate}/**/*.component.ts',
+      'src/components/brews/graph/line-chips/**/*.component.ts',
+      'src/components/brews/{live,note-line}/**/*.component.ts',
+    ],
+    ignores: ['**/__tests__/**'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: BREW_FIELD_IMPORTS }],
+    },
+  },
+  {
     // Rules calculate with plain data (R4, R19). A type disappears when the app is built, so it is no
     // dependency.
     files: ['src/stores/**/*-rules.ts'],
@@ -617,5 +699,15 @@ export default defineConfig(
       ...angular.configs.templateAccessibility,
     ],
     rules: {},
+  },
+  {
+    // Also the templates that stand in a component file.
+    files: inBrewParts('**/*.html'),
+    rules: {
+      'max-lines': [
+        'error',
+        { max: 150, skipBlankLines: true, skipComments: true },
+      ],
+    },
   },
 );

@@ -10,6 +10,7 @@ import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparati
 import { UIHelper } from '../../../../services/uiHelper';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
 import { linkSensorsOf } from './link-sensors-of';
+import { linkMachineOf } from './machine-of-form';
 
 /**
  * The first weight on the scale starts the brew. The readings arrive outside
@@ -71,6 +72,7 @@ describe('BrewBrewingGraphComponent automatic start', () => {
       },
     );
     linkSensorsOf(component);
+    linkMachineOf(component);
   });
 
   afterEach(() => component.scaleLink.dispose());

@@ -30,9 +30,9 @@ import {
 import { DeviceState } from '../../../../stores/devices/device-state';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
 import { NO_SUPPLIERS } from '../../../../test-utils/no-suppliers';
-import { BrewBrewingPreparationDeviceComponent } from '../../brew-brewing-preparation-device/brew-brewing-preparation-device.component';
 import { BrewBrewingComponent } from '../../brew-brewing/brew-brewing.component';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
+import { machineOfForm, type FormMachine } from './machine-of-form';
 
 /**
  * The header of the brew form shows "Maximize controls" while the graph is
@@ -195,31 +195,19 @@ describe('BrewBrewingGraphComponent devices on the first render', () => {
     );
   });
   describe('a machine that connects after the graph was drawn', () => {
-    const shownMachine = signal<
-      ReturnType<BrewBrewingPreparationDeviceComponent['machine']>
-    >({ connected: undefined, type: undefined, deviceSet: undefined });
+    const machine = signal<FormMachine | undefined>(undefined);
     let running: boolean;
     let component: BrewBrewingGraphComponent;
     let redraw: jasmine.Spy;
 
     beforeEach(() => {
       running = false;
-      shownMachine.set({
-        connected: undefined,
-        type: undefined,
-        deviceSet: undefined,
-      });
+      machine.set(undefined);
       component = create();
       component.brewComponent = {
         timer: { isTimerRunning: () => running },
-        preparationDeviceSection: signal({
-          machine: shownMachine,
-          brewMachine: () => {
-            const { connected, type } = shownMachine();
-            return connected ? { type, choice: {} } : undefined;
-          },
-        }),
       } as unknown as BrewBrewingComponent;
+      Object.assign(component, machineOfForm(machine));
       redraw = spyOn(component, 'redrawGraph');
       TestBed.tick();
     });
@@ -227,10 +215,10 @@ describe('BrewBrewingGraphComponent devices on the first render', () => {
     async function connectSanremo(): Promise<void> {
       // The Sanremo YOU answers its connection check after the graph is drawn.
       await Promise.resolve(true);
-      shownMachine.set({
-        connected: true,
+      machine.set({
         type: PreparationDeviceType.SANREMO_YOU,
-        deviceSet: true,
+        connected: true,
+        driver: {},
       });
       TestBed.tick();
     }
@@ -256,10 +244,9 @@ describe('BrewBrewingGraphComponent devices on the first render', () => {
       await connectSanremo();
       expect(redraw).toHaveBeenCalledTimes(1);
 
-      shownMachine.set({
-        connected: false,
+      machine.set({
         type: PreparationDeviceType.SANREMO_YOU,
-        deviceSet: true,
+        connected: false,
       });
       TestBed.tick();
 
