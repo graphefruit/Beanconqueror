@@ -48,6 +48,7 @@ import {
   type LivePlate,
 } from '../../../stores/brews/live-view-rules';
 import { SettingsStore } from '../../../stores/settings/settings.store';
+import { CAMERA_PLACE } from '../brew-flow/camera-place';
 import type { Told } from '../brew-form/told';
 import type { LiveParts } from './live-parts';
 import { roomForValues } from './plate-room';
@@ -111,6 +112,8 @@ export class LiveViewComponent {
   public readonly switched = model<SwitchedLines>(new Map());
   /** All its lines, as the chart tells them: the names of the values have their colours. */
   public readonly curves = model<readonly GraphCurve[]>([]);
+  /** Beside the chart. */
+  public readonly camera = input(false);
   public readonly open = input(false);
   /** Nobody sees it, and there is no start to be ready for. */
   public readonly rests = input(false);
@@ -129,6 +132,7 @@ export class LiveViewComponent {
     () => this.parts() !== 'clock' && (this.isLaidOut() || this.open()),
   );
   protected readonly name = computed(() => this.text('LIVE.LIVE_VIEW'));
+  protected readonly cameraPlace = CAMERA_PLACE;
 
   protected readonly state = this.shown(() => this.session().state());
   protected readonly sources = this.shown(() => this.session().sources());

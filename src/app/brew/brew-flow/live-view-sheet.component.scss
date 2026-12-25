@@ -17,3 +17,71 @@
 ion-list.bq-rows:last-child {
   margin-bottom: calc(var(--bq-space-4) + var(--ion-safe-area-bottom));
 }
+
+// In a brew that is built anew: quiet headings, the line of a curve before its name, and rows so
+// close that all of them are in sight above the bar.
+:host(.in-brew) {
+  ion-content {
+    --padding-bottom: calc(var(--bq-space-6) + var(--bq-sheet-inset));
+  }
+
+  .bq-section-title {
+    padding-block: var(--bq-space-2) calc(var(--bq-space-1) * 1.5);
+    font-size: var(--bq-type-label);
+    font-weight: 400;
+  }
+
+  ion-list.bq-rows {
+    margin-block: 0;
+    border-radius: 0;
+  }
+
+  // What follows in a list of its own goes on below the row before it.
+  ion-list + ion-list {
+    border-block-start: 1px solid var(--bq-card-line);
+  }
+
+  ion-item {
+    --min-height: var(--bq-button-height);
+  }
+
+  ion-label {
+    font-weight: 600;
+  }
+
+  .value {
+    font-weight: 400;
+  }
+
+  .sample {
+    margin-inline: 0 var(--bq-space-3);
+  }
+}
+
+dl {
+  margin: 0 var(--bq-gutter);
+
+  > div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0 var(--bq-space-4);
+    padding-block: calc(var(--bq-space-1) * 2.5);
+
+    + div {
+      border-block-start: 1px solid var(--bq-card-line);
+    }
+  }
+}
+
+dt {
+  font-size: var(--bq-type-body);
+  font-weight: 600;
+}
+
+dd {
+  margin: 0;
+  color: var(--bq-text-primary);
+  font-size: 1.1875rem;
+}

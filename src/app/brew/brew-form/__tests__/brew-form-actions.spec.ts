@@ -157,6 +157,13 @@ describe('the sheets of the form', () => {
       loaded.push(file as object);
       return file;
     });
+    // A sheet of its own is closed at once.
+    const create = form.questions.create.bind(form.questions);
+    spyOn(form.questions, 'create').and.callFake(async (options) => {
+      const sheet = await create(options);
+      void form.questions.close();
+      return sheet;
+    });
     const names = [
       'bean anotherBean method mill water vessel tools change sources',
       'grindHistory grinderSetup fields machine import webhook mark timeOfDay',

@@ -1,8 +1,15 @@
-import { computed, inject, Injectable, signal } from '@angular/core';
+import {
+  computed,
+  effect,
+  inject,
+  Injectable,
+  signal,
+  untracked,
+} from '@angular/core';
 
 import { keptView } from '../../../classes/angular/kept-view';
 import { Announcer } from '../../../services/a11y/announcer.service';
-import { appText } from '../../../services/i18n/app-language';
+import { appLanguage, appText } from '../../../services/i18n/app-language';
 import {
   readingCells,
   sourceNames,
@@ -14,7 +21,9 @@ import {
   livePlate,
 } from '../../../stores/brews/live-view-rules';
 import { SettingsEditor } from '../../settings/settings-editor';
+import type { LiveCamera } from '../brew-flow/live-camera';
 import { livePartsOf } from '../live/live-parts';
+import { moreValues } from '../live/more-values';
 import { BrewEntryState } from './brew-entry-state';
 import { BrewFormChart } from './brew-form-chart';
 import { BrewFormDevices } from './brew-form-devices';
@@ -38,6 +47,7 @@ export class BrewFormLive {
   private readonly announcer = inject(Announcer);
   private readonly settings = new SettingsEditor();
   private readonly text = appText();
+  private readonly language = appLanguage();
 
   /** Says which lines the chart begins with, and where its axes do. */
   public readonly method = this.facts.method;
@@ -66,6 +76,18 @@ export class BrewFormLive {
       room: this.room(),
     }),
   );
+  /** What finds none, for the sheet "View": worked out each second while somebody has that open. */
+  public readonly more = computed(() => {
+    this.session.clock.seconds();
+    return moreValues(this.layout().more, this.session.readings.latest(), {
+      sources: this.session.sources(),
+      text: this.text,
+      language: this.language(),
+      dose: this.chart.dose(),
+      firstDrip: this.firstDrip(),
+    });
+  });
+
   /** Somebody has put the numbers away, for this brew and those to come. */
   public readonly graphOnly = computed(
     () =>
@@ -83,6 +105,17 @@ export class BrewFormLive {
       graphOnly: this.graphOnly(),
     }),
   );
+
+  /** Beside the chart, once somebody has opened the sheet that offers it. */
+  public readonly camera = signal<LiveCamera | undefined>(undefined);
+
+  constructor() {
+    effect(() => {
+      if (!this.layer.isOpen()) {
+        void untracked(this.camera)?.stop();
+      }
+    });
+  }
 
   public setGraphOnly(isOnly: boolean): void {
     void this.settings.change({

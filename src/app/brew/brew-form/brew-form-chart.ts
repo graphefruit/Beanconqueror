@@ -6,6 +6,7 @@ import { FlowSeriesBuffer } from '../../../components/brews/graph/flow-series-bu
 import type { GraphCurve } from '../../../components/brews/graph/graph-curves';
 import {
   liveMarks,
+  withLineSwitched,
   type SwitchedLines,
 } from '../../../components/brews/live/live-chart/live-chart-rules';
 import { appLanguage, appText } from '../../../services/i18n/app-language';
@@ -64,4 +65,12 @@ export class BrewFormChart {
   public readonly title = computed(
     () => this.view.machineNow().title ?? this.facts.method()?.name ?? '',
   );
+
+  /** Shows the line `key` of `curves`, or hides it. */
+  public toggleCurve(key: string): void {
+    const curve = this.curves().find((one) => one.key === key);
+    if (curve) {
+      this.switched.update((lines) => withLineSwitched(lines, curve));
+    }
+  }
 }

@@ -37,6 +37,7 @@ import type { Told } from './told';
       [marks]="chart.marks()"
       [(switched)]="chart.switched"
       [(curves)]="chart.curves"
+      [camera]="view.camera()?.isOn() === true"
       [open]="layer.isOpen()"
       [rests]="layer.rests()"
       (room)="view.room.set($event)"

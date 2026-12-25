@@ -2,6 +2,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   input,
   Signal,
 } from '@angular/core';
@@ -20,11 +21,27 @@ import { TranslatePipe } from '@ngx-translate/core';
 import type { LiveCurve } from '../../../components/brews/brew-brewing-graph/live-series-state';
 import { SheetHeadComponent } from '../../../components/ui/sheet-head/sheet-head.component';
 
+/** A value of a brew that the view behind the sheet has no room for. */
+export interface MoreValue {
+  readonly name: string;
+  /** "1.32", "0:18", or a dash. */
+  readonly text: string;
+  /** '' for none, and beside a dash. */
+  readonly unit: string;
+}
+
 /**
  * What the sheet "View" shows and changes in the live view, or in the large
  * graph of a saved brew, which leaves out what it does not offer.
  */
 export interface LiveViewControls {
+  /**
+   * In the look of the sheets of a brew: its rows lie on the sheet itself, and each curve has a
+   * switch, behind a line in its colour.
+   */
+  readonly inBrew?: boolean;
+  /** On top of all, as they change while the sheet is open; left out where there are none. */
+  readonly more?: Signal<readonly MoreValue[]>;
   readonly curves: Signal<readonly LiveCurve[]>;
   /** "Graph only"; undefined where no values stand beside the graph. */
   readonly graphOnly?: Signal<boolean>;
@@ -48,8 +65,10 @@ export interface LiveViewControls {
  * The sheet "View" of the live view and of the large graph: the curves as
  * boxes with a short line in their colour after the name, then "Graph only",
  * the reference curve and the camera on cards of their own, where offered;
- * the large graph has the reference curve on top. A change shows at once
- * behind the sheet, which therefore only dims it.
+ * the large graph has the reference curve on top. In a brew that is built anew
+ * they are switches behind their line, below the values that the live view
+ * leaves out. A change shows at once behind the sheet, which therefore only
+ * dims it.
  */
 @Component({
   selector: 'app-live-view-sheet',
@@ -66,6 +85,8 @@ export interface LiveViewControls {
     SheetHeadComponent,
   ],
   styleUrl: './live-view-sheet.component.scss',
+  // Its rows have long names, which the blocks of a page let wrap.
+  host: { '[class.in-brew]': 'inBrew()', '[class.bq-page]': 'inBrew()' },
   template: `
     <app-sheet-head
       [title]="'LIVE.VIEW' | translate"
@@ -89,6 +110,23 @@ export interface LiveViewControls {
       </ion-list>
     </ng-template>
     <ion-content>
+      @let more = controls().more?.() ?? [];
+      @if (more.length) {
+        <h2 class="bq-section-title">{{ 'LIVE.MORE_VALUES' | translate }}</h2>
+        <dl>
+          @for (value of more; track value.name) {
+            <div>
+              <dt>{{ value.name }}</dt>
+              <dd class="bq-figure">
+                {{ value.text }}
+                @if (value.unit) {
+                  <small>{{ value.unit }}</small>
+                }
+              </dd>
+            </div>
+          }
+        </dl>
+      }
       @if (controls().chooseReference && controls().referenceFirst) {
         <ng-container [ngTemplateOutlet]="referenceRow" />
       }
@@ -98,16 +136,26 @@ export interface LiveViewControls {
         <ion-list class="bq-rows" inset>
           @for (curve of curves; track curve.key) {
             <ion-item lines="full">
-              <ion-checkbox
-                justify="start"
-                label-placement="end"
-                [attr.data-curve]="curve.key"
-                [checked]="curve.visible"
-                (ionChange)="controls().toggleCurve(curve.key)"
-                >{{ curve.name }}</ion-checkbox
-              >
+              @if (inBrew()) {
+                <ion-toggle
+                  justify="space-between"
+                  [attr.data-curve]="curve.key"
+                  [checked]="curve.visible"
+                  (ionChange)="controls().toggleCurve(curve.key)"
+                  >{{ curve.name }}</ion-toggle
+                >
+              } @else {
+                <ion-checkbox
+                  justify="start"
+                  label-placement="end"
+                  [attr.data-curve]="curve.key"
+                  [checked]="curve.visible"
+                  (ionChange)="controls().toggleCurve(curve.key)"
+                  >{{ curve.name }}</ion-checkbox
+                >
+              }
               <span
-                slot="end"
+                [slot]="inBrew() ? 'start' : 'end'"
                 class="sample"
                 aria-hidden="true"
                 [style.border-color]="curve.color"
@@ -115,6 +163,9 @@ export interface LiveViewControls {
             </ion-item>
           }
         </ion-list>
+      }
+      @if (inBrew()) {
+        <h2 class="bq-section-title">{{ 'LIVE.GRAPH' | translate }}</h2>
       }
       @let graphOnly = controls().graphOnly?.();
       @if (graphOnly !== undefined) {
@@ -152,6 +203,7 @@ export interface LiveViewControls {
 })
 export class LiveViewSheetComponent {
   public readonly controls = input.required<LiveViewControls>();
+  protected readonly inBrew = computed(() => this.controls().inBrew === true);
 
   /** The reference is chosen in a sheet of its own, so this one goes first. */
   protected async chooseReference(from: EventTarget | null): Promise<void> {

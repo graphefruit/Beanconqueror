@@ -50,7 +50,7 @@
   </div>
 }
 @if (hasChart()) {
-  <div class="graph">
+  <div class="graph" [class.beside-camera]="camera()">
     <app-live-chart
       [buffer]="buffer()"
       [reference]="reference()"
@@ -76,6 +76,14 @@
           [flipRtl]="true"
         />
       </button>
+    }
+    @if (camera()) {
+      <div
+        class="camera"
+        role="img"
+        [id]="cameraPlace"
+        [attr.aria-label]="'LIVE.CAMERA_PICTURE' | translate"
+      ></div>
     }
   </div>
 }

@@ -2343,6 +2343,9 @@ flowchart LR
   of a start that is taken back. While it is open the parts of the form get nothing new, and a
   spec holds that not one node of the form changes in a shot; closed in a brew it rests itself.
   Back and Escape come to it through `BrewLeaving`, before anybody is asked about the brew.
+  `BrewFormLive` gives it what does not come from the session, and finds from it how many
+  values have room; what has none stands in the sheet "View". That is the sheet of the older
+  live view (`LiveViewSheetComponent`), as is the camera (`LiveCamera`), so there is one of each.
 
 ### Zoneless change detection
 

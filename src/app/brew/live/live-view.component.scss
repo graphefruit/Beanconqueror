@@ -59,6 +59,28 @@ app-live-chart {
   height: 100%;
 }
 
+.beside-camera {
+  --camera: 41.67%;
+
+  app-live-chart {
+    inline-size: calc(100% - var(--camera));
+  }
+
+  .reference {
+    inset-inline-end: var(--camera);
+  }
+}
+
+// The phone lays the picture over it.
+.camera {
+  position: absolute;
+  inset-block: var(--bq-space-3);
+  inset-inline-end: var(--bq-gutter);
+  inline-size: calc(var(--camera) - var(--bq-space-6));
+  border-radius: var(--bq-radius-card);
+  background: var(--bq-surface-mid);
+}
+
 // In the middle of the plot, which is empty until the brew begins.
 .reference {
   position: absolute;
