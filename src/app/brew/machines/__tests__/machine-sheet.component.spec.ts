@@ -6,6 +6,7 @@ import {
   ViewEncapsulation,
 } from '@angular/core';
 import type { Type } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
 
 import { Announcer } from '../../../../services/a11y/announcer.service';
 import { DrawnPart } from '../../../../test-utils/drawn-part';
@@ -106,7 +107,10 @@ describe('MachineSheetComponent', () => {
   let said: string[];
 
   beforeEach(() => runFramesAtOnce());
-  afterEach(() => page.close());
+  afterEach(() => {
+    page.close();
+    document.body.style.fontSize = '';
+  });
 
   async function open(view: MachineSheetView): Promise<void> {
     first = view;
@@ -199,14 +203,14 @@ describe('MachineSheetComponent', () => {
 
   it('lets the keys reach the words where they can scroll, at large text', async () => {
     await open(AWAY);
-    const words = page.find('.read');
-    expect(words.tabIndex).toBe(-1);
+    expect(page.find('.read').tabIndex).toBe(-1);
+    page.close();
+    TestBed.resetTestingModule();
 
-    // The body of the app has the text size of the phone, that of a test has not.
-    page.find('app-machine-sheet').style.fontSize = '32px';
-    await page.resize(320, 200);
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    document.body.style.fontSize = '32px';
+    await open(AWAY);
     await page.drawn();
+    const words = page.find('.read');
     expect(words.tabIndex).toBe(0);
     expect([words.role, words.ariaLabel]).toEqual(['region', 'Sanremo YOU']);
   });

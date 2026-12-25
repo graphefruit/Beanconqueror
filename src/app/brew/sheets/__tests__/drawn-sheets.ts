@@ -34,6 +34,8 @@ export class DrawnSheet {
     Object.entries(options.componentProps ?? {}).forEach(([name, value]) =>
       this.view.setInput(name, value),
     );
+    // Once another spec has loaded the element of Ionic, that hides what it has not opened itself.
+    this.element.style.display = 'block';
     Object.assign(this.element, {
       present: () => Promise.resolve(),
       onWillDismiss: () => this.closed,

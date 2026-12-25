@@ -155,22 +155,20 @@ describe('the sheet of the machine in the form of a brew', () => {
     expect(handle).toBeFalse();
   });
 
-  it('counts a weight that is still being typed as somebody swipes it away', async () => {
+  it('leaves the field of a weight that is still being typed as somebody swipes it away', async () => {
     await brewAtSanremo();
     await open();
     const field = sheets.top.find<HTMLInputElement>('app-stepper input');
-    // What the browser tells of a field that somebody has typed in and leaves.
-    field.addEventListener('blur', () =>
-      field.dispatchEvent(new Event('change')),
-    );
-    field.value = '38';
-    field.dispatchEvent(new Event('input', { bubbles: true }));
-    expect(chosen()?.stopAtWeight).toBe(36);
-
-    // In one turn, as another spec can still lead the focus somewhere.
     field.focus();
+    expect(document.activeElement).toBe(field);
+
     void sheets.top.close();
 
+    // While it still stands there, so the browser tells what was typed.
+    expect(field.isConnected).toBeTrue();
+    expect(document.activeElement).not.toBe(field);
+    field.value = '38';
+    field.dispatchEvent(new Event('change'));
     expect(chosen()?.stopAtWeight).toBe(38);
     expect(form.brew.entry().stopFrom).toBe('own');
   });
