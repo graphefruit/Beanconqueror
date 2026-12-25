@@ -208,6 +208,7 @@ describe('BrewStripComponent', () => {
       page.host.beans.set([{ ...DATERRA, name: 'Yirgacheffe Aricha Natural' }]);
       for (const [width, namesMill] of [
         [296, false],
+        [296, true],
         [343, true],
         [PHONE, false],
         [PHONE, true],
