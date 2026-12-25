@@ -1,3 +1,5 @@
+import type { ISuggestionGroups } from '../../interfaces/suggestion/iSuggestion';
+
 /** The values of `pool` that contain `query`, ignoring case, in their order. */
 export function matchSuggestions(
   pool: readonly string[],
@@ -47,4 +49,29 @@ export function splitAtMatch(
     match: suggestion.slice(start, end),
     after: suggestion.slice(end),
   };
+}
+
+/**
+ * What a field suggests of the texts that somebody has typed there before, in their order: for an
+ * empty field the first of them, else those that hold what is typed. A space typed first is
+ * dropped; one after the text narrows them to those with a following word.
+ */
+export function suggestedTexts(
+  texts: readonly string[],
+  typed: string,
+  limit: number,
+): ISuggestionGroups {
+  const wanted = typed.trimStart();
+  const found =
+    wanted === ''
+      ? texts.slice(0, limit)
+      : matchSuggestions(texts, wanted, limit);
+  const own = found.map((text) => ({
+    value: text,
+    text,
+    ...splitAtMatch(text, wanted),
+    alias: '',
+    count: 0,
+  }));
+  return { own, known: [] };
 }
