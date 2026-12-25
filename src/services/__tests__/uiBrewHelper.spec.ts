@@ -12,7 +12,9 @@ import { BrewFlow } from '../../classes/brew/brewFlow';
 import { Preparation } from '../../classes/preparation/preparation';
 import { Settings } from '../../classes/settings/settings';
 import { BrewRecordings } from '../../stores/brews/brew-recordings';
+import { OpenQuestions } from '../../stores/brews/open-questions';
 import { advance, withMockClock } from '../../test-utils/fake-clock';
+import { BrewSetup } from '../brew-setup.service';
 import { CoffeeBluetoothDevicesService } from '../coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { UIAlert } from '../uiAlert';
 import { UIAnalytics } from '../uiAnalytics';
@@ -312,6 +314,66 @@ describe('UIBrewHelper opening the brew form', () => {
       await settle();
 
       expect(modalController.brewForms().length).toBe(1);
+    });
+  });
+
+  describe('while the brew before still asks something', () => {
+    let answer: () => void;
+    const ways: Record<string, () => unknown> = {
+      '"+"': () => helper.addBrew(),
+      'a bean': () => helper.addBrewWithPresetBean(bean),
+      'a preparation': () => helper.addBrewWithPreparation(preparation),
+      'a link from Visualizer': () =>
+        helper.addBrewFromVisualizerWithGraph(brewFlow),
+      '"Repeat"': () => helper.repeatBrew(lastBrew),
+      'a bean code that repeats the last brew': () =>
+        helper.repeatLastBrewForBeanByInternalShareCode('BEAN01'),
+      'a bean code that asks for the method': () =>
+        helper.startBrewAndChoosePreparationMethodForBeanByInternalShareCode(
+          'BEAN01',
+        ),
+      'a long press on "+"': () => helper.longPressAddBrew(),
+    };
+
+    beforeEach(() =>
+      TestBed.inject(OpenQuestions).hold(
+        new Promise<void>((resolve) => (answer = resolve)),
+      ),
+    );
+
+    for (const [name, open] of Object.entries(ways)) {
+      it(`opens nothing before that is answered, and then what was asked for: ${name}`, async () => {
+        void open();
+        await settle();
+        expect(modalController.modals).toEqual([]);
+
+        answer();
+        await settle();
+
+        expect(modalController.modals.length).toBe(1);
+        expect(showInfoToast).not.toHaveBeenCalled();
+      });
+    }
+
+    it('says what is missing where the last bean went to the archive with the answer', async () => {
+      const ask = spyOn(TestBed.inject(BrewSetup), 'ask');
+      const opened = helper.addBrew();
+      spyOn(TestBed.inject(UIBeanStorage), 'getAllEntries').and.returnValue([]);
+      answer();
+
+      await expectAsync(opened).toBeResolvedTo(false);
+      expect(ask).toHaveBeenCalledOnceWith(['bean']);
+      expect(modalController.modals).toEqual([]);
+    });
+
+    it('says at once that a form is open', async () => {
+      answer();
+      void helper.addBrew();
+      await settle();
+      TestBed.inject(OpenQuestions).hold(new Promise(() => undefined));
+
+      await expectAsync(helper.addBrew()).toBeResolvedTo(false);
+      expect(showInfoToast).toHaveBeenCalledOnceWith('TOAST_BREW_ALREADY_OPEN');
     });
   });
 

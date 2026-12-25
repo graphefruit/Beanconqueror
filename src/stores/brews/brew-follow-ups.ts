@@ -17,6 +17,7 @@ import { BeanCommands } from '../beans/bean-commands';
 import type { PhotoOwner } from '../photo-rules';
 import { SettingsStore } from '../settings/settings.store';
 import { addedBrewEvents, editedBrewEvents } from './brew-save-events';
+import { OpenQuestions } from './open-questions';
 
 /** A brew that was stored. */
 export interface SavedBrew {
@@ -131,6 +132,7 @@ function brewedAt(brew: Brew): Date {
 export class BrewFollowUps {
   private readonly settings = inject(SettingsStore).settings;
   private readonly beanCommands = inject(BeanCommands);
+  private readonly questions = inject(OpenQuestions);
   private readonly uiAlert = inject(UIAlert);
   private readonly uiAnalytics = inject(UIAnalytics);
   private readonly uiBrewHelper = inject(UIBrewHelper);
@@ -167,14 +169,26 @@ export class BrewFollowUps {
   /**
    * Each step runs whether or not another failed: first what needs no user,
    * then what the user is told and asked, which waits until a form that closes
-   * first is gone, `closed`.
+   * first is gone, `closed`. The next brew waits for the answers.
    */
-  public async run(
+  public run(
     saved: SavedBrew,
     way: SaveWay,
     closed?: Promise<unknown>,
   ): Promise<void> {
-    const { steps, toast, asksAboutPackages } = FOLLOW_UPS[way];
+    const followUps = FOLLOW_UPS[way];
+    const followed = this.follow(saved, followUps, closed);
+    if (followUps.asksAboutPackages) {
+      this.questions.hold(followed);
+    }
+    return followed;
+  }
+
+  private async follow(
+    saved: SavedBrew,
+    { steps, toast, asksAboutPackages }: FollowUps,
+    closed: Promise<unknown> | undefined,
+  ): Promise<void> {
     for (const name of steps) {
       const step = this.step(name, () => this.steps[name](saved));
       if (!NOT_AWAITED.has(name)) {

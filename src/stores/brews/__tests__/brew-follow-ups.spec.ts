@@ -15,6 +15,7 @@ import { drainMicrotasks } from '../../../test-utils/fake-clock';
 import { BeanCommands } from '../../beans/bean-commands';
 import { SettingsStore } from '../../settings/settings.store';
 import { afterSaving, BrewFollowUps, SaveWay } from '../brew-follow-ups';
+import { OpenQuestions } from '../open-questions';
 
 describe('afterSaving', () => {
   const failure = new Error('no connection');
@@ -63,6 +64,7 @@ describe('afterSaving', () => {
 describe('BrewFollowUps', () => {
   let settings: Record<string, unknown>;
   let services: Record<
+    | 'askAboutEmptiedBags'
     | 'deleteRemovedPhotos'
     | 'doMachineSpecificSyncs'
     | 'logUsedBrewParameters'
@@ -81,6 +83,7 @@ describe('BrewFollowUps', () => {
       bean_manage_parameters: { openDate: true },
     };
     services = jasmine.createSpyObj('services', [
+      'askAboutEmptiedBags',
       'deleteRemovedPhotos',
       'doMachineSpecificSyncs',
       'logUsedBrewParameters',
@@ -132,6 +135,50 @@ describe('BrewFollowUps', () => {
     expect(services.showInfoToast).toHaveBeenCalledOnceWith(
       'TOAST_BREW_EDITED_SUCCESSFULLY',
     );
+  });
+
+  describe('keeps the next brew waiting', () => {
+    beforeEach(() => spyOn(Brew.prototype, 'getBeans').and.returnValue([]));
+
+    const waits = async () => {
+      let isWaiting = true;
+      void TestBed.inject(OpenQuestions)
+        .answered()
+        .then(() => (isWaiting = false));
+      await drainMicrotasks();
+      return isWaiting;
+    };
+
+    for (const way of ['byHand', 'quickRepeat'] as const) {
+      it(`until the question about its packages is answered, ${way}`, async () => {
+        let answer: () => void;
+        services.askAboutEmptiedBags.and.returnValue(
+          new Promise<void>((resolve) => (answer = resolve)),
+        );
+        const done = followUp(new Brew(), way);
+        expect(await waits()).toBeTrue();
+
+        answer();
+        await done;
+
+        expect(await waits()).toBeFalse();
+      });
+    }
+
+    it('not where nothing is asked', async () => {
+      const never = new Promise<void>(() => undefined);
+      for (const way of ['automatic', 'edit'] as const) {
+        void TestBed.inject(BrewFollowUps).run(
+          { brew: new Brew(), flowProfileLost: false },
+          way,
+          never,
+        );
+        expect(await waits())
+          .withContext(way)
+          .toBeFalse();
+      }
+      expect(services.askAboutEmptiedBags).not.toHaveBeenCalled();
+    });
   });
 
   describe('deletes the files of the photos that were taken off', () => {

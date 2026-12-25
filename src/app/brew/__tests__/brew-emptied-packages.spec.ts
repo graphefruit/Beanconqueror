@@ -1,8 +1,10 @@
 import { TestBed } from '@angular/core/testing';
 
+import { UIBrewHelper } from '../../../services/uiBrewHelper';
 import { UIToast } from '../../../services/uiToast';
 import type { ArchivedValues } from '../../../stores/beans/bean-archive-rules';
 import { BrewSaveHarness } from '../../../test-utils/brew-save-harness';
+import { drainMicrotasks } from '../../../test-utils/fake-clock';
 import { BeanArchiveFlow } from '../../beans/bean-archive/bean-archive-flow';
 import { BeanArchiveSheetComponent } from '../../beans/bean-archive/bean-archive-sheet.component';
 
@@ -50,6 +52,10 @@ describe('The packages that a brew has emptied', () => {
       .beans()
       .filter(({ finished }) => !finished)
       .map(({ name }) => name);
+  const openAnother = () => {
+    void TestBed.inject(UIBrewHelper).addBrew();
+    return drainMicrotasks();
+  };
 
   const WAYS: Readonly<Record<string, () => Promise<void>>> = {
     'by hand': async () => {
@@ -88,6 +94,22 @@ describe('The packages that a brew has emptied', () => {
           before,
         );
         expect(world.brews().length).toBe(2);
+      });
+
+      it('keep "+" waiting until both are answered', async () => {
+        const opened: number[] = [];
+        answer = async (nth) => {
+          if (nth === 1) {
+            await openAnother();
+          }
+          opened.push(world.formsOpened());
+          return undefined;
+        };
+
+        await save();
+
+        expect(opened).toEqual([0, 0]);
+        expect(world.formsOpened()).toBe(1);
       });
     });
   }

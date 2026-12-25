@@ -256,6 +256,12 @@ export class BrewSaveHarness {
     );
   }
 
+  /** How often the app itself has opened the form of a new brew, as with "+". */
+  public formsOpened(): number {
+    const { COMPONENT_ID } = this.driver.ofNew;
+    return this.around.opened.filter((id) => id === COMPONENT_ID).length;
+  }
+
   /** Connects a machine to the preparation, with which "last" was brewed, before `start()`. */
   public connect(machine: MachineStub): void {
     this.machine = machine;

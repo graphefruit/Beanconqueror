@@ -47,6 +47,7 @@ import {
   managedBrewParameters,
   MeasuredBrewField,
 } from '../stores/brews/brew-visibility-rules';
+import { OpenQuestions } from '../stores/brews/open-questions';
 import { languageTag } from '../stores/core/number-text';
 import { missingSetup, SetupStep } from '../stores/home/home-rules';
 import { MillStore } from '../stores/mills/mill.store';
@@ -99,6 +100,7 @@ export class UIBrewHelper {
   private readonly bleManager = inject(CoffeeBluetoothDevicesService);
   private readonly uiToast = inject(UIToast);
   private readonly recordings = inject(BrewRecordings);
+  private readonly questions = inject(OpenQuestions);
   private readonly brewSetup = inject(BrewSetup);
 
   private static instance: UIBrewHelper;
@@ -403,6 +405,22 @@ export class UIBrewHelper {
     return true;
   }
 
+  /**
+   * Waits for the answers to what the brew before has asked, but not where a form
+   * is open: then nothing opens anyway, which is said at once.
+   */
+  private async untilAnswered(): Promise<void> {
+    if (!this.brewFormOpen) {
+      await this.questions.answered();
+    }
+  }
+
+  /** Whether a brew can begin; asked after the answers, which can archive the last bean. */
+  private async canBeginBrew(): Promise<boolean> {
+    await this.untilAnswered();
+    return this.canBrewIfNotShowMessage();
+  }
+
   /** Resolves to false when the form was not opened. */
   private async openBrewForm(
     _componentProps?: Record<string, unknown>,
@@ -436,24 +454,24 @@ export class UIBrewHelper {
    * caller that navigates afterwards can leave the user where they are.
    */
   public async addBrew(): Promise<boolean> {
-    return this.canBrewIfNotShowMessage() && (await this.openBrewForm());
+    return (await this.canBeginBrew()) && (await this.openBrewForm());
   }
 
   public async addBrewWithPresetBean(_bean) {
-    if (this.canBrewIfNotShowMessage()) {
+    if (await this.canBeginBrew()) {
       await this.openBrewForm({ bean_preset: _bean });
     }
   }
 
   /** A new brew with `_preparation` chosen, as after the chooser. */
   public async addBrewWithPreparation(_preparation: Preparation) {
-    if (this.canBrewIfNotShowMessage()) {
+    if (await this.canBeginBrew()) {
       await this.openBrewForm({ loadSpecificLastPreparation: _preparation });
     }
   }
 
   public async addBrewFromVisualizerWithGraph(_brewFlow: BrewFlow) {
-    if (this.canBrewIfNotShowMessage()) {
+    if (await this.canBeginBrew()) {
       await this.openBrewForm({ brew_flow_preset: _brewFlow });
     }
   }
@@ -477,7 +495,7 @@ export class UIBrewHelper {
     internalBeanShareCode: string,
   ) {
     const bean = this.findBeanByInternalShareCode(internalBeanShareCode);
-    if (bean && this.canBrewIfNotShowMessage()) {
+    if (bean && (await this.canBeginBrew())) {
       await this.choosePreparationMethodAndStartBrew(bean);
     }
   }
@@ -507,10 +525,11 @@ export class UIBrewHelper {
   }
 
   public async repeatBrew(_brew: Brew) {
+    await this.untilAnswered();
     await this.openBrewForm({ brew_template: _brew });
   }
   public async longPressAddBrew() {
-    if (this.canBrewIfNotShowMessage()) {
+    if (await this.canBeginBrew()) {
       await this.choosePreparationMethodAndStartBrew();
     }
   }

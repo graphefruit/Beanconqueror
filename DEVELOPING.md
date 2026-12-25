@@ -1395,6 +1395,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | A task after the next frame (not before its paint), with `DestroyRef`   | `afterFrame()`                                                         | `src/classes/angular/after-frame.ts`                          |
 | Data for the parts of a screen of which only what has changed is new    | `keptView()`, `keptParts()`                                            | `src/classes/angular/kept-view.ts`                            |
 | Whether a brew is recorded right now, in whichever form                 | `BrewRecordings`: `note()`, `any()`, `whenLastEnds()`                  | `src/stores/brews/brew-recordings.ts`                         |
+| Let the next brew wait for what the one before has still to ask         | `OpenQuestions`: `hold()`, `answered()`                                | `src/stores/brews/open-questions.ts`                          |
 | The graph of a brew from before its start until after its end           | `app-live-chart` with `liveMarks()`, `liveViewport()`                  | `src/components/brews/live/live-chart/`                       |
 | The numbers of a brew before, in and after the shot, none rendered anew | `app-live-plate`, `app-readings`: `write()`, `writeTime()`             | `src/components/brews/live/`                                  |
 | A text that can change with every frame, past every signal              | `oncePerFrame()`, `writeText()`                                        | `src/components/brews/live/readings/frame-writer.ts`          |
