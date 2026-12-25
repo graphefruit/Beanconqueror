@@ -467,6 +467,18 @@ describe('Brew session', () => {
       });
     });
 
+    it('takes the message that its shot starts soon away with the form', async () => {
+      await open();
+      // It heats up first.
+      machine.failing.add('start');
+      await driver.tap('start');
+      await driver.wait(1000);
+      expect(driver.isCovered()).toBeTrue();
+
+      await driver.leave();
+      expect(driver.isCovered()).toBeFalse();
+    });
+
     it('is said to be out of reach when it is away by the time the app starts it', async () => {
       expectUnseen([jasmine.stringContaining('could not connect')]);
       await open();

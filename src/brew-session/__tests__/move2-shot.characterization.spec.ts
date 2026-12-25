@@ -421,6 +421,24 @@ describe('Brew session', () => {
         expect(commands()).toEqual([OVERWRITE_SHOT_TIME, ...MOVE2_STARTED]);
       });
 
+      it('says that the stop with "Done" did not get through also where the brew is saved and its form closed by then', async () => {
+        const machine = new Move2Stub();
+        await startEspresso({ machine });
+        await driver.wait(5000);
+        machine.writeSlowly(3000);
+        machine.refuseCommands();
+        await driver.press('finish');
+        await driver.press('save');
+        expect(driver.result().closed).toBeTrue();
+        const { messages } = driver.result();
+        await driver.wait(3000);
+
+        expect(driver.result().messages).toEqual([
+          ...messages,
+          'PREPARATION_DEVICE.SHOT_STOP_FAILED',
+        ]);
+      });
+
       it('is stopped with "Done" after a stop at the weight that did not get through', async () => {
         const machine = new Move2Stub({ stopAtWeight: 36 });
         await startEspresso({ machine });
