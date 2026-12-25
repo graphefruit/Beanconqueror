@@ -8,6 +8,7 @@ import {
   input,
   linkedSignal,
   untracked,
+  viewChild,
   type Signal,
 } from '@angular/core';
 
@@ -16,6 +17,7 @@ import { addIcons } from 'ionicons';
 import { warningOutline } from 'ionicons/icons';
 
 import { SentenceComponent } from '../../../components/ui/sentence/sentence.component';
+import { SheetEdgeComponent } from '../../../components/ui/sheet-edge/sheet-edge.component';
 import { SheetHeadComponent } from '../../../components/ui/sheet-head/sheet-head.component';
 import {
   SheetKeysComponent,
@@ -45,6 +47,7 @@ type Press = 'undo' | 'close';
     IonContent,
     IonIcon,
     SentenceComponent,
+    SheetEdgeComponent,
     SheetHeadComponent,
     SheetKeysComponent,
     ThumbComponent,
@@ -70,6 +73,12 @@ export class ChangeSheetComponent {
     source: () => this.change()(),
     computation: (now, before) => now ?? before?.value,
   });
+  private readonly edge = viewChild.required(SheetEdgeComponent);
+  private readonly foot = viewChild.required(SheetKeysComponent);
+  /** Then the keys of a keyboard have to reach what there is to read. */
+  protected readonly scrolls = computed(
+    () => !this.edge().isAtStart() || !this.foot().isAtEnd(),
+  );
   protected readonly keys = computed<readonly SheetKey<Press>[]>(() => [
     { press: 'undo', text: this.text('TOAST_UNDO_BUTTON') },
     { press: 'close', text: this.text('CLOSE') },

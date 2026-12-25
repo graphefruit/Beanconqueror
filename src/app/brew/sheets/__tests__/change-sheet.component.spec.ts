@@ -215,6 +215,36 @@ describe('ChangeSheetComponent', () => {
     expect(page.all('.rows li').length).toBe(3);
   });
 
+  it('is in reach of the keyboard where there is more of it than room, also at its end', async () => {
+    const reached = () => {
+      const content = page.find('.content');
+      return [content.tabIndex, content.role, content.ariaLabel];
+    };
+    const frames = async (isOver: () => boolean) => {
+      for (let i = 0; i < 60 && !isOver(); i++) {
+        await new Promise((next) => requestAnimationFrame(next));
+        await page.drawn();
+      }
+    };
+    const isReached = () => page.find('.content').tabIndex === 0;
+    const hasMore = () =>
+      page.find('app-sheet-keys').classList.contains('more');
+    const IN_REACH = [0, 'region', 'Zubereitung gewechselt'];
+    const room = page.find<HTMLIonContentElement>('ion-content');
+    room.style.height = '2000px';
+    await frames(() => !isReached());
+    expect(reached()).toEqual([-1, null, null]);
+
+    room.style.height = '100px';
+    await frames(() => isReached() && hasMore());
+    expect(reached()).toEqual(IN_REACH);
+
+    await room.scrollToBottom(0);
+    await frames(() => !hasMore());
+    expect(hasMore()).toBeFalse();
+    expect(reached()).toEqual(IN_REACH);
+  });
+
   it('has no place for what there is not', async () => {
     const { title, tiles } = FILTER;
     page.host.change.set({

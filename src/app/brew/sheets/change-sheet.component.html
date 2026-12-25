@@ -1,8 +1,14 @@
 @let view = this.view();
 <app-sheet-head [title]="view?.title ?? ''" (closed)="close()" />
 <ion-content>
+  <app-sheet-edge />
   @if (view) {
-    <div class="content">
+    <div
+      class="content"
+      [attr.tabindex]="scrolls() ? 0 : null"
+      [attr.role]="scrolls() ? 'region' : null"
+      [attr.aria-label]="scrolls() ? view.title : null"
+    >
       <div class="tiles">
         @for (tile of view.tiles; track $index) {
           <div class="tile">
