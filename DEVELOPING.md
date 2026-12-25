@@ -100,6 +100,10 @@ drawn. `DrawnPart` (`src/test-utils/drawn-part.ts`) puts it on a page of any wid
 the fonts of the app, in German or English and in any size of text. The component of the case has
 `drawn-part.scss` and the files of the tokens and blocks among its `styleUrls`.
 
+What a sheet of the new brew form does to the brew is tested on the whole form (`OpenedForm`), with
+`DrawnSheets` (`src/app/brew/sheets/__tests__/drawn-sheets.ts`) as its `ModalController`: it draws
+what an opener opens, which a case then taps, or swipes away with `close()`.
+
 Whether a rule walks through a long list once is asked with `countedReads()`
 (`src/test-utils/counted-reads.ts`): it counts each entry that is taken out of the list, in whatever
 way the rule does that.
