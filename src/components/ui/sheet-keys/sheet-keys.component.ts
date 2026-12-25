@@ -19,6 +19,8 @@ export interface SheetKey<Press extends string = string> {
   readonly icon?: string;
   /** What the sheet is there for, in the colour of the app. */
   readonly isMain?: boolean;
+  /** In a line of its own, as the first of three. */
+  readonly isAlone?: boolean;
 }
 
 /**
@@ -36,7 +38,10 @@ export interface SheetKey<Press extends string = string> {
       <button
         type="button"
         [class.main]="key.isMain"
+        [class.alone]="key.isAlone"
         [attr.aria-label]="key.said"
+        [attr.data-sr-focus]="$first && answers() ? '' : null"
+        [attr.aria-describedby]="$first ? answers() : null"
         (click)="pressed.emit(key.press)"
       >
         @if (key.icon; as icon) {
@@ -51,6 +56,8 @@ export class SheetKeysComponent<Press extends string = string> {
   public readonly keys = input.required<readonly SheetKey<Press>[]>();
   /** The last element of the content above, which is out of sight as long as there is more. */
   public readonly below = input<HTMLElement>();
+  /** The id of the sentence that they answer: the first one has the focus then, and says it. */
+  public readonly answers = input<string>();
   public readonly pressed = output<Press>();
 
   protected readonly isAtEnd = isInSight(this.below);
