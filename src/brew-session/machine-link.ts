@@ -223,7 +223,7 @@ export class MachineLink {
   public reset(): void {
     this.leave();
     this.forgetStops();
-    this.forgetNotes();
+    this.lines = [];
     this.isAwayTold = false;
   }
 
@@ -287,11 +287,6 @@ export class MachineLink {
    */
   public get notes(): readonly string[] {
     return this.lines;
-  }
-
-  /** Another recording takes the place of this one, as that of a stored or an imported shot. */
-  public forgetNotes(): void {
-    this.lines = [];
   }
 
   /** Those of a shot that is shown again, in the same array: a line of it can still change. */

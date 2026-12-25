@@ -744,31 +744,9 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.redrawGraph();
   }
 
-  /** Shows a shot imported from a machine in place of what was recorded. */
-  public showShot(flow: BrewFlow): void {
-    this.loadGraph(flow);
-    this.parts.recorder.redraw();
-    this.importedSeries.set(this.chart().seriesIds());
-    this.redrawGraph();
-  }
-
   private clearRecording(): void {
     this.parts.replaceRecording();
     this.importedSeries.set([]);
-  }
-
-  /** In place of what was recorded; a brew that begins in it counts its pressure as well. */
-  private loadGraph(flow: BrewFlow): void {
-    this.parts.recorder.load(flow);
-    this.forgetRecorded();
-    this.parts.machineLink.forgetNotes();
-    this.parts.brewEnd.forget();
-  }
-
-  /** What devices have told so far goes with the recording that it was told in. */
-  private forgetRecorded(): void {
-    this.parts.readingPath.forget();
-    this.parts.measuredValues.clear();
   }
 
   /**

@@ -418,13 +418,13 @@ describe('What a machine reports', () => {
       expect(before).toEqual(['0: Stop script - failed']);
     });
 
-    it('goes as well where another recording takes its place', () => {
+    it('goes as well where another shot takes its place, which has its own', () => {
       begin('button');
       machine.note('Start script', Promise.resolve());
 
-      link.forgetNotes();
+      link.takeNotes(['31: Stop script - done']);
 
-      expect(link.notes).toEqual([]);
+      expect(link.notes).toEqual(['31: Stop script - done']);
     });
   });
 });
