@@ -275,9 +275,8 @@ export class BrewRun implements FormerFormSession {
       return false;
     }
     this.progress.pass(() => {
-      const canGoOn = this.devices.canGoOnWith(shot);
+      const canGoOn = this.devices.show(shot);
       this.progress.shows(this.shot.show(shot, canGoOn));
-      this.devices.show(canGoOn);
       this.timeChanged();
     });
     return true;

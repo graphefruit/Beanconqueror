@@ -92,6 +92,25 @@ describe('A shot that is imported', () => {
     expect(spoken().at(-1)).toBe('18.3');
   });
 
+  it('has the scale read again beside it, and nothing of what the brew before has weighed', async () => {
+    const scale = new RecordedScale();
+    await openEspresso({ machine: importedMachineStub('GAGGIMATE'), scale });
+    await driver.press('timer');
+    await driver.play(coffee, { to: 5000 });
+    await driver.press('finish');
+    await importShot(driver, SHOT);
+    const { length } = driver.readings();
+
+    scale.put({ vessel: 18.3, brew: 0 });
+    await driver.wait(3000);
+
+    expect(driver.readings().length).toBeGreaterThan(length);
+    const { weight, onScale } = driver.reading();
+    expect([weight, onScale]).toEqual([18.3, 18.3]);
+    expect(brewed()).toEqual([31, 36.2]);
+    expect(driver.result().flow.weight).toEqual([]);
+  });
+
   describe('is taken back', () => {
     it('for the brew of before: what was measured, its curve, and that it can go on', async () => {
       await openEspresso({
@@ -178,6 +197,24 @@ describe('A shot that is imported', () => {
         await undo();
         await isBackButOver();
       });
+    });
+
+    it('for a brew that has left its scale, which is read no more', async () => {
+      const scale = new RecordedScale();
+      await openEspresso({ machine: importedMachineStub('GAGGIMATE'), scale });
+      await driver.press('timer');
+      await driver.play(coffee, { to: 5000 });
+      await driver.press('finish');
+      const { weight } = driver.reading();
+      await importShot(driver, SHOT);
+      await undo();
+      const { length } = driver.readings();
+
+      scale.put({ vessel: 0, brew: 0 });
+      await driver.wait(2000);
+
+      expect(driver.readings().length).toBe(length);
+      expect(driver.reading().weight).toBe(weight);
     });
 
     it('for the time that somebody had entered over the one of the clock, from which it goes on', async () => {

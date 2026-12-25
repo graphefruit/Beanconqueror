@@ -5,6 +5,7 @@ import { STORED_BREW } from '../brew-modes';
 import type { BrewEvent, LoadedShot, Shot } from '../brew-session';
 import { RecordedPressure, RecordedScale } from './recorded-devices';
 import { SessionByHand } from './session-by-hand';
+import { twoScales } from './two-scales';
 
 /** A shot as a machine whose shots are imported has it: with a curve and no cause of its end. */
 function anImport(): LoadedShot {
@@ -53,6 +54,7 @@ describe('A shot that a brew session shows', () => {
   async function brew(ms: number, grams = 20): Promise<void> {
     hand.run.progress.begins('button');
     hand.run.parts.brewSources.hold();
+    hand.run.parts.holdScale();
     hand.run.parts.readingPath.recordScale();
     hand.run.clock.start();
     await advance(ms - 1000);
@@ -112,6 +114,24 @@ describe('A shot that a brew session shows', () => {
       expect(hand.run.clock.status()).toEqual(
         jasmine.objectContaining({ started: false, hasTime: true }),
       );
+    });
+
+    it('has the scale read again, which the brew before has left: what that told last is none of now', async () => {
+      const shows = () => {
+        const { weight, onScale } = hand.run.readings.latest();
+        return [weight, onScale];
+      };
+      await brew(3000);
+      hand.run.stop('button');
+      scale.put({ brew: 0, vessel: 18.3 });
+      scale.report();
+      expect(shows()).toEqual([20, 18.3]);
+
+      hand.run.load(anImport());
+      expect(shows()).toEqual([undefined, 18.3]);
+      scale.report();
+      expect(shows()).toEqual([18.3, 18.3]);
+      expect(hand.run.parts.recorder.flow.weight).toEqual([]);
     });
 
     it('tells no device anything, and neither does it to take that back: the scale shows on', () => {
@@ -211,6 +231,54 @@ describe('A shot that a brew session shows', () => {
         time: { seconds: 192, milliseconds: 0 },
       });
       expect(hand.run.hasData()).toBeFalse();
+    });
+  });
+
+  describe('where two scales are set up, of which another one comes after the stop', () => {
+    let other: RecordedScale;
+    let shot: Shot;
+
+    beforeEach(async () => {
+      open({
+        settings: {
+          scale_id: 'scale',
+          ...twoScales({ espresso: 'scale', filter: 'other' }),
+        },
+      });
+      other = new RecordedScale('other');
+      other.put({ brew: 5 });
+      await brew(3000);
+      hand.run.stop('button');
+      shot = hand.run.shotSoFar();
+    });
+
+    it('goes on with its own alone, or it would go on from what lies on the other', async () => {
+      hand.run.load(anImport());
+      hand.connect(other);
+      hand.run.load(shot);
+
+      hand.run.resume('button');
+      other.report();
+      await advance(1000);
+      hand.run.stop('button');
+
+      expect(shown().flow.weight.length).toBe(1);
+      expect(shown().measured.beverage).toBe(20);
+      expect(other.commands).toEqual([]);
+    });
+
+    it('is none for any of them where the brew is back before its start', () => {
+      hand.run.load(undefined);
+      hand.connect(other);
+      other.report();
+
+      expect(hand.run.readings.latest()).toEqual({
+        seconds: 0,
+        weight: 5,
+        onScale: 5,
+        flow: 0,
+        averageFlow: 0,
+      });
     });
   });
 

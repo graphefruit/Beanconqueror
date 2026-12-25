@@ -43,6 +43,8 @@ export class BrewDevices {
    * back.
    */
   private lastStopped: BrewFlow | null = null;
+  /** They are held for a brew that has stopped and can go on. Its scale is not read by then. */
+  private isPaused = false;
 
   constructor(
     private readonly parts: PartsWithDevices,
@@ -71,6 +73,7 @@ export class BrewDevices {
     const { machineLink, madeUpReadings, readingPath, scaleLink, sensorLinks } =
       this.parts;
     this.lastStopped = this.parts.recorder.flow;
+    this.isPaused = true;
     scaleLink.doubleWeight(false);
     void scaleLink.timer(SCALE_TIMER_COMMAND.STOP);
     // In the very pass of the stop, or a cup that is lifted with it would stand in view.
@@ -85,6 +88,7 @@ export class BrewDevices {
 
   public goOn(by: StartCause): void {
     const { machineLink, readingPath, scaleLink, sensorLinks } = this.parts;
+    this.isPaused = false;
     // That of the recording stays, also where it dropped in the pause.
     this.parts.holdScale();
     if (scaleLink.readsConnected()) {
@@ -98,28 +102,29 @@ export class BrewDevices {
   }
 
   /**
-   * Whether that shot, which is shown again, can go on: one that something has stopped. Not one
-   * that a scale has weighed which was set back since, or by another session, as it would count
-   * from 0 g again.
+   * That shot is shown in place of what was here, or none, of which no device is told. Returns
+   * whether it can go on: then it is measured by what is there now, as in its pause. Beside any
+   * other they are as before a brew, so the scale is read again that the one before has left with
+   * its stop.
    */
-  public canGoOnWith(shot: LoadedShot | undefined): boolean {
-    const { flow, stoppedBy = null, suppliers } = shot ?? {};
-    return (
-      stoppedBy !== null &&
-      (suppliers?.weight !== 'scale' || flow === this.lastStopped)
-    );
-  }
-
-  /**
-   * Another shot is shown in place of what was here, or none, of which no device is told. One that
-   * `canGoOn` is measured by what is there now, as in its pause.
-   */
-  public show(canGoOn: boolean): void {
-    const { brewSources } = this.parts;
+  public show(shot: LoadedShot | undefined): boolean {
+    const { brewSources, readingPath, scaleLink } = this.parts;
+    const canGoOn = this.canGoOn(shot);
     brewSources.release();
+    if (!shot) {
+      // Beside another one the scale of the brew before stays its own, as that can come back.
+      scaleLink.releaseRecording();
+    }
     if (canGoOn) {
       brewSources.hold();
+      readingPath.leaveScale();
+    } else if (this.isPaused) {
+      // What it has told last was still of that brew.
+      readingPath.lose('scale');
+      readingPath.showScale();
     }
+    this.isPaused = canGoOn;
+    return canGoOn;
   }
 
   /**
@@ -130,6 +135,7 @@ export class BrewDevices {
     const { brewSources, machineLink, madeUpReadings } = this.parts;
     const { readingPath, scaleLink, sources } = this.parts;
     this.lastStopped = null;
+    this.isPaused = false;
     machineLink.leave();
     madeUpReadings?.stop();
     readingPath.stopRecording();
@@ -163,6 +169,18 @@ export class BrewDevices {
     readingPath.showScale();
     sensorLinks.reset();
     return true;
+  }
+
+  /**
+   * One that something has stopped can. Not where a scale has weighed it that was set back since, or
+   * in another session, as it would count from 0 g again.
+   */
+  private canGoOn(shot: LoadedShot | undefined): boolean {
+    const { flow, stoppedBy = null, suppliers } = shot ?? {};
+    return (
+      stoppedBy !== null &&
+      (suppliers?.weight !== 'scale' || flow === this.lastStopped)
+    );
   }
 
   private setScaleBack(): Promise<boolean> {
