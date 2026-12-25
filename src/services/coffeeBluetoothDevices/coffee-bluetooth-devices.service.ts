@@ -73,6 +73,9 @@ import { UIToast } from '../uiToast';
 declare var ble: any;
 declare var cordova: any;
 
+/** Passed to autoConnectScale's errorCallback when the scale connected but its driver can't use it. */
+export const AUTO_CONNECT_UNSUPPORTED = 'UNSUPPORTED';
+
 export enum CoffeeBluetoothServiceEvent {
   CONNECTED_SCALE,
   DISCONNECTED_SCALE,
@@ -1064,6 +1067,7 @@ export class CoffeeBluetoothDevicesService {
         ' and type ' +
         deviceType,
     );
+    let connectFailed = false;
     try {
       ble.connect(
         deviceId,
@@ -1075,7 +1079,37 @@ export class CoffeeBluetoothDevicesService {
             BLUETOOTH_TRACKING.ACTIONS.SCALE_USED,
             deviceType,
           );
-          this.connectCallback(deviceType, data);
+          try {
+            this.connectCallback(deviceType, data);
+          } catch (ex) {
+            // The driver could not use this device (e.g. unknown BLE
+            // characteristics). Report it instead of leaving the caller
+            // waiting forever, and drop the link without reconnecting.
+            this.logger.error(
+              'AutoConnectScale - Scale connected but is not supported: ' +
+                ex?.message,
+            );
+            connectFailed = true;
+            _wasConnected = false;
+            // Drop any previous scale instance (e.g. after "reconnect scale").
+            this.disconnectCallback();
+            errorCallback(AUTO_CONNECT_UNSUPPORTED);
+            ble.disconnect(
+              deviceId,
+              () => {
+                this.logger.log(
+                  'AutoConnectScale - Disconnected unsupported scale',
+                );
+              },
+              (disconnectError: unknown) => {
+                this.logger.error(
+                  'AutoConnectScale - Could not disconnect unsupported scale: ' +
+                    JSON.stringify(disconnectError),
+                );
+              },
+            );
+            return;
+          }
           successCallback();
 
           try {
@@ -1110,6 +1144,12 @@ export class CoffeeBluetoothDevicesService {
           }
 
           this.disconnectCallback();
+          if (connectFailed) {
+            // Defensive: the plugin normally doesn't call this after our own
+            // ble.disconnect, but if it does, don't report a second error or
+            // start a reconnect loop for a scale we can't use.
+            return;
+          }
           errorCallback();
 
           if (settings.scale_id && settings.scale_id === deviceId) {

@@ -23,14 +23,16 @@ export interface PeripheralData extends LimitedPeripheralData {
 export interface Characteristic {
   service: UUID;
   characteristic: UUID;
-  propertis: Property[];
+  properties: Property[];
   descriptors?: Descriptor[];
 }
 
 export enum Property {
   READ = 'Read',
   WRITE = 'Write',
+  WRITE_WITHOUT_RESPONSE = 'WriteWithoutResponse',
   NOTIFY = 'Notify',
+  INDICATE = 'Indicate',
 }
 
 export interface Descriptor {

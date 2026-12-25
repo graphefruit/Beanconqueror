@@ -38,7 +38,10 @@ import { HeaderButtonComponent } from '../../components/header/header-button.com
 import { HeaderComponent } from '../../components/header/header.component';
 import BLUETOOTH_TRACKING from '../../data/tracking/bluetoothTracking';
 import SETTINGS_TRACKING from '../../data/tracking/settingsTracking';
-import { CoffeeBluetoothDevicesService } from '../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
+import {
+  AUTO_CONNECT_UNSUPPORTED,
+  CoffeeBluetoothDevicesService,
+} from '../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { UIAlert } from '../../services/uiAlert';
 import { UIAnalytics } from '../../services/uiAnalytics';
 import { UIPreparationStorage } from '../../services/uiPreparationStorage';
@@ -266,6 +269,7 @@ export class BluetoothDeviceChooserPopoverComponent
     const scale = _choosenDevice;
 
     if (scale) {
+      let unsupported = false;
       try {
         await this.uiAlert.showLoadingSpinner();
         // We don't need to retry for iOS, because we just did scan before.
@@ -279,13 +283,24 @@ export class BluetoothDeviceChooserPopoverComponent
             () => {
               resolve(undefined);
             },
-            () => {
+            (reason?: string) => {
+              unsupported = reason === AUTO_CONNECT_UNSUPPORTED;
               resolve(undefined);
             },
           );
         });
       } catch (ex) {}
       await this.uiAlert.hideLoadingSpinner();
+      if (unsupported) {
+        // Don't save a scale we could not talk to.
+        await this.uiAlert.showMessage(
+          'SCALE.CONNECTION_NOT_ESTABLISHED',
+          undefined,
+          undefined,
+          true,
+        );
+        return;
+      }
       this.settings.scale_id = scale.id;
       this.settings.scale_type = scale.type;
 
