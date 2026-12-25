@@ -1,0 +1,100 @@
+// They go by the width of the row that they stand in, in the size of its text.
+:host {
+  --ring: var(--bq-touch-target);
+  --word: min(var(--bq-type-label), 16px);
+  --apart: calc(var(--bq-space-1) * 2.5);
+  display: flex;
+  gap: var(--apart);
+}
+
+// Each is as wide as its circle, or as its word in a language that has a longer one, so the pair
+// ends at the edge of the page. It is touched up to the middle between the two, word included.
+button {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(var(--bq-space-1) / 4);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0 calc(var(--apart) / -2);
+  }
+}
+
+.ring {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: var(--ring);
+  height: var(--ring);
+  border: var(--bq-field-border-width) solid var(--bq-border-field);
+  border-radius: var(--bq-radius-pill);
+}
+
+ion-icon {
+  width: 20px;
+  height: 20px;
+  color: inherit;
+}
+
+.word {
+  font-size: var(--word);
+  line-height: 1.2;
+  color: var(--bq-text-secondary);
+  white-space: nowrap;
+}
+
+button:active .ring {
+  background: var(--bq-surface-fill);
+}
+
+button:focus-visible {
+  outline: none;
+
+  .ring {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: var(--bq-focus-ring-offset);
+  }
+}
+
+button[aria-disabled='true'] {
+  opacity: 0.4;
+  cursor: default;
+
+  .ring {
+    background: none;
+  }
+}
+
+// Phones under 360.
+@container (width < 20.45em) {
+  :host {
+    --ring: 38px;
+    --word: min(var(--bq-type-micro), 16px);
+    --apart: calc(var(--bq-space-1) * 1.75);
+  }
+}
+
+// Large text: they have a row with the number alone.
+@container (width < 15.5em) {
+  :host {
+    --ring: var(--bq-touch-target);
+    --word: min(var(--bq-type-label), 16px);
+    --apart: calc(var(--bq-space-1) * 2.5);
+  }
+}
+
+@media (min-width: 900px) {
+  :host-context(.bq-tablet) {
+    --apart: calc(var(--bq-space-1) * 4.5);
+  }
+}

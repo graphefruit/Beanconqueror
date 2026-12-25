@@ -45,6 +45,7 @@ import { BeansCardComponent } from './cards/beans-card.component';
 import { BrewingCardComponent } from './cards/brewing-card.component';
 import { FieldsCardComponent } from './cards/fields-card.component';
 import { GraphCardComponent } from './cards/graph-card.component';
+import { GrindCardComponent } from './cards/grind-card.component';
 import { MeasuringCardComponent } from './cards/measuring-card.component';
 import {
   RatingCardComponent,
@@ -76,6 +77,7 @@ import type { Told } from './told';
     FormHeadComponent,
     FormLineComponent,
     GraphCardComponent,
+    GrindCardComponent,
     IonContent,
     IonHeader,
     LiveViewComponent,
