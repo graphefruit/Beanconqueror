@@ -4956,7 +4956,7 @@
         "GRAMS_PER_SECOND": "grams per second",
         "IGNORE": "ignore",
         "COUNT_AGAIN": "take again",
-        "COUNT_AGAIN_SAID": "Take scale weight again",
+        "COUNT_AGAIN_SAID": "Scale weight: take again",
         "WAITS_FOR_WEIGHT": "Waiting for {{weight}} g",
         "WAITS_FOR_WEIGHT_MORE": "The clock starts with the first weight.",
         "WAITS_FOR_MACHINE": "Waiting for the machine",

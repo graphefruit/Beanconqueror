@@ -354,6 +354,18 @@ describe('plateView', () => {
         icon: 'beanconqueror-nodo-kitchen-scale-play',
       });
     });
+
+    it('is a key whose spoken name has the words that are seen on it', () => {
+      for (const texts of [de, en]) {
+        for (const offer of ['ignoreWeight', 'countWeight'] as const) {
+          const { key } = plateOf(
+            { devices: SANREMO, offers: [offer], canIgnore: true },
+            texts,
+          ).way;
+          expect(key.said.toLowerCase()).toContain(key.text);
+        }
+      }
+    });
   });
 
   describe('what is wrong', () => {
