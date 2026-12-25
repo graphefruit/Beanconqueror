@@ -11,6 +11,7 @@ import moment from 'moment';
 import { Subject } from 'rxjs';
 
 import en from '../../../assets/i18n/en.json';
+import { SessionClock } from '../../../brew-session/session-clock';
 import { Settings } from '../../../classes/settings/settings';
 import { CoffeeBluetoothDevicesService } from '../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
@@ -58,6 +59,15 @@ function offers(timer: BrewTimerComponent): string[] {
   return [...side, main];
 }
 
+/** Counts as the form lets it, which has made it and ends it. */
+function clockOfForm(settings: Settings): SessionClock {
+  return new SessionClock(() =>
+    settings.brew_milliseconds
+      ? { tickMs: 10, withMilliseconds: true }
+      : { tickMs: 1000, withMilliseconds: false },
+  );
+}
+
 /**
  * The brew timer of the brew form, in the web build without a device: the
  * time field, start, pause, resume and reset, and the first drip mark of an
@@ -67,6 +77,7 @@ describe('BrewTimerComponent', () => {
   let fixture: ComponentFixture<BrewTimerComponent>;
   let element: HTMLElement;
   let settings: Settings;
+  let clock: SessionClock;
   /** The time the user picks in the time dialog. */
   let picked: string;
   /** The app runs on an iPhone; the web build has neither capacitor nor iOS. */
@@ -83,6 +94,7 @@ describe('BrewTimerComponent', () => {
     installFakeClock();
     runFramesAtOnce();
     settings = new Settings();
+    clock = clockOfForm(settings);
     ios = false;
     TestBed.configureTestingModule({
       imports: [BrewTimerComponent],
@@ -113,6 +125,7 @@ describe('BrewTimerComponent', () => {
   });
 
   afterEach(() => {
+    clock.dispose();
     element?.remove();
     uninstallFakeClock();
   });
@@ -123,6 +136,7 @@ describe('BrewTimerComponent', () => {
     initial: { seconds: number; milliseconds?: number } = undefined,
   ): Promise<void> {
     fixture = TestBed.createComponent(BrewTimerComponent);
+    fixture.componentRef.setInput('clock', clock);
     fixture.componentRef.setInput('label', 'Time');
     // As the form does once it has told the devices.
     const timer = fixture.componentInstance;
@@ -188,9 +202,15 @@ describe('BrewTimerComponent', () => {
     fixture.detectChanges();
   }
 
-  /** Stops the timer's own ticks, which would run on forever. */
-  async function stop(): Promise<void> {
+  /** The form goes, and ends its clock with it. */
+  function close(): void {
     fixture.destroy();
+    clock.dispose();
+  }
+
+  /** Stops the ticks, which would run on forever. */
+  async function stop(): Promise<void> {
+    close();
     // Runs what is still pending, as flush() did; the mock clock drops the rest.
     await advance(1000);
   }
@@ -511,7 +531,7 @@ describe('BrewTimerComponent', () => {
     // Closed while it runs, with the field still to be written after a reset.
     timer.reset();
     timer.startTimer();
-    fixture.destroy();
+    close();
 
     expect(uninstallFakeClock).not.toThrow();
   });
@@ -519,7 +539,7 @@ describe('BrewTimerComponent', () => {
   it('starts nothing anew for a machine that is still read once its form is closed', async () => {
     await open(false);
     const timer = fixture.componentInstance;
-    fixture.destroy();
+    close();
 
     // The barista mode resets a second after a shot, the next shot starts the time over.
     timer.reset();
@@ -622,6 +642,7 @@ describe('BrewTimerComponent without zone.js', () => {
   let scaleEvents: Subject<unknown>;
   let scale: { supportsTaring: boolean } | undefined;
   let settings: Settings;
+  let clock: SessionClock;
   /** The time the user picks in the time dialog. */
   let picked: string;
 
@@ -662,9 +683,12 @@ describe('BrewTimerComponent without zone.js', () => {
 
   async function open(): Promise<void> {
     fixture?.destroy();
+    clock?.dispose();
     element?.remove();
+    clock = clockOfForm(settings);
     fixture = TestBed.createComponent(BrewTimerComponent);
     component = fixture.componentInstance;
+    fixture.componentRef.setInput('clock', clock);
     fixture.componentRef.setInput('bloomTimerVisible', false);
     fixture.componentRef.setInput('dripTimerVisible', false);
     element = fixture.nativeElement as HTMLElement;
@@ -675,6 +699,7 @@ describe('BrewTimerComponent without zone.js', () => {
 
   afterEach(() => {
     fixture.destroy();
+    clock.dispose();
     element.remove();
   });
 

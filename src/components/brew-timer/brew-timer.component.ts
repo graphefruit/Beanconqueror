@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   DestroyRef,
   EventEmitter,
   inject,
@@ -27,7 +28,7 @@ import {
   timerDisplayFormat,
   timerDisplayTime,
 } from '../../brew-session/rules/timer-status';
-import { SessionClock } from '../../brew-session/session-clock';
+import type { SessionClock } from '../../brew-session/session-clock';
 import { BluetoothScale } from '../../classes/devices';
 import { Settings } from '../../classes/settings/settings';
 import { PickerFieldDirective } from '../../directive/picker-field.directive';
@@ -50,10 +51,12 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
   private readonly destroyRef = inject(DestroyRef);
 
   public readonly label = input<string>();
+  /** Counts the time of the brew, which is shown and set here. Whoever has made it ends it. */
+  public readonly clock = input.required<SessionClock>();
   /**
    * The time a new timer starts with, e.g. the stored time of a field that
-   * is rendered again. It is only read when the timer is created; after that
-   * the timer keeps its own time.
+   * is rendered again. It is only read when the timer is created, which sets
+   * its clock back; after that the clock has the time.
    */
   public readonly initialSeconds = input<number>();
   public readonly initialMilliseconds = input<number>();
@@ -140,13 +143,7 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
     return this.unignoreWeightActive();
   }
 
-  private readonly clock = new SessionClock(() =>
-    this.settings?.brew_milliseconds
-      ? { tickMs: 10, withMilliseconds: true }
-      : { tickMs: 1000, withMilliseconds: false },
-  );
-  /** The maximized controls and the brew flow show their buttons from it. */
-  public readonly status = this.clock.status;
+  public readonly status = computed(() => this.clock().status());
   /** What the graph asks of the timer. */
   public get timer(): {
     readonly runTimer: boolean;
@@ -170,12 +167,6 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
       .pipe(takeUntilDestroyed())
       .subscribe(() => this.setUIParams());
     this.setUIParams();
-
-    this.clock.ticks$.subscribe(() => {
-      this.takeClockTime();
-      this.updateBrewTimerText();
-      this.changeEvent();
-    });
   }
 
   private setUIParams() {
@@ -194,6 +185,13 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
   }
 
   public ngOnInit(): void {
+    this.clock()
+      .ticks$.pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        this.takeClockTime();
+        this.updateBrewTimerText();
+        this.changeEvent();
+      });
     this.initTimer();
     // The input is not rendered yet; initTimer writes the time into it.
     this.holdTime(this.initialSeconds() ?? 0, this.initialMilliseconds() ?? 0);
@@ -204,13 +202,12 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
   }
 
   public ngOnDestroy(): void {
-    this.clock.dispose();
     clearTimeout(this.fieldWrite);
   }
 
   private fieldWrite: ReturnType<typeof setTimeout> | undefined;
   public initTimer(_resetButtons: boolean = true): void {
-    this.clock.reset();
+    this.clock().reset();
 
     /**
      * If Resetbuttons is false, we likely had the "listening" feature for the scale, so this button was presesd, but we don'T want to reset the buttons in the end
@@ -253,9 +250,9 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
   }
   public startTimer(_resumed: boolean = false): void {
     if (_resumed) {
-      this.clock.resume();
+      this.clock().resume();
     } else {
-      this.clock.start();
+      this.clock().start();
     }
     this.changeEvent();
   }
@@ -275,7 +272,7 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
     if (!this.isTimerRunning()) {
       return;
     }
-    this.clock.pause();
+    this.clock().pause();
     this.timerPaused.emit(_cause);
     this.changeEvent();
   }
@@ -318,14 +315,14 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
   }
 
   public getSeconds(): number {
-    return this.clock.now().seconds;
+    return this.clock().now().seconds;
   }
   public getMilliseconds(): number {
-    return this.clock.now().milliseconds;
+    return this.clock().now().milliseconds;
   }
   /** When it was first started since its last reset. */
   public beganAt(): number | undefined {
-    return this.clock.beganAt();
+    return this.clock().beganAt();
   }
 
   public reset(_resetButtons: boolean = true, _event = null) {
@@ -349,7 +346,7 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
   }
 
   private holdTime(seconds: number, milliseconds: number): void {
-    this.clock.show({
+    this.clock().show({
       seconds,
       milliseconds: milliseconds !== 0 ? milliseconds : this.getMilliseconds(),
     });
@@ -359,7 +356,7 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
   private takeClockTime(): void {
     this.displayingTime = timerDisplayTime(
       this.displayingTime,
-      this.clock.now(),
+      this.clock().now(),
     );
   }
 
@@ -410,7 +407,7 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
         modalData.data.displayingTime !== undefined
       ) {
         this.displayingTime = modalData.data.displayingTime;
-        this.clock.set(clockTimeOf(this.displayingTime));
+        this.clock().set(clockTimeOf(this.displayingTime));
         this.updateBrewTimerText();
         this.timeEntered.emit();
         this.changeEvent();

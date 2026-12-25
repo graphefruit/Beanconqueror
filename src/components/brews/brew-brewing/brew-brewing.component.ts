@@ -123,10 +123,8 @@ import {
   timeAtStart,
   type StartCause,
 } from '../../../brew-session/rules/start-rules';
-import {
-  brewStart,
-  NEW_TIMER_STATUS,
-} from '../../../brew-session/rules/timer-status';
+import { brewStart } from '../../../brew-session/rules/timer-status';
+import { SessionClock } from '../../../brew-session/session-clock';
 import { Bean } from '../../../classes/bean/bean';
 import { Brew } from '../../../classes/brew/brew';
 import { BrewFlow } from '../../../classes/brew/brewFlow';
@@ -431,6 +429,12 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   /** The recording that gave its lesson on the lag, see markLagTaught(). */
   private lagTaughtBy: BrewFlow | undefined;
 
+  /** Counts the time of the brew, which its timer shows and sets. */
+  public readonly clock = new SessionClock(() =>
+    this.settings.brew_milliseconds
+      ? { tickMs: 10, withMilliseconds: true }
+      : { tickMs: 1000, withMilliseconds: false },
+  );
   @ViewChild('timer', { static: false }) public timer: BrewTimerComponent;
   @ViewChild('brewBrewingGraphEl', { static: false })
   public brewBrewingGraphEl: BrewBrewingGraphComponent;
@@ -519,7 +523,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   private readonly timeTicked = new Subject<void>();
   /** The timer of the brew for the full-screen views. */
   private readonly liveTimer: LiveTimer = {
-    status: computed(() => this.brewTimer()?.status()),
+    status: this.clock.status,
     now: () => ({
       seconds: this.data.brew_time,
       milliseconds: this.data.brew_time_milliseconds,
@@ -734,7 +738,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   /** The buttons of the bar "Brewing" of the add and edit form. */
   public readonly barButtons = computed(() => {
     const timer = this.brewTimer();
-    const status = timer?.status() ?? NEW_TIMER_STATUS;
+    const status = this.clock.status();
     const graph = this.graph();
     const start = this.offeredStart();
     return brewBarButtons({
@@ -968,6 +972,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       this.buildNextFields(resolve),
     );
     this.destroyRef.onDestroy(() => {
+      this.clock.dispose();
       cancelAnimationFrame(this.nextFieldsFrame);
       clearTimeout(this.nextFieldsTask);
       clearTimeout(this.takenTimesTask);
