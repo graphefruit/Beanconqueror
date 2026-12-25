@@ -42,13 +42,20 @@ export class PartOnPage<H extends Host> {
     const translate = TestBed.inject(TranslateService);
     translate.setTranslation('de', german);
     translate.setTranslation('en', english);
-    // Until they are there, the widths are those of another font.
-    for (const font of ['400 1rem Inter', '600 1rem "BQ Digits"']) {
-      await document.fonts.load(font);
-    }
     this.fixture = TestBed.createComponent(host);
     document.body.append(this.element);
+    await this.fontsAreThere();
     await this.speak('de');
+  }
+
+  /** The host brings them along; until then the widths are those of another font. */
+  private async fontsAreThere(): Promise<void> {
+    for (const font of ['400 1rem Inter', '600 1rem "BQ Digits"']) {
+      const [face] = await document.fonts.load(font);
+      if (!face) {
+        throw new Error(`The page has no ${font}`);
+      }
+    }
   }
 
   public close(): void {
