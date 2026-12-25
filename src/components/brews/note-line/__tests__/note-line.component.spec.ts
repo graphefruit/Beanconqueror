@@ -1,0 +1,267 @@
+import { Component, signal, ViewEncapsulation } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import { addIcons } from 'ionicons';
+import { analyticsOutline, closeOutline } from 'ionicons/icons';
+
+import type { Sentence } from '../../../../interfaces/i18n/sentence';
+import { NoteAction, NoteLineComponent } from '../note-line.component';
+
+const AGAIN: NoteAction = {
+  press: 'again',
+  text: 'Erneut versuchen',
+  said: 'Erneut versuchen, Drucksensor',
+};
+const SAVE: NoteAction = { press: 'save', text: 'Save' };
+const DISCARD: NoteAction = {
+  press: 'discard',
+  text: 'Discard P1, 37 grams',
+  icon: 'close-outline',
+};
+
+/** In a card with 334 between its sides, on a page with the tokens and shared classes. */
+@Component({
+  imports: [NoteLineComponent],
+  encapsulation: ViewEncapsulation.None,
+  styleUrls: [
+    '../../../../theme/bq-tokens.scss',
+    '../../../../theme/_bq-blocks.scss',
+  ],
+  // Of the styles that tests do not load: the class of the app and the reset of Ionic.
+  styles: `
+    .visually-hidden {
+      position: absolute;
+    }
+    * {
+      box-sizing: border-box;
+    }
+  `,
+  template: `<div class="bq-page" [dir]="dir()" [style.width.px]="width()">
+    <app-note-line
+      [text]="text()"
+      [more]="more()"
+      [tone]="tone()"
+      [warn]="warn()"
+      [icon]="icon()"
+      [opens]="opens()"
+      [actions]="actions()"
+      (acted)="pressed.push($event)"
+      (opened)="opened = opened + 1"
+    />
+  </div>`,
+})
+class HostComponent {
+  public readonly dir = signal<'ltr' | 'rtl'>('ltr');
+  public readonly width = signal(334);
+  public readonly text = signal<Sentence>('Drucksensor nicht verbunden');
+  public readonly more = signal<Sentence>('');
+  public readonly tone = signal<'strong' | 'plain' | 'quiet'>('strong');
+  public readonly warn = signal(false);
+  public readonly icon = signal('');
+  public readonly opens = signal(false);
+  public readonly actions = signal<readonly NoteAction[]>([]);
+  public readonly pressed: string[] = [];
+  public opened = 0;
+}
+
+describe('NoteLineComponent', () => {
+  let fixture: ComponentFixture<HostComponent>;
+  let host: HostComponent;
+
+  function element(): HTMLElement {
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  function find(selector: string): HTMLElement {
+    const found = element().querySelector<HTMLElement>(selector);
+    if (!found) {
+      throw new Error(`There is no ${selector}`);
+    }
+    return found;
+  }
+
+  function box(selector: string): DOMRect {
+    return find(selector).getBoundingClientRect();
+  }
+
+  function keys(): HTMLButtonElement[] {
+    return [...element().querySelectorAll<HTMLButtonElement>('.keys > button')];
+  }
+
+  async function render(): Promise<void> {
+    fixture.detectChanges();
+    await fixture.whenStable();
+  }
+
+  beforeEach(async () => {
+    addIcons({ analyticsOutline, closeOutline });
+    TestBed.configureTestingModule({ imports: [HostComponent] });
+    fixture = TestBed.createComponent(HostComponent);
+    host = fixture.componentInstance;
+    document.body.append(element());
+    await render();
+  });
+
+  afterEach(() => {
+    document.documentElement.style.fontSize = '';
+    element().remove();
+  });
+
+  it('says one thing strong, and below it quietly what it means', async () => {
+    host.text.set(['P1: ', { number: '37,0', unit: 'g' }, ' not saved']);
+    host.more.set(['This shot stops at ', { number: '36,0', unit: 'g' }]);
+    await render();
+
+    expect(find('.text').textContent.trim()).toBe('P1: 37,0 g not saved');
+    expect(getComputedStyle(find('.text')).fontWeight).toBe('600');
+    expect(find('.text .bq-figure').textContent.trim()).toBe('37,0 g');
+    expect(find('.more').textContent.trim()).toBe('This shot stops at 36,0 g');
+    expect(getComputedStyle(find('.more')).fontSize).toBe('13px');
+    expect(box('.more').top).toBeGreaterThanOrEqual(box('.text').bottom);
+  });
+
+  it('is 48 high, and 44 where it only tells what goes on', async () => {
+    host.text.set('Saved');
+    for (const actions of [[], [AGAIN], [SAVE, DISCARD]]) {
+      host.actions.set(actions);
+      await render();
+      expect(box('app-note-line').height).toBe(48);
+    }
+
+    host.tone.set('quiet');
+    await render();
+    expect(box('app-note-line').height).toBe(44);
+    expect(getComputedStyle(find('.text')).fontWeight).toBe('400');
+  });
+
+  it('puts a sign before a warning, in its colour, and hides it from a screen reader', async () => {
+    host.warn.set(true);
+    await render();
+
+    const sign = find('.sign');
+    expect(sign.getAttribute('name')).toBe('warning-outline');
+    expect(sign.getAttribute('aria-hidden')).toBe('true');
+    expect(getComputedStyle(sign).color).toBe('rgb(138, 75, 0)');
+    expect(getComputedStyle(find('.text')).color).toBe('rgb(33, 25, 20)');
+  });
+
+  it('puts another sign before what is no warning', async () => {
+    host.icon.set('analytics-outline');
+    await render();
+
+    expect(find('.sign').getAttribute('name')).toBe('analytics-outline');
+    expect(getComputedStyle(find('.sign')).color).toBe('rgb(74, 56, 44)');
+  });
+
+  it('tells which of its keys was pressed', async () => {
+    host.actions.set([SAVE, DISCARD]);
+    await render();
+
+    const [save, discard] = keys();
+    expect(save.textContent.trim()).toBe('Save');
+    expect(discard.textContent.trim()).toBe('');
+    expect(discard.getAttribute('aria-label')).toBe('Discard P1, 37 grams');
+    save.click();
+    discard.click();
+    expect(host.pressed).toEqual(['save', 'discard']);
+  });
+
+  it('names a key with what it acts on', async () => {
+    host.actions.set([AGAIN]);
+    await render();
+
+    expect(keys()[0].getAttribute('aria-label')).toBe(
+      'Erneut versuchen, Drucksensor',
+    );
+  });
+
+  it('keeps a key that cannot be pressed now, with its focus', async () => {
+    host.actions.set([AGAIN]);
+    await render();
+    keys()[0].focus();
+    host.actions.set([{ ...AGAIN, isBlocked: true }]);
+    await render();
+    keys()[0].click();
+
+    expect(host.pressed).toEqual([]);
+    expect(keys()[0].getAttribute('aria-disabled')).toBe('true');
+    expect(document.activeElement).toBe(keys()[0]);
+  });
+
+  it('draws the key it is there for as a pill, others as words', async () => {
+    host.actions.set([
+      { press: 'take', text: 'Take over', isMain: true },
+      SAVE,
+    ]);
+    await render();
+
+    const [take, save] = keys().map((key) => getComputedStyle(key));
+    expect(take.borderTopWidth).toBe('1px');
+    expect(take.minHeight).toBe('44px');
+    expect(save.borderTopWidth).toBe('0px');
+    expect(save.color).toBe('rgb(158, 45, 69)');
+  });
+
+  it('opens something by its sentence where that leads on', async () => {
+    host.text.set('Method → V60: 3 values new');
+    host.opens.set(true);
+    host.actions.set([{ press: 'undo', text: 'Undo' }]);
+    await render();
+
+    const sentence = find('button.words');
+    expect(find('.text').textContent.trim()).toBe('Method → V60: 3 values new');
+    expect(sentence.getAttribute('aria-haspopup')).toBe('dialog');
+    expect(sentence.querySelector('.leads')).not.toBeNull();
+    expect(sentence.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+    sentence.click();
+    expect([host.opened, host.pressed]).toEqual([1, []]);
+  });
+
+  it('keeps a key beside the words while both have room, else below at the end', async () => {
+    host.warn.set(true);
+    host.actions.set([AGAIN]);
+    await render();
+    expect(box('.keys').top).toBeLessThan(box('.words').bottom);
+
+    host.width.set(240);
+    await render();
+    expect(box('.keys').top).toBeGreaterThanOrEqual(box('.words').bottom);
+    // The word ends at the edge; what can be tapped reaches a little beyond it.
+    const { right } = keys()[0].getBoundingClientRect();
+    expect(right - box('app-note-line').right).toBeCloseTo(8, 0);
+  });
+
+  it('keeps its sign beside the words at twice the text size, and nothing is wider than the line', async () => {
+    document.documentElement.style.fontSize = '200%';
+    host.width.set(272);
+    host.warn.set(true);
+    host.more.set('Schalte den Sensor aus und wieder ein.');
+    host.actions.set([AGAIN]);
+    await render();
+
+    const middle = ({ top, bottom }: DOMRect) => (top + bottom) / 2;
+    expect(middle(box('.sign'))).toBeCloseTo(middle(box('.words')), 0);
+    expect(box('.words').right).toBeLessThanOrEqual(
+      box('app-note-line').right + 1,
+    );
+  });
+
+  it('is only a key at its start where there is nothing to say', async () => {
+    host.text.set('');
+    host.actions.set([{ press: 'upload', text: 'Upload to Visualizer' }]);
+    await render();
+
+    expect(element().querySelector('.words')).toBeNull();
+    expect(box('.keys').left).toBeCloseTo(box('app-note-line').left, 0);
+  });
+
+  it('goes from right to left with the language', async () => {
+    host.dir.set('rtl');
+    host.warn.set(true);
+    host.actions.set([SAVE]);
+    await render();
+
+    expect(box('.sign').right).toBeCloseTo(box('app-note-line').right, 0);
+    expect(box('.keys').left).toBeLessThan(box('.words').left);
+  });
+});

@@ -1270,6 +1270,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | A row that opens a choice or sheet, one button at its end ("Brew")      | `app-choice-row` (`action`, `actionName`, `act`)                       | `src/components/ui/choice-row/`                               |
 | Such a row led by its name, with a line below and how it stands         | `app-choice-row strong`, below a title `flush`; `icon`, `warn`         | `src/components/ui/choice-row/`                               |
 | A device as a row: name, state, one button; in a sheet its value, too   | `app-device-row`, in the list of a sheet `flush` with `[bqValue]`      | `src/components/ui/device-row/`                               |
+| Something to know in a line of a card, with up to two keys              | `app-note-line` (`actions`, `acted`; `opens`, `opened`)                | `src/components/brews/note-line/`                             |
 | Pick a bean, grinder, preparation … in a form                           | `EntityPickerDirective`                                                | `src/directive/entity-picker.directive.ts`                    |
 | Ticks, chosen row and result of an equipment chooser                    | `selectionState()`, `selectResult()`                                   | `src/app/equipment/selection-state.ts`                        |
 | Rows, chips, empty state, list head, split view                         | the building blocks                                                    | `src/components/ui/`                                          |

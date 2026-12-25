@@ -1,0 +1,56 @@
+@if (sign()) {
+  <ion-icon class="sign" aria-hidden="true" [name]="sign()" />
+}
+@if (text()) {
+  @if (opens()) {
+    <button
+      type="button"
+      class="words"
+      aria-haspopup="dialog"
+      (click)="opened.emit()"
+    >
+      <app-sentence class="text" [text]="text()" />
+      <ng-container [ngTemplateOutlet]="arrow" />
+    </button>
+  } @else {
+    <p class="words">
+      <app-sentence class="text" [text]="text()" />
+      @if (more()) {
+        <app-sentence class="more" [text]="more()" />
+      }
+    </p>
+  }
+}
+@if (keys().length > 0) {
+  <span class="keys">
+    @for (action of keys(); track action.press) {
+      <button
+        type="button"
+        [class]="action.look"
+        [attr.aria-label]="action.said ?? (action.icon ? action.text : null)"
+        [attr.aria-haspopup]="action.opens ? 'dialog' : null"
+        [attr.aria-disabled]="action.isBlocked || null"
+        (click)="act(action)"
+      >
+        @if (action.icon) {
+          <ion-icon aria-hidden="true" [name]="action.icon" />
+        } @else {
+          <span [textContent]="action.text"></span>
+        }
+        @if (action.opens) {
+          <ng-container [ngTemplateOutlet]="arrow" />
+        }
+      </button>
+    }
+  </span>
+}
+
+<!-- Joined to the word before it. -->
+<ng-template #arrow
+  ><span aria-hidden="true">&#8288;</span
+  ><ion-icon
+    class="leads"
+    name="chevron-forward-outline"
+    aria-hidden="true"
+    [flipRtl]="true"
+/></ng-template>

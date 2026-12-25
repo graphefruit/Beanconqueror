@@ -1,0 +1,169 @@
+:host {
+  --bq-sentence-figure: 1.2em;
+  --sign-room: 0px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: calc(var(--bq-space-1) * 2.25);
+  min-height: var(--bq-space-12);
+  color: var(--bq-text-primary);
+  font-size: var(--bq-type-caption);
+}
+
+:host(:is(.warn, .plain)) {
+  font-size: var(--bq-type-group);
+}
+
+:host(.quiet) {
+  min-height: var(--bq-touch-target);
+  color: var(--bq-text-secondary);
+  font-size: var(--bq-type-caption);
+}
+
+.sign {
+  flex: none;
+  width: var(--bq-space-6);
+  height: var(--bq-space-6);
+  color: var(--bq-text-secondary);
+}
+
+:host(.quiet) .sign {
+  width: calc(var(--bq-space-1) * 5);
+  height: calc(var(--bq-space-1) * 5);
+}
+
+:host(.warn) .sign {
+  color: var(--bq-warn);
+}
+
+:host(.signed) {
+  --sign-room: calc(var(--bq-space-6) + var(--bq-space-1) * 2.25);
+}
+
+// As wide as eight letters at least, or the keys move below; never without the sign
+// that belongs to them.
+.words {
+  flex: 1 1 min(8em, 100% - var(--sign-room));
+  min-width: 0;
+  margin: 0;
+  padding-block: calc(var(--bq-space-1) * 1.5);
+  hyphens: manual;
+  overflow-wrap: break-word;
+}
+
+.text,
+.more {
+  display: block;
+  line-height: 1.35;
+}
+
+.text {
+  font-weight: 600;
+  line-height: var(--bq-leading-subhead);
+}
+
+:host(:is(.plain, .quiet)) .text {
+  font-weight: 400;
+  line-height: 1.35;
+}
+
+.more {
+  color: var(--bq-text-secondary);
+  font-size: var(--bq-type-label);
+}
+
+// Words that are a key can be tapped a little beyond their letters, which stand at the
+// edge. So their ring does not cut them, and stays within the line.
+button.words,
+.keys .word {
+  border-radius: var(--bq-radius-tile);
+}
+
+button:not(.bq-outline-pill):focus-visible {
+  outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+  outline-offset: calc(var(--bq-focus-ring-width) * -1);
+}
+
+button.words {
+  min-height: var(--bq-touch-target);
+  margin-inline-start: calc(var(--bq-space-2) * -1);
+  padding-inline: var(--bq-space-2) 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+// The arrow hangs at the last word, so it never begins a line.
+button.words .text {
+  display: inline;
+}
+
+.leads {
+  width: 1em;
+  height: 1em;
+  margin-inline-start: 0.12em;
+  color: var(--bq-text-secondary);
+  vertical-align: -0.14em;
+}
+
+.keys {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  max-width: 100%;
+  margin-inline-start: auto;
+}
+
+.keys .word {
+  max-width: calc(100% + 2 * var(--bq-space-2));
+  margin-inline: calc(var(--bq-space-2) * -1);
+  padding-inline: var(--bq-space-2);
+  font-size: var(--bq-type-caption);
+  line-height: 1.3;
+
+  &:not(:last-child) {
+    margin-inline-end: 0;
+  }
+}
+
+.bq-outline-pill {
+  margin-block: var(--bq-space-2);
+}
+
+// Its sign of 20 stands at the edge, so its circle of 44 reaches beyond it.
+.only-sign {
+  display: grid;
+  place-items: center;
+  width: var(--bq-touch-target);
+  height: var(--bq-touch-target);
+  margin-inline-end: calc(var(--bq-space-3) * -1);
+  padding: 0;
+  border: 0;
+  border-radius: var(--bq-radius-pill);
+  background: none;
+  color: var(--bq-text-primary);
+  cursor: pointer;
+
+  ion-icon {
+    width: calc(var(--bq-space-1) * 5);
+    height: calc(var(--bq-space-1) * 5);
+    color: inherit;
+  }
+
+  &:active {
+    background: var(--bq-surface-fill);
+  }
+}
+
+[aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: default;
+}
+
+// Without words the keys begin the line.
+.keys:first-child {
+  margin-inline-start: 0;
+}
