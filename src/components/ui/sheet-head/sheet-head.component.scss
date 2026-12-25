@@ -47,8 +47,12 @@
     padding-top: calc(var(--bq-space-1) * 2.5);
   }
 
+  // Only a long word is hyphenated, a short one goes to the next line whole.
   .title {
     line-height: 1.25;
+    hyphenate-limit-chars: 16 6 6;
+    -webkit-hyphenate-limit-before: 6;
+    -webkit-hyphenate-limit-after: 6;
   }
 
   @media (max-height: 600px) {
