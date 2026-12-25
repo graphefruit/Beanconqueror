@@ -340,6 +340,28 @@ describe('what lies on the dark head', () => {
   });
 });
 
+describe('a brew that goes on behind a sheet above its bar', () => {
+  /** A colour as it is seen through the scrim. */
+  function dimmed(mode: Mode, name: string): string {
+    const [r, g, b] = parse(token(mode, '--bq-brew-scrim-color'));
+    const scrim = Number(token(mode, '--bq-brew-scrim-opacity'));
+    const channels = parse(token(mode, name))
+      .slice(0, 3)
+      .map((channel, i) => channel * (1 - scrim) + [r, g, b][i] * scrim);
+    return `rgb(${channels.join(',')})`;
+  }
+
+  for (const mode of MODES) {
+    test(`keeps its numbers readable in ${mode} mode`, () => {
+      const pairs: Pair[] = [['--bq-head-text', ['--bq-head'], TEXT]];
+      assert.deepEqual(
+        tooFaint(pairs, (name) => dimmed(mode, name)),
+        [],
+      );
+    });
+  }
+});
+
 describe('the screen dark in both modes (photos)', () => {
   // In either mode of the app the modal declares its own values last.
   const SCOPES_BY_MODE: Record<Mode, readonly string[]> = {

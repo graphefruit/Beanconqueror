@@ -1275,6 +1275,8 @@ $bq-page: ':where(.bq-page):is(html *)';
   // dimming ends there, too, and nothing in it keeps clear of the home bar.
   ion-modal.bq-sheet.bq-sheet--above {
     --bq-sheet-inset: 0px;
+    --ion-backdrop-color: var(--bq-brew-scrim-color);
+    --ion-backdrop-opacity: var(--bq-brew-scrim-opacity);
     bottom: var(--bq-sheet-above);
 
     // Takes the taps beside the sheet, which its backdrop lets through.

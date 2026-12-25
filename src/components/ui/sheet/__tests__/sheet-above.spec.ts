@@ -120,6 +120,22 @@ describe('a sheet above what stays in use', () => {
     expect(edges('ion-backdrop')).toEqual([0, 332]);
   });
 
+  it('dims the brew no more in dark mode than in light mode', async () => {
+    const { classList } = document.documentElement;
+    const before = [...classList];
+    classList.add('ion-palette-dark', 'md');
+    try {
+      await open();
+      const { backgroundColor, opacity } = getComputedStyle(
+        modal().shadowRoot.querySelector('ion-backdrop'),
+      );
+
+      expect([backgroundColor, opacity]).toEqual(['rgb(33, 25, 20)', '0.45']);
+    } finally {
+      document.documentElement.className = before.join(' ');
+    }
+  });
+
   it('follows that edge as the bar grows, and stays as high as its content', async () => {
     await open();
     const [top] = edges('.modal-wrapper');

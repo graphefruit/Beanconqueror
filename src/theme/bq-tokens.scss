@@ -308,6 +308,11 @@ $bq-on-action-primary: #ffffff;
   --bq-overlay-scrim-color: var(--bq-palette-espresso-900);
   --bq-overlay-scrim-opacity: 0.45;
   --bq-overlay-scrim: rgba(33, 25, 20, 0.45);
+  // Scrim behind a sheet that ends above the bar of a brew (.bq-sheet--above):
+  // the brew goes on behind it, so it is the same in both modes and gets no
+  // darker without a blur. The numbers there keep 6.0:1 (dark 6.6:1).
+  --bq-brew-scrim-color: var(--bq-palette-espresso-900);
+  --bq-brew-scrim-opacity: 0.45;
   // Blur behind sheets and dialogs on fast devices (data-overlay-blur below).
   --bq-overlay-blur: 8px;
   // Toast: espresso with white text in light mode (17.7:1), so it stands out
