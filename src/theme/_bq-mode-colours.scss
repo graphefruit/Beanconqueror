@@ -79,9 +79,9 @@ $field-edge-dark: #a58d79;
 
 // An edge of 1 around a drawing in the edge role: glass, light metal and
 // white parts are barely 1.4:1 against their tile, the edge stays at 3:1 or
-// more in both modes.
-@mixin illustration-edge {
-  filter: drop-shadow(1px 0 0 var(--il-kante))
-    drop-shadow(-1px 0 0 var(--il-kante)) drop-shadow(0 1px 0 var(--il-kante))
-    drop-shadow(0 -1px 0 var(--il-kante));
+// more in both modes. A drawing in the colours it was painted in gets a
+// quieter one.
+@mixin illustration-edge($colour: var(--il-kante)) {
+  filter: drop-shadow(1px 0 0 $colour) drop-shadow(-1px 0 0 $colour)
+    drop-shadow(0 1px 0 $colour) drop-shadow(0 -1px 0 $colour);
 }

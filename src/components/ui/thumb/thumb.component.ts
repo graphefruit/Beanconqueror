@@ -10,7 +10,7 @@ import {
 import { IonIcon } from '@ionic/angular';
 
 import { AsyncImageComponent } from '../../async-image/async-image.component';
-import { drawingPlace } from './drawn-areas';
+import { Drawing, drawingOf } from './drawn-areas';
 
 /**
  * The picture of an entry in a list: a sand tile of 40 with the
@@ -21,7 +21,8 @@ import { drawingPlace } from './drawn-areas';
  * the row says what it shows, so screen readers skip it.
  *
  * With a `size`, or where it is to `fill` its place, every drawing looks equally large,
- * however much of its square it takes, and any other sign keeps its measure.
+ * however much of its square it takes, a pale one has a quiet edge, and any other sign
+ * keeps its measure.
  */
 @Component({
   selector: 'app-thumb',
@@ -39,15 +40,17 @@ import { drawingPlace } from './drawn-areas';
     <ion-icon
       [name]="icon()"
       [class.covered]="imageLoaded()"
-      [class.drawing]="iconPlace() !== null"
-      [style]="iconPlace()"
+      [class.drawing]="drawnIcon() !== null"
+      [class.pale]="drawnIcon()?.isPale"
+      [style]="drawnIcon()?.place"
     />
     @if (image(); as src) {
       <img
         class="cover"
         alt=""
-        [class.drawing]="imagePlace() !== null"
-        [style]="imagePlace()"
+        [class.drawing]="drawnImage() !== null"
+        [class.pale]="drawnImage()?.isPale"
+        [style]="drawnImage()?.place"
         [src]="src"
         (load)="imageLoaded.set(true)"
       />
@@ -77,9 +80,9 @@ export class ThumbComponent {
   protected readonly stage = computed(() =>
     this.roast() > 0 ? Math.min(5, Math.ceil(this.roast())) : null,
   );
-  protected readonly iconPlace = computed(() => this.placeOf(this.icon()));
-  protected readonly imagePlace = computed(() =>
-    this.placeOf(this.image() ?? ''),
+  protected readonly drawnIcon = computed(() => this.drawn(this.icon()));
+  protected readonly drawnImage = computed(() =>
+    this.drawn(this.image() ?? ''),
   );
 
   // A picture of the app may be cut out, as the photo of a machine: the
@@ -89,7 +92,7 @@ export class ThumbComponent {
     computation: () => false,
   });
 
-  private placeOf(picture: string): ReturnType<typeof drawingPlace> {
-    return this.fitted() ? drawingPlace(picture) : null;
+  private drawn(picture: string): Drawing | null {
+    return this.fitted() ? drawingOf(picture) : null;
   }
 }

@@ -78,6 +78,10 @@ img {
     max-width: none;
     translate: calc(var(--aside) * var(--side)) calc(var(--down) * var(--side));
   }
+
+  .pale {
+    @include mode.illustration-edge(var(--bq-tile-edge));
+  }
 }
 
 @each $size, $side in (small: 40px, row: 48px, head: 76px, edge: 84px) {

@@ -62,6 +62,9 @@ $bq-on-action-primary: #ffffff;
   // there instead of one: 5.9:1 (dark 5.2:1).
   --bq-tile: #f3e9dc;
   --bq-tile-symbol: #6b5344;
+  // Around a drawing whose own outline is as light as the sand: 2.0:1 (dark
+  // 1.9:1), quiet enough to leave it as it was painted.
+  --bq-tile-edge: rgba(122, 95, 74, 0.5);
   // Status and navigation bar, browser theme-color: the page colour of each
   // mode. Both live on :root so the theme service can read the target mode's
   // value before the palette class switches. Native plugins take plain hex, so

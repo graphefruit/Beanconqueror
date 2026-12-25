@@ -66,23 +66,43 @@ const LOOKS_LARGE: ReadonlySet<string> = new Set([
   'preparation-xenia',
 ]);
 
-/** Styles that place a drawing in its tile, for `app-thumb`. */
-export interface DrawingPlace {
-  /** The drawn part of the square, as a share of its side. */
-  readonly '--wide': number;
-  readonly '--high': number;
-  /** From the middle of the drawn part to the middle of the square. */
-  readonly '--aside': number;
-  readonly '--down': number;
-  /** How much of the width of the tile the drawn part may take, in percent. */
-  readonly '--most': number;
+/** Dark enough to stand off the sand of their tile; the others are about as light as it is. */
+const DARK: ReadonlySet<string> = new Set([
+  'mill',
+  'mill-electric',
+  'mill-hand',
+  'preparation-decent-espresso',
+  'preparation-gaggiuino',
+  'preparation-meticulous',
+  'preparation-mocca-master',
+  'preparation-move2',
+  'preparation-ratio-six-coffee-brewer',
+  'preparation-sanremo-you',
+  'preparation-xenia',
+]);
+
+/** How a drawing stands in its tile, for `app-thumb`. */
+export interface Drawing {
+  /** Styles that place it there. */
+  readonly place: {
+    /** The drawn part of the square, as a share of its side. */
+    readonly '--wide': number;
+    readonly '--high': number;
+    /** From the middle of the drawn part to the middle of the square. */
+    readonly '--aside': number;
+    readonly '--down': number;
+    /** How much of the width of the tile the drawn part may take, in percent. */
+    readonly '--most': number;
+  };
+  /** It would be lost on the sand without an edge. */
+  readonly isPale: boolean;
 }
 
 /**
- * Where the drawing `picture`, an icon or the path of its file, stands in its tile, so
- * that all of them look equally large there; null for any other picture.
+ * How to show the drawing `picture`, an icon or the path of its file, so that all of them
+ * look equally large in their tile; null for any other picture.
  */
-export function drawingPlace(picture: string): DrawingPlace | null {
+export function drawingOf(picture: string): Drawing | null {
   const name = /beanconqueror-([a-z0-9-]+)(?:\.svg)?$/.exec(picture)?.[1] ?? '';
   const area = AREAS[name];
   if (!area) {
@@ -90,10 +110,13 @@ export function drawingPlace(picture: string): DrawingPlace | null {
   }
   const [left, top, right, bottom] = area;
   return {
-    '--wide': right - left,
-    '--high': bottom - top,
-    '--aside': 0.5 - (left + right) / 2,
-    '--down': 0.5 - (top + bottom) / 2,
-    '--most': LOOKS_LARGE.has(name) ? 82 : 92,
+    place: {
+      '--wide': right - left,
+      '--high': bottom - top,
+      '--aside': 0.5 - (left + right) / 2,
+      '--down': 0.5 - (top + bottom) / 2,
+      '--most': LOOKS_LARGE.has(name) ? 82 : 92,
+    },
+    isPale: !DARK.has(name),
   };
 }

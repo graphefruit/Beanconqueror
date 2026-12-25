@@ -162,6 +162,24 @@ describe('ThumbComponent in a size of its own', () => {
     }
   });
 
+  it('has a quiet edge around a pale drawing, and none around a dark one or a sign', async () => {
+    const edge = (selector = 'ion-icon') =>
+      getComputedStyle(find(selector)).filter;
+    expect(edge()).toContain('drop-shadow(rgba(122, 95, 74, 0.5) 1px 0px 0px)');
+
+    for (const other of ['mill-hand', 'nodo-coffee-bean']) {
+      host.icon.set(`beanconqueror-${other}`);
+      await render();
+      expect(edge()).withContext(other).toBe('none');
+    }
+
+    host.image.set(
+      '/assets/custom-ion-icons/beanconqueror-preparation-sanremo-you.svg',
+    );
+    await render();
+    expect(edge('img')).toBe('none');
+  });
+
   it('keeps the measure of a sign: 28, and 44 on a large tile', async () => {
     host.icon.set('beanconqueror-nodo-coffee-bean');
     await render();
