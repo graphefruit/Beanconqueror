@@ -18,6 +18,7 @@ import {
   OnInit,
   Output,
   output,
+  runInInjectionContext,
   signal,
   untracked,
   ViewChild,
@@ -87,6 +88,11 @@ import type {
   MachineMoment,
   Measured,
 } from '../../../brew-session/brew-session';
+import { openForFormerForm } from '../../../brew-session/brew-sessions.service';
+import {
+  modeOfFormerForm,
+  type FormerFormSession,
+} from '../../../brew-session/former-form';
 import {
   aroundBlockGroups,
   BREW_FORM_FIELDS,
@@ -123,8 +129,10 @@ import {
   timeAtStart,
   type StartCause,
 } from '../../../brew-session/rules/start-rules';
-import { brewStart } from '../../../brew-session/rules/timer-status';
-import { SessionClock } from '../../../brew-session/session-clock';
+import {
+  brewStart,
+  NEW_TIMER_STATUS,
+} from '../../../brew-session/rules/timer-status';
 import { Bean } from '../../../classes/bean/bean';
 import { Brew } from '../../../classes/brew/brew';
 import { BrewFlow } from '../../../classes/brew/brewFlow';
@@ -283,6 +291,8 @@ import { liveCurves } from '../brew-brewing-graph/live-series-state';
 import { BrewBrewingPreparationDeviceComponent } from '../brew-brewing-preparation-device/brew-brewing-preparation-device.component';
 import { BrewScaleRowComponent } from '../brew-scale-row/brew-scale-row.component';
 import { BrewUnusedDevicesComponent } from '../brew-unused-devices/brew-unused-devices.component';
+import { FlowSeriesBuffer } from '../graph/flow-series-buffer';
+import { planOfForm } from './plan-of-form';
 
 declare var cordova;
 
@@ -429,25 +439,34 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   /** The recording that gave its lesson on the lag, see markLagTaught(). */
   private lagTaughtBy: BrewFlow | undefined;
 
-  /** Counts the time of the brew, which its timer shows and sets. */
-  public readonly clock = new SessionClock(() =>
-    this.settings.brew_milliseconds
-      ? { tickMs: 10, withMilliseconds: true }
-      : { tickMs: 1000, withMilliseconds: false },
-  );
+  /** Runs the brew. It is opened in ngOnInit(), as the inputs say of what kind it is. */
+  protected readonly session = signal<FormerFormSession | undefined>(undefined);
+  /** The session writes each sample into it, and every graph of the brew is drawn from it. */
+  protected readonly chart = new FlowSeriesBuffer();
   @ViewChild('timer', { static: false }) public timer: BrewTimerComponent;
   @ViewChild('brewBrewingGraphEl', { static: false })
   public brewBrewingGraphEl: BrewBrewingGraphComponent;
   /**
-   * The graph of the blocks, there as soon as a method is chosen. The scale
-   * buttons of the fields and the tare button of the toolbar read it; as a
-   * signal query, a graph that comes during a check renders them again in
+   * The graph of the blocks, there as soon as a method is chosen. As a signal
+   * query, a graph that comes during a check renders what hangs on it again in
    * the same check. The brew's code keeps the field above.
    */
   public readonly graph =
     viewChild<BrewBrewingGraphComponent>('brewBrewingGraphEl');
+  /** A connected device sends nothing, which the graph says. */
+  protected readonly deviceIsSilent = computed(
+    () => Object.keys(this.session()?.silent() ?? {}).length > 0,
+  );
+  /** Its weight can be taken into a field. In a browser one is always shown. */
+  protected readonly scaleConnected = computed(
+    () =>
+      !!this.session() &&
+      (!this.platform.is('capacitor') ||
+        (this.deviceState.scaleConnected() &&
+          !this.session().parts.scaleLink.unheard())),
+  );
   protected readonly flowProfileDownloadable = computed(
-    () => this.graph()?.hasFlowProfile() === true,
+    () => this.session()?.hasData() === true,
   );
   @ViewChild('brewBrewingPreparationDeviceEl', { static: false })
   public brewBrewingPreparationDeviceEl: BrewBrewingPreparationDeviceComponent;
@@ -523,7 +542,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   private readonly timeTicked = new Subject<void>();
   /** The timer of the brew for the full-screen views. */
   private readonly liveTimer: LiveTimer = {
-    status: this.clock.status,
+    status: computed(() => this.session()?.clock.status()),
     now: () => ({
       seconds: this.data.brew_time,
       milliseconds: this.data.brew_time_milliseconds,
@@ -597,7 +616,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
    * itself; a detected time is changed by a tap on its mark in the graph.
    */
   protected readonly dripTimerShown = computed(() => {
-    const weightDelivered = this.graph()?.weightDelivered() === true;
+    const weightDelivered = this.session()?.sources().clock === 'weight';
     return this.withLayout((preparation, settings) =>
       dripTimerShown(preparation, settings, weightDelivered),
     );
@@ -724,7 +743,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     const machine = this.chosenMachine();
     const shot = shotStart(machine);
     return {
-      waitsForScale: this.graph()?.startTriggers().scaleWeight === true,
+      waitsForScale: this.session()?.parts.triggers().scaleWeight === true,
       waitsForMachine:
         shot === 'machine'
           ? (this.translate.instant(MACHINE_TYPE_KEYS[machine.type]) as string)
@@ -738,17 +757,17 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   /** The buttons of the bar "Brewing" of the add and edit form. */
   public readonly barButtons = computed(() => {
     const timer = this.brewTimer();
-    const status = this.clock.status();
-    const graph = this.graph();
+    const session = this.session();
+    const status = session?.clock.status() ?? NEW_TIMER_STATUS;
     const start = this.offeredStart();
     return brewBarButtons({
       started: status.started,
       running: status.running,
       hasTime: status.hasTime,
       listening: start.waitsForScale && timer?.showListeningButton === false,
-      awaitsShot: graph?.awaitsShot() === true,
-      scale: graph?.weighedByScale() === true,
-      canTare: graph?.uiSmartScaleSupportsTaring === true,
+      awaitsShot: session?.awaitsShot() === true,
+      scale: session?.parts.inReach().weight === 'scale',
+      canTare: session?.parts.scaleLink.canTare() === true,
       ...start,
       ignoreOffered:
         this.settings?.bluetooth_scale_ignore_weight_button_active === true,
@@ -782,6 +801,15 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       ? ({ type, params: own.params } as ChosenAtMachine)
       : undefined;
   };
+
+  private readonly plan = planOfForm({
+    data: () => this.data,
+    settings: () => this.settings,
+    style: () => this.preparation()?.style_type,
+    choice: this.chosenAtMachine,
+    typedBeverage: () => this.typedBeverage(),
+    oneOfTwoCups: () => this.brewBrewingGraphEl?.espressoJustOneCup === true,
+  });
 
   /** A button of the bar; saving is the form's own. */
   public barPressed(_action: BrewBarAction): void {
@@ -867,7 +895,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   private startByHand(_timer: BrewTimerComponent): void {
     const graph = this.brewBrewingGraphEl;
     if (graph?.awaitsShot()) {
-      graph.beginShot();
+      graph.beginShot('startNow');
       this.announcer.announce(this.translate.instant('BREW_BAR.TIMER_STARTED'));
     } else {
       _timer.__startTimer(undefined);
@@ -876,14 +904,14 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
 
   /** The sources of a new brew that takes nothing from some of the connected devices, else undefined. */
   protected readonly unusedDevices = computed(() => {
-    const sources = this.isEdit ? undefined : this.graph()?.sources();
+    const sources = this.isEdit ? undefined : this.session()?.sources();
     return sources?.unused.length > 0 ? sources : undefined;
   });
   /** The names of who delivers a value at the moment. */
   private readonly valueSources = computed(() => {
-    const graph = this.graph();
-    const { machine } = graph.sources();
-    return liveSources(graph.sourcesInReach(), {
+    const { sources, parts } = this.session();
+    const { machine } = sources();
+    return liveSources(parts.inReach(), {
       scale: this.deviceState.scale()?.device_name,
       pressureSensor: this.deviceState.pressureDevice()?.device_name,
       thermometer: this.deviceState.temperatureDevice()?.device_name,
@@ -898,11 +926,11 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
    * with a device and the live view is closed.
    */
   protected readonly recordingRow = computed(() => {
-    const graph = this.graph();
+    const session = this.session();
     return (
-      !!graph &&
+      !!session &&
       liveRecordingRow(
-        graph.shownSources(),
+        session.sources(),
         this.barButtons().phase,
         this.liveOpen(),
       )
@@ -962,7 +990,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       analyticsOutline,
       addCircleOutline,
     });
-    this.clock.ticks$.subscribe(() => this.clockTicked());
     effect(() => this.followScale());
     effect(() => {
       if (!this.offeredStart().waitsForScale) {
@@ -973,7 +1000,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       this.buildNextFields(resolve),
     );
     this.destroyRef.onDestroy(() => {
-      this.clock.dispose();
       cancelAnimationFrame(this.nextFieldsFrame);
       clearTimeout(this.nextFieldsTask);
       clearTimeout(this.takenTimesTask);
@@ -1513,7 +1539,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     if (this.watchedScale) {
       this.changeBeanScaleTakes((_takes) => scaleReading(_takes, 0));
     } else {
-      this.graph()?.scaleLink.read({
+      this.session()?.parts.scaleLink.read({
         weight: ({ actual }) =>
           this.changeBeanScaleTakes((_takes) => scaleReading(_takes, actual)),
       });
@@ -1619,6 +1645,15 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     this.data[field] = grams;
   }
 
+  /** What stood in the field of the beverage before a device has written there. */
+  private typedBeverage(): number {
+    const isWeighed = this.session()?.measured().beverage !== undefined;
+    const grams = isWeighed
+      ? this.measured.get('brew_beverage_quantity')
+      : this.data.brew_beverage_quantity;
+    return grams ?? 0;
+  }
+
   /** What devices have measured goes into the brew. Nobody but the form writes there. */
   public takeMeasured(values: Measured): void {
     for (const amount of WEIGHED_AMOUNTS) {
@@ -1642,11 +1677,12 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   /**
    * An empty weight of a new brew shows the default target weight of the
    * webhook before the start; a weight it already has (typed, repeated,
-   * last parameters) wins, whichever loads first, and an edited brew keeps
-   * its measured one. The webhook stops at the weight held at the start.
+   * last parameters, weighed by now) wins, whichever loads first, and an
+   * edited brew keeps its measured one. The webhook stops at the weight held
+   * at the start.
    */
   protected prefillWebhookTarget(grams: number): void {
-    if (!this.isEdit) {
+    if (!this.isEdit && !(this.data.brew_beverage_quantity > 0)) {
       this.data.brew_beverage_quantity = grams;
     }
   }
@@ -1695,7 +1731,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       this.brewFirstDripTime &&
       firstDripDetected(
         this.data.getPreparation()?.style_type,
-        this.brewBrewingGraphEl.weightDelivered(),
+        this.session().sources().clock === 'weight',
       )
     ) {
       this.clearFirstDrip();
@@ -1750,7 +1786,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     const taken = beverageFromScale(
       this.getActualBluetoothWeight(),
       vesselWeight,
-      this.graph()?.scaleTaredWithLoad === true,
+      this.session()?.taredWithLoad() === true,
     );
     this.takeWeighed(
       'beverage',
@@ -1862,6 +1898,23 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
 
     this.maxBrewRating = this.settings.brew_rating;
     this.setChoosenPreparation();
+    this.openSession();
+  }
+
+  private openSession(): void {
+    const session = runInInjectionContext(this.injector, () =>
+      openForFormerForm({
+        mode: modeOfFormerForm({
+          barista: this.baristamode,
+          edits: this.isEdit,
+        }),
+        plan: () => this.plan,
+        machine: this.machine,
+        chart: this.chart,
+      }),
+    );
+    session.clock.ticks$.subscribe(() => this.clockTicked());
+    this.session.set(session);
   }
 
   public getTime(): number {
@@ -1914,19 +1967,17 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   /** The time of this brew was entered in the dialog of its timer. */
   protected brewTimeEntered = false;
 
-  /** All that a tick sets off, in this order. */
+  /** The session has heard the tick by then, with which the brew can be over. */
   private clockTicked(): void {
-    // The brew can be over with it: what shows the time finds the clock standing then.
-    this.brewBrewingGraphEl?.clockTicked();
     this.brewTimeTicked();
     // What devices have written into the brew since the last one shows now, as that is a plain object.
     this.changeDetectorRef.markForCheck();
   }
 
-  /** The clock was started, stopped, reset or set. With none of that a brew ends by itself. */
+  /** The clock was started, stopped, reset or set. */
   protected clockChanged(): void {
     this.brewTimeTicked();
-    this.brewBrewingGraphEl?.clockTicked();
+    this.session().timeChanged();
   }
 
   /** The brew has another time. */
@@ -2360,7 +2411,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   }
 
   public async tareScale(_event) {
-    const scale = this.graph()?.scaleLink;
+    const scale = this.session()?.parts.scaleLink;
     if (scale?.connected()) {
       void scale.tare();
       this.beanScaleTakes = NO_BEAN_SCALE_TAKES;
@@ -2591,7 +2642,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   /** To a tenth of a gram, 0 without a scale. */
   private getActualBluetoothWeight(): number {
     return this.uiHelper.toFixedIfNecessary(
-      this.graph()?.scaleLink.weight() ?? 0,
+      this.session()?.parts.scaleLink.weight() ?? 0,
       1,
     );
   }

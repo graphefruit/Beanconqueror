@@ -6,11 +6,9 @@ import { ModalController, Platform } from '@ionic/angular';
 import { TranslateService } from '@ngx-translate/core';
 import { NEVER } from 'rxjs';
 
-import { RecordedScale } from '../../../../brew-session/__tests__/recorded-devices';
-import { twoScales } from '../../../../brew-session/__tests__/two-scales';
+import { SessionByHand } from '../../../../brew-session/__tests__/session-by-hand';
 import type { Brew } from '../../../../classes/brew/brew';
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
-import type { Settings } from '../../../../classes/settings/settings';
 import { DEFAULT_GRAPH_COLORS } from '../../../../data/defaultGraphColors';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
 import { Announcer } from '../../../../services/a11y/announcer.service';
@@ -35,8 +33,6 @@ import {
   FakeThermometer,
 } from '../../../../stores/devices/__tests__/fake-devices';
 import { DeviceState } from '../../../../stores/devices/device-state';
-import { SettingsStore } from '../../../../stores/settings/settings.store';
-import { BrewBrewingComponent } from '../../brew-brewing/brew-brewing.component';
 import {
   customSeriesDef,
   FIXED_SERIES_IDS,
@@ -45,17 +41,15 @@ import {
 } from '../../graph/series-def';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
 import type { LiveCurve } from '../live-series-state';
-import { machineOfForm, type FormMachine } from './machine-of-form';
 
 /**
  * The chips above the graph of the brew form, per connected device, as the
  * template listed them by hand before.
  */
 describe('BrewBrewingGraphComponent chips', () => {
+  let hand: SessionByHand;
   let state: DeviceState;
   let component: BrewBrewingGraphComponent;
-  let styleType: PREPARATION_STYLE_TYPE | undefined;
-  let machine: WritableSignal<FormMachine | undefined>;
 
   const translate = (key: string): string => `t(${key})`;
   /** TranslateService keeps its language in a signal, which instant reads. */
@@ -92,14 +86,11 @@ describe('BrewBrewingGraphComponent chips', () => {
 
   const keys = () => chips().map((chip) => chip.key);
 
-  /** The form publishes the style of the brew's preparation through setUIParams. */
-  function chooseStyle(style: PREPARATION_STYLE_TYPE | undefined): void {
-    styleType = style;
-    (component as unknown as { setUIParams(): void }).setUIParams();
-  }
+  const chooseStyle = (style: PREPARATION_STYLE_TYPE | undefined) =>
+    hand.choose({ style });
 
-  function connectMachine(type: PreparationDeviceType): void {
-    machine.set({ type, connected: true, driver: {} });
+  function connectMachine(type: PreparationDeviceType, connected = true): void {
+    hand.connectMachine({ type, connected, driver: {} });
   }
 
   beforeEach(() => {
@@ -130,7 +121,7 @@ describe('BrewBrewingGraphComponent chips', () => {
           },
         },
         { provide: UISettingsStorage, useValue: { getSettings: () => ({}) } },
-        { provide: SettingsStore, useValue: { settings: signal({}) } },
+        { provide: DeviceState, useFactory: () => hand.devices },
         { provide: Platform, useValue: { is: () => true } },
         { provide: ThemeService, useValue: { dark: signal(false) } },
         { provide: BrewUsageStore, useValue: { storedBrewsOf: () => [] } },
@@ -143,26 +134,25 @@ describe('BrewBrewingGraphComponent chips', () => {
         },
       ],
     });
-    state = TestBed.inject(DeviceState);
-    machine = signal(undefined);
+    hand = new SessionByHand();
+    state = hand.devices;
     createComponent();
-    chooseStyle(PREPARATION_STYLE_TYPE.ESPRESSO);
     setUpSeries();
   });
+
+  afterEach(() => hand.run.dispose());
 
   function createComponent(): void {
     component = TestBed.runInInjectionContext(
       () => new BrewBrewingGraphComponent(),
     );
-    component.brewComponent = {
-      timer: { isTimerRunning: () => true },
-      // Differs from the stored style on purpose: the chips follow the brew.
-      style: signal(PREPARATION_STYLE_TYPE.ESPRESSO),
-    } as unknown as BrewBrewingComponent;
-    Object.assign(component, machineOfForm(machine));
+    Object.assign(component, {
+      session: () => hand.run,
+      chart: () => hand.chart,
+      machine: () => hand.machine,
+    });
     component.data = {
       getPreparation: () => ({
-        style_type: styleType,
         connectedPreparationDevice: { type: undefined },
       }),
     } as unknown as Brew;
@@ -259,7 +249,7 @@ describe('BrewBrewingGraphComponent chips', () => {
     expect(shown()).toEqual(both);
 
     running.set(true);
-    machine.update((now) => ({ ...now, connected: false }));
+    connectMachine(PreparationDeviceType.MOVE2, false);
     expect(shown()).toEqual(both);
 
     running.set(false);
@@ -270,34 +260,6 @@ describe('BrewBrewingGraphComponent chips', () => {
     connectMachine(PreparationDeviceType.GAGGIMATE);
 
     expect(keys()).toEqual([]);
-  });
-
-  it('tells the form whether a scale or machine delivers the weight', () => {
-    expect(component.weightDelivered()).toBeFalse();
-
-    state.setScale(new FakeScale());
-    expect(component.weightDelivered()).toBeTrue();
-
-    state.setScale(null);
-    connectMachine(PreparationDeviceType.SANREMO_YOU);
-    expect(component.weightDelivered()).toBeFalse();
-
-    connectMachine(PreparationDeviceType.METICULOUS);
-    expect(component.weightDelivered()).toBeTrue();
-  });
-
-  it('counts another scale than that of the recording as none that delivers it', () => {
-    component.settings = {
-      scale_id: 'scale',
-      ...twoScales({ espresso: 'scale', filter: 'other' }),
-    } as Settings;
-    state.setScale(new RecordedScale('scale'));
-    component.scaleLink.holdForRecording();
-    state.setScale(new RecordedScale('other'));
-    expect(component.weightDelivered()).toBeFalse();
-
-    component.scaleLink.releaseRecording();
-    expect(component.weightDelivered()).toBeTrue();
   });
 
   it('shows the recorded custom metrics after the fixed series', () => {
@@ -362,7 +324,6 @@ describe('BrewBrewingGraphComponent chips', () => {
   });
 
   it('shows the pressure chip of an espresso from the start, before the first drawing', () => {
-    styleType = PREPARATION_STYLE_TYPE.ESPRESSO;
     createComponent();
     component['canvaContainer'] = {
       nativeElement: document.createElement('div'),

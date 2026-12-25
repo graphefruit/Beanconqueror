@@ -1,9 +1,5 @@
-import { signal } from '@angular/core';
-
-import {
-  linkScale,
-  SayingScale,
-} from '../../../../brew-session/__tests__/linked-scale';
+import { SayingScale } from '../../../../brew-session/__tests__/linked-scale';
+import { SessionByHand } from '../../../../brew-session/__tests__/session-by-hand';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
 import { TextToSpeechService } from '../../../../services/textToSpeech/text-to-speech.service';
 import {
@@ -11,13 +7,11 @@ import {
   installFakeClock,
   uninstallFakeClock,
 } from '../../../../test-utils/fake-clock';
-import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
-import { linkSensorsOf } from './link-sensors-of';
-import { linkMachineOf } from './machine-of-form';
-import { recorderWith } from './recorder-with';
-import { sourcesWith } from './sources-with';
+import type { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
+import { graphOn } from './graph-on';
 
 describe('BrewBrewingGraphComponent spoken scale values', () => {
+  let hand: SessionByHand;
   let component: BrewBrewingGraphComponent;
   let textToSpeech: jasmine.SpyObj<TextToSpeechService>;
   let scale: SayingScale;
@@ -32,57 +26,38 @@ describe('BrewBrewingGraphComponent spoken scale values', () => {
     );
     scale = new SayingScale();
     scale.weigh(18.46);
-    const bleManager = jasmine.createSpyObj('CoffeeBluetoothDevicesService', {
-      getScale: scale,
-    });
-    component = Object.assign(
-      Object.create(BrewBrewingGraphComponent.prototype),
-      {
-        awaitsShot: signal(false),
-        textToSpeech,
-        bleManager,
-        scaleLink: linkScale(scale).link,
-        brewComponent: { rearmFirstDrip: () => undefined },
-        platform: { is: () => true },
-        translate: { instant: (key: string) => key },
-        data: {
-          brew_time: 12,
-          getPreparation: () => ({ style_type: styleType }),
-        },
-        ...recorderWith(),
-        ...sourcesWith(() => ({ scale: true })),
-        settings: {
-          text_to_speech_active: true,
-          text_to_speech_weight: true,
-          text_to_speech_brew_time: true,
-          text_to_speech_brew_start_end: true,
-          text_to_speech_whole_grams: false,
-          text_to_speech_interval_rate: 500,
-          ...settings,
-        },
+    hand?.run.dispose();
+    hand = new SessionByHand({
+      settings: {
+        language: 'en',
+        text_to_speech_active: true,
+        text_to_speech_weight: true,
+        text_to_speech_brew_time: true,
+        text_to_speech_brew_start_end: true,
+        text_to_speech_whole_grams: false,
+        text_to_speech_interval_rate: 500,
+        ...settings,
       },
-    );
-    spyOn(component, 'updateChart').and.stub();
-    linkSensorsOf(component);
-    linkMachineOf(component);
-  }
-
-  const withoutDevices = () => {
-    component.scaleLink.dispose();
-    Object.assign(component, {
-      scaleLink: linkScale(null).link,
-      bleManager: jasmine.createSpyObj('CoffeeBluetoothDevicesService', {
-        getScale: null,
-      }),
     });
-    linkMachineOf(component);
-  };
+    hand.choose({ style: styleType });
+    hand.connect(scale);
+    component = graphOn(hand, {
+      textToSpeech,
+      bleManager: { getScale: () => hand.devices.scale() },
+      brewComponent: { rearmFirstDrip: () => undefined },
+      platform: { is: () => true },
+      translate: { instant: (key: string) => key },
+      data: { getPreparation: () => ({ style_type: styleType }) },
+    });
+    spyOn(component, 'updateChart').and.stub();
+  }
 
   beforeEach(() => installFakeClock());
 
   afterEach(() => {
     component.deattachToTextToSpeedChange();
-    component.scaleLink.dispose();
+    hand.run.dispose();
+    hand = undefined;
     uninstallFakeClock();
   });
 
@@ -142,7 +117,7 @@ describe('BrewBrewingGraphComponent spoken scale values', () => {
   it('announces the brew start without a scale, unless its switch is off', async () => {
     for (const startAndEnd of [true, false]) {
       create({ text_to_speech_brew_start_end: startAndEnd });
-      withoutDevices();
+      hand.connect(null);
 
       await component.timerStarted('button');
 
@@ -165,7 +140,7 @@ describe('BrewBrewingGraphComponent spoken scale values', () => {
 
   it('announces the brew end without a scale', async () => {
     create({});
-    withoutDevices();
+    hand.connect(null);
 
     await component.timerPaused('button');
 

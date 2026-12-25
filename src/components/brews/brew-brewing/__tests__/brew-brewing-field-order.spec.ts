@@ -40,11 +40,14 @@ import { provideTranslateService, TranslatePipe } from '@ngx-translate/core';
 import moment from 'moment';
 import { EMPTY } from 'rxjs';
 
+import { SayingScale } from '../../../../brew-session/__tests__/linked-scale';
+import type { FormerFormSession } from '../../../../brew-session/former-form';
 import {
   BREW_FORM_FIELDS,
   BrewFieldLayout,
 } from '../../../../brew-session/rules/brewFieldLayout';
 import { Brew } from '../../../../classes/brew/brew';
+import { BrewFlow } from '../../../../classes/brew/brewFlow';
 import { Preparation } from '../../../../classes/preparation/preparation';
 import { Settings } from '../../../../classes/settings/settings';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
@@ -78,6 +81,7 @@ import {
 } from '../../../../stores/brews/brew-field-order-rules';
 import { BrewPrefillStore } from '../../../../stores/brews/brew-prefill.store';
 import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
+import { DeviceState } from '../../../../stores/devices/device-state';
 import { MillStore } from '../../../../stores/mills/mill.store';
 import { PreparationStore } from '../../../../stores/preparations/preparation.store';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
@@ -101,7 +105,6 @@ import { BrewBrewingComponent } from '../brew-brewing.component';
 class BrewBrewingGraphStubComponent implements OnDestroy {
   public static created = 0;
   public static destroyed = 0;
-  public static scaleConnected = false;
   /**
    * Without a device or a curve the graph hides itself. A signal, like the
    * device states the real graph reads.
@@ -112,23 +115,13 @@ class BrewBrewingGraphStubComponent implements OnDestroy {
   @Input() public brewComponent: BrewBrewingComponent;
   @Input() public data: Brew;
 
-  public uiSmartScaleConnected = BrewBrewingGraphStubComponent.scaleConnected;
   public readonly instance = jasmine.createSpy('instance').and.resolveTo();
   public readonly preparationChanged = jasmine.createSpy('preparationChanged');
   public readonly deattachToScaleListening = jasmine.createSpy();
-  public readonly hasFlowProfile = signal(false);
-  public readonly deviceSilenceHints = signal<string[]>([]);
-  public readonly weightDelivered = signal(false);
   public readonly weighedByScale = signal(false);
   public readonly sources = signal({ unused: [] });
   public readonly shownSources = signal(NO_SUPPLIERS);
-  public readonly startTriggers = signal({ scaleWeight: false });
   public readonly awaitsShot = signal(false);
-  public flow_profile_raw = {
-    weight: [],
-    pressureFlow: [],
-    temperatureFlow: [],
-  };
 
   constructor() {
     BrewBrewingGraphStubComponent.created++;
@@ -186,7 +179,6 @@ describe('BrewBrewingComponent field order', () => {
       coffee_blooming_time: 3,
     });
     BrewBrewingGraphStubComponent.created = 0;
-    BrewBrewingGraphStubComponent.scaleConnected = false;
     BrewBrewingGraphStubComponent.flowProfileHidden.set(true);
     BrewBrewingGraphStubComponent.destroyed = 0;
 
@@ -358,10 +350,7 @@ describe('BrewBrewingComponent field order', () => {
         },
         {
           provide: Platform,
-          useValue: Object.assign(jasmine.createSpyObj('Platform', ['is']), {
-            pause: EMPTY,
-            resume: EMPTY,
-          }),
+          useValue: { is: () => true, pause: EMPTY, resume: EMPTY },
         },
       ],
       schemas: [CUSTOM_ELEMENTS_SCHEMA],
@@ -476,6 +465,12 @@ describe('BrewBrewingComponent field order', () => {
     return fixture.debugElement.query(
       By.directive(BrewBrewingGraphStubComponent),
     ).componentInstance as BrewBrewingGraphStubComponent;
+  }
+
+  function session(): WritableSignal<FormerFormSession> {
+    return (
+      component as unknown as { session: WritableSignal<FormerFormSession> }
+    ).session;
   }
 
   /** Lays the form out with these fields and the blocks alone. */
@@ -751,7 +746,12 @@ describe('BrewBrewingComponent field order', () => {
 
     // A device that went silent says so with the graph hidden.
     BrewBrewingGraphStubComponent.flowProfileHidden.set(true);
-    graph().deviceSilenceHints.set(['SCALE_SILENT']);
+    session().update(
+      (run) =>
+        Object.create(run, {
+          silent: { value: () => ({ scale: 'SCALE_SILENT' }) },
+        }) as FormerFormSession,
+    );
     fixture.detectChanges();
     expect(blocksGroup().hidden).toBeFalse();
   });
@@ -1209,8 +1209,7 @@ describe('BrewBrewingComponent field order', () => {
     });
 
     it('shows the scale button of a field with the graph, also after a change of method', () => {
-      BrewBrewingGraphStubComponent.scaleConnected = true;
-      graph().uiSmartScaleConnected = true;
+      TestBed.inject(DeviceState).setScale(new SayingScale());
       layOut(['grind_weight']);
       const scaleButton = (): Element | null =>
         (fixture.nativeElement as HTMLElement).querySelector(
@@ -1253,11 +1252,19 @@ describe('BrewBrewingComponent field order', () => {
     expect(download()).toBeNull();
 
     // As after the stored curve of the edited brew was read, outside a check.
-    graph().hasFlowProfile.set(true);
+    const { recorder } = session()().parts;
+    const flow = new BrewFlow();
+    flow.pressureFlow.push({
+      timestamp: '08:00:00.000',
+      brew_time: '0',
+      actual_pressure: 9,
+      old_pressure: 0,
+    });
+    recorder.load(flow);
     expect(() => fixture.detectChanges()).not.toThrow();
     expect(download()).not.toBeNull();
 
-    graph().hasFlowProfile.set(false);
+    recorder.clear();
     fixture.detectChanges();
     expect(download()).toBeNull();
   });

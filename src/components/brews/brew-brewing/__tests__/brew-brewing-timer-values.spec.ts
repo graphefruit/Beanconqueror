@@ -4,10 +4,8 @@ import { TestBed } from '@angular/core/testing';
 import { EMPTY } from 'rxjs';
 
 import { BrewBeverageQuantityCalculatorComponent } from '../../../../app/brew/brew-beverage-quantity-calculator/brew-beverage-quantity-calculator.component';
-import {
-  linkScale,
-  SayingScale,
-} from '../../../../brew-session/__tests__/linked-scale';
+import { SayingScale } from '../../../../brew-session/__tests__/linked-scale';
+import { SessionByHand } from '../../../../brew-session/__tests__/session-by-hand';
 import type { LagLesson } from '../../../../brew-session/rules/lag-lesson';
 import type { StopCause } from '../../../../brew-session/rules/machine-stop-rules';
 import type { StandingTime } from '../../../../brew-session/rules/start-rules';
@@ -278,15 +276,21 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
   }
 
   describe('values from the scale', () => {
+    let hand: SessionByHand;
+
     beforeEach(() => {
       settings.text_to_speech_active = false;
       const scale = new SayingScale();
+      hand = new SessionByHand();
+      hand.connect(scale);
       scale.weigh(356.437);
-      Object.assign(graph, { scaleLink: linkScale(scale).link });
       Object.assign(component, {
+        session: () => hand.run,
         translate: { instant: (key: string) => key },
       });
     });
+
+    afterEach(() => hand.run.dispose());
 
     it('takes the beverage quantity as the scale weight minus the vessel weight', () => {
       withVessel(320);

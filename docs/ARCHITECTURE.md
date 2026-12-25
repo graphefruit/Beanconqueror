@@ -150,7 +150,7 @@ layer").
 | `src/interfaces/`              | `I*` interfaces of the stored data model                                                      |
 | `src/enums/`                   | Enums used by the data model and the UI                                                       |
 | `src/services/`                | Storage services (`ui*Storage.ts`), helpers (`ui*Helper.ts`), platform and feature services   |
-| `src/brew-session/`            | What will run a brew without a view ([Layers](#layers)); `session-clock.ts` counts the time   |
+| `src/brew-session/`            | What runs a brew without a view ([Layers](#layers)); `brew-run.ts` puts its parts in order    |
 | `src/brew-session/machines/`   | How a brew uses a machine (`brew-machine.ts`) and the part of each machine that does it       |
 | `src/brew-session/rules/`      | Rules of the brew views in plain TypeScript (`brewFieldLayout.ts`: which fields, which order) |
 | `src/stores/`                  | Per feature: stores, shared connections, pure `*-rules.ts`, `*-commands.ts` (the write path)  |
@@ -189,7 +189,7 @@ layer").
 | Page                  | A routed screen in `src/app/<feature>/`; reads stores and opens other screens                  |
 | Screen                | What the user sees as one view: a page, a modal or a sheet                                     |
 | Building block        | Shared presentation in `src/components/ui/`: data in through `input()`, out through `output()` |
-| Brew session          | What will run a brew without a screen (`src/brew-session/`); its state: [Layers](#layers)      |
+| Brew session          | What runs a brew without a screen (`src/brew-session/`); its state: [Layers](#layers)          |
 | Store                 | Signal store of one collection in `src/stores/<feature>/`, reading on top of `StorageClass`    |
 | Rules                 | Pure functions in a `*-rules.ts` next to the store, with a spec and without Angular            |
 | Commands              | `*-commands.ts` next to the store: the only way new code changes stored data                   |
@@ -1259,10 +1259,10 @@ weight stops the machine, and then until the scale has stopped its timer.
 ### Scale of a brew
 
 `ScaleLink` (`src/brew-session/scale-link.ts`) is the one place that reads the
-scale while a brew is open, and that tells it what to do. The graph component
-makes it with the form and disposes of it when that is left; from then on nobody
-hears the scale and no command goes out any more, also when a scale connects or
-goes at that moment. So the timer of the scale has to be stopped before that, not
+scale while a brew is open, and that tells it what to do. The
+[brew session](#layers) makes it and disposes of it when the form is left; from then
+on nobody hears the scale and no command goes out any more, also when a scale
+connects or goes at that moment. So the timer of the scale has to be stopped before that, not
 after it. What can be awaited there says whether the brew is still open: where it
 is not, nothing may start any more, least of all a machine. The delay that the
 settings put before a start ends with the form as well. The link gets the
@@ -1328,14 +1328,13 @@ connected or went, from the start of the form on.
 ### Pressure sensor and thermometer of a brew
 
 `SensorLinks` (`src/brew-session/sensor-links.ts`) is the one place that reads
-both while a brew is open, and that tells the pressure sensor what to do. The graph
-component makes the links with the form and disposes of them when that is left;
+both while a brew is open, and that tells the pressure sensor what to do. The
+[brew session](#layers) makes the links and disposes of them when the form is left;
 from then on nobody hears the sensors, and none is told anything more. The links
 take them as two sensors and never ask whether both are one device.
 
-The graph component tells the links when the brew opens, starts, pauses, goes on
-and is reset, and, from the start of the form on, when a sensor connected or went.
-It gets the readings while the clock of the brew runs, of a sensor that measures
+They are told when the brew opens, starts, pauses, goes on and is reset, and, from the
+start of the form on, when a sensor connected or went. The brew gets the readings while the clock of the brew runs, of a sensor that measures
 the brew ([One supplier per value](#one-supplier-per-value)). Before that it only
 hears that a sensor reached the value that starts the brew, once. A sensor beside a
 machine that measures the same does neither. Only a thermometer beside a Xenia
@@ -1405,7 +1404,7 @@ app, a machine that reports the shot started at it, or else a tap or a device
 next to the machine (`shotStart()`, `startTriggers()`). The bar of the brew form
 takes its main button from there and the brew its start, both with what
 `chosenMachine()` beside the table says of the machine. What starts the brew
-besides a tap is worked out once, `startTriggers` of the graph component: the bar
+besides a tap is worked out once, `triggers` of the brew session: the bar
 offers the wait for the scale by it, and a weight or a sensor starts by it. It is
 asked again with each reading and at the start itself, before which the scale may
 be tared: another script, method or connection can make the start one of the app or
@@ -1427,7 +1426,7 @@ weight that the app holds for the shot (`machineEndsShot()` of `WeightStops`).
 it: one of this brew has to be reset first where a device records it, or a machine that
 reports its shot, which begins at 0. One taken over from the last brew makes way for 0.
 
-While the app waits for the machine (`awaitsShot` of the graph component), the
+While the app waits for the machine (`awaitsShot()` of the brew session), the
 timer runs from the tap on and the weights are recorded, so nothing is lost
 when the report never comes. Until then no weight or pressure ends the brew, no
 first drip and no amount is taken and nothing says that the brew began. The
@@ -1687,8 +1686,8 @@ A shot ends once. Whatever stops a brew hands on its cause (`StopCause`), and th
 first one stops it: `pauseTimer()` does nothing for a brew that stands. After the stop
 at the weight the coffee drips on, though, and what ends the recording then is not
 what has ended the shot. So `BrewEnd` (`src/brew-session/brew-end.ts`) keeps the first
-cause beside the recording, until the brew goes on or is reset (`stoppedBy` of the
-graph component). It is not stored, and nothing shows it yet.
+cause beside the recording, until the brew goes on or is reset (`stoppedBy`). It is
+not stored, and nothing shows it yet.
 
 What a Xenia was told in a shot belongs to its result, a line each with the time of
 the brew, which also says when that has failed. `MachineLink` keeps the lines for each
@@ -1964,28 +1963,36 @@ The brew form and its parts reference each other directly, up and down the
 ```mermaid
 flowchart LR
     Form[BrewBrewingComponent<br/>brew form, 2800 lines]
-    Graph[BrewBrewingGraphComponent<br/>graph, scale and machine control, 2800 lines]
+    Graph[BrewBrewingGraphComponent<br/>graph, start and stop of a brew, 2100 lines]
     Dev[BrewBrewingPreparationDeviceComponent<br/>machine of the brew, 1900 lines]
     Timer[BrewTimerComponent<br/>timer of the brew]
     Flow[BrewFlowComponent<br/>live view, a modal]
     Max[BrewMaximizeControlsComponent<br/>maximised controls, a modal]
+    Session[BrewRun<br/>brew session, no view]
+    Form -- "opens" --> Session
     Form -- "@ViewChild" --> Graph
     Form -- "@ViewChild" --> Dev
     Form -- "@ViewChild" --> Timer
     Form -- "opens with a LiveBrew" --> Flow
     Form -- "opens with its timer and bar" --> Max
     Graph -- "@Input brewComponent" --> Form
+    Graph -- "input session" --> Session
     Dev -- "@Input brewComponent" --> Form
     Graph -. "brewComponent.timer" .-> Timer
 ```
 
 - `brewComponent` is passed as `[brewComponent]='this'` from
   `src/components/brews/brew-brewing/brew-brewing.component.html`.
-- `brewComponent` stands in 32 lines of the graph component: nearly half of them go on
-  to the timer. The machine comes to it as an input. The machine part has it in 6 lines and
-  reads the form in 28 more through a variable (2026-12-25,
+- `brewComponent` stands in 27 lines of the graph component: nearly half of them go on
+  to the timer. The machine and the brew session come to it as inputs. The machine part has
+  it in 6 lines and reads the form in 28 more through a variable (2026-12-25,
   `grep -c brewComponent <file>`). These numbers only fall: nothing new takes
   `brewComponent`.
+- The form opens the brew session (`openForFormerForm()`), as only it knows what page it
+  serves and what stands in its fields (`planOfForm()`), and gives it to its graph and its
+  timer. What a session cannot do yet, the graph component does with the parts of the
+  session, and the session tells it when (`FormerForm`,
+  `src/brew-session/former-form.ts`). That file goes with the old form.
 - All of them have the same `Brew`, a plain object: no part is told when another one
   changed it. What devices measure only the form writes into it (`takeMeasured()`), as
   it knows what stood there before and gives that back with a reset. The graph
@@ -2213,23 +2220,33 @@ rules, data classes, interfaces src/stores/**/*-rules.ts, src/brew-session/rules
 
 - A page reads stores and writes through commands; a building block gets its
   data through `input()` and injects nothing but the `TranslatePipe`.
-- The brew session will run a brew without a screen: clock, recording, scale,
-  sensors and machine. So far its folder holds the clock that the timers of the
-  brew form run on, the recorder of its graph component, its links to the
-  [scale](#scale-of-a-brew), to
+- The brew session runs a brew without a screen: clock, recording, scale, sensors and
+  machine. Its parts each have a state of their own, and none knows another one: the clock,
+  the recorder, the links to the [scale](#scale-of-a-brew), to
   [pressure sensor and thermometer](#pressure-sensor-and-thermometer-of-a-brew)
   and to the [machine](#preparation-devices-machines), the weights at which a shot
   ends, from which device [each value](#one-supplier-per-value) comes, what becomes of
   a reading and when a brew is over with it, what is measured at this moment and what
-  was so far, and rules.
-  Those of a recording say which weight a brew takes over (`weight-filter.ts`), when
+  was so far. `BrewParts` (`src/brew-session/brew-parts.ts`) makes them. What a part asks
+  is answered there out of the others, and what one tells is done there with the others.
+- `BrewRun` (`src/brew-session/brew-run.ts`) is a session: it knows where the brew stands
+  and in which order things happen as it opens and is left. What starts, stops, resumes
+  and resets it still sits in the [components of the brew form](#coupling-in-the-brew-area)
+  and moves over step by step. The brew form, the barista mode and the live view will then
+  read the session. It hands measured values to whoever opened it and never writes into a
+  `Brew`.
+- All that one reading, one tick or one tap sets off is a pass, however many parts take part:
+  a stop in a tick in a reading is still one. What there is to tell of it waits for its end
+  (`Passes`, `src/brew-session/passes.ts`), so whoever listens finds the brew whole and may
+  ask for anything, which is a pass of its own then.
+- A session is opened by a function of `src/brew-session/brew-sessions.service.ts`, the one
+  file of it that knows the app: it gives the brew its devices, settings and words, follows
+  what changes who measures it, and ends it with the screen. From then on nothing runs, is
+  sent or told.
+- The rules of a recording say which weight a brew takes over (`weight-filter.ts`), when
   it has to stop ahead of its target weight (`weight-stop.ts`), what flows
   (`flow-rules.ts`), which amount a weight is (`measured-weight.ts`) and when the
-  first drip is there (`first-drip.ts`). The rest still sits in the
-  [components of the brew form](#coupling-in-the-brew-area) and moves over step by
-  step. The brew form, the barista mode and the live view will then read the
-  session; it will hand measured values to whoever opened it and never write into
-  a `Brew`.
+  first drip is there (`first-drip.ts`).
 - The recorder (`src/brew-session/flow-recorder.ts`) owns the graph of a brew in
   its stored format and what has to be remembered from one reading to the next,
   such as the weights of the running second. A weight comes to it after the filter
@@ -2297,12 +2314,12 @@ rules, data classes, interfaces src/stores/**/*-rules.ts, src/brew-session/rules
   last tick where that is another one, before anyone hears of the stop: a brew is
   stored with every second it has run. The timer of a scale is started and stopped
   with the brew, not by the ticks.
-- What that folder imports is limited already, so that a brew can be tested
+- What that folder imports is limited, so that a brew can be tested
   without a DOM: no screen, no component and no native plugin, and of the
-  packages only `rxjs`, `moment` and the signals of Angular. The service that
-  opens a session for a screen will be the one exception. ESLint checks this
-  (`eslint.config.mjs`), and `e2e/layers.check.ts` tries its lists with the
-  packages and folders of the app.
+  packages only `rxjs`, `moment` and the signals of Angular. The file that opens a
+  session for a screen is the one exception, and it knows no screen either. ESLint
+  checks this (`eslint.config.mjs`), and `e2e/layers.check.ts` tries its lists with
+  the packages and folders of the app.
 - A device driver talks to one scale, sensor or machine. The layers above use it,
   a rule only its types and enums. A connection that several parts of the app
   share is held once, and new code takes it from there: the scale and the sensors

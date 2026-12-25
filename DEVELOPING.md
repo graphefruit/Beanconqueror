@@ -1063,6 +1063,8 @@ change that rebuilds one of them, in addition to the rules above.
   what a device is told, its buttons and a connection that comes and goes. These begin with
   `useBrewWithDevices()` (`use-brew-with-devices.ts`), which opens a brew with such devices, and those
   about the page of the barista mode with `useBaristaMode()` (`barista-mode.ts`).
+  A brew session with nothing of the app around it is a `SessionByHand` (`session-by-hand.ts`): the
+  spec says what is connected, set and chosen.
 
 **R17. What happens after saving a brew lives in the runner.**
 
@@ -1154,6 +1156,8 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Month name, time of day in the app language                            | `monthText()`, `timeText()`                                            | `src/stores/core/value-text.ts`                               |
 | The current time for ages and "today" (ticks, resumes, new day)        | `AppClock`: `now()`, `today()`, `take()`                               | `src/stores/core/app-clock.ts`                                |
 | Average and highest flow of a stored brew, average of its scale alone  | `averageFlow()`, `peakFlow()`, `averageScaleFlow()`                    | `src/stores/brews/flow-stats-rules.ts`                        |
+| Run a brew without a view; opened for the old form, ends with it       | `BrewRun` by `openForFormerForm()`, its parts by `BrewParts`           | `src/brew-session/`                                           |
+| Do all that one reading sets off as one, and tell of it at its end     | `Passes`: `run()`, `tell()`, `tellNow()`, `next()`                     | `src/brew-session/passes.ts`                                  |
 | Record a brew: its graph as it is stored and drawn, average flow       | `FlowRecorder`: `weight()`, `pressure()` …, `averageFlow()`            | `src/brew-session/flow-recorder.ts`                           |
 | What becomes of a reading of an open brew; what is measured of it now  | `ReadingPath`: `recordScale()`, `frame()` …, `latest()`, `changes$`    | `src/brew-session/reading-path.ts`                            |
 | What devices have measured of an open brew so far, once a second       | `MeasuredValues`: `measured`, `weighed()`, `tared()`, `take()` …       | `src/brew-session/measured-values.ts`                         |

@@ -107,6 +107,7 @@ export class PathByHand {
     const { brew, is, link, mode, settings, stops } = this;
     return new ReadingPath(
       {
+        pass: (work) => work(),
         seconds: () => brew.seconds,
         sources: () => sourcesOf(this.connected()),
         runs: () => is.runs,

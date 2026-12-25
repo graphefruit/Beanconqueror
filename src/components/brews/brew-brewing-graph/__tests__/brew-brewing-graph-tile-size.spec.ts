@@ -1,55 +1,43 @@
+import { RecordedScale } from '../../../../brew-session/__tests__/recorded-devices';
+import { SessionByHand } from '../../../../brew-session/__tests__/session-by-hand';
 import { Brew } from '../../../../classes/brew/brew';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
-import { Preparation } from '../../../../classes/preparation/preparation';
-import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
-import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
-import { recorderWith } from './recorder-with';
-import { sourcesWith } from './sources-with';
-
-interface Devices {
-  scale?: boolean;
-  espresso?: boolean;
-}
+import { graphOn } from './graph-on';
 
 /**
  * The graph only shows when there is something to draw. The width of the
  * live tiles is a pure rule with its own tests (`liveTileColumns`).
  */
 describe('BrewBrewingGraphComponent graph visibility', () => {
-  const create = (_devices: Devices): BrewBrewingGraphComponent => {
-    const preparation = new Preparation();
-    preparation.style_type = _devices.espresso
-      ? PREPARATION_STYLE_TYPE.ESPRESSO
-      : PREPARATION_STYLE_TYPE.POUR_OVER;
-    const data = new Brew();
-    spyOn(data, 'getPreparation').and.returnValue(preparation);
-    return Object.assign(Object.create(BrewBrewingGraphComponent.prototype), {
-      data,
-      platform: { is: () => true },
-      bleManager: {
-        getScale: () => (_devices.scale ? {} : null),
-      },
-    }) as BrewBrewingGraphComponent;
-  };
-
   describe('graph without a device', () => {
     const hiddenFor = (
       _isEdit: boolean,
       _flowProfile: string,
       _raw: BrewFlow,
+      hand = new SessionByHand(),
     ): boolean => {
-      const component = create({});
-      Object.assign(component, {
+      const data = new Brew();
+      data.flow_profile = _flowProfile;
+      hand.run.parts.recorder.load(_raw);
+      return graphOn(hand, {
+        data,
         isEdit: _isEdit,
-        ...recorderWith(_raw),
-        ...sourcesWith(),
-      });
-      component.data.flow_profile = _flowProfile;
-      return component.shallFlowProfileBeHidden();
+      }).shallFlowProfileBeHidden();
     };
 
     it('is hidden while nothing was recorded', () => {
       expect(hiddenFor(false, '', new BrewFlow())).toBeTrue();
+    });
+
+    it('shows from the start with a connected scale, so that no button of the header is swapped later', () => {
+      const hand = new SessionByHand();
+      hand.connect(new RecordedScale());
+      expect(hiddenFor(false, '', new BrewFlow(), hand)).toBeFalse();
+    });
+
+    it('shows in a browser, which has no Bluetooth and so counts every device as there', () => {
+      const hand = new SessionByHand({ hasBluetooth: false });
+      expect(hiddenFor(false, '', new BrewFlow(), hand)).toBeFalse();
     });
 
     it('shows the saved graph of an edited brew', () => {

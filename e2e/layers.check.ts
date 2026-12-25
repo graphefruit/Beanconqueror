@@ -15,6 +15,7 @@ import tseslint from 'typescript-eslint';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const SESSION = 'src/brew-session/probe.ts';
+const SESSION_SERVICE = 'src/brew-session/brew-sessions.service.ts';
 const RULE = 'src/brew-session/rules/probe.ts';
 const CORE = 'src/stores/core';
 
@@ -190,6 +191,32 @@ describe('the brew session', () => {
       ),
       [],
     );
+  });
+
+  test('meets the app in the service that opens it, and nowhere else', async () => {
+    const ofTheApp = [
+      "import { DestroyRef, effect, inject } from '@angular/core';",
+      "import { Platform } from '@ionic/angular';",
+      "import { TranslateService } from '@ngx-translate/core';",
+      importOf(
+        '../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service',
+      ),
+    ];
+    assert.deepEqual(
+      await allowedIn(SESSION_SERVICE, [
+        ...ofTheApp,
+        "import { ChangeDetectorRef } from '@angular/core';",
+        "import { ModalController } from '@ionic/angular';",
+        importOf('@capacitor/app'),
+        importOf('../app/brew/it'),
+        importOf('../components/it'),
+        importOf('../native/it'),
+        importOf('../services/queueService/queue-service.service'),
+        importOf('../services/uiBrewStorage'),
+      ]),
+      ofTheApp,
+    );
+    assert.deepEqual(await allowedIn(SESSION, ofTheApp), []);
   });
 });
 

@@ -1,27 +1,20 @@
-import { signal } from '@angular/core';
-
-import {
-  linkScale,
-  SayingScale,
-} from '../../../../brew-session/__tests__/linked-scale';
+import { SayingScale } from '../../../../brew-session/__tests__/linked-scale';
+import { SessionByHand } from '../../../../brew-session/__tests__/session-by-hand';
+import { BREW_FORM, STORED_BREW } from '../../../../brew-session/brew-modes';
 import { Brew } from '../../../../classes/brew/brew';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
 import { useRunningClock } from '../../../../test-utils/fake-clock';
-import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
+import type { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
 import { formOf } from './form-of';
-import { linkSensorsOf } from './link-sensors-of';
-import { linkMachineOf } from './machine-of-form';
-import { recorderWith } from './recorder-with';
-import { sourcesWith } from './sources-with';
+import { graphOn } from './graph-on';
 
 describe('BrewBrewingGraphComponent reset while editing', () => {
   useRunningClock();
 
   const STORED_PATH = 'brews/brew-1_flow_profile.json';
+  let hand: SessionByHand;
   let component: BrewBrewingGraphComponent;
   let uiFileHelper: jasmine.SpyObj<any>;
-  let bleManager: jasmine.SpyObj<any>;
-  let connectScale: () => void;
   let readReference: jasmine.Spy;
   let redrawGraph: jasmine.Spy;
 
@@ -37,55 +30,40 @@ describe('BrewBrewingGraphComponent reset while editing', () => {
       'replaceInternalFileFromText',
     ]);
     uiFileHelper.deleteInternalFile.and.resolveTo();
-    bleManager = jasmine.createSpyObj('CoffeeBluetoothDevicesService', [
-      'getScale',
-    ]);
-    bleManager.getScale.and.returnValue(null);
-    const { link, connect } = linkScale(null);
-    connectScale = () => {
-      const scale = new SayingScale();
-      bleManager.getScale.and.returnValue(scale);
-      connect(scale);
-    };
+    open(STORED_PATH);
+  });
 
+  afterEach(() => hand.run.dispose());
+
+  /** The graph of a brew with that file, or of a new one without any. */
+  function open(flow_profile: string): void {
+    hand?.run.dispose();
+    hand = new SessionByHand({ mode: flow_profile ? STORED_BREW : BREW_FORM });
+    hand.run.parts.recorder.load(recordedFlow());
     const data = new Brew();
     data.config.uuid = 'brew-1';
-    data.flow_profile = STORED_PATH;
-
-    component = Object.assign(
-      Object.create(BrewBrewingGraphComponent.prototype),
-      {
-        awaitsShot: signal(false),
-        isEdit: true,
-        data,
-        ...recorderWith(recordedFlow()),
-        ...sourcesWith(() => ({ scale: bleManager.getScale() !== null })),
-        uiFileHelper,
-        bleManager,
-        scaleLink: link,
-        connectedMachine: () => undefined,
-        brewComponent: formOf(data),
-        settings: {},
-        uiAlert: jasmine.createSpyObj('UIAlert', {
-          showLoadingSpinner: Promise.resolve(),
-          hideLoadingSpinner: Promise.resolve(),
-        }),
-      },
-    );
-    spyOn(component, 'deattachToTextToSpeedChange').and.stub();
-    linkSensorsOf(component);
-    linkMachineOf(component);
+    data.flow_profile = flow_profile;
+    component = graphOn(hand, {
+      isEdit: flow_profile !== '',
+      data,
+      uiFileHelper,
+      bleManager: { getScale: () => hand.devices.scale() },
+      brewComponent: formOf(data),
+      uiAlert: jasmine.createSpyObj('UIAlert', {
+        showLoadingSpinner: Promise.resolve(),
+        hideLoadingSpinner: Promise.resolve(),
+      }),
+    });
+    spyOn(component, 'attachToTextToSpeechChange').and.stub();
     redrawGraph = spyOn(component, 'redrawGraph').and.stub();
     readReference = spyOn<any>(
       component,
       'readReferenceFlowProfile',
     ).and.resolveTo();
-  });
-
-  afterEach(() => component.scaleLink.dispose());
+  }
 
   it('keeps the stored file when a connected scale resets the graph', async () => {
-    connectScale();
+    hand.connect(new SayingScale());
 
     await component.timerReset();
 
@@ -107,9 +85,8 @@ describe('BrewBrewingGraphComponent reset while editing', () => {
   });
 
   it('leaves a new brew without a file untouched', async () => {
-    connectScale();
-    component.isEdit = false;
-    component.data.flow_profile = '';
+    open('');
+    hand.connect(new SayingScale());
 
     await component.timerReset();
 

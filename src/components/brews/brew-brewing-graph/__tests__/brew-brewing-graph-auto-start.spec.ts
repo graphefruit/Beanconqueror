@@ -1,18 +1,11 @@
-import { signal } from '@angular/core';
-
 import {
   DELAY,
-  linkScale,
   SayingScale,
 } from '../../../../brew-session/__tests__/linked-scale';
-import { Settings } from '../../../../classes/settings/settings';
-import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
-import { UIHelper } from '../../../../services/uiHelper';
-import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
+import { SessionByHand } from '../../../../brew-session/__tests__/session-by-hand';
+import type { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
 import { formOf } from './form-of';
-import { linkSensorsOf } from './link-sensors-of';
-import { linkMachineOf } from './machine-of-form';
-import { recorderWith } from './recorder-with';
+import { graphOn } from './graph-on';
 
 /**
  * The first weight on the scale starts the brew. The readings arrive outside
@@ -21,8 +14,8 @@ import { recorderWith } from './recorder-with';
  * brews.
  */
 describe('BrewBrewingGraphComponent automatic start', () => {
+  let hand: SessionByHand;
   let component: BrewBrewingGraphComponent;
-  let settings: Settings;
   let timerStartPressed: jasmine.Spy;
   let markForCheck: jasmine.Spy;
   let uiLog: jasmine.SpyObj<{ error: (...args: unknown[]) => void }>;
@@ -30,9 +23,15 @@ describe('BrewBrewingGraphComponent automatic start', () => {
 
   beforeEach(() => {
     scale = new SayingScale();
-    settings = new Settings();
-    settings.bluetooth_scale_listening_threshold_start = 1;
-    settings.bluetooth_scale_tare_on_start_timer = true;
+    hand = new SessionByHand({
+      settings: {
+        bluetooth_command_delay: DELAY,
+        bluetooth_scale_listening_threshold_active: true,
+        bluetooth_scale_listening_threshold_start: 1,
+        bluetooth_scale_tare_on_start_timer: true,
+      },
+    });
+    hand.connect(scale);
 
     timerStartPressed = jasmine
       .createSpy('timerStartPressed')
@@ -41,43 +40,25 @@ describe('BrewBrewingGraphComponent automatic start', () => {
     uiLog = jasmine.createSpyObj('UILog', ['error']);
 
     // No NgZone: the start runs without it.
-    component = Object.assign(
-      Object.create(BrewBrewingGraphComponent.prototype),
-      {
-        awaitsShot: signal(false),
-        settings,
-        data: {
-          getPreparation: () => ({
-            style_type: PREPARATION_STYLE_TYPE.ESPRESSO,
-          }),
-        },
-        scaleLink: linkScale(scale).link,
-        bleManager: { getScale: () => scale },
-        brewComponent: {
-          timerStartPressed,
-          timer: {
-            isTimerRunning: () => false,
-            resetWithoutEmit: () => Promise.resolve(),
-          },
-        },
-        uiHelper: Object.create(UIHelper.prototype),
-        uiAlert: jasmine.createSpyObj('UIAlert', {
-          showLoadingSpinner: Promise.resolve(),
-          hideLoadingSpinner: Promise.resolve(),
-        }),
-        uiToast: jasmine.createSpyObj('UIToast', ['showInfoToast']),
-        uiLog,
-        changeDetectorRef: { markForCheck },
-        ...recorderWith(),
-        startTriggers: () => ({ scaleWeight: true }),
-        resetRecording: () => Promise.resolve(),
+    component = graphOn(hand, {
+      data: {},
+      bleManager: { getScale: () => scale },
+      brewComponent: {
+        timerStartPressed,
+        timer: { resetWithoutEmit: () => Promise.resolve() },
       },
-    );
-    linkSensorsOf(component);
-    linkMachineOf(component);
+      uiAlert: jasmine.createSpyObj('UIAlert', {
+        showLoadingSpinner: Promise.resolve(),
+        hideLoadingSpinner: Promise.resolve(),
+      }),
+      uiToast: jasmine.createSpyObj('UIToast', ['showInfoToast']),
+      uiLog,
+      changeDetectorRef: { markForCheck },
+      resetRecording: () => Promise.resolve(),
+    });
   });
 
-  afterEach(() => component.scaleLink.dispose());
+  afterEach(() => hand.run.dispose());
 
   const settle = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms));
   /** The scale has had its time for a command by then. */
@@ -140,6 +121,7 @@ describe('BrewBrewingGraphComponent automatic start', () => {
         showLoadingSpinner: () => Promise.resolve(),
         hideLoadingSpinner: () => {
           component.destroy();
+          hand.run.dispose();
           return Promise.resolve();
         },
       },

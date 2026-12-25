@@ -20,6 +20,7 @@ import {
   type MeasuredEndListener,
   type MeasuredEndOptions,
 } from './measured-end';
+import type { Passes } from './passes';
 import { deviceSilenceHint } from './rules/deviceSilenceHint';
 import { firstDripReached } from './rules/first-drip';
 import type { SourceDevice } from './rules/measure-sources';
@@ -37,6 +38,8 @@ import type { WeightStops } from './weight-stops';
 /** What the path asks the brew each time it needs it, so that none of it is kept twice. */
 export interface ReadingPathOptions
   extends LastReadingsOptions, MeasuredEndOptions {
+  /** The path hears the scale by itself: all that it says is one pass each, see Passes. */
+  readonly pass: Passes['run'];
   readonly mode: Pick<BrewMode, 'shots' | 'endsAbove' | 'cup'>;
   /** From its start to its stop: the clock runs, or is about to. */
   readonly records: () => boolean;
@@ -153,28 +156,15 @@ export class ReadingPath {
    * recording goes on.
    */
   public showScale(): void {
-    const { scale } = this.options;
+    const { pass, scale } = this.options;
     if (!scale.connected()) {
       return;
     }
     this.endShowing();
     this.endReading = scale.read({
-      weight: (reading) => {
-        this.shownHint.set(null);
-        const wasRecording = this.recording !== undefined;
-        this.takeWeight(reading);
-        const hasEnded = wasRecording && this.recording === undefined;
-        if (!hasEnded || this.showsAmount()) {
-          this.showWeight();
-        }
-      },
-      secondWeight: (reading) => {
-        this.takeSecondWeight(reading);
-        this.last.take('scale', {
-          secondWeight: roundedNumber(reading.actual, 1),
-        });
-      },
-      silent: (silent) => this.scaleIsSilent(silent),
+      weight: (reading) => pass(() => this.weighs(reading)),
+      secondWeight: (reading) => pass(() => this.weighsSecond(reading)),
+      silent: (silent) => pass(() => this.scaleIsSilent(silent)),
     });
   }
 
@@ -268,6 +258,21 @@ export class ReadingPath {
   private endShowing(): void {
     this.endReading?.();
     this.shownHint.set(null);
+  }
+
+  private weighs(reading: ScaleReading): void {
+    this.shownHint.set(null);
+    const wasRecording = this.recording !== undefined;
+    this.takeWeight(reading);
+    const hasEnded = wasRecording && this.recording === undefined;
+    if (!hasEnded || this.showsAmount()) {
+      this.showWeight();
+    }
+  }
+
+  private weighsSecond(reading: ScaleReading): void {
+    this.takeSecondWeight(reading);
+    this.last.take('scale', { secondWeight: roundedNumber(reading.actual, 1) });
   }
 
   private takeWeight(reported: ScaleReading): void {

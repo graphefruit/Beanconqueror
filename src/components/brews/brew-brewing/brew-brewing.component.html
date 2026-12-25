@@ -29,7 +29,7 @@
        aria-label of an ion-card into its shadow root, where it names nothing. Hidden, not removed, while it shows
        nothing: the graph keeps the devices. -->
   <div role="group" [attr.aria-label]="'PREPARATION_MACHINE_DEVICES' | translate"
-       [hidden]="!blocksHead && !scaleRowShown() && brewTimeShown() && !graph()?.deviceSilenceHints()?.length && !unusedDevices()">
+       [hidden]="!blocksHead && !scaleRowShown() && brewTimeShown() && !deviceIsSilent() && !unusedDevices()">
   <ion-card class="popover" style="display:flex; flex-direction: column;">
     @if(blocksHead) {
       <ion-item lines="none">
@@ -57,7 +57,7 @@
     @if(unusedDevices(); as sources) {
       <brew-unused-devices [sources]="sources" [machine]="chosenMachine()?.type" />
     }
-    <brew-brewing-graph #brewBrewingGraphEl [isEdit]='isEdit' [brewRunning]="running" [brewComponent]='this' [data]='data' [machine]="machine" [chosenAtMachine]="chosenAtMachine" (shotBegan)="feelStart()" (webhookTarget)="prefillWebhookTarget($event)" (taredAtScale)="scaleTared($event)" />
+    <brew-brewing-graph #brewBrewingGraphEl [isEdit]='isEdit' [brewRunning]="running" [brewComponent]='this' [data]='data' [session]="session()" [chart]="chart" [machine]="machine" (shotBegan)="feelStart()" (webhookTarget)="prefillWebhookTarget($event)" (taredAtScale)="scaleTared($event)" />
     <!-- The timer records the brew with the devices; without the field "Time" it stays here. -->
     @if(!brewTimeShown()) {
       <ng-container [ngTemplateOutlet]="brewTimer" />
@@ -75,10 +75,10 @@
   @if(!isEdit) {
     <brew-scale-row [started]="scaleRecording()" />
   }
-  <brew-brewing-graph [baristamode]="baristamode" #brewBrewingGraphEl [isEdit]='isEdit' [brewRunning]="running" [brewComponent]='this' [data]='data' [machine]="machine" [chosenAtMachine]="chosenAtMachine" (baristaGraphShown)="baristaGraphShown.emit()" (taredAtScale)="scaleTared($event)" />
+  <brew-brewing-graph [baristamode]="baristamode" #brewBrewingGraphEl [isEdit]='isEdit' [brewRunning]="running" [brewComponent]='this' [data]='data' [session]="session()" [chart]="chart" [machine]="machine" (baristaGraphShown)="baristaGraphShown.emit()" (taredAtScale)="scaleTared($event)" />
 
   <ion-item style="display:none"  lines="inset">
-    <brew-timer #timer [clock]="clock" (bloomTimer)="setCoffeeBloomingTime($event)" (dripTimer)="setCoffeeDripTime($event)" (listeningToScaleChange)='startListeningToScaleChange($event)'
+    <brew-timer #timer [clock]="session().clock" (bloomTimer)="setCoffeeBloomingTime($event)" (dripTimer)="setCoffeeDripTime($event)" (listeningToScaleChange)='startListeningToScaleChange($event)'
                 (clockChanged)="clockChanged()" (timerStartPressed)="timerStartPressed($event)"
                 (timerResumedPressed)="timerResumedPressed($event)" (timerPaused)="timerPaused($event)" (timerReset)="timerReset($event)"
                 (ignoreWeight)="ignoreWeightClicked()"
@@ -136,7 +136,7 @@
           <ion-input #grindWeightInput [helperText]="importHints()['grind_weight']" label-placement="stacked" label='{{"BREW_DATA_GRIND_WEIGHT" | translate}}' [(ngModel)]="data.grind_weight" inputmode="decimal"
                      placeholder="{{'BREW.PLACE_HOLDER.BREW_DATA_GRIND_WEIGHT' | translate}}" prevent-characters remove-empty-number
                      type="text" />
-          @if(graph()?.uiSmartScaleConnected) {
+          @if(scaleConnected()) {
             <ion-button (click)="bluetoothScaleSetGrindWeight()" [attr.aria-label]="'A11Y.SET_GRIND_DOSE_FROM_SCALE' | translate" style="margin-left:0px;"
                         class="big-icon-only" fill="clear" slot="end" tappable>
               <ion-icon aria-hidden="true" class="ion-color-accent" name="beanconqueror-smart-scale" slot="icon-only" />
@@ -240,7 +240,7 @@
         <ion-input #beanWeightInInput label-placement="stacked" label='{{"BREW_DATA_BEAN_WEIGHT_IN" | translate}}' [(ngModel)]="data.bean_weight_in" inputmode="decimal"
                    placeholder="{{'BREW.PLACE_HOLDER.BREW_DATA_BEAN_WEIGHT_IN' | translate}}" prevent-characters remove-empty-number
                    type="text" />
-        @if(graph()?.uiSmartScaleConnected) {
+        @if(scaleConnected()) {
           <ion-button style="margin-left:0px;" (click)="bluetoothScaleSetBeanWeightIn()"
                       [attr.aria-label]="'A11Y.SET_BEAN_WEIGHT_IN_FROM_SCALE' | translate"
                       class="big-icon-only" fill="clear" slot="end" tappable>
@@ -314,7 +314,7 @@
             </ion-item>
           </ion-col>
         </ion-row>
-        @if(graph()?.uiSmartScaleConnected) {
+        @if(scaleConnected()) {
           <ion-button style="margin-left:0px;" (click)="bluetoothScaleSetBrewQuantityWeight()"
                       [attr.aria-label]="'A11Y.SET_BREW_WATER_QUANTITY_FROM_SCALE' | translate"
                       class="big-icon-only" fill="clear" slot="end" tappable>
@@ -408,7 +408,7 @@
                     slot="end" tappable>
           <ion-icon aria-hidden="true" class="ion-color-accent" name="beanconqueror-calculator" slot="icon-only" />
         </ion-button>
-        @if(graph()?.uiSmartScaleConnected) {
+        @if(scaleConnected()) {
           <ion-button style="margin-left:0px;"
                       (click)="bluetoothScaleSetBrewBeverageQuantityWeight()" [attr.aria-label]="'A11Y.SET_BEVERAGE_QUANTITY_FROM_SCALE' | translate" class="big-icon-only" fill="clear" slot="end"
                       tappable>
@@ -464,7 +464,7 @@
 </ng-template>
 <ng-template #brewTimer>
   <ion-item lines="inset">
-    <brew-timer #timer [clock]="clock" (bloomTimer)="setCoffeeBloomingTime($event)" (dripTimer)="setCoffeeDripTime($event)" (listeningToScaleChange)='startListeningToScaleChange($event)'
+    <brew-timer #timer [clock]="session().clock" (bloomTimer)="setCoffeeBloomingTime($event)" (dripTimer)="setCoffeeDripTime($event)" (listeningToScaleChange)='startListeningToScaleChange($event)'
                 (clockChanged)="clockChanged()" (timerStartPressed)="timerStartPressed($event)"
                 (timerResumedPressed)="timerResumedPressed($event)" (timerPaused)="timerPaused($event)" (timerReset)="timerReset($event)"
                 (ignoreWeight)="ignoreWeightClicked()"
@@ -484,7 +484,7 @@
 <ng-template #beanParts>
   <brew-bean-parts (partRemoved)="beanPartRemoved($event)" (partsChange)="beanPartsChanged($event)"
                    (scaleWeightRequested)="bluetoothScaleSetPartWeight($event)" [beanWeightInShown]="beanWeightInShown()" [focusPart]="beanPartToFocus"
-                   [grindWeightShown]="grindWeightShown()" [parts]="data.bean_parts" [scaleConnected]="graph()?.uiSmartScaleConnected === true"
+                   [grindWeightShown]="grindWeightShown()" [parts]="data.bean_parts" [scaleConnected]="scaleConnected()"
                    [scaleHint]="beanScaleHint" />
 </ng-template>
 <!-- "from GaggiMate" under a field without a helper text of its own (timers, rating). -->

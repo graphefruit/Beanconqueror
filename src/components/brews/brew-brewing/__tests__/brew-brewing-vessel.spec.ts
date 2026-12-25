@@ -1,15 +1,12 @@
 import { signal, WritableSignal } from '@angular/core';
 
-import {
-  linkScale,
-  SayingScale,
-} from '../../../../brew-session/__tests__/linked-scale';
+import { SayingScale } from '../../../../brew-session/__tests__/linked-scale';
+import { SessionByHand } from '../../../../brew-session/__tests__/session-by-hand';
 import { Brew } from '../../../../classes/brew/brew';
 import { Preparation } from '../../../../classes/preparation/preparation';
 import { Settings } from '../../../../classes/settings/settings';
 import { Vessel } from '../../../../classes/vessel/vessel';
 import { prefillIndex } from '../../../../stores/brews/brew-prefill-index';
-import { BrewBrewingGraphComponent } from '../../brew-brewing-graph/brew-brewing-graph.component';
 import { BrewBrewingComponent } from '../brew-brewing.component';
 
 function allOff(switches: object): void {
@@ -85,7 +82,7 @@ describe('BrewBrewingComponent vessel', () => {
       beverageInput: () => ({
         nativeElement: { getInputElement: () => Promise.resolve(nativeInput) },
       }),
-      graph: () => ({ scaleTaredWithLoad: taredWithLoad }),
+      session: () => ({ taredWithLoad: () => taredWithLoad }),
       getActualBluetoothWeight: () => scaleWeight,
       uiHelper: { toFixedIfNecessary: (value: number) => value },
       vesselWords: {
@@ -270,23 +267,21 @@ describe('BrewBrewingComponent vessel', () => {
   });
 
   describe('taring', () => {
-    it('tares through the graph, which notes a loaded scale', async () => {
+    it('tares through the session, which notes a loaded scale', async () => {
       const scale = new SayingScale();
-      const { link } = linkScale(scale);
-      const graph = Object.assign(
-        Object.create(BrewBrewingGraphComponent.prototype) as object,
-        { scaleLink: link },
-      ) as unknown as BrewBrewingGraphComponent;
-      Object.assign(component, { graph: () => graph, beanScaleTakes: {} });
+      const hand = new SessionByHand();
+      const { run } = hand;
+      hand.connect(scale);
+      Object.assign(component, { session: () => run, beanScaleTakes: {} });
 
       await component.tareScale(undefined);
-      expect(graph.scaleTaredWithLoad).toBeFalse();
+      expect(run.taredWithLoad()).toBeFalse();
 
       scale.weigh(238.4);
       await component.tareScale(undefined);
-      expect(graph.scaleTaredWithLoad).toBeTrue();
+      expect(run.taredWithLoad()).toBeTrue();
       expect(scale.commands).toEqual(['TARE', 'TARE']);
-      link.dispose();
+      run.dispose();
     });
   });
 });
