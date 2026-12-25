@@ -1756,6 +1756,9 @@
         "OFF_CHART": "Der Wert liegt außerhalb des Diagramms.",
         "NO_ANSWER": "Refraktometer antwortet nicht"
     },
+    "BREW_RATING": {
+        "OF": "von {{max}}"
+    },
     "BREW_DEVICE": {
         "NAME_AND_STATE": "{{name}} {{state}}",
         "WEIGHT_IGNORED": "Gewicht ignoriert",

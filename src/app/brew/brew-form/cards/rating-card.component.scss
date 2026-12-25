@@ -1,0 +1,50 @@
+@use '../../../../theme/paper-card';
+
+:host {
+  display: block;
+  @include paper-card.surface;
+}
+
+h2 {
+  @include paper-card.heading;
+}
+
+// The rating beside the heading as long as a line has room for both, else below it.
+.rated {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--bq-space-2);
+  padding: calc(var(--bq-space-1) * 1.25) var(--bq-card-pad) 0;
+
+  h2 {
+    padding: calc(var(--bq-space-1) * 1.5) 0;
+  }
+}
+
+.given {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  max-width: 100%;
+}
+
+app-stepper {
+  margin-block-end: calc(var(--bq-space-1) * 0.5);
+}
+
+.left-out {
+  margin: 0;
+  font-size: var(--bq-type-label);
+  line-height: 1.35;
+  color: var(--bq-text-secondary);
+}
+
+app-cell-grid {
+  @include paper-card.boxes;
+}
+
+photo-add {
+  flex: 1 0 100%;
+}

@@ -1,36 +1,120 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
+  ElementRef,
+  inject,
   input,
+  linkedSignal,
   output,
 } from '@angular/core';
 
+import { IonIcon } from '@ionic/angular';
+import { addIcons } from 'ionicons';
+import { documentTextOutline } from 'ionicons/icons';
+
+import { TranslatePipe } from '@ngx-translate/core';
+
+import { PhotoAddComponent } from '../../../../components/photo-add/photo-add.component';
+import { CellGridComponent } from '../../../../components/ui/cell-grid/cell-grid.component';
+import { StarRatingComponent } from '../../../../components/ui/star-rating/star-rating.component';
+import {
+  STEPPER_VALUE_KEY,
+  StepperComponent,
+} from '../../../../components/ui/stepper/stepper.component';
+import { Announcer } from '../../../../services/a11y/announcer.service';
+import { appLanguage } from '../../../../services/i18n/app-language';
 import type { FieldView } from '../../../../stores/brews/field-view';
 import type { PhotoOwner } from '../../../../stores/photo-rules';
 import { BrewFieldComponent } from '../fields/brew-field.component';
+import { formFoot } from '../form-foot';
 import type { Told } from '../told';
+import {
+  fitsStars,
+  middleOf,
+  NONE_GIVEN,
+  pointsOf,
+  ratingGiven,
+  type RatingScale,
+} from './rating-rules';
 
-/** The scale of the ratings: up to `max`, in steps of `step`. */
-export interface RatingScale {
-  readonly max: number;
-  readonly step: number;
+interface RatedBrew {
+  /** The same object from the opening of a brew to its end. */
+  readonly brew: PhotoOwner;
+  readonly fitsStars: boolean;
 }
 
-/** How it tasted: rating, note, what the coffee was like, and the photos. */
+/** How it tasted: the rating in the line of the heading, below it note, type and photos. */
 @Component({
   selector: 'app-rating-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BrewFieldComponent],
-  template: `
-    @for (view of views(); track view.key) {
-      <p><app-brew-field [view]="view" (told)="told.emit($event)" /></p>
-    }
-  `,
+  imports: [
+    BrewFieldComponent,
+    CellGridComponent,
+    IonIcon,
+    PhotoAddComponent,
+    StarRatingComponent,
+    StepperComponent,
+    TranslatePipe,
+  ],
+  templateUrl: './rating-card.component.html',
+  styleUrl: './rating-card.component.scss',
 })
 export class RatingCardComponent {
+  private readonly host =
+    inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private readonly announcer = inject(Announcer);
+  private readonly language = appLanguage();
+
+  /** The key of its heading. */
+  public readonly title = input.required<string>();
+  /** The sign before the heading. */
+  public readonly icon = input.required<string>();
   public readonly views = input.required<readonly FieldView[]>();
   public readonly scale = input.required<RatingScale>();
-  /** The one object that is changed in place, so say `photos` afterwards. */
+  /** The one object that is changed in place, so it tells `photos` afterwards. */
   public readonly photos = input.required<PhotoOwner>();
+  /** Of the bean, which titles a photo that is opened. */
+  public readonly name = input('');
   public readonly told = output<Told>();
+
+  protected readonly leftOutId = 'brew-rating-left-out';
+  protected readonly rating = computed(() =>
+    this.views().find(({ key }) => key === 'rating'),
+  );
+  protected readonly others = computed(() =>
+    this.views().filter(({ key }) => key !== 'rating'),
+  );
+  protected readonly isLeftOut = computed(
+    () => this.rating()?.number === NONE_GIVEN,
+  );
+  /** Keys that step a rating stay as long as the brew does, whatever they step it to. */
+  protected readonly isInStars = linkedSignal<RatedBrew, boolean>({
+    source: () => ({
+      brew: this.photos(),
+      fitsStars: fitsStars(this.rating()?.number, this.scale()),
+    }),
+    computation: ({ brew, fitsStars: fits }, before) =>
+      fits && (before?.source.brew !== brew || before.value),
+  });
+  protected readonly points = computed(() =>
+    pointsOf(this.rating()?.number, this.scale()),
+  );
+  protected readonly middle = computed(() => middleOf(this.scale()));
+  protected readonly foot = () => formFoot(this.host.closest('app-brew-form'));
+
+  constructor() {
+    addIcons({ documentTextOutline });
+  }
+
+  /** 0 and null take it back. */
+  protected rate(rating: number | null): void {
+    const text = ratingGiven(rating, this.language());
+    this.told.emit({ do: 'enter', field: 'rating', text });
+  }
+
+  /** While a key is held down the next one comes before the last one was said. */
+  protected say(rating: string): void {
+    this.announcer.announce(rating, 'polite', STEPPER_VALUE_KEY);
+  }
 }

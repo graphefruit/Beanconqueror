@@ -86,9 +86,12 @@
           }
           @case ('rating') {
             <app-rating-card
+              [title]="card.title"
+              [icon]="card.icon"
               [views]="card.views"
               [scale]="ratingScale()"
               [photos]="photos()"
+              [name]="view.beans()[0]?.name ?? ''"
               (told)="run($event)"
             />
           }

@@ -47,10 +47,8 @@ import { FieldsCardComponent } from './cards/fields-card.component';
 import { GraphCardComponent } from './cards/graph-card.component';
 import { GrindCardComponent } from './cards/grind-card.component';
 import { MeasuringCardComponent } from './cards/measuring-card.component';
-import {
-  RatingCardComponent,
-  type RatingScale,
-} from './cards/rating-card.component';
+import { RatingCardComponent } from './cards/rating-card.component';
+import type { RatingScale } from './cards/rating-rules';
 import { FormFootComponent } from './form-foot.component';
 import { FormHeadComponent } from './form-head.component';
 import { FormLineComponent } from './form-line.component';

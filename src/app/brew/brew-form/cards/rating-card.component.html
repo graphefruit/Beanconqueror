@@ -1,0 +1,59 @@
+<div class="head" [class.rated]="rating()">
+  <h2>
+    <ion-icon [name]="icon()" aria-hidden="true" />{{ title() | translate }}
+  </h2>
+  @if (rating(); as rating) {
+    @let name = rating.label | translate;
+    <div class="given">
+      @if (isInStars()) {
+        <app-star-rating
+          brass
+          [half]="scale().step === 0.5"
+          [label]="name"
+          [value]="points().value"
+          [describedBy]="isLeftOut() ? leftOutId : null"
+          (valueChange)="rate($event)"
+          (announce)="say($event)"
+        />
+      } @else {
+        <app-stepper
+          framed
+          clears
+          [label]="name"
+          [unit]="'BREW_RATING.OF' | translate: { max: scale().max }"
+          [min]="scale().step"
+          [max]="points().max"
+          [step]="scale().step"
+          [start]="middle()"
+          [value]="points().value"
+          [unset]="!points().isGiven"
+          (valueChange)="rate($event)"
+          (announce)="say($event)"
+        />
+      }
+      @if (isLeftOut()) {
+        <p class="left-out" [id]="leftOutId">{{ rating.text }}</p>
+      }
+    </div>
+  }
+</div>
+@if (others().length > 0) {
+  <app-cell-grid box [maxColumns]="2">
+    @for (view of others(); track view.key) {
+      @if (view.key === 'attachments') {
+        @for (owner of [photos()]; track owner.config.uuid) {
+          <photo-add
+            box
+            [data]="owner"
+            [name]="name()"
+            [foot]="foot"
+            (changed)="told.emit({ do: 'photos' })"
+            (click)="told.emit({ do: 'notYet' })"
+          />
+        }
+      } @else {
+        <app-brew-field [view]="view" (told)="told.emit($event)" />
+      }
+    }
+  </app-cell-grid>
+}
