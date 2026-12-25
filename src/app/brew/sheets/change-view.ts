@@ -31,6 +31,8 @@ export interface ChangedRow {
   readonly before: Sentence;
   /** A value, or a word where there is none any more. */
   readonly now: Sentence;
+  /** Names or a note, which take more room than a number. */
+  readonly isInWords: boolean;
   /** All of it as a screen reader says it. */
   readonly said: string;
 }

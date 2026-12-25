@@ -154,6 +154,26 @@ li {
   }
 }
 
+// Words flow on below their name, over the whole width, and leave the columns to the numbers.
+.rows .in-words {
+  display: block;
+  padding-block: calc(var(--bq-space-1) * 2.5);
+  overflow-wrap: anywhere;
+
+  .name {
+    display: block;
+  }
+
+  .before {
+    padding: 0;
+  }
+
+  .to {
+    display: inline-block;
+    padding-inline: var(--bq-space-2);
+  }
+}
+
 // What was entered stands apart from what the app has changed, over the whole width.
 .kept {
   margin-inline: calc(-1 * var(--bq-gutter));

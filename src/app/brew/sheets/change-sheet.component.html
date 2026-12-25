@@ -39,7 +39,7 @@
       @if (view.rows.length > 0) {
         <ul class="rows">
           @for (row of view.rows; track row.of) {
-            <li>
+            <li [class.in-words]="row.isInWords">
               <span class="visually-hidden">{{ row.said }}</span>
               <span class="name" aria-hidden="true">{{ row.name }}</span>
               <app-sentence class="before" aria-hidden="true" [text]="row.before" />

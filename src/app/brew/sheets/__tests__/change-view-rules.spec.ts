@@ -285,6 +285,50 @@ describe('the sheet for the last choice', () => {
     expect(view.grind).toBeUndefined();
     expect(sentenceText(view.rows[0].before)).toBe('14.5');
     expect(view.rows[0].now).toBe('mittel fein');
+    expect(view.rows.map(({ of, isInWords }) => [of, isInWords])).toEqual([
+      ['grind_size', true],
+      ['grind_weight', false],
+      ['brew_quantity', false],
+      ['brew_temperature', false],
+    ]);
+
+    const back = told((brew) => brew.method('v60').method('espresso'), {
+      brews: [LAST[0], words],
+    });
+    expect(back.view.grind).toBeUndefined();
+    expect(rows(back.view)[0]).toBe('Mahlgrad: mittel fein → 14.5');
+  });
+
+  describe('of a long note', () => {
+    const POURED =
+      'Zuerst 40 g zum Blühen, danach in drei Güssen bis 250 g. Beim letzten nur noch in der Mitte.';
+
+    /** The one of yesterday that the values come from, and the one taken instead. */
+    function notes(before: string, now: string) {
+      const last = { ...LAST[0], note: before };
+      const other = { ...last, note: now };
+      const older = brewAt(secondsAt('2026-12-20T08:00'), other);
+      return told((brew) => brew.source(older), { brews: [last, older] }).view;
+    }
+
+    it('gives its beginning, on one line', () => {
+      expect(rows(notes(POURED, 'Zu sauer.\nMorgen feiner.'))).toEqual([
+        'Notizen: Zuerst 40 g zum Blühen, danach in drei Güssen bis 250 g… → Zu sauer. Morgen feiner.',
+      ]);
+    });
+
+    it('cuts one that is a single word, but no sign of it', () => {
+      const link = `https://example.org/${'🌱'.repeat(60)}`;
+      const [row] = notes(link, 'Zu sauer.').rows;
+
+      expect(row.before).toBe(`https://example.org/${'🌱'.repeat(39)}…`);
+    });
+
+    it('gives all of it where another one begins like that', () => {
+      const [row] = notes(POURED, `${POURED} Zu bitter.`).rows;
+
+      expect([row.before, row.now]).toEqual([POURED, `${POURED} Zu bitter.`]);
+    });
   });
 
   describe('says where the values are from', () => {

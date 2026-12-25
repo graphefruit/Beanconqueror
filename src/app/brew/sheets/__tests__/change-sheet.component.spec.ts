@@ -20,8 +20,9 @@ function row(
   name: string,
   before: ChangedRow['before'],
   now: ChangedRow['now'],
+  isInWords = false,
 ): ChangedRow {
-  return { of, name, before, now, said: `${name} in words` };
+  return { of, name, before, now, isInWords, said: `${name} in words` };
 }
 
 const DOSE: KeptRow = {
@@ -35,6 +36,14 @@ const DOSE: KeptRow = {
     taken: 'Dosis 15 g übernommen',
   },
 };
+
+const WATER = row(
+  'water',
+  'Wasser',
+  'Leitungswasser gefiltert mit Peak Water, Stufe 4',
+  'Donaudampfschifffahrtsgesellschaftskapitänswasser',
+  true,
+);
 
 /** From an espresso to a V60, whose last brew had another grinder. */
 const FILTER: ChangeView = {
@@ -260,6 +269,31 @@ describe('ChangeSheetComponent', () => {
           : false;
       });
       expect(overlaps).toEqual([]);
+    });
+  }
+
+  for (const width of [320, 390]) {
+    it(`gives words the whole width at ${width}, and leaves the numbers theirs`, async () => {
+      const columns = () =>
+        page
+          .all('.rows li:first-child > *')
+          .map((part) => Math.round(page.place(part).from));
+      await page.resize(width, 100);
+      const alone = columns();
+
+      page.host.change.set({ ...FILTER, rows: [...FILTER.rows, WATER] });
+      await page.drawn();
+
+      expect(columns()).toEqual(alone);
+      const line = parseFloat(
+        getComputedStyle(page.find('.rows li')).lineHeight,
+      );
+      const [name, now] = ['.name', '.now'].map((part) =>
+        page.place(page.find(`.rows li:last-child ${part}`)),
+      );
+      expect(name.bottom - name.top).toBeLessThan(line * 1.5);
+      expect(now.top).toBeGreaterThan(name.bottom);
+      expect(now.to).toBeLessThanOrEqual(page.place('.rows').to);
     });
   }
 

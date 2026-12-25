@@ -123,16 +123,40 @@ const IN_WORDS: ReadonlySet<BrewField['kind']> = new Set<BrewField['kind']>([
   'note',
 ]);
 
+function isInWords(of: ChangedOf, { text }: ReadAs): boolean {
+  return of === 'grind_size'
+    ? isGrindInWords(text)
+    : of !== 'stop' && IN_WORDS.has(BREW_FIELDS[of].kind);
+}
+
 /** A number in the digits of values with its unit, or the words that somebody has chosen. */
-export function valueSentence(
-  of: ChangedOf,
-  { text, unit = '' }: ReadAs,
-): Sentence {
-  const isInWords =
-    of === 'grind_size'
-      ? isGrindInWords(text)
-      : of !== 'stop' && IN_WORDS.has(BREW_FIELDS[of].kind);
-  return isInWords ? text : [{ number: text, unit }];
+function valueSentence(of: ChangedOf, value: ReadAs): Sentence {
+  const { text, unit = '' } = value;
+  return isInWords(of, value) ? text : [{ number: text, unit }];
+}
+
+const LONGEST = 60;
+
+/** The beginning of a long note, up to a whole word: it says which one it is. */
+function beginning(text: string): string {
+  const line = text.replace(/\s*\n\s*/g, ' ');
+  const signs = [...line];
+  if (signs.length <= LONGEST) {
+    return line;
+  }
+  const cut = signs.slice(0, LONGEST - 1).join('');
+  return `${cut.replace(/[.,;:!?]*\s+\S*$/, '')}…`;
+}
+
+/** Both whole where they begin alike, or they would look the same. */
+function beginnings(one: ReadAs, other: ReadAs): readonly ReadAs[] {
+  const [first, second] = [one, other].map(({ text }) => beginning(text));
+  return first === second
+    ? [one, other]
+    : [
+        { ...one, text: first },
+        { ...other, text: second },
+      ];
 }
 
 /** Without a value there is a dash. */
@@ -157,10 +181,11 @@ const BECAME = {
 } as const;
 
 function changedRow(
-  { of, label, before, became, now }: ChangedValue,
+  { of, label, became, ...values }: ChangedValue,
   t: AppText,
 ): ChangedRow {
   const name = t(label);
+  const [before, now] = beginnings(values.before, values.now);
   const word = became === 'changed' ? undefined : t(BECAME[became]);
   // One unit is enough for two numbers that have the same.
   const isUnitTwice = became === 'changed' && before.unit === now.unit;
@@ -169,6 +194,7 @@ function changedRow(
     name,
     before: shownValue(of, isUnitTwice ? { text: before.text } : before),
     now: word ?? shownValue(of, now),
+    isInWords: isInWords(of, before) || isInWords(of, now),
     said: t(`BREW_CHANGE.${became === 'dropped' ? 'ROW_GONE' : 'ROW'}`, {
       name,
       before: saidValue(before, t),
@@ -189,8 +215,9 @@ function keptRow(
   t: AppText,
 ): KeptRow {
   const name = t(label);
-  const value = valueSentence(of, now);
-  const own = by === 'own' ? 'BREW_SOURCE.OWN' : 'BREW_CHANGE.MEASURED';
+  const [own, other] = beginnings(now, instead ?? { text: '' });
+  const value = valueSentence(of, own);
+  const whose = by === 'own' ? 'BREW_SOURCE.OWN' : 'BREW_CHANGE.MEASURED';
   return {
     of,
     name,
@@ -198,9 +225,9 @@ function keptRow(
       now.text === ''
         ? t('BREW_CHANGE.STAYS_EMPTY', { name })
         : sentenceOf(t, 'BREW_CHANGE.STAYS', { name, value }),
-    by: hint ?? t(own),
+    by: hint ?? t(whose),
     isForAnother: hint !== undefined,
-    ...(instead && { take: takeKey(name, valueSentence(of, instead), t) }),
+    ...(instead && { take: takeKey(name, valueSentence(of, other), t) }),
   };
 }
 
@@ -208,11 +235,8 @@ function rowsOf(
   { changed }: SeenChange,
   t: AppText,
 ): Pick<ChangeView, 'grind' | 'rows'> {
-  const size = changed.find(({ of }) => of === 'grind_size');
-  const isInWords =
-    size && [size.before, size.now].some(({ text }) => isGrindInWords(text));
   const rows = changed.map((value) => changedRow(value, t));
-  const grind = isInWords ? undefined : rows.find(({ of }) => of === size?.of);
+  const grind = rows.find((row) => row.of === 'grind_size' && !row.isInWords);
   return {
     ...(grind && { grind }),
     rows: rows.filter((row) => row !== grind),
