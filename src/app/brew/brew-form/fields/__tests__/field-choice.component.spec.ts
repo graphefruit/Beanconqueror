@@ -174,14 +174,14 @@ describe('FieldChoiceComponent', () => {
     await show({
       ...missing(WATER),
       state: 'locked',
-      note: 'noch keins angelegt',
+      note: 'keins zur Auswahl',
     });
 
     expect(key().ariaDisabled).toBe('true');
     expect(key().getAttribute('aria-haspopup')).toBeNull();
-    expect(said()).toBe('Wasser, leer, noch keins angelegt');
+    expect(said()).toBe('Wasser, leer, keins zur Auswahl');
     expect(page.find('.bq-pick-note').textContent.trim()).toBe(
-      'noch keins angelegt',
+      'keins zur Auswahl',
     );
     expect(page.all('ion-icon')).toEqual([]);
     const { borderTopColor, backgroundColor } = getComputedStyle(key());

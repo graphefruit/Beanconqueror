@@ -1697,7 +1697,7 @@
         "FRESH": "neu nach dem Wechsel",
         "VESSEL_TAKEN_OFF": "{{grams}} abgezogen",
         "LOCKED": "während der Brühung gesperrt",
-        "NOTHING_TO_CHOOSE": "noch keins angelegt"
+        "NOTHING_TO_CHOOSE": "keins zur Auswahl"
     },
     "BREW_DEVICE": {
         "NAME_AND_STATE": "{{name}} {{state}}",

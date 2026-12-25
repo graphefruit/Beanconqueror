@@ -502,9 +502,7 @@ describe('what a field says besides its value', () => {
       );
       expect(viewOf(key, { state: DONE }).note).toBeUndefined();
     }
-    expect(viewOf('water', { nothingToChoose }).note).toBe(
-      'noch keins angelegt',
-    );
+    expect(viewOf('water', { nothingToChoose }).note).toBe('keins zur Auswahl');
   });
 
   const MILLS = {
