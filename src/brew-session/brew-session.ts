@@ -102,8 +102,9 @@ export interface Shot {
 export type LoadedShot = Partial<Shot> & Pick<Shot, 'measured'>;
 
 /**
- * All that is measured at one moment. A value that nothing sends now is left out: show
- * "–".
+ * All that is measured at one moment, before the brew as well. A value that nothing sends
+ * now is left out: show "–". Outside of a shot nobody tells that of a Xenia, and that of a
+ * Sanremo YOU only once a brew has opened its connection.
  */
 export interface BrewReading {
   /** Of the clock of the brew, whole. */
@@ -313,8 +314,8 @@ export interface BrewSession {
     /** For a view that opens in the middle; `changes$` tells only what comes. */
     readonly latest: () => BrewReading;
     /**
-     * One for each reading of a device and each full second. Never put it into a
-     * signal.
+     * One for each reading of a device and each full second, and one a second for a machine
+     * whose shot is still to come. Never put it into a signal.
      */
     readonly changes$: Observable<BrewReading>;
   };

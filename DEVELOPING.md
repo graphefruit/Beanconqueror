@@ -1160,6 +1160,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Record a brew: its graph as it is stored and drawn, average flow       | `FlowRecorder`: `weight()`, `pressure()` …, `averageFlow()`            | `src/brew-session/flow-recorder.ts`                           |
 | What becomes of a reading of an open brew; what is measured of it now  | `ReadingPath`: `recordScale()`, `frame()` …, `latest()`, `changes$`    | `src/brew-session/reading-path.ts`                            |
 | What devices have measured of an open brew so far, once a second       | `MeasuredValues`: `measured`, `weighed()`, `tared()`, `take()` …       | `src/brew-session/measured-values.ts`                         |
+| Show what sensors and machine measure before a brew begins             | `StandingReadings`: `open()`; it is the `standing` of `SensorLinks`    | `src/brew-session/standing-readings.ts`                       |
 | What a reading of the scale means: weight, flow, amount, stop, drip    | `filterWeight()`, `flowOfReading()`, `predictStop()` …                 | `src/brew-session/rules/`                                     |
 | Read the scale of a brew, tare it, run its timer, wait for a weight    | `ScaleLink`: `read()`, `weighs()`, `tare()`, `setBack()` …             | `src/brew-session/scale-link.ts`                              |
 | Read the pressure sensor and the thermometer of a brew; zero, on, off  | `SensorLinks`: `open()`, `connected()`, `start()`, `zeroPressure()` …  | `src/brew-session/sensor-links.ts`                            |

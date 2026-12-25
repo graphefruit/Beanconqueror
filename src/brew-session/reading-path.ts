@@ -151,6 +151,15 @@ export class ReadingPath {
   }
 
   /**
+   * All that a device measures now, before the brew begins: it is told, and recorded nowhere. What
+   * is left out is none of now, whatever the device has told before.
+   */
+  public show(from: SourceDevice, reading: Readonly<DeviceReading>): void {
+    this.last.lose(from);
+    this.last.take(from, reading);
+  }
+
+  /**
    * The scale is read from now on, until leaveScale(): what it shows is told, also before the
    * brew, as beans are weighed then. To call anew when a scale has come, and after a reset. A
    * recording goes on.
