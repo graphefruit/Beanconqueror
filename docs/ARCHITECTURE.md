@@ -724,8 +724,8 @@ new code ◀─signal── CollectionStore      entries
   gives a brew of this method and this grinder, as nobody sees the rest.
   `brew-draft-change-rules.ts` says what follows another bean, method or
   grinder: every field with its value before and after, a suggestion for a
-  value of the user, and undo. The brew form uses it for the grinder; bean and
-  method wait for a form that shows what changed.
+  value of the user, and undo. The form of today uses it for the grinder; bean
+  and method follow only in the new one, which shows what changed (below).
   These rules look earlier brews up in the index of `BrewPrefillStore`
   (`brew-prefill-index.ts`): the newest brew of all, per method, per bean and
   method and per kind of machine, the newest grind settings per grinder, burrs
@@ -819,6 +819,21 @@ new code ◀─signal── CollectionStore      entries
   a field that is still typed in. A sheet is a file in `src/app/brew/sheets/` that
   opens it and brings its answer into the brew; `BrewFormSheets` names them all
   and loads each with its first tap.
+- Whoever chooses another bean, method, grinder or source for a brew, or takes a
+  bean out of several, sees at once what that has changed, and nothing opens where
+  nobody would see a difference. `seenChange()`
+  (`src/stores/brews/changed-value-rules.ts`) puts the form as it was before the
+  choice (`momentWith()`) beside the form as it is now, both through `fieldView()`:
+  so no row can say what the form did not, and none is missing. The weight that
+  stops the shot, which is no field, is one of them. `changeOrigins()`
+  (`change-origin-rules.ts`) says where the new values come from, value by value,
+  or why there are none. `toldChange()` (`src/app/brew/sheets/change-view-rules.ts`)
+  puts both into words for the sheet and for the line that stays in the form
+  (`BrewFormChange`). A choice stays untold (`isUntold()`) until its sheet has
+  closed, and only then the values that it has brought are marked as new.
+  `BrewFormSheets` opens it after whatever sheet the choice was made in, so a
+  chooser only tells `BrewEntryEditor`. Drawn brews hold all of that against the
+  stored ones (`drawn-choices.spec.ts`): rows, offers, sources, reasons and undo.
 - Each field of a brew is one row of `BREW_FIELDS`
   (`src/stores/brews/brew-fields.ts`): where it stands before and after the
   shot, how it is entered, its unit and tools, the value of the brew session
