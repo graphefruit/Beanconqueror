@@ -744,6 +744,20 @@ new code ◀─signal── CollectionStore      entries
   measured and an undo brings it back. `brew-entry-undo-rules.ts` has one rule
   for the undo of every action: a value that still is as the action has left it
   becomes the one from before, and what was entered since stays.
+- What an entry has chosen at its machine follows `machine-choice-rules.ts`
+  (`src/stores/brews/`): the settings of the brew that it starts from, else
+  those of the last one with this kind of machine, and the weight that the page
+  of the machine names for bean, method and program, until somebody types one.
+  It is asked with every choice (`machineChoice`), as the brew is opened and
+  once more when the machine has answered (`withMachine`), since only then
+  anybody knows which scripts or profiles are gone. What is special to a
+  machine stands in its folder in `src/app/brew/machines/`; `MACHINE_FACES`
+  lists them. A rule imports no screen, so it is handed the list.
+- A shot that a machine has recorded comes into an entry with `withImport`
+  (`src/stores/brews/brew-entry-import-rules.ts`), whichever machine it is from:
+  what was noted there goes into the draft, what was measured into the brew
+  session. What the machine does not know stays as it is, and another import
+  takes the place of the one before.
 - Each field of a brew is one row of `BREW_FIELDS`
   (`src/stores/brews/brew-fields.ts`): where it stands before and after the
   shot, how it is entered, its unit and tools, the value of the brew session
