@@ -95,6 +95,10 @@ session. The case says where the brew stands, what it offers and what is measure
 is only noted, in `pressed`. `measuredBy()` gives the sources of a brew with some devices, `shotOf()`
 a shot.
 
+Whether a rule walks through a long list once is asked with `countedReads()`
+(`src/test-utils/counted-reads.ts`): it counts each entry that is taken out of the list, in whatever
+way the rule does that.
+
 In a git worktree, Angular keeps the build cache in the main checkout, so all worktrees share it.
 Its entries are keyed by file content, but code instrumented for coverage contains the file path:
 another worktree with the same file would report coverage under its own path, and new code would
