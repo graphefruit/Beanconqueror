@@ -1659,6 +1659,12 @@
         "WATER": "Water",
         "TEMPERATURE": "Temperature"
     },
+    "BREW_GRIND": {
+        "FINER": "finer",
+        "COARSER": "coarser",
+        "FINER_TO": "Finer, to {{grind}}",
+        "COARSER_TO": "Coarser, to {{grind}}"
+    },
     "BREW_FORM": {
         "EDIT": "Edit brew",
         "ADJUST_FIELDS": "Adjust fields",
