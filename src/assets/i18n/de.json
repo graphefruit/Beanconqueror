@@ -1637,6 +1637,19 @@
         "ONLY_LEFT_IN_BAG": "nur noch {{grams}} in der Packung",
         "BAG_EMPTY": "die Packung ist leer"
     },
+    "BREW_SOURCE": {
+        "FILLED_LIKE": "Ausgefüllt wie {{when}}",
+        "FILLED_LIKE_SHORT": "wie {{when}}",
+        "DRAFT": "Entwurf von {{when}}",
+        "WHEN": "{{day}}, {{time}}",
+        "EARLIER_BREW": "eine frühere Brühung",
+        "WITHOUT": "ohne {{names}}",
+        "ARCHIVED": "{{name}} (archiviert)",
+        "DELETED_BEAN": "eine gelöschte Bohne",
+        "DELETED_BEANS": "gelöschte Bohnen",
+        "DELETED_METHOD": "eine gelöschte Zubereitung",
+        "DELETED_GRINDER": "eine gelöschte Mühle"
+    },
     "BREW_FIELD": {
         "MILL_SPEED": "Mühlen\u00adgeschwindigkeit",
         "CLICKS": "Klicks",

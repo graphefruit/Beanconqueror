@@ -1637,6 +1637,19 @@
         "ONLY_LEFT_IN_BAG": "only {{grams}} left in the bag",
         "BAG_EMPTY": "the bag is empty"
     },
+    "BREW_SOURCE": {
+        "FILLED_LIKE": "Filled in like {{when}}",
+        "FILLED_LIKE_SHORT": "like {{when}}",
+        "DRAFT": "Draft from {{when}}",
+        "WHEN": "{{day}}, {{time}}",
+        "EARLIER_BREW": "an earlier brew",
+        "WITHOUT": "without {{names}}",
+        "ARCHIVED": "{{name}} (archived)",
+        "DELETED_BEAN": "a deleted bean",
+        "DELETED_BEANS": "deleted beans",
+        "DELETED_METHOD": "a deleted preparation",
+        "DELETED_GRINDER": "a deleted grinder"
+    },
     "BREW_FIELD": {
         "MILL_SPEED": "Grind speed",
         "CLICKS": "clicks",

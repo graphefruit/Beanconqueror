@@ -451,7 +451,7 @@ export function sourceOf(brew: object, rule: BrewSource['rule']): BrewSource {
 }
 
 /** What every brew has, whatever its form shows. */
-const ALWAYS_KEPT: ReadonlySet<DraftField> = new Set([
+export const ALWAYS_KEPT: ReadonlySet<DraftField> = new Set([
   'bean_type',
   'method_of_preparation',
   'mill',
