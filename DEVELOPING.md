@@ -82,11 +82,20 @@ helps, all in `src/test-utils`:
 - `runFramesAtOnce()` (`frames-at-once.ts`) in a `beforeEach` runs animation frames without the
   screen, for cases that only wait until Ionic has drawn or an element takes the focus. What a
   `ResizeObserver` or an `IntersectionObserver` tells comes with real frames only.
+- `stepFrames()` (`stepped-frames.ts`) in a `beforeEach` holds the frames back until the case lets one
+  come, for what gathers all that happens between two of them.
 - `drainMicrotasks()` lets promise callbacks run. A chain of `setTimeout(resolve)` does so too, but
   the browser holds each of them back for 4 ms.
 
 What the app loads only when it needs it takes real time all the same: load it before the case
 (`beforeAll`), or wait for what it brings, not for a number of frames.
+
+Karma shows the specs in a window that lies on its side and is lower than most phones. Where a part
+has media queries or sizes in `vw` and `vh`, `useScreen(390, 844)` (`src/test-utils/screen-size.ts`)
+in its describe gives it the screen of a device.
+
+Compare places in a page by their numbers. What `getBoundingClientRect()` gives has no properties of its
+own, so `toEqual()` finds any two of them equal.
 
 A part or a page that shows a running brew is tested on a `StandInSession`
 (`src/test-utils/stand-in-session.ts`), which `provideStandIn()` gives to whoever opens a brew
@@ -1372,6 +1381,9 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Data for the parts of a screen of which only what has changed is new    | `keptView()`, `keptParts()`                                            | `src/classes/angular/kept-view.ts`                            |
 | Whether a brew is recorded right now, in whichever form                 | `BrewRecordings`: `note()`, `any()`, `whenLastEnds()`                  | `src/stores/brews/brew-recordings.ts`                         |
 | The graph of a brew from before its start until after its end           | `app-live-chart` with `liveMarks()`, `liveViewport()`                  | `src/components/brews/live/live-chart/`                       |
+| The numbers of a brew before, in and after the shot, none rendered anew | `app-live-plate`, `app-readings`: `write()`, `writeTime()`             | `src/components/brews/live/`                                  |
+| A text that can change with every frame, past every signal              | `oncePerFrame()`, `writeText()`                                        | `src/components/brews/live/readings/frame-writer.ts`          |
+| A line that does without one thing after the other as long as it is cut | `fitLine()`                                                            | `src/components/ui/brew-bar/fit-line.ts`                      |
 | A graph with its labels around it or lines open where a device was away | `UplotRendererOptions`; `FlowSeriesBuffer.gap()`                       | `src/components/brews/graph/`                                 |
 | A reference curve in the colours of the lines that it belongs to        | `matchedToLines()`                                                     | `src/components/brews/graph/reference-look.ts`                |
 
