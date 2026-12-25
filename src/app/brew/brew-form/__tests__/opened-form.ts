@@ -9,6 +9,7 @@ import english from '../../../../assets/i18n/en.json';
 import type { Measured } from '../../../../brew-session/brew-session';
 import { ThemeService } from '../../../../services/theme/theme.service';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
+import { UIHelper } from '../../../../services/uiHelper';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
 import {
   kitchen,
@@ -62,6 +63,7 @@ export class OpenedForm<P> {
           provide: ThemeService,
           useValue: { darkenStatusBar: () => undefined },
         },
+        { provide: UIHelper, useValue: {} },
         {
           provide: IonModalToken,
           useValue: {

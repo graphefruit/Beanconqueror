@@ -5,7 +5,6 @@ import { AutomaticSave } from '../automatic-save';
 import { BrewFormSave } from '../brew-form-save';
 import { DeviceKeys } from '../device-keys';
 import { KeptDraft } from '../kept-draft';
-import { ProfileLink } from '../profile-link';
 import { RefractometerReader } from '../refractometer-reader';
 import { HeldBrew } from './held-brew';
 
@@ -27,13 +26,7 @@ describe('the brew that was put aside', () => {
 describe('what the form cannot do yet', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [
-        AutomaticSave,
-        BrewFormSave,
-        DeviceKeys,
-        ProfileLink,
-        RefractometerReader,
-      ],
+      providers: [AutomaticSave, BrewFormSave, DeviceKeys, RefractometerReader],
     });
   });
 
@@ -46,13 +39,12 @@ describe('what the form cannot do yet', () => {
     countdown.stop();
     expect(countdown.secondsLeft()).toBeUndefined();
     expect(await TestBed.inject(RefractometerReader).read()).toBeUndefined();
-    expect(() => {
+    expect(() =>
       TestBed.inject(DeviceKeys).press({
         do: 'device',
         device: 'scale',
         press: 'again',
-      });
-      TestBed.inject(ProfileLink).open();
-    }).not.toThrow();
+      }),
+    ).not.toThrow();
   });
 });
