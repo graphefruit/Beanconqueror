@@ -3,7 +3,7 @@ import { Subscription, timer } from 'rxjs';
 import { roundedNumber } from '../stores/core/rounded-number';
 import type { DeviceReading } from './last-readings';
 import type { BrewMachine, MachineFrame } from './machines/brew-machine';
-import type { ReadingPath } from './reading-path';
+import type { SourceDevice } from './rules/measure-sources';
 import type { SensorReading } from './rules/sensor-reading';
 import type { StandingListener } from './sensor-links';
 
@@ -18,6 +18,17 @@ export interface StandingReadingsOptions {
    * itself. Not of a stored brew, which leaves its devices alone until it is recorded anew.
    */
   readonly isToBegin: () => boolean;
+}
+
+/** Whoever runs the brew. */
+export interface StandingReadingsListener {
+  /** All that a device measures now, for a view; nothing where it is away. See ReadingPath. */
+  show(from: SourceDevice, reading: Readonly<DeviceReading>): void;
+  /**
+   * The machine sends something, see BrewSources. When it was lost between two shots, nobody else
+   * says before the next one that it is back.
+   */
+  machineAnswered(): void;
 }
 
 /** As a view gets it in the shot as well. */
@@ -48,7 +59,7 @@ export class StandingReadings implements StandingListener {
 
   constructor(
     private readonly options: StandingReadingsOptions,
-    private readonly path: Pick<ReadingPath, 'show'>,
+    private readonly brew: StandingReadingsListener,
   ) {}
 
   /** The brew opens. From now on its machine is looked at, until dispose(). */
@@ -57,11 +68,11 @@ export class StandingReadings implements StandingListener {
   }
 
   public pressure({ actual }: SensorReading): void {
-    this.path.show('pressureSensor', { pressure: roundedNumber(actual, 2) });
+    this.brew.show('pressureSensor', { pressure: roundedNumber(actual, 2) });
   }
 
   public temperature({ actual }: SensorReading): void {
-    this.path.show('thermometer', { temperature: roundedNumber(actual, 2) });
+    this.brew.show('thermometer', { temperature: roundedNumber(actual, 2) });
   }
 
   /** The brew is left. */
@@ -76,8 +87,11 @@ export class StandingReadings implements StandingListener {
       return;
     }
     const frame = machine()?.standing?.();
-    if (frame || this.hasMachine) {
-      this.path.show('machine', frame ? readingOf(frame) : {});
+    if (frame) {
+      this.brew.machineAnswered();
+      this.brew.show('machine', readingOf(frame));
+    } else if (this.hasMachine) {
+      this.brew.show('machine', {});
     }
     this.hasMachine = frame !== undefined;
   }

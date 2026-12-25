@@ -23,6 +23,7 @@ describe('What is measured before a brew', () => {
     /** What the driver of the machine holds; undefined while that is away. */
     let held: MachineFrame | undefined;
     let looks: number;
+    let machineAnswered: () => void;
     let isToBegin: boolean;
     let standing: StandingReadings;
 
@@ -32,6 +33,7 @@ describe('What is measured before a brew', () => {
       hand = new PathByHand();
       held = undefined;
       looks = 0;
+      machineAnswered = () => undefined;
       isToBegin = true;
       standing = new StandingReadings(
         {
@@ -43,7 +45,10 @@ describe('What is measured before a brew', () => {
           }),
           isToBegin: () => isToBegin,
         },
-        hand.path,
+        {
+          show: (from, reading) => hand.path.show(from, reading),
+          machineAnswered: () => machineAnswered(),
+        },
       );
     });
 
@@ -107,6 +112,18 @@ describe('What is measured before a brew', () => {
       held = { pressure: 0, temperature: 91 };
       await advance(1000);
       expect(hand.path.latest().temperature).toBe(91);
+    });
+
+    it('also of a machine that was lost between two shots: that it answers again is said first', async () => {
+      connect({ machine: SANREMO_YOU, machineAway: true });
+      machineAnswered = () => connect({ machine: SANREMO_YOU });
+      standing.open();
+      await advance(2000);
+      expect(hand.told).toEqual([]);
+
+      held = { pressure: 0, temperature: 93 };
+      await advance(1000);
+      expect(hand.told).toEqual([{ seconds: 0, pressure: 0, temperature: 93 }]);
     });
 
     it('but not once the brew has begun, whose readings tell that', async () => {
@@ -229,7 +246,10 @@ describe('What is measured before a brew', () => {
       hand.connect({ machine: type });
       standing = new StandingReadings(
         { machine: () => link.part(), isToBegin: () => true },
-        hand.path,
+        {
+          show: (from, reading) => hand.path.show(from, reading),
+          machineAnswered: () => undefined,
+        },
       );
       screen.sent();
       standing.open();
