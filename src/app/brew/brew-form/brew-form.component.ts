@@ -96,7 +96,10 @@ export class BrewFormComponent {
 
   protected readonly phase = computed(() => this.session.state().phase);
 
-  /** How many cards stand by now: they come one after the other, each in a task of its own. */
+  /**
+   * How many cards can stand by now: at first they come one after the other, each in a task of
+   * its own, and later ones at once.
+   */
   private readonly standing = signal(0);
   protected readonly isFilled = computed(
     () => this.standing() >= this.view.cards().length,
@@ -153,7 +156,9 @@ export class BrewFormComponent {
   private placeNextCard(): void {
     afterFrame(() => {
       this.standing.update((cards) => cards + 1);
-      if (!this.isFilled()) {
+      if (this.isFilled()) {
+        this.standing.set(Number.POSITIVE_INFINITY);
+      } else {
         this.placeNextCard();
       }
     }, this.destroyRef);

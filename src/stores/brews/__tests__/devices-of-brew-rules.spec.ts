@@ -128,6 +128,22 @@ describe('the devices that are set up for a brew', () => {
     });
   });
 
+  it('are also those that have just connected, before the settings know them', () => {
+    expect(
+      devicesOfBrew(
+        settings(),
+        ESPRESSO,
+        connected({
+          scale: scale('themis'),
+          pressureSensor: { device_name: 'BT_prs' },
+        }),
+      ).devices,
+    ).toEqual({
+      scale: { name: 'BT_themis', connected: true },
+      pressureSensor: { name: 'BT_prs', connected: true },
+    });
+  });
+
   it('are of two scales the one of the method, with the name of the other and how the search stands', () => {
     const search = { id: 'lunar', state: 'searching' } as const;
 

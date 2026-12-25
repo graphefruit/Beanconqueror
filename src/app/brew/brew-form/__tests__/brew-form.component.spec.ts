@@ -8,6 +8,7 @@ import {
 import { runFramesAtOnce } from '../../../../test-utils/frames-at-once';
 import { sourcesWith } from '../../../../test-utils/sources-with';
 import { tap } from '../../../../test-utils/tap';
+import { BrewEntryEditor } from '../brew-entry-editor';
 import { BrewFormActions } from '../brew-form-actions';
 import { BrewNewPage } from '../brew-new.page';
 import { OpenedForm } from './opened-form';
@@ -37,6 +38,25 @@ describe('the form of a brew', () => {
     await form.filled();
     expect(form.isBusy()).toBeFalse();
     expect(cards().length).toBeGreaterThan(3);
+  });
+
+  it('has a card for the beans of a blend and one for what the devices send', async () => {
+    await form.filled();
+    form.get(BrewEntryEditor).addBean('brazil');
+    form.session.sources.set(
+      sourcesWith({ scale: true, pressureSensor: true }),
+    );
+    await form.drawn();
+
+    expect(cards()).toEqual(
+      jasmine.arrayContaining(['beans-card', 'measuring-card']),
+    );
+    expect(form.find('app-beans-card').textContent).toContain('brazil');
+    expect(form.find('app-readings').textContent).toContain('Scale');
+
+    tap(form.find('app-measuring-card'), 'Live');
+    await form.drawn();
+    expect(form.find('app-live-view').hidden).toBeFalse();
   });
 
   it('plays a shot with its bar: what stands above changes with it', async () => {

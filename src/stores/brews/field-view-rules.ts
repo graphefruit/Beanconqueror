@@ -290,7 +290,9 @@ function otherGrinderText(
 ): string {
   if (!mill) {
     return t(
-      isOwn ? 'BREW_FIELD.OWN_GRIND_FOR_OTHER' : 'BREW_FIELD.GRIND_FOR_OTHER',
+      isOwn
+        ? 'BREW_FIELD.OWN_GRIND_FOR_ANOTHER'
+        : 'BREW_FIELD.GRIND_FOR_ANOTHER',
     );
   }
   return t(isOwn ? 'BREW_FIELD.OWN_GRIND_FOR' : 'BREW_FIELD.GRIND_FOR', {
