@@ -1797,10 +1797,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
   /** A machine that was away at the tap can be back by the start, and measures all of it then. */
   private holdSources(): void {
-    if (!this.machineOfBrew()?.isAway?.()) {
-      this.parts.brewSources.machineAnswered();
-    }
-    this.parts.brewSources.hold();
+    this.parts.brewSources.hold(this.machineOfBrew()?.isAway?.());
   }
 
   public deattachToTextToSpeedChange() {

@@ -188,6 +188,11 @@ const SESSION_SYNTAX = [
   },
 ];
 
+/** The file that holds the machine of a brew takes it from the app and ends it with the screen, so it injects. */
+const SESSION_MACHINE_IMPORTS = SESSION_IMPORTS.filter(
+  ({ regex }) => regex !== '^@angular/',
+);
+
 /** UI files from before the redesign rules. Whoever rebuilds one takes it out here; no file is added. */
 const OLD_UI_FILES = [
   'src/app/app.component.ts',
@@ -613,6 +618,12 @@ export default defineConfig(
           message: 'A rule only calculates: no storage, no timer, no DOM (R4).',
         })),
       ],
+    },
+  },
+  {
+    files: ['src/brew-session/machine-connections.service.ts'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: SESSION_MACHINE_IMPORTS }],
     },
   },
   {

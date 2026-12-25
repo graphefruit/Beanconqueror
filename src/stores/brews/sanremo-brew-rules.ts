@@ -103,6 +103,19 @@ export function sanremoPlaceGroups(
   };
 }
 
+/** The profile on each place, without the places of which the app does not know it. */
+export function sanremoPlaceNames(
+  builtinNames: readonly string[],
+  slots: ReadonlyMap<number, SanremoSlotRecord>,
+): ReadonlyMap<number, string> {
+  const { builtin, own } = sanremoPlaceGroups(builtinNames, slots);
+  return new Map(
+    [...builtin, ...own].flatMap(({ place, name }) =>
+      name ? [[place, name] as const] : [],
+    ),
+  );
+}
+
 /** Built-in as shipped, loaded by BeanConqueror, a load that broke off, or an own place. */
 export function sanremoPlaceDetailKey(
   place: number,

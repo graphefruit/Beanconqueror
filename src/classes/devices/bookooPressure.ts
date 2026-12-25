@@ -9,6 +9,7 @@ export class BookooPressure extends PressureDevice {
   public static PRESSURE_CMD_UUID = 'FF01';
   public static PRESSURE_PRESSURE_UUID = 'FF02';
   public static PRESSURE_POWER_UUID = 'FF03';
+  public override readonly supportsZeroing = false;
   private logger: Logger;
   constructor(data: PeripheralData) {
     super(data);
@@ -28,10 +29,8 @@ export class BookooPressure extends PressureDevice {
     this.attachNotification();
   }
 
-  public updateZero(): Promise<void> {
-    return new Promise((resolve, reject) => {
-      // not available
-    });
+  public async updateZero(): Promise<void> {
+    // It has no command for that.
   }
 
   public enableValueTransmission(): Promise<void> {

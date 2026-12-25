@@ -23,6 +23,8 @@ export abstract class PressureDevice {
 
   public device_id: string;
   public device_name: string;
+  /** What it measures can be made to count as no pressure, see updateZero(). */
+  public readonly supportsZeroing: boolean = true;
   public batteryLevel: number;
   private readonly batterySource = signal<number | undefined>(undefined);
   /** The charge in percent once the sensor reported it, as for the scales. */
@@ -51,6 +53,7 @@ export abstract class PressureDevice {
    */
   public abstract connect(): void;
   public abstract disconnect(): void;
+  /** Does nothing where the sensor cannot, see supportsZeroing. */
   public abstract updateZero(): Promise<void>;
 
   /**

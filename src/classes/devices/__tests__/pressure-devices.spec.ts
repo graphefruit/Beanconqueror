@@ -107,6 +107,22 @@ describe('Pressure sensors', () => {
     expect(prs.getOldPressure()).toBe(2);
   });
 
+  it('say whether they can be set to zero, for which not all have a command', () => {
+    const { PRS, POPSICLE, DIRECT } = PressureType;
+    const can = Object.values(PressureType).filter(
+      (type) => makePressureDevice(type, peripheral).supportsZeroing,
+    );
+    expect(new Set(can)).toEqual(new Set([PRS, POPSICLE, DIRECT]));
+  });
+
+  for (const type of [PressureType.BOKOOPRESSURE, PressureType.COFFEESENSOR]) {
+    it(`send nothing and are done at once where they cannot be set to zero (${type})`, async () => {
+      const sensor = await connected(makePressureDevice(type, peripheral));
+      await expectAsync(sensor.updateZero()).toBeResolved();
+      expect(ble.written).toEqual([]);
+    });
+  }
+
   /** Those that can be set to zero. */
   const zeroed: [string, () => PressureDevice][] = [
     ['Popsicle', () => new PopsiclePressure(peripheral)],

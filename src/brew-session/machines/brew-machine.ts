@@ -135,6 +135,13 @@ export interface BrewMachine {
    */
   runningShot?(): ReportedShot | undefined;
   /**
+   * What it measures at this moment, also where no brew listens and no shot runs: as its driver
+   * holds it, without a word to the machine. Undefined while nothing is known, as its connection
+   * is away. Only of a machine that reports all the time. A Xenia has to be asked for each value,
+   * and its driver holds those of the last shot.
+   */
+  standing?(): MachineFrame | undefined;
+  /**
    * Its shot was told to stop, and its connection is away. Nobody hears of the end
    * then, so only the coffee shows it. Of a machine that reports its shots.
    */

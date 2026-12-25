@@ -37,7 +37,7 @@ const VALUES = [
 ] as const;
 
 /** What the driver holds now. It goes on changing that object, so a brew gets one of its own. */
-function frameOf(shot: MeticulousShotData): MachineFrame {
+export function frameOf(shot: MeticulousShotData): MachineFrame {
   const flow = machineFlow(shot.gravimetric_flow);
   return {
     pressure: roundedNumber(shot.pressure, 2),
@@ -50,6 +50,16 @@ function frameOf(shot: MeticulousShotData): MachineFrame {
     },
     ...(flow !== undefined && { flow }),
   };
+}
+
+/** What a brew that listens knows of the machine by then. */
+export interface MeticulousReading {
+  /** The brew goes on, and knows its shot. */
+  readonly resumed: boolean;
+  /** The first attempt to connect was in vain, and the listener knows it. */
+  readonly toldLost: boolean;
+  /** That of the last brew that has listened. */
+  readonly before: MeticulousReader | undefined;
 }
 
 /**
@@ -70,15 +80,28 @@ export class MeticulousReader {
   private quietFor = 0;
   /** Looks since there was a connection. */
   private awayFor: number;
+  private readonly resumed: boolean;
+  private toldLost: boolean;
+  /** The last report is of a shot in which the machine was lost. */
+  private lostInShot: boolean;
 
-  /** @param toldLost the first attempt to connect was in vain, and the listener knows it */
   public constructor(
     private readonly driver: MeticulousReportSource,
     private readonly listening: MachineListening,
-    private readonly resumed: boolean,
-    private toldLost: boolean,
+    { resumed, toldLost, before }: MeticulousReading,
   ) {
+    this.resumed = resumed;
+    this.toldLost = toldLost;
     this.awayFor = toldLost ? 1 : 0;
+    this.lostInShot = before?.isSilent() ?? false;
+  }
+
+  /**
+   * It was lost in a shot and has reported nothing since, also after the end of the listening: what
+   * the driver holds is none of now, though it can take the machine for connected.
+   */
+  public isSilent(): boolean {
+    return this.lostInShot && !this.isNews(this.driver.getActualShotData());
   }
 
   public begin(): void {
@@ -97,6 +120,7 @@ export class MeticulousReader {
     if (this.noteReport(report)) {
       this.quietFor = 0;
       this.toldLost = false;
+      this.lostInShot = false;
       this.noteShot(report);
     } else {
       this.quietFor++;
@@ -122,15 +146,18 @@ export class MeticulousReader {
     this.awayFor++;
   }
 
-  /**
-   * Whether it is another one than at the last look. That shows only in its
-   * values, as the driver writes each into the same object.
-   */
+  /** Whether it is another one than at the last look. */
   private noteReport(report: MeticulousShotData | undefined): boolean {
-    const values = VALUES.map((value) => report?.[value]);
-    const isNew = values.some((value, i) => value !== this.last[i]);
-    this.last = values;
-    return isNew;
+    const isNews = this.isNews(report);
+    if (isNews) {
+      this.last = VALUES.map((value) => report?.[value]);
+    }
+    return isNews;
+  }
+
+  /** That shows only in its values, as the driver writes each into the same object. */
+  private isNews(report: MeticulousShotData | undefined): boolean {
+    return VALUES.some((value, i) => report?.[value] !== this.last[i]);
   }
 
   /**
@@ -139,10 +166,14 @@ export class MeticulousReader {
    * machine that stands may report the same all the time.
    */
   private noteSilence(report: MeticulousShotData | undefined): void {
+    const inShot = report?.extracting === true;
     const isLost =
-      this.awayFor > 0 ||
-      (report?.extracting && this.quietFor >= LOOKS_UNTIL_LOST);
-    if (isLost && !this.toldLost) {
+      this.awayFor > 0 || (inShot && this.quietFor >= LOOKS_UNTIL_LOST);
+    if (!isLost) {
+      return;
+    }
+    this.lostInShot ||= inShot;
+    if (!this.toldLost) {
       this.toldLost = true;
       this.listening.current?.lost();
     }

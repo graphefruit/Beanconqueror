@@ -22,12 +22,14 @@ import type { WeightStopTarget } from '../rules/weight-stop';
 import type {
   BrewMachine,
   LateMachineOptions,
+  MachineFrame,
   MachineListener,
   MachineStopResult,
   ReportedShot,
 } from './brew-machine';
 import { hearerOf, MachineListening } from './machine-listening';
 import {
+  frameOf,
   programOf,
   reportedShot,
   SanremoReader,
@@ -197,6 +199,13 @@ export class SanremoBrewMachine implements BrewMachine {
     return this.driver.getActualShotData().statusPhase === 0
       ? undefined
       : reportedShot(this.driver);
+  }
+
+  /** The form leaves its connection closed until a brew listens, so before that nothing is known. */
+  public standing(): MachineFrame | undefined {
+    return this.driver.hasStatus()
+      ? frameOf(this.driver.getActualShotData())
+      : undefined;
   }
 
   public endsUnseen(): boolean {

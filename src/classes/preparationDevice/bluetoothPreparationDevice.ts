@@ -77,6 +77,10 @@ export class BluetoothPreparationDevice extends PreparationDevice {
     return this.bluetoothId;
   }
 
+  public override getAddress(): string {
+    return this.bluetoothId;
+  }
+
   public getBluetoothName(): string {
     return this.bluetoothName;
   }

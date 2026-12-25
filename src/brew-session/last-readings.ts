@@ -57,7 +57,10 @@ export class LastReadings {
   /** All that is measured now, for a view that opens in the middle. It is no signal. */
   public readonly latest = (): BrewReading => untracked(() => this.measured());
 
-  /** A device has told something, which is recorded by then: whoever listens hears of it at once. */
+  /**
+   * A device has told something, which a brew that runs has recorded by then: whoever listens
+   * hears of it at once.
+   */
   public take(from: SourceDevice, reading: Readonly<DeviceReading>): void {
     this.held = {
       ...this.held,

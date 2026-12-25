@@ -10,7 +10,6 @@ import { Brew } from '../../../../classes/brew/brew';
 import { Preparation } from '../../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
 import { Move2Device } from '../../../../classes/preparationDevice/move2/move2Device';
-import { PreparationDevice } from '../../../../classes/preparationDevice/preparationDevice';
 import { SanremoYOUDevice } from '../../../../classes/preparationDevice/sanremo/sanremoYOUDevice';
 import { XeniaDevice } from '../../../../classes/preparationDevice/xenia/xeniaDevice';
 import { Settings } from '../../../../classes/settings/settings';
@@ -35,32 +34,25 @@ import { BrewPrefillStore } from '../../../../stores/brews/brew-prefill.store';
 import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
 import { SanremoMachines } from '../../../../stores/sanremo/sanremo-machines.service';
 import { SanremoProfileStore } from '../../../../stores/sanremo/sanremo-profile.store';
+import { driverDouble } from '../../../../test-utils/driver-double';
 import { itKnownWrong } from '../../../../test-utils/known-wrong';
 import { typeInto } from '../../../../test-utils/type-into';
 import { BrewBrewingPreparationDeviceComponent } from '../brew-brewing-preparation-device.component';
 
-/** A machine of the given class that answers at once. */
-function reachable<T extends PreparationDevice>(
-  kind: { prototype: T },
-  calls: Partial<Record<keyof T, unknown>>,
-): T {
-  return Object.assign(Object.create(kind.prototype) as T, calls);
-}
-
 const MACHINES = {
   [PreparationDeviceType.SANREMO_YOU]: () =>
-    reachable(SanremoYOUDevice, {
+    driverDouble(SanremoYOUDevice, {
       deviceConnected: () => Promise.resolve(true),
       isTurnedOff: () => false,
       isYoumodDetected: () => false,
     }),
   [PreparationDeviceType.MOVE2]: () =>
-    reachable(Move2Device, {
+    driverDouble(Move2Device, {
       connect: (connected: () => void) => connected(),
       destroy: () => undefined,
     }),
   [PreparationDeviceType.XENIA]: () =>
-    reachable(XeniaDevice, {
+    driverDouble(XeniaDevice, {
       deviceConnected: () => Promise.resolve(),
       getScripts: () => Promise.resolve([]),
       mapScriptsAndSaveTemp: () => undefined,

@@ -1,7 +1,5 @@
 import { SCALE_TIMER_COMMAND } from '../../classes/devices/bluetoothDevice';
 import { PreparationDeviceType } from '../../classes/preparationDevice';
-import { GaggimateDevice } from '../../classes/preparationDevice/gaggimate/gaggimateDevice';
-import { GaggiuinoDevice } from '../../classes/preparationDevice/gaggiuino/gaggiuinoDevice';
 import { SanremoYOUMode } from '../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { jsonCopy } from '../../stores/core/read-only';
@@ -29,20 +27,11 @@ import {
 const { ESPRESSO, POUR_OVER } = PREPARATION_STYLE_TYPE;
 
 /** One whose shots are only imported, and which the app knows to be there or away after three seconds. */
-const importedLate = (type: 'GAGGIMATE' | 'GAGGIUINO', isThere = true) => {
-  const driver = type === 'GAGGIMATE' ? GaggimateDevice : GaggiuinoDevice;
-  return {
-    ...importedMachineStub(type),
-    install: () => {
-      spyOn(driver.prototype, 'deviceConnected').and.callFake(
-        () =>
-          new Promise((resolve, reject) =>
-            setTimeout(isThere ? () => resolve(true) : reject, 3000),
-          ),
-      );
-    },
-  };
-};
+const importedLate = (type: 'GAGGIMATE' | 'GAGGIUINO', isThere = true) =>
+  Object.assign(importedMachineStub(type), {
+    answersAfter: 3000,
+    unreachable: !isThere,
+  });
 const xeniaLate = (isThere = true) => {
   const machine = new XeniaStub({ start: 3 });
   machine.answersAfter = 3000;
@@ -80,12 +69,24 @@ const AWAY: Readonly<Record<string, () => MachineStub>> = {
   Gaggiuino: () => importedLate('GAGGIUINO', false),
 };
 
+/** What the drivers log of a machine that does not answer, a line for each. */
+const LOGGED: Readonly<Record<string, readonly string[]>> = {
+  Xenia: ['getOverview', 'deviceConnected'],
+  'Sanremo YOU': ['deviceConnected'],
+  GaggiMate: ['Gaggimate device'],
+  Gaggiuino: ['GaggiuinoDevice'],
+};
+
 /** A machine that is not there yet, or not completely, when its brew begins. */
 describe('Brew session', () => {
   let driver: BrewSessionDriver;
   const { expectUnseen, openEspresso, phase, commands } = useBrewSession(
     (own) => (driver = own),
   );
+  const expectLogged = (name: string) =>
+    expectUnseen(
+      (LOGGED[name] ?? []).map((what) => jasmine.stringContaining(what)),
+    );
 
   for (const [name, answersLate, asked = 0] of [
     ['Xenia', () => xeniaLate()],
@@ -129,12 +130,7 @@ describe('Brew session', () => {
     ['Gaggiuino', () => importedLate('GAGGIUINO', false)],
   ] as const) {
     it(`says nothing of a ${name} that is away once the form is left`, async () => {
-      if (name === 'Xenia') {
-        expectUnseen([
-          jasmine.stringContaining('getOverview'),
-          jasmine.stringContaining('deviceConnected'),
-        ]);
-      }
+      expectLogged(name);
       await openEspresso({
         machine: away(),
         unanswered: true,
@@ -166,9 +162,7 @@ describe('Brew session', () => {
 
     for (const [name, away] of Object.entries(AWAY)) {
       it(`stores which one it was and what is chosen at it: ${name}`, async () => {
-        if (name === 'Sanremo YOU') {
-          expectUnseen([jasmine.stringContaining('deviceConnected')]);
-        }
+        expectLogged(name);
         const machine = away();
 
         const { type, params } = await brewWithout(machine);
@@ -181,10 +175,7 @@ describe('Brew session', () => {
     }
 
     it('stores no Xenia, whose scripts only the machine itself knows', async () => {
-      expectUnseen([
-        jasmine.stringContaining('getOverview'),
-        jasmine.stringContaining('deviceConnected'),
-      ]);
+      expectLogged('Xenia');
 
       const { type } = await brewWithout(xeniaLate(false));
 

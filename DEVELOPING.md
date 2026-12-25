@@ -1055,11 +1055,14 @@ change that rebuilds one of them, in addition to the rules above.
   saving and of the live view build on it, so what a test needs beside a brew is added there.
   A machine in them is a stub of the network or of Bluetooth with the real driver of the app in
   front of it (`machine-stubs.ts` and one file for each other machine), so what the stub notes down
-  is what the machine would get. A new spec there begins with `useBrewSession()`
-  (`use-brew-session.ts`), which hands each test its driver, opens a brew and leaves it at the end.
-  What it hands out as `test()` is an `it()` for a case that asks for nothing of a form: that is played
-  once more on a session that nobody shows (`bare-brew-driver.ts`). What the session cannot do yet is
-  done by hand there (`brew-by-hand.ts`): whoever moves some of that into the session takes it out.
+  is what the machine would get. All that goes to any of them stands in one order in what `tapWire()`
+  returns (`fake-network.ts`), and what each kind gets to be found and let go in `MACHINE_KINDS`
+  (`machine-kinds.ts`). A new spec there begins with `useBrewSession()` (`use-brew-session.ts`), which
+  hands each test its driver, opens a brew and leaves it at the end. What it hands out as `test()` is an
+  `it()` for a case that asks for nothing of a form: that is played once more on a session that nobody
+  shows (`bare-brew-driver.ts`). What the session cannot do yet is done by hand there (`brew-by-hand.ts`):
+  whoever moves some of that into the session takes it out. A spec about the machine alone begins with a
+  `ScreenWithMachine` (`screen-with-machine.ts`), which has nothing else of a brew.
   Scales and sensors come in two kinds there: `recorded-devices.ts` gives readings without a driver,
   for tests about the recording; those in `devices` of the setup are connected by the Bluetooth service
   of the app and speak through their real drivers (`ble-scales.ts`, `ble-sensors.ts`), for tests about
@@ -1165,9 +1168,11 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Record a brew: its graph as it is stored and drawn, average flow       | `FlowRecorder`: `weight()`, `pressure()` …, `averageFlow()`            | `src/brew-session/flow-recorder.ts`                           |
 | What becomes of a reading of an open brew; what is measured of it now  | `ReadingPath`: `recordScale()`, `frame()` …, `latest()`, `changes$`    | `src/brew-session/reading-path.ts`                            |
 | What devices have measured of an open brew so far, once a second       | `MeasuredValues`: `measured`, `weighed()`, `tared()`, `take()` …       | `src/brew-session/measured-values.ts`                         |
+| Show what sensors and machine measure before a brew begins             | `StandingReadings`: `open()`; it is the `standing` of `SensorLinks`    | `src/brew-session/standing-readings.ts`                       |
 | What a reading of the scale means: weight, flow, amount, stop, drip    | `filterWeight()`, `flowOfReading()`, `predictStop()` …                 | `src/brew-session/rules/`                                     |
 | Read the scale of a brew, tare it, run its timer, wait for a weight    | `ScaleLink`: `read()`, `weighs()`, `tare()`, `setBack()` …             | `src/brew-session/scale-link.ts`                              |
 | Read the pressure sensor and the thermometer of a brew; zero, on, off  | `SensorLinks`: `open()`, `connected()`, `start()`, `zeroPressure()` …  | `src/brew-session/sensor-links.ts`                            |
+| Whether the pressure of a brew can be set to zero                      | `SensorLinks.canZeroPressure()`, by `supportsZeroing` of the driver    | `src/brew-session/sensor-links.ts`                            |
 | Count the time of a brew or one of its steps (start, pause, resume)    | `SessionClock`: `status()`, `seconds()`, `ticks$`, `now()`/`elapsed()` | `src/brew-session/session-clock.ts`                           |
 | When a brew was started                                                | `SessionClock.beganAt()`, kept over a new timer with `brewStart()`     | `src/brew-session/`                                           |
 | The time of a timer as shown, milliseconds as the settings say         | `timerText()`                                                          | `src/brew-session/rules/timer-status.ts`                      |
@@ -1176,6 +1181,9 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Who delivers each value of a brew as devices come and go; what ends it | `BrewSources`: `hold()` to `release()`, `follow()` with each of them   | `src/brew-session/`, `rules/measure-sources.ts`               |
 | Whether anything measures a brew; who of them is in reach              | `somethingDelivers()`, `suppliersInReach()`                            | `src/brew-session/rules/measure-sources.ts`                   |
 | What is connected for a brew; that a machine is found or goes          | `MachineAtHand`: `connection`, `moments$`                              | `src/brew-session/brew-session.ts`                            |
+| Connect the machine of a method for a screen; what can be chosen there | `MachineConnections.of()`: `names`, `connectAgain()` …                 | `src/brew-session/machine-connections.service.ts`             |
+| How a machine of each kind is found, asked what it has, and let go     | `accessTo()`, used by `MachineConnections` alone                       | `src/brew-session/machines/machine-access.ts`                 |
+| The driver for the machine of a method                                 | `deviceOfMethod()`                                                     | `src/classes/preparationDevice/index.ts`                      |
 | The machine of an open brew: start, reports, stops, lines of the note  | `MachineLink`: `prepareStart()`, `begin()`, `mayStopAt()`, `notes` …   | `src/brew-session/machine-link.ts`                            |
 | The weights at which machine and webhook end the shot of an open brew  | `WeightStops`: `start()`, `follow()`, `program`, `webhookWeight` …     | `src/brew-session/weight-stops.ts`                            |
 | Use a machine in a brew: start, listen, stop, stop at a weight         | `BrewMachine`, made by `machineFor()` for the one that is connected    | `src/brew-session/machines/`                                  |

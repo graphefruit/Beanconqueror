@@ -1340,12 +1340,16 @@ hears that a sensor reached the value that starts the brew, once. A sensor besid
 machine that measures the same does neither. Only a thermometer beside a Xenia
 without a start script can start a brew that does not record it.
 
-| Sensor                      | Set to zero                                | Told to send and to stop                     |
-| --------------------------- | ------------------------------------------ | -------------------------------------------- |
-| PRS                         | When told                                  | Its driver starts and ends the notifications |
-| Popsicle, Transducer Direct | When told                                  | Not possible, it sends while it is connected |
-| Bookoo                      | Not possible, and its driver never answers | With a command each                          |
-| CoffeeSensor                | Not possible                               | Not possible, it sends while it is connected |
+| Sensor                      | Set to zero  | Told to send and to stop                     |
+| --------------------------- | ------------ | -------------------------------------------- |
+| PRS                         | When told    | Its driver starts and ends the notifications |
+| Popsicle, Transducer Direct | When told    | Not possible, it sends while it is connected |
+| Bookoo                      | Not possible | With a command each                          |
+| CoffeeSensor                | Not possible | Not possible, it sends while it is connected |
+
+Whether it can be set to zero the driver says (`supportsZeroing`), and one that cannot is
+not told to. A new screen offers that only for a sensor that measures the brew, is there
+and can (`canZeroPressure()`); the form of today for every one that measures the brew.
 
 - An espresso that opens sets its sensor to zero and has it send. A sensor that
   connects later, or for which an espresso is chosen, is told to stop, 300 ms later
@@ -1374,6 +1378,12 @@ without a start script can start a brew that does not record it.
 - After a reset only a sensor that starts brews is listened to. The thermometer
   starts the next one only after it was cooler than that once, or the water that is
   still hot would start it at once.
+- A view that shows what the sensors measure before the brew hears them as well then
+  (`standing` of the listener): each reading of one that will measure the brew, from the
+  opening to the start, also in the wait for the first weight, and again from the reset
+  on. Nothing of it is recorded, and no sensor is told anything for it. A pressure sensor
+  that sends nothing is told of then also where its pressure starts no brew. The form of
+  today asks for none of this.
 - A brew can begin before its form is ready and before a reset is through, as both
   set the scale back first. It has its sensors from its start on, and keeps them when
   the rest is done: the pressure sensor is set to zero with that start and no more.
@@ -1481,6 +1491,14 @@ the user to the machine then, and a stop at the same moment would start it again
 The Move 2 also gets the stop again when it came before the start was through.
 Their files are `move2.ts` and `xenia.ts`.
 
+Outside of a shot a machine tells a brew nothing. What it measures then its part says to
+whoever asks (`standing()`), as the driver holds it and without a word to the machine: that
+of a Meticulous and of a Move 2 as long as they are in reach, and that of a Sanremo YOU once
+its connection is open. The form leaves opening it to the brew, so nothing is known of a
+Sanremo YOU before the first one. Of a Meticulous that was lost in a shot its driver goes on
+to hold the last report of that, so its part knows nothing until there is another one. A Xenia
+would have to be asked for each value, and says nothing here.
+
 The part of the Sanremo YOU has three files: `sanremo.ts` starts it and tells
 YOUmod, its other firmware, that the app holds a weight; `sanremo-reader.ts` makes
 readings and shots of its status; `sanremo-stop.ts` stops it. The driver stops only
@@ -1545,9 +1563,42 @@ the coffee runs on after a stop of each program, for a new brew as it is set and
 barista mode as it was learned. The `moments$` say at once that the first search has found
 the machine, that a series of shots can listen to it, or that it goes, the first and the last
 before the driver changes hands. Whether one is there says only the `connection`: a machine
-that is connected again comes without a moment, and a single brew is not told that its
-machine is ready. A brew that runs already stops when a Xenia is found (`endsRunningBrew` of
-the table).
+that is connected again does not come once more, and the form of today tells no single brew
+that its machine is ready. A brew that runs already stops when a Xenia is found
+(`endsRunningBrew` of the table).
+
+The machine of a method is looked for, held and given back in one place for all of them,
+`MachineConnections` (`src/brew-session/machine-connections.service.ts`). What that means for
+each kind stands in `accessTo()` (`machines/machine-access.ts`): how it is found, what it is
+asked then, as the scripts of a Xenia and the profiles of a Meticulous, how long a search
+takes at most, what ends a driver that goes on trying by itself, and how it is let go. The
+Sanremo YOU comes from `SanremoMachines`, as it accepts one connection and its own screens
+may have that already.
+
+One search, with the machine that it finds, is a `MachineSearch` (`held-machine.ts` beside the
+service). While it goes on another method can be chosen, or the screen left. The machine is
+given back then (`isGivenBack`), and whatever it answers after that is for nobody: no brew
+reads or starts it, and no message about it follows the user. A `HeldMachine` holds one at a
+time, and none once it is disposed of: a form that is left can still have its method to follow.
+
+A screen gets the machine of its method with `of()`, a `MachineOfMethod`. It follows the
+method also while its page is in the background, and says nothing to the user: how the machine
+stands is for the screen to show. In the turn in which a method is chosen its machine counts as
+looked for, so nobody takes what is known of the one before for it. As long as that lasts no
+brew can be started there, so each search ends after a while and the machine counts as out of
+reach: 10 s for one in the network, 40 s for a Move 2, whose driver tries twice. One that
+answers, but does not tell its scripts or profiles within 10 s more, is there without them.
+Their `names`, and those of the places of a Sanremo YOU with YOUmod, are for the screen, by
+what a brew stores of them. What is stored of the method meanwhile reaches the driver at once,
+as the lag that a shot has taught, but no other address: a shot has to be stopped where it was
+started. "Connect again" (`connectAgain()`) begins a new search, at the address that is stored
+by then. The brew has the driver from that moment on: a start goes to the machine and tells
+when it did not get through. Where it was looked for in vain, only the driver of a Move 2 goes
+on trying, as it tells once the machine is back.
+
+The machine part of the form of today covers the form with a message while it looks for a
+machine, so it takes a `HeldMachine` (`open()`) and goes by each step of the search itself. That
+one has no end but the one of the driver.
 
 `MachineLink` (`src/brew-session/machine-link.ts`) is the one place that uses the machine of
 a brew. It makes the part, anew for each driver, and says what a start of the brew means
@@ -1571,7 +1622,7 @@ in reach. A Xenia answers an error without any value: that is a gap in the graph
 not 0 bar, and four seconds without a value count as a lost connection. A script or
 a stop that it answers with an error has failed like one that does not get through.
 A machine that answers only once another method was chosen or the form was left is
-none of this brew (`isGivenBack()` of the machine part): nothing reads or starts it,
+none of this brew (`isGivenBack` of its search): nothing reads or starts it,
 and no message about it follows the user. A brew of the form that begins without its
 machine, or loses it before the shot shows, runs on from the tap, and the shot that
 shows later begins no time anew; one that waits for the machine begins with its shot
@@ -1723,9 +1774,29 @@ one fills; one that was missing at the start may join later, but never a machine
 That one is held as well, as `follow()` is called for every device that comes or
 goes; without that its value would have no supplier any more once it fails. The
 temperature that a Move 2 has at the start is no live value: a thermometer that
-joins takes over from it. A machine that could not be reached as the brew began
-leaves its values to the devices beside it, and to those that connect before it
-answers. From then on it brings only what nobody else measures.
+joins takes over from it. A machine that is out of reach as the brew begins leaves
+its values to the devices beside it. One that the brew looks for with its start in
+vain, a Sanremo YOU or a Meticulous, leaves them also to those that connect before it
+answers. Of a Move 2 and a Xenia only the connection says that they are away, and from a
+device that connects later nothing is taken in their place, which is known to be wrong
+(`one-supplier.characterization.spec.ts`). Once such a machine answers, it brings only
+what nobody else measures.
+
+The sources of a brew tell a machine that was out of reach before the start from one
+that goes in the brew. The first is missing (`machineMissing`) until it has sent
+something: a view leaves its values out, as nobody waits for them. The second is away
+(`away`), and its values keep their places, as they go on once it is back. The form of
+today shows both alike.
+
+The connection of a machine only says how the last search for it went. A brew hears more:
+that it answers no more (`machineLost()`), which counts as away until it sends something
+again, and that it sends something although it was looked for in vain (`machineAnswered()`).
+A Move 2 is the exception, as its connection tells a loss itself: that then says as well
+when the machine is back. A machine that sends something by the start measures the brew,
+however it was looked for before, so who measures does not change with the tap. And what
+was heard of a machine ends as it is let go (`machineGoes()`), because another method is
+chosen or it is looked for again. Nobody calls the first and the last of these for the form
+of today: what that offers, says and shows would change with a loss.
 
 An attempt to connect can take seconds to fail, and the coffee is in the cup by
 then. So a Meticulous whose connection has broken since the form opened, as its
@@ -1967,7 +2038,7 @@ The brew form and its parts reference each other directly, up and down the
 flowchart LR
     Form[BrewBrewingComponent<br/>brew form, 2900 lines]
     Graph[BrewBrewingGraphComponent<br/>graph, start and stop of a brew, 2100 lines]
-    Dev[BrewBrewingPreparationDeviceComponent<br/>machine of the brew, 1900 lines]
+    Dev[BrewBrewingPreparationDeviceComponent<br/>machine of the brew, 1800 lines]
     Timer[BrewTimerComponent<br/>timer of the brew]
     Flow[BrewFlowComponent<br/>live view, a modal]
     Max[BrewMaximizeControlsComponent<br/>maximised controls, a modal]
@@ -2308,6 +2379,17 @@ rules, data classes, interfaces src/stores/**/*-rules.ts, src/brew-session/rules
   weight. `counted` is the last weight that the brew has taken, which stays while
   the user ignores the scale or a lifted cup is refused, and `onScale` what lies on
   the scale, also beside a machine that weighs.
+- Before the brew a `BrewReading` has what lies on the scale and, for a view that asks for it,
+  what sensors and machine measure by then. `StandingReadings`
+  (`src/brew-session/standing-readings.ts`) hands both to the path (`show()`), which records
+  nothing of it: each reading of a sensor, and once a second what the driver of the
+  [machine](#preparation-devices-machines) holds, until its shot shows. That can be long after
+  the start of the brew, or never, where somebody has begun it at the scale or the machine did
+  not take the start (`awaitsReadings()` of `MachineLink`). Each look at the machine also says
+  how it stands, as nothing else does before a shot: one that was lost between two shots
+  answers again, and one that has shown something but does not any more is away, so what stands
+  beside it is shown in its place. The timer for that ends with the brew. `counted` stays empty
+  until the brew has taken a weight. The form of today does without it.
 - What devices have measured of the whole brew is a `Measured`: the amounts of water
   and beverage, the temperature that the machine is set to and the name of its
   profile. `MeasuredValues` (`src/brew-session/measured-values.ts`) is the only place
@@ -2334,10 +2416,12 @@ rules, data classes, interfaces src/stores/**/*-rules.ts, src/brew-session/rules
   with the brew, not by the ticks.
 - What that folder imports is limited, so that a brew can be tested
   without a DOM: no screen, no component and no native plugin, and of the
-  packages only `rxjs`, `moment` and the signals of Angular. The file that opens a
-  session for a screen is the one exception, and it knows no screen either. ESLint
-  checks this (`eslint.config.mjs`), and `e2e/layers.check.ts` tries its lists with
-  the packages and folders of the app.
+  packages only `rxjs`, `moment` and the signals of Angular. Two files are the
+  exceptions, as they inject: the one that opens a session for a screen
+  (`brew-sessions.service.ts`) and the one that holds the machine of a method for it
+  (`machine-connections.service.ts`). They know no screen either. ESLint checks this
+  (`eslint.config.mjs`), and `e2e/layers.check.ts` tries its lists with the packages
+  and folders of the app.
 - A device driver talks to one scale, sensor or machine. The layers above use it,
   a rule only its types and enums. A connection that several parts of the app
   share is held once, and new code takes it from there: the scale and the sensors

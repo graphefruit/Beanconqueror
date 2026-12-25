@@ -447,4 +447,72 @@ describe('BrewBrewingPreparationDeviceComponent - Move 2 out of reach', () => {
     expect(component.preparationDevice).toBeUndefined();
     expect(showInfoToast).not.toHaveBeenCalled();
   });
+
+  describe('let go while the message about the search still closes', () => {
+    /** Another method is chosen once the machine has answered, or did not. */
+    const chooseAnother = async () => {
+      let isGone!: () => void;
+      alert.hideLoadingSpinner.and.returnValue(
+        new Promise<void>((resolve) => (isGone = resolve)),
+      );
+      void component.instancePreparationDevice();
+      await pass(NO_ANSWER_MS);
+      expect(alert.hideLoadingSpinner).toHaveBeenCalledTimes(1);
+
+      preparation = method('filter', PreparationDeviceType.NONE);
+      await component.instancePreparationDevice();
+      isGone();
+      await pass();
+    };
+
+    it('is no machine of the next method', async () => {
+      const told = jasmine.createSpy('moments');
+      component.moments.subscribe(told);
+      await chooseAnother();
+
+      expect(component.preparationDevice).toBeUndefined();
+      expect(told).toHaveBeenCalledOnceWith({ kind: 'goes' });
+    });
+
+    it('is not said to be away any more', async () => {
+      ble.inReach = false;
+      await chooseAnother();
+
+      expect(alert.showMessage).not.toHaveBeenCalled();
+    });
+  });
+
+  it('leaves the message of the next search on the form where that begins while the one of the first still opens', async () => {
+    let isUp!: () => void;
+    alert.showLoadingSpinner.and.returnValues(
+      new Promise<void>((resolve) => (isUp = resolve)),
+      Promise.resolve(),
+    );
+    ble.inReach = false;
+    void component.instancePreparationDevice();
+    await pass();
+    void component.instancePreparationDevice();
+    await pass();
+    isUp();
+    await pass();
+    expect(alert.hideLoadingSpinner).not.toHaveBeenCalled();
+
+    await pass(NO_ANSWER_MS);
+    expect(alert.hideLoadingSpinner).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks the machine for nothing where the form is left while the message about the search still opens', async () => {
+    let isUp!: () => void;
+    alert.showLoadingSpinner.and.returnValue(
+      new Promise<void>((resolve) => (isUp = resolve)),
+    );
+    void component.instancePreparationDevice();
+    await pass();
+    fixture.destroy();
+    isUp();
+    await advance(NO_ANSWER_MS);
+
+    expect(ble.connects).toBe(0);
+    expect(alert.hideLoadingSpinner).toHaveBeenCalledTimes(1);
+  });
 });

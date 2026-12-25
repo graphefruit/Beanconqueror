@@ -327,6 +327,19 @@ export class RenderedBrewDriver implements BrewSessionDriver {
     await this.wait(connectsFor);
   }
 
+  public machineIs(): ReturnType<BrewSessionDriver['machineIs']> {
+    const connection = this.graph.machine()?.connection();
+    if (!connection) {
+      return undefined;
+    }
+    const { connected } = connection;
+    return connected === undefined
+      ? 'looked for'
+      : connected
+        ? 'there'
+        : 'away';
+  }
+
   public async connectMachineAgain(): Promise<void> {
     const name = this.text('PREPARATION_MACHINE_RECONNECT');
     const row = [...this.element.querySelectorAll('ion-item')].find(
@@ -422,6 +435,10 @@ export class RenderedBrewDriver implements BrewSessionDriver {
 
   public isCovered(): boolean {
     return this.around.busy;
+  }
+
+  public sources(): ReturnType<BrewSessionDriver['sources']> {
+    return this.graph.sources();
   }
 
   public reading(): BrewReading {

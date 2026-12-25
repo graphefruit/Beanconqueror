@@ -18,6 +18,7 @@ import type {
   WeightStop,
 } from '../brew-session';
 import type { StopCause } from '../rules/machine-stop-rules';
+import type { MeasureSources } from '../rules/measure-sources';
 import { BaristaScreen } from './barista-screen';
 import { MachineStub } from './machine-stubs';
 import { NearbyDevices } from './phone-bluetooth';
@@ -190,6 +191,8 @@ export interface BrewSessionDriver {
   shows(key: string): boolean;
   /** Chooses the other method, or the first one again, whose machine then has a second to connect, or so many ms. */
   changeMethod(connectsFor?: number): Promise<void>;
+  /** How the machine of the method stands, as far as what runs the brew knows it; undefined where it has none. */
+  machineIs(): 'looked for' | 'there' | 'away' | undefined;
   /** Taps "Connect again" at a machine that is out of reach; the form goes on meanwhile. */
   connectMachineAgain(): Promise<void>;
   /**
@@ -250,6 +253,8 @@ export interface BrewSessionDriver {
   running(): readonly string[];
   /** A message to wait covers the app. */
   isCovered(): boolean;
+  /** Who measures the brew, as a view shows it. */
+  sources(): MeasureSources;
   /** All that is measured at this moment, as a view reads it that opens in the middle. */
   reading(): BrewReading;
   /** Each change of that since the brew was opened. */

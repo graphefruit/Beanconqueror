@@ -3,6 +3,19 @@ type Answer = (path: string, request: RequestInit) => Promise<Response>;
 /** Who answers at which address in the test that runs. */
 const answers = new Map<string, Answer>();
 
+let wire: string[] = [];
+
+/** From now on all that a machine is asked and told goes into the returned list, in its order. */
+export function tapWire(): readonly string[] {
+  wire = [];
+  return wire;
+}
+
+/** What goes to a machine; the requests to answerAt() are noted there by themselves. */
+export function noteOnWire(line: string): void {
+  wire.push(line);
+}
+
 /**
  * Stands in for the network at one address: what the app asks there goes to
  * `answer`, everything else goes on as before. In a browser CapacitorHttp
@@ -16,9 +29,12 @@ export function answerAt(address: string, answer: Answer): void {
     spyOn(window, 'fetch').and.callFake((url, request = {}) => {
       const asked = typeof url === 'string' ? url : '';
       const known = [...answers.keys()].find((at) => asked.startsWith(at));
-      return known === undefined
-        ? network(url, request)
-        : answers.get(known)(asked.slice(known.length), request);
+      if (known === undefined) {
+        return network(url, request);
+      }
+      const path = asked.slice(known.length);
+      noteOnWire(`${request.method ?? 'GET'} ${path}`);
+      return answers.get(known)(path, request);
     });
   }
   answers.set(address, answer);

@@ -34,3 +34,19 @@ export function makePreparationDevice(
       return null;
   }
 }
+
+/**
+ * The driver of the machine that a method has. None for a method without one, nor for a machine
+ * whose address nobody has entered yet.
+ */
+export function deviceOfMethod(
+  _http: HttpClient,
+  _preparation: Preparation,
+): PreparationDevice | null {
+  const device = makePreparationDevice(
+    _preparation.connectedPreparationDevice.type,
+    _http,
+    _preparation,
+  );
+  return device?.getAddress() ? device : null;
+}

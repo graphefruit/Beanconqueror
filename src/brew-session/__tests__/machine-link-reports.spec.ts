@@ -262,6 +262,25 @@ describe('What a machine reports', () => {
     expect(told).toEqual([['startsLate']]);
   });
 
+  it('are awaited from the moment on in which the brew listens until the first that tells what the machine measures', () => {
+    expect(link.awaitsReadings()).withContext('before the brew').toBeFalse();
+    begin('scaleButton');
+    expect(link.awaitsReadings()).toBeTrue();
+    machine.shotStarted({}, STARTED);
+    expect(link.awaitsReadings()).toBeTrue();
+    machine.frame({ pressure: 9 });
+    expect(link.awaitsReadings()).toBeFalse();
+    machine.lost();
+    expect(link.awaitsReadings()).withContext('once lost').toBeFalse();
+
+    link.leave();
+    expect(link.awaitsReadings()).withContext('after the brew').toBeFalse();
+    link.resume();
+    expect(link.awaitsReadings()).withContext('resumed').toBeTrue();
+    link.leave();
+    expect(link.awaitsReadings()).toBeFalse();
+  });
+
   describe('of its connection', () => {
     const lost = () => machine.lost();
     const unreachable = () => machine.unreachable();

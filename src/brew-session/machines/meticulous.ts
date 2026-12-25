@@ -5,12 +5,14 @@ import { shotStart } from '../rules/start-rules';
 import type { WeightStopTarget } from '../rules/weight-stop';
 import type {
   BrewMachine,
+  MachineFrame,
   MachineListener,
   MachineOptions,
   MachineStopResult,
 } from './brew-machine';
 import { MachineListening } from './machine-listening';
 import {
+  frameOf,
   MeticulousReader,
   type MeticulousReportSource,
 } from './meticulous-reader';
@@ -40,6 +42,8 @@ function isRefusal(answer: unknown): boolean {
 export class MeticulousBrewMachine implements BrewMachine {
   public readonly type = PreparationDeviceType.METICULOUS;
   private listening: MachineListening | undefined;
+  /** That of the last listening, which knows of a loss also after the end. */
+  private reader: MeticulousReader | undefined;
   /** Settled once the start is through; undefined as long as the brew has given none. */
   private starting: Promise<void> | undefined;
 
@@ -77,6 +81,13 @@ export class MeticulousBrewMachine implements BrewMachine {
 
   public weightStop(): WeightStopTarget | null {
     return null;
+  }
+
+  /** Its driver keeps the last report also while the connection is away. */
+  public standing(): MachineFrame | undefined {
+    const isGone = this.isAway() || this.reader?.isSilent();
+    const report = isGone ? undefined : this.driver.getActualShotData();
+    return report && frameOf(report);
   }
 
   private async startProfile(
@@ -126,7 +137,12 @@ export class MeticulousBrewMachine implements BrewMachine {
           : undefined,
       );
     }
-    new MeticulousReader(this.driver, listening, resumed, !connected).begin();
+    this.reader = new MeticulousReader(this.driver, listening, {
+      resumed,
+      toldLost: !connected,
+      before: this.reader,
+    });
+    this.reader.begin();
   }
 
   /** Waits for the start. False once that has failed, true also where the brew has given none. */

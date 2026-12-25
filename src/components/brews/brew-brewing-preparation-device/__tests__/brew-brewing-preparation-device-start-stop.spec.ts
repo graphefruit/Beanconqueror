@@ -8,11 +8,17 @@ import { TranslateService } from '@ngx-translate/core';
 import { Brew } from '../../../../classes/brew/brew';
 import { Preparation } from '../../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
+import { Move2Device } from '../../../../classes/preparationDevice/move2/move2Device';
 import { PreparationDevice } from '../../../../classes/preparationDevice/preparationDevice';
-import { SanremoYOUParams } from '../../../../classes/preparationDevice/sanremo/sanremoYOUDevice';
+import {
+  SanremoYOUDevice,
+  SanremoYOUParams,
+} from '../../../../classes/preparationDevice/sanremo/sanremoYOUDevice';
+import { XeniaDevice } from '../../../../classes/preparationDevice/xenia/xeniaDevice';
 import { StorageClass } from '../../../../classes/storageClass';
 import { SanremoYOUMode } from '../../../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { EventQueueService } from '../../../../services/queueService/queue-service.service';
+import { TabletLayoutService } from '../../../../services/tabletLayout/tablet-layout.service';
 import { UIAlert } from '../../../../services/uiAlert';
 import { UIBeanStorage } from '../../../../services/uiBeanStorage';
 import { UIBrewHelper } from '../../../../services/uiBrewHelper';
@@ -26,6 +32,8 @@ import { prefillIndex } from '../../../../stores/brews/brew-prefill-index';
 import { BrewPrefillStore } from '../../../../stores/brews/brew-prefill.store';
 import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
 import { SanremoMachines } from '../../../../stores/sanremo/sanremo-machines.service';
+import { driverDouble } from '../../../../test-utils/driver-double';
+import { CHOSEN_ROLE } from '../../../ui/choice-sheet/choice-sheet.component';
 import { BrewBrewingPreparationDeviceComponent } from '../brew-brewing-preparation-device.component';
 
 /** A brew of method `m1` as the storage holds it. */
@@ -44,38 +52,43 @@ function storedBrew(
   };
 }
 
-/** The private parts that start a new brew. */
-interface Starting {
-  startsStop: boolean;
-  instanceSanremoYOUPreparationDevice(device: unknown): Promise<void>;
-  instanceMove2PreparationDevice(device: unknown): Promise<void>;
-  instanceXeniaPreparationDevice(device: unknown): Promise<void>;
+/** What the group of a Sanremo YOU does when its row is tapped. */
+interface SanremoGroup {
   chooseSanremoProgram(): Promise<void>;
-  openSheet: () => Promise<unknown>;
-  device: { set(device: unknown): void };
 }
+
+const { SANREMO_YOU, MOVE2, XENIA } = PreparationDeviceType;
+
+/** None of them is there, but the Xenia, whose settings only a machine that answers brings. */
+const MACHINES = {
+  [SANREMO_YOU]: () =>
+    driverDouble(SanremoYOUDevice, {
+      deviceConnected: () => Promise.reject(new Error('not reachable')),
+      usePreparation: () => undefined,
+    }),
+  [MOVE2]: () =>
+    driverDouble(Move2Device, {
+      connect: (_connected: () => void, failed: () => void) => failed(),
+      destroy: () => undefined,
+    }),
+  [XENIA]: () =>
+    driverDouble(XeniaDevice, {
+      deviceConnected: () => Promise.resolve(true),
+      getScripts: () => Promise.resolve([]),
+      mapScriptsAndSaveTemp: () => undefined,
+      scriptList: [],
+    }),
+};
 
 describe('BrewBrewingPreparationDeviceComponent - stop of a new brew', () => {
   let component: BrewBrewingPreparationDeviceComponent;
-  let starting: Starting;
   let preparation: Preparation;
   let lastBrews: Brew[];
   let stored: Record<string, unknown>[];
 
-  const sanremo = {
-    deviceConnected: () => Promise.reject(new Error('not reachable')),
-    usePreparation: () => undefined,
-  };
-  const move2 = {
-    connect: (_connected: () => void, failed: () => void) => failed(),
-    destroy: () => undefined,
-  };
-  const xenia = {
-    deviceConnected: () => Promise.resolve(),
-    getScripts: () => Promise.resolve([]),
-    mapScriptsAndSaveTemp: () => undefined,
-    scriptList: [],
-  };
+  /** What the machine of the method is, and what is chosen in the sheet that opens. */
+  let device: PreparationDevice;
+  let chosen: SanremoYOUMode;
 
   /** The newest brew with the machine, which the form copies as before. */
   function lastBrew(type: PreparationDeviceType, params: object): Brew {
@@ -90,21 +103,21 @@ describe('BrewBrewingPreparationDeviceComponent - stop of a new brew', () => {
     preparation = new Preparation();
     preparation.config.uuid = 'm1';
     stored = [
-      storedBrew('b1', 100, 'daterra', PreparationDeviceType.SANREMO_YOU, {
+      storedBrew('b1', 100, 'daterra', SANREMO_YOU, {
         selectedMode: SanremoYOUMode.PROFILE_P1_CONTROLLING,
         stopAtWeight: 38,
       }),
-      storedBrew('b2', 200, 'kenia', PreparationDeviceType.SANREMO_YOU, {
+      storedBrew('b2', 200, 'kenia', SANREMO_YOU, {
         selectedMode: SanremoYOUMode.PROFILE_P1_CONTROLLING,
         stopAtWeight: 42,
       }),
-      storedBrew('b3', 300, 'daterra', PreparationDeviceType.SANREMO_YOU, {
+      storedBrew('b3', 300, 'daterra', SANREMO_YOU, {
         selectedMode: SanremoYOUMode.PROFILE_P2_CONTROLLING,
         stopAtWeight: 45,
       }),
     ];
     lastBrews = [
-      lastBrew(PreparationDeviceType.SANREMO_YOU, {
+      lastBrew(SANREMO_YOU, {
         selectedMode: SanremoYOUMode.PROFILE_P1_CONTROLLING,
         stopAtWeight: 40,
       }),
@@ -142,7 +155,22 @@ describe('BrewBrewingPreparationDeviceComponent - stop of a new brew', () => {
             showMessage: () => Promise.resolve(),
           },
         },
-        { provide: UIPreparationHelper, useValue: {} },
+        {
+          provide: UIPreparationHelper,
+          useValue: { getConnectedDevice: () => device },
+        },
+        { provide: TabletLayoutService, useValue: { tablet: () => false } },
+        {
+          provide: ModalController,
+          useValue: {
+            create: () =>
+              Promise.resolve({
+                present: () => Promise.resolve(),
+                onWillDismiss: () =>
+                  Promise.resolve({ data: chosen, role: CHOSEN_ROLE }),
+              }),
+          },
+        },
         {
           provide: SanremoMachines,
           useValue: {
@@ -154,7 +182,6 @@ describe('BrewBrewingPreparationDeviceComponent - stop of a new brew', () => {
         { provide: UISettingsStorage, useValue: {} },
         { provide: UIPreparationStorage, useValue: {} },
         { provide: ChangeDetectorRef, useValue: {} },
-        { provide: ModalController, useValue: {} },
         { provide: UIBrewHelper, useValue: {} },
         { provide: EventQueueService, useValue: {} },
         {
@@ -169,12 +196,22 @@ describe('BrewBrewingPreparationDeviceComponent - stop of a new brew', () => {
     component.data = new Brew();
     component.data.bean = 'daterra';
     spyOn(component.data, 'getPreparation').and.returnValue(preparation);
-    starting = component as unknown as Starting;
-    starting.startsStop = true;
   });
 
   function machine(params: Record<string, unknown>): void {
     preparation.connectedPreparationDevice.customParams = params;
+  }
+
+  /** Chooses the method of the machine for the brew, which is a new one unless it is `repeated`. */
+  function choose(type: keyof typeof MACHINES, repeated = false) {
+    preparation.connectedPreparationDevice.type = type;
+    device = MACHINES[type]();
+    return component.instancePreparationDevice(null, repeated);
+  }
+
+  function chooseProgram(program: SanremoYOUMode): Promise<void> {
+    chosen = program;
+    return (component as unknown as SanremoGroup).chooseSanremoProgram();
   }
 
   const weight = () =>
@@ -183,7 +220,7 @@ describe('BrewBrewingPreparationDeviceComponent - stop of a new brew', () => {
   it('starts per bean from the last brew with the bean on the program', async () => {
     machine({ stopWeightStart: 'bean', brewStopAtWeightP1: 36 });
 
-    await starting.instanceSanremoYOUPreparationDevice(sanremo);
+    await choose(SANREMO_YOU);
 
     expect(weight()).toBe(38);
     // The rest of the settings still come from the last brew with the machine.
@@ -195,7 +232,7 @@ describe('BrewBrewingPreparationDeviceComponent - stop of a new brew', () => {
   it('starts with the fixed value of the program when chosen', async () => {
     machine({ stopWeightStart: 'fixed', brewStopAtWeightP1: 36 });
 
-    await starting.instanceSanremoYOUPreparationDevice(sanremo);
+    await choose(SANREMO_YOU);
 
     expect(weight()).toBe(36);
   });
@@ -204,7 +241,7 @@ describe('BrewBrewingPreparationDeviceComponent - stop of a new brew', () => {
     // A machine connected before keeps what the app did before.
     machine({});
 
-    await starting.instanceSanremoYOUPreparationDevice(sanremo);
+    await choose(SANREMO_YOU);
 
     expect(weight()).toBe(42);
   });
@@ -213,16 +250,15 @@ describe('BrewBrewingPreparationDeviceComponent - stop of a new brew', () => {
     machine({ stopWeightStart: 'bean', brewStopAtWeightP1: 36 });
     component.data.bean = 'brazil';
 
-    await starting.instanceSanremoYOUPreparationDevice(sanremo);
+    await choose(SANREMO_YOU);
 
     expect(weight()).toBe(36);
   });
 
   it('keeps the stop of a repeated or edited brew', async () => {
     machine({ stopWeightStart: 'fixed', brewStopAtWeightP1: 36 });
-    starting.startsStop = false;
 
-    await starting.instanceSanremoYOUPreparationDevice(sanremo);
+    await choose(SANREMO_YOU, true);
 
     expect(weight()).toBe(40);
   });
@@ -233,17 +269,12 @@ describe('BrewBrewingPreparationDeviceComponent - stop of a new brew', () => {
       brewStopAtWeightP1: 36,
       brewStopAtWeightP2: 44,
     });
-    await starting.instanceSanremoYOUPreparationDevice(sanremo);
-    starting.openSheet = () =>
-      Promise.resolve(SanremoYOUMode.PROFILE_P2_CONTROLLING);
-
-    await starting.chooseSanremoProgram();
+    await choose(SANREMO_YOU);
+    await chooseProgram(SanremoYOUMode.PROFILE_P2_CONTROLLING);
     expect(weight()).toBe(44);
 
     component.data.preparationDeviceBrew.params.stopAtWeight = 50;
-    starting.openSheet = () =>
-      Promise.resolve(SanremoYOUMode.PROFILE_P1_CONTROLLING);
-    await starting.chooseSanremoProgram();
+    await chooseProgram(SanremoYOUMode.PROFILE_P1_CONTROLLING);
     expect(weight()).toBe(50);
   });
 
@@ -252,12 +283,10 @@ describe('BrewBrewingPreparationDeviceComponent - stop of a new brew', () => {
     machine({});
     stored = [];
 
-    await starting.instanceSanremoYOUPreparationDevice(sanremo);
+    await choose(SANREMO_YOU);
     expect(weight()).toBe(40);
 
-    starting.openSheet = () =>
-      Promise.resolve(SanremoYOUMode.PROFILE_P3_CONTROLLING);
-    await starting.chooseSanremoProgram();
+    await chooseProgram(SanremoYOUMode.PROFILE_P3_CONTROLLING);
     expect(weight()).toBe(40);
   });
 
@@ -265,7 +294,7 @@ describe('BrewBrewingPreparationDeviceComponent - stop of a new brew', () => {
     machine({ brewStopAtWeightP1: 0 });
     stored = [];
 
-    await starting.instanceSanremoYOUPreparationDevice(sanremo);
+    await choose(SANREMO_YOU);
 
     expect(weight()).toBe(0);
   });
@@ -273,7 +302,7 @@ describe('BrewBrewingPreparationDeviceComponent - stop of a new brew', () => {
   it('takes the stop of the bean chosen after the machine connected', async () => {
     machine({ stopWeightStart: 'bean', brewStopAtWeightP1: 36 });
     component.data.bean = '';
-    await starting.instanceSanremoYOUPreparationDevice(sanremo);
+    await choose(SANREMO_YOU);
     expect(weight()).toBe(36);
 
     component.data.bean = 'kenia';
@@ -287,7 +316,7 @@ describe('BrewBrewingPreparationDeviceComponent - stop of a new brew', () => {
 
   it('keeps a weight the user changed when the bean changes', async () => {
     machine({ stopWeightStart: 'bean', brewStopAtWeightP1: 36 });
-    await starting.instanceSanremoYOUPreparationDevice(sanremo);
+    await choose(SANREMO_YOU);
     component.data.preparationDeviceBrew.params.stopAtWeight = 50;
 
     component.data.bean = 'kenia';
@@ -298,8 +327,8 @@ describe('BrewBrewingPreparationDeviceComponent - stop of a new brew', () => {
 
   it('changes no stop of a repeated brew when the bean changes', async () => {
     machine({ stopWeightStart: 'bean', brewStopAtWeightP1: 36 });
-    starting.startsStop = false;
-    await starting.instanceSanremoYOUPreparationDevice(sanremo);
+
+    await choose(SANREMO_YOU, true);
 
     component.data.bean = 'kenia';
     component.beanChanged();
@@ -309,9 +338,9 @@ describe('BrewBrewingPreparationDeviceComponent - stop of a new brew', () => {
 
   it('starts a Move 2 with its fixed value', async () => {
     machine({ stopWeightStart: 'fixed', brewStopAtWeight: 33 });
-    lastBrews = [lastBrew(PreparationDeviceType.MOVE2, { stopAtWeight: 40 })];
+    lastBrews = [lastBrew(MOVE2, { stopAtWeight: 40 })];
 
-    await starting.instanceMove2PreparationDevice(move2);
+    await choose(MOVE2);
 
     expect(weight()).toBe(33);
   });
@@ -323,15 +352,13 @@ describe('BrewBrewingPreparationDeviceComponent - stop of a new brew', () => {
       brewByWeightActive: true,
     });
     lastBrews = [
-      lastBrew(PreparationDeviceType.XENIA, {
+      lastBrew(XENIA, {
         scriptAtWeightReachedNumber: 40,
         brew_by_weight_active: false,
       }),
     ];
 
-    // Who chose the method notes which machine it asks.
-    Object.assign(component, { activeConnectingDevice: xenia });
-    await starting.instanceXeniaPreparationDevice(xenia);
+    await choose(XENIA);
 
     expect(component.data.preparationDeviceBrew.params).toEqual(
       jasmine.objectContaining({
@@ -343,19 +370,17 @@ describe('BrewBrewingPreparationDeviceComponent - stop of a new brew', () => {
 
   describe('in the barista mode', () => {
     let params: SanremoYOUParams;
-    let device: PreparationDevice;
     let fresh: Preparation;
 
-    beforeEach(() => {
+    beforeEach(async () => {
       component.baristamode = true;
-      params = new SanremoYOUParams();
-      params.stopAtWeightP1 = 30;
-      params.stopAtWeightP2 = 40;
-      component.data.preparationDeviceBrew.type =
-        PreparationDeviceType.SANREMO_YOU;
-      component.data.preparationDeviceBrew.params = params;
-      device = new PreparationDevice(undefined as never, preparation);
-      starting.device.set(device);
+      machine({ stopAtWeightP1: 30, stopAtWeightP2: 40 });
+      preparation.connectedPreparationDevice.type = SANREMO_YOU;
+      device = driverDouble(SanremoYOUDevice, {
+        deviceConnected: () => Promise.resolve(true),
+      });
+      await component.instancePreparationDevice();
+      params = component.data.preparationDeviceBrew.params as SanremoYOUParams;
       // The machine page stored a new preparation meanwhile.
       fresh = new Preparation();
       fresh.config.uuid = 'm1';

@@ -1,10 +1,12 @@
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { itKnownWrong } from '../../test-utils/known-wrong';
-import { BleThermometer } from './ble-sensors';
+import { BlePressureSensor, BleThermometer } from './ble-sensors';
 import { inNumbers, pressed, weighed } from './brew-in-numbers';
 import { BrewSessionDriver, ENDS_WHEN_DRY } from './brew-session-driver';
+import { howMachineStands } from './how-machine-stands';
 import {
   aMeticulous,
+  MachineStub,
   METICULOUS_SHOT_IN_NUMBERS,
   MeticulousStub,
   SanremoStub,
@@ -375,6 +377,88 @@ describe('The devices of a brew', () => {
         .withContext('once the next one begins')
         .toEqual(new Set([BAR]));
     });
+  });
+
+  describe('say of their machine', () => {
+    const machineIs = () => howMachineStands(driver.sources());
+
+    it('that it is missing where it has gone before the start, until it is back', async () => {
+      const machine = new Move2Stub();
+      await openEspresso({ machine });
+      machine.goAway();
+      await driver.wait(1000);
+      await driver.press('start');
+      await driver.wait(3000);
+      expect(machineIs()).toBe('missing');
+
+      machine.comeBack();
+      await driver.wait(12_000);
+      expect(pressures().length).toBeGreaterThan(0);
+      expect(machineIs()).toBe('there');
+
+      machine.goAway();
+      await driver.wait(1000);
+      expect(machineIs()).toBe('gone');
+    });
+
+    it('that it is missing where it cannot be reached as the brew begins, until it answers', async () => {
+      expectUnseen([jasmine.stringContaining('could not connect')]);
+      const machine = new SanremoStub();
+      await openEspresso({ machine });
+      machine.dropSocket();
+      await driver.press('start');
+      await driver.wait(3000);
+      expect(machineIs()).toBe('missing');
+
+      machine.takeSockets();
+      await driver.wait(6000);
+      expect(pressures().length).toBeGreaterThan(0);
+      expect(machineIs()).toBe('there');
+    });
+
+    it('that it is away, but not missing, where it goes in the shot', async () => {
+      const machine = new Move2Stub();
+      await startEspresso({ machine });
+      await driver.wait(3000);
+      expect(machineIs()).toBe('there');
+
+      machine.goAway();
+      await driver.wait(3000);
+      expect(machineIs()).toBe('gone');
+    });
+  });
+
+  describe('that come into a brew which has begun without its machine', () => {
+    /** The sensor connects two seconds after the start, and measures for five more. */
+    const begin = async (machine: MachineStub, goes: () => void) => {
+      const pressure = new BlePressureSensor();
+      pressure.put(BAR);
+      pressure.switchOff();
+      await openEspresso({ machine, scale: undefined, devices: { pressure } });
+      goes();
+      await driver.wait(1000);
+      await driver.press('start');
+      await driver.wait(2000);
+      pressure.switchOn();
+      await driver.wait(5000);
+    };
+
+    it('measure in its place where it could not be reached with the start', async () => {
+      expectUnseen([jasmine.stringContaining('could not connect')]);
+      const machine = new SanremoStub();
+      await begin(machine, () => machine.dropSocket());
+      expect(new Set(pressures())).toEqual(new Set([BAR]));
+    });
+
+    itKnownWrong(
+      'measure in its place as well where its connection was away before',
+      'nothing is taken from them, though the sources say of the machine that it is missing',
+      async () => {
+        const machine = new Move2Stub();
+        await begin(machine, () => machine.goAway());
+        expect(new Set(pressures())).toEqual(new Set([BAR]));
+      },
+    );
   });
 
   describe('whose machine is out of reach as it begins', () => {
