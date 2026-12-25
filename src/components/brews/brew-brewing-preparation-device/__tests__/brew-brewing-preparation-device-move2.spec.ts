@@ -36,7 +36,6 @@ import {
   installFakeClock,
   uninstallFakeClock,
 } from '../../../../test-utils/fake-clock';
-import { itKnownWrong } from '../../../../test-utils/known-wrong';
 import { BrewBrewingPreparationDeviceComponent } from '../brew-brewing-preparation-device.component';
 
 /** Within this time the driver tries at least once more. */
@@ -483,25 +482,17 @@ describe('BrewBrewingPreparationDeviceComponent - Move 2 out of reach', () => {
     });
   });
 
-  describe('left while the message about the search still opens', () => {
-    beforeEach(async () => {
-      let isUp!: () => void;
-      alert.showLoadingSpinner.and.returnValue(
-        new Promise<void>((resolve) => (isUp = resolve)),
-      );
-      void component.instancePreparationDevice();
-      await pass();
-      fixture.destroy();
-      isUp();
-      await advance(NO_ANSWER_MS);
-    });
-
-    itKnownWrong(
-      'asks the machine for nothing',
-      'it is connected all the same, and nobody lets it go any more',
-      () => {
-        expect(ble.connects).toBe(0);
-      },
+  it('asks the machine for nothing where the form is left while the message about the search still opens', async () => {
+    let isUp!: () => void;
+    alert.showLoadingSpinner.and.returnValue(
+      new Promise<void>((resolve) => (isUp = resolve)),
     );
+    void component.instancePreparationDevice();
+    await pass();
+    fixture.destroy();
+    isUp();
+    await advance(NO_ANSWER_MS);
+
+    expect(ble.connects).toBe(0);
   });
 });

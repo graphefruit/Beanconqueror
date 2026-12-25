@@ -38,14 +38,8 @@ export class MachineSearch {
     private readonly holder: Holder,
   ) {
     this.access = accessTo(wanted, shared, {
-      lost: () => {
-        this.reached.set(false);
-        this.holder.reach(false);
-      },
-      back: () => {
-        this.settle();
-        this.holder.reach(true);
-      },
+      lost: () => this.hear(false),
+      back: () => this.hear(true),
     });
   }
 
@@ -53,9 +47,9 @@ export class MachineSearch {
     return this.isOver;
   }
 
-  /** Resolves whether it answers. By then it can have been given back. */
+  /** Resolves whether it answers. By then it can have been given back; one that was before is asked for nothing. */
   public find(): Promise<boolean> {
-    return this.access.find();
+    return this.isOver ? Promise.resolve(false) : this.access.find();
   }
 
   /** It was looked for in vain, and nobody goes on with that. */
@@ -100,6 +94,19 @@ export class MachineSearch {
     this.isOver = true;
     this.access.leave?.();
     this.taken.set(undefined);
+  }
+
+  /** Its driver has lost it, or has it again. */
+  private hear(isThere: boolean): void {
+    if (this.isOver) {
+      return;
+    }
+    if (isThere) {
+      this.settle();
+    } else {
+      this.reached.set(false);
+    }
+    this.holder.reach(isThere);
   }
 }
 

@@ -169,6 +169,29 @@ describe('A held machine', () => {
       expect(log).toEqual(['it is disconnected, held']);
     });
 
+    it('is neither lost nor back for a brew that has let it go', async () => {
+      const search = look(MOVE2, driver);
+      const found = search.find();
+      connects();
+      await found;
+      search.take();
+      search.settle();
+      held.giveBack();
+
+      breaks();
+      connects();
+      expect(reach).toEqual([]);
+    });
+
+    it('is not looked for any more where it was let go before the search began', async () => {
+      const find = spyOn(driver as Move2Device, 'connect');
+      const search = look(MOVE2, driver);
+      held.giveBack();
+
+      expect(await search.find()).toBeFalse();
+      expect(find).not.toHaveBeenCalled();
+    });
+
     it('is not disconnected once more where it was let go before the search was over', () => {
       const search = look(MOVE2, driver);
       held.giveBack();
