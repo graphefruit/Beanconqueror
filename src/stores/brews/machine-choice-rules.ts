@@ -17,6 +17,7 @@ import {
   chosenStop,
   newBrewStop,
   StartStop,
+  SWITCHED_ON_GRAMS,
 } from '../preparations/stop-weight-rules';
 import type { BrewDraft, DraftValues } from './brew-draft';
 import { takenMachine, valuesOfBrew } from './brew-draft-rules';
@@ -449,6 +450,27 @@ export function withStartStop(
         stopFrom: from,
       }
     : entry;
+}
+
+/**
+ * The entry with a weight to stop at in the place of 0 g: the one that a new brew begins with,
+ * and with where that comes from, or that of a double espresso where nobody knows one.
+ */
+export function withStopOn(
+  entry: BrewEntry,
+  sources: MachineSources,
+): BrewEntry {
+  const { faces } = sources;
+  const stopped = withStop(entry, SWITCHED_ON_GRAMS, faces);
+  const { weight = 0, from } =
+    stopped === entry ? {} : (startOf(stopped, sources) ?? {});
+  return weight > 0
+    ? {
+        ...stopped,
+        machine: stoppedAt(stopped.machine, { weight }, faces),
+        stopFrom: from,
+      }
+    : stopped;
 }
 
 /**

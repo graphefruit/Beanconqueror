@@ -34,6 +34,7 @@ import {
   withMachineParams,
   withStartStop,
   withStop,
+  withStopOn,
 } from '../machine-choice-rules';
 import { draftWith, entryWith, shotWith } from './played-brew';
 
@@ -168,6 +169,11 @@ export class MachineForm {
   /** On the plate. */
   public types(weight: number): this {
     return this.takes(withStop(this.entry, weight, MACHINE_FACES));
+  }
+
+  /** The switch in the sheet of the machine, after it was off. */
+  public stopsAgain(): this {
+    return this.takes(withStopOn(this.entry, this.sources()));
   }
 
   public starts(): this {
