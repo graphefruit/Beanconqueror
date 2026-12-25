@@ -126,8 +126,8 @@ export class OpenedForm<P> {
     return found;
   }
 
-  public all(selector: string): HTMLElement[] {
-    return [...this.element.querySelectorAll<HTMLElement>(selector)];
+  public all<E extends HTMLElement = HTMLElement>(selector: string): E[] {
+    return [...this.element.querySelectorAll<E>(selector)];
   }
 
   /** The number that is typed under this name, whatever its unit is. */

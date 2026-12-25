@@ -811,6 +811,10 @@ new code ◀─signal── CollectionStore      entries
 - A part of the form gets data and tells what was done with it. `BrewFormView`
   makes that data by the rule that lies beside the part, all of it in
   `keptView()`: only what has changed is new, and below the live view nothing is.
+  Nothing changes its place while somebody types in the form (`FormTyping`). An
+  iPhone tells nothing of a field that is moved or taken away with the focus in it,
+  so what is typed there would be gone. A shot that ends by itself meanwhile
+  therefore shows its result once the field is left.
   What a part tells is one `Told`, and `BrewFormActions` runs it, once it has left
   a field that is still typed in. A sheet is a file in `src/app/brew/sheets/` that
   opens it and brings its answer into the brew; `BrewFormSheets` names them all
@@ -848,6 +852,17 @@ new code ◀─signal── CollectionStore      entries
   of the app and also where an older version has stored it in another way. An
   empty field is not a 0: that only stands there where somebody has entered it
   or a device has measured it.
+- A card of the new form draws its fields with `app-brew-field`
+  (`src/app/brew/brew-form/fields/`), which hands each to the part for its kind:
+  a box that is typed in or only read (`app-field-cell`), the same with the keys
+  of a clock (`app-field-clock`) or with a unit and its tools
+  (`app-field-amount`), or one that opens a sheet (`app-field-choice`). None of
+  them changes the brew: they tell what was done, a text only as its field is
+  left. Until then the box keeps what is typed, whatever else changes, and
+  afterwards it shows how the brew writes it. The clocks of the grinder and of
+  the water belong to the brew that the form holds (`form-clocks.ts`) and not to
+  their boxes. While one runs its time is laid over the entry, so it counts at
+  any moment in which the brew is saved, put aside or asked for.
 - The statistics (`src/stores/statistics/statistic.store.ts`) have one
   `computed` per number and per chart, keyed by the fixed card ids of
   `statistic-card-rules.ts`; a page reads only the cards it shows, so a card

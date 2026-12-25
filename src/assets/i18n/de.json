@@ -1705,9 +1705,10 @@
         "OWN_GRIND_FOR": "von dir · für {{mill}}",
         "GRIND_FOR_ANOTHER": "für eine andere Mühle",
         "OWN_GRIND_FOR_ANOTHER": "von dir · für eine andere Mühle",
+        "FRESH": "neu nach dem Wechsel",
         "VESSEL_TAKEN_OFF": "{{grams}} abgezogen",
         "LOCKED": "während der Brühung gesperrt",
-        "NOTHING_TO_CHOOSE": "noch keins angelegt"
+        "NOTHING_TO_CHOOSE": "keins zur Auswahl"
     },
     "BREW_DEVICE": {
         "NAME_AND_STATE": "{{name}} {{state}}",
