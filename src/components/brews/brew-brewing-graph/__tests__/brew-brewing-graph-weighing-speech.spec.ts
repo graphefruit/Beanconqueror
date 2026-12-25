@@ -55,7 +55,9 @@ describe('BrewBrewingGraphComponent spoken scale weight', () => {
             timer,
             isTimerRunning: () => timer.running,
           },
-          takeWeighed: () => undefined,
+          takeMeasured: () => undefined,
+          rearmFirstDrip: () => undefined,
+          getTime: () => 0,
           checkChanges: () => undefined,
         },
         uiHelper: Object.create(UIHelper.prototype),
@@ -85,18 +87,13 @@ describe('BrewBrewingGraphComponent spoken scale weight', () => {
         },
       },
     );
-    for (const method of [
-      'attachToScaleWeightChange',
-      'attachToFlowChange',
-      'deattachToWeightChange',
-      'deattachToFlowChange',
-      'redrawGraph',
-      'updateChart',
-    ] as const) {
+    for (const method of ['redrawGraph', 'updateChart'] as const) {
       spyOn(component, method).and.stub();
     }
     linkSensorsOf(component);
     linkMachineOf(component);
+    // The brew takes its weights by hand, see brew().
+    spyOn(component['readingPath'], 'recordScale').and.stub();
   }
 
   const said = () => textToSpeech.speak.calls.allArgs().map(([text]) => text);
@@ -237,7 +234,7 @@ describe('BrewBrewingGraphComponent spoken scale weight', () => {
     await advance(500);
     textToSpeech.speak.calls.reset();
 
-    void component.timerReset(undefined);
+    void component.timerReset();
     timer.hasStarted = false;
     await advance(200);
     scale.weigh(18.26);

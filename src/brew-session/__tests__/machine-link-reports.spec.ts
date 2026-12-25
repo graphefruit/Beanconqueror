@@ -264,17 +264,18 @@ describe('What a machine reports', () => {
     const lost = () => machine.lost();
     const unreachable = () => machine.unreachable();
 
-    it('says once in a brew that it is lost, and again after the reset', () => {
+    it('says once in a brew to the user that it is lost, and again after the reset', () => {
       begin('button');
-      expect(heard(lost)).toEqual([['notice', INTERRUPTED, 'toast']]);
-      expect(heard(lost)).toEqual([]);
+      const first: ToldOfMachine = [['lost'], ['notice', INTERRUPTED, 'toast']];
+      expect(heard(lost)).toEqual(first);
+      expect(heard(lost)).toEqual([['lost']]);
       link.leave();
       link.resume();
-      expect(heard(lost)).toEqual([]);
+      expect(heard(lost)).toEqual([['lost']]);
 
       link.reset();
       begin('button');
-      expect(heard(lost)).toEqual([['notice', INTERRUPTED, 'toast']]);
+      expect(heard(lost)).toEqual(first);
     });
 
     it('says nothing of that between two shots, where the page shows it', () => {
@@ -282,7 +283,7 @@ describe('What a machine reports', () => {
       begin('machine');
       records = false;
 
-      expect(heard(lost)).toEqual([]);
+      expect(heard(lost)).toEqual([['lost']]);
     });
 
     it('lets the brew go on without a machine that it cannot reach, and says so in a dialog', () => {
@@ -290,8 +291,9 @@ describe('What a machine reports', () => {
       expect(heard(unreachable)).toEqual([
         ['unreachable', SANREMO_YOU],
         ['notice', COULD_NOT_CONNECT, 'dialog'],
+        ['lost'],
       ]);
-      expect(heard(lost)).toEqual([]);
+      expect(heard(lost)).toEqual([['lost']]);
     });
 
     it('lays no dialog over a brew that goes on, which had its machine', () => {
@@ -299,7 +301,10 @@ describe('What a machine reports', () => {
       link.leave();
       link.resume();
 
-      expect(heard(unreachable)).toEqual([['notice', INTERRUPTED, 'toast']]);
+      expect(heard(unreachable)).toEqual([
+        ['lost'],
+        ['notice', INTERRUPTED, 'toast'],
+      ]);
     });
 
     const later: readonly [name: string, counts: boolean, start: () => void][] =

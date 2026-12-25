@@ -1790,15 +1790,12 @@
       "count": 21
     },
     "@typescript-eslint/no-explicit-any": {
-      "count": 2
+      "count": 1
     },
     "@typescript-eslint/no-floating-promises": {
       "count": 2
     },
     "eqeqeq": {
-      "count": 1
-    },
-    "max-lines-per-function": {
       "count": 1
     },
     "no-empty": {

@@ -17,6 +17,19 @@ describe('CoveredText', () => {
     expect(weight.textContent).toBe('12.5 g');
   });
 
+  it('leaves a text alone that stands there already, as it would be painted again', () => {
+    const write = spyOnProperty(weight, 'textContent', 'set').and.callThrough();
+    text.write(weight, '12.5 g');
+    text.write(weight, '12.5 g');
+    text.setCovered(true);
+    text.write(weight, '12.5 g');
+    text.setCovered(false);
+    expect(write).toHaveBeenCalledOnceWith('12.5 g');
+
+    text.write(weight, '12.6 g');
+    expect(weight.textContent).toBe('12.6 g');
+  });
+
   it('leaves covered elements alone and writes the last text of each when uncovered', () => {
     text.write(weight, '1 g');
     text.setCovered(true);

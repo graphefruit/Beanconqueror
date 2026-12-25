@@ -314,8 +314,7 @@ export class PlayedSession extends StandInSession {
         weight,
         threshold: FIRST_DRIP,
         seconds: this.clock.seconds(),
-        firstDripSec: this.measured().firstDrip?.seconds ?? 0,
-        fieldShown: () => wants.firstDrip,
+        wanted: () => wants.firstDrip && !this.measured().firstDrip,
         baristamode: false,
       })
     ) {

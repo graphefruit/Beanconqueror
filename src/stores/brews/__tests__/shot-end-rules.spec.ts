@@ -8,8 +8,10 @@ import {
   followPressure,
   hasShotEndedByPressure,
   hasShotEndedByWeight,
+  heaviestCup,
   isOverWithMachine,
   machineFlow,
+  NO_WEIGHT,
   PressureCourse,
   ShotEndByWeight,
   shotEndMinimumWeight,
@@ -44,11 +46,33 @@ describe('shot end rules', () => {
     });
   });
 
+  describe('heaviestCup', () => {
+    const heaviest = (...values: number[]) =>
+      values.reduce(heaviestCup, NO_WEIGHT);
+
+    it('is the most that the cup has held, also once it is lifted', () => {
+      expect(heaviest(...repeat(0, 20), 12, 36.2, 36, -84)).toBe(36.2);
+    });
+
+    it('skips the first 15 readings, with which some scales still show the cup', () => {
+      expect(heaviest(...repeat(36, 15))).toBe(NO_WEIGHT);
+      expect(heaviest(...repeat(36, 15), ...repeat(0, 35))).toBe(0);
+      expect(heaviest(...repeat(0, 15), 36, ...repeat(0, 34))).toBe(36);
+    });
+
+    it('passes over what a damaged file has in place of a weight', () => {
+      const damaged = [Number.NaN, undefined, 'none' as unknown as number];
+      expect(heaviest(...repeat(0, 15), 12, ...damaged)).toBe(12);
+      expect(heaviest(...repeat(0, 15), ...damaged, 36)).toBe(36);
+    });
+  });
+
   describe('hasShotEndedByWeight', () => {
     const RULE: ShotEndByWeight = {
       stopOnSteadyWeight: true,
       minFlow: 0.5,
       brewTime: 30,
+      heaviest: 36,
       minimumWeight: 36,
       endsBelowMinimumWeight: () => false,
     };
@@ -81,29 +105,17 @@ describe('shot end rules', () => {
       ).toBeFalse();
     });
 
-    it('skips the first 15 readings for the minimum weight', () => {
-      const early = weights(...repeat(36, 15), ...repeat(0, 35));
-
-      expect(hasShotEndedByWeight(early, dried, RULE)).toBeFalse();
-    });
-
-    it('counts the minimum weight from the 16th reading on', () => {
-      const sixteenth = weights(...repeat(0, 15), 36, ...repeat(0, 34));
-
-      expect(hasShotEndedByWeight(sixteenth, dried, RULE)).toBeTrue();
-    });
-
     it('asks whether it may end below the minimum weight', () => {
-      const light = weights(...repeat(10, 50));
+      const light = { ...RULE, heaviest: 35.9 };
       const endsBelow = jasmine.createSpy('endsBelow').and.returnValue(true);
 
       expect(
-        hasShotEndedByWeight(light, dried, {
-          ...RULE,
+        hasShotEndedByWeight(shot, dried, {
+          ...light,
           endsBelowMinimumWeight: endsBelow,
         }),
       ).toBeTrue();
-      expect(hasShotEndedByWeight(light, dried, RULE)).toBeFalse();
+      expect(hasShotEndedByWeight(shot, dried, light)).toBeFalse();
       expect(endsBelow).toHaveBeenCalledTimes(1);
     });
 
@@ -116,6 +128,12 @@ describe('shot end rules', () => {
       });
 
       expect(endsBelow).not.toHaveBeenCalled();
+    });
+
+    it('is not reached before there was a weight that counts, whatever the minimum is', () => {
+      const none = { ...RULE, heaviest: NO_WEIGHT, minimumWeight: 0 };
+
+      expect(hasShotEndedByWeight(shot, dried, none)).toBeFalse();
     });
 
     it('ignores the flow of the first 25 readings', () => {

@@ -197,6 +197,24 @@ describe('BrewFlowComponent from signals', () => {
     expect(text('[data-value=pressure]')).toBe('12.4');
   });
 
+  it('paints a value again only where that is another one', async () => {
+    brew.supply({ weight: 'scale', pressure: 'pressureSensor' });
+    fixture.detectChanges();
+    await fixture.componentInstance.ionViewDidEnter();
+    const write = spyOnProperty(
+      element().querySelector('[data-value=weight]'),
+      'textContent',
+      'set',
+    ).and.callThrough();
+
+    brew.readings$.next({ weight: 18.25, pressure: 12.42 });
+    brew.readings$.next({ weight: 18.25, pressure: 12.6 });
+    expect(write).toHaveBeenCalledOnceWith('18.3');
+
+    brew.readings$.next({ weight: 18.4, pressure: 12.6 });
+    expect(text('[data-value=weight]')).toBe('18.4');
+  });
+
   it('leaves the pressure of a machine alone when it is tapped', () => {
     brew.supply({ weight: 'machine', pressure: 'machine' });
     fixture.detectChanges();
