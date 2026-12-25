@@ -996,6 +996,18 @@ describe('OverlayStackA11yService', () => {
       expect(state(content)).toEqual(UNTOUCHED);
     });
 
+    it('takes no more notice of that page once the sheet has closed', async () => {
+      await dismiss(form);
+      page.innerHTML = '<main></main><footer></footer>';
+      await dismiss(await presentAbove(page.querySelector('footer')));
+      const looks = spyOn(doc, 'querySelector').and.callThrough();
+
+      page.append(doc.createElement('p'));
+      await mutationsDelivered();
+
+      expect(looks).not.toHaveBeenCalled();
+    });
+
     it('hides both below a question and gives them back after it', async () => {
       const sheet = await presentAbove(bar);
       const question = await present('ion-alert');

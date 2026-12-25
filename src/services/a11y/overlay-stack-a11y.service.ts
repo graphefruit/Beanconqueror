@@ -231,6 +231,8 @@ export class OverlayStackA11yService {
   private readonly concealed = new Map<Element, SavedAttributes>();
   private observer?: MutationObserver;
   private observedRoot?: Element;
+  /** Of the page around what a sheet ends above, as long as the sheet is open. */
+  private readonly around = new MutationObserver(() => this.update());
   /** Placed right before each guarded element and after the last one. */
   private readonly focusGuards = [
     this.createFocusGuard(),
@@ -269,6 +271,7 @@ export class OverlayStackA11yService {
     this.observer?.disconnect();
     this.observer = undefined;
     this.observedRoot = undefined;
+    this.around.disconnect();
     for (const [element, saved] of [...this.concealed]) {
       this.reveal(element, saved);
     }
@@ -529,9 +532,10 @@ export class OverlayStackA11yService {
 
   /** What comes to the page around `inUse` meanwhile lies behind the sheet, too. */
   private observeAround(inUse: Element | undefined, root: Element): void {
+    this.around.disconnect();
     let holder = inUse?.parentElement;
     while (holder && holder !== root) {
-      this.observer?.observe(holder, { childList: true });
+      this.around.observe(holder, { childList: true });
       holder = holder.parentElement;
     }
   }
