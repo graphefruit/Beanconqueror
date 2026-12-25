@@ -25,6 +25,7 @@ import { BrewEntryState } from './brew-entry-state';
 import { BrewFormFacts } from './brew-form-facts';
 import { BrewFormSave } from './brew-form-save';
 import { BREW_SESSION } from './brew-form-session';
+import { BrewFormSheets } from './brew-form-sheets';
 import { BrewFormSources } from './brew-form-sources';
 import { KeptDraft } from './kept-draft';
 import { questionOf } from './leave-words';
@@ -50,6 +51,7 @@ export class BrewLeaving {
   private readonly draft = inject(KeptDraft);
   private readonly drafts = inject(BrewDrafts);
   private readonly live = inject(LiveLayer);
+  private readonly sheets = inject(BrewFormSheets);
 
   private readonly guard = injectDiscardGuard({
     beforehand: () => this.settle(),
@@ -166,7 +168,11 @@ export class BrewLeaving {
         ...this.facts.dayWords(),
         beanName: (uuid) => storedOne(this.stored.choice().beans, uuid)?.name,
       }),
-      { tablet: this.tablet(), end: over.signal, above: this.barInUse() },
+      {
+        tablet: this.tablet(),
+        end: over.signal,
+        above: this.sheets.barInUse(),
+      },
     );
     watch.destroy();
     if (!isStillIt()) {
@@ -185,14 +191,6 @@ export class BrewLeaving {
 
   private find(selector: string): HTMLElement | null {
     return this.page.querySelector<HTMLElement>(selector);
-  }
-
-  /** That of a brew which is under way. */
-  private barInUse(): HTMLElement | undefined {
-    const { phase } = this.session.state();
-    return phase === 'before' || phase === 'done'
-      ? undefined
-      : (this.find('app-form-foot') ?? undefined);
   }
 
   private keep(): void {

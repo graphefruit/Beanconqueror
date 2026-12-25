@@ -3,6 +3,7 @@ import { isEqual } from 'lodash';
 import type { BrewState } from '../../brew-session/brew-session';
 import type { KeptEntry } from './brew-entry-open-rules';
 import { isBegun, isOther } from './brew-entry-rules';
+import { isUnderWay } from './field-use-rules';
 
 /**
  * What becomes of a brew whose form is left without saving it, as pure functions. One that has
@@ -46,16 +47,10 @@ export type Leaving =
   | 'stays'
   | LeaveQuestion;
 
-const UNDER_WAY: ReadonlySet<LeftBrew['phase']> = new Set([
-  'waiting',
-  'starting',
-  'running',
-]);
-
 export function leavingOf(way: WayOut, left: LeftBrew): Leaving {
   const { phase, brew, isChanged } = left;
   const isStored = brew.entry.stored !== undefined;
-  if (way === 'page' && UNDER_WAY.has(phase)) {
+  if (way === 'page' && isUnderWay({ phase })) {
     return 'stays';
   }
   if (phase === 'running') {
