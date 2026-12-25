@@ -1294,10 +1294,15 @@ $bq-page: ':where(.bq-page):is(html *)';
   // A sheet in the form of a brew (`flat` of openSheet): as light as a card, at
   // most 600 wide on a phone in landscape as well, and as high as the screen
   // lets it be. Its rows stand on it without a card, their words at the edge of
-  // the title; the pressed ground and the ring of a row reach beyond them.
+  // the title; the pressed ground, the ring and the line of a row reach beyond
+  // them.
   ion-modal.bq-sheet.bq-sheet--flat {
     --bq-surface-sheet: var(--bq-surface-card);
     --width: min(100%, var(--bq-sheet-max-width));
+
+    // One line between two rows, whether Ionic draws it or the block of a choice.
+    --bq-border-subtle: var(--bq-card-line);
+    --ion-item-border-color: var(--bq-card-line);
 
     // What can be chosen or switched on has the edge of a field; off, a switch
     // is empty but for a small knob of ink.
@@ -1361,6 +1366,11 @@ $bq-page: ':where(.bq-page):is(html *)';
       ion-item {
         --padding-start: var(--row-reach);
         --inner-padding-end: var(--row-reach);
+      }
+
+      ion-item:not(.item-lines-none, :last-of-type) {
+        --border-width: 0 0 1px;
+        --inner-border-width: 0;
       }
 
       // Not at rest: a rounded row bends the line below it.

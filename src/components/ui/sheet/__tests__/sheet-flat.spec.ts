@@ -239,6 +239,20 @@ describe('a flat sheet', () => {
     ).toBe('0px');
   });
 
+  it('has the line below a row as wide as the row, and none below the last', async () => {
+    await open(true);
+    const lines = ['.item-native', '.item-inner'].map((part) =>
+      [1, 2, 3].map(
+        (row) => drawn(`ion-item:nth-child(${row})`, part).borderBottomWidth,
+      ),
+    );
+
+    expect(lines).toEqual([
+      ['1px', '1px', '0px'],
+      ['0px', '0px', '0px'],
+    ]);
+  });
+
   it('shows what is chosen or switched on in red', async () => {
     await open(true, {}, MarksComponent);
 
