@@ -84,6 +84,24 @@ describe('A scale that comes back silent', () => {
       expect(driver.result().said).withContext('once').toEqual([HINT]);
     });
 
+    it('is said so no more once it has gone again, neither shown nor aloud', async () => {
+      await pour();
+      await driver.wait(5000);
+      expect(isHinted()).toBeTrue();
+      await driver.disconnectScale();
+      expect(isHinted()).toBeFalse();
+
+      const back = scale.connectedAgain();
+      back.silent = true;
+      await driver.connectScale(back);
+      await driver.wait(4000);
+      const { length } = driver.result().said;
+      await driver.disconnectScale();
+      await driver.wait(5000);
+      expect(isHinted()).toBeFalse();
+      expect(driver.result().said.slice(length)).toEqual([]);
+    });
+
     it('has words of its own where it sends only what changes', async () => {
       scale = new RecordedScale('scale', { type: ScaleType.FUTULA });
       await pour();

@@ -73,6 +73,8 @@ export interface MachineLinkListener {
   unreachable(type: PreparationDeviceType): void;
   /** It answers after all, and what was measured in its place is out of the brew again. */
   reachable(): void;
+  /** It does not answer. What it has measured last is none of now, until there is a frame again. */
+  lost(): void;
   /** It has not taken the last stop, or its shot was over by then: that has ended nothing. */
   stopTookNothing(): void;
   /** The user has to wait for the shot, as the text of `key` says; undefined once that is over. */
@@ -320,8 +322,7 @@ export class MachineLink {
     // The end that a stop from before "Resume" brings about is no news.
     let endIsKnown = resumed && this.stopIsUnderWay;
     const lost = () => {
-      this.endBusy();
-      this.tellAway();
+      this.goAway();
       begun ||= countsFromTap({
         barista: barista(),
         waits: awaitsShot(),
@@ -400,6 +401,13 @@ export class MachineLink {
       this.isBusy = false;
       this.brew.busy(undefined);
     }
+  }
+
+  /** What was awaited of it does not come any more, and what it has measured is none of now. */
+  private goAway(): void {
+    this.endBusy();
+    this.brew.lost();
+    this.tellAway();
   }
 
   /** In passing; the page of the barista mode shows it by itself between two shots. */

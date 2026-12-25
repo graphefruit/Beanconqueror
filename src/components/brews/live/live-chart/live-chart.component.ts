@@ -31,6 +31,7 @@ import { graphSettingsFor, type SeriesId } from '../../graph/series-def';
 import { UplotRenderer } from '../../graph/uplot-renderer';
 import { bufferContent } from './buffer-content';
 import { liveAxisSettings, type ChartMethod } from './live-axis-settings';
+import { LIVE_CHART_LOOK } from './live-chart-look';
 import {
   availableLines,
   chartSeries,
@@ -66,6 +67,7 @@ export class LiveChartComponent {
   private readonly log = inject(UILog);
   private readonly text = appText();
   private readonly language = appLanguage();
+  private readonly look = inject(LIVE_CHART_LOOK);
 
   /** What the brew is recorded into. */
   public readonly buffer = input.required<FlowSeriesBuffer>();
@@ -112,6 +114,7 @@ export class LiveChartComponent {
       colors: this.colors(),
       text: this.text,
       only: this.only(),
+      matchesReference: this.look.matchesReference,
     });
   });
   // Not asked again for a sample: whoever sends one is among the suppliers by then.
@@ -226,11 +229,15 @@ export class LiveChartComponent {
     place: HTMLElement,
     options: Pick<MountOptions, 'axisSettings' | 'style'>,
   ): () => void {
-    const chart = new UplotRenderer([], { growsWithShown: true });
-    const look = { ...this.size(), dark: this.dark(), mode: 'live' } as const;
+    const chart = new UplotRenderer([], {
+      ...this.look,
+      // The graph of the old form writes its numbers in the language of the browser.
+      language: this.look.labelsOutside ? this.language : undefined,
+    });
+    const frame = { ...this.size(), dark: this.dark(), mode: 'live' } as const;
     let isOver = false;
     chart
-      .mount(place, { ...look, ...options })
+      .mount(place, { ...frame, ...options })
       .then(() => {
         if (!isOver) {
           this.renderer.set(chart);

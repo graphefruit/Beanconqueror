@@ -33,6 +33,8 @@ interface SeriesStore {
   t: Float64Array;
   y: Float64Array;
   length: number;
+  /** Before which samples there is a gap, by their index; the last one may be still to come. */
+  readonly gaps: number[];
 }
 
 type Sample = Record<string, unknown>;
@@ -299,6 +301,25 @@ export class FlowSeriesBuffer implements SeriesSource {
     return true;
   }
 
+  /**
+   * The device of a series is away: its next sample does not go on from its last one. The
+   * picture is another one only with that sample, so no listener is called. The stored graph
+   * knows no gaps, so a brew that is loaded has none.
+   */
+  public gap(id: SeriesId): void {
+    const store = this.series.get(id);
+    if (store && store.gaps.at(-1) !== store.length) {
+      store.gaps.push(store.length);
+    }
+  }
+
+  /** The times at which a series has gone on after a gap. */
+  public resumedAt(id: SeriesId): readonly number[] {
+    const { t } = this.view(id);
+    const gaps = this.series.get(id)?.gaps ?? [];
+    return gaps.filter((next) => next < t.length).map((next) => t[next]);
+  }
+
   public length(id: SeriesId): number {
     return this.series.get(id)?.length ?? 0;
   }
@@ -419,7 +440,7 @@ export class FlowSeriesBuffer implements SeriesSource {
         }
       }
       if (length > 0) {
-        this.series.set(id, { t: tBuf, y: yBuf, length });
+        this.series.set(id, { t: tBuf, y: yBuf, length, gaps: [] });
         this.sortSeries(id);
       }
     }
@@ -456,6 +477,7 @@ export class FlowSeriesBuffer implements SeriesSource {
         t: new Float64Array(this.initialCapacity),
         y: new Float64Array(this.initialCapacity),
         length: 0,
+        gaps: [],
       };
       this.series.set(id, store);
     }

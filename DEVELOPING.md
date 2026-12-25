@@ -1204,6 +1204,8 @@ switching a sibling screen to it is part of the change, not a separate one.
 | The current time for ages and "today" (ticks, resumes, new day)         | `AppClock`: `now()`, `today()`, `take()`                               | `src/stores/core/app-clock.ts`                                |
 | Average and highest flow of a stored brew, average of its scale alone   | `averageFlow()`, `peakFlow()`, `averageScaleFlow()`                    | `src/stores/brews/flow-stats-rules.ts`                        |
 | Record a brew: its graph as it is stored and drawn, average flow        | `FlowRecorder`: `weight()`, `pressure()` …, `averageFlow()`            | `src/brew-session/flow-recorder.ts`                           |
+| What becomes of a reading of an open brew; what is measured of it now   | `ReadingPath`: `recordScale()`, `frame()` …, `latest()`, `changes$`    | `src/brew-session/reading-path.ts`                            |
+| What devices have measured of an open brew so far, once a second        | `MeasuredValues`: `measured`, `weighed()`, `tared()`, `take()` …       | `src/brew-session/measured-values.ts`                         |
 | What a reading of the scale means: weight, flow, amount, stop, drip     | `filterWeight()`, `flowOfReading()`, `predictStop()` …                 | `src/brew-session/rules/`                                     |
 | Read the scale of a brew, tare it, run its timer, wait for a weight     | `ScaleLink`: `read()`, `weighs()`, `tare()`, `setBack()` …             | `src/brew-session/scale-link.ts`                              |
 | Read the pressure sensor and the thermometer of a brew; zero, on, off   | `SensorLinks`: `open()`, `connected()`, `start()`, `zeroPressure()` …  | `src/brew-session/sensor-links.ts`                            |
@@ -1220,7 +1222,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Use a machine in a brew: start, listen, stop, stop at a weight          | `BrewMachine`, made by `machineFor()` for the one that is connected    | `src/brew-session/machines/`                                  |
 | What a machine is told for a cause that starts or stops a brew          | `startTriggers()`, `isTap()`, `startAtMachine()`, `machineStopFor()`   | `src/brew-session/rules/`                                     |
 | What has ended a brew; whether its machine is done and it only drips    | `BrewEnd`: `stoppedBy`, `machineIsDone`                                | `src/brew-session/brew-end.ts`                                |
-| Whether a brew is over: by weight, by pressure or with its machine      | `hasShotEndedByWeight()`, `isOverWithMachine()` …                      | `src/stores/brews/shot-end-rules.ts`                          |
+| Whether a brew is over: by weight, by pressure or with its machine      | `MeasuredEnd`, by `hasShotEndedByWeight()`, `isOverWithMachine()` …    | `src/brew-session/`, `src/stores/brews/shot-end-rules.ts`     |
 | What runs for a brew that listens to a machine, and ends with it        | `MachineListening`: `current`, `follow()`, `untilEnd()`, `onEnd()` …   | `src/brew-session/machines/machine-listening.ts`              |
 | A stop that goes out once, and again only if the machine may brew on    | `ShotStop`: `ask()`, `insist()`, `next()` …; `mayBrewOn()`             | `src/brew-session/machines/shot-stop.ts`                      |
 | Rating, heart (a toggle), snowflake and flame in the head of a card     | `app-card-rating`, `app-card-heart`, `app-card-sign`, `beanSigns()`    | `src/components/ui/card-marks/`, `bean-card-rules.ts`         |
@@ -1332,6 +1334,9 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Open a screen the start bundle leaves out, a message if it fails        | `ScreenLoader.load(() => import(…))`                                   | `src/services/screenLoader/`                                  |
 | A task after the next frame (not before its paint), with `DestroyRef`   | `afterFrame()`                                                         | `src/classes/angular/after-frame.ts`                          |
 | Whether a brew is recorded right now, in whichever form                 | `BrewRecordings`: `note()`, `any()`, `whenLastEnds()`                  | `src/stores/brews/brew-recordings.ts`                         |
+| The graph of a brew from before its start until after its end           | `app-live-chart` with `liveMarks()`, `liveViewport()`                  | `src/components/brews/live/live-chart/`                       |
+| A graph with its labels around it or lines open where a device was away | `UplotRendererOptions`; `FlowSeriesBuffer.gap()`                       | `src/components/brews/graph/`                                 |
+| A reference curve in the colours of the lines that it belongs to        | `matchedToLines()`                                                     | `src/components/brews/graph/reference-look.ts`                |
 
 The language as a signal (`appLanguage()`) and translated texts (`appText()`) live in
 `src/services/i18n/app-language.ts`. Never pass the raw app language (`zh_TW`, `pt_BR`) to

@@ -26,11 +26,15 @@ import { NO_SUPPLIERS } from '../../../../../test-utils/no-suppliers';
 import { fileTranslator } from '../../../../../test-utils/translator';
 import type { ChartAnnotation, Viewport } from '../../../graph/brew-chart-port';
 import { FlowSeriesBuffer } from '../../../graph/flow-series-buffer';
-import type { FixedSeriesId, SeriesId } from '../../../graph/series-def';
+import type {
+  FixedSeriesId,
+  SeriesId,
+  SeriesKind,
+} from '../../../graph/series-def';
 import { loadUplot, UplotRenderer } from '../../../graph/uplot-renderer';
 import { liveMarks, type SwitchedLines } from '../live-chart-rules';
 import { LiveChartComponent } from '../live-chart.component';
-import { watchPainting, type PaintedFrame } from './painted';
+import { columnsOf, watchPainting, type PaintedFrame } from './painted';
 
 const { ESPRESSO, POUR_OVER } = PREPARATION_STYLE_TYPE;
 const text = fileTranslator(en);
@@ -52,9 +56,9 @@ const SANREMO = by({
 const BEFORE: Viewport = { mode: 'grow', startSec: 60 };
 const running = (nowSec: number): Viewport => ({ ...BEFORE, nowSec });
 
-/** A line in the light mode, as the canvas names its colour. */
-const line = (id: FixedSeriesId, kind: 'active' | 'reference' = 'active') => ({
-  colour: DEFAULT_GRAPH_COLORS[id][kind].light.toLowerCase(),
+/** A line in the light mode, as the canvas names its colour; that of the reference is dashed. */
+const line = (id: FixedSeriesId, kind: SeriesKind = 'live') => ({
+  colour: DEFAULT_GRAPH_COLORS[id].active.light.toLowerCase(),
   dashed: kind === 'reference',
 });
 
@@ -176,29 +180,40 @@ describe('LiveChartComponent', () => {
     expect(isDrawn()).withContext('drawn').toBe(!staysEmpty);
   }
 
-  /** The texts and the lines of the last frame. */
-  const texts = () => frames.at(-1).texts;
+  /** Whether anything is painted at half the height of the plot, at this share of its width. */
+  function isPaintedAt(share: number): boolean {
+    const plot = element().querySelector<HTMLElement>('.u-over');
+    const painted = canvas();
+    const ratio = painted.width / painted.offsetWidth;
+    const x = (plot.offsetLeft + plot.offsetWidth * share) * ratio;
+    const y = (plot.offsetTop + plot.offsetHeight / 2) * ratio;
+    return painted
+      .getContext('2d')
+      .getImageData(Math.round(x), Math.round(y) - 2, 1, 5)
+      .data.some(Boolean);
+  }
+
+  /** What the last frame has painted. */
+  const texts = () => frames.at(-1).texts.map(({ text }) => text);
+  const axes = () => columnsOf(frames.at(-1));
   const lines = () => frames.at(-1).lines;
 
   describe('its first drawing', () => {
     it('has the axes of what the devices send, before the first sample', async () => {
       await create({ suppliers: SCALE_AND_SENSOR });
-      expect(texts()).toEqual(
-        jasmine.arrayWithExactContents([
-          ...['50 g', '25', '0'],
-          ...['9 bar', '4.5', '0'],
-          ...['0:00', '1:00'],
-        ]),
-      );
+      expect(axes()).toEqual([
+        ['g', '50', '25', '0'],
+        ['bar', '9', '4.5', '0'],
+      ]);
+      expect(texts()).toEqual(jasmine.arrayContaining(['0:00', '1:00']));
     });
 
     it('has no axis of a weight that nobody sends', async () => {
       await create({ suppliers: by({ pressure: 'pressureSensor' }) });
-      expect(texts()).toContain('9 bar');
-      expect(texts()).not.toContain('50 g');
+      expect(axes()).toEqual([['bar', '9', '4.5', '0']]);
     });
 
-    it('has the reference where nothing is measured, with its axes, dashed and in its colours', async () => {
+    it('has the reference where nothing is measured, with its axes, dashed and in the colours of the lines', async () => {
       const reference = new FlowSeriesBuffer();
       for (const [id, value] of [
         ['weight', 20],
@@ -213,7 +228,7 @@ describe('LiveChartComponent', () => {
         line('weight', 'reference'),
         line('pressure', 'reference'),
       ]);
-      expect(texts()).toEqual(jasmine.arrayContaining(['50 g', '9 bar']));
+      expect(axes().map(([unit]) => unit)).toEqual(['g', 'bar']);
     });
 
     it('has the line where the brew stops', async () => {
@@ -221,12 +236,12 @@ describe('LiveChartComponent', () => {
       await create({
         marks: liveMarks(SCALE, { stopsAt }, ESPRESSO, text, 'en'),
       });
-      expect(texts()).toContain('Stop at weight 36.0 g');
+      expect(axes()[0]).toEqual(['g', '50', '36', 'Stop', '25', '0']);
     });
 
     it('comes while nobody sees it, so that it is there at the start', async () => {
       await create({ seen: false });
-      expect(texts()).toContain('50 g');
+      expect(axes()[0]).toEqual(['g', '50', '25', '0']);
     });
 
     it('waits until its place has a size', async () => {
@@ -235,7 +250,7 @@ describe('LiveChartComponent', () => {
       for (let turn = 0; turn < 20 && !isDrawn(); turn++) {
         await settle();
       }
-      expect(texts()).toContain('50 g');
+      expect(axes()[0]).toEqual(['g', '50', '25', '0']);
     });
 
     it('stays away without the library, which the log says', async () => {
@@ -328,6 +343,22 @@ describe('LiveChartComponent', () => {
       expect(texts()).toContain('2:05');
     });
 
+    it('has no line where its scale was away', async () => {
+      await create();
+      for (const second of [0, 15]) {
+        host.buffer().append('weight', second, 25);
+      }
+      host.buffer().gap('weight');
+      for (const second of [30, 45]) {
+        host.buffer().append('weight', second, 25);
+      }
+      await settle();
+      // The window has a minute, the axis goes up to 50 g.
+      expect(isPaintedAt(10 / 60)).toBeTrue();
+      expect(isPaintedAt(20 / 60)).toBeFalse();
+      expect(isPaintedAt(40 / 60)).toBeTrue();
+    });
+
     it('stays to be seen from a buffer of its own while the next one is awaited, on the same chart', async () => {
       await create();
       const prepared = canvas();
@@ -382,12 +413,30 @@ describe('LiveChartComponent', () => {
 
     it('are drawn when they are other ones, not each time the brew is looked at', async () => {
       await create({ marks: marksAt(7) });
-      expect(texts()).toContain('First drip time');
+      expect(texts()).toContain('First drip 0:07');
       frames.length = 0;
       await set({ marks: marksAt(7) });
       expect(frames.length).toBe(0);
       await set({ marks: marksAt(8) });
       expect(frames.length).toBe(1);
+    });
+
+    it('go along when somebody enters another stop weight in the shot, on the same chart', async () => {
+      const stopAt = (grams: number) => ({
+        marks: liveMarks(
+          SCALE,
+          { stopsAt: { grams, by: 'machine' } },
+          ESPRESSO,
+          text,
+          'en',
+        ),
+      });
+      await create(stopAt(36));
+      const prepared = canvas();
+      host.buffer().append('weight', 5, 10);
+      await set({ ...stopAt(40.5), viewport: running(5) });
+      expect(axes()[0]).toEqual(['g', '50', '40.5', 'Stop', '25', '0']);
+      expect(canvas()).toBe(prepared);
     });
 
     it('are part of its name, as nobody can hear a drawing', async () => {
@@ -400,7 +449,7 @@ describe('LiveChartComponent', () => {
       await set({ marks: marksAt(7) });
       expect(name()).toBe(
         'Flow profile graph. Its values are shown as text on this screen. ' +
-          'Marked: First drip time at 0:07, Stop at weight 36.0 grams, dashed line.',
+          'Marked: First drip at 0:07, Stop at weight 36.0 grams, dashed line.',
       );
     });
   });
@@ -454,7 +503,7 @@ describe('LiveChartComponent', () => {
       host.buffer().append('realtimeFlow', 1, 2);
       await set({ suppliers: NO_SUPPLIERS, viewport: { mode: 'fitAll' } });
       expect(keys()).toEqual(['weight', 'realtimeFlow']);
-      expect(texts()).toContain('50 g');
+      expect(axes()[0]).toEqual(['g', '50', '25', '0']);
     });
 
     it('are at first those that the settings show for the style, and the water is hidden', async () => {
@@ -555,7 +604,7 @@ describe('LiveChartComponent', () => {
         switched: new Map([['weight', false]]),
       });
       expect(shown()).toEqual(['weight', 'pressure']);
-      expect(texts()).toEqual(jasmine.arrayContaining(['50 g', '9 bar']));
+      expect(axes().map(([unit]) => unit)).toEqual(['g', 'bar']);
     });
 
     it('have the colours that the settings have for the mode, and the names of the language', async () => {
@@ -591,7 +640,7 @@ describe('LiveChartComponent', () => {
   describe('its axes', () => {
     const espressos = (...grams: number[]) =>
       grams.map((beverage) => ({ brew_beverage_quantity: beverage }));
-    const highest = () => texts().filter((text) => / (g|g\/s|bar)$/.test(text));
+    const highest = () => axes().map(([unit, value]) => `${value} ${unit}`);
 
     it('begin with the ranges that the settings have for the style, and grow with the brew', async () => {
       const { graph_weight: weight, graph_flow: flow } = new Settings();
@@ -618,6 +667,14 @@ describe('LiveChartComponent', () => {
       expect(highest()).toEqual(['300 g', '12 bar']);
     });
 
+    it('have their numbers in the language of the app', async () => {
+      await create();
+      expect(axes()[1]).toEqual(['g/s', '2.5', '1.25', '0']);
+      TestBed.inject(TranslateService).use('de');
+      await settle();
+      expect(axes()[1]).toEqual(['g/s', '2,5', '1,25', '0']);
+    });
+
     it('begin with the weight of the last brews of the method', async () => {
       brews.set({
         method: espressos(30, 34, 36),
@@ -627,6 +684,23 @@ describe('LiveChartComponent', () => {
       expect(highest()[0]).toBe('38 g');
       await set({ method: method(POUR_OVER, 'other') });
       expect(highest()[0]).toBe('232 g');
+    });
+
+    it('begin so long that a higher reference lies on them, and the start does not move them', async () => {
+      const reference = new FlowSeriesBuffer();
+      reference.append('weight', 0, 0);
+      reference.append('weight', 30, 57);
+      await create();
+      expect(highest()).toEqual(['50 g', '2.5 g/s']);
+      await set({ reference });
+      expect(highest()).toEqual(['60 g', '2.5 g/s']);
+
+      host.buffer().clear();
+      await set({ viewport: running(0) });
+      host.buffer().append('weight', 0, 0);
+      host.buffer().append('weight', 30, 57);
+      await settle();
+      expect(highest()).toEqual(['60 g', '2.5 g/s']);
     });
 
     it('do not grow with a line that is hidden, until it is shown', async () => {

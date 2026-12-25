@@ -5,7 +5,9 @@ import { ModalController, Platform } from '@ionic/angular';
 
 import { TranslateService } from '@ngx-translate/core';
 
+import type { ReadingPath } from '../../../../brew-session/reading-path';
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
+import { Settings } from '../../../../classes/settings/settings';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
 import { Announcer } from '../../../../services/a11y/announcer.service';
 import { CoffeeBluetoothDevicesService } from '../../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
@@ -168,12 +170,13 @@ describe('BrewBrewingGraphComponent devices on the first render', () => {
       data: {
         getPreparation: () => ({ style_type: PREPARATION_STYLE_TYPE.ESPRESSO }),
       },
+      settings: new Settings(),
     });
-    const graph = component as unknown as {
-      __setPressureFlow(pressure: { actual: number; old: number }): void;
+    const { readingPath } = component as unknown as {
+      readingPath: ReadingPath;
     };
 
-    expect(() => graph.__setPressureFlow({ actual: 2, old: 2 })).not.toThrow();
+    expect(() => readingPath.pressure({ actual: 2, old: 2 })).not.toThrow();
     expect(component.flow_profile_raw.pressureFlow.length).toBe(1);
   });
 

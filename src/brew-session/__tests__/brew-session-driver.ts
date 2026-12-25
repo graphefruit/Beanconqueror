@@ -11,6 +11,7 @@ import type { LiveReading } from '../../stores/brews/live-view-rules';
 import { StopValues } from '../../stores/preparations/machine-rules';
 import { StopProgram } from '../../stores/preparations/stop-weight-rules';
 import { BrewDriver } from '../../test-utils/brew-screen-drivers';
+import type { BrewReading, Measured } from '../brew-session';
 import type { StopCause } from '../rules/machine-stop-rules';
 import { BaristaScreen } from './barista-screen';
 import { MachineStub } from './machine-stubs';
@@ -64,6 +65,8 @@ export interface BrewSetup {
   readonly before?: Partial<IBrew>;
   /** What differs from the brew that mode 'edit' opens: one of yesterday, made without a machine. */
   readonly stored?: Partial<IBrew>;
+  /** The graph of that brew, which has none otherwise. */
+  readonly storedGraph?: BrewFlow;
   /** A graph to compare with, as a link to a shot on Visualizer brings it. */
   readonly compareWith?: BrewFlow;
   /** What differs from the settings of a new installation. */
@@ -258,6 +261,17 @@ export interface BrewSessionDriver {
   running(): readonly string[];
   /** A message to wait covers the app. */
   isCovered(): boolean;
+  /** All that is measured at this moment, as a view reads it that opens in the middle. */
+  reading(): BrewReading;
+  /** Each change of that since the brew was opened. */
+  readings(): readonly BrewReading[];
+  /** What devices have measured of the brew, as a view shows it: the same object while nothing changes. */
+  measured(): Measured;
+  /**
+   * The fields of the brew that are written from now on by what runs it, and not by the form,
+   * to which they belong: there have to be none. The list goes on with the brew.
+   */
+  writtenPastForm(): readonly string[];
   /** What has come out up to now. */
   result(): BrewResult;
   /**

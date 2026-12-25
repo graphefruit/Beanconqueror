@@ -90,3 +90,21 @@ export function replaceFormerDefaults(colors: IGraphColors): void {
     }
   }
 }
+
+/**
+ * Whether the user has left a colour at its default. Settings keep all colours, chosen or
+ * not, so an exact default counts as not chosen, and so does what is no colour.
+ */
+export function isDefaultColor(
+  colors: IGraphColors,
+  series: keyof IGraphColors,
+  kind: 'active' | 'reference',
+  mode: 'light' | 'dark',
+): boolean {
+  const stored: unknown = colors[series]?.[kind]?.[mode];
+  return (
+    typeof stored !== 'string' ||
+    stored.toLowerCase() ===
+      DEFAULT_GRAPH_COLORS[series][kind][mode].toLowerCase()
+  );
+}

@@ -128,7 +128,7 @@ describe('BrewBrewingGraphComponent timer pause', () => {
   it('drops the pauses of the run before on reset, also without samples', async () => {
     await component.timerPaused('button');
     await component.timerResumed('button');
-    await component.timerReset(undefined);
+    await component.timerReset();
     expect(component.flow_profile_raw.pauses).toBeUndefined();
     expect(
       (component as unknown as { liveBuffer: FlowSeriesBuffer }).liveBuffer
