@@ -1344,6 +1344,12 @@ $bq-page: ':where(.bq-page):is(html *)';
       }
     }
 
+    // A slider keeps its knobs within the edges of the words, at both ends alike,
+    // in a row or without one.
+    ion-range {
+      padding-inline: calc(var(--knob-size) / 2);
+    }
+
     // Chosen or switched on is red here, in every row. The marks keep their size
     // at large text, so the names get the room.
     ion-radio {

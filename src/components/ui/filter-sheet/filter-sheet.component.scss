@@ -361,4 +361,9 @@ ion-footer {
     padding: 0;
     margin-inline-end: calc(-1 * var(--bq-space-2));
   }
+
+  // The name leads its row, as in the other rows of these sheets.
+  .facet-title {
+    font-weight: 600;
+  }
 }
