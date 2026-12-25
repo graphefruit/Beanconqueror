@@ -691,6 +691,34 @@ describe('what a brew has at its machine', () => {
     );
   });
 
+  it('has its own weight back with the choice that has offered another one', () => {
+    const { PROFILE_P1_CONTROLLING, PROFILE_P2_CONTROLLING } = SanremoYOUMode;
+    const P1 = { selectedMode: PROFILE_P1_CONTROLLING, stopAtWeight: 36 };
+    const brew = openedAt(SANREMO_YOU, P1);
+    const expectChosen = (params: object, stopFrom: string) => {
+      const { machine: at, stopFrom: from } = brew.state.entry();
+      expect(at?.params).toEqual(jasmine.objectContaining(params));
+      expect(from).toBe(stopFrom as typeof from);
+    };
+    brew.editor.setTarget('40');
+
+    brew.editor.chooseBean('brazil');
+    expectChosen({ ...P1, stopAtWeight: 40 }, 'own');
+    brew.editor.takeStartStop();
+    expectChosen(P1, 'last');
+    brew.editor.undoChoice();
+    expectChosen({ ...P1, stopAtWeight: 40 }, 'own');
+
+    // What was chosen at the machine since stays.
+    brew.editor.chooseBean('brazil');
+    const P2 = { ...P1, selectedMode: PROFILE_P2_CONTROLLING };
+    brew.editor.setParams({ ...P2, stopAtWeight: 40 } as never);
+    brew.editor.takeStartStop();
+    const { machine: taken } = brew.state.entry();
+    brew.editor.undoChoice();
+    expect(brew.state.entry().machine).toEqual(taken);
+  });
+
   it('is none where the webhook ends the shot, whose weight goes by itself', () => {
     const brew = new HeldBrew({ by: 'method', method: 'espresso' }, kitchen(), {
       brew_by_weight_webhook: { active: true, url: 'http://plug.local' },
