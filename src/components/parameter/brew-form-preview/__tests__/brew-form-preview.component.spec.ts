@@ -316,11 +316,12 @@ describe('The preview of the form that is built anew', () => {
       expect(below.top).toBeGreaterThanOrEqual(above.bottom);
     });
 
-    it('not at all without its field', async () => {
+    it('not at all without its field, where the card is one of notes', async () => {
       await show(method(['note']));
 
-      expect(rating()).toBeNull();
-      expect(boxesIn(cardOf('Bewertung'))).toEqual(['Notizen: Süß, klar']);
+      const card = cardOf('Notizen');
+      expect(card.querySelector('.rating')).toBeNull();
+      expect(boxesIn(card)).toEqual(['Notizen: Süß, klar']);
     });
   });
 

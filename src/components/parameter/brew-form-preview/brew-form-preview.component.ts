@@ -17,7 +17,7 @@ import { Preparation } from '../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../enums/preparationDevice/preparationDeviceType';
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import { appLanguage, appText } from '../../../services/i18n/app-language';
-import { CARD_HEADS } from '../../../stores/brews/brew-card-heads';
+import { cardHead } from '../../../stores/brews/brew-card-heads';
 import { boxLabel, shownFields } from '../../../stores/brews/brew-field-rules';
 import {
   BREW_FIELDS,
@@ -134,7 +134,7 @@ export class BrewFormPreviewComponent {
       head: head.map((row) => row.map(boxOf)),
       cards: cards.map(({ card, fields }) => ({
         id: `brew-field-preview-${card}`,
-        ...CARD_HEADS[card],
+        ...cardHead(card, fields),
         rating: fields.includes('rating')
           ? { ...boxOf('rating'), stars: Number(exampleOf('rating').value) }
           : undefined,

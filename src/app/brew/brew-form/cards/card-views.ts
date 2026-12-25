@@ -1,4 +1,4 @@
-import { CARD_HEADS } from '../../../../stores/brews/brew-card-heads';
+import { cardHead } from '../../../../stores/brews/brew-card-heads';
 import {
   cardsOf,
   type CardFacts,
@@ -59,8 +59,8 @@ export function cardViews(
   const last = RESULTS.find((one) => cards.some(({ card }) => card === one));
   return cards.map(({ card, fields }) => ({
     card,
-    title: CARD_HEADS[card]?.title ?? '',
-    icon: CARD_HEADS[card]?.icon ?? '',
+    title: cardHead(card, fields)?.title ?? '',
+    icon: cardHead(card, fields)?.icon ?? '',
     views: fields.map((field) => views.get(field)),
     endsWithUnits: offersUnits && card === last,
   }));
