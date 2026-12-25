@@ -12,8 +12,10 @@ import {
 import { runFramesAtOnce } from '../../../../test-utils/frames-at-once';
 import { OpenedForm } from '../../brew-form/__tests__/opened-form';
 import { BrewEntryEditor } from '../../brew-form/brew-entry-editor';
+import { BrewFormFacts } from '../../brew-form/brew-form-facts';
 import { BrewFormSheets } from '../../brew-form/brew-form-sheets';
 import { BrewNewPage } from '../../brew-form/brew-new.page';
+import { BrewStoredPage } from '../../brew-form/brew-stored.page';
 import type { GrindHistoryView } from '../grind-history-rules';
 import { GrindHistorySheetComponent } from '../grind-history-sheet.component';
 
@@ -28,14 +30,24 @@ const groundAt = (at: number, grind_size: string, changes: object = {}) =>
     brew_beverage_quantity: 36,
     ...changes,
   });
+/** Two with what the brew is made with, and one each of another method, other burrs, another bean. */
 const BREWS = [
   groundAt(10, '14'),
-  groundAt(20, '16', { method_of_preparation: 'v60' }),
-  groundAt(30, '14.5'),
+  groundAt(20, '14.5'),
+  groundAt(6, '16', { method_of_preparation: 'v60' }),
+  groundAt(7, '17', { mill_burr: 'ssp' }),
+  groundAt(8, '18', { bean: 'brazil' }),
 ];
+/** It came with its own burrs; a brew on those does not name them. */
+const TWO_BURRS = ['Stock', 'SSP Red'].map((name, at) => ({
+  name,
+  archived: false,
+  config: { uuid: at === 0 ? 'niche' : 'ssp', unix_timestamp: at + 1 },
+}));
+const NICHE_ZERO = mill('niche', { grind_scale: NICHE, burrs: TWO_BURRS });
 
 describe('the grind sizes of a bean over the form of a brew', () => {
-  let form: OpenedForm<BrewNewPage>;
+  let form: OpenedForm<BrewNewPage | BrewStoredPage>;
   let said: jasmine.Spy<Announcer['announce']>;
 
   beforeEach(() => runFramesAtOnce());
@@ -46,7 +58,7 @@ describe('the grind sizes of a bean over the form of a brew', () => {
       BrewNewPage,
       {},
       kitchen({
-        mills: [mill('niche', { grind_scale: NICHE }), mill('comandante')],
+        mills: [NICHE_ZERO, mill('comandante')],
         brews: BREWS,
         ...stored,
       }),
@@ -72,13 +84,13 @@ describe('the grind sizes of a bean over the form of a brew', () => {
     await form.drawn();
   }
 
-  it('are those of the same bean, grinder and method, the newest first', async () => {
+  it('are those of the same bean, grinder, burrs and method, the newest first', async () => {
     await open();
     await choose();
 
     expect(opened()[0].component).toBe(GrindHistorySheetComponent);
     expect(opened()[0].cssClass).toContain('bq-sheet--flat');
-    expect(shown().of).toEqual(['kenya', 'niche', 'espresso']);
+    expect(shown().of).toEqual(['kenya', 'niche', 'Stock', 'espresso']);
     expect(shown().rows.map(({ stored, isSet }) => [stored, isSet])).toEqual([
       ['14.5', true],
       ['14', false],
@@ -86,6 +98,33 @@ describe('the grind sizes of a bean over the form of a brew', () => {
     // The beverage of an espresso.
     expect(shown().rows[0].result).toEqual([{ number: '36', unit: 'g' }]);
     expect('from' in shown()).toBeFalse();
+  });
+
+  it('are those of the burrs that were chosen, whichever were used last', async () => {
+    await open();
+    form.get(BrewEntryEditor).chooseMill('niche', 'ssp');
+    await form.drawn();
+    await form.get(BrewFormSheets).open('grindHistory');
+
+    expect(shown().of).toEqual(['kenya', 'niche', 'SSP Red', 'espresso']);
+    expect(shown().rows.map(({ stored }) => stored)).toEqual(['17']);
+  });
+
+  it('are in a stored brew that names no burrs those of the ones that the grinder came with', async () => {
+    const later = groundAt(90, '19', { mill_burr: 'ssp' });
+    form = new OpenedForm(
+      BrewStoredPage,
+      { brew: { ...BREWS[0], attachments: [] } },
+      kitchen({ mills: [NICHE_ZERO], brews: [...BREWS, later] }),
+    );
+    await form.filled();
+
+    expect(
+      form
+        .get(BrewFormFacts)
+        .grindHistory()
+        .map(({ grind }) => grind),
+    ).toEqual(['14.5', '14']);
   });
 
   it('are taken with a tap, which is said, and the focus goes back', async () => {
