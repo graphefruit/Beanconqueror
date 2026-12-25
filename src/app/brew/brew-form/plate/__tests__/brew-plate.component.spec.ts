@@ -213,13 +213,13 @@ describe('BrewPlateComponent', () => {
       await page.resize(width, textSize);
       expect(choices().length).toBe(3);
       const outside = page
-        .all('app-brew-plate *:not(.visually-hidden, input, app-thumb *)')
+        .all(
+          '.thing, .stock, .pictures, .line, app-recipe-row *:not(.visually-hidden, input)',
+        )
         .map((part) => page.place(part))
         .filter(
           ({ from, to }) => to > from && (from < 11.5 || to > width - 11.5),
-        )
-        // The ground reaches from edge to edge.
-        .filter(({ from, to }) => from !== 0 || to !== width);
+        );
       expect(outside).withContext(`${width}, ${textSize} %`).toEqual([]);
     }
   });

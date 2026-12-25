@@ -87,8 +87,7 @@ describe('BrewStripComponent', () => {
       .map(({ textContent }) => textContent.trim());
   const fits = () =>
     page
-      .all('app-brew-strip *:not(.visually-hidden)')
-      .filter((part) => !part.closest('.pictures'))
+      .all('.choice *:not(.visually-hidden)')
       .map((part) => page.place(part))
       .filter(({ from, to }) => to > from)
       .every(({ from, to }) => from >= -0.5 && to <= page.host.width() + 0.5);
@@ -180,7 +179,7 @@ describe('BrewStripComponent', () => {
 
   describe('its names', () => {
     it('stand beside the pictures: the bean on top, the method at the bottom', () => {
-      const [bean, method] = choices().map((choice) => page.place(choice));
+      const [bean, method] = page.all('.thing').map((name) => page.place(name));
       const strip = page.place('.pictures');
 
       expect(said()).toEqual([
@@ -203,6 +202,27 @@ describe('BrewStripComponent', () => {
         { do: 'open', sheet: 'bean', bean: 0 },
         { do: 'open', sheet: 'method' },
       ]);
+    });
+
+    it('are each 24 high to a tap, also where a bean leaves them no room', async () => {
+      page.host.beans.set([{ ...DATERRA, name: 'Yirgacheffe Aricha Natural' }]);
+      for (const [width, namesMill] of [
+        [296, false],
+        [343, true],
+        [PHONE, false],
+        [PHONE, true],
+      ] as const) {
+        page.host.namesMill.set(namesMill);
+        await page.resize(width);
+        const places = choices().map((choice) => page.place(choice));
+        places.forEach(({ top, bottom }, at) => {
+          // Of two that overlap the later one is hit.
+          const end = Math.min(bottom, places[at + 1]?.top ?? bottom);
+          expect(end - top)
+            .withContext(`${width}, ${at}`)
+            .toBeGreaterThanOrEqual(24);
+        });
+      }
     });
 
     it('have an arrow that stays at the last word, however they break', async () => {
@@ -280,9 +300,10 @@ describe('BrewStripComponent', () => {
         await page.resize(width);
         expect(fits()).withContext(`${width}`).toBeTrue();
         // The pictures are as high as the names beside them.
-        expect(page.place('.pictures').bottom)
+        const last = page.place(page.all('.thing').at(-1));
+        expect(Math.abs(page.place('.pictures').bottom - last.bottom))
           .withContext(`${width}`)
-          .toBeCloseTo(page.place(choices().at(-1)).bottom, -1);
+          .toBeLessThanOrEqual(2);
       }
     });
   });

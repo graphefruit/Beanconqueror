@@ -75,50 +75,42 @@ button {
   width: var(--mill);
 }
 
-// The bean stands at the top, the others at the lower edge of the pictures.
+// The bean stands at the top, the others at the lower edge of the pictures. Around each lies a
+// margin that belongs to it (`--reach`): it makes a target of 24 of a line of text, and moves
+// nothing.
 .choice {
+  --reach: var(--bq-space-1);
   position: relative;
   grid-column: 2;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   justify-content: flex-end;
-  margin-block-end: calc(var(--bq-space-1) / -2);
+  margin: calc(var(--reach) * -1);
+  margin-block-end: calc(var(--bq-space-1) / -2 - var(--reach));
+  padding: var(--reach);
   font-size: var(--other-name);
   line-height: 1.25;
   overflow-wrap: break-word;
 
-  // What is free around a name belongs to it.
-  &::after {
-    content: '';
-    position: absolute;
-    inset: 0 calc(var(--bq-space-1) * -1.5);
-  }
-
-  &:last-of-type::after {
-    inset-block-end: calc(var(--bq-space-1) * -0.75);
-  }
-
   &:focus-visible {
     outline: 2px solid var(--bq-focus-ring);
-    outline-offset: calc(var(--bq-space-1) / 4);
+    outline-offset: calc(var(--bq-space-1) / 4 - var(--reach));
   }
 }
 
 .choice.bean {
   align-self: start;
-  margin: 0;
+  margin-block-end: calc(var(--reach) * -1);
   font-size: var(--bean-name);
   line-height: 1.17;
   letter-spacing: -0.005em;
-
-  &::after {
-    inset-block-start: calc(var(--bq-space-1) * -1.5);
-  }
 }
 
+// Less towards the name above, which needs its share of what lies between them.
 .choice.method + .mill {
-  margin-block-start: calc(var(--bq-space-1) / 2);
+  margin-block-start: 0;
+  padding-block-start: calc(var(--reach) / 2);
 }
 
 .thing {
@@ -217,9 +209,12 @@ button {
 }
 
 @container (width >= 20.45em) {
-  .choice.method:has(+ .mill),
+  .choice.method:has(+ .mill) {
+    padding-block: calc(var(--bq-space-1) / 2 + var(--reach));
+  }
+
   .choice.method + .mill {
-    padding-block: calc(var(--bq-space-1) / 2);
+    padding-block: var(--reach) calc(var(--bq-space-1) / 2 + var(--reach));
   }
 }
 
@@ -251,16 +246,10 @@ button {
 
   .choice.choice,
   .choice.method + .mill {
+    --reach: 0px;
     grid-column: 1;
     margin: 0;
-    padding-block: max(
-      var(--bq-space-1) * 0.75,
-      var(--bq-space-1) * 5 - 0.625em
-    );
-  }
-
-  .choice.choice::after {
-    inset-block: calc(var(--bq-space-1) / -2);
+    padding: max(var(--bq-space-1) * 0.75, var(--bq-space-1) * 5 - 0.625em) 0;
   }
 }
 
