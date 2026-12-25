@@ -167,6 +167,10 @@ button {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  .single {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .ring {
     display: none;
   }

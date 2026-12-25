@@ -183,5 +183,22 @@ describe('SegmentComponent', () => {
         'none',
       );
     });
+
+    it('has a line for each where a word is wider than half of the frame', async () => {
+      element().style.width = '90px';
+      await frames();
+
+      const [first, second, third] = options().map(box);
+      expect(second.top).toBeGreaterThanOrEqual(first.bottom);
+      expect(third.top).toBeGreaterThanOrEqual(second.bottom);
+      expect(second.width).toBe(first.width);
+      for (const option of options()) {
+        expect(option.scrollWidth).toBeLessThanOrEqual(option.clientWidth + 1);
+      }
+
+      element().style.width = '358px';
+      await frames();
+      expect(box(options()[2]).top).toBe(box(options()[0]).top);
+    });
   });
 });

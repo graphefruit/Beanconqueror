@@ -19,6 +19,15 @@ import { chooseByKey, radioTabStop } from '../radio-keys/radio-keys';
 
 let nextId = 0;
 
+function isCut(track: HTMLElement): boolean {
+  return (
+    track.scrollWidth > track.clientWidth + 1 ||
+    [...track.children].some(
+      (option) => option.scrollWidth > option.clientWidth + 1,
+    )
+  );
+}
+
 /**
  * A single choice among a few short words as the segment of the app: a
  * track with the chosen option as a pill framed in the accent. Where the
@@ -29,7 +38,8 @@ let nextId = 0;
  * side, they stand below each other as rows.
  *
  * With `filled` it is as wide as its row and has a frame, and the chosen option is filled
- * with the colour of the text. Words that do not fit go into two columns in that frame.
+ * with the colour of the text. Words that do not fit go into two columns in that frame, and
+ * one below the other where these are too narrow, too.
  */
 @Component({
   selector: 'app-segment',
@@ -144,17 +154,15 @@ export class SegmentComponent<T> {
    * each way.
    */
   private fit(track: HTMLElement): void {
-    track.classList.remove('stacked');
+    track.classList.remove('stacked', 'single');
     const fontSize = parseFloat(getComputedStyle(track).fontSize);
     if (!this.filled() && largeText(window.innerWidth, fontSize)) {
       track.classList.add('stacked');
       return;
     }
-    const cut = [...track.children].some(
-      (button) => button.scrollWidth > button.clientWidth + 1,
-    );
-    if (cut || track.scrollWidth > track.clientWidth + 1) {
+    if (isCut(track)) {
       track.classList.add('stacked');
+      track.classList.toggle('single', this.filled() && isCut(track));
     }
   }
 }
