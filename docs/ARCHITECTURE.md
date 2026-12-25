@@ -811,6 +811,10 @@ new code ◀─signal── CollectionStore      entries
 - A part of the form gets data and tells what was done with it. `BrewFormView`
   makes that data by the rule that lies beside the part, all of it in
   `keptView()`: only what has changed is new, and below the live view nothing is.
+  Nothing changes its place while somebody types in the form (`FormTyping`). An
+  iPhone tells nothing of a field that is moved or taken away with the focus in it,
+  so what is typed there would be gone. A shot that ends by itself meanwhile
+  therefore shows its result once the field is left.
   What a part tells is one `Told`, and `BrewFormActions` runs it, once it has left
   a field that is still typed in. A sheet is a file in `src/app/brew/sheets/` that
   opens it and brings its answer into the brew; `BrewFormSheets` names them all
@@ -859,6 +863,17 @@ new code ◀─signal── CollectionStore      entries
   of the app and also where an older version has stored it in another way. An
   empty field is not a 0: that only stands there where somebody has entered it
   or a device has measured it.
+- A card of the new form draws its fields with `app-brew-field`
+  (`src/app/brew/brew-form/fields/`), which hands each to the part for its kind:
+  a box that is typed in or only read (`app-field-cell`), the same with the keys
+  of a clock (`app-field-clock`) or with a unit and its tools
+  (`app-field-amount`), or one that opens a sheet (`app-field-choice`). None of
+  them changes the brew: they tell what was done, a text only as its field is
+  left. Until then the box keeps what is typed, whatever else changes, and
+  afterwards it shows how the brew writes it. The clocks of the grinder and of
+  the water belong to the brew that the form holds (`form-clocks.ts`) and not to
+  their boxes. While one runs its time is laid over the entry, so it counts at
+  any moment in which the brew is saved, put aside or asked for.
 - The statistics (`src/stores/statistics/statistic.store.ts`) have one
   `computed` per number and per chart, keyed by the fixed card ids of
   `statistic-card-rules.ts`; a page reads only the cards it shows, so a card
@@ -2300,6 +2315,16 @@ flowchart LR
   Without this look both draw the same picture, pixel by pixel
   (`live-chart-same-picture.spec.ts`). Whoever fills a `FlowSeriesBuffer` tells it with
   `gap()` that the device of a line is away; the stored graph knows no gaps.
+- The numbers above that chart stand on one plate, `LivePlateComponent`
+  (`src/components/brews/live/live-plate/`), in the live view and in the barista mode.
+  What stands around them comes from a pure function, `plateView()`, and is rendered a few
+  times in a brew. The numbers pass Angular by: `write()` and `writeTime()` keep the newest,
+  and the next frame writes each number that is another text now into its place. So neither
+  a reading nor a tick of the clock causes a render pass. No number moves what stands
+  beside it either: each place is as wide from the start as the longest number that comes
+  there in such a brew (`longestText()`), worked out with `figureWidth()` and not measured
+  in the page. The number ends in it at its unit, and one that is longer all the same is
+  drawn smaller. What says that the scale is gone lies over the bar and moves nothing either.
 
 ### Zoneless change detection
 

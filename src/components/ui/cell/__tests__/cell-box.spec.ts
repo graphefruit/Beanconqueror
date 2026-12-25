@@ -34,9 +34,12 @@ import { CellComponent } from '../cell.component';
       [hint]="hint()"
       [error]="error()"
       [fresh]="fresh()"
+      [freshSaid]="freshSaid()"
       [readonly]="readonly()"
       [scaleLabel]="scaleLabel()"
       [suggest]="suggest()"
+      [format]="format()"
+      [enterKeyHint]="enterKeyHint()"
     >
       @if (key()) {
         <button bqEnd type="button" class="key">Read</button>
@@ -57,9 +60,12 @@ class HostComponent {
   public readonly hint = signal('');
   public readonly error = signal('');
   public readonly fresh = signal(false);
+  public readonly freshSaid = signal('');
   public readonly readonly = signal(false);
   public readonly scaleLabel = signal('');
   public readonly suggest = signal<Suggest | undefined>(undefined);
+  public readonly format = signal<((typed: string) => string) | null>(null);
+  public readonly enterKeyHint = signal<'done' | null>(null);
   public readonly key = signal(false);
 }
 
@@ -272,6 +278,62 @@ describe('CellComponent as a box', () => {
     expect(getComputedStyle(find('.figure')).backgroundImage).not.toBe('none');
     expect(inBox('.value')).toEqual(before);
     expect(height()).toBe(56);
+  });
+
+  it('says that a value is new, beside a hint, only while it is', async () => {
+    host.freshSaid.set('new after the change');
+    host.hint.set('only 9 g left in the bag');
+    await render();
+    const said = () =>
+      (field().getAttribute('aria-describedby') ?? '')
+        .split(' ')
+        .map((id) => document.getElementById(id)?.textContent.trim());
+    expect(said()).toEqual(['only 9 g left in the bag']);
+
+    host.fresh.set(true);
+    await render();
+    expect(said()).toEqual([
+      'only 9 g left in the bag',
+      'new after the change',
+    ]);
+
+    host.readonly.set(true);
+    await render();
+    expect(
+      [...find('[role="group"]').querySelectorAll('.visually-hidden')].map(
+        ({ textContent }) => textContent.trim(),
+      ),
+    ).toEqual(['Weight: empty', 'new after the change']);
+  });
+
+  it('names the key that ends its line, where its form wants that', async () => {
+    expect(field().getAttribute('enterkeyhint')).toBeNull();
+
+    host.enterKeyHint.set('done');
+    await render();
+    expect(field().enterKeyHint).toBe('done');
+
+    host.kind.set('text');
+    host.multiline.set(true);
+    await render();
+    expect(find('textarea').enterKeyHint).toBe('done');
+  });
+
+  it('keeps the caret between the same digits while its form sets the colons', async () => {
+    host.format.set((typed) => {
+      const digits = typed.replace(/\D/g, '');
+      return digits.replace(/\B(?=(?:\d{2})+$)/, ':');
+    });
+    host.value.set('2:45');
+    await render();
+    field().focus();
+    field().setSelectionRange(1, 1);
+
+    document.execCommand('delete');
+    expect([host.value(), field().selectionStart]).toEqual(['45', 0]);
+    typeKeys('3');
+
+    expect([host.value(), field().selectionStart]).toEqual(['3:45', 1]);
   });
 
   it('takes a number with more in it from the keyboard of words', async () => {

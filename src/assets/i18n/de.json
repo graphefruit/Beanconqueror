@@ -1714,9 +1714,10 @@
         "OWN_GRIND_FOR": "von dir · für {{mill}}",
         "GRIND_FOR_ANOTHER": "für eine andere Mühle",
         "OWN_GRIND_FOR_ANOTHER": "von dir · für eine andere Mühle",
+        "FRESH": "neu nach dem Wechsel",
         "VESSEL_TAKEN_OFF": "{{grams}} abgezogen",
         "LOCKED": "während der Brühung gesperrt",
-        "NOTHING_TO_CHOOSE": "noch keins angelegt"
+        "NOTHING_TO_CHOOSE": "keins zur Auswahl"
     },
     "BREW_DEVICE": {
         "NAME_AND_STATE": "{{name}} {{state}}",
@@ -1749,6 +1750,12 @@
         "NO_WEIGHT_NO_STOP": "Ohne Gewicht stoppt die App nicht.",
         "NO_WEIGHT_NO_WEBHOOK": "Ohne Gewicht löst der Webhook nicht aus.",
         "CLOCK_RUNS_ON": "Die Uhr läuft weiter.",
+        "LACKS": {
+            "START": "Ohne Waage kein Start",
+            "STOP": "Ohne Waage kein Stopp",
+            "START_BY_WEIGHT": "Ohne Gewicht kein Start",
+            "STOP_BY_WEIGHT": "Ohne Gewicht kein Stopp"
+        },
         "MEASURES": {
             "PRESSURE": "misst Druck",
             "PRESSURE_TEMPERATURE": "misst Druck und Temperatur",
@@ -4953,6 +4960,8 @@
         "START_PLACE_NAMED_SPOKEN": "Start, Platz {{place}}, {{name}}"
     },
     "LIVE": {
+        "LIVE_VIEW": "Live-Ansicht",
+        "CURVE_WITH_IMPORT": "Die Kurve kommt mit dem Import",
         "BACK": "Zurück zur Brühung",
         "VIEW": "Ansicht",
         "CURVES": "Kurven",
@@ -4962,6 +4971,17 @@
         "WATER": "Wasser",
         "COFFEE": "Kaffee",
         "COFFEE_FLOW": "Kaffeefluss",
+        "OF_TARGET": "von {{target}}",
+        "TARGET_SAID": "Ziel {{target}}",
+        "NO_VALUE": "kein Wert",
+        "GRAMS_PER_SECOND": "Gramm pro Sekunde",
+        "IGNORE": "ignorieren",
+        "COUNT_AGAIN": "wieder übernehmen",
+        "COUNT_AGAIN_SAID": "Gewicht der Waage wieder übernehmen",
+        "WAITS_FOR_WEIGHT": "Wartet auf {{weight}} g",
+        "WAITS_FOR_WEIGHT_MORE": "Mit dem ersten Gewicht startet die Uhr.",
+        "WAITS_FOR_MACHINE": "Wartet auf die Maschine",
+        "WAITS_FOR_MACHINE_MORE": "Starte an der Maschine, die Uhr läuft mit.",
         "IGNORED": "ignoriert",
         "WAITING": "wartet auf {{weight}} g",
         "WAITING_MACHINE": "wartet auf die Maschine",

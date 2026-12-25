@@ -1,5 +1,6 @@
 import { computed, inject, Injectable, linkedSignal } from '@angular/core';
 
+import { MACHINE_CAPABILITIES } from '../../../brew-session/rules/machine-capabilities';
 import { keptView } from '../../../classes/angular/kept-view';
 import { storedOne } from '../../../stores/brews/brew-choice-rules';
 import type { BrewEntry } from '../../../stores/brews/brew-entry';
@@ -23,7 +24,7 @@ import { BrewFormDevices } from './brew-form-devices';
 import { BrewFormFacts } from './brew-form-facts';
 import { BrewFormSources } from './brew-form-sources';
 import type { BeanOfBlend } from './cards/bean-of-blend';
-import { cardViews } from './cards/card-views';
+import { cardViews, workedOutIn } from './cards/card-views';
 import { changedView } from './cards/changed-view';
 import { webhookLine } from './cards/webhook-line';
 import { FormTyping } from './form-typing';
@@ -71,7 +72,22 @@ export class BrewFormView {
       ),
   );
 
-  public readonly isOver = computed(() => this.phase() === 'done');
+  /**
+   * The phase that plate and cards stand for. They wait until nobody types any more: with a field
+   * that goes to another place would go the focus and, as WebKit tells nothing of that, the text.
+   */
+  private readonly placedFor = keptView(
+    () => this.phase(),
+    () => this.typing.isTyping(),
+  );
+  /** Those of the values worked out that have a box. A brew that is under way changes nothing in it. */
+  private readonly workedOut = keptView(
+    () => workedOutIn(this.fields()),
+    () => this.typing.isTyping() || isUnderWay({ phase: this.placedFor() }),
+  );
+
+  /** The form shows the result. */
+  public readonly isOver = computed(() => this.placedFor() === 'done');
   /** Bean, method and grinder cannot be chosen from the tap on "Start" to the end of the shot. */
   public readonly isLocked = computed(() =>
     isUnderWay({ phase: this.phase() }),
@@ -108,7 +124,7 @@ export class BrewFormView {
     const { sources } = this.facts.now();
     return {
       views: this.fields(),
-      phase: this.phase(),
+      phase: this.placedFor(),
       target: this.brew.target(),
       stop: this.stopOf(entry),
       isStopFresh: isStopFresh(entry, (one) => this.stopOf(one)),
@@ -157,6 +173,16 @@ export class BrewFormView {
     readingCells(this.devices.facts(), this.devices.words()),
   );
   public readonly names = computed(() => cellsNamedBy(this.cells()));
+  /** Where the brew stands, for what measures it. */
+  public readonly state = this.shown(() => this.devices.facts().state);
+  /** The machine sends nothing in the shot to come, its curve is taken over afterwards. */
+  public readonly importsCurve = this.shown(() => {
+    const { machine, state } = this.devices.facts();
+    return (
+      state.phase === 'before' &&
+      MACHINE_CAPABILITIES[machine?.type]?.importOnly === true
+    );
+  });
   public readonly warnings = this.shown(() =>
     deviceWarnings(this.devices.facts(), this.devices.words()),
   );
@@ -181,12 +207,15 @@ export class BrewFormView {
       firstRecipe: recipe.grind !== undefined,
       leadsToAmount: recipe.target !== undefined,
       timeSet: at !== undefined,
+      workedOut: this.workedOut(),
       filled: new Set([
         ...(this.changed() ? (['changed'] as const) : []),
         ...(this.machine().line || this.webhook()
           ? (['brewing'] as const)
           : []),
-        ...(this.cells().length > 0 ? (['measuring'] as const) : []),
+        ...(this.cells().length > 0 || this.importsCurve()
+          ? (['measuring'] as const)
+          : []),
         ...(this.facts.hasCurve() ? (['graph'] as const) : []),
         ...(this.isLocked() ? [] : (['adjust'] as const)),
       ]),

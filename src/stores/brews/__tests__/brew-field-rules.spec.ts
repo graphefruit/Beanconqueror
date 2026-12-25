@@ -180,9 +180,9 @@ describe('shownFields', () => {
       'calculated_coffee_brew_time',
       'grams_per_liter',
       'coffee_blooming_time',
-      'brew_temperature_time',
       'tds',
       'calculated_extraction_yield',
+      'brew_temperature_time',
       'rating',
       'note',
       'coffee_type',
@@ -297,8 +297,8 @@ describe('where the fields of a brew stand', () => {
         'brew_beverage_quantity',
         'brew_time',
         'coffee_blooming_time',
-        'brew_temperature_time',
         'tds',
+        'brew_temperature_time',
       ],
       rating: RATING,
     });
@@ -316,9 +316,9 @@ describe('where the fields of a brew stand', () => {
         'brew_beverage_quantity',
         'grams_per_liter',
         'coffee_blooming_time',
-        'brew_temperature_time',
         'tds',
         'calculated_extraction_yield',
+        'brew_temperature_time',
       ],
       recipe: [
         'method_of_preparation',
@@ -339,8 +339,8 @@ describe('where the fields of a brew stand', () => {
       'brew_ratio',
       'coffee_first_drip_time',
       'coffee_blooming_time',
-      'brew_temperature_time',
       'tds',
+      'brew_temperature_time',
     ]);
   });
 

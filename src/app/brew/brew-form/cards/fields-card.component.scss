@@ -1,0 +1,19 @@
+@use '../../../../theme/paper-card';
+
+:host {
+  display: block;
+  @include paper-card.surface;
+}
+
+h2 {
+  @include paper-card.heading;
+}
+
+app-cell-grid {
+  @include paper-card.boxes;
+
+  // Without a heading there is as much room above as at the sides.
+  &:first-child {
+    padding-block: var(--bq-card-pad);
+  }
+}

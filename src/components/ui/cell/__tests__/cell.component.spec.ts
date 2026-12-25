@@ -221,6 +221,22 @@ describe('CellComponent', () => {
     expect(fieldName()).toBe('Weight');
   });
 
+  it('leaves such a text to the help of the phone, unless it counts as it is typed', async () => {
+    const help = () =>
+      ['autocapitalize', 'autocorrect', 'spellcheck'].map((name) =>
+        field().getAttribute(name),
+      );
+    host.kind.set('text');
+    host.multiline.set(true);
+    await render();
+    expect(help()).toEqual([null, null, null]);
+
+    host.literal.set(true);
+    await render();
+
+    expect(help()).toEqual(['none', 'off', 'false']);
+  });
+
   it('keeps any other text on one line, a web address with its keyboard', async () => {
     host.kind.set('text');
     host.value.set('Kiambu AA');

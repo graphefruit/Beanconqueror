@@ -480,6 +480,20 @@ describe('what a field says besides its value', () => {
     }
   });
 
+  it('is the keyboard that it is typed on, and none where nobody types', () => {
+    const keyboard = (key: BrewFieldKey, words: Partial<FieldWords> = {}) =>
+      viewOf(key, {}, words).keyboard;
+
+    expect(keyboard('grind_weight')).toBe('decimal');
+    expect(keyboard('brew_time')).toBe('numeric');
+    expect(keyboard('brew_time', { msDigits: 2 })).toBe('decimal');
+    expect(keyboard('grind_size')).toBe('text');
+    expect(keyboard('grind_size', { grindAsNumber: true })).toBe('decimal');
+    for (const key of ['water', 'attachments', ...COMPUTED] as const) {
+      expect(keyboard(key)).withContext(key).toBeUndefined();
+    }
+  });
+
   it('is why a choice is locked', () => {
     const nothingToChoose = new Set<BrewFieldKey>(['water']);
     for (const key of ['bean_type', 'method_of_preparation', 'mill'] as const) {
@@ -488,9 +502,7 @@ describe('what a field says besides its value', () => {
       );
       expect(viewOf(key, { state: DONE }).note).toBeUndefined();
     }
-    expect(viewOf('water', { nothingToChoose }).note).toBe(
-      'noch keins angelegt',
-    );
+    expect(viewOf('water', { nothingToChoose }).note).toBe('keins zur Auswahl');
   });
 
   const MILLS = {

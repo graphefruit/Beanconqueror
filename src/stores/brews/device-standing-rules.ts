@@ -12,7 +12,7 @@ import type {
 } from '../../brew-session/rules/measure-sources';
 import type { PreparationDeviceType } from '../../enums/preparationDevice/preparationDeviceType';
 import type { ScaleSearchState } from '../devices/device-state';
-import { liveSuppliers } from './live-view-rules';
+import { isWeightIgnored, liveSuppliers } from './live-view-rules';
 
 /**
  * How the devices of a brew stand, as pure functions of what the brew session tells and
@@ -208,8 +208,7 @@ function scaleStanding(facts: DeviceFacts): Standing {
     return 'none';
   }
   if (devices.scale.connected) {
-    const isIgnored = state.phase === 'running' && state.weightIgnored;
-    return isIgnored && facts.sources.weight === 'scale'
+    return isWeightIgnored(state) && facts.sources.weight === 'scale'
       ? 'ignored'
       : 'connected';
   }

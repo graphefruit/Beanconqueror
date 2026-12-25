@@ -79,6 +79,7 @@ function groupsOf(sentence: Sentence): SentencePart[][] {
      * from them it would change its place in an English text on a page from right to left.
      */
     :host .bq-figure {
+      color: var(--bq-sentence-figure-color, inherit);
       font-size: var(--bq-sentence-figure, 1.0625em);
       line-height: 1;
       unicode-bidi: embed;
