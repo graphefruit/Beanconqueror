@@ -2,6 +2,7 @@ import { DestroyRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import type { Measured } from '../../../../brew-session/brew-session';
+import { storedBrewTexts } from '../../../../brew-session/rules/brewSuggestions';
 import {
   kitchen,
   Kitchen,
@@ -38,6 +39,7 @@ export function formSources(
       stored.brews.filter((brew) => brew.method_of_preparation === method),
     equipment: signal({ waters: [], vessels: [] }),
     beanUsageOf: () => undefined,
+    textsOf: (field) => storedBrewTexts(stored.brews, field),
     writing: signal({ language: 'de', msDigits: 1, grindAsNumber: false }),
     pace: signal({ tickMs: 1000, withMilliseconds: false }),
   };

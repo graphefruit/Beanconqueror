@@ -1,5 +1,6 @@
 import { computed, inject, Injectable, Signal } from '@angular/core';
 
+import type { SuggestedBrewField } from '../../../brew-session/rules/brewSuggestions';
 import type { ClockPace } from '../../../brew-session/session-clock';
 import { BeanSortFilterHelperService } from '../../../services/beanSortFilterHelper/bean-sort-filter-helper.service';
 import { appLanguage } from '../../../services/i18n/app-language';
@@ -16,6 +17,7 @@ import type { ChoiceSources } from '../../../stores/brews/brew-choice-rules';
 import type { OpenSources } from '../../../stores/brews/brew-entry-open-rules';
 import type { EquipmentSources } from '../../../stores/brews/brew-equipment-rules';
 import { BrewPrefillStore } from '../../../stores/brews/brew-prefill.store';
+import { BrewTextsStore } from '../../../stores/brews/brew-texts.store';
 import { BrewUsageStore } from '../../../stores/brews/brew-usage.store';
 import type { FieldWriting } from '../../../stores/brews/field-text-rules';
 import { MillStore } from '../../../stores/mills/mill.store';
@@ -39,6 +41,8 @@ export interface FormSources {
   readonly brewsOf: (method: string) => readonly unknown[];
   readonly equipment: Signal<Pick<EquipmentSources, 'waters' | 'vessels'>>;
   readonly beanUsageOf: (uuid: string) => BeanUsage | undefined;
+  /** What earlier brews hold in a field of free text, the newest first. */
+  readonly textsOf: (field: SuggestedBrewField) => readonly string[];
   readonly writing: Signal<Omit<FieldWriting, 'grindScale'>>;
   readonly pace: Signal<ClockPace>;
 }
@@ -54,6 +58,7 @@ export class BrewFormSources implements FormSources {
   private readonly usage = inject(BrewUsageStore);
   private readonly beanUsage = inject(BeanUsageStore);
   private readonly prefill = inject(BrewPrefillStore);
+  private readonly texts = inject(BrewTextsStore).texts;
   private readonly beanSort = inject(BeanSortFilterHelperService);
   private readonly language = appLanguage();
 
@@ -98,6 +103,8 @@ export class BrewFormSources implements FormSources {
 
   public readonly beanUsageOf = (uuid: string) =>
     this.beanUsage.usage().get(uuid);
+
+  public readonly textsOf = (field: SuggestedBrewField) => this.texts[field]();
 
   /** In the sort of the list of open beans, whatever is filtered there. */
   private asListed(

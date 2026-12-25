@@ -1,4 +1,8 @@
-import { matchSuggestions, splitAtMatch } from '../text-suggestions';
+import {
+  matchSuggestions,
+  splitAtMatch,
+  suggestedTexts,
+} from '../text-suggestions';
 
 describe('matchSuggestions', () => {
   it('should keep the values containing the query, whatever the case, in their order', () => {
@@ -38,5 +42,44 @@ describe('splitAtMatch', () => {
 
   it('should mark nothing where lower case changes the length of the text', () => {
     expect(splitAtMatch('İzmir', 'zm').match).toBe('');
+  });
+});
+
+describe('what a field suggests of the texts from before', () => {
+  const texts = ['Turbo shot', 'Flat 9 bar', 'Turbo bloom', 'Slayer'];
+  const own = (typed: string, limit = 8) =>
+    suggestedTexts(texts, typed, limit).own;
+
+  it('is the first of them while nothing is typed', () => {
+    expect(own('', 2).map(({ text }) => text)).toEqual([
+      'Turbo shot',
+      'Flat 9 bar',
+    ]);
+    expect(own('  ').length).toBe(4);
+  });
+
+  it('is each that holds what is typed, with the place where it does', () => {
+    expect(own('TURBO').map(({ text }) => text)).toEqual([
+      'Turbo shot',
+      'Turbo bloom',
+    ]);
+    expect(own('9 b')[0]).toEqual({
+      value: 'Flat 9 bar',
+      text: 'Flat 9 bar',
+      before: 'Flat ',
+      match: '9 b',
+      after: 'ar',
+      alias: '',
+      count: 0,
+    });
+  });
+
+  it('drops a space before the text, and keeps one behind it', () => {
+    expect(own(' turbo').length).toBe(2);
+    expect(own('slayer ')).toEqual([]);
+  });
+
+  it('is nothing that only the app knows', () => {
+    expect(suggestedTexts(texts, '', 8).known).toEqual([]);
   });
 });
