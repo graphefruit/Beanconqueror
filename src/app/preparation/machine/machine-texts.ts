@@ -23,6 +23,14 @@ const STATE_KEYS: Record<LagState, string> = {
   fixed: 'PREPARATION_MACHINE_LAG_FIXED',
 };
 
+/** How a lag does, in one word: "settled". */
+export function lagStateText(
+  { state }: LagSummary,
+  translate: AppText,
+): string {
+  return translate(STATE_KEYS[state]);
+}
+
 /** The texts of one lag, for its card or its row. */
 export interface LagTexts {
   /** Name of the program, or of the value, e.g. "Program 2". */
@@ -97,7 +105,7 @@ export function lagTexts(
     // The row says the same short state (stopTexts).
     title: translate('PREPARATION_MACHINE_LAG_TITLE', {
       seconds,
-      state: translate(STATE_KEYS[summary.state]),
+      state: lagStateText(summary, translate),
     }),
     origin: entry.learned ? originText(summary, translate, language) : '',
     alt:
@@ -155,7 +163,7 @@ export function stopTexts(
           weightText(entry.weight, language),
           translate('PREPARATION_MACHINE_LAG_SHORT', { seconds: lag.seconds }),
           ...(entry.lag.learned
-            ? [translate(STATE_KEYS[entry.lag.summary.state])]
+            ? [lagStateText(entry.lag.summary, translate)]
             : []),
         ]
       : [translate('PREPARATION_MACHINE_STOP_OFF')];
