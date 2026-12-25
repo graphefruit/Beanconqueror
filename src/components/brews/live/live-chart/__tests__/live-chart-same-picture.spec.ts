@@ -2,6 +2,7 @@ import {
   ApplicationRef,
   createComponent,
   EnvironmentInjector,
+  Injector,
   type ComponentRef,
 } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -37,6 +38,7 @@ import { liveViewport } from '../../../brew-brewing-graph/live-series-state';
 import type { ChartAnnotation } from '../../../graph/brew-chart-port';
 import type { SeriesId } from '../../../graph/series-def';
 import { loadUplot, UplotRenderer } from '../../../graph/uplot-renderer';
+import { LIVE_CHART_LOOK, type LiveChartLook } from '../live-chart-look';
 import { liveMarks } from '../live-chart-rules';
 import { LiveChartComponent } from '../live-chart.component';
 
@@ -81,12 +83,14 @@ function risingFlow(): BrewFlow {
   });
 }
 
+const NO_LOOK: LiveChartLook = {};
+
 /**
  * Whole brews in the brew form, whose graph is the one that users know, with
- * the chart beside it on the same samples: not one pixel is another one. Once
- * that graph is gone, there is nothing left to compare with.
+ * the chart beside it on the same samples: without its own look, not one pixel
+ * is another one. Once that graph is gone, there is nothing left to compare with.
  */
-describe('LiveChartComponent beside the graph of the brew form', () => {
+describe('LiveChartComponent without its look beside the graph of the brew form', () => {
   let form: LiveViewHarness;
   let driver: BrewSessionDriver;
   /** What the graphs of the form are given. */
@@ -150,6 +154,9 @@ describe('LiveChartComponent beside the graph of the brew form', () => {
     await form.openLiveView();
     chart = createComponent(LiveChartComponent, {
       environmentInjector: TestBed.inject(EnvironmentInjector),
+      elementInjector: Injector.create({
+        providers: [{ provide: LIVE_CHART_LOOK, useValue: NO_LOOK }],
+      }),
     });
     place = chart.location.nativeElement as HTMLElement;
     document.body.append(place);

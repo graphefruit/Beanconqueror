@@ -176,6 +176,19 @@ describe('LiveChartComponent', () => {
     expect(isDrawn()).withContext('drawn').toBe(!staysEmpty);
   }
 
+  /** Whether anything is painted at half the height of the plot, at this share of its width. */
+  function isPaintedAt(share: number): boolean {
+    const plot = element().querySelector<HTMLElement>('.u-over');
+    const painted = canvas();
+    const ratio = painted.width / painted.offsetWidth;
+    const x = (plot.offsetLeft + plot.offsetWidth * share) * ratio;
+    const y = (plot.offsetTop + plot.offsetHeight / 2) * ratio;
+    return painted
+      .getContext('2d')
+      .getImageData(Math.round(x), Math.round(y) - 2, 1, 5)
+      .data.some(Boolean);
+  }
+
   /** The texts and the lines of the last frame. */
   const texts = () => frames.at(-1).texts;
   const lines = () => frames.at(-1).lines;
@@ -326,6 +339,22 @@ describe('LiveChartComponent', () => {
       await set({ paused: false });
       expect(frames.length).toBe(1);
       expect(texts()).toContain('2:05');
+    });
+
+    it('has no line where its scale was away', async () => {
+      await create();
+      for (const second of [0, 15]) {
+        host.buffer().append('weight', second, 25);
+      }
+      host.buffer().gap('weight');
+      for (const second of [30, 45]) {
+        host.buffer().append('weight', second, 25);
+      }
+      await settle();
+      // The window has a minute, the axis goes up to 50 g.
+      expect(isPaintedAt(10 / 60)).toBeTrue();
+      expect(isPaintedAt(20 / 60)).toBeFalse();
+      expect(isPaintedAt(40 / 60)).toBeTrue();
     });
 
     it('stays to be seen from a buffer of its own while the next one is awaited, on the same chart', async () => {
