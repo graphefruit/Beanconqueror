@@ -449,6 +449,7 @@ const CLOCK: StepperNotation = {
   template: `<app-stepper
     big
     label="nach dem Start"
+    [said]="said()"
     [notation]="clock"
     [min]="1"
     [max]="600"
@@ -462,6 +463,7 @@ const CLOCK: StepperNotation = {
 })
 class TimeHostComponent {
   protected readonly clock = CLOCK;
+  public readonly said = signal<string | undefined>(undefined);
   public readonly time = signal<number | null>(59);
   public readonly start = signal<number | null>(null);
   public readonly off = signal<boolean | null>(null);
@@ -517,6 +519,21 @@ describe('StepperComponent with a notation of its own', () => {
     expect(field().value).toBe('1:00');
     expect(fixture.componentInstance.heard).toEqual([
       'nach dem Start 60 Sekunden',
+    ]);
+  });
+
+  it('has another name for a screen reader, where the shown one goes on from a title', async () => {
+    fixture.componentInstance.said.set('Erster Tropfen');
+    await render();
+    const more = element().querySelectorAll('button')[1];
+    expect(more.ariaLabel).toBe('Erster Tropfen 59 Sekunden, erhöhen');
+    expect(field().ariaLabel).toBe('Erster Tropfen');
+    expect(element().querySelector('.name').textContent).toBe('nach dem Start');
+
+    more.click();
+    await render();
+    expect(fixture.componentInstance.heard).toEqual([
+      'Erster Tropfen 60 Sekunden',
     ]);
   });
 

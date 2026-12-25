@@ -80,6 +80,8 @@ function documentLanguage(): string {
 export class StepperComponent {
   /** Name of the value as shown next to the stepper, e.g. "Timer start from". */
   public readonly label = input.required<string>();
+  /** What a screen reader calls it, where the shown name goes on from the title above it. */
+  public readonly said = input<string>();
   /** The stored value; kept while switched off. */
   public readonly value = input.required<number>();
   /** Large, with its name below, see above. */
@@ -169,8 +171,9 @@ export class StepperComponent {
   protected readonly spoken = computed(() =>
     this.isUnset() ? undefined : this.say(this.value()),
   );
+  protected readonly name = computed(() => this.said() ?? this.label());
   protected readonly fieldName = computed(() =>
-    this.spokenUnit() ? `${this.label()}, ${this.spokenUnit()}` : this.label(),
+    this.spokenUnit() ? `${this.name()}, ${this.spokenUnit()}` : this.name(),
   );
 
   public constructor() {
@@ -270,9 +273,9 @@ export class StepperComponent {
     this.announce.emit(
       next === null
         ? this.canUnset()
-          ? `${this.label()} ${unsetWord}`
+          ? `${this.name()} ${unsetWord}`
           : offSaid
-        : `${this.label()} ${this.say(next)}`,
+        : `${this.name()} ${this.say(next)}`,
     );
   }
 

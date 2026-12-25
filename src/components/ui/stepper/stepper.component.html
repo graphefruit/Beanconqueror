@@ -1,13 +1,13 @@
 @let offWord = 'STEPPER.VALUE_OFF' | translate;
-@let offSaid = 'A11Y.STEPPER_OFF_SAID' | translate: { name: label() };
+@let offSaid = 'A11Y.STEPPER_OFF_SAID' | translate: { name: name() };
 @let unsetWord = 'A11Y.STEPPER_UNSET' | translate;
 <button
   type="button"
   [attr.aria-label]="
     isOff()
-      ? ('A11Y.STEPPER_OFF_DECREASE' | translate: { name: label() })
+      ? ('A11Y.STEPPER_OFF_DECREASE' | translate: { name: name() })
       : ('A11Y.STEPPER_DECREASE'
-        | translate: { name: label(), value: spoken() ?? unsetWord })
+        | translate: { name: name(), value: spoken() ?? unsetWord })
   "
   [attr.aria-disabled]="atMin()"
   [holdRepeats]="big()"
@@ -64,7 +64,7 @@
     type="button"
     class="switch-off"
     [attr.aria-label]="
-      'A11Y.STEPPER_SWITCH_OFF' | translate: { name: label() }
+      'A11Y.STEPPER_SWITCH_OFF' | translate: { name: name() }
     "
     (click)="switchOff()"
   >
@@ -76,9 +76,9 @@
   type="button"
   [attr.aria-label]="
     isOff()
-      ? ('A11Y.STEPPER_OFF_INCREASE' | translate: { name: label() })
+      ? ('A11Y.STEPPER_OFF_INCREASE' | translate: { name: name() })
       : ('A11Y.STEPPER_INCREASE'
-        | translate: { name: label(), value: spoken() ?? unsetWord })
+        | translate: { name: name(), value: spoken() ?? unsetWord })
   "
   [attr.aria-disabled]="atMax()"
   [holdRepeats]="big()"
