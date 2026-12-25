@@ -312,6 +312,11 @@ describe('CellComponent as a box', () => {
     host.enterKeyHint.set('done');
     await render();
     expect(field().enterKeyHint).toBe('done');
+
+    host.kind.set('text');
+    host.multiline.set(true);
+    await render();
+    expect(find('textarea').enterKeyHint).toBe('done');
   });
 
   it('keeps the caret between the same digits while its form sets the colons', async () => {

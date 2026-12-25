@@ -133,7 +133,7 @@ export class CellComponent {
    * whose colon the form sets; the field shows the result at once.
    */
   public readonly format = input<((typed: string) => string) | null>(null);
-  /** What Enter does in a line, for the keyboard of the phone; its form does it. */
+  /** What Enter does, for the keyboard of the phone; its form does it. */
   public readonly enterKeyHint = input<'next' | 'done' | null>(null);
   public readonly scalePressed = output();
   /** How many suggestions show, for the page to say; 0 once the list closes. */
