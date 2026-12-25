@@ -1702,6 +1702,14 @@
         "DRAFT_BACK": "Entwurf wieder da"
     },
     "BREW_SAVE": {
+        "COUNTDOWN": "Brühung wird in {{seconds}}\u00a0s gespeichert",
+        "COUNTDOWN_SAID_ONE": "Brühung wird in einer Sekunde gespeichert",
+        "COUNTDOWN_SAID_TWO": "Brühung wird in {{count}} Sekunden gespeichert",
+        "COUNTDOWN_SAID_FEW": "Brühung wird in {{count}} Sekunden gespeichert",
+        "COUNTDOWN_SAID_MANY": "Brühung wird in {{count}} Sekunden gespeichert",
+        "COUNTDOWN_SAID_OTHER": "Brühung wird in {{count}} Sekunden gespeichert",
+        "NOT_YET": "Noch nicht",
+        "NOT_YET_SAID": "Noch nicht speichern",
         "READS_LOG": "Maschinen-Logs werden gelesen\u00a0…"
     },
     "BREW_FIELD": {

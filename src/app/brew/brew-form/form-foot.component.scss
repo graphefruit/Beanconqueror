@@ -1,0 +1,53 @@
+/* Its size is asked for the message, so it measures the text and not only the screen. */
+:host {
+  --note-in-line: min(var(--bq-type-group), 20px);
+  position: relative;
+  display: block;
+  container: form-foot / inline-size;
+  background: var(--bq-surface-page);
+}
+
+/* A message over the paper, clear of the bar below it. */
+app-note-line {
+  position: absolute;
+  inset-inline: var(--bq-space-4);
+  bottom: calc(100% + var(--bq-space-3));
+  max-width: 420px;
+  margin-inline: auto;
+  padding-inline: var(--bq-space-3);
+  border-radius: var(--bq-radius-tile);
+  box-shadow: 0 0 0 1px var(--bq-head-border);
+  animation: comes var(--motion-base);
+}
+
+/* It would lie on what somebody wants to read with large text, and on a phone that lies on its
+   side: there it is a line of the foot, and the paper ends above it. */
+@mixin joined {
+  --bq-type-group: var(--note-in-line);
+  position: static;
+  max-width: none;
+  padding-inline: max(
+    var(--bq-space-3),
+    calc((100% - var(--bq-brew-column)) / 2)
+  );
+  border-radius: 0;
+  box-shadow: inset 0 1px 0 var(--bq-head-border);
+}
+
+@container form-foot (max-width: 16.6em) {
+  app-note-line {
+    @include joined;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 500px) {
+  app-note-line {
+    @include joined;
+  }
+}
+
+@keyframes comes {
+  from {
+    opacity: 0;
+  }
+}

@@ -1702,6 +1702,14 @@
         "DRAFT_BACK": "Draft is back"
     },
     "BREW_SAVE": {
+        "COUNTDOWN": "Saving brew in {{seconds}}\u00a0s",
+        "COUNTDOWN_SAID_ONE": "The brew is saved in 1 second",
+        "COUNTDOWN_SAID_TWO": "The brew is saved in {{count}} seconds",
+        "COUNTDOWN_SAID_FEW": "The brew is saved in {{count}} seconds",
+        "COUNTDOWN_SAID_MANY": "The brew is saved in {{count}} seconds",
+        "COUNTDOWN_SAID_OTHER": "The brew is saved in {{count}} seconds",
+        "NOT_YET": "Not yet",
+        "NOT_YET_SAID": "Not yet, keep the brew open",
         "READS_LOG": "Reading the machine logs\u00a0…"
     },
     "BREW_FIELD": {

@@ -1,7 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 
 import { NEW } from '../../../../stores/brews/__tests__/kitchen-to-brew-in';
-import { AutomaticSave } from '../automatic-save';
 import { DeviceKeys } from '../device-keys';
 import { KeptDraft } from '../kept-draft';
 import { ProfileLink } from '../profile-link';
@@ -26,15 +25,11 @@ describe('the brew that was put aside', () => {
 describe('what the form cannot do yet', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [AutomaticSave, DeviceKeys, ProfileLink, RefractometerReader],
+      providers: [DeviceKeys, ProfileLink, RefractometerReader],
     });
   });
 
   it('does nothing, and says so to whoever waits for it', async () => {
-    const countdown = TestBed.inject(AutomaticSave);
-
-    countdown.stop();
-    expect(countdown.secondsLeft()).toBeUndefined();
     expect(await TestBed.inject(RefractometerReader).read()).toBeUndefined();
     expect(() => {
       TestBed.inject(DeviceKeys).press({

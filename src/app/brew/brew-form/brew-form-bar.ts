@@ -8,6 +8,7 @@ import type {
 } from '../../../interfaces/brew/brew-bar';
 import { barOf, brewBarClock } from '../../../stores/brews/brew-bar-rules';
 import type { FieldOfKind } from '../../../stores/brews/brew-fields';
+import { AutomaticSave } from './automatic-save';
 import { BrewEntryState } from './brew-entry-state';
 import { BrewFormDevices } from './brew-form-devices';
 import { BrewFormSave } from './brew-form-save';
@@ -27,6 +28,7 @@ export class BrewFormBar {
   private readonly brew = inject(BrewEntryState);
   private readonly devices = inject(BrewFormDevices);
   private readonly view = inject(BrewFormView);
+  private readonly countdown = inject(AutomaticSave);
   private readonly saving = inject(BrewFormSave);
 
   /** While the brew is stored they stay as they were at the tap. */
@@ -56,6 +58,7 @@ export class BrewFormBar {
         ...(firstDrip && { drip: firstDrip.seconds }),
       },
       importOffered: isImported,
+      savesItself: this.countdown.secondsLeft() !== undefined,
       ...(startLabel && { startLabel }),
       ...(machine && { machine: machine.name }),
     });

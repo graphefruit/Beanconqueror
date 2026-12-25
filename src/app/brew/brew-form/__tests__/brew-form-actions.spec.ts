@@ -106,14 +106,13 @@ describe('what the parts of the form tell', () => {
     spyOn(form.get(ProfileLink), 'open').and.callFake(note('link'));
     spyOn(form.get(LiveLayer), 'open').and.callFake(note('live'));
     spyOn(form.get(BrewFormSave), 'save').and.callFake(note('save') as never);
-    spyOn(form.get(AutomaticSave), 'stop').and.callFake(note('not yet'));
     spyOn(form.get(BrewDuties), 'leave').and.callFake(note('leave'));
 
     tell({ do: 'open', sheet: 'mill' });
     tell({ do: 'open', sheet: 'bean', bean: 1 });
     tell({ do: 'take', field: 'grind_weight', from: 'scale' });
     tell({ do: 'device', device: 'scale', press: 'again' });
-    for (const what of ['link', 'live', 'save', 'notYet', 'close'] as const) {
+    for (const what of ['link', 'live', 'save', 'close'] as const) {
       tell({ do: what });
     }
 
@@ -125,9 +124,19 @@ describe('what the parts of the form tell', () => {
       'link',
       'live',
       'save',
-      'not yet',
       'leave',
     ]);
+  });
+
+  it('ends the countdown to a brew that saves itself, whatever it is', () => {
+    const stop = spyOn(form.get(AutomaticSave), 'stop');
+    const all: Told[] = [{ do: 'notYet' }, { do: 'undo' }, { do: 'photos' }];
+
+    for (const told of all) {
+      stop.calls.reset();
+      tell(told);
+      expect(stop).withContext(told.do).toHaveBeenCalled();
+    }
   });
 });
 

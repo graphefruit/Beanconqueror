@@ -816,7 +816,11 @@ new code ◀─signal── CollectionStore      entries
   so. A save that fails gives the form back, and the focus to the key. The photos
   of an entry are an object of their own (`entry.photos`), which goes with a stored
   brew to the step that deletes the files of those that were taken off (`photos` of
-  `SavedBrew`).
+  `SavedBrew`). `BrewFormSave` hands over the brew, and `AutomaticSave` counts down
+  to one that saves itself. Whatever somebody does in the form ends the countdown,
+  and it does not begin while a field has the focus. A tap or a key anywhere in the
+  form is enough for that, so a part that tells nothing, such as the photos, ends it
+  as well.
 - A part of the form gets data and tells what was done with it. `BrewFormView`
   makes that data by the rule that lies beside the part, all of it in
   `keptView()`: only what has changed is new, and below the live view nothing is.
