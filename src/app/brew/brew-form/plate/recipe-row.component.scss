@@ -1,0 +1,201 @@
+// The values lie in one grid, so that a name can reach under the bar: that of the dose from the
+// start of the line, that of the target from its end. Its columns are the dose, what the name of
+// the dose needs beside it, the way, the target and what stands behind the line; its rows what a
+// box needs more than a number, the numbers and their names.
+:host {
+  display: block;
+  container-type: inline-size;
+}
+
+.recipe {
+  --bq-plate-figure: var(--bq-type-head-value);
+  --box-dose: 6.5625rem;
+  --box-beside: 7.5625rem;
+  --way-gap: calc(var(--bq-space-1) / 2);
+  --beside-gap: calc(var(--bq-space-1) * 1.5);
+  --beside-pad: calc(var(--bq-space-1) * 3.5);
+  display: grid;
+  grid-template:
+    1fr
+    1.8125rem
+    auto
+    / auto auto minmax(min-content, 1fr) auto;
+  align-items: center;
+  column-gap: var(--bq-space-2);
+}
+
+.dose:not(.box),
+.target:not(.box) {
+  display: contents;
+}
+
+.dose {
+  --number-at: 2 / 1;
+  --name-at: 3 / 1 / auto / span 2;
+}
+
+.target {
+  --number-at: 2 / 4;
+  --name-at: 3 / 3 / auto / span 2;
+  --side: end;
+}
+
+.way {
+  grid-area: 2 / 2 / auto / span 2;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: calc(var(--bq-space-1) / 2);
+  margin-inline: var(--way-gap);
+  padding-block-end: calc(var(--bq-space-1) * 0.75);
+  cursor: text;
+}
+
+// It keeps its place while there is none.
+.ratio {
+  align-self: center;
+  min-height: 1rem;
+  font-size: var(--bq-type-body);
+  font-weight: 500;
+  line-height: 1;
+}
+
+.arrow {
+  display: flex;
+  align-items: center;
+  height: calc(var(--bq-space-1) * 2);
+  color: var(--bq-text-secondary);
+
+  &::before {
+    content: '';
+    flex: 1;
+    height: 2px;
+    margin-inline-end: calc(var(--bq-space-1) * -2.25);
+    background: currentColor;
+  }
+
+  ion-icon {
+    flex: none;
+    width: 14px;
+    height: 14px;
+    color: inherit;
+  }
+}
+
+.beside:not(.box) {
+  grid-area: 2 / 5 / span 2;
+  align-self: stretch;
+  align-items: center;
+  grid-template-rows: subgrid;
+  margin-inline-start: var(--beside-gap);
+  padding-inline-start: var(--beside-pad);
+  border-inline-start: 1px solid var(--bq-card-line);
+}
+
+// Boxes stand 8 apart, whatever is beside them.
+.box {
+  grid-row: 1 / -1;
+  align-self: start;
+}
+
+.dose.box {
+  grid-column: 1 / span 2;
+  width: var(--box-dose);
+
+  ~ .way {
+    grid-column: 3;
+    margin-inline-start: 0;
+  }
+}
+
+.target.box {
+  grid-column: 3 / span 2;
+}
+
+.beside.box {
+  grid-column: 5;
+  width: var(--box-beside);
+  margin-inline-start: var(--beside-gap);
+}
+
+.recipe:has(> .box) {
+  --beside-gap: 0px;
+}
+
+// Without a dose the way begins the line.
+.recipe:not(:has(> .dose)) > .way {
+  grid-column: 1 / span 3;
+  margin-inline-start: 0;
+}
+
+.recipe:not(:has(> .dose)) > .target {
+  --name-at: 3 / 1 / auto / span 4;
+}
+
+// Nothing leads anywhere: dose and temperature share the line, entered or not.
+.halves {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+
+  .dose.box,
+  .beside.box {
+    grid-column: auto / span 1;
+    width: auto;
+  }
+
+  .beside:not(.box) {
+    grid-column: 2;
+    margin-inline-start: 0;
+  }
+}
+
+// The first recipe of all, each box as wide as its name asks for.
+.first {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--bq-space-2);
+
+  &:has(> .target) {
+    grid-template-columns:
+      minmax(min-content, 1fr) minmax(min-content, 0.8fr)
+      minmax(min-content, 1.18fr);
+  }
+
+  .box {
+    grid-area: auto;
+    width: auto;
+    align-self: stretch;
+  }
+}
+
+// After the shot what has come of it leads, and all numbers stand on one line.
+:host(.large) {
+  .recipe {
+    grid-template-rows: 1fr calc(3rem + var(--bq-space-1) * 1.25) auto;
+  }
+
+  .recipe,
+  .beside:not(.box) {
+    align-items: end;
+  }
+
+  .way {
+    margin-block-end: calc(var(--bq-space-1) * 1.25);
+  }
+
+  .target {
+    --bq-plate-figure: min(3.75rem, 16.75cqi);
+  }
+
+  // Four digits leave the way its room.
+  .target.long {
+    --bq-plate-figure: min(3.125rem, 13.95cqi);
+  }
+
+  .beside {
+    --bq-plate-figure: min(2.875rem, 12.85cqi);
+  }
+
+  .box {
+    --bq-field-height: 60px;
+  }
+}
