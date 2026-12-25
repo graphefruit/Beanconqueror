@@ -1647,7 +1647,8 @@
         "LEFT": "{{grams}} left",
         "ONLY_LEFT": "only {{grams}} left",
         "ONLY_LEFT_IN_BAG": "only {{grams}} left in the bag",
-        "BAG_EMPTY": "the bag is empty"
+        "BAG_EMPTY": "the bag is empty",
+        "ALMOST_EMPTY": "almost empty"
     },
     "BREW_PLATE": {
         "STOP": "Stop",
