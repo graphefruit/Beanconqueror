@@ -146,6 +146,7 @@ export class OpenedForm<P> {
   }
 
   public close(): void {
+    this.page.destroy();
     this.session.dispose();
     this.element.remove();
   }

@@ -85,7 +85,10 @@ describe('leaving the form of a brew', () => {
   /** A field of the paper that somebody still types in. */
   const typing = (field: TypedField, text: string) => {
     const input = document.createElement('input');
-    input.addEventListener('blur', () => enter(field, input.value));
+    const actions = form.get(BrewFormActions);
+    input.addEventListener('blur', () =>
+      actions.run({ do: 'enter', field, text: input.value }),
+    );
     form.find('ion-content').append(input);
     input.value = text;
     input.focus();

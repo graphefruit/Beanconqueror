@@ -2,6 +2,7 @@ import { inject, Injectable } from '@angular/core';
 
 import { IonModalToken } from '@ionic/angular';
 
+import { BrewAnew } from './brew-anew';
 import { BrewEntryState } from './brew-entry-state';
 import { BREW_FORM_MODE } from './brew-form-mode';
 import { BrewLeaving } from './brew-leaving';
@@ -20,6 +21,7 @@ export class BrewDuties {
   private readonly draft = inject(KeptDraft);
   private readonly place = inject(BrewPlace);
   private readonly leaving = new BrewLeaving();
+  private readonly anew = new BrewAnew();
 
   /** The page is open and its brew is there. */
   public begin(): void {
@@ -41,6 +43,11 @@ export class BrewDuties {
    */
   public leaveFor(open: () => unknown): Promise<boolean> {
     return this.leaving.leaveFor(open);
+  }
+
+  /** "Start anew": the brew gives way to a new one, and only a message can bring it back. */
+  public beginAnew(): Promise<void> {
+    return this.anew.begin();
   }
 
   /** The brew is stored: its form closes, and no draft of it waits any more. */
