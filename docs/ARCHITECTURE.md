@@ -828,6 +828,17 @@ new code ◀─signal── CollectionStore      entries
   of the app and also where an older version has stored it in another way. An
   empty field is not a 0: that only stands there where somebody has entered it
   or a device has measured it.
+- A card of the new form draws its fields with `app-brew-field`
+  (`src/app/brew/brew-form/fields/`), which hands each to the part for its kind:
+  a box that is typed in or only read (`app-field-cell`), the same with the keys
+  of a clock (`app-field-clock`) or with a unit and its tools
+  (`app-field-amount`), or one that opens a sheet (`app-field-choice`). None of
+  them changes the brew: they tell what was done, a text only as its field is
+  left. Until then the box keeps what is typed, whatever else changes, and
+  afterwards it shows how the brew writes it. The clocks of the grinder and of
+  the water belong to the brew that the form holds (`form-clocks.ts`) and not to
+  their boxes. While one runs its time is laid over the entry, so it counts at
+  any moment in which the brew is saved, put aside or asked for.
 - The statistics (`src/stores/statistics/statistic.store.ts`) have one
   `computed` per number and per chart, keyed by the fixed card ids of
   `statistic-card-rules.ts`; a page reads only the cards it shows, so a card
