@@ -320,6 +320,25 @@ describe('A brew session that throws its brew away', () => {
       expect(machine).toBeDefined();
     });
 
+    it('does so once: a reset by hand in that second leaves the next shot alone', async () => {
+      await brew(9000);
+      await advance(500);
+      await setBack();
+      await run(NEXT_SHOT_MS);
+
+      expect(hand.run.state().phase).toBe('running');
+      expect(hand.run.clock.now().seconds).toBe(1);
+    });
+
+    it('does not where the shot goes on', async () => {
+      await brew(9000);
+      await advance(500);
+      hand.run.resume('button');
+      await advance(NEXT_SHOT_MS);
+
+      expect(hand.run.state().phase).toBe('running');
+    });
+
     it('does nothing more once it was left', async () => {
       await brew(9000);
       hand.run.dispose();

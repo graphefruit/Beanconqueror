@@ -52,6 +52,8 @@ export class BrewRun implements FormerFormSession {
   private form: Partial<FormerForm> = {};
   /** Closed once the brew was left. */
   private readonly life = new Subscription();
+  /** The second after which a series throws the shot that has stopped away. */
+  private untilNextShot = Subscription.EMPTY;
 
   /** The machine of the method was not found yet, so nobody knows what it measures. */
   private readonly looksForMachine = computed(() => {
@@ -209,7 +211,10 @@ export class BrewRun implements FormerFormSession {
       this.clockChanged();
     });
     if (this.mode.shots === 'series' && this.parts.machineLink.part()) {
-      this.life.add(timer(NEXT_SHOT_MS).subscribe(() => void this.reset()));
+      this.untilNextShot = timer(NEXT_SHOT_MS).subscribe(
+        () => void this.reset(),
+      );
+      this.life.add(this.untilNextShot);
     }
   }
 
@@ -218,6 +223,7 @@ export class BrewRun implements FormerFormSession {
     if (running || !started) {
       return;
     }
+    this.untilNextShot.unsubscribe();
     this.progress.pass(() => {
       this.shot.goesOn();
       this.progress.goesOn();
@@ -310,6 +316,7 @@ export class BrewRun implements FormerFormSession {
 
   /** At once, as the next brew can begin while the devices are still set back. */
   private throwAway(): ScaleOfBrew {
+    this.untilNextShot.unsubscribe();
     const { measuredValues, readingPath } = this.parts;
     // The shot that a view gets of it is made of these.
     if (this.progress.phase() === 'running') {
