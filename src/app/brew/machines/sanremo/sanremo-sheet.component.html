@@ -1,0 +1,66 @@
+<ion-radio-group
+  [attr.aria-label]="'SANREMO_BREW.MODE' | translate"
+  [value]="isControlled()"
+  (ionChange)="control($event.detail.value)"
+>
+  <ion-list class="bq-rows bq-choice bq-choice-rows" inset>
+    <ion-item lines="none">
+      <ion-radio justify="start" labelPlacement="end" [value]="true">
+        <span class="label">{{ 'SANREMO_BREW.MODE_CONTROL' | translate }}</span>
+        <span class="hint">{{ 'SANREMO_BREW.MODE_CONTROL_HINT' | translate }}</span>
+      </ion-radio>
+    </ion-item>
+    <ion-item lines="none">
+      <ion-radio justify="start" labelPlacement="end" [value]="false">
+        <span class="label">{{ 'SANREMO_BREW.MODE_RECORD' | translate }}</span>
+        <span class="hint">{{ 'SANREMO_BREW.MODE_RECORD_HINT' | translate }}</span>
+      </ion-radio>
+    </ion-item>
+  </ion-list>
+</ion-radio-group>
+
+@if (isControlled()) {
+  <h2 aria-hidden="true">{{ 'SANREMO_BREW.PROGRAM' | translate }}</h2>
+  <app-segment
+    filled
+    label="SANREMO_BREW.PROGRAM"
+    [options]="programs()"
+    [value]="mode()"
+    (valueChange)="start($event)"
+  />
+  @if (place(); as place) {
+    <button
+      type="button"
+      class="bq-pick box"
+      aria-haspopup="dialog"
+      [attr.aria-label]="place.said"
+      (click)="choosePlace()"
+    >
+      <span class="bq-pick-label">{{ place.origin }}</span>
+      <span class="bq-pick-line"><app-sentence class="bq-pick-value" [text]="place.shown" /></span>
+      <ion-icon aria-hidden="true" name="chevron-down-outline" />
+    </button>
+  }
+  <app-stop-at-weight
+    [grams]="grams()"
+    [source]="source()"
+    [off]="off()"
+    [isWeighed]="at().isWeighed"
+    (changed)="changed.emit({ ...params(), stopAtWeight: $event })"
+    (switchedOn)="asked.emit('stopAgain')"
+  />
+}
+
+@if (ways().length > 0) {
+  <div class="ways">
+    @for (way of ways(); track way.leadsTo) {
+      <button type="button" class="way" (click)="asked.emit(way.leadsTo)">
+        <span>{{ way.name | translate }}</span><ion-icon
+          aria-hidden="true"
+          name="chevron-forward-outline"
+          [flipRtl]="true"
+        />
+      </button>
+    }
+  </div>
+}

@@ -40,6 +40,8 @@ export const SANREMO_FACE: MachineFaces[PreparationDeviceType.SANREMO_YOU] = {
   startWord: ({ selectedMode, slot }, { names }) =>
     sanremoStartLabel(selectedMode, slot, names?.get(slot)),
   parts: partsOf,
+  sheet: async () =>
+    (await import('./sanremo-sheet.component')).SanremoSheetComponent,
 };
 
 function lineOf(
