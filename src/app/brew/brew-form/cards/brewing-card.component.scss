@@ -21,8 +21,7 @@ app-choice-row {
 }
 
 app-profile-field {
-  padding: calc(var(--bq-space-1) * 1.5) var(--bq-card-pad)
-    calc(var(--bq-space-1) * 3.25);
+  @include paper-card.boxes;
 }
 
 // Below a heading the rows stand at the edge of its words, and a line parts them from the field.
