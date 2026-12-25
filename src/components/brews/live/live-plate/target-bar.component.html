@@ -1,8 +1,8 @@
 <div class="way" [class.hidden]="view().lost">
-  @if (hasBar()) {
-    <app-rest-bar large [class.pale]="view().isIgnored" [waiting]="view().bar === 'runs'" />
-  } @else {
+  @if (view().bar === 'none') {
     <span class="no-bar"></span>
+  } @else {
+    <app-rest-bar large [class.pale]="view().isIgnored" [waiting]="view().bar === 'runs'" />
   }
   <div class="below" [class.hidden]="view().bar === 'runs'">
     <span class="weight">
@@ -26,12 +26,12 @@
   </div>
 </div>
 @if (view().lost; as lost) {
-  <p class="lost">
+  <p #lost class="lost">
     <ion-icon name="beanconqueror-nodo-kitchen-scale" aria-hidden="true" />
     <span class="long">
       <b>{{ lost.text }}</b>
       <span [class.warn]="lost.lacks">{{ lost.more }}</span>
     </span>
-    <b class="short" [class.warn]="lost.lacks">{{ lost.lacks ?? lost.text }}</b>
+    <b class="short" aria-hidden="true" [class.warn]="lost.lacks">{{ lost.lacks ?? lost.text }}</b>
   </p>
 }

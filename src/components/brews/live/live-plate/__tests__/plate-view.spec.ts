@@ -415,14 +415,27 @@ describe('plateView', () => {
   describe('what is wrong', () => {
     const warnings = [NO_SCALE, NO_SENSOR];
 
-    it('stands in the place of the bar for a scale that is gone, else below the values', () => {
-      const view = plateOf({
+    it('stands over the bar for a scale that is gone, else below the values', () => {
+      const gone: Brew = {
         devices: { ...SANREMO, pressureSensor: true },
         later: { scale: false },
         warnings,
-      });
+      };
+      const view = plateOf(gone);
       expect(view.way.lost).toBe(NO_SCALE);
       expect(view.warnings).toEqual([NO_SENSOR]);
+    });
+
+    it('leaves the way below it as that was', () => {
+      const wayOf = (brew: Partial<Brew>) => ({
+        ...plateOf({ devices: SANREMO, warnings: [NO_SCALE], ...brew }).way,
+        lost: undefined,
+      });
+      for (const target of [AT_36, undefined]) {
+        expect(wayOf({ target, later: { scale: false } })).toEqual(
+          wayOf({ target }),
+        );
+      }
     });
 
     it('stands below the values where the brew has begun without a scale', () => {

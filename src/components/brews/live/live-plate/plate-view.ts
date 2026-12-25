@@ -40,7 +40,7 @@ export interface PlateView {
 
 /** The way of the weight to its target. */
 export interface WayView {
-  readonly bar: LiveBar;
+  readonly bar: Exclude<LiveBar, 'lost'>;
   /** "Weight", or "Water" where there are two weights, and the colour of its line. */
   readonly name: string;
   readonly color?: string;
@@ -48,7 +48,7 @@ export interface WayView {
   readonly target?: WayTarget;
   readonly isIgnored: boolean;
   readonly key?: IgnoreKey;
-  /** The scale is gone or silent: this stands in the place of all the others. */
+  /** The scale is gone or silent: this lies over all the others, which stay as they are. */
   readonly lost?: DeviceWarning;
 }
 
@@ -99,11 +99,10 @@ function leadsOf(
 }
 
 function wayOf(facts: PlateFacts, words: PlateWords): WayView {
-  const { layout, sources, state, curves, warnings } = facts;
+  const { layout, sources, state, target, curves, warnings } = facts;
   const { t } = words;
   const isIgnored = isWeightIgnored(state);
-  return {
-    bar: layout.bar,
+  const way = {
     name: t(liveValueName('weight', sources).label),
     color: lineColor('weight', curves),
     target: isIgnored
@@ -111,11 +110,14 @@ function wayOf(facts: PlateFacts, words: PlateWords): WayView {
       : targetOf(facts, words),
     isIgnored,
     key: ignoreKey(facts, words),
-    lost:
-      layout.bar === 'lost'
-        ? warnings.find(({ devices }) => devices.includes(sources.weight))
-        : undefined,
   };
+  return layout.bar === 'lost'
+    ? {
+        ...way,
+        bar: target ? 'fills' : 'none',
+        lost: warnings.find(({ devices }) => devices.includes(sources.weight)),
+      }
+    : { ...way, bar: layout.bar };
 }
 
 function targetOf(

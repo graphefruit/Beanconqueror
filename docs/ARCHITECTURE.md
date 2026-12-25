@@ -2293,7 +2293,7 @@ flowchart LR
   beside it either: each place is as wide from the start as the longest number that comes
   there in such a brew (`longestText()`), worked out with `figureWidth()` and not measured
   in the page. The number ends in it at its unit, and one that is longer all the same is
-  drawn smaller.
+  drawn smaller. What says that the scale is gone lies over the bar and moves nothing either.
 
 ### Zoneless change detection
 

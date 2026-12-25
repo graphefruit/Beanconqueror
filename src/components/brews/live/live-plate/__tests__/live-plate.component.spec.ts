@@ -13,6 +13,7 @@ import { By } from '@angular/platform-browser';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import de from '../../../../../assets/i18n/de.json';
+import en from '../../../../../assets/i18n/en.json';
 import type {
   BrewAction,
   BrewReading,
@@ -72,17 +73,29 @@ const weighing = (weight: number, rest: Partial<BrewReading> = {}) => ({
   counted: weight,
   ...rest,
 });
-const NO_SCALE: DeviceWarning = {
+const noScale = ({ BREW_DEVICE: texts }: typeof de | typeof en) => ({
+  devices: ['scale'] as const,
+  text: texts.GONE.SCALE,
+  more: texts.NO_SCALE_NO_STOP,
+  lacks: texts.LACKS.STOP,
+});
+const NO_SCALE: DeviceWarning = noScale(de);
+const SILENT: DeviceWarning = {
   devices: ['scale'],
-  text: 'Waage nicht verbunden',
-  more: 'Ohne Waage stoppt die App nicht.',
-  lacks: 'Ohne Waage kein Stopp',
+  text: 'Die Waage ist verbunden, sendet aber kein Gewicht.',
+  more: 'Ohne Gewicht stoppt die App nicht. Schalte die Waage aus und wieder ein, BeanConqueror verbindet sich dann von selbst neu.',
+  lacks: 'Ohne Gewicht kein Stopp',
 };
 const NO_SENSOR: DeviceWarning = {
   devices: ['pressureSensor'],
   text: 'Drucksensor nicht verbunden',
   more: 'Der Druck fehlt in der Kurve.',
 };
+
+/** The lines of the chart below: each name has a dash in the colour of its own. */
+const CURVES = (
+  ['weight', 'flowPerSecond', 'pressure', 'temperature'] as const
+).map((key) => ({ key, color: 'rgb(3, 134, 99)', visible: true }));
 
 /** On the dark head of a page with the tokens and shared classes of the app. */
 @Component({
@@ -117,6 +130,7 @@ const NO_SENSOR: DeviceWarning = {
       [target]="target()"
       [dose]="18"
       [result]="result()"
+      [curves]="curves"
       [warnings]="warnings()"
       [offers]="offers()"
       (pressed)="pressed.push($event)"
@@ -136,6 +150,7 @@ class HostComponent {
   public readonly pressed: string[] = [];
   public readonly plate = viewChild.required(LivePlateComponent);
 
+  protected readonly curves = CURVES;
   protected readonly sources = computed(() =>
     sourcesWith(this.devices(), this.later()),
   );
@@ -180,6 +195,12 @@ describe('LivePlateComponent', () => {
   const share = () =>
     find('app-rest-bar').style.getPropertyValue('--bq-rest').slice(0, 5);
   const plateHeight = () => box('app-live-plate').height;
+  /** The bar answers with one, and a browser finds any two of them equal. */
+  const answer = () => {
+    const answers = find('app-rest-bar').getAnimations();
+    expect(answers.length).toBeLessThan(2);
+    return answers.at(0);
+  };
 
   async function settle(): Promise<void> {
     fixture.detectChanges();
@@ -195,7 +216,9 @@ describe('LivePlateComponent', () => {
         { provide: SettingsStore, useValue: { settings } },
       ],
     });
-    TestBed.inject(TranslateService).setTranslation('de', de);
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('de', de);
+    translate.setTranslation('en', en);
     fixture = TestBed.createComponent(HostComponent);
     host = fixture.componentInstance;
     document.body.append(page());
@@ -260,18 +283,52 @@ describe('LivePlateComponent', () => {
       expect(text('.target')).toBe('ignoriert');
     });
 
+    it('has the bar as full as before once its scale is back, without another answer', async () => {
+      await create();
+      measure(weighing(35.2));
+      measure(weighing(36.4));
+      const first = answer();
+      expect(first).toBeDefined();
+
+      host.later.set({ scale: false });
+      host.warnings.set([NO_SCALE]);
+      host.plate().write({ seconds: 25, pressure: 7 });
+      await settle();
+      frames.next();
+      expect(getComputedStyle(find('app-rest-bar')).visibility).toBe('hidden');
+
+      host.later.set(undefined);
+      host.warnings.set([]);
+      host.plate().write(weighing(36.8));
+      await settle();
+      frames.next();
+      expect(share()).toBe('1.000');
+      expect(answer()).toBe(first);
+    });
+
+    it('fills a bar that is new in the page, without seeing it arrive', async () => {
+      await create();
+      host.leadsTo.set({ stopsAt: null, water: 0 });
+      await settle();
+      measure(weighing(36.4));
+      expect(page().querySelector('app-rest-bar')).toBeNull();
+      host.leadsTo.set(AT_36);
+      await settle();
+      expect(share()).toBe('1.000');
+      expect(find('app-rest-bar').className).not.toContain('arrives');
+    });
+
     it('lets the full bar answer once, not with each reading that fills it', async () => {
       await create();
       const bar = find('app-rest-bar');
       measure(weighing(35.2));
       expect(bar.className).not.toContain('arrives');
       measure(weighing(36.1));
-      expect(bar.className).toContain('arrives');
-      const answers = bar.getAnimations();
-      expect(answers.length).toBe(1);
+      const first = answer();
+      expect(first).toBeDefined();
       for (const grams of [36.4, 35.9, 36.1]) {
         measure(weighing(grams));
-        expect(bar.getAnimations()).withContext(`${grams} g`).toEqual(answers);
+        expect(answer()).withContext(`${grams} g`).toBe(first);
       }
       measure(weighing(0));
       expect(bar.className)
@@ -458,10 +515,79 @@ describe('LivePlateComponent', () => {
       host.offers.set(new Set());
       await settle();
       expect(text('.weight .digits')).toBe('–');
-      expect(Math.abs(plateHeight() - height)).toBeLessThan(2);
-      expect(accessibleName(find('app-target-bar'))).toContain(
+      expect(plateHeight()).toBeCloseTo(height, 0);
+      expect(accessibleName(find('.lost'))).toBe(
         'Waage nicht verbunden Ohne Waage stoppt die App nicht.',
       );
+    });
+
+    /** Where the smaller values stand: below all that the scale can change. */
+    const below = () => place('.small')[1];
+    const NARROW = [296, 336, 358];
+    const SIZES = ['16px', '17px', '19px', '24px', '32px'];
+
+    /** From before the start until the weight is ignored: a key comes, and other words. */
+    const ignore = async (leadsTo: BrewTargetFacts, name: string) => {
+      host.leadsTo.set(leadsTo);
+      host.state.set({ phase: 'before' });
+      host.offers.set(new Set());
+      await settle();
+      const before = below();
+      for (const offer of ['ignoreWeight', 'countWeight'] as const) {
+        const weightIgnored = offer === 'countWeight';
+        host.state.set({ ...RUNNING, weightIgnored });
+        host.offers.set(new Set<BrewAction>([offer]));
+        await settle();
+        expect(below()).withContext(`${name} ${offer}`).toBeCloseTo(before, 0);
+      }
+    };
+
+    for (const language of ['de', 'en']) {
+      it(`at any width and text size as the weight is ignored, with a target and without: ${language}`, async () => {
+        await create({ bluetooth_scale_ignore_weight_button_active: true });
+        TestBed.inject(TranslateService).use(language);
+        for (const width of NARROW) {
+          host.width.set(width);
+          for (const size of SIZES) {
+            document.documentElement.style.fontSize = size;
+            await ignore(AT_36, `${width} ${size}`);
+            await ignore({ stopsAt: null, water: 0 }, `${width} ${size}, none`);
+          }
+        }
+      });
+    }
+
+    it('at any width and text size as its scale is gone or silent, however long the language says it', async () => {
+      await create();
+      const lost: DeviceWarning[] = [
+        noScale(de),
+        noScale(en),
+        SILENT,
+        { ...SILENT, lacks: undefined },
+      ];
+      for (const width of NARROW) {
+        host.width.set(width);
+        for (const size of SIZES) {
+          document.documentElement.style.fontSize = size;
+          host.later.set(undefined);
+          host.warnings.set([]);
+          await settle();
+          const before = below();
+          for (const warning of lost) {
+            host.later.set({ scale: false });
+            host.warnings.set([warning]);
+            await settle();
+            const name = `${width} ${size} ${warning.text} ${warning.lacks}`;
+            expect(below()).withContext(name).toBeCloseTo(before, 0);
+            const isBrief = box('.lost .short').width > 0;
+            const words = box(isBrief ? '.lost .short' : '.lost .long');
+            expect(words.right)
+              .withContext(name)
+              .toBeLessThanOrEqual(box('app-live-plate').right + 0.5);
+            expect(words.bottom).withContext(name).toBeLessThan(before);
+          }
+        }
+      }
     });
 
     it('as the first weight ends the wait', async () => {
@@ -634,6 +760,29 @@ describe('LivePlateComponent', () => {
             expectInside();
           }
         }
+      }
+    });
+
+    it('for what a lost scale means, also at large text', async () => {
+      await create();
+      host.later.set({ scale: false });
+      host.warnings.set([NO_SCALE]);
+      const isSeen = (selector: string) => box(selector).width > 60;
+      for (const [width, size] of [
+        [358, '24px'],
+        [296, '32px'],
+      ] as const) {
+        const name = `${width} ${size}`;
+        host.width.set(width);
+        document.documentElement.style.fontSize = size;
+        await settle();
+        expect(text('.lost .short')).toBe('Ohne Waage kein Stopp');
+        expect(isSeen('.lost .short')).withContext(name).toBeTrue();
+        expect(isSeen('.lost .long')).withContext(name).toBeFalse();
+        expect(accessibleName(find('.lost')))
+          .withContext('said whole all the same')
+          .toBe('Waage nicht verbunden Ohne Waage stoppt die App nicht.');
+        expect(getComputedStyle(find('.lost .long')).display).not.toBe('none');
       }
     });
 
