@@ -404,7 +404,10 @@ writes:
   the stored brew (photos, machine, upload, opening date, statistics) is listed
   for each way of saving in `src/stores/brews/brew-follow-ups.ts`, the quick
   repeat of the card included: a step that fails is logged, the others run and
-  the form closes. The upload of a new brew then goes on without its form. An
+  the form closes. The upload of a new brew then goes on without its form. The
+  form that is built anew closes before (`closesFirst`): what needs no user begins
+  as soon as the brew is stored, and what the user is told and asked waits until
+  the form is gone, so it stands over the list behind it. An
   edited brew replaces the stored one as a whole, but for the id that upload got
   from Visualizer meanwhile (`BrewCommands.update()`).
 - `applyChanges({ update, remove, add })` is the one way to write several
@@ -808,6 +811,12 @@ new code ◀─signal── CollectionStore      entries
   so a profile that is gone is gone in the same turn in which the machine answers.
   The page of a new brew and that of a stored one provide the same classes
   (`provideBrewForm`) and differ in one record, `BrewFormMode`.
+- From the tap on "Save" the new form cannot be used (`inert`), but nothing covers
+  the app; where the log of a machine takes longer, the line below its title says
+  so. A save that fails gives the form back, and the focus to the key. The photos
+  of an entry are an object of their own (`entry.photos`), which goes with a stored
+  brew to the step that deletes the files of those that were taken off (`photos` of
+  `SavedBrew`).
 - A part of the form gets data and tells what was done with it. `BrewFormView`
   makes that data by the rule that lies beside the part, all of it in
   `keptView()`: only what has changed is new, and below the live view nothing is.

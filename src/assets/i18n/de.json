@@ -1701,6 +1701,9 @@
         "DRAFT_DISCARDED": "Entwurf verworfen",
         "DRAFT_BACK": "Entwurf wieder da"
     },
+    "BREW_SAVE": {
+        "READS_LOG": "Maschinen-Logs werden gelesen\u00a0…"
+    },
     "BREW_FIELD": {
         "MILL_SPEED": "Mühlen\u00adgeschwindigkeit",
         "COFFEE_BREW_TIME": "Kaffee\u00adbezugszeit",

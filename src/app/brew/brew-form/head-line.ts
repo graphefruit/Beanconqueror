@@ -24,6 +24,8 @@ export interface HeadLineFacts {
   /** Those that the brew has, see `shownFields()`. */
   readonly fields: readonly BrewFieldKey[];
   readonly isLiveOpen: boolean;
+  /** It is being saved, and waits for the log of its machine. */
+  readonly isReadingLog: boolean;
   /** When the brew was put aside as a draft, in unix seconds. */
   readonly keptAt?: number;
 }
@@ -43,11 +45,14 @@ const DOING: Readonly<
 
 /**
  * Before the brew where the values come from; as long as it is under way what goes on, and the way
- * into its live view; and afterwards when it was made, which can be put right for a stored one.
- * Empty where there is nothing to say.
+ * into its live view; and afterwards when it was made, which can be put right for a stored one. As
+ * it is saved what that waits for. Empty where there is nothing to say.
  */
 export function headLine(facts: HeadLineFacts, words: SourceWords): HeadLine {
-  const { entry, state, isLiveOpen, keptAt } = facts;
+  const { entry, state, isLiveOpen, isReadingLog, keptAt } = facts;
+  if (isReadingLog) {
+    return { text: words.t('BREW_SAVE.READS_LOG') };
+  }
   const doing = DOING[state.phase === 'waiting' ? state.for : state.phase];
   if (doing) {
     return isLiveOpen ? {} : liveLine(doing, state.phase === 'running', words);

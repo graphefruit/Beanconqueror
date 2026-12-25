@@ -1,0 +1,23 @@
+@use '../../../theme/done-tick';
+
+.key {
+  position: relative;
+}
+
+.tick {
+  @include done-tick.tick;
+
+  width: var(--bq-space-6);
+  height: var(--bq-space-6);
+}
+
+.saved .word {
+  @include done-tick.word;
+}
+
+/* Pressed as long as the brew is being stored. */
+.saves {
+  opacity: 0.55;
+}
+
+@include done-tick.movement;

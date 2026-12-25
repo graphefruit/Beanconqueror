@@ -3,6 +3,7 @@
     [title]="title | translate"
     [line]="view.line()"
     [saves]="phase() === 'before'"
+    [progress]="saving.progress()"
     (told)="run($event)"
   />
 </ion-header>
@@ -126,6 +127,7 @@
       [bar]="bar.buttons()"
       [clock]="bar.clock()"
       [countdown]="countdown()"
+      [progress]="saving.progress()"
       (told)="run($event)"
     />
   }

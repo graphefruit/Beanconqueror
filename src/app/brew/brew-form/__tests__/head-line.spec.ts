@@ -27,6 +27,7 @@ describe('the line below the title of a brew', () => {
         state: { phase: 'before' },
         fields: ['set_custom_brew_time'],
         isLiveOpen: false,
+        isReadingLog: false,
         ...changes,
       },
       WORDS,
@@ -59,6 +60,18 @@ describe('the line below the title of a brew', () => {
     const keptAt = moment('2026-12-24T08:41:00').unix();
 
     expect(line({ keptAt }).text).toBe('Draft from 08:41');
+  });
+
+  it('says what the brew waits for as it is saved, before the shot and after it', () => {
+    const states: BrewState[] = [
+      { phase: 'before' },
+      { phase: 'done', shot: shotOf() },
+    ];
+    for (const state of states) {
+      expect(line({ state, isReadingLog: true })).toEqual({
+        text: 'Reading the machine logs\u00a0…',
+      });
+    }
   });
 
   it('leads in the shot to the live view, as long as that is closed', () => {

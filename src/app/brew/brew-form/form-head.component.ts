@@ -5,14 +5,19 @@ import {
   output,
 } from '@angular/core';
 
-import { IonButton } from '@ionic/angular';
+import { IonButton, IonIcon } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { closeOutline, ellipsisHorizontal } from 'ionicons/icons';
+import {
+  checkmarkOutline,
+  closeOutline,
+  ellipsisHorizontal,
+} from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { HeaderButtonComponent } from '../../../components/header/header-button.component';
 import { HeaderComponent } from '../../../components/header/header.component';
+import type { SaveProgress } from '../../../interfaces/brew/brew-bar';
 import { FormLineComponent } from './form-line.component';
 import type { HeadLine } from './head-line';
 import type { Told } from './told';
@@ -26,8 +31,10 @@ import type { Told } from './told';
     HeaderButtonComponent,
     HeaderComponent,
     IonButton,
+    IonIcon,
     TranslatePipe,
   ],
+  styleUrl: './form-head.component.scss',
   template: `
     <app-header
       dark
@@ -49,9 +56,20 @@ import type { Told } from './told';
           header-slot="end"
           fill="clear"
           class="head-save"
+          [class.saves]="progress() === 'runs'"
           (click)="told.emit({ do: 'save' })"
-          >{{ 'SAVE' | translate }}</ion-button
         >
+          <span class="key" [class.saved]="progress() === 'done'">
+            <span class="word">{{ 'SAVE' | translate }}</span>
+            @if (progress() === 'done') {
+              <ion-icon
+                class="tick"
+                name="checkmark-outline"
+                aria-hidden="true"
+              />
+            }
+          </span>
+        </ion-button>
       }
       <app-header-button
         header-slot="end"
@@ -71,9 +89,11 @@ export class FormHeadComponent {
   public readonly rolled = input<boolean>();
   /** "Save" stands here until the brew begins; then the bar has it. */
   public readonly saves = input(false);
+  /** What has come of a tap on it. */
+  public readonly progress = input<SaveProgress>();
   public readonly told = output<Told>();
 
   public constructor() {
-    addIcons({ closeOutline, ellipsisHorizontal });
+    addIcons({ checkmarkOutline, closeOutline, ellipsisHorizontal });
   }
 }

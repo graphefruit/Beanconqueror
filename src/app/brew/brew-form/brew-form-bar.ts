@@ -2,11 +2,15 @@ import { computed, inject, Injectable } from '@angular/core';
 
 import { MACHINE_CAPABILITIES } from '../../../brew-session/rules/machine-capabilities';
 import { keptView } from '../../../classes/angular/kept-view';
-import type { BrewBarMark } from '../../../interfaces/brew/brew-bar';
+import type {
+  BrewBarButtons,
+  BrewBarMark,
+} from '../../../interfaces/brew/brew-bar';
 import { barOf, brewBarClock } from '../../../stores/brews/brew-bar-rules';
 import type { FieldOfKind } from '../../../stores/brews/brew-fields';
 import { BrewEntryState } from './brew-entry-state';
 import { BrewFormDevices } from './brew-form-devices';
+import { BrewFormSave } from './brew-form-save';
 import { BREW_SESSION } from './brew-form-session';
 import { BrewFormView } from './brew-form-view';
 
@@ -23,8 +27,20 @@ export class BrewFormBar {
   private readonly brew = inject(BrewEntryState);
   private readonly devices = inject(BrewFormDevices);
   private readonly view = inject(BrewFormView);
+  private readonly saving = inject(BrewFormSave);
 
-  public readonly buttons = keptView(() => {
+  /** While the brew is stored they stay as they were at the tap. */
+  public readonly buttons = keptView(
+    () => this.offered(),
+    () => this.saving.isSaving(),
+  );
+
+  /** "0:24" on "Done". */
+  public readonly clock = computed(() =>
+    brewBarClock(this.session.clock.seconds()),
+  );
+
+  private offered(): BrewBarButtons {
     const { machine } = this.devices.facts();
     const { startLabel } = this.view.machine();
     const { bloom, firstDrip } = this.brew.moments();
@@ -43,10 +59,5 @@ export class BrewFormBar {
       ...(startLabel && { startLabel }),
       ...(machine && { machine: machine.name }),
     });
-  });
-
-  /** "0:24" on "Done". */
-  public readonly clock = computed(() =>
-    brewBarClock(this.session.clock.seconds()),
-  );
+  }
 }

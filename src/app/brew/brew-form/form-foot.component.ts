@@ -10,6 +10,7 @@ import type {
   BrewBarAction,
   BrewBarButtons,
   BrewBarMark,
+  SaveProgress,
 } from '../../../interfaces/brew/brew-bar';
 import { MARK_FIELDS } from './brew-form-bar';
 import { keyTold } from './key-told';
@@ -32,6 +33,7 @@ import type { Told } from './told';
       round
       [buttons]="bar()"
       [clock]="clock()"
+      [progress]="progress()"
       (pressed)="press($event)"
       (corrected)="correct($event)"
     />
@@ -43,6 +45,8 @@ export class FormFootComponent {
   public readonly clock = input('0:00');
   /** Seconds until the brew saves itself; undefined while nothing is counted. */
   public readonly countdown = input<number>();
+  /** What has come of a tap on "Save". */
+  public readonly progress = input<SaveProgress>();
   public readonly told = output<Told>();
 
   protected press(key: BrewBarAction): void {

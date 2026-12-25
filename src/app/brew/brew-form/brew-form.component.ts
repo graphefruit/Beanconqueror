@@ -89,7 +89,7 @@ import type { Told } from './told';
   templateUrl: './brew-form.component.html',
   styleUrl: './brew-form.component.scss',
   // Whatever is still changed would not be stored any more.
-  host: { '[inert]': 'isSaving()' },
+  host: { '[inert]': 'saving.isSaving()' },
 })
 export class BrewFormComponent {
   private readonly actions = inject(BrewFormActions);
@@ -105,7 +105,7 @@ export class BrewFormComponent {
   protected readonly chart = inject(BrewFormChart);
   protected readonly live = inject(LiveLayer);
   protected readonly countdown = inject(AutomaticSave).secondsLeft;
-  protected readonly isSaving = inject(BrewFormSave).isSaving;
+  protected readonly saving = inject(BrewFormSave);
 
   protected readonly phase = computed(() => this.session.state().phase);
 

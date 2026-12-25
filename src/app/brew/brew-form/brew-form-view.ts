@@ -22,6 +22,7 @@ import { MACHINE_FACES } from '../machines/machine-faces';
 import { BrewEntryState } from './brew-entry-state';
 import { BrewFormDevices } from './brew-form-devices';
 import { BrewFormFacts } from './brew-form-facts';
+import { BrewFormSave } from './brew-form-save';
 import { BrewFormSources } from './brew-form-sources';
 import type { BeanOfBlend } from './cards/bean-of-blend';
 import { cardViews, workedOutIn } from './cards/card-views';
@@ -54,6 +55,7 @@ export class BrewFormView {
   private readonly live = inject(LiveLayer);
   private readonly takes = inject(ValueTakes);
   private readonly typing = inject(FormTyping);
+  private readonly saving = inject(BrewFormSave);
 
   private readonly values = computed(() => this.brew.entry().draft.values);
   private readonly change = computed(() => this.brew.entry().draft.change);
@@ -163,6 +165,7 @@ export class BrewFormView {
         state: this.facts.now().state,
         fields: this.brew.fields(),
         isLiveOpen: this.live.isOpen(),
+        isReadingLog: this.saving.isReadingLog(),
         keptAt: this.brew.keptAt(),
       },
       this.facts.dayWords(),

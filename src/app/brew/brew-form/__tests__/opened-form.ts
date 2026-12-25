@@ -1,4 +1,4 @@
-import type { Type } from '@angular/core';
+import { signal, type Type } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 
 import {
@@ -11,6 +11,7 @@ import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import english from '../../../../assets/i18n/en.json';
 import type { Measured } from '../../../../brew-session/brew-session';
+import { ReducedMotion } from '../../../../services/a11y/reduced-motion.service';
 import { ThemeService } from '../../../../services/theme/theme.service';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
@@ -19,6 +20,7 @@ import {
   kitchen,
   type Kitchen,
 } from '../../../../stores/brews/__tests__/kitchen-to-brew-in';
+import { BrewSaveRunner } from '../../../../stores/brews/brew-save-runner';
 import { SettingsCommands } from '../../../../stores/settings/settings-commands';
 import { provideStandIn } from '../../../../test-utils/provide-stand-in';
 import { StandInSession } from '../../../../test-utils/stand-in-session';
@@ -29,6 +31,7 @@ import { FormModal } from './form-modal';
 import { formSources } from './held-brew';
 import { PhotoFiles } from './photo-files';
 import { ShownMessages } from './shown-messages';
+import { StoredBrews } from './stored-brews';
 
 /**
  * A page with the form of a brew on a stand-in for its session, as it is rendered. It comes in
@@ -43,6 +46,8 @@ export class OpenedForm<P> {
   public readonly questions = new AskedQuestions();
   public readonly messages = new ShownMessages();
   public readonly files = new PhotoFiles();
+  public readonly stores = new StoredBrews();
+  public readonly movesLess = signal(false);
   public readonly brew: BrewEntryState;
   private readonly page: ComponentFixture<P>;
 
@@ -80,6 +85,7 @@ export class OpenedForm<P> {
           provide: ThemeService,
           useValue: { darkenStatusBar: () => undefined },
         },
+        { provide: ReducedMotion, useValue: { on: this.movesLess } },
         {
           provide: IonModalToken,
           useValue: this.modal.element,
@@ -87,6 +93,7 @@ export class OpenedForm<P> {
         { provide: AlertController, useValue: {} },
         { provide: ModalController, useValue: this.questions },
         { provide: UIToast, useValue: this.messages },
+        { provide: BrewSaveRunner, useValue: this.stores },
         ...this.files.providers(),
       ],
     });

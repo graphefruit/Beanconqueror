@@ -1,14 +1,127 @@
-import { Injectable, signal } from '@angular/core';
+import {
+  computed,
+  ElementRef,
+  inject,
+  Injectable,
+  Injector,
+  signal,
+} from '@angular/core';
 
-/** Stores the brew of the form, by hand or by itself. */
+import { IonModalToken } from '@ionic/angular';
+
+import type { SaveProgress } from '../../../interfaces/brew/brew-bar';
+import { Announcer } from '../../../services/a11y/announcer.service';
+import { focusAfterRender } from '../../../services/a11y/focus-when-shown';
+import { ReducedMotion } from '../../../services/a11y/reduced-motion.service';
+import { appText } from '../../../services/i18n/app-language';
+import type { SavedBrew, SaveWay } from '../../../stores/brews/brew-follow-ups';
+import { BrewSaveRunner } from '../../../stores/brews/brew-save-runner';
+import { BrewDuties } from './brew-duties';
+import { BrewEntryState } from './brew-entry-state';
+import { BREW_FORM_MODE } from './brew-form-mode';
+import { BREW_SESSION } from './brew-form-session';
+import { logReaderOf, MACHINE_OF_BREW } from './form-machine';
+
+/** A moment longer than the tick takes to come (--motion-base), so that somebody sees it. */
+const TICK_MS = 280;
+
+/** A machine that takes no longer for its log needs no word about it. */
+const SOON_MS = 500;
+
+/** "Save", in the title row before the brew and in the bar after it. */
+const SAVE_KEY = '.head-save, [data-action="save"]';
+
+/** Stores the brew of the form, by hand or by itself, and closes the form then. */
 @Injectable()
 export class BrewFormSave {
-  /** From the tap on until it failed: the form is neither used nor closed meanwhile. */
-  public readonly isSaving = signal(false).asReadonly();
+  private readonly page =
+    inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private readonly injector = inject(Injector);
+  private readonly runner = inject(BrewSaveRunner);
+  private readonly motion = inject(ReducedMotion);
+  private readonly announcer = inject(Announcer);
+  private readonly text = appText();
+  private readonly mode = inject(BREW_FORM_MODE);
+  private readonly session = inject(BREW_SESSION);
+  private readonly machine = inject(MACHINE_OF_BREW);
+  private readonly brew = inject(BrewEntryState);
+  private readonly saving = signal(false);
+  private readonly stored = signal(false);
+  private readonly readsLog = signal(false);
+  /** The form goes: what is to become of its brew is settled. */
+  private isLeft = false;
 
-  /** Resolves to false where the brew could not be stored, so its form stays. */
-  public save(): Promise<boolean> {
-    // The form stores nothing yet.
-    return Promise.resolve(false);
+  /** From the tap on until it failed: the form is neither used nor closed meanwhile. */
+  public readonly isSaving = this.saving.asReadonly();
+  /** For the key that has saved it: a tick stands there for a moment before the form closes. */
+  public readonly progress = computed<SaveProgress | undefined>(() => {
+    const running = this.saving() ? 'runs' : undefined;
+    return this.stored() ? 'done' : running;
+  });
+  /** The brew waits for the log of its machine, which can take some seconds. */
+  public readonly isReadingLog = this.readsLog.asReadonly();
+
+  constructor() {
+    inject(IonModalToken, { optional: true })?.addEventListener(
+      'ionModalWillDismiss',
+      () => (this.isLeft = true),
+    );
+  }
+
+  /** Resolves once all that follows is done; to false where the brew was not stored and stays. */
+  public async save(
+    way: Extract<SaveWay, 'byHand' | 'automatic'> = 'byHand',
+  ): Promise<boolean> {
+    if (this.isLeft) {
+      return false;
+    }
+    await this.runner.saveForm({
+      way: this.mode.session.stored ? 'edit' : way,
+      saving: this.saving,
+      closesFirst: true,
+      store: () => this.store(),
+      close: () => this.close(),
+    });
+    if (!this.saving()) {
+      focusAfterRender(this.injector, () =>
+        this.page.querySelector<HTMLElement>(SAVE_KEY),
+      );
+    }
+    return this.saving();
+  }
+
+  private store(): Promise<SavedBrew | undefined> {
+    const brew = this.brew.toSave(this.session.endForSaving());
+    if (this.mode.session.stored) {
+      return this.runner.edit(brew);
+    }
+    const madeAt = this.brew.entry().machine?.type;
+    const readLog = logReaderOf(this.machine, madeAt);
+    return this.runner.add({
+      ...brew,
+      ...(readLog && { readMachineLog: () => this.tellWhile(readLog) }),
+    });
+  }
+
+  private async tellWhile(readLog: () => Promise<unknown>): Promise<unknown> {
+    const soon = setTimeout(() => {
+      this.readsLog.set(true);
+      this.announcer.announce(this.text('BREW_SAVE.READS_LOG'));
+    }, SOON_MS);
+    try {
+      return await readLog();
+    } finally {
+      clearTimeout(soon);
+      this.readsLog.set(false);
+    }
+  }
+
+  private async close(): Promise<void> {
+    this.stored.set(true);
+    if (!this.motion.on()) {
+      await new Promise((resolve) => setTimeout(resolve, TICK_MS));
+    }
+    // Fetched late: the double tap among them does what a key of the bar does, which shows this.
+    await this.injector.get(BrewDuties).close();
   }
 }
