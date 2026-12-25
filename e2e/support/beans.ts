@@ -5,7 +5,7 @@ import {
   type BeanDataOptions,
   type BeanDataSet,
 } from './bean-data';
-import { openAddBrew } from './brew-form';
+import { BEAN_CHOOSER, brewBean, openAddBrew } from './brew-form';
 import { mainNavItem } from './navigation';
 import { seedDatabase } from './seed';
 import { readStoredValue } from './stored-values';
@@ -380,23 +380,16 @@ export async function longPress(page: Page, card: Locator): Promise<void> {
 }
 
 /**
- * Opens the bean chooser of a new brew, which keeps the sheets "Filter beans" and "Sort beans"
- * the bean list had before its sheet "Sort and filter".
+ * Opens the bean chooser of a new brew. That of the older form keeps the sheets "Filter beans"
+ * and "Sort beans" the bean list had before its sheet "Sort and filter".
  */
 export async function openBeanChooser(page: Page): Promise<void> {
-  const beanField = 'Bean Type';
   await mainNavItem(page, 'Brews').click();
   await openAddBrew(page);
   // While the form is still settling a tap can get lost.
   await expect(async () => {
-    await page
-      .getByRole('button', {
-        name: new RegExp(`^${escapeRegExp(beanField)}, `),
-      })
-      .dispatchEvent('click', undefined, { timeout: 2000 });
-    await expect(page.locator('bean-modal-select')).toBeVisible({
-      timeout: 3000,
-    });
+    await brewBean(page).dispatchEvent('click', undefined, { timeout: 2000 });
+    await expect(page.locator(BEAN_CHOOSER)).toBeVisible({ timeout: 3000 });
   }).toPass();
 }
 

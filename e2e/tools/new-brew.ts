@@ -181,7 +181,6 @@ export const WAITING_BROWSER_SPECS: readonly string[] = [
   'e2e/baristamode.spec.ts',
   'e2e/bean-add.spec.ts',
   'e2e/bean-freeze.spec.ts',
-  'e2e/bean-select.spec.ts',
   'e2e/brew-add-button.spec.ts',
   'e2e/brew-detail-graph.spec.ts',
   'e2e/brew-form-methods.spec.ts',

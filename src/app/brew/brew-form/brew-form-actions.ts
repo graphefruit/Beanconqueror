@@ -39,7 +39,7 @@ export class BrewFormActions {
     enter: ({ field, text, bean }) => this.editor.type(field, text, bean),
     take: (told) => this.takes.take(told),
     target: ({ text }) => this.editor.setTarget(text),
-    step: ({ by }) => this.editor.step(by),
+    step: ({ by }) => this.takes.step(by),
     open: ({ sheet, field, bean }) => this.sheets.open(sheet, { field, bean }),
     removeBean: ({ bean }) => this.editor.removeBean(bean),
     clock: ({ field, press }) => this.editor.pressClock(field, press),

@@ -1,5 +1,6 @@
 @let name = view().label | translate;
 @let unitSaid = view().unitSaid ?? view().unit;
+@let below = view().isNamedByUnit ? view().unit : name;
 <div class="value" [class.fresh]="view().fresh">
   @if (isOpen()) {
     <label
@@ -20,7 +21,7 @@
           [attr.inputmode]="view().inWords ? null : 'decimal'"
           [placeholder]="none"
           [attr.aria-label]="unitSaid ? name + ', ' + unitSaid : name"
-          [attr.aria-describedby]="view().fresh ? noteId : null"
+          [attr.aria-describedby]="describedFrom()"
           (input)="typed.set(field.value)"
           (keydown.enter)="field.blur()"
           (blur)="leave()"
@@ -50,8 +51,8 @@
   }
   <span class="name" [class.noted]="view().scaleShows">
     <!-- The field says its whole name itself. -->
-    <label aria-hidden="true" [attr.for]="id()" [attr.data-name]="name">
-      <span class="whole">{{ name }}</span>
+    <label aria-hidden="true" [attr.for]="id()" [attr.data-name]="below">
+      <span class="whole">{{ below }}</span>
       @if (view().short; as short) {
         <span class="short">{{ short | translate }}</span>
       }

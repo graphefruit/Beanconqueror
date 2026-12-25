@@ -1317,16 +1317,37 @@ $bq-page: ':where(.bq-page):is(html *)';
     --bq-toggle-handle-size: 22px;
     --bq-toggle-border-width: 2px;
 
-    // With a search it is as high from the start as it gets, so the field stays
-    // under the finger while the list below it gets shorter.
-    &:has(ion-searchbar) {
+    // With a search or a folded part it is as high from the start as it gets, so
+    // the field stays under the finger while the list below it gets shorter, and
+    // what is on top stays where it is while a part unfolds.
+    &:has(ion-searchbar, app-fold-section) {
       --height: 100%;
     }
 
-    &:not(.bq-sheet--tall, :has(ion-searchbar)) {
+    &:not(.bq-sheet--tall, :has(ion-searchbar, app-fold-section)) {
       --max-height: calc(
         100% - max(var(--bq-space-2), var(--ion-safe-area-top, 0px))
       );
+    }
+
+    // A search has the edge of a field and no ground of its own, and it reaches
+    // from the edge of the title to that of the ✕.
+    ion-searchbar.bq-search {
+      --background: transparent;
+      width: auto;
+      margin: calc(var(--bq-space-1) * 1.5) var(--bq-gutter) var(--bq-space-2);
+      padding: 0;
+
+      .searchbar-input {
+        min-height: var(--bq-touch-target);
+        border-color: var(--bq-border-field);
+      }
+    }
+
+    // A slider keeps its knobs within the edges of the words, at both ends alike,
+    // in a row or without one.
+    ion-range {
+      padding-inline: calc(var(--knob-size) / 2);
     }
 
     // Chosen or switched on is red here, in every row. The marks keep their size

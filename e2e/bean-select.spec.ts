@@ -1,5 +1,11 @@
 import { expect, test } from './fixtures';
-import { openAddBrew } from './support/brew-form';
+import {
+  BEAN_CHOOSER,
+  beanOfRow,
+  brewBean,
+  openAddBrew,
+  takeTappedBean,
+} from './support/brew-form';
 import { seedDatabase } from './support/seed';
 import { generateDataSet } from './support/synthetic-data';
 import { scrollToEnd, VIRTUAL_LIST } from './support/virtual-list';
@@ -21,13 +27,11 @@ test('the last bean of a long list can be chosen', async ({ page }) => {
   );
   await page.goto('/');
   await openAddBrew(page);
-  const list = page.locator(`bean-modal-select ${VIRTUAL_LIST}`);
+  const list = page.locator(`${BEAN_CHOOSER} ${VIRTUAL_LIST}`);
   const rows = list.getByRole('listitem');
   // While the form is still settling a tap can get lost.
   await expect(async () => {
-    await page
-      .getByRole('button', { name: /^Bean Type, / })
-      .click({ force: true, timeout: 2000 });
+    await brewBean(page).click({ force: true, timeout: 2000 });
     await expect(rows.first()).toBeVisible({ timeout: 3000 });
   }).toPass();
 
@@ -38,13 +42,11 @@ test('the last bean of a long list can be chosen', async ({ page }) => {
   const last = rows.last();
   await expect(last).toHaveAttribute('aria-posinset', String(total));
   await expect(last).toBeInViewport();
-  const name = (await last.locator('.choice-label').textContent())!.trim();
+  const name = await beanOfRow(last);
   await last.getByRole('radio').click();
-  await page.getByRole('button', { name: 'Choose', exact: true }).click();
+  await takeTappedBean(last);
 
-  await expect(
-    page.getByRole('button', { name: `Bean Type, ${name}` }),
-  ).toBeVisible();
+  await expect(brewBean(page)).toHaveAccessibleName(new RegExp(name));
 });
 
 test('a bean tapped while the chooser slides in stays chosen', async ({
@@ -61,51 +63,46 @@ test('a bean tapped while the chooser slides in stays chosen', async ({
   );
   await page.goto('/');
   await openAddBrew(page);
-  const select = page.getByRole('button', { name: /^Bean Type, / });
-  // The form preselects the bean of the last brew.
-  const preselected = /"Bean Type, (.+)"/.exec(await select.ariaSnapshot())![1];
 
   // Slowed down tenfold, the chooser surely is still sliding in at the tap.
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Animation.enable');
   await cdp.send('Animation.setPlaybackRate', { playbackRate: 0.1 });
-  await page.evaluate(() => {
+  await page.evaluate((chooser) => {
     const state = window as unknown as { chooserEntered: boolean };
     state.chooserEntered = false;
     // Only the chooser: the brew form itself may finish presenting meanwhile.
     document.addEventListener('ionModalDidPresent', (event) => {
-      if ((event.target as HTMLElement).id === 'bean-modal-select') {
+      if ((event.target as HTMLElement).querySelector(chooser)) {
         state.chooserEntered = true;
       }
     });
-  });
+  }, BEAN_CHOOSER);
   const entered = () =>
     page.evaluate(
       () => (window as unknown as { chooserEntered: boolean }).chooserEntered,
     );
 
-  const rows = page
-    .locator(`bean-modal-select ${VIRTUAL_LIST}`)
-    .getByRole('listitem');
-  const other = rows.filter({
-    hasNot: page.locator('.choice-label', { hasText: preselected }),
-  });
-  await select.click({ force: true });
-  await expect(other.first()).toBeAttached();
-  const name = (await other
-    .first()
-    .locator('.choice-label')
-    .textContent())!.trim();
+  // The form begins with the bean of the last brew, whose row is chosen.
+  const other = page
+    .locator(`${BEAN_CHOOSER} ${VIRTUAL_LIST}`)
+    .getByRole('listitem')
+    .filter({ has: page.getByRole('radio', { checked: false }) })
+    .first();
+  await brewBean(page).click({ force: true });
+  await expect(other).toBeInViewport({ ratio: 1, timeout: 15_000 });
+  const name = await beanOfRow(other);
+  const row = page
+    .locator(`${BEAN_CHOOSER} ${VIRTUAL_LIST}`)
+    .getByRole('listitem')
+    .filter({ hasText: name });
   // Forced: the row is still moving, and a finger does not wait for it.
-  await other.first().getByRole('radio').click({ force: true });
+  await row.getByRole('radio').click({ force: true });
   expect(await entered()).toBe(false);
 
   await expect.poll(entered, { timeout: 15_000 }).toBe(true);
   await cdp.send('Animation.setPlaybackRate', { playbackRate: 1 });
-  await expect(other.first().getByRole('radio')).toBeChecked();
-  await page.getByRole('button', { name: 'Choose', exact: true }).click();
+  await takeTappedBean(row);
 
-  await expect(
-    page.getByRole('button', { name: `Bean Type, ${name}` }),
-  ).toBeVisible();
+  await expect(brewBean(page)).toHaveAccessibleName(new RegExp(name));
 });

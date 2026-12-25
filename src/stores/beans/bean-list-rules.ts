@@ -320,6 +320,8 @@ function frozenBags<T extends ListBean>(beans: readonly T[]): BeanRow<T>[] {
   return rows;
 }
 
+type Range = IBeanPageFilter['rating'];
+
 export type BeanFilterKind =
   | 'favourite'
   | 'self_roasted'
@@ -342,8 +344,8 @@ export function beanFilterValues(
   none: IBeanPageFilter,
   states: readonly BeanSegment[],
 ): FilterValue<BeanFilterKind>[] {
-  const differs = (a: unknown, b: unknown) =>
-    JSON.stringify(a) !== JSON.stringify(b);
+  const differs = (a: Range | undefined, b: Range) =>
+    a?.lower !== b.lower || a?.upper !== b.upper;
   const each = (kind: BeanFilterKind, values: readonly string[] = []) =>
     [...new Set(values)].map((value) => filterValue(kind, value));
   const when = (set: unknown, kind: BeanFilterKind, value = '') =>

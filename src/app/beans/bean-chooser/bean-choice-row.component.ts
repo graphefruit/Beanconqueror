@@ -1,0 +1,77 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  input,
+} from '@angular/core';
+
+import { IonIcon } from '@ionic/angular';
+import { addIcons } from 'ionicons';
+import { checkmark } from 'ionicons/icons';
+
+import { PiecesComponent } from '../../../components/ui/pieces/pieces.component';
+import { ThumbComponent } from '../../../components/ui/thumb/thumb.component';
+import type { IBean } from '../../../interfaces/bean/iBean';
+import {
+  beanChoiceRow,
+  type ChoiceWords,
+} from '../../../stores/beans/bean-choice-rules';
+import type { BeanUsage } from '../../../stores/beans/bean-usage.store';
+import type { DeepReadonly } from '../../../stores/core/read-only';
+
+/**
+ * A bean that can be chosen: its mark, its picture, its name, and below that what tells it from
+ * the others. The row itself is the radio, or the box where several can be ticked.
+ */
+@Component({
+  selector: 'app-bean-choice-row',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [IonIcon, PiecesComponent, ThumbComponent],
+  styleUrl: './bean-choice-row.component.scss',
+  host: {
+    '[attr.role]': "isMultiple() ? 'checkbox' : 'radio'",
+    '[attr.aria-checked]': 'isPicked()',
+    '[attr.aria-label]': 'row().said',
+    '[attr.data-bean]': 'row().uuid',
+  },
+  template: `
+    <span class="mark" [class.box]="isMultiple()">
+      @if (isMultiple() && isPicked()) {
+        <ion-icon name="checkmark" />
+      }
+    </span>
+    <app-thumb
+      size="row"
+      icon="beanconqueror-nodo-coffee-bean"
+      [photo]="row().photo"
+      [roast]="row().roast"
+    />
+    <span class="words">
+      <span class="name">{{ row().name }}</span>
+      <app-pieces class="facts" [pieces]="facts()" [accentAt]="lowAt()" />
+    </span>
+  `,
+})
+export class BeanChoiceRowComponent {
+  public readonly bean = input.required<DeepReadonly<IBean>>();
+  public readonly usage = input<BeanUsage>();
+  public readonly words = input.required<ChoiceWords>();
+  /** From the archive, but not in its group. */
+  public readonly isApart = input(false);
+  public readonly isPicked = input(false);
+  public readonly isMultiple = input(false);
+
+  protected readonly row = computed(() =>
+    beanChoiceRow(this.bean(), this.usage(), this.words(), this.isApart()),
+  );
+  protected readonly facts = computed(() =>
+    this.row().parts.map(({ text }) => text),
+  );
+  protected readonly lowAt = computed(() =>
+    this.row().parts.findIndex(({ tone }) => tone === 'low'),
+  );
+
+  public constructor() {
+    addIcons({ checkmark });
+  }
+}

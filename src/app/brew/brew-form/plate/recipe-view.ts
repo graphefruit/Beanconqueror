@@ -21,6 +21,8 @@ export interface PlateNumber extends Pick<
   readonly taken?: number;
   /** Typed on the keyboard of words, as a grind size can be "2.4.7". */
   readonly inWords?: boolean;
+  /** Below it stands its unit, "clicks", in the place of the name, which is only read out. */
+  readonly isNamedByUnit?: boolean;
 }
 
 /** What a brew takes, where that leads to, and how warm its water is. */

@@ -1,3 +1,6 @@
+import { TestBed } from '@angular/core/testing';
+
+import { EntityChooser } from '../../../../services/entity-chooser';
 import { ScreenLoader } from '../../../../services/screenLoader/screen-loader.service';
 import { runFramesAtOnce } from '../../../../test-utils/frames-at-once';
 import { AutomaticSave } from '../automatic-save';
@@ -136,6 +139,11 @@ describe('the sheets of the form', () => {
 
   beforeEach(() => {
     runFramesAtOnce();
+    // Where something is to be chosen, nobody does.
+    const chooser = { choose: () => Promise.resolve(undefined) };
+    TestBed.configureTestingModule({
+      providers: [{ provide: EntityChooser, useValue: chooser }],
+    });
     form = new OpenedForm(BrewNewPage, {});
   });
 

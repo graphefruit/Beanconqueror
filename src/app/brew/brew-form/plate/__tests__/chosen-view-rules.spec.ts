@@ -5,7 +5,6 @@ import {
 } from '../../../../../stores/brews/__tests__/kitchen-to-brew-in';
 import type { DraftChange } from '../../../../../stores/brews/brew-draft';
 import { methodView, millView } from '../chosen-view-rules';
-import { grindView } from '../grind-view-rules';
 
 const { draft } = open({ by: 'method', method: 'espresso' }).entry;
 
@@ -70,27 +69,5 @@ describe('method and grinder on the plate', () => {
     expect(
       methodView(espresso(), change('source', 'method_of_preparation')).fresh,
     ).toBeTrue();
-  });
-});
-
-describe('the grind size on the plate', () => {
-  it('has its grinder with the burrs, and where a step leads', () => {
-    const size = { text: '14' } as never;
-    const niche = {
-      name: 'Niche Zero',
-      detail: 'Mizen',
-      picture: { icon: '' },
-    };
-
-    expect(grindView({ size, mill: niche, steps: { finer: '13.5' } })).toEqual({
-      size,
-      grinder: 'Niche Zero · Mizen',
-      finer: '13.5',
-      last: [],
-      isOfOtherBean: false,
-    });
-    expect(grindView({ size, steps: { coarser: '15' } })).toEqual(
-      jasmine.objectContaining({ grinder: '', coarser: '15' }),
-    );
   });
 });

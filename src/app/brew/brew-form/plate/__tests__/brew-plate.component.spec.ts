@@ -2,13 +2,13 @@ import { Component, signal, viewChild, ViewEncapsulation } from '@angular/core';
 
 import { ThumbnailService } from '../../../../../services/thumbnail/thumbnail.service';
 import { UIFileHelper } from '../../../../../services/uiFileHelper';
-import type { FieldView } from '../../../../../stores/brews/field-view';
 import { accessibleName } from '../../../../../test-utils/accessible-name';
 import { DrawnPart } from '../../../../../test-utils/drawn-part';
 import type { Told } from '../../told';
 import { BrewPlateComponent } from '../brew-plate.component';
 import type { GrindView } from '../grind-view';
 import type { RecipeView } from '../recipe-view';
+import { NUMBER } from './example-grinds';
 import {
   DOSE,
   ESPRESSO,
@@ -26,24 +26,6 @@ import {
   SANREMO,
   SWITCH,
 } from './example-strip';
-
-const SIZE: FieldView = {
-  key: 'grind_size',
-  label: 'BREW_DATA_GRIND_SIZE',
-  text: '14,5',
-  from: 'prefilled',
-  state: 'open',
-  fresh: false,
-  tools: [],
-};
-const GRIND: GrindView = {
-  size: SIZE,
-  grinder: 'Niche Zero',
-  finer: '14',
-  coarser: '15',
-  last: [],
-  isOfOtherBean: false,
-};
 
 @Component({
   imports: [BrewPlateComponent],
@@ -72,7 +54,7 @@ class HostComponent {
   public readonly beans = signal([DATERRA]);
   public readonly method = signal(SANREMO);
   public readonly mill = signal(NICHE);
-  public readonly grind = signal<GrindView | undefined>(GRIND);
+  public readonly grind = signal<GrindView | undefined>(NUMBER);
   public readonly recipe = signal<RecipeView>(ESPRESSO);
   public readonly locked = signal(false);
   public readonly told: Told[] = [];

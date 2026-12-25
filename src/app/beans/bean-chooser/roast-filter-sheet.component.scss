@@ -1,0 +1,28 @@
+.degree {
+  padding: var(--bq-space-3) var(--bq-gutter) 0;
+}
+
+p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 var(--bq-space-3);
+  margin: 0;
+  font-weight: 600;
+}
+
+.chosen {
+  color: var(--bq-text-secondary);
+  font-size: var(--bq-type-caption);
+  font-weight: 400;
+}
+
+app-bean-date-row {
+  --date-row-edge: var(--bq-gutter);
+}
+
+.end {
+  display: block;
+  height: 1px;
+}

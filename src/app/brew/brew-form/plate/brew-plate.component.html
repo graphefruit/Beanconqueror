@@ -9,7 +9,12 @@
     (told)="told.emit($event)"
   />
   @if (grind(); as grind) {
-    <app-grind-row [grind]="grind" (told)="told.emit($event)" />
+    <app-grind-row
+      [class.over-boxes]="isBoxed()"
+      [grind]="grind"
+      [locked]="locked()"
+      (told)="told.emit($event)"
+    />
   }
   @if (!isBoxed()) {
     <div class="line"></div>

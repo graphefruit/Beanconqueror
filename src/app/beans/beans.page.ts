@@ -25,7 +25,6 @@ import { addIcons } from 'ionicons';
 import { scanOutline } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
-import { omit } from 'lodash';
 import moment from 'moment';
 
 import { storedOrReported } from '../../classes/storedOrReported';
@@ -59,7 +58,6 @@ import {
 } from '../../components/virtual-list/virtual-list.component';
 import BEAN_TRACKING from '../../data/tracking/beanTracking';
 import QR_TRACKING from '../../data/tracking/qrTracking';
-import { BEAN_ROASTING_TYPE_ENUM } from '../../enums/beans/beanRoastingType';
 import { BEAN_SORT_AFTER } from '../../enums/beans/beanSortAfter';
 import { BEAN_SORT_ORDER } from '../../enums/beans/beanSortOrder';
 import { IBean } from '../../interfaces/bean/iBean';
@@ -84,43 +82,46 @@ import { UIBeanHelper } from '../../services/uiBeanHelper';
 import { UILog } from '../../services/uiLog';
 import { UIToast } from '../../services/uiToast';
 import { BeanRole } from '../../stores/beans/bean-action-rules';
+import { beanLevelLabels } from '../../stores/beans/bean-card-rules';
 import {
-  beanLevelLabels,
-  SELF_ROASTED_KEY,
-} from '../../stores/beans/bean-card-rules';
+  beanFilterChips,
+  beanFilterCounts,
+  beanFilterGroups,
+  beanFilterOnly,
+  beanFilterSaid,
+  beanFilterState,
+  BeanListing,
+  chosenBeanListing,
+} from '../../stores/beans/bean-filter-sheet-rules';
 import {
   BEAN_STATE_NAMES,
   BEAN_STATES,
   beanFilterCount,
-  BeanFilterKind,
   beanFilterValues,
   BeanListResult,
   beanListRows,
-  BeanListView,
   BeanRow,
   beansByName,
   BeanSegment,
   beanSheetCounts,
-  BeanSheetCounts,
   offeredStates,
   segmentOf,
   START_STATES,
   withoutBeanFilterValue,
 } from '../../stores/beans/bean-list-rules';
+import { dateShown } from '../../stores/beans/bean-page-rules';
 import {
   reportedCode,
   scanButtonLabel,
 } from '../../stores/beans/bean-scan-rules';
 import {
   extendedBeanSorts,
-  filterRoasters,
   MAIN_BEAN_SORTS,
   noBeanFilter,
 } from '../../stores/beans/bean-sheet-rules';
-import { BeanStore, readOnlyLegacyBean } from '../../stores/beans/bean.store';
+import { BeanStore } from '../../stores/beans/bean.store';
 import { CardLevel } from '../../stores/core/card-level-rules';
 import { countKey } from '../../stores/core/count-key';
-import { ratingRangeText } from '../../stores/core/filter-value';
 import { stateHeadWords } from '../../stores/core/list-states';
 import { numberText } from '../../stores/core/number-text';
 import { DeepReadonly } from '../../stores/core/read-only';
@@ -157,33 +158,6 @@ const BEAN_CARD_ESTIMATE: Readonly<Record<CardLevel, number>> = {
   standard: 183,
   detailed: 260,
 };
-
-/** A bean stores the key of its roasting type ("FILTER"), not its value. */
-const ROASTING_TYPES = [
-  'FILTER',
-  'ESPRESSO',
-  'OMNI',
-] as const satisfies readonly (keyof typeof BEAN_ROASTING_TYPE_ENUM)[];
-
-/** The values of the sheet: states, and the picks prefixed by their group. */
-const TYPE = 'type:';
-const ROASTER = 'roaster:';
-/**
- * The boxes under "Only" of the sheet, each a switch of the filter;
- * "Only self-roasted" only while roasting is switched on.
- */
-const ONLY = [
-  { value: 'favourite', label: 'LIST_ONLY_FAVOURITES' },
-  { value: 'self_roasted', label: 'LIST_ONLY_SELF_ROASTED' },
-] as const;
-
-/** The counts of the boxes under "Only", by their values. */
-function onlyCounts(counts: BeanSheetCounts): Map<string, number> {
-  return new Map([
-    ['favourite', counts.favourite],
-    ['self_roasted', counts.selfRoasted],
-  ]);
-}
 
 /**
  * The beans: a head with title, search and "Sort and filter",
@@ -324,10 +298,7 @@ export class BeansPage {
     ];
   });
 
-  /** The beans by name as the sort helper reads them, built once per change of the beans. */
-  private readonly legacyBeans = computed(() =>
-    beansByName(this.entries()).map(readOnlyLegacyBean),
-  );
+  private readonly named = computed(() => beansByName(this.entries()));
 
   public readonly rows = computed(() =>
     this.listOf(this.filter(), this.sort(), this.states()),
@@ -375,46 +346,17 @@ export class BeansPage {
   /** A chip for each filter value, in the words of the sheet. */
   public readonly chips = computed((): ActiveChip[] => {
     const filter = this.filter();
-    const settings = this.settings();
-    const number = (value: number) =>
-      numberText(value, this.language(), { max: 2 });
-    const range = ({ lower, upper }: { lower: number; upper: number }) => ({
-      lower: number(lower),
-      upper: number(upper),
-    });
-    const date = (value: string) => moment(value).format(settings.date_format);
-    const words = (kind: BeanFilterKind, value: string): string => {
-      switch (kind) {
-        case 'favourite':
-          return this.t('LIST_CHIP_FAVOURITES');
-        case 'self_roasted':
-          return this.t(SELF_ROASTED_KEY);
-        case 'state':
-          return this.t(BEAN_STATE_NAMES[value as BeanSegment]);
-        case 'type':
-          return this.t(`BEAN_ROASTING_TYPE_${value}`);
-        case 'roaster':
-          return value;
-        case 'rating': {
-          const text = ratingRangeText(
-            filter.rating,
-            settings.bean_rating,
-            number,
-          );
-          return this.t(text.key, text.params);
-        }
-        case 'roast':
-          return this.t('LIST_CHIP_ROAST_RANGE', range(filter.roast_range));
-        case 'from':
-          return this.t('LIST_CHIP_ROASTED_FROM', { date: date(value) });
-        case 'to':
-          return this.t('LIST_CHIP_ROASTED_TO', { date: date(value) });
-      }
-    };
-    return beanFilterValues(filter, this.none(), this.states()).map((chip) => ({
-      key: chip.key,
-      label: words(chip.kind, chip.value),
-    }));
+    const { date_format: dates, bean_rating: maxRating } = this.settings();
+    return beanFilterChips(
+      beanFilterValues(filter, this.none(), this.states()),
+      filter,
+      {
+        t: (key, params) => this.t(key, params),
+        number: (value) => numberText(value, this.language(), { max: 2 }),
+        day: (stored) => dateShown(stored, dates),
+        maxRating,
+      },
+    );
   });
   /** The head over the cards of each state: "Frozen · 3", said "Frozen, 3 beans". */
   public readonly stateHeads = computed(() => {
@@ -429,29 +371,12 @@ export class BeansPage {
     );
   });
   /** "Sort and filter, sorted by bean name, ascending, 2 filters set". */
-  public readonly filterSay = computed(() => {
-    const sort = this.sort();
-    const after =
-      sort.sort_after === BEAN_SORT_AFTER.UNKOWN
-        ? BEAN_SORT_AFTER.NAME
-        : sort.sort_after;
-    const label = this.sortChoices().find((one) => one.after === after);
-    const order = [
-      label ? this.t(label.label) : '',
-      this.t(
-        sort.sort_order === BEAN_SORT_ORDER.DESCENDING
-          ? 'DESCENDING'
-          : 'ASCENDING',
-      ),
-    ].join(', ');
-    const said = this.t('LIST_FILTER_SAY', { order });
-    const filters = this.filters();
-    if (filters === 0) {
-      return said;
-    }
-    const set = countKey('LIST_FILTER_SAY_SET', filters, this.language());
-    return `${said}, ${this.t(set.key, set.params)}`;
-  });
+  public readonly filterSay = computed(() =>
+    beanFilterSaid({ sort: this.sort() }, this.filters(), this.sortChoices(), {
+      t: (key, params) => this.t(key, params),
+      language: this.language(),
+    }),
+  );
 
   /**
    * What shows without a card: no bean yet, none in stock, or nothing found
@@ -688,19 +613,15 @@ export class BeansPage {
     sort: IBeanPageSort,
     states: readonly BeanSegment[],
   ) {
-    const byUuid = this.beanStore.byUuid();
     const query = this.query();
-    const passed = this.beanSortFilterHelper
-      .initializeBeansView(
-        'all',
-        this.legacyBeans(),
-        query.toLowerCase(),
-        sort,
-        filter,
-        this.settings().bean_rating,
-      )
-      .map((bean) => byUuid.get(bean.config.uuid))
-      .filter((bean): bean is BeanEntry => bean !== undefined);
+    const passed = this.beanSortFilterHelper.initializeBeansView(
+      'all',
+      this.named(),
+      query.toLowerCase(),
+      sort,
+      filter,
+      this.settings().bean_rating,
+    );
     return beanListRows(passed, { query, states });
   }
 
@@ -720,58 +641,21 @@ export class BeansPage {
   }
 
   private toFilterState(): FilterState {
-    const filter = this.filter();
-    const sort = this.sort();
     return {
-      sort:
-        sort.sort_after === BEAN_SORT_AFTER.UNKOWN
-          ? BEAN_SORT_AFTER.NAME
-          : sort.sort_after,
-      reversed: sort.sort_order === BEAN_SORT_ORDER.DESCENDING,
-      only: [
-        ...(filter.favourite ? ['favourite'] : []),
-        ...(filter.self_roasted ? ['self_roasted'] : []),
-      ],
+      ...beanFilterState({ filter: this.filter(), sort: this.sort() }),
       show: this.states(),
-      picked: [
-        ...(filter.bean_roasting_type ?? []).map((type) => TYPE + type),
-        ...(filter.bean_roaster ?? []).map((roaster) => ROASTER + roaster),
-      ],
     };
   }
 
   /** The sheet sets only the values the list offered it; ranges and dates stay. */
-  private fromFilterState(state: FilterState): {
-    filter: IBeanPageFilter;
-    sort: IBeanPageSort;
-    states: BeanSegment[];
-  } {
-    const picked = (prefix: string) =>
-      state.picked
-        .filter((value) => value.startsWith(prefix))
-        .map((value) => value.slice(prefix.length));
-    const roasters = picked(ROASTER);
-    const before = this.toFilterState();
+  private fromFilterState(
+    state: FilterState,
+  ): BeanListing & { readonly states: BeanSegment[] } {
     return {
-      // The helper keeps to the roasters whenever they are set, also to none.
-      filter: {
-        ...omit(this.filter(), 'bean_roaster'),
-        favourite: state.only.includes('favourite'),
-        self_roasted: state.only.includes('self_roasted'),
-        bean_roasting_type: picked(TYPE) as BEAN_ROASTING_TYPE_ENUM[],
-        ...(roasters.length > 0 ? { bean_roaster: roasters } : {}),
-      } as IBeanPageFilter,
-      // The sheet shows the start as "Bean name, ascending"; kept as it was,
-      // the names stay sorted as the language does ("Ä" after "A").
-      sort:
-        state.sort === before.sort && state.reversed === before.reversed
-          ? this.sort()
-          : {
-              sort_after: state.sort as BEAN_SORT_AFTER,
-              sort_order: state.reversed
-                ? BEAN_SORT_ORDER.DESCENDING
-                : BEAN_SORT_ORDER.ASCENDING,
-            },
+      ...chosenBeanListing(state, {
+        filter: this.filter(),
+        sort: this.sort(),
+      }),
       states: offeredStates(
         (state.show ?? []) as BeanSegment[],
         this.offeredStates(),
@@ -782,7 +666,7 @@ export class BeansPage {
   private filterModel(): FilterSheetModel {
     const all = this.listOf(this.none(), this.sort(), START_STATES).counts;
     const offered = this.offeredStates();
-    const only = this.onlyCounts({
+    const counts = beanSheetCounts(this.entries(), {
       query: this.query(),
       states: this.states(),
     });
@@ -792,14 +676,11 @@ export class BeansPage {
         label: this.t(choice.label),
       })),
       orders: () => [this.t('ASCENDING'), this.t('DESCENDING')],
-      only: ONLY.filter(
-        ({ value }) =>
-          value !== 'self_roasted' || this.settings().show_roasting_section,
-      ).map(({ value, label }) => ({
-        value,
-        label: this.t(label),
-        count: only.get(value) ?? 0,
-      })),
+      only: beanFilterOnly(
+        counts,
+        this.settings().show_roasting_section,
+        (key) => this.t(key),
+      ),
       // With the stock alone there is nothing to choose.
       ...(offered.length > 1
         ? {
@@ -813,14 +694,9 @@ export class BeansPage {
             },
           }
         : {}),
-      groups: this.filterGroups(),
+      groups: beanFilterGroups(this.entries(), (key) => this.t(key)),
       ...this.filterCounts(),
     };
-  }
-
-  /** The beans each box under "Only" keeps, among those `view` shows. */
-  private onlyCounts(view: BeanListView): Map<string, number> {
-    return onlyCounts(beanSheetCounts(this.entries(), view));
   }
 
   /**
@@ -850,16 +726,9 @@ export class BeansPage {
       },
       counts: (chosen) => {
         const { states } = this.fromFilterState(chosen);
-        const counts = beanSheetCounts(this.entries(), {
-          query: this.query(),
-          states,
-        });
-        return new Map([
-          ...[...counts.roasters].map(
-            ([roaster, count]) => [ROASTER + roaster, count] as const,
-          ),
-          ...onlyCounts(counts),
-        ]);
+        return beanFilterCounts(
+          beanSheetCounts(this.entries(), { query: this.query(), states }),
+        );
       },
       // Nothing to show, but the archive holds matches: said so, as the list
       // does once the sheet is closed.
@@ -876,26 +745,6 @@ export class BeansPage {
         return this.t(text.key, text.params);
       },
     };
-  }
-
-  /** The properties to pick: roasting types, and the roasters (counted by `counts`). */
-  private filterGroups(): FilterSheetModel['groups'] {
-    return [
-      {
-        title: this.t('BEAN_DATA_ROASTING_TYPE'),
-        options: ROASTING_TYPES.map((type) => ({
-          value: TYPE + type,
-          label: this.t(`BEAN_ROASTING_TYPE_${type}`),
-        })),
-      },
-      {
-        title: this.t('BEAN_DATA_ROASTER'),
-        options: filterRoasters(this.entries()).map((roaster) => ({
-          value: ROASTER + roaster,
-          label: roaster,
-        })),
-      },
-    ].filter((group) => group.options.length > 0);
   }
 
   /** The card after the one of `uuid`, or the one before; focus goes there next. */

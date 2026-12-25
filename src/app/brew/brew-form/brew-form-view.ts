@@ -32,7 +32,11 @@ import { headLine } from './head-line';
 import { LiveLayer } from './live-layer';
 import { machineView } from './machine-view';
 import { methodView, millView } from './plate/chosen-view-rules';
-import { grindView } from './plate/grind-view-rules';
+import {
+  earlierGrinds,
+  grindView,
+  type EarlierGrindFacts,
+} from './plate/grind-view-rules';
 import {
   asksForAll,
   isStopFresh,
@@ -143,13 +147,34 @@ export class BrewFormView {
   public readonly recipe = this.shown(() =>
     recipeView(this.recipeFacts(), this.isAsked()),
   );
-  public readonly grind = this.shown(() => {
+  /** A sentence leads no plate, so it stands on a card. It goes there once nobody types any more. */
+  private readonly isGrindInWords = keptView(
+    () => isGrindInWords(this.values().grind_size),
+    () => this.typing.isTyping(),
+  );
+  private readonly grindFacts = computed<EarlierGrindFacts | undefined>(() => {
     const size = this.fields().get('grind_size');
+    return (
+      size && {
+        size,
+        origin: this.brew.entry().draft.origins.grind_size,
+        last: this.facts.lastGrinds(),
+        words: this.facts.words(),
+      }
+    );
+  });
+  public readonly grind = this.shown(() => {
+    const facts = this.grindFacts();
     const isElsewhere =
       this.recipe().grind !== undefined || this.isGrindInWords();
-    return size && !isElsewhere
-      ? grindView({ size, mill: this.mill(), steps: this.brew.steps() })
+    return facts && !isElsewhere
+      ? grindView({ ...facts, mill: this.mill(), steps: this.brew.steps() })
       : undefined;
+  });
+  /** For a grind size in words, which stands on a card of its own. */
+  public readonly earlierGrinds = this.shown(() => {
+    const facts = this.grindFacts();
+    return facts && earlierGrinds(facts);
   });
   public readonly time = this.shown(() => this.fields().get('brew_time'));
   public readonly profile = this.shown(() =>
@@ -243,10 +268,6 @@ export class BrewFormView {
       ...(stopFrom && { stopFrom }),
       hasFirstDrip: fields.includes('coffee_first_drip_time'),
     };
-  }
-
-  private isGrindInWords(): boolean {
-    return isGrindInWords(this.values().grind_size);
   }
 
   private has(field: BrewFieldKey): boolean {

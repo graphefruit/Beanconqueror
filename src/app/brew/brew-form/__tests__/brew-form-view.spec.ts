@@ -3,6 +3,8 @@ import { TestBed } from '@angular/core/testing';
 import { BluetoothTypes, ScaleType } from '../../../../classes/devices/types';
 import { PreparationDeviceType } from '../../../../enums/preparationDevice/preparationDeviceType';
 import {
+  brewAt,
+  BREWS,
   kitchen,
   settings,
   type Kitchen,
@@ -19,6 +21,7 @@ import { BrewEntryEditor } from '../brew-entry-editor';
 import { BrewFormBar } from '../brew-form-bar';
 import { BrewFormChart } from '../brew-form-chart';
 import { BrewFormDevices } from '../brew-form-devices';
+import { BrewFormFacts } from '../brew-form-facts';
 import { BrewFormView } from '../brew-form-view';
 import { BrewNewPage } from '../brew-new.page';
 import { MACHINE_OF_BREW } from '../form-machine';
@@ -155,6 +158,29 @@ describe('what the parts of the form are given', () => {
 
     expect(view.grind()).toBeUndefined();
     expect(cards()).toContain('grindInWords');
+  });
+
+  it('follows from the grind sizes used last with what the brew is made with', async () => {
+    const brews = [15, 16.5].map((grind, at) =>
+      brewAt(50 + at, {
+        bean: 'kenya',
+        method_of_preparation: 'espresso',
+        mill: 'niche',
+        grind_size: `${grind}`,
+      }),
+    );
+    await opened('espresso', { brews: [...BREWS, ...brews] });
+    const last = () => form.get(BrewFormFacts).lastGrinds();
+    // The newest one is set.
+    expect(last()).toEqual(['15', '14']);
+
+    form.get(BrewEntryEditor).type('grind_size', '15');
+    expect(last()).toEqual(['16.5', '14']);
+
+    form.get(BrewEntryEditor).chooseMill('comandante');
+    expect(last()).toEqual([]);
+    form.get(BrewEntryEditor).chooseMethod('v60');
+    expect(last()).toEqual(['26']);
   });
 
   it('is three boxes for the first brew of all', async () => {

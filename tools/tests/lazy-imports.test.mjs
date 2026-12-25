@@ -91,6 +91,7 @@ test('the helpers load the bean form and detail only on demand', () => {
 // the older brew form bring theirs along.
 test('only the older brew form imports a chooser', () => {
   const choosers = [
+    'bean-chooser',
     'bean-modal-select',
     'mill-modal-select',
     'preparation-modal-select',

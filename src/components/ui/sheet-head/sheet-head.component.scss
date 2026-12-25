@@ -1,3 +1,5 @@
+@use '../../../theme/count-badge';
+
 // The head of a sheet: the title 17/600 on the gutter, "✕" in a
 // target of 44 at the end, both centred in 56 while the title is one line.
 :host {
@@ -99,4 +101,12 @@
     outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
     outline-offset: calc(-1 * var(--bq-focus-ring-width));
   }
+}
+
+.action {
+  position: relative;
+}
+
+.badge {
+  @include count-badge.count-badge;
 }

@@ -1,22 +1,114 @@
-import type { FieldView } from '../../../../stores/brews/field-view';
+import type { Origin } from '../../../../stores/brews/brew-draft';
+import type {
+  FieldView,
+  FieldWords,
+} from '../../../../stores/brews/field-view';
+import { numberIn } from '../../../../stores/brews/grind-step-rules';
+import { grindText } from '../../../../stores/core/value-text';
+import { shownGrind, writtenGrind } from '../../../../stores/mills/grind-scale';
 import type { ChosenView } from './chosen-view';
-import type { GrindView } from './grind-view';
+import type { EarlierGrind, EarlierGrinds, GrindView } from './grind-view';
+
+/** What the grind size of a brew is compared with follows from. */
+export interface EarlierGrindFacts {
+  readonly size: FieldView;
+  /** Where that comes from. */
+  readonly origin?: Origin;
+  /** Those of the last brews with this bean, as they are stored, see lastGrinds(). */
+  readonly last: readonly string[];
+  readonly words: FieldWords;
+}
 
 /** What the grind size on the plate follows from. */
-export interface GrindFacts {
-  readonly size: FieldView;
+export interface GrindFacts extends EarlierGrindFacts {
   readonly mill?: ChosenView;
   /** What a step leads to, as it is stored. */
   readonly steps: { readonly finer?: string; readonly coarser?: string };
 }
 
-export function grindView({ size, mill, steps }: GrindFacts): GrindView {
+/** A grind size as a screen reader says it, "24 clicks". */
+export function saidGrind(
+  stored: string,
+  { grindScale, ...words }: FieldWords,
+): string {
+  const mill = { grind_scale: grindScale };
+  return grindText(stored, mill, words.language, words.t)?.spoken ?? stored;
+}
+
+function earlierGrind(stored: string, words: FieldWords): EarlierGrind {
+  const shown = shownGrind(stored, words.grindScale, words.language);
   return {
-    size,
-    grinder: [mill?.name, mill?.detail].filter(Boolean).join(' · '),
-    ...(steps.finer && { finer: steps.finer }),
-    ...(steps.coarser && { coarser: steps.coarser }),
-    last: [],
-    isOfOtherBean: false,
+    text: writtenGrind(shown)?.number ?? shown,
+    said: saidGrind(stored, words),
+    stored,
   };
+}
+
+/** What stands beside the grind size, or below one in words. */
+export function earlierGrinds({
+  size,
+  origin,
+  last,
+  words,
+}: EarlierGrindFacts): EarlierGrinds {
+  // One that was set for another grinder says so in their place.
+  const isOffered = size.tools.includes('lastGrinds') && !size.hint;
+  return {
+    last: isOffered ? last.map((stored) => earlierGrind(stored, words)) : [],
+    isOfOtherBean:
+      size.text !== '' &&
+      origin?.kind === 'prefilled' &&
+      origin.rule === 'mill-preparation',
+  };
+}
+
+/** Whether there is anything to compare a grind size with. */
+export function hasEarlier({ last, isOfOtherBean }: EarlierGrinds): boolean {
+  return last.length > 0 || isOfOtherBean;
+}
+
+/** The number, and what is behind it where no scale but the text itself says that. */
+function numberOf({
+  size,
+  words,
+}: EarlierGrindFacts): Pick<GrindView, 'size' | 'ownUnit'> {
+  const { label, text, state, fresh, hint } = size;
+  const written = size.unit ? undefined : writtenGrind(text);
+  const ownUnit = written?.unit;
+  const unit = size.unit ?? ownUnit?.trim();
+  // That of another grinder does not count in the scale of this one.
+  const number = hint ? NaN : numberIn(text, words.grindScale);
+  return {
+    ...(ownUnit && { ownUnit }),
+    size: {
+      field: 'grind_size',
+      label,
+      text: written?.number ?? text,
+      ...(!Number.isNaN(number) && { number }),
+      ...(unit && { unit }),
+      isNamedByUnit: !!unit && text !== '',
+      state,
+      fresh,
+      inWords: size.keyboard === 'text',
+    },
+  };
+}
+
+export function grindView(facts: GrindFacts): GrindView {
+  const { mill, steps, words } = facts;
+  const { hint } = facts.size;
+  return {
+    ...earlierGrinds(facts),
+    ...numberOf(facts),
+    ...(mill && { mill }),
+    ...(hint && { hint }),
+    ...(steps.finer && { finer: saidGrind(steps.finer, words) }),
+    ...(steps.coarser && { coarser: saidGrind(steps.coarser, words) }),
+  };
+}
+
+/** What was typed in the place of a number whose unit is a part of its text. */
+export function typedGrind(typed: string, ownUnit = ''): string {
+  const written = writtenGrind(typed);
+  return written?.unit === '' ? written.number + ownUnit : typed;
 }
