@@ -1,5 +1,6 @@
 import {
   afterRenderEffect,
+  booleanAttribute,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -26,12 +27,16 @@ let nextId = 0;
  * hint of the chosen option shows below it ("Omni: for filter and
  * espresso"). At large text, and where the options do not fit side by
  * side, they stand below each other as rows.
+ *
+ * With `filled` it is as wide as its row and has a frame, and the chosen option is filled
+ * with the colour of the text. Words that do not fit go into two columns in that frame.
  */
 @Component({
   selector: 'app-segment',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [TranslatePipe],
   styleUrl: './segment.component.scss',
+  host: { '[class.filled]': 'filled()' },
   template: `
     <div
       #track
@@ -69,6 +74,8 @@ export class SegmentComponent<T> {
   public readonly options = input.required<readonly ChoiceOption<T>[]>();
   /** null for no choice. */
   public readonly value = model<T | null>(null);
+  /** Across its row, the chosen option filled, see above. */
+  public readonly filled = input(false, { transform: booleanAttribute });
   /** A tap on the chosen option takes the choice back. */
   public readonly deselectable = input(false);
 
@@ -132,14 +139,14 @@ export class SegmentComponent<T> {
   }
 
   /**
-   * Side by side, or below each other at large text and where a label
-   * would be cut. Straight on the element: measuring needs the track drawn
+   * Side by side, or below each other where a label would be cut, and at
+   * large text unless the segment is filled. Straight on the element: measuring needs the track drawn
    * each way.
    */
   private fit(track: HTMLElement): void {
     track.classList.remove('stacked');
     const fontSize = parseFloat(getComputedStyle(track).fontSize);
-    if (largeText(window.innerWidth, fontSize)) {
+    if (!this.filled() && largeText(window.innerWidth, fontSize)) {
       track.classList.add('stacked');
       return;
     }
