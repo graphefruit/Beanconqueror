@@ -19,9 +19,14 @@ import {
 } from '../../../../stores/brews/live-view-rules';
 import { NO_VALUE } from '../../../../stores/core/number-text';
 import { figureWidth, REST_SIZE } from './figure-width';
-import { writeText } from './frame-writer';
+import { writeHidden, writeText } from './frame-writer';
 import { LineNameComponent } from './line-name.component';
-import type { FigureText, ReadingFacts, ReadingPlace } from './reading-place';
+import {
+  saidTogether,
+  type FigureText,
+  type ReadingFacts,
+  type ReadingPlace,
+} from './reading-place';
 
 /**
  * A value of a brew at its place: the number, its unit, and below that what it is. Only what
@@ -54,8 +59,6 @@ export class ReadingComponent {
   public readonly tapped = output();
 
   protected readonly restSize = REST_SIZE;
-  /** "1 : 1.8" is no number to a screen reader, so what it says is written as well. */
-  protected readonly isSaid = computed(() => this.place().value === 'ratio');
   /** How wide the "1 : 2" of "of 1 : 2" is, in font sizes. */
   protected readonly numberInName = computed(() => {
     const { name } = this.place();
@@ -75,29 +78,35 @@ export class ReadingComponent {
   private readonly number =
     viewChild.required<ElementRef<HTMLElement>>('number');
   private readonly rest = viewChild.required<ElementRef<HTMLElement>>('rest');
-  private readonly said = viewChild<ElementRef<HTMLElement>>('said');
+  private readonly said = viewChild.required<ElementRef<HTMLElement>>('said');
   /** Of the number, in font sizes. */
   private width = 0;
 
   /** What a reading has of its value, a dash where nobody sends it. */
   public show(reading: BrewReading, readingFacts: ReadingFacts): void {
     const { value, isAway } = this.place();
-    if (value !== 'time') {
-      const facts = { ...readingFacts, language: this.language() };
-      this.write({
-        text: isAway ? NO_VALUE : liveValueText(value, reading, facts),
-        said: liveValueSaid(value, reading, facts, this.text),
-      });
+    if (value === 'time') {
+      return;
     }
+    const facts = { ...readingFacts, language: this.language() };
+    const text = isAway ? NO_VALUE : liveValueText(value, reading, facts);
+    const said =
+      text === NO_VALUE
+        ? this.text('LIVE.NO_VALUE')
+        : liveValueSaid(value, reading, facts, this.text);
+    this.write({ text, said });
   }
 
   public write(figure: FigureText): void {
-    writeText(this.number().nativeElement, figure.text);
+    const { said } = this.place();
+    const number = this.number().nativeElement;
+    writeText(number, figure.text);
     writeText(this.rest().nativeElement, figure.rest ?? '');
-    const said = this.said();
-    if (said) {
-      writeText(said.nativeElement, figure.said ?? '');
-    }
+    writeText(
+      this.said().nativeElement,
+      saidTogether(figure.said ?? said.unit, said.after),
+    );
+    writeHidden(number, figure.said !== undefined);
     this.widen(figureWidth(figure));
   }
 

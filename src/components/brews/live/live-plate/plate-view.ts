@@ -46,11 +46,18 @@ export interface WayView {
   readonly name: string;
   readonly color?: string;
   /** "of 36 g", or that the weight is ignored. */
-  readonly target?: Sentence;
+  readonly target?: WayTarget;
   readonly isIgnored: boolean;
   readonly key?: IgnoreKey;
   /** The scale is gone or silent: this stands in the place of all the others. */
   readonly lost?: DeviceWarning;
+}
+
+/** Where the way ends. */
+export interface WayTarget {
+  readonly text: Sentence;
+  /** Whole, as it is read out apart from the weight: "target 36 grams", "weight ignored". */
+  readonly said: string;
 }
 
 /** The key beside the weight, for a scale that is to be ignored for a while. */
@@ -100,7 +107,9 @@ function wayOf(facts: PlateFacts, words: PlateWords): WayView {
     bar: layout.bar,
     name: t(liveValueName('weight', sources).label),
     color: lineColor('weight', curves),
-    target: isIgnored ? t('LIVE.IGNORED') : targetSentence(facts, words),
+    target: isIgnored
+      ? { text: t('LIVE.IGNORED'), said: t('BREW_DEVICE.WEIGHT_IGNORED') }
+      : targetOf(facts, words),
     isIgnored,
     key: ignoreKey(facts, words),
     lost:
@@ -110,18 +119,19 @@ function wayOf(facts: PlateFacts, words: PlateWords): WayView {
   };
 }
 
-function targetSentence(
+function targetOf(
   { target, sources }: PlateFacts,
   { t, language }: PlateWords,
-): Sentence | undefined {
-  return target
-    ? sentenceOf(t, 'LIVE.OF_TARGET', {
-        target: {
-          number: liveTargetText(target, sources.kind, language),
-          unit: 'g',
-        },
-      })
-    : undefined;
+): WayTarget | undefined {
+  if (!target) {
+    return undefined;
+  }
+  const number = liveTargetText(target, sources.kind, language);
+  const grams = t('DEVICES.LIVE.WEIGHT_SPOKEN', { weight: number });
+  return {
+    text: sentenceOf(t, 'LIVE.OF_TARGET', { target: { number, unit: 'g' } }),
+    said: t('LIVE.TARGET_SAID', { target: grams }),
+  };
 }
 
 function ignoreKey(

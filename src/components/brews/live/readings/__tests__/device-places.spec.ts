@@ -63,14 +63,16 @@ describe('devicePlaces', () => {
     const [weight] = placesOf([SCALE]);
     expect(weight.said).toEqual({
       before: 'Gewicht',
-      after: 'Gramm, Bookoo Themis, verbunden',
+      unit: 'Gramm',
+      after: 'Bookoo Themis, verbunden',
     });
     const [english] = placesOf([{ ...SCALE, state: 'connected' }], {
       texts: en,
     });
     expect(english.said).toEqual({
       before: 'Weight',
-      after: 'grams, Bookoo Themis, connected',
+      unit: 'grams',
+      after: 'Bookoo Themis, connected',
     });
   });
 
@@ -80,7 +82,7 @@ describe('devicePlaces', () => {
       { ...SENSOR, state: 'nicht verbunden', away: true },
     ]);
     expect(gone.isAway).toBeTrue();
-    expect(gone.said.after).toBe('kein Wert, Popsicle, nicht verbunden');
+    expect(gone.said.after).toBe('Popsicle, nicht verbunden');
   });
 
   it('tell how the device stands where there is but one, unless a warning does', () => {

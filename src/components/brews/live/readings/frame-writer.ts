@@ -32,3 +32,11 @@ export function writeText(place: HTMLElement, text: string): void {
     written.data = text;
   }
 }
+
+/** Hides a place from a screen reader or shows it, and leaves it alone where it is so already. */
+export function writeHidden(place: HTMLElement, isHidden: boolean): void {
+  const hidden = isHidden ? 'true' : null;
+  if (place.ariaHidden !== hidden) {
+    place.ariaHidden = hidden;
+  }
+}

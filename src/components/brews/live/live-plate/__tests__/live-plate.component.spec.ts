@@ -571,11 +571,11 @@ describe('LivePlateComponent', () => {
       expect(accessibleName(find('app-live-plate'))).toBe(
         [
           'Gewicht 31,7 Gramm Brühzeit 0:24',
-          'von 36 g',
+          'Ziel 36 Gramm',
           'Fluss 1,7 Gramm pro Sekunde',
           'Druck 7,0 Bar',
           'Temperatur 92,8 Grad Celsius',
-          'Verhältnis, Ziel 1 zu 2 1 zu 1,8',
+          'Verhältnis 1 zu 1,8, Ziel 1 zu 2',
         ].join(' '),
       );
       expect(
@@ -583,6 +583,21 @@ describe('LivePlateComponent', () => {
           .length,
       ).toBe(0);
     });
+  });
+
+  it('says before the start what has no value yet', async () => {
+    await create();
+    host.state.set({ phase: 'before' });
+    await settle();
+    measure({ seconds: 0, weight: 0 });
+    expect(accessibleName(find('app-readings'))).toBe(
+      [
+        'Fluss 0,0 Gramm pro Sekunde',
+        'Druck kein Wert',
+        'Temperatur kein Wert',
+        'Verhältnis kein Wert, Ziel 1 zu 2',
+      ].join(' '),
+    );
   });
 
   describe('finds room', () => {

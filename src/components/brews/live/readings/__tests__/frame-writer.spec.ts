@@ -9,7 +9,7 @@ import {
   stepFrames,
   type SteppedFrames,
 } from '../../../../../test-utils/stepped-frames';
-import { oncePerFrame, writeText } from '../frame-writer';
+import { oncePerFrame, writeHidden, writeText } from '../frame-writer';
 
 describe('oncePerFrame', () => {
   let frames: SteppedFrames;
@@ -63,7 +63,7 @@ describe('oncePerFrame', () => {
   });
 });
 
-describe('writeText', () => {
+describe('what is written into the page', () => {
   let place: HTMLElement;
   let changes: MutationObserver;
 
@@ -71,6 +71,7 @@ describe('writeText', () => {
     place = document.createElement('span');
     changes = new MutationObserver(() => undefined);
     changes.observe(place, {
+      attributes: true,
       childList: true,
       characterData: true,
       subtree: true,
@@ -78,7 +79,7 @@ describe('writeText', () => {
   });
   afterEach(() => changes.disconnect());
 
-  it('writes into an empty place', () => {
+  it('goes into an empty place', () => {
     writeText(place, '31.7');
     expect(place.textContent).toBe('31.7');
   });
@@ -93,8 +94,17 @@ describe('writeText', () => {
 
   it('leaves the page alone where the same stands there already', () => {
     writeText(place, '31.7');
+    writeHidden(place, true);
     changes.takeRecords();
     writeText(place, '31.7');
+    writeHidden(place, true);
     expect(changes.takeRecords()).toEqual([]);
+  });
+
+  it('can be hidden from a screen reader, and shown to it again', () => {
+    writeHidden(place, true);
+    expect(place.getAttribute('aria-hidden')).toBe('true');
+    writeHidden(place, false);
+    expect(place.hasAttribute('aria-hidden')).toBeFalse();
   });
 });

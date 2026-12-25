@@ -11,26 +11,19 @@
   <div class="value"><ng-container [ngTemplateOutlet]="content" /></div>
 }
 
-<!-- The number, what stands behind it and how it is said are written, see write(). -->
+<!-- The number, what stands behind it and what is said after it are written, see write(). -->
 <ng-template #content>
   <span class="visually-hidden">{{ place().said.before }}&ngsp;</span>
-  <span class="figure bq-figure" [attr.aria-hidden]="place().isAway || null">
+  <span class="figure bq-figure">
     <span class="digits">
-      <span
-        #number
-        [class.underlined]="place().tap === 'zeroPressure'"
-        [attr.aria-hidden]="isSaid() || null"
-      ></span>
+      <span #number [class.underlined]="place().tap === 'zeroPressure'"></span>
       <span #rest class="rest" aria-hidden="true"></span>
     </span>
-    @if (isSaid()) {
-      <span #said class="visually-hidden"></span>
-    }
     @if (place().unit; as unit) {
       <small aria-hidden="true" [textContent]="' ' + unit"></small>
     }
   </span>
-  <span class="visually-hidden">&ngsp;{{ place().said.after }}</span>
+  <span class="visually-hidden">&ngsp;<span #said></span></span>
   @if (place().name; as name) {
     <span class="named" aria-hidden="true">
       <app-line-name [text]="name" [color]="place().color" />

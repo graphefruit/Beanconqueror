@@ -15,7 +15,13 @@
       }
     </span>
     @if (view().target; as target) {
-      <app-sentence class="target" [class.ignored]="view().isIgnored" [text]="target" />
+      <span class="visually-hidden">{{ target.said }}</span>
+      <app-sentence
+        aria-hidden="true"
+        class="target"
+        [class.ignored]="view().isIgnored"
+        [text]="target.text"
+      />
     }
   </div>
 </div>

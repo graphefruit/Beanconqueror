@@ -104,9 +104,9 @@ const plain = (text: Sentence | undefined) =>
     })
     .join('')
     .replaceAll('\u00a0', ' ');
-/** "Druck | bar | von Popsicle": what is said before the number, its unit, what is said after. */
+/** "Druck | bar, Bar | von Popsicle": what is said before the number, its unit, what comes after. */
 const spoken = ({ said, unit }: ReadingPlace) =>
-  [said.before, unit, said.after]
+  [said.before, unit && `${unit}, ${said.unit}`, said.after]
     .map((text) => text.replaceAll('\u00a0', ' '))
     .join(' | ');
 const placeIn = (view: PlateView, value: ReadingPlace['value']) =>
@@ -183,16 +183,16 @@ describe('plateView', () => {
     it('is said with its unit and the device that sends it', () => {
       const view = plateOf({ devices: SANREMO, names });
       expect(spoken(placeIn(view, 'weight'))).toBe(
-        'Gewicht | g | Gramm, von Bookoo Themis',
+        'Gewicht | g, Gramm | von Bookoo Themis',
       );
       expect(spoken(placeIn(view, 'flow'))).toBe(
-        'Fluss | g/s | Gramm pro Sekunde, von Bookoo Themis',
+        'Fluss | g/s, Gramm pro Sekunde | von Bookoo Themis',
       );
       expect(spoken(placeIn(view, 'pressure'))).toBe(
-        'Druck | bar | Bar, von Sanremo YOU',
+        'Druck | bar, Bar | von Sanremo YOU',
       );
       expect(spoken(placeIn(view, 'temperature'))).toBe(
-        'Temperatur | °C | Grad Celsius',
+        'Temperatur | °C, Grad Celsius | ',
       );
       expect(spoken(placeIn(view, 'time'))).toBe('Brühzeit |  | ');
     });
@@ -200,7 +200,7 @@ describe('plateView', () => {
     it('is said so in English as well', () => {
       const view = plateOf({ devices: SANREMO, names }, en);
       expect(spoken(placeIn(view, 'flow'))).toBe(
-        'Flow | g/s | grams per second, from Bookoo Themis',
+        'Flow | g/s, grams per second | from Bookoo Themis',
       );
     });
 
@@ -209,7 +209,7 @@ describe('plateView', () => {
       expect(placeIn(view, 'weight').said.before).toBe('Wasser');
       expect(view.way.name).toBe('Wasser');
       expect(spoken(placeIn(view, 'secondWeight'))).toBe(
-        'Kaffee | g | Gramm, von Bookoo Themis',
+        'Kaffee | g, Gramm | von Bookoo Themis',
       );
     });
 
@@ -238,7 +238,7 @@ describe('plateView', () => {
       expect(colors([])[0]).toBeUndefined();
     });
 
-    it('is a dash once its device is gone, and says so', () => {
+    it('is a dash once its device is gone', () => {
       const view = plateOf({
         devices: { scale: true, pressureSensor: true },
         later: { pressureSensor: false },
@@ -246,7 +246,7 @@ describe('plateView', () => {
       });
       const { isAway, isQuiet, said } = placeIn(view, 'pressure');
       expect([isAway, isQuiet]).toEqual([true, false]);
-      expect(said.after).toBe('kein Wert, von Popsicle');
+      expect(said.after).toBe('von Popsicle');
       expect(placeIn(view, 'weight').isAway).toBeFalse();
     });
 
@@ -288,13 +288,13 @@ describe('plateView', () => {
       const view = plateOf({ devices: SANREMO, target: AT_36 });
       const { name, said } = placeIn(view, 'ratio');
       expect(plain(name)).toBe('von 1 : 2');
-      expect(said.before).toBe('Verhältnis, Ziel 1 zu 2');
+      expect([said.before, said.after]).toEqual(['Verhältnis', 'Ziel 1 zu 2']);
       const english = placeIn(
         plateOf({ devices: SANREMO, target: AT_36 }, en),
         'ratio',
       );
       expect(plain(english.name)).toBe('of 1 : 2');
-      expect(english.said.before).toBe('Ratio, target 1 to 2');
+      expect(english.said.after).toBe('target 1 to 2');
     });
 
     it('has its name where there is no target, or no dose yet', () => {
@@ -316,7 +316,7 @@ describe('plateView', () => {
         const view = plateOf({ devices, state: before, offers });
         const { tap, said } = placeIn(view, 'pressure');
         expect(tap).withContext(`scale ${scale}`).toBe('zeroPressure');
-        expect(said.after).toBe(`Bar, ${de.A11Y.ZERO_PRESSURE}`);
+        expect(said.after).toBe(de.A11Y.ZERO_PRESSURE);
       }
     });
 
@@ -331,11 +331,19 @@ describe('plateView', () => {
 
   describe('below the weight', () => {
     it('stands what it leads to, with a decimal in the barista mode alone', () => {
-      const target = (brew: Brew) => plain(plateOf(brew).way.target);
-      expect(target({ devices: SANREMO, target: AT_36 })).toBe('von 36 g');
+      const target = (brew: Brew, texts?: object) => {
+        const { text, said } = plateOf(brew, texts).way.target;
+        return [plain(text), said];
+      };
+      const espresso: Brew = { devices: SANREMO, target: AT_36 };
+      expect(target(espresso)).toEqual(['von 36 g', 'Ziel 36 Gramm']);
+      expect(target(espresso, en)).toEqual(['of 36 g', 'target 36 grams']);
       const barista = { ...SANREMO, barista: true };
-      expect(target({ devices: barista, target: AT_36 })).toBe('von 36,0 g');
-      expect(target({ devices: SANREMO })).toBe('');
+      expect(target({ devices: barista, target: AT_36 })).toEqual([
+        'von 36,0 g',
+        'Ziel 36,0 Gramm',
+      ]);
+      expect(plateOf({ devices: SANREMO }).way.target).toBeUndefined();
     });
 
     it('stands nothing where nobody weighs', () => {
@@ -364,7 +372,8 @@ describe('plateView', () => {
         state: IGNORED,
         offers: ['countWeight'],
       }).way;
-      expect([isIgnored, bar, target]).toEqual([true, 'fills', 'ignoriert']);
+      expect([isIgnored, bar]).toEqual([true, 'fills']);
+      expect(target).toEqual({ text: 'ignoriert', said: 'Gewicht ignoriert' });
       expect(key).toEqual({
         action: 'countWeight',
         text: 'wieder übernehmen',

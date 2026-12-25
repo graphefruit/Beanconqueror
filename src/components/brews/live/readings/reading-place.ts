@@ -19,8 +19,13 @@ export interface ReadingPlace {
   readonly state?: string;
   /** Of its line in the chart, which has no names of its own. */
   readonly color?: string;
-  /** What a screen reader says before the number, "Weight", and after it, "grams, from …". */
-  readonly said: { readonly before: string; readonly after: string };
+  /** What a screen reader says with the number: "Weight", 31.7, "grams", "from Bookoo Themis". */
+  readonly said: {
+    readonly before: string;
+    /** Left out while there is no number. */
+    readonly unit: string;
+    readonly after: string;
+  };
   /** Nobody sends it now: a dash stands there, never the last number. */
   readonly isAway: boolean;
   /** Its number says nothing of this moment, as the weight is ignored or gone. */
@@ -37,7 +42,7 @@ export interface FigureText {
   readonly text: string;
   /** Smaller behind it, as the milliseconds of a time. */
   readonly rest?: string;
-  /** For a screen reader, where that cannot say it as it stands there. */
+  /** In the place of number and unit, where a screen reader cannot say them as they stand there. */
   readonly said?: string;
 }
 

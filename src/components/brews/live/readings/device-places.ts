@@ -33,11 +33,8 @@ export function devicePlaces(
       ...(isAlone && !isWarned && { state }),
       said: {
         before: t(label),
-        after: saidTogether(
-          t(away ? 'LIVE.NO_VALUE' : unitSaid),
-          device,
-          state,
-        ),
+        unit: t(unitSaid),
+        after: saidTogether(device, state),
       },
       isAway: away,
       isQuiet: false,

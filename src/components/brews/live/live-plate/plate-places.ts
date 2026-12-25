@@ -147,8 +147,8 @@ function placeOf(
     name: '',
     said: {
       before: t(label),
+      unit: unitSaid && t(unitSaid),
       after: saidTogether(
-        isAway ? t('LIVE.NO_VALUE') : unitSaid && t(unitSaid),
         source && t('LIVE.FROM', { source }),
         isKey && t('A11Y.ZERO_PRESSURE'),
       ),
@@ -174,7 +174,7 @@ function timePlace({ state }: PlateFacts, { t }: PlateWords): ReadingPlace {
     value: 'time',
     unit: '',
     name: '',
-    said: { before: t('BREW_DATA_TIME'), after: '' },
+    said: { before: t('BREW_DATA_TIME'), unit: '', after: '' },
     isAway: false,
     isQuiet: state.phase !== 'running' && state.phase !== 'done',
   };
@@ -218,6 +218,6 @@ function towardsTarget(
   });
   return {
     name: sentenceOf(t, 'LIVE.OF_TARGET', { target: { number, unit: '' } }),
-    said: { ...said, before: saidTogether(said.before, goal) },
+    said: { ...said, after: goal },
   };
 }

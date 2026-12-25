@@ -25,36 +25,36 @@ import { ReadingsComponent } from '../readings.component';
 
 const GREEN = 'rgb(3, 134, 99)';
 
-/** A place as the plate of a brew has it; `changes` is what is special to a case. */
+/** As the plate of a brew has it. */
 function placeOf(
   value: ReadingPlace['value'],
-  [name, unit, after]: readonly [string, string, string],
-  changes: Partial<ReadingPlace> = {},
+  [name, unit = '', unitSaid = '', after = '']: readonly string[],
 ): ReadingPlace {
   return {
     value,
     unit,
     name,
-    said: { before: name, after },
+    said: { before: name, unit: unitSaid, after },
     isAway: false,
     isQuiet: false,
-    ...changes,
   };
 }
 const FLOW = placeOf('flow', [
   'Fluss',
   'g/s',
-  'Gramm pro Sekunde, von Bookoo Themis',
+  'Gramm pro Sekunde',
+  'von Bookoo Themis',
 ]);
-const PRESSURE = placeOf('pressure', ['Druck', 'bar', 'Bar, von Popsicle'], {
+const PRESSURE: ReadingPlace = {
+  ...placeOf('pressure', ['Druck', 'bar', 'Bar', 'von Popsicle']),
   color: GREEN,
-});
+};
 const TEMPERATURE = placeOf('temperature', [
   'Temperatur',
   '°C',
   'Grad Celsius',
 ]);
-const RATIO = placeOf('ratio', ['Verhältnis', '', '']);
+const RATIO = placeOf('ratio', ['Verhältnis']);
 const FOUR = [FLOW, PRESSURE, TEMPERATURE, RATIO];
 
 const SHOT: BrewReading = {
@@ -259,17 +259,21 @@ describe('ReadingsComponent', () => {
       expect(said()[1]).toBe('Druck 6,5 Bar, von Popsicle');
     });
 
-    it('have no number that nobody sends', async () => {
-      host.places.set([
-        {
-          ...PRESSURE,
-          isAway: true,
-          said: { before: 'Druck', after: 'kein Wert, von Popsicle' },
-        },
-      ]);
+    it('say that there is no value in the place of number and unit, and the number once it is there', async () => {
+      host.places.set([{ ...PRESSURE, isAway: true }, TEMPERATURE, RATIO]);
       await settle();
+      const nothing = { pressure: 0.2, temperature: undefined, weight: 0 };
+      measure({ ...nothing, counted: undefined });
+      expect(said()).toEqual([
+        'Druck kein Wert, von Popsicle',
+        'Temperatur kein Wert',
+        'Verhältnis kein Wert',
+      ]);
       measure();
-      expect(said()).toEqual(['Druck kein Wert, von Popsicle']);
+      expect(said().slice(1)).toEqual([
+        'Temperatur 92,8 Grad Celsius',
+        'Verhältnis 1 zu 1,8',
+      ]);
     });
 
     it('are read out by nobody as they change', () => {
@@ -422,7 +426,7 @@ describe('ReadingsComponent', () => {
 
   describe('on a card', () => {
     const [weight, pressure, temperature] = [
-      placeOf('weight', ['Gewicht', 'g', 'Gramm, Bookoo Themis, verbunden']),
+      placeOf('weight', ['Gewicht', 'g', 'Gramm', 'Bookoo Themis']),
       PRESSURE,
       TEMPERATURE,
     ].map((place): ReadingPlace => ({ ...place, tap: 'devices' }));
