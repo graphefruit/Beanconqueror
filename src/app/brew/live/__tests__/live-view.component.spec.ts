@@ -21,6 +21,7 @@ import { runFramesAtOnce } from '../../../../test-utils/frames-at-once';
 import { useScreen } from '../../../../test-utils/screen-size';
 import { sourcesWith } from '../../../../test-utils/sources-with';
 import { StandInSession } from '../../../../test-utils/stand-in-session';
+import { stepFrames } from '../../../../test-utils/stepped-frames';
 import { buttonsIn, tap } from '../../../../test-utils/tap';
 import type { Told } from '../../brew-form/told';
 import type { LiveParts } from '../live-parts';
@@ -180,6 +181,28 @@ describe('the live view of a brew', () => {
 
     await set(() => host.reference.set(new FlowSeriesBuffer()));
     expect(keys()).not.toContain('Choose reference curve');
+  });
+
+  it('has its chart one task after the rest, unless somebody is quicker', async () => {
+    const frames = stepFrames();
+    const made = async (open: boolean) => {
+      const other = TestBed.createComponent(HostComponent);
+      other.componentInstance.open.set(open);
+      const charts = () =>
+        (other.nativeElement as HTMLElement).querySelectorAll('app-live-chart')
+          .length;
+      other.detectChanges();
+      const atOnce = charts();
+      frames.next();
+      await new Promise((resolve) => setTimeout(resolve));
+      other.detectChanges();
+      const later = charts();
+      other.componentInstance.session.dispose();
+      other.destroy();
+      return [atOnce, later];
+    };
+    expect(await made(false)).toEqual([0, 1]);
+    expect(await made(true)).toEqual([1, 1]);
   });
 
   it('leads back, and to what can be set in it', () => {

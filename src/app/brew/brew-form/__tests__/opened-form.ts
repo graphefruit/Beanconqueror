@@ -11,6 +11,7 @@ import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import english from '../../../../assets/i18n/en.json';
 import type { Measured } from '../../../../brew-session/brew-session';
+import { afterFrame } from '../../../../classes/angular/after-frame';
 import { Settings } from '../../../../classes/settings/settings';
 import { ThemeService } from '../../../../services/theme/theme.service';
 import { UIAnalytics } from '../../../../services/uiAnalytics';
@@ -157,6 +158,12 @@ export class OpenedForm<P> {
 
   public async drawn(): Promise<void> {
     await this.page.whenStable();
+  }
+
+  /** With what waits for a frame of its own, see afterFrame(). */
+  public async settled(): Promise<void> {
+    await new Promise((resolve) => afterFrame(() => resolve(undefined)));
+    await this.drawn();
   }
 
   public find<E extends HTMLElement = HTMLElement>(selector: string): E {

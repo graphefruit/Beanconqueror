@@ -33,7 +33,7 @@
     (pressed)="told.emit({ do: 'press', action: $event })"
   />
 </div>
-@if (parts() !== 'clock') {
+@if (hasChart()) {
   <div class="graph">
     <app-live-chart
       [buffer]="buffer()"

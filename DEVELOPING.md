@@ -83,7 +83,9 @@ helps, all in `src/test-utils`:
   screen, for cases that only wait until Ionic has drawn or an element takes the focus. What a
   `ResizeObserver` or an `IntersectionObserver` tells comes with real frames only.
 - `stepFrames()` (`stepped-frames.ts`) in a `beforeEach` holds the frames back until the case lets one
-  come, for what gathers all that happens between two of them.
+  come, for what gathers all that happens between two of them; also later, in a case that began with
+  `runFramesAtOnce()`. A frame that never comes stops Ionic in all cases after it, so never hold
+  them back by hand.
 - `drainMicrotasks()` lets promise callbacks run. A chain of `setTimeout(resolve)` does so too, but
   the browser holds each of them back for 4 ms.
 

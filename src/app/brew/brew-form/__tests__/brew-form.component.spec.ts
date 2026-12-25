@@ -214,6 +214,7 @@ describe('the form of a brew', () => {
     form.get(BrewFormActions).run({ do: 'live' });
     await form.drawn();
     expect(form.find('app-live-view').inert).toBeFalse();
+    await form.settled();
     expect(form.find('ion-content').inert).toBeTrue();
     expect(form.find('ion-header').inert).toBeTrue();
     expect(form.find('app-form-foot').closest('[inert]')).toBeNull();

@@ -1,4 +1,4 @@
-<ion-header class="ion-no-border" [inert]="live.covers()">
+<ion-header class="ion-no-border" [inert]="live.shutsOff()">
   <app-form-head
     [title]="title | translate"
     [line]="view.line()"
@@ -6,7 +6,7 @@
     (told)="run($event)"
   />
 </ion-header>
-<ion-content [inert]="live.covers()" [attr.aria-busy]="isFilled() ? null : 'true'">
+<ion-content [inert]="live.shutsOff()" [attr.aria-busy]="isFilled() ? null : 'true'">
   <div class="paper">
     <div class="below-title bq-on-head">
       <app-form-line below [line]="view.line()" (told)="run($event)" />

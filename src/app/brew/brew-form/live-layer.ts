@@ -1,5 +1,6 @@
 import {
   computed,
+  DestroyRef,
   effect,
   inject,
   Injectable,
@@ -9,6 +10,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import type { BrewEvent } from '../../../brew-session/brew-session';
+import { afterFrame } from '../../../classes/angular/after-frame';
 import { BREW_SESSION } from './brew-form-session';
 import { BrewFormSources } from './brew-form-sources';
 import { FormFocus } from './form-focus';
@@ -44,10 +46,17 @@ export class LiveLayer {
    * the live view closes.
    */
   public readonly covers = this.isOpen;
+  /**
+   * And nobody gets there. To take a whole form out of reach is work for the very frame that a
+   * brew begins with, so that waits until the live view has come.
+   */
+  public readonly shutsOff = computed(() => this.isOpen() && this.hasCome());
   /** Closed it is kept ready for a start. In a brew that is followed in the form it rests. */
   public readonly rests = computed(
     () => !this.isOpen() && this.session.state().phase !== 'before',
   );
+
+  private readonly hasCome = signal(false);
 
   /** Not somebody but a device has ended the brew. If that goes on, so does the live view. */
   private isToReturn = false;
@@ -57,6 +66,7 @@ export class LiveLayer {
   private asked: boolean | undefined;
 
   constructor() {
+    const destroyRef = inject(DestroyRef);
     this.session.events$
       .pipe(takeUntilDestroyed())
       .subscribe((event) => this.follow(event));
@@ -64,6 +74,10 @@ export class LiveLayer {
     effect(() => {
       const isOpen = this.isOpen();
       untracked(() => this.leadFocus(isOpen));
+      this.hasCome.set(false);
+      if (isOpen) {
+        afterFrame(() => this.hasCome.set(true), destroyRef);
+      }
     });
   }
 

@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   effect,
   ElementRef,
   inject,
@@ -25,6 +26,7 @@ import {
 import { TranslatePipe } from '@ngx-translate/core';
 
 import type { BrewSession } from '../../../brew-session/brew-session';
+import { afterFrame } from '../../../classes/angular/after-frame';
 import { keptView } from '../../../classes/angular/kept-view';
 import { liveViewport } from '../../../components/brews/brew-brewing-graph/live-series-state';
 import type { ChartAnnotation } from '../../../components/brews/graph/brew-chart-port';
@@ -113,6 +115,11 @@ export class LiveViewComponent {
   /** How many of the smaller values find room. */
   private readonly room = signal(4);
 
+  private readonly isLaidOut = signal(false);
+  /** It comes one task after the rest, so that neither holds the form up below which they lie. */
+  protected readonly hasChart = computed(
+    () => this.parts() !== 'clock' && (this.isLaidOut() || this.open()),
+  );
   protected readonly name = computed(() => this.text('LIVE.LIVE_VIEW'));
   /** The colours of the lines stand before the names of the values. */
   protected readonly curves = computed(() => this.chart()?.curves() ?? []);
@@ -151,6 +158,7 @@ export class LiveViewComponent {
 
   public constructor() {
     addIcons({ chevronBackOutline, chevronForwardOutline, optionsOutline });
+    afterFrame(() => this.isLaidOut.set(true), inject(DestroyRef));
     this.followPlace();
     this.followBrew();
   }

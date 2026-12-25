@@ -11,6 +11,7 @@ import { runFramesAtOnce } from '../../../../test-utils/frames-at-once';
 import { useScreen } from '../../../../test-utils/screen-size';
 import { sourcesWith } from '../../../../test-utils/sources-with';
 import { shotOf } from '../../../../test-utils/stand-in-session';
+import { stepFrames } from '../../../../test-utils/stepped-frames';
 import { tap } from '../../../../test-utils/tap';
 import { BrewFormActions } from '../brew-form-actions';
 import { BrewNewPage } from '../brew-new.page';
@@ -191,6 +192,29 @@ describe('the live view over the form', () => {
     });
 
     afterEach(() => watch.disconnect());
+
+    it('goes out of reach only once the live view has come, and is back at once', async () => {
+      const frames = stepFrames();
+      const isOut = () =>
+        ['ion-header', 'ion-content'].map((part) => form.find(part).inert);
+      const nextFrame = async () => {
+        frames.next();
+        await new Promise((resolve) => setTimeout(resolve));
+        await form.drawn();
+      };
+      layer().open();
+      await form.drawn();
+      expect(form.find('app-live-view').inert).toBeFalse();
+      expect(isOut()).toEqual([false, false]);
+
+      await nextFrame();
+      await nextFrame();
+      expect(isOut()).toEqual([true, true]);
+
+      layer().close();
+      await form.drawn();
+      expect(isOut()).toEqual([false, false]);
+    });
 
     it('gets nothing from the tap on "Start" to the end of the brew, and all of it then', async () => {
       form.session.state.set({ phase: 'starting' });
