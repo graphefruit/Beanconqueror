@@ -39,7 +39,6 @@ import {
 import { STORED_BREW } from '../../test-utils/stored-entries';
 import { typeText } from '../../test-utils/type-into';
 import type { BrewReading, Measured } from '../brew-session';
-import type { MeasureSources } from '../rules/measure-sources';
 import type { BaristaScreen } from './barista-screen';
 import type {
   BrewField,
@@ -460,7 +459,7 @@ export class RenderedBrewDriver implements BrewSessionDriver {
     return this.around.busy;
   }
 
-  public sources(): MeasureSources {
+  public sources(): ReturnType<BrewSessionDriver['sources']> {
     return this.graph.sources();
   }
 
