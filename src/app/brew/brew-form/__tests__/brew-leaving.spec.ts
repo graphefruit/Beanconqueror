@@ -21,6 +21,7 @@ import { BrewFormSave } from '../brew-form-save';
 import { BrewNewPage } from '../brew-new.page';
 import { BrewStoredPage } from '../brew-stored.page';
 import { KeptDraft } from '../kept-draft';
+import { LiveLayer } from '../live-layer';
 import { OpenedForm } from './opened-form';
 
 type Page = BrewNewPage | BrewStoredPage;
@@ -452,6 +453,20 @@ describe('leaving the form of a brew', () => {
     });
   });
 
+  it('leads from the live view to the form first', async () => {
+    await openNew();
+    form.session.start();
+    const live = form.get(LiveLayer);
+    live.open();
+
+    await WAYS['back or Escape']();
+    expect(live.isOpen()).toBeFalse();
+    expect(form.questions.title).toBeUndefined();
+
+    await WAYS['back or Escape']();
+    expect(form.questions.title).toBe(RECORDING);
+  });
+
   describe('while something else happens', () => {
     it('asks no more once the brew begins, and then about that', async () => {
       await openNew();
@@ -632,6 +647,13 @@ describe('leaving the form of a brew', () => {
 
       expect(form.questions.title).toBeUndefined();
       expect([opened, form.closed]).toEqual([0, 0]);
+    });
+
+    it('goes on from the live view as well', async () => {
+      await openNew();
+      form.get(LiveLayer).open();
+
+      expect(await goOn()).toBeTrue();
     });
 
     it('goes nowhere once somebody has closed the form with ✕ instead', async () => {

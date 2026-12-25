@@ -28,6 +28,7 @@ import { BREW_SESSION } from './brew-form-session';
 import { BrewFormSources } from './brew-form-sources';
 import { KeptDraft } from './kept-draft';
 import { questionOf } from './leave-words';
+import { LiveLayer } from './live-layer';
 
 /**
  * The ways out of the form of a brew that is not saved: ✕, back, Escape, and on to a page that
@@ -48,10 +49,11 @@ export class BrewLeaving {
   private readonly stored = inject(BrewFormSources);
   private readonly draft = inject(KeptDraft);
   private readonly drafts = inject(BrewDrafts);
+  private readonly live = inject(LiveLayer);
 
   private readonly guard = injectDiscardGuard({
     beforehand: () => this.settle(),
-    changed: () => this.leaving() !== 'closes',
+    changed: () => this.isInLiveView() || this.leaving() !== 'closes',
     question: (end) => this.ask(end),
     kept: () => this.keep(),
     discarded: () => this.giveUp(),
@@ -102,6 +104,11 @@ export class BrewLeaving {
     return this.draft.get()?.entry.uuid === this.brew.entry().uuid;
   }
 
+  /** Back leads from there to the form first. */
+  private isInLiveView(): boolean {
+    return !this.goesTo && this.live.isOpen();
+  }
+
   private leaving(): Leaving {
     return leavingOf(this.goesTo ? 'page' : 'close', {
       phase: this.session.state().phase,
@@ -121,6 +128,10 @@ export class BrewLeaving {
   }
 
   private async ask(end: AbortSignal): Promise<LeaveAnswer> {
+    if (this.isInLiveView()) {
+      this.live.close();
+      return 'stay';
+    }
     const leaving = this.leaving();
     if (typeof leaving === 'string') {
       return leaving === 'keeps' ? 'keep' : 'stay';
