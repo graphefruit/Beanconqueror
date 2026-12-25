@@ -246,4 +246,15 @@ describe('the sheets of the form', () => {
     await sheets.open('mill');
     expect(load).toHaveBeenCalledTimes(2);
   });
+
+  it('do not open any more where the form has closed while they loaded', async () => {
+    await form.drawn();
+    const open = jasmine.createSpy('open');
+    spyOn(form.get(ScreenLoader), 'load').and.resolveTo({ open });
+    const opening = form.get(BrewFormSheets).open('mill');
+    form.close();
+
+    await opening;
+    expect(open).not.toHaveBeenCalled();
+  });
 });
