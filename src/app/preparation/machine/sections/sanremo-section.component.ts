@@ -23,8 +23,6 @@ import { chevronForwardOutline, warningOutline } from 'ionicons/icons';
 import { TranslatePipe } from '@ngx-translate/core';
 
 import {
-  SANREMO_STEAM_PRESSURE_RANGE,
-  SANREMO_TEMPERATURE_RANGE,
   SanremoApiError,
   sanremoErrorKey,
 } from '../../../../classes/preparationDevice/sanremo/sanremo-api';
@@ -35,7 +33,6 @@ import { Announcer } from '../../../../services/a11y/announcer.service';
 import { appLanguage, appText } from '../../../../services/i18n/app-language';
 import { TabletLayoutService } from '../../../../services/tabletLayout/tablet-layout.service';
 import { UIToast } from '../../../../services/uiToast';
-import { numberText } from '../../../../stores/core/number-text';
 import { pluralKey } from '../../../../stores/core/plural-key';
 import { DeepReadonly } from '../../../../stores/core/read-only';
 import { profileCounts } from '../../../../stores/sanremo/profile-list-rules';
@@ -61,7 +58,6 @@ import {
   SanremoSetpointKey,
   SanremoSetpoints,
   scheduleWindows,
-  setpointsRead,
 } from '../../../../stores/sanremo/sanremo-machine-rules';
 import {
   SanremoMachine,
@@ -80,21 +76,18 @@ import { MachineWrites } from '../machine-writes';
 import { SanremoFirmwareComponent } from '../sanremo/sanremo-firmware.component';
 import {
   SanremoSetpointWrite,
-  SanremoTempRow,
   SanremoTempSheetComponent,
 } from '../sanremo/sanremo-temp-sheet.component';
-
-const TARGETS = { coffee: 'coffeeBoiler', group: 'group' } as const;
-
-/** One setpoint as the machine holds it. */
-function readSetpoint(
-  device: SanremoMachine['device'],
-  key: SanremoSetpointKey,
-): Promise<number> {
-  return key === 'steam'
-    ? device.getSteamPressure()
-    : device.getApiTemperature(TARGETS[key]);
-}
+import {
+  actualTexts,
+  celsiusText,
+  decimalText,
+  readSetpoint,
+  readSetpoints,
+  sendSetpoint,
+  temperatureRows,
+  type TemperatureWords,
+} from '../sanremo/sanremo-temperatures';
 
 const ENERGY_KEYS: Readonly<Record<YoumodEcoMode, string>> = {
   ready: 'SANREMO_MACHINE_ENERGY_READY',
@@ -355,12 +348,6 @@ export class MachineSanremoSectionComponent {
     profileCounts(this.library.profiles(), this.profiles.profiles().length),
   );
 
-  /** "93,0": one decimal in the language of the app. */
-  private readonly decimal = computed(() => {
-    const language = this.language();
-    return (value: number) => numberText(value, language, { min: 1, max: 1 });
-  });
-
   protected readonly texts = computed(() => {
     this.language();
     const youmod = this.youmod();
@@ -375,7 +362,7 @@ export class MachineSanremoSectionComponent {
         youmod?.groupCelsius === undefined
           ? this.text('SANREMO_MACHINE_DETECTED_CONNECTING')
           : this.text('SANREMO_MACHINE_DETECTED_GROUP', {
-              celsius: this.celsius(youmod.groupCelsius),
+              celsius: celsiusText(youmod.groupCelsius, this.language()),
               mode: this.text(ENERGY_KEYS[youmod.eco ?? 'ready']),
             }),
       schedule:
@@ -385,61 +372,22 @@ export class MachineSanremoSectionComponent {
     };
   });
 
+  private readonly words = computed((): TemperatureWords => ({
+    text: this.text,
+    language: this.language(),
+  }));
+  private readonly actual = computed(() =>
+    actualTexts(this.telemetry(), this.youmod(), this.words()),
+  );
   /** The rows of the sheet "Temperaturen und Dampf", with what the machine reports. */
-  private readonly sheetRows = computed((): SanremoTempRow[] => {
-    this.language();
-    const decimal = this.decimal();
-    const actual = this.actual();
-    const { min, max } = SANREMO_TEMPERATURE_RANGE;
-    const celsius = {
-      min,
-      max,
-      step: 0.1,
-      unit: '°C',
-      unitName: this.text('SANREMO_MACHINE_DEGREES'),
-      format: (value: number) => this.celsius(value),
-    };
-    const range = `${min}–${max}\u00a0°C`;
-    return [
-      {
-        key: 'coffee',
-        label: this.text('SANREMO_MACHINE_COFFEE_BOILER'),
-        line: this.withActual(range, actual.coffee),
-        ...celsius,
-      },
-      {
-        key: 'group',
-        label: this.text('SANREMO_MACHINE_GROUP'),
-        line: this.withActual(range, actual.group),
-        ...celsius,
-      },
-      {
-        key: 'steam',
-        label: this.text('SANREMO_MACHINE_STEAM'),
-        line: [
-          this.withActual(
-            `${decimal(SANREMO_STEAM_PRESSURE_RANGE.min)}–${decimal(SANREMO_STEAM_PRESSURE_RANGE.max)}\u00a0bar`,
-            actual.steam,
-          ),
-          actual.boiler,
-        ]
-          .filter(Boolean)
-          .join(' · '),
-        min: SANREMO_STEAM_PRESSURE_RANGE.min,
-        max: SANREMO_STEAM_PRESSURE_RANGE.max,
-        step: 0.1,
-        unit: 'bar',
-        unitName: 'bar',
-        format: (value: number) => `${decimal(value)}\u00a0bar`,
-      },
-    ];
-  });
+  private readonly sheetRows = computed(() =>
+    temperatureRows(this.actual(), this.words()),
+  );
 
   /** "Soll 93,0 · ist 93,1 °C", "Soll 0,7 · ist 0,8 bar · Boiler 117 °C". */
   protected readonly tempRows = computed(() => {
     const set = this.setpoints();
     const actual = this.actual();
-    const decimal = this.decimal();
     const waiting =
       this.reach() === 'away'
         ? 'SANREMO_MACHINE_AWAY'
@@ -459,7 +407,7 @@ export class MachineSanremoSectionComponent {
       } else {
         value = actual[row.key]
           ? this.text('SANREMO_MACHINE_SET_ACTUAL', {
-              set: decimal(held),
+              set: decimalText(held, this.language()),
               actual: actual[row.key],
             })
           : this.text('SANREMO_MACHINE_SET_ONLY', { set: row.format(held) });
@@ -611,15 +559,10 @@ export class MachineSanremoSectionComponent {
           this.scheduleUnreadable.set(unreadable);
         }
       });
-    const [coffee, group, steam] = await Promise.allSettled([
-      device.getApiTemperature('coffeeBoiler'),
-      device.getApiTemperature('group'),
-      device.getSteamPressure(),
-    ]);
+    const { reach, values } = await readSetpoints(device);
     if (!current()) {
       return;
     }
-    const { reach, values } = setpointsRead({ coffee, group, steam });
     if (reach === 'read') {
       this.boardAsked = true;
       this.setpoints.set(values);
@@ -681,13 +624,7 @@ export class MachineSanremoSectionComponent {
     }
     // The page learns each value at once, so a sheet swiped away loses none.
     const write: SanremoSetpointWrite = async (key, value) => {
-      const device = machine.device;
-      if (key === 'steam') {
-        await device.setSteamPressure(value);
-      } else {
-        await device.setApiTemperature(TARGETS[key], value);
-      }
-      const [readBack] = await Promise.allSettled([readSetpoint(device, key)]);
+      const readBack = await sendSetpoint(machine.device, key, value);
       // A value it took but did not read back is asked for again, like any gap.
       this.hold(
         machine,
@@ -902,28 +839,6 @@ export class MachineSanremoSectionComponent {
     return true;
   }
 
-  /** What the machine reports now, as text with its unit. */
-  private actual(): Partial<Record<SanremoSetpointKey | 'boiler', string>> {
-    const telemetry = this.telemetry();
-    const group = this.youmod()?.groupCelsius;
-    const steamBar = telemetry?.steamBar;
-    const steamCelsius = telemetry?.steamCelsius;
-    return {
-      coffee: telemetry && this.celsius(telemetry.coffeeCelsius),
-      group: group === undefined ? undefined : this.celsius(group),
-      steam:
-        steamBar === undefined
-          ? undefined
-          : `${this.decimal()(steamBar)}\u00a0bar`,
-      boiler:
-        steamCelsius === undefined
-          ? undefined
-          : this.text('SANREMO_MACHINE_STEAM_BOILER', {
-              celsius: `${Math.round(steamCelsius)}\u00a0°C`,
-            }),
-    };
-  }
-
   /** "an · 2 Zeitfenster · Mo–Fr 06:45". */
   private scheduleLine(): string {
     const scheduler = this.machine()?.scheduler();
@@ -954,15 +869,5 @@ export class MachineSanremoSectionComponent {
       );
     }
     return parts.join(' · ');
-  }
-
-  private celsius(value: number): string {
-    return `${this.decimal()(value)}\u00a0°C`;
-  }
-
-  private withActual(range: string, actual: string | undefined): string {
-    return actual
-      ? this.text('SANREMO_MACHINE_RANGE_ACTUAL', { range, actual })
-      : range;
   }
 }
