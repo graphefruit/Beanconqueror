@@ -19,10 +19,17 @@ import {
   type SourceDevice,
   type Suppliers,
 } from '../../brew-session/rules/measure-sources';
+import type { ClockTime } from '../../brew-session/rules/timer-status';
 import type { BrewBarPhase } from '../../interfaces/brew/brew-bar';
+import type { AppText } from '../../interfaces/i18n/appText';
 import { clockText } from '../core/clock-text';
-import { NO_VALUE, numberText, type Digits } from '../core/number-text';
-import { ratioShown } from '../core/ratio-text';
+import {
+  decimalSign,
+  NO_VALUE,
+  numberText,
+  type Digits,
+} from '../core/number-text';
+import { ratioNumber, ratioShown } from '../core/ratio-text';
 import { roundedNumber } from '../core/rounded-number';
 
 /** A value that the devices send. */
@@ -362,21 +369,38 @@ function onlyInSheet(
 export interface LiveValueName {
   readonly label: string;
   readonly unit: string;
+  /** The key of the unit as a screen reader says it, '' without one. */
+  readonly unitSaid: string;
 }
 
+const GRAMS = { unit: 'g', unitSaid: 'ROAST_UNIT_GRAMS' } as const;
+const GRAMS_PER_SECOND = {
+  unit: 'g/s',
+  unitSaid: 'LIVE.GRAMS_PER_SECOND',
+} as const;
+const NO_UNIT = { unit: '', unitSaid: '' } as const;
+
 const VALUE_NAMES: Readonly<Record<LivePlateValue, LiveValueName>> = {
-  weight: { label: 'BREW_FLOW_WEIGHT', unit: 'g' },
-  flow: { label: 'LIVE.FLOW', unit: 'g/s' },
-  averageFlow: { label: 'BREW_DETAIL_FLOW_AVERAGE', unit: 'g/s' },
-  secondWeight: { label: 'LIVE.COFFEE', unit: 'g' },
-  secondFlow: { label: 'LIVE.COFFEE_FLOW', unit: 'g/s' },
-  pressure: { label: 'BREW_PRESSURE_FLOW', unit: 'bar' },
-  temperature: { label: 'BREW_TEMPERATURE_REALTIME', unit: '°C' },
-  ratio: { label: 'BREW_CARD_RATIO', unit: '' },
-  dripTime: { label: 'BREW_DATA_CALCULATED_COFFEE_BREW_TIME', unit: '' },
+  weight: { label: 'BREW_FLOW_WEIGHT', ...GRAMS },
+  flow: { label: 'LIVE.FLOW', ...GRAMS_PER_SECOND },
+  averageFlow: { label: 'BREW_DETAIL_FLOW_AVERAGE', ...GRAMS_PER_SECOND },
+  secondWeight: { label: 'LIVE.COFFEE', ...GRAMS },
+  secondFlow: { label: 'LIVE.COFFEE_FLOW', ...GRAMS_PER_SECOND },
+  pressure: {
+    label: 'BREW_PRESSURE_FLOW',
+    unit: 'bar',
+    unitSaid: 'SANREMO_PROFILE_UNIT_BAR_SAID',
+  },
+  temperature: {
+    label: 'BREW_TEMPERATURE_REALTIME',
+    unit: '°C',
+    unitSaid: 'ROAST_UNIT_DEGREES',
+  },
+  ratio: { label: 'BREW_CARD_RATIO', ...NO_UNIT },
+  dripTime: { label: 'BREW_DATA_CALCULATED_COFFEE_BREW_TIME', ...NO_UNIT },
 };
 
-const WATER: LiveValueName = { label: 'LIVE.WATER', unit: 'g' };
+const WATER: LiveValueName = { label: 'LIVE.WATER', ...GRAMS };
 
 /** Of two weights the first is the water that was poured, the second the coffee. */
 export function liveValueName(
@@ -437,6 +461,53 @@ export function liveValueText(
     default:
       return digitsText(reading[value], language);
   }
+}
+
+/** "1 to 1.8" for "1 : 1.8"; undefined where a screen reader can say a value as it stands there. */
+export function liveValueSaid(
+  value: LivePlateValue,
+  reading: BrewReading,
+  { language, dose }: LiveValueFacts,
+  t: AppText,
+): string | undefined {
+  const ratio =
+    value === 'ratio'
+      ? ratioNumber(dose, taken(reading), language, ONE_DECIMAL)
+      : undefined;
+  return ratio && t('VALUE_RATIO_SAID', { ratio });
+}
+
+/** The time of a brew, and the digits of its milliseconds that the settings ask for. */
+export interface LiveTimeText {
+  /** "0:24". */
+  readonly text: string;
+  /** ".37", '' without any. */
+  readonly rest: string;
+}
+
+/** They are cut and not rounded, so the last one turns over together with the second. */
+export function liveTimeText(
+  { seconds, milliseconds }: ClockTime,
+  msDigits: number,
+  language: string,
+): LiveTimeText {
+  const digits = String(Math.floor(milliseconds)).padStart(3, '0');
+  return {
+    text: clockText(seconds, { hours: true }),
+    rest: msDigits > 0 ? decimalSign(language) + digits.slice(0, msDigits) : '',
+  };
+}
+
+/**
+ * What the plate shows once a brew is over: its weight is what has come of the shot by then,
+ * as measured or as somebody has corrected it. What the scale sends goes on, and can be that
+ * of a cup which is lifted.
+ */
+export function readingOfShot(
+  reading: BrewReading,
+  grams: number | undefined,
+): BrewReading {
+  return { ...reading, weight: grams, counted: grams };
 }
 
 /** How much of its way the brew has gone, 0 to 1. */

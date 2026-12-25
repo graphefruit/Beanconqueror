@@ -1,4 +1,5 @@
 import de from '../../../assets/i18n/de.json';
+import en from '../../../assets/i18n/en.json';
 import type {
   BrewReading,
   BrewState,
@@ -22,8 +23,11 @@ import {
   liveSuppliers,
   liveTargetRatio,
   liveTargetText,
+  liveTimeText,
   liveValueName,
+  liveValueSaid,
   liveValueText,
+  readingOfShot,
   type BrewTarget,
   type LivePlate,
   type LivePlateFacts,
@@ -870,6 +874,106 @@ describe('the number plate of a brew', () => {
       expect(seconds(3725, 5)).toBe('1:02:00');
       expect(seconds(4, 6)).withContext('a corrected one').toBe('0:00');
       expect(seconds(24, 0)).toBe('–');
+    });
+  });
+
+  describe('what a screen reader says of a value', () => {
+    it('has a word for the unit of each value', () => {
+      const words = (value: LivePlateValue) => {
+        const { unit, unitSaid } = liveValueName(value, sourcesWith({}));
+        const said = [de, en].map(
+          (texts) => unitSaid && fileTranslator(texts)(unitSaid),
+        );
+        return [unit, ...said];
+      };
+      expect(words('weight')).toEqual(['g', 'Gramm', 'grams']);
+      expect(words('secondWeight')).toEqual(['g', 'Gramm', 'grams']);
+      for (const flow of ['flow', 'secondFlow', 'averageFlow'] as const) {
+        expect(words(flow))
+          .withContext(flow)
+          .toEqual(['g/s', 'Gramm pro Sekunde', 'grams per second']);
+      }
+      expect(words('pressure')).toEqual(['bar', 'Bar', 'bar']);
+      expect(words('temperature')).toEqual([
+        '°C',
+        'Grad Celsius',
+        'degrees Celsius',
+      ]);
+      expect(words('ratio')).toEqual(['', '', '']);
+    });
+
+    it('is the ratio in words, and any other number as it stands there', () => {
+      const reading: BrewReading = {
+        seconds: 24,
+        weight: 32,
+        counted: 32,
+        flow: 1.6,
+      };
+      const facts = { language: 'de', dose: 18 };
+      expect(liveValueSaid('ratio', reading, facts, t)).toBe('1 zu 1,8');
+      expect(liveValueSaid('weight', reading, facts, t)).toBeUndefined();
+      expect(liveValueSaid('flow', reading, facts, t)).toBeUndefined();
+    });
+
+    it('is nothing for a ratio that is a dash', () => {
+      const facts = { language: 'de', dose: 18 };
+      const gone: BrewReading = { seconds: 24 };
+      expect(liveValueSaid('ratio', gone, facts, t)).toBeUndefined();
+    });
+  });
+
+  describe('liveTimeText', () => {
+    const write = (
+      seconds: number,
+      milliseconds: number,
+      digits: number,
+      language = 'en',
+    ) => {
+      const time = { seconds, milliseconds };
+      const { text, rest } = liveTimeText(time, digits, language);
+      return [text, rest];
+    };
+
+    it('has the milliseconds apart, as many digits as the settings ask for', () => {
+      expect(write(24, 370, 0)).toEqual(['0:24', '']);
+      expect(write(24, 370, 1)).toEqual(['0:24', '.3']);
+      expect(write(24, 370, 2)).toEqual(['0:24', '.37']);
+      expect(write(24, 7, 3)).toEqual(['0:24', '.007']);
+      expect(write(24, 370, 2, 'de'))
+        .withContext('in the language of the app')
+        .toEqual(['0:24', ',37']);
+    });
+
+    it('goes on to hours', () => {
+      expect(write(3725, 0, 1)).toEqual(['1:02:05', '.0']);
+    });
+
+    it('is not ahead of its second', () => {
+      expect(write(24, 999, 1)).toEqual(['0:24', '.9']);
+      expect(write(24, 999.6, 2)).toEqual(['0:24', '.99']);
+    });
+  });
+
+  describe('readingOfShot', () => {
+    it('has the amount of the shot in the place of what lies on the scale', () => {
+      const lifted: BrewReading = {
+        seconds: 28,
+        weight: 0,
+        counted: 0,
+        pressure: 0.3,
+      };
+      expect(readingOfShot(lifted, 36.4)).toEqual({
+        seconds: 28,
+        weight: 36.4,
+        counted: 36.4,
+        pressure: 0.3,
+      });
+    });
+
+    it('has none where the shot has none', () => {
+      const cup: BrewReading = { seconds: 28, weight: 120, counted: 120 };
+      const { weight, counted } = readingOfShot(cup, undefined);
+      expect([weight, counted]).toEqual([undefined, undefined]);
     });
   });
 
