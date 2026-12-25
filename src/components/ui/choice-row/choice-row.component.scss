@@ -226,9 +226,13 @@ svg {
   }
 }
 
+// A word goes to the next line whole: only a long one, wider than a line, is hyphenated.
 @container (max-width: 10em) {
   :host(.strong) :is(.label, .description, .value) {
     hyphens: auto;
+    hyphenate-limit-chars: 16 6 6;
+    -webkit-hyphenate-limit-before: 6;
+    -webkit-hyphenate-limit-after: 6;
   }
 }
 

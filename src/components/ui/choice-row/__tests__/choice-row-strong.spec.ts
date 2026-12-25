@@ -223,6 +223,20 @@ describe('ChoiceRowComponent led by its name', () => {
     expect(middle('.value')).toBeCloseTo(middle('.words'), 0);
   });
 
+  // Only where the text is hyphenated: Chrome on Linux has no German patterns.
+  it('hyphenates no word that is not long at large text', async () => {
+    document.documentElement.style.fontSize = '200%';
+    host.width.set(296);
+    await render();
+
+    for (const part of ['.label', '.description', '.value']) {
+      const style = getComputedStyle(find(part));
+      expect([style.hyphens, style.getPropertyValue('hyphenate-limit-chars')])
+        .withContext(part)
+        .toEqual(['auto', '16 6 6']);
+    }
+  });
+
   it('goes from right to left with the language', async () => {
     host.dir.set('rtl');
     await render();
