@@ -80,6 +80,7 @@ describe('the grind sizes of a bean over the form of a brew', () => {
   const opened = () => form.questions.sheets;
   const shown = () =>
     opened().at(-1).componentProps.history as GrindHistoryView;
+  const rows = () => shown().brews.map((brew) => shown().rowOf(brew));
   const set = () => form.brew.entry().draft.values.grind_size;
 
   /** Taps "last", with this as what is chosen there. */
@@ -100,12 +101,12 @@ describe('the grind sizes of a bean over the form of a brew', () => {
     expect(opened()[0].component).toBe(GrindHistorySheetComponent);
     expect(opened()[0].cssClass).toContain('bq-sheet--flat');
     expect(shown().of).toEqual(['kenya', 'niche', 'Stock', 'espresso']);
-    expect(shown().rows.map(({ stored, isSet }) => [stored, isSet])).toEqual([
+    expect(rows().map(({ stored, isSet }) => [stored, isSet])).toEqual([
       ['14.5', true],
       ['14', false],
     ]);
     // The beverage of an espresso.
-    expect(shown().rows[0].result).toEqual([{ number: '36', unit: 'g' }]);
+    expect(rows()[0].result).toEqual([{ number: '36', unit: 'g' }]);
     expect('from' in shown()).toBeFalse();
   });
 
@@ -116,7 +117,7 @@ describe('the grind sizes of a bean over the form of a brew', () => {
     await form.get(BrewFormSheets).open('grindHistory');
 
     expect(shown().of).toEqual(['kenya', 'niche', 'SSP Red', 'espresso']);
-    expect(shown().rows.map(({ stored }) => stored)).toEqual(['17']);
+    expect(rows().map(({ stored }) => stored)).toEqual(['17']);
   });
 
   it('are in a stored brew that names no burrs those of the ones that the grinder came with', async () => {
@@ -162,7 +163,7 @@ describe('the grind sizes of a bean over the form of a brew', () => {
     await form.drawn();
     await choose();
 
-    expect(shown().rows).toEqual([]);
+    expect(rows()).toEqual([]);
     expect(sentenceText(shown().from)).toMatch(/^14 comes from brazil, /);
   });
 
@@ -172,7 +173,7 @@ describe('the grind sizes of a bean over the form of a brew', () => {
     await choose();
 
     expect(shown().of[0]).toBe('brazil');
-    expect(shown().rows.map(({ stored, isSet }) => [stored, isSet])).toEqual([
+    expect(rows().map(({ stored, isSet }) => [stored, isSet])).toEqual([
       ['18', false],
     ]);
     expect(sentenceText(shown().from)).toMatch(/^14.5 comes from kenya, /);
@@ -187,7 +188,7 @@ describe('the grind sizes of a bean over the form of a brew', () => {
     await form.drawn();
     await form.get(BrewFormSheets).open('grindHistory');
 
-    expect(shown().rows.map(({ isSet }) => isSet)).toEqual([false]);
+    expect(rows().map(({ isSet }) => isSet)).toEqual([false]);
   });
 
   it('end above the bar of a brew that is under way', async () => {

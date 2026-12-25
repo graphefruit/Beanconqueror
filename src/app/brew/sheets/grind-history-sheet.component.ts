@@ -23,6 +23,7 @@ import { SheetEdgeComponent } from '../../../components/ui/sheet-edge/sheet-edge
 import { SheetHeadComponent } from '../../../components/ui/sheet-head/sheet-head.component';
 import { closeSheet } from '../../../components/ui/sheet/open-sheet';
 import { StarLineComponent } from '../../../components/ui/star-rating/star-line.component';
+import { PluralKeyPipe } from '../../../pipes/plural-key';
 import type { GrindHistoryView, GroundRow } from './grind-history-rules';
 
 /** So many are drawn at once; whoever wants to see older ones asks for as many again. */
@@ -41,6 +42,7 @@ const AT_ONCE = 50;
     IonContent,
     IonIcon,
     PiecesComponent,
+    PluralKeyPipe,
     SentenceComponent,
     SheetEdgeComponent,
     SheetHeadComponent,
@@ -56,11 +58,12 @@ export class GrindHistorySheetComponent {
   private readonly injector = inject(Injector);
   private readonly keys = viewChildren<ElementRef<HTMLElement>>('key');
   private readonly count = signal(AT_ONCE);
-  protected readonly rows = computed(() =>
-    this.history().rows.slice(0, this.count()),
-  );
+  protected readonly rows = computed(() => {
+    const { brews, rowOf } = this.history();
+    return brews.slice(0, this.count()).map((brew) => rowOf(brew));
+  });
   protected readonly older = computed(
-    () => this.history().rows.length - this.rows().length,
+    () => this.history().brews.length - this.rows().length,
   );
 
   public constructor() {

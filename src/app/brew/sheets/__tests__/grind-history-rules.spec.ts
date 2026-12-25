@@ -55,7 +55,7 @@ describe('the grind sizes of a bean, one brew below the other', () => {
   const view = (facts: Partial<GrindHistoryFacts>, by = words()) =>
     grindHistoryView({ names: [], brews: [], set: '', ...facts }, by);
   const row = (changes: Partial<GroundBrew> = {}, set = '', by = words()) =>
-    view({ brews: [{ ...BREW, ...changes }], set }, by).rows[0];
+    view({ set }, by).rowOf({ ...BREW, ...changes });
 
   it('show what each has brought, and say all of it with what a tap does', () => {
     expect(row({}, '14.5')).toEqual({

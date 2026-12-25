@@ -1,5 +1,6 @@
 import { Component, signal, ViewEncapsulation } from '@angular/core';
 
+import type { GroundBrew } from '../../../../stores/brews/grind-step-rules';
 import { accessibleName } from '../../../../test-utils/accessible-name';
 import { DrawnPart } from '../../../../test-utils/drawn-part';
 import { buttonName } from '../../../../test-utils/tap';
@@ -44,6 +45,19 @@ const BARE: GroundRow = {
 };
 const OF = ['Daterra Sweet Collection', 'Niche Zero', 'Sanremo YOU'];
 
+/** These rows in the place of what the rule writes of their brews. */
+function historyOf(
+  rows: readonly GroundRow[],
+  from?: GrindHistoryView['from'],
+): GrindHistoryView {
+  return {
+    of: OF,
+    brews: rows.map(({ brew }) => ({ brew }) as GroundBrew),
+    rowOf: ({ brew }) => rows.find((row) => row.brew === brew),
+    ...(from && { from }),
+  };
+}
+
 /** A sheet of a phone of 390 has as much, one of 320 as much of that. */
 const PHONE = 390;
 
@@ -69,10 +83,7 @@ const PHONE = 390;
 class HostComponent {
   public readonly width = signal(PHONE);
   public readonly dir = signal<'ltr' | 'rtl'>('ltr');
-  public readonly history = signal<GrindHistoryView>({
-    of: OF,
-    rows: [SET, CLICKS, SENTENCE, BARE],
-  });
+  public readonly history = signal(historyOf([SET, CLICKS, SENTENCE, BARE]));
 }
 
 describe('GrindHistorySheetComponent', () => {
@@ -193,7 +204,7 @@ describe('GrindHistorySheetComponent', () => {
       { number: '15:20', unit: '' },
       '.',
     ];
-    page.host.history.set({ of: OF, rows: [], from });
+    page.host.history.set(historyOf([], from));
     await page.drawn();
     expect(page.all('ul')).toEqual([]);
     expect(page.all('p').map((text) => accessibleName(text))).toEqual([
@@ -201,12 +212,12 @@ describe('GrindHistorySheetComponent', () => {
       '14,5 kommt von Kiambu AA, gestern, 15:20 .',
     ]);
 
-    page.host.history.set({ of: OF, rows: [] });
+    page.host.history.set(historyOf([]));
     await page.drawn();
     expect(page.all('p').length).toBe(1);
 
     // Also above those of its own, none of which is set then.
-    page.host.history.set({ of: OF, rows: [CLICKS], from });
+    page.host.history.set(historyOf([CLICKS], from));
     await page.drawn();
     expect(page.all('p').map((text) => accessibleName(text))).toEqual([
       '14,5 kommt von Kiambu AA, gestern, 15:20 .',
@@ -219,9 +230,13 @@ describe('GrindHistorySheetComponent', () => {
       ...CLICKS,
       brew: `b${at}`,
     }));
-    page.host.history.set({ of: OF, rows: many });
+    const history = historyOf(many);
+    const rowOf = jasmine.createSpy('rowOf', history.rowOf).and.callThrough();
+    page.host.history.set({ ...history, rowOf });
     await page.drawn();
     expect(rows().length).toBe(50);
+    // To write all of them would hold up the tap that opens the sheet.
+    expect(rowOf).toHaveBeenCalledTimes(50);
     expect(page.find('.older').innerText.trim()).toBe('70 ältere ansehen');
 
     page.find('.older').click();

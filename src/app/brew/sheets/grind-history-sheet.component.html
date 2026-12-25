@@ -52,7 +52,7 @@
     </ul>
     @if (older() > 0) {
       <button type="button" class="older" (click)="seeOlder()">
-        {{ 'BREW_GRIND_HISTORY.OLDER' | translate: { count: older() } }}
+        {{ 'BREW_GRIND_HISTORY.OLDER' | pluralKey: older() | translate: { count: older() } }}
       </button>
     }
   }

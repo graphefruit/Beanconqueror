@@ -1686,7 +1686,11 @@
         "BEST": "Best",
         "NONE": "No brew yet with this bean, grinder and method.",
         "FROM": "{{grind}} comes from {{bean}}, {{when}}.",
-        "OLDER": "See {{count}} older"
+        "OLDER_ONE": "See {{count}} older",
+        "OLDER_TWO": "See {{count}} older",
+        "OLDER_FEW": "See {{count}} older",
+        "OLDER_MANY": "See {{count}} older",
+        "OLDER_OTHER": "See {{count}} older"
     },
     "BREW_FORM": {
         "EDIT": "Edit brew",

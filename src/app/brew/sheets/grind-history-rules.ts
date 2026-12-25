@@ -55,7 +55,9 @@ export interface GrindHistoryView {
   /** Bean, grinder, burrs and method that all of the brews have in common. */
   readonly of: readonly string[];
   /** The newest first. */
-  readonly rows: readonly GroundRow[];
+  readonly brews: readonly GroundBrew[];
+  /** Writes one of them; a bean can have thousands, of which only a few are ever drawn. */
+  readonly rowOf: (brew: GroundBrew) => GroundRow;
   /** Where the grind size that is set comes from, if from another bean. */
   readonly from?: Sentence;
 }
@@ -203,7 +205,8 @@ export function grindHistoryView(
 ): GrindHistoryView {
   return {
     of: names.filter(Boolean),
-    rows: brews.map((brew) => groundRow(brew, set, words)),
+    brews,
+    rowOf: (brew) => groundRow(brew, set, words),
     ...(takenFrom && set && { from: originOf(set, takenFrom, words) }),
   };
 }

@@ -1686,7 +1686,11 @@
         "BEST": "Beste",
         "NONE": "Mit dieser Bohne, Mühle und Zubereitung noch keine Brühung.",
         "FROM": "{{grind}} kommt von {{bean}}, {{when}}.",
-        "OLDER": "{{count}} ältere ansehen"
+        "OLDER_ONE": "{{count}} ältere ansehen",
+        "OLDER_TWO": "{{count}} ältere ansehen",
+        "OLDER_FEW": "{{count}} ältere ansehen",
+        "OLDER_MANY": "{{count}} ältere ansehen",
+        "OLDER_OTHER": "{{count}} ältere ansehen"
     },
     "BREW_FORM": {
         "EDIT": "Brühung bearbeiten",
