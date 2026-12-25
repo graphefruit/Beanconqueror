@@ -29,7 +29,6 @@ import type { Told } from '../told';
 /** What an empty field for words says of itself, as "–" would not say enough. */
 const ASKS_FOR: Readonly<Partial<Record<BrewFieldKey, string>>> = {
   grind_size: 'BREW.PLACE_HOLDER.BREW_DATA_GRIND_SIZE',
-  pressure_profile: 'BREW.PLACE_HOLDER.BREW_DATA_PRESSURE_PROFILE',
   note: 'BREW.PLACE_HOLDER.BREW_DATA_NOTES',
 };
 
