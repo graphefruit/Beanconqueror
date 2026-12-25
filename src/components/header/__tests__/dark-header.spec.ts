@@ -168,6 +168,22 @@ describe('HeaderComponent on the dark head of a screen', () => {
     expect(place(more)).toEqual({ from: 340, top: 6, width: 44 });
   });
 
+  it('stands in the column of the form in the middle of a wider screen', async () => {
+    host.start.set(true);
+    host.width.set(844);
+    await render();
+    const [close, more] = element().querySelectorAll('ion-button');
+    // Its signs reach from 122 to 722.
+    expect(place(close).from).toBe(112);
+    expect(place(more).from).toBe(688);
+    expect(placeOfWords(heading()).from).toBeCloseTo(158, 0);
+
+    // Unless the page takes the whole width.
+    element().style.setProperty('--bq-brew-column', '100%');
+    expect(place(close).from).toBe(6);
+    expect(place(more).from).toBe(794);
+  });
+
   it('sets the title in the middle, also where one side alone has a button', async () => {
     const middle = () => {
       const { from, width } = placeOfWords(heading());

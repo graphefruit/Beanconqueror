@@ -18,7 +18,8 @@ import { chevronBackOutline } from 'ionicons/icons';
  * `app-head-line` in the place `header-line`. Where the head goes on below the bar and
  * rolls away under it, `rolled` puts what it was about in the place of the title: a name,
  * or what the page brings to `header-running`. That is only seen, as the title stays the
- * heading for a screen reader; a tap on it is to lead back up.
+ * heading for a screen reader; a tap on it is to lead back up. On a wide screen the bar
+ * keeps to the column of a brew, `--bq-brew-column`.
  */
 @Component({
   selector: 'app-header',

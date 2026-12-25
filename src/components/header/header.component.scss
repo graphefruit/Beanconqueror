@@ -10,8 +10,9 @@
   color: var(--bq-text-secondary);
 }
 
-/* On a dark head: 52 high, of which 4 lie above the row. A symbol stands in line with the
-   edge of the page, so its target reaches 10 beyond that. */
+/* On a dark head: 52 high, of which 4 lie above the row. On a wide screen the row keeps to
+   the column of what is below it. A symbol stands in line with the edge of that, so its
+   target reaches 10 beyond it. */
 :host(.bq-on-head) {
   display: block;
   container: bq-dark-header / inline-size;
@@ -22,7 +23,8 @@
   --min-height: 52px;
   --padding-top: var(--bq-space-1);
   --padding-start: calc(
-    var(--bq-gutter) - (var(--bq-touch-target) - var(--bq-space-6)) / 2
+    max(var(--bq-gutter), (100% - var(--bq-brew-column)) / 2) -
+      (var(--bq-touch-target) - var(--bq-space-6)) / 2
   );
   --padding-end: var(--padding-start);
 

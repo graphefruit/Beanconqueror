@@ -275,6 +275,11 @@ $bq-on-action-primary: #ffffff;
   // Navigation rail at the start edge, which replaces the tab bar on tablets
   // from a 900px wide viewport (home.page.scss).
   --bq-nav-rail-width: 80px;
+  // The column of a brew on any wide screen, a phone on its side included: its title
+  // row, what is below that and the bar at its foot. It grows with the text, as more
+  // stands side by side in it than in a list. A page that takes the whole width sets
+  // it to 100%.
+  --bq-brew-column: 37.5rem;
 
   // Elevation
   --bq-shadow-bar: 0 -2px 10px rgba(0, 0, 0, 0.13);

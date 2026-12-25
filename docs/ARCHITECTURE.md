@@ -1965,6 +1965,10 @@ widths. From a 900 px wide viewport the navigation rail takes
 `--bq-nav-rail-width` at the start edge and the column is centred in the page
 beside it. Covered by `e2e/tablet.spec.ts` and `e2e/nav-rail.spec.ts`.
 
+The new brew form has a column of its own, `--bq-brew-column`, also on a phone on
+its side: dark title row and bar keep to it. A page that takes the whole width there,
+as the live view does on a wide tablet, sets the property to `100%`.
+
 ### System bars and ThemeService
 
 `ThemeService` reads `--bq-system-bar-light` / `--bq-system-bar-dark` from the

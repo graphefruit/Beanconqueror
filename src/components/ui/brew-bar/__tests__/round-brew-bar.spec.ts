@@ -164,6 +164,7 @@ describe('BrewBarComponent, the round bar', () => {
   afterEach(() => {
     element().remove();
     document.documentElement.style.fontSize = '';
+    document.documentElement.classList.remove('bq-tablet');
   });
 
   describe('says what the table has for it', () => {
@@ -498,6 +499,21 @@ describe('BrewBarComponent, the round bar', () => {
       expect(measured).toHaveBeenCalled();
     });
   });
+
+  for (const [screen, isTablet, width, from] of [
+    ['an upright tablet', true, 768, 84],
+    ['a phone on its side', false, 844, 122],
+  ] as const) {
+    it(`stands in the column of the form on ${screen}`, async () => {
+      document.documentElement.classList.toggle('bq-tablet', isTablet);
+      await show(caseOf('after the brew').bar);
+      await resize(width);
+      const { left } = line().getBoundingClientRect();
+      const [first, last] = [buttons().at(0), buttons().at(-1)];
+      expect(first.getBoundingClientRect().left - left).toBe(from);
+      expect(last.getBoundingClientRect().right - left).toBe(from + 600);
+    });
+  }
 
   it('is mirrored where text runs from right to left, but not a time', async () => {
     host.dir.set('rtl');
