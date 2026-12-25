@@ -874,6 +874,26 @@ new code ◀─signal── CollectionStore      entries
   the water belong to the brew that the form holds (`form-clocks.ts`) and not to
   their boxes. While one runs its time is laid over the entry, so it counts at
   any moment in which the brew is saved, put aside or asked for.
+- A value that comes from elsewhere than the keyboard goes into the new form
+  through `ValueTakes` (`src/app/brew/brew-form/`): a weight from the scale, the
+  beverage less its vessel, what the refractometer reads and what a calculator
+  has worked out in its sheet. What has come of it belongs to the field and not
+  to the brew. `FieldAnswers` holds it, and `withAnswers()` lays it over the
+  `FieldView`, so the plate and the cards show the same: a number that flashes,
+  "0 g" where nothing lay on the scale, "Vessel 238 g subtracted". Such a note
+  stands only as long as the field has the number that it was said of, and only
+  in that brew. `RefractometerReader` hears the device for as long as the form is
+  open, so a reading taken with its own key comes in as well; one that the form
+  has asked for is given up after five seconds, and nothing covers the form
+  meanwhile. Units and calculators are sheets (`src/app/brew/sheets/`), which get
+  data and answer with a number.
+- A rating of -1 is one that somebody has left out on purpose, 0 says that nobody
+  was asked (`cards/rating-rules.ts`). The card shows stars where these can show
+  the rating as it is, else a stepper, which then stays for that brew. The photos
+  of a brew are one object from its opening to its end (`entry.photos`), which
+  `photo-add` changes in place and by which `UIImage` knows which files to delete.
+  That part is drawn anew with another brew, so a message with "Undo" ends with
+  the photos that it belongs to.
 - The statistics (`src/stores/statistics/statistic.store.ts`) have one
   `computed` per number and per chart, keyed by the fixed card ids of
   `statistic-card-rules.ts`; a page reads only the cards it shows, so a card
