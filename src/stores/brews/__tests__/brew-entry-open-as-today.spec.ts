@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { pick } from 'lodash';
 
+import { BrewFormSources } from '../../../app/brew/brew-form/brew-form-sources';
 import { newBrewPage } from '../../../app/brew/brew-screens';
 import {
   answerAt,
@@ -19,26 +20,15 @@ import { BEAN_SORT_ORDER } from '../../../enums/beans/beanSortOrder';
 import { BREW_QUANTITY_TYPES_ENUM } from '../../../enums/brews/brewQuantityTypes';
 import type { IBrew } from '../../../interfaces/brew/iBrew';
 import type { IMillBurr } from '../../../interfaces/mill/iMill';
-import { BeanSortFilterHelperService } from '../../../services/beanSortFilterHelper/bean-sort-filter-helper.service';
 import { UIBrewStorage } from '../../../services/uiBrewStorage';
 import { UIPreparationStorage } from '../../../services/uiPreparationStorage';
-import { UISettingsStorage } from '../../../services/uiSettingsStorage';
 import { VisualizerService } from '../../../services/visualizerService/visualizer-service.service';
 import {
   BrewFormHarness,
   StoredForBrewing,
   WayIn,
 } from '../../../test-utils/brew-form-harness';
-import { BeanStore, readOnlyLegacyBean } from '../../beans/bean.store';
 import { jsonCopy } from '../../core/read-only';
-import { MillStore } from '../../mills/mill.store';
-import { PreparationStore } from '../../preparations/preparation.store';
-import { SettingsStore } from '../../settings/settings.store';
-import {
-  recentVesselUuids,
-  vesselOfMethod,
-} from '../../vessels/vessel-choice-rules';
-import { VesselStore } from '../../vessels/vessel.store';
 import { storedOne } from '../brew-choice-rules';
 import {
   DRAFT_FIELDS,
@@ -50,8 +40,6 @@ import { ALWAYS_KEPT, valuesOfBrew } from '../brew-draft-rules';
 import { BrewWay, openEntry, OpenSources } from '../brew-entry-open-rules';
 import { shownValues } from '../brew-entry-rules';
 import { shownFields } from '../brew-field-rules';
-import { BrewPrefillStore } from '../brew-prefill.store';
-import { BrewUsageStore } from '../brew-usage.store';
 import {
   bean,
   brewAt,
@@ -138,35 +126,15 @@ function storedIn(of: Kitchen, set: Partial<Settings> = {}): StoredForBrewing {
 
 /** What the new form asks the rules with, from the stores of the app. */
 function sourcesOfApp(): OpenSources {
-  const inUse = TestBed.inject(UISettingsStorage).getSettings();
-  const usage = TestBed.inject(BrewUsageStore);
-  const vessels = TestBed.inject(VesselStore);
-  const sort = TestBed.inject(BeanSortFilterHelperService);
+  const { choice, curveOf } = TestBed.runInInjectionContext(
+    () => new BrewFormSources(),
+  );
   return {
     uuid: 'new brew',
-    settings: TestBed.inject(SettingsStore).settings(),
-    beans: TestBed.inject(BeanStore).entries(),
-    methods: TestBed.inject(PreparationStore).entries(),
-    mills: TestBed.inject(MillStore).entries(),
-    asListed: (beans) =>
-      sort.initializeBeansView(
-        'open',
-        beans.map(readOnlyLegacyBean),
-        '',
-        inUse.bean_sort.OPEN,
-        inUse.GET_BEAN_FILTER(),
-        inUse.bean_rating,
-      ),
-    methodUsage: usage.byPreparation,
-    index: TestBed.inject(BrewPrefillStore).index,
-    vesselOf: (method) =>
-      vesselOfMethod(
-        recentVesselUuids(usage.storedBrewsOf('method_of_preparation', method)),
-        vessels.entries(),
-      ),
+    ...choice(),
+    curveOf,
     // The rules of its machine have a comparison of their own.
     atMachine: () => ({}),
-    curveOf: () => undefined,
   };
 }
 

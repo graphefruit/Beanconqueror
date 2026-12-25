@@ -1,0 +1,36 @@
+import { linkedSignal, type Signal } from '@angular/core';
+
+import type { MachineAtHand } from '../../../brew-session/brew-session';
+import type { PreparationDeviceType } from '../../../enums/preparationDevice/preparationDeviceType';
+import type { MachineTold } from '../machines/machine-face';
+
+/** The machine of the method, with the names of what it has. */
+export interface MachineOfBrew extends MachineAtHand {
+  readonly names?: Signal<MachineTold['names']>;
+}
+
+/**
+ * What the machine of a brew has told of itself, of the `type` that its method has. It stays
+ * known while the machine is out of reach again, or a brew would lose what it has chosen there.
+ */
+export function toldBy(
+  machine: Signal<MachineOfBrew | undefined>,
+  type: Signal<PreparationDeviceType | undefined>,
+): Signal<MachineTold> {
+  const now = (): MachineTold => {
+    const { connection, names } = machine() ?? {};
+    const atHand = connection?.();
+    // For a moment that of the method before is still at hand.
+    const isItsOwn = atHand?.type === type();
+    const named = isItsOwn ? names?.() : undefined;
+    return {
+      connected: isItsOwn ? atHand?.connected : undefined,
+      ...(named && { names: named }),
+    };
+  };
+  return linkedSignal<MachineTold, MachineTold>({
+    source: now,
+    computation: (told, before) =>
+      told.connected === false && before?.value.connected ? before.value : told,
+  });
+}
