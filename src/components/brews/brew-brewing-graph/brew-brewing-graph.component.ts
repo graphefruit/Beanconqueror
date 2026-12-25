@@ -1723,7 +1723,10 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       this.deattachToScaleListening();
       // It can be stopped before the scale is ready for it.
       let wanted = true;
-      this.endScaleWait = () => (wanted = false);
+      const end = () => {
+        wanted = false;
+      };
+      this.endScaleWait = end;
       await this.uiAlert.showLoadingSpinner();
 
       this.parts.sensorLinks.zeroPressure();
@@ -1750,7 +1753,10 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       // One that connected meanwhile was not tared; the bar offers the wait anew.
       const sameScale = this.bleManager.getScale() === scale;
       if (!open || !wanted || !sameScale || this.brewRuns()) {
-        this.progress.givesUpWait();
+        // The user can have given this one up and begun another by now.
+        if (this.endScaleWait === end) {
+          this.progress.givesUpWait();
+        }
         return;
       }
 

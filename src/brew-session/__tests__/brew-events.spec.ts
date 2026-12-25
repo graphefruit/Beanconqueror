@@ -1,5 +1,6 @@
 import { BrewFlow } from '../../classes/brew/brewFlow';
 import { SCALE_TIMER_COMMAND } from '../../classes/devices/bluetoothDevice';
+import { ScaleType } from '../../classes/devices/types';
 import { SanremoYOUMode } from '../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import type { BrewEvent, Shot } from '../brew-session';
@@ -150,6 +151,27 @@ describe('What a brew tells', () => {
 
       expect(driver.state()).toEqual({ phase: 'before' });
       expect(kinds()).toEqual(before);
+    });
+
+    it('for the first weight, does not end with one that was given up before', async () => {
+      // The app gives this one time after its tare, in which the wait can be tapped away and begun anew.
+      const scale = new RecordedScale('scale', { type: ScaleType.VARIA_AKU });
+      await openEspresso({ scale, settings: STARTS_BY_WEIGHT });
+      await driver.tap('waitForScale');
+      await driver.wait(500);
+      await driver.tap('stopWaiting');
+      await driver.tap('waitForScale');
+      await driver.wait(2000);
+      expect(driver.state()).toEqual({ phase: 'waiting', for: 'scale' });
+
+      scale.put({ brew: 4 });
+      await driver.wait(500);
+
+      expect(told().at(-1)).toEqual({
+        kind: 'started',
+        by: 'scaleWeight',
+        waitedFor: 'scale',
+      });
     });
 
     test('for the machine, is its report', async () => {
