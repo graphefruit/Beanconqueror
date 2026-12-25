@@ -16,6 +16,7 @@ import { BeanSortFilterHelperService } from '../../../services/beanSortFilterHel
 import { appLanguage, appText } from '../../../services/i18n/app-language';
 import {
   beanChoices,
+  noBeanOnOffer,
   offeredBeans,
   openFromStart,
   type BeanOffer,
@@ -137,8 +138,9 @@ export class BeansOnOffer {
     if (this.isNarrowed()) {
       return this.t('BEAN_LIST_NONE_SHOWN');
     }
-    const isAnyStored = this.beanStore.entries().length > 0;
-    return this.t(isAnyStored ? 'BEAN_CHOICE.NONE_LEFT' : 'BEAN_LIST_EMPTY');
+    return this.t(
+      noBeanOnOffer(this.beanStore.entries(), this.offer().excluded),
+    );
   });
 
   /** For the lines below the names. */

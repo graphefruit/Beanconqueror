@@ -40,6 +40,19 @@ export function offeredBeans<T extends ChoiceBean>(
   );
 }
 
+/** Why none of the stored `beans` is on offer: the key of the sentence that says it. */
+export function noBeanOnOffer(
+  beans: readonly ChoiceBean[],
+  excluded: readonly string[],
+): string {
+  if (beans.length === 0) {
+    return 'BEAN_LIST_EMPTY';
+  }
+  return beans.every(({ config }) => excluded.includes(config.uuid))
+    ? 'BEAN_CHOICE.ALL_IN_BREW'
+    : 'BEAN_CHOICE.NONE_IN_STOCK';
+}
+
 export type BeanChoices<T> = Record<BeanSegment, T[]>;
 
 /**

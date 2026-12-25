@@ -1645,7 +1645,8 @@
     },
     "BEAN_CHOICE": {
         "ROASTED": "roasted {{date}}",
-        "NONE_LEFT": "All your beans are in this brew already.",
+        "ALL_IN_BREW": "All your beans are in this brew already.",
+        "NONE_IN_STOCK": "No other bean in stock.",
         "ANOTHER": "Another bean",
         "REMOVE": "Remove",
         "CHOOSE_NTH": "Choose bean {{number}}"

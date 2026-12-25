@@ -10,6 +10,7 @@ import {
   beanChoices,
   BeanOffer,
   ChoiceWords,
+  noBeanOnOffer,
   offeredBeans,
   openFromStart,
 } from '../bean-choice-rules';
@@ -73,6 +74,29 @@ describe('the beans that a chooser offers', () => {
     expect(offered({ chosen: ['Portion'], withFrozen: false })).toContain(
       'Portion',
     );
+  });
+});
+
+describe('a chooser without a bean', () => {
+  const t = fileTranslator(de);
+  const why = (beans: readonly IBean[], excluded: readonly string[] = []) =>
+    t(noBeanOnOffer(beans, excluded));
+
+  it('says that there is none yet', () => {
+    expect(why([])).toBe('Noch keine Bohnen.');
+  });
+
+  it('says that the brew has them all already', () => {
+    expect(why([kiambu, empty], ['Kiambu', 'Empty'])).toBe(
+      'Alle deine Bohnen sind schon in dieser Brühung.',
+    );
+  });
+
+  it('says that no other is in stock where one is left that it does not offer', () => {
+    expect(why([kiambu, empty], ['Kiambu'])).toBe(
+      'Keine weitere Bohne vorrätig.',
+    );
+    expect(why([portion])).toBe('Keine weitere Bohne vorrätig.');
   });
 });
 

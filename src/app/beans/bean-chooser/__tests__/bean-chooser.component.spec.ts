@@ -148,6 +148,21 @@ describe('BeanChooserComponent', () => {
     );
   });
 
+  it('does not say that all are in the brew where some are only not on offer', async () => {
+    chooser = new OpenedBeanChooser(
+      ...SOME.filter(({ name }) => name !== 'Daterra'),
+    );
+    chooser.settings.update((settings) => ({
+      ...settings,
+      freeze_coffee_beans: false,
+    }));
+    await chooser.open({ excluded: ['Kiambu'] });
+
+    expect(chooser.element.textContent).toContain(
+      'Keine weitere Bohne vorrätig.',
+    );
+  });
+
   it('brings into sight what unfolds at its end', async () => {
     const frozen = Array.from({ length: 8 }, (_, i) =>
       storedBean(`Frozen ${i}`, FROZEN),
