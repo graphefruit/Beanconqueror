@@ -19,7 +19,6 @@ import { CoffeeBluetoothDevicesService } from '../../../../services/coffeeBlueto
 import { TextToSpeechService } from '../../../../services/textToSpeech/text-to-speech.service';
 import { ThemeService } from '../../../../services/theme/theme.service';
 import { UIAlert } from '../../../../services/uiAlert';
-import { UIBrewHelper } from '../../../../services/uiBrewHelper';
 import { UIBrewStorage } from '../../../../services/uiBrewStorage';
 import { UIFileHelper } from '../../../../services/uiFileHelper';
 import { UIGraphStorage } from '../../../../services/uiGraphStorage.service';
@@ -166,7 +165,6 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
     const stubs = [
       ChangeDetectorRef,
       TextToSpeechService,
-      UIBrewHelper,
       UIGraphStorage,
       UIPreparationHelper,
       UIPreparationStorage,
@@ -339,7 +337,7 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
       expect(component.flow_profile_raw.pressureFlow.length).toBe(1);
       expect(Array.from(attached().view('pressure').y)).toEqual([9]);
       // The form offers the download while the brew is still running.
-      expect(component.hasFlowProfile()).toBeTrue();
+      expect(hand.run.hasData()).toBeTrue();
     });
 
     it('hands them on for the maximized view, each time all that somebody sends', async () => {
@@ -473,11 +471,11 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
     it('reports the curve of the stored brew once it is read', async () => {
       readInternalJSONFile.and.resolveTo(flowWithMetric());
       component.isEdit = true;
-      expect(component.hasFlowProfile()).toBeFalse();
+      expect(hand.run.hasData()).toBeFalse();
 
       await component.readFlowProfile();
 
-      expect(component.hasFlowProfile()).toBeTrue();
+      expect(hand.run.hasData()).toBeTrue();
     });
   });
 
@@ -489,7 +487,7 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
 
     expect(showInfoToast).toHaveBeenCalledOnceWith('BREW_GRAPH_NOT_READ');
     expect(component.flow_profile_raw).toEqual(new BrewFlow());
-    expect(component.hasFlowProfile()).toBeFalse();
+    expect(hand.run.hasData()).toBeFalse();
   });
 
   describe('reference', () => {

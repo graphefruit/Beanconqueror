@@ -115,7 +115,6 @@ import {
 import { TextToSpeechService } from '../../../services/textToSpeech/text-to-speech.service';
 import { ThemeService } from '../../../services/theme/theme.service';
 import { UIAlert } from '../../../services/uiAlert';
-import { UIBrewHelper } from '../../../services/uiBrewHelper';
 import { UILog } from '../../../services/uiLog';
 import { UIPreparationHelper } from '../../../services/uiPreparationHelper';
 import { UISettingsStorage } from '../../../services/uiSettingsStorage';
@@ -215,7 +214,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   private readonly changeDetectorRef = inject(ChangeDetectorRef);
   private readonly modalController = inject(ModalController);
   private readonly uiLog = inject(UILog);
-  readonly uiBrewHelper = inject(UIBrewHelper);
   private readonly textToSpeech = inject(TextToSpeechService);
   private readonly announcer = inject(Announcer);
   private readonly theme = inject(ThemeService);
@@ -333,10 +331,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
   public get measured(): BrewSession['measured'] {
     return this.session().measured;
-  }
-  /** Whether there is a weight, pressure or temperature curve. */
-  public get hasFlowProfile(): BrewSession['hasData'] {
-    return this.session().hasData;
   }
   public reference_profile_raw: BrewFlow = new BrewFlow();
 

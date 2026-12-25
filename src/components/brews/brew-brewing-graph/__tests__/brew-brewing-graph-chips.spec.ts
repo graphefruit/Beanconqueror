@@ -16,7 +16,6 @@ import { CoffeeBluetoothDevicesService } from '../../../../services/coffeeBlueto
 import { TextToSpeechService } from '../../../../services/textToSpeech/text-to-speech.service';
 import { ThemeService } from '../../../../services/theme/theme.service';
 import { UIAlert } from '../../../../services/uiAlert';
-import { UIBrewHelper } from '../../../../services/uiBrewHelper';
 import { UIBrewStorage } from '../../../../services/uiBrewStorage';
 import { UIFileHelper } from '../../../../services/uiFileHelper';
 import { UIGraphStorage } from '../../../../services/uiGraphStorage.service';
@@ -100,7 +99,6 @@ describe('BrewBrewingGraphComponent chips', () => {
       ModalController,
       TextToSpeechService,
       UIAlert,
-      UIBrewHelper,
       UIBrewStorage,
       UIFileHelper,
       UIGraphStorage,

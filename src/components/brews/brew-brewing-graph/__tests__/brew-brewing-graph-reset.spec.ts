@@ -73,7 +73,7 @@ describe('BrewBrewingGraphComponent reset while editing', () => {
     expect(component.data.flow_profile).toBe('');
     expect(component.flow_profile_raw).toEqual(new BrewFlow());
     expect(redrawGraph).toHaveBeenCalledOnceWith();
-    expect(component.hasFlowProfile()).toBeFalse();
+    expect(hand.run.hasData()).toBeFalse();
   });
 
   it('keeps file and reference when nothing is connected', async () => {
