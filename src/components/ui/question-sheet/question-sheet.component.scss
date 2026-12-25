@@ -3,6 +3,10 @@
   padding: var(--bq-space-2) var(--bq-gutter);
   color: var(--bq-text-secondary);
   line-height: var(--bq-leading-caption);
+  // Only a long word is hyphenated, as in the title above it.
+  hyphenate-limit-chars: 16 6 6;
+  -webkit-hyphenate-limit-before: 6;
+  -webkit-hyphenate-limit-after: 6;
 }
 
 // Always in sight, also where the sentence has to scroll.
