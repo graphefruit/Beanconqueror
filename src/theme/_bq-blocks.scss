@@ -1291,6 +1291,40 @@ $bq-page: ':where(.bq-page):is(html *)';
     }
   }
 
+  // A sheet in the form of a brew (`flat` of openSheet): as light as a card, at
+  // most 600 wide on a phone in landscape as well, and as high as the screen
+  // lets it be. Its rows stand on it without a card, their words at the edge of
+  // the title; the pressed ground and the ring of a row reach beyond them.
+  ion-modal.bq-sheet.bq-sheet--flat {
+    --bq-surface-sheet: var(--bq-surface-card);
+    --width: min(100%, var(--bq-sheet-max-width));
+
+    &:not(.bq-sheet--tall) {
+      --max-height: calc(
+        100% - max(var(--bq-space-2), var(--ion-safe-area-top, 0px))
+      );
+    }
+
+    ion-list.bq-rows {
+      --row-reach: calc(var(--bq-space-1) * 2.5);
+      --bq-radius-card: var(--bq-radius-tile);
+      margin-inline: calc(var(--bq-gutter) - var(--row-reach));
+      border: 0;
+      box-shadow: none;
+
+      ion-item {
+        --padding-start: var(--row-reach);
+        --inner-padding-end: var(--row-reach);
+      }
+
+      // Not at rest: a rounded row bends the line below it.
+      ion-item:is(.ion-focused, .ion-activated)::part(native),
+      ion-item > :is(ion-toggle, ion-checkbox, ion-radio, ion-select) {
+        border-radius: var(--bq-radius-tile);
+      }
+    }
+  }
+
   // The sheet "More actions" (ActionSheetComponent): at most 90 % high; its
   // entries scroll within.
   ion-modal.bq-action-sheet {
@@ -1323,6 +1357,16 @@ $bq-page: ':where(.bq-page):is(html *)';
     // !important), so the dialog is rounded on its part.
     &::part(content) {
       border-radius: var(--bq-radius-card);
+    }
+  }
+
+  // A sheet in the form of a brew has a wider edge as a dialog.
+  &.bq-tablet ion-modal.bq-sheet.bq-sheet--flat:not(.modal-sheet) {
+    --width: min(520px, calc(100% - 2 * var(--bq-space-8)));
+    --max-height: calc(100% - 2 * var(--bq-space-6));
+
+    .ion-page {
+      --bq-gutter: var(--bq-space-6);
     }
   }
 

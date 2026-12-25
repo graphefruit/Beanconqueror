@@ -18,7 +18,8 @@
 
 // "‹" takes the gutter before the title.
 :host(.with-back) {
-  padding-inline-start: var(--bq-space-1);
+  --before-title: var(--bq-space-1);
+  padding-inline-start: var(--before-title);
 }
 
 // On a phone the grip lies above the head, not in it.
@@ -30,6 +31,30 @@
 .text {
   flex: 1;
   min-width: 0;
+}
+
+// On a sheet of a brew the title is larger, and its first line stays beside "✕".
+:host-context(ion-modal.bq-sheet--flat) {
+  align-items: flex-start;
+  margin-top: 0;
+  padding-block: var(--bq-space-3) 0;
+  padding-inline: var(--before-title, var(--bq-gutter))
+    calc(var(--bq-space-1) * 1.5);
+
+  --sheet-title: min(var(--bq-type-subhead), 28px);
+
+  .text {
+    padding-top: calc(var(--bq-space-1) * 2.5);
+  }
+
+  .title {
+    line-height: 1.25;
+  }
+
+  @media (max-height: 600px) {
+    min-height: 0;
+    padding-top: var(--bq-space-2);
+  }
 }
 
 // Lines break between words; only a word wider than the line is

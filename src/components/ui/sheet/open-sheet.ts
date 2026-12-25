@@ -37,6 +37,11 @@ export interface SheetOptions {
    * upper edge, and tap, Tab and screen reader reach it, but nothing else that lies behind.
    */
   readonly above?: HTMLElement;
+  /**
+   * The look of the sheets in the form of a brew: as light as a card and without a grip, its rows
+   * directly on it.
+   */
+  readonly flat?: boolean;
 }
 
 export interface SheetResult<T> {
@@ -52,17 +57,9 @@ export async function openSheet<T>(
   modalController: ModalController,
   options: SheetOptions,
 ): Promise<SheetResult<T>> {
-  const classes = [
-    'bq-sheet',
-    ...(options.tall ? ['bq-sheet--tall'] : []),
-    ...(options.wide ? ['bq-sheet--wide'] : []),
-    // A blur over a brew that runs would be drawn anew with every reading.
-    ...(options.seeThrough || options.above ? ['bq-sheet--see-through'] : []),
-    ...(options.above ? ['bq-sheet--above'] : []),
-  ];
   const modal = await modalController.create({
     component: options.component,
-    cssClass: classes.length === 1 ? classes[0] : classes,
+    cssClass: classesOf(options),
     // One size only, so the grip has nothing to cycle: 'none' takes it out
     // of the tab order and the labels service hides it from screen readers.
     ...(options.tablet
@@ -73,6 +70,7 @@ export async function openSheet<T>(
     ...dialogAttributes(options),
     ...(options.canDismiss ? { canDismiss: options.canDismiss } : {}),
     ...(options.above ? { focusTrap: false } : {}),
+    ...(options.flat ? { handle: false } : {}),
   });
   if (options.above) {
     endAbove(modal, options.above);
@@ -85,6 +83,20 @@ export async function openSheet<T>(
   }
   const { data, role } = await modal.onWillDismiss<T>();
   return { data, role };
+}
+
+function classesOf(options: SheetOptions): string | string[] {
+  const looks = Object.entries({
+    'bq-sheet--tall': options.tall,
+    'bq-sheet--wide': options.wide,
+    'bq-sheet--flat': options.flat,
+    // A blur over a brew that runs would be drawn anew with every reading.
+    'bq-sheet--see-through': options.seeThrough || options.above,
+    'bq-sheet--above': options.above,
+  }).filter(([, wanted]) => wanted);
+  return looks.length > 0
+    ? ['bq-sheet', ...looks.map(([name]) => name)]
+    : 'bq-sheet';
 }
 
 /** Name and role of the dialog; Ionic hands them from the host on to it. */
