@@ -11,7 +11,7 @@ const SHOT = { ms: 31_000, beverageQuantity: 36.2 };
 /** What becomes of a brew in whose place a shot of the machine is imported. */
 describe('A shot that is imported', () => {
   let driver: BrewSessionDriver;
-  const { openEspresso, awaitShot, phase } = useBrewSession(
+  const { openEspresso, openPourOver, awaitShot, phase } = useBrewSession(
     (own) => (driver = own),
   );
 
@@ -217,31 +217,39 @@ describe('A shot that is imported', () => {
       });
     });
 
-    it('for a brew that has left its scale, which is read no more', async () => {
-      const scale = new RecordedScale();
-      await openEspresso({ machine: importedMachineStub('GAGGIMATE'), scale });
-      await driver.press('timer');
-      await driver.play(coffee, { to: 5000 });
-      await driver.press('finish');
-      const shows = () => {
-        const { weight, flow, averageFlow } = driver.reading();
-        return { weight, flow, averageFlow, live: driver.result().live };
-      };
-      const before = shows();
-      expect(before.weight).toBeGreaterThan(9);
-      await importShot(driver, SHOT);
-      scale.put({ vessel: 250, brew: 0 });
-      await driver.wait(500);
-      expect(shows().weight).toBe(250);
+    for (const [cells, open, second] of [
+      ['its scale', openEspresso, undefined],
+      ['both cells of its scale', openPourOver, 12],
+    ] as const) {
+      it(`for a brew that has left ${cells}, which is read no more`, async () => {
+        const scale = new RecordedScale('scale', { twoCells: !!second });
+        await open({ machine: importedMachineStub('GAGGIMATE'), scale });
+        await driver.press('timer');
+        scale.put({ secondCell: 12 });
+        await driver.play(coffee, { to: 5000 });
+        await driver.press('finish');
+        const shows = () => {
+          const { weight, flow, averageFlow } = driver.reading();
+          const { secondWeight, secondFlow } = driver.reading();
+          const { live } = driver.result();
+          return { weight, flow, averageFlow, secondWeight, secondFlow, live };
+        };
+        const before = shows();
+        expect([before.weight, before.secondWeight]).toEqual([9.8, second]);
+        await importShot(driver, SHOT);
+        scale.put({ vessel: 250, brew: 0, secondCell: 80 });
+        await driver.wait(500);
+        expect(shows().weight).toBe(250);
 
-      await undo();
-      expect(shows()).toEqual(before);
-      const { length } = driver.readings();
-      scale.put({ vessel: 0, brew: 0 });
-      await driver.wait(2000);
-      expect(driver.readings().length).toBe(length);
-      expect(shows()).toEqual(before);
-    });
+        await undo();
+        expect(shows()).toEqual(before);
+        const { length } = driver.readings();
+        scale.put({ vessel: 0, brew: 0, secondCell: 0 });
+        await driver.wait(2000);
+        expect(driver.readings().length).toBe(length);
+        expect(shows()).toEqual(before);
+      });
+    }
 
     it('for the time that somebody had entered over the one of the clock, from which it goes on', async () => {
       await openEspresso({
