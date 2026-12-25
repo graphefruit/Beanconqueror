@@ -1104,7 +1104,9 @@ change that rebuilds one of them, in addition to the rules above.
   of the app and speak through their real drivers (`ble-scales.ts`, `ble-sensors.ts`), for tests about
   what a device is told, its buttons and a connection that comes and goes. These begin with
   `useBrewWithDevices()` (`use-brew-with-devices.ts`), which opens a brew with such devices, and those
-  about the page of the barista mode with `useBaristaMode()` (`barista-mode.ts`).
+  about the page of the barista mode with `useBaristaMode()` (`barista-mode.ts`). What is kept of a
+  shot there stands in one table, `KEPT_SHOTS` (`src/stores/baristamode/__tests__/kept-shots.ts`): it
+  holds for everything that stores such shots, so a new case goes into it.
 
 **R17. What happens after saving a brew lives in the runner.**
 
@@ -1240,6 +1242,9 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Wait for something no longer than a given time                          | `withinTime()`, `TimeLimitError`                                       | `src/classes/withinTime.ts`                                   |
 | Load the page of the app again; was it loaded again since the start?    | `ViewReload`: `reload()`, `isFirstLoad()`                              | `src/services/view-reload.ts`                                 |
 | Save the brew of a form, and what follows each way of saving a brew     | `BrewSaveRunner`, `BrewFollowUps`                                      | `src/stores/brews/`                                           |
+| Keep a shot of the barista mode: its graph, its lag and its upload      | `BaristaShotRecorder`: `record()`                                      | `src/stores/baristamode/`                                     |
+| What the barista mode shows of its shots, from one walk through them    | `machineShots()`, `programCells()`, `shotRow()`, `flowFigures()`       | `src/stores/baristamode/barista-view-rules.ts`                |
+| How far a shot missed its target; what the shots tell about a lag       | `targetMiss()`, `lagShotsOf()`, `missesOf()`, `lagState()`             | `src/stores/preparations/lag-rules.ts`                        |
 | Read or write the file of a graph, replace one with its entry's save    | `FlowFiles`: `read()`, `write()`, `replace()`                          | `src/stores/brews/flow-files.ts`                              |
 | Read a stored entry into its model (legacy null, numbers)               | `storedFields()`                                                       | `src/classes/storedFields.ts`                                 |
 | Fit an image into a longest edge; a white canvas for a JPEG             | `fitWithin()`, `whiteCanvas()`                                         | `src/classes/canvasImage.ts`                                  |
