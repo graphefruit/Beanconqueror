@@ -48,8 +48,9 @@ export interface BrewEntry {
   /** The same for the machine of another method; it comes back with that. */
   readonly aside?: IPreparationDeviceBrew;
   /**
-   * Where the weight comes from that the machine is stopped at: 'own' was typed, and stays
-   * when bean or program change; 'form' came with the brew that this one started from.
+   * Where the weight comes from that the machine is stopped at: 'own' was typed, and 'form' is
+   * that of the brew that is repeated or edited. These stay when bean, method or program
+   * change, the others go with them.
    */
   readonly stopFrom?: 'own' | StartStop['from'] | 'form';
   /** The same for the machine that is set aside. */
