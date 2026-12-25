@@ -9,6 +9,7 @@ import {
   LINE,
   SIDE_ROOM_PX,
   type LiveAxesSpec,
+  type LiveAxis,
   type LiveLabels,
   type LiveSide,
   type LiveSides,
@@ -72,23 +73,22 @@ interface Frame {
 export class OutsideLabels implements LiveLabels {
   private readonly widths = new TextWidths();
   private readonly wordPx: number;
+  private readonly weightAxis: LiveAxis | undefined;
 
   constructor(private readonly spec: OutsideLabelsSpec) {
     this.wordPx = Math.max(WORD_MIN_PX, spec.fontPx * WORD);
+    this.weightAxis = spec.axes.find(({ axisId }) => axisId === 'weight');
   }
 
   public padding(u: uPlot, side: LiveSide): number {
-    const { axes, fontPx, format, margin, short } = this.spec;
+    const { fontPx, format, margin, short } = this.spec;
     const stop = side === 'left' ? this.stopOn(u) : undefined;
-    const isWeighed = axes.some(
-      ({ axisId, index }) => axisId === 'weight' && u.axes[index]?.show,
-    );
-    if (short && (side === 'right' || !(stop || isWeighed))) {
+    if (short && (side === 'right' || !(stop || this.isWeightShown(u)))) {
       return margin;
     }
     const widest = Math.max(
       this.cssWidth(u, format(short ? 888 : 88.8), fontPx),
-      stop ? this.cssWidth(u, this.numberOf(stop), fontPx) : 0,
+      stop ? this.cssWidth(u, this.stopText(u, stop), fontPx) : 0,
       stop ? this.cssWidth(u, stop.label, this.wordPx) : 0,
     );
     const room = Math.ceil(EDGE_PX + widest);
@@ -102,7 +102,7 @@ export class OutsideLabels implements LiveLabels {
     const rowY = u.bbox.top - rowPx * r;
     const frame: Frame = { u, ctx: u.ctx, r, size: fontPx * r, rowY };
 
-    const stop = this.drawStop(frame, !left);
+    const stop = this.drawStop(frame);
     if (left) {
       this.drawNumbers(frame, 'left', left, stop);
     }
@@ -136,6 +136,11 @@ export class OutsideLabels implements LiveLabels {
     return width / ratio;
   }
 
+  /** The user can switch the weight off, and with it the one axis on the left. */
+  private isWeightShown({ axes }: uPlot): boolean {
+    return !!axes[this.weightAxis?.index]?.show;
+  }
+
   /** The stop weight, unless the settings begin its axis above it: it has no line then. */
   private stopOn({ scales }: uPlot): ChartAnnotation | undefined {
     const stop = stopMarkOf(this.spec.marks());
@@ -143,8 +148,12 @@ export class OutsideLabels implements LiveLabels {
     return stop?.y >= min && stop.y <= max ? stop : undefined;
   }
 
-  private numberOf({ figure, y }: ChartAnnotation): string {
-    return figure ?? this.spec.format(y);
+  /** The stop weight as it is written: it names its unit itself while its axis does not. */
+  private stopText(u: uPlot, { figure, y }: ChartAnnotation): string {
+    const number = figure ?? this.spec.format(y);
+    return this.isWeightShown(u)
+      ? number
+      : `${number} ${this.weightAxis.unit()}`;
   }
 
   /**
@@ -167,8 +176,8 @@ export class OutsideLabels implements LiveLabels {
     return { x, room: ctx.canvas.width - x - outer };
   }
 
-  /** The stop weight at its line; without an axis beside it the number has its unit with it. */
-  private drawStop(frame: Frame, withUnit: boolean): StopLabel | undefined {
+  /** The stop weight at its line. */
+  private drawStop(frame: Frame): StopLabel | undefined {
     const { u, ctx, r, size } = frame;
     const mark = this.stopOn(u);
     if (!mark) {
@@ -176,10 +185,8 @@ export class OutsideLabels implements LiveLabels {
     }
     const y = u.valToPos(mark.y, 'weight', true);
     const stop = { y, size, wordSize: this.wordPx * r };
-    const axis = this.spec.axes.find(({ axisId }) => axisId === 'weight');
-    const number = this.numberOf(mark);
     const { x, room } = this.columnOn('left', frame);
-    ctx.fillText(withUnit ? `${number} ${axis?.unit()}` : number, x, y, room);
+    ctx.fillText(this.stopText(u, mark), x, y, room);
     ctx.save();
     ctx.font = this.fontOf(this.wordPx, r);
     ctx.fillText(mark.label, x, wordY(stop), room);

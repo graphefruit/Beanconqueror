@@ -340,6 +340,15 @@ describe('OutsideLabels', () => {
       expect(written()).not.toContain('g');
     });
 
+    it('has room for that unit at a large text size, too', async () => {
+      await open({ text: 2, width: 320, marks: [stopAt(40.5)] });
+      renderer.setVisible('weight', false);
+      await draw();
+      const { left, isSqueezed } = find('40,5 g');
+      expect(isSqueezed).toBeFalse();
+      expect(left).toBeGreaterThanOrEqual(16 * ratio());
+    });
+
     it('is left out like its line where the settings begin the weight above it', async () => {
       await open({ weight: { lower: 37, upper: 70 } });
       const without = [written(), area()];
