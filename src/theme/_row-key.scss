@@ -1,0 +1,19 @@
+// A row that is one key, in a card or in a sheet: nothing of the look of a button, a quiet
+// ground while it is pressed, and the ring inside it, where nothing cuts it off.
+@mixin look {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+
+  &:active {
+    background: var(--bq-surface-fill);
+  }
+
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: calc(-1 * var(--bq-focus-ring-width));
+  }
+}
