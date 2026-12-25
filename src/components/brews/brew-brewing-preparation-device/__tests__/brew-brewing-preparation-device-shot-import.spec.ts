@@ -64,6 +64,7 @@ describe('BrewBrewingPreparationDeviceComponent - importing a shot', () => {
       brewFirstDripTime: jasmine.createSpyObj('drip', [
         'setTime',
         'changeEvent',
+        'initTimer',
       ]),
       beverageNote: signal(''),
       beverageInput: () => undefined,
@@ -313,7 +314,7 @@ describe('BrewBrewingPreparationDeviceComponent - importing a shot', () => {
     });
 
     it('gives it back with a reset also when the scale had weighed another one before the import', async () => {
-      form.takeWeighed('brew_beverage_quantity', 35);
+      form.takeWeighed('beverage', 35);
       await component.importShot();
       component.undoShotImport();
       expect(formBrew.brew_beverage_quantity).toBe(35);

@@ -1687,7 +1687,7 @@ export class BrewBrewingPreparationDeviceComponent
     form.noteMeasured('brew_time');
     take(
       'brew_beverage_quantity',
-      () => form.takeWeighed('brew_beverage_quantity', _shot.beverageQuantity),
+      () => form.takeWeighed('beverage', _shot.beverageQuantity),
       _shot.beverageQuantity > 0,
     );
     take(

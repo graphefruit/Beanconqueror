@@ -1,3 +1,4 @@
+import { linkScale } from '../../../../brew-session/__tests__/linked-scale';
 import { FlowSeriesBuffer } from '../../graph/flow-series-buffer';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
 import { linkMachineOf } from './machine-of-form';
@@ -20,6 +21,7 @@ describe('BrewBrewingGraphComponent time axis on timer ticks', () => {
       {
         ...recorderWith(),
         ...sourcesWith(),
+        scaleLink: linkScale(null).link,
         liveBuffer: buffer,
         settings: {},
         data: {},
@@ -28,6 +30,7 @@ describe('BrewBrewingGraphComponent time axis on timer ticks', () => {
             isTimerRunning: () => running,
             getSeconds: () => seconds,
           },
+          getTime: () => seconds,
         },
       },
     );

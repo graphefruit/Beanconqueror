@@ -9,8 +9,10 @@ import { Settings } from '../../../../classes/settings/settings';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
 import { UIHelper } from '../../../../services/uiHelper';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
+import { formOf } from './form-of';
 import { linkSensorsOf } from './link-sensors-of';
 import { linkMachineOf } from './machine-of-form';
+import { recorderWith } from './recorder-with';
 
 /**
  * The first weight on the scale starts the brew. The readings arrive outside
@@ -66,7 +68,7 @@ describe('BrewBrewingGraphComponent automatic start', () => {
         uiToast: jasmine.createSpyObj('UIToast', ['showInfoToast']),
         uiLog,
         changeDetectorRef: { markForCheck },
-        scaleSilenceHint: signal(null),
+        ...recorderWith(),
         startTriggers: () => ({ scaleWeight: true }),
         resetRecording: () => Promise.resolve(),
       },
@@ -96,7 +98,10 @@ describe('BrewBrewingGraphComponent automatic start', () => {
   it('clears the bloom time and the first drip of an edited brew with the wait, which records it anew', async () => {
     const times = { coffee_blooming_time: 8, coffee_first_drip_time: 6 };
     for (const isEdit of [false, true]) {
-      Object.assign(component, { isEdit });
+      Object.assign(component, {
+        isEdit,
+        brewComponent: formOf(component.data, component.brewComponent),
+      });
       Object.assign(component.data, times);
 
       await component.startListeningToScaleChange(undefined);

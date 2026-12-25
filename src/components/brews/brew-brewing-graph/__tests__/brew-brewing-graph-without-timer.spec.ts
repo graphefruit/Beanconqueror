@@ -13,6 +13,7 @@ import { BrewBrewingComponent } from '../../brew-brewing/brew-brewing.component'
 import { FlowSeriesBuffer } from '../../graph/flow-series-buffer';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
 import { linkMachineOf } from './machine-of-form';
+import { recorderWith } from './recorder-with';
 import { sourcesWith } from './sources-with';
 
 describe('BrewBrewingGraphComponent before the form has its timer', () => {
@@ -42,6 +43,7 @@ describe('BrewBrewingGraphComponent before the form has its timer', () => {
         platform: { is: () => false },
         uiSettingsStorage: { getSettings: () => new Settings() },
         canvaContainer: { nativeElement: document.createElement('div') },
+        ...recorderWith(),
         ...sourcesWith(() => ({ scale: true })),
         uiAlert: { showConfirm: () => Promise.resolve('YES') },
         changeDetectorRef: { markForCheck: () => undefined },

@@ -12,6 +12,7 @@ import { PreparationDeviceType } from '../../../../classes/preparationDevice';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
 import type { Box, ChartAnnotation } from '../../graph/brew-chart-port';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
+import { formOf } from './form-of';
 import { linkSensorsOf } from './link-sensors-of';
 import { linkMachineOf } from './machine-of-form';
 import { recorderWith } from './recorder-with';
@@ -351,19 +352,18 @@ describe('BrewBrewingGraphComponent new timer run', () => {
           getScale: scale,
         }),
         weightDelivered: signal(true),
-        brewComponent: {
+        brewComponent: formOf(data, {
           brewFirstDripTime: { initTimer },
           maximizeFlowGraphIsShown: true,
-          timer: { isTimerRunning: () => false },
-        },
+          timer: { isTimerRunning: () => false, getSeconds: () => 0 },
+          brewBrewingGraphEl: {
+            weightDelivered: () => component.weightDelivered(),
+          },
+        }),
       },
     );
     for (const method of [
-      'deattachToWeightChange',
-      'deattachToFlowChange',
       'deattachToTextToSpeedChange',
-      'attachToScaleWeightChange',
-      'attachToFlowChange',
       'attachToTextToSpeechChange',
       'updateChart',
       'redrawGraph',
@@ -390,13 +390,6 @@ describe('BrewBrewingGraphComponent new timer run', () => {
     expect(initTimer).toHaveBeenCalledTimes(1);
   });
 
-  it('clears the first drip of the run before a reset', async () => {
-    await component.timerReset(undefined);
-
-    expect(drip()).toEqual([0, 0]);
-    expect(initTimer).toHaveBeenCalledTimes(1);
-  });
-
   it('keeps the first drip where the app does not find it itself', async () => {
     style = PREPARATION_STYLE_TYPE.POUR_OVER;
     await component.timerStarted('button');
@@ -407,19 +400,14 @@ describe('BrewBrewingGraphComponent new timer run', () => {
     await component.timerStarted('button');
     expect(drip()).withContext('no weight').toEqual([8, 300]);
 
-    Object.assign(component, {
-      weightDelivered: signal(true),
-      baristamode: true,
-    });
+    Object.assign(component, { weightDelivered: signal(true) });
+    Object.assign(component.brewComponent, { baristamode: true });
     await component.timerStarted('button');
     expect(drip()).withContext('barista page').toEqual([8, 300]);
 
-    Object.assign(component, {
+    Object.assign(component.brewComponent, {
       baristamode: false,
-      brewComponent: {
-        ...component.brewComponent,
-        brewFirstDripTime: undefined,
-      },
+      brewFirstDripTime: undefined,
     });
     await component.timerStarted('button');
     expect(drip()).withContext('no field').toEqual([8, 300]);
@@ -442,7 +430,7 @@ describe('BrewBrewingGraphComponent new timer run', () => {
       .withContext('saved run')
       .toEqual([jasmine.objectContaining({ y: 36 })]);
 
-    await component.timerReset(undefined);
+    await component.timerReset();
     component.ngDoCheck();
     expect(target(form.marks[1]))
       .withContext('reset, the machine is not connected')

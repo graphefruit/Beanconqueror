@@ -8,7 +8,9 @@ import { Preparation } from '../../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
 import { Settings } from '../../../../classes/settings/settings';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
+import { formOf } from './form-of';
 import { linkMachineOf } from './machine-of-form';
+import { recorderWith } from './recorder-with';
 
 /** The default target weight of the webhook fills the weight of a new brew. */
 describe('BrewBrewingGraphComponent prefill of the webhook', () => {
@@ -36,8 +38,16 @@ describe('BrewBrewingGraphComponent prefill of the webhook', () => {
         uiSettingsStorage: { getSettings: () => settings },
         canvaContainer: { nativeElement: document.createElement('div') },
         preparationStyle: signal(undefined),
+        ...recorderWith(),
         scaleLink: linkScale(null).link,
         bleManager: { attachOnEvent: () => NEVER },
+        // As the template of the form binds it.
+        webhookTarget: {
+          emit: (grams: number) =>
+            formOf(data, { isEdit: component.isEdit })['prefillWebhookTarget'](
+              grams,
+            ),
+        },
       },
     );
     linkMachineOf(component);

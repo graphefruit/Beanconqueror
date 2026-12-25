@@ -38,6 +38,7 @@ import {
 } from '../../test-utils/fake-clock';
 import { STORED_BREW } from '../../test-utils/stored-entries';
 import { typeText } from '../../test-utils/type-into';
+import type { BrewReading, Measured } from '../brew-session';
 import type { BaristaScreen } from './barista-screen';
 import type {
   BrewField,
@@ -55,6 +56,7 @@ import {
   METHOD,
   OTHER_METHOD,
   PAGE_BEFORE,
+  STORED_GRAPH,
   storedData,
 } from './brew-surroundings';
 import { findElement } from './find-element';
@@ -120,6 +122,7 @@ export class RenderedBrewDriver implements BrewSessionDriver {
   /** Holds what is recorded, also when the view is gone. */
   private graph: BrewBrewingGraphComponent | undefined;
   private live: LiveReading = {};
+  private readonly told: BrewReading[] = [];
   private machine: MachineStub | undefined;
   private scale: RecordedScale | undefined;
   private pressure: RecordedPressure | undefined;
@@ -150,6 +153,9 @@ export class RenderedBrewDriver implements BrewSessionDriver {
     this.graph = this.page.brewBrewing.brewBrewingGraphEl;
     this.graph.readings$.subscribe(
       (reading) => (this.live = { ...this.live, ...reading }),
+    );
+    this.graph.readings.changes$.subscribe((reading) =>
+      this.told.push(reading),
     );
     if (setup.dose !== undefined) {
       await this.enter('dose', String(setup.dose));
@@ -440,6 +446,30 @@ export class RenderedBrewDriver implements BrewSessionDriver {
     return this.around.busy;
   }
 
+  public reading(): BrewReading {
+    return this.graph.readings.latest();
+  }
+
+  public readings(): readonly BrewReading[] {
+    return [...this.told];
+  }
+
+  public measured(): Measured {
+    return this.graph.measured();
+  }
+
+  public writtenPastForm(): readonly string[] {
+    const written: string[] = [];
+    // The graph runs the brew. From now on it has one of its own hand, which is the same but for this.
+    this.graph.data = new Proxy(this.graph.data, {
+      set: (brew, field, value) => {
+        written.push(String(field));
+        return Reflect.set(brew, field, value);
+      },
+    });
+    return written;
+  }
+
   public result(): BrewResult {
     const { around, page } = this;
     // A copy: what comes later belongs to the next result.
@@ -504,6 +534,12 @@ export class RenderedBrewDriver implements BrewSessionDriver {
     });
     this.around.phone.speaksFor = setup.speaksFor ?? 0;
     await this.around.setUp(storedData(setup));
+    if (setup.storedGraph) {
+      this.around.disk.files.set(
+        STORED_GRAPH,
+        JSON.stringify(setup.storedGraph),
+      );
+    }
     if (setup.voiceOver) {
       this.around.speakEnglish();
     }

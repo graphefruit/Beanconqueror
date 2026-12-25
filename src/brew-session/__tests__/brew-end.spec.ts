@@ -9,6 +9,7 @@ import {
 } from './brew-session-driver';
 import { MachineStub, SanremoStub, START_P1 } from './machine-stubs';
 import { MOVE2_STARTED, Move2Stub } from './move2-stub';
+import { RecorderByHand } from './recorder-by-hand';
 import { useBrewSession } from './use-brew-session';
 import { OVERVIEW, runScript, STOP_SCRIPT, XeniaStub } from './xenia-stub';
 
@@ -354,6 +355,26 @@ describe('Ending a brew by the pressure of its machine', () => {
     expect(phase()).toBe('running');
     await driver.wait(3000);
     expect(phase()).toBe('done');
+  });
+
+  it('counts the pressure in the graph of an edited brew that goes on', async () => {
+    const before = new RecorderByHand();
+    for (let ms = 0; ms < 10_000; ms += 100) {
+      before.at(ms);
+      before.recorder.pressure({ actual: 9, old: 9 }, true);
+    }
+    await driver.open({
+      mode: 'edit',
+      style: PREPARATION_STYLE_TYPE.ESPRESSO,
+      machine: new Move2Stub({ bar: () => 0 }),
+      settings: { pressure_threshold_stop_shot_active: true },
+      storedGraph: before.recorder.flow,
+    });
+    await driver.press('start');
+    await driver.wait(1000);
+
+    expect(phase()).toBe('done');
+    expect(pressures().slice(98, 101)).toEqual([9, 9, 0]);
   });
 
   it('asks a Xenia for nothing more, also when the weight had stopped it before', async () => {
