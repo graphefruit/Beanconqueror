@@ -284,6 +284,13 @@ export const SOURCE_AREAS: Readonly<Record<string, readonly Area[]>> = {
   'src/services/deletionJournal/': ['@data'],
   'src/services/discardGuard/': ['@bean', '@brew'],
   'src/services/deviceIdentity/': ['@data'],
+  'src/services/entity-chooser.ts': [
+    '@bean',
+    '@brew',
+    '@mill',
+    '@preparation',
+    '@water',
+  ],
   'src/services/preImportBackup/': ['@import'],
   'src/services/statistic/': ['@statistic'],
   'src/services/textToSpeech/': ['@brew', '@settings'],

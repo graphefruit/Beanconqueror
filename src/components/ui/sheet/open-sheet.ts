@@ -2,10 +2,14 @@ import { Type } from '@angular/core';
 
 import { ModalController } from '@ionic/angular';
 
+import { endAbove } from './end-above';
+
 export interface SheetOptions {
   readonly component: Type<unknown>;
   readonly props: Record<string, unknown>;
   readonly tablet: boolean;
+  /** For a sheet that closes itself by its id, not with `closeSheet`. */
+  readonly id?: string;
   /** Dialog name, for sheets whose title alone does not name them. */
   readonly label?: string;
   /** Says why something stopped and asks what next: an alert dialog. */
@@ -28,6 +32,16 @@ export interface SheetOptions {
    * change is to be seen at once.
    */
   readonly seeThrough?: boolean;
+  /**
+   * What stays in use while the sheet is open, the bar of a brew that runs: the sheet ends at its
+   * upper edge, and tap, Tab and screen reader reach it, but nothing else that lies behind.
+   */
+  readonly above?: HTMLElement;
+  /**
+   * The look of the sheets in the form of a brew: as light as a card and without a grip, its rows
+   * directly on it, what is chosen or switched on in red. With a search it is `tall` by itself.
+   */
+  readonly flat?: boolean;
 }
 
 export interface SheetResult<T> {
@@ -43,24 +57,24 @@ export async function openSheet<T>(
   modalController: ModalController,
   options: SheetOptions,
 ): Promise<SheetResult<T>> {
-  const classes = [
-    'bq-sheet',
-    ...(options.tall ? ['bq-sheet--tall'] : []),
-    ...(options.wide ? ['bq-sheet--wide'] : []),
-    ...(options.seeThrough ? ['bq-sheet--see-through'] : []),
-  ];
   const modal = await modalController.create({
     component: options.component,
-    cssClass: classes.length === 1 ? classes[0] : classes,
+    cssClass: classesOf(options),
     // One size only, so the grip has nothing to cycle: 'none' takes it out
     // of the tab order and the labels service hides it from screen readers.
     ...(options.tablet
       ? {}
       : { breakpoints: [0, 1], initialBreakpoint: 1, handleBehavior: 'none' }),
     componentProps: options.props,
+    ...(options.id ? { id: options.id } : {}),
     ...dialogAttributes(options),
     ...(options.canDismiss ? { canDismiss: options.canDismiss } : {}),
+    ...(options.above ? { focusTrap: false } : {}),
+    ...(options.flat ? { handle: false } : {}),
   });
+  if (options.above) {
+    endAbove(modal, options.above);
+  }
   await modal.present();
   if (options.focus === 'title') {
     modal.querySelector<HTMLElement>('h1')?.focus();
@@ -69,6 +83,20 @@ export async function openSheet<T>(
   }
   const { data, role } = await modal.onWillDismiss<T>();
   return { data, role };
+}
+
+function classesOf(options: SheetOptions): string | string[] {
+  const looks = Object.entries({
+    'bq-sheet--tall': options.tall,
+    'bq-sheet--wide': options.wide,
+    'bq-sheet--flat': options.flat,
+    // A blur over a brew that runs would be drawn anew with every reading.
+    'bq-sheet--see-through': options.seeThrough || options.above,
+    'bq-sheet--above': options.above,
+  }).filter(([, wanted]) => wanted);
+  return looks.length > 0
+    ? ['bq-sheet', ...looks.map(([name]) => name)]
+    : 'bq-sheet';
 }
 
 /** Name and role of the dialog; Ionic hands them from the host on to it. */

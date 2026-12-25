@@ -12,13 +12,10 @@ import {
   ProviderToken,
   Signal,
   signal,
-  Type,
   untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NgControl } from '@angular/forms';
-
-import { ModalController } from '@ionic/angular';
 
 import { startWith } from 'rxjs';
 
@@ -27,6 +24,11 @@ import { MillModalSelectComponent } from '../app/mill/mill-modal-select/mill-mod
 import { PreparationModalSelectComponent } from '../app/preparation/preparation-modal-select/preparation-modal-select.component';
 import { PreparationToolModalSelectComponent } from '../app/preparation/preparation-tool-modal-select/preparation-tool-modal-select.component';
 import { WaterModalSelectComponent } from '../app/water-section/water/water-modal-select/water-modal-select.component';
+import {
+  Chooser,
+  ChooserKind,
+  EntityChooser,
+} from '../services/entity-chooser';
 import { appText } from '../services/i18n/app-language';
 import { BeanStore } from '../stores/beans/bean.store';
 import {
@@ -39,8 +41,7 @@ import { MillStore } from '../stores/mills/mill.store';
 import { PreparationStore } from '../stores/preparations/preparation.store';
 import { WaterStore } from '../stores/waters/water.store';
 
-export type EntityKind =
-  'bean' | 'mill' | 'water' | 'preparation' | 'preparation-tool';
+export type EntityKind = Exclude<ChooserKind, 'vessel'>;
 
 interface NamedEntry {
   name?: string;
@@ -59,12 +60,13 @@ interface NamedEntries {
 }
 
 interface Picker {
-  readonly chooser: Type<unknown> & { COMPONENT_ID: string };
+  readonly chooser: Chooser;
   readonly store: ProviderToken<NamedEntries>;
 }
 
-/** A function, not a constant: some of these classes are still undefined while
- * an import cycle loads this module. */
+/** The choosers come with the field, so its first tap opens one at once. A
+ * function, not a constant: some of these classes are still undefined while an
+ * import cycle loads this module. */
 function pickerOf(_kind: EntityKind): Picker {
   const pickers: Record<EntityKind, Picker> = {
     bean: { chooser: BeanModalSelectComponent, store: BeanStore },
@@ -82,12 +84,6 @@ function pickerOf(_kind: EntityKind): Picker {
   return pickers[_kind];
 }
 
-interface ChooserResult {
-  selected_values: string[];
-  /** The grinder chooser with burrs: the burrs of the chosen row. */
-  selected_burr?: string;
-}
-
 type Selection = string | readonly string[] | null | undefined;
 
 /**
@@ -102,7 +98,7 @@ type Selection = string | readonly string[] | null | undefined;
 })
 export class EntityPickerDirective implements OnInit {
   private readonly control = inject(NgControl);
-  private readonly modalController = inject(ModalController);
+  private readonly chooser = inject(EntityChooser);
   private readonly el =
     inject<ElementRef<{ selectedText?: string }>>(ElementRef);
   private readonly injector = inject(Injector);
@@ -171,42 +167,35 @@ export class EntityPickerDirective implements OnInit {
     const value = this.value();
     const selectedValues =
       typeof value === 'string' ? [value] : value ? [...value] : [];
-    const picker = pickerOf(this.appEntityPicker());
-    const modal = await this.modalController.create({
-      component: picker.chooser,
-      componentProps: {
-        multiple: this.multiple(),
-        selectedValues,
-        showFinished: this.showFinished(),
-        ...(this.appEntityPicker() === 'preparation-tool'
-          ? {
-              preparationId: this.preparationId(),
-              preparationIds: this.preparationIds(),
-            }
-          : {}),
-        ...(this.burrsOffered()
-          ? {
-              withBurrs: true,
-              selectedBurr: this.millBurr(),
-              keepsBurr: this.keepsBurr(),
-              preparationId: this.preparationId(),
-            }
-          : {}),
-      },
-      id: picker.chooser.COMPONENT_ID,
-      showBackdrop: true,
+    const { chooser } = pickerOf(this.appEntityPicker());
+    const choice = await this.chooser.chooseOnPage(chooser, {
+      multiple: this.multiple(),
+      selectedValues,
+      showFinished: this.showFinished(),
+      ...(this.appEntityPicker() === 'preparation-tool'
+        ? {
+            preparationId: this.preparationId(),
+            preparationIds: this.preparationIds(),
+          }
+        : {}),
+      ...(this.burrsOffered()
+        ? {
+            withBurrs: true,
+            selectedBurr: this.millBurr(),
+            keepsBurr: this.keepsBurr(),
+            preparationId: this.preparationId(),
+          }
+        : {}),
     });
-    await modal.present();
-    const { data } = (await modal.onWillDismiss()) as { data?: ChooserResult };
-    if (data === undefined) {
+    if (!choice) {
       return;
     }
     if (this.burrsOffered()) {
       // Before the grinder, so whoever hears of the change finds both.
-      this.millBurr.set(data.selected_burr);
+      this.millBurr.set(choice.burr);
     }
     this.control.control?.setValue(
-      this.multiple() ? data.selected_values : data.selected_values[0],
+      this.multiple() ? choice.uuids : choice.uuids[0],
     );
   }
 
