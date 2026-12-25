@@ -813,7 +813,9 @@ new code ◀─signal── CollectionStore      entries
   (`brew-form-preview/`) draws the dark head and the cards as `formPreview()`
   (`src/stores/brews/brew-form-preview-rules.ts`) puts the fields of a method
   into them before a brew. Both previews fill in the same example values
-  (`brew-field-examples.ts`).
+  (`brew-field-examples.ts`). What follows from them, as the ratio or the
+  extraction time, the new one works out by the rules of the form
+  (`form-examples.ts`), so it stands there where the form has it.
 - What the new form shows of a field is one plain record, `FieldView`
   (`src/stores/brews/field-view.ts`): its text and unit, where the value comes
   from, whether it can be changed now, what there is to say of it and which of
