@@ -14,6 +14,7 @@ import type {
 import type { Undos } from '../../../stores/brews/brew-entry-held';
 import {
   addedBean,
+  choiceTold,
   chosenBean,
   chosenMethod,
   chosenMill,
@@ -120,6 +121,11 @@ export class BrewEntryEditor {
   /** Takes the last bean, method, grinder or source back. */
   public undoChoice(): boolean {
     return this.state.change(withoutChoice);
+  }
+
+  /** Somebody has seen what the last choice has changed. */
+  public choiceTold(): void {
+    this.state.change(choiceTold);
   }
 
   /** What a field could have got with the last choice. */

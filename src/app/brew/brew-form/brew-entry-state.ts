@@ -21,6 +21,7 @@ import type {
   InSession,
   NextHeld,
 } from '../../../stores/brews/brew-entry-held';
+import { isUntold } from '../../../stores/brews/brew-entry-held-choice-rules';
 import {
   afterEvent,
   keptAt,
@@ -108,6 +109,8 @@ export class BrewEntryState {
   public readonly keptAt = computed(() => this.now().keptAt);
   /** What the brew was to begin with at its machine is not there any more. */
   public readonly isChoiceGone = computed(() => this.now().isChoiceGone);
+  /** Nobody has been told yet what the last bean, method, grinder or source has changed. */
+  public readonly isUntold = computed(() => isUntold(this.now()));
   /** What a brew with this method and grinder is asked for, see `shownFields()`. */
   public readonly fields = computed(() =>
     withShotTime(

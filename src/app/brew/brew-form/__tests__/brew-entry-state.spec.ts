@@ -518,6 +518,29 @@ describe('a choice in the form of a brew', () => {
     });
   });
 
+  it('is still to be told of, until somebody has seen what it has changed', () => {
+    const brew = new HeldBrew({ by: 'method', method: 'espresso' });
+    const isUntold = () => brew.state.isUntold();
+    expect(isUntold()).toBeFalse();
+
+    brew.editor.chooseBean('brazil');
+    brew.editor.type('grind_weight', '18,5');
+    expect(isUntold()).toBeTrue();
+    brew.editor.choiceTold();
+    expect(isUntold()).toBeFalse();
+
+    // The one before was told already.
+    brew.editor.chooseMethod('v60');
+    expect(isUntold()).toBeTrue();
+    brew.editor.undoChoice();
+    expect(brew.state.entry().draft.change?.of).toBe('bean_type');
+    expect(isUntold()).toBeFalse();
+
+    brew.editor.chooseMethod('v60');
+    brew.session.start('scaleWeight');
+    expect(isUntold()).toBeFalse();
+  });
+
   it('put right after the shot can be taken back like any other', () => {
     const stand = { name: 'stand', archived: false, config: { uuid: 'stand' } };
     const methods = [espresso(), v60({ tools: [stand] } as never)];

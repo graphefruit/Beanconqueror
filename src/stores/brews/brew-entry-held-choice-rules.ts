@@ -1,4 +1,4 @@
-import { isEqual } from 'lodash';
+import { isEqual, omit } from 'lodash';
 
 import {
   inMilliseconds,
@@ -142,6 +142,7 @@ function withOther(
         changed && dropsTime
           ? { ...after, changed: { ...changed, time } }
           : after,
+      untold: entry.draft,
       ...(isOtherMethod && { isChoiceGone: false }),
     },
     ...clockAfter(entry, after, undefined),
@@ -194,4 +195,14 @@ export function withoutChoice(
     ...(now.phase === 'before' &&
       clockAfter(entry, after, entry.changed?.time)),
   };
+}
+
+/** Whether the last choice is still to be told of; one before it that comes back was told. */
+export function isUntold({ entry, untold }: HeldEntry): boolean {
+  return untold !== undefined && entry.draft.change?.before === untold;
+}
+
+/** Somebody has seen what the last choice has changed. */
+export function choiceTold(held: HeldEntry): NextHeld {
+  return { held: omit(held, 'untold') };
 }
