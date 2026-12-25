@@ -42,8 +42,6 @@ let nextId = 0;
   imports: [IonIcon, WordsPipe],
   templateUrl: './field-choice.component.html',
   styleUrl: './field-choice.component.scss',
-  // A name on it is hyphenated as on every redesigned page, wherever the box stands.
-  host: { class: 'bq-page' },
 })
 export class FieldChoiceComponent {
   private readonly translated = appText();

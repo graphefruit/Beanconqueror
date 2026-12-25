@@ -15,7 +15,7 @@ import { missing, TOOLS, VESSEL, WATER } from './example-fields';
     '../../../../../theme/_bq-blocks.scss',
     '../../../../../test-utils/drawn-part.scss',
   ],
-  template: `<div class="page" [style.width.px]="width()" [dir]="dir()">
+  template: `<div class="page bq-page" [style.width.px]="width()" [dir]="dir()">
     <app-field-choice [view]="view()" (told)="told.push($event)" />
   </div>`,
 })
