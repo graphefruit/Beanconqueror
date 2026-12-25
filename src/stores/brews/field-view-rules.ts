@@ -18,6 +18,7 @@ import {
   type FieldOfKind,
 } from './brew-fields';
 import {
+  fieldKeyboard,
   fieldNumber,
   fieldText,
   isTypedField,
@@ -319,6 +320,7 @@ export function fieldView(
     hint: hintOf(key, value, facts, words.t),
     from: text === '' && from !== 'computed' ? 'empty' : from,
     state: fieldState(key, facts),
+    ...(isTypedField(key) && { keyboard: fieldKeyboard(key, words) }),
     fresh: (facts.entry.draft.change?.fields ?? []).some(
       ({ field, became }) => field === key && became === 'changed',
     ),

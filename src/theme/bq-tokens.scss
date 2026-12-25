@@ -581,6 +581,9 @@ brew-timer,
   --motion-live-ease: cubic-bezier(0.3, 0, 0.1, 1);
   // A bar from one reading of the scale to the next, at an even pace.
   --motion-reading: 120ms;
+  // The full bar answers once, as the weight arrives at its target.
+  --motion-arrive: 320ms;
+  --motion-arrive-ease: cubic-bezier(0.3, 0, 0.2, 1);
   // The digits that a step of − or + changes roll to their new place.
   --motion-roll: 150ms;
   --motion-roll-ease: cubic-bezier(0.3, 0, 0.2, 1);

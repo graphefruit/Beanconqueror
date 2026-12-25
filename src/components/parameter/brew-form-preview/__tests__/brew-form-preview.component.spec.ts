@@ -160,9 +160,9 @@ describe('The preview of the form that is built anew', () => {
       'Kaffeebezugszeit: 2:22',
       'Kaffee je Liter: 60 g/l',
       'Blooming-Zeit / Preinfusion: 0:30',
-      'Temperatur Zeit: 0:45',
       'Gelöste Stoffe (TDS): 1,35 %',
       'Extraktionsausbeute: 20,7 %',
+      'Temperatur Zeit: 0:45',
     ]);
     expect(boxesIn(cardOf('Bewertung')).slice(0, 2)).toEqual([
       'Notizen: Süß, klar',

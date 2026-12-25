@@ -164,16 +164,17 @@ describe('The times of a brew', () => {
       const fields = await openNew();
 
       await form.tap(`Start timer: ${field}`);
-      await form.wait(4000);
+      await form.wait(4600);
       await form.tap(`Pause timer: ${field}`);
       await form.wait(5000);
       expect(await fields.shown(field)).toBe('0:04');
       await form.tap(`Resume timer: ${field}`);
-      await form.wait(3000);
+      await form.wait(3700);
       await form.tap(`Pause timer: ${field}`);
 
-      expect(await fields.shown(field)).toBe('0:07');
-      expect((await form.save())[TIMES[field]]).toBe(7);
+      // It goes on with the part of a second that nobody sees.
+      expect(await fields.shown(field)).toBe('0:08');
+      expect((await form.save())[TIMES[field]]).toBe(8);
     });
 
     it(`are taken with their milliseconds where those are shown: ${field}`, async () => {

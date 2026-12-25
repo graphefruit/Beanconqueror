@@ -1,0 +1,35 @@
+@if (place().tap; as tap) {
+  <button
+    type="button"
+    class="value"
+    [attr.aria-haspopup]="tap === 'devices' ? 'dialog' : null"
+    (click)="tapped.emit()"
+  >
+    <ng-container [ngTemplateOutlet]="content" />
+  </button>
+} @else {
+  <div class="value"><ng-container [ngTemplateOutlet]="content" /></div>
+}
+
+<!-- The number, what stands behind it and what is said after it are written, see write(). -->
+<ng-template #content>
+  <span class="visually-hidden">{{ place().said.before }}&ngsp;</span>
+  <span class="figure bq-figure" [class.bare]="!place().unit && !fit()">
+    <span class="digits">
+      <span #number [class.underlined]="place().tap === 'zeroPressure'"></span>
+      <span #rest class="rest" aria-hidden="true"></span>
+    </span>
+    @if (place().unit; as unit) {
+      <small aria-hidden="true" [textContent]="' ' + unit"></small>
+    }
+  </span>
+  <span class="visually-hidden">&ngsp;<span #said></span></span>
+  @if (place().name; as name) {
+    <span class="named" aria-hidden="true">
+      <app-line-name [text]="name" [color]="place().color" />
+      @if (place().state; as state) {
+        <span class="state">{{ state }}</span>
+      }
+    </span>
+  }
+</ng-template>

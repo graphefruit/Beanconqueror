@@ -1,4 +1,3 @@
-import { listText } from '../core/list-text';
 import type { DeepReadonly } from '../core/read-only';
 import { amountText } from '../core/value-text';
 import { burrLabel, shownBurrName } from '../mills/burr-rules';
@@ -64,7 +63,7 @@ function toolNames(
       values.method_of_preparation_tools.includes(config.uuid),
     )
     .map(({ name }) => name);
-  return names.length > 0 ? listText(names, sources.words.language) : undefined;
+  return names.length > 0 ? names.join(', ') : undefined;
 }
 
 /**

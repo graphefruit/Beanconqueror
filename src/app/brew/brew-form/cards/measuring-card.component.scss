@@ -1,0 +1,125 @@
+@use '../../../../theme/paper-card';
+
+:host {
+  display: block;
+  container-type: inline-size;
+}
+
+section {
+  @include paper-card.surface;
+  hyphens: manual;
+}
+
+app-note-line,
+.lead-on {
+  margin-inline: var(--bq-card-pad);
+  border-block-start: 1px solid var(--bq-card-line);
+}
+
+.import {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--bq-space-1) * 2.5);
+  min-height: calc(var(--bq-space-1) * 13);
+  margin: 0;
+  padding: calc(var(--bq-space-1) * 1.5) var(--bq-card-pad);
+  font-size: var(--bq-type-group);
+  line-height: 1.35;
+
+  ion-icon {
+    flex: none;
+    inline-size: calc(var(--bq-space-1) * 5.5);
+    block-size: calc(var(--bq-space-1) * 5.5);
+    color: var(--bq-text-secondary);
+  }
+}
+
+.lead-on {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--bq-space-2);
+  min-height: calc(var(--bq-space-1) * 12.5);
+  padding-block: calc(var(--bq-space-1) * 0.75) calc(var(--bq-space-1) * 0.5);
+}
+
+.reference {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--bq-touch-target);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--bq-radius-control);
+  background: none;
+  color: var(--bq-text-primary);
+  font: inherit;
+  font-size: var(--bq-type-group);
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: start;
+  overflow-wrap: break-word;
+  cursor: pointer;
+
+  &:active {
+    opacity: 0.6;
+  }
+
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: 0;
+  }
+
+  // The words keep the room for the arrow, so that never begins a line without one of them.
+  span {
+    padding-inline-end: 1.12em;
+  }
+
+  ion-icon {
+    inline-size: 1em;
+    block-size: 1em;
+    margin-inline-start: -1em;
+    color: var(--bq-text-secondary);
+    vertical-align: -0.14em;
+  }
+}
+
+.live {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--bq-space-1) * 1.5);
+  max-width: 100%;
+  margin: 0;
+  padding-inline: calc(var(--bq-space-1) * 2.75) calc(var(--bq-space-1) * 3.5);
+
+  ion-icon {
+    flex: none;
+    inline-size: calc(var(--bq-space-1) * 4.5);
+    block-size: calc(var(--bq-space-1) * 4.5);
+  }
+}
+
+@container (max-width: 20.3em) {
+  .reference,
+  .live {
+    font-size: var(--bq-type-caption);
+  }
+
+  .live {
+    padding-inline: var(--bq-space-2) calc(var(--bq-space-1) * 2.75);
+  }
+}
+
+@container (max-width: 16.2em) {
+  .lead-on {
+    flex-direction: column;
+    align-items: stretch;
+    padding-block: var(--bq-space-1) var(--bq-space-2);
+  }
+
+  .reference {
+    flex: none;
+  }
+}

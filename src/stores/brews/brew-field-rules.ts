@@ -101,7 +101,10 @@ export interface CardFacts {
    * machine or of the webhook, what is measured, the curve, the way to the fields.
    */
   readonly filled: ReadonlySet<BrewCard>;
-  /** Whether a field holds anything; asked of the values that are worked out. */
+  /**
+   * Whether a value that is worked out has a box before there is a result: as there is something
+   * to show of it, or was before the brew began.
+   */
   readonly hasValue: (key: BrewFieldKey) => boolean;
 }
 

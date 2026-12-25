@@ -73,7 +73,7 @@ describe('what a brew is made with, by its names', () => {
       mill: 'Comandante',
       water: 'Volvic',
       vessel: 'Jug',
-      method_of_preparation_tool: 'Sieve and Paper',
+      method_of_preparation_tool: 'Sieve, Paper',
     });
   });
 

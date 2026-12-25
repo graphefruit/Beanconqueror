@@ -6,14 +6,27 @@ import {
   output,
 } from '@angular/core';
 
-import { TranslatePipe } from '@ngx-translate/core';
-
-import { BREW_FIELDS } from '../../../../stores/brews/brew-fields';
+import {
+  BREW_FIELDS,
+  type BrewField,
+} from '../../../../stores/brews/brew-fields';
 import type { FieldView } from '../../../../stores/brews/field-view';
 import type { Told } from '../told';
 import { FieldAmountComponent } from './field-amount.component';
+import { FieldCellComponent } from './field-cell.component';
 import { FieldChoiceComponent } from './field-choice.component';
 import { FieldClockComponent } from './field-clock.component';
+
+type Part = 'amount' | 'choice' | 'clock' | 'cell';
+
+/** What takes more than typing or reading; any other field is the box alone. */
+const PARTS: Readonly<Partial<Record<BrewField['kind'], Part>>> = {
+  choice: 'choice',
+  choices: 'choice',
+  moment: 'choice',
+  clock: 'clock',
+  amount: 'amount',
+};
 
 /** One field of a brew in a card, by its kind. */
 @Component({
@@ -21,34 +34,33 @@ import { FieldClockComponent } from './field-clock.component';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     FieldAmountComponent,
+    FieldCellComponent,
     FieldChoiceComponent,
     FieldClockComponent,
-    TranslatePipe,
   ],
   template: `
-    @switch (kind()) {
-      @case ('clock') {
-        <app-field-clock [view]="view()" (told)="told.emit($event)" />
-      }
+    @switch (part()) {
       @case ('amount') {
         <app-field-amount [view]="view()" (told)="told.emit($event)" />
       }
       @case ('choice') {
         <app-field-choice [view]="view()" (told)="told.emit($event)" />
       }
-      @case ('choices') {
-        <app-field-choice [view]="view()" (told)="told.emit($event)" />
+      @case ('clock') {
+        <app-field-clock [view]="view()" (told)="told.emit($event)" />
       }
       @default {
-        {{ view().label | translate }}: {{ view().text || '–' }}
-        {{ view().text && view().unit }}
+        <app-field-cell [view]="view()" (told)="told.emit($event)" />
       }
     }
   `,
+  styles: ':host { display: contents; }',
 })
 export class BrewFieldComponent {
   public readonly view = input.required<FieldView>();
   public readonly told = output<Told>();
 
-  protected readonly kind = computed(() => BREW_FIELDS[this.view().key].kind);
+  protected readonly part = computed<Part>(
+    () => PARTS[BREW_FIELDS[this.view().key].kind] ?? 'cell',
+  );
 }

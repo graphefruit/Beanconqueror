@@ -4,6 +4,7 @@ import type { AppText } from '../../interfaces/i18n/appText';
 import {
   BesideDevice,
   BrewDevice,
+  CellValue,
   DeviceFacts,
   hasPlace,
   isInReach,
@@ -17,7 +18,7 @@ import {
   VALUE_OF,
 } from './device-standing-rules';
 import { againKey, DEVICE_ROLES, DeviceKey, DeviceWords } from './device-text';
-import { liveValueName } from './live-view-rules';
+import { liveValueName, longestText } from './live-view-rules';
 
 /**
  * The devices of a brew in words: a place for each value and a row for each device; what
@@ -70,6 +71,8 @@ export interface ReadingCell extends Place {
   readonly state: string;
   /** Beside the name of the value, where that stands for the device: "ignored". */
   readonly note?: string;
+  /** The longest number that comes there as a rule, "36.0": so much room it needs. */
+  readonly longest: string;
   /** Nobody sends it now, so a dash stands there and never the last number. */
   readonly away: boolean;
 }
@@ -77,7 +80,7 @@ export interface ReadingCell extends Place {
 /** A place for each value that the brew gets, and for each whose device is missed. */
 export function readingCells(
   facts: DeviceFacts,
-  { t }: DeviceWords,
+  { t, language }: DeviceWords,
 ): ReadingCell[] {
   return placesOf(facts).map(({ value, device }) => {
     const standing = standingOf(device, facts);
@@ -87,6 +90,7 @@ export function readingCells(
       name: nameOf(device, facts, t),
       state: stateOf(device, facts, t),
       ...(standing === 'ignored' && { note: t('LIVE.IGNORED') }),
+      longest: longestText(value, facts.sources.kind, language),
       away:
         !isInReach(standing) ||
         silenceOf(device, facts) !== undefined ||
@@ -104,6 +108,16 @@ export function cellsNamedBy(
 ): 'device' | 'value' {
   const names = new Set(cells.map(({ name }) => name));
   return cells.length > 2 || names.size < cells.length ? 'value' : 'device';
+}
+
+/** Who sends a value, "Bookoo Themis". */
+export type SenderNames = Readonly<Partial<Record<CellValue, string>>>;
+
+/** For a place that shows more values than those that a device sends, as the plate of a brew. */
+export function sourceNames(
+  cells: readonly Pick<ReadingCell, 'value' | 'name'>[],
+): SenderNames {
+  return Object.fromEntries(cells.map(({ value, name }) => [value, name]));
 }
 
 /** A device in the sheet. */

@@ -1,0 +1,22 @@
+@let name = view().label | translate;
+<app-field-cell [view]="view()" (told)="told.emit($event)">
+  @if (canReset()) {
+    <button
+      bqEnd
+      type="button"
+      [attr.aria-label]="('A11Y.RESET_TIMER' | translate) + ': ' + name"
+      (click)="press('reset')"
+    >
+      <ion-icon name="refresh-outline" aria-hidden="true" />
+    </button>
+  }
+  <button
+    #mainKey
+    bqEnd
+    type="button"
+    [attr.aria-label]="(main().name | translate) + ': ' + name"
+    (click)="press(main().press)"
+  >
+    <ion-icon [name]="main().icon" aria-hidden="true" />
+  </button>
+</app-field-cell>

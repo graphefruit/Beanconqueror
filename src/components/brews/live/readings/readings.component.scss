@@ -1,0 +1,114 @@
+// On a card: each value is a key of its own, and a line parts it from the one before.
+:host {
+  display: block;
+  container-type: inline-size;
+}
+
+ul {
+  --least: calc(var(--bq-space-1) * 14.5);
+  --size: var(--bq-type-card-value);
+  --edge: var(--bq-space-3);
+  --inset-block: calc(var(--bq-space-1) * 1.75);
+  --inset-inline: var(--edge) calc(var(--bq-space-1) * 1.5);
+  --ring-offset: calc(var(--bq-focus-ring-width) * -1);
+  display: grid;
+  grid-template-columns: repeat(var(--places), minmax(min-content, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+app-reading {
+  block-size: 100%;
+}
+
+li {
+  position: relative;
+  min-inline-size: 0;
+  min-block-size: var(--least);
+
+  + li::before {
+    content: '';
+    position: absolute;
+    inset-block: calc(var(--bq-space-1) * 2.5);
+    inset-inline-start: 0;
+    border-inline-start: 1px solid var(--bq-card-line);
+  }
+
+  // Room for the arrow, which belongs to the key.
+  &:has(> ion-icon) {
+    --inset-inline: var(--edge) var(--bq-space-8);
+  }
+}
+
+ion-icon {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: calc(var(--bq-space-1) * 2.5);
+  inline-size: calc(var(--bq-space-1) * 4.5);
+  block-size: calc(var(--bq-space-1) * 4.5);
+  margin-block: auto;
+  color: var(--bq-text-secondary);
+  pointer-events: none;
+}
+
+// The device is what such a card is about, so its name is strong. It stands beside the number.
+:host(.one:not(.large)) ul {
+  --layout: grid;
+  --rows: center;
+  --between: calc(var(--bq-space-1) * 3.5);
+  --name-size: var(--bq-type-group);
+  --name-weight: 600;
+  --name-color: var(--bq-text-primary);
+}
+
+@container (max-width: 20.3em) {
+  ul {
+    --size: var(--bq-type-subhead);
+    --edge: calc(var(--bq-space-1) * 2.5);
+  }
+
+  :host(.four:not(.large)) {
+    ul {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    li:nth-child(n + 3) {
+      border-block-start: 1px solid var(--bq-card-line);
+    }
+
+    li:nth-child(3)::before {
+      content: none;
+    }
+  }
+}
+
+// Large text: a row for each, the name behind the number.
+@container (max-width: 15.4em) {
+  :host(:not(.large)) {
+    ul {
+      --least: var(--bq-space-12);
+      --layout: grid;
+      --rows: center;
+      --align: baseline;
+      --between: calc(var(--bq-space-1) * 2.5);
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    li + li {
+      border-block-start: 1px solid var(--bq-card-line);
+
+      &::before {
+        content: none;
+      }
+    }
+  }
+}
+
+// And below it at the largest.
+@container (max-width: 11.9em) {
+  :host(:not(.large)) ul,
+  :host(.one:not(.large)) ul {
+    --layout: block;
+  }
+}

@@ -24,6 +24,7 @@ import { CELL_TRACKS, CellPlace } from '../cell-grid/cell-grid-layout';
 import { RecognisedMarkComponent } from '../recognised-mark/recognised-mark.component';
 import { SelectOnFocusDirective } from '../select-on-focus/select-on-focus.directive';
 import { TypeaheadComponent } from '../typeahead/typeahead.component';
+import { formattedCaret } from './formatted-caret';
 
 let nextId = 0;
 
@@ -110,6 +111,8 @@ export class CellComponent {
   public readonly hint = input('');
   /** New since something else was chosen: a line under the value. */
   public readonly fresh = input(false);
+  /** The same in words for a screen reader, e.g. "new after the change". */
+  public readonly freshSaid = input('');
   public readonly required = input(false);
   /** Translation key of what is wrong with the value; replaces source and hint. */
   public readonly error = input('');
@@ -132,6 +135,8 @@ export class CellComponent {
    * whose colon the form sets; the field shows the result at once.
    */
   public readonly format = input<((typed: string) => string) | null>(null);
+  /** What Enter does, for the keyboard of the phone; its form does it. */
+  public readonly enterKeyHint = input<'next' | 'done' | null>(null);
   public readonly scalePressed = output();
   /** How many suggestions show, for the page to say; 0 once the list closes. */
   public readonly suggestionCount = output<number>();
@@ -152,6 +157,7 @@ export class CellComponent {
   protected readonly unitId = `${this.id}-unit`;
   protected readonly saidId = `${this.id}-said`;
   protected readonly noteId = `${this.id}-note`;
+  protected readonly freshId = `${this.id}-fresh`;
 
   private readonly labelText =
     viewChild.required<ElementRef<HTMLElement>>('labelText');
@@ -227,10 +233,14 @@ export class CellComponent {
       ...(this.unitSaid() && this.unitShown() ? [this.unitId] : []),
     ].join(' '),
   );
+  protected readonly newSaid = computed(() =>
+    this.fresh() ? this.freshSaid() : '',
+  );
   protected readonly describedBy = computed(
     () =>
       [
         this.error() || this.hint() || this.source() ? this.noteId : '',
+        this.newSaid() ? this.freshId : '',
         this.warnedBy(),
       ]
         .filter((id) => id)
@@ -276,9 +286,14 @@ export class CellComponent {
     const field = event.target as HTMLInputElement;
     const format = this.format();
     if (format) {
+      const { value: typed, selectionStart: caret } = field;
       // Also when the result equals the value before: the binding would
       // not write it back, and the field would keep the typed text.
-      field.value = format(field.value);
+      field.value = format(typed);
+      if (this.box()) {
+        const at = formattedCaret(typed, caret, field.value);
+        field.setSelectionRange(at, at);
+      }
     }
     if (!this.typing && this.inDigits()) {
       const { width } = field.closest('app-cell').getBoundingClientRect();

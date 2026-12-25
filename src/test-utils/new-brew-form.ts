@@ -11,7 +11,7 @@ type Page = BrewNewPage | BrewStoredPage;
 type PageDialog = Type<Page> & { readonly COMPONENT_ID: string };
 
 /** Fails a spec that asks the new form for more than there is of it. */
-const notBuilt = (): never => {
+export const notBuilt = (): never => {
   throw new Error('The new form of a brew does not have this yet');
 };
 

@@ -8,6 +8,10 @@ export interface CardHead {
 
 /** Those of the cards that hold fields to choose; what else has a heading gets its row here. */
 export const CARD_HEADS: Readonly<Partial<Record<BrewCard, CardHead>>> = {
+  recipe: {
+    title: 'BREW_DETAIL_GROUP_RECIPE',
+    icon: 'beanconqueror-nodo-droplet',
+  },
   grinding: {
     title: 'BREW_DETAIL_GROUP_GRIND',
     icon: 'beanconqueror-nodo-coffee-grinder',

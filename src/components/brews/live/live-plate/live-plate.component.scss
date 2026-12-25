@@ -1,0 +1,239 @@
+:host {
+  --body: var(--bq-type-body);
+  --group: var(--bq-type-group);
+  --caption: var(--bq-type-caption);
+  --label: var(--bq-type-label);
+  display: flex;
+  flex-direction: column;
+  container-type: inline-size;
+}
+
+// `--first` and `--second` are the widths that the two large numbers can come to, in font
+// sizes. So both find room from the start on, and none gets smaller while the brew runs.
+.plate {
+  --most: min(29.2cqi, 15.5vh, 128px);
+  --share: 0.64;
+  --between: var(--bq-space-4);
+  --unit-size: max(var(--bq-type-group), 0.17 * var(--most));
+  --unit: calc(0.9 * var(--unit-size));
+  --lead: min(
+    var(--most),
+    (100cqi - var(--between) - var(--unit)) /
+      (var(--first) + var(--share) * var(--second, 0))
+  );
+  --beside: calc(var(--share) * var(--lead));
+
+  // However large the text of the device is, the chart below needs its room.
+  --bq-live-value: min(var(--bq-type-headline), 30px);
+  --bq-type-body: min(var(--body), 24px);
+  --bq-type-group: min(var(--group), 22px);
+  --bq-type-caption: min(var(--caption), 22px);
+  --bq-type-label: min(var(--label), 20px);
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: calc(var(--bq-space-1) * 3.5);
+  hyphens: manual;
+}
+
+.hundreds {
+  --most: min(24.4cqi, 13.4vh, 116px);
+  --share: 0.72;
+}
+
+.numbers {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+// The time gets the room that the other one leaves, so that ten minutes stay as large as
+// they can. It stands at the edge of the plate.
+app-reading {
+  --size: var(--lead);
+  --place: calc(var(--first) * var(--lead));
+
+  &:not(:first-child) {
+    --size: var(--beside);
+  }
+
+  &.time {
+    --place: calc(
+      100cqi - var(--between) - var(--unit) - var(--first) * var(--lead)
+    );
+  }
+}
+
+.timed {
+  --unit: calc(1.9 * var(--unit-size));
+
+  .time {
+    --digits-at: start;
+    --place: calc(
+      100cqi - var(--between) - var(--unit) - var(--second, 0) * var(--beside)
+    );
+  }
+
+  .pressure {
+    --place: calc(var(--second) * var(--beside));
+  }
+}
+
+:host-context([dir='rtl']) {
+  .time {
+    --digits-at: start;
+  }
+
+  .timed .time {
+    --digits-at: end;
+  }
+}
+
+// The sentence takes the room of the values, which come once the brew runs. Its second half
+// goes into a column of its own where it does not fit below the first, out of sight and still
+// said.
+.waits {
+  position: relative;
+
+  app-readings {
+    visibility: hidden;
+
+    + p {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-flow: column wrap;
+      overflow: hidden;
+
+      > * {
+        inline-size: 100%;
+      }
+    }
+  }
+}
+
+p {
+  margin: 0;
+  font-size: var(--bq-type-body);
+  line-height: 1.4;
+
+  b {
+    display: block;
+    font-weight: 600;
+  }
+
+  span {
+    display: block;
+    color: var(--bq-text-secondary);
+    font-size: var(--bq-type-caption);
+  }
+}
+
+app-note-line {
+  margin-block-end: calc(var(--bq-space-1) * -1.25);
+  border-block-start: 1px solid var(--bq-border-field);
+}
+
+// Nothing measures the brew: the time alone, a little above the middle.
+.clock {
+  --most: min(41.4cqi, 34vh, 220px);
+  --unit: 0px;
+  --between: 0px;
+  justify-content: center;
+  padding-block-end: 12vh;
+
+  .numbers {
+    justify-content: center;
+  }
+
+  .time {
+    --place: calc(var(--first) * var(--lead));
+  }
+}
+
+@media (max-height: 600px) {
+  .plate {
+    gap: calc(var(--bq-space-1) * 2.5);
+  }
+}
+
+@container (max-width: 15.4em) {
+  .plate {
+    gap: var(--bq-space-2);
+  }
+
+  p {
+    line-height: 1.3;
+  }
+}
+
+// A phone that lies on its side has its chart beside the plate.
+@media (orientation: landscape) and (max-height: 500px) {
+  .plate {
+    --most: min(11.6vw, 26vh);
+  }
+
+  .hundreds {
+    --most: min(9.6vw, 22vh);
+  }
+
+  .clock {
+    --most: 34vh;
+  }
+}
+
+// A tablet has the room for text of any size.
+@container (min-width: 800px) {
+  .plate {
+    --bq-live-value: var(--bq-type-title);
+    --bq-type-body: var(--body);
+    --bq-type-group: var(--group);
+    --bq-type-caption: var(--caption);
+    --bq-type-label: var(--label);
+  }
+}
+
+// There the values stand beside the large numbers, unless the text is large.
+@container (min-width: 800px) and (min-width: 42em) {
+  .plate {
+    --most: 132px;
+    --share: 0.697;
+    --bq-live-columns: minmax(min-content, 0.9fr) minmax(min-content, 1fr)
+      minmax(min-content, 1.1fr) minmax(min-content, 1.3fr);
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: end;
+    gap: calc(var(--bq-space-1) * 3.5) calc(var(--bq-space-1) * 14);
+  }
+
+  .numbers {
+    gap: var(--bq-space-12);
+  }
+
+  app-reading.time {
+    --place: calc(var(--second) * var(--beside));
+  }
+
+  .timed app-reading.time {
+    --place: calc(var(--first) * var(--lead));
+  }
+
+  .small {
+    padding-block-end: var(--bq-space-1);
+  }
+
+  app-target-bar,
+  app-note-line {
+    grid-column: 1 / -1;
+  }
+
+  app-target-bar {
+    grid-row: 2;
+  }
+
+  .clock {
+    --most: 260px;
+    display: flex;
+  }
+}

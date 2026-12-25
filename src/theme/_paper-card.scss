@@ -27,3 +27,9 @@
     color: var(--bq-brass);
   }
 }
+
+// The boxes of its fields, below the heading.
+@mixin boxes {
+  padding: calc(var(--bq-space-1) * 1.5) var(--bq-card-pad)
+    calc(var(--bq-space-1) * 3.25);
+}

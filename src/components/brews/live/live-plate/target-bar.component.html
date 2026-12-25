@@ -1,0 +1,37 @@
+<div class="way" [class.hidden]="view().lost">
+  @if (view().bar === 'none') {
+    <span class="no-bar"></span>
+  } @else {
+    <app-rest-bar large [class.pale]="view().isIgnored" [waiting]="view().bar === 'runs'" />
+  }
+  <div class="below" [class.hidden]="view().bar === 'runs'">
+    <span class="weight">
+      <app-line-name aria-hidden="true" [text]="view().name" [color]="view().color" />
+      @if (view().key; as key) {
+        <button type="button" [attr.aria-label]="key.said" (click)="pressed.emit(key.action)">
+          <ion-icon aria-hidden="true" [name]="key.icon" />
+          <span>{{ key.text }}</span>
+        </button>
+      }
+    </span>
+    @if (view().target; as target) {
+      <span class="visually-hidden">{{ target.said }}</span>
+      <app-sentence
+        aria-hidden="true"
+        class="target"
+        [class.ignored]="view().isIgnored"
+        [text]="target.text"
+      />
+    }
+  </div>
+</div>
+@if (view().lost; as lost) {
+  <p #lost class="lost">
+    <ion-icon name="beanconqueror-nodo-kitchen-scale" aria-hidden="true" />
+    <span class="long">
+      <b>{{ lost.text }}</b>
+      <span [class.warn]="lost.lacks">{{ lost.more }}</span>
+    </span>
+    <b class="short" aria-hidden="true" [class.warn]="lost.lacks">{{ lost.lacks ?? lost.text }}</b>
+  </p>
+}

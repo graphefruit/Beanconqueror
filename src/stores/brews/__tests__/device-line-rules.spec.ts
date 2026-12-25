@@ -14,6 +14,7 @@ import {
   deviceLines,
   deviceStatus,
   readingCells,
+  sourceNames,
 } from '../device-line-rules';
 import type { DeviceFacts } from '../device-standing-rules';
 import type { DeviceKey } from '../device-text';
@@ -305,6 +306,40 @@ describe('the devices of a brew', () => {
       });
       expect(cellsNamedBy(readingCells(facts, GERMAN))).toBe('value');
     });
+
+    it('with the longest number that comes there in such a brew', () => {
+      const longest = (brew: string, words = GERMAN) =>
+        readingCells(factsOf(brew), words).map(
+          ({ value, longest: text }) => `${value} ${text}`,
+        );
+
+      expect(longest('scale pressureSensor thermometer')).toEqual([
+        'weight 36,0',
+        'pressure 10,0',
+        'temperature 93,0',
+      ]);
+      expect(longest('filter cells', ENGLISH)).toEqual([
+        'weight 250.0',
+        'secondWeight 220.0',
+      ]);
+    });
+
+    it('and tell for each who sends it, also a device that is gone', () => {
+      const names = (brew: string) =>
+        sourceNames(readingCells(factsOf(brew), GERMAN));
+
+      expect(names('XENIA scale')).toEqual({
+        weight: 'Bookoo Themis',
+        pressure: 'Xenia',
+        temperature: 'Xenia',
+      });
+      expect(names('filter cells')).toEqual({
+        weight: 'Bookoo Themis',
+        secondWeight: 'Bookoo Themis',
+      });
+      expect(names('-pressureSensor')).toEqual({ pressure: 'Popsicle' });
+      expect(names('filter')).toEqual({});
+    });
   });
 
   it('show both weights of a scale with two cells, but not for an espresso', () => {
@@ -551,6 +586,31 @@ describe('the devices of a brew', () => {
       expect(more({ stopsAt: BY_MACHINE, state: STATES.done })).toMatch(
         /^Schalte/,
       );
+    });
+
+    it('say in the fewest words what the app does not do then, where there is room for no more', () => {
+      const lacks = (brew: string, changes: Partial<DeviceFacts>) =>
+        deviceWarnings(factsOf(brew, changes), GERMAN)[0].lacks;
+      const silent = { silent: { scale: SCALE } };
+
+      expect(lacks('SANREMO_YOU -scale', { stopsAt: BY_MACHINE })).toBe(
+        'Ohne Waage kein Stopp',
+      );
+      expect(lacks('SANREMO_YOU -scale', { stopsAt: BY_WEBHOOK })).toBe(
+        'Ohne Waage kein Stopp',
+      );
+      expect(lacks('filter -scale', { state: WAITS_FOR_SCALE })).toBe(
+        'Ohne Waage kein Start',
+      );
+      expect(lacks('scale', { ...silent, stopsAt: BY_MACHINE })).toBe(
+        'Ohne Gewicht kein Stopp',
+      );
+      expect(lacks('scale', { ...silent, state: WAITS_FOR_SCALE })).toBe(
+        'Ohne Gewicht kein Start',
+      );
+      expect(lacks('SANREMO_YOU -scale', { stopsAt: null }))
+        .withContext('nothing is missing')
+        .toBeUndefined();
     });
 
     it('name one that has gone beside it as well', () => {
@@ -1137,6 +1197,7 @@ describe('the devices of a brew', () => {
         devices: ['scale'],
         text: 'Scale not connected',
         more: 'Without a scale the app does not stop.',
+        lacks: 'No scale, no stop',
         key: {
           press: 'again',
           text: 'Try again',
