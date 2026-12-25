@@ -15,6 +15,7 @@ import { fileTranslator } from '../../../../../test-utils/translator';
 import {
   earlierGrinds,
   grindView,
+  hasEarlier,
   typedGrind,
   type GrindFacts,
 } from '../grind-view-rules';
@@ -229,6 +230,15 @@ describe('the earlier grind sizes of a bean', () => {
     expect(of('Niche Zero').size.number).toBeUndefined();
     expect(of().hint).toBe('von dir · für eine andere Mühle');
     expect('hint' in grindView(facts('24', CLICKS))).toBeFalse();
+  });
+
+  it('are worth a line where there are any, or where one comes from another bean', () => {
+    const none = { last: [], isOfOtherBean: false };
+    const [one] = last(NUMBER, '14');
+
+    expect(hasEarlier(none)).toBeFalse();
+    expect(hasEarlier({ ...none, last: [one] })).toBeTrue();
+    expect(hasEarlier({ ...none, isOfOtherBean: true })).toBeTrue();
   });
 
   it('can be taken in the shot as well, and not after it', () => {

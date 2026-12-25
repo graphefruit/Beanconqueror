@@ -27,7 +27,7 @@ import { ChosenNameComponent } from './chosen-name.component';
 import { EarlierGrindsComponent } from './earlier-grinds.component';
 import { fitTexts } from './fit-texts';
 import type { GrindView } from './grind-view';
-import { typedGrind } from './grind-view-rules';
+import { hasEarlier, typedGrind } from './grind-view-rules';
 import { isMissing } from './plate-number-rules';
 import { PlateValueComponent } from './plate-value.component';
 import { StepButtonsComponent } from './step-buttons.component';
@@ -71,10 +71,7 @@ export class GrindRowComponent {
   protected readonly isEmpty = computed(() => isMissing(this.grind().size));
   /** Five signs and more need smaller ones. */
   protected readonly isLong = computed(() => this.grind().size.text.length > 4);
-  protected readonly hasEarlier = computed(() => {
-    const { last, isOfOtherBean } = this.grind();
-    return last.length > 0 || isOfOtherBean;
-  });
+  protected readonly hasEarlier = computed(() => hasEarlier(this.grind()));
   protected readonly millNames = computed(() => {
     const { name, detail } = this.grind().mill;
     return [name || NO_VALUE, ...(detail ? [detail] : [])];

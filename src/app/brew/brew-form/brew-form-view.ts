@@ -146,6 +146,11 @@ export class BrewFormView {
   public readonly recipe = this.shown(() =>
     recipeView(this.recipeFacts(), this.isAsked()),
   );
+  /** A sentence leads no plate, so it stands on a card. It goes there once nobody types any more. */
+  private readonly isGrindInWords = keptView(
+    () => isGrindInWords(this.values().grind_size),
+    () => this.typing.isTyping(),
+  );
   private readonly grindFacts = computed<EarlierGrindFacts | undefined>(() => {
     const size = this.fields().get('grind_size');
     return (
@@ -250,10 +255,6 @@ export class BrewFormView {
       ...(stopFrom && { stopFrom }),
       hasFirstDrip: fields.includes('coffee_first_drip_time'),
     };
-  }
-
-  private isGrindInWords(): boolean {
-    return isGrindInWords(this.values().grind_size);
   }
 
   private has(field: BrewFieldKey): boolean {

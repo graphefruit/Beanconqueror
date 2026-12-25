@@ -62,9 +62,9 @@ describe('the grind size in the form of a brew', () => {
   const field = () =>
     form.find<HTMLInputElement>('input[aria-label^="Grind Setting"]');
   const keys = () =>
-    form.all(
+    form.all<HTMLButtonElement>(
       'app-grind-row button, app-earlier-grinds button',
-    ) as HTMLButtonElement[];
+    );
   const key = (name: string) => {
     const found = keys().find((one) => buttonName(one).startsWith(name));
     expect(found).withContext(name).toBeDefined();
@@ -173,6 +173,65 @@ describe('the grind size in the form of a brew', () => {
     expect(form.find('app-grind-row .hint').innerText.trim()).toBe(
       'yours · for another grinder',
     );
+  });
+
+  it('is a sentence on a card of its own, with those before it below', async () => {
+    const ofOffice = { mill: 'office' };
+    await open({
+      brews: [
+        groundAt(10, 'a bit below 4', ofOffice),
+        groundAt(20, 'between 3 and 4', ofOffice),
+      ],
+    });
+    expect(form.all('app-grind-row')).toEqual([]);
+    expect(earlier()).toEqual(['a bit below 4']);
+    expect(form.all('app-grind-card app-earlier-grinds').length).toBe(1);
+    expect(
+      form.find<HTMLTextAreaElement>('app-grind-card textarea').value,
+    ).toBe('between 3 and 4');
+
+    await tap('Take grind size a bit below 4');
+    expect(stored()).toBe('a bit below 4');
+    expect(earlier()).toEqual(['between 3 and 4']);
+  });
+
+  it('waits on the plate with a sentence until nobody types any more, and in its card with a number', async () => {
+    await open();
+    const dose = form.number('Dose');
+    const type = async (
+      into: HTMLInputElement | HTMLTextAreaElement,
+      text: string,
+    ) => {
+      into.focus();
+      into.select();
+      typeKeys(text);
+      await form.drawn();
+    };
+    const places = () => [
+      form.all('app-brew-plate app-grind-row').length,
+      form.all('app-grind-card').length,
+    ];
+    await type(field(), 'between 14 and 15');
+    dose.focus();
+    await form.drawn();
+    expect(stored()).toBe('between 14 and 15');
+    expect(places()).toEqual([1, 0]);
+
+    dose.blur();
+    await form.drawn();
+    expect(places()).toEqual([0, 1]);
+
+    await type(
+      form.find('app-grind-card textarea, app-grind-card input'),
+      '15',
+    );
+    dose.focus();
+    await form.drawn();
+    expect(places()).toEqual([0, 1]);
+    dose.blur();
+    await form.drawn();
+    expect(places()).toEqual([1, 0]);
+    expect(field().value).toBe('15');
   });
 
   it('can be set in the shot as well, but not its grinder', async () => {

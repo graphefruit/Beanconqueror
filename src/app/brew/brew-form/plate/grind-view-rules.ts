@@ -62,6 +62,11 @@ export function earlierGrinds({
   };
 }
 
+/** Whether there is anything to compare a grind size with. */
+export function hasEarlier({ last, isOfOtherBean }: EarlierGrinds): boolean {
+  return last.length > 0 || isOfOtherBean;
+}
+
 /** The number, and what is behind it where no scale but the text itself says that. */
 function numberOf({
   size,

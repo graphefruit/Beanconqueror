@@ -171,10 +171,8 @@ button {
 }
 
 // Below a sentence on its card: texts of one size, one behind the other, as many lines as they take.
+// The key is as high as a finger needs, so nothing else has to stand below it.
 :host(.in-words) {
-  --half: calc(var(--bq-space-1) * 1.5);
-  --before: var(--bq-space-1);
-  --after: var(--bq-space-1);
   flex-wrap: wrap;
   height: auto;
   white-space: normal;
@@ -184,25 +182,34 @@ button {
     align-items: flex-start;
     max-width: 100%;
     min-height: var(--bq-touch-target);
-    padding-block: calc(var(--bq-space-1) * 0.75) 0;
+    padding-block: calc(var(--bq-space-1) * 0.75) var(--bq-card-pad);
+    padding-inline-end: 0.28em;
     font-size: var(--bq-type-label);
-    line-height: 1.7;
-  }
-
-  .word,
-  .earlier {
-    color: var(--bq-text-primary);
     font-weight: 600;
+    line-height: 1.7;
+    color: var(--bq-text-primary);
   }
 
-  .earlier .text {
-    font-size: inherit;
-    line-height: inherit;
-  }
+  .earlier {
+    justify-content: flex-start;
+    padding-inline-start: 0;
 
-  .earlier + .earlier::before {
-    inset-block: calc(var(--bq-space-1) * 0.75) auto;
-    font-size: inherit;
-    line-height: inherit;
+    .text {
+      min-width: 0;
+      font-size: inherit;
+      line-height: inherit;
+      overflow-wrap: break-word;
+    }
+
+    + .earlier::before {
+      content: none;
+    }
+
+    // Behind the last word, and not underlined with it.
+    &:not(:last-of-type) .text::after {
+      content: '·';
+      display: inline-block;
+      margin-inline-start: 0.28em;
+    }
   }
 }
