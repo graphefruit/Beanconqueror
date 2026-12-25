@@ -1,3 +1,5 @@
+import { pick } from 'lodash';
+
 import type { MachineParams } from '../../../app/brew/machines/machine-face';
 import { MACHINE_FACES } from '../../../app/brew/machines/machine-faces';
 import { withStartScript } from '../../../app/brew/machines/xenia/xenia-face';
@@ -338,84 +340,231 @@ describe('what the machine does not have any more', () => {
   });
 });
 
-describe('the machine of a brew that is stored', () => {
+describe('a stored brew', () => {
   const later = (type: Kind) =>
     brewAt(type, CHOSEN[type]?.(45) ?? { shotId: 9 }, { uuid: 'l', at: 99 });
+  const KINDS = Object.keys(MACHINE_FACES) as Kind[];
+  const WITHOUT = brewAt(NONE, undefined);
+  const AT_P1 = brewAt(SANREMO_YOU, CHOSEN[SANREMO_YOU](38));
+  /** At a machine that this version does not know. */
+  const LATER = 'LATER' as Kind;
+  const AT_LATER = brewAt(LATER, { some: 'thing' });
+  const STORED = [
+    WITHOUT,
+    AT_LATER,
+    ...CHOSEN_AT.map((type) => brewAt(type, CHOSEN[type](38))),
+    ...[METICULOUS, ...IMPORTED_FROM].map((type) =>
+      brewAt(type, { chosenProfileId: 'gone', shotId: 7, shotTimestamp: 5 }),
+    ),
+  ];
+  const typeOf = (brew: object) => machineOf(brew)?.type ?? NONE;
 
-  it('keeps what it has, whatever the machine tells and bean, method and other brews say', () => {
-    const profile = brewAt(METICULOUS, { chosenProfileId: 'gone', shotId: 7 });
-    const p1 = brewAt(SANREMO_YOU, CHOSEN[SANREMO_YOU](38));
-    for (const [type, edits] of [
-      [METICULOUS, profile],
-      [SANREMO_YOU, p1],
-    ] as const) {
-      const form = new MachineForm({
-        methods: {
-          espresso: { type, customParams: { stopWeightStart: 'bean' } },
-          other: { type, customParams: { stopWeightStart: 'last' } },
-        },
-        brews: [edits, later(type)],
-      });
+  /** What the entry has of any machine. */
+  const atMachine = ({ entry }: MachineForm) =>
+    pick(entry, ['machine', 'stopFrom', 'aside', 'asideStopFrom']);
 
-      form.opens('espresso', { edits }).asks().answers(EVERYTHING);
-      form.choosesBean('brazil').choosesMethod('other').answers(EVERYTHING);
-
-      expect(form.entry.machine).toEqual(machineOf(edits));
-      expect(form.isGone).toBeFalse();
-    }
-  });
-
-  for (const type of Object.keys(MACHINE_FACES) as Kind[]) {
-    it(`has new settings of the one that is connected once it is recorded anew at another than it was made at: ${type}`, () => {
-      const madeAt: IPreparationDeviceBrew[] = [
-        { type: NONE, params: undefined },
-        { type, params: undefined },
-        ...CHOSEN_AT.filter((other) => other !== type).map((other) => ({
-          type: other,
-          params: CHOSEN[other](36),
-        })),
-      ];
-      for (const made of madeAt) {
-        const edits = brewAt(made.type, made.params);
-        const form = new MachineForm(kitchen(type, [edits, later(type)]));
-
-        form.opens('espresso', { edits }).asks().answers(EVERYTHING);
-
-        expect(form.entry.machine)
-          .withContext(`made at ${made.type}`)
-          .toEqual(newAt(type));
-      }
-    });
+  /** Its method has this machine by now, and other brews were made at each since. */
+  function opens(
+    edits: object,
+    type: Kind | undefined,
+    other?: Kind,
+  ): MachineForm {
+    const connected = (kind: Kind | undefined) =>
+      kind && {
+        type: kind,
+        customParams: { stopWeightStart: 'bean', brewStopAtWeight: 33 },
+      };
+    return new MachineForm({
+      methods: {
+        espresso: connected(type),
+        other: connected(other),
+        v60: undefined,
+      },
+      brews: [edits, ...KINDS.map(later)],
+    }).opens('espresso', { edits });
   }
 
-  it('keeps the settings of a machine that only a later version knows', () => {
-    const type = 'LATER' as PreparationDeviceType;
-    const edits = brewAt(type, { some: 'thing' });
-    const form = new MachineForm({ methods: { espresso: { type } } });
+  describe('with the shot that it was stored with', () => {
+    for (const type of [undefined, ...KINDS]) {
+      it(`keeps what it was made with, while its method has by now: ${type ?? 'no machine'}`, () => {
+        for (const edits of STORED) {
+          const form = opens(edits, type);
+          const made = atMachine(form);
 
-    form.opens('espresso', { edits }).asks().answers(EVERYTHING);
+          for (const [what, does] of Object.entries({
+            asked: () => form.asks(),
+            answered: () => form.answers(EVERYTHING),
+            away: () => form.staysAway(),
+            'another bean': () => form.choosesBean('brazil'),
+            'another grinder': () => form.choosesGrinder('df64'),
+          })) {
+            does();
 
-    expect(form.entry.machine).toEqual(machineOf(edits));
+            expect(atMachine(form))
+              .withContext(`${what}, made at ${typeOf(edits)}`)
+              .toEqual(made);
+            expect(form.isGone).toBeFalse();
+          }
+        }
+      });
+    }
+
+    it('has nothing at the machine of another method, as nobody has asked that', () => {
+      for (const method of ['other', 'v60']) {
+        const form = opens(AT_P1, SANREMO_YOU, MOVE2).choosesMethod(method);
+        form.answers(EVERYTHING).choosesBean('brazil');
+        expect(atMachine(form)).toEqual({
+          aside: machineOf(AT_P1),
+          asideStopFrom: 'form',
+        });
+
+        const none = opens(WITHOUT, SANREMO_YOU, MOVE2).choosesMethod(method);
+        expect(none.answers(EVERYTHING).entry.machine).toBeUndefined();
+      }
+    });
+
+    it('takes what it was made with along to a method with the same kind of machine', () => {
+      for (const type of [SANREMO_YOU, MOVE2, undefined] as const) {
+        const form = opens(AT_P1, type, SANREMO_YOU);
+        const made = atMachine(form);
+
+        form.choosesMethod('other').answers(EVERYTHING);
+        expect(atMachine(form)).toEqual(made);
+        form.choosesMethod('v60', 'other').choosesBean('brazil');
+        expect(atMachine(form)).toEqual(made);
+      }
+    });
+
+    it('has it back once its own method is chosen again, whatever that has by now', () => {
+      for (const type of [SANREMO_YOU, MOVE2, undefined] as const) {
+        for (const other of ['v60', 'other']) {
+          const form = opens(AT_P1, type, METICULOUS);
+          const made = atMachine(form);
+
+          form.choosesMethod(other, 'espresso').answers(EVERYTHING);
+
+          expect(atMachine(form))
+            .withContext(`${type}, after ${other}`)
+            .toEqual(made);
+        }
+      }
+    });
+
+    it('has the machine of its method once somebody enters a choice there', () => {
+      for (const type of CHOSEN_AT) {
+        const params = CHOSEN[type](42) as object;
+        const form = opens(WITHOUT, type);
+
+        form.sets(params as MachineParams[Kind]);
+        expect(form.entry.machine).toEqual({ type, params });
+        expect(form.choosesBean('brazil').entry.machine).toEqual({
+          type,
+          params,
+        });
+      }
+    });
   });
 
-  it('has what it was made with back once its method is chosen again', () => {
-    const edits = brewAt(SANREMO_YOU, CHOSEN[SANREMO_YOU](38));
-    const methods = {
-      espresso: { type: SANREMO_YOU },
-      v60: undefined,
-      other: { type: MOVE2 },
-    };
+  describe('that is recorded anew', () => {
+    for (const type of KINDS) {
+      it(`has new settings of the machine that is connected where it was made at another, or without: ${type}`, () => {
+        const made = STORED.filter((brew) => typeOf(brew) !== type);
+        for (const edits of [...made, brewAt(type, undefined)]) {
+          const form = opens(edits, type).recordsAnew().answers(EVERYTHING);
 
-    for (const other of ['v60', 'other']) {
-      const form = new MachineForm({ methods, brews: [edits] });
-      form.opens('espresso', { edits }).choosesMethod(other);
-      expect(form.entry.machine?.type).toBe(methods[other]?.type);
-      expect(form.entry.aside).toEqual(machineOf(edits));
-
-      form.choosesMethod('espresso');
-
-      expect(form.entry.machine).toEqual(machineOf(edits));
+          expect(form.entry.machine)
+            .withContext(`made at ${typeOf(edits)}`)
+            .toEqual(newAt(type));
+          expect(form.isGone).toBeFalse();
+        }
+      });
     }
+
+    it('keeps its settings for the same kind of machine, but not its old shot', () => {
+      for (const type of CHOSEN_AT) {
+        const params = CHOSEN[type](38);
+        const edits = brewAt(type, { ...params, shotId: 7, shotTimestamp: 5 });
+        const form = opens(edits, type).recordsAnew().answers(EVERYTHING);
+
+        expect(form.entry.machine).toEqual({ type, params });
+        expect(form.entry.stopFrom).toBe('form');
+        expect(form.choosesBean('brazil').params).toEqual(params);
+        expect(form.isGone).toBeFalse();
+      }
+    });
+
+    it('loses a profile or a script that the machine does not have any more, and says so', () => {
+      const scripts = {
+        scriptStartId: 38,
+        scriptAtFirstDripId: 99,
+        scriptAtWeightReachedNumber: 36,
+      };
+      for (const [type, params, left] of [
+        [METICULOUS, { chosenProfileId: 'gone' }, { chosenProfileId: '' }],
+        [XENIA, scripts, { ...scripts, scriptAtFirstDripId: 0 }],
+      ] as const) {
+        const form = opens(brewAt(type, params), type).recordsAnew();
+        expect(form.params).toEqual({ ...params });
+
+        expect(form.answers(EVERYTHING).isGone).toBeTrue();
+        expect(form.params).toEqual({ ...left });
+        expect(form.answers(EVERYTHING).isGone).toBeFalse();
+      }
+    });
+
+    it('has nothing where its method has no machine by now, or one that this version does not know', () => {
+      for (const type of [undefined, LATER] as const) {
+        for (const edits of STORED.filter((brew) => typeOf(brew) !== type)) {
+          const form = opens(edits, type).recordsAnew().answers(EVERYTHING);
+
+          expect(form.entry.machine)
+            .withContext(`made at ${typeOf(edits)}`)
+            .toBeUndefined();
+        }
+      }
+      const unknown = opens(AT_LATER, LATER).recordsAnew();
+      expect(unknown.answers(EVERYTHING).entry.machine).toEqual(
+        machineOf(AT_LATER),
+      );
+    });
+
+    it('has new settings of the machine of another method, and its own back with its own', () => {
+      const form = opens(AT_P1, SANREMO_YOU, MOVE2).recordsAnew();
+      form.choosesMethod('other').answers(EVERYTHING);
+      expect(form.entry.machine).toEqual(newAt(MOVE2));
+
+      form.choosesMethod('espresso').answers(EVERYTHING);
+      expect(form.entry.machine).toEqual(machineOf(AT_P1));
+    });
+
+    it('is as it was stored with "Undo", whatever the machine has told meanwhile', () => {
+      for (const type of [undefined, ...KINDS]) {
+        for (const edits of STORED) {
+          const form = opens(edits, type);
+          const { entry } = form;
+
+          form.recordsAnew().answers(EVERYTHING).hasItsShotBack();
+
+          expect(form.entry)
+            .withContext(`${type}, made at ${typeOf(edits)}`)
+            .toEqual(entry);
+        }
+      }
+    });
+
+    it('has the settings of its own method back with the undo of another one that was chosen before', () => {
+      const chooses = () =>
+        opens(AT_P1, SANREMO_YOU, MOVE2).choosesMethod('other');
+      const anew = chooses().recordsAnew().answers(EVERYTHING);
+      expect(anew.entry.machine).toEqual(newAt(MOVE2));
+
+      anew.undoes().answers(EVERYTHING);
+      expect(anew.entry.machine).toEqual(machineOf(AT_P1));
+
+      const back = chooses().recordsAnew().answers(EVERYTHING);
+      back.hasItsShotBack().undoes();
+      expect(back.entry).toEqual(opens(AT_P1, SANREMO_YOU).entry);
+    });
   });
 });
 
