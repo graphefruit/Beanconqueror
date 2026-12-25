@@ -103,6 +103,9 @@
   } @else if (source()) {
     <span class="note" [id]="noteId">{{ source() }}</span>
   }
+  @if (newSaid(); as said) {
+    <span class="visually-hidden" [id]="freshId">{{ said }}</span>
+  }
 </ng-template>
 
 <ng-template #fieldTemplate>
@@ -135,6 +138,7 @@
       [attr.autocorrect]="literal() ? 'off' : null"
       [attr.spellcheck]="literal() ? false : null"
       [value]="oneLine()"
+      [attr.enterkeyhint]="enterKeyHint()"
       [attr.aria-labelledby]="labelledBy()"
       [attr.aria-describedby]="describedBy()"
       [attr.aria-invalid]="error() || warnedBy() ? true : null"
