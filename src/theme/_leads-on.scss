@@ -4,10 +4,11 @@
   padding-inline-end: 1.12em;
 }
 
-// Right behind that text.
+// Right behind that text, in the middle of its line. Out of the flow, or a blank at the end of the
+// text would let the line break before it.
 @mixin arrow {
+  position: absolute;
   width: 1em;
-  height: 1em;
+  height: 1lh;
   margin-inline-start: -1em;
-  vertical-align: -0.14em;
 }
