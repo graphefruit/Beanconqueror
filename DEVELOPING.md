@@ -1245,6 +1245,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Fit an image into a longest edge; a white canvas for a JPEG             | `fitWithin()`, `whiteCanvas()`                                         | `src/classes/canvasImage.ts`                                  |
 | A blob as a data URL                                                    | `readAsDataUrl()`                                                      | `src/classes/readAsDataUrl.ts`                                |
 | A stored photo in a list tile as a small cached thumbnail               | `async-image thumbnail`, `ThumbnailService`                            | `src/services/thumbnail/`                                     |
+| The photos of a form: add, make the cover, take off with "Undo"         | `photo-add` on a `PhotoOwner` (`changed`; `box` in a card)             | `src/components/photo-add/`                                   |
 | Change a setting of a machine, not the rest of its stored connection    | `withParams()` in `PreparationCommands.saveConnectedDevice()`          | `machine-rules.ts`, `preparation-commands.ts`                 |
 | The newest brew, also with a method, bean or machine; grind settings    | `BrewPrefillStore`, `newestWith()`, `grindChain()`                     | `brew-prefill.store.ts`, `prefill-rules.ts`                   |
 | The burrs that are in a grinder, for a brew                             | `burrInMill()`                                                         | `src/stores/brews/prefill-rules.ts`                           |
