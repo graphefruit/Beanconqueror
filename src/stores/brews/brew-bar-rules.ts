@@ -244,6 +244,8 @@ export function sessionActionOf(button: BrewBarAction): BrewAction | undefined {
 /**
  * The bar of the new brew form and its live view: of what the session offers, always the
  * same few buttons in the same places. All else, as a reset, is in the menu of the form.
+ * "Start now" and "Done" need no look at `offers`: every wait and every running brew has
+ * them.
  */
 export function barOf(
   state: BrewState,

@@ -266,7 +266,7 @@ describe('brew bar rules', () => {
       });
     }
 
-    it('lets nothing be pressed that the session does not offer', () => {
+    it('has no button in this table to press that the session does not offer', () => {
       for (const { name, state, offers, facts } of BREW_BAR_CASES) {
         const bar = barOf(state, new Set(offers), facts);
         const { main, held, blocked = [], times = {} } = bar;
