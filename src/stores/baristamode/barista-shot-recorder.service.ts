@@ -98,11 +98,18 @@ export class BaristaShotRecorder {
   /** A shot without a graph is nothing to Visualizer. */
   private send(shot: RecordedShot['shot']): void {
     const { visualizer_active, visualizer_upload_automatic } = this.settings();
-    if (visualizer_active && visualizer_upload_automatic && shot.flow_profile) {
-      this.visualizer
-        .uploadBaristamodeBrewToVisualizer(toLegacyShot(shot))
-        // It has told the user and the log by itself.
-        .catch(() => undefined);
+    if (!visualizer_active || !visualizer_upload_automatic) {
+      this.uiLog.log('Visualizer not active or upload automatic not activated');
+      return;
     }
+    if (!shot.flow_profile) {
+      this.uiLog.log('No flow profile given, dont upload');
+      return;
+    }
+    this.uiLog.log('Upload shot to visualizer');
+    this.visualizer
+      .uploadBaristamodeBrewToVisualizer(toLegacyShot(shot))
+      // It has told the user and the log by itself.
+      .catch(() => undefined);
   }
 }

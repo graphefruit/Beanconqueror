@@ -334,6 +334,25 @@ describe('BaristaShotRecorder', () => {
       expect(showMessage).not.toHaveBeenCalled();
     });
 
+    it('and says in the log whether it does, and if not, why', async () => {
+      const recorder = await start();
+      const uiLog = TestBed.inject(UILog) as jasmine.SpyObj<UILog>;
+      const said = async (flow = curve()) => {
+        await recorder.record(aShot({ flow, lesson: undefined }), END);
+        // The last line, as the storage logs the shot itself before.
+        return uiLog.log.calls.mostRecent().args;
+      };
+
+      expect(await said()).toEqual(['Upload shot to visualizer']);
+      expect(await said(new BrewFlow())).toEqual([
+        'No flow profile given, dont upload',
+      ]);
+      settings.visualizer_active = false;
+      expect(await said()).toEqual([
+        'Visualizer not active or upload automatic not activated',
+      ]);
+    });
+
     it('no shot without a graph', async () => {
       const recorder = await start();
       await recorder.record(aShot({ flow: new BrewFlow() }), END);
