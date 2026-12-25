@@ -16,6 +16,7 @@ import { BrewRecordings } from '../../stores/brews/brew-recordings';
 import { drainMicrotasks } from '../../test-utils/fake-clock';
 import { BrewSetup } from '../brew-setup.service';
 import { CoffeeBluetoothDevicesService } from '../coffeeBluetoothDevices/coffee-bluetooth-devices.service';
+import { QuickActionService } from '../quickAction/quick-action.service';
 import { UIAnalytics } from '../uiAnalytics';
 import { UIBeanHelper } from '../uiBeanHelper';
 import { UIBeanStorage } from '../uiBeanStorage';
@@ -233,7 +234,9 @@ describe('What a new brew still needs', () => {
     const bean = stored.beans[0] as unknown as Bean;
     const method = stored.methods[0] as unknown as Preparation;
     const ways: Record<string, () => unknown> = {
-      '"+", the start view, the widget': () => helper.addBrew(),
+      '"+"': () => helper.addBrew(),
+      'a shortcut on the home screen, the widget': () =>
+        TestBed.inject(QuickActionService).open('Brew'),
       'a long press on "+"': () => helper.longPressAddBrew(),
       '"Brew" at a bean': () => helper.addBrewWithPresetBean(bean),
       '"Brew" at a method': () => helper.addBrewWithPreparation(method),
