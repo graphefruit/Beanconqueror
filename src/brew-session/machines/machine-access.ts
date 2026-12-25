@@ -56,7 +56,12 @@ export function accessTo(
     }
     case PreparationDeviceType.METICULOUS: {
       const meticulous = driver as MeticulousDevice;
-      return { driver, leave: () => meticulous.disconnectSocket() };
+      return {
+        driver,
+        find: () => meticulous.connectToSocket(),
+        read: () => meticulous.loadProfiles(),
+        leave: () => meticulous.disconnectSocket(),
+      };
     }
     case PreparationDeviceType.MOVE2: {
       const move2 = driver as Move2Device;

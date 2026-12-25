@@ -1337,36 +1337,32 @@ export class BrewBrewingPreparationDeviceComponent
       }
     }
 
-    await connectedDevice.connectToSocket().then(
-      async (_connected) => {
-        if (_connected) {
-          search.take();
-          await connectedDevice.loadProfiles();
-          if (search.isGivenBack) {
-            return;
-          }
+    const isThere = await search.find();
+    if (search.isGivenBack) {
+      return;
+    }
+    if (!isThere) {
+      this.reportNotConnected();
+      return;
+    }
+    search.take();
+    await search.read();
+    if (search.isGivenBack) {
+      return;
+    }
 
-          /**Check if this profile is still existing, if yes, preset, if not cancel**/
-          const profileFound = connectedDevice
-            .getProfiles()
-            .find(
-              (e) =>
-                e.id === this.data.preparationDeviceBrew.params.chosenProfileId,
-            );
-          if (profileFound) {
-            //Everything great
-          } else {
-            //Revert to zero
-            this.data.preparationDeviceBrew.params.chosenProfileId = '';
-          }
-        } else {
-          this.reportNotConnected();
-        }
-      },
-      () => {
-        //Should never trigger
-      },
-    );
+    /**Check if this profile is still existing, if yes, preset, if not cancel**/
+    const profileFound = connectedDevice
+      .getProfiles()
+      .find(
+        (e) => e.id === this.data.preparationDeviceBrew.params.chosenProfileId,
+      );
+    if (profileFound) {
+      //Everything great
+    } else {
+      //Revert to zero
+      this.data.preparationDeviceBrew.params.chosenProfileId = '';
+    }
   }
 
   private async instanceGaggiuinoPreparationDevice(search: MachineSearch) {
