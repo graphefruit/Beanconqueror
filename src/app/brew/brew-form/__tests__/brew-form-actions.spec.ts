@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { EntityChooser } from '../../../../services/entity-chooser';
 import { ScreenLoader } from '../../../../services/screenLoader/screen-loader.service';
 import { runFramesAtOnce } from '../../../../test-utils/frames-at-once';
+import type { SheetModule } from '../../sheets/sheet-opener';
 import { AutomaticSave } from '../automatic-save';
 import { BrewDuties } from '../brew-duties';
 import { BrewEntryEditor } from '../brew-entry-editor';
@@ -151,12 +152,13 @@ describe('the sheets of the form', () => {
 
   it('load by their names, each with something that opens it', async () => {
     const loader = form.get(ScreenLoader);
-    const loaded: object[] = [];
-    spyOn(loader, 'load').and.callFake(async (load) => {
-      const file = await load();
-      loaded.push(file as object);
-      return file;
-    });
+    const loaded: SheetModule[] = [];
+    const load = async (file: () => Promise<SheetModule>) => {
+      loaded.push(await file());
+      // Each has its own cases for what it does then.
+      return { open: () => undefined };
+    };
+    spyOn(loader, 'load').and.callFake(load as never);
     const names = [
       'bean anotherBean method mill water vessel tools change sources',
       'grindHistory grinderSetup fields machine import webhook mark timeOfDay',
@@ -170,6 +172,9 @@ describe('the sheets of the form', () => {
     }
 
     expect(new Set(loaded).size).toBe(names.length);
+    for (const { open } of loaded) {
+      expect(open).toEqual(jasmine.any(Function));
+    }
   });
 
   it('are told what was tapped, and in a shot which bar has to stay in reach', async () => {

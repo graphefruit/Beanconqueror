@@ -1740,6 +1740,15 @@
         "NOTHING_TO_CHOOSE": "keins zur Auswahl"
     },
     "BREW_AMOUNT": {
+        "UNITS": "Einheiten und Rechner",
+        "GRAMS": "Gramm (g)",
+        "MILLILITRES": "Milliliter (ml)",
+        "TAKE_WEIGHT": "Berechnetes Gewicht als Getränkemenge übernehmen",
+        "TAKE_TDS": "TDS übernehmen",
+        "EXTRACTION": "TDS {{tds}} · Extraktionsausbeute {{yield}}",
+        "IDEAL": "im Zielbereich",
+        "NOT_IDEAL": "außerhalb des Zielbereichs",
+        "OFF_CHART": "Der Wert liegt außerhalb des Diagramms.",
         "NO_ANSWER": "Refraktometer antwortet nicht"
     },
     "BREW_DEVICE": {

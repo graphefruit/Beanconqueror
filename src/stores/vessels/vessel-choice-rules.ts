@@ -5,6 +5,7 @@ import { sortedByUse } from '../brews/usage-sort';
 import { isArchived } from '../core/archive-rules';
 import { nameMatches } from '../core/name-match';
 import { DeepReadonly } from '../core/read-only';
+import { roundedNumber } from '../core/rounded-number';
 import { field, isStoredObject } from '../core/stored-entry-fields';
 import { inOwnOrder, vesselLists } from './vessel-rules';
 
@@ -143,6 +144,14 @@ export function beverageFromScale(
     return { quantity: shown, note: 'tared' };
   }
   return { quantity: scale - vesselWeight, note: 'subtracted' };
+}
+
+/** Grams of what is in a vessel, from the weight of both together; 0 where that says nothing. */
+export function beverageFromWeights(
+  together: number,
+  vesselWeight: number,
+): number {
+  return Math.max(0, roundedNumber(together - vesselWeight, 1));
 }
 
 /**
