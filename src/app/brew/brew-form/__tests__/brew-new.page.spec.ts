@@ -98,6 +98,12 @@ describe('the page of a new brew', () => {
     expect(form.session.options?.mode.stored).toBeFalse();
   });
 
+  it('has the blocks of a redesigned page, as every part of it counts on them', () => {
+    openedWith();
+
+    expect(form.element.classList).toContain('bq-page');
+  });
+
   it('closes with ✕', async () => {
     openedWith();
     await form.filled();
