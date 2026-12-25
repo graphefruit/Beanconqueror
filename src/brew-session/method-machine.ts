@@ -99,8 +99,7 @@ export class MethodMachine implements MachineOfMethod {
       if (!isSame) {
         void this.look(method, 'look');
       } else if (method) {
-        // Its driver reads the lag there, which can be another one by now.
-        this.held.driver()?.usePreparation(this.options.toLegacy(method));
+        this.held.useMethod(this.options.toLegacy(method));
       }
     });
   }

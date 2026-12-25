@@ -615,7 +615,7 @@ export class BrewBrewingPreparationDeviceComponent
   /** The next shot is stopped with the lag stored now, also by the machine page. */
   private takeStoredPreparation(): void {
     this.preparation = this.data.getPreparation() ?? this.preparation;
-    this.machine.driver()?.usePreparation(this.preparation);
+    this.machine.useMethod(this.preparation);
   }
 
   protected publishTargets(): void {

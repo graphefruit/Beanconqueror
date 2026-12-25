@@ -10,6 +10,7 @@ import {
   type Observable,
 } from 'rxjs';
 
+import type { Preparation } from '../classes/preparation/preparation';
 import type { PreparationDevice } from '../classes/preparationDevice/preparationDevice';
 import type { MachineMoment } from './brew-session';
 import {
@@ -119,6 +120,11 @@ export class MachineSearch {
     return inTime(this.read(), LONGEST_READ_MS, this.over);
   }
 
+  /** See HeldMachine. */
+  public useMethod(method: Preparation): void {
+    this.access.driver.usePreparation(method);
+  }
+
   /** It has answered, so the brew asks it from now on, if it does not do that already. */
   public take(): void {
     if (!this.taken()) {
@@ -219,6 +225,14 @@ export class HeldMachine {
     const search = this.look(wanted);
     search?.takeUnanswered();
     return search;
+  }
+
+  /**
+   * Its method as it is stored now: the driver reads the lag there. One that is still looked for
+   * gets it as well, as the shots after that are stopped with it.
+   */
+  public useMethod(method: Preparation): void {
+    this.search()?.useMethod(method);
   }
 
   /** A series of shots can listen to it, see MachineMoment. */

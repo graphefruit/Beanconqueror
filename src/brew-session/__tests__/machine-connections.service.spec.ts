@@ -15,6 +15,7 @@ import {
   SanremoYOUDevice,
   SanremoYOUParams,
 } from '../../classes/preparationDevice/sanremo/sanremoYOUDevice';
+import type { XeniaDevice } from '../../classes/preparationDevice/xenia/xeniaDevice';
 import { loadSanremoLibrary } from '../../stores/sanremo/profile-library';
 import { SanremoProfileStore } from '../../stores/sanremo/sanremo-profile.store';
 import { advance } from '../../test-utils/fake-clock';
@@ -501,6 +502,17 @@ describe('The machine of the method of a screen', () => {
     screen.machine.connectAgain();
     await advance(1000);
     expect(screen.stands()).toBe('SANREMO_YOU there with driver');
+  });
+
+  it('is stopped with the lag that was stored while it was still looked for', async () => {
+    await screen.open(Object.assign(new XeniaStub(), { answersAfter: 3000 }));
+    await advance(1000);
+    await screen.store({ customParams: { residualLagTime: 2.5 } });
+
+    await advance(6000);
+    expect(screen.stands()).toBe('XENIA there with driver');
+    const driver = screen.machine.connection().driver as XeniaDevice;
+    expect(driver.getResidualLagTime()).toBe(2.5);
   });
 
   it('is looked for as soon as its method has one', async () => {
