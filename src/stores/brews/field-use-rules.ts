@@ -63,7 +63,8 @@ const MARKS: ReadonlySet<BrewFieldKey> = new Set<BrewFieldKey>([
   'coffee_first_drip_time',
 ]);
 
-function isUnderWay({ phase }: BrewState): boolean {
+/** From the tap on "Start" to the end of the shot. */
+export function isUnderWay({ phase }: Pick<BrewState, 'phase'>): boolean {
   return phase !== 'before' && phase !== 'done';
 }
 

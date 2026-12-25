@@ -91,6 +91,16 @@ export class OpenedForm<P> {
     return this.page.nativeElement as HTMLElement;
   }
 
+  /** Gives the page the window of a phone, where a case measures. */
+  public resize(width: number, height: number): void {
+    Object.assign(this.element.style, {
+      position: 'fixed',
+      inset: '0 auto auto 0',
+      width: `${width}px`,
+      height: `${height}px`,
+    });
+  }
+
   /** Waits until the form is there with all its cards. */
   public async filled(): Promise<void> {
     await this.drawn();
@@ -118,6 +128,19 @@ export class OpenedForm<P> {
 
   public all<E extends HTMLElement = HTMLElement>(selector: string): E[] {
     return [...this.element.querySelectorAll<E>(selector)];
+  }
+
+  /** The number that is typed under this name, whatever its unit is. */
+  public number(name: string): HTMLInputElement {
+    const fields = [...this.element.querySelectorAll('input')];
+    const found = fields.find(({ ariaLabel }) =>
+      ariaLabel?.startsWith(`${name},`),
+    );
+    if (!found) {
+      const names = fields.map(({ ariaLabel }) => ariaLabel).join('; ');
+      throw new Error(`There is no number "${name}", only ${names}`);
+    }
+    return found;
   }
 
   /** Runs something of the page's own, such as a class that only it provides. */

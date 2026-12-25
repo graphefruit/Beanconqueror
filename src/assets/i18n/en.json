@@ -56,6 +56,7 @@
         "RESET": "Reset",
         "RESUME": "Resume",
         "START": "Start",
+        "START_NAME": "Start timer",
         "START_NOW": "Start now",
         "WAIT_FOR_MACHINE": "Wait for the machine",
         "WAIT_FOR_MACHINE_SPOKEN": "Wait for the machine, {{machine}}",
@@ -1647,16 +1648,25 @@
         "LEFT": "{{grams}} left",
         "ONLY_LEFT": "only {{grams}} left",
         "ONLY_LEFT_IN_BAG": "only {{grams}} left in the bag",
-        "BAG_EMPTY": "the bag is empty"
+        "BAG_EMPTY": "the bag is empty",
+        "ALMOST_EMPTY": "almost empty"
     },
     "BREW_PLATE": {
+        "FRESH": "new after the change",
+        "NOTHING_TAKEN": "Scale shows {{reading}}: nothing taken",
+        "NO_WEIGHT": "Scale sends no weight: nothing taken",
         "STOP": "Stop",
         "WATER": "Water",
         "TEMPERATURE": "Temperature"
     },
     "BREW_FORM": {
         "EDIT": "Edit brew",
-        "ADJUST_FIELDS": "Adjust fields"
+        "ADJUST_FIELDS": "Adjust fields",
+        "STARTS": "Starting",
+        "WAITS_FOR_SCALE": "Waiting for the scale",
+        "WAITS_FOR_MACHINE": "Waiting for the machine",
+        "WAITS": "Waiting",
+        "RECORDS": "Recording"
     },
     "BREW_SOURCE": {
         "FILLED_LIKE": "Filled in like {{when}}",

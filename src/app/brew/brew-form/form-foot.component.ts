@@ -20,6 +20,13 @@ import type { Told } from './told';
   selector: 'app-form-foot',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [BrewBarComponent],
+  styles: `
+    :host {
+      position: relative;
+      display: block;
+      background: var(--bq-surface-page);
+    }
+  `,
   template: `
     <app-brew-bar
       round

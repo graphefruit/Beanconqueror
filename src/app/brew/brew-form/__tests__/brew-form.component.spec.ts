@@ -1,4 +1,10 @@
+import { TestBed } from '@angular/core/testing';
+
 import type { BrewReading } from '../../../../brew-session/brew-session';
+import {
+  kitchen,
+  settings,
+} from '../../../../stores/brews/__tests__/kitchen-to-brew-in';
 import { runFramesAtOnce } from '../../../../test-utils/frames-at-once';
 import { sourcesWith } from '../../../../test-utils/sources-with';
 import { tap } from '../../../../test-utils/tap';
@@ -111,6 +117,34 @@ describe('the form of a brew', () => {
     expect(form.brew.entry().corrected).toEqual({});
   });
 
+  it('keeps the focus on the main key of a foot that is so high that it scrolls with the paper', async () => {
+    const large = document.createElement('style');
+    large.textContent = 'app-form-foot { min-height: 60vh; }';
+    form.element.append(large);
+    await form.filled();
+    const isInPaper = () => form.all('.paper app-form-foot').length === 1;
+    const main = () => form.find('app-form-foot .main');
+    expect(isInPaper()).toBeTrue();
+    main().focus();
+
+    // From the tap on "Start" on it stands below the paper, and goes back with the end of the shot.
+    form.session.start();
+    await form.drawn();
+    expect(isInPaper()).toBeFalse();
+    expect(document.activeElement).toBe(main());
+
+    form.session.stop();
+    await form.drawn();
+    expect(isInPaper()).toBeTrue();
+    expect(document.activeElement).toBe(main());
+
+    const elsewhere = form.find('h1');
+    elsewhere.focus();
+    form.session.start();
+    await form.drawn();
+    expect(document.activeElement).toBe(elsewhere);
+  });
+
   it('opens the live view over itself and leads back', async () => {
     await form.filled();
 
@@ -125,6 +159,26 @@ describe('the form of a brew', () => {
     await form.drawn();
     expect(form.find('app-live-view').hidden).toBeTrue();
     expect(form.find('ion-content').inert).toBeFalse();
+  });
+
+  it('leaves title, paper and bar where they are while the live view lies over the first two', async () => {
+    form.resize(390, 700);
+    await form.filled();
+    const boxOf = (part: string) => form.find(part).getBoundingClientRect();
+    const boxes = () =>
+      ['ion-header', 'ion-content', 'app-form-foot'].map((part) => {
+        const { top, bottom } = boxOf(part);
+        return [top, bottom];
+      });
+    const before = boxes();
+    expect(before[2][1]).toBe(700);
+
+    form.get(BrewFormActions).run({ do: 'live' });
+    await form.drawn();
+
+    expect(boxes()).toEqual(before);
+    const { top, bottom } = boxOf('app-live-view');
+    expect([top, bottom]).toEqual([0, before[2][0]]);
   });
 
   it('gives a part below the live view nothing new until that closes', async () => {
@@ -150,5 +204,57 @@ describe('the form of a brew', () => {
     form.session.stop();
     await form.drawn();
     expect(shown()).toContain('20,0');
+  });
+
+  it('fills the bar on the plate with each reading, and at once as the live view closes', async () => {
+    // The last brew was a filter with 260 g of water.
+    form.session.sources.set(sourcesWith({ scale: true, espresso: false }));
+    await form.filled();
+    const share = () =>
+      form
+        .find('app-brew-plate app-rest-bar')
+        .style.getPropertyValue('--bq-rest');
+
+    form.session.start();
+    form.session.send({ weight: 130 });
+    expect(share()).toBe('0.5');
+
+    form.get(BrewFormActions).run({ do: 'live' });
+    await form.drawn();
+    form.session.send({ weight: 195 });
+    expect(share()).toBe('0.5');
+
+    tap(form.find('app-live-view'), '‹');
+    await form.drawn();
+    expect(share()).toBe('0.75');
+  });
+
+  it('stops a shot at 44 g once that is typed, and never at the 4 before it', async () => {
+    form.close();
+    TestBed.resetTestingModule();
+    form = new OpenedForm(
+      BrewNewPage,
+      { loadSpecificLastPreparation: { config: { uuid: 'espresso' } } },
+      kitchen({
+        settings: settings(true, {
+          brew_by_weight_webhook: { active: true, url: 'http://plug.local' },
+        } as never),
+      }),
+    );
+    await form.filled();
+    const stop = form.number('Stop at weight');
+
+    stop.focus();
+    for (const text of ['4', '44']) {
+      stop.value = text;
+      stop.dispatchEvent(new Event('input'));
+      await form.drawn();
+      expect(form.brew.plan().beverage).withContext(text).toBe(0);
+    }
+    stop.blur();
+    await form.drawn();
+
+    expect(form.brew.plan().beverage).toBe(44);
+    expect(form.number('Stop at weight').value).toBe('44');
   });
 });

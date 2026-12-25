@@ -56,6 +56,7 @@
         "RESET": "Zurücksetzen",
         "RESUME": "Fortsetzen",
         "START": "Start",
+        "START_NAME": "Start, Timer starten",
         "START_NOW": "Jetzt starten",
         "WAIT_FOR_MACHINE": "Auf die Maschine warten",
         "WAIT_FOR_MACHINE_SPOKEN": "Auf die Maschine warten, {{machine}}",
@@ -1647,16 +1648,25 @@
         "LEFT": "noch {{grams}}",
         "ONLY_LEFT": "nur noch {{grams}}",
         "ONLY_LEFT_IN_BAG": "nur noch {{grams}} in der Packung",
-        "BAG_EMPTY": "die Packung ist leer"
+        "BAG_EMPTY": "die Packung ist leer",
+        "ALMOST_EMPTY": "fast leer"
     },
     "BREW_PLATE": {
+        "FRESH": "neu nach dem Wechsel",
+        "NOTHING_TAKEN": "Waage zeigt {{reading}}: nichts übernommen",
+        "NO_WEIGHT": "Waage sendet kein Gewicht: nichts übernommen",
         "STOP": "Stopp",
         "WATER": "Wasser",
         "TEMPERATURE": "Temperatur"
     },
     "BREW_FORM": {
         "EDIT": "Brühung bearbeiten",
-        "ADJUST_FIELDS": "Felder anpassen"
+        "ADJUST_FIELDS": "Felder anpassen",
+        "STARTS": "Startet",
+        "WAITS_FOR_SCALE": "Wartet auf die Waage",
+        "WAITS_FOR_MACHINE": "Wartet auf die Maschine",
+        "WAITS": "Wartet",
+        "RECORDS": "Läuft"
     },
     "BREW_SOURCE": {
         "FILLED_LIKE": "Ausgefüllt wie {{when}}",
