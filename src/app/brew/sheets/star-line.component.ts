@@ -5,7 +5,7 @@ import {
   input,
 } from '@angular/core';
 
-import { starFill, STARS } from './star-rules';
+import { starFill, STARS } from '../../../components/ui/star-rating/star-rules';
 
 /**
  * A rating on the scale 5 to read, not to give: five small stars in a line, in brass as far as

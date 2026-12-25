@@ -22,9 +22,9 @@ import { SentenceComponent } from '../../../components/ui/sentence/sentence.comp
 import { SheetEdgeComponent } from '../../../components/ui/sheet-edge/sheet-edge.component';
 import { SheetHeadComponent } from '../../../components/ui/sheet-head/sheet-head.component';
 import { closeSheet } from '../../../components/ui/sheet/open-sheet';
-import { StarLineComponent } from '../../../components/ui/star-rating/star-line.component';
 import { PluralKeyPipe } from '../../../pipes/plural-key';
 import type { GrindHistoryView, GroundRow } from './grind-history-rules';
+import { StarLineComponent } from './star-line.component';
 
 /** So many are drawn at once; whoever wants to see older ones asks for as many again. */
 const AT_ONCE = 50;

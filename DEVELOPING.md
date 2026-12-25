@@ -1374,7 +1374,6 @@ switching a sibling screen to it is part of the change, not a separate one.
 | One of a few short words (segment), "More fields · n"                   | `app-segment`, `app-more-row`                                          | `src/components/ui/segment/`, `more-row/`                     |
 | Roast degree as five colour fields                                      | `app-roast-swatches`                                                   | `src/components/ui/roast-swatches/`                           |
 | A rating as five stars, in halves too                                   | `app-star-rating` (`half`, `announce`; `brass` as on a brew)           | `src/components/ui/star-rating/`                              |
-| A rating to read, five small stars beside its number                    | `app-star-line`                                                        | `src/components/ui/star-rating/`                              |
 | Arrow keys, Home/End and Tab stop of a radio group                      | `radioKeyTarget()`, `chooseByKey()`                                    | `src/components/ui/radio-keys/`                               |
 | An empty origin of a bean                                               | `emptyOrigin()`                                                        | `src/stores/beans/bean-origin-rules.ts`                       |
 | Focus an element Ionic has not rendered or shown yet                    | `focusWhenShown()`                                                     | `src/services/a11y/focus-when-shown.ts`                       |
