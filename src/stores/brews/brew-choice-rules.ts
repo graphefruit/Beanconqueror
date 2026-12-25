@@ -108,7 +108,11 @@ export function firstChoice(sources: ChoiceSources): Choice {
 /** The fields of a brew with this method and grinder; with none yet it has all of a grinder. */
 export function fieldsWith(
   { method_of_preparation, mill }: Partial<Choice>,
-  { settings, methods, mills }: ChoiceSources,
+  {
+    settings,
+    methods,
+    mills,
+  }: Pick<ChoiceSources, 'settings' | 'methods' | 'mills'>,
 ): BrewFieldKey[] {
   return shownFields(
     settings,

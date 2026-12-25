@@ -6,16 +6,13 @@ import { BrewBeanNames } from '../../../services/brewBeanNames/brew-bean-names';
 import { appLanguage, appText } from '../../../services/i18n/app-language';
 import { brewBeanLines } from '../../../stores/brews/bean-line-rules';
 import { openOne, storedOne } from '../../../stores/brews/brew-choice-rules';
-import {
-  grindChoice,
-  otherGrinder,
-  type MillSources,
-} from '../../../stores/brews/brew-draft-mill-rules';
+import { grindChoice } from '../../../stores/brews/brew-draft-mill-rules';
 import { workedOut } from '../../../stores/brews/brew-entry-save-rules';
 import type { SourceWords } from '../../../stores/brews/brew-entry-source-rules';
 import {
   equipmentNames,
   fieldsWithoutChoice,
+  grinderOfGrind,
 } from '../../../stores/brews/brew-equipment-rules';
 import type { BrewFieldKey } from '../../../stores/brews/brew-fields';
 import type {
@@ -24,7 +21,6 @@ import type {
 } from '../../../stores/brews/field-view';
 import { lastGrinds } from '../../../stores/brews/grind-step-rules';
 import { AppClock } from '../../../stores/core/app-clock';
-import { grindScaleOf } from '../../../stores/mills/grind-scale';
 import { vesselGrams } from '../../../stores/vessels/vessel-rules';
 import { BrewEntryState } from './brew-entry-state';
 import { BrewFormDevices } from './brew-form-devices';
@@ -105,33 +101,21 @@ export class BrewFormFacts {
     };
   });
 
-  private readonly millSources = computed<MillSources>(() => {
-    const { index, mills } = this.stored.choice();
-    return { index, openMill: (uuid) => openOne(mills, uuid) };
-  });
-
   /** The grind sizes that were used last with bean, method, grinder and burrs, as stored. */
   public readonly lastGrinds = computed(() => {
     const { values } = this.brew.entry().draft;
-    const sources = this.millSources();
-    return lastGrinds(sources.index(), grindChoice(values, sources), {
+    const { index, mills } = this.stored.choice();
+    const openMill = (uuid: string) => openOne(mills, uuid);
+    return lastGrinds(index(), grindChoice(values, { index, openMill }), {
       grind: values.grind_size,
       scale: this.brew.writing().grindScale,
     }).map(({ value }) => value);
   });
 
   /** The grinder that a grind size was set for that did not go along with another one. */
-  private readonly grindFor = computed<FieldViewFacts['grindFor']>(() => {
-    const { mills } = this.stored.choice();
-    const other = otherGrinder(this.brew.entry().draft, this.millSources());
-    const mill = other && storedOne(mills, other.mill);
-    return (
-      other && {
-        ...(mill && { name: mill.name }),
-        scale: grindScaleOf(mill),
-      }
-    );
-  });
+  private readonly grindFor = computed(() =>
+    grinderOfGrind(this.brew.entry().draft, this.stored.choice()),
+  );
 
   public readonly hasCurve = this.session.hasData;
 

@@ -218,14 +218,26 @@ function heldBy(entry: BrewEntry): Held[] {
 /** What the weight goes by besides the program. */
 const STOPPED_BY = ['bean', 'method_of_preparation'] as const;
 
+/** Whether a choice means another weight, unless somebody has typed one. */
+export function bringsOtherStop(
+  before: Readonly<DraftValues>,
+  after: Readonly<DraftValues>,
+): boolean {
+  return STOPPED_BY.some((key) => before[key] !== after[key]);
+}
+
+/** Whether a weight is the one that the page of the machine begins a brew with. */
+export function isStopOfPage(from: StopFrom): from is StartStop['from'] {
+  return from !== undefined && from !== 'own' && from !== 'form';
+}
+
 function kept(
   { machine, stopFrom }: Held,
   { from, to }: { readonly from: BrewDraft; readonly to: BrewDraft },
   sources: MachineSources,
 ): Held {
   const now = stillThere(machine, sources);
-  const isOther = STOPPED_BY.some((key) => from.values[key] !== to.values[key]);
-  return isOther && follows(to, stopFrom)
+  return bringsOtherStop(from.values, to.values) && follows(to, stopFrom)
     ? withStart(now, to, sources)
     : { machine: now, stopFrom };
 }
