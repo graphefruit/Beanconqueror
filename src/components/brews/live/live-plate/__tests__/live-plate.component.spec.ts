@@ -763,18 +763,27 @@ describe('LivePlateComponent', () => {
       }
     });
 
-    it('for what a lost scale means, also at large text', async () => {
+    it('for the word that the weight is ignored, and for what a lost scale means, also at large text', async () => {
       await create();
-      host.later.set({ scale: false });
-      host.warnings.set([NO_SCALE]);
       const isSeen = (selector: string) => box(selector).width > 60;
       for (const [width, size] of [
         [358, '24px'],
+        [358, '32px'],
+        [296, '21px'],
         [296, '32px'],
       ] as const) {
         const name = `${width} ${size}`;
         host.width.set(width);
         document.documentElement.style.fontSize = size;
+        host.state.set({ ...RUNNING, weightIgnored: true });
+        await settle();
+        expect(text('.target')).toBe('ignoriert');
+        expect(isSeen('.target')).withContext(name).toBeTrue();
+        expectInside();
+
+        host.state.set(RUNNING);
+        host.later.set({ scale: false });
+        host.warnings.set([NO_SCALE]);
         await settle();
         expect(text('.lost .short')).toBe('Ohne Waage kein Stopp');
         expect(isSeen('.lost .short')).withContext(name).toBeTrue();
@@ -783,6 +792,8 @@ describe('LivePlateComponent', () => {
           .withContext('said whole all the same')
           .toBe('Waage nicht verbunden Ohne Waage stoppt die App nicht.');
         expect(getComputedStyle(find('.lost .long')).display).not.toBe('none');
+        host.later.set(undefined);
+        host.warnings.set([]);
       }
     });
 

@@ -239,7 +239,7 @@ button {
     --between: calc(var(--bq-space-1) * 3.5);
   }
 
-  app-sentence.target {
+  .target:not(.ignored) {
     font-size: 0;
   }
 
