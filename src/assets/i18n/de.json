@@ -1661,6 +1661,10 @@
     "BREW_MACHINE": {
         "BY_HAND": "Start und Stopp von Hand"
     },
+    "BREW_PROFILE": {
+        "PLACEHOLDER": "Druck, Fluss, Gießmethode",
+        "OPEN": "Seite öffnen"
+    },
     "BREW_SOURCE": {
         "FILLED_LIKE": "Ausgefüllt wie {{when}}",
         "FILLED_LIKE_SHORT": "wie {{when}}",

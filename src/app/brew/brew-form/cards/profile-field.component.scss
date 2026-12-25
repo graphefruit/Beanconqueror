@@ -1,0 +1,10 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--bq-space-2);
+}
+
+app-cell {
+  width: 100%;
+}

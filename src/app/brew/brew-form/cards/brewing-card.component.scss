@@ -1,0 +1,36 @@
+@use '../../../../theme/paper-card';
+
+:host {
+  display: block;
+}
+
+.card {
+  @include paper-card.surface;
+}
+
+h2 {
+  @include paper-card.heading;
+}
+
+app-choice-row {
+  display: block;
+
+  + app-choice-row {
+    border-block-start: 1px solid var(--bq-card-line);
+  }
+}
+
+app-profile-field {
+  padding: calc(var(--bq-space-1) * 1.5) var(--bq-card-pad)
+    calc(var(--bq-space-1) * 3.25);
+}
+
+// Below a heading the rows stand at the edge of its words, and a line parts them from the field.
+.with-heading .rows {
+  margin-inline: var(--bq-card-pad);
+  border-block-end: 1px solid var(--bq-card-line);
+
+  + app-profile-field {
+    padding-block-start: calc(var(--bq-space-1) * 2.5);
+  }
+}
