@@ -101,6 +101,8 @@ export class MachineLink {
     | { readonly driver: object; readonly part: BrewMachine | undefined }
     | undefined;
   private endListening: (() => void) | undefined;
+  /** It has told what it measures since the brew listens. */
+  private hasMeasured = false;
   private sendsStart = false;
   /** The brew has the name of the profile of its shot. */
   private isNamed = false;
@@ -287,6 +289,15 @@ export class MachineLink {
     return this.endListening;
   }
 
+  /**
+   * The brew listens, but the machine has told nothing yet of what it measures, as its shot does
+   * not show: it is still to come, somebody has begun the brew without it, or the machine did
+   * not take the start. Until then a view gets that of StandingReadings.
+   */
+  public awaitsReadings(): boolean {
+    return this.endListening !== undefined && !this.hasMeasured;
+  }
+
   /** The first drip fell that many seconds into the brew: a machine can have a script for it. */
   public firstDrip(seconds: number): void {
     this.part()
@@ -308,6 +319,7 @@ export class MachineLink {
    */
   private listen(resumed = false): void {
     this.leave();
+    this.hasMeasured = false;
     const machine = this.life.closed ? undefined : this.part();
     this.endListening = machine?.listen(this.hear(machine, resumed), resumed);
   }
@@ -330,7 +342,7 @@ export class MachineLink {
       });
     };
     return {
-      frame: (frame) => brew.frame(machine, frame),
+      frame: (frame) => this.takeFrame(machine, frame),
       awaitsShot: (key) => {
         isToCome = true;
         // In a wait for the machine the bar says so.
@@ -376,6 +388,11 @@ export class MachineLink {
       notice: (key) => brew.notice(key, 'toast'),
       note: (line, taken) => this.note(lines, line, taken),
     };
+  }
+
+  private takeFrame(machine: BrewMachine, frame: MachineFrame): void {
+    this.hasMeasured = true;
+    this.brew.frame(machine, frame);
   }
 
   private takeFirstShot(key: string, wasToCome: boolean): void {
