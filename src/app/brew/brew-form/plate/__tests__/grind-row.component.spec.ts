@@ -403,6 +403,24 @@ describe('GrindRowComponent', () => {
         }))
         .filter(({ from, to }) => to > from);
 
+    /** Lines of text are higher than their letters, so these may touch. */
+    const overlaps = () => {
+      const parts = drawn();
+      return parts.flatMap((one, at) =>
+        parts
+          .slice(at + 1)
+          .filter(
+            (other) =>
+              Math.min(one.to, other.to) - Math.max(one.from, other.from) >
+                0.5 &&
+              Math.min(one.bottom, other.bottom) -
+                Math.max(one.top, other.top) >
+                4,
+          )
+          .map((other) => `${one.part} on ${other.part}`),
+      );
+    };
+
     const longest: GrindView = {
       ...CLICKS,
       size: { ...CLICKS.size, text: '112,5', number: 112.5 },
@@ -444,19 +462,7 @@ describe('GrindRowComponent', () => {
                 .withContext(`${context}: ${part}`)
                 .toBeLessThanOrEqual(width + 0.5);
             }
-            for (const [at, one] of parts.entries()) {
-              for (const other of parts.slice(at + 1)) {
-                const across =
-                  Math.min(one.to, other.to) - Math.max(one.from, other.from);
-                const down =
-                  Math.min(one.bottom, other.bottom) -
-                  Math.max(one.top, other.top);
-                // Lines of text are higher than their letters.
-                expect(across > 0.5 && down > 4)
-                  .withContext(`${context}: ${one.part} on ${other.part}`)
-                  .toBeFalse();
-              }
-            }
+            expect(overlaps()).withContext(context).toEqual([]);
           }
         }
       });
@@ -487,20 +493,35 @@ describe('GrindRowComponent', () => {
       }
     });
 
-    it('leaves a sentence that is typed no more room than up to its keys', async () => {
+    it('gives a sentence that is typed all the room up to its keys, and none to what was there', async () => {
       for (const [width, textSize] of [
         [PHONE, 100],
+        [328, 100],
+        [296, 100],
         [296, 200],
       ] as const) {
         await resize(width, textSize);
-        await show(CLICKS);
-        const keysBefore = page.place('app-step-buttons');
-        tapField(field(), 0);
-        typeKeys('zwischen 3 und 4, eher Richtung 3');
-        await page.drawn();
-        expect(page.place('app-step-buttons')).toEqual(keysBefore);
-        expect(page.place('.typed').to).toBeLessThanOrEqual(keysBefore.from);
-        field().blur();
+        for (const [kind, grind] of Object.entries({
+          NUMBER,
+          CLICKS,
+          FOREIGN,
+          longest,
+        })) {
+          await show(grind);
+          const keysBefore = page
+            .all('app-step-buttons')
+            .map((keys) => page.place(keys));
+          tapField(field(), 0);
+          typeKeys('zwischen 3 und 4, eher Richtung 3');
+          await page.drawn();
+
+          const context = `${kind}, ${width}, ${textSize} %`;
+          expect(overlaps()).withContext(context).toEqual([]);
+          expect(page.all('app-step-buttons').map((keys) => page.place(keys)))
+            .withContext(context)
+            .toEqual(keysBefore);
+          field().blur();
+        }
       }
     });
 

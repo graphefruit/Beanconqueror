@@ -50,6 +50,7 @@ let nextId = 0;
   host: {
     '[class.box]': 'isBox()',
     '[class.large]': 'size() === "large"',
+    '[class.sentence]': 'isSentence()',
   },
 })
 export class PlateValueComponent {

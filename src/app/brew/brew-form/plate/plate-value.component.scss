@@ -108,18 +108,6 @@ app-digit-roll.rolling + input {
   color: transparent;
 }
 
-// Words look like words, at the foot of the digits that they replace.
-.sentence.sentence {
-  &::after,
-  input {
-    align-self: end;
-    height: auto;
-    margin-block: 0;
-    font-family: var(--bq-font-family-brand);
-    @include field-box.words;
-  }
-}
-
 // Handed over by the scale.
 .taken {
   animation: comes var(--motion-base) var(--motion-ease);
@@ -271,4 +259,21 @@ app-digit-roll.rolling + input {
 
 :host(.large) .fresh input:not(:focus) {
   text-decoration: none;
+}
+
+// Words look like words, at the foot of the digits that they replace.
+:host(.sentence) .number .typed {
+  &::after,
+  input {
+    align-self: end;
+    height: auto;
+    margin-block: 0;
+    font-family: var(--bq-font-family-brand);
+    @include field-box.words;
+  }
+
+  // It is so long that the line runs over the name of the grinder.
+  &:focus-within::before {
+    inset-block-end: calc(var(--bq-space-1) / -4);
+  }
 }

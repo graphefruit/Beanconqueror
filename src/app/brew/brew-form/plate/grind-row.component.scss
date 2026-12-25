@@ -196,6 +196,18 @@ app-step-buttons {
   }
 }
 
+// Somebody types a sentence there: it has the whole line up to the keys.
+@container (width >= 15.5em) {
+  .size.sentence:not(.box) {
+    --number-at: 1 / 1 / auto / span 3;
+  }
+
+  .sentence ~ app-earlier-grinds,
+  .sentence ~ .hint {
+    display: none;
+  }
+}
+
 @media (min-width: 900px) {
   :host-context(.bq-tablet) .row {
     --above: var(--bq-space-3);
