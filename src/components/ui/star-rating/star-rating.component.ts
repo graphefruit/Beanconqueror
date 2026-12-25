@@ -18,8 +18,8 @@ import { star, starHalf, starOutline } from 'ionicons/icons';
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { spokenValueText } from '../../../directive/range-name.directive';
-import { radioKeyTarget, radioTabStop } from '../radio-keys/radio-keys';
-import { starFill, STARS, tappedRating } from './star-rules';
+import { arrowStep, radioTabStop } from '../radio-keys/radio-keys';
+import { starFill, STARS, steppedRating, tappedRating } from './star-rules';
 
 interface Star {
   readonly place: number;
@@ -122,17 +122,12 @@ export class StarRatingComponent {
   }
 
   protected move(star: Star, event: KeyboardEvent, words: Words): void {
-    const step = this.half() ? 0.5 : 1;
-    const at = radioKeyTarget(
-      event,
-      Math.ceil(star.rating / step) - 1,
-      STARS.length / step,
-    );
-    if (at === undefined) {
+    const step = arrowStep(event);
+    if (step === undefined) {
       return;
     }
     event.preventDefault();
-    const rating = (at + 1) * step;
+    const rating = steppedRating(star.rating, step, this.half());
     this.give(rating, words);
     this.buttons()[Math.ceil(rating) - 1].nativeElement.focus();
   }

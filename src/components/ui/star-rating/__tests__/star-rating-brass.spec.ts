@@ -194,6 +194,21 @@ describe('StarRatingComponent on a brew', () => {
     expect([host.value(), document.activeElement]).toEqual([3, stars()[2]]);
   });
 
+  it('stops at the next star from a rating that was given in finer steps', async () => {
+    host.half.set(false);
+    for (const [key, next] of [
+      ['ArrowRight', 4],
+      ['ArrowLeft', 3],
+    ] as const) {
+      await render(3.5);
+      stars()[3].focus();
+      await press(key);
+      expect([host.value(), document.activeElement])
+        .withContext(key)
+        .toEqual([next, stars()[next - 1]]);
+    }
+  });
+
   it('is reached with Tab also with a rating of an older scale, or with none', async () => {
     for (const value of [7, 0, -1]) {
       await render(value);

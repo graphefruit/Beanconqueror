@@ -16,6 +16,23 @@ export function tappedRating(
   return halves && tapped - 0.5 === now ? 0 : tapped;
 }
 
+/**
+ * The rating one step after (1) or before (-1) `now`, which is what the star with the focus
+ * stands for, round at the ends. From one that was given in finer steps it is the next above
+ * or below, so none is left out.
+ */
+export function steppedRating(
+  now: number,
+  direction: number,
+  halves: boolean,
+): number {
+  const step = halves ? 0.5 : 1;
+  const count = STARS.length / step;
+  const next =
+    direction > 0 ? Math.floor(now / step) + 1 : Math.ceil(now / step) - 1;
+  return (next > count ? 1 : next || count) * step;
+}
+
 /** How much of the star `star` a rating fills; what lies between two stars shows as half. */
 export function starFill(star: number, rating: number): 0 | 0.5 | 1 {
   if (rating >= star) {

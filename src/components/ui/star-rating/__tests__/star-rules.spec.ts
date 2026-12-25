@@ -1,4 +1,4 @@
-import { starFill, STARS, tappedRating } from '../star-rules';
+import { starFill, STARS, steppedRating, tappedRating } from '../star-rules';
 
 describe('tappedRating', () => {
   const cases: [string, number, number, boolean, number][] = [
@@ -17,6 +17,28 @@ describe('tappedRating', () => {
   for (const [name, tapped, now, halves, next] of cases) {
     it(name, () => {
       expect(tappedRating(tapped, now, halves)).toBe(next);
+    });
+  }
+});
+
+describe('steppedRating', () => {
+  const cases: [string, number, 1 | -1, boolean, number][] = [
+    ['goes to the next star', 3, 1, false, 4],
+    ['goes to the star before', 3, -1, false, 2],
+    ['goes by half stars', 3, 1, true, 3.5],
+    ['goes back by half stars', 3, -1, true, 2.5],
+    ['goes round behind the last star', 5, 1, false, 1],
+    ['goes round before the first star', 1, -1, false, 5],
+    ['goes round behind the last star, with halves', 5, 1, true, 0.5],
+    ['goes round before the first half star', 0.5, -1, true, 5],
+    ['leaves out no star after a stored half one', 3.5, 1, false, 4],
+    ['leaves out no star before a stored half one', 3.5, -1, false, 3],
+    ['leaves out no half star after a finer rating', 3.7, 1, true, 4],
+    ['leaves out no half star before a finer rating', 3.7, -1, true, 3.5],
+  ];
+  for (const [name, now, direction, halves, next] of cases) {
+    it(name, () => {
+      expect(steppedRating(now, direction, halves)).toBe(next);
     });
   }
 });
