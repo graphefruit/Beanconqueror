@@ -159,7 +159,6 @@ app-digit-roll.rolling + input {
   display: var(--bq-name-short, none);
 }
 
-// Touched on 44 by 44 down and towards the end, so number and name keep their own.
 // What the scale shows while nothing lies on it, for a moment and in the place of the name, so
 // that nothing moves.
 .reading {
@@ -177,6 +176,7 @@ app-digit-roll.rolling + input {
   visibility: hidden;
 }
 
+// Touched on 44 by 44 down and towards the end, so number and name keep their own.
 .scale {
   position: relative;
   z-index: 2;
