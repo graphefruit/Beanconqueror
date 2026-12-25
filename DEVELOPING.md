@@ -82,11 +82,17 @@ helps, all in `src/test-utils`:
 - `runFramesAtOnce()` (`frames-at-once.ts`) in a `beforeEach` runs animation frames without the
   screen, for cases that only wait until Ionic has drawn or an element takes the focus. What a
   `ResizeObserver` or an `IntersectionObserver` tells comes with real frames only.
+- `stepFrames()` (`stepped-frames.ts`) in a `beforeEach` holds the frames back until the case lets one
+  come, for what gathers all that happens between two of them.
 - `drainMicrotasks()` lets promise callbacks run. A chain of `setTimeout(resolve)` does so too, but
   the browser holds each of them back for 4 ms.
 
 What the app loads only when it needs it takes real time all the same: load it before the case
 (`beforeAll`), or wait for what it brings, not for a number of frames.
+
+Karma shows the specs in a window that lies on its side and is lower than most phones. Where a part
+has media queries or sizes in `vw` and `vh`, `useScreen(390, 844)` (`src/test-utils/screen-size.ts`)
+in its describe gives it the screen of a device.
 
 A part or a page that shows a running brew is tested on a `StandInSession`
 (`src/test-utils/stand-in-session.ts`), which `provideStandIn()` gives to whoever opens a brew
