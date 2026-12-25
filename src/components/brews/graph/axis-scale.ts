@@ -287,3 +287,26 @@ export function growScale(
       : growUp(range, extent.min, rule.factor, rule.tolerance);
   return growUp(grown, extent.max, rule.factor, rule.tolerance);
 }
+
+/** Less than any device tells apart: an axis grows already for a value as near as its tolerance. */
+const A_HAIR = 0.001;
+
+/**
+ * A live range in which a whole curve lies from the start, as that of a reference. It ends at
+ * the first readable number that leaves the curve its room, not at value × factor: that a
+ * brew still goes on is no matter here. A brew that goes the way of the curve does not move
+ * the axis. Returns `range` itself where the curve has room in it.
+ */
+export function rangeHolding(
+  range: Range,
+  extent: Extent | null,
+  rule: GrowthRule,
+): Range {
+  const grown = growScale(range, extent, rule);
+  if (grown === range || rule.kind !== 'factor') {
+    return grown;
+  }
+  const [lower, upper] = grown;
+  const end = readableEnd(lower, extent.max + rule.tolerance + A_HAIR);
+  return [lower, Math.min(upper, end)];
+}

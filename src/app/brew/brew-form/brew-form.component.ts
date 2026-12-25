@@ -1,0 +1,142 @@
+import { NgTemplateOutlet } from '@angular/common';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  ElementRef,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
+
+import { IonContent, IonHeader } from '@ionic/angular';
+
+import { TranslatePipe } from '@ngx-translate/core';
+
+import { afterFrame } from '../../../classes/angular/after-frame';
+import {
+  NoteLineComponent,
+  type NoteAction,
+} from '../../../components/brews/note-line/note-line.component';
+import { footFlowsOf } from '../../../components/ui/page-foot/page-foot';
+import { appText } from '../../../services/i18n/app-language';
+import { injectFooterShown } from '../brew-footer';
+import { LiveViewComponent } from '../live/live-view.component';
+import { AutomaticSave } from './automatic-save';
+import { BrewEntryState } from './brew-entry-state';
+import { BrewFormActions } from './brew-form-actions';
+import { BrewFormBar } from './brew-form-bar';
+import { BrewFormChart } from './brew-form-chart';
+import { BREW_FORM_MODE } from './brew-form-mode';
+import { BREW_SESSION } from './brew-form-session';
+import { BrewFormSources } from './brew-form-sources';
+import { BrewFormView } from './brew-form-view';
+import { BeansCardComponent } from './cards/beans-card.component';
+import { BrewingCardComponent } from './cards/brewing-card.component';
+import { FieldsCardComponent } from './cards/fields-card.component';
+import { GraphCardComponent } from './cards/graph-card.component';
+import { MeasuringCardComponent } from './cards/measuring-card.component';
+import {
+  RatingCardComponent,
+  type RatingScale,
+} from './cards/rating-card.component';
+import { FormFootComponent } from './form-foot.component';
+import { FormHeadComponent } from './form-head.component';
+import { LiveLayer } from './live-layer';
+import { BrewPlateComponent } from './plate/brew-plate.component';
+import { ResultPlateComponent } from './plate/result-plate.component';
+import type { Told } from './told';
+
+/**
+ * The form of a brew, a new one or a stored one: its head, the plate and the cards on the paper
+ * below it, the live view over both, and the bar at the foot. It gives each part its data and
+ * hands on what the parts tell; what the brew is, and what happens to it, is known elsewhere.
+ */
+@Component({
+  selector: 'app-brew-form',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    BeansCardComponent,
+    BrewingCardComponent,
+    BrewPlateComponent,
+    FieldsCardComponent,
+    FormFootComponent,
+    FormHeadComponent,
+    GraphCardComponent,
+    IonContent,
+    IonHeader,
+    LiveViewComponent,
+    MeasuringCardComponent,
+    NgTemplateOutlet,
+    NoteLineComponent,
+    RatingCardComponent,
+    ResultPlateComponent,
+    TranslatePipe,
+  ],
+  templateUrl: './brew-form.component.html',
+  styleUrl: './brew-form.component.scss',
+})
+export class BrewFormComponent {
+  private readonly actions = inject(BrewFormActions);
+  private readonly brew = inject(BrewEntryState);
+  private readonly settings = inject(BrewFormSources).settings;
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly text = appText();
+  protected readonly session = inject(BREW_SESSION);
+  protected readonly title = inject(BREW_FORM_MODE).title;
+  protected readonly view = inject(BrewFormView);
+  protected readonly bar = inject(BrewFormBar);
+  protected readonly chart = inject(BrewFormChart);
+  protected readonly live = inject(LiveLayer);
+  protected readonly countdown = inject(AutomaticSave).secondsLeft;
+
+  protected readonly phase = computed(() => this.session.state().phase);
+
+  /** How many cards stand by now: they come one after the other, each in a task of its own. */
+  private readonly standing = signal(0);
+  protected readonly isFilled = computed(
+    () => this.standing() >= this.view.cards().length,
+  );
+  protected readonly cards = computed(() =>
+    this.view.cards().slice(0, this.standing()),
+  );
+
+  private readonly foot = viewChild(FormFootComponent, { read: ElementRef });
+  private readonly isFootHigh = footFlowsOf(
+    () => this.foot()?.nativeElement as HTMLElement | undefined,
+    false,
+  );
+  /** A foot that would take half of the screen is the end of the paper, but not in a brew. */
+  protected readonly footFlows = computed(
+    () => this.isFootHigh() && !this.view.isLocked() && !this.live.isOpen(),
+  );
+  protected readonly isFootShown = injectFooterShown(this.phase);
+
+  protected readonly reference = computed(() => this.brew.entry().reference);
+  protected readonly photos = computed(() => this.brew.entry().photos);
+  protected readonly ratingScale = computed<RatingScale>(() => ({
+    max: this.settings().brew_rating,
+    step: this.settings().brew_rating_steps,
+  }));
+  protected readonly undo = computed<NoteAction<'undo'>[]>(() => [
+    { press: 'undo', text: this.text('TOAST_UNDO_BUTTON') },
+  ]);
+
+  public constructor() {
+    this.placeNextCard();
+  }
+
+  protected run(told: Told): void {
+    this.actions.run(told);
+  }
+
+  private placeNextCard(): void {
+    afterFrame(() => {
+      this.standing.update((cards) => cards + 1);
+      if (!this.isFilled()) {
+        this.placeNextCard();
+      }
+    }, this.destroyRef);
+  }
+}

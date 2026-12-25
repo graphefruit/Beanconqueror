@@ -41,6 +41,7 @@ export function notedInto(told: ToldOfMachine): MachineLinkListener {
     },
     unreachable: (type) => told.push(['unreachable', type]),
     reachable: () => told.push(['reachable']),
+    lost: () => told.push(['lost']),
     stopTookNothing: () => told.push(['stopTookNothing']),
     busy: (key) => told.push(['busy', key]),
     notice: (key, tone) => told.push(['notice', key, tone]),

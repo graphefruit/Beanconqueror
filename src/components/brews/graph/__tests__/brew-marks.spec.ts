@@ -7,6 +7,7 @@ import {
   brewTargetWeight,
   markExtent,
   marksOnAxis,
+  stopMarkOf,
   type MarkedBrew,
 } from '../brew-marks';
 
@@ -344,6 +345,23 @@ describe('brew marks', () => {
         }),
       ).toBeUndefined();
     });
+  });
+
+  it('finds the stop weight among the marks, and none on a brew that nothing stops', () => {
+    const stopMarkAt = (programTarget: number) =>
+      stopMarkOf(
+        brewMarks(
+          brew({ coffee_blooming_time: 5, coffee_first_drip_time: 8 }),
+          ESPRESSO,
+          t,
+          'en',
+          { programTarget },
+        ),
+      );
+    expect(stopMarkAt(36)).toEqual(
+      jasmine.objectContaining({ id: 'target', y: 36 }),
+    );
+    expect(stopMarkAt(0)).toBeUndefined();
   });
 
   it('gives the extent of the lines on an axis, so the axis reaches them', () => {

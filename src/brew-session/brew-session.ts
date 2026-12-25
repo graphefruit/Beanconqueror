@@ -108,11 +108,17 @@ export type LoadedShot = Partial<Shot> & Pick<Shot, 'measured'>;
 export interface BrewReading {
   /** Of the clock of the brew, whole. */
   readonly seconds: number;
-  /** As its supplier shows it. */
+  /**
+   * As its supplier shows it. One that has ended the brew is told only where the brew is
+   * stored with it: that of a cup that was lifted leaves the one before. What a brew that
+   * is over weighs is in its shot, as this and `counted` can be another weight.
+   */
   readonly weight?: number;
   /**
-   * As the brew takes it: no lifted cup, nothing that is ignored. For hints and what is
-   * said.
+   * The last weight that the brew has taken. Bar and ratio of a live view rest on it, and
+   * hints and what is said go by it. It stays while the user ignores the scale and while a
+   * reading is refused, as that of a lifted cup. Left out before the shot begins and while
+   * nobody weighs the brew.
    */
   readonly counted?: number;
   /** Grams per second. */
@@ -237,6 +243,7 @@ export type BrewEvent =
       readonly at: ClockTime;
       readonly by: 'user' | 'scale';
     }
+  /** 'scale': with its own button. An amount that was weighed is 0 g in measured() by then. */
   | { readonly kind: 'tared'; readonly by: 'app' | 'scale' }
   /**
    * Somebody pressed it at the scale, whose timer is at 0 already: ask, and with a yes
@@ -272,7 +279,8 @@ export interface BrewSession {
   readonly offers: Signal<ReadonlySet<BrewAction>>;
   /**
    * Once a second at most while the brew runs, in 'done' only with 'resume', 'reset',
-   * load() or enterTime().
+   * load() or enterTime(). In both also at once where somebody tares the scale with its own
+   * button: an amount that was weighed counts from 0 g again.
    */
   readonly measured: Signal<Measured>;
   /**

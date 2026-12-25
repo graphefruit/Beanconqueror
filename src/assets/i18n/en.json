@@ -1656,6 +1656,10 @@
         "WATER": "Water",
         "TEMPERATURE": "Temperature"
     },
+    "BREW_FORM": {
+        "EDIT": "Edit brew",
+        "ADJUST_FIELDS": "Adjust fields"
+    },
     "BREW_SOURCE": {
         "FILLED_LIKE": "Filled in like {{when}}",
         "FILLED_LIKE_SHORT": "like {{when}}",
@@ -1679,6 +1683,8 @@
         "SCALE_GONE": "scale missing",
         "GRIND_FOR": "for {{mill}}",
         "OWN_GRIND_FOR": "yours · for {{mill}}",
+        "GRIND_FOR_OTHER": "for another grinder",
+        "OWN_GRIND_FOR_OTHER": "yours · for another grinder",
         "VESSEL_TAKEN_OFF": "{{grams}} taken off",
         "LOCKED": "locked during the brew",
         "NOTHING_TO_CHOOSE": "none added yet"
@@ -4095,6 +4101,7 @@
     "GRAPH_MARK_STOP_SHORT": "Stop {{weight}} g",
     "GRAPH_MARK_BLOOM_SHORT": "Bloom",
     "GRAPH_MARK_PREINFUSION_SHORT": "Pre-infusion",
+    "GRAPH_MARK_STOP": "Stop",
     "GRAPH_CANNOT_BE_SHOWN": "This graph cannot be shown: its file is missing or damaged.",
     "GRAPH_REFERENCE_CANNOT_BE_SHOWN": "The reference curve cannot be shown: it has been deleted or its file is damaged.",
     "PAGE_SETTINGS_BREW_BY_WEIGHT_WEBHOOK_SECTION": "Brew by Weight Webhook",

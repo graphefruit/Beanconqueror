@@ -2,6 +2,7 @@ import {
   ApplicationRef,
   createComponent,
   EnvironmentInjector,
+  Injector,
   type ComponentRef,
 } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -37,6 +38,7 @@ import { liveViewport } from '../../../brew-brewing-graph/live-series-state';
 import type { ChartAnnotation } from '../../../graph/brew-chart-port';
 import type { SeriesId } from '../../../graph/series-def';
 import { loadUplot, UplotRenderer } from '../../../graph/uplot-renderer';
+import { LIVE_CHART_LOOK, type LiveChartLook } from '../live-chart-look';
 import { liveMarks } from '../live-chart-rules';
 import { LiveChartComponent } from '../live-chart.component';
 
@@ -56,11 +58,9 @@ function differences(a: HTMLCanvasElement, b: HTMLCanvasElement): number {
     : Infinity;
 }
 
-/** The form alone lets the mark of the first drip be tapped, and draws it in the colour of that. */
-function untappable(mark: ChartAnnotation): ChartAnnotation {
-  const copy = { ...mark };
-  delete copy.tappable;
-  return copy;
+/** What a mark says of the brew; the chart names it in other words, around its plot. */
+function placeOf({ id, kind, t, t2, y, axisId }: ChartAnnotation) {
+  return { id, kind, t, t2, y, axisId };
 }
 
 /** A brew of half a minute whose values rise from nothing. */
@@ -81,12 +81,14 @@ function risingFlow(): BrewFlow {
   });
 }
 
+const NO_LOOK: LiveChartLook = {};
+
 /**
  * Whole brews in the brew form, whose graph is the one that users know, with
- * the chart beside it on the same samples: not one pixel is another one. Once
- * that graph is gone, there is nothing left to compare with.
+ * the chart beside it on the same samples: without its own look, not one pixel
+ * is another one. Once that graph is gone, there is nothing left to compare with.
  */
-describe('LiveChartComponent beside the graph of the brew form', () => {
+describe('LiveChartComponent without its look beside the graph of the brew form', () => {
   let form: LiveViewHarness;
   let driver: BrewSessionDriver;
   /** What the graphs of the form are given. */
@@ -150,6 +152,9 @@ describe('LiveChartComponent beside the graph of the brew form', () => {
     await form.openLiveView();
     chart = createComponent(LiveChartComponent, {
       environmentInjector: TestBed.inject(EnvironmentInjector),
+      elementInjector: Injector.create({
+        providers: [{ provide: LIVE_CHART_LOOK, useValue: NO_LOOK }],
+      }),
     });
     place = chart.location.nativeElement as HTMLElement;
     document.body.append(place);
@@ -227,9 +232,9 @@ describe('LiveChartComponent beside the graph of the brew form', () => {
   /** Ends the test at the first picture that differs, as each one after it would be waited for again. */
   async function expectSamePicture(moment: string): Promise<void> {
     const marks = knownMarks();
-    expect(marksOfBrew())
+    expect(marksOfBrew().map(placeOf))
       .withContext(`marks ${moment}`)
-      .toEqual(marks.map(untappable));
+      .toEqual(marks.map(placeOf));
     const differing = () => (own() ? differences(known(), own()) : Infinity);
     const asked = performance.now();
     do {

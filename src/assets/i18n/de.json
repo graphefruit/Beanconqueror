@@ -1656,6 +1656,10 @@
         "WATER": "Wasser",
         "TEMPERATURE": "Temperatur"
     },
+    "BREW_FORM": {
+        "EDIT": "Brühung bearbeiten",
+        "ADJUST_FIELDS": "Felder anpassen"
+    },
     "BREW_SOURCE": {
         "FILLED_LIKE": "Ausgefüllt wie {{when}}",
         "FILLED_LIKE_SHORT": "wie {{when}}",
@@ -1679,6 +1683,8 @@
         "SCALE_GONE": "Waage fehlt",
         "GRIND_FOR": "für {{mill}}",
         "OWN_GRIND_FOR": "von dir · für {{mill}}",
+        "GRIND_FOR_OTHER": "für eine andere Mühle",
+        "OWN_GRIND_FOR_OTHER": "von dir · für eine andere Mühle",
         "VESSEL_TAKEN_OFF": "{{grams}} abgezogen",
         "LOCKED": "während der Brühung gesperrt",
         "NOTHING_TO_CHOOSE": "noch keins angelegt"
@@ -4095,6 +4101,7 @@
     "GRAPH_MARK_STOP_SHORT": "Stopp {{weight}} g",
     "GRAPH_MARK_BLOOM_SHORT": "Blooming",
     "GRAPH_MARK_PREINFUSION_SHORT": "Preinfusion",
+    "GRAPH_MARK_STOP": "Stopp",
     "GRAPH_CANNOT_BE_SHOWN": "Dieser Graph lässt sich nicht anzeigen: Die Datei fehlt oder ist beschädigt.",
     "GRAPH_REFERENCE_CANNOT_BE_SHOWN": "Die Referenzkurve lässt sich nicht anzeigen: Sie wurde gelöscht oder die Datei ist beschädigt.",
     "PAGE_SETTINGS_BREW_BY_WEIGHT_WEBHOOK_SECTION": "Webhook für Brew by Weight",

@@ -1,0 +1,153 @@
+import type { Type } from '@angular/core';
+import { TestBed, type ComponentFixture } from '@angular/core/testing';
+
+import { IonModalToken } from '@ionic/angular';
+
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
+
+import english from '../../../../assets/i18n/en.json';
+import type { Measured } from '../../../../brew-session/brew-session';
+import { ThemeService } from '../../../../services/theme/theme.service';
+import { UIAnalytics } from '../../../../services/uiAnalytics';
+import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
+import {
+  kitchen,
+  type Kitchen,
+} from '../../../../stores/brews/__tests__/kitchen-to-brew-in';
+import { provideStandIn } from '../../../../test-utils/provide-stand-in';
+import { StandInSession } from '../../../../test-utils/stand-in-session';
+import { BrewEntryState } from '../brew-entry-state';
+import { BrewFormSources } from '../brew-form-sources';
+import { formSources } from './held-brew';
+
+/**
+ * A page with the form of a brew on a stand-in for its session, as it is rendered. It comes in
+ * over several frames, so a spec runs them at once (runFramesAtOnce).
+ */
+export class OpenedForm<P> {
+  public readonly session = new StandInSession();
+  public readonly tracked: string[] = [];
+  /** How often the page has closed its modal. */
+  public closed = 0;
+  public readonly brew: BrewEntryState;
+  private readonly page: ComponentFixture<P>;
+
+  constructor(
+    page: Type<P>,
+    inputs: Readonly<Record<string, unknown>> = {},
+    stored: Kitchen = kitchen(),
+  ) {
+    const settings = {
+      ...stored.settings,
+      brew_rating: 5,
+      brew_rating_steps: 1,
+    };
+    TestBed.configureTestingModule({
+      imports: [page],
+      providers: [
+        provideTranslateService(),
+        provideStandIn(this.session),
+        {
+          provide: UISettingsStorage,
+          useValue: { getSettings: () => settings },
+        },
+        {
+          provide: UIAnalytics,
+          useValue: {
+            trackEvent: (_title: string, action: string) =>
+              this.tracked.push(action),
+          },
+        },
+        {
+          provide: ThemeService,
+          useValue: { darkenStatusBar: () => undefined },
+        },
+        {
+          provide: IonModalToken,
+          useValue: {
+            dismiss: () => {
+              this.closed++;
+              return Promise.resolve(true);
+            },
+          },
+        },
+      ],
+    });
+    TestBed.overrideProvider(BrewFormSources, {
+      useValue: formSources(stored, settings),
+    });
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('en', english);
+    translate.use('en');
+    this.page = TestBed.createComponent(page);
+    Object.entries(inputs).forEach(([name, value]) =>
+      this.page.componentRef.setInput(name, value),
+    );
+    this.brew = this.page.debugElement.injector.get(BrewEntryState);
+    document.body.append(this.element);
+  }
+
+  public get element(): HTMLElement {
+    return this.page.nativeElement as HTMLElement;
+  }
+
+  /** Waits until the form is there with all its cards. */
+  public async filled(): Promise<void> {
+    await this.drawn();
+    for (let i = 0; i < 40 && this.isBusy(); i++) {
+      await new Promise((resolve) => setTimeout(resolve));
+      await this.drawn();
+    }
+  }
+
+  public isBusy(): boolean {
+    return this.element.querySelector('[aria-busy="true"]') !== null;
+  }
+
+  public async drawn(): Promise<void> {
+    await this.page.whenStable();
+  }
+
+  public find<E extends HTMLElement = HTMLElement>(selector: string): E {
+    const found = this.element.querySelector<E>(selector);
+    if (!found) {
+      throw new Error(`There is no ${selector}`);
+    }
+    return found;
+  }
+
+  public all(selector: string): HTMLElement[] {
+    return [...this.element.querySelectorAll<HTMLElement>(selector)];
+  }
+
+  /** The number that is typed under this name, whatever its unit is. */
+  public number(name: string): HTMLInputElement {
+    const fields = [...this.element.querySelectorAll('input')];
+    const found = fields.find(({ ariaLabel }) =>
+      ariaLabel?.startsWith(`${name},`),
+    );
+    if (!found) {
+      const names = fields.map(({ ariaLabel }) => ariaLabel).join('; ');
+      throw new Error(`There is no number "${name}", only ${names}`);
+    }
+    return found;
+  }
+
+  /** Runs something of the page's own, such as a class that only it provides. */
+  public get<T>(token: Type<T>): T {
+    return this.page.debugElement.injector.get(token);
+  }
+
+  public async brews(measured: Measured): Promise<void> {
+    this.session.start();
+    await this.drawn();
+    this.session.measured.update((before) => ({ ...before, ...measured }));
+    this.session.stop();
+    await this.drawn();
+  }
+
+  public close(): void {
+    this.session.dispose();
+    this.element.remove();
+  }
+}

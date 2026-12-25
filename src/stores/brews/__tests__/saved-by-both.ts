@@ -29,7 +29,7 @@ import { valuesOfBrew } from '../brew-draft-rules';
 import { besideBrew, brewOf } from '../brew-entry-save-rules';
 import { withChoice } from '../brew-entry-undo-rules';
 import { shownFields } from '../brew-field-rules';
-import { BREW_FIELDS, type BrewFieldKey } from '../brew-fields';
+import type { BrewFieldKey } from '../brew-fields';
 import { toLegacyBrew } from '../brew-overview.store';
 import { BrewPrefillStore } from '../brew-prefill.store';
 import { BrewSaveRunner } from '../brew-save-runner';
@@ -75,14 +75,21 @@ export const CHOSEN_FIELDS = {
 >;
 
 /** The amounts of a brew that a tap takes from the scale. */
-const WEIGHED_FIELDS: Readonly<Record<WeighedAmount, string>> = {
+const WEIGHED_FIELDS = {
   brew_quantity: 'Set brew water quantity from scale',
   brew_beverage_quantity: 'Set beverage quantity from scale',
-};
+} as const satisfies Partial<Record<TypedField, string>>;
+
+/** The field that each of them is typed into. */
+const FIELD_OF_AMOUNT = {
+  water: 'brew_quantity',
+  beverage: 'brew_beverage_quantity',
+} as const satisfies Record<WeighedAmount, Weighed>;
 
 const PARTS_OF_SHOT = 10;
 
 type Typed = keyof typeof TYPED_FIELDS;
+type Weighed = keyof typeof WEIGHED_FIELDS;
 type Timed = keyof typeof TIME_FIELDS;
 type Chosen = keyof typeof CHOSEN_FIELDS;
 
@@ -196,7 +203,7 @@ export class SavedByBoth {
   }
 
   /** Puts these grams on the scale and takes them over. */
-  public async weighs(amount: WeighedAmount, grams: number): Promise<void> {
+  public async weighs(amount: Weighed, grams: number): Promise<void> {
     this.scale.put({ brew: grams });
     await this.form.wait(200);
     await this.form.tap(WEIGHED_FIELDS[amount]);
@@ -219,7 +226,8 @@ export class SavedByBoth {
 
   /** From "Start" to "Done", while this weight comes onto the scale. */
   public async runs(ms: number, grams: number): Promise<void> {
-    const amount = weighedAmount({ espresso: this.isEspresso() });
+    const measuredAs = weighedAmount({ espresso: this.isEspresso() });
+    const amount = FIELD_OF_AMOUNT[measuredAs];
     const before = this.live[amount];
     this.scale.put({ brew: 0 });
     await this.form.tap('Start timer');
@@ -236,7 +244,7 @@ export class SavedByBoth {
     };
     // Else it still is what stood there before, as nothing was weighed.
     const weighed = live[amount] !== before && {
-      [BREW_FIELDS[amount].measuredAs]: live[amount],
+      [measuredAs]: live[amount],
     };
     this.brew
       .starts()

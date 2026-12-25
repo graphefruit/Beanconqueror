@@ -67,8 +67,11 @@ export interface FieldViewFacts {
   readonly vesselWeight?: number;
   /** One for each bean, see `brewBeanLines()`. */
   readonly beans: readonly Pick<BeanLine, 'tooMuch'>[];
-  /** The grinder that the grind size was set for, where the brew has another one. */
-  readonly grindFor?: { readonly name: string; readonly scale: IGrindScale };
+  /**
+   * The grinder that the grind size was set for, where the brew has another one; without a name
+   * once it was deleted.
+   */
+  readonly grindFor?: { readonly name?: string; readonly scale: IGrindScale };
   /** Fields that a clock of their own counts for. */
   readonly ticking: ReadonlySet<BrewFieldKey>;
   /** Devices that hand over a value at a tap, whether they measure the brew or not. */

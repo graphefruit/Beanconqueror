@@ -42,7 +42,7 @@ describe('BrewBrewingGraphComponent spoken scale values', () => {
         textToSpeech,
         bleManager,
         scaleLink: linkScale(scale).link,
-        brewComponent: {},
+        brewComponent: { rearmFirstDrip: () => undefined },
         platform: { is: () => true },
         translate: { instant: (key: string) => key },
         data: {
@@ -62,24 +62,21 @@ describe('BrewBrewingGraphComponent spoken scale values', () => {
         },
       },
     );
-    for (const method of [
-      'deattachToWeightChange',
-      'deattachToFlowChange',
-      'updateChart',
-    ] as const) {
-      spyOn(component, method).and.stub();
-    }
+    spyOn(component, 'updateChart').and.stub();
     linkSensorsOf(component);
     linkMachineOf(component);
   }
 
-  const withoutDevices = () =>
+  const withoutDevices = () => {
+    component.scaleLink.dispose();
     Object.assign(component, {
       scaleLink: linkScale(null).link,
       bleManager: jasmine.createSpyObj('CoffeeBluetoothDevicesService', {
         getScale: null,
       }),
     });
+    linkMachineOf(component);
+  };
 
   beforeEach(() => installFakeClock());
 
