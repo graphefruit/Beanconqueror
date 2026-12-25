@@ -217,7 +217,8 @@ export class PhotoAddComponent<
       entry.attachments.splice(0, entry.attachments.length, ...photos);
     }
     this.attachments.set(entry.attachments);
-    this.changed.emit(entry.attachments);
+    // A new list each time, as that of the entry may be the same one as before.
+    this.changed.emit([...entry.attachments]);
   }
 
   /** Focuses photo `index`, else the one before it, else "Add Photo". */

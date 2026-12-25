@@ -2,8 +2,10 @@ import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
+  computed,
   DestroyRef,
   provideZonelessChangeDetection,
+  signal,
   ViewEncapsulation,
 } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -34,15 +36,19 @@ class OnPushFormComponent {
   public entry = new Bean();
 }
 
-/** The rating of a brew: the photos beside other values, in a card of 334, with the tokens. */
+/**
+ * The rating of a brew: the photos beside other values, in a card of 334, with the tokens.
+ * The form keeps them in a signal and hears of a change by `changed` alone.
+ */
 @Component({
   template: `<div class="card" style="width: 334px">
     <photo-add
       box
       [data]="owner"
       [name]="name"
-      (changed)="changes.push([...$event])"
+      (changed)="photos.set($event)"
     />
+    <output>{{ shown() }}</output>
   </div>`,
   encapsulation: ViewEncapsulation.None,
   styleUrl: '../../../theme/bq-tokens.scss',
@@ -53,7 +59,8 @@ class OnPushFormComponent {
 class RatingCardComponent {
   public owner: PhotoOwner = { config: { uuid: '' }, attachments: [] };
   public name = '';
-  public readonly changes: string[][] = [];
+  public readonly photos = signal<readonly string[]>([]);
+  protected readonly shown = computed(() => this.photos().join(', '));
 }
 
 /** The services the component uses, as spies. */
@@ -569,29 +576,38 @@ describe('PhotoAddComponent', () => {
 
     afterEach(() => element().remove());
 
-    it('says what the photos are after each change', async () => {
+    it('tells its form what the photos are after each change', async () => {
       show(['a.jpg']);
-      const { changes, owner } = card.componentInstance;
+      const heard: string[] = [];
+      const hear = () =>
+        heard.push(element().querySelector('output').textContent);
       await pick(['b.jpg']);
+      hear();
       await tapPhoto(1, 'cover');
+      hear();
       await tapPhoto(1, 'delete');
+      hear();
       await endUndoToast(true);
+      hear();
 
-      expect(changes).toEqual([
-        ['a.jpg', 'b.jpg'],
-        ['b.jpg', 'a.jpg'],
-        ['b.jpg'],
-        ['b.jpg', 'a.jpg'],
+      expect(heard).toEqual([
+        'a.jpg, b.jpg',
+        'b.jpg, a.jpg',
+        'b.jpg',
+        'b.jpg, a.jpg',
       ]);
-      expect(owner.attachments).toEqual(['b.jpg', 'a.jpg']);
+      expect(card.componentInstance.owner.attachments).toEqual([
+        'b.jpg',
+        'a.jpg',
+      ]);
     });
 
-    it('says nothing while nothing has changed', async () => {
+    it('tells nothing while nothing has changed', async () => {
       show(['a.jpg']);
       await pick([]);
       await tapPhoto(0, undefined);
 
-      expect(card.componentInstance.changes).toEqual([]);
+      expect(card.componentInstance.photos()).toEqual([]);
     });
 
     it('titles a photo with the name it is given, as its owner has none', async () => {
