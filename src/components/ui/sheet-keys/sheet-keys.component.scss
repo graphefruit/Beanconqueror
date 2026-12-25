@@ -1,0 +1,72 @@
+:host {
+  position: relative;
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: var(--bq-space-2);
+  // 24 to the edge of the screen, or 6 to the home bar of the phone, which the page of the sheet
+  // keeps clear of already.
+  padding: var(--bq-space-3) var(--bq-gutter)
+    max(
+      calc(var(--bq-space-1) * 1.5),
+      calc(var(--bq-space-6) - var(--bq-sheet-inset))
+    );
+}
+
+:host(.more)::before {
+  content: '';
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
+  height: 1px;
+  background: var(--bq-card-line);
+}
+
+button {
+  display: inline-flex;
+  flex: 1 1 8em;
+  align-items: center;
+  justify-content: center;
+  gap: var(--bq-space-2);
+  min-width: 0;
+  min-height: var(--bq-button-height);
+  padding: calc(var(--bq-space-1) * 1.5) calc(var(--bq-space-1) * 2.5);
+  border: var(--bq-field-border-width) solid var(--bq-border-field);
+  // As round as a key of one line; more lines keep their corners.
+  border-radius: calc(var(--bq-button-height) / 2);
+  background: transparent;
+  color: var(--bq-text-primary);
+  font: inherit;
+  font-size: var(--bq-type-bar-main);
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  hyphens: manual;
+  overflow-wrap: break-word;
+  cursor: pointer;
+
+  &:active {
+    background: var(--bq-surface-fill);
+  }
+
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: var(--bq-focus-ring-offset);
+  }
+}
+
+.main {
+  border-color: transparent;
+  background: var(--bq-action-primary);
+  color: var(--bq-action-primary-contrast);
+
+  &:active {
+    background: var(--bq-action-primary-shade);
+  }
+}
+
+ion-icon {
+  flex: none;
+  font-size: 1.375em;
+  color: inherit;
+}
