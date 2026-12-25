@@ -83,8 +83,22 @@ describe('the recipe on the plate', () => {
     expect(beside).toEqual(
       jasmine.objectContaining({ field: 'brew_temperature', text: '93' }),
     );
-    expect(ratio).toEqual({ shown: '1\u00a0:\u00a02.00', spoken: '1 to 2.00' });
+    expect(ratio).toEqual({ shown: '1\u00a0:\u00a02', spoken: '1 to 2' });
     expect(way).toBe('bar');
+  });
+
+  it('writes the ratio that is wanted without zeros, and one that was measured with them', () => {
+    const wanted = (stop: number) => recipeView(facts({ stop })).ratio?.shown;
+    expect([wanted(37), wanted(40.5), wanted(270)]).toEqual([
+      '1\u00a0:\u00a02.06',
+      '1\u00a0:\u00a02.25',
+      '1\u00a0:\u00a015',
+    ]);
+
+    const views = new Map([...FIELDS, view('brew_beverage_quantity', '36')]);
+    expect(recipeView(facts({ views, phase: 'done' })).ratio?.shown).toBe(
+      '1\u00a0:\u00a02.00',
+    );
   });
 
   it('asks for a stop with an empty box, and only leads there with an arrow where nobody weighs', () => {

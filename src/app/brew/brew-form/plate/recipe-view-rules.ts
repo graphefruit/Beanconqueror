@@ -101,12 +101,33 @@ function targetNumber(facts: RecipeFacts): PlateNumber | undefined {
   }
 }
 
+/** Of the way there "1 : 2"; a ratio that was measured has its zeros, "1 : 2.00". */
+function ratioOf(
+  { phase, words }: RecipeFacts,
+  dose: PlateNumber | undefined,
+  target: PlateNumber | undefined,
+): RecipeView['ratio'] {
+  if (!dose || !target) {
+    return undefined;
+  }
+  const isWanted = phase !== 'done';
+  const decimals = target.number < 10 * dose.number ? 2 : 1;
+  const ratio = ratioText(
+    dose.number,
+    target.number,
+    words.language,
+    words.t,
+    isWanted ? { max: decimals } : undefined,
+  );
+  return ratio && { shown: ratio.shown, spoken: ratio.spoken };
+}
+
 /**
  * Before the shot what is wanted of it, afterwards what has come of it. The first brew of all is
  * asked for grind size, dose and target side by side until it has them.
  */
 export function recipeView(facts: RecipeFacts): RecipeView {
-  const { views, phase, isWeighed, isFirstBrew, words } = facts;
+  const { views, phase, isWeighed, isFirstBrew } = facts;
   const isOver = phase === 'done';
   const dose = plateNumber('grind_weight', views);
   const target = targetNumber(facts);
@@ -117,17 +138,12 @@ export function recipeView(facts: RecipeFacts): RecipeView {
     phase === 'before' &&
     grind !== undefined &&
     [grind, dose, target].some((number) => number && isMissing(number));
-  const ratio = ratioText(
-    dose?.number,
-    target?.number,
-    words.language,
-    words.t,
-  );
+  const ratio = ratioOf(facts, dose, target);
   return {
     ...(dose && { dose }),
     ...(target && { target }),
     ...(beside && !asksForAll && { beside }),
-    ...(ratio && { ratio: { shown: ratio.shown, spoken: ratio.spoken } }),
+    ...(ratio && { ratio }),
     way: isWeighed ? 'bar' : 'arrow',
     ...(isOver && { share: 1 }),
     ...(asksForAll && { grind: { ...grind, inWords: true } }),
