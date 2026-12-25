@@ -1748,8 +1748,9 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
 
   /**
    * To call before an imported shot takes the place of what is here, or makes room again for what
-   * was before it: a brew that still runs is over then, and nobody waits for one any more. False,
-   * and nothing changes, while a start gets ready: that goes on, and no shot can take its place.
+   * was before it: a brew that still runs is over then, nobody waits for one any more, and none is
+   * about to save itself. False, and nothing changes, while a start gets ready: that goes on, and no
+   * shot can take its place.
    */
   public makeRoomForShot(): boolean {
     const session = this.session();
@@ -1761,6 +1762,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     } else {
       this.endWaitForScale();
       this.endForSaving();
+      this.endAutomaticSave();
     }
     return true;
   }
@@ -2487,7 +2489,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     }
   }
 
-  /** The brew goes on, is reset, saved by hand or left: it saves itself no more. */
+  /** The brew goes on, is reset, saved by hand, left or makes way for another: it saves itself no more. */
   public endAutomaticSave(): void {
     this.savingCountdown?.abort();
     this.savingCountdown = undefined;

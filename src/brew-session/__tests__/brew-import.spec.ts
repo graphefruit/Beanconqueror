@@ -333,6 +333,24 @@ describe('A shot that is imported', () => {
         .toBeFalse();
     });
 
+    it('the countdown to its save, or the form would close with a shot that nobody has looked at', async () => {
+      await openEspresso({
+        machine: importedMachineStub('GAGGIMATE'),
+        settings: SAVES_ITSELF,
+      });
+      await driver.press('timer');
+      await driver.play(coffee, { to: 8000 });
+      await driver.press('finish');
+      expect(driver.result().messages).toContain('SAVING_BREW_COUNTDOWN');
+
+      await importShot(driver, SHOT);
+      await driver.wait(8000);
+
+      expect(driver.result().closed).toBeFalse();
+      expect(driver.result().brews).toEqual([]);
+      expect(brewed()).toEqual([31, 36.2]);
+    });
+
     it('the wait for the first weight, which starts nothing any more', async () => {
       const scale = new RecordedScale();
       await openEspresso({
