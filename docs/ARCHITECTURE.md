@@ -1921,7 +1921,10 @@ What a page shows of the stored shots comes from one walk through them
 today, how the last shot of each program hit its target, and what they tell about
 the lags. For both of the last only shots count that their weight has stopped, as
 one that somebody ends by hand says nothing about how well a program hits. With
-that `programCells()` gives the programs as the machine page has them.
+that `programCells()` gives the programs as the machine page has them. Two parts
+of the new page (`src/app/baristamode/barista-live/`) draw both as they come and
+tell what is to open: `app-program-cells`, large before the first shot and small
+after one, and `app-shots-today`. Their words are in `barista-texts.ts`.
 
 What the machine screen does is pinned by whole shots in
 `src/brew-session/__tests__/barista-*.characterization.spec.ts`. They reach it

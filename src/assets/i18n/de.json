@@ -3444,6 +3444,23 @@
         "COLUMN_WATER": "Ø Wasser",
         "COLUMN_BEVERAGE": "Ø Getränk"
     },
+    "BARISTA_LIVE": {
+        "LAST": "zuletzt",
+        "LAST_SAID": "letzter Shot: {{miss}}",
+        "LAST_SAID_ON": "letzter Shot am {{day}}: {{miss}}",
+        "MISS_NONE": "genau am Ziel",
+        "MISS_OVER": "{{grams}} über dem Ziel",
+        "MISS_UNDER": "{{grams}} unter dem Ziel",
+        "NO_WEIGHT": "ohne Gewicht",
+        "SHOTS_NONE": "noch kein Shot",
+        "SHOTS_ONE": "{{count}} Shot",
+        "SHOTS_TWO": "{{count}} Shots",
+        "SHOTS_FEW": "{{count}} Shots",
+        "SHOTS_MANY": "{{count}} Shots",
+        "SHOTS_OTHER": "{{count}} Shots",
+        "STOPS_AT": "Stopp bei {{grams}}",
+        "TARGET": "Ziel {{grams}}"
+    },
     "PREPARATION_TYPE_MOVE2": "Profitec Move 2",
     "PAGE_SETTINGS_LANGUAGE_CZECH": "Tschechisch",
     "NAV_BARISTAMODE_BREWS": "Brühungen",
