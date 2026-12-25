@@ -68,7 +68,6 @@ describe('BrewBrewingGraphComponent automatic start', () => {
         uiToast: jasmine.createSpyObj('UIToast', ['showInfoToast']),
         uiLog,
         changeDetectorRef: { markForCheck },
-        scaleSilenceHint: signal(null),
         ...recorderWith(),
         startTriggers: () => ({ scaleWeight: true }),
         resetRecording: () => Promise.resolve(),
