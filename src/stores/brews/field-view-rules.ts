@@ -59,10 +59,13 @@ function typedValue(
   if (field === 'rating' && number < 0) {
     return { text: words.t('VALUE_NOT_RATED'), number, from };
   }
+  // What was set for another grinder stands there as that one counts.
+  const { grindFor } = facts;
+  const writing = grindFor ? { ...words, grindScale: grindFor.scale } : words;
   // The scale leaves its digits as they were in the live view.
   const text = isWeighed(field, facts)
     ? gramsText(number, words.language)
-    : fieldText(field, shown, words);
+    : fieldText(field, shown, writing);
   return { text, number, from };
 }
 
@@ -265,7 +268,7 @@ function hintOf(
   }
   return key === 'grind_size' && grindFor && text !== ''
     ? t(from === 'own' ? 'BREW_FIELD.OWN_GRIND_FOR' : 'BREW_FIELD.GRIND_FOR', {
-        mill: grindFor,
+        mill: grindFor.name,
       })
     : undefined;
 }

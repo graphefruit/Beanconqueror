@@ -13,6 +13,7 @@ import { enter, storedLayers } from '../brew-entry-rules';
 import { boxLabel } from '../brew-field-rules';
 import { BREW_FIELDS, BrewFieldKey } from '../brew-fields';
 import { prefillIndex } from '../brew-prefill-index';
+import { readField } from '../field-text-rules';
 import { fieldState, fieldTools } from '../field-use-rules';
 import type { FieldView, FieldViewFacts, FieldWords } from '../field-view';
 import { beanWeightView, fieldView } from '../field-view-rules';
@@ -35,6 +36,8 @@ import { draftWith, entryWith, MEASURED, OWN, TAKEN } from './played-brew';
 const NICHE: IGrindScale = { kind: 'number', step: 0.5, min: 0, max: 50 };
 const COMANDANTE: IGrindScale = { kind: 'clicks', step: 1, min: 0, max: 40 };
 const MOTTO: IGrindScale = { kind: 'micron', step: 10, min: 200, max: 900 };
+const J_MAX: IGrindScale = { kind: 'turns', turns: 3, numbers: 10, ticks: 10 };
+const NICHE_ZERO = { name: 'Niche Zero', scale: NICHE };
 
 const GERMAN: FieldWords = {
   t: fileTranslator(de),
@@ -129,7 +132,7 @@ describe('the name and the unit of a field', () => {
     expect(unit('24 clicks', TEXT_SCALE)).toBeUndefined();
     expect(unit('a bit below 4', COMANDANTE)).toBeUndefined();
     // Its number means something else on the grinder of the brew.
-    expect(unit('24', COMANDANTE, { grindFor: 'C40' })).toBeUndefined();
+    expect(unit('24', COMANDANTE, { grindFor: NICHE_ZERO })).toBeUndefined();
   });
 });
 
@@ -178,6 +181,33 @@ describe('what a field shows', () => {
     expect(rating(3.5)).toEqual(['3,5', 3.5]);
     expect(rating(-1)).toEqual(['Nicht bewertet', -1]);
     expect(rating(0)).toEqual(['', undefined]);
+  });
+
+  it('is a grind size in the scale it was set in, while a typed one is read in that of the brew', () => {
+    const ofOther = (
+      grind_size: string,
+      scale: IGrindScale,
+      grindScale: IGrindScale,
+    ) => {
+      const words = { ...GERMAN, grindScale };
+      const given: Given = {
+        values: { grind_size },
+        from: { grind_size: OWN },
+        grindFor: { name: 'Other', scale },
+      };
+      return {
+        text: viewOf('grind_size', given, words).text,
+        read: (typed: string) => readField('grind_size', typed, words),
+      };
+    };
+
+    const onNiche = ofOther('2,4', J_MAX, NICHE);
+    expect(onNiche.text).toBe('2.4.0');
+    expect(onNiche.read('2,5')).toEqual({ grind_size: '2.5' });
+
+    const withoutScale = ofOther('24 clicks', COMANDANTE, TEXT_SCALE);
+    expect(withoutScale.text).toBe('24');
+    expect(withoutScale.read('24 Klicks')).toEqual({ grind_size: '24 Klicks' });
   });
 
   it('is what was chosen in a sheet, by its name, and a word for what was deleted', () => {
@@ -494,19 +524,17 @@ describe('what a field says besides its value', () => {
   });
 
   it('is a hint at a grind size that another grinder has got, and who has typed it', () => {
-    const hint = (from: Origins, grindFor?: string) =>
+    const hint = (from: Origins, grindFor?: FieldViewFacts['grindFor']) =>
       viewOf('grind_size', { values: { grind_size: '14' }, from, grindFor })
         .hint;
 
-    expect(hint({ grind_size: OWN }, 'Niche Zero')).toBe(
+    expect(hint({ grind_size: OWN }, NICHE_ZERO)).toBe(
       'von dir · für Niche Zero',
     );
-    expect(hint({ grind_size: TAKEN }, 'Niche Zero')).toBe('für Niche Zero');
+    expect(hint({ grind_size: TAKEN }, NICHE_ZERO)).toBe('für Niche Zero');
     expect(hint({ grind_size: OWN })).toBeUndefined();
     // Somebody has cleared the field.
-    expect(viewOf('grind_size', { grindFor: 'Niche Zero' }).hint).toBe(
-      undefined,
-    );
+    expect(viewOf('grind_size', { grindFor: NICHE_ZERO }).hint).toBe(undefined);
   });
 
   it('is a hint at a dose that the bag of its one bean has not got', () => {

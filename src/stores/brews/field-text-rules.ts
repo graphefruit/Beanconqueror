@@ -44,7 +44,7 @@ export interface FieldWriting {
   readonly language: string;
   /** Of the milliseconds behind a time, see `msDigitsOf()`. */
   readonly msDigits: number;
-  /** Of the grinder that the grind size was set for. */
+  /** Of the grinder of the brew: a typed grind size is for that, whatever stood there. */
   readonly grindScale: IGrindScale;
   /** The grind size is typed on the keyboard for numbers. */
   readonly grindAsNumber: boolean;

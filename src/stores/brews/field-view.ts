@@ -1,6 +1,7 @@
 import type { BrewState } from '../../brew-session/brew-session';
 import type { MeasureSources } from '../../brew-session/rules/measure-sources';
 import type { AppText } from '../../interfaces/i18n/appText';
+import type { IGrindScale } from '../../interfaces/mill/iMill';
 import type { BeanLine } from './bean-line-rules';
 import type { BrewEntry } from './brew-entry';
 import type { ShownFrom, ShownValues } from './brew-entry-rules';
@@ -67,7 +68,7 @@ export interface FieldViewFacts {
   /** One for each bean, see `brewBeanLines()`. */
   readonly beans: readonly Pick<BeanLine, 'tooMuch'>[];
   /** The grinder that the grind size was set for, where the brew has another one. */
-  readonly grindFor?: string;
+  readonly grindFor?: { readonly name: string; readonly scale: IGrindScale };
   /** Fields that a clock of their own counts for. */
   readonly ticking: ReadonlySet<BrewFieldKey>;
   /** Devices that hand over a value at a tap, whether they measure the brew or not. */
