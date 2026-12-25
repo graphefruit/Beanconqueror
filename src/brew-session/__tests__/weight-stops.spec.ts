@@ -1,3 +1,5 @@
+import { signal, type WritableSignal } from '@angular/core';
+
 import { ScaleType } from '../../classes/devices/types';
 import { PreparationDeviceType } from '../../enums/preparationDevice/preparationDeviceType';
 import type { StopProgram } from '../../stores/preparations/stop-weight-rules';
@@ -5,7 +7,7 @@ import { BARISTA_SERIES, BREW_FORM, type BrewMode } from '../brew-modes';
 import type { BrewMachine } from '../machines/brew-machine';
 import type { MachineChoice } from '../rules/machine-capabilities';
 import type { WeightStopTarget } from '../rules/weight-stop';
-import { WeightStops } from '../weight-stops';
+import { WeightStops, type WeightStopsOptions } from '../weight-stops';
 import { ESPRESSO, RecorderByHand, steady } from './recorder-by-hand';
 
 const { SANREMO_YOU, METICULOUS, MOVE2, XENIA } = PreparationDeviceType;
@@ -49,6 +51,7 @@ describe('The weight that ends a shot', () => {
   let hasScale: boolean;
   /** What the brew was told, in turn. */
   let told: unknown[][];
+  let options: WeightStopsOptions;
   let stops: WeightStops;
 
   beforeEach(() => {
@@ -65,37 +68,38 @@ describe('The weight that ends a shot', () => {
     ignored = false;
     hasScale = true;
     told = [];
-    stops = new WeightStops(
-      {
-        machine: () => machine && part(),
-        chosen: () =>
-          machine && { type: machine.type, choice: machine.choice ?? {} },
-        mode,
-        runs: () => runs,
-        records: () => records,
-        webhook: () => webhook,
-        beverage: () => beverage,
-        shotIsToCome: () => isToCome,
-        mayStopAt: () => mayStop,
-        seconds: () => brew.seconds,
-        ignored: () => ignored,
-        hasScale: () => hasScale,
-        scaleType: () => ScaleType.DECENT,
-        recorder: brew.recorder,
-      },
-      {
-        due: (by, grams, weight) => {
-          told.push([by, grams, weight]);
-          if (by === 'machine') {
-            // It is stopped once, see MachineLink.
-            mayStop = false;
-            runs = !endsWithStop;
-          }
-        },
-        named: (program) => told.push(['named', program]),
-      },
-    );
+    options = {
+      machine: () => machine && part(),
+      chosen: () =>
+        machine && { type: machine.type, choice: machine.choice ?? {} },
+      mode,
+      runs: () => runs,
+      records: () => records,
+      webhook: () => webhook,
+      beverage: () => beverage,
+      shotIsToCome: () => isToCome,
+      mayStopAt: () => mayStop,
+      seconds: () => brew.seconds,
+      ignored: () => ignored,
+      hasScale: () => hasScale,
+      scaleType: () => ScaleType.DECENT,
+      recorder: brew.recorder,
+    };
+    stops = stopsOf(options);
   });
+
+  const stopsOf = (asked: WeightStopsOptions) =>
+    new WeightStops(asked, {
+      due: (by, grams, weight) => {
+        told.push([by, grams, weight]);
+        if (by === 'machine') {
+          // It is stopped once, see MachineLink.
+          mayStop = false;
+          runs = !endsWithStop;
+        }
+      },
+      named: (program) => told.push(['named', program]),
+    });
 
   /** What the stops ask of the machine as it is now. */
   const part = () =>
@@ -483,6 +487,85 @@ describe('The weight that ends a shot', () => {
 
         expect(told).toEqual([['webhook', 36, 250]]);
       });
+    });
+  });
+
+  describe('is shown', () => {
+    /** What is set by now, as a view follows it. */
+    let set: WritableSignal<{ at?: typeof machine; beverage?: number }>;
+
+    beforeEach(() => {
+      set = signal({});
+      stops = stopsOf({
+        ...options,
+        machine: () => {
+          machine = set().at;
+          return options.machine();
+        },
+        chosen: () => {
+          machine = set().at;
+          return options.chosen();
+        },
+        beverage: () => set().beverage ?? 0,
+      });
+    });
+
+    it('as it is set before the start, and then as it is held until the recording is thrown away', () => {
+      expect(stops.stopsAt()).toBeNull();
+      set.set({ at: stoppedAt(36) });
+      expect(stops.stopsAt()).toEqual({ grams: 36, by: 'machine' });
+
+      stops.start();
+      set.set({ at: stoppedAt(40) });
+      expect(stops.stopsAt()).toEqual({ grams: 36, by: 'machine' });
+      stops.resume();
+      expect(stops.stopsAt()).toEqual({ grams: 40, by: 'machine' });
+
+      set.set({ at: stoppedAt(42) });
+      stops.forget();
+      expect(stops.stopsAt()).toEqual({ grams: 42, by: 'machine' });
+    });
+
+    it('as none once it is taken back in the shot, or its machine is gone', () => {
+      set.set({ at: stoppedAt(36) });
+      stops.start();
+      expect(stops.stopsAt()).not.toBeNull();
+      set.set({ at: { type: MOVE2, stop: null } });
+      expect(stops.stopsAt()).toBeNull();
+      set.set({});
+      expect(stops.stopsAt()).toBeNull();
+    });
+
+    it('as that of the webhook where no machine ends the shot', () => {
+      webhook = WEBHOOK;
+      set.set({ beverage: 38 });
+      expect(stops.stopsAt()).toEqual({ grams: 38, by: 'webhook' });
+
+      // The live amount takes the place of what was typed.
+      stops.start();
+      set.set({ beverage: 12.5 });
+      expect(stops.stopsAt()).toEqual({ grams: 38, by: 'webhook' });
+
+      set.set({ at: { type: METICULOUS, stop: null } });
+      expect(stops.stopsAt()).toBeNull();
+    });
+
+    it('as that of its program for a barista shot, once the machine has named that', () => {
+      Object.assign(mode, BARISTA_SERIES);
+      webhook = WEBHOOK;
+      set.set({ at: { type: SANREMO_YOU, stop: null }, beverage: 38 });
+      expect(stops.stopsAt()).toBeNull();
+
+      stops.start();
+      name('P2', { grams: 40, lag: 1, ahead: true });
+      expect(stops.stopsAt()).toEqual({ grams: 40, by: 'machine' });
+    });
+
+    it('as the same object while it is the same weight, so that nothing renders anew', () => {
+      set.set({ at: stoppedAt(36) });
+      const before = stops.stopsAt();
+      set.set({ at: stoppedAt(36), beverage: 30 });
+      expect(stops.stopsAt()).toBe(before);
     });
   });
 
