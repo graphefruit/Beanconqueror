@@ -35,11 +35,6 @@ export class MachineSearch {
     return this.isOver;
   }
 
-  /** The one that is looked for. */
-  public get device(): PreparationDevice {
-    return this.access.driver;
-  }
-
   /** Resolves whether it answers. By then it can have been given back. */
   public find(): Promise<boolean> {
     return this.access.find();

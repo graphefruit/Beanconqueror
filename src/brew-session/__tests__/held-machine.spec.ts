@@ -67,12 +67,13 @@ describe('A held machine', () => {
     [GAGGIMATE, []],
   ] as const) {
     it(`is told of before it is there, and let go after that was told: ${type}`, () => {
-      const search = look(type);
+      const driver = DRIVERS[type]();
+      const search = look(type, driver);
       expect(log).toEqual([]);
       expect(held.driver()).toBeUndefined();
 
       search.take();
-      expect(held.driver()).toBe(search.device);
+      expect(held.driver()).toBe(driver);
       expect(search.isGivenBack).toBeFalse();
 
       held.giveBack();
@@ -110,13 +111,14 @@ describe('A held machine', () => {
     });
 
     it('anew each time it goes out of reach and comes back, and keeps its driver meanwhile', () => {
-      const search = look(MOVE2);
+      const driver = DRIVERS[MOVE2]();
+      const search = look(MOVE2, driver);
       search.take();
       search.settle();
 
       search.lost();
       expect(held.connected()).toBeFalse();
-      expect(held.driver()).toBe(search.device);
+      expect(held.driver()).toBe(driver);
       search.settle();
       expect(held.connected()).toBeTrue();
     });
@@ -140,14 +142,15 @@ describe('A held machine', () => {
 
   it('makes way for the next one, and an answer that comes after that is none of it', () => {
     const before = look(METICULOUS);
-    const now = look(XENIA);
+    const driver = DRIVERS[XENIA]();
+    const now = look(XENIA, driver);
 
     expect(before.isGivenBack).toBeTrue();
     expect(now.isGivenBack).toBeFalse();
     expect(log).toEqual(['goes, not held', 'its socket is closed, not held']);
 
     now.take();
-    expect(held.driver()).toBe(now.device);
+    expect(held.driver()).toBe(driver);
   });
 
   it('is there from the first moment on where it is looked for again, without being told of', () => {

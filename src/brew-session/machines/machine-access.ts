@@ -45,7 +45,11 @@ export function accessTo(
       // It accepts one socket client: the brew joins one that a screen holds open.
       const { device, release } = sanremo().hold(driver as SanremoYOUDevice);
       device.usePreparation(method);
-      return { driver: device, leave: release };
+      return {
+        driver: device,
+        find: () => answers(device.deviceConnected()),
+        leave: release,
+      };
     }
     case PreparationDeviceType.METICULOUS: {
       const meticulous = driver as MeticulousDevice;

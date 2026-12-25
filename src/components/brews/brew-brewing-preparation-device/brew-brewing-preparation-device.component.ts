@@ -1426,26 +1426,9 @@ export class BrewBrewingPreparationDeviceComponent
       }
     }
 
-    await this.uiAlert.showLoadingSpinner();
-    const answers = await search.device.deviceConnected().then(
-      () => true,
-      () => false,
-    );
-    await this.uiAlert.hideLoadingSpinner();
-    if (search.isGivenBack) {
-      // It was left, or another method was chosen, before the machine answered.
+    if (!(await this.findBelowMessage(search))) {
       return;
     }
-    if (!answers) {
-      void this.uiAlert.showMessage(
-        'PREPARATION_DEVICE.TYPE_SANREMO_YOU.ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED',
-        'CARE',
-        'OK',
-        true,
-      );
-      return;
-    }
-    search.take();
     if (this.baristamode === true) {
       this.data.preparationDeviceBrew.params.selectedMode =
         SanremoYOUMode.LISTENING_AND_CONTROLLING;
