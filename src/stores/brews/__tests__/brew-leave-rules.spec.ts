@@ -1,3 +1,4 @@
+import { PreparationDeviceType } from '../../../enums/preparationDevice/preparationDeviceType';
 import type { IBrew } from '../../../interfaces/brew/iBrew';
 import type { DraftField, FieldContent } from '../brew-draft';
 import type { BrewEntry } from '../brew-entry';
@@ -157,6 +158,21 @@ describe('what becomes of a brew whose form is left', () => {
       ],
       ['over', again(takenUp, 'done'), { about: 'shot' }, { about: 'shot' }],
     ]);
+
+    it('is the same one with what its machine has answered since', () => {
+      const chosen = (profile: string) => ({
+        type: PreparationDeviceType.METICULOUS,
+        params: { profile } as never,
+      });
+      const answered = changed(takenUp, { machine: chosen('last') });
+      const opened = { ...takenUp.opened, machine: chosen('last') };
+      const byMachine = again({ ...answered, opened });
+      expect(leavingOf('close', byMachine)).toBe('closes');
+
+      const other = changed(answered, { machine: chosen('another') });
+      const byHand = again({ ...other, opened });
+      expect(leavingOf('close', byHand)).toEqual({ about: 'draft' });
+    });
 
     it('is asked for as any other brew once it waits no more', () => {
       const facts = left({ brew: takenUp, takenUp });

@@ -1,3 +1,5 @@
+import { isEqual } from 'lodash';
+
 import type { BrewState } from '../../brew-session/brew-session';
 import type { KeptEntry } from './brew-entry-open-rules';
 import { isBegun, isOther } from './brew-entry-rules';
@@ -88,6 +90,18 @@ function hasBegun({ entry, opened, time, undo }: KeptEntry): boolean {
 function isOtherDraft(now: KeptEntry, before: KeptEntry): boolean {
   const then = ({ entry, time }: KeptEntry) => ({ entry, measured: { time } });
   return (
-    isOther(then(now), then(before)) || now.undo?.shot !== before.undo?.shot
+    isOther(then(now), then(withAnswerOf(now, before))) ||
+    now.undo?.shot !== before.undo?.shot
   );
+}
+
+/** With what the machine has told since, as long as nobody has chosen anything there. */
+function withAnswerOf(now: KeptEntry, before: KeptEntry): KeptEntry {
+  const isUntouched = [now, before].every(({ entry, opened }) =>
+    isEqual(entry.machine, opened.machine),
+  );
+  const { machine } = now.entry;
+  return isUntouched
+    ? { ...before, entry: { ...before.entry, machine } }
+    : before;
 }
