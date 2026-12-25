@@ -74,13 +74,15 @@ export class BrewShot {
     measuredValues.stopped(clock.now());
   }
 
-  /** It is recorded further, and what ends it next counts. */
+  /** It is recorded further, and what ends it next counts, as does the weight that is set by now. */
   public goesOn(): void {
-    const { brewEnd, measuredValues, readingPath, recorder } = this.parts;
+    const { brewEnd, measuredValues, readingPath } = this.parts;
+    const { recorder, weightStops } = this.parts;
     brewEnd.forget();
     recorder.closePause();
     readingPath.resumed();
     measuredValues.resumed();
+    weightStops.resume();
   }
 
   /**

@@ -2244,8 +2244,9 @@ rules, data classes, interfaces src/stores/**/*-rules.ts, src/brew-session/rules
   sits in the [components of the brew form](#coupling-in-the-brew-area) and moves over step
   by step. What several parts have of its shot is one thing in `BrewShot` (`brew-shot.ts`
   beside it), which makes the `Shot` that a view gets and shows another one in its place.
-  The brew form, the barista mode and the live view will then read the session. It hands
-  measured values to whoever opened it and never writes into a `Brew`.
+  What scale, sensors and machine are told with each step is in `BrewDevices`
+  (`brew-devices.ts`). The brew form, the barista mode and the live view will then read the
+  session. It hands measured values to whoever opened it and never writes into a `Brew`.
 - `load()` of a session shows a shot that was not brewed in it now: a stored one that is
   edited, an imported one, or one that was thrown away and comes back. No device hears of
   that. One that something has stopped can go on: its clock, its pause since then, its
