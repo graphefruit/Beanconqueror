@@ -1,6 +1,9 @@
 import { computed, signal, type Signal } from '@angular/core';
 
-import type { ClockTime } from '../../../brew-session/rules/timer-status';
+import {
+  inMilliseconds,
+  type ClockTime,
+} from '../../../brew-session/rules/timer-status';
 import {
   SessionClock,
   type ClockPace,
@@ -38,12 +41,17 @@ export class FormClocks {
     return this.clocks[field].now();
   }
 
-  /** `from` is the time in its field, which can have been typed; it counts on from there. */
+  /**
+   * `from` is the time in its field, which can have been typed; it counts on from there. Where
+   * that is its own, it does so from the exact time, as a field can show whole seconds only.
+   */
   public press(field: ClockField, press: ClockPress, from: ClockTime): void {
     const clock = this.clocks[field];
     switch (press) {
       case 'start':
-        return clock.start(from);
+        return inMilliseconds(from) === inMilliseconds(clock.now())
+          ? clock.resume()
+          : clock.start(from);
       case 'pause':
         return clock.pause();
       case 'reset':

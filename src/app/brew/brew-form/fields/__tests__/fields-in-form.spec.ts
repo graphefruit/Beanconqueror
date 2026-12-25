@@ -158,6 +158,19 @@ describe('the fields in the form of a brew', () => {
     expect(form.brew.asBrew().mill_timer).toBe(72);
   });
 
+  it('lose nothing of a time that is taken in several stretches', async () => {
+    await open(BrewNewPage);
+
+    for (const key of ['Start', 'Resume', 'Resume', 'Resume', 'Resume']) {
+      await press(`${key} timer: Grind Time`);
+      await advance(1900);
+      await press('Pause timer: Grind Time');
+      await advance(1000);
+    }
+
+    expect(form.brew.asBrew().mill_timer).toBe(9);
+  });
+
   it('give the time of the brew to its clock, which goes on from there', async () => {
     await open(BrewNewPage);
 

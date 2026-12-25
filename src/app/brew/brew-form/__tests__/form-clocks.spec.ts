@@ -81,6 +81,31 @@ describe('the clocks of the form of a brew', () => {
     expect(clocks.running()).toEqual({});
   });
 
+  it('go on with the part of a second that nobody sees', () => {
+    clocks.press('mill_timer', 'start', at(0));
+    for (let stretch = 0; stretch < 5; stretch++) {
+      pass(1900);
+      clocks.press('mill_timer', 'pause', at(0));
+      pass(1000);
+      // What stands in the field by now.
+      clocks.press('mill_timer', 'start', clocks.now('mill_timer'));
+    }
+    clocks.press('mill_timer', 'pause', at(0));
+
+    expect(clocks.now('mill_timer')).toEqual(at(9));
+  });
+
+  it('begin at the time that was typed or taken over since', () => {
+    clocks.press('mill_timer', 'start', at(0));
+    pass(3900);
+    clocks.press('mill_timer', 'pause', at(0));
+
+    clocks.press('mill_timer', 'start', at(10));
+    pass(1000);
+
+    expect(clocks.running()).toEqual({ mill_timer: at(11) });
+  });
+
   it('count no more once their form is gone', () => {
     clocks.press('mill_timer', 'start', at(0));
     clocks.dispose();
