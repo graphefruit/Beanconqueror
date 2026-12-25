@@ -29,7 +29,6 @@ import { focusAfterRender } from '../../../services/a11y/focus-when-shown';
 import { appText } from '../../../services/i18n/app-language';
 import { liveBarShare } from '../../../stores/brews/live-view-rules';
 import { injectFooterShown } from '../brew-footer';
-import { LiveViewComponent } from '../live/live-view.component';
 import { AutomaticSave } from './automatic-save';
 import { BrewEntryState } from './brew-entry-state';
 import { BrewFormActions } from './brew-form-actions';
@@ -55,6 +54,7 @@ import {
 import { FormFootComponent } from './form-foot.component';
 import { FormHeadComponent } from './form-head.component';
 import { FormLineComponent } from './form-line.component';
+import { FormLiveComponent } from './form-live.component';
 import { LiveLayer } from './live-layer';
 import { BrewPlateComponent } from './plate/brew-plate.component';
 import { ResultPlateComponent } from './plate/result-plate.component';
@@ -77,11 +77,11 @@ import type { Told } from './told';
     FormFootComponent,
     FormHeadComponent,
     FormLineComponent,
+    FormLiveComponent,
     GraphCardComponent,
     GrindCardComponent,
     IonContent,
     IonHeader,
-    LiveViewComponent,
     MeasuringCardComponent,
     NgTemplateOutlet,
     NoteLineComponent,

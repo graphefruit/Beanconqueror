@@ -54,21 +54,11 @@ app-note-line {
   padding-inline: var(--bq-card-pad);
 }
 
-/* Over the title, which Ionic lays at 10, and the paper. The bar below them is that of both. */
-app-live-view {
-  grid-area: 1 / 1 / 3 / 2;
-  z-index: 11;
-}
-
-/* On a phone that lies on its side the live view has its chart over the whole height, and the bar
-   ends beside it. */
+/* On a phone that lies on its side the bar ends beside the chart of the live view, which has the
+   whole height there. */
 @media (orientation: landscape) and (max-height: 500px) {
   :host {
     --live-column: calc(clamp(328px, 46%, 360px) + var(--bq-edge-start, 0px));
-  }
-
-  app-live-view.both {
-    grid-row-end: 4;
   }
 
   app-form-foot.beside-chart {
