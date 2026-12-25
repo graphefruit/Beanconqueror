@@ -402,6 +402,19 @@ describe('SanremoSheetComponent', () => {
     });
   });
 
+  /** Until the segment was told of its new size, as the browser does with a picture, and fits it. */
+  async function fitted(): Promise<void> {
+    await new Promise<void>((resolve) => {
+      // Told after the segment, whose observer was there before.
+      const sizes = new ResizeObserver(() => {
+        sizes.disconnect();
+        resolve();
+      });
+      sizes.observe(page.find('app-segment .track'));
+    });
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+  }
+
   it('keeps every word whole and within the sheet on a narrow phone and at large text', async () => {
     await has({ selectedMode: PLACE, slot: 12 }, { names: YOUMOD });
     for (const [width, size] of [
@@ -410,8 +423,7 @@ describe('SanremoSheetComponent', () => {
       [320, 200],
     ]) {
       await page.resize(width, size);
-      // The browser tells the segment of its new size as it draws the next picture.
-      await new Promise((resolve) => setTimeout(resolve, 100));
+      await fitted();
       const parts = page.all('app-segment button, .bq-pick, app-stepper, .way');
       expect(parts.length).toBe(9);
       for (const part of parts) {
