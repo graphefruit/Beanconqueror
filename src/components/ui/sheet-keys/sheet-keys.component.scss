@@ -45,8 +45,13 @@ button {
   overflow-wrap: break-word;
   cursor: pointer;
 
-  &:active {
+  &:active:not([aria-disabled]) {
     background: var(--bq-surface-fill);
+  }
+
+  &[aria-disabled] {
+    opacity: 0.45;
+    cursor: default;
   }
 
   &:focus-visible {
@@ -60,7 +65,7 @@ button {
   background: var(--bq-action-primary);
   color: var(--bq-action-primary-contrast);
 
-  &:active {
+  &:active:not([aria-disabled]) {
     background: var(--bq-action-primary-shade);
   }
 }

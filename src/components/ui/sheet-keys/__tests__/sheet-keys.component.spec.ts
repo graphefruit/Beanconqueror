@@ -106,6 +106,26 @@ describe('SheetKeysComponent', () => {
     expect(backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
   });
 
+  it('can wait for something to do: one is found and says so, but does nothing yet', async () => {
+    const { keys, pressed } = fixture.componentInstance;
+    const TAKE = { press: 'take', text: 'Übernehmen', isMain: true } as const;
+    keys.set([{ ...TAKE, isWaiting: true }]);
+    await fixture.whenStable();
+    const [take] = buttons();
+
+    expect(take.ariaDisabled).toBe('true');
+    expect(take.disabled).toBeFalse();
+    expect(Number(getComputedStyle(take).opacity)).toBeLessThan(1);
+    take.click();
+    expect(pressed).toEqual([]);
+
+    keys.set([TAKE]);
+    await fixture.whenStable();
+    expect(take.ariaDisabled).toBeNull();
+    take.click();
+    expect(pressed).toEqual(['take']);
+  });
+
   it('have a line above them only while more of the sheet lies below', async () => {
     expect(await isLined(false)).toBeTrue();
 

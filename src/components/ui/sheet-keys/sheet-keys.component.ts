@@ -21,6 +21,8 @@ export interface SheetKey<Press extends string = string> {
   readonly isMain?: boolean;
   /** In a line of its own, as the first of three. */
   readonly isAlone?: boolean;
+  /** It has nothing to do yet, as long as something is missing in the sheet. */
+  readonly isWaiting?: boolean;
 }
 
 /**
@@ -40,9 +42,10 @@ export interface SheetKey<Press extends string = string> {
         [class.main]="key.isMain"
         [class.alone]="key.isAlone"
         [attr.aria-label]="key.said"
+        [attr.aria-disabled]="key.isWaiting || null"
         [attr.data-sr-focus]="$first && answers() ? '' : null"
         [attr.aria-describedby]="$first ? answers() : null"
-        (click)="pressed.emit(key.press)"
+        (click)="press(key)"
       >
         @if (key.icon; as icon) {
           <ion-icon [name]="icon" aria-hidden="true" />
@@ -61,4 +64,10 @@ export class SheetKeysComponent<Press extends string = string> {
   public readonly pressed = output<Press>();
 
   protected readonly isAtEnd = isInSight(this.below);
+
+  protected press({ press, isWaiting }: SheetKey<Press>): void {
+    if (!isWaiting) {
+      this.pressed.emit(press);
+    }
+  }
 }
