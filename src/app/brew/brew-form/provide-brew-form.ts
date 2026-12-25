@@ -1,0 +1,57 @@
+import type { Provider } from '@angular/core';
+
+import { FlowSeriesBuffer } from '../../../components/brews/graph/flow-series-buffer';
+import { AutomaticSave } from './automatic-save';
+import { BrewDuties } from './brew-duties';
+import { BrewEntryEditor } from './brew-entry-editor';
+import { BrewEntryState } from './brew-entry-state';
+import { BrewFormActions } from './brew-form-actions';
+import { BrewFormBar } from './brew-form-bar';
+import { BrewFormChart } from './brew-form-chart';
+import { BrewFormDevices } from './brew-form-devices';
+import { BrewFormFacts } from './brew-form-facts';
+import { BREW_FORM_MODE, type BrewFormMode } from './brew-form-mode';
+import { BrewFormSave } from './brew-form-save';
+import { BREW_SESSION, openedSession } from './brew-form-session';
+import { BrewFormSheets } from './brew-form-sheets';
+import { BrewFormSources } from './brew-form-sources';
+import { BrewFormView } from './brew-form-view';
+import { BrewPlace } from './brew-place';
+import { DeviceKeys } from './device-keys';
+import { MACHINE_OF_BREW } from './form-machine';
+import { LiveLayer } from './live-layer';
+import { ProfileLink } from './profile-link';
+import { RefractometerReader } from './refractometer-reader';
+import { ValueTakes } from './value-takes';
+
+/**
+ * All that a page needs to hold a brew, in one form or in another screen: the brew itself, its
+ * session, and what can be done with it. They live as long as the page.
+ */
+export function provideBrewForm(mode: BrewFormMode): Provider[] {
+  return [
+    { provide: BREW_FORM_MODE, useValue: mode },
+    { provide: FlowSeriesBuffer, useFactory: () => new FlowSeriesBuffer() },
+    { provide: MACHINE_OF_BREW, useValue: undefined },
+    { provide: BREW_SESSION, useFactory: openedSession },
+    AutomaticSave,
+    BrewDuties,
+    BrewEntryEditor,
+    BrewEntryState,
+    BrewFormActions,
+    BrewFormBar,
+    BrewFormChart,
+    BrewFormDevices,
+    BrewFormFacts,
+    BrewFormSave,
+    BrewFormSheets,
+    BrewFormSources,
+    BrewFormView,
+    BrewPlace,
+    DeviceKeys,
+    LiveLayer,
+    ProfileLink,
+    RefractometerReader,
+    ValueTakes,
+  ];
+}

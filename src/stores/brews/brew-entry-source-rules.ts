@@ -104,7 +104,7 @@ function draftText(at: number, words: SourceWords): SourceLine {
 }
 
 /** "today, 07:42", "yesterday, 15:20", and before that the day alone. */
-function whenText(at: number, words: SourceWords): string {
+export function whenText(at: number, words: SourceWords): string {
   const { t, language, formats, now } = words;
   if (at <= 0) {
     return t('BREW_SOURCE.EARLIER_BREW');

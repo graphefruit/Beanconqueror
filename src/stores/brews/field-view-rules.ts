@@ -9,7 +9,7 @@ import { amountText, coffeeBrewTimeShown } from '../core/value-text';
 import { parseGrind } from '../mills/grind-scale';
 import type { BeanPartWeight } from './brew-bean-form-rules';
 import { isEmpty } from './brew-draft-rules';
-import { shownValues } from './brew-entry-rules';
+import { shownValues, type ShownValues } from './brew-entry-rules';
 import { boxLabel } from './brew-field-rules';
 import {
   BREW_FIELDS,
@@ -69,13 +69,23 @@ function typedValue(
   return { text, number, from };
 }
 
-function isComputed(key: BrewFieldKey): key is ComputedFieldKey {
+export function isComputed(key: BrewFieldKey): key is ComputedFieldKey {
   return BREW_FIELDS[key].kind === 'computed';
 }
 
+/** What a value follows from that is worked out of others. */
+interface ComputedFacts extends Pick<
+  FieldViewFacts,
+  'fields' | 'state' | 'workedOut'
+> {
+  readonly shown: Pick<ShownValues, 'values'>;
+}
+
+type ComputedWords = Pick<FieldWords, 'language' | 'msDigits'>;
+
 /** To the water, or to what comes out where the brew is not asked for any. */
 function ratioText(
-  { shown: { values }, fields }: FieldViewFacts,
+  { shown: { values }, fields }: ComputedFacts,
   language: string,
 ): string | undefined {
   const amount = fields.includes('brew_quantity')
@@ -90,8 +100,8 @@ function ratioText(
 
 /** From the first drip to the end of the brew, once there are both. */
 function extractionTimeText(
-  { shown: { values } }: FieldViewFacts,
-  { msDigits, language }: FieldWords,
+  { shown: { values } }: ComputedFacts,
+  { msDigits, language }: ComputedWords,
 ): string | undefined {
   const end = timeIn('brew_time', values);
   const drip = timeIn('coffee_first_drip_time', values);
@@ -112,10 +122,11 @@ function extractionTimeText(
     : undefined;
 }
 
-function computedText(
+/** What is worked out of a brew, as its form writes it; undefined while something is missing. */
+export function computedText(
   key: ComputedFieldKey,
-  facts: FieldViewFacts,
-  words: FieldWords,
+  facts: ComputedFacts,
+  words: ComputedWords,
 ): string | undefined {
   if (facts.state.phase === 'running') {
     // There is no result yet, and what it follows from changes all the time.
@@ -267,10 +278,26 @@ function hintOf(
     return beans.length === 1 ? beans[0].tooMuch : undefined;
   }
   return key === 'grind_size' && grindFor && text !== ''
-    ? t(from === 'own' ? 'BREW_FIELD.OWN_GRIND_FOR' : 'BREW_FIELD.GRIND_FOR', {
-        mill: grindFor.name,
-      })
+    ? otherGrinderText(grindFor.name, from === 'own', t)
     : undefined;
+}
+
+/** Nobody knows the name of a grinder that was deleted. */
+function otherGrinderText(
+  mill: string | undefined,
+  isOwn: boolean,
+  t: AppText,
+): string {
+  if (!mill) {
+    return t(
+      isOwn
+        ? 'BREW_FIELD.OWN_GRIND_FOR_ANOTHER'
+        : 'BREW_FIELD.GRIND_FOR_ANOTHER',
+    );
+  }
+  return t(isOwn ? 'BREW_FIELD.OWN_GRIND_FOR' : 'BREW_FIELD.GRIND_FOR', {
+    mill,
+  });
 }
 
 export function fieldView(

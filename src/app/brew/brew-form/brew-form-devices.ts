@@ -1,0 +1,96 @@
+import { computed, inject, Injectable } from '@angular/core';
+
+import { appLanguage, appText } from '../../../services/i18n/app-language';
+import type {
+  DeviceFacts,
+  KnownMachine,
+} from '../../../stores/brews/device-standing-rules';
+import type { DeviceWords } from '../../../stores/brews/device-text';
+import { devicesOfBrew } from '../../../stores/brews/devices-of-brew-rules';
+import { DeviceState } from '../../../stores/devices/device-state';
+import { MACHINE_TYPE_KEYS } from '../../profile/devices/devices';
+import { BrewEntryState } from './brew-entry-state';
+import { BREW_SESSION } from './brew-form-session';
+import { BrewFormSources } from './brew-form-sources';
+import { MACHINE_OF_BREW } from './form-machine';
+
+/**
+ * How the devices of the brew stand: what the session tells of them, and what is set up and
+ * connected. Rows, places and warnings follow from `facts` by their rules.
+ */
+@Injectable()
+export class BrewFormDevices {
+  private readonly session = inject(BREW_SESSION);
+  private readonly brew = inject(BrewEntryState);
+  private readonly settings = inject(BrewFormSources).settings;
+  private readonly connected = inject(DeviceState);
+  private readonly connection = inject(MACHINE_OF_BREW)?.connection;
+  private readonly text = appText();
+  private readonly language = appLanguage();
+
+  public readonly words = computed<DeviceWords>(() => ({
+    t: this.text,
+    language: this.language(),
+  }));
+
+  private readonly beside = computed(() => {
+    const scale = this.connected.scale();
+    const pressure = this.connected.pressureDevice();
+    const thermometer = this.connected.temperatureDevice();
+    const refractometer = this.connected.refractometerDevice();
+    return devicesOfBrew(this.settings(), this.brew.style(), {
+      scale: scale && {
+        device_id: scale.device_id,
+        device_name: scale.device_name,
+        supportsTaring: scale.supportsTaring,
+        battery: scale.battery(),
+      },
+      pressureSensor: pressure && {
+        device_name: pressure.device_name,
+        battery: pressure.battery(),
+      },
+      thermometer: thermometer && { device_name: thermometer.device_name },
+      refractometer: refractometer && {
+        device_name: refractometer.device_name,
+      },
+      search: this.connected.scaleSearch(),
+    });
+  });
+
+  private readonly machine = computed<KnownMachine | undefined>(() => {
+    const atHand = this.connection?.();
+    return (
+      atHand && {
+        type: atHand.type,
+        name: this.text(MACHINE_TYPE_KEYS[atHand.type]),
+        connected: atHand.connected,
+      }
+    );
+  });
+
+  public readonly facts = computed<DeviceFacts>(() => {
+    const { devices, scaleSearch, otherScale } = this.beside();
+    const machine = this.machine();
+    return {
+      state: this.session.state(),
+      offers: this.session.offers(),
+      sources: this.session.sources(),
+      silent: this.session.silent(),
+      stopsAt: this.session.stopsAt(),
+      ...(machine && { machine }),
+      devices,
+      ...(scaleSearch && { scaleSearch }),
+      ...(otherScale && { otherScale }),
+      readsTds: this.brew.fields().includes('tds'),
+    };
+  });
+
+  /** The scale of the brew can be set to zero, also while it is away. */
+  public readonly canTare = computed(() => this.beside().canTare);
+
+  /** Those that hand over a value at a tap, whether they measure the brew or not. */
+  public readonly inReach = computed(() => ({
+    scale: this.connected.scaleConnected(),
+    refractometer: this.connected.refractometerDevice() !== null,
+  }));
+}

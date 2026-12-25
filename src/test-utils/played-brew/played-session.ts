@@ -91,8 +91,9 @@ export class PlayedSession extends StandInSession {
   );
 
   private readonly recorder: FlowRecorder;
-  private readonly scale = new RecordedScale();
-  private readonly sensor = new RecordedPressure();
+  /** The devices that it hears. */
+  public readonly scale = new RecordedScale();
+  public readonly sensor = new RecordedPressure();
   private readonly reports: ReturnType<typeof setInterval>;
   private beganAt: number | undefined;
   /** What is still to be done, one after the other. */

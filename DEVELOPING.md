@@ -251,8 +251,9 @@ The form of a brew, its live view and the page of the barista mode are being bui
 of today, in `src/app/brew/brew-form/` and the folders that `BREW_PARTS` in `eslint.config.mjs`
 names. An app holds one of the two forms and never both, and its build decides which: only
 `src/app/brew/brew-screens.ts` says which screens the app opens, and the configurations `new-brew`
-of `angular.json` take `brew-screens.new.ts` in its place. The app has no switch, and nothing of the
-swap is left once the form of today goes (R6).
+of `angular.json` take `brew-screens.new.ts` in its place. In the same way
+`src/components/parameter/form-preview.ts` says which form the page of the fields previews. The app
+has no switch, and nothing of the swap is left once the form of today goes (R6).
 
 | To                                                      | Command                                                         |
 | ------------------------------------------------------- | --------------------------------------------------------------- |
@@ -1283,7 +1284,9 @@ switching a sibling screen to it is part of the change, not a separate one.
 | What the session is asked for, and what a brew of the new form stores   | `planOf()`, `brewOf()`, `besideBrew()`, `savedTime()`                  | `src/stores/brews/brew-entry-save-rules.ts`                   |
 | Extraction yield and grams per litre of a brew, unrounded               | `extractionYield()`, `gramsPerLiter()`                                 | `src/stores/brews/brew-extraction-rules.ts`                   |
 | Each field of a brew: its place, kind, unit, tools; which a brew has    | `BREW_FIELDS`, `shownFields()`, `cardsOf()`, `fieldLabel()`            | `brew-fields.ts`, `brew-field-rules.ts`                       |
+| The heading of a card of the brew form: its text and its sign           | `CARD_HEADS`                                                           | `src/stores/brews/brew-card-heads.ts`                         |
 | What a form shows of a field of a brew, and what can be done with it    | `fieldView()`, `FieldView`, `boxLabel()`                               | `field-view-rules.ts`, `field-view.ts`                        |
+| A value that is worked out of a brew, as its form writes it             | `computedText()`                                                       | `src/stores/brews/field-view-rules.ts`                        |
 | What is typed into a field of a brew as it is stored, and back as text  | `readField()`, `fieldText()`, `typedTime()`                            | `src/stores/brews/field-text-rules.ts`                        |
 | Equipment list page (grinders, water, vessels)                          | `EquipmentListPage`                                                    | `src/app/equipment/equipment-list-page.ts`                    |
 | Archive, delete, undo for equipment                                     | `EquipmentActionRunner`                                                | `src/stores/equipment-action-runner.ts`                       |
@@ -1320,6 +1323,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | A key that steps a value and goes on while it is held down              | `(appHoldRepeat)`                                                      | `src/components/ui/hold-repeat/`                              |
 | The digits a step has changed roll to their place                       | `app-digit-roll`: `step` with `from`, `to`, `by`                       | `src/components/ui/digit-roll/`                               |
 | A field as wide as the number typed in it, in every web view            | mixins `number-line`, `typed-copy`, `typed-field` (`data-text`)        | `src/theme/_field-box.scss`                                   |
+| A card of the redesigned brew: what it lies on, and its heading         | mixins `surface`, `heading`                                            | `src/theme/_paper-card.scss`                                  |
 | A field whose number is replaced by what is typed after a tap           | `[appSelectOnFocus]`                                                   | `src/components/ui/select-on-focus/`                          |
 | Symbol of the currency of the settings                                  | `currencySymbol()`                                                     | `src/stores/core/currency.ts`                                 |
 | A single value of a form as a row, label and value                      | `app-field-row`                                                        | `src/components/ui/field-row/`                                |

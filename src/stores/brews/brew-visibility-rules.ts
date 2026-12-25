@@ -5,8 +5,8 @@ import type { IManageBrewParameter } from '../../interfaces/parameter/iManageBre
 
 /**
  * What the brew form, the brew details and the toolbar of the brew form show
- * for a preparation. Which fields are shown and in which order is laid
- * out by `brewFieldLayout`.
+ * for a preparation. Which fields the form shows and in which order is laid
+ * out by `brewFieldLayout`, which the details show by `shownFields`.
  */
 
 type BrewParameter = keyof IManageBrewParameter;

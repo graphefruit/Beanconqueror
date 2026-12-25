@@ -1,0 +1,15 @@
+/* A box of its own would lie between the page and its three rows. */
+:host {
+  display: contents;
+}
+
+.cards {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--bq-space-1) * 2);
+  padding-block: calc(var(--bq-space-1) * 3) calc(var(--bq-space-1) * 5);
+  padding-inline: max(
+    var(--bq-gutter),
+    calc((100% - var(--bq-brew-column)) / 2)
+  );
+}

@@ -45,6 +45,7 @@ const COMANDANTE: IGrindScale = { kind: 'clicks', step: 1, min: 0, max: 40 };
 const MOTTO: IGrindScale = { kind: 'micron', step: 10, min: 200, max: 900 };
 const J_MAX: IGrindScale = { kind: 'turns', turns: 3, numbers: 10, ticks: 10 };
 const NICHE_ZERO = { name: 'Niche Zero', scale: NICHE };
+const DELETED = { scale: TEXT_SCALE };
 
 const GERMAN: FieldWords = {
   t: fileTranslator(de),
@@ -146,6 +147,7 @@ describe('the name and the unit of a field', () => {
     expect(unit('a bit below 4', COMANDANTE)).toBeUndefined();
     // Its number means something else on the grinder of the brew.
     expect(unit('24', COMANDANTE, { grindFor: NICHE_ZERO })).toBeUndefined();
+    expect(unit('24', COMANDANTE, { grindFor: DELETED })).toBeUndefined();
   });
 });
 
@@ -545,6 +547,11 @@ describe('what a field says besides its value', () => {
     );
     expect(hint({ grind_size: TAKEN }, NICHE_ZERO)).toBe('für Niche Zero');
     expect(hint({ grind_size: OWN })).toBeUndefined();
+    // Nobody knows the name of one that was deleted.
+    expect(hint({ grind_size: OWN }, DELETED)).toBe(
+      'von dir · für eine andere Mühle',
+    );
+    expect(hint({ grind_size: TAKEN }, DELETED)).toBe('für eine andere Mühle');
     // Somebody has cleared the field.
     expect(viewOf('grind_size', { grindFor: NICHE_ZERO }).hint).toBe(undefined);
   });

@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
+import { FORM_NAMES } from './brew-form-names';
 import { brewCards, openCardSheet } from './brew-list';
 import { mainNavItem, openTab } from './navigation';
 import { openFromProfile, settingsGroupPage } from './profile';
@@ -17,15 +18,7 @@ export { BREW_TEST_START } from './test-start';
  * for it in the page itself on every frame (`waitUntilSettled`), where no
  * locator works.
  */
-export const BREW_FORM = {
-  whole: 'brew-add',
-  /** "Back" in its head, there before the fields. */
-  back: 'brew-add app-header-dismiss-button ion-button',
-  /** Its fields, which show once the form is built. */
-  fields: 'brew-add brew-brewing ion-input',
-  /** "Save" in its bar. */
-  save: 'brew-add app-brew-bar [data-action="save"]',
-} as const;
+export const BREW_FORM = FORM_NAMES.markup;
 
 /**
  * `part` of the brew form once no other dialog (a chooser, the live view) lies
@@ -41,7 +34,12 @@ export function uncovered(part: string): string {
  * input with the same name; the user only ever types into the enabled one.
  */
 export function brewField(page: Page, name: string | RegExp): Locator {
-  const field = { name, exact: typeof name === 'string', disabled: false };
+  const isWhole = typeof name === 'string';
+  const field = {
+    name: isWhole ? (FORM_NAMES.fields[name] ?? name) : name,
+    exact: isWhole,
+    disabled: false,
+  };
   return page.getByRole('textbox', field).or(page.getByRole('combobox', field));
 }
 
@@ -140,7 +138,7 @@ export function resumeButton(page: Page): Locator {
 
 /** Opens the live view from the form. */
 export function liveViewButton(page: Page): Locator {
-  return page.getByRole('button', { name: 'Maximize flow graph', exact: true });
+  return page.getByRole('button', { name: FORM_NAMES.live, exact: true });
 }
 
 /** The way from the live view back into the form, there only while the live view is open. */
@@ -200,7 +198,10 @@ export async function saveBrew(page: Page): Promise<void> {
 
 /** Leaves the brew form by its head (the form has no "Cancel" at its foot). */
 export async function leaveBrewForm(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Back', exact: true }).last().click();
+  await page
+    .getByRole('button', { name: FORM_NAMES.leave, exact: true })
+    .last()
+    .click();
 }
 
 /** A field of the brew form that opens a chooser: "Grinder, <name>". */

@@ -11,6 +11,12 @@ import {
   sameGrind,
   writtenGrind,
 } from '../mills/grind-scale';
+import type { BrewDraft } from './brew-draft';
+import {
+  grindChoice,
+  otherGrinder,
+  type MillSources,
+} from './brew-draft-mill-rules';
 import type { StoredBrew } from './brew-overview-rules';
 import { brewRef, BrewRef, Newest, PrefillIndex } from './brew-prefill-index';
 import { GrindChoice, grindsOfBean } from './prefill-rules';
@@ -125,6 +131,36 @@ export function lastGrinds(
     }
   }
   return others;
+}
+
+/** A grind size that was counted to, and the one that stood there before the first step. */
+export interface CountedGrind {
+  readonly grind: string;
+  readonly since: string;
+}
+
+/**
+ * The grind size of a brew after a step; undefined where there is none. Where that of another
+ * grinder still stands there, a step of it means nothing on this one: both keys lead to the last
+ * one that was used here. `counted` is what the step before has given, as long as that stands.
+ */
+export function steppedInBrew(
+  draft: BrewDraft,
+  by: GrindStep,
+  sources: MillSources & { readonly scale: IGrindScale },
+  counted?: CountedGrind,
+): CountedGrind | undefined {
+  const { values } = draft;
+  const { scale, index } = sources;
+  if (otherGrinder(draft, sources)) {
+    const choice = grindChoice(values, sources);
+    const [last] = lastGrinds(index(), choice, { grind: '', scale });
+    return last && { grind: last.value, since: last.value };
+  }
+  const { grind_size } = values;
+  const since = counted?.grind === grind_size ? counted.since : grind_size;
+  const grind = steppedGrind(grind_size, scale, by, since);
+  return grind === undefined ? undefined : { grind, since };
 }
 
 /** A brew with its grind size and what came of it. */

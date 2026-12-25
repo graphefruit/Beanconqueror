@@ -1,0 +1,125 @@
+// `$count` keys side by side with a line between them; the outer ones end with the page.
+@mixin side-by-side($count) {
+  .programs {
+    grid-template-columns: repeat($count, minmax(0, 1fr));
+  }
+
+  button {
+    padding-inline: var(--side);
+    border-inline-start: 1px solid var(--bq-card-line);
+
+    &:nth-child(#{$count}n + 1) {
+      padding-inline-start: 0;
+      border-inline-start: 0;
+    }
+
+    &:nth-child(#{$count}n) {
+      padding-inline-end: 0;
+    }
+  }
+}
+
+// The targets before a shot, on the head of the page.
+:host(:not(.small)) {
+  h2 {
+    margin: 0 0 var(--bq-space-2);
+    font-size: var(--bq-type-lead);
+    font-weight: 650;
+    line-height: var(--bq-leading-heading);
+    letter-spacing: -0.005em;
+  }
+
+  // The lines of a key are lines of the grid, so the targets beside each other stand on one
+  // height, also where one of them needs a second line above it.
+  .programs {
+    --lines: 3;
+    --side: calc(var(--bq-space-1) * 2.5);
+    --between: calc(var(--bq-space-1) * 1.5);
+    row-gap: calc(var(--bq-space-1) / 2);
+
+    &:not(:has(.lag)) {
+      --lines: 2;
+    }
+  }
+
+  button {
+    grid-row: span var(--lines);
+    grid-template-rows: subgrid;
+  }
+
+  .top {
+    line-height: 1.25rem;
+  }
+
+  .name {
+    font-size: var(--bq-type-group);
+    font-weight: 600;
+  }
+
+  .last {
+    margin-inline-start: auto;
+    unicode-bidi: plaintext;
+  }
+
+  .miss {
+    font-size: var(--bq-type-lead);
+    line-height: 1.25rem;
+  }
+
+  // It grows with the text as far as its width allows.
+  .target {
+    margin-block-end: 0.06em;
+    font-size: min(3.25rem, 17.5cqi);
+    line-height: 0.86;
+
+    small {
+      margin-inline-start: 0.35em;
+      font-size: var(--bq-type-caption);
+    }
+  }
+
+  .off {
+    font-size: 1.1875rem;
+    line-height: 1.3;
+  }
+
+  .lag {
+    font-size: var(--bq-type-label);
+    line-height: 1.35;
+    color: var(--bq-text-secondary);
+  }
+
+  .open {
+    font-weight: 600;
+    color: var(--bq-text-primary);
+  }
+
+  // Only where a last hit has room beside its name.
+  @container (15.6em <= width < 41em) {
+    @include side-by-side(2);
+  }
+
+  @container (width >= 41em) {
+    @include side-by-side(4);
+  }
+
+  @container (width >= 20em) {
+    .programs {
+      --side: var(--bq-space-4);
+    }
+
+    .target:not(.off) {
+      font-size: min(3.25rem, 14.6cqi);
+    }
+  }
+
+  @container (width >= 800px) {
+    .programs {
+      --side: calc(var(--bq-space-1) * 5);
+    }
+
+    .target:not(.off) {
+      font-size: min(5rem, 8.4cqi);
+    }
+  }
+}

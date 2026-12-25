@@ -1,0 +1,177 @@
+import { ScreenLoader } from '../../../../services/screenLoader/screen-loader.service';
+import { runFramesAtOnce } from '../../../../test-utils/frames-at-once';
+import { AutomaticSave } from '../automatic-save';
+import { BrewDuties } from '../brew-duties';
+import { BrewEntryEditor } from '../brew-entry-editor';
+import { BrewFormActions } from '../brew-form-actions';
+import { BrewFormSave } from '../brew-form-save';
+import { BrewFormSheets } from '../brew-form-sheets';
+import { BrewNewPage } from '../brew-new.page';
+import { DeviceKeys } from '../device-keys';
+import { LiveLayer } from '../live-layer';
+import { ProfileLink } from '../profile-link';
+import type { Told } from '../told';
+import { ValueTakes } from '../value-takes';
+import { OpenedForm } from './opened-form';
+
+describe('what the parts of the form tell', () => {
+  let form: OpenedForm<BrewNewPage>;
+
+  beforeEach(async () => {
+    runFramesAtOnce();
+    form = new OpenedForm(BrewNewPage, {
+      loadSpecificLastPreparation: { config: { uuid: 'espresso' } },
+    });
+    await form.drawn();
+  });
+
+  afterEach(() => form.close());
+
+  const tell = (told: Told) => form.get(BrewFormActions).run(told);
+  const values = () => form.brew.entry().draft.values;
+
+  it('goes into the brew', () => {
+    tell({ do: 'enter', field: 'grind_weight', text: '18,5' });
+    tell({ do: 'step', by: 1 });
+    tell({ do: 'cups', one: true });
+    tell({
+      do: 'take',
+      field: 'grind_size',
+      from: 'last',
+      text: '13',
+    });
+
+    expect(values()).toEqual(
+      jasmine.objectContaining({ grind_weight: 18.5, grind_size: '13' }),
+    );
+    expect(form.brew.entry().oneOfTwoCups).toBeTrue();
+  });
+
+  it('is a value that the app or a device has', () => {
+    form.brew.open({ by: 'method', method: 'espresso' });
+    tell({ do: 'enter', field: 'grind_weight', text: '20' });
+    form.get(BrewEntryEditor).chooseMethod('v60');
+    tell({ do: 'take', field: 'grind_weight', from: 'suggestion' });
+    expect(values().grind_weight).toBe(16);
+
+    // Nobody has weighed or read anything.
+    tell({ do: 'take', field: 'grind_weight', from: 'scale' });
+    tell({ do: 'take', field: 'tds', from: 'refractometer' });
+    expect([values().grind_weight, values().tds]).toEqual([16, 0]);
+  });
+
+  it('is the target of the brew, where the state knows whose that is', () => {
+    form.brew.open({ by: 'method', method: 'v60' });
+
+    tell({ do: 'target', text: '300' });
+
+    expect(values().brew_quantity).toBe(300);
+  });
+
+  it('takes a bean out of several, and the last choice back', async () => {
+    const { bean } = values();
+    tell({ do: 'photos' });
+    expect(form.brew.isBegun()).toBeFalse();
+    form.brew.entry().photos.attachments.push('photos/1.jpg');
+    tell({ do: 'photos' });
+    expect(form.brew.isBegun()).toBeTrue();
+
+    tell({ do: 'removeBean', bean: 0 });
+    tell({ do: 'undo' });
+    await form.drawn();
+
+    expect(values().bean).toBe(bean);
+  });
+
+  it('presses a clock of the form, and a key of the brew session', () => {
+    tell({ do: 'clock', field: 'mill_timer', press: 'start' });
+    expect(Object.keys(form.brew.clocks.running())).toEqual(['mill_timer']);
+
+    tell({ do: 'press', action: 'tare' });
+    expect(form.session.pressed).toEqual(['tare']);
+  });
+
+  it('goes on to whoever knows what to do with it', () => {
+    const asked: string[] = [];
+    const note =
+      (what: string) =>
+      (...told: unknown[]) => {
+        asked.push([what, ...told.map((one) => JSON.stringify(one))].join(' '));
+      };
+    spyOn(form.get(BrewFormSheets), 'open').and.callFake(
+      note('sheet') as never,
+    );
+    spyOn(form.get(ValueTakes), 'take').and.callFake(note('take'));
+    spyOn(form.get(DeviceKeys), 'press').and.callFake(note('device'));
+    spyOn(form.get(ProfileLink), 'open').and.callFake(note('link'));
+    spyOn(form.get(LiveLayer), 'open').and.callFake(note('live'));
+    spyOn(form.get(BrewFormSave), 'save').and.callFake(note('save') as never);
+    spyOn(form.get(AutomaticSave), 'stop').and.callFake(note('not yet'));
+    spyOn(form.get(BrewDuties), 'leave').and.callFake(note('leave'));
+
+    tell({ do: 'open', sheet: 'mill' });
+    tell({ do: 'open', sheet: 'bean', bean: 1 });
+    tell({ do: 'take', field: 'grind_weight', from: 'scale' });
+    tell({ do: 'device', device: 'scale', press: 'again' });
+    for (const what of ['link', 'live', 'save', 'notYet', 'close'] as const) {
+      tell({ do: what });
+    }
+
+    expect(asked).toEqual([
+      'sheet "mill" {}',
+      'sheet "bean" {"bean":1}',
+      'take {"do":"take","field":"grind_weight","from":"scale"}',
+      'device {"do":"device","device":"scale","press":"again"}',
+      'link',
+      'live',
+      'save',
+      'not yet',
+      'leave',
+    ]);
+  });
+});
+
+describe('the sheets of the form', () => {
+  let form: OpenedForm<BrewNewPage>;
+
+  beforeEach(() => {
+    runFramesAtOnce();
+    form = new OpenedForm(BrewNewPage, {});
+  });
+
+  afterEach(() => form.close());
+
+  it('load by their names, each with something that opens it', async () => {
+    const loader = form.get(ScreenLoader);
+    const loaded: object[] = [];
+    spyOn(loader, 'load').and.callFake(async (load) => {
+      const file = await load();
+      loaded.push(file as object);
+      return file;
+    });
+    const names = [
+      'bean anotherBean method mill water vessel tools change sources',
+      'grindHistory grinderSetup fields machine import webhook mark timeOfDay',
+      'amounts brix extraction devices connect reference graph view menu',
+    ]
+      .join(' ')
+      .split(' ') as Extract<Told, { do: 'open' }>['sheet'][];
+
+    for (const name of names) {
+      await form.get(BrewFormSheets).open(name);
+    }
+
+    expect(new Set(loaded).size).toBe(names.length);
+  });
+
+  it('open once, also where somebody taps twice while they load', async () => {
+    const load = spyOn(form.get(ScreenLoader), 'load').and.resolveTo(undefined);
+    const sheets = form.get(BrewFormSheets);
+
+    await Promise.all([sheets.open('mill'), sheets.open('mill')]);
+    expect(load).toHaveBeenCalledTimes(1);
+
+    await sheets.open('mill');
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+});

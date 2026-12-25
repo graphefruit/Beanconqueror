@@ -1,0 +1,189 @@
+import type { BrewFieldKey } from '../../../../../stores/brews/brew-fields';
+import type { FieldView } from '../../../../../stores/brews/field-view';
+import { recipeView, type RecipeFacts } from '../recipe-view-rules';
+
+function view(
+  key: BrewFieldKey,
+  text: string,
+  changes: Partial<FieldView> = {},
+): [BrewFieldKey, FieldView] {
+  const number = text === '' ? undefined : Number(text.replace(',', '.'));
+  return [
+    key,
+    {
+      key,
+      label: `label of ${key}`,
+      text,
+      number,
+      unit: 'g',
+      unitSaid: 'grams',
+      from: 'own',
+      state: 'open',
+      fresh: false,
+      tools: [],
+      ...changes,
+    },
+  ];
+}
+
+const WEIGHED = { tools: ['scale'] } as const;
+
+const FIELDS = [
+  view('grind_size', '14', { unit: undefined, unitSaid: undefined }),
+  view('grind_weight', '18', WEIGHED),
+  view('brew_temperature', '93', { unit: '°C', unitSaid: 'degrees' }),
+  view('brew_beverage_quantity', ''),
+  view('brew_time', '', { unit: undefined, unitSaid: undefined }),
+];
+const FILTER = [
+  ...FIELDS,
+  view('brew_quantity', '250', WEIGHED),
+  view('brew_ratio', '1 : 13,9', { from: 'computed', state: 'readonly' }),
+];
+
+function facts(changes: Partial<RecipeFacts> = {}): RecipeFacts {
+  return {
+    views: new Map(FIELDS),
+    phase: 'before',
+    target: 'machine',
+    stop: 36,
+    isWeighed: true,
+    isFirstBrew: false,
+    words: {
+      t: (key, params) =>
+        key === 'VALUE_RATIO_SAID' ? `1 to ${params?.ratio as string}` : key,
+      language: 'en',
+    },
+    ...changes,
+  };
+}
+
+describe('the recipe on the plate', () => {
+  it('leads an espresso from its dose to the weight that ends the shot', () => {
+    const { dose, target, beside, ratio, way } = recipeView(facts());
+
+    expect(dose).toEqual(
+      jasmine.objectContaining({
+        field: 'grind_weight',
+        text: '18',
+        unit: 'g',
+        fromScale: 'A11Y.SET_GRIND_DOSE_FROM_SCALE',
+      }),
+    );
+    expect(target).toEqual({
+      label: 'PREPARATION_MACHINE_STOP_AT_WEIGHT',
+      short: 'BREW_PLATE.STOP',
+      text: '36',
+      number: 36,
+      unit: 'g',
+      unitSaid: 'ROAST_UNIT_GRAMS',
+      state: 'open',
+      fresh: false,
+    });
+    expect(beside).toEqual(
+      jasmine.objectContaining({ field: 'brew_temperature', text: '93' }),
+    );
+    expect(ratio).toEqual({ shown: '1\u00a0:\u00a02.00', spoken: '1 to 2.00' });
+    expect(way).toBe('bar');
+  });
+
+  it('asks for a stop with an empty box, and only leads there with an arrow where nobody weighs', () => {
+    const { target, ratio, way } = recipeView(
+      facts({ stop: 0, isWeighed: false }),
+    );
+
+    expect([target?.text, target?.number]).toEqual(['', undefined]);
+    expect(ratio).toBeUndefined();
+    expect(way).toBe('arrow');
+  });
+
+  it('has nothing to lead to where only a tap ends an espresso', () => {
+    expect(recipeView(facts({ target: undefined })).target).toBeUndefined();
+  });
+
+  it('leads a filter to its water', () => {
+    const { target, ratio } = recipeView(
+      facts({ views: new Map(FILTER), target: 'water', stop: 0 }),
+    );
+
+    expect(target).toEqual(
+      jasmine.objectContaining({
+        field: 'brew_quantity',
+        short: 'BREW_PLATE.WATER',
+        text: '250',
+        fromScale: 'A11Y.SET_BREW_WATER_QUANTITY_FROM_SCALE',
+      }),
+    );
+    expect(ratio?.spoken).toBe('1 to 13.9');
+  });
+
+  it('has no way to the water of a brew without a field for it', () => {
+    expect(
+      recipeView(facts({ target: 'water', stop: 0 })).target,
+    ).toBeUndefined();
+  });
+
+  it('shows after the shot what has come of it, with its time and the whole bar', () => {
+    const { target, beside, ratio, share } = recipeView(
+      facts({
+        views: new Map([
+          ...FIELDS,
+          view('brew_beverage_quantity', '36,4'),
+          view('brew_time', '0:28', { unit: undefined }),
+        ]),
+        phase: 'done',
+      }),
+    );
+
+    expect([target?.field, target?.text]).toEqual([
+      'brew_beverage_quantity',
+      '36,4',
+    ]);
+    expect([beside?.field, beside?.text]).toEqual(['brew_time', '0:28']);
+    expect(ratio?.shown).toBe('1\u00a0:\u00a02.02');
+    expect(share).toBe(1);
+  });
+
+  it('leaves out what the brew has no field for', () => {
+    const { dose, beside } = recipeView(facts({ views: new Map() }));
+
+    expect([dose, beside]).toEqual([undefined, undefined]);
+  });
+
+  it('asks for the first recipe of all side by side, until it has all three numbers', () => {
+    const first = { isFirstBrew: true, target: 'water', stop: 0 } as const;
+    const empty = new Map([
+      ...FILTER,
+      view('grind_weight', ''),
+      view('grind_size', ''),
+      view('brew_quantity', ''),
+    ]);
+
+    const { grind, dose, beside } = recipeView(
+      facts({ ...first, views: empty }),
+    );
+    expect(grind).toEqual(
+      jasmine.objectContaining({
+        field: 'grind_size',
+        text: '',
+        inWords: true,
+      }),
+    );
+    expect(dose?.text).toBe('');
+    // It has a place of its own in the card of the recipe then.
+    expect(beside).toBeUndefined();
+
+    const filled = recipeView(facts({ ...first, views: new Map(FILTER) }));
+    expect(filled.grind).toBeUndefined();
+    expect(filled.beside).toBeDefined();
+  });
+
+  it('asks a brew that is missing something beside earlier ones where each number stands', () => {
+    const views = new Map([...FIELDS, view('grind_weight', '')]);
+
+    const { grind, dose } = recipeView(facts({ views }));
+
+    expect(grind).toBeUndefined();
+    expect(dose?.text).toBe('');
+  });
+});

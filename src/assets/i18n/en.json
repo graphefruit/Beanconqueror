@@ -1649,6 +1649,15 @@
         "ONLY_LEFT_IN_BAG": "only {{grams}} left in the bag",
         "BAG_EMPTY": "the bag is empty"
     },
+    "BREW_PLATE": {
+        "STOP": "Stop",
+        "WATER": "Water",
+        "TEMPERATURE": "Temperature"
+    },
+    "BREW_FORM": {
+        "EDIT": "Edit brew",
+        "ADJUST_FIELDS": "Adjust fields"
+    },
     "BREW_SOURCE": {
         "FILLED_LIKE": "Filled in like {{when}}",
         "FILLED_LIKE_SHORT": "like {{when}}",
@@ -1664,6 +1673,7 @@
     },
     "BREW_FIELD": {
         "MILL_SPEED": "Grind speed",
+        "COFFEE_BREW_TIME": "Coffee brew time",
         "CLICKS": "clicks",
         "MILLILITRES_SAID": "millilitres",
         "GRAMS_PER_LITRE_SAID": "grams per litre",
@@ -1672,6 +1682,8 @@
         "SCALE_GONE": "scale missing",
         "GRIND_FOR": "for {{mill}}",
         "OWN_GRIND_FOR": "yours · for {{mill}}",
+        "GRIND_FOR_ANOTHER": "for another grinder",
+        "OWN_GRIND_FOR_ANOTHER": "yours · for another grinder",
         "VESSEL_TAKEN_OFF": "{{grams}} taken off",
         "LOCKED": "locked during the brew",
         "NOTHING_TO_CHOOSE": "none added yet"
@@ -3462,6 +3474,23 @@
         "COLUMN_WATER": "Avg water",
         "COLUMN_BEVERAGE": "Avg beverage"
     },
+    "BARISTA_LIVE": {
+        "LAST": "last",
+        "LAST_SAID": "last shot: {{miss}}",
+        "LAST_SAID_ON": "last shot on {{day}}: {{miss}}",
+        "MISS_NONE": "exactly on target",
+        "MISS_OVER": "{{grams}} over the target",
+        "MISS_UNDER": "{{grams}} under the target",
+        "NO_WEIGHT": "no weight",
+        "SHOTS_NONE": "no shot yet",
+        "SHOTS_ONE": "{{count}} shot",
+        "SHOTS_TWO": "{{count}} shots",
+        "SHOTS_FEW": "{{count}} shots",
+        "SHOTS_MANY": "{{count}} shots",
+        "SHOTS_OTHER": "{{count}} shots",
+        "STOPS_AT": "stop at {{grams}}",
+        "TARGET": "target {{grams}}"
+    },
     "PREPARATION_TYPE_MOVE2": "Profitec Move 2",
     "PAGE_SETTINGS_LANGUAGE_CZECH": "Czech",
     "NAV_BARISTAMODE_BREWS": "Brews",
@@ -4027,6 +4056,7 @@
     "PREPARATION_FIELDS_PREVIEW_SAMPLE_COFFEE_TYPE": "Filter",
     "PREPARATION_FIELDS_PREVIEW_SAMPLE_TDS": "1.35",
     "PREPARATION_FIELDS_PREVIEW_SAMPLE_NOTE": "Sweet, clean",
+    "PREPARATION_FIELDS_PREVIEW_MENU": "In the “…” menu of the brew: {{names}}",
     "PREPARATION_FORM_FIELDS_SUMMARY": "{{count}} fields · {{prefilled}} preset",
     "PREPARATION_FORM_FIELDS_SUMMARY_NONE": "{{count}} fields · none preset",
     "PREPARATION_FORM_FIELDS_OPENS": "Opens {{name}}",
