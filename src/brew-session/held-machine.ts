@@ -18,8 +18,11 @@ import {
  */
 export class MachineSearch {
   private readonly taken = signal<PreparationDevice | undefined>(undefined);
+  private readonly reached = signal<boolean | undefined>(undefined);
   /** Undefined until the brew has the machine. */
   public readonly driver = this.taken.asReadonly();
+  /** Undefined until settle(), see MachineConnection. */
+  public readonly connected = this.reached.asReadonly();
   private isOver = false;
 
   constructor(
@@ -48,6 +51,16 @@ export class MachineSearch {
     this.taken.set(this.access.driver);
   }
 
+  /** The search is over, with all that the form does around it: from now on `connected` says how it went. */
+  public settle(): void {
+    this.reached.set(this.taken() !== undefined);
+  }
+
+  /** The brew keeps it, but it is out of reach until settle(). */
+  public lost(): void {
+    this.reached.set(false);
+  }
+
   /** The brew does not ask it any more, as it has failed in the middle of the search. */
   public drop(): void {
     this.taken.set(undefined);
@@ -68,6 +81,11 @@ export class HeldMachine {
   /** See MachineAtHand. */
   public readonly moments$ = this.moments.asObservable();
   public readonly driver = computed(() => this.search()?.driver());
+  /** Undefined while it is looked for, false where none is held. */
+  public readonly connected = computed(() => {
+    const search = this.search();
+    return search ? search.connected() : false;
+  });
 
   constructor(private readonly shared: SharedMachines) {}
 
@@ -90,6 +108,7 @@ export class HeldMachine {
   public lookAgain(wanted: WantedMachine): MachineSearch {
     const search = this.look(wanted);
     search.use();
+    search.lost();
     return search;
   }
 

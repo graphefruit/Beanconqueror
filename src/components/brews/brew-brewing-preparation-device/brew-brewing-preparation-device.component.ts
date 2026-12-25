@@ -236,12 +236,12 @@ interface BeforeShotImport {
   readonly flow: BrewFlow | undefined;
 }
 
-/** What the form shows of the machine, taken when it has been connected. */
+/** What the form shows of the machine besides its connection, taken when that is looked for and again once it is there. */
 interface ShownMachine {
-  /** Undefined while the connection is checked. */
-  connected: boolean | undefined;
-  type: PreparationDeviceType | undefined;
-  deviceSet: boolean | undefined;
+  readonly type: PreparationDeviceType | undefined;
+  readonly deviceSet: boolean | undefined;
+  /** The brew has nothing of its machine, as a stored one that was made without it. */
+  readonly isWithout: boolean;
 }
 
 const NOT_CONNECTED_MESSAGE: Partial<Record<PreparationDeviceType, string>> = {
@@ -347,9 +347,15 @@ export class BrewBrewingPreparationDeviceComponent
 
   private readonly machine = inject(MachineConnections).open();
   private readonly shownMachine = signal<ShownMachine>({
-    connected: undefined,
     type: undefined,
     deviceSet: undefined,
+    isWithout: false,
+  });
+  /** Undefined while the machine is looked for. For a brew that has nothing of it, it is not connected. */
+  private readonly connected = computed(() => {
+    const { deviceSet, isWithout } = this.shownMachine();
+    const connected = this.machine.connected();
+    return deviceSet === undefined ? undefined : connected && !isWithout;
   });
   private readonly targetsVersion = signal(0);
   /**
@@ -376,12 +382,12 @@ export class BrewBrewingPreparationDeviceComponent
   }
   /** The machine of the method; undefined for one that has none. */
   public readonly connection = computed<MachineConnection | undefined>(() => {
-    const { connected, type, deviceSet } = this.shownMachine();
+    const { type, deviceSet } = this.shownMachine();
     const driver = this.machine.driver();
     return deviceSet
       ? {
           type,
-          connected,
+          connected: this.connected(),
           driver,
           lag: (program) =>
             this.sanremoLag(driver as SanremoYOUDevice, program),
@@ -408,7 +414,7 @@ export class BrewBrewingPreparationDeviceComponent
   };
 
   public get uiPreparationDeviceConnected(): boolean | undefined {
-    return this.shownMachine().connected;
+    return this.connected();
   }
   public get uiPreparationDeviceType(): PreparationDeviceType | undefined {
     return this.shownMachine().type;
@@ -482,10 +488,8 @@ export class BrewBrewingPreparationDeviceComponent
    * its group says so.
    */
   protected readonly away = computed(() => {
-    const machine = this.shownMachine();
-    return machine.connected === false && machine.type
-      ? AWAY_TEXTS[machine.type]
-      : undefined;
+    const { type } = this.shownMachine();
+    return this.connected() === false && type ? AWAY_TEXTS[type] : undefined;
   });
   /**
    * The stop the brew starts with, which its group keeps in sight. A Sanremo
@@ -613,12 +617,13 @@ export class BrewBrewingPreparationDeviceComponent
     this.targetsVersion.update((version) => version + 1);
   }
 
-  private setUIParams(checking = false): void {
+  private setUIParams(): void {
     this.publishTargets();
     this.shownMachine.set({
-      connected: checking ? undefined : this.preparationDeviceConnected(),
       type: this.getDataPreparationDeviceType(),
       deviceSet: this.hasAPreparationDeviceSet(),
+      isWithout:
+        this.data.preparationDeviceBrew.type === PreparationDeviceType.NONE,
     });
   }
 
@@ -794,11 +799,12 @@ export class BrewBrewingPreparationDeviceComponent
     this.preparation = this.data.getPreparation();
     // While its machine is checked, the new method shows it as not connected
     // rather than the state of the previous method's machine.
-    this.setUIParams(true);
+    this.setUIParams();
     const connectedDevice: PreparationDevice =
       this.uiPreparationHelper.getConnectedDevice(this.preparation);
+    let search: MachineSearch | undefined;
     if (connectedDevice) {
-      const search = this.machine.look({
+      search = this.machine.look({
         type: this.getDataPreparationDeviceType(),
         driver: connectedDevice,
         method: this.preparation,
@@ -827,6 +833,7 @@ export class BrewBrewingPreparationDeviceComponent
       this.startedWeight = 0;
     }
     this.setUIParams();
+    search?.settle();
   }
 
   private async instanceConnectedDevice(
@@ -1155,7 +1162,7 @@ export class BrewBrewingPreparationDeviceComponent
       true,
     );
 
-    const connected = await this.connectMove2(connectedDevice);
+    const connected = await this.connectMove2(search, connectedDevice);
     if (search.isGivenBack) {
       await this.uiAlert.hideLoadingSpinner();
       return;
@@ -1190,7 +1197,10 @@ export class BrewBrewingPreparationDeviceComponent
    * as well as after a loss. It reports every connection alike: the first
    * answer goes to the caller, a connection after it to the form.
    */
-  private connectMove2(connectedDevice: Move2Device): Promise<boolean> {
+  private connectMove2(
+    search: MachineSearch,
+    connectedDevice: Move2Device,
+  ): Promise<boolean> {
     return new Promise<boolean>((resolve) => {
       let waiting = true;
       const answer = (reached: boolean) => {
@@ -1198,16 +1208,13 @@ export class BrewBrewingPreparationDeviceComponent
         resolve(reached);
       };
       void connectedDevice.connect(
-        () => (waiting ? answer(true) : this.showMove2Back()),
+        () => (waiting ? answer(true) : this.showMove2Back(search)),
         () => answer(false),
         // A connection after a loss is told to the first callback as well.
         undefined,
         () => {
           // The form stays as it is, whether the brew runs or is finished.
-          this.shownMachine.update((machine) => ({
-            ...machine,
-            connected: false,
-          }));
+          search.lost();
           this.sayAway('SANREMO_MACHINE_AWAY_TITLE');
         },
       );
@@ -1253,7 +1260,7 @@ export class BrewBrewingPreparationDeviceComponent
       driver: machine,
       method: this.preparation,
     });
-    const connected = await this.connectMove2(machine);
+    const connected = await this.connectMove2(search, machine);
     if (search.isGivenBack) {
       // Another method was chosen meanwhile, or the form was left.
       return;
@@ -1263,7 +1270,7 @@ export class BrewBrewingPreparationDeviceComponent
       this.sayAway('SANREMO_MACHINE_AWAY_TITLE');
       return;
     }
-    this.showMove2Back();
+    this.showMove2Back(search);
     const focused = document.activeElement;
     if (
       focused === document.body ||
@@ -1274,8 +1281,9 @@ export class BrewBrewingPreparationDeviceComponent
     }
   }
 
-  private showMove2Back(): void {
+  private showMove2Back(search: MachineSearch): void {
     this.setUIParams();
+    search.settle();
     this.uiToast.showInfoToast(
       'PREPARATION_DEVICE.TYPE_MOVE2.RECONNECTION_COULD_BE_ESTABLISHED',
     );

@@ -82,6 +82,46 @@ describe('A held machine', () => {
     });
   }
 
+  describe('says how its search went', () => {
+    it('only once that is over with all that belongs to it', () => {
+      expect(held.connected()).toBeFalse();
+      const search = look(XENIA);
+      expect(held.connected()).toBeUndefined();
+      search.take();
+      expect(held.connected()).toBeUndefined();
+
+      search.settle();
+      expect(held.connected()).toBeTrue();
+    });
+
+    it('also where it was in vain', () => {
+      look(XENIA).settle();
+
+      expect(held.connected()).toBeFalse();
+      expect(held.driver()).toBeUndefined();
+    });
+
+    it('for the machine that is held now alone', () => {
+      const before = look(XENIA);
+      look(MOVE2);
+      before.settle();
+
+      expect(held.connected()).toBeUndefined();
+    });
+
+    it('anew each time it goes out of reach and comes back, and keeps its driver meanwhile', () => {
+      const search = look(MOVE2);
+      search.take();
+      search.settle();
+
+      search.lost();
+      expect(held.connected()).toBeFalse();
+      expect(held.driver()).toBe(search.device);
+      search.settle();
+      expect(held.connected()).toBeTrue();
+    });
+  });
+
   it('is let go as well where it has never answered', () => {
     look(MOVE2);
     held.giveBack();
@@ -118,6 +158,7 @@ describe('A held machine', () => {
     const search = held.lookAgain({ type: MOVE2, driver, method });
 
     expect(held.driver()).toBe(driver);
+    expect(held.connected()).toBeFalse();
     expect(search.isGivenBack).toBeFalse();
     expect(log).toEqual(['goes, held', 'it is disconnected, held']);
   });
