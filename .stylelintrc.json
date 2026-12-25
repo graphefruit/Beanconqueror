@@ -22,6 +22,7 @@
       "files": [
         "src/app/baristamode/barista-live/**/*.scss",
         "src/app/beans/ai-import/**/*.scss",
+        "src/app/beans/bean-chooser/**/*.scss",
         "src/app/beans/bean-form/**/*.scss",
         "src/app/beans/bean-freeze/**/*.scss",
         "src/app/beans/bean-scan/**/*.scss",

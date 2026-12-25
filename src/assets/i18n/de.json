@@ -1643,6 +1643,10 @@
         "SCALE_ON_CHANGE": "Die Waage ist verbunden, sendet das Gewicht aber erst, wenn es sich ändert. Leg etwas auf die Waage.",
         "PRESSURE": "Der Drucksensor ist verbunden, sendet aber keine Werte. Schalte den Sensor aus und wieder ein, BeanConqueror verbindet sich dann von selbst neu."
     },
+    "BEAN_CHOICE": {
+        "ROASTED": "geröstet {{date}}",
+        "NONE_LEFT": "Alle deine Bohnen sind schon in dieser Brühung."
+    },
     "BREW_BEAN_LINE": {
         "LEFT": "noch {{grams}}",
         "ONLY_LEFT": "nur noch {{grams}}",

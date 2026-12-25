@@ -166,6 +166,6 @@ function roastedOn(
   { t, day }: ChoiceWords,
 ): BeanChoicePart[] {
   return roasted
-    ? [{ text: t('ROAST_HEAD_ROASTED', { date: day(roasted) }) }]
+    ? [{ text: t('BEAN_CHOICE.ROASTED', { date: day(roasted) }) }]
     : [];
 }

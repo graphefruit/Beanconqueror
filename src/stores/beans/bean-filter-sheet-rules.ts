@@ -10,6 +10,8 @@ import { FilterValue, ratingRangeText } from '../core/filter-value';
 import { SELF_ROASTED_KEY } from './bean-card-rules';
 import {
   BEAN_STATE_NAMES,
+  beanFilterValues,
+  START_STATES,
   type BeanFilterKind,
   type BeanSegment,
   type BeanSheetCounts,
@@ -209,6 +211,118 @@ export function beanFilterChips(
     label: chipText(kind, value, filter, words),
   }));
 }
+
+/** From one value to another, both of them included. */
+export interface ValueRange {
+  readonly lower: number;
+  readonly upper: number;
+}
+
+/** How dark and when: the days as they are stored, '' for none. */
+export interface RoastRange extends ValueRange {
+  readonly from: string;
+  readonly to: string;
+}
+
+/** What only the sheet of the chooser asks for, not that of the list. */
+export interface BeanFilterRanges {
+  readonly rating: ValueRange;
+  readonly roast: RoastRange;
+}
+
+const isWhole = (range: ValueRange, whole: ValueRange): boolean =>
+  range.lower <= whole.lower && range.upper >= whole.upper;
+
+/**
+ * As they are stored, but no wider than the scale of the ratings, which can have changed.
+ * `topRating` lies above it where a bean was rated on a larger one before.
+ */
+export function beanFilterRanges(
+  filter: IBeanPageFilter,
+  none: IBeanPageFilter,
+  topRating = none.rating.upper,
+): BeanFilterRanges {
+  const { rating, roast_range: degree } = { ...none, ...filter };
+  return {
+    rating: {
+      lower: Math.max(rating.lower, none.rating.lower),
+      upper: isWhole(rating, none.rating)
+        ? topRating
+        : Math.min(rating.upper, topRating),
+    },
+    roast: {
+      lower: degree.lower,
+      upper: degree.upper,
+      from: filter.roastingDateStart ?? '',
+      to: filter.roastingDateEnd ?? '',
+    },
+  };
+}
+
+export function chosenBeanRanges(
+  { rating, roast: { lower, upper, from, to } }: BeanFilterRanges,
+  none: IBeanPageFilter,
+  topRating = none.rating.upper,
+): Pick<
+  IBeanPageFilter,
+  'rating' | 'roast_range' | 'roastingDateStart' | 'roastingDateEnd'
+> {
+  const top = { lower: none.rating.lower, upper: topRating };
+  return {
+    rating: isWhole(rating, top)
+      ? none.rating
+      : { lower: rating.lower, upper: rating.upper },
+    roast_range: { lower, upper },
+    roastingDateStart: from,
+    roastingDateEnd: to,
+  };
+}
+
+/** The roast as the values of its property in the sheet; none while it leaves nothing out. */
+export function roastValues(
+  roast: RoastRange,
+  none: IBeanPageFilter,
+): string[] {
+  const { lower, upper, from, to } = roast;
+  return roastFilterValues(roast, none).length > 0
+    ? [String(lower), String(upper), from, to]
+    : [];
+}
+
+export function roastOf(
+  values: readonly string[],
+  none: IBeanPageFilter,
+): RoastRange {
+  if (values.length === 0) {
+    return beanFilterRanges(none, none).roast;
+  }
+  const [lower, upper, from, to] = values;
+  return { lower: Number(lower), upper: Number(upper), from, to };
+}
+
+/** The roast in the words of its chips. */
+export function roastText(
+  values: readonly string[],
+  none: IBeanPageFilter,
+  words: BeanFilterWords,
+): string {
+  const roast = roastOf(values, none);
+  return beanFilterChips(
+    roastFilterValues(roast, none),
+    withRoast(roast, none),
+    words,
+  )
+    .map(({ label }) => label)
+    .join(', ');
+}
+
+const withRoast = (roast: RoastRange, none: IBeanPageFilter) => ({
+  ...none,
+  ...chosenBeanRanges({ rating: none.rating, roast }, none),
+});
+
+const roastFilterValues = (roast: RoastRange, none: IBeanPageFilter) =>
+  beanFilterValues(withRoast(roast, none), none, START_STATES);
 
 function chipText(
   kind: BeanFilterKind,

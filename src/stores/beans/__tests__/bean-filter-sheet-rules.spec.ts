@@ -11,10 +11,15 @@ import {
   beanFilterCounts,
   beanFilterGroups,
   beanFilterOnly,
+  beanFilterRanges,
   beanFilterSaid,
   beanFilterState,
   BeanListing,
   chosenBeanListing,
+  chosenBeanRanges,
+  roastOf,
+  roastText,
+  roastValues,
 } from '../bean-filter-sheet-rules';
 import { beanFilterValues, START_STATES } from '../bean-list-rules';
 import { MAIN_BEAN_SORTS, noBeanFilter } from '../bean-sheet-rules';
@@ -204,5 +209,84 @@ describe('sort and filter of the beans in their sheet', () => {
         roastingDateEnd: '2026-12-01T00:00:00.000Z',
       }),
     ).toEqual(['Selbst geröstet', 'Röstgrad 1,5–4', 'Geröstet bis 01.12.2026']);
+  });
+
+  describe('as ranges', () => {
+    const roast = {
+      lower: 1.5,
+      upper: 4,
+      from: '2026-11-01T00:00:00.000Z',
+      to: '',
+    };
+
+    it('are the whole of each while nothing narrows them', () => {
+      expect(beanFilterRanges(NONE, NONE)).toEqual({
+        rating: { lower: 0, upper: 5 },
+        roast: { lower: 0, upper: 5, from: '', to: '' },
+      });
+      expect(chosenBeanRanges(beanFilterRanges(NONE, NONE), NONE)).toEqual({
+        rating: NONE.rating,
+        roast_range: NONE.roast_range,
+        roastingDateStart: '',
+        roastingDateEnd: '',
+      });
+    });
+
+    it('keep to the scale of the ratings, however wide they were stored', () => {
+      const wide = { ...NONE, rating: { lower: -1, upper: 10 } };
+
+      expect(beanFilterRanges(wide, NONE).rating).toEqual({
+        lower: 0,
+        upper: 5,
+      });
+    });
+
+    it('reach up to the best rating where a bean was rated on a larger scale', () => {
+      const from = (lower: number, upper: number) =>
+        beanFilterRanges({ ...NONE, rating: { lower, upper } }, NONE, 8).rating;
+      expect(from(0, 5)).toEqual({ lower: 0, upper: 8 });
+      expect(from(3, 8)).toEqual({ lower: 3, upper: 8 });
+      expect(from(3, 5)).toEqual({ lower: 3, upper: 5 });
+
+      const { roast: whole } = beanFilterRanges(NONE, NONE);
+      const chosen = (lower: number) =>
+        chosenBeanRanges({ rating: { lower, upper: 8 }, roast: whole }, NONE, 8)
+          .rating;
+      expect(chosen(0)).toEqual(NONE.rating);
+      expect(chosen(3)).toEqual({ lower: 3, upper: 8 });
+    });
+
+    it('come back as they were chosen', () => {
+      const chosen = chosenBeanRanges(
+        { rating: { lower: 3, upper: 5 }, roast },
+        NONE,
+      );
+
+      expect(chosen).toEqual({
+        rating: { lower: 3, upper: 5 },
+        roast_range: { lower: 1.5, upper: 4 },
+        roastingDateStart: '2026-11-01T00:00:00.000Z',
+        roastingDateEnd: '',
+      });
+      expect(beanFilterRanges({ ...NONE, ...chosen }, NONE).roast).toEqual(
+        roast,
+      );
+    });
+
+    it('are values of a property of the sheet for the roast, none for all of it', () => {
+      const whole = beanFilterRanges(NONE, NONE).roast;
+
+      expect(roastValues(whole, NONE)).toEqual([]);
+      expect(roastOf([], NONE)).toEqual(whole);
+      expect(roastOf(roastValues(roast, NONE), NONE)).toEqual(roast);
+    });
+
+    it('name what is chosen of the roast as its chips do', () => {
+      const text = (chosen: typeof roast) =>
+        roastText(roastValues(chosen, NONE), NONE, WORDS);
+
+      expect(text(roast)).toBe('Röstgrad 1,5–4, Geröstet ab 01.11.2026');
+      expect(text(beanFilterRanges(NONE, NONE).roast)).toBe('');
+    });
   });
 });

@@ -1,0 +1,44 @@
+ion-searchbar {
+  flex: none;
+}
+
+// A way onwards at the end of the list, as in the other sheets of a brew.
+.way {
+  --way-edge: calc(var(--bq-gutter) - var(--bq-space-1) * 2.5);
+  display: flex;
+  align-items: center;
+  gap: var(--bq-space-2);
+  width: calc(100% - 2 * var(--way-edge));
+  min-height: var(--bq-button-height);
+  margin-inline: var(--way-edge);
+  padding: var(--bq-space-2) calc(var(--bq-gutter) - var(--way-edge));
+  border: 0;
+  border-block-start: 1px solid var(--bq-card-line);
+  border-radius: 0;
+  background: transparent;
+  color: var(--bq-text-primary);
+  font: inherit;
+  font-size: var(--bq-type-group);
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+
+  ion-icon {
+    flex: none;
+    color: var(--bq-text-secondary);
+  }
+
+  &:active {
+    background: var(--bq-surface-fill);
+  }
+
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: calc(-1 * var(--bq-focus-ring-width));
+  }
+}
+
+.end {
+  display: block;
+  height: 1px;
+}
