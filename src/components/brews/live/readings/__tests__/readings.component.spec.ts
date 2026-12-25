@@ -596,8 +596,12 @@ describe('ReadingsComponent', () => {
       const [key] = page().querySelectorAll('button');
       expect(key.getAttribute('aria-haspopup')).toBeNull();
       expect(page().querySelectorAll('ion-icon').length).toBe(0);
-      const number = key.querySelector('.digits > span');
-      expect(getComputedStyle(number).boxShadow).not.toBe('none');
+      const { fontSize, textDecorationLine, textUnderlineOffset } =
+        getComputedStyle(key.querySelector('.digits > span'));
+      expect(textDecorationLine).toBe('underline');
+      expect(parseFloat(textUnderlineOffset))
+        .withContext('below the tail of a comma')
+        .toBeGreaterThan(0.1 * parseFloat(fontSize));
       key.click();
       expect(host.tapped).toEqual(['pressure']);
     });

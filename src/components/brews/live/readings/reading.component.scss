@@ -78,9 +78,11 @@ button.value {
   --digits-at: end;
 }
 
+// Clear of the tail of a comma, and as strong as the number is large.
 .underlined {
-  display: inline-block;
-  box-shadow: 0 1px 0 currentcolor;
+  text-decoration: underline;
+  text-decoration-thickness: max(1px, 0.03em);
+  text-underline-offset: 0.14em;
 }
 
 :host(.quiet) .figure {
