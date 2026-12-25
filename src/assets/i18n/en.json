@@ -56,6 +56,7 @@
         "RESET": "Reset",
         "RESUME": "Resume",
         "START": "Start",
+        "START_NAME": "Start timer",
         "START_NOW": "Start now",
         "WAIT_FOR_MACHINE": "Wait for the machine",
         "WAIT_FOR_MACHINE_SPOKEN": "Wait for the machine, {{machine}}",

@@ -61,7 +61,7 @@ describe('the title row of the form', () => {
     });
     const line = element.querySelector<HTMLElement>('app-head-line button');
 
-    expect(line?.textContent?.trim()).toBe(
+    expect(line?.textContent).toBe(
       'Filled in like today, 07:42, without Kiambu AA (archived)',
     );
     expect(line?.getAttribute('aria-haspopup')).toBe('dialog');
