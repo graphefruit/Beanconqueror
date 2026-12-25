@@ -1771,6 +1771,13 @@
         "UNDONE_GOES_MANY": "{{names}} are removed.",
         "UNDONE_GOES_OTHER": "{{names}} are removed."
     },
+    "BREW_RESET": {
+        "DONE": "Measurements reset",
+        "DONE_CLEARED": "Measurements reset. {{names}} cleared.",
+        "DONE_CLEARED_FOR": "Measurements reset. {{names}} for {{mill}} cleared.",
+        "ANEW": "Ready to record anew",
+        "BACK": "Measurements are back"
+    },
     "BREW_LEAVE": {
         "DRAFT_TITLE": "Keep as draft?",
         "DRAFT_TEXT": "You can continue it with your next new brew. It is lost if you close the app completely.",

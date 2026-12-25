@@ -1771,6 +1771,13 @@
         "UNDONE_GOES_MANY": "{{names}} entfallen.",
         "UNDONE_GOES_OTHER": "{{names}} entfallen."
     },
+    "BREW_RESET": {
+        "DONE": "Messwerte zurückgesetzt",
+        "DONE_CLEARED": "Messwerte zurückgesetzt. {{names}} geleert.",
+        "DONE_CLEARED_FOR": "Messwerte zurückgesetzt. {{names}} für {{mill}} geleert.",
+        "ANEW": "Bereit zum neuen Aufnehmen",
+        "BACK": "Messwerte wieder da"
+    },
     "BREW_LEAVE": {
         "DRAFT_TITLE": "Als Entwurf behalten?",
         "DRAFT_TEXT": "Deine nächste neue Brühung beginnt damit. Beendest du die App, geht er verloren.",

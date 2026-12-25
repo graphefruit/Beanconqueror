@@ -6,7 +6,7 @@ import type { Measured } from '../../../brew-session/brew-session';
 import { BrewFlow } from '../../../classes/brew/brewFlow';
 import { fileTranslator } from '../../../test-utils/translator';
 import { DRAFT_FIELDS, DraftField, FieldContent } from '../brew-draft';
-import type { BrewEntry } from '../brew-entry';
+import type { BrewEntry, UndoStep } from '../brew-entry';
 import type {
   AskedSources,
   HeldEntry,
@@ -210,6 +210,15 @@ export class ChoosingBrew {
     return this.becomes(
       withShotTaken(this.held, shot, undefined, this.asked()),
     );
+  }
+
+  /** Throws the shot away; gives what the undo of that goes by. */
+  public resets(): UndoStep {
+    const shot = shotWith(this.measured);
+    this.measured = { time: NO_TIME };
+    this.held = afterEvent(this.held, { kind: 'reset', shot }, this.measured);
+    this.isDone = false;
+    return this.held.undos.reset;
   }
 
   /** Undefined where nothing stops it by weight, and 0 where that is off. */

@@ -2,11 +2,13 @@ import { computed, inject, Injectable } from '@angular/core';
 
 import moment from 'moment';
 
+import type { Measured } from '../../../brew-session/brew-session';
 import { BrewBeanNames } from '../../../services/brewBeanNames/brew-bean-names';
 import { appLanguage, appText } from '../../../services/i18n/app-language';
 import { brewBeanLines } from '../../../stores/brews/bean-line-rules';
 import { openOne, storedOne } from '../../../stores/brews/brew-choice-rules';
 import { grindChoice } from '../../../stores/brews/brew-draft-mill-rules';
+import type { BrewEntry } from '../../../stores/brews/brew-entry';
 import { workedOut } from '../../../stores/brews/brew-entry-save-rules';
 import type { SourceWords } from '../../../stores/brews/brew-entry-source-rules';
 import {
@@ -16,6 +18,10 @@ import {
   type EquipmentSources,
 } from '../../../stores/brews/brew-equipment-rules';
 import type { BrewFieldKey } from '../../../stores/brews/brew-fields';
+import {
+  momentWith,
+  type BrewMoment,
+} from '../../../stores/brews/changed-value-rules';
 import type {
   FieldViewFacts,
   FieldWords,
@@ -144,4 +150,14 @@ export class BrewFormFacts {
       inReach: this.devices.inReach(),
     };
   });
+
+  /** The same with another entry of the brew, such as the one before its shot was thrown away. */
+  public momentOf(entry: BrewEntry, measured: Measured): BrewMoment {
+    return momentWith(
+      entry,
+      measured,
+      { facts: this.now(), words: this.words() },
+      { choice: this.stored.choice(), equipment: this.equipmentSources() },
+    );
+  }
 }

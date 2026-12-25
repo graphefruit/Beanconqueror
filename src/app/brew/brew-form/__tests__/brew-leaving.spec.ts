@@ -226,13 +226,15 @@ describe('leaving the form of a brew', () => {
         it(`${brew}, by ${way}`, async () => {
           await (page ? openStored() : openNew());
           await given?.();
+          await form.drawn();
+          const messages = form.messages.texts;
 
           await go();
 
           expect(form.questions.title).toBe(asks);
           expect(form.closed).toBe(asks ? 0 : 1);
           expect(waiting()).toBeUndefined();
-          expect(form.messages.texts).toEqual([]);
+          expect(form.messages.texts).toEqual(messages);
         });
       }
     }
