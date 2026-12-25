@@ -706,16 +706,20 @@ describe('The machine of the method of a screen', () => {
         await advance();
       };
 
-      beforeEach(async () => {
-        await screen.open(new YoumodStub());
-        await advance(1000);
-        // With the first look at them the app loads the names of the built-in ones.
+      /** With the first look at them the app loads the names of the built-in ones. */
+      const lookForTheFirstTime = async () => {
         names();
         await loadSanremoLibrary();
         await advance();
+      };
+
+      beforeEach(async () => {
+        await screen.open(new YoumodStub());
+        await advance(1000);
       });
 
       it('that have their profiles from the factory, or from the app', async () => {
+        await lookForTheFirstTime();
         expect(names()[1]).toBe('Damian LRv3');
         expect(names()[12]).toBeUndefined();
 
@@ -724,12 +728,21 @@ describe('The machine of the method of a screen', () => {
       });
 
       it('that stay known where its driver forgets its firmware, as it does with the end of a connection', async () => {
+        await lookForTheFirstTime();
         const driver = screen.machine.connection().driver as SanremoYOUDevice;
         driver.disconnectSocket();
 
         expect(driver.isYoumodDetected()).toBeFalse();
         await loadOnto(1, 'Turbo');
         expect(names()[1]).toBe('Turbo');
+        expect(names()[11]).toBe('Adaptive Ladder');
+      });
+
+      it('that are known also where nobody has looked at them until its driver has forgotten that', async () => {
+        const driver = screen.machine.connection().driver as SanremoYOUDevice;
+        driver.disconnectSocket();
+
+        await lookForTheFirstTime();
         expect(names()[11]).toBe('Adaptive Ladder');
       });
     });

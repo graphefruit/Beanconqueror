@@ -235,6 +235,15 @@ describe('SanremoYOUDevice Local API and YOUmod', () => {
       expect(device.isYoumodDetected()).toBeFalse();
     });
 
+    it('is known to have shown also once that connection has ended', () => {
+      frame(0, 195);
+      expect(device.hasShownYoumod()).toBeFalse();
+      frame(0, 10935);
+      device.disconnectSocket();
+
+      expect(device.hasShownYoumod()).toBeTrue();
+    });
+
     it('writes nothing once the connection is lost, the shot state is unknown then', async () => {
       frame(0, 10935);
 

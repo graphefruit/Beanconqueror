@@ -100,16 +100,12 @@ function accessToSanremo(
 ): MachineAccess {
   const { device, release } = sanremo().hold(driver);
   device.usePreparation(method);
-  let hasPlaces = false;
   return {
     driver: device,
     find: () => answers(device.deviceConnected()),
     longestSearch: NETWORK_SEARCH_MS,
-    names: () => {
-      // Its driver forgets the firmware with the end of each connection.
-      hasPlaces ||= device.isYoumodDetected();
-      return hasPlaces ? places(method.config.uuid) : undefined;
-    },
+    names: () =>
+      device.hasShownYoumod() ? places(method.config.uuid) : undefined,
     isOff: () => device.isTurnedOff(),
     leave: release,
   };
