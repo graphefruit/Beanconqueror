@@ -13,7 +13,6 @@ import type {
 import { PreparationStore } from '../../stores/preparations/preparation.store';
 import { SettingsStore } from '../../stores/settings/settings.store';
 import { advance } from '../../test-utils/fake-clock';
-import { BARISTA_SERIES, BREW_FORM, type BrewMode } from '../brew-modes';
 import type {
   BrewEvent,
   BrewReading,
@@ -22,7 +21,7 @@ import type {
   WeightStop,
 } from '../brew-session';
 import { openForFormerForm } from '../brew-sessions.service';
-import type { FormerFormSession } from '../former-form';
+import { modeOfFormerForm, type FormerFormSession } from '../former-form';
 import { chosenMachine } from '../rules/machine-capabilities';
 import { shotStart } from '../rules/start-rules';
 import { BrewByHand } from './brew-by-hand';
@@ -42,8 +41,6 @@ import type { RecordedScale } from './recorded-devices';
 const OPENING_MS = 2000;
 /** What the app does only once after a brew was left is over by then. */
 const AFTERWARDS_MS = 6000;
-/** The one that the old form still has: its weight counts as it was typed at the start. */
-const NEW_BREW: BrewMode = { ...BREW_FORM, stopWeight: 'heldAtStart' };
 
 type Bare = Pick<
   BrewSessionDriver,
@@ -261,7 +258,7 @@ class BareBrewDriver implements Bare {
     );
     this.session = runInInjectionContext(this.screen, () =>
       openForFormerForm({
-        mode: isSeries ? BARISTA_SERIES : NEW_BREW,
+        mode: modeOfFormerForm({ barista: isSeries, edits: false }),
         machine: this.method,
         plan: () => ({
           style,
