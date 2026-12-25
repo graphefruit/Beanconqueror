@@ -236,6 +236,8 @@ describe('contrast of the token pairs (WCAG AA)', () => {
     ['--bq-ice', ['--bq-surface-card'], TEXT],
     ['--bq-ice', ['--bq-track'], UI],
     ['--bq-tile-symbol', ['--bq-tile'], UI],
+    // Around a drawing whose own outline is as light as the sand.
+    ['--bq-tile-edge', ['--bq-tile'], 1.9],
   ];
 
   for (const mode of MODES) {

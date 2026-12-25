@@ -48,6 +48,7 @@
           <app-typeahead
             class="suggest"
             [suggest]="suggest"
+            [onFocus]="suggestOnFocus()"
             (picked)="value.set($event)"
             (countChange)="suggestionCount.emit($event)"
           >

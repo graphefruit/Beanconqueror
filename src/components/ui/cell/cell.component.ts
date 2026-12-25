@@ -123,6 +123,8 @@ export class CellComponent {
   public readonly recognised = input(false);
   /** Suggestions while typing; none without. */
   public readonly suggest = input<Suggest | undefined>(undefined);
+  /** They are there as soon as the field has the focus, before a letter is typed. */
+  public readonly suggestOnFocus = input(false);
   /**
    * Turns the text as typed into the text the field holds, e.g. a time
    * whose colon the form sets; the field shows the result at once.

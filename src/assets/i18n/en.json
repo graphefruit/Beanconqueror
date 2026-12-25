@@ -4319,6 +4319,7 @@
         "RANGE_FROM": "{{name}}, from",
         "RANGE_TO": "{{name}}, to",
         "STARS": "{{name}}: {{rating}} of {{max}} stars",
+        "STARS_HALF": "Tap the same star again for half of it, and a third time for no rating.",
         "RATING_OF": "{{name}}: {{rating}} of {{max}}",
         "RANGE_FROM_VALUE": "from {{value}}",
         "RANGE_TO_VALUE": "to {{value}}",

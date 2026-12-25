@@ -2,8 +2,11 @@ import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
+  computed,
   DestroyRef,
   provideZonelessChangeDetection,
+  signal,
+  ViewEncapsulation,
 } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -18,6 +21,7 @@ import { UIFileHelper } from '../../../services/uiFileHelper';
 import { UIImage } from '../../../services/uiImage';
 import { UILog } from '../../../services/uiLog';
 import { UIToast } from '../../../services/uiToast';
+import type { PhotoOwner } from '../../../stores/photo-rules';
 import { drainMicrotasks } from '../../../test-utils';
 import { AsyncImageComponent } from '../../async-image/async-image.component';
 import { PhotoAddComponent } from '../photo-add.component';
@@ -30,6 +34,33 @@ import { PhotoAddComponent } from '../photo-add.component';
 })
 class OnPushFormComponent {
   public entry = new Bean();
+}
+
+/**
+ * The rating of a brew: the photos beside other values, in a card of 334, with the tokens.
+ * The form keeps them in a signal and hears of a change by `changed` alone.
+ */
+@Component({
+  template: `<div class="card" style="width: 334px">
+    <photo-add
+      box
+      [data]="owner"
+      [name]="name"
+      (changed)="photos.set($event)"
+    />
+    <output>{{ shown() }}</output>
+  </div>`,
+  encapsulation: ViewEncapsulation.None,
+  styleUrl: '../../../theme/bq-tokens.scss',
+  // The reset of Ionic, which tests do not load.
+  styles: '* { box-sizing: border-box; }',
+  imports: [PhotoAddComponent],
+})
+class RatingCardComponent {
+  public owner: PhotoOwner = { config: { uuid: '' }, attachments: [] };
+  public name = '';
+  public readonly photos = signal<readonly string[]>([]);
+  protected readonly shown = computed(() => this.photos().join(', '));
 }
 
 /** The services the component uses, as spies. */
@@ -528,6 +559,95 @@ describe('PhotoAddComponent', () => {
         form.debugElement.queryAll(By.directive(AsyncImageComponent)).length,
       ).toBe(1);
       form.destroy();
+    });
+  });
+
+  describe('in a card beside the boxes of values', () => {
+    let card: ComponentFixture<RatingCardComponent>;
+
+    function show(photos: string[], name = ''): void {
+      card = TestBed.createComponent(RatingCardComponent);
+      card.componentInstance.owner.attachments = photos;
+      card.componentInstance.name = name;
+      fixture = card as unknown as typeof fixture;
+      document.body.append(element());
+      card.detectChanges();
+    }
+
+    afterEach(() => element().remove());
+
+    it('tells its form what the photos are after each change', async () => {
+      show(['a.jpg']);
+      const heard: string[] = [];
+      const hear = () =>
+        heard.push(element().querySelector('output').textContent);
+      await pick(['b.jpg']);
+      hear();
+      await tapPhoto(1, 'cover');
+      hear();
+      await tapPhoto(1, 'delete');
+      hear();
+      await endUndoToast(true);
+      hear();
+
+      expect(heard).toEqual([
+        'a.jpg, b.jpg',
+        'b.jpg, a.jpg',
+        'b.jpg',
+        'b.jpg, a.jpg',
+      ]);
+      expect(card.componentInstance.owner.attachments).toEqual([
+        'b.jpg',
+        'a.jpg',
+      ]);
+    });
+
+    it('tells nothing while nothing has changed', async () => {
+      show(['a.jpg']);
+      await pick([]);
+      await tapPhoto(0, undefined);
+
+      expect(card.componentInstance.photos()).toEqual([]);
+    });
+
+    it('titles a photo with the name it is given, as its owner has none', async () => {
+      show(['a.jpg'], 'Kiambu AA');
+      await tapPhoto(0, undefined);
+      expect(uiImage.openPhoto).toHaveBeenCalledWith(['a.jpg'], 0, 'Kiambu AA');
+
+      element().remove();
+      show(['a.jpg']);
+      await tapPhoto(0, undefined);
+      expect(uiImage.openPhoto).toHaveBeenCalledWith(['a.jpg'], 0, '');
+    });
+
+    it('has tiles of 64 with the corners of the boxes, from edge to edge of its card', () => {
+      show(['a.jpg']);
+
+      const [photo, add] = [thumbs()[0], addButton()].map((tile) => ({
+        box: tile.getBoundingClientRect(),
+        style: getComputedStyle(tile),
+      }));
+      for (const { box, style } of [photo, add]) {
+        expect([box.width, box.height]).toEqual([64, 64]);
+        expect(style.borderRadius).toBe('12px');
+      }
+      expect(photo.box.left).toBe(
+        element().querySelector('.card').getBoundingClientRect().left,
+      );
+      expect(add.box.left - photo.box.right).toBe(8);
+      expect(add.style.borderColor).toBe('rgb(138, 116, 100)');
+      expect(photo.style.borderTopWidth).toBe('0px');
+    });
+
+    it('adds a photo by a plus, which a screen reader hears as before', () => {
+      show([]);
+
+      expect(addButton().textContent.trim()).toBe('');
+      expect(addButton().getAttribute('aria-label')).toBe('Add Photo');
+      expect(
+        addButton().querySelector<HTMLIonIconElement>('ion-icon').name,
+      ).toBe('add-outline');
     });
   });
 

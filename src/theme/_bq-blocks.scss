@@ -1515,6 +1515,24 @@ $bq-page: ':where(.bq-page):is(html *)';
     }
   }
 
+  // The dot between two parts of a line, "Scale · connected", drawn in the one space that
+  // stands there, in a font that makes it as wide as a dot between two spaces: where the
+  // line breaks both go, and no line begins or ends with a dot. The parts beside it are
+  // boxes (inline-block), so the line breaks here first. With `word-spacing` instead, iOS
+  // 17 moves a line from right to left out of its place.
+  .bq-dot {
+    font-size: 3em;
+    line-height: 0;
+    // Its middle is where a dot stands, so it makes no line higher.
+    vertical-align: -0.255em;
+    background: radial-gradient(
+        circle,
+        currentColor calc(0.025em - 0.2px),
+        transparent calc(0.025em + 0.2px)
+      )
+      center / 0.1em 0.1em no-repeat;
+  }
+
   // ── Values of an opened card (V5 T1 point 4) ──────────────────────────────
   // A list of terms: label at the start, value at the end of each line, at
   // the edge of the buttons below; at large text sizes the value moves below.

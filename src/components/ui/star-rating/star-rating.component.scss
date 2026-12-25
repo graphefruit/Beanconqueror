@@ -1,0 +1,85 @@
+// The stars grow with the text. Below its label the first star lines
+// up with the text edge, its target reaching over it.
+:host {
+  display: inline-flex;
+  margin-inline-start: calc(var(--bq-space-1) * -2.5);
+}
+
+.stars {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+button {
+  display: grid;
+  place-items: center;
+  width: max(var(--bq-touch-target), calc(0.6em + 34px));
+  height: max(var(--bq-touch-target), calc(0.6em + 34px));
+  padding: 0;
+  border: 0;
+  border-radius: var(--bq-radius-pill);
+  background: none;
+  color: var(--bq-border-strong);
+  // A button keeps the browser's small text unless told: the stars grow with the row.
+  font: inherit;
+  cursor: pointer;
+}
+
+button.on {
+  color: var(--bq-text-accent);
+}
+
+button:focus-visible {
+  outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+  outline-offset: calc(-1 * var(--bq-focus-ring-width));
+}
+
+svg {
+  width: calc(0.6em + 18px);
+  height: calc(0.6em + 18px);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+
+button.on svg {
+  fill: currentColor;
+}
+
+// On a brew: brass over a thin edge, the stars a little closer. They grow with the text,
+// as far as five of them fit the card of a narrow phone.
+:host(.brass) {
+  margin-inline: calc(var(--bq-space-1) * -2.25);
+
+  button {
+    color: var(--bq-border-field);
+  }
+
+  button + button {
+    margin-inline-start: calc(var(--bq-space-1) * -0.75);
+  }
+
+  ion-icon {
+    grid-area: 1 / 1;
+    width: calc(0.625em + var(--bq-space-4));
+    height: calc(0.625em + var(--bq-space-4));
+    color: inherit;
+  }
+
+  .fill {
+    color: var(--bq-brass);
+  }
+
+  .new {
+    animation: come-in var(--motion-fast) var(--motion-ease) backwards;
+    animation-delay: calc(var(--after) * var(--motion-next));
+  }
+}
+
+@keyframes come-in {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
