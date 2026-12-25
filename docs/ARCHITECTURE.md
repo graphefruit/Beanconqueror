@@ -732,6 +732,29 @@ new code ◀─signal── CollectionStore      entries
   form that opens and every other choice only look values up in it. The stop a
   new brew starts with is `newBrewStop`
   (`src/stores/preparations/stop-weight-rules.ts`).
+- The brew form that is built anew holds a brew as an entry
+  (`src/stores/brews/brew-entry.ts`): plain data in layers that lie over each
+  other. What was typed or taken over is the draft, what devices and clock have
+  measured stays in the brew session, and what somebody corrects in that is
+  kept apart. No layer overwrites another, so a reset has nothing to repair.
+  `brew-entry-rules.ts` says into which layer a value goes (`enter`), what is
+  shown of them all, which is what gets stored (`shownValues`), and what goes
+  with the start, with "Resume" and with a reset. A stored brew is taken apart
+  into the same layers (`storedLayers`), so recording it anew empties what was
+  measured and an undo brings it back. `brew-entry-undo-rules.ts` has one rule
+  for the undo of every action: a value that still is as the action has left it
+  becomes the one from before, and what was entered since stays.
+- Each field of a brew is one row of `BREW_FIELDS`
+  (`src/stores/brews/brew-fields.ts`): where it stands before and after the
+  shot, how it is entered, its unit and tools, the value of the brew session
+  that covers it and what it needs besides its switch.
+  `brew-field-rules.ts` answers from that which fields a brew has
+  (`shownFields`), in which card each of them stands (`cardsOf`, `fieldsAt`)
+  and under which heading it is switched on and off (`fieldGroups`). The cards
+  stand fixed; inside them the order of the user counts, and that of the rows
+  as long as nobody has sorted the fields. The form of today and the brew
+  details still have tables of their own (`brewFieldLayout.ts`); a spec holds
+  that they have the same fields.
 - The statistics (`src/stores/statistics/statistic.store.ts`) have one
   `computed` per number and per chart, keyed by the fixed card ids of
   `statistic-card-rules.ts`; a page reads only the cards it shows, so a card

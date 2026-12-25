@@ -1,15 +1,17 @@
 import { IMillBurr } from '../../../interfaces/mill/iMill';
 import { BurrMill } from '../../mills/burr-rules';
-import { EMPTY_VALUES } from '../brew-draft';
+import { BrewDraft, EMPTY_VALUES, GrindGround, Origin } from '../brew-draft';
 import {
   fittingGrind,
   followingGrind,
   grindChoice,
+  grindLeftBehind,
   MillSources,
   onOtherBurrs,
+  otherGrinder,
   takenMill,
 } from '../brew-draft-mill-rules';
-import { prefillIndex } from '../brew-prefill-index';
+import { GrindField, prefillIndex } from '../brew-prefill-index';
 
 /** The DF64 with its original burrs and an SSP set that was added later. */
 function df64(
@@ -111,6 +113,75 @@ describe('onOtherBurrs', () => {
   });
 });
 
+describe('otherGrinder', () => {
+  const ON_NICHE = { mill: 'niche', method_of_preparation: 'espresso' };
+
+  /** The grinder that a grind size is marked with in a brew on the DF64. */
+  function markOf(origin: Origin | undefined, mill_burr = 'df64') {
+    const draft: BrewDraft = {
+      entry: 'new',
+      values: {
+        ...EMPTY_VALUES,
+        mill: 'df64',
+        mill_burr,
+        method_of_preparation: 'v60',
+        grind_size: '14',
+      },
+      origins: origin ? { grind_size: origin } : {},
+    };
+    return otherGrinder(draft, sources(df64(), brewOn('ssp', 400)));
+  }
+
+  it('is the one that a grind size was set for, with its burrs', () => {
+    expect(markOf({ kind: 'own', grindOf: ON_NICHE })).toEqual({
+      mill: 'niche',
+      mill_burr: undefined,
+    });
+    expect(
+      markOf({
+        kind: 'own',
+        grindOf: { ...ON_NICHE, mill: 'df64', mill_burr: 'ssp' },
+      }),
+    ).toEqual({ mill: 'df64', mill_burr: 'ssp' });
+  });
+
+  it('is the same one wherever the grind size comes from', () => {
+    const origins: Origin[] = [
+      { kind: 'prefilled', rule: 'last-brew', brew: 'last', at: 1 },
+      { kind: 'measured' },
+      { kind: 'initial' },
+    ];
+
+    for (const origin of origins) {
+      expect(markOf({ ...origin, grindOf: ON_NICHE })?.mill)
+        .withContext(origin.kind)
+        .toBe('niche');
+    }
+  });
+
+  it('is none on the same grinder, whatever the method', () => {
+    const grindOf = { ...ON_NICHE, mill: 'df64', mill_burr: 'df64' };
+
+    expect(markOf({ kind: 'own', grindOf })).toBeUndefined();
+    expect(markOf({ kind: 'own', grindOf }, 'ssp')).toEqual({
+      mill: 'df64',
+      mill_burr: 'df64',
+    });
+  });
+
+  it('is none for one that was taken over, which follows its grinder', () => {
+    expect(markOf(undefined)).toBeUndefined();
+    expect(markOf({ kind: 'measured' })).toBeUndefined();
+    expect(
+      markOf({ kind: 'prefilled', rule: 'last-brew', brew: 'last', at: 1 }),
+    ).toBeUndefined();
+  });
+
+  it('is none for a field that was cleared', () => {
+    expect(markOf({ kind: 'own', emptied: true })).toBeUndefined();
+  });
+});
+
 describe('followingGrind', () => {
   it('is the grind size alone in a repeated brew', () => {
     expect(followingGrind('repeat')).toEqual(['grind_size']);
@@ -119,6 +190,55 @@ describe('followingGrind', () => {
       'mill_speed',
       'mill_timer',
     ]);
+  });
+});
+
+describe('grindLeftBehind', () => {
+  const HERE = {
+    mill: 'df64',
+    mill_burr: 'df64',
+    method_of_preparation: 'v60',
+  };
+
+  /** The settings that a brew on the DF64 is not to go on with. */
+  function leftBy(
+    grindOf: GrindGround | undefined,
+    entry: BrewDraft['entry'] = 'new',
+    origin: Origin = { kind: 'prefilled', rule: 'last-brew', brew: 'a', at: 1 },
+  ) {
+    const set: Origin = { ...origin, grindOf };
+    return grindLeftBehind({
+      entry,
+      values: { ...EMPTY_VALUES, ...HERE, grind_size: '14', mill_speed: 900 },
+      origins: { grind_size: set, mill_speed: set },
+    });
+  }
+
+  it('is what was taken over for another grinder or for other burrs', () => {
+    const all: GrindField[] = ['grind_size', 'mill_speed'];
+
+    expect(leftBy({ ...HERE, mill: 'niche' })).toEqual(all);
+    expect(leftBy({ ...HERE, mill_burr: 'ssp' })).toEqual(all);
+    // The original burrs, named or not.
+    expect(leftBy({ ...HERE, mill_burr: undefined })).toEqual([]);
+    expect(leftBy(undefined)).toEqual([]);
+  });
+
+  it('is the grind size alone after another method and in a repeated brew', () => {
+    const espresso = { ...HERE, method_of_preparation: 'espresso' };
+
+    expect(leftBy(espresso)).toEqual(['grind_size']);
+    expect(leftBy({ ...HERE, mill: 'niche' }, 'repeat')).toEqual([
+      'grind_size',
+    ]);
+  });
+
+  it('is nothing that was entered or that the form started with', () => {
+    for (const kind of ['own', 'measured', 'initial'] as const) {
+      expect(leftBy({ ...HERE, mill: 'niche' }, 'new', { kind }))
+        .withContext(kind)
+        .toEqual([]);
+    }
   });
 });
 

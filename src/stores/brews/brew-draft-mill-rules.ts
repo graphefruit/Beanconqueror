@@ -1,6 +1,11 @@
 import { burrIdOfBrew, BurrMill, takenBurr } from '../mills/burr-rules';
-import { BrewDraft, DraftValues, FoundValue } from './brew-draft';
-import { beanAsGroup, GrindField, PrefillIndex } from './brew-prefill-index';
+import { BrewDraft, DraftValues, FoundValue, GrindGround } from './brew-draft';
+import {
+  beanAsGroup,
+  GrindField,
+  millKey,
+  PrefillIndex,
+} from './brew-prefill-index';
 import { burrInMill, grindChain, GrindChoice } from './prefill-rules';
 
 /**
@@ -88,6 +93,55 @@ export function onOtherBurrs(
     burrIdOfBrew(mill, { mill_burr: burrOf(brew, sources) }) !==
       burrIdOfBrew(mill, earlier)
   );
+}
+
+/**
+ * The grinder with the burrs that the grind size of a brew was set for, where the brew has
+ * others: the number means nothing on them. One that was taken over goes with its grinder,
+ * and only stays beside another one in a brew that has started or is stored.
+ */
+export function otherGrinder(
+  { values, origins }: BrewDraft,
+  sources: MillSources,
+): MillValues | undefined {
+  const grindOf = origins.grind_size?.grindOf;
+  return grindOf && onOtherBurrs(values, grindOf, sources)
+    ? { mill: grindOf.mill, mill_burr: grindOf.mill_burr }
+    : undefined;
+}
+
+/** The key of what a grind setting goes by; speed and timer stay with another method. */
+export function groundKey(
+  field: GrindField,
+  { mill, mill_burr, method_of_preparation }: GrindGround,
+): string {
+  return millKey(
+    mill,
+    mill_burr ?? '',
+    field === 'grind_size' ? method_of_preparation : '',
+  );
+}
+
+/** The grind settings that go with the grinder: those taken over, as what was entered stays. */
+export function takenGrindFields({ entry, origins }: BrewDraft): GrindField[] {
+  return followingGrind(entry).filter(
+    (field) => origins[field]?.kind === 'prefilled',
+  );
+}
+
+/**
+ * Those of them that were set for another grinder, other burrs or another method than the
+ * brew has now: it had started by then, so they did not follow.
+ */
+export function grindLeftBehind(draft: BrewDraft): GrindField[] {
+  const { values, origins } = draft;
+  return takenGrindFields(draft).filter((field) => {
+    const { grindOf } = origins[field];
+    return (
+      grindOf !== undefined &&
+      groundKey(field, grindOf) !== groundKey(field, values)
+    );
+  });
 }
 
 /** What the grind settings of a brew go by: its bean, grinder, burrs and preparation. */

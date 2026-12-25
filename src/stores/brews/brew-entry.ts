@@ -1,0 +1,82 @@
+import type { Shot } from '../../brew-session/brew-session';
+import type { ClockTime } from '../../brew-session/rules/timer-status';
+import type { BrewFlow } from '../../classes/brew/brewFlow';
+import type { IBrew } from '../../interfaces/brew/iBrew';
+import type { IBrewCoordinates } from '../../interfaces/brew/iBrewCoordinates';
+import type { IPreparationDeviceBrew } from '../../interfaces/brew/iPreparationDeviceBrew';
+import type { ReferenceOption } from '../graphs/reference-choice-rules';
+import type { PhotoOwner } from '../photo-rules';
+import type { StartStop } from '../preparations/stop-weight-rules';
+import type { BrewDraft, DraftField, FieldContent } from './brew-draft';
+
+/**
+ * One brew as a screen holds it, as plain data. What is typed or taken over, what is
+ * measured and what is corrected afterwards are three layers that lie over each other, and
+ * none overwrites another. The entry holds the first and the last; the one between them is
+ * the brew session's. So a reset or an undo has nothing to repair.
+ */
+
+/** What somebody has corrected in the result of a shot; it covers what was measured. */
+export type Corrections = Readonly<Partial<Record<DraftField, FieldContent>>>;
+
+/** The curve that a brew is drawn against. */
+export type ChosenReference =
+  | (Pick<ReferenceOption, 'kind' | 'uuid' | 'name' | 'at' | 'seconds'> & {
+      readonly grams: number;
+    })
+  /**
+   * One that came with a link and belongs to this brew alone. A stored brew has it in a
+   * file beside its own, so `flow` is left out there.
+   */
+  | { readonly kind: 'imported'; readonly flow?: BrewFlow };
+
+/** A bean, method or grinder of an earlier brew that a new one could not take over. */
+export interface LeftOut {
+  readonly name: string;
+  /** Else it was deleted. */
+  readonly archived: boolean;
+}
+
+export interface BrewEntry {
+  /** One for every try to save, so that none leaves a file behind. */
+  readonly uuid: string;
+  /** What was typed, taken over or handed over by a device. */
+  readonly draft: BrewDraft;
+  readonly corrected: Corrections;
+  /** What is chosen at the machine, whole, also while that is out of reach. */
+  readonly machine?: IPreparationDeviceBrew;
+  /** The same for the machine of another method; it comes back with that. */
+  readonly aside?: IPreparationDeviceBrew;
+  /**
+   * Where the weight comes from that the machine is stopped at: 'own' was typed, and stays
+   * when bean or program change; 'form' came with the brew that this one started from.
+   */
+  readonly stopFrom?: 'own' | StartStop['from'] | 'form';
+  /** What the last choice has changed besides the draft, as long as that tells of it. */
+  readonly changed?: UndoStep;
+  /** Grams that the webhook stops at. */
+  readonly webhookGrams?: number;
+  /** One of the two cups stands on the scale. Stored nowhere. */
+  readonly oneOfTwoCups: boolean;
+  /** The time that somebody set for the brew, in unix seconds. */
+  readonly at?: number;
+  /** The one object in here that is changed in place, the same from opening to saving. */
+  readonly photos: PhotoOwner;
+  readonly reference?: ChosenReference;
+  readonly place?: IBrewCoordinates;
+  readonly leftOut: readonly LeftOut[];
+  /** The brew that is edited; without the path of its curve once it is recorded anew. */
+  readonly stored?: IBrew;
+}
+
+/**
+ * What an action has found and what it has left. Entries are never changed in place, so
+ * this is all that an undo needs.
+ */
+export interface UndoStep {
+  readonly before: BrewEntry;
+  readonly after: BrewEntry;
+  /** What lay in the brew session: a shot, or only a time typed before the start. */
+  readonly shot?: Shot;
+  readonly time?: ClockTime;
+}
