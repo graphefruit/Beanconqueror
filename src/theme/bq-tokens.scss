@@ -65,6 +65,8 @@ $bq-on-action-primary: #ffffff;
   // Around a drawing whose own outline is as light as the sand: 2.0:1 (dark
   // 1.9:1), quiet enough to leave it as it was painted.
   --bq-tile-edge: rgba(122, 95, 74, 0.5);
+  // The fine gap between pictures that stand side by side as one.
+  --bq-tile-gap: #d2c0aa;
   // Status and navigation bar, browser theme-color: the page colour of each
   // mode. Both live on :root so the theme service can read the target mode's
   // value before the palette class switches. Native plugins take plain hex, so
@@ -674,6 +676,7 @@ brew-timer,
   // What is dark in both modes takes the tokens above in light mode, too. These
   // follow the mode of the app.
   --bq-tile: #e8dac8;
+  --bq-tile-gap: #c3b19b;
   --bq-head: #0b0807;
   --bq-head-fill: var(--bq-palette-espresso-1000);
 }

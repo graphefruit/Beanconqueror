@@ -1647,9 +1647,13 @@
         "LEFT": "{{grams}} left",
         "ONLY_LEFT": "only {{grams}} left",
         "ONLY_LEFT_IN_BAG": "only {{grams}} left in the bag",
-        "BAG_EMPTY": "the bag is empty"
+        "BAG_EMPTY": "the bag is empty",
+        "ALMOST_EMPTY": "almost empty"
     },
     "BREW_PLATE": {
+        "FRESH": "new after the change",
+        "NOTHING_TAKEN": "Scale shows {{reading}}: nothing taken",
+        "NO_WEIGHT": "Scale sends no weight: nothing taken",
         "STOP": "Stop",
         "WATER": "Water",
         "TEMPERATURE": "Temperature"

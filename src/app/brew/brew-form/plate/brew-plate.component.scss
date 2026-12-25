@@ -1,0 +1,90 @@
+// The ground is an element of its own, so that it can grow and shrink without what stands on it.
+:host {
+  position: relative;
+  display: block;
+  container-type: inline-size;
+  background: none;
+}
+
+.ground {
+  position: absolute;
+  inset: 0;
+  background: var(--bq-head);
+  border-block-end: 2px solid var(--bq-head-line);
+}
+
+.column {
+  --above-line: calc(var(--bq-space-1) * 1.25);
+  --below-line: calc(var(--bq-space-1) * 1.25);
+  position: relative;
+  display: flow-root;
+  padding-block: calc(var(--bq-space-1) * 1.5) var(--bq-space-2);
+  padding-inline: max(
+    var(--bq-gutter),
+    calc((100% - var(--bq-brew-column)) / 2)
+  );
+}
+
+// What can be tapped around its last name reaches over what stands below it.
+app-brew-strip {
+  position: relative;
+  z-index: 1;
+}
+
+app-grind-row {
+  display: block;
+}
+
+.line {
+  height: 1px;
+  margin-block: var(--above-line) var(--below-line);
+  background: var(--bq-card-line);
+}
+
+app-brew-strip + .line {
+  margin-block: calc(var(--bq-space-1) * 2.25) calc(var(--bq-space-1) * 1.5);
+}
+
+// Boxes have edges of their own, and stand further off.
+app-recipe-row {
+  margin-block-start: var(--bq-space-2);
+
+  &.first {
+    margin-block: calc(var(--bq-space-1) * 2.5) calc(var(--bq-space-1) * 0.75);
+  }
+}
+
+.line + app-recipe-row {
+  margin-block-start: 0;
+}
+
+// A phone under 360, or the text is large.
+@container (width <= 22.45em) {
+  .column {
+    --bq-gutter: var(--bq-space-3);
+    --above-line: var(--bq-space-1);
+    --below-line: calc(var(--bq-space-1) * 0.75);
+  }
+
+  app-brew-strip + .line {
+    margin-block: calc(var(--bq-space-1) * 1.25) calc(var(--bq-space-1) * 0.75);
+  }
+
+  app-recipe-row.first {
+    margin-block: calc(var(--bq-space-1) * 1.75) calc(var(--bq-space-1) / 4);
+  }
+}
+
+@container (width <= 16.6em) {
+  app-recipe-row,
+  .line + app-recipe-row {
+    margin-block-start: calc(var(--bq-space-1) * 2.5);
+  }
+}
+
+@media (min-width: 900px) {
+  :host-context(.bq-tablet) .column {
+    --above-line: calc(var(--bq-space-1) * 2.25);
+    --below-line: calc(var(--bq-space-1) * 2.25);
+  }
+}
