@@ -188,6 +188,22 @@ describe('The end that a machine reports in the brew form', () => {
       expectEnded();
     });
 
+    it('leaves the coffee in view when it ends the brew with the cup that is taken away', async () => {
+      await brewToItsEnd({ settings: SETTING_OFF });
+      const { weight, flow, averageFlow } = driver.reading();
+      expect(weight).toBeGreaterThan(30);
+      scale.put({ vessel: -200 });
+      await driver.wait(500);
+
+      expectEnded();
+      expect(driver.reading()).toEqual(
+        jasmine.objectContaining({ weight, flow, averageFlow }),
+      );
+      const { brew, live } = driver.result();
+      expect(live).toEqual(jasmine.objectContaining({ weight, flow }));
+      expect(brew.brew_beverage_quantity).toBe(weight);
+    });
+
     it('ends the brew also where the scale reports only what changes, once that has said nothing for five seconds', async () => {
       await brewToItsEnd({ settings: ENDS_WHEN_DRY });
       await driver.play(stopAtWeight, { from: 33_400, to: 35_000 });

@@ -164,9 +164,12 @@ export class ReadingPath {
     this.endReading = scale.read({
       weight: (reading) => {
         this.shownHint.set(null);
+        const wasRecording = this.recording !== undefined;
         this.takeWeight(reading);
-        // Also the one that has ended the brew, with which nobody reads the scale any more.
-        this.showWeight();
+        const hasEnded = wasRecording && this.recording === undefined;
+        if (!hasEnded || this.showsAmount()) {
+          this.showWeight();
+        }
       },
       secondWeight: (reading) => {
         this.takeSecondWeight(reading);
@@ -387,11 +390,24 @@ export class ReadingPath {
     return this.options.sources().clock !== 'weight';
   }
 
-  /** Not the reading itself: the 0 g of a tare that answers it has been told before it. */
   private showWeight(): void {
-    this.last.take('scale', {
-      weight: roundedNumber(this.options.scale.weight(), 1),
-    });
+    this.last.take('scale', { weight: this.shownWeight() });
+  }
+
+  /**
+   * The scale shows the weight that the brew is stored with. To ask for the one that has ended the
+   * brew: it stays in view, as nobody reads the scale after it, so it may be no cup that was
+   * lifted, no tare, and nothing that somebody has put on the scale.
+   */
+  private showsAmount(): boolean {
+    const grams = this.shownWeight();
+    // An empty scale leaves the amount of the brew as it was, see MeasuredValues.
+    return grams > 0 && grams === this.options.recorder.amount;
+  }
+
+  /** Not the reading itself: the 0 g of a tare that answers it has been told before it. */
+  private shownWeight(): number {
+    return roundedNumber(this.options.scale.weight(), 1);
   }
 
   private scaleIsSilent(silent: SilentScale): void {

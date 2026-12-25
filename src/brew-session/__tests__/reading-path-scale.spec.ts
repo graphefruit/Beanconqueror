@@ -114,13 +114,17 @@ describe('The scale of a brew', () => {
       expect(hand.heardOf('holdIfNone').length).toBe(1);
     });
 
+    /** The brew is over with the next weight, and reads the scale no more. */
+    const endWithNext = () =>
+      (hand.stops.follow = () => {
+        hand.is.records = false;
+        path.leaveScale();
+      });
+
     it('to a view also where the brew has ended with it and reads the scale no more', () => {
       read();
       hand.weigh(900, 0, 1);
-      hand.stops.follow = () => {
-        hand.is.records = false;
-        path.leaveScale();
-      };
+      endWithNext();
       hand.weigh(1100, 1.2);
       expect(path.latest()).toEqual(
         jasmine.objectContaining({ weight: 1.2, counted: 1.2 }),
@@ -131,6 +135,29 @@ describe('The scale of a brew', () => {
       hand.weigh(1200, 1.3);
       expect(hand.told.at(-1).weight).toBe(1.2);
     });
+
+    for (const { what, grams, ms = 1200 } of [
+      { what: 'its cup is lifted', grams: -84 },
+      { what: 'the scale is tared', grams: 0 },
+      // The first weight of a second can be the amount, but an empty scale has none.
+      { what: 'the scale is tared as a second begins', grams: 0, ms: 2000 },
+      { what: 'something is put on the scale', grams: 10 },
+    ]) {
+      it(`to no view where the brew has ended with it as ${what}: the coffee before stays there`, () => {
+        read();
+        hand.weigh(900, 0, 1, 1.2);
+        const { length } = hand.told;
+        endWithNext();
+        hand.weigh(ms, grams);
+
+        expect(hand.told.length).toBe(length);
+        const { weight, flow } = path.latest();
+        expect({ weight, flow }).toEqual({
+          weight: 1.2,
+          flow: hand.told.at(-1).flow,
+        });
+      });
+    }
 
     it('to nobody once the brew is left, whoever asks for it then', () => {
       read();

@@ -1,5 +1,8 @@
 import { weighed } from '../../../../brew-session/__tests__/brew-in-numbers';
-import type { BrewSessionDriver } from '../../../../brew-session/__tests__/brew-session-driver';
+import {
+  ENDS_WHEN_DRY,
+  type BrewSessionDriver,
+} from '../../../../brew-session/__tests__/brew-session-driver';
 import { SanremoStub } from '../../../../brew-session/__tests__/machine-stubs';
 import {
   RecordedPressure,
@@ -81,6 +84,23 @@ describe('BrewBrewingGraphComponent live tiles', () => {
     expect(driver.buttons().phase).toBe('done');
     expect(driver.result().brew.brew_beverage_quantity).toBe(34.3);
     expect(tile(WEIGHT)[0]).toBe('34.3 g');
+  });
+
+  it('keep the coffee where the brew ends as its cup is lifted', async () => {
+    const scale = new RecordedScale();
+    await startEspresso({
+      scale,
+      settings: { ...ENDS_WHEN_DRY, ...IN_FORM },
+    });
+    await driver.play(weighed(12, (second) => 2 * second));
+    const flow = tile(FLOW);
+    scale.put({ vessel: -200 });
+    await driver.wait(500);
+
+    expect(driver.buttons().phase).toBe('done');
+    expect(driver.result().brew.brew_beverage_quantity).toBe(23.8);
+    expect(tile(WEIGHT)[0]).toBe('23.8 g');
+    expect(tile(FLOW)).toEqual(flow);
   });
 
   it('keep the last weight where it is while the scale is away', async () => {
