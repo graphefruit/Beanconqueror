@@ -778,6 +778,17 @@ new code ◀─signal── CollectionStore      entries
   and an undo of that gives it back as it was. What is special to a machine
   stands in its folder in `src/app/brew/machines/`; `MACHINE_FACES`
   lists them. A rule imports no screen, so it is handed the list.
+- What the form shows of its machine follows from one look at it, `shownMachine()`
+  (`src/app/brew/brew-form/shown-machine.ts`): the row, the title of the live view
+  and the word on "Start" by `machineView()`, the sheet by `machineSheetView()`,
+  each the same for every kind of machine. The face of a kind has the words for
+  what is chosen there and the part of the sheet in which that is set
+  (`MachineSheet`), which loads with the first tap. `MachineSheetComponent` is the
+  frame around that part. It stays open while the brew changes behind it, and has
+  what is chosen, to read, in the place of the part from the start of a shot on and
+  while the machine is away. The part tells each change at once, and opens nothing:
+  it asks for one of a list with `choose`, and for all that leads elsewhere with an
+  errand, which `machineErrands()` (`src/app/brew/sheets/`) runs.
 - A shot that a machine has recorded comes into an entry with `withImport`
   (`src/stores/brews/brew-entry-import-rules.ts`), whichever machine it is from:
   what was noted there goes into the draft, what was measured into the brew
