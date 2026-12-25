@@ -1365,7 +1365,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.speakBrewEnd();
     this.scaleLink.doubleWeight(false);
     if (this.bleManager.getScale()) {
-      this.stopScaleTimer();
+      void this.scaleLink.timer(SCALE_TIMER_COMMAND.STOP);
       this.parts.readingPath.leaveScale();
       // The spoken weight stays attached: it is silent while paused, and a resume
       // from the scale button does not call timerResumed.
@@ -1765,7 +1765,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.progress.givesUpWait();
   }
 
-  /** The brew ends, and the timer of the scale with it unless it never ran along. */
+  /** The page begins to close. */
   public stopScaleTimer(): void {
     this.session().leave();
   }

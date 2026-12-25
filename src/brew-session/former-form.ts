@@ -55,6 +55,9 @@ export interface FormerFormSession extends Omit<BrewSession, StillInForm> {
    * whether the brew is still there then.
    */
   open(): Promise<boolean>;
-  /** To call as the form begins to close: the timer of the scale stops then, not once it is gone. */
+  /**
+   * To call as the form begins to close, for good: the timer of the scale stops then, not once the
+   * form is gone. A stop is none of that, as the brew can go on.
+   */
   leave(): void;
 }

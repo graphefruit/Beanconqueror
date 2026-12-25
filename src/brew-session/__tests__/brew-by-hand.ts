@@ -288,7 +288,7 @@ export class BrewByHand implements FormerForm {
     parts.brewEnd.stopped(by);
     recorder.openPause(wholeSecondPauseStart(parts.clock.now().seconds, []));
     readingPath.takeLastAmount();
-    this.session.leave();
+    void parts.scaleLink.timer(SCALE_TIMER_COMMAND.STOP);
     readingPath.leaveScale();
     parts.sensorLinks.pause();
     machineLink.brewStopped(by, {
