@@ -86,6 +86,21 @@ describe('a brew that is given up for a new one', () => {
     expect(Object.keys(brew.state.clocks.running())).toEqual(['mill_timer']);
   });
 
+  it('stays away while the new one is under way', () => {
+    const brew = espressoBrew();
+    brew.editor.type('note', 'for guests');
+    brew.editor.beginAnew();
+    const { uuid } = brew.state.entry();
+
+    brew.session.wait('machine');
+    expect(brew.editor.takeBack('anew')).toBeFalse();
+    expect(brew.state.entry().uuid).toBe(uuid);
+
+    brew.session.reset();
+    expect(brew.editor.takeBack('anew')).toBeTrue();
+    expect(brew.text('note')).toBe('for guests');
+  });
+
   describe('at a machine', () => {
     const openedAt = (
       type: PreparationDeviceType,

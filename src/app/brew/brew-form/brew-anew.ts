@@ -1,9 +1,15 @@
-import { DestroyRef, ElementRef, inject } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import {
+  DestroyRef,
+  effect,
+  ElementRef,
+  inject,
+  untracked,
+} from '@angular/core';
 
 import { UIImage } from '../../../services/uiImage';
 import type { KeptEntry } from '../../../stores/brews/brew-entry-open-rules';
 import { photosSince } from '../../../stores/brews/brew-entry-undo-rules';
+import { isUnderWay } from '../../../stores/brews/field-use-rules';
 import { AppClock } from '../../../stores/core/app-clock';
 import { BrewDrafts } from './brew-drafts';
 import { BrewEntryEditor } from './brew-entry-editor';
@@ -14,7 +20,7 @@ import { KeptDraft } from './kept-draft';
 /**
  * Gives the brew of a form up for a new one, without leaving the form. It can be had back as long
  * as its message stands, which goes on over the list where the form closes meanwhile, and which is
- * over once the new brew begins. Made in the injection context of the page.
+ * over with the tap on "Start". Made in the injection context of the page.
  */
 export class BrewAnew {
   private readonly page =
@@ -28,21 +34,18 @@ export class BrewAnew {
   private readonly images = inject(UIImage);
 
   constructor() {
-    inject(BREW_SESSION)
-      .events$.pipe(takeUntilDestroyed())
-      .subscribe(({ kind }) => {
-        if (kind === 'started') {
-          this.drafts.endMessage();
-        }
-      });
+    const { state } = inject(BREW_SESSION);
+    effect(() => {
+      if (isUnderWay(state())) {
+        untracked(() => this.drafts.endMessage());
+      }
+    });
   }
 
   public async begin(): Promise<void> {
     const brew = this.brew.kept(Math.floor(this.clock.take() / 1000));
     const draft = this.draft.get();
-    this.editor.beginAnew();
-    if (this.isOpen(brew)) {
-      // Its scale has begun it meanwhile.
+    if (!this.editor.beginAnew()) {
       return;
     }
     this.draft.drop(brew.entry.uuid);

@@ -124,15 +124,26 @@ describe('a brew that is begun anew in its form', () => {
     expect(form.messages.texts).toEqual([]);
   });
 
-  it('is gone for good once the new one has begun', async () => {
-    addPhoto('photos/1.jpg');
-    await beginAnew();
+  describe('is gone for good from the tap on "Start" on', () => {
+    const BEGINS: Readonly<Record<string, () => void>> = {
+      'as the new one waits for the scale': () => form.session.wait('scale'),
+      'as it waits for the machine': () => form.session.wait('machine'),
+      'as it starts': () => form.session.state.set({ phase: 'starting' }),
+      'as it has begun': () => form.session.start(),
+    };
+    for (const [when, begin] of Object.entries(BEGINS)) {
+      it(when, async () => {
+        addPhoto('photos/1.jpg');
+        await beginAnew();
 
-    form.session.start();
-    await heard();
+        begin();
+        await form.drawn();
+        await heard();
 
-    expect(form.messages.texts).toEqual([]);
-    expect(form.files.deleted).toEqual(['photos/1.jpg']);
+        expect(form.messages.texts).toEqual([]);
+        expect(form.files.deleted).toEqual(['photos/1.jpg']);
+      });
+    }
   });
 
   it('is gone for good once the next one is given up, too', async () => {

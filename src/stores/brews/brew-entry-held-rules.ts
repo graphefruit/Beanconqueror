@@ -28,6 +28,7 @@ import {
 import { resumed, started, withoutShot } from './brew-entry-rules';
 import { withoutPrefilled } from './brew-entry-source-rules';
 import { thrownAway, undone } from './brew-entry-undo-rules';
+import { isUnderWay } from './field-use-rules';
 import {
   isChoiceGone,
   machineChoice,
@@ -320,10 +321,11 @@ export function withShotTaken(
   };
 }
 
-/** What "Undo" leaves of a brew; undefined where there is nothing to take back. */
+/** What "Undo" leaves of a brew; undefined where there is nothing to take back, or not now. */
 export function takenBack(
   held: HeldEntry,
   what: keyof Undos,
+  { now }: Pick<HeldSources, 'now'>,
 ): NextHeld | undefined {
   const { reset, imported, emptied, anew } = held.undos;
   switch (what) {
@@ -334,7 +336,8 @@ export function takenBack(
     case 'emptied':
       return emptied && withValuesBack(held, emptied);
     case 'anew':
-      return anew && withBrewBack(held, anew);
+      // It has a bean, a method and a machine of its own.
+      return isUnderWay(now) ? undefined : anew && withBrewBack(held, anew);
   }
 }
 
