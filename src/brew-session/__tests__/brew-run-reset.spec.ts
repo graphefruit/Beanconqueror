@@ -72,8 +72,8 @@ describe('A brew session that throws its brew away', () => {
     });
   }
 
-  /** It runs for that long with `grams` of coffee, and stops. */
-  async function brew(ms: number, grams = 20): Promise<void> {
+  /** For that long, with `grams` of coffee just before its end. */
+  async function run(ms: number, grams = 20): Promise<void> {
     hand.run.progress.begins('button');
     hand.run.parts.brewSources.hold();
     hand.run.parts.scaleLink.holdForRecording();
@@ -83,8 +83,12 @@ describe('A brew session that throws its brew away', () => {
     await advance(ms - 100);
     scale.report();
     await advance(100);
-    hand.run.stop('button');
   }
+
+  const brew = async (ms: number) => {
+    await run(ms);
+    hand.run.stop('button');
+  };
 
   const setBack = async () => {
     const isReady = hand.run.reset();
@@ -117,6 +121,23 @@ describe('A brew session that throws its brew away', () => {
     expect(hand.run.parts.recorder.flow.pauses).toBeUndefined();
     expect(hand.chart.pauses).toEqual([]);
     expect(hand.run.parts.brewEnd.stoppedBy()).toBeNull();
+  });
+
+  it('has its exact time and its last grams, too, where it still ran', async () => {
+    open(BREW_FORM, { brew_milliseconds: true });
+    await run(3004);
+
+    void hand.run.reset();
+
+    const { measured, stoppedBy } = shotOf('reset');
+    expect(measured).toEqual({
+      time: { seconds: 3, milliseconds: 4 },
+      beverage: 20,
+    });
+    expect(stoppedBy).toBe('button');
+    expect(hand.run.clock.now()).toEqual({ seconds: 0, milliseconds: 0 });
+    await advance(2000);
+    expect(hand.run.clock.now().seconds).toBe(0);
   });
 
   it('has what a machine has weighed in its last second, which a view was not told yet', async () => {

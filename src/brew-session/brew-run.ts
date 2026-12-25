@@ -306,8 +306,13 @@ export class BrewRun implements FormerFormSession {
 
   /** At once, as the next brew can begin while the devices are still set back. */
   private throwAway(): ScaleOfBrew {
-    // The shot that a view gets of it is made of them.
-    this.parts.measuredValues.tell();
+    const { measuredValues, readingPath } = this.parts;
+    // The shot that a view gets of it is made of these.
+    if (this.progress.phase() === 'running') {
+      this.clock.pause();
+      readingPath.takeLastAmount();
+    }
+    measuredValues.tell();
     this.progress.resets();
     this.isIgnored.set(false);
     const scale = this.devices.release();
