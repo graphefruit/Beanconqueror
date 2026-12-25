@@ -1771,9 +1771,13 @@ one fills; one that was missing at the start may join later, but never a machine
 That one is held as well, as `follow()` is called for every device that comes or
 goes; without that its value would have no supplier any more once it fails. The
 temperature that a Move 2 has at the start is no live value: a thermometer that
-joins takes over from it. A machine that could not be reached as the brew began
-leaves its values to the devices beside it, and to those that connect before it
-answers. From then on it brings only what nobody else measures.
+joins takes over from it. A machine that is out of reach as the brew begins leaves
+its values to the devices beside it. One that the brew looks for with its start in
+vain, a Sanremo YOU or a Meticulous, leaves them also to those that connect before it
+answers. Of a Move 2 and a Xenia only the connection says that they are away, and from a
+device that connects later nothing is taken in their place, which is known to be wrong
+(`one-supplier.characterization.spec.ts`). Once such a machine answers, it brings only
+what nobody else measures.
 
 The sources of a brew tell a machine that was out of reach before the start from one
 that goes in the brew. The first is missing (`machineMissing`) until it has sent
