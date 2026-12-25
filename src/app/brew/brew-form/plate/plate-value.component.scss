@@ -1,4 +1,5 @@
 @use '../../../../theme/field-box';
+@use 'fresh-line';
 
 // A number, its unit and its name, one below the other. A row of the plate lays its values out
 // in one grid: with `display: contents` each part takes the place there that the row gives it
@@ -115,26 +116,15 @@ app-digit-roll.rolling + input {
   }
 }
 
-// New since something else was chosen: a line of brass that draws itself, up to its unit.
+// Up to its unit.
 .fresh .number::before {
-  content: '';
-  position: absolute;
+  @include fresh-line.line;
+
   inset-block-end: calc(var(--bq-space-1) / 4);
-  inset-inline: 0;
-  height: 2px;
-  background: var(--bq-brass);
-  transform-origin: 0 50%;
-  animation: draws var(--motion-base) var(--motion-ease);
 }
 
 .fresh .typed:not(:focus-within)::before {
   content: none;
-}
-
-@keyframes draws {
-  from {
-    transform: scaleX(0);
-  }
 }
 
 .name {

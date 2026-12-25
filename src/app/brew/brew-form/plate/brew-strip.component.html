@@ -1,0 +1,82 @@
+<div class="strip" [class.long]="isLong()" [class.locked]="locked()">
+  <div class="pictures" aria-hidden="true">
+    <div class="beans">
+      @for (bean of beans(); track $index) {
+        <button type="button" tabindex="-1" (click)="open('bean', $index)">
+          <app-thumb
+            fill
+            icon="beanconqueror-nodo-coffee-bean"
+            [photo]="bean.photo"
+            [roast]="bean.photo ? 0 : bean.roast"
+          />
+        </button>
+      }
+    </div>
+    <button type="button" class="method" tabindex="-1" (click)="open('method')">
+      <app-thumb
+        fill
+        [icon]="method().picture.icon"
+        [image]="method().picture.image"
+        [photo]="method().picture.photo"
+      />
+    </button>
+    @if (mill(); as mill) {
+      <button type="button" class="mill" tabindex="-1" (click)="open('mill')">
+        <app-thumb
+          fill
+          [icon]="mill.picture.icon"
+          [image]="mill.picture.image"
+          [photo]="mill.picture.photo"
+        />
+      </button>
+    }
+  </div>
+  @for (choice of choices(); track choice.opens) {
+    <button
+      type="button"
+      class="choice"
+      [class]="choice.opens"
+      [attr.aria-haspopup]="locked() ? null : 'dialog'"
+      [attr.aria-disabled]="locked() || null"
+      [attr.aria-describedby]="locked() ? lockedId : choice.isFresh ? freshId : null"
+      (click)="open(choice.opens)"
+    >
+      <span class="visually-hidden">{{ choice.kind | translate }}: {{ choice.said }}</span>
+      <span class="thing" [class.fresh]="choice.isFresh" [attr.aria-hidden]="choice.said ? true : null">
+        @for (name of choice.names; track $index) {
+          @if (!$first) {
+            <span class="bq-dot"><span class="visually-hidden">,</span>&ngsp;</span>
+          }
+          <span class="part">
+            @if ($last) {
+              <span class="last"><bdi>{{ name }}</bdi></span>
+              <ion-icon name="chevron-forward-outline" aria-hidden="true" [flipRtl]="true" />
+            } @else {
+              <bdi>{{ name }}</bdi>
+            }
+          </span>
+        }
+      </span>
+      @if (choice.stock.length > 0) {
+        <span class="stock">
+          @for (part of choice.stock; track $index) {
+            @if (!$first) {
+              <span class="bq-dot"><span class="visually-hidden">,</span>&ngsp;</span>
+            }
+            <span class="part" [class]="part.tone">
+              @if (part.tone === 'warn') {
+                <ion-icon name="warning-outline" aria-hidden="true" />
+              }
+              <bdi class="whole">{{ part.text }}</bdi>
+              @if (part.short) {
+                <bdi class="short" aria-hidden="true">{{ part.short }}</bdi>
+              }
+            </span>
+          }
+        </span>
+      }
+    </button>
+  }
+  <span class="visually-hidden" [id]="lockedId">{{ 'BREW_FIELD.LOCKED' | translate }}</span>
+  <span class="visually-hidden" [id]="freshId">{{ 'BREW_PLATE.FRESH' | translate }}</span>
+</div>
