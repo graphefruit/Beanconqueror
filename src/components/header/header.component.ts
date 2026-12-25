@@ -40,7 +40,7 @@ import { chevronBackOutline } from 'ionicons/icons';
       @if (dark()) {
         <div class="titles" [class.rolled]="rolled()">
           <div class="shown">
-            <h1 tabindex="-1" [id]="titleId()">{{ title() }}</h1>
+            <h1 tabindex="-1" [attr.id]="titleId() || null">{{ title() }}</h1>
             <div class="line">
               {{ subtitle() }}<ng-content select="[header-line]" />
             </div>

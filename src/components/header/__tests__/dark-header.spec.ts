@@ -18,7 +18,7 @@ import { HeaderComponent } from '../header.component';
   template: `<div [style.width.px]="width()" [dir]="dir()">
     <app-header
       dark
-      titleId="brew-title"
+      [titleId]="titleId()"
       [title]="title()"
       [subtitle]="subtitle()"
       [start]="start()"
@@ -55,6 +55,7 @@ class HostComponent {
   public readonly width = signal(390);
   public readonly dir = signal<'ltr' | 'rtl'>('ltr');
   public readonly title = signal('New brew');
+  public readonly titleId = signal<string | undefined>('brew-title');
   public readonly subtitle = signal<string | undefined>(undefined);
   public readonly start = signal(false);
   public readonly line = signal('');
@@ -147,6 +148,12 @@ describe('HeaderComponent on the dark head of a screen', () => {
     document.getElementById('brew-title').focus();
     expect(document.activeElement).toBe(heading());
     expect(heading().tabIndex).toBe(-1);
+  });
+
+  it('gives its title no id where the page asks for none', async () => {
+    host.titleId.set(undefined);
+    await render();
+    expect(heading().hasAttribute('id')).toBeFalse();
   });
 
   it('is 52 high, its signs in line with the edge of the page, in targets of 44', () => {
