@@ -12,7 +12,7 @@ import {
 } from '../../../../test-utils/brew-bar-cases';
 import { BrewBarComponent } from '../brew-bar.component';
 
-/** The bar of the new brew form, with the tokens and blocks of the app. */
+/** The bar of the new brew form, with the tokens, blocks and fonts of the app. */
 @Component({
   imports: [BrewBarComponent],
   encapsulation: ViewEncapsulation.None,
@@ -23,6 +23,7 @@ import { BrewBarComponent } from '../brew-bar.component';
   styles: `
     /* As the body of the app. */
     .page {
+      font-family: Inter;
       overflow-wrap: break-word;
     }
     .visually-hidden {
@@ -151,6 +152,10 @@ describe('BrewBarComponent, the round bar', () => {
     fixture = TestBed.createComponent(HostComponent);
     host = fixture.componentInstance;
     document.body.append(element());
+    // The faces of the tokens, or the widths would be those of another font.
+    for (const font of ['600 1rem Inter', '600 1rem "BQ Digits"']) {
+      await document.fonts.load(font);
+    }
     await resize(600);
   });
 
@@ -423,6 +428,21 @@ describe('BrewBarComponent, the round bar', () => {
       expect(new Set(buttons().map((key) => key.offsetHeight)).size).toBe(1);
     });
 
+    // On every iPhone 1rem is 17 px at the usual text size.
+    for (const [width, textSize] of [
+      [390, 17],
+      [360, 16],
+      [320, 16],
+    ]) {
+      it(`with "Wait for the scale" beside "Import brew" at ${width} and ${textSize} px, too`, async () => {
+        await resize(width, textSize);
+        await show(caseOf('the same where the first weight').bar, 'de');
+        expect(shown()).toBe('Tara · Warten | Brühung importieren');
+        expect(name(button('waitForScale'))).toBe('Auf die Waage warten');
+        expect(box(line()).height).toBeLessThan(80);
+      });
+    }
+
     it('with the main button below the others where nothing else helps', async () => {
       await show(caseOf(BOTH_MARKS).bar, 'de');
       expect((await narrowed(450, 200)).at(-1)).toBe(
@@ -435,10 +455,10 @@ describe('BrewBarComponent, the round bar', () => {
 
     for (const textSize of [16, 24, 32]) {
       it(`with every bar of the table on a phone, its text ${textSize} px high`, async () => {
-        for (const width of [390, 320]) {
-          await resize(width, textSize);
-          for (const { name: moment, bar } of BREW_BAR_CASES) {
-            for (const language of ['de', 'en'] as const) {
+        for (const language of ['de', 'en'] as const) {
+          for (const width of [390, 320]) {
+            await resize(width, textSize);
+            for (const { name: moment, bar } of BREW_BAR_CASES) {
               await show(bar, language);
               expect(isWhole())
                 .withContext(`${moment}, ${width} wide, ${language}`)

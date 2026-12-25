@@ -21,10 +21,12 @@ export const ROUND_SIDE: Readonly<Record<BrewBarSide, SideButton>> = {
     word: 'BREW_BAR.TIMER',
     name: 'A11Y.START_TIMER',
   },
+  // Beside "Import brew" a phone has room for one short word; the sign says for what.
   waitForScale: {
     icon: 'beanconqueror-nodo-kitchen-scale-play',
     word: 'BREW_BAR.WAIT_FOR_SCALE',
-    short: 'BREW_BAR.WAIT_FOR_SCALE_SHORT',
+    short: 'BREW_BAR.WAIT_SHORT',
+    name: 'BREW_BAR.WAIT_FOR_SCALE',
   },
   stopWaiting: { icon: 'close-outline', word: 'CANCEL' },
   bloom: {
