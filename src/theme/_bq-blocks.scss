@@ -1450,6 +1450,19 @@ $bq-page: ':where(.bq-page):is(html *)';
     }
   }
 
+  // The dot between two parts of a line, "Scale · connected", drawn in the space that
+  // stands there: where the line breaks both go, and no line begins or ends with a dot.
+  // The parts beside it are boxes (inline-block), so the line breaks here first.
+  .bq-dot {
+    word-spacing: 0.54em;
+    background: radial-gradient(
+        circle,
+        currentColor calc(0.075em - 0.3px),
+        transparent calc(0.075em + 0.3px)
+      )
+      center / 0.3em 0.3em no-repeat;
+  }
+
   // ── Values of an opened card (V5 T1 point 4) ──────────────────────────────
   // A list of terms: label at the start, value at the end of each line, at
   // the edge of the buttons below; at large text sizes the value moves below.

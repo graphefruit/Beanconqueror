@@ -39,8 +39,8 @@ function groupsOf(sentence: Sentence): SentencePart[][] {
  * words, in the size and colour of the text around it: "The app stops at 36 g".
  *
  * What a dot parts, "Control · Slot 12 · Gentle & Sweet", stays together as far as there
- * is room. The dot is drawn in the space between two parts, so it goes where the line
- * breaks and none ends with it; a screen reader hears a comma.
+ * is room, and the dot goes where the line breaks (`.bq-dot`); a screen reader hears a
+ * comma.
  */
 @Component({
   selector: 'app-sentence',
@@ -48,7 +48,7 @@ function groupsOf(sentence: Sentence): SentencePart[][] {
   template: `
     @for (group of groups(); track $index) {
       @if (!$first) {
-        <span class="dot"><span class="visually-hidden">,</span>&ngsp;</span>
+        <span class="bq-dot"><span class="visually-hidden">,</span>&ngsp;</span>
       }
       <!-- Bound, as a line break around a text here would be a space in it. -->
       <span [class.part]="$count > 1">
@@ -74,11 +74,14 @@ function groupsOf(sentence: Sentence): SentencePart[][] {
     }
   `,
   styles: `
-    /* A little larger than the words, as these digits are narrow. */
+    /*
+     * A little larger than the words, as these digits are narrow. And one of them: apart
+     * from them it would change its place in an English text on a page from right to left.
+     */
     :host .bq-figure {
-      --bq-figure-unit: currentColor;
       font-size: var(--bq-sentence-figure, 1.0625em);
       line-height: 1;
+      unicode-bidi: embed;
     }
 
     b {
@@ -88,16 +91,6 @@ function groupsOf(sentence: Sentence): SentencePart[][] {
     .part {
       display: inline-block;
       max-width: 100%;
-    }
-
-    .dot {
-      word-spacing: 0.54em;
-      background: radial-gradient(
-          circle,
-          currentColor calc(0.075em - 0.3px),
-          transparent calc(0.075em + 0.3px)
-        )
-        center / 0.3em 0.3em no-repeat;
     }
   `,
 })

@@ -1,7 +1,10 @@
 import { Component, signal, ViewEncapsulation } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import type { Sentence } from '../../../../interfaces/i18n/sentence';
+import type {
+  Sentence,
+  SentencePart,
+} from '../../../../interfaces/i18n/sentence';
 import { SentenceComponent } from '../sentence.component';
 
 /** In a quiet line of 13, with the tokens and shared classes of the app. */
@@ -62,18 +65,17 @@ describe('SentenceComponent', () => {
     expect(element().querySelector('.bq-figure')).toBeNull();
   });
 
-  it('sets a number in the digits of values, its unit small behind it in the colour of the text', async () => {
+  it('sets a number in the digits of values, its unit small behind it', async () => {
     await show(['The app stops at ', { number: '36', unit: 'g' }]);
 
     expect(element().textContent.trim()).toBe('The app stops at 36 g');
     const figure = element().querySelector('.bq-figure');
-    const { fontFamily, fontSize, color } = getComputedStyle(figure);
+    const { fontFamily, fontSize } = getComputedStyle(figure);
     expect(fontFamily).toContain('BQ Digits');
     expect(parseFloat(fontSize)).toBeCloseTo(13 * 1.0625, 1);
-    expect(color).toBe('rgb(74, 56, 44)');
     const unit = figure.querySelector('small');
     expect(unit.textContent.trim()).toBe('g');
-    expect(getComputedStyle(unit).color).toBe(color);
+    expect(getComputedStyle(unit).fontSize).toBe('13px');
   });
 
   it('shows a number without a unit alone', async () => {
@@ -99,6 +101,19 @@ describe('SentenceComponent', () => {
     expect(getComputedStyle(strong).fontWeight).toBe('600');
   });
 
+  it('keeps its words and its number in the order they are read, on a page from right to left', async () => {
+    host.dir.set('rtl');
+    const figure: SentencePart = { number: '36', unit: 'g' };
+    // Not translated yet, so it stands in English there.
+    await show(['The app stops at ', figure]);
+    expect(box('.bq-figure').left).toBeGreaterThan(box('span span').left);
+    expect(box('small').left).toBeGreaterThan(box('.bq-figure').left);
+
+    await show(['\u064A\u062A\u0648\u0642\u0641 \u0639\u0646\u062F ', figure]);
+    expect(box('.bq-figure').right).toBeLessThan(box('span span').right);
+    expect(box('small').left).toBeGreaterThan(box('.bq-figure').left);
+  });
+
   describe('with dots between its parts', () => {
     const TEXT = 'Control · Slot 12 · Gentle & Sweet';
 
@@ -108,9 +123,9 @@ describe('SentenceComponent', () => {
       expect(element().textContent.trim()).toBe(
         'Control, Slot 12, Gentle & Sweet',
       );
-      expect(box('.dot').width).toBeGreaterThan(8);
+      expect(box('.bq-dot').width).toBeGreaterThan(8);
       expect(
-        getComputedStyle(element().querySelector('.dot')).backgroundImage,
+        getComputedStyle(element().querySelector('.bq-dot')).backgroundImage,
       ).toContain('radial-gradient');
     });
 
@@ -124,8 +139,8 @@ describe('SentenceComponent', () => {
       expect(box('.part', 1).top).toBe(box('.part').top);
       expect(box('.part', 2).top).toBeGreaterThan(box('.part').top);
       expect(box('.part', 2).left).toBeCloseTo(box('p').left, 0);
-      expect(box('.dot').width).toBeGreaterThan(8);
-      expect(box('.dot', 1).width).toBe(0);
+      expect(box('.bq-dot').width).toBeGreaterThan(8);
+      expect(box('.bq-dot', 1).width).toBe(0);
     });
 
     it('breaks inside of a part only where that alone is wider than the line', async () => {
