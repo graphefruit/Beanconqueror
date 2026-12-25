@@ -6,7 +6,7 @@ import { PreparationDeviceType } from '../enums/preparationDevice/preparationDev
 import type { IPreparation } from '../interfaces/preparation/iPreparation';
 import type { DeepReadonly } from '../stores/core/read-only';
 import { sanremoLag } from '../stores/preparations/machine-rules';
-import type { MachineAtHand, MachineConnection } from './brew-session';
+import type { MachineConnection, MachineOfMethod } from './brew-session';
 import { HeldMachine, type MachineSearch } from './held-machine';
 import type { SharedMachines } from './machines/machine-access';
 
@@ -42,27 +42,34 @@ function hasSameMachine(
  * The machine of the method that a screen shows. It is looked for once the method is chosen,
  * without a word to the user, held until another one is or the screen ends, and let go then.
  */
-export class MethodMachine implements MachineAtHand {
+export class MethodMachine implements MachineOfMethod {
   private readonly held: HeldMachine;
   /** The method whose machine is looked for or held: for a moment that of before. */
   private readonly followed = signal<StoredMethod | undefined>(undefined);
+  private readonly isFollowed = computed(() =>
+    hasSameMachine(this.followed(), this.options.method()),
+  );
 
-  public readonly moments$: MachineAtHand['moments$'];
+  public readonly moments$: MachineOfMethod['moments$'];
   public readonly connection = computed<MachineConnection | undefined>(() => {
     const method = this.options.method();
     const { type, customParams } = method?.connectedPreparationDevice ?? {};
     if (!type || type === PreparationDeviceType.NONE) {
       return undefined;
     }
-    const isFollowed = hasSameMachine(this.followed(), method);
+    const held = this.isFollowed() ? this.held : undefined;
     return {
       type,
-      connected: isFollowed ? this.held.connected() : undefined,
-      driver: isFollowed ? this.held.driver() : undefined,
+      connected: held?.connected(),
+      driver: held?.driver(),
       lag: (program) =>
         sanremoLag(customParams ?? {}, program, this.options.isSeries),
     };
   });
+
+  public readonly names = computed(() =>
+    this.isFollowed() ? this.held.names() : undefined,
+  );
 
   constructor(private readonly options: MethodMachineOptions) {
     this.held = new HeldMachine(options.shared);

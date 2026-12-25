@@ -7,17 +7,20 @@ import {
   SanremoYOUDevice,
   SanremoYOUParams,
 } from '../../classes/preparationDevice/sanremo/sanremoYOUDevice';
-import { SanremoYOUMode } from '../../enums/preparationDevice/sanremo/sanremoYOUMode';
+import { loadSanremoLibrary } from '../../stores/sanremo/profile-library';
+import { SanremoProfileStore } from '../../stores/sanremo/sanremo-profile.store';
 import { advance } from '../../test-utils/fake-clock';
 import { BARISTA_SERIES } from '../brew-modes';
 import { MachineConnections } from '../machine-connections.service';
 import { MachineLink } from '../machine-link';
+import { METHOD } from './brew-surroundings';
 import { MACHINE_KINDS, RUNTIME } from './machine-kinds';
 import {
   aMeticulous,
   CLOSES_SOCKET,
   OPENS_SOCKET,
   SanremoStub,
+  START_P1,
 } from './machine-stubs';
 import { Move2Stub } from './move2-stub';
 import { ScreenWithMachine } from './screen-with-machine';
@@ -227,6 +230,7 @@ describe('The machine of the method of a screen', () => {
     await advance(1000);
 
     expect(screen.stands()).toBe('XENIA there with driver');
+    expect(screen.machine.names()).toBeUndefined();
   });
 
   it('is away, and that is logged, where its driver breaks off the search', async () => {
@@ -338,36 +342,121 @@ describe('The machine of the method of a screen', () => {
     });
   });
 
-  it('is left by its brews before it is let go: YOUmod hears then that the app holds its weight no more', async () => {
-    await screen.open(
-      new YoumodStub({ stored: { stopAtWeightP1: 36 } }),
-      undefined,
-      BARISTA_SERIES,
-    );
-    const { machine } = screen;
-    const params = Object.assign(new SanremoYOUParams(), {
-      selectedMode: SanremoYOUMode.LISTENING_AND_CONTROLLING,
-      stopAtWeightP1: 36,
+  describe('tells what can be chosen at it, each with its name', () => {
+    const names = () => {
+      const told = screen.machine.names();
+      return told && Object.fromEntries(told);
+    };
+
+    it('as scripts, as soon as it counts as connected', async () => {
+      const machine = new XeniaStub({ scripts: { 3: 'Bloom', 4: 'Turbo' } });
+      await screen.open(Object.assign(machine, { answersAfter: 3000 }));
+      await advance(5900);
+      expect(names()).toBeUndefined();
+
+      await advance(200);
+      expect(screen.stands()).toBe('XENIA there with driver');
+      expect(names()).toEqual({ 3: 'Bloom', 4: 'Turbo' });
     });
+
+    it('as profiles, until another method is chosen', async () => {
+      await screen.open(aMeticulous(), new Move2Stub());
+      await advance(1000);
+      expect(names()).toEqual({ a: 'Profile' });
+
+      screen.chooseOther();
+      expect(names()).toBeUndefined();
+      await advance(1000);
+      expect(names()).toBeUndefined();
+
+      screen.chooseOther();
+      expect(names()).toBeUndefined();
+      await advance(1000);
+      expect(names()).toEqual({ a: 'Profile' });
+    });
+
+    it('as places only where it has YOUmod', async () => {
+      await screen.open(new SanremoStub());
+      await advance(1000);
+      expect(names()).toBeUndefined();
+    });
+
+    describe('as places with YOUmod', () => {
+      const loadOnto = async (place: number, name: string) => {
+        await TestBed.inject(SanremoProfileStore).writeRecord(() => ({
+          record: {
+            config: { uuid: '', unix_timestamp: 0 },
+            kind: 'slot',
+            machine: METHOD,
+            slot: place - 1,
+            state: 'sent',
+            profile: 'own',
+            name,
+            data: '',
+            at: 1,
+          },
+          remove: [],
+        }));
+        await advance();
+      };
+
+      beforeEach(async () => {
+        await screen.open(new YoumodStub());
+        await advance(1000);
+        // With the first look at them the app loads the names of the built-in ones.
+        names();
+        await loadSanremoLibrary();
+        await advance();
+      });
+
+      it('that have their profiles from the factory, or from the app', async () => {
+        expect(names()[1]).toBe('Damian LRv3');
+        expect(names()[12]).toBeUndefined();
+
+        await loadOnto(12, 'Turbo');
+        expect(names()[12]).toBe('Turbo');
+      });
+
+      it('that stay known where its driver forgets its firmware, as it does with the end of a connection', async () => {
+        const driver = screen.machine.connection().driver as SanremoYOUDevice;
+        driver.disconnectSocket();
+
+        expect(driver.isYoumodDetected()).toBeFalse();
+        await loadOnto(1, 'Turbo');
+        expect(names()[1]).toBe('Turbo');
+        expect(names()[11]).toBe('Adaptive Ladder');
+      });
+    });
+  });
+
+  it('is left by a brew before it is let go: YOUmod hears that the app holds its weight no more', async () => {
+    const machine = new YoumodStub({ stopAtWeight: 36 });
+    await screen.open(machine);
+    const { connection, moments$ } = screen.machine;
     const link = new MachineLink(
       asksBrew({
-        connection: machine.connection,
-        choice: () => ({ type: PreparationDeviceType.SANREMO_YOU, params }),
-        barista: () => true,
+        connection,
+        choice: () => ({
+          type: PreparationDeviceType.SANREMO_YOU,
+          params: Object.assign(new SanremoYOUParams(), machine.brewParams),
+        }),
         hasWeighed: () => true,
       }),
       notedInto([]),
     );
-    machine.moments$.subscribe(({ kind }) => {
-      if (kind === 'ready') {
-        link.listenBetweenShots();
-      } else if (kind === 'goes') {
+    moments$.subscribe(({ kind }) => {
+      if (kind === 'goes') {
         link.leave();
       }
     });
+    await advance(1000);
+    link.prepareStart('button');
+    link.begin();
+    await advance(5000);
+    machine.endShot();
     await advance(3000);
     const [holds] = teaDoses(HOLDS_TARGET);
-    expect(screen.sent()).toEqual([RUNTIME, OPENS_SOCKET, holds]);
+    expect(screen.sent()).toEqual([RUNTIME, OPENS_SOCKET, START_P1, holds]);
 
     screen.end();
     await advance(3000);

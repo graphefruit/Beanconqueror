@@ -29,6 +29,10 @@ export class MachineSearch {
   public readonly driver = this.taken.asReadonly();
   /** Undefined until settle(), see MachineConnection. */
   public readonly connected = this.reached.asReadonly();
+  /** What it has told by settle(), and a Sanremo YOU after that; undefined while its driver does not know it. */
+  public readonly names = computed(() =>
+    this.reached() === undefined ? undefined : this.access.names?.(),
+  );
   private isOver = false;
   private readonly access: MachineAccess;
 
@@ -125,6 +129,8 @@ export class HeldMachine {
     const search = this.search();
     return search ? search.connected() : false;
   });
+  /** What can be chosen at it, as far as its driver knows that now. */
+  public readonly names = computed(() => this.search()?.names());
 
   constructor(private readonly shared: SharedMachines) {}
 

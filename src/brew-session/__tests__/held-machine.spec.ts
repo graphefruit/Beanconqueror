@@ -46,6 +46,7 @@ describe('A held machine', () => {
     log = [];
     shared = undefined;
     held = new HeldMachine({
+      places: () => new Map(),
       sanremo: () => ({
         hold: (device) => ({
           device: shared ?? device,

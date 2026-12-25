@@ -6,6 +6,7 @@ import type { SanremoYOUDevice } from '../../classes/preparationDevice/sanremo/s
 import type { XeniaDevice } from '../../classes/preparationDevice/xenia/xeniaDevice';
 import { PreparationDeviceType } from '../../enums/preparationDevice/preparationDeviceType';
 import type { SanremoMachines } from '../../stores/sanremo/sanremo-machines.service';
+import type { MachineNames } from '../brew-session';
 
 /** The machine that a method has, with a driver that nobody has used yet. */
 export interface WantedMachine {
@@ -17,6 +18,8 @@ export interface WantedMachine {
 /** What several parts of the app share of the machines, asked for only where one needs it. */
 export interface SharedMachines {
   readonly sanremo: () => Pick<SanremoMachines, 'hold'>;
+  /** The places of the Sanremo YOU of this method whose profile the app knows. Read from signals. */
+  readonly places: (method: string) => MachineNames;
 }
 
 /** Told of a machine whose driver notices it by itself, which that of a Move 2 alone does. */
@@ -33,6 +36,8 @@ export interface MachineAccess {
   readonly find: () => Promise<boolean>;
   /** Asks it for what is chosen there. Rejects where it does not tell that. */
   readonly read?: () => Promise<void>;
+  /** What it has told of that by now, see MachineOfMethod. Read from signals, but for what read() asks. */
+  readonly names?: () => MachineNames | undefined;
   /** Of one whose driver goes on by itself after a search in vain. */
   readonly stopTrying?: () => void;
   /** Lets go of it, whether it has answered or not. */
@@ -45,6 +50,11 @@ const answers = (request: Promise<unknown>): Promise<boolean> =>
     () => true,
     () => false,
   );
+
+/** An empty list is one that did not come: every machine that is asked for one has something. */
+const told = (
+  names: readonly (readonly [string | number, string])[],
+): MachineNames | undefined => (names.length > 0 ? new Map(names) : undefined);
 
 /**
  * Until it is let go, the driver goes on trying by itself, after a first try in vain as well as
@@ -71,7 +81,7 @@ function connect(move2: Move2Device, reach: ReachListener): Promise<boolean> {
 /** The only place that knows how a machine of each kind is found and let go. */
 export function accessTo(
   { type, driver, method }: WantedMachine,
-  { sanremo }: SharedMachines,
+  { sanremo, places }: SharedMachines,
   reach: ReachListener,
 ): MachineAccess {
   switch (type) {
@@ -79,9 +89,15 @@ export function accessTo(
       // It accepts one socket client: the brew joins one that a screen holds open.
       const { device, release } = sanremo().hold(driver as SanremoYOUDevice);
       device.usePreparation(method);
+      let hasPlaces = false;
       return {
         driver: device,
         find: () => answers(device.deviceConnected()),
+        names: () => {
+          // Its driver forgets the firmware with the end of each connection.
+          hasPlaces ||= device.isYoumodDetected();
+          return hasPlaces ? places(method.config.uuid) : undefined;
+        },
         leave: release,
       };
     }
@@ -91,6 +107,8 @@ export function accessTo(
         driver,
         find: () => meticulous.connectToSocket(),
         read: () => meticulous.loadProfiles(),
+        names: () =>
+          told(meticulous.getProfiles().map(({ id, name }) => [id, name])),
         leave: () => meticulous.disconnectSocket(),
       };
     }
@@ -109,6 +127,8 @@ export function accessTo(
         driver,
         find: () => answers(xenia.deviceConnected()),
         read: async () => xenia.mapScriptsAndSaveTemp(await xenia.getScripts()),
+        names: () =>
+          told(xenia.scriptList.map(({ INDEX, TITLE }) => [INDEX, TITLE])),
       };
     }
     default:

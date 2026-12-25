@@ -10,13 +10,17 @@ import {
 
 import { deviceOfMethod } from '../classes/preparationDevice';
 import { UILog } from '../services/uiLog';
+import { sanremoPlaceNames } from '../stores/brews/sanremo-brew-rules';
 import {
   PreparationStore,
   toLegacyPreparation,
 } from '../stores/preparations/preparation.store';
+import { SanremoLibraryStore } from '../stores/sanremo/sanremo-library.store';
 import { SanremoMachines } from '../stores/sanremo/sanremo-machines.service';
+import { SanremoProfileStore } from '../stores/sanremo/sanremo-profile.store';
+import { machineSlots } from '../stores/sanremo/slot-journal-rules';
 import { BREW_FORM, type BrewMode } from './brew-modes';
-import type { MachineAtHand } from './brew-session';
+import type { MachineOfMethod } from './brew-session';
 import { HeldMachine } from './held-machine';
 import type { SharedMachines } from './machines/machine-access';
 import { MethodMachine } from './method-machine';
@@ -28,6 +32,11 @@ export class MachineConnections {
   private readonly injector = inject(Injector);
   private readonly shared: SharedMachines = {
     sanremo: () => this.injector.get(SanremoMachines),
+    places: (method) =>
+      sanremoPlaceNames(
+        this.injector.get(SanremoLibraryStore).builtinNames(),
+        machineSlots(this.injector.get(SanremoProfileStore).slots(), method),
+      ),
   };
 
   /**
@@ -40,7 +49,7 @@ export class MachineConnections {
   public of(
     method: () => string | undefined,
     { shots }: Pick<BrewMode, 'shots'> = BREW_FORM,
-  ): MachineAtHand {
+  ): MachineOfMethod {
     const { entries } = inject(PreparationStore);
     const http = inject(HttpClient);
     const uiLog = inject(UILog);

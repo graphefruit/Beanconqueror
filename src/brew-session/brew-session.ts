@@ -449,6 +449,24 @@ export interface MachineAtHand {
   readonly moments$: Observable<MachineMoment>;
 }
 
+/**
+ * The profiles, scripts or places of a machine by what a brew stores of them, each with its
+ * name.
+ */
+export type MachineNames = ReadonlyMap<string | number, string>;
+
+/** The machine of a method as `MachineConnections` connects it: what a screen shows of it. */
+export interface MachineOfMethod extends MachineAtHand {
+  /**
+   * What can be chosen at it, known in the turn in which it counts as connected. Undefined as
+   * long as nobody knows that: before it has answered, also after "Connect again", where it
+   * has answered without it, and for a kind of machine that has nothing to choose. A Sanremo
+   * YOU has places only with YOUmod, which can show later; one whose profile nobody knows is
+   * left out, though it can be chosen.
+   */
+  readonly names: Signal<MachineNames | undefined>;
+}
+
 export interface BrewSessionOptions {
   /**
    * Fixed for as long as the session is open: the page knows it, never an input. See
