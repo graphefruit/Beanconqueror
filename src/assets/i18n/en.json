@@ -1639,6 +1639,7 @@
     },
     "BREW_FIELD": {
         "MILL_SPEED": "Grind speed",
+        "CLICKS": "clicks",
         "MILLILITRES_SAID": "millilitres",
         "GRAMS_PER_LITRE_SAID": "grams per litre",
         "DELETED": "deleted",

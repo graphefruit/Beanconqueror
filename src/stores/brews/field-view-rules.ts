@@ -201,7 +201,7 @@ const UNITS_SAID: Readonly<Record<string, string>> = {
 };
 
 const GRIND_UNITS: Readonly<Partial<Record<IGrindScale['kind'], string>>> = {
-  clicks: 'MILL_SCALE_KIND_CLICKS',
+  clicks: 'BREW_FIELD.CLICKS',
   micron: 'MILL_SCALE_KIND_MICRON',
 };
 

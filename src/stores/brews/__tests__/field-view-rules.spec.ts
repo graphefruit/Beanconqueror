@@ -121,11 +121,17 @@ describe('the name and the unit of a field', () => {
       grind_size: string,
       grindScale: IGrindScale,
       facts: Given = {},
+      words = GERMAN,
     ) =>
-      viewOf('grind_size', { ...facts, values: { grind_size } }, { grindScale })
-        .unit;
+      viewOf(
+        'grind_size',
+        { ...facts, values: { grind_size } },
+        { ...words, grindScale },
+      ).unit;
 
     expect(unit('24', COMANDANTE)).toBe('Klicks');
+    // A unit behind a number, so in lower case.
+    expect(unit('24', COMANDANTE, {}, ENGLISH)).toBe('clicks');
     expect(unit('350', MOTTO)).toBe('µm');
     expect(unit('', COMANDANTE)).toBe('Klicks');
     expect(unit('14.5', NICHE)).toBeUndefined();
