@@ -24,7 +24,7 @@ export class BrewFormDevices {
   private readonly brew = inject(BrewEntryState);
   private readonly settings = inject(BrewFormSources).settings;
   private readonly connected = inject(DeviceState);
-  private readonly connection = inject(MACHINE_OF_BREW)?.connection;
+  private readonly atHand = inject(MACHINE_OF_BREW);
   private readonly text = appText();
   private readonly language = appLanguage();
 
@@ -58,12 +58,14 @@ export class BrewFormDevices {
   });
 
   private readonly machine = computed<KnownMachine | undefined>(() => {
-    const atHand = this.connection?.();
+    const connection = this.atHand?.connection();
+    const isOff = this.atHand?.isOff?.();
     return (
-      atHand && {
-        type: atHand.type,
-        name: this.text(MACHINE_TYPE_KEYS[atHand.type]),
-        connected: atHand.connected,
+      connection && {
+        type: connection.type,
+        name: this.text(MACHINE_TYPE_KEYS[connection.type]),
+        connected: connection.connected,
+        ...(isOff !== undefined && { isOff }),
       }
     );
   });
