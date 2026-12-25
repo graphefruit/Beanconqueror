@@ -1,7 +1,7 @@
 import { AlertController, Platform } from '@ionic/angular';
 
 import { UIAlert } from '../../uiAlert';
-import { DiscardGuard } from '../discard-guard';
+import { DiscardGuard, LeaveAnswer } from '../discard-guard';
 
 describe('DiscardGuard', () => {
   let answer: (choice: 'YES' | 'NO') => void;
@@ -270,5 +270,142 @@ describe('DiscardGuard', () => {
     await again;
     expect(discarded).toHaveBeenCalledTimes(1);
     expect(close).toHaveBeenCalledTimes(1);
+  });
+
+  describe('with a question of the form itself', () => {
+    let say: (choice: LeaveAnswer) => void;
+    let question: jasmine.Spy<(end: AbortSignal) => Promise<LeaveAnswer>>;
+    let kept: jasmine.Spy;
+    let own: DiscardGuard;
+
+    beforeEach(() => {
+      question = jasmine.createSpy('question').and.callFake(
+        () =>
+          new Promise((resolve) => {
+            say = resolve;
+          }),
+      );
+      kept = jasmine.createSpy('kept');
+      own = new DiscardGuard(
+        { showConfirm } as unknown as UIAlert,
+        { backButton: { subscribeWithPriority } } as unknown as Platform,
+        {} as AlertController,
+        {
+          question,
+          changed: () => changed,
+          close,
+          discarded,
+          kept,
+          saving: () => saving,
+        },
+        modal,
+      );
+    });
+
+    const done = () => ({
+      kept: kept.calls.count(),
+      discarded: discarded.calls.count(),
+      closed: close.calls.count(),
+    });
+
+    for (const { answer: given, isLeft, does } of [
+      {
+        answer: 'stay',
+        isLeft: false,
+        does: { kept: 0, discarded: 0, closed: 0 },
+      },
+      {
+        answer: 'keep',
+        isLeft: true,
+        does: { kept: 1, discarded: 0, closed: 1 },
+      },
+      {
+        answer: 'discard',
+        isLeft: true,
+        does: { kept: 0, discarded: 1, closed: 1 },
+      },
+    ] as const) {
+      it(`does what is answered: ${given}`, async () => {
+        const leaving = own.leave();
+        expect(done()).toEqual({ kept: 0, discarded: 0, closed: 0 });
+
+        say(given);
+
+        expect(await leaving).toBe(isLeft);
+        expect(done()).toEqual(does);
+        expect(showConfirm).not.toHaveBeenCalled();
+      });
+    }
+
+    it('does not ask it without input', async () => {
+      changed = false;
+      expect(await own.leave()).toBeTrue();
+      expect(question).not.toHaveBeenCalled();
+      expect(done()).toEqual({ kept: 0, discarded: 1, closed: 1 });
+    });
+
+    it('asks it once for back and ✕ together', async () => {
+      expect(await canDismiss('backdrop')).toBeFalse();
+      expect(await own.leave()).toBeFalse();
+
+      expect(question).toHaveBeenCalledTimes(1);
+      say('stay');
+    });
+
+    it('keeps nothing where saving began while it asked', async () => {
+      const leaving = own.leave();
+      saving = true;
+      say('keep');
+
+      expect(await leaving).toBeFalse();
+      expect(done()).toEqual({ kept: 0, discarded: 0, closed: 0 });
+    });
+
+    it('ends it when the form closes itself meanwhile', async () => {
+      const leaving = own.leave();
+      const [end] = question.calls.mostRecent().args;
+      expect(end.aborted).toBeFalse();
+
+      modal.dispatchEvent(new CustomEvent('ionModalWillDismiss'));
+      expect(end.aborted).toBeTrue();
+
+      say('keep');
+      await leaving;
+      expect(done()).toEqual({ kept: 0, discarded: 0, closed: 0 });
+    });
+
+    it('lets the form be left beside another entry with either answer', async () => {
+      const leaving = own.confirmLeave();
+      say('keep');
+      expect(await leaving).toBeTrue();
+
+      const staying = own.confirmLeave();
+      say('stay');
+      expect(await staying).toBeFalse();
+      expect(done()).toEqual({ kept: 0, discarded: 0, closed: 0 });
+    });
+  });
+
+  it('lets a field that is still typed in tell first', async () => {
+    changed = false;
+    const typing = new DiscardGuard(
+      { showConfirm } as unknown as UIAlert,
+      { backButton: { subscribeWithPriority } } as unknown as Platform,
+      {} as AlertController,
+      {
+        question: 'QUESTION',
+        beforehand: () => (changed = true),
+        changed: () => changed,
+        close,
+      },
+      null,
+    );
+
+    const leaving = typing.leave();
+    await Promise.resolve();
+
+    expect(showConfirm).toHaveBeenCalledTimes(1);
+    answer('NO');
+    expect(await leaving).toBeFalse();
   });
 });

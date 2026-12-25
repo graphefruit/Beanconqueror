@@ -7,13 +7,30 @@ import { UIAlert } from '../uiAlert';
 /** Above Ionic's overlay handler (100), which ignores the question. */
 const QUESTION_BACK_PRIORITY = 101;
 
+/** What becomes of a form that somebody leaves with input in it. */
+export type LeaveAnswer =
+  /** It stays open. */
+  | 'stay'
+  /** It closes, and its input waits elsewhere. */
+  | 'keep'
+  /** It closes, and its input is given up. */
+  | 'discard';
+
 export interface DiscardGuardOptions {
-  /** Translation key of the question. */
-  readonly question: string;
+  /**
+   * Translation key of the question whether to discard the input. Or a question of the form
+   * itself, which can also keep it; that one has to go with `end`, as nothing is left to ask
+   * once the form has closed itself.
+   */
+  readonly question: string | ((end: AbortSignal) => Promise<LeaveAnswer>);
+  /** Runs before `changed` is asked, so that a field somebody still types in can tell. */
+  readonly beforehand?: () => unknown;
   readonly changed: () => boolean;
   readonly close: () => unknown;
   /** The input is given up: the form closes without saving. */
   readonly discarded?: () => unknown;
+  /** The input waits elsewhere: the form closes without saving. */
+  readonly kept?: () => unknown;
   /** While true the form is saving: it is neither closed nor left. */
   readonly saving?: () => boolean;
 }
@@ -56,25 +73,33 @@ export class DiscardGuard {
   }
 
   public async confirmDismiss(): Promise<void> {
+    await this.leave();
+  }
+
+  /** The same; resolves to whether the form was left. */
+  public async leave(): Promise<boolean> {
     // A second back or tap while asking or closing must not ask or close twice.
     // Closed while saving, the form would give up photos the save stores.
     if (this.busy || this.options.saving?.()) {
-      return;
+      return false;
     }
     this.busy = true;
     try {
-      const leave = !this.options.changed() || (await this.ask());
+      const answer = this.isChanged() ? await this.ask() : 'discard';
       // A brew can begin to save itself while the question is open.
-      if (!leave || this.options.saving?.()) {
+      if (answer === 'stay' || this.options.saving?.()) {
         this.busy = false;
-        return;
+        return false;
       }
       // The form may have closed itself meanwhile (automatic save, lost
       // scale), so there is nothing left to close.
       if (!this.formClosing) {
-        void this.options.discarded?.();
+        void (answer === 'keep'
+          ? this.options.kept?.()
+          : this.options.discarded?.());
         await this.options.close();
       }
+      return true;
     } catch (error) {
       this.busy = false;
       throw error;
@@ -91,15 +116,27 @@ export class DiscardGuard {
     if (this.busy || this.options.saving?.()) {
       return false;
     }
-    if (!this.options.changed()) {
+    if (!this.isChanged()) {
       return true;
     }
     this.busy = true;
     try {
-      return await this.ask();
+      return (await this.ask()) !== 'stay';
     } finally {
       this.busy = false;
     }
+  }
+
+  private isChanged(): boolean {
+    this.options.beforehand?.();
+    return this.options.changed();
+  }
+
+  private ask(): Promise<LeaveAnswer> {
+    const { question } = this.options;
+    return typeof question === 'string'
+      ? this.askToDiscard(question)
+      : this.askUntilClosed(question);
   }
 
   /**
@@ -109,7 +146,7 @@ export class DiscardGuard {
    * When the form closes itself while asking (automatic save, lost scale),
    * the question goes with it instead of standing over the list.
    */
-  private async ask(): Promise<boolean> {
+  private async askToDiscard(question: string): Promise<LeaveAnswer> {
     const answerNo = () =>
       void this.alertController
         .getTop()
@@ -127,15 +164,28 @@ export class DiscardGuard {
     this.modal?.addEventListener('ionModalWillDismiss', answerNo);
     try {
       const choice = await this.uiAlert.showConfirm(
-        this.options.question,
+        question,
         'SURE_QUESTION',
         true,
       );
-      return choice === 'YES';
+      return choice === 'YES' ? 'discard' : 'stay';
     } finally {
       back.unsubscribe();
       document.removeEventListener('keydown', onKey);
       this.modal?.removeEventListener('ionModalWillDismiss', answerNo);
+    }
+  }
+
+  private async askUntilClosed(
+    question: (end: AbortSignal) => Promise<LeaveAnswer>,
+  ): Promise<LeaveAnswer> {
+    const end = new AbortController();
+    const stop = () => end.abort();
+    this.modal?.addEventListener('ionModalWillDismiss', stop);
+    try {
+      return await question(end.signal);
+    } finally {
+      this.modal?.removeEventListener('ionModalWillDismiss', stop);
     }
   }
 }
