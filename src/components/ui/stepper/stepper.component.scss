@@ -106,46 +106,14 @@ input:focus-visible {
   outline-offset: calc(-1 * var(--bq-focus-ring-width));
 }
 
-// Holds number and unit together where the number leads (`big`).
+// Holds number and unit together where the number is in the digits of values.
 .number-line {
   display: contents;
 }
 
-// `big`: the number that leads a sheet, between two circles of 52, its name and
-// where it comes from below it.
-:host(.big) {
-  display: flex;
-  gap: var(--bq-space-2);
-  box-sizing: border-box;
-  width: 100%;
-  padding: var(--bq-space-3) 0 calc(var(--bq-space-1) * 1.5);
-  container-type: inline-size;
-
-  button:not(.switch-off) {
-    box-sizing: border-box;
-    width: calc(var(--bq-space-12) + var(--bq-space-1));
-    height: calc(var(--bq-space-12) + var(--bq-space-1));
-    border: var(--bq-field-border-width) solid var(--bq-border-field);
-
-    &:active {
-      background: var(--bq-surface-fill);
-    }
-
-    &:focus-visible {
-      outline-offset: var(--bq-focus-ring-offset);
-    }
-
-    ion-icon {
-      width: calc(var(--bq-space-4) + var(--bq-space-1));
-      height: calc(var(--bq-space-4) + var(--bq-space-1));
-      color: inherit;
-    }
-  }
-
+// `big` and `framed`: a number in the digits of values, as wide as it is typed.
+:host(:is(.big, .framed)) {
   .value {
-    flex: 1 1 0;
-    flex-direction: column;
-    flex-wrap: nowrap;
     cursor: text;
   }
 
@@ -153,7 +121,6 @@ input:focus-visible {
   .number-line {
     @include field-box.number-line;
     max-width: 100%;
-    font-size: min(3rem, 17cqi);
     line-height: 1;
 
     &::after {
@@ -188,6 +155,48 @@ input:focus-visible {
     margin-inline: 0.25rem 0;
   }
 
+  ion-icon {
+    width: calc(var(--bq-space-4) + var(--bq-space-1));
+    height: calc(var(--bq-space-4) + var(--bq-space-1));
+    color: inherit;
+  }
+}
+
+// `big`: the number that leads a sheet, between two circles of 52, its name and
+// where it comes from below it.
+:host(.big) {
+  display: flex;
+  gap: var(--bq-space-2);
+  box-sizing: border-box;
+  width: 100%;
+  padding: var(--bq-space-3) 0 calc(var(--bq-space-1) * 1.5);
+  container-type: inline-size;
+
+  button:not(.switch-off) {
+    box-sizing: border-box;
+    width: calc(var(--bq-space-12) + var(--bq-space-1));
+    height: calc(var(--bq-space-12) + var(--bq-space-1));
+    border: var(--bq-field-border-width) solid var(--bq-border-field);
+
+    &:active {
+      background: var(--bq-surface-fill);
+    }
+
+    &:focus-visible {
+      outline-offset: var(--bq-focus-ring-offset);
+    }
+  }
+
+  .value {
+    flex: 1 1 0;
+    flex-direction: column;
+    flex-wrap: nowrap;
+  }
+
+  .number-line {
+    font-size: min(3rem, 17cqi);
+  }
+
   // They may use the gap beside the keys, 4 on either side.
   .name,
   .source {
@@ -215,6 +224,32 @@ input:focus-visible {
   .source {
     margin-block-start: calc(var(--bq-space-1) * 0.25);
     line-height: 1.35;
+  }
+}
+
+// `framed`: a row beside its name. The number stands right before its unit and has
+// room for the widest one.
+:host(.framed) {
+  border: var(--bq-field-border-width) solid var(--bq-border-field);
+  border-radius: var(--bq-radius-pill);
+  background: var(--bq-surface-card);
+
+  .value {
+    padding-inline: var(--bq-space-1);
+  }
+
+  .number-line {
+    grid-template-columns: minmax(calc(var(--most) * 1ch), auto) auto;
+    font-size: var(--bq-type-subhead);
+    line-height: 1.2;
+  }
+
+  input {
+    text-align: end;
+  }
+
+  .unit {
+    font-size: var(--bq-type-label);
   }
 }
 

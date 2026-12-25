@@ -10,10 +10,10 @@
         | translate: { name: label(), value: spoken() ?? unsetWord })
   "
   [attr.aria-disabled]="atMin()"
-  [holdRepeats]="big()"
+  [holdRepeats]="inDigits()"
   (appHoldRepeat)="change(-1, field, offWord, offSaid, unsetWord)"
 >
-  @if (big()) {
+  @if (inDigits()) {
     <ion-icon name="remove-outline" aria-hidden="true" />
   } @else {
     <span aria-hidden="true">−</span>
@@ -22,16 +22,17 @@
 <span class="value">
   <span
     class="number-line"
-    [class.bq-figure]="big()"
-    [attr.data-text]="big() ? (isOff() ? offWord : typed() || '–') : null"
+    [class.bq-figure]="inDigits()"
+    [style.--most]="most()"
+    [attr.data-text]="inDigits() ? (isOff() ? offWord : typed() || '–') : null"
   >
-    @if (big()) {
+    @if (inDigits()) {
       <app-digit-roll [step]="stepped()" />
     }
     <input
       #field
       type="text"
-      [appSelectOnFocus]="big()"
+      [appSelectOnFocus]="inDigits()"
       [attr.inputmode]="notation() ? 'text' : 'decimal'"
       autocomplete="off"
       [attr.id]="fieldId()"
@@ -81,10 +82,10 @@
         | translate: { name: label(), value: spoken() ?? unsetWord })
   "
   [attr.aria-disabled]="atMax()"
-  [holdRepeats]="big()"
+  [holdRepeats]="inDigits()"
   (appHoldRepeat)="change(1, field, offWord, offSaid, unsetWord)"
 >
-  @if (big()) {
+  @if (inDigits()) {
     <ion-icon name="add-outline" aria-hidden="true" />
   } @else {
     <span aria-hidden="true">+</span>

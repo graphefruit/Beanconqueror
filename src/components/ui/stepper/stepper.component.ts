@@ -62,6 +62,9 @@ function documentLanguage(): string {
  * With `big` it leads a sheet of its own: the number large between two circles,
  * its name and `source` below, and − and + go on while they are held down. A tap
  * anywhere between them selects the number, so what is typed takes its place.
+ *
+ * With `framed` it does the same in a row beside its name: one frame around −,
+ * the number and +.
  */
 @Component({
   selector: 'app-stepper',
@@ -75,7 +78,11 @@ function documentLanguage(): string {
   ],
   templateUrl: './stepper.component.html',
   styleUrl: './stepper.component.scss',
-  host: { '[class.big]': 'big()', '(click)': 'focusField($event)' },
+  host: {
+    '[class.big]': 'big()',
+    '[class.framed]': 'framed()',
+    '(click)': 'focusField($event)',
+  },
 })
 export class StepperComponent {
   /** Name of the value as shown next to the stepper, e.g. "Timer start from". */
@@ -84,6 +91,8 @@ export class StepperComponent {
   public readonly value = input.required<number>();
   /** Large, with its name below, see above. */
   public readonly big = input(false, { transform: booleanAttribute });
+  /** In a frame, see above. */
+  public readonly framed = input(false, { transform: booleanAttribute });
   /** Where the value comes from, e.g. "Per bean · P1"; shown below the name of a big one. */
   public readonly source = input('');
   /** For a value that is no plain number, e.g. a time; null for a number. */
@@ -101,6 +110,8 @@ export class StepperComponent {
   public readonly enterKeyHint = input<'next' | 'done' | null>(null);
   /** Where − and + take a value that is not set; null if it is always set. */
   public readonly start = input<number | null>(null);
+  /** With `start`: − on the smallest value takes it back to not set, and stops there. */
+  public readonly clears = input(false, { transform: booleanAttribute });
   /** Unit shown after the value, e.g. "g". */
   public readonly unit = input('');
   /** Unit as a screen reader says it, e.g. "grams"; the shown unit by default. */
@@ -142,12 +153,16 @@ export class StepperComponent {
   protected readonly canUnset = computed(() => this.start() !== null);
   protected readonly isOff = computed(() => this.off() === true);
   protected readonly isUnset = computed(() => this.canUnset() && this.unset());
-  protected readonly atMin = computed(
-    () =>
-      this.isOff() ||
-      (!this.isUnset() &&
-        !this.canSwitchOff() &&
-        this.value() <= (this.stepMin() ?? this.min())),
+  /** Its number stands in the digits of values, and its keys go on while held down. */
+  protected readonly inDigits = computed(() => this.big() || this.framed());
+  /** Below the smallest value there is something else, "Off" or "–". */
+  private readonly goesBelow = computed(
+    () => this.canSwitchOff() || (this.canUnset() && this.clears()),
+  );
+  protected readonly atMin = computed(() =>
+    this.isOff() || this.isUnset()
+      ? this.isOff() || this.clears()
+      : !this.goesBelow() && this.value() <= (this.stepMin() ?? this.min()),
   );
   protected readonly atMax = computed(
     () => !this.isOff() && !this.isUnset() && this.value() >= this.max(),
@@ -159,12 +174,22 @@ export class StepperComponent {
   protected readonly unitShown = computed(
     () => !!this.unit() && !this.isOff() && !(this.big() && this.isUnset()),
   );
-  /** The text of the field, which a big one is as wide as. */
+  /** The text of the field, which is as wide as that in digits. */
   protected readonly typed = linkedSignal(() => this.shown());
-  /** The last step of a key in a big one, where its digits roll. */
+  /** The last step of a key, where the digits roll. */
   protected readonly stepped = signal<DigitStep | null>(null);
   /** Characters of the shown value, for the width of its field. */
   protected readonly chars = computed(() => Math.max(this.shown().length, 1));
+  /** Of the widest number in a frame, so that a step moves neither of its keys. */
+  protected readonly most = computed(() =>
+    this.framed()
+      ? Math.max(
+          ...[this.max(), this.max() - this.step()].map(
+            (value) => this.show(value).length,
+          ),
+        )
+      : null,
+  );
   /** The value as said; undefined when not set. */
   protected readonly spoken = computed(() =>
     this.isUnset() ? undefined : this.say(this.value()),
@@ -177,9 +202,9 @@ export class StepperComponent {
     addIcons({ addOutline, removeOutline });
   }
 
-  /** A tap anywhere between the keys of a big one leads into the field. */
+  /** A tap anywhere between the keys leads into the field. */
   protected focusField(event: Event): void {
-    if (this.big() && (event.target as Element).closest('.value')) {
+    if (this.inDigits() && (event.target as Element).closest('.value')) {
       this.field().nativeElement.focus();
     }
   }
@@ -204,12 +229,12 @@ export class StepperComponent {
           this.isOff() || typed === null,
           direction,
           { ...this.bounds(), min: this.stepMin() ?? this.min() },
-          this.canSwitchOff(),
+          this.goesBelow(),
         );
     if (typed !== undefined) {
       this.write(field, next, offWord);
     }
-    if (this.big() && next !== null) {
+    if (this.inDigits() && next !== null) {
       const from = unset ? '' : this.show(typed ?? this.value());
       this.stepped.set({ from, to: this.show(next), by: direction });
     }
@@ -241,12 +266,12 @@ export class StepperComponent {
   }
 
   /**
-   * What stands in a big field and has not been taken yet; undefined for none.
+   * What stands in the field and has not been taken yet; undefined for none.
    * WebKit leaves the focus in the field when a key is tapped, and the typed
    * number would be lost to the step.
    */
   private stillTyped(offWord: string): number | null | undefined {
-    return this.big() && this.typed() !== this.shown()
+    return this.inDigits() && this.typed() !== this.shown()
       ? this.read(this.typed(), offWord)
       : undefined;
   }
