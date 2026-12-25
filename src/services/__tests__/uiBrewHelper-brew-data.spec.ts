@@ -1054,23 +1054,15 @@ describe('UIBrewHelper brew data', () => {
       expect(presentCustomPopover).not.toHaveBeenCalled();
     });
 
-    it('refuses to brew without a bean, a preparation or a mill and says so', () => {
+    it('refuses to brew without a bean, a preparation or a mill', () => {
       for (const missing of [beans, preparations, mills]) {
         const entries = missing.entries;
         missing.entries = [];
 
         expect(helper.canBrew()).toBeFalse();
-        expect(helper.canBrewIfNotShowMessage()).toBeFalse();
 
         missing.entries = entries;
       }
-
-      expect(presentCustomPopover).toHaveBeenCalledTimes(3);
-      expect(presentCustomPopover).toHaveBeenCalledWith(
-        'CANT_START_NEW_BREW_TITLE',
-        'CANT_START_NEW_BREW_WHERE_TO_ADD_MESSAGE',
-        'UNDERSTOOD',
-      );
     });
 
     it('does not count archived beans, preparations and mills', () => {

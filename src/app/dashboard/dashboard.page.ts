@@ -29,30 +29,22 @@ import { EmptyStateComponent } from '../../components/ui/empty-state/empty-state
 import { ListHeadComponent } from '../../components/ui/list-head/list-head.component';
 import { LongPressDirective } from '../../directive/long-press.directive';
 import { ScreenReaderState } from '../../services/a11y/screen-reader-state.service';
+import { BrewSetup } from '../../services/brew-setup.service';
 import { appLanguage, appText } from '../../services/i18n/app-language';
-import { UIBeanHelper } from '../../services/uiBeanHelper';
 import { UIBrewHelper } from '../../services/uiBrewHelper';
-import { UIMillHelper } from '../../services/uiMillHelper';
-import { UIPreparationHelper } from '../../services/uiPreparationHelper';
 import { BeanStore } from '../../stores/beans/bean.store';
 import { BrewOverviewStore } from '../../stores/brews/brew-overview.store';
 import { listText } from '../../stores/core/list-text';
 import {
   HOME_CARDS,
   missingSetup,
-  SetupStep,
+  SETUP_NAMES,
 } from '../../stores/home/home-rules';
 import { MillStore } from '../../stores/mills/mill.store';
 import { PreparationStore } from '../../stores/preparations/preparation.store';
 import { SettingsStore } from '../../stores/settings/settings.store';
 import { cardOrder } from '../../stores/statistics/statistic-card-rules';
 import { HomeBlocksComponent } from './home-blocks/home-blocks.component';
-
-const STEP_NAMES: Readonly<Record<SetupStep, string>> = {
-  bean: 'HOME_STEP_BEAN',
-  preparation: 'HOME_STEP_PREPARATION',
-  mill: 'HOME_STEP_MILL',
-};
 
 /**
  * Home: the starting point for the next cup. Its blocks follow
@@ -84,9 +76,7 @@ const STEP_NAMES: Readonly<Record<SetupStep, string>> = {
 })
 export class DashboardPage {
   private readonly uiBrewHelper = inject(UIBrewHelper);
-  private readonly uiBeanHelper = inject(UIBeanHelper);
-  private readonly uiPreparationHelper = inject(UIPreparationHelper);
-  private readonly uiMillHelper = inject(UIMillHelper);
+  private readonly brewSetup = inject(BrewSetup);
   private readonly overview = inject(BrewOverviewStore).overview;
   private readonly beans = inject(BeanStore).entries;
   private readonly mills = inject(MillStore).entries;
@@ -124,7 +114,7 @@ export class DashboardPage {
     if (missing.length === 0) {
       return { hint: '', action: this.t('ADD_BREW') };
     }
-    const names = missing.map((step) => this.t(STEP_NAMES[step]));
+    const names = missing.map((step) => this.t(SETUP_NAMES[step]));
     return {
       hint:
         missing.length === 3
@@ -157,23 +147,16 @@ export class DashboardPage {
   }
 
   /**
-   * "+" and the button of the empty page: the first step still missing, or
-   * the form of a new brew. Home stays after the brew is saved.
+   * "+" and the button of the empty page: the form of a new brew. Where the
+   * empty page has named what is still missing, they lead there at once. Home
+   * stays after the brew is saved.
    */
   public async add(): Promise<void> {
     const [step] = this.missing();
-    switch (step) {
-      case 'bean':
-        await this.uiBeanHelper.addBean();
-        return;
-      case 'preparation':
-        await this.uiPreparationHelper.addPreparation();
-        return;
-      case 'mill':
-        await this.uiMillHelper.addMill();
-        return;
-      default:
-        await this.uiBrewHelper.addBrew();
+    if (this.empty() && step) {
+      await this.brewSetup.add(step);
+    } else {
+      await this.uiBrewHelper.addBrew();
     }
   }
 

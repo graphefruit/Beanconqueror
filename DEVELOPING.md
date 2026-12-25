@@ -95,6 +95,10 @@ session. The case says where the brew stands, what it offers and what is measure
 is only noted, in `pressed`. `measuredBy()` gives the sources of a brew with some devices, `shotOf()`
 a shot.
 
+Whether a rule walks through a long list once is asked with `countedReads()`
+(`src/test-utils/counted-reads.ts`): it counts each entry that is taken out of the list, in whatever
+way the rule does that.
+
 In a git worktree, Angular keeps the build cache in the main checkout, so all worktrees share it.
 Its entries are keyed by file content, but code instrumented for coverage contains the file path:
 another worktree with the same file would report coverage under its own path, and new code would
@@ -1104,7 +1108,9 @@ change that rebuilds one of them, in addition to the rules above.
   of the app and speak through their real drivers (`ble-scales.ts`, `ble-sensors.ts`), for tests about
   what a device is told, its buttons and a connection that comes and goes. These begin with
   `useBrewWithDevices()` (`use-brew-with-devices.ts`), which opens a brew with such devices, and those
-  about the page of the barista mode with `useBaristaMode()` (`barista-mode.ts`).
+  about the page of the barista mode with `useBaristaMode()` (`barista-mode.ts`). What is kept of a
+  shot there stands in one table, `KEPT_SHOTS` (`src/stores/baristamode/__tests__/kept-shots.ts`): it
+  holds for everything that stores such shots, so a new case goes into it.
 
 **R17. What happens after saving a brew lives in the runner.**
 
@@ -1241,11 +1247,16 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Wait for something no longer than a given time                          | `withinTime()`, `TimeLimitError`                                       | `src/classes/withinTime.ts`                                   |
 | Load the page of the app again; was it loaded again since the start?    | `ViewReload`: `reload()`, `isFirstLoad()`                              | `src/services/view-reload.ts`                                 |
 | Save the brew of a form, and what follows each way of saving a brew     | `BrewSaveRunner`, `BrewFollowUps`                                      | `src/stores/brews/`                                           |
+| Keep a shot of the barista mode: its graph, its lag and its upload      | `BaristaShotRecorder`: `record()`                                      | `src/stores/baristamode/`                                     |
+| What the barista mode shows of its shots, from one walk through them    | `machineShots()`, `programCells()`, `shotRow()`, `flowFigures()`       | `src/stores/baristamode/barista-view-rules.ts`                |
+| How far a shot missed its target; what the shots tell about a lag       | `targetMiss()`, `lagShotsOf()`, `missesOf()`, `lagState()`             | `src/stores/preparations/lag-rules.ts`                        |
 | Read or write the file of a graph, replace one with its entry's save    | `FlowFiles`: `read()`, `write()`, `replace()`                          | `src/stores/brews/flow-files.ts`                              |
 | Read a stored entry into its model (legacy null, numbers)               | `storedFields()`                                                       | `src/classes/storedFields.ts`                                 |
 | Fit an image into a longest edge; a white canvas for a JPEG             | `fitWithin()`, `whiteCanvas()`                                         | `src/classes/canvasImage.ts`                                  |
 | A blob as a data URL                                                    | `readAsDataUrl()`                                                      | `src/classes/readAsDataUrl.ts`                                |
 | A stored photo in a list tile as a small cached thumbnail               | `async-image thumbnail`, `ThumbnailService`                            | `src/services/thumbnail/`                                     |
+| The picture of an entry as a tile, all drawings equally large           | `app-thumb` (`size`, `fill`, `roast`), `drawingOf()`                   | `src/components/ui/thumb/`                                    |
+| The photos of a form: add, make the cover, take off with "Undo"         | `photo-add` on a `PhotoOwner` (`changed`; `box` in a card)             | `src/components/photo-add/`                                   |
 | Change a setting of a machine, not the rest of its stored connection    | `withParams()` in `PreparationCommands.saveConnectedDevice()`          | `machine-rules.ts`, `preparation-commands.ts`                 |
 | The newest brew, also with a method, bean or machine; grind settings    | `BrewPrefillStore`, `newestWith()`, `grindChain()`                     | `brew-prefill.store.ts`, `prefill-rules.ts`                   |
 | The burrs that are in a grinder, for a brew                             | `burrInMill()`                                                         | `src/stores/brews/prefill-rules.ts`                           |
@@ -1253,6 +1264,11 @@ switching a sibling screen to it is part of the change, not a separate one.
 | What follows another bean, method or grinder of a brew, and its undo    | `changeBean()`, `changePreparation()`, `changeMill()`, `undoChange()`  | `src/stores/brews/brew-draft-change-rules.ts`                 |
 | What the new brew form holds: typed, measured and corrected, each apart | `BrewEntry`, `enter()`, `shownValues()`, `storedLayers()`              | `src/stores/brews/brew-entry-rules.ts`                        |
 | The undo of any action in the new brew form; what came since stays      | `undone()`, `withChoice()`, `undoneChange()`, `thrownAway()`           | `src/stores/brews/brew-entry-undo-rules.ts`                   |
+| What a brew begins with, by the way that has led to it                  | `openEntry()`, `BrewWay`, `KeptEntry`                                  | `src/stores/brews/brew-entry-open-rules.ts`                   |
+| Choose another bean, grinder, method or source with all that follows    | `chooseBean()`, `chooseMill()`, `choosePreparation()` …                | `src/stores/brews/brew-choice-rules.ts`                       |
+| The first bean, method and grinder; what stands in for one that is gone | `firstChoice()`, `withOpenChoice()`                                    | `src/stores/brews/brew-choice-rules.ts`                       |
+| Which earlier brew a new one is filled in like; empty it of that        | `sourceLine()`, `filledFrom()`, `withoutPrefilled()`                   | `src/stores/brews/brew-entry-source-rules.ts`                 |
+| Say what a new brew still needs, and open the form of it                | `BrewSetup`: `ask()`, `add()`; `missingSetup()`                        | `src/services/brew-setup.service.ts`                          |
 | What a brew has chosen at its machine, and the weight it is stopped at  | `machineChoice()`, `withMachine()`, `withStop()`, `withStartStop()`    | `src/stores/brews/machine-choice-rules.ts`                    |
 | What is special to a machine in the new brew form                       | `MACHINE_FACES`                                                        | `src/app/brew/machines/`                                      |
 | A shot that a brew takes over from its machine, with its undo           | `withImport()`                                                         | `src/stores/brews/brew-entry-import-rules.ts`                 |
@@ -1272,6 +1288,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | The symbol of "Share" in a head or a sheet of actions                   | `SHARE_ICON`, `addShareIcon()`                                         | `src/components/ui/share-icon.ts`                             |
 | Order of a sheet "More actions": head, main action and by use, end      | `sheetGroups()`, `SheetOrder`                                          | `src/stores/core/sheet-order.ts`                              |
 | A measured or set number and its unit, all digits of one width          | `.bq-figure`                                                           | `src/theme/_bq-blocks.scss`                                   |
+| A number, a strong name or dots in a sentence, in every language        | `app-sentence` with a `Sentence`, made by `sentenceOf()`               | `src/components/ui/sentence/`, `src/interfaces/i18n/`         |
 | What lies on the dark head of a screen, in both modes                   | `.bq-on-head`                                                          | `src/theme/bq-tokens.scss`                                    |
 | The bar at the top of a dark head: title, a line below it that leads on | `app-header` with `dark`, `start`, `rolled`; `app-head-line`           | `src/components/header/`                                      |
 | The status bar in the colour of a dark head while its screen is open    | `ThemeService.darkenStatusBar()`                                       | `src/services/theme/theme.service.ts`                         |
@@ -1282,6 +1299,9 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Full-width Save in a form footer, off while it saves                    | `app-save-line`                                                        | `src/components/ui/save-line/`                                |
 | Choose one or several values in a sheet                                 | `choice-sheet`, `choice-multi-sheet`                                   | `src/components/ui/`                                          |
 | A row that opens a choice or sheet, one button at its end ("Brew")      | `app-choice-row` (`action`, `actionName`, `act`)                       | `src/components/ui/choice-row/`                               |
+| Such a row led by its name, with a line below and how it stands         | `app-choice-row strong`, below a title `flush`; `icon`, `warn`         | `src/components/ui/choice-row/`                               |
+| A device as a row: name, state, one button; in a sheet its value, too   | `app-device-row`, in the list of a sheet `flush` with `[bqValue]`      | `src/components/ui/device-row/`                               |
+| Something to know in a line of a card, or a message, up to two keys     | `app-note-line` (`actions`, `acted`; `opens`; `inverted`, a message)   | `src/components/brews/note-line/`                             |
 | Pick a bean, grinder, preparation … in a form                           | `EntityPickerDirective`                                                | `src/directive/entity-picker.directive.ts`                    |
 | Ticks, chosen row and result of an equipment chooser                    | `selectionState()`, `selectResult()`                                   | `src/app/equipment/selection-state.ts`                        |
 | Rows, chips, empty state, list head, split view                         | the building blocks                                                    | `src/components/ui/`                                          |
@@ -1297,6 +1317,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | A single value of a form as a row, label and value                      | `app-field-row`                                                        | `src/components/ui/field-row/`                                |
 | One of a few short words (segment), "More fields · n"                   | `app-segment`, `app-more-row`                                          | `src/components/ui/segment/`, `more-row/`                     |
 | Roast degree as five colour fields                                      | `app-roast-swatches`                                                   | `src/components/ui/roast-swatches/`                           |
+| A rating as five stars, in halves too                                   | `app-star-rating` (`half`, `announce`; `brass` as on a brew)           | `src/components/ui/star-rating/`                              |
 | Arrow keys, Home/End and Tab stop of a radio group                      | `radioKeyTarget()`, `chooseByKey()`                                    | `src/components/ui/radio-keys/`                               |
 | An empty origin of a bean                                               | `emptyOrigin()`                                                        | `src/stores/beans/bean-origin-rules.ts`                       |
 | Focus an element Ionic has not rendered or shown yet                    | `focusWhenShown()`                                                     | `src/services/a11y/focus-when-shown.ts`                       |
@@ -1305,7 +1326,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | The name of a Bluetooth device that has connected, not its address      | `connectedTitle()`, `scaleTitle()`                                     | `known-device-rules.ts`, `scale-role-rules.ts`                |
 | A sentence under or above a button, said with the button                | `app-button-hint`                                                      | `src/components/ui/button-hint/`                              |
 | A fixed foot that ends the content at large text or when it is too tall | `footFlowsOf()`, `footFlows()`, `.foot.flow` (`_start-page.scss`)      | `src/components/ui/page-foot/`                                |
-| Suggestions while typing in a field (combobox, keys, ARIA)              | `app-typeahead`, `combobox.ts`                                         | `src/components/ui/typeahead/`                                |
+| Suggestions while typing in a field, or with its focus (combobox)       | `app-typeahead` (`onFocus`), `combobox.ts`; in a cell `suggestOnFocus` | `src/components/ui/typeahead/`                                |
 | Say how many suggestions a field shows                                  | `suggestionCountAnnouncer()`                                           | `src/services/a11y/suggestion-count.ts`                       |
 | Count values across entries, without blanks                             | `countValues()`                                                        | `src/stores/core/count-values.ts`                             |
 | Open a screen the start bundle leaves out, a message if it fails        | `ScreenLoader.load(() => import(…))`                                   | `src/services/screenLoader/`                                  |

@@ -1,4 +1,11 @@
-import { LAG_BAND_G, lagDiffers, lagShots, lagState } from '../lag-rules';
+import {
+  LAG_BAND_G,
+  lagDiffers,
+  lagShotsOf,
+  lagState,
+  missesOf,
+  targetMiss,
+} from '../lag-rules';
 import { storedBrew } from './preparation-fixtures';
 
 describe('lagState', () => {
@@ -56,7 +63,20 @@ describe('lagState', () => {
   });
 });
 
-describe('lagShots', () => {
+describe('targetMiss', () => {
+  it('is how far a shot weighs more than its target, or less', () => {
+    expect([targetMiss(36, 36.4), targetMiss(36, 35.9)]).toEqual([0.4, -0.1]);
+  });
+
+  it('is nothing without a target or a weight', () => {
+    expect([targetMiss(0, 36.4), targetMiss(36, 0)]).toEqual([
+      undefined,
+      undefined,
+    ]);
+  });
+});
+
+describe('what the shots tell about a lag', () => {
   const shots = [
     storedBrew('b3', 300, {
       desired_beverage_quantity: 36,
@@ -108,17 +128,36 @@ describe('lagShots', () => {
       pressure_profile: 'P1',
       stopped_by_weight: true,
     }),
+    // A weight stored as text.
+    storedBrew('b9', 700, {
+      desired_beverage_quantity: 36,
+      brew_beverage_quantity: '38',
+      pressure_profile: 'P1',
+      stopped_by_weight: true,
+    }),
+    // One that lost its time counts as the oldest.
+    storedBrew('b10', 0, {
+      config: null,
+      desired_beverage_quantity: 36,
+      brew_beverage_quantity: 36.2,
+      pressure_profile: 'P3',
+      stopped_by_weight: true,
+    }),
     'damaged',
+    null,
   ];
 
   it('reads how far each shot of a program the weight stopped missed its target, oldest first', () => {
-    expect(lagShots(shots, 'p1', 'P1')).toEqual([-0.5, 0.4]);
-    expect(lagShots(shots, 'p1', 'P2')).toEqual([1]);
+    const told = lagShotsOf(shots, 'p1');
+    expect(missesOf(told, 'P1')).toEqual([-0.5, 0.4]);
+    expect(missesOf(told, 'P2')).toEqual([1]);
+    expect(missesOf(told, 'P3')).toEqual([0.2]);
   });
 
   it('reads only the shots since the lag was last set', () => {
-    expect(lagShots(shots, 'p1', 'P1', 300)).toEqual([0.4]);
-    expect(lagShots(shots, 'p1', 'P1', 301)).toEqual([]);
+    const told = lagShotsOf(shots, 'p1');
+    expect(missesOf(told, 'P1', 300)).toEqual([0.4]);
+    expect(missesOf(told, 'P1', 301)).toEqual([]);
   });
 });
 

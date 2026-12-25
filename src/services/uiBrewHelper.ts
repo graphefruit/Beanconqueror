@@ -44,10 +44,12 @@ import {
   MeasuredBrewField,
 } from '../stores/brews/brew-visibility-rules';
 import { languageTag } from '../stores/core/number-text';
+import { missingSetup, SetupStep } from '../stores/home/home-rules';
 import { MillStore } from '../stores/mills/mill.store';
 import { PreparationStore } from '../stores/preparations/preparation.store';
 import { VesselStore } from '../stores/vessels/vessel.store';
 import { WaterStore } from '../stores/waters/water.store';
+import { BrewSetup } from './brew-setup.service';
 import { CoffeeBluetoothDevicesService } from './coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { ScreenLoader } from './screenLoader/screen-loader.service';
 import { UIAlert } from './uiAlert';
@@ -93,6 +95,7 @@ export class UIBrewHelper {
   private readonly bleManager = inject(CoffeeBluetoothDevicesService);
   private readonly uiToast = inject(UIToast);
   private readonly recordings = inject(BrewRecordings);
+  private readonly brewSetup = inject(BrewSetup);
 
   private static instance: UIBrewHelper;
 
@@ -152,25 +155,31 @@ export class UIBrewHelper {
 
   public canBrew(): boolean {
     if (this.canBrewBoolean === undefined || this.canBrewBoolean === false) {
-      this.canBrewBoolean =
-        this.hasUsableBeans() &&
-        this.hasUsablePreparationMethods() &&
-        this.hasUsableMills();
+      this.canBrewBoolean = this.missing().length === 0;
     }
 
     return this.canBrewBoolean;
   }
 
-  public canBrewIfNotShowMessage() {
-    if (this.canBrew() === false) {
-      this.uiAlert.presentCustomPopover(
-        'CANT_START_NEW_BREW_TITLE',
-        'CANT_START_NEW_BREW_WHERE_TO_ADD_MESSAGE',
-        'UNDERSTOOD',
-      );
-      return false;
+  /** What a brew still needs, in the order that Home sets it up in. */
+  private missing(): SetupStep[] {
+    return missingSetup({
+      bean: this.hasUsableBeans(),
+      preparation: this.hasUsablePreparationMethods(),
+      mill: this.hasUsableMills(),
+    });
+  }
+
+  /** Where a brew cannot begin, the user is told what is missing and led there. */
+  public canBrewIfNotShowMessage(): boolean {
+    if (this.canBrew()) {
+      return true;
     }
-    return true;
+    // Nobody is led away from a form that is open, or from a shot.
+    if (this.canOpenBrewFormIfNotShowMessage()) {
+      void this.brewSetup.ask(this.missing());
+    }
+    return false;
   }
 
   public canImportBrew(): boolean {
@@ -466,7 +475,7 @@ export class UIBrewHelper {
     internalBeanShareCode: string,
   ) {
     const bean = this.findBeanByInternalShareCode(internalBeanShareCode);
-    if (bean) {
+    if (bean && this.canBrewIfNotShowMessage()) {
       await this.choosePreparationMethodAndStartBrew(bean);
     }
   }

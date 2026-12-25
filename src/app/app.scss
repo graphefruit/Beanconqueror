@@ -891,14 +891,7 @@ ion-alert {
   }
 }
 
-.select-max-width {
-  max-width: 100%;
-  width: 100%;
-  .alert-wrapper {
-    max-width: 100%;
-    width: 90%;
-  }
-}
+.select-max-width,
 .xenia-script-chooser {
   max-width: 100%;
   width: 100%;
@@ -1182,6 +1175,9 @@ Somehow i've found out that ionic is rendering this media-tags and setting box-s
     border: 1px solid var(--bq-overlay-border);
     border-radius: var(--bq-radius-overlay);
     box-shadow: var(--bq-shadow-overlay);
+    // Ionic only lets the message scroll. The text of a question stands below its
+    // title, so at the largest text size its buttons were cut off and out of reach.
+    overflow: hidden auto;
   }
 
   .alert-title {

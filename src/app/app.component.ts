@@ -986,7 +986,7 @@ export class AppComponent implements AfterViewInit, OnInit {
   private async __trackNewBrew() {
     // A quick action that is turned down, because a brew form is already
     // open, must not switch the tab underneath that form.
-    if (this.uiBrewHelper.canBrew() && (await this.uiBrewHelper.addBrew())) {
+    if (await this.uiBrewHelper.addBrew()) {
       this.router.navigate(['/home/brews'], { replaceUrl: true });
     }
   }

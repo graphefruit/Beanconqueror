@@ -36,11 +36,13 @@ export type ChosenReference =
    */
   | { readonly kind: 'imported'; readonly flow?: BrewFlow };
 
-/** A bean, method or grinder of an earlier brew that a new one could not take over. */
+/** A bean, method or grinder of an earlier brew that a new one has to begin without. */
 export interface LeftOut {
+  readonly of: 'bean_type' | 'method_of_preparation' | 'mill';
+  /** Empty once it was deleted, as nobody knows the name any more. */
   readonly name: string;
-  /** Else it was deleted. */
-  readonly archived: boolean;
+  /** Left out of an open bean, which does not come without the others of its blend. */
+  readonly gone?: 'archived' | 'deleted';
 }
 
 export interface BrewEntry {

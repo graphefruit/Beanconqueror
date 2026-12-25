@@ -8,7 +8,7 @@ import {
   dialogsClosed,
   openBeansTab,
 } from './support/beans';
-import { expectBrewFormOpen, saveBrew } from './support/brew-form';
+import { expectBrewFormOpen, saveBrew, tapAddBrew } from './support/brew-form';
 import {
   brewCardHeart,
   openBrewCard,
@@ -216,6 +216,31 @@ test('without a brew but with all a brew needs, the empty Home starts a new brew
   ).toBeVisible();
   await empty.getByRole('button', { name: 'New brew', exact: true }).click();
   await expectBrewFormOpen(page);
+});
+
+test.describe('with the largest text on the smallest phone', () => {
+  test.use({ textSize: '200%', viewport: { width: 320, height: 568 } });
+
+  test('"+" names the open bean that a brew needs, and one tap leads there', async ({
+    page,
+  }) => {
+    const data = createDashboardDataSet();
+    for (const bean of data.BEANS) {
+      bean.finished = true;
+    }
+    await startOnDashboard(page, data);
+
+    await tapAddBrew(page);
+    const question = page.getByRole('alertdialog', {
+      name: /^Still missing: Bean/,
+    });
+    // Longer than the screen, so its button has to be scrolled to.
+    await question.getByRole('button', { name: 'Add bean' }).click();
+
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Add bean' }),
+    ).toBeVisible();
+  });
 });
 
 test('the tab bar and Home follow the archiving of the last available bean', async ({

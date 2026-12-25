@@ -102,11 +102,13 @@ export function photoAlt(
   };
 }
 
-/** The name a gallery shows its entry by; a brew by the name of its bean. */
-export function photoTitle(
-  entry: { readonly name?: unknown } | { getBean(): unknown },
-): string {
-  const named = 'getBean' in entry ? entry.getBean() : entry;
+/**
+ * The name a gallery shows its entry by; a brew by the name of its bean, and
+ * none for photos that belong to no entry yet.
+ */
+export function photoTitle(entry: object): string {
+  const named =
+    'getBean' in entry ? (entry as { getBean(): unknown }).getBean() : entry;
   const name = (named as { name?: unknown } | undefined)?.name;
   return typeof name === 'string' ? name.trim() : '';
 }

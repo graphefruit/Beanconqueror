@@ -1072,6 +1072,19 @@ describe('another earlier brew to fill from', () => {
       }
     });
 
+    it('takes away what its grinder does not have, whoever has entered it', () => {
+      const withoutSpeed = from({ shows: (field) => field !== 'mill_speed' });
+
+      for (const origin of [TAKEN, OWN]) {
+        const draft = espresso(origin, { mill_speed: 700 });
+        const next = changeSource(draft, ON_DF64, withoutSpeed);
+
+        expect(next.values.mill_speed).toBe(0);
+        expect(next.origins.mill_speed).toBeUndefined();
+        expect(changeOf(next, 'mill_speed')?.became).toBe('dropped');
+      }
+    });
+
     it('brings its grinder to a brew that has none', () => {
       const { values } = changeSource(
         espresso(TAKEN, { mill: '', grind_size: '' }),

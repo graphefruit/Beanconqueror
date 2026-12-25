@@ -24,6 +24,7 @@ import {
 import { appTextScale } from '../../../classes/angular/text-scale';
 import { windowSizes } from '../../../classes/angular/window-size';
 import { TooltipDirective } from '../../../directive/tooltip.directive';
+import type { ValueFigure } from '../../../interfaces/i18n/sentence';
 import {
   FlavorListComponent,
   ListedFlavor,
@@ -47,7 +48,7 @@ export type CardForm = 'two' | 'narrow' | 'three' | 'list';
 /** A part of a cell that holds two values, "18 g" of "18 g → 37,2 g". */
 export interface CardValuePart {
   readonly shown: string;
-  readonly figure?: { readonly number: string; readonly unit: string };
+  readonly figure?: ValueFigure;
 }
 
 /** A value of a list card under its label. */
@@ -57,7 +58,7 @@ export interface CardValue {
   readonly label: string;
   readonly shown: string;
   /** A number and its unit, set as a number; none for a text. */
-  readonly figure?: { readonly number: string; readonly unit: string };
+  readonly figure?: ValueFigure;
   /** A star before the value: a rating. */
   readonly star?: boolean;
   /** Always the full width: a grinder, a water. */

@@ -2492,7 +2492,7 @@
   },
   "src/services/uiBrewHelper.ts": {
     "@typescript-eslint/no-floating-promises": {
-      "count": 3
+      "count": 2
     }
   },
   "src/services/uiBrewStorage.ts": {

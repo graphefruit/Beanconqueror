@@ -117,7 +117,7 @@ export function changeMill(
     'mill',
     chosen,
     grindOffers(draft, chosen, followingGrind(draft.entry), sources),
-    intersection(GRIND_FIELDS, hidden(draft, sources.shows)),
+    hiddenOfGrinder(draft, sources.shows),
   );
 }
 
@@ -202,7 +202,15 @@ export function changeSource(
     const found = takenValue(field, from, taking, values);
     return isEmpty(field, found.values) ? { field } : { field, found };
   });
-  return changed(draft, 'source', {}, mill ? [mill, ...others] : others);
+  return mill
+    ? changed(
+        draft,
+        'source',
+        {},
+        [mill, ...others],
+        hiddenOfGrinder(draft, sources.shows),
+      )
+    : changed(draft, 'source', {}, others);
 }
 
 /** The grinder of the earlier brew, when it is another one or has other burrs. */
@@ -271,6 +279,14 @@ function hidden(draft: BrewDraft, shows: ChangeSources['shows']): DraftField[] {
     shows,
     (field) => draft.origins[field]?.kind === 'measured',
   );
+}
+
+/** What another grinder does not have. */
+function hiddenOfGrinder(
+  draft: BrewDraft,
+  shows: ChangeSources['shows'],
+): DraftField[] {
+  return intersection(GRIND_FIELDS, hidden(draft, shows));
 }
 
 function grindOffers(

@@ -1,6 +1,7 @@
 import moment from 'moment';
 
 import { AppText } from '../../interfaces/i18n/appText';
+import type { ValueFigure } from '../../interfaces/i18n/sentence';
 import { IMill } from '../../interfaces/mill/iMill';
 import {
   grindScaleOf,
@@ -25,12 +26,6 @@ import { ratioNumber, ratioShown } from './ratio-text';
  * as a screen reader says them: one format per kind of value, the decimal
  * sign and grouping of the app language.
  */
-
-/** A number as shown and its unit ('' for none), which a card sets smaller. */
-export interface ValueFigure {
-  readonly number: string;
-  readonly unit: string;
-}
 
 /** A value as shown and as said; `figure` where it is a number. */
 export interface ValueText {
