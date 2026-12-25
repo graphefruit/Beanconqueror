@@ -52,15 +52,84 @@
   }
 }
 
-// Outline button of the concept: 40 high, the touch target 44 around it.
-// An outlined pill (bq-outline-pill), 40 high.
 .act {
   flex: none;
   max-width: 100%;
+}
+
+// Outline button of the concept: 40 high, the touch target 44 around it.
+// An outlined pill (bq-outline-pill), 40 high.
+:host(:not(.flush)) .act {
   min-height: calc(var(--bq-touch-target) - var(--bq-space-1));
   margin-inline-start: auto;
   padding: var(--bq-space-1) var(--bq-space-3);
   font-size: var(--bq-type-body);
   font-weight: 500;
   line-height: var(--bq-leading-caption);
+}
+
+// In the list of a sheet: as wide as that, with its sign before the edge of its words,
+// so whatever moves below the words begins there, too.
+:host(.flush) {
+  --sign-room: calc(var(--bq-space-6) + var(--bq-space-2));
+  gap: var(--bq-space-2) calc(var(--bq-space-1) * 2.5);
+  min-height: calc(var(--bq-space-12) + var(--bq-space-3));
+  padding-inline: var(--sign-room) 0;
+
+  .symbol {
+    margin-inline: calc(var(--sign-room) * -1) calc(var(--bq-space-1) / -2);
+    color: var(--bq-text-secondary);
+  }
+
+  .text {
+    flex-basis: min(10em, 100%);
+    gap: 0;
+    min-width: 0;
+    hyphens: manual;
+  }
+
+  .state,
+  .note {
+    font-size: var(--bq-type-label);
+    line-height: 1.35;
+  }
+
+  // Its parts are boxes, whose order only the page can tell.
+  .state {
+    unicode-bidi: normal;
+  }
+
+  .part {
+    display: inline-block;
+    max-width: 100%;
+  }
+
+  .warn ion-icon {
+    color: inherit;
+  }
+
+  .reading {
+    flex: none;
+    font-size: var(--bq-type-subhead);
+  }
+}
+
+.note {
+  color: var(--bq-text-secondary);
+  overflow-wrap: break-word;
+}
+
+.lamp {
+  display: inline-block;
+  box-sizing: border-box;
+  width: 0.615em;
+  height: 0.615em;
+  margin-inline-end: 0.1em;
+  border: max(calc(var(--bq-space-1) / 2), 0.15em) solid currentColor;
+  border-radius: 50%;
+  vertical-align: 0.06em;
+
+  &.on {
+    background: currentColor;
+  }
 }
