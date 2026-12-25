@@ -19,14 +19,22 @@ export interface SharedMachines {
   readonly sanremo: () => Pick<SanremoMachines, 'hold'>;
 }
 
+/** Told of a machine whose driver notices it by itself, which that of a Move 2 alone does. */
+export interface ReachListener {
+  lost(): void;
+  back(): void;
+}
+
 /** What a brew needs to use a machine, by its kind. */
 export interface MachineAccess {
   /** The one to use: another screen can have a connection to the machine already. */
   readonly driver: PreparationDevice;
   /** Resolves whether it answers. */
-  readonly find?: () => Promise<boolean>;
+  readonly find: () => Promise<boolean>;
   /** Asks it for what is chosen there. Rejects where it does not tell that. */
   readonly read?: () => Promise<void>;
+  /** Of one whose driver goes on by itself after a search in vain. */
+  readonly stopTrying?: () => void;
   /** Lets go of it, whether it has answered or not. */
   readonly leave?: () => void;
 }
@@ -38,10 +46,33 @@ const answers = (request: Promise<unknown>): Promise<boolean> =>
     () => false,
   );
 
+/**
+ * Until it is let go, the driver goes on trying by itself, after a first try in vain as well as
+ * after a loss. It reports every connection alike: the first answer is that to the search, and
+ * with a connection after it the machine is back.
+ */
+function connect(move2: Move2Device, reach: ReachListener): Promise<boolean> {
+  return new Promise((resolve) => {
+    let isAnswered = false;
+    const answer = (isThere: boolean) => {
+      isAnswered = true;
+      resolve(isThere);
+    };
+    void move2.connect(
+      () => (isAnswered ? reach.back() : answer(true)),
+      () => answer(false),
+      // A connection after a loss is told to the first callback as well.
+      undefined,
+      () => reach.lost(),
+    );
+  });
+}
+
 /** The only place that knows how a machine of each kind is found and let go. */
 export function accessTo(
   { type, driver, method }: WantedMachine,
   { sanremo }: SharedMachines,
+  reach: ReachListener,
 ): MachineAccess {
   switch (type) {
     case PreparationDeviceType.SANREMO_YOU: {
@@ -65,7 +96,12 @@ export function accessTo(
     }
     case PreparationDeviceType.MOVE2: {
       const move2 = driver as Move2Device;
-      return { driver, leave: () => move2.destroy() };
+      return {
+        driver,
+        find: () => connect(move2, reach),
+        stopTrying: () => move2.destroy(),
+        leave: () => move2.destroy(),
+      };
     }
     case PreparationDeviceType.XENIA: {
       const xenia = driver as XeniaDevice;
@@ -75,10 +111,7 @@ export function accessTo(
         read: async () => xenia.mapScriptsAndSaveTemp(await xenia.getScripts()),
       };
     }
-    case PreparationDeviceType.GAGGIUINO:
-    case PreparationDeviceType.GAGGIMATE:
-      return { driver, find: () => answers(driver.deviceConnected()) };
     default:
-      return { driver };
+      return { driver, find: () => answers(driver.deviceConnected()) };
   }
 }

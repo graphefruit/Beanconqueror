@@ -11,6 +11,12 @@ import {
   type WantedMachine,
 } from './machines/machine-access';
 
+/** Whoever holds the machine is told by its search. */
+interface Holder {
+  moment(moment: MachineMoment): void;
+  reach(isThere: boolean): void;
+}
+
 /**
  * One search for a machine, and the machine that it has found. Another method can be chosen,
  * or the screen left, while it goes on: the machine was given back then, and an answer that
@@ -24,12 +30,24 @@ export class MachineSearch {
   /** Undefined until settle(), see MachineConnection. */
   public readonly connected = this.reached.asReadonly();
   private isOver = false;
+  private readonly access: MachineAccess;
 
   constructor(
     private readonly wanted: WantedMachine,
-    private readonly access: MachineAccess,
-    private readonly tell: (moment: MachineMoment) => void,
-  ) {}
+    shared: SharedMachines,
+    private readonly holder: Holder,
+  ) {
+    this.access = accessTo(wanted, shared, {
+      lost: () => {
+        this.reached.set(false);
+        this.holder.reach(false);
+      },
+      back: () => {
+        this.settle();
+        this.holder.reach(true);
+      },
+    });
+  }
 
   public get isGivenBack(): boolean {
     return this.isOver;
@@ -38,6 +56,13 @@ export class MachineSearch {
   /** Resolves whether it answers. By then it can have been given back. */
   public find(): Promise<boolean> {
     return this.access.find();
+  }
+
+  /** It was looked for in vain, and nobody goes on with that. */
+  public giveUp(): void {
+    if (!this.isOver) {
+      this.access.stopTrying?.();
+    }
   }
 
   /**
@@ -50,23 +75,19 @@ export class MachineSearch {
 
   /** It has answered, so the brew asks it from now on. */
   public take(): void {
-    this.tell({ kind: 'comes', type: this.wanted.type });
-    this.use();
+    this.holder.moment({ kind: 'comes', type: this.wanted.type });
+    this.taken.set(this.access.driver);
   }
 
-  /** The brew asks it from now on, whether it has answered or not. */
-  public use(): void {
+  /** The brew asks it from now on, though it has not answered yet. */
+  public takeUnanswered(): void {
     this.taken.set(this.access.driver);
+    this.reached.set(false);
   }
 
   /** The search is over, with all that the form does around it: from now on `connected` says how it went. */
   public settle(): void {
     this.reached.set(this.taken() !== undefined);
-  }
-
-  /** The brew keeps it, but it is out of reach until settle(). */
-  public lost(): void {
-    this.reached.set(false);
   }
 
   /** The brew does not ask it any more, as it has failed in the middle of the search. */
@@ -75,7 +96,7 @@ export class MachineSearch {
   }
 
   public giveBack(): void {
-    this.tell({ kind: 'goes' });
+    this.holder.moment({ kind: 'goes' });
     this.isOver = true;
     this.access.leave?.();
     this.taken.set(undefined);
@@ -86,8 +107,11 @@ export class MachineSearch {
 export class HeldMachine {
   private readonly search = signal<MachineSearch | undefined>(undefined);
   private readonly moments = new Subject<MachineMoment>();
+  private readonly reach = new Subject<boolean>();
   /** See MachineAtHand. */
   public readonly moments$ = this.moments.asObservable();
+  /** Whether a machine that was there can still be reached, each time that its driver notices a change. */
+  public readonly reach$ = this.reach.asObservable();
   public readonly driver = computed(() => this.search()?.driver());
   /** Undefined while it is looked for, false where none is held. */
   public readonly connected = computed(() => {
@@ -100,11 +124,10 @@ export class HeldMachine {
   /** Holds the machine of another method in place of the one before. Nothing is asked of it yet. */
   public look(wanted: WantedMachine): MachineSearch {
     this.giveBack();
-    const search = new MachineSearch(
-      wanted,
-      accessTo(wanted, this.shared),
-      (moment) => this.moments.next(moment),
-    );
+    const search = new MachineSearch(wanted, this.shared, {
+      moment: (moment) => this.moments.next(moment),
+      reach: (isThere) => this.reach.next(isThere),
+    });
     this.search.set(search);
     return search;
   }
@@ -115,8 +138,7 @@ export class HeldMachine {
    */
   public lookAgain(wanted: WantedMachine): MachineSearch {
     const search = this.look(wanted);
-    search.use();
-    search.lost();
+    search.takeUnanswered();
     return search;
   }
 

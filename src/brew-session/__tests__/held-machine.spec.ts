@@ -109,18 +109,73 @@ describe('A held machine', () => {
 
       expect(held.connected()).toBeUndefined();
     });
+  });
 
-    it('anew each time it goes out of reach and comes back, and keeps its driver meanwhile', () => {
-      const driver = DRIVERS[MOVE2]();
+  describe('that is a Move 2, whose driver tells of each connection and each loss', () => {
+    let connects: () => void;
+    let fails: () => void;
+    let breaks: () => void;
+    let reach: boolean[];
+    let driver: PreparationDevice;
+
+    beforeEach(() => {
+      driver = driverDouble(Move2Device, {
+        connect: (
+          connected: () => void,
+          failed: () => void,
+          _again: undefined,
+          lost: () => void,
+        ) => {
+          connects = connected;
+          fails = failed;
+          breaks = lost;
+          return Promise.resolve();
+        },
+        destroy: leaves('it is disconnected'),
+      });
+      reach = [];
+      held.reach$.subscribe((isThere) => reach.push(isThere));
+    });
+
+    it('has answered with the first connection, and is lost and back with those after it', async () => {
       const search = look(MOVE2, driver);
+      const found = search.find();
+      connects();
+      expect(await found).toBeTrue();
       search.take();
       search.settle();
+      expect(reach).toEqual([]);
 
-      search.lost();
+      breaks();
       expect(held.connected()).toBeFalse();
       expect(held.driver()).toBe(driver);
-      search.settle();
+      connects();
       expect(held.connected()).toBeTrue();
+      expect(reach).toEqual([false, true]);
+    });
+
+    it('is looked for on by its driver after a search in vain, unless that is given up', async () => {
+      const search = held.lookAgain({ type: MOVE2, driver, method });
+      const found = search.find();
+      fails();
+      expect(await found).toBeFalse();
+      expect(held.connected()).toBeFalse();
+
+      connects();
+      expect(held.connected()).toBeTrue();
+      expect(reach).toEqual([true]);
+
+      search.giveUp();
+      expect(log).toEqual(['it is disconnected, held']);
+    });
+
+    it('is not disconnected once more where it was let go before the search was over', () => {
+      const search = look(MOVE2, driver);
+      held.giveBack();
+      log = [];
+
+      search.giveUp();
+      expect(log).toEqual([]);
     });
   });
 

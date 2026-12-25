@@ -538,6 +538,14 @@ export class BrewBrewingPreparationDeviceComponent
     this.machine.moments$
       .pipe(takeUntilDestroyed())
       .subscribe((moment) => this.moments.emit(moment));
+    this.machine.reach$.pipe(takeUntilDestroyed()).subscribe((isThere) => {
+      // The form stays as it is, whether the brew runs or is finished.
+      if (isThere) {
+        this.showMove2Back();
+      } else {
+        this.sayAway('SANREMO_MACHINE_AWAY_TITLE');
+      }
+    });
   }
 
   /** Keeps the weight typed for a program in the barista mode, once its field is left. */
@@ -854,7 +862,7 @@ export class BrewBrewingPreparationDeviceComponent
     } else if (connectedDevice instanceof GaggiuinoDevice) {
       await this.instanceGaggiuinoPreparationDevice(search);
     } else if (connectedDevice instanceof Move2Device) {
-      await this.instanceMove2PreparationDevice(search, connectedDevice, _brew);
+      await this.instanceMove2PreparationDevice(search, _brew);
     } else if (connectedDevice instanceof GaggimateDevice) {
       await this.instanceGaggimatePreparationDevice(search);
     }
@@ -874,6 +882,9 @@ export class BrewBrewingPreparationDeviceComponent
   ): Promise<boolean> {
     await this.uiAlert.showLoadingSpinner(message);
     const isThere = await search.find();
+    if (!isThere) {
+      search.giveUp();
+    }
     await this.uiAlert.hideLoadingSpinner();
     if (search.isGivenBack) {
       // The form was left, or another method chosen, before the machine answered.
@@ -1137,7 +1148,6 @@ export class BrewBrewingPreparationDeviceComponent
 
   private async instanceMove2PreparationDevice(
     search: MachineSearch,
-    connectedDevice: Move2Device,
     _brew: Brew = null,
   ) {
     if (
@@ -1169,68 +1179,12 @@ export class BrewBrewingPreparationDeviceComponent
       }
     }
 
-    await this.uiAlert.showLoadingSpinner(
+    // Not searched for all the time the form is open: the user is told, and
+    // "Connect again" asks for it.
+    await this.findBelowMessage(
+      search,
       'PREPARATION_DEVICE.TYPE_MOVE2.TRYING_ESTABLISHING_CONNECTION',
-      true,
     );
-
-    const connected = await this.connectMove2(search, connectedDevice);
-    if (search.isGivenBack) {
-      await this.uiAlert.hideLoadingSpinner();
-      return;
-    }
-    if (!connected) {
-      // Not searched for all the time the form is open: the user is told, and
-      // "Connect again" asks for it.
-      connectedDevice.destroy();
-    }
-
-    await this.uiAlert.hideLoadingSpinner();
-    if (search.isGivenBack) {
-      // While the message closed.
-      return;
-    }
-
-    if (connected) {
-      search.take();
-    } else {
-      this.uiAlert.showMessage(
-        'PREPARATION_DEVICE.TYPE_MOVE2.ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED',
-        'CARE',
-        'OK',
-        true,
-      );
-    }
-  }
-
-  /**
-   * Connects the machine and resolves whether it answered. Until it is
-   * destroyed, its driver goes on trying by itself, after a first try in vain
-   * as well as after a loss. It reports every connection alike: the first
-   * answer goes to the caller, a connection after it to the form.
-   */
-  private connectMove2(
-    search: MachineSearch,
-    connectedDevice: Move2Device,
-  ): Promise<boolean> {
-    return new Promise<boolean>((resolve) => {
-      let waiting = true;
-      const answer = (reached: boolean) => {
-        waiting = false;
-        resolve(reached);
-      };
-      void connectedDevice.connect(
-        () => (waiting ? answer(true) : this.showMove2Back(search)),
-        () => answer(false),
-        // A connection after a loss is told to the first callback as well.
-        undefined,
-        () => {
-          // The form stays as it is, whether the brew runs or is finished.
-          search.lost();
-          this.sayAway('SANREMO_MACHINE_AWAY_TITLE');
-        },
-      );
-    });
   }
 
   /** The group shows the state without a word; a screen reader hears it. */
@@ -1272,17 +1226,18 @@ export class BrewBrewingPreparationDeviceComponent
       driver: machine,
       method: this.preparation,
     });
-    const connected = await this.connectMove2(search, machine);
+    const isThere = await search.find();
     if (search.isGivenBack) {
       // Another method was chosen meanwhile, or the form was left.
       return;
     }
     this.connectingAgain.set(false);
-    if (!connected) {
+    if (!isThere) {
       this.sayAway('SANREMO_MACHINE_AWAY_TITLE');
       return;
     }
-    this.showMove2Back(search);
+    search.settle();
+    this.showMove2Back();
     const focused = document.activeElement;
     if (
       focused === document.body ||
@@ -1293,9 +1248,8 @@ export class BrewBrewingPreparationDeviceComponent
     }
   }
 
-  private showMove2Back(search: MachineSearch): void {
+  private showMove2Back(): void {
     this.setUIParams();
-    search.settle();
     this.uiToast.showInfoToast(
       'PREPARATION_DEVICE.TYPE_MOVE2.RECONNECTION_COULD_BE_ESTABLISHED',
     );
