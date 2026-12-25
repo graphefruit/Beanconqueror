@@ -132,14 +132,19 @@ const ROUND_STEPS = [
           <ion-icon aria-hidden="true" [name]="shown.icon" />
         }
         <span>
-          <span [class.long]="!!shown.short">{{
-            shown.word | translate: shown.params
-          }}</span>
+          <span [class.long]="!!shown.short">
+            <span>{{ shown.word | translate: shown.params }}</span>
+            @if (shown.machine) {
+              <span class="said">, {{ shown.machine }}</span>
+            }
+          </span>
           @if (shown.short) {
-            <span class="short">{{ shown.short | translate }}</span>
-          }
-          @if (shown.machine) {
-            <span class="visually-hidden">, {{ shown.machine }}</span>
+            <span class="short">
+              <span>{{ shown.short | translate }}</span>
+              @if (shown.machine) {
+                <span class="said">, {{ shown.machine }}</span>
+              }
+            </span>
           }
           @if (shown.secondsLeft !== undefined) {
             &ngsp;<span class="bq-figure">{{ shown.secondsLeft }}</span>

@@ -99,6 +99,12 @@
     padding-inline: calc(1.5 * var(--bq-space-1));
   }
 
+  // For a screen reader alone. It stays in the line, or Chromium would set a blank before
+  // its comma, as it does with .visually-hidden.
+  .said {
+    font-size: 0;
+  }
+
   // What the line does without, see ROUND_STEPS.
   .short-words .side .long {
     display: none;

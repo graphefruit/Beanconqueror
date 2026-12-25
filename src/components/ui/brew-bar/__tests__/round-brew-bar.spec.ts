@@ -26,12 +26,6 @@ import { BrewBarComponent } from '../brew-bar.component';
       font-family: Inter;
       overflow-wrap: break-word;
     }
-    .visually-hidden {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-    }
   `,
   template: `<div class="page" [style.width.px]="width()" [dir]="dir()">
     <app-brew-bar
@@ -81,27 +75,35 @@ describe('BrewBarComponent, the round bar', () => {
     return key.getAttribute('aria-disabled') === 'true';
   }
 
-  /** The texts of an element that are laid out, in their order. */
-  function texts(root: Element, unless: string): string {
-    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-    const parts: string[] = [];
-    for (let text = walker.nextNode(); text; text = walker.nextNode()) {
-      const parent = text.parentElement;
-      if (parent.checkVisibility() && !parent.closest(unless)) {
-        parts.push(text.nodeValue);
-      }
+  /**
+   * The texts in an element as a name is made of them: with a blank around each box that
+   * is not one of the line, also where it is hidden.
+   */
+  function texts(node: Node, unless: string): string {
+    if (!(node instanceof HTMLElement)) {
+      return node.nodeType === Node.TEXT_NODE ? node.nodeValue : '';
     }
-    return parts.join(' ').replace(/\s+/g, ' ').replace(/ ,/g, ',').trim();
+    const { display } = getComputedStyle(node);
+    const isLeftOut = display === 'none' || node.matches(unless);
+    const inside = isLeftOut
+      ? ''
+      : [...node.childNodes].map((child) => texts(child, unless)).join('');
+    return display === 'inline' ? inside : ` ${inside} `;
+  }
+
+  function tidy(text: string): string {
+    return text.replace(/\s+/g, ' ').trim();
   }
 
   /** What somebody sees on a button. */
   function word(key: Element): string {
-    return texts(key, '.visually-hidden');
+    return tidy(texts(key, '.said'));
   }
 
   /** What a screen reader says of it. */
   function name(key: Element): string {
-    return key.getAttribute('aria-label') ?? texts(key, '[aria-hidden="true"]');
+    const said = key.getAttribute('aria-label');
+    return said ?? tidy(texts(key, '[aria-hidden="true"]'));
   }
 
   /** The bar as its cases write it. */
