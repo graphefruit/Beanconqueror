@@ -61,6 +61,9 @@
               [readings]="session.readings"
               [warnings]="view.warnings()"
               [reference]="reference()"
+              [state]="view.state()"
+              [importsCurve]="view.importsCurve()"
+              [covered]="live.covers()"
               (told)="run($event)"
             />
           }

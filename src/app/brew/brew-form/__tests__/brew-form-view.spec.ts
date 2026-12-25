@@ -272,6 +272,21 @@ describe('the machine of a brew in its form', () => {
 
   afterEach(() => form.close());
 
+  it('has a card that says where its curve comes from if it sends none, without any other device, until the clock runs', async () => {
+    const machine = new StandInMachine();
+    machine.answers(PreparationDeviceType.GAGGIMATE);
+    TestBed.overrideProvider(MACHINE_OF_BREW, { useValue: machine });
+    form = new OpenedForm(BrewNewPage, {});
+    await form.filled();
+    expect(form.find('app-measuring-card').textContent).toContain(
+      'The curve comes with the import',
+    );
+
+    form.session.start();
+    await form.drawn();
+    expect(form.all('app-measuring-card').length).toBe(0);
+  });
+
   it('has its name in the bar, and one whose shots are imported offers that', async () => {
     const machine = new StandInMachine();
     machine.answers(PreparationDeviceType.GAGGIUINO);

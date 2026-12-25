@@ -1,0 +1,135 @@
+// Its place gives it the measures:
+//   --size         of the number
+//   --name-line    how high a line of the name below it is; --name-size, --name-weight and
+//                  --name-color where the name is more than a label
+//   --inset-block, --inset-inline   the room that is part of its key
+//   --place        with `fit`, how wide the place of the number is
+//   --layout       `grid` puts the name beside the number; with --rows `center`, --align and
+//                  --between, which keeps them apart
+:host {
+  position: relative;
+  display: block;
+}
+
+:host(:not(.fit)) {
+  --place: calc(var(--usual) * 1em);
+}
+
+.value {
+  display: var(--layout, block);
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: var(--rows, normal);
+  align-items: var(--align, start);
+  column-gap: var(--between, 0);
+  inline-size: 100%;
+  block-size: 100%;
+  margin: 0;
+  padding-block: var(--inset-block, 0);
+  padding-inline: var(--inset-inline, 0);
+  border: 0;
+  border-radius: var(--bq-radius-tile);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+}
+
+button.value {
+  cursor: pointer;
+
+  &:active {
+    background: var(--bq-surface-fill);
+  }
+
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: var(--ring-offset, var(--bq-focus-ring-offset));
+  }
+}
+
+.figure {
+  display: block;
+  font-size: var(--size);
+}
+
+.digits {
+  display: inline-block;
+  inline-size: var(--place);
+  text-align: var(--digits-at, end);
+
+  // `--needs` is how wide a number is that finds no room there.
+  > span {
+    font-size: min(1em, var(--place) / var(--needs, 1));
+  }
+
+  > .rest {
+    font-size: calc(
+      var(--rest-size) * min(1em, var(--place) / var(--needs, 1))
+    );
+  }
+}
+
+// Nothing stands behind it, so it begins where its name does.
+.bare {
+  --digits-at: start;
+}
+
+:host-context([dir='rtl']) .bare {
+  --digits-at: end;
+}
+
+// Clear of the tail of a comma, and as strong as the number is large.
+.underlined {
+  text-decoration: underline;
+  text-decoration-thickness: max(1px, 0.03em);
+  text-underline-offset: 0.14em;
+}
+
+:host(.quiet) .figure {
+  color: var(--bq-text-secondary);
+}
+
+:host(.fit) {
+  .figure {
+    line-height: 0.86;
+  }
+
+  small {
+    margin-inline-start: 0;
+    font-size: var(--unit-size);
+  }
+}
+
+.named {
+  --bq-sentence-figure-color: var(--bq-text-primary);
+  display: block;
+  min-width: 0;
+  color: var(--bq-text-secondary);
+  font-size: var(--bq-type-label);
+  line-height: var(--name-line, 1.35);
+  // Its column gets as wide as its longest word instead.
+  hyphens: manual;
+
+  app-line-name {
+    color: var(--name-color, inherit);
+    font-size: var(--name-size, inherit);
+    font-weight: var(--name-weight, inherit);
+  }
+}
+
+// A number in the name keeps to the line of its word, and is drawn smaller where it is long.
+:host(.towards) {
+  container-type: inline-size;
+
+  .named {
+    --bq-sentence-figure: min(
+      1.54em,
+      0.834 * var(--size),
+      (100cqi - 2.05em) / var(--number)
+    );
+  }
+}
+
+.state {
+  display: block;
+}

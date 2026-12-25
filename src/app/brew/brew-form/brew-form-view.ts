@@ -1,5 +1,6 @@
 import { computed, inject, Injectable, linkedSignal } from '@angular/core';
 
+import { MACHINE_CAPABILITIES } from '../../../brew-session/rules/machine-capabilities';
 import { keptView } from '../../../classes/angular/kept-view';
 import { storedOne } from '../../../stores/brews/brew-choice-rules';
 import type { BrewEntry } from '../../../stores/brews/brew-entry';
@@ -172,6 +173,16 @@ export class BrewFormView {
     readingCells(this.devices.facts(), this.devices.words()),
   );
   public readonly names = computed(() => cellsNamedBy(this.cells()));
+  /** Where the brew stands, for what measures it. */
+  public readonly state = this.shown(() => this.devices.facts().state);
+  /** The machine sends nothing in the shot to come, its curve is taken over afterwards. */
+  public readonly importsCurve = this.shown(() => {
+    const { machine, state } = this.devices.facts();
+    return (
+      state.phase === 'before' &&
+      MACHINE_CAPABILITIES[machine?.type]?.importOnly === true
+    );
+  });
   public readonly warnings = this.shown(() =>
     deviceWarnings(this.devices.facts(), this.devices.words()),
   );
@@ -202,7 +213,9 @@ export class BrewFormView {
         ...(this.machine().line || this.webhook()
           ? (['brewing'] as const)
           : []),
-        ...(this.cells().length > 0 ? (['measuring'] as const) : []),
+        ...(this.cells().length > 0 || this.importsCurve()
+          ? (['measuring'] as const)
+          : []),
         ...(this.facts.hasCurve() ? (['graph'] as const) : []),
         ...(this.isLocked() ? [] : (['adjust'] as const)),
       ]),
