@@ -212,8 +212,9 @@ export class BrewEntryState {
 
   /** For the next "+"; `at` is now, in unix seconds. */
   public kept(at: number): KeptEntry {
-    const { time } = this.measured();
-    return keptAt({ ...this.now(), entry: this.whole() }, at, time);
+    const { now, shot } = this.sources();
+    const held = { ...this.now(), entry: this.whole() };
+    return keptAt(held, at, { time: now.measured.time, shot });
   }
 
   private sources(): HeldSources {

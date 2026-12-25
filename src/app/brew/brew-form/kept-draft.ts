@@ -15,7 +15,10 @@ export class KeptDraft {
     this.kept = kept;
   }
 
-  public drop(): void {
-    this.kept = undefined;
+  /** With the uuid of a brew only if that is the one that waits. */
+  public drop(uuid = this.kept?.entry.uuid): void {
+    if (this.kept?.entry.uuid === uuid) {
+      this.kept = undefined;
+    }
   }
 }
