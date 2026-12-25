@@ -5,27 +5,28 @@
   height: 100%;
 }
 
-// Colours from the theme tokens, so the chart follows a theme change at once.
+// Colours from the theme tokens, so the chart follows a theme change at once. Its place can give
+// it other sizes (`--bq-chart-tick`, `--bq-chart-title`), another grid (`--bq-chart-grid`) and
+// words that stand clear of the lines behind them (`--bq-chart-halo`, the colour below it).
 text {
   fill: var(--bq-text-primary);
+  stroke: var(--bq-chart-halo, none);
+  stroke-width: 4px;
+  paint-order: stroke;
 }
 
-.tick {
+.tick,
+.zone {
   fill: var(--bq-text-secondary);
-  font-size: 0.75rem;
+  font-size: var(--bq-chart-tick, 0.75rem);
 }
 
 .title {
-  font-size: 0.875rem;
-}
-
-.zone {
-  fill: var(--bq-text-secondary);
-  font-size: 0.75rem;
+  font-size: var(--bq-chart-title, 0.875rem);
 }
 
 .grid {
-  stroke: var(--bq-border-subtle);
+  stroke: var(--bq-chart-grid, var(--bq-border-subtle));
   stroke-width: 1;
 }
 
