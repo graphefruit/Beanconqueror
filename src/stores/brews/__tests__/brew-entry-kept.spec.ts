@@ -1,8 +1,15 @@
 import { pick } from 'lodash';
 
+import { MACHINE_FACES } from '../../../app/brew/machines/machine-faces';
 import { PreparationDeviceType } from '../../../enums/preparationDevice/preparationDeviceType';
 import type { IMillBurr } from '../../../interfaces/mill/iMill';
-import { chooseBean, chooseMill, openOne } from '../brew-choice-rules';
+import {
+  chooseBean,
+  chooseMill,
+  openOne,
+  storedOne,
+} from '../brew-choice-rules';
+import type { BrewDraft } from '../brew-draft';
 import { otherGrinder } from '../brew-draft-mill-rules';
 import type { BrewEntry } from '../brew-entry';
 import { BrewWay, KeptEntry } from '../brew-entry-open-rules';
@@ -13,6 +20,8 @@ import {
   undoneChange,
   withChoice,
 } from '../brew-entry-undo-rules';
+import { prefillIndex } from '../brew-prefill-index';
+import { machineChoice } from '../machine-choice-rules';
 import {
   bean,
   brewAt,
@@ -379,6 +388,37 @@ describe('a brew that was put aside', () => {
         'brazil, v60, comandante: 24, 19 g, 96 °C, 260 g of water',
       );
       expect(back.uuid).toBe('new brew');
+    });
+  });
+
+  it('sets its machine aside with the method that is gone', () => {
+    const { SANREMO_YOU: type } = PreparationDeviceType;
+    const machine = { type, params: { selectedMode: 'P1', stopAtWeight: 36 } };
+    const { entry: left, ...kept } = putAside(kitchen(), {
+      by: 'method',
+      method: 'espresso',
+    });
+    const methods = [espresso({ finished: true }), v60()];
+    const { entry } = takeUp(
+      { ...kept, entry: { ...left, machine, stopFrom: 'own' } },
+      kitchen({ methods }),
+      {
+        atMachine: (before: BrewEntry, draft: BrewDraft) =>
+          machineChoice(before, draft, {
+            method: storedOne(methods, draft.values.method_of_preparation),
+            faces: MACHINE_FACES,
+            told: { connected: undefined },
+            index: () => prefillIndex([]),
+            brewsOf: () => [],
+          }),
+      },
+    );
+
+    expect(entry.draft.values.method_of_preparation).toBe('v60');
+    expect('machine' in entry || 'stopFrom' in entry).toBeFalse();
+    expect(pick(entry, ['aside', 'asideStopFrom'])).toEqual({
+      aside: machine,
+      asideStopFrom: 'own',
     });
   });
 

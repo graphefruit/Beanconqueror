@@ -3,7 +3,6 @@ import type { ClockTime } from '../../brew-session/rules/timer-status';
 import type { BrewFlow } from '../../classes/brew/brewFlow';
 import { REFERENCE_GRAPH_TYPE } from '../../enums/brews/referenceGraphType';
 import type { IBrew } from '../../interfaces/brew/iBrew';
-import type { IPreparationDeviceBrew } from '../../interfaces/brew/iPreparationDeviceBrew';
 import { storedSeconds } from '../core/local-day';
 import { jsonCopy } from '../core/read-only';
 import { optionKey, ReferenceKind } from '../graphs/reference-choice-rules';
@@ -37,6 +36,7 @@ import type {
 } from './brew-entry';
 import { asOpened, storedLayers, withoutChange } from './brew-entry-rules';
 import { BesideChoice, withChoice } from './brew-entry-undo-rules';
+import { machineOf } from './machine-choice-rules';
 import type { BrewRule } from './prefill-rules';
 
 /**
@@ -88,8 +88,6 @@ type NewWay = Exclude<BrewWay, { readonly by: 'kept' | 'edit' }>;
 export interface OpenSources extends ChoiceSources {
   /** The id of a new brew. */
   readonly uuid: string;
-  /** What a stored brew has chosen at its machine. */
-  readonly machineOf: (brew: IBrew) => IPreparationDeviceBrew | undefined;
   /** What goes along at the machine as an entry gets this draft, with another bean or method. */
   readonly atMachine: (entry: BrewEntry, draft: BrewDraft) => BesideChoice;
   /** A curve or a brew that can be chosen as reference, by its `optionKey()`. */
@@ -266,7 +264,7 @@ function openStored(brew: IBrew, sources: OpenSources): OpenedEntry {
   reconcileFormBeans(values);
   const { uuid, unix_timestamp } = stored.config;
   const at = storedSeconds(unix_timestamp);
-  const machine = sources.machineOf(stored);
+  const machine = machineOf(stored);
   const reference = storedReference(stored, sources);
   const entry: BrewEntry = {
     uuid,

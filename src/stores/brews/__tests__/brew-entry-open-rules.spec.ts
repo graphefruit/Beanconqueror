@@ -682,14 +682,19 @@ describe('a stored brew', () => {
   });
 
   it('has what was chosen at its machine, with a weight that nothing takes along', () => {
-    const machine = {
-      type: PreparationDeviceType.MOVE2,
+    const { MOVE2, NONE } = PreparationDeviceType;
+    const at = (type: PreparationDeviceType) => ({
+      type,
       params: { stopAtWeight: 36 },
-    };
-    const { entry } = edit(STORED, { machineOf: () => machine });
+    });
+    const made = (type: PreparationDeviceType) =>
+      edit({ ...STORED, preparationDeviceBrew: at(type) }).entry;
 
-    expect([entry.machine, entry.stopFrom]).toEqual([machine, 'form']);
-    expect('machine' in edit().entry).toBeFalse();
+    expect(made(MOVE2).machine).toEqual(at(MOVE2));
+    expect(made(MOVE2).stopFrom).toBe('form');
+    for (const entry of [made(NONE), edit().entry]) {
+      expect('machine' in entry || 'stopFrom' in entry).toBeFalse();
+    }
   });
 
   it('has the curve that it was drawn against, by its name where somebody finds it', () => {

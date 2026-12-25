@@ -201,7 +201,6 @@ export function sourcesOf(
     methodUsage: () => new Map(),
     index: () => index,
     vesselOf: () => '',
-    machineOf: () => undefined,
     atMachine: () => ({}),
     curveOf: () => undefined,
     ...changes,

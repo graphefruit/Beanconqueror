@@ -158,7 +158,6 @@ function sourcesOfApp(): OpenSources {
         vessels.entries(),
       ),
     // The rules of its machine have a comparison of their own.
-    machineOf: () => undefined,
     atMachine: () => ({}),
     curveOf: () => undefined,
   };
