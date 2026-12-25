@@ -254,6 +254,15 @@ describe('EarlierGrindsComponent', () => {
       expect(from).toBeGreaterThanOrEqual(0);
       expect(to).toBeLessThanOrEqual(300);
     }
+    // The first one follows the word, each further one begins a line of its own without a dot.
+    const [word, first, second] = texts();
+    expect(first.top).toBe(word.top);
+    expect([second.from, second.top > first.bottom]).toEqual([0, true]);
+    for (const text of page.all('.earlier, .earlier .text')) {
+      for (const at of ['::before', '::after']) {
+        expect(getComputedStyle(text, at).content).toBe('none');
+      }
+    }
     keys()[1].click();
     expect(page.host.told).toEqual([
       { do: 'take', field: 'grind_size', from: 'last', text: sentence },

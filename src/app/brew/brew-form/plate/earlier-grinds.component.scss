@@ -176,7 +176,8 @@ button {
   }
 }
 
-// Below a sentence on its card: texts of one size, one behind the other, as many lines as they take.
+// Below a sentence on its card: texts of one size, the first one behind the word and each further one
+// on a line of its own, as many lines as they take.
 // The key is as high as a finger needs, so nothing else has to stand below it.
 :host(.in-words) {
   flex-wrap: wrap;
@@ -208,15 +209,13 @@ button {
       overflow-wrap: break-word;
     }
 
-    + .earlier::before {
-      content: none;
-    }
+    + .earlier {
+      flex-basis: 100%;
+      justify-content: flex-start;
 
-    // Behind the last word, and not underlined with it.
-    &:not(:last-of-type) .text::after {
-      content: '·';
-      display: inline-block;
-      margin-inline-start: 0.28em;
+      &::before {
+        content: none;
+      }
     }
   }
 }

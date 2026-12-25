@@ -150,6 +150,19 @@ describe('GrindHistorySheetComponent', () => {
     expect(placeOf(sentence, '.brought').from).toBe(16);
   });
 
+  it('has the rating of a sentence beside what it has brought, on a phone of 320 as well', async () => {
+    for (const width of [PHONE, 320]) {
+      await page.resize(width);
+      const sentence = rows()[2];
+      const rated = placeOf(sentence, '.rated');
+      const brought = placeOf(sentence, '.brought');
+      expect(rated.top).withContext(`${width}`).toBeLessThan(brought.bottom);
+      expect(rated.to)
+        .withContext(`${width}`)
+        .toBe(width - 16);
+    }
+  });
+
   it('has all of it on any phone, one part below the other as the text gets larger', async () => {
     const down = (row: Element) =>
       ['.grind', '.brought', '.rated']

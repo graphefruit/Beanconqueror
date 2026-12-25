@@ -128,20 +128,25 @@ button {
   font-weight: 600;
 }
 
-// Phones of 320, and large text on others: what it has brought goes below.
-@container (width < 20em) {
+// Phones of 320, and large text on others: what it has brought goes below, beside its rating where
+// a sentence stands above both.
+@container (13em <= width < 20em) {
   .row {
     grid-template-columns: minmax(0, 1fr) auto;
   }
 
-  .row .brought {
+  .grind:not(.words) ~ .brought {
     grid-area: 2 / 1 / auto / span 2;
+  }
+
+  .words ~ .brought {
+    grid-column: 1;
   }
 }
 
 // Large text: one below the other.
 @container (width < 13em) {
-  .row.row {
+  .row {
     grid-template-columns: minmax(0, 1fr);
   }
 
