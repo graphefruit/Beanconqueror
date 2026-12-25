@@ -14,7 +14,7 @@ import {
 type MachineNews =
   /** It could not be reached as the brew began, and has sent nothing since. */
   | 'unreachable'
-  /** It answers no more. */
+  /** It answers no more, which its connection does not say. */
   | 'lost'
   /** It sends something, though the last search for it was in vain. */
   | 'sends';
@@ -80,7 +80,21 @@ export class BrewSources {
   public machineLost(): void {
     // Of one that could not be reached this is no news.
     if (untracked(this.machineNews) !== 'unreachable') {
-      this.machineNews.set('lost');
+      // A connection that says so itself also says that the machine is back.
+      const { machineAway } = untracked(this.connected);
+      this.machineNews.set(machineAway ? undefined : 'lost');
+    }
+  }
+
+  /**
+   * To call as it is let go, because it is looked for again or another method was chosen: what
+   * was heard of it says nothing of the next one. A recording that could not reach it stays one
+   * that has begun without its machine.
+   */
+  public machineGoes(): void {
+    const isRecorded = untracked(this.held) !== undefined;
+    if (!isRecorded || untracked(this.machineNews) !== 'unreachable') {
+      this.machineNews.set(undefined);
     }
   }
 

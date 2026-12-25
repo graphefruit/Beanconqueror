@@ -1788,7 +1788,10 @@ today shows both alike.
 The connection of a machine only says how the last search for it went. A brew hears more:
 that it answers no more (`machineLost()`), which counts as away until it sends something
 again, and that it sends something although it was looked for in vain (`machineAnswered()`).
-Nobody calls the first of them for the form of today: what that offers, says and shows
+A Move 2 is the exception, as its connection tells a loss itself: that then says as well
+when the machine is back. And what was heard of a machine ends as it is let go
+(`machineGoes()`), because another method is chosen or it is looked for again. Nobody calls
+the first and the last of these for the form of today: what that offers, says and shows
 would change with a loss.
 
 An attempt to connect can take seconds to fail, and the coffee is in the cup by

@@ -186,6 +186,46 @@ describe('BrewSources', () => {
       expect(machineIs()).toBe('there');
     });
 
+    it('that goes in the brew say that it is there once its connection does, though it has sent nothing since', () => {
+      sources.hold();
+      connect({ machineAway: true });
+      sources.machineLost();
+      expect(machineIs()).toBe('gone');
+
+      connect({ machineAway: false });
+      sources.follow();
+      expect(machineIs()).toBe('there');
+    });
+
+    describe('that is let go, as it is looked for again or another method is chosen,', () => {
+      it('say no more that it was lost', () => {
+        sources.hold();
+        sources.machineLost();
+        sources.machineGoes();
+        expect(machineIs()).toBe('there');
+      });
+
+      it('say no more that it sends something, where it was looked for in vain', () => {
+        connect({ machineAway: true });
+        sources.machineAnswered();
+        expect(machineIs()).toBe('there');
+
+        sources.machineGoes();
+        expect(machineIs()).toBe('missing');
+      });
+
+      it('say on that it is missing where the brew that runs could not reach it', () => {
+        sources.machineUnreachable();
+        sources.machineGoes();
+        expect(machineIs()).withContext('before the brew').toBe('there');
+
+        sources.hold();
+        sources.machineUnreachable();
+        sources.machineGoes();
+        expect(machineIs()).toBe('missing');
+      });
+    });
+
     describe('that was looked for in vain before the brew', () => {
       beforeEach(() => connect({ machineAway: true, thermometer: true }));
 
