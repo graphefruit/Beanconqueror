@@ -1700,7 +1700,13 @@
         "DELETED_BEAN": "eine gelöschte Bohne",
         "DELETED_BEANS": "gelöschte Bohnen",
         "DELETED_METHOD": "eine gelöschte Zubereitung",
-        "DELETED_GRINDER": "eine gelöschte Mühle"
+        "DELETED_GRINDER": "eine gelöschte Mühle",
+        "SHEET_TITLE": "Ausgefüllt wie",
+        "EMPTY": "Vorbelegung leeren",
+        "EMPTIED": "Vorbelegung geleert",
+        "EMPTIED_BACK": "Vorbelegung wieder da",
+        "DRAFT_STAYS": "Er bleibt, bis du ihn speicherst, neu beginnst oder die App beendest.",
+        "ANEW": "Neu beginnen"
     },
     "BREW_CHANGE": {
         "BEAN": "Bohne gewechselt",

@@ -170,13 +170,20 @@ function withoutText(
   });
 }
 
+/** The fields whose values were filled in, so that "Empty" would leave them out. */
+export function prefilledIn({
+  origins,
+}: Pick<BrewDraft, 'origins'>): readonly DraftField[] {
+  return FILLED.filter((field) => origins[field]?.kind === 'prefilled');
+}
+
 /**
  * "Empty": what was filled in goes, as if prefilling were off. Bean, method and grinder stay
  * chosen, several beans with their weights, and what somebody has entered stays as well.
  */
 export function withoutPrefilled(entry: BrewEntry): BrewEntry {
   const { values, origins } = entry.draft;
-  const filled = FILLED.filter((field) => origins[field]?.kind === 'prefilled');
+  const filled = prefilledIn(entry.draft);
   const goes = filled.filter((field) => !isOfParts(field, values));
   return withoutChange({
     ...entry,

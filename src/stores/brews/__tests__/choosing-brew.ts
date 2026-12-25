@@ -240,7 +240,8 @@ export class ChoosingBrew {
     return this.facts && seenChange(this.facts);
   }
 
-  private moment(): BrewMoment {
+  /** What its form shows now. */
+  public moment(): BrewMoment {
     const facts = factsOf(this.isDone ? { state: DONE } : {});
     const { writing, equipment } = this.sources;
     const words = {

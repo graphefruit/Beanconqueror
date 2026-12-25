@@ -1700,7 +1700,13 @@
         "DELETED_BEAN": "a deleted bean",
         "DELETED_BEANS": "deleted beans",
         "DELETED_METHOD": "a deleted preparation",
-        "DELETED_GRINDER": "a deleted grinder"
+        "DELETED_GRINDER": "a deleted grinder",
+        "SHEET_TITLE": "Filled in like",
+        "EMPTY": "Clear preset",
+        "EMPTIED": "Preset cleared",
+        "EMPTIED_BACK": "Preset is back",
+        "DRAFT_STAYS": "It stays until you save it, start anew or quit the app.",
+        "ANEW": "Start anew"
     },
     "BREW_CHANGE": {
         "BEAN": "Bean changed",

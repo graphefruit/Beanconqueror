@@ -3,6 +3,7 @@ import type { Provider } from '@angular/core';
 import { FlowSeriesBuffer } from '../../../components/brews/graph/flow-series-buffer';
 import { AutomaticSave } from './automatic-save';
 import { BrewDuties } from './brew-duties';
+import { BrewEmptying } from './brew-emptying';
 import { BrewEntryEditor } from './brew-entry-editor';
 import { BrewEntryState } from './brew-entry-state';
 import { BrewFormActions } from './brew-form-actions';
@@ -39,6 +40,7 @@ export function provideBrewForm(mode: BrewFormMode): Provider[] {
     { provide: BREW_SESSION, useFactory: openedSession },
     AutomaticSave,
     BrewDuties,
+    BrewEmptying,
     BrewEntryEditor,
     BrewEntryState,
     BrewFormActions,

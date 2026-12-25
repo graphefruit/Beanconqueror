@@ -1,0 +1,46 @@
+// The mark, the picture and the words side by side, as in the other choosers of a brew.
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--bq-space-3);
+  padding-block: var(--bq-space-1);
+  container-type: inline-size;
+}
+
+.words {
+  flex: 1;
+  min-width: 0;
+}
+
+.label {
+  display: block;
+  overflow-wrap: break-word;
+}
+
+.hint {
+  --bq-sentence-ink: var(--bq-text-primary);
+  display: block;
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+ion-radio-group {
+  display: block;
+}
+
+ion-radio::part(label) {
+  flex: 1;
+}
+
+.end {
+  display: block;
+  height: 1px;
+}
+
+// With very large text the words need the room of the picture.
+@container (max-width: 12em) {
+  app-thumb {
+    display: none;
+  }
+}
