@@ -24,6 +24,12 @@ export type EndSettings = Pick<
   | 'pressure_threshold_stop_shot_bar'
 >;
 
+/** What a machine can tell of the end of its shot besides reporting it. */
+export type EndingMachine = Pick<
+  BrewMachine,
+  'brewsOn' | 'endsUnseen' | 'runningShot'
+>;
+
 /** What the end asks the brew each time it needs it, so that none of it is kept twice. */
 export interface MeasuredEndOptions {
   /** Whole seconds of the clock of the brew. */
@@ -44,7 +50,7 @@ export interface MeasuredEndOptions {
   readonly programWeight: () => number | undefined;
   readonly settings: () => EndSettings;
   /** What uses its machine, undefined without one, see MachineLink. */
-  readonly machine: () => BrewMachine | undefined;
+  readonly machine: () => EndingMachine | undefined;
   /** Stands for one listening to that, see MachineLink. */
   readonly listening: () => object | undefined;
   /** It has reported the end of the shot, see BrewEnd. */

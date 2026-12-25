@@ -1,15 +1,11 @@
 import { PreparationDeviceType } from '../../enums/preparationDevice/preparationDeviceType';
-import type { BrewMachine } from '../machines/brew-machine';
-import { MeasuredEnd } from '../measured-end';
+import { MeasuredEnd, type EndingMachine } from '../measured-end';
 import type { StopCause } from '../rules/machine-stop-rules';
 import { sourcesOf, type ConnectedForBrew } from '../rules/measure-sources';
 import { NO_DEVICES } from './path-by-hand';
 import { ESPRESSO, RecorderByHand, steady } from './recorder-by-hand';
 
 const { MOVE2, SANREMO_YOU, XENIA } = PreparationDeviceType;
-
-/** What a brew asks its machine for its end; a part that cannot tell leaves it out. */
-type AskedMachine = Pick<BrewMachine, 'brewsOn' | 'endsUnseen' | 'runningShot'>;
 
 /**
  * When a running shot is over by what is measured of it. The rules behind it have specs of their
@@ -21,7 +17,7 @@ describe('The end of a brew by what is measured', () => {
   let brew: RecorderByHand;
   let end: MeasuredEnd;
   let connected: ConnectedForBrew;
-  let machine: AskedMachine | undefined;
+  let machine: EndingMachine | undefined;
   /** What the brew answers. */
   let is: {
     awaitsShot: boolean;
@@ -74,7 +70,7 @@ describe('The end of a brew by what is measured', () => {
         dose: () => 18,
         programWeight: () => programWeight,
         settings: () => settings,
-        machine: () => machine as BrewMachine | undefined,
+        machine: () => machine,
         listening: () => listening,
         machineHasEnded: () => is.machineHasEnded,
         recorder: brew.recorder,
