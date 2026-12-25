@@ -7,7 +7,9 @@ import { closeOutline } from 'ionicons/icons';
 import { TranslateService } from '@ngx-translate/core';
 
 import { appTextScale, isLargeText } from '../classes/angular/text-scale';
+import type { MessageHost } from '../interfaces/overlay/message-host';
 import { Announcer } from './a11y/announcer.service';
+import { focusWhenShown } from './a11y/focus-when-shown';
 import { ScreenReaderState } from './a11y/screen-reader-state.service';
 
 export const INFO_TOAST_DURATION_MS = 2000;
@@ -38,6 +40,21 @@ export interface ToastAction {
   readonly run: () => Promise<boolean>;
   /** It leads on elsewhere: the toast closes and `run` is not awaited. */
   readonly closes?: true;
+}
+
+/** A message at the foot of the screen, such as one with "Undo". */
+export interface FootMessage {
+  /** Closes it with that screen, as there is nothing left there to take back. */
+  readonly until?: DestroyRef;
+  /** It leaves this free, e.g. the bar of a form, else the "+" of the list shown or the tab bar. */
+  readonly above?: HTMLElement;
+  /** It takes the place of the message with that key that is still shown. */
+  readonly key?: string;
+  /**
+   * Its keys are easy to see and to reach: they look like keys and are as large as any other,
+   * Tab and a screen reader come to them from a dialog, too, and give the focus back from there.
+   */
+  readonly inReach?: boolean;
 }
 
 /**
@@ -89,6 +106,7 @@ const WRAPPED_BUTTONS =
   '.toast-layout-stacked .toast-button-group { flex-shrink: 0; flex-wrap: wrap; width: auto; }';
 
 export const STACKED_CLASS = 'bq-toast-stacked';
+export const IN_REACH_CLASS = 'bq-toast-in-reach';
 
 /**
  * Buttons below the message where beside it they would squeeze it or not
@@ -102,19 +120,64 @@ export function isStacked(
   return actions > 1 || (actions > 0 && large);
 }
 
+/** What is shown at the foot of the screen, beside where and for how long. */
+interface ToastAtFoot {
+  readonly message: string;
+  readonly buttons: ToastButton[];
+  readonly duration: number;
+  /** What a screen reader hears instead of the message. */
+  readonly said?: string;
+  /** For a button that changes the toast it stands in. */
+  readonly made?: (toast: HTMLIonToastElement) => void;
+}
+
 /** The options of a toast whose buttons may have to go below its message. */
-function stackedIfNeeded(
+function layoutOf(
   buttons: ToastButton[],
+  inReach = false,
 ): Pick<ToastOptions, 'buttons' | 'layout' | 'cssClass'> {
-  return isStacked(buttons, isLargeText(appTextScale()()))
-    ? { buttons, layout: 'stacked', cssClass: STACKED_CLASS }
-    : { buttons };
+  const stacked = isStacked(buttons, isLargeText(appTextScale()()));
+  const looks = [
+    ...(stacked ? [STACKED_CLASS] : []),
+    ...(inReach ? [IN_REACH_CLASS] : []),
+  ];
+  return {
+    buttons,
+    ...(stacked && { layout: 'stacked' }),
+    ...(looks.length > 0 && { cssClass: looks.join(' ') }),
+  };
 }
 
 function wrapButtons(toast: HTMLElement): void {
   const style = document.createElement('style');
   style.textContent = WRAPPED_BUTTONS;
   toast.shadowRoot?.append(style);
+}
+
+/**
+ * Tells whoever keeps the focus in a dialog that the keys of `toast` are in
+ * use, too. As it closes, the focus goes back from there to what had it
+ * before; on its way out of a dialog it passes a guard that nobody sees
+ * (`OverlayStackA11yService`).
+ */
+function bringInReach(toast: HTMLIonToastElement): void {
+  (toast as MessageHost).isInReach = true;
+  let before: HTMLElement | undefined;
+  const note = ({ target }: FocusEvent) => {
+    if (
+      target instanceof HTMLElement &&
+      !target.closest('ion-toast, [aria-hidden="true"]')
+    ) {
+      before = target;
+    }
+  };
+  document.addEventListener('focusout', note);
+  toast.addEventListener('ionToastWillDismiss', () => {
+    document.removeEventListener('focusout', note);
+    if (document.activeElement === toast) {
+      focusWhenShown(before);
+    }
+  });
 }
 
 /** Shown, and on the page shown, not one hidden below it. */
@@ -268,14 +331,24 @@ export class UIToast {
     void this.present(toast, said ?? message);
   }
 
-  public async showInfoToastBottom(_message: string) {
+  /**
+   * With `at`, it stands where a message with a button does, e.g. as the answer
+   * to one.
+   */
+  public async showInfoToastBottom(_message: string, at?: FootMessage) {
     const message = this.translate.instant(_message);
+    const buttons = [this.closeButton()];
+    const duration = this.infoToastDuration();
+    if (at) {
+      void this.showAtFoot({ message, buttons, duration }, at);
+      return;
+    }
     const toast = await this.toastController.create({
-      message: message,
-      duration: this.infoToastDuration(),
+      message,
+      duration,
       position: 'bottom',
       animated: false,
-      buttons: [this.closeButton()],
+      buttons,
     });
     void this.present(toast, message);
   }
@@ -283,30 +356,23 @@ export class UIToast {
   /**
    * Says what was just done and offers to take it back; resolves whether
    * "Undo" was chosen. The message stays in the overlay, so it is not lost
-   * when the page under it renders again. With `until`, it closes with that
-   * screen, as there is nothing left there to take back; with `above`, it
-   * leaves that element free, e.g. the buttons at the foot of a form, else
-   * the "+" of the list shown or the tab bar. `said` is what a screen reader
-   * hears instead of the message, when it tells more than the short message
-   * shows. `key` as with `showInfoToast`.
+   * when the page under it renders again.
    */
   public async showUndoToast(
     _message: string,
     params?: Record<string, string>,
     {
-      until,
-      above,
       said,
       also,
-      key,
-    }: {
-      until?: DestroyRef;
-      above?: HTMLElement;
-      /** What a screen reader hears instead of the message. */
+      ...at
+    }: FootMessage & {
+      /**
+       * What a screen reader hears instead of the message, when it tells more
+       * than the short message shows.
+       */
       said?: string;
       /** Buttons before "Undo", e.g. "Copy IDs". */
       also?: readonly ToastAction[];
-      key?: string;
     } = {},
   ): Promise<boolean> {
     const message = this.translate.instant(_message, params) as string;
@@ -319,25 +385,46 @@ export class UIToast {
       { text: undo, role: 'undo' },
       this.closeButton(),
     ];
+    const role = await this.showAtFoot(
+      {
+        message,
+        buttons,
+        duration: this.undoSeconds() * 1000,
+        // Said with the button, which a screen reader user has to find in time.
+        said: `${said ?? message}, ${undo}`,
+        made: (toast) => (shown.toast = toast),
+      },
+      at,
+    );
+    return role === 'undo';
+  }
+
+  /** Resolves to the role it closes with; undefined where its screen has closed already. */
+  private async showAtFoot(
+    { message, buttons, duration, said, made }: ToastAtFoot,
+    { until, above, key, inReach }: FootMessage,
+  ): Promise<string | undefined> {
     const toast = await this.toastController.create({
-      message: message,
-      duration: this.undoSeconds() * 1000,
+      message,
+      duration,
       position: 'bottom',
       positionAnchor: above ?? footAnchor(document),
       animated: false,
-      ...stackedIfNeeded(buttons),
+      ...layoutOf(buttons, inReach),
     });
-    shown.toast = toast;
-    const stop = this.tie(toast, until);
-    if (stop === false) {
-      return false;
+    made?.(toast);
+    const untie = this.tie(toast, until);
+    if (untie === false) {
+      return undefined;
     }
     this.replaceBy(toast, key);
-    // Said with the button, which a screen reader user has to find in time.
-    await this.present(toast, `${said ?? message}, ${undo}`);
+    if (inReach) {
+      bringInReach(toast);
+    }
+    await this.present(toast, said ?? message);
     const { role } = await toast.onDidDismiss();
-    stop?.();
-    return role === 'undo';
+    untie?.();
+    return role;
   }
 
   /**
@@ -389,27 +476,23 @@ export class UIToast {
    * Says something and offers one thing to do about it, `_action`, such as
    * "Discard" of a draft that was kept; resolves whether that was chosen.
    * Stays as long as a message with "Undo", the time to reach the button.
-   * `key` as with `showInfoToast`.
    */
   public async showActionToast(
     _message: string,
     _action: string,
-    { key }: { key?: string } = {},
+    at: FootMessage = {},
   ): Promise<boolean> {
     const message = this.translate.instant(_message) as string;
     const action = this.translate.instant(_action) as string;
-    const buttons = [{ text: action, role: 'action' }, this.closeButton()];
-    const toast = await this.toastController.create({
-      message: message,
-      duration: this.undoSeconds() * 1000,
-      position: 'bottom',
-      positionAnchor: footAnchor(document),
-      animated: false,
-      ...stackedIfNeeded(buttons),
-    });
-    this.replaceBy(toast, key);
-    await this.present(toast, `${message}, ${action}`);
-    const { role } = await toast.onDidDismiss();
+    const role = await this.showAtFoot(
+      {
+        message,
+        buttons: [{ text: action, role: 'action' }, this.closeButton()],
+        duration: this.undoSeconds() * 1000,
+        said: `${message}, ${action}`,
+      },
+      at,
+    );
     return role === 'action';
   }
 
