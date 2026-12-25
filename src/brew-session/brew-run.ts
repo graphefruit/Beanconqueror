@@ -271,7 +271,9 @@ export class BrewRun implements FormerFormSession {
 
   public load(shot: LoadedShot | undefined): boolean {
     const phase = this.progress.phase();
-    if (phase !== 'before' && phase !== 'done') {
+    const isFree = phase === 'before' || phase === 'done';
+    // The machine of a series can begin its next shot at any time, and that would go into this one.
+    if (!isFree || this.mode.shots === 'series') {
       return false;
     }
     this.progress.pass(() => {

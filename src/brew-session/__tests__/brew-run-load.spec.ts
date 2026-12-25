@@ -1,7 +1,7 @@
 import { BrewFlow } from '../../classes/brew/brewFlow';
 import { PreparationDeviceType } from '../../enums/preparationDevice/preparationDeviceType';
 import { advance, useFakeClock } from '../../test-utils/fake-clock';
-import { STORED_BREW } from '../brew-modes';
+import { BARISTA_SERIES, STORED_BREW } from '../brew-modes';
 import type { BrewEvent, LoadedShot, Shot } from '../brew-session';
 import { RecordedPressure, RecordedScale } from './recorded-devices';
 import { SessionByHand } from './session-by-hand';
@@ -296,6 +296,16 @@ describe('A shot that a brew session shows', () => {
     expect(hand.run.clock.status().started).toBeFalse();
     hand.run.resume('button');
     expect(hand.run.state().phase).toBe('done');
+  });
+
+  it('is none in a series, whose machine can begin the next one at any time', () => {
+    open({ mode: BARISTA_SERIES });
+
+    for (const shot of [anImport(), undefined]) {
+      expect(hand.run.load(shot)).toBeFalse();
+      expect(hand.run.state()).toEqual({ phase: 'before' });
+      expect(hand.run.hasData()).toBeFalse();
+    }
   });
 
   it('is none in place of a brew that waits, gets ready or runs', () => {

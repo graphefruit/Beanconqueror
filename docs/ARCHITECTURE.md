@@ -2261,7 +2261,7 @@ rules, data classes, interfaces src/stores/**/*-rules.ts, src/brew-session/rules
   away. Any other can only begin anew, as its time stands there like one that was typed.
   Beside a shot that cannot go on the devices are as before a brew, whatever was there
   before it: a scale is read again that the stop of a brew has left. While a brew waits or
-  runs none is taken.
+  runs none is taken, and none in a series, whose machine can begin the next at any time.
 - Where a brew stands is one fact, held by `BrewProgress`
   (`src/brew-session/brew-progress.ts`): before the start, waiting for the first weight or
   for its machine, getting ready, running, or over. The parts go by it at once. For a view
