@@ -147,20 +147,24 @@ export class OutsideLabels implements LiveLabels {
     return figure ?? this.spec.format(y);
   }
 
-  /** Aligns the texts beside the plot on `side` with its edge; `room` is how wide one can be. */
+  /**
+   * Aligns the texts beside the plot on `side` with its edge; `room` is how wide one can be. None
+   * touches the edge of the screen, from which a place without a gutter keeps away by itself.
+   */
   private columnOn(
     side: LiveSide,
     { ctx, r, u }: Frame,
   ): { x: number; room: number } {
     const { left, width } = u.bbox;
+    const outer = Math.min(EDGE_PX, this.spec.margin) * r;
     if (side === 'left') {
       ctx.textAlign = 'right';
       const x = left - EDGE_PX * r;
-      return { x, room: x - EDGE_PX * r };
+      return { x, room: x - outer };
     }
     ctx.textAlign = 'left';
     const x = left + width + EDGE_PX * r;
-    return { x, room: ctx.canvas.width - x - EDGE_PX * r };
+    return { x, room: ctx.canvas.width - x - outer };
   }
 
   /** The stop weight at its line; without an axis beside it the number has its unit with it. */

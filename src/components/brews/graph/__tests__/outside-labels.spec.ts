@@ -22,6 +22,8 @@ interface Box {
 
 interface Text extends Box {
   readonly text: string;
+  /** Its letters are pressed together, as it is wider than it may be. */
+  readonly isSqueezed: boolean;
 }
 
 const DRIP: ChartAnnotation = {
@@ -73,16 +75,19 @@ describe('OutsideLabels', () => {
       text: string,
       x: number,
       y: number,
+      room = Infinity,
     ) {
       const { width, actualBoundingBoxAscent, actualBoundingBoxDescent } =
         this.measureText(text);
-      const left = this.textAlign === 'right' ? x - width : x;
+      const drawn = Math.min(width, room);
+      const left = this.textAlign === 'right' ? x - drawn : x;
       texts.push({
         text,
         left,
-        right: left + width,
+        right: left + drawn,
         top: y - actualBoundingBoxAscent,
         bottom: y + actualBoundingBoxDescent,
+        isSqueezed: drawn < width,
       });
     });
     spyOn(prototype, 'fillRect').and.callFake((x, y, width, height) =>
@@ -121,6 +126,8 @@ describe('OutsideLabels', () => {
     readonly height?: number;
     /** The text size of the user, 1 at first. */
     readonly text?: number;
+    /** The gutter of the page in CSS px. */
+    readonly gutter?: number;
     /** Where the settings begin and end the weight. */
     readonly weight?: Settings['graph_weight']['ESPRESSO'];
     readonly ids?: readonly FixedSeriesId[];
@@ -132,12 +139,14 @@ describe('OutsideLabels', () => {
     width = 390,
     height = 492,
     text = 1,
+    gutter = 16,
     weight = { lower: 0, upper: 50 },
     ids = ['weight', 'pressure'],
     marks = [],
     ...options
   }: Look = {}): Promise<void> {
     document.documentElement.style.fontSize = `${16 * text}px`;
+    host.style.setProperty('--bq-gutter', `${gutter}px`);
     const axisSettings = new Settings();
     axisSettings.graph_weight.ESPRESSO = weight;
     renderer = new UplotRenderer([], {
@@ -238,16 +247,18 @@ describe('OutsideLabels', () => {
       expect(area()).toEqual(before);
     });
 
-    it('squeeze a number of a kilogram rather than cut it off', async () => {
-      await open({ text: 1.4, width: 320 });
-      const widths: unknown[] = [];
-      (CanvasRenderingContext2D.prototype.fillText as jasmine.Spy).and.callFake(
-        (text: string, x: number, _y: number, width: number) =>
-          widths.push([text, x - width >= 0]),
-      );
-      await weigh(1, 900);
-      expect(widths).toContain(['1.200', true]);
-    });
+    for (const [gutter, edge] of [
+      [16, 4],
+      [0, 0],
+    ] as const) {
+      it(`squeeze a number of a kilogram rather than cut it off (gutter ${gutter})`, async () => {
+        await open({ text: 2, width: 320, gutter });
+        await weigh(1, 900);
+        const { left, isSqueezed } = find('1.200');
+        expect(isSqueezed).toBeTrue();
+        expect(left).toBe(edge * ratio());
+      });
+    }
 
     it('are the highest ones alone at a large text size, that of the right axis with its unit', async () => {
       await open({ text: 2, width: 320, height: 300 });
@@ -270,8 +281,7 @@ describe('OutsideLabels', () => {
       await open();
       const phone = area();
       renderer.destroy();
-      host.style.setProperty('--bq-gutter', '24px');
-      await open();
+      await open({ gutter: 24 });
       expect(area().left - phone.left).toBe(8 * ratio());
       expect(phone.right - area().right).toBe(8 * ratio());
     });
@@ -463,22 +473,26 @@ describe('OutsideLabels', () => {
     });
   });
 
-  // Where a label could lie on a line or on another one: at each size, with each set of marks.
-  for (const [width, height, text] of [
-    [390, 492, 1],
-    [320, 300, 1],
-    [390, 400, 1.3],
-    [320, 260, 2],
-    [844, 330, 1],
+  // Where a label could lie on a line or on another one, or have too little room: at each size,
+  // with each set of marks, on a page with its gutter and in a place that needs none.
+  for (const [width, height, text, gutter] of [
+    [390, 492, 1, 16],
+    [320, 300, 1, 12],
+    [390, 400, 1.3, 16],
+    [320, 260, 2, 12],
+    [844, 330, 1, 16],
+    [600, 330, 1, 0],
+    [600, 330, 1.3, 0],
+    [320, 260, 2, 0],
   ] as const) {
-    it(`leaves the plot to the lines and covers nothing (${width} × ${height}, text ${text})`, async () => {
+    it(`leaves the plot to the lines and covers nothing (${width} × ${height}, text ${text}, gutter ${gutter})`, async () => {
       const cases = [[], [DRIP], [PREINFUSION], [PREINFUSION, DRIP]].flatMap(
         (marks) =>
           [undefined, 2, 24, 36, 48.5, 60].map((grams) =>
             grams === undefined ? marks : [...marks, stopAt(grams)],
           ),
       );
-      await open({ width, height, text });
+      await open({ width, height, text, gutter });
       const canvas = { left: 0, top: 0, right: 0, bottom: 0 };
       const found: string[] = [];
       for (const marks of cases) {
@@ -500,6 +514,9 @@ describe('OutsideLabels', () => {
             one.bottom > canvas.bottom
           ) {
             found.push(`${one.text} is cut off: ${state.join()}`);
+          }
+          if (one.isSqueezed) {
+            found.push(`${one.text} is squeezed: ${state.join()}`);
           }
           for (const other of texts.slice(i + 1)) {
             if (touch(one, other)) {
