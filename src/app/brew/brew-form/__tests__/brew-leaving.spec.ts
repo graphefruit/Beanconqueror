@@ -15,6 +15,7 @@ import { runFramesAtOnce } from '../../../../test-utils/frames-at-once';
 import { shotOf } from '../../../../test-utils/stand-in-session';
 import { tap } from '../../../../test-utils/tap';
 import { AutomaticSave } from '../automatic-save';
+import { BrewDrafts } from '../brew-drafts';
 import { BrewDuties } from '../brew-duties';
 import { BrewFormActions } from '../brew-form-actions';
 import { BrewFormSave } from '../brew-form-save';
@@ -300,6 +301,18 @@ describe('leaving the form of a brew', () => {
       expect(form.closed).toBe(1);
       expect(waiting()).toBe(draft);
       expect(form.messages.texts).toEqual([KEPT]);
+    });
+
+    it('that "+" goes on with is spoken of no more', async () => {
+      form = new OpenedForm<Page>(BrewNewPage);
+      TestBed.inject(KeptDraft).keep(draftOf('this morning'));
+      void TestBed.inject(BrewDrafts).tellKept();
+      expect(form.messages.texts).toEqual([KEPT]);
+
+      await form.filled();
+
+      expect(form.messages.texts).toEqual([]);
+      expect(waiting()).toBeDefined();
     });
 
     it('that is changed is asked for, and is the same one draft', async () => {
@@ -594,6 +607,16 @@ describe('leaving the form of a brew', () => {
       expect(noteOf()).toBe('for guests');
       expect([opened, closedBy]).toEqual([1, 1]);
       expect(form.messages.texts).toEqual([KEPT]);
+    });
+
+    it('opens it once where somebody taps twice', async () => {
+      await openNew();
+      enter('note', 'for guests');
+
+      const taps = await Promise.all([goOn(), goOn()]);
+
+      expect(taps).toEqual([true, false]);
+      expect([opened, closedBy]).toEqual([1, 1]);
     });
 
     it('asks where that would replace another draft', async () => {

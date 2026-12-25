@@ -67,7 +67,6 @@ export class BrewLeaving {
   private hadFocus: Element | null = null;
   /** The page that somebody leaves the form for. */
   private goesTo: (() => unknown) | undefined;
-  private isAsking = false;
 
   /** The brew is open. */
   public begin(): void {
@@ -85,13 +84,15 @@ export class BrewLeaving {
 
   /** `open` shows the page once the form has closed. False where that stays open. */
   public async leaveFor(open: () => unknown): Promise<boolean> {
-    if (this.isAsking) {
+    if (this.goesTo) {
       return false;
     }
     this.goesTo = open;
-    const isLeft = await this.guard.leave();
-    this.goesTo = undefined;
-    return isLeft;
+    try {
+      return await this.guard.leave();
+    } finally {
+      this.goesTo = undefined;
+    }
   }
 
   /** As it would be put aside now. */
@@ -136,10 +137,7 @@ export class BrewLeaving {
     if (typeof leaving === 'string') {
       return leaving === 'keeps' ? 'keep' : 'stay';
     }
-    this.isAsking = true;
-    const answer = await this.askAbout(leaving, end);
-    this.isAsking = false;
-    return answer;
+    return this.askAbout(leaving, end);
   }
 
   /** A brew can begin or end meanwhile: then it is another question, and the form stays. */
