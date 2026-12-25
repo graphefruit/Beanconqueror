@@ -305,6 +305,23 @@ describe('RecipeRowComponent', () => {
         'Stopp bei Gewicht, Gramm',
       );
     });
+
+    it('keeps its boxes in line where a name takes two of them', async () => {
+      await page.speak('en');
+      await show({
+        dose: missing(DOSE),
+        target: missing(WATER),
+        beside: missing(TEMPERATURE),
+        way: 'bar',
+      });
+      const [dose, target, beside] = boxes().map((box) => page.place(box));
+      const words = page.place('.target .name label .whole');
+
+      expect(words.bottom - words.top).toBeGreaterThan(30);
+      expect(words.from - target.from).toBeCloseTo(11, 0);
+      expect([dose.top, dose.bottom]).toEqual([target.top, target.bottom]);
+      expect([beside.top, beside.bottom]).toEqual([target.top, target.bottom]);
+    });
   });
 
   describe('of the first brew of all', () => {
@@ -391,7 +408,7 @@ describe('RecipeRowComponent', () => {
       [552, 100],
     ] as const;
 
-    it('stands side by side as long as it has room, and nothing is cut', async () => {
+    it('stands side by side as long as it has room, and nothing is cut in either language', async () => {
       for (const recipe of [
         ESPRESSO,
         FILTER,
@@ -401,8 +418,13 @@ describe('RecipeRowComponent', () => {
       ]) {
         await show(recipe);
         for (const [width, textSize] of SIZES) {
-          const context = `${read()[0]} at ${width}, ${textSize} %`;
           await page.resize(width, textSize);
+          await page.speak('en');
+          expect(fits())
+            .withContext(`${read()[0]} at ${width}, ${textSize} %`)
+            .toBeTrue();
+          await page.speak('de');
+          const context = `${read()[0]} at ${width}, ${textSize} %`;
           expect(fits()).withContext(context).toBeTrue();
           if (recipe === ESPRESSO || recipe === FILTER) {
             const [dose, target, beside] = fields().map((field) =>

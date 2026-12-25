@@ -92,10 +92,12 @@
   border-inline-start: 1px solid var(--bq-card-line);
 }
 
-// Boxes stand 8 apart, whatever is beside them.
+// Boxes stand 8 apart, whatever is beside them, and are as high as the highest. None is
+// narrower than the longest word of its name.
 .box {
   grid-row: 1 / -1;
-  align-self: start;
+  align-self: stretch;
+  min-width: min-content;
 }
 
 .dose.box {
