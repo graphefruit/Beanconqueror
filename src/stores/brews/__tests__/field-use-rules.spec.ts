@@ -18,6 +18,7 @@ import {
   WEIGHED,
   type Given,
 } from './field-facts';
+import { correctedTo } from './played-brew';
 
 describe('a field of a brew', () => {
   const inState = (state: FieldState, given: Given) =>
@@ -122,7 +123,7 @@ describe('an amount', () => {
       return KEYS.filter((key) => isWeighed(key, facts));
     };
     const corrected = {
-      brew_beverage_quantity: { brew_beverage_quantity: 36.2 },
+      brew_beverage_quantity: correctedTo({ brew_beverage_quantity: 36.2 }),
     };
 
     expect(weighed(DONE)).toEqual(['brew_beverage_quantity']);

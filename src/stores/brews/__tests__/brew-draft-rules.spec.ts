@@ -294,6 +294,25 @@ describe('valuesOfBrew', () => {
       }),
     ).toEqual({ ...EMPTY_VALUES, grind_size: '14', grind_weight: 18 });
   });
+
+  it('reads a number that an older version has stored as a text', () => {
+    const values = valuesOfBrew({
+      grind_weight: '18,5',
+      brew_time: '185',
+      tds: '',
+      rating: null,
+      brew_quantity: 'about 250',
+      // Those of texts stay texts.
+      grind_size: '14',
+    });
+
+    expect(values).toEqual({
+      ...EMPTY_VALUES,
+      grind_weight: 18.5,
+      brew_time: 185,
+      grind_size: '14',
+    });
+  });
 });
 
 describe('takenMachine', () => {

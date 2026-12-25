@@ -18,7 +18,7 @@ import {
   newBrewStop,
   StartStop,
 } from '../preparations/stop-weight-rules';
-import type { BrewDraft } from './brew-draft';
+import type { BrewDraft, DraftValues } from './brew-draft';
 import { takenMachine, valuesOfBrew } from './brew-draft-rules';
 import type { BrewEntry, UndoStep } from './brew-entry';
 import { hasStoredShot } from './brew-entry-rules';
@@ -159,12 +159,32 @@ function kindMadeAt(
   entry: BrewEntry,
   { values }: BrewDraft,
 ): PreparationDeviceType | undefined {
+  return isAsMade(entry, values) ? machineOf(entry.stored)?.type : undefined;
+}
+
+/** Whether a stored brew still has its shot, and the method that it was made with. */
+function isAsMade(
+  entry: BrewEntry,
+  { method_of_preparation }: Readonly<DraftValues>,
+): boolean {
   const { stored } = entry;
-  const isItsOwn =
-    stored &&
+  return (
+    !!stored &&
     hasStoredShot(entry) &&
-    valuesOfBrew(stored).method_of_preparation === values.method_of_preparation;
-  return isItsOwn ? machineOf(stored)?.type : undefined;
+    valuesOfBrew(stored).method_of_preparation === method_of_preparation
+  );
+}
+
+/**
+ * What is stored with a brew of its machine. What nobody can read there of a stored one stays
+ * as it is, as long as that is the brew which was made.
+ */
+export function machineToStore(
+  entry: BrewEntry,
+): IPreparationDeviceBrew | undefined {
+  const { machine, stored, draft } = entry;
+  const isUnread = isAsMade(entry, draft.values) && !machineOf(stored);
+  return machine ?? (isUnread ? stored.preparationDeviceBrew : undefined);
 }
 
 /** Undefined for a method without a machine. That of a later version has no face. */

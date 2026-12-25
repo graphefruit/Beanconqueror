@@ -720,7 +720,9 @@ new code ◀─signal── CollectionStore      entries
   `brew-draft-rules.ts` says what a brew takes over from an earlier one (a new
   brew, "Brew" at a method or a bean, "Repeat" and the repeat without the form
   in `UIBrewHelper`) and what saving empties because its form does not show
-  it. `brew-draft-change-rules.ts` says what follows another bean, method or
+  it. The repeat without the form takes over only what `shownFields` (below)
+  gives a brew of this method and this grinder, as nobody sees the rest.
+  `brew-draft-change-rules.ts` says what follows another bean, method or
   grinder: every field with its value before and after, a suggestion for a
   value of the user, and undo. The brew form uses it for the grinder; bean and
   method wait for a form that shows what changed.
@@ -745,6 +747,25 @@ new code ◀─signal── CollectionStore      entries
   for the undo of every action: a value that still is as the action has left it
   becomes the one from before, and what was entered since stays. What somebody
   has corrected in the result of a shot belongs to that shot and goes with it.
+- What an entry begins with is one function of the way that has led to it and of
+  what is stored: `openEntry()` (`src/stores/brews/brew-entry-open-rules.ts`).
+  `BrewWay` lists the ways: a brew that was put aside, "+", "Brew" at a method or
+  a bean, "Repeat" and "Edit". Beside the entry it gives the same as it was
+  opened, for `isBegun()`, and the earlier brew that it starts from, as its
+  machine goes on from there; of a stored brew also the results, for `load()` of
+  the session. Every brew has a bean, a method and a grinder:
+  `brew-choice-rules.ts` says which come first where nothing else does, and what
+  takes the place of one that was archived or deleted since a brew was put aside.
+  Without an open one of each no form opens: `BrewSetup`
+  (`src/services/brew-setup.service.ts`) says what is missing and leads there.
+  The same file has the choices of the form (`chooseBean`, `chooseMill`,
+  `choosePreparation`, `chooseSource`): each is the rule of
+  `brew-draft-change-rules.ts` with all that it asks, as fields and prefilling go
+  by the method and the grinder after the choice, which can bring one along.
+  What had to stay away is in `leftOut` of the entry. `brew-entry-source-rules.ts`
+  names it in the line below the title, with the earlier brew that the values
+  come from, and empties an entry of those values. A spec opens the same data in
+  the form of today and by these rules, and both have to begin with the same.
 - What an entry has chosen at its machine follows `machine-choice-rules.ts`
   (`src/stores/brews/`): the settings of the brew that it starts from, else
   those of the last one with this kind of machine, and the weight that the page
@@ -762,6 +783,18 @@ new code ◀─signal── CollectionStore      entries
   what was noted there goes into the draft, what was measured into the brew
   session. What the machine does not know stays as it is, and another import
   takes the place of the one before.
+- What an entry hands on is worked out in `brew-entry-save-rules.ts`
+  (`src/stores/brews/`), from the entry, the shot of the session and the fields
+  that the brew has. `planOf` tells the session what is set for the shot.
+  `brewOf` lays the layers over each other for the store: a new brew stores
+  nothing that nobody could see, but for what clock and scale have measured, and
+  one that is stored again keeps all that it had, whatever is switched off since
+  then. `besideBrew` gives what `BrewSaveRunner` takes with it: the id, the time
+  (`savedTime`), the curve as it is now and who has measured it. None of them
+  changes the entry, so a save that failed can be tried again. A spec saves the
+  same brew in the form of today and by these rules and compares each field; what
+  they differ in on purpose stands at its end
+  (`brew-entry-save-as-today.spec.ts`).
 - Each field of a brew is one row of `BREW_FIELDS`
   (`src/stores/brews/brew-fields.ts`): where it stands before and after the
   shot, how it is entered, its unit and tools, the value of the brew session

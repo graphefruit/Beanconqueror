@@ -155,13 +155,15 @@ export const WAITING_SPECS: readonly string[] = [
   'src/stores/baristamode/__tests__/barista-shot-kept.characterization.spec.ts',
   'src/test-utils/__tests__/brew-form-harness.spec.ts',
 
-  // These read the views of today by their markup and go with them.
+  // These read the views of today by their markup, or compare with them, and go with them.
   'src/brew-session/__tests__/rendered-brew-driver.spec.ts',
   'src/components/brews/brew-brewing/__tests__/brew-brewing-live-view.spec.ts',
   'src/components/brews/brew-brewing/__tests__/brew-brewing-shown-devices.spec.ts',
   'src/components/brews/brew-brewing/__tests__/brew-brewing-value-sources.spec.ts',
   'src/components/brews/live/live-chart/__tests__/live-chart-same-picture.spec.ts',
   'src/stores/baristamode/__tests__/barista-shot-recorder-as-page.spec.ts',
+  'src/stores/brews/__tests__/brew-entry-open-as-today.spec.ts',
+  'src/stores/brews/__tests__/brew-entry-save-as-today.spec.ts',
 ];
 
 /** The same for the browser tests, by file: one test in it that needs the form is enough. */

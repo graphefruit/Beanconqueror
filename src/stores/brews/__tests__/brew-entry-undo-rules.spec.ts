@@ -29,6 +29,7 @@ import {
 } from '../brew-entry-undo-rules';
 import { prefillIndex } from '../brew-prefill-index';
 import {
+  correctedTo,
   draftWith,
   entryWith,
   MEASURED,
@@ -251,10 +252,11 @@ describe('"Undo" of an action', () => {
   });
 
   it('keeps what was corrected since in a shot that it has left alone', () => {
-    const step = emptyAll(filled({ corrected: { tds: { tds: 9 } } }));
+    const tds = correctedTo({ tds: 9 });
+    const step = emptyAll(filled({ corrected: { tds } }));
     const corrected = {
-      brew_beverage_quantity: { brew_beverage_quantity: 35 },
-      tds: { tds: 9 },
+      brew_beverage_quantity: correctedTo({ brew_beverage_quantity: 35 }),
+      tds,
     };
 
     expect(undone({ ...step.after, corrected }, step).corrected).toEqual(

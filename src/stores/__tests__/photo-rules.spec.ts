@@ -167,6 +167,7 @@ describe('photo rules', () => {
 
     it('is empty when the entry has no name, or the bean of a brew is gone', () => {
       expect(photoTitle({})).toBe('');
+      expect(photoTitle({ config: { uuid: '' }, attachments: [] })).toBe('');
       expect(photoTitle({ getBean: () => undefined })).toBe('');
     });
   });

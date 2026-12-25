@@ -16,8 +16,14 @@ import type { BrewDraft, DraftField, FieldContent } from './brew-draft';
  * the brew session's. So a reset or an undo has nothing to repair.
  */
 
+export interface Correction {
+  readonly content: FieldContent;
+  /** As in the draft: typed, or handed over by a device. */
+  readonly by: 'own' | 'measured';
+}
+
 /** What somebody has corrected in the result of a shot; it covers what was measured. */
-export type Corrections = Readonly<Partial<Record<DraftField, FieldContent>>>;
+export type Corrections = Readonly<Partial<Record<DraftField, Correction>>>;
 
 /** The curve that a brew is drawn against. */
 export type ChosenReference =
@@ -30,11 +36,13 @@ export type ChosenReference =
    */
   | { readonly kind: 'imported'; readonly flow?: BrewFlow };
 
-/** A bean, method or grinder of an earlier brew that a new one could not take over. */
+/** A bean, method or grinder of an earlier brew that a new one has to begin without. */
 export interface LeftOut {
+  readonly of: 'bean_type' | 'method_of_preparation' | 'mill';
+  /** Empty once it was deleted, as nobody knows the name any more. */
   readonly name: string;
-  /** Else it was deleted. */
-  readonly archived: boolean;
+  /** Left out of an open bean, which does not come without the others of its blend. */
+  readonly gone?: 'archived' | 'deleted';
 }
 
 export interface BrewEntry {

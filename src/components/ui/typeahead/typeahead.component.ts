@@ -18,6 +18,7 @@ import { IonInput } from '@ionic/angular';
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { measureTextScale } from '../../../classes/angular/text-scale';
+import { windowSizes } from '../../../classes/angular/window-size';
 import {
   ISuggestion,
   ISuggestionGroups,
@@ -34,57 +35,25 @@ import {
   tappedOptionId,
   TextField,
 } from './combobox';
-
-/** Half as many suggestions from twice the text size on, so the list stays short enough to see the field. */
-export function typeaheadLimit(textScale: number): number {
-  return textScale >= 2 ? SUGGESTION_LIMIT / 2 : SUGGESTION_LIMIT;
-}
-
-/** The top and bottom of a box on the screen. */
-export interface Span {
-  readonly top: number;
-  readonly bottom: number;
-}
-
-/** Where the list opens, and how high it may grow there. */
-export interface ListPlace {
-  readonly above: boolean;
-  readonly room: number;
-}
-
-/**
- * The list opens below the field, unless it is higher than the room left
- * there and there is more room above: a field low on the screen, e.g. above
- * the keyboard and the Save button, shows its list above itself.
- */
-export function listPlace(field: Span, view: Span, height: number): ListPlace {
-  const below = view.bottom - field.bottom;
-  const above = field.top - view.top;
-  return height > below && above > below
-    ? { above: true, room: above }
-    : { above: false, room: below };
-}
-
-/**
- * The part of the screen a list of `element` can show in: the content of
- * its page between the bars, and not under the keyboard.
- */
-export function visibleSpan(element: Element): Span {
-  const viewport = window.visualViewport;
-  const top = viewport?.offsetTop ?? 0;
-  const bottom = top + (viewport?.height ?? window.innerHeight);
-  const content = element.closest('ion-content')?.getBoundingClientRect();
-  return {
-    top: Math.max(content?.top ?? top, top),
-    bottom: Math.min(content?.bottom ?? bottom, bottom),
-  };
-}
+import {
+  listPlace,
+  typeaheadLimit,
+  visibleSpan,
+  type ListPlace,
+} from './list-place';
 
 const NO_SUGGESTIONS: ISuggestionGroups = { own: [], known: [] };
 
 interface Option extends ISuggestion {
   readonly index: number;
   readonly id: string;
+}
+
+/** What an open list goes by. */
+interface Query {
+  readonly text: string;
+  /** What stands in the field already and is no suggestion. */
+  readonly held?: string;
 }
 
 let nextListId = 0;
@@ -114,6 +83,11 @@ let nextListId = 0;
 })
 export class TypeaheadComponent implements AfterViewInit {
   public readonly suggest = input.required<Suggest>();
+  /**
+   * The list opens as soon as the field has the focus, with what `suggest` gives for
+   * an empty text, e.g. the newest; else with the first letter.
+   */
+  public readonly onFocus = input(false);
   /** The new text of the field. */
   public readonly picked = output<string>();
   /** The number of suggestions shown, whenever it changes; 0 once the list closes. */
@@ -124,16 +98,20 @@ export class TypeaheadComponent implements AfterViewInit {
   private readonly list = viewChild<ElementRef<HTMLElement>>('list');
   private readonly ionInput = contentChild(IonInput);
   private readonly field = signal<TextField | undefined>(undefined);
-  /** What the field holds while the user types; undefined while the list is closed. */
-  private readonly text = signal<string | undefined>(undefined);
+  /** Undefined while the list is closed. */
+  private readonly query = signal<Query | undefined>(undefined);
+  private readonly windowSize = windowSizes();
   private readonly limit = signal(SUGGESTION_LIMIT);
   protected readonly active = signal(-1);
 
   private readonly suggestions = computed(() => {
-    const text = this.text();
-    return text === undefined
-      ? NO_SUGGESTIONS
-      : this.suggest()(text, this.limit());
+    const query = this.query();
+    if (!query) {
+      return NO_SUGGESTIONS;
+    }
+    const { own, known } = this.suggest()(query.text, this.limit());
+    const isNew = ({ text }: ISuggestion) => text !== query.held;
+    return { own: own.filter(isNew), known: known.filter(isNew) };
   });
   /** The groups that have options, each named by a translation key. */
   protected readonly groups = computed(() => {
@@ -161,6 +139,10 @@ export class TypeaheadComponent implements AfterViewInit {
     afterRenderEffect({
       earlyRead: () => {
         this.groups();
+        if (this.onFocus()) {
+          // Such a list is there before the keyboard comes and takes its room.
+          this.windowSize();
+        }
         const list = this.list()?.nativeElement;
         const field = this.field();
         // The list hangs at the field, or at the box the field is a part of.
@@ -203,12 +185,13 @@ export class TypeaheadComponent implements AfterViewInit {
   protected focused(event: FocusEvent): void {
     if (this.fromField(event)) {
       this.limit.set(typeaheadLimit(measureTextScale(document)));
+      this.offer();
     }
   }
 
   protected typed(event: Event): void {
     if (this.fromField(event)) {
-      this.text.set(this.field().value);
+      this.query.set({ text: this.field().value });
       this.active.set(-1);
       this.reportCount();
     }
@@ -247,6 +230,16 @@ export class TypeaheadComponent implements AfterViewInit {
     const option = this.all().find((candidate) => candidate.id === id);
     if (option) {
       this.pick(option);
+    } else if (this.fromField(event)) {
+      this.offer();
+    }
+  }
+
+  /** Opens a list that does not wait for a letter, also once more after it was closed. */
+  private offer(): void {
+    if (this.onFocus() && !this.query()) {
+      this.query.set({ text: '', held: this.field().value });
+      this.reportCount();
     }
   }
 
@@ -256,7 +249,7 @@ export class TypeaheadComponent implements AfterViewInit {
   }
 
   private close(): void {
-    this.text.set(undefined);
+    this.query.set(undefined);
     this.active.set(-1);
     this.reportCount();
   }

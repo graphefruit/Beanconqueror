@@ -66,3 +66,28 @@
     font-size: 1.25rem;
   }
 }
+
+// In a card beside the boxes of values: tiles of 64 with their corners, the one to add a
+// photo with their edge.
+:host(.box) {
+  padding: 0;
+
+  .row {
+    --photo-size: max(64px, 4rem);
+  }
+
+  .thumb {
+    border: 0;
+    border-radius: var(--bq-radius-tile);
+  }
+
+  .add {
+    border-color: var(--bq-border-field);
+    border-radius: var(--bq-radius-tile);
+
+    ion-icon {
+      font-size: 1.5rem;
+      color: inherit;
+    }
+  }
+}

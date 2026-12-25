@@ -63,7 +63,7 @@ describe('The way into the form of a brew', () => {
 
         expect(await form.open()).toBeUndefined();
 
-        expect(form.messages).toEqual(['CANT_START_NEW_BREW_TITLE']);
+        expect(form.messages).toEqual(['BREW_NEEDS']);
       });
     }
   }

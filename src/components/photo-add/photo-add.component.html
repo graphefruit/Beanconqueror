@@ -9,7 +9,9 @@
     </button>
   }
   <button #add type="button" class="add" [attr.aria-label]="'ADD_PHOTO' | translate" (click)="addImage()">
-    <ion-icon aria-hidden="true" name="camera-outline" />
-    <span>{{ 'PHOTO_TILE' | translate }}</span>
+    <ion-icon aria-hidden="true" [name]="box() ? 'add-outline' : 'camera-outline'" />
+    @if (!box()) {
+      <span>{{ 'PHOTO_TILE' | translate }}</span>
+    }
   </button>
 </div>
