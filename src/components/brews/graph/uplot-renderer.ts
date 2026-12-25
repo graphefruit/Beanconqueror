@@ -244,7 +244,6 @@ interface Look {
 export class UplotRenderer implements BrewChartPort {
   private readonly requestFrame: (callback: FrameRequestCallback) => number;
   private readonly cancelFrame: (handle: number) => void;
-  private readonly growsWithShown: boolean;
 
   private lib: UPlotCtor | null = null;
   private el: HTMLElement | null = null;
@@ -288,14 +287,13 @@ export class UplotRenderer implements BrewChartPort {
 
   constructor(
     plugins: readonly UplotOverlayPlugin[] = [],
-    options: UplotRendererOptions = {},
+    private readonly options: Readonly<UplotRendererOptions> = {},
   ) {
     this.plugins = [this.marks, ...plugins];
     this.requestFrame =
       options.requestFrame ?? ((cb) => window.requestAnimationFrame(cb));
     this.cancelFrame =
       options.cancelFrame ?? ((h) => window.cancelAnimationFrame(h));
-    this.growsWithShown = options.growsWithShown ?? false;
   }
 
   public async mount(el: HTMLElement, opts: MountOptions): Promise<void> {
@@ -663,7 +661,9 @@ export class UplotRenderer implements BrewChartPort {
 
   /** Whether what comes for a series makes its live axis longer now. */
   private stretchesAxis({ kind, id }: SeriesDef): boolean {
-    return kind === 'live' && !(this.growsWithShown && this.hidden.has(id));
+    return (
+      kind === 'live' && !(this.options.growsWithShown && this.hidden.has(id))
+    );
   }
 
   /**
