@@ -37,11 +37,18 @@ export class DrawnPart<H extends PageOfPart> {
     translate.setTranslation('en', english);
     this.fixture = TestBed.createComponent(host);
     document.body.append(this.element);
-    // The faces of the tokens, or the widths would be those of another font.
-    for (const font of ['1rem Inter', '600 1rem "BQ Digits"']) {
-      await document.fonts.load(font);
-    }
+    await this.fontsAreThere();
     await this.speak('de');
+  }
+
+  /** The host brings them along; until then the widths are those of another font. */
+  private async fontsAreThere(): Promise<void> {
+    for (const font of ['1rem Inter', '600 1rem "BQ Digits"']) {
+      const [face] = await document.fonts.load(font);
+      if (!face) {
+        throw new Error(`The page has no ${font}`);
+      }
+    }
   }
 
   public close(): void {
