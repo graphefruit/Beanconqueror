@@ -85,9 +85,11 @@ import { VesselWording } from '../../../app/vessel/vessel-wording';
 import type {
   BrewEvent,
   ChosenAtMachine,
+  LoadedShot,
   MachineAtHand,
   MachineMoment,
   Measured,
+  Shot,
 } from '../../../brew-session/brew-session';
 import { openForFormerForm } from '../../../brew-session/brew-sessions.service';
 import {
@@ -1747,7 +1749,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
    * To call before an imported shot takes the place of what is here, or makes room again for what
    * was before it: a brew that still runs is over then, and nobody waits for one any more.
    */
-  public endForImport(): void {
+  public makeRoomForShot(): void {
     const session = this.session();
     if (session.progress.awaitsShot()) {
       void session.reset();
@@ -1755,6 +1757,37 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     }
     this.endWaitForScale();
     this.endForSaving();
+  }
+
+  /** What is here of a brew. Undefined where nothing was brewed or stored. */
+  public shotSoFar(): Shot | undefined {
+    return this.session().shotSoFar();
+  }
+
+  /** Shows that shot in place of what is here, once there is room for it. */
+  public showShot(shot: LoadedShot): void {
+    this.session().load(shot);
+    this.brewBrewingGraphEl?.shotLoaded();
+    this.noteMeasured('brew_time');
+    // Each of its values is a new one, also where it is the same as before.
+    this.takenOver = {};
+    this.timer?.showClockTime();
+    this.takeTime();
+  }
+
+  /** The same for a form in which nothing was brewed. The time that stands there is of no shot. */
+  public showNoShot({ seconds, milliseconds }: ClockTime): void {
+    this.session().load(undefined);
+    this.brewBrewingGraphEl?.shotLoaded();
+    this.timer?.setTime(seconds, milliseconds);
+    this.clockChanged();
+  }
+
+  /** Of such a shot, or of what was here before it, with the time that is worked out from it. */
+  public showFirstDrip({ seconds, milliseconds }: ClockTime): void {
+    this.brewFirstDripTime?.setTime(seconds, milliseconds);
+    this.brewFirstDripTime?.changeEvent();
+    this.writeCalculatedCoffeeBrewTime();
   }
 
   /** To call before it is saved by hand: a brew that runs ends. Returns whether one did. */

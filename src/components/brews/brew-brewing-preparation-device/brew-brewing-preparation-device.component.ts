@@ -1664,7 +1664,7 @@ export class BrewBrewingPreparationDeviceComponent
     _machine: string,
   ): void {
     const form = this.brewComponent;
-    form.endForImport();
+    form.makeRoomForShot();
     const data = form.data;
     const params = this.data.preparationDeviceBrew.params as ImportedShotParams;
     if (this.beforeImport) {
@@ -1676,22 +1676,29 @@ export class BrewBrewingPreparationDeviceComponent
         custom: form.customCreationDate,
         params: { ...params },
         measured: new Map(form.measured),
-        shot: form.brewBrewingGraphEl?.session().shotSoFar(),
+        shot: form.shotSoFar(),
       };
     }
-    const taken = new Set<string>(['brew_time']);
+    form.showShot({
+      measured: {
+        time: {
+          seconds: Math.floor(_shot.ms / 1000),
+          milliseconds: _shot.ms % 1000,
+        },
+        ...(_shot.beverageQuantity > 0 && { beverage: _shot.beverageQuantity }),
+      },
+      flow: _shot.flow,
+    });
+    const taken = new Set<string>([
+      'brew_time',
+      ...(_shot.beverageQuantity > 0 ? ['brew_beverage_quantity'] : []),
+    ]);
     const take = (field: string, apply: () => void, given: boolean) => {
       if (given) {
         apply();
         taken.add(field);
       }
     };
-    form.noteMeasured('brew_time');
-    take(
-      'brew_beverage_quantity',
-      () => form.takeWeighed('beverage', _shot.beverageQuantity),
-      _shot.beverageQuantity > 0,
-    );
     take(
       'pressure_profile',
       () => (data.pressure_profile = _shot.profile),
@@ -1734,28 +1741,13 @@ export class BrewBrewingPreparationDeviceComponent
     );
     take(
       'coffee_first_drip_time',
-      () => {
-        form.brewFirstDripTime?.setTime(
-          Math.floor(_shot.firstDripMs / 1000),
-          _shot.firstDripMs % 1000,
-        );
-        form.brewFirstDripTime?.changeEvent();
-      },
+      () =>
+        form.showFirstDrip({
+          seconds: Math.floor(_shot.firstDripMs / 1000),
+          milliseconds: _shot.firstDripMs % 1000,
+        }),
       _shot.firstDripMs !== undefined,
     );
-    const time = {
-      seconds: Math.floor(_shot.ms / 1000),
-      milliseconds: _shot.ms % 1000,
-    };
-    form.brewBrewingGraphEl?.loadShot({
-      measured: {
-        time,
-        ...(_shot.beverageQuantity > 0 && { beverage: _shot.beverageQuantity }),
-      },
-      flow: _shot.flow,
-    });
-    form.timer?.setTime(time.seconds, time.milliseconds);
-    form.timer?.changeEvent();
 
     // The Meticulous starts its own profile; its history names another.
     if (_shot.source !== 'METICULOUS') {
@@ -1804,10 +1796,16 @@ export class BrewBrewingPreparationDeviceComponent
     }
     this.beforeImport = undefined;
     // Another brew can have begun since.
-    form.endForImport();
-    // First: what somebody has changed since that shot goes over what was measured of it.
-    form.brewBrewingGraphEl?.loadShot(before.shot);
-    form.takeMeasured();
+    form.makeRoomForShot();
+    if (before.shot) {
+      form.showShot(before.shot);
+    } else {
+      form.showNoShot({
+        seconds: before.values.brew_time ?? 0,
+        milliseconds: before.values.brew_time_milliseconds ?? 0,
+      });
+    }
+    // Only now: what somebody had changed goes over what was measured of that shot.
     this.restoreBeforeImport(before);
     form.shotImport.set(undefined);
     form.checkChanges();
@@ -1829,16 +1827,10 @@ export class BrewBrewingPreparationDeviceComponent
     this.publishTargets();
     form.measured.clear();
     before.measured.forEach((value, field) => form.measured.set(field, value));
-    form.timer?.setTime(
-      before.values.brew_time ?? 0,
-      before.values.brew_time_milliseconds ?? 0,
-    );
-    form.timer?.changeEvent();
-    form.brewFirstDripTime?.setTime(
-      before.values.coffee_first_drip_time ?? 0,
-      before.values.coffee_first_drip_time_milliseconds ?? 0,
-    );
-    form.brewFirstDripTime?.changeEvent();
+    form.showFirstDrip({
+      seconds: before.values.coffee_first_drip_time ?? 0,
+      milliseconds: before.values.coffee_first_drip_time_milliseconds ?? 0,
+    });
   }
 
   private preparationDeviceConnected(): boolean {

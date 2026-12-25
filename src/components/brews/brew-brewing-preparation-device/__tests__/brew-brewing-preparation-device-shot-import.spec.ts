@@ -37,9 +37,7 @@ describe('BrewBrewingPreparationDeviceComponent - importing a shot', () => {
   let formBrew: Brew;
   let choice: unknown;
   let sheetProps: Record<string, unknown> | undefined;
-  let timer: jasmine.SpyObj<{ setTime: unknown; changeEvent: unknown }>;
   let hand: SessionByHand;
-  let loadShot: jasmine.Spy;
   let addAndConfirm: jasmine.Spy;
   let checkChanges: jasmine.Spy;
 
@@ -50,12 +48,9 @@ describe('BrewBrewingPreparationDeviceComponent - importing a shot', () => {
     formBrew.note = 'Old';
     formBrew.bean = 'A';
     formBrew.preparationDeviceBrew.params = { ...params } as never;
-    timer = jasmine.createSpyObj('timer', ['setTime', 'changeEvent']);
     hand?.run.dispose();
     hand = new SessionByHand();
-    loadShot = jasmine
-      .createSpy('loadShot')
-      .and.callFake((shot) => hand.run.load(shot));
+    const { clock } = hand.run;
     checkChanges = jasmine.createSpy('checkChanges');
     // The rules of the form are its own; it is made without its constructor.
     form = Object.assign(Object.create(BrewBrewingComponent.prototype), {
@@ -63,14 +58,25 @@ describe('BrewBrewingPreparationDeviceComponent - importing a shot', () => {
       session: () => hand.run,
       measured: new Map(),
       takenOver: {},
+      settings: { brew_milliseconds: true },
       shotImport: signal(undefined),
       creationDate: signal(''),
       uiLog: { log: () => undefined },
       checkChanges,
       changedRating: jasmine.createSpy('changedRating'),
-      // Nothing runs or waits here, see brew-import.spec of the session.
-      endForImport: () => undefined,
-      timer,
+      timer: {
+        getSeconds: () => clock.now().seconds,
+        getMilliseconds: () => clock.now().milliseconds,
+        beganAt: () => clock.beganAt(),
+        isTimerRunning: () => clock.status().running,
+        setTime: (seconds: number, milliseconds: number) =>
+          clock.show({ seconds, milliseconds }),
+        showClockTime: () => undefined,
+      },
+      timerSeconds: signal(0),
+      brewStartedAt: signal(undefined),
+      timeTicked: { next: () => undefined },
+      recordings: { note: () => undefined },
       brewFirstDripTime: jasmine.createSpyObj('drip', [
         'setTime',
         'changeEvent',
@@ -80,9 +86,9 @@ describe('BrewBrewingPreparationDeviceComponent - importing a shot', () => {
       beverageInput: () => undefined,
       scaleRecording: signal(false),
       brewBrewingGraphEl: {
-        loadShot,
-        session: () => hand.run,
-        awaitsShot: () => false,
+        giveUpScaleWait: () => undefined,
+        moveTimeAxis: () => undefined,
+        shotLoaded: () => undefined,
       },
     }) as BrewBrewingComponent;
     addAndConfirm = jasmine
@@ -140,10 +146,14 @@ describe('BrewBrewingPreparationDeviceComponent - importing a shot', () => {
     );
   }
 
+  const brewTime = () => [formBrew.brew_time, formBrew.brew_time_milliseconds];
+
   beforeEach(() => {
     create(Object.create(GaggimateDevice.prototype));
     choice = { shot: SHOT, bean: { uuid: 'K' } };
   });
+
+  afterEach(() => hand.run.dispose());
 
   it('opens the sheet with what the brew has and what it may take', async () => {
     await component.importShot();
@@ -189,14 +199,16 @@ describe('BrewBrewingPreparationDeviceComponent - importing a shot', () => {
     expect(formBrew.bean).toBe('K');
     expect(formBrew.rating).toBe(4);
     expect(form.customCreationDate).toBe('2026-12-06T07:12:00.000Z');
-    expect(timer.setTime).toHaveBeenCalledWith(31, 250);
-    expect(loadShot).toHaveBeenCalledOnceWith({
-      measured: {
-        time: { seconds: 31, milliseconds: 250 },
-        beverage: 36.2,
-      },
-      flow: SHOT.flow,
-    });
+    expect(brewTime()).toEqual([31, 250]);
+    expect(hand.run.shotSoFar()).toEqual(
+      jasmine.objectContaining({
+        measured: {
+          time: { seconds: 31, milliseconds: 250 },
+          beverage: 36.2,
+        },
+        flow: SHOT.flow,
+      }),
+    );
     // Kept on saving, also when their fields are off.
     expect([...form.measured.keys()]).toEqual([
       'brew_time',
@@ -282,7 +294,7 @@ describe('BrewBrewingPreparationDeviceComponent - importing a shot', () => {
     expect(formBrew.preparationDeviceBrew.params).toEqual({});
     expect(form.measured.size).toBe(0);
     expect(form.shotImport()).toBeUndefined();
-    expect(timer.setTime).toHaveBeenCalledWith(0, 0);
+    expect(brewTime()).toEqual([0, 0]);
     expect(hand.run.state()).toEqual({ phase: 'before' });
   });
 

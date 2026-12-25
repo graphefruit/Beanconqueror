@@ -21,6 +21,12 @@ describe('A shot that is imported', () => {
     return [brew_time, brew_beverage_quantity];
   };
 
+  /** The time that the form works out from the one of the brew and its first drip. */
+  const sinceFirstDrip = () =>
+    [...document.querySelectorAll('ion-label')]
+      .map(({ textContent }) => /CALCULATED\w*:\s*(\S+)/.exec(textContent))
+      .find((shown) => shown)?.[1];
+
   const coffee = weighed(12, (second) => 2 * second);
   const undo = async () => {
     document.querySelector<HTMLElement>('.import-undo').click();
@@ -37,6 +43,7 @@ describe('A shot that is imported', () => {
       beverage: 36.2,
     };
     expect(driver.measured()).toEqual(measured);
+    expect(await driver.shown('time')).toBe('0:31');
     const state = driver.state();
     const shot = state.phase === 'done' ? state.shot : undefined;
     expect(shot?.stoppedBy).toBeNull();
@@ -166,7 +173,9 @@ describe('A shot that is imported', () => {
         await driver.play(coffee, { to: 8000 });
         await driver.press('finish');
         before = brewed();
+        expect(sinceFirstDrip()).toBe('0:07');
         await importShot(driver, SHOT);
+        expect(sinceFirstDrip()).toBe('0:30');
         scale.pressButton(SCALE_TIMER_COMMAND.RESET);
         await driver.wait(2000);
         expect(scale.commands.slice(-3)).toEqual(SET_BACK);
@@ -175,6 +184,7 @@ describe('A shot that is imported', () => {
       /** It is there as it was, but would count from 0 g again. */
       const isBackButOver = async () => {
         expect(brewed()).toEqual(before);
+        expect(sinceFirstDrip()).toBe('0:07');
         expect(driver.result().stoppedBy).toBe('button');
         expect(driver.buttons().side).not.toContain('resume');
 

@@ -176,7 +176,7 @@ export class BrewSaveHarness {
   /** Puts a graph into the open form, as a connected scale does. */
   public record(flow = recordedFlow()): void {
     const { brewBrewing } = this.fixture.componentInstance;
-    brewBrewing.brewBrewingGraphEl.loadShot({ measured: {}, flow });
+    brewBrewing.brewBrewingGraphEl.session().load({ measured: {}, flow });
     brewBrewing.checkChanges();
   }
 

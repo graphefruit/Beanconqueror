@@ -8,7 +8,7 @@ import { Subject } from 'rxjs';
 
 import { SayingScale } from '../../../../brew-session/__tests__/linked-scale';
 import { SessionByHand } from '../../../../brew-session/__tests__/session-by-hand';
-import type { Shot } from '../../../../brew-session/brew-session';
+import type { LoadedShot, Shot } from '../../../../brew-session/brew-session';
 import type { MachineListener } from '../../../../brew-session/machines/brew-machine';
 import { SanremoBrewMachine } from '../../../../brew-session/machines/sanremo';
 import { Brew } from '../../../../classes/brew/brew';
@@ -288,6 +288,12 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
     container.remove();
   });
 
+  /** As the form shows one that is imported. */
+  function showShot(shot: LoadedShot): void {
+    hand.run.load(shot);
+    component.shotLoaded();
+  }
+
   describe('seriesState', () => {
     it('is empty until the graph is set up', () => {
       expect(component.seriesState()).toEqual({ custom: {} });
@@ -295,7 +301,7 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
 
     it('names and colours every series from the settings, hiding what they hide', async () => {
       settings.graph.ESPRESSO.calc_flow = false;
-      component.loadShot({ measured: {}, flow: flowWithMetric() });
+      showShot({ measured: {}, flow: flowWithMetric() });
 
       await draw();
       const state = component.seriesState();
@@ -384,7 +390,7 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
       await draw();
 
       const shot = flowWithMetric();
-      component.loadShot({ measured: {}, flow: shot });
+      showShot({ measured: {}, flow: shot });
 
       expect(component.flow_profile_raw).toBe(shot);
       expect(Array.from(attached().view('weight').y)).toEqual([0, 2.5]);
@@ -445,7 +451,7 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
     });
 
     it('shows the whole brew once the timer is paused, without any device', async () => {
-      component.loadShot({
+      showShot({
         measured: {},
         stoppedBy: 'button',
         flow: flowWithMetric(),
@@ -460,7 +466,7 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
     });
 
     it('shows a stored brew whole while the timer stands', async () => {
-      component.loadShot({ measured: {}, flow: flowWithMetric() });
+      showShot({ measured: {}, flow: flowWithMetric() });
 
       await draw();
 
@@ -653,7 +659,7 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
     }
 
     it('draws a second graph from the same buffer and keeps the graph of the form in place', async () => {
-      component.loadShot({ measured: {}, flow: flowWithMetric() });
+      showShot({ measured: {}, flow: flowWithMetric() });
       await draw();
       const formBuffer = attached();
 
@@ -668,7 +674,7 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
     });
 
     it('starts with the maximized time there and with the time of the form in the form', async () => {
-      component.loadShot({ measured: {}, flow: flowWithMetric() });
+      showShot({ measured: {}, flow: flowWithMetric() });
       await draw();
       await component.showMaximized(host, 800, 400);
       hand.run.clock.start();

@@ -1990,7 +1990,7 @@ flowchart LR
   `src/components/brews/brew-brewing/brew-brewing.component.html`.
 - `brewComponent` stands in 17 lines of the graph component, in five of them on the way
   to a timer of the form. The machine and the brew session come to it as inputs. The machine part has
-  it in 6 lines and reads the form in 32 more through a variable (2026-12-25,
+  it in 6 lines and reads the form in 23 more through a variable (2026-12-25,
   `grep -c brewComponent <file>`). These numbers only fall: nothing new takes
   `brewComponent`.
 - The form opens the brew session (`openForFormerForm()`), as only it knows what page it
@@ -2006,7 +2006,9 @@ flowchart LR
   it knows what stood there before and gives that back with a reset. The graph
   component hands it on and reads the brew; besides that it still chooses the
   reference graph (`brew-brewing-graph-reads-the-brew.spec.ts`). The machine part
-  writes what was chosen at the machine, and an imported shot.
+  writes what was chosen at the machine, and what an imported shot names besides its
+  measured values. The shot itself it hands to the form, which has its session show it and
+  takes time and amount from there (`showShot()`), as it does with "Undo".
 - The brew details show a recorded graph without the form
   (`BrewGraphViewComponent`, `src/components/brews/graph/`).
 - The two full-screen views know neither the form nor its parts. The live view

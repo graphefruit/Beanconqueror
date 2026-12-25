@@ -54,7 +54,6 @@ import type { BrewProgress } from '../../../brew-session/brew-progress';
 import type {
   BrewReading,
   BrewSession,
-  LoadedShot,
   MachineAtHand,
   MachineConnection,
 } from '../../../brew-session/brew-session';
@@ -742,11 +741,10 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   /**
-   * Shows a shot in place of what was recorded, as one that is imported from a machine, or what was
-   * there before that.
+   * To call once the session shows another shot, as one that is imported from a machine: its curves
+   * are there, whatever is connected.
    */
-  public loadShot(shot: LoadedShot | undefined): void {
-    this.session().load(shot);
+  public shotLoaded(): void {
     this.importedSeries.set(this.chart().seriesIds());
     this.redrawGraph();
   }

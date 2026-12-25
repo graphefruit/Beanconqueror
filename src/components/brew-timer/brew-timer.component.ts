@@ -196,10 +196,7 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
   public ngOnInit(): void {
     this.clock()
       .ticks$.pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => {
-        this.takeClockTime();
-        this.updateBrewTimerText();
-      });
+      .subscribe(() => this.showClockTime());
     this.session()
       .events$.pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((event) => this.hear(event));
@@ -361,6 +358,12 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
       milliseconds: milliseconds !== 0 ? milliseconds : this.getMilliseconds(),
     });
     this.takeClockTime();
+  }
+
+  /** With each tick. To call where the session has set the clock, which no tick says. */
+  public showClockTime(): void {
+    this.takeClockTime();
+    void this.updateBrewTimerText();
   }
 
   private takeClockTime(): void {
