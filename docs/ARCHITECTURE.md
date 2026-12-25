@@ -1594,7 +1594,10 @@ coffee flows, so it counts for the next shot, and only 0 g takes the stop back a
 the barista mode it comes with the first report that names a program (`nameShot()`), also
 while there is no scale. Program and weight stay together until the reset, whatever
 somebody begins at the machine meanwhile: the shot is stored under the program whose
-weight and lag have stopped it, and teaches that one its lag.
+weight and lag have stopped it, and teaches that one its lag. A view reads in `stopsAt()`
+where the shot is to end, before the start as that is set. From the stop on (`stop()`) it
+stays as it was by then: what somebody sets after the shot is for the next one, which begins
+with the reset.
 
 The stop at that weight goes out once (`mayStopAt()` of `MachineLink`). "Resume" starts no
 machine, so after one that was told to stop the brew only records on, also past the weight.

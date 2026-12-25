@@ -15,6 +15,7 @@ import type {
   BrewReading,
   BrewState,
   Measured,
+  WeightStop,
 } from '../brew-session';
 import type { StopCause } from '../rules/machine-stop-rules';
 import { BaristaScreen } from './barista-screen';
@@ -257,6 +258,8 @@ export interface BrewSessionDriver {
   measured(): Measured;
   /** Where the brew stands, as a view shows it. */
   state(): BrewState;
+  /** Where the app ends its shot, as a view shows it. */
+  stopsAt(): WeightStop | null;
   /** What a view was told of the brew since that was opened, in turn. */
   events(): readonly BrewEvent[];
   /** Somebody who listens asks for it the moment that he hears of the next such event. */

@@ -1355,6 +1355,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     ];
     this.progress.stops();
     this.parts.brewEnd.stopped(cause);
+    this.parts.weightStops.stop();
     if (hasWaited) {
       // No report came: what was weighed since the tap is the brew.
       const { measuredValues, recorder } = this.parts;

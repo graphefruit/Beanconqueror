@@ -1,4 +1,4 @@
-import { computed, signal } from '@angular/core';
+import { computed, signal, untracked } from '@angular/core';
 
 import type { PreparationDeviceType } from '../enums/preparationDevice/preparationDeviceType';
 import type { BrewByWeightWebhookConfig } from '../interfaces/settings/iSettings';
@@ -25,6 +25,12 @@ import {
 interface ShotTarget extends WeightStopTarget {
   readonly machine: PreparationDeviceType;
 }
+
+/**
+ * What a view gets to see of the weight: until the start the one that is set, then the one that is
+ * held, and once the shot is over that of its stop.
+ */
+type ShownStop = 'asSet' | 'asHeld' | { readonly atItsEnd: WeightStop | null };
 
 /** What the part of a machine says of it now; null where no weight stops it. */
 function targetOf(machine: BrewMachine): ShotTarget | null {
@@ -99,30 +105,19 @@ export class WeightStops {
    */
   private readonly held = signal<ShotTarget | null | undefined>(undefined);
   private readonly webhookGrams = signal(0);
-  /** From the start of the shot until its recording is thrown away. */
-  private readonly isHeld = signal(false);
+  private readonly shown = signal<ShownStop>('asSet');
   private shotProgram: StopProgram | undefined;
   private isWebhookCalled = false;
   /** The shot is still to come, or the cup that was put on the scale by then is not tared yet. */
   private cupWeighsIn = false;
 
   /**
-   * Where the app ends the shot: before its start as that is set, then as it is held. Null where
-   * nothing does.
+   * Where the app ends the shot: before its start as that is set, then as it is held, and once it
+   * is over as it was at the stop. Null where nothing does.
    */
-  public readonly stopsAt = computed(
-    (): WeightStop | null => {
-      const forMachine = this.isHeld() ? this.stillHeld() : this.asSet();
-      if (forMachine) {
-        return { grams: forMachine.grams, by: 'machine' };
-      }
-      const forWebhook = this.isHeld()
-        ? this.heldForWebhook()
-        : this.webhookAsSet();
-      return forWebhook > 0 ? { grams: forWebhook, by: 'webhook' } : null;
-    },
-    { equal: (a, b) => a?.grams === b?.grams && a?.by === b?.by },
-  );
+  public readonly stopsAt = computed(() => this.stopNow(), {
+    equal: (a, b) => a?.grams === b?.grams && a?.by === b?.by,
+  });
 
   constructor(
     private readonly options: WeightStopsOptions,
@@ -169,7 +164,7 @@ export class WeightStops {
 
   /** The brew begins, and its shot ends at what is set now. */
   public start(): void {
-    this.isHeld.set(true);
+    this.shown.set('asHeld');
     this.hold();
     this.isWebhookCalled = false;
     this.webhookGrams.set(this.webhookAsSet());
@@ -178,7 +173,34 @@ export class WeightStops {
 
   /** The brew goes on: another weight counts for its machine by now, but the webhook is called once. */
   public resume(): void {
+    this.shown.set('asHeld');
     this.hold();
+  }
+
+  /**
+   * The brew stops. Where its shot was to end stays as it is by now, whatever is set for the next
+   * one, until the brew goes on or is thrown away.
+   */
+  public stop(): void {
+    this.shown.set({ atItsEnd: untracked(() => this.stopNow()) });
+  }
+
+  /**
+   * What stopsAt() tells a view, but worked out anew, for the shot of the brew: the old form
+   * changes a weight without a signal, so a view can have the one of before.
+   */
+  public stopNow(): WeightStop | null {
+    const shown = this.shown();
+    if (typeof shown === 'object') {
+      return shown.atItsEnd;
+    }
+    const isHeld = shown === 'asHeld';
+    const forMachine = isHeld ? this.stillHeld() : this.asSet();
+    if (forMachine) {
+      return { grams: forMachine.grams, by: 'machine' };
+    }
+    const forWebhook = isHeld ? this.heldForWebhook() : this.webhookAsSet();
+    return forWebhook > 0 ? { grams: forWebhook, by: 'webhook' } : null;
   }
 
   /** The scale is read, perhaps anew: the machine may not have been there yet as the brew began. */
@@ -209,7 +231,7 @@ export class WeightStops {
   public forget(): void {
     this.shotProgram = undefined;
     this.held.set(undefined);
-    this.isHeld.set(false);
+    this.shown.set('asSet');
   }
 
   /**
@@ -282,7 +304,7 @@ export class WeightStops {
     return held && this.stillStops(held) ? held : undefined;
   }
 
-  /** Not asked of machineEndsShot(): once the shot is over that goes by what is set for the next one. */
+  /** Not asked of machineEndsShot(): as the brew stops that goes by what is set for the next one. */
   private heldForWebhook(): number {
     return endsItself(this.options.chosen()) ? 0 : this.webhookGrams();
   }

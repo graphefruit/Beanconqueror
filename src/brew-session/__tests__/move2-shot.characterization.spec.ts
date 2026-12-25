@@ -188,6 +188,55 @@ describe('Brew session', () => {
       expect(commands()).toEqual([OVERWRITE_SHOT_TIME, ...MOVE2_STARTED]);
     });
 
+    it('has no weight in its shot once that is taken back in the middle of it, also where a view has read it before', async () => {
+      const machine = new Move2Stub({ stopAtWeight: 36 });
+      await startEspresso({ machine });
+      expect(driver.stopsAt()).toEqual({ grams: 36, by: 'machine' });
+
+      await driver.enter('stopWeightOfMove2', '0');
+      await driver.press('finish');
+
+      expect(driver.stopsAt()).toBeNull();
+      const [stopped] = driver.events().slice(-1);
+      expect(stopped).toEqual({
+        kind: 'stopped',
+        shot: jasmine.objectContaining({ target: undefined }),
+      });
+    });
+
+    describe('whose shot is over', () => {
+      beforeEach(async () => {
+        const machine = new Move2Stub({ stopAtWeight: 36 });
+        await openEspresso({ machine, otherMethod: {} });
+        expect(driver.stopsAt()).toEqual({ grams: 36, by: 'machine' });
+        await driver.press('start');
+        await driver.play(stopAtWeight, { to: 20_000 });
+        await driver.press('finish');
+      });
+
+      for (const [what, prepares, next] of [
+        [
+          'the weight is cleared',
+          () => driver.enter('stopWeightOfMove2', '0'),
+          null,
+        ],
+        [
+          'another weight is typed',
+          () => driver.enter('stopWeightOfMove2', '40'),
+          { grams: 40, by: 'machine' } as const,
+        ],
+        ['another method is chosen', () => driver.changeMethod(), null],
+      ] as const) {
+        it(`shows where that was to stop until the reset, also where ${what} for the next one`, async () => {
+          await prepares();
+          expect(driver.stopsAt()).toEqual({ grams: 36, by: 'machine' });
+
+          await driver.press('reset');
+          expect(driver.stopsAt()).toEqual(next);
+        });
+      }
+    });
+
     it('is stopped once with "Done", and read no more', async () => {
       await startEspresso({ machine: new Move2Stub({ stopAtWeight: 36 }) });
       await driver.play(stopAtWeight, { to: 20_000 });

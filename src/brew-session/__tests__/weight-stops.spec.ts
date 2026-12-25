@@ -550,14 +550,80 @@ describe('The weight that ends a shot', () => {
       expect(stops.stopsAt()).toBeNull();
     });
 
-    it('as before once the shot is over, whatever is chosen for the next one', () => {
-      webhook = WEBHOOK;
-      set.set({ at: { type: MOVE2, stop: null }, beverage: 38 });
-      stops.start();
-      records = false;
-      set.set({ at: stoppedAt(40), beverage: 37.6 });
+    describe('as it was at the stop once the shot is over,', () => {
+      const stop = () => {
+        runs = false;
+        records = false;
+        stops.stop();
+      };
 
-      expect(stops.stopsAt()).toEqual({ grams: 38, by: 'webhook' });
+      it('also where the weight of its machine is cleared or another method chosen for the next one', () => {
+        set.set({ at: stoppedAt(36) });
+        stops.start();
+        stop();
+        for (const at of [
+          { type: MOVE2, stop: null },
+          stoppedAt(40, XENIA),
+          undefined,
+        ]) {
+          set.set({ at });
+          expect(stops.stopsAt()).toEqual({ grams: 36, by: 'machine' });
+        }
+      });
+
+      it('also where a machine that ends the shot is chosen after a stop by the webhook', () => {
+        webhook = WEBHOOK;
+        set.set({ at: { type: MOVE2, stop: null }, beverage: 38 });
+        stops.start();
+        stop();
+        for (const at of [stoppedAt(40), { type: METICULOUS, stop: null }]) {
+          set.set({ at, beverage: 37.6 });
+          expect(stops.stopsAt()).toEqual({ grams: 38, by: 'webhook' });
+        }
+      });
+
+      it('as none where it was taken back in the shot', () => {
+        set.set({ at: stoppedAt(36) });
+        stops.start();
+        set.set({ at: { type: MOVE2, stop: null } });
+        stop();
+        set.set({ at: stoppedAt(36) });
+
+        expect(stops.stopsAt()).toBeNull();
+      });
+
+      it('as that of the stop also where the weight was changed without a signal, as the old form does', () => {
+        stops = stopsOf(options);
+        machine = stoppedAt(36);
+        stops.start();
+        expect(stops.stopsAt()).toEqual({ grams: 36, by: 'machine' });
+        machine.stop = null;
+        expect(stops.stopNow()).toBeNull();
+        stop();
+
+        expect(stops.stopsAt()).toBeNull();
+      });
+
+      it('until the brew goes on or is thrown away', () => {
+        set.set({ at: stoppedAt(36) });
+        stops.start();
+        stop();
+        set.set({ at: stoppedAt(40) });
+        stops.resume();
+        expect(stops.stopsAt()).toEqual({ grams: 40, by: 'machine' });
+
+        stop();
+        set.set({ at: stoppedAt(42) });
+        expect(stops.stopsAt()).toEqual({ grams: 40, by: 'machine' });
+        stops.forget();
+        expect(stops.stopsAt()).toEqual({ grams: 42, by: 'machine' });
+
+        stops.start();
+        stop();
+        set.set({ at: stoppedAt(44) });
+        stops.start();
+        expect(stops.stopsAt()).toEqual({ grams: 44, by: 'machine' });
+      });
     });
 
     it('as that of its program for a barista shot, once the machine has named that', () => {

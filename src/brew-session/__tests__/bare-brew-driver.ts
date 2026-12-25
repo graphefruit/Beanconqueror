@@ -19,6 +19,7 @@ import type {
   BrewReading,
   BrewState,
   Measured,
+  WeightStop,
 } from '../brew-session';
 import { openForFormerForm } from '../brew-sessions.service';
 import type { FormerFormSession } from '../former-form';
@@ -62,6 +63,7 @@ type Bare = Pick<
   | 'result'
   | 'running'
   | 'state'
+  | 'stopsAt'
   | 'wait'
 >;
 
@@ -168,6 +170,10 @@ class BareBrewDriver implements Bare {
 
   public state(): BrewState {
     return this.session.state();
+  }
+
+  public stopsAt(): WeightStop | null {
+    return this.session.stopsAt();
   }
 
   public events(): readonly BrewEvent[] {

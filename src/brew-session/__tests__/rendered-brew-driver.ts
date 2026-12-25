@@ -44,6 +44,7 @@ import type {
   BrewReading,
   BrewState,
   Measured,
+  WeightStop,
 } from '../brew-session';
 import type { BaristaScreen } from './barista-screen';
 import type {
@@ -437,6 +438,10 @@ export class RenderedBrewDriver implements BrewSessionDriver {
 
   public state(): BrewState {
     return this.graph.session().state();
+  }
+
+  public stopsAt(): WeightStop | null {
+    return this.graph.session().stopsAt();
   }
 
   public events(): readonly BrewEvent[] {

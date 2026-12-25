@@ -211,7 +211,7 @@ export class BrewRun implements FormerFormSession {
       endedAt: Date.now(),
       suppliers: this.sources(),
       program: weightStops.program,
-      target: this.stopsAt() ?? undefined,
+      target: weightStops.stopNow() ?? undefined,
       machineNotes: machineLink.notes,
     };
   }

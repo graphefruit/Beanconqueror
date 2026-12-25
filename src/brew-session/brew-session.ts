@@ -299,8 +299,8 @@ export interface BrewSession {
   /** Connected devices that send nothing, each with the key of its hint. */
   readonly silent: Signal<Readonly<Partial<Record<SilentDevice, string>>>>;
   /**
-   * Where the app ends the shot: before the start as set, then as held. Null where
-   * nothing does.
+   * Where the app ends the shot: before the start as set, then as held, and once it is
+   * over as it was at the stop, whatever is set for the next one. Null where nothing does.
    */
   readonly stopsAt: Signal<WeightStop | null>;
   readonly busy: Signal<BrewBusy | null>;

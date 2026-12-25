@@ -287,6 +287,7 @@ export class BrewByHand implements FormerForm {
     const { machineLink, readingPath, recorder } = parts;
     progress.stops();
     parts.brewEnd.stopped(by);
+    parts.weightStops.stop();
     recorder.openPause(wholeSecondPauseStart(parts.clock.now().seconds, []));
     readingPath.takeLastAmount();
     parts.measuredValues.tell();
