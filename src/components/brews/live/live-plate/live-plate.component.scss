@@ -90,6 +90,32 @@ app-reading {
   }
 }
 
+// Both numbers as wide as they are, in the middle of their line.
+.brief {
+  --most: 17px;
+  --most-number: 24px;
+  --most-unit: 16px;
+  --bq-sentence-figure-color: var(--bq-text-primary);
+  --bq-sentence-figure: min(1.1875rem, var(--most-number));
+  --bq-type-label: min(var(--label), var(--most-unit));
+  color: var(--bq-text-secondary);
+  font-size: min(var(--bq-type-caption), var(--most));
+  line-height: 1.15;
+  white-space: nowrap;
+
+  app-reading {
+    --size: var(--bq-sentence-figure);
+    --place: auto;
+    display: inline-block;
+    inline-size: auto;
+    color: var(--bq-text-primary);
+  }
+
+  .warn {
+    color: var(--bq-warn);
+  }
+}
+
 // The sentence takes the room of the values, which come once the brew runs. Its second half
 // goes into a column of its own where it does not fit below the first, out of sight and still
 // said.

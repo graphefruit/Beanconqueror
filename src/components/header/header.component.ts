@@ -39,7 +39,7 @@ import { chevronBackOutline } from 'ionicons/icons';
         <ng-content select="[header-slot=end]" />
       </ion-buttons>
       @if (dark()) {
-        <div class="titles" [class.rolled]="rolled()">
+        <div class="titles" [class.rolled]="rolled()" [class.quiet]="quiet()">
           <div class="shown">
             <h1 tabindex="-1" [attr.id]="titleId() || null">{{ title() }}</h1>
             <div class="line">
@@ -92,6 +92,8 @@ export class HeaderComponent {
   public readonly dark = input(false, { transform: booleanAttribute });
   /** The title begins beside the first button instead of standing in the middle. */
   public readonly start = input(false, { transform: booleanAttribute });
+  /** What stands in the line below the title leads, and the title is small above it. */
+  public readonly quiet = input(false, { transform: booleanAttribute });
   /** By it the page finds its title when that has to take the focus. */
   public readonly titleId = input<string>();
   public readonly runningName = input('');

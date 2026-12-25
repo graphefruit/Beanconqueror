@@ -32,6 +32,7 @@ import {
 } from '../../../../stores/brews/live-view-rules';
 import { msDigitsOf } from '../../../../stores/settings/settings-view-rules';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
+import { SentenceComponent } from '../../../ui/sentence/sentence.component';
 import { NoteLineComponent } from '../../note-line/note-line.component';
 import { oncePerFrame } from '../readings/frame-writer';
 import { ReadingComponent } from '../readings/reading.component';
@@ -65,6 +66,7 @@ const NONE: ReadonlySet<BrewAction> = new Set();
     NoteLineComponent,
     ReadingComponent,
     ReadingsComponent,
+    SentenceComponent,
     TargetBarComponent,
   ],
   templateUrl: './live-plate.component.html',
@@ -94,6 +96,8 @@ export class LivePlateComponent {
   public readonly curves = input<readonly ShownCurve[]>([]);
   /** What is wrong with the devices, see deviceWarnings(). */
   public readonly warnings = input<readonly DeviceWarning[]>([]);
+  /** Weight and time alone, as one line for the title of a view that has no room for more. */
+  public readonly brief = input(false);
   /** What the brew session offers; of it the plate has the keys that belong to a number. */
   public readonly offers = input(NONE);
   public readonly pressed = output<PlateAction>();
@@ -123,6 +127,9 @@ export class LivePlateComponent {
       },
       { t: this.text, language: this.language() },
     ),
+  );
+  protected readonly timePlace = computed(() =>
+    this.view().large.find(({ value }) => value === 'time'),
   );
   protected readonly readingFacts = computed(() => ({
     dose: this.dose(),

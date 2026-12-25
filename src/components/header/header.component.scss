@@ -82,6 +82,13 @@ h1 {
   overflow-wrap: break-word;
 }
 
+.quiet h1 {
+  font-size: var(--bq-type-head-subtitle);
+  font-weight: 500;
+  line-height: var(--bq-leading-subhead);
+  color: var(--bq-text-secondary);
+}
+
 .line {
   font-size: var(--bq-type-head-subtitle);
   line-height: var(--bq-leading-subhead);

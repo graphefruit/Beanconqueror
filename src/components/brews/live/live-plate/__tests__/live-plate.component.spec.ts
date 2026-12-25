@@ -132,6 +132,7 @@ const CURVES = (
       [result]="result()"
       [curves]="curves"
       [warnings]="warnings()"
+      [brief]="brief()"
       [offers]="offers()"
       (pressed)="pressed.push($event)"
     />
@@ -147,6 +148,7 @@ class HostComponent {
   public readonly result = signal<number | undefined>(undefined);
   public readonly warnings = signal<readonly DeviceWarning[]>([]);
   public readonly offers = signal<ReadonlySet<BrewAction>>(new Set());
+  public readonly brief = signal(false);
   public readonly pressed: string[] = [];
   public readonly plate = viewChild.required(LivePlateComponent);
 
@@ -671,6 +673,53 @@ describe('LivePlateComponent', () => {
           .withContext(`${width}`)
           .toBeLessThan(height / 2);
       }
+    });
+  });
+
+  describe('as one short line', () => {
+    beforeEach(async () => {
+      await create();
+      host.brief.set(true);
+      await settle();
+    });
+
+    /** What is seen of it; the rest is for a screen reader. */
+    const line = () => {
+      const seen = find('.brief').cloneNode(true) as HTMLElement;
+      seen
+        .querySelectorAll('.visually-hidden')
+        .forEach((said) => said.remove());
+      return seen.textContent.replaceAll(/\s+/g, ' ').trim();
+    };
+
+    it('has weight, target and time, and follows both numbers', () => {
+      measure(SHOT);
+      tick(24);
+      expect(line()).toBe('31,7 g von 36 g · 0:24');
+      measure(weighing(32.4));
+      tick(25);
+      expect(line()).toBe('32,4 g von 36 g · 0:25');
+      expect(page().querySelector('app-readings, app-target-bar')).toBeNull();
+    });
+
+    it('says what the brew waits for, and that its scale is gone', async () => {
+      host.state.set({ phase: 'waiting', for: 'scale' });
+      await settle();
+      expect(line()).toBe('Wartet auf 0,1 g');
+
+      host.state.set(RUNNING);
+      host.later.set({ scale: false });
+      host.warnings.set([NO_SCALE]);
+      await settle();
+      tick(24);
+      expect(line()).toBe('Waage nicht verbunden · 0:24');
+    });
+
+    it('is the time alone where nothing weighs the brew', async () => {
+      host.devices.set({ ...SANREMO, scale: false });
+      await settle();
+      tick(24);
+      expect(line()).toBe('0:24');
     });
   });
 
