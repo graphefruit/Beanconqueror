@@ -1,6 +1,7 @@
 import { PreparationDeviceType } from '../../../classes/preparationDevice';
 import { IConnectedPreparationDevice } from '../../../interfaces/preparationDevices/iConnectedPreparationDevice';
 import { ISettings } from '../../../interfaces/settings/iSettings';
+import { countedReads } from '../../../test-utils/counted-reads';
 import { lagShotsOf } from '../lag-rules';
 import {
   addressProblem,
@@ -521,6 +522,22 @@ describe('stopEntries', () => {
 
     expect(xenia.weightParam).toBe('brewStopAtWeight');
     expect(xenia.brewByWeight).toBe(true);
+  });
+
+  it('walks once through the barista shots for all programs together', () => {
+    const { list, reads } = countedReads([
+      shot('P1', 36, 36.4, 1),
+      shot('P2', 40, 41, 2),
+      shot('M', 36, 35.9, 3),
+    ]);
+    const sanremo = device(PreparationDeviceType.SANREMO_YOU);
+
+    const misses = stopEntries(sanremo, list, 'm1').flatMap(
+      ({ lag }) => lag.misses,
+    );
+
+    expect(misses).toEqual([0.4, 1, -0.1]);
+    expect(reads()).toBe(3);
   });
 
   it('gives those of the barista mode alone from what its shots have told', () => {

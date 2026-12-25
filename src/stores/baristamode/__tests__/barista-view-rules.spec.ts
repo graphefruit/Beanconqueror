@@ -5,6 +5,7 @@ import {
 import { PreparationDeviceType } from '../../../enums/preparationDevice/preparationDeviceType';
 import { IBaristamodeBrew } from '../../../interfaces/brew/iBaristamodeBrew';
 import { IConnectedPreparationDevice } from '../../../interfaces/preparationDevices/iConnectedPreparationDevice';
+import { countedReads } from '../../../test-utils/counted-reads';
 import { shotOf } from '../../../test-utils/stand-in-session';
 import { stopEntries } from '../../preparations/machine-rules';
 import { shotFields } from '../barista-shot-rules';
@@ -161,16 +162,9 @@ describe('The shots of a machine', () => {
   });
 
   it('are walked through once, however much is asked of them', () => {
-    let walks = 0;
-    class Counted extends Array<IBaristamodeBrew> {
-      public override [Symbol.iterator]() {
-        walks++;
-        return super[Symbol.iterator]();
-      }
-    }
-    const all = machineShots(Counted.from(shots), 'machine', TODAY);
-    programCells(machine(), all);
-    expect(walks).toBe(1);
+    const { list, reads } = countedReads(shots);
+    programCells(machine(), machineShots(list, 'machine', TODAY));
+    expect(reads()).toBe(shots.length);
   });
 
   it('show without one that has lost its time, which can be the last of none', () => {
