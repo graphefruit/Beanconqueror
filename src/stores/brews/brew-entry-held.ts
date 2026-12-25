@@ -45,7 +45,7 @@ export interface HeldEntry extends Pick<
 /** What has to go into the brew session. */
 export type InSession =
   | { readonly shot: LoadedShot }
-  /** Nothing but this time is to lie there, as if it had been typed before the start. */
+  /** Nothing but this time is to lie there, as if it had been typed before the start: a shot goes. */
   | { readonly time: ClockTime }
   /** Typed now; a shot that lies there keeps the rest. */
   | { readonly typed: ClockTime };

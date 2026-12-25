@@ -1,0 +1,46 @@
+@use '../../../../theme/leads-on';
+
+:host {
+  display: block;
+}
+
+button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--bq-space-2);
+  min-height: var(--bq-touch-target);
+  margin-inline: auto;
+  padding: var(--bq-space-1) calc(var(--bq-space-1) * 3.5);
+  border: 0;
+  border-radius: var(--bq-radius-pill);
+  background: none;
+  color: var(--bq-text-secondary);
+  font: inherit;
+  font-size: var(--bq-type-group);
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+}
+
+button:active {
+  background: var(--bq-surface-card);
+}
+
+button:focus-visible {
+  outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+}
+
+.sign {
+  flex: none;
+  width: calc(var(--bq-space-1) * 5);
+  height: calc(var(--bq-space-1) * 5);
+}
+
+.text {
+  @include leads-on.text;
+}
+
+.arrow {
+  @include leads-on.arrow;
+}

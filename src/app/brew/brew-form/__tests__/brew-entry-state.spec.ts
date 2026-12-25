@@ -241,6 +241,31 @@ describe('what a field shows from the opening of a brew to its end', () => {
   });
 });
 
+describe('the moments that are marked in a brew', () => {
+  it('are those that were taken in it, typed or put right, but none of an earlier one', () => {
+    const brew = pourOver({
+      brews: [
+        brewAt(10, {
+          bean: 'kenya',
+          method_of_preparation: 'v60',
+          mill: 'comandante',
+          coffee_blooming_time: 40,
+          coffee_first_drip_time: 6,
+        }),
+      ],
+      settings: settings(true),
+    });
+    expect(brew.text('coffee_blooming_time')).toBe('0:40,0');
+    expect(brew.state.moments()).toEqual({});
+
+    brew.session.start();
+    brew.measures({ bloom: at(35), firstDrip: at(4) });
+    brew.editor.type('coffee_first_drip_time', '7');
+
+    expect(brew.state.moments()).toEqual({ bloom: at(35), firstDrip: at(7) });
+  });
+});
+
 describe('a choice in the form of a brew', () => {
   const NAMED: Record<DraftChange['of'], string> = {
     bean_type: 'bean',
@@ -390,6 +415,44 @@ describe('a choice in the form of a brew', () => {
     brew.editor.chooseMethod('v60');
     brew.session.reset();
     expect(brew.state.entry().machine?.type).toBe(MOVE2);
+  });
+
+  it('is not made from the tap on "Start" to the end of the shot, whatever chooser is still open', () => {
+    const methods = [
+      espresso({ connectedPreparationDevice: { type: SANREMO_YOU } } as object),
+      v60({ connectedPreparationDevice: { type: MOVE2 } } as object),
+    ];
+    const brew = new HeldBrew(
+      { by: 'method', method: 'espresso' },
+      kitchen({ methods }),
+    );
+    brew.editor.chooseBean('brazil');
+    const chooses = () => [
+      brew.editor.chooseBean('kenya'),
+      brew.editor.chooseMethod('v60'),
+      brew.editor.chooseMill('comandante'),
+      brew.editor.chooseSource(BREWS[2]),
+      brew.editor.addBean('kenya'),
+      brew.editor.removeBean(0),
+      brew.editor.undoChoice(),
+    ];
+    const now = () => [brew.state.entry(), brew.state.plan()];
+
+    const before = now();
+    brew.session.state.set({ phase: 'starting' });
+    expect(chooses()).not.toContain(true);
+    brew.session.state.set({ phase: 'waiting', for: 'machine' });
+    expect(chooses()).not.toContain(true);
+    expect(now()).toEqual(before);
+
+    brew.session.start('scaleButton');
+    const started = now();
+    expect(chooses()).not.toContain(true);
+    expect(now()).toEqual(started);
+
+    brew.session.stop();
+    expect(brew.editor.chooseMethod('v60')).toBeTrue();
+    expect(brew.state.method()).toBe('v60');
   });
 
   describe('of a method without a field for the brew time', () => {
@@ -758,6 +821,28 @@ describe('a stored brew', () => {
     expect(brew.state.isBegun()).toBeFalse();
   });
 
+  it('keeps its shot, with a time that was put right, where the method goes that had a field for it', () => {
+    const { manage_parameters } = espresso();
+    const withoutTime = espresso({
+      use_custom_parameters: true,
+      manage_parameters: { ...manage_parameters, brew_time: false },
+    });
+    const brew = new HeldBrew(
+      { by: 'edit', brew: STORED },
+      kitchen({ methods: [withoutTime, v60()], brews: [{ ...STORED }] }),
+    );
+    brew.editor.chooseMethod('v60');
+    brew.editor.type('brew_time', '30');
+
+    brew.editor.undoChoice();
+
+    expect(brew.session.state().phase).toBe('done');
+    expect(brew.texts('brew_time', 'brew_beverage_quantity')).toEqual([
+      '0:30,0',
+      '36,4',
+    ]);
+  });
+
   it('keeps what was corrected since when another choice is taken back', () => {
     const brew = opened();
     brew.editor.chooseBean('brazil');
@@ -901,6 +986,18 @@ describe('a brew that is emptied or given up', () => {
     expect(brew.state.undos().emptied).toBeUndefined();
   });
 
+  it('has nothing more to lose where somebody empties it twice', () => {
+    const brew = new HeldBrew({ by: 'method', method: 'espresso' });
+    brew.editor.emptyPrefilled();
+    brew.editor.emptyPrefilled();
+
+    brew.editor.takeBack('emptied');
+
+    expect(written(brew.state.entry())).toBe(
+      'kenya, espresso, niche: 14, 18 g, 93 °C',
+    );
+  });
+
   it('comes back as the brew that it was, with its time and a shot that can be had back', () => {
     const brew = new HeldBrew({ by: 'method', method: 'espresso' });
     brew.brews({ beverage: 34 });
@@ -963,6 +1060,16 @@ describe('the clocks of a form', () => {
     brew.editor.pressClock('mill_timer', 'reset');
     expect(brew.text('mill_timer')).toBe('');
     expect(brew.text('brew_temperature_time')).toBe('');
+  });
+
+  it('stand for a brew that is opened in the place of another one', () => {
+    const brew = emptyEspresso();
+    brew.editor.pressClock('mill_timer', 'start');
+
+    brew.state.open({ by: 'method', method: 'espresso' });
+
+    expect(brew.state.clocks.running()).toEqual({});
+    expect(brew.state.isBegun()).toBeFalse();
   });
 });
 
@@ -1031,6 +1138,47 @@ describe('what is set beside the fields', () => {
 
     expect(brew.text('grind_weight')).toBe('16');
     expect(brew.text('brew_time')).toBe('1:00,0');
+  });
+
+  describe('is the time of an earlier brew', () => {
+    const opened = () => {
+      const earlier = brewAt(45, {
+        bean: 'kenya',
+        method_of_preparation: 'v60',
+        mill: 'comandante',
+        brew_time: 170,
+      });
+      const brew = new HeldBrew(
+        { by: 'method', method: 'espresso' },
+        kitchen({ brews: [...BREWS, earlier] }),
+      );
+      brew.editor.type('brew_time', '1:00');
+      return brew;
+    };
+
+    it('in place of a typed one, but only where it was offered', () => {
+      const brew = opened();
+      brew.editor.takeSuggestion('brew_time');
+      expect(brew.text('brew_time')).toBe('1:00,0');
+
+      brew.editor.chooseMethod('v60');
+      expect(brew.text('brew_time')).toBe('1:00,0');
+
+      brew.editor.takeSuggestion('brew_time');
+      expect(brew.text('brew_time')).toBe('2:50,0');
+      expect(brew.from('brew_time')).toBe('prefilled');
+    });
+
+    it('no more once the brew has begun: its shot stays, however late the offer is taken', () => {
+      const brew = opened();
+      brew.editor.chooseMethod('v60');
+      brew.brews({ water: 250 });
+
+      brew.editor.takeSuggestion('brew_time');
+
+      expect(brew.session.state().phase).toBe('done');
+      expect(brew.text('brew_quantity')).toBe('250');
+    });
   });
 });
 

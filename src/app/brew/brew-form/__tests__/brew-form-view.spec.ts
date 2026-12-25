@@ -88,6 +88,25 @@ describe('what the parts of the form are given', () => {
     expect(view.isLocked()).toBeTrue();
   });
 
+  it('is no way to the fields of the method while the brew is under way', async () => {
+    const view = await opened('espresso');
+    expect(cards().at(-1)).toBe('adjust');
+
+    for (const state of [
+      { phase: 'starting' },
+      { phase: 'waiting', for: 'scale' },
+    ] as const) {
+      form.session.state.set(state);
+      expect(cards()).not.toContain('adjust');
+    }
+    form.session.start();
+    expect(cards()).not.toContain('adjust');
+
+    form.session.stop();
+    expect(view.isOver()).toBeTrue();
+    expect(cards().at(-1)).toBe('adjust');
+  });
+
   it('is a grind size on the plate, or a card for one in words', async () => {
     const view = await opened('espresso');
     expect(view.grind()?.size.text).toBe('14');
@@ -104,6 +123,36 @@ describe('what the parts of the form are given', () => {
     expect(view.recipe().grind?.text).toBe('');
     expect(view.grind()).toBeUndefined();
     expect(cards()).toContain('recipe');
+  });
+
+  it('is the weight of the webhook as the target of an espresso, as set or for this brew alone', async () => {
+    const view = await opened('espresso', {
+      settings: settings(true, {
+        brew_by_weight_webhook: {
+          active: true,
+          url: 'http://plug.local',
+          defaultTargetWeight: 36,
+        },
+      } as object),
+    });
+    expect(view.recipe().target?.text).toBe('36');
+
+    form.get(BrewEntryEditor).setTarget('40');
+    expect(view.recipe().target?.text).toBe('40');
+  });
+
+  it('is that weight also where an older version has stored it as text', async () => {
+    const view = await opened('espresso', {
+      settings: settings(true, {
+        brew_by_weight_webhook: {
+          active: true,
+          url: 'http://plug.local',
+          defaultTargetWeight: '36,5',
+        },
+      } as object),
+    });
+
+    expect(view.recipe().target?.text).toBe('36,5');
   });
 
   it('is no grinder where the brew has no field for one', async () => {
@@ -163,6 +212,16 @@ describe('what the parts of the form are given', () => {
 
     expect(form.get(BrewFormBar).buttons().times).toEqual({ bloom: '0:35' });
     expect(form.get(BrewFormBar).clock()).toBe('0:35');
+
+    // Put right, it is another one there and in the curve.
+    form.get(BrewEntryEditor).type('coffee_blooming_time', '40');
+    expect(form.get(BrewFormBar).buttons().times).toEqual({ bloom: '0:40' });
+    expect(
+      form
+        .get(BrewFormChart)
+        .marks()
+        .map(({ figure }) => figure),
+    ).toEqual(['0:40']);
   });
 });
 

@@ -182,7 +182,7 @@ describe('BrewBarComponent, the round bar', () => {
     const NAMES: readonly [moment: string, de: string[], en: string[]][] = [
       [
         'before the start, with a scale',
-        ['Tara, Waage tarieren', 'Timer starten'],
+        ['Tara, Waage tarieren', 'Start, Timer starten'],
         ['Tare scale', 'Start timer'],
       ],
       [

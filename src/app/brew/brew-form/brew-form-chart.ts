@@ -26,16 +26,15 @@ export class BrewFormChart {
   /** The curve to brew against; its file is read once somebody has chosen it. */
   public readonly reference = computed<FlowSeriesBuffer | null>(() => null);
 
-  public readonly marks = keptView(() => {
-    const { bloom, firstDrip } = this.session.measured();
-    return liveMarks(
+  public readonly marks = keptView(() =>
+    liveMarks(
       this.session.sources(),
-      { bloom, firstDrip, stopsAt: this.session.stopsAt() },
+      { ...this.brew.moments(), stopsAt: this.session.stopsAt() },
       this.brew.style(),
       this.text,
       this.language(),
-    );
-  });
+    ),
+  );
 
   public readonly target = keptView(() =>
     brewTarget(this.session.sources(), {

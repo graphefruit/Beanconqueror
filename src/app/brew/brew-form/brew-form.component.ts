@@ -5,9 +5,12 @@ import {
   Component,
   computed,
   DestroyRef,
+  effect,
   ElementRef,
   inject,
+  Injector,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -22,6 +25,7 @@ import {
   type NoteAction,
 } from '../../../components/brews/note-line/note-line.component';
 import { footFlowsOf } from '../../../components/ui/page-foot/page-foot';
+import { focusAfterRender } from '../../../services/a11y/focus-when-shown';
 import { appText } from '../../../services/i18n/app-language';
 import { liveBarShare } from '../../../stores/brews/live-view-rules';
 import { injectFooterShown } from '../brew-footer';
@@ -32,9 +36,11 @@ import { BrewFormActions } from './brew-form-actions';
 import { BrewFormBar } from './brew-form-bar';
 import { BrewFormChart } from './brew-form-chart';
 import { BREW_FORM_MODE } from './brew-form-mode';
+import { BrewFormSave } from './brew-form-save';
 import { BREW_SESSION } from './brew-form-session';
 import { BrewFormSources } from './brew-form-sources';
 import { BrewFormView } from './brew-form-view';
+import { AdjustLineComponent } from './cards/adjust-line.component';
 import { BeansCardComponent } from './cards/beans-card.component';
 import { BrewingCardComponent } from './cards/brewing-card.component';
 import { FieldsCardComponent } from './cards/fields-card.component';
@@ -46,6 +52,7 @@ import {
 } from './cards/rating-card.component';
 import { FormFootComponent } from './form-foot.component';
 import { FormHeadComponent } from './form-head.component';
+import { FormLineComponent } from './form-line.component';
 import { LiveLayer } from './live-layer';
 import { BrewPlateComponent } from './plate/brew-plate.component';
 import { ResultPlateComponent } from './plate/result-plate.component';
@@ -60,12 +67,14 @@ import type { Told } from './told';
   selector: 'app-brew-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    AdjustLineComponent,
     BeansCardComponent,
     BrewingCardComponent,
     BrewPlateComponent,
     FieldsCardComponent,
     FormFootComponent,
     FormHeadComponent,
+    FormLineComponent,
     GraphCardComponent,
     IonContent,
     IonHeader,
@@ -79,12 +88,15 @@ import type { Told } from './told';
   ],
   templateUrl: './brew-form.component.html',
   styleUrl: './brew-form.component.scss',
+  // Whatever is still changed would not be stored any more.
+  host: { '[inert]': 'isSaving()' },
 })
 export class BrewFormComponent {
   private readonly actions = inject(BrewFormActions);
   private readonly brew = inject(BrewEntryState);
   private readonly settings = inject(BrewFormSources).settings;
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
   private readonly text = appText();
   protected readonly session = inject(BREW_SESSION);
   protected readonly title = inject(BREW_FORM_MODE).title;
@@ -93,6 +105,7 @@ export class BrewFormComponent {
   protected readonly chart = inject(BrewFormChart);
   protected readonly live = inject(LiveLayer);
   protected readonly countdown = inject(AutomaticSave).secondsLeft;
+  protected readonly isSaving = inject(BrewFormSave).isSaving;
 
   protected readonly phase = computed(() => this.session.state().phase);
 
@@ -132,6 +145,16 @@ export class BrewFormComponent {
 
   public constructor() {
     this.placeNextCard();
+    // In its other place the foot is drawn anew. Runs before that, while its key has the focus.
+    effect(() => {
+      this.footFlows();
+      const foot = () => this.foot()?.nativeElement as HTMLElement | undefined;
+      if (untracked(foot)?.contains(document.activeElement)) {
+        focusAfterRender(this.injector, () =>
+          foot()?.querySelector<HTMLElement>('.main'),
+        );
+      }
+    });
     // By no signal, as each reading would draw the plate anew then.
     this.session.readings.changes$
       .pipe(takeUntilDestroyed())

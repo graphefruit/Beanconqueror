@@ -74,6 +74,10 @@ describe('the page of a stored brew', () => {
     expect(opened).toBe(1);
   });
 
+  it('has the blocks of a redesigned page, as that of a new one', () => {
+    expect(form.element.classList).toContain('bq-page');
+  });
+
   it('closes with ✕', async () => {
     await form.filled();
 

@@ -14,8 +14,13 @@ export interface SheetAsked {
  * injection context of the form, so it takes what it needs with `inject()` before its first
  * `await`: the brew from BrewEntryState and what to do with it from BrewEntryEditor. The sheet
  * itself gets data and answers; it knows neither of them.
+ *
+ * It is done once the sheet has closed: the focus goes back to the key that was tapped then,
+ * unless it gives `true`, as it has led it somewhere else.
  */
-export type SheetOpener = (asked: SheetAsked) => Promise<void> | void;
+export type SheetOpener = (
+  asked: SheetAsked,
+) => Promise<boolean | void> | boolean | void;
 
 /** The module of a sheet, loaded by its first tap. */
 export interface SheetModule {
