@@ -214,12 +214,13 @@ describe('what works something out for a brew', () => {
       expect(chart()).toContain('extraction yield 19.1 %');
     });
 
-    it('says so where the brew lies outside of it, or only beside what is ideal', async () => {
+    it('says so where the brew lies beside what is ideal', async () => {
       await opened(1.6, 240);
       expect(chart()).toContain('24 %, outside the target range');
       expect(sheets.top.all('.off')).toEqual([]);
-      sheets.clear();
+    });
 
+    it('says so where it lies outside of the chart', async () => {
       await opened(2.4, 240);
       expect(chart()).toContain('outside the target range');
       expect(sheets.top.find('.off').textContent).toBe(
