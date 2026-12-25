@@ -1482,6 +1482,13 @@ the user to the machine then, and a stop at the same moment would start it again
 The Move 2 also gets the stop again when it came before the start was through.
 Their files are `move2.ts` and `xenia.ts`.
 
+Outside of a shot a machine tells a brew nothing. What it measures then its part says to
+whoever asks (`standing()`), as the driver holds it and without a word to the machine: that
+of a Meticulous and of a Move 2 as long as they are in reach, and that of a Sanremo YOU once
+its connection is open. The form leaves opening it to the brew, so nothing is known of a
+Sanremo YOU before the first one. A Xenia would have to be asked for each value, and says
+nothing here.
+
 The part of the Sanremo YOU has three files: `sanremo.ts` starts it and tells
 YOUmod, its other firmware, that the app holds a weight; `sanremo-reader.ts` makes
 readings and shots of its status; `sanremo-stop.ts` stops it. The driver stops only

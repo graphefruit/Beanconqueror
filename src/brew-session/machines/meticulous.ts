@@ -5,12 +5,14 @@ import { shotStart } from '../rules/start-rules';
 import type { WeightStopTarget } from '../rules/weight-stop';
 import type {
   BrewMachine,
+  MachineFrame,
   MachineListener,
   MachineOptions,
   MachineStopResult,
 } from './brew-machine';
 import { MachineListening } from './machine-listening';
 import {
+  frameOf,
   MeticulousReader,
   type MeticulousReportSource,
 } from './meticulous-reader';
@@ -77,6 +79,12 @@ export class MeticulousBrewMachine implements BrewMachine {
 
   public weightStop(): WeightStopTarget | null {
     return null;
+  }
+
+  /** Its driver keeps the last report also while the connection is away. */
+  public standing(): MachineFrame | undefined {
+    const report = this.isAway() ? undefined : this.driver.getActualShotData();
+    return report && frameOf(report);
   }
 
   private async startProfile(

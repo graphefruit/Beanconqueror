@@ -73,6 +73,14 @@ describe('The part for the machine of a brew', () => {
     });
   });
 
+  it('tells what is measured without a shot only of a machine that reports all the time', () => {
+    const kinds = Object.values(PreparationDeviceType);
+    const reporting = kinds.filter((type) => partFor(type)?.standing);
+    expect(new Set(reporting)).toEqual(
+      new Set([METICULOUS, SANREMO_YOU, MOVE2]),
+    );
+  });
+
   it('goes by what is chosen at the moment, but not by what was chosen at another kind of machine', () => {
     let chosen = chosenAt(MOVE2, { stopAtWeight: 36 });
     const driver: Partial<Move2Driver> = { getResidualLagTime: () => 0.9 };

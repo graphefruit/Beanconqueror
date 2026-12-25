@@ -113,6 +113,13 @@ export class Move2BrewMachine implements BrewMachine {
       : null;
   }
 
+  public standing(): MachineFrame | undefined {
+    const pressure = this.driver.getPressure();
+    return this.options.inReach() && pressure !== undefined
+      ? frameOf(pressure, this.driver.getTemperature())
+      : undefined;
+  }
+
   private read(listener: MachineListener): void {
     const { wasInReach } = this;
     this.wasInReach = this.options.inReach();

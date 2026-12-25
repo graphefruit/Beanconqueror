@@ -37,7 +37,7 @@ const VALUES = [
 ] as const;
 
 /** What the driver holds now. It goes on changing that object, so a brew gets one of its own. */
-function frameOf(shot: MeticulousShotData): MachineFrame {
+export function frameOf(shot: MeticulousShotData): MachineFrame {
   const flow = machineFlow(shot.gravimetric_flow);
   return {
     pressure: roundedNumber(shot.pressure, 2),
