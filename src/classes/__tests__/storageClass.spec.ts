@@ -15,6 +15,7 @@ import {
   createMockUIAlert,
   createMockUILog,
 } from '../../test-utils';
+import { countedReads } from '../../test-utils/counted-reads';
 import { Bean } from '../bean/bean';
 import { Brew } from '../brew/brew';
 import { StorageClass } from '../storageClass';
@@ -1347,19 +1348,11 @@ describe('StorageClass getByUUID', () => {
 
   /** Stores 1000 entries and counts how often an entry is read. */
   function storeCountedEntries(): { reads: () => number } {
-    const entries = Array.from({ length: 1000 }, (_v, i) => raw('uuid-' + i));
-    let reads = 0;
-    storage.setEntries(
-      new Proxy(entries, {
-        get(_target, _property, _receiver) {
-          if (typeof _property === 'string' && /^\d+$/.test(_property)) {
-            reads++;
-          }
-          return Reflect.get(_target, _property, _receiver) as unknown;
-        },
-      }),
+    const { list, reads } = countedReads(
+      Array.from({ length: 1000 }, (_v, i) => raw('uuid-' + i)),
     );
-    return { reads: () => reads };
+    storage.setEntries(list);
+    return { reads };
   }
 
   it('does not walk the entries again for every lookup', () => {

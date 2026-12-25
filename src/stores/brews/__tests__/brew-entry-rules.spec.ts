@@ -1,7 +1,6 @@
 import { isEqual, pick } from 'lodash';
 
 import type { Measured } from '../../../brew-session/brew-session';
-import type { ClockTime } from '../../../brew-session/rules/timer-status';
 import { BREW_QUANTITY_TYPES_ENUM } from '../../../enums/brews/brewQuantityTypes';
 import { PreparationDeviceType } from '../../../enums/preparationDevice/preparationDeviceType';
 import {
@@ -35,12 +34,12 @@ import {
 } from '../brew-entry-rules';
 import { prefillIndex } from '../brew-prefill-index';
 import {
+  correctedTo,
   draftWith,
   entryWith,
   MEASURED,
   OWN,
   PlayedBrew,
-  shotWith,
   TAKEN,
 } from './played-brew';
 
@@ -118,12 +117,12 @@ describe('the layer that a value goes into', () => {
   ): 'session' | 'corrected' | 'draft' | 'none' {
     const content = CONTENT[field];
     const { entry, time } = enter(entryWith(), { field, content, by }, now);
-    const isIn = (values: object) => isEqual(pick(values, keys), content);
+    const isIn = (values: unknown) => isEqual(pick(values, keys), content);
     const keys = Object.keys(content);
     if (time) {
       return 'session';
     }
-    if (entry.corrected[field] && isIn(entry.corrected[field] as object)) {
+    if (isIn(entry.corrected[field]?.content)) {
       return 'corrected';
     }
     return isIn(entry.draft.values) ? 'draft' : 'none';
@@ -167,16 +166,21 @@ describe('the layer that a value goes into', () => {
     }
   });
 
-  it('says who has given a value of the draft', () => {
-    const origin = (by: 'own' | 'measured') =>
+  it('says who has given a value, in the draft as well as in a correction', () => {
+    const water = (by: 'own' | 'measured', phase: ShotNow['phase']) =>
       enter(
         entryWith(),
-        { field: 'grind_weight', content: CONTENT.grind_weight, by },
-        NOTHING_YET,
-      ).entry.draft.origins.grind_weight;
+        { field: 'brew_quantity', content: CONTENT.brew_quantity, by },
+        { phase, measured: {} },
+      ).entry;
 
-    expect(origin('own')).toEqual(OWN);
-    expect(origin('measured')).toEqual(MEASURED);
+    expect(water('own', 'before').draft.origins.brew_quantity).toEqual(OWN);
+    expect(water('measured', 'before').draft.origins.brew_quantity).toEqual(
+      MEASURED,
+    );
+    for (const by of ['own', 'measured'] as const) {
+      expect(water(by, 'done').corrected.brew_quantity.by).toBe(by);
+    }
   });
 
   it('gives the clock the brew time, and leaves none that was taken over behind', () => {
@@ -209,7 +213,7 @@ describe('the layer that a value goes into', () => {
     );
 
     expect(entry.corrected).toEqual({
-      brew_beverage_quantity: { brew_beverage_quantity: 36 },
+      brew_beverage_quantity: correctedTo({ brew_beverage_quantity: 36 }),
     });
     expect(entry.draft.values.brew_beverage_quantity_type).toBe(ML);
     expect(entry.draft.origins.brew_beverage_quantity).toBeUndefined();
@@ -638,6 +642,20 @@ describe('a stored brew that is opened', () => {
     expect(brew.entry.stored.flow_profile).toBe(STORED.flow_profile);
   });
 
+  it('says from then on that it is recorded anew, also where it never had a curve', () => {
+    for (const stored of [STORED, { ...STORED, flow_profile: '' }]) {
+      const brew = opened(stored);
+      const { entry } = brew;
+      expect(entry.recordedAnew).toBeUndefined();
+
+      expect(brew.resets().entry.recordedAnew).toBeTrue();
+      expect(brew.undoes().entry).toEqual(entry);
+      expect(brew.resets().starts().stops().entry.recordedAnew).toBeTrue();
+    }
+    const fresh = new PlayedBrew().starts().stops().resets();
+    expect(Object.keys(fresh.entry)).not.toContain('recordedAnew');
+  });
+
   it('shows nothing where a value is missing or was stored as 0', () => {
     const none = { brew_time: 0, brew_quantity: 0, tds: 0, grind_weight: 0 };
 
@@ -867,7 +885,7 @@ describe('a brew that begins', () => {
 
     const entry = started(
       entryWith({
-        corrected: { tds: { tds: 9 } },
+        corrected: { tds: correctedTo({ tds: 9 }) },
         machine: {
           type: METICULOUS,
           params: { chosenProfileId: 'a', shotId: 7, shotTimestamp: 100 },
@@ -951,7 +969,7 @@ describe('whether a brew was begun', () => {
     expect(
       isBegunWith({
         place: { latitude: 1, longitude: 2 } as BrewEntry['place'],
-        leftOut: [{ name: 'Kiambu AA', archived: true }],
+        leftOut: [{ of: 'bean_type', name: 'Kiambu AA' }],
       }),
     ).toBeFalse();
   });

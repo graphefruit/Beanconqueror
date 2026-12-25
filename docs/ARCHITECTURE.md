@@ -720,7 +720,9 @@ new code ◀─signal── CollectionStore      entries
   `brew-draft-rules.ts` says what a brew takes over from an earlier one (a new
   brew, "Brew" at a method or a bean, "Repeat" and the repeat without the form
   in `UIBrewHelper`) and what saving empties because its form does not show
-  it. `brew-draft-change-rules.ts` says what follows another bean, method or
+  it. The repeat without the form takes over only what `shownFields` (below)
+  gives a brew of this method and this grinder, as nobody sees the rest.
+  `brew-draft-change-rules.ts` says what follows another bean, method or
   grinder: every field with its value before and after, a suggestion for a
   value of the user, and undo. The brew form uses it for the grinder; bean and
   method wait for a form that shows what changed.
@@ -743,7 +745,56 @@ new code ◀─signal── CollectionStore      entries
   into the same layers (`storedLayers`), so recording it anew empties what was
   measured and an undo brings it back. `brew-entry-undo-rules.ts` has one rule
   for the undo of every action: a value that still is as the action has left it
-  becomes the one from before, and what was entered since stays.
+  becomes the one from before, and what was entered since stays. What somebody
+  has corrected in the result of a shot belongs to that shot and goes with it.
+- What an entry begins with is one function of the way that has led to it and of
+  what is stored: `openEntry()` (`src/stores/brews/brew-entry-open-rules.ts`).
+  `BrewWay` lists the ways: a brew that was put aside, "+", "Brew" at a method or
+  a bean, "Repeat" and "Edit". Beside the entry it gives the same as it was
+  opened, for `isBegun()`, and the earlier brew that it starts from, as its
+  machine goes on from there; of a stored brew also the results, for `load()` of
+  the session. Every brew has a bean, a method and a grinder:
+  `brew-choice-rules.ts` says which come first where nothing else does, and what
+  takes the place of one that was archived or deleted since a brew was put aside.
+  Without an open one of each no form opens: `BrewSetup`
+  (`src/services/brew-setup.service.ts`) says what is missing and leads there.
+  The same file has the choices of the form (`chooseBean`, `chooseMill`,
+  `choosePreparation`, `chooseSource`): each is the rule of
+  `brew-draft-change-rules.ts` with all that it asks, as fields and prefilling go
+  by the method and the grinder after the choice, which can bring one along.
+  What had to stay away is in `leftOut` of the entry. `brew-entry-source-rules.ts`
+  names it in the line below the title, with the earlier brew that the values
+  come from, and empties an entry of those values. A spec opens the same data in
+  the form of today and by these rules, and both have to begin with the same.
+- What an entry has chosen at its machine follows `machine-choice-rules.ts`
+  (`src/stores/brews/`): the settings of the brew that it starts from, else
+  those of the last one with this kind of machine, and the weight that the page
+  of the machine names for bean, method and program, until somebody types one.
+  It is asked with every choice (`machineChoice`), as the brew is opened and
+  once more when the machine has answered (`withMachine`), since only then
+  anybody knows which scripts or profiles are gone. A stored brew keeps what it
+  was made with, whatever is put right in it and whatever its method has by now;
+  only once it is recorded anew (`recordedAnew`) it is asked for like a new one,
+  and an undo of that gives it back as it was. What is special to a machine
+  stands in its folder in `src/app/brew/machines/`; `MACHINE_FACES`
+  lists them. A rule imports no screen, so it is handed the list.
+- A shot that a machine has recorded comes into an entry with `withImport`
+  (`src/stores/brews/brew-entry-import-rules.ts`), whichever machine it is from:
+  what was noted there goes into the draft, what was measured into the brew
+  session. What the machine does not know stays as it is, and another import
+  takes the place of the one before.
+- What an entry hands on is worked out in `brew-entry-save-rules.ts`
+  (`src/stores/brews/`), from the entry, the shot of the session and the fields
+  that the brew has. `planOf` tells the session what is set for the shot.
+  `brewOf` lays the layers over each other for the store: a new brew stores
+  nothing that nobody could see, but for what clock and scale have measured, and
+  one that is stored again keeps all that it had, whatever is switched off since
+  then. `besideBrew` gives what `BrewSaveRunner` takes with it: the id, the time
+  (`savedTime`), the curve as it is now and who has measured it. None of them
+  changes the entry, so a save that failed can be tried again. A spec saves the
+  same brew in the form of today and by these rules and compares each field; what
+  they differ in on purpose stands at its end
+  (`brew-entry-save-as-today.spec.ts`).
 - Each field of a brew is one row of `BREW_FIELDS`
   (`src/stores/brews/brew-fields.ts`): where it stands before and after the
   shot, how it is entered, its unit and tools, the value of the brew session
@@ -1884,6 +1935,25 @@ starting from the one its recording says it ran with
 the webhook learns is one field of the settings, written through
 `SettingsCommands`. It learns from no shot in which the app held a weight for
 the machine as well: the recording mixes what was worked out for both.
+
+Keeping a shot belongs to no page. `BaristaShotRecorder`
+(`src/stores/baristamode/barista-shot-recorder.service.ts`) gets each shot that
+a [brew session](#layers) tells as stopped, with what its page alone knows of
+the end (`ShotAtItsEnd`). It stores the entry with the file of its graph and the
+lag that the program learns, and sends the shot to Visualizer where the settings
+say so. The shot waits neither for its lag nor for an answer to a message, so it
+is kept whole also when the page is left as it ends. Where each field comes from
+stands in `shotFields()` (`barista-shot-rules.ts`): the water is what the
+machine has reported last, which can be after the last sample of the graph, and
+a shot whose scale was gone by the end keeps the last weight that came. The
+machine screen of today still stores its shots itself; the same cases hold both,
+field by field (`src/stores/baristamode/__tests__/kept-shots.ts`).
+
+What a page shows of the stored shots comes from one walk through them
+(`machineShots()` in `src/stores/baristamode/barista-view-rules.ts`): the rows of
+today, how the last shot of each program hit its target, and what they tell about
+the lags. With that `programCells()` gives the programs as the machine page has
+them.
 
 What the machine screen does is pinned by whole shots in
 `src/brew-session/__tests__/barista-*.characterization.spec.ts`. They reach it

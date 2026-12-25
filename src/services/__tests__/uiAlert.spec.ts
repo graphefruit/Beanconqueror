@@ -384,6 +384,20 @@ describe('UIAlert confirmation of several texts', () => {
     ).toEqual(['t:DROP', 't:KEEP']);
   });
 
+  it('fills the parameters into a question and its title', async () => {
+    await TestBed.inject(UIAlert).showConfirmWithYesNoTranslation(
+      'QUESTION',
+      'TITLE',
+      'KEEP',
+      'DROP',
+      true,
+      { count: 3 },
+    );
+
+    expect(alerts[0].subHeader).toBe('QUESTION(3)');
+    expect(alerts[0].header).toBe('TITLE(3)');
+  });
+
   it('shows a message with its own translated button', async () => {
     await TestBed.inject(UIAlert).presentCustomPopover(
       'TITLE',

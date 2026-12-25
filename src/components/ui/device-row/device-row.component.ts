@@ -1,4 +1,5 @@
 import {
+  booleanAttribute,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -15,33 +16,66 @@ import { warningOutline } from 'ionicons/icons';
  * state as words ("Machine · standby"), and at most one button at the end,
  * which moves below the name when it does not fit beside it. A screen
  * reader hears "name, role, state" as one text. All texts come translated.
+ *
+ * With `flush` it stands in the list of a sheet and tells more: a dot before
+ * the state, the battery, a line of its own on what the device measures or why
+ * it does not count (`note`), and what it reads now at the end:
+ * `<span bqValue class="bq-figure">…</span>`, which the sheet writes itself.
  */
 @Component({
   selector: 'app-device-row',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [IonIcon],
+  host: { '[class.flush]': 'flush()' },
   template: `
     <ion-icon class="symbol" [name]="icon()" aria-hidden="true" />
     <span class="text">
       <span class="visually-hidden">{{ said() }}</span>
       <span class="name" aria-hidden="true">{{ name() }}</span>
-      <!-- The no-break space ties the separator to the state, so no line ends on it. -->
       <span class="state" aria-hidden="true">
-        {{ role() }}
-        @if (warn()) {
-          ·&nbsp;<span class="warn">
-            <ion-icon name="warning-outline" />
+        @if (flush()) {
+          @if (role()) {
+            <span class="part">{{ role() }}</span><span class="bq-dot"
+              >&ngsp;</span
+            >
+          }
+          <span class="part" [class.warn]="warn()">
+            @if (warn()) {
+              <ion-icon name="warning-outline" />
+            } @else if (isOn() !== undefined) {
+              <span class="lamp" [class.on]="isOn()"></span>
+            }
             {{ state() }}
           </span>
+          @if (battery()) {
+            <span class="bq-dot">&ngsp;</span
+            ><span class="part">{{ battery() }}</span>
+          }
         } @else {
-          ·&nbsp;{{ state() }}
+          {{ role() }}
+          <!-- The no-break space ties the separator to the state, so no line ends on it. -->
+          @if (warn()) {
+            ·&nbsp;<span class="warn">
+              <ion-icon name="warning-outline" />
+              {{ state() }}
+            </span>
+          } @else {
+            ·&nbsp;{{ state() }}
+          }
         }
       </span>
+      @if (note()) {
+        <span class="note" aria-hidden="true">{{ note() }}</span>
+      }
     </span>
+    @if (flush()) {
+      <span class="reading"><ng-content select="[bqValue]" /></span>
+    }
     @if (action(); as label) {
       <button
         type="button"
         class="act bq-outline-pill"
+        [class.bq-outline-pill-key]="flush()"
         [attr.aria-label]="actionName() || null"
         (click)="act.emit()"
       >
@@ -49,85 +83,26 @@ import { warningOutline } from 'ionicons/icons';
       </button>
     }
   `,
-  styles: `
-    :host {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: var(--bq-space-2) var(--bq-space-3);
-      min-height: calc(var(--bq-space-12) + var(--bq-space-1));
-      padding: var(--bq-space-2) var(--bq-card-pad);
-      color: var(--bq-text-primary);
-    }
-
-    .symbol {
-      flex: none;
-      width: var(--bq-space-6);
-      height: var(--bq-space-6);
-      color: var(--bq-text-primary);
-    }
-
-    .text {
-      display: flex;
-      flex: 1 1 0;
-      flex-direction: column;
-      gap: var(--bq-text-gap);
-      min-width: min(100% - var(--bq-space-6) - var(--bq-space-3), 10em);
-    }
-
-    .name {
-      font-size: var(--bq-type-body);
-      font-weight: 600;
-      line-height: var(--bq-leading-caption);
-      overflow-wrap: break-word;
-    }
-
-    .state {
-      font-size: var(--bq-type-caption);
-      line-height: var(--bq-leading-caption);
-      color: var(--bq-text-secondary);
-      overflow-wrap: break-word;
-      unicode-bidi: plaintext;
-    }
-
-    .warn {
-      display: inline-flex;
-      align-items: center;
-      gap: var(--bq-space-1);
-      font-weight: 600;
-      color: var(--bq-warn);
-
-      ion-icon {
-        flex: none;
-        width: 1em;
-        height: 1em;
-      }
-    }
-
-    /* Outline button of the concept: 40 high, the touch target 44 around it. */
-    /* An outlined pill (bq-outline-pill), 40 high. */
-    .act {
-      flex: none;
-      max-width: 100%;
-      min-height: calc(var(--bq-touch-target) - var(--bq-space-1));
-      margin-inline-start: auto;
-      padding: var(--bq-space-1) var(--bq-space-3);
-      font-size: var(--bq-type-body);
-      font-weight: 500;
-      line-height: var(--bq-leading-caption);
-    }
-  `,
+  styleUrl: './device-row.component.scss',
 })
 export class DeviceRowComponent {
   /** Name of the device, e.g. "Sanremo YOU". */
   public readonly name = input.required<string>();
-  /** Its role as a word, e.g. "Machine". */
+  /** Its role as a word, e.g. "Machine"; in a sheet none where the name says it. */
   public readonly role = input.required<string>();
   /** Its state as a word, e.g. "standby". */
   public readonly state = input.required<string>();
   /** The state is a problem: it shows in the warning colour with a symbol. */
   public readonly warn = input(false);
   public readonly icon = input('beanconqueror-preparation');
+  /** In the list of a sheet, see above. */
+  public readonly flush = input(false, { transform: booleanAttribute });
+  /** Whether the device is there: a full dot before its state, else a ring; none for undefined. */
+  public readonly isOn = input<boolean | undefined>(undefined);
+  /** E.g. "Battery 80%". */
+  public readonly battery = input('');
+  /** E.g. "Pressure comes from the Xenia"; no warning. */
+  public readonly note = input('');
   /** The one button at the end of the row, e.g. "Turn on"; none when empty. */
   public readonly action = input('');
   /** Its name for a screen reader, with the device: "Turn on, Sanremo YOU". */
@@ -135,8 +110,10 @@ export class DeviceRowComponent {
   /** The button was tapped. */
   public readonly act = output();
 
-  protected readonly said = computed(
-    () => `${this.name()}, ${this.role()}, ${this.state()}`,
+  protected readonly said = computed(() =>
+    [this.name(), this.role(), this.state(), this.battery(), this.note()]
+      .filter((text) => !!text)
+      .join(', '),
   );
 
   public constructor() {

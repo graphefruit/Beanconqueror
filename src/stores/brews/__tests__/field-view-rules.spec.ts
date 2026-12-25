@@ -31,7 +31,14 @@ import {
   WEIGHED,
   type Given,
 } from './field-facts';
-import { draftWith, entryWith, MEASURED, OWN, TAKEN } from './played-brew';
+import {
+  correctedTo,
+  draftWith,
+  entryWith,
+  MEASURED,
+  OWN,
+  TAKEN,
+} from './played-brew';
 
 const NICHE: IGrindScale = { kind: 'number', step: 0.5, min: 0, max: 50 };
 const COMANDANTE: IGrindScale = { kind: 'clicks', step: 1, min: 0, max: 40 };
@@ -266,14 +273,13 @@ describe('what a field shows', () => {
 
     it('has none that nobody has weighed: typed, stored or imported', () => {
       const values = { brew_beverage_quantity: 36 };
+      const corrected = { brew_beverage_quantity: correctedTo(values) };
 
       expect(amount(LOADED, 36)).toBe('36');
       expect(amount(LOADED, 36.42)).toBe('36,42');
       expect(
-        viewOf('brew_beverage_quantity', {
-          state: DONE,
-          entry: { corrected: { brew_beverage_quantity: values } },
-        }).text,
+        viewOf('brew_beverage_quantity', { state: DONE, entry: { corrected } })
+          .text,
       ).toBe('36');
       expect(viewOf('brew_beverage_quantity', { values }).text).toBe('36');
     });

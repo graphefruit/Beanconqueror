@@ -16,8 +16,14 @@ import type { BrewDraft, DraftField, FieldContent } from './brew-draft';
  * the brew session's. So a reset or an undo has nothing to repair.
  */
 
+export interface Correction {
+  readonly content: FieldContent;
+  /** As in the draft: typed, or handed over by a device. */
+  readonly by: 'own' | 'measured';
+}
+
 /** What somebody has corrected in the result of a shot; it covers what was measured. */
-export type Corrections = Readonly<Partial<Record<DraftField, FieldContent>>>;
+export type Corrections = Readonly<Partial<Record<DraftField, Correction>>>;
 
 /** The curve that a brew is drawn against. */
 export type ChosenReference =
@@ -30,11 +36,13 @@ export type ChosenReference =
    */
   | { readonly kind: 'imported'; readonly flow?: BrewFlow };
 
-/** A bean, method or grinder of an earlier brew that a new one could not take over. */
+/** A bean, method or grinder of an earlier brew that a new one has to begin without. */
 export interface LeftOut {
+  readonly of: 'bean_type' | 'method_of_preparation' | 'mill';
+  /** Empty once it was deleted, as nobody knows the name any more. */
   readonly name: string;
-  /** Else it was deleted. */
-  readonly archived: boolean;
+  /** Left out of an open bean, which does not come without the others of its blend. */
+  readonly gone?: 'archived' | 'deleted';
 }
 
 export interface BrewEntry {
@@ -48,10 +56,13 @@ export interface BrewEntry {
   /** The same for the machine of another method; it comes back with that. */
   readonly aside?: IPreparationDeviceBrew;
   /**
-   * Where the weight comes from that the machine is stopped at: 'own' was typed, and stays
-   * when bean or program change; 'form' came with the brew that this one started from.
+   * Where the weight comes from that the machine is stopped at: 'own' was typed, and 'form' is
+   * that of the brew that is repeated or edited. These stay when bean, method or program
+   * change, the others go with them.
    */
   readonly stopFrom?: 'own' | StartStop['from'] | 'form';
+  /** The same for the machine that is set aside. */
+  readonly asideStopFrom?: BrewEntry['stopFrom'];
   /** What the last choice has changed besides the draft, as long as that tells of it. */
   readonly changed?: UndoStep;
   /** Grams that the webhook stops at. */
@@ -67,6 +78,11 @@ export interface BrewEntry {
   readonly leftOut: readonly LeftOut[];
   /** The brew that is edited; without the path of its curve once it is recorded anew. */
   readonly stored?: IBrew;
+  /**
+   * Its stored shot was thrown away. What it has at its machine is what it was made with
+   * until then, and for the next shot from then on.
+   */
+  readonly recordedAnew?: boolean;
 }
 
 /**
@@ -76,7 +92,10 @@ export interface BrewEntry {
 export interface UndoStep {
   readonly before: BrewEntry;
   readonly after: BrewEntry;
-  /** What lay in the brew session: a shot, or only a time typed before the start. */
+  /**
+   * What lay in the brew session: a shot, or only a time typed before the start. An action
+   * that has left the session alone has neither.
+   */
   readonly shot?: Shot;
   readonly time?: ClockTime;
 }
