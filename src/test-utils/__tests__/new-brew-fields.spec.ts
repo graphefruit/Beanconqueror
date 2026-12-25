@@ -1,7 +1,18 @@
+import { TestBed } from '@angular/core/testing';
+
+import { ModalController } from '@ionic/angular';
+
 import { OpenedForm } from '../../app/brew/brew-form/__tests__/opened-form';
+import { BrewEntryEditor } from '../../app/brew/brew-form/brew-entry-editor';
 import { BrewFormSheets } from '../../app/brew/brew-form/brew-form-sheets';
 import { BrewNewPage } from '../../app/brew/brew-form/brew-new.page';
-import { advance, installFakeClock, uninstallFakeClock } from '../fake-clock';
+import { DrawnSheets } from '../../app/brew/sheets/__tests__/drawn-sheets';
+import {
+  advance,
+  discardPendingTimers,
+  installFakeClock,
+  uninstallFakeClock,
+} from '../fake-clock';
 import { runFramesAtOnce } from '../frames-at-once';
 import { NewBrewFields } from '../new-brew-fields';
 
@@ -9,9 +20,12 @@ describe('NewBrewFields', () => {
   let form: OpenedForm<BrewNewPage>;
   let fields: NewBrewFields;
   let chosen: (readonly string[])[];
+  let sheets: DrawnSheets;
 
   beforeEach(async () => {
     runFramesAtOnce();
+    sheets = new DrawnSheets();
+    TestBed.overrideProvider(ModalController, { useValue: sheets });
     form = new OpenedForm(BrewNewPage);
     await form.filled();
     installFakeClock();
@@ -23,8 +37,10 @@ describe('NewBrewFields', () => {
   });
 
   afterEach(async () => {
+    sheets.clear();
     form.close();
     await advance();
+    discardPendingTimers();
     uninstallFakeClock();
   });
 
@@ -90,6 +106,48 @@ describe('NewBrewFields', () => {
 
     expect(tapped).toHaveBeenCalledOnceWith('mill', jasmine.anything());
     expect(chosen).toEqual([['niche']]);
+  });
+
+  it('gives a rating in stars and takes it back, which is another thing than none yet', async () => {
+    expect(await fields.rating()).toBe(0);
+    expect(await fields.shown('Rating')).toBe('–');
+
+    await fields.rate(4);
+    expect(await fields.rating()).toBe(4);
+    expect(await fields.shown('Rating')).toBe('4');
+    expect(await fields.saidRating()).toBe('4 of 5');
+    expect(form.brew.asBrew().rating).toBe(4);
+
+    await fields.rate('none');
+    expect(await fields.rating()).toBe('none');
+    expect(form.brew.asBrew().rating).toBe(-1);
+  });
+
+  it('types one that stars cannot show', async () => {
+    form.get(BrewEntryEditor).put('rating', { rating: 8 });
+    await advance();
+    expect(await fields.rating()).toBe(8);
+    expect(await fields.saidRating()).toBe('Rating, of 5: 8');
+
+    await fields.rate(3);
+    expect(form.brew.asBrew().rating).toBe(3);
+    await fields.rate('none');
+    expect(form.brew.asBrew().rating).toBe(-1);
+    await expectAsync(fields.rate(9)).toBeRejectedWithError(
+      'The scale has no rating of 9',
+    );
+  });
+
+  it('chooses the unit of an amount in the sheet that has them', async () => {
+    const UNIT = 'Unit of Beverage quantity';
+    await form.brews({});
+    expect(await fields.shown(UNIT)).toBe('g');
+
+    await fields.choose(UNIT, 'ml');
+
+    expect(await fields.shown(UNIT)).toBe('ml');
+    expect(await fields.shown('Unit of Amount of water')).toBe('g');
+    expect(sheets.open).toEqual([]);
   });
 
   it('fails with the names there are for a field that the form lacks or that nobody can change', async () => {
