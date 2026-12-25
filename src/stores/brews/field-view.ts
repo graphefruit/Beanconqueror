@@ -70,8 +70,8 @@ export interface FieldViewFacts {
   /** One for each bean, see `brewBeanLines()`. */
   readonly beans: readonly Pick<BeanLine, 'tooMuch'>[];
   /**
-   * The grinder that the grind size was set for, where the brew has another one; without a name
-   * once it was deleted.
+   * The grinder that the grind size was set for, where the brew has another one or other burrs; its
+   * name has the burrs in it then, and is left out once it was deleted.
    */
   readonly grindFor?: { readonly name?: string; readonly scale: IGrindScale };
   /** Fields that a clock of their own counts for. */

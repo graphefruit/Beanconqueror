@@ -1,9 +1,11 @@
 import type { DeepReadonly } from '../core/read-only';
 import { amountText } from '../core/value-text';
 import { burrLabel, shownBurrName } from '../mills/burr-rules';
+import { grindScaleOf } from '../mills/grind-scale';
 import { vesselLabel } from '../vessels/vessel-rules';
-import { storedOne, type ChoiceSources } from './brew-choice-rules';
-import type { DraftValues } from './brew-draft';
+import { openOne, storedOne, type ChoiceSources } from './brew-choice-rules';
+import type { BrewDraft, DraftValues } from './brew-draft';
+import { otherGrinder } from './brew-draft-mill-rules';
 import { whenText, type SourceWords } from './brew-entry-source-rules';
 import type { BrewFieldKey } from './brew-fields';
 import { hasChoosableWater } from './brew-visibility-rules';
@@ -36,9 +38,10 @@ function toolsOf(
   return storedOne(methods, method_of_preparation)?.tools ?? [];
 }
 
+/** With its burrs where it has a choice of them. */
 function millName(
-  { mill, mill_burr }: DraftValues,
-  { mills }: EquipmentSources,
+  { mill, mill_burr }: Pick<DraftValues, 'mill' | 'mill_burr'>,
+  { mills }: Pick<EquipmentSources, 'mills'>,
 ): string | undefined {
   const stored = storedOne(mills, mill);
   const burrs = shownBurrName(stored, { mill_burr });
@@ -107,4 +110,21 @@ export function fieldsWithoutChoice(
     ...(hasWater ? [] : (['water'] as const)),
     ...(hasTools ? [] : (['method_of_preparation_tool'] as const)),
   ]);
+}
+
+/** The grinder that the grind size of a brew was set for, where the brew has another one. */
+export function grinderOfGrind(
+  draft: BrewDraft,
+  { index, mills }: Pick<ChoiceSources, 'index' | 'mills'>,
+): FieldViewFacts['grindFor'] {
+  const openMill = (uuid: string) => openOne(mills, uuid);
+  const other = otherGrinder(draft, { index, openMill });
+  if (!other) {
+    return undefined;
+  }
+  const name = millName(other, { mills });
+  return {
+    ...(name && { name }),
+    scale: grindScaleOf(storedOne(mills, other.mill)),
+  };
 }

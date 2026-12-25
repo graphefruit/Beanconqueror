@@ -7,16 +7,13 @@ import { BrewBeanNames } from '../../../services/brewBeanNames/brew-bean-names';
 import { appLanguage, appText } from '../../../services/i18n/app-language';
 import { brewBeanLines } from '../../../stores/brews/bean-line-rules';
 import { openOne, storedOne } from '../../../stores/brews/brew-choice-rules';
-import {
-  grindChoice,
-  otherGrinder,
-  type MillSources,
-} from '../../../stores/brews/brew-draft-mill-rules';
+import { grindChoice } from '../../../stores/brews/brew-draft-mill-rules';
 import { workedOut } from '../../../stores/brews/brew-entry-save-rules';
 import type { SourceWords } from '../../../stores/brews/brew-entry-source-rules';
 import {
   equipmentNames,
   fieldsWithoutChoice,
+  grinderOfGrind,
 } from '../../../stores/brews/brew-equipment-rules';
 import type { BrewFieldKey } from '../../../stores/brews/brew-fields';
 import type {
@@ -28,8 +25,8 @@ import {
   lastGrinds,
   type GroundBrew,
 } from '../../../stores/brews/grind-step-rules';
+import type { GrindChoice } from '../../../stores/brews/prefill-rules';
 import { AppClock } from '../../../stores/core/app-clock';
-import { grindScaleOf } from '../../../stores/mills/grind-scale';
 import { vesselGrams } from '../../../stores/vessels/vessel-rules';
 import { BrewEntryState } from './brew-entry-state';
 import { BrewFormDevices } from './brew-form-devices';
@@ -110,41 +107,42 @@ export class BrewFormFacts {
     };
   });
 
-  private readonly millSources = computed<MillSources>(() => {
+  /**
+   * What its grind size goes by: bean, method, grinder and burrs. A stored brew that names no burrs
+   * was ground with those that the grinder came with, a new one has those that are in it now.
+   */
+  private readonly ground = computed<GrindChoice>(() => {
     const { index, mills } = this.stored.choice();
-    return { index, openMill: (uuid) => openOne(mills, uuid) };
+    const { entry, values } = this.brew.entry().draft;
+    const isStored = entry === 'edit' && !values.mill_burr;
+    return grindChoice(
+      { ...values, ...(isStored && { mill_burr: values.mill }) },
+      { index, openMill: (uuid) => openOne(mills, uuid) },
+    );
   });
 
-  /** The grind sizes that were used last with bean, method, grinder and burrs, as stored. */
-  public readonly lastGrinds = computed(() => {
-    const { values } = this.brew.entry().draft;
-    const sources = this.millSources();
-    return lastGrinds(sources.index(), grindChoice(values, sources), {
-      grind: values.grind_size,
+  /** The grind sizes that were used last with all of that, as stored. */
+  public readonly lastGrinds = computed(() =>
+    lastGrinds(this.stored.choice().index(), this.ground(), {
+      grind: this.brew.entry().draft.values.grind_size,
       scale: this.brew.writing().grindScale,
-    }).map(({ value }) => value);
-  });
+    }).map(({ value }) => value),
+  );
 
-  /** Every brew with bean, method, grinder and burrs of this one, worked out as it is asked for. */
+  /** Every brew with all of that, worked out as it is asked for. */
   public grindHistory(): readonly GroundBrew[] {
-    const sources = this.millSources();
-    const choice = grindChoice(this.brew.entry().draft.values, sources);
     const isEspresso = this.brew.style() === PREPARATION_STYLE_TYPE.ESPRESSO;
-    return grindHistory(sources.index(), choice, isEspresso);
+    return grindHistory(
+      this.stored.choice().index(),
+      this.ground(),
+      isEspresso,
+    );
   }
 
   /** The grinder that a grind size was set for that did not go along with another one. */
-  private readonly grindFor = computed<FieldViewFacts['grindFor']>(() => {
-    const { mills } = this.stored.choice();
-    const other = otherGrinder(this.brew.entry().draft, this.millSources());
-    const mill = other && storedOne(mills, other.mill);
-    return (
-      other && {
-        ...(mill && { name: mill.name }),
-        scale: grindScaleOf(mill),
-      }
-    );
-  });
+  private readonly grindFor = computed(() =>
+    grinderOfGrind(this.brew.entry().draft, this.stored.choice()),
+  );
 
   public readonly hasCurve = this.session.hasData;
 

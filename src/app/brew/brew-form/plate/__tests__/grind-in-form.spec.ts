@@ -158,6 +158,53 @@ describe('the grind size in the form of a brew', () => {
     expect(form.all('app-grind-row .hint')).toEqual([]);
   });
 
+  describe('on a grinder with several burrs', () => {
+    const burr = (uuid: string, name: string) => ({
+      name,
+      archived: false,
+      config: { uuid, unix_timestamp: 1 },
+    });
+    const TWO = mill('niche', {
+      grind_scale: NICHE,
+      burrs: [burr('niche', 'Stock'), burr('ssp', 'SSP Red')],
+    });
+    const type = async (text: string) => {
+      tapField(field(), 0);
+      typeKeys(text);
+      field().blur();
+      await form.drawn();
+    };
+
+    it('says for which it was set once only these are others', async () => {
+      await open({ mills: [TWO] });
+      await type('13');
+      expect(form.all('app-grind-row .hint')).toEqual([]);
+
+      form.get(BrewEntryEditor).chooseMill('niche', 'ssp');
+      await form.drawn();
+      expect(form.find('app-grind-row .hint').innerText.trim()).toBe(
+        'yours · for niche – Stock',
+      );
+      expect(buttonName(key('Grinder'))).toContain('SSP Red');
+    });
+
+    it('is for the burrs that are in it where nobody has chosen any', async () => {
+      const added = [burr('niche', 'Stock'), burr('ssp', 'SSP Red')];
+      added[1].config.unix_timestamp = 2;
+      await open({ brews: [], mills: [{ ...TWO, burrs: added }] });
+      await type('13');
+      const dose = form.number('Dose');
+      tapField(dose, 0);
+      typeKeys('18');
+      dose.blur();
+      await form.drawn();
+
+      expect(field().value).toBe('13');
+      expect(form.all('app-grind-row .hint')).toEqual([]);
+      expect(buttonName(key('Grinder'))).toContain('SSP Red');
+    });
+  });
+
   it('names no grinder that was deleted since it was set for that', async () => {
     await open();
     tapField(field(), 0);
