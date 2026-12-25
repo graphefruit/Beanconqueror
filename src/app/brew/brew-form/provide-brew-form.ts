@@ -19,6 +19,7 @@ import { BrewFormView } from './brew-form-view';
 import { BrewPlace } from './brew-place';
 import { DeviceKeys } from './device-keys';
 import { MACHINE_OF_BREW } from './form-machine';
+import { FormTyping } from './form-typing';
 import { LiveLayer } from './live-layer';
 import { ProfileLink } from './profile-link';
 import { RefractometerReader } from './refractometer-reader';
@@ -49,6 +50,7 @@ export function provideBrewForm(mode: BrewFormMode): Provider[] {
     BrewFormView,
     BrewPlace,
     DeviceKeys,
+    FormTyping,
     LiveLayer,
     ProfileLink,
     RefractometerReader,

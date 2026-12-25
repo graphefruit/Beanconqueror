@@ -327,8 +327,8 @@ describe('what lies on the dark head', () => {
       )
       .map(([name]) => name);
 
-    // The head itself and the sand behind a picture follow the mode of the app;
-    // dialogs and sheets never lie on a head.
+    // The head itself, the sand behind a picture and the gap between two follow the mode
+    // of the app; dialogs and sheets never lie on a head.
     assert.deepEqual(ofThePage.sort(), [
       '--bq-head',
       '--bq-head-fill',
@@ -336,6 +336,7 @@ describe('what lies on the dark head', () => {
       '--bq-surface-overlay',
       '--bq-surface-sheet',
       '--bq-tile',
+      '--bq-tile-gap',
     ]);
   });
 });
