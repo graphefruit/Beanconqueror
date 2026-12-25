@@ -32,7 +32,10 @@ import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
 import { UIToast } from '../../../../services/uiToast';
 import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
 import type { LiveReading } from '../../../../stores/brews/live-view-rules';
-import { FakePressure } from '../../../../stores/devices/__tests__/fake-devices';
+import {
+  FakePressure,
+  FakeThermometer,
+} from '../../../../stores/devices/__tests__/fake-devices';
 import { DeviceState } from '../../../../stores/devices/device-state';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
 import type { Viewport } from '../../graph/brew-chart-port';
@@ -694,13 +697,27 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
         pressureEl: { nativeElement: pressure },
         temperatureEl: { nativeElement: temperature },
       });
+      const sensor = new FakePressure();
+      const thermometer = new FakeThermometer();
+      const devices = TestBed.inject(DeviceState);
+      devices.setPressureDevice(sensor);
+      devices.setTemperatureDevice(thermometer);
+      settings.bluetooth_scale_maximize_on_start_timer = false;
+      const press = (actual: number) =>
+        sensor.pressureChange.emit({ actual, old: 0, date: new Date() });
+      await component.timerStarted('button');
+      timerRunning = true;
       await draw();
-      component.setActualPressureInformation(1);
+      press(1);
       await component.showMaximized(host, 800, 400);
 
-      component.setActualPressureInformation(8.5);
-      component.setActualTemperatureInformation(92);
-      component.setActualPressureInformation(9);
+      press(8.5);
+      thermometer.temperatureChange.emit({
+        actual: 92,
+        old: 0,
+        date: new Date(),
+      });
+      press(9);
       expect(pressure.textContent).toBe('1 bar');
       expect(temperature.textContent).toBe('');
 

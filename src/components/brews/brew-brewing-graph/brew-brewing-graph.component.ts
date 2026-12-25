@@ -1351,14 +1351,14 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     };
   }
 
-  public setActualTemperatureInformation(_temperature: number) {
+  private setActualTemperatureInformation(_temperature: number) {
     this.formText.write(
       this.temperatureEl?.nativeElement,
       _temperature + ' °C',
     );
   }
 
-  public setActualPressureInformation(_pressure: number) {
+  private setActualPressureInformation(_pressure: number) {
     this.formText.write(this.pressureEl?.nativeElement, _pressure + ' bar');
   }
 
