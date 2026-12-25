@@ -1,6 +1,7 @@
 import { computed, inject, Injectable } from '@angular/core';
 
 import { keptView } from '../../../classes/angular/kept-view';
+import type { Suggest } from '../../../interfaces/suggestion/iSuggestion';
 import type { BrewFieldKey } from '../../../stores/brews/brew-fields';
 import {
   cellsNamedBy,
@@ -13,6 +14,7 @@ import {
 } from '../../../stores/brews/field-view-rules';
 import { isGrindInWords } from '../../../stores/brews/grind-step-rules';
 import { machineStop } from '../../../stores/brews/machine-choice-rules';
+import { suggestedTexts } from '../../../stores/core/text-suggestions';
 import { MACHINE_FACES } from '../machines/machine-faces';
 import { brewAtMachine } from './brew-at-machine';
 import { BrewEntryState } from './brew-entry-state';
@@ -124,6 +126,10 @@ export class BrewFormView {
   public readonly profile = this.shown(() =>
     this.fields().get('pressure_profile'),
   );
+
+  /** The brews are looked through for them with the first focus of the field. */
+  public readonly suggestProfile: Suggest = (text, limit) =>
+    suggestedTexts(this.stored.textsOf('pressure_profile'), text, limit);
 
   public readonly line = this.shown(() =>
     headLine(
