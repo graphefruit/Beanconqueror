@@ -33,6 +33,7 @@ import { BrewFormSave } from './brew-form-save';
 import { BREW_SESSION } from './brew-form-session';
 import { BrewFormSources } from './brew-form-sources';
 import { BrewFormView } from './brew-form-view';
+import { AdjustLineComponent } from './cards/adjust-line.component';
 import { BeansCardComponent } from './cards/beans-card.component';
 import { BrewingCardComponent } from './cards/brewing-card.component';
 import { FieldsCardComponent } from './cards/fields-card.component';
@@ -59,6 +60,7 @@ import type { Told } from './told';
   selector: 'app-brew-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    AdjustLineComponent,
     BeansCardComponent,
     BrewingCardComponent,
     BrewPlateComponent,

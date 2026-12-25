@@ -82,13 +82,7 @@
             />
           }
           @case ('adjust') {
-            <button
-              type="button"
-              class="adjust"
-              (click)="run({ do: 'open', sheet: 'fields' })"
-            >
-              {{ 'BREW_FORM.ADJUST_FIELDS' | translate }}
-            </button>
+            <app-adjust-line (told)="run($event)" />
           }
           @default {
             <app-fields-card

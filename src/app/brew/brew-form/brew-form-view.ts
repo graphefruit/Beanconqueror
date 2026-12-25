@@ -169,7 +169,7 @@ export class BrewFormView {
           : []),
         ...(this.cells().length > 0 ? (['measuring'] as const) : []),
         ...(this.facts.hasCurve() ? (['graph'] as const) : []),
-        'adjust' as const,
+        ...(this.isLocked() ? [] : (['adjust'] as const)),
       ]),
     });
   });

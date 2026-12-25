@@ -88,6 +88,25 @@ describe('what the parts of the form are given', () => {
     expect(view.isLocked()).toBeTrue();
   });
 
+  it('is no way to the fields of the method while the brew is under way', async () => {
+    const view = await opened('espresso');
+    expect(cards().at(-1)).toBe('adjust');
+
+    for (const state of [
+      { phase: 'starting' },
+      { phase: 'waiting', for: 'scale' },
+    ] as const) {
+      form.session.state.set(state);
+      expect(cards()).not.toContain('adjust');
+    }
+    form.session.start();
+    expect(cards()).not.toContain('adjust');
+
+    form.session.stop();
+    expect(view.isOver()).toBeTrue();
+    expect(cards().at(-1)).toBe('adjust');
+  });
+
   it('is a grind size on the plate, or a card for one in words', async () => {
     const view = await opened('espresso');
     expect(view.grind()?.size.text).toBe('14');
