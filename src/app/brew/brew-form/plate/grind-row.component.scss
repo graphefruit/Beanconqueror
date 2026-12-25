@@ -1,0 +1,204 @@
+// Values above, their names on one line below them: the number, the earlier ones over the grinder,
+// and at the end the two keys with their words. The room above belongs to the row, as what can be
+// tapped reaches up to the pictures. It is as high for every kind of grind size, and for none.
+:host {
+  display: block;
+  container-type: inline-size;
+}
+
+// It gets another width with the row and with the size of its text, and with nothing else.
+.room {
+  width: calc(100% - 1em);
+}
+
+.row {
+  --above: calc(var(--bq-space-1) * 1.225);
+  --keys: 45px;
+  --values: max(var(--keys), 0.86 * var(--bq-plate-figure));
+  --names: 0.975rem;
+  --apart: var(--bq-space-3);
+  --box: 6.5625rem;
+  --number-lift: calc(var(--bq-space-1) * -1.25);
+  // So large a digit has air before it that would set it off the edge of what stands below.
+  --number-start: -0.03em;
+  --bq-plate-figure: min(3rem, 24.6cqi - 28px);
+  display: grid;
+  grid-template:
+    minmax(var(--values), auto)
+    var(--names)
+    / auto auto minmax(0, 1fr) auto;
+  align-items: end;
+  padding-block-start: var(--above);
+}
+
+.long {
+  --bq-plate-figure: min(2.875rem, 11.8cqi + 3.8px);
+}
+
+.size:not(.box) {
+  --number-at: 1 / 1 / auto / span 2;
+  --name-at: 2 / 1 / auto / span 2;
+  --name-line: center;
+  display: contents;
+}
+
+.foreign {
+  color: var(--bq-warn);
+}
+
+.size.box {
+  grid-area: 1 / 1 / span 2 / span 2;
+  align-self: center;
+  width: var(--box);
+}
+
+// Boxes below each other stand as far apart as those beside each other.
+:host(.over-boxes) .row.empty {
+  --above: var(--bq-space-2);
+  --keys: calc(var(--bq-field-height) - var(--names));
+  --values: var(--keys);
+}
+
+app-earlier-grinds,
+.hint {
+  grid-area: 1 / 3;
+  align-self: start;
+  margin-inline-start: var(--apart);
+}
+
+// What can be tapped of the last one reaches over the gap before the keys.
+app-earlier-grinds {
+  margin-block-start: calc(var(--above) * -1);
+  margin-inline-end: calc(var(--bq-space-1) * -1.5);
+}
+
+.hint {
+  display: flex;
+  gap: 0.25em;
+  margin-block: var(--bq-space-2) 0;
+  font-size: var(--bq-type-label);
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--bq-warn);
+
+  ion-icon {
+    flex: none;
+    width: 1.15em;
+    height: 1lh;
+    color: inherit;
+  }
+}
+
+// What can be tapped of it goes from the earlier ones down to the line below the row.
+.mill {
+  position: relative;
+  grid-area: 2 / 3;
+  min-width: 0;
+  margin-block: 0 calc(var(--bq-space-1) / -4);
+  margin-inline: var(--apart) 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: var(--bq-type-group);
+  line-height: 1.3;
+  text-align: start;
+  cursor: pointer;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: calc(var(--bq-space-1) / -2) calc(var(--bq-space-1) * -2)
+      calc(var(--bq-space-1) * -1.25);
+  }
+
+  &[aria-disabled='true'] {
+    cursor: default;
+  }
+
+  app-chosen-name {
+    display: block;
+    width: fit-content;
+    white-space: nowrap;
+  }
+
+  // Around the name, not around all that can be tapped.
+  &:focus-visible {
+    outline: none;
+
+    app-chosen-name {
+      outline: 2px solid var(--bq-focus-ring);
+      outline-offset: 1px;
+    }
+  }
+}
+
+.with-burrs {
+  font-size: 0.8625rem;
+  line-height: 1.38;
+}
+
+// Nothing stands above it, so all of that is its own.
+.alone {
+  grid-row: 1 / span 2;
+  align-self: stretch;
+  display: flex;
+  align-items: flex-end;
+}
+
+.empty .mill {
+  margin-block-end: calc(var(--bq-space-1) * -0.75);
+}
+
+.empty .alone {
+  align-items: center;
+  margin-block-end: 0;
+}
+
+app-step-buttons {
+  grid-area: 1 / 4 / span 2;
+  margin-inline-start: var(--apart);
+}
+
+// The grinder on a line of its own from edge to edge, the name of the number behind it.
+@container (width >= 15.5em) {
+  .row:has(.below) {
+    // As high as before: the line of the grinder is higher than that of the names.
+    grid-template-rows:
+      minmax(calc(var(--values) + var(--names) - 1.19rem), auto)
+      auto;
+
+    .size:not(.box) {
+      --number-at: 1 / 1;
+      --name-at: 1 / 2;
+      --name-line: baseline;
+      grid-area: 1 / 1 / auto / span 2;
+      display: grid;
+      grid-template-columns: auto auto;
+      align-items: baseline;
+      column-gap: var(--bq-space-1);
+      margin-block-end: calc(var(--bq-space-1) * -0.55);
+    }
+
+    app-earlier-grinds {
+      --low: var(--low-beside-unit, calc(var(--bq-space-1) * 0.75));
+    }
+
+    .mill {
+      grid-area: 2 / 1 / auto / span 3;
+      margin-inline-start: 0;
+
+      app-chosen-name {
+        white-space: normal;
+      }
+    }
+  }
+}
+
+@media (min-width: 900px) {
+  :host-context(.bq-tablet) .row {
+    --above: var(--bq-space-3);
+    --low: var(--bq-space-2);
+  }
+}

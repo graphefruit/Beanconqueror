@@ -1,0 +1,100 @@
+// Where the row has less room than on a phone of 390. It goes by its own width in the size of its
+// text, so large text is the same to it as a narrow phone.
+
+@container (width < 22.3em) {
+  .row {
+    --apart: calc(var(--bq-space-1) * 2.25);
+  }
+
+  .mill:not(.with-burrs) {
+    font-size: var(--bq-type-caption);
+  }
+}
+
+// Phones under 360: all of it closer together.
+@container (width < 20.45em) {
+  .row {
+    --above: calc(var(--bq-space-1) * 0.9);
+    --keys: 37.8px;
+    --apart: calc(var(--bq-space-1) * 1.75);
+    --box: 4.8125rem;
+    --low: var(--bq-space-2);
+    --low-beside-unit: calc(var(--bq-space-1) * 1.75);
+    --number-gap: calc(var(--bq-space-1) * 0.375);
+    --number-lift: calc(var(--number-gap) * -1);
+    --line-below: none;
+    --line-of-text: underline;
+    --bq-plate-figure: 2.75rem;
+    --bq-plate-box-pad: var(--bq-space-2);
+  }
+
+  app-earlier-grinds {
+    margin-block-end: calc(var(--bq-space-1) * -1.5);
+  }
+
+  .long {
+    --bq-plate-figure: 2.25rem;
+  }
+
+  .row:has(.below) .size:not(.box) {
+    margin-block: calc(var(--bq-space-1) * -0.625);
+  }
+
+  // Over the grinder rather than below the pictures, as the box makes the row higher.
+  .empty app-earlier-grinds {
+    --low: calc(var(--bq-space-1) * 2.5);
+    align-self: end;
+    margin-block: 0 calc(var(--bq-space-1) * -1);
+  }
+
+  .with-burrs {
+    font-size: var(--bq-type-label);
+  }
+}
+
+// Large text: the grinder with the names above it, the number with its two keys, and what was used
+// before in a row of its own.
+@container (width < 15.5em) {
+  .row {
+    --above: var(--bq-space-2);
+    --number-lift: calc(var(--bq-space-1) * -1);
+    --line-below: block;
+    --line-of-text: none;
+    grid-template-rows: none;
+  }
+
+  .row .mill {
+    grid-area: 1 / 1 / auto / -1;
+    margin: 0 0 var(--bq-space-1);
+    padding-block: max(var(--bq-space-1), var(--bq-space-1) * 5 - 0.65em);
+
+    app-chosen-name {
+      white-space: normal;
+    }
+
+    &::after {
+      inset: 0;
+    }
+  }
+
+  .size:not(.box) {
+    --number-at: 2 / 1 / auto / span 3;
+    --name-at: 3 / 1 / auto / span 3;
+  }
+
+  .size.box {
+    grid-area: 2 / 1 / auto / -1;
+    width: auto;
+  }
+
+  app-step-buttons {
+    grid-area: 2 / 4 / span 2;
+  }
+
+  .row app-earlier-grinds,
+  .hint {
+    --low: 0px;
+    grid-area: 4 / 1 / auto / -1;
+    margin: var(--bq-space-1) 0 0;
+  }
+}
