@@ -1,6 +1,5 @@
 import { computed, inject, Injectable } from '@angular/core';
 
-import { MACHINE_CAPABILITIES } from '../../../brew-session/rules/machine-capabilities';
 import { keptView } from '../../../classes/angular/kept-view';
 import type { BrewBarMark } from '../../../interfaces/brew/brew-bar';
 import { barOf, brewBarClock } from '../../../stores/brews/brew-bar-rules';
@@ -28,9 +27,6 @@ export class BrewFormBar {
     const { machine } = this.devices.facts();
     const { startLabel } = this.view.machine();
     const { bloom, firstDrip } = this.brew.moments();
-    const isImported =
-      machine?.connected === true &&
-      MACHINE_CAPABILITIES[machine.type]?.importOnly === true;
     return barOf(this.session.state(), this.session.offers(), {
       sources: this.session.sources(),
       busy: this.session.busy(),
@@ -39,7 +35,7 @@ export class BrewFormBar {
         ...(bloom && { bloom: bloom.seconds }),
         ...(firstDrip && { drip: firstDrip.seconds }),
       },
-      importOffered: isImported,
+      importOffered: machine?.connected === true && this.devices.importsCurve(),
       ...(startLabel && { startLabel }),
       ...(machine && { machine: machine.name }),
     });

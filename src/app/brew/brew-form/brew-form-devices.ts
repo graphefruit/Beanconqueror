@@ -1,5 +1,6 @@
 import { computed, inject, Injectable } from '@angular/core';
 
+import { MACHINE_CAPABILITIES } from '../../../brew-session/rules/machine-capabilities';
 import { appLanguage, appText } from '../../../services/i18n/app-language';
 import type {
   DeviceFacts,
@@ -84,6 +85,11 @@ export class BrewFormDevices {
       readsTds: this.brew.fields().includes('tds'),
     };
   });
+
+  /** The machine sends nothing in a shot, its curve is taken over afterwards. */
+  public readonly importsCurve = computed(
+    () => MACHINE_CAPABILITIES[this.machine()?.type]?.importOnly === true,
+  );
 
   /** The scale of the brew can be set to zero, also while it is away. */
   public readonly canTare = computed(() => this.beside().canTare);
