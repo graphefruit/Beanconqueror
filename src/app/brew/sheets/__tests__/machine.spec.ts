@@ -296,4 +296,16 @@ describe('the sheet of the machine in the form of a brew', () => {
 
     expect(sheets.top.find('.away').textContent).toContain('Bluetooth');
   });
+
+  it('closes once such a machine is back, as there is nothing left to say of it', async () => {
+    await brewAt(MOVE2);
+    machine.answers(MOVE2);
+    machine.goesOutOfReach();
+    await open();
+    expect(sheets.open.length).toBe(1);
+
+    machine.answers(MOVE2);
+    await settled();
+    expect(sheets.open).toEqual([]);
+  });
 });

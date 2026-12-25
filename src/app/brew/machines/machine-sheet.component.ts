@@ -8,6 +8,7 @@ import {
   inject,
   input,
   inputBinding,
+  linkedSignal,
   outputBinding,
   untracked,
   viewChild,
@@ -47,7 +48,8 @@ export interface MachineSheetHost {
 
 /**
  * The sheet of any machine: what is chosen there, to read, or the part in which that kind of
- * machine is set. It stays open while the brew changes behind it and the machine comes or goes.
+ * machine is set. It stays open while the brew changes behind it and the machine comes or goes,
+ * until nothing is left to say of that.
  */
 @Component({
   selector: 'app-machine-sheet',
@@ -56,7 +58,7 @@ export interface MachineSheetHost {
   imports: [IonContent, IonIcon, SentenceComponent, SheetHeadComponent],
   styleUrl: './machine-sheet.component.scss',
   template: `
-    @let shown = view()();
+    @let shown = this.shown();
     <app-sheet-head [title]="shown?.title ?? ''" (closed)="close($event)" />
     <ion-content>
       @if (canChoose()) {
@@ -98,7 +100,15 @@ export class MachineSheetComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly announcer = inject(Announcer);
   private readonly place = viewChild('place', { read: ViewContainerRef });
-  private readonly choice = computed(() => this.view()()?.choice);
+  /** It leaves as it was once there is nothing left to say of the machine. */
+  protected readonly shown = linkedSignal<
+    MachineSheetView | undefined,
+    MachineSheetView | undefined
+  >({
+    source: () => this.view()(),
+    computation: (now, before) => now ?? before?.value,
+  });
+  private readonly choice = computed(() => this.shown()?.choice);
   protected readonly canChoose = computed(() => this.choice() !== undefined);
   protected readonly isLarge = largeTextOf(() => this.host.nativeElement);
 
@@ -109,6 +119,11 @@ export class MachineSheetComponent {
       const { part } = this.by();
       if (place && part) {
         untracked(() => this.fill(place, part));
+      }
+    });
+    effect(() => {
+      if (!this.view()()) {
+        untracked(() => this.close(this.host.nativeElement));
       }
     });
     let could = false;
@@ -142,7 +157,7 @@ export class MachineSheetComponent {
   /** What had the focus is gone, and nobody has asked for that. */
   private sayWhyNot(): void {
     focusWhenShown(this.host.nativeElement.querySelector('h1'));
-    const away = this.view()()?.away;
+    const away = this.shown()?.away;
     if (away) {
       this.announcer.announce(sentenceText(away));
     }

@@ -123,7 +123,7 @@ describe('MachineSheetComponent', () => {
       },
     ]);
   }
-  async function show(view: MachineSheetView): Promise<void> {
+  async function show(view: MachineSheetView | undefined): Promise<void> {
     page.host.view.set(view);
     await page.drawn();
   }
@@ -187,6 +187,15 @@ describe('MachineSheetComponent', () => {
 
     expect(said).toEqual([]);
     expect(document.activeElement).toBe(document.body);
+  });
+
+  it('stays as it was while it leaves, once there is nothing left to say of the machine', async () => {
+    await open(AWAY);
+    await show(undefined);
+
+    expect(page.find('h1').textContent).toBe('Sanremo YOU');
+    expect(page.all('.away').length).toBe(1);
+    expect(read()).toEqual(['Programm', 'P1', 'Stopp bei Gewicht', '36 g']);
   });
 
   it('has its numbers in the digits of values, larger than the words', async () => {
