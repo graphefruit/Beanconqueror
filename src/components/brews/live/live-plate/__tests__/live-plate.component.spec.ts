@@ -260,8 +260,14 @@ describe('LivePlateComponent', () => {
       expect(bar.className).toContain('arrives');
       const answers = bar.getAnimations();
       expect(answers.length).toBe(1);
-      measure(weighing(36.4));
-      expect(bar.getAnimations()).toEqual(answers);
+      for (const grams of [36.4, 35.9, 36.1]) {
+        measure(weighing(grams));
+        expect(bar.getAnimations()).withContext(`${grams} g`).toEqual(answers);
+      }
+      measure(weighing(0));
+      expect(bar.className)
+        .withContext('of the next brew')
+        .not.toContain('arrives');
     });
   });
 

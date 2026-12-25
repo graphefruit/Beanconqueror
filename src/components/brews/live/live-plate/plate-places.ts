@@ -37,10 +37,11 @@ export interface PlateFacts {
   /** The lines of the chart below, none without one. */
   readonly curves: readonly ShownCurve[];
   readonly warnings: readonly DeviceWarning[];
-  /** These three from the settings: grams that start a brew, a key to ignore the scale, and */
+  /** From the settings: the weight at which a waiting brew starts, in grams, */
   readonly startsAt: number;
+  /** whether they ask for the key that ignores the scale, */
   readonly canIgnore: boolean;
-  /** how many digits the milliseconds of the time have. */
+  /** and for how many digits of the milliseconds, 0 for none. */
   readonly msDigits: number;
 }
 
@@ -130,7 +131,7 @@ function placeOf(
   facts: PlateFacts,
   { t }: PlateWords,
 ): ReadingPlace {
-  const { sources, state, offers, layout, names } = facts;
+  const { sources, state, offers, names } = facts;
   const measured = MEASURED[value];
   const { label, unit, unitSaid } = liveValueName(value, sources);
   const source = value === 'ratio' ? undefined : names[measured];
@@ -154,7 +155,7 @@ function placeOf(
       ),
     },
     isAway,
-    isQuiet: isWeighed && (layout.bar === 'lost' || isWeightIgnored(state)),
+    isQuiet: isWeighed && (isAway || isWeightIgnored(state)),
     ...(isKey && { tap: 'zeroPressure' }),
   };
 }

@@ -39,14 +39,21 @@ export class TargetBarComponent {
   });
   private share: number | undefined;
 
-  /** How much of the way is gone, 0 to 1. Once it is full the bar answers, a single time. */
+  /**
+   * How much of the way is gone, 0 to 1. As the bar gets full it answers, once in a brew, also
+   * where the weight wavers around its target.
+   */
   public fill(share: number): void {
     const bar = this.bar()?.nativeElement;
     if (!bar || share === this.share) {
       return;
     }
     bar.style.setProperty('--bq-rest', share.toFixed(4));
-    bar.classList.toggle('arrives', share === 1 && this.share < 1);
+    if (share === 1 && this.share < 1) {
+      bar.classList.add('arrives');
+    } else if (share === 0) {
+      bar.classList.remove('arrives');
+    }
     this.share = share;
   }
 }
