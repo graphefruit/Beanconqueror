@@ -37,7 +37,7 @@ export function formPreview(
     severalBeans: false,
     grindInWords: false,
     firstRecipe: false,
-    // What an espresso is to weigh comes from its machine or from an earlier one.
+    // What an espresso is to weigh, its machine or an earlier brew says, not its fields.
     leadsToAmount: shown.includes('brew_quantity'),
     timeSet: false,
     filled: new Set<BrewCard>(

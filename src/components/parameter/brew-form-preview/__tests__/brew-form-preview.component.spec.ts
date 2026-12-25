@@ -25,10 +25,18 @@ import { BrewFormPreviewComponent } from '../brew-form-preview.component';
     '../../../../theme/_bq-blocks.scss',
   ],
   styles: `
-    /* As the body of the app. */
+    /* As the body of the app, which also hides what is only said. */
     .page {
       font-family: Inter;
       line-height: 1.4;
+    }
+
+    .visually-hidden {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      white-space: nowrap;
     }
   `,
   template: `<div class="page" [style.width.px]="width()" [dir]="dir()">
@@ -281,33 +289,53 @@ describe('The preview of the form that is built anew', () => {
     expect(boxesIn(cardOf('Equipment'))).toEqual(['Water: Volvic']);
   });
 
-  it('stands within its page, on a small phone and at large text as well', async () => {
-    await show(method());
-    for (const [width, textSize, columns] of [
-      [390, 100, 2],
-      [320, 100, 2],
-      [320, 200, 1],
-      [820, 100, 2],
+  /** On a small phone and at large text as well. */
+  async function inEachSize(check: (size: string) => void): Promise<void> {
+    for (const [width, textSize] of [
+      [390, 100],
+      [320, 100],
+      [320, 200],
+      [820, 100],
     ]) {
       document.documentElement.style.fontSize = `${textSize}%`;
       fixture.componentInstance.width.set(width);
       await fixture.whenStable();
-      const name = `${width}, ${textSize} %`;
+      check(`${width}, ${textSize} %`);
+    }
+  }
+
+  it('stands within its page', async () => {
+    await show(method());
+    await inEachSize((size) => {
       const page = root().querySelector('.page').getBoundingClientRect();
       const out = all('.page *').filter((part) => {
         const { left, right } = part.getBoundingClientRect();
         return left < page.left - 0.5 || right > page.right + 0.5;
       });
-      expect(out).withContext(name).toEqual([]);
-      const [weight, speed, timer] = all('.box', cardOf('Mahlen')).map((box) =>
-        box.getBoundingClientRect(),
-      );
-      expect(weight.top === speed.top ? 2 : 1)
-        .withContext(name)
-        .toBe(columns);
-      // A clock has a row of its own, as its keys need room in the form.
-      expect(timer.top).toBeGreaterThan(speed.top);
-      expect(timer.width).toBeGreaterThanOrEqual(columns * weight.width);
-    }
+      expect(out).withContext(size).toEqual([]);
+    });
+  });
+
+  it('has two boxes beside each other, but at large text and for a clock, whose keys need room in the form', async () => {
+    const empty = method([
+      'water',
+      'method_of_preparation_tool',
+      'bean_weight_in',
+      'mill_timer',
+    ]);
+    empty.manage_parameters.set_last_coffee_brew = false;
+    await show(empty);
+    const rowsIn = (heading: string) =>
+      new Set(
+        all('.box', cardOf(heading)).map(
+          (box) => box.getBoundingClientRect().top,
+        ),
+      ).size;
+    await inEachSize((size) => {
+      expect(rowsIn('Ausrüstung'))
+        .withContext(size)
+        .toBe(size === '320, 200 %' ? 2 : 1);
+      expect(rowsIn('Mahlen')).withContext(size).toBe(2);
+    });
   });
 });
