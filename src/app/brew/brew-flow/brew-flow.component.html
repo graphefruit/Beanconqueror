@@ -4,7 +4,7 @@
     <app-header-button header-slot="end" icon="options-outline" buttonClass="" [ariaLabel]="'LIVE.VIEW' | translate" (clicked)="openView()" />
   </app-header>
 </ion-header>
-<ion-content #brewFlowContent [class.camera-visible]="cameraVisible()" class="brew-flow-content">
+<ion-content #brewFlowContent [class.camera-visible]="camera.isOn()" class="brew-flow-content">
   <div id="main-content">
     <!-- The measure row: the readings are written into their elements, many times a second. -->
     <div #informationContainer class="measure" [hidden]="graphOnly()">
@@ -73,7 +73,7 @@
     </div>
     <ion-grid class="ion-no-padding ion-no-margin-important">
       <ion-row>
-        <ion-col [size]="cameraVisible()?7:12">
+        <ion-col [size]="camera.isOn()?7:12">
           <div class="graph-host">
             <div #brewFlowContainer role="img" [attr.aria-label]="brew().graph.label()"></div>
             @let drip = brew().firstDrip;
@@ -82,8 +82,8 @@
             }
           </div>
         </ion-col>
-        @if(cameraVisible()) {
-          <ion-col size="5"> <div style="width:100%;height:100%" id="cameraPreview"></div></ion-col>
+        @if(camera.isOn()) {
+          <ion-col size="5"> <div style="width:100%;height:100%" [id]="cameraPlace"></div></ion-col>
         }
       </ion-row>
     </ion-grid>

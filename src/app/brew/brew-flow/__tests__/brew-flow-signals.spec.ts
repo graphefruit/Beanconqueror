@@ -16,6 +16,7 @@ import { SettingsCommands } from '../../../../stores/settings/settings-commands'
 import { SettingsStore } from '../../../../stores/settings/settings.store';
 import { FakeLiveBrew } from '../../../../test-utils/fake-live-brew';
 import { BrewFlowComponent } from '../brew-flow.component';
+import { CAMERA_PLACE } from '../camera-place';
 import { LiveViewControls } from '../live-view-sheet.component';
 
 describe('BrewFlowComponent from signals', () => {
@@ -26,7 +27,6 @@ describe('BrewFlowComponent from signals', () => {
   let backButton: Subscription;
   let backHandler: () => void;
   let dismiss: jasmine.Spy;
-  let error: jasmine.Spy;
 
   beforeEach(() => {
     brew = new FakeLiveBrew();
@@ -37,7 +37,6 @@ describe('BrewFlowComponent from signals', () => {
     });
     backButton = new Subscription();
     dismiss = jasmine.createSpy('dismiss');
-    error = jasmine.createSpy('error');
     const settingsStorage = jasmine.createSpyObj('UISettingsStorage', [
       'getSettings',
     ]);
@@ -57,7 +56,7 @@ describe('BrewFlowComponent from signals', () => {
         },
         { provide: UIAlert, useValue: {} },
         { provide: UISettingsStorage, useValue: settingsStorage },
-        { provide: UILog, useValue: { error } },
+        { provide: UILog, useValue: {} },
         { provide: UIToast, useValue: {} },
         {
           provide: Platform,
@@ -482,7 +481,7 @@ describe('BrewFlowComponent from signals', () => {
     ];
     const { controls } = options.componentProps;
     expect(controls.curves()).toEqual(curves);
-    expect(controls.camera()).toBeUndefined();
+    expect(controls.camera).toBeUndefined();
 
     controls.toggleCurve('weight');
     expect(brew.graph.toggleCurve).toHaveBeenCalledOnceWith('weight');
@@ -513,74 +512,22 @@ describe('BrewFlowComponent from signals', () => {
     expect(backButton.closed).toBeTrue();
   });
 
-  it('starts the camera beside the graph and listens to its size', async () => {
-    let resized: () => void = () => undefined;
-    const camera = {
-      start: jasmine.createSpy('start').and.resolveTo(),
-      addListener: jasmine
-        .createSpy('addListener')
-        .and.callFake((_event: string, listener: () => void) => {
-          resized = listener;
-          return Promise.resolve({ remove: () => Promise.resolve() });
-        }),
-      stop: jasmine.createSpy('stop').and.resolveTo(),
-    };
-    const component = fixture.componentInstance;
-    Object.assign(component, { camera });
-    jasmine.clock().install();
-    try {
-      await component.toggleCamera();
-      fixture.detectChanges();
-      jasmine.clock().tick(1000);
-    } finally {
-      jasmine.clock().uninstall();
-    }
-    await new Promise((resolve) => setTimeout(resolve));
-
-    expect(camera.start).toHaveBeenCalledWith(
-      jasmine.objectContaining({ parent: 'cameraPreview' }),
-    );
-    expect(camera.addListener).toHaveBeenCalledWith(
-      'screenResize',
-      jasmine.any(Function),
-    );
-    expect(() => resized()).not.toThrow();
-    expect(component.cameraVisible()).toBeTrue();
-  });
-
   it('lets go of the back button when the view goes', () => {
     fixture.destroy();
 
     expect(backButton.closed).toBeTrue();
   });
 
-  it('stops the camera and its resize listener when the view goes', async () => {
-    const remove = jasmine.createSpy('remove').and.resolveTo();
-    const stop = jasmine.createSpy('stop').and.resolveTo();
-    const component = fixture.componentInstance;
-    component.cameraVisible.set(true);
-    Object.assign(component, { cameraResize: { remove }, camera: { stop } });
+  it('shows the camera in a column of its own, and stops it when the view goes', () => {
+    const { camera } = fixture.componentInstance;
+    const place = () => element().querySelector(`#${CAMERA_PLACE}`);
+    expect(place()).toBeNull();
+    camera.isOn.set(true);
+    fixture.detectChanges();
+    expect(place()).not.toBeNull();
 
-    component.ngOnDestroy();
-    await new Promise((resolve) => setTimeout(resolve));
-
-    expect(remove).toHaveBeenCalled();
+    const stop = spyOn(camera, 'stop').and.resolveTo();
+    fixture.destroy();
     expect(stop).toHaveBeenCalled();
-    expect(component.cameraVisible()).toBeFalse();
-  });
-
-  it('logs a camera that does not stop and hides its column', async () => {
-    const stop = jasmine.createSpy('stop').and.rejectWith(new Error('busy'));
-    const component = fixture.componentInstance;
-    component.cameraVisible.set(true);
-    Object.assign(component, { camera: { stop } });
-
-    await component.toggleCamera();
-
-    expect(error).toHaveBeenCalledWith(
-      'Camera could not be stopped',
-      jasmine.any(Error),
-    );
-    expect(component.cameraVisible()).toBeFalse();
   });
 });

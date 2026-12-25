@@ -1,0 +1,135 @@
+import { TestBed } from '@angular/core/testing';
+
+import { UILog } from '../../../../services/uiLog';
+import { UIToast } from '../../../../services/uiToast';
+import { createMockUILog } from '../../../../test-utils/mock-services';
+import { CAMERA_PLACE } from '../camera-place';
+import { LiveCamera } from '../live-camera';
+
+describe('the camera beside a live graph', () => {
+  let camera: LiveCamera;
+  let place: HTMLElement;
+  let log: ReturnType<typeof createMockUILog>;
+  let toasts: string[];
+  let resized: () => void;
+  let remove: jasmine.Spy;
+  let preview: jasmine.SpyObj<{
+    start: (options: object) => Promise<unknown>;
+    stop: () => Promise<unknown>;
+    addListener: (event: string, listener: () => void) => Promise<unknown>;
+    setPreviewSize: () => Promise<unknown>;
+  }>;
+
+  beforeEach(() => {
+    jasmine.clock().install();
+    log = createMockUILog();
+    toasts = [];
+    remove = jasmine.createSpy('remove').and.resolveTo();
+    preview = jasmine.createSpyObj('preview', [
+      'start',
+      'stop',
+      'addListener',
+      'setPreviewSize',
+    ]);
+    preview.start.and.resolveTo();
+    preview.stop.and.resolveTo();
+    preview.addListener.and.callFake((_event, listener) => {
+      resized = listener;
+      return Promise.resolve({ remove });
+    });
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: UILog, useValue: log },
+        {
+          provide: UIToast,
+          useValue: {
+            showInfoToast: (text: string) => Promise.resolve(toasts.push(text)),
+          },
+        },
+      ],
+    });
+    camera = TestBed.runInInjectionContext(
+      () => new LiveCamera(preview as never),
+    );
+    place = document.createElement('div');
+    place.id = CAMERA_PLACE;
+    document.body.append(place);
+  });
+
+  afterEach(() => {
+    jasmine.clock().uninstall();
+    place.remove();
+  });
+
+  const settled = async () => {
+    for (let i = 0; i < 10; i++) {
+      await Promise.resolve();
+    }
+  };
+  const switchOn = async () => {
+    await camera.toggle();
+    jasmine.clock().tick(1000);
+    await settled();
+  };
+
+  it('starts once its element stands, and follows the size of the screen', async () => {
+    await camera.toggle();
+    expect(camera.isOn()).toBeTrue();
+    expect(preview.start).not.toHaveBeenCalled();
+
+    jasmine.clock().tick(1000);
+    await settled();
+    expect(preview.start).toHaveBeenCalledOnceWith(
+      jasmine.objectContaining({ parent: CAMERA_PLACE, disableAudio: true }),
+    );
+    expect(preview.addListener.calls.mostRecent().args[0]).toBe('screenResize');
+    expect(() => resized()).not.toThrow();
+    expect(camera.isOn()).toBeTrue();
+  });
+
+  it('does not start where somebody has switched it off again by then', async () => {
+    await camera.toggle();
+    await camera.toggle();
+    jasmine.clock().tick(1000);
+    await settled();
+
+    expect(preview.start).not.toHaveBeenCalled();
+    expect(camera.isOn()).toBeFalse();
+  });
+
+  it('is reported if it cannot start, as where its view has gone', async () => {
+    place.remove();
+    await switchOn();
+
+    expect(log.errors).toEqual(['Camera could not be started']);
+    expect(toasts).toEqual(['CAMERA_COULD_NOT_BE_STARTED']);
+    expect(camera.isOn()).toBeFalse();
+  });
+
+  it('stops with its listener, and once', async () => {
+    await switchOn();
+    await camera.stop();
+    await camera.stop();
+
+    expect(remove).toHaveBeenCalledTimes(1);
+    expect(preview.stop).toHaveBeenCalledTimes(1);
+    expect(camera.isOn()).toBeFalse();
+  });
+
+  it('stops with what has made it', async () => {
+    await switchOn();
+    TestBed.resetTestingModule();
+    await settled();
+
+    expect(preview.stop).toHaveBeenCalledTimes(1);
+  });
+
+  it('is off also where the phone does not stop it, which is logged', async () => {
+    preview.stop.and.rejectWith(new Error('busy'));
+    await switchOn();
+    await camera.toggle();
+
+    expect(log.errors).toEqual(['Camera could not be stopped']);
+    expect(camera.isOn()).toBeFalse();
+  });
+});

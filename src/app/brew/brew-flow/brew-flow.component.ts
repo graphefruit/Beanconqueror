@@ -31,15 +31,10 @@ import {
 import { addIcons } from 'ionicons';
 import { chevronBackOutline, optionsOutline } from 'ionicons/icons';
 
-import { Capacitor, PluginListenerHandle } from '@capacitor/core';
-import { CameraPreview } from '@capgo/camera-preview';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Subscription } from 'rxjs';
 
-import { UILog } from 'src/services/uiLog';
-import { UIToast } from 'src/services/uiToast';
 import { timerText } from '../../../brew-session/rules/timer-status';
-import { sleep } from '../../../classes/devices';
 import { Settings } from '../../../classes/settings/settings';
 import { GraphMarkButtonComponent } from '../../../components/brews/graph/graph-mark-button/graph-mark-button.component';
 import { HeaderButtonComponent } from '../../../components/header/header-button.component';
@@ -62,7 +57,9 @@ import {
 import { numberText } from '../../../stores/core/number-text';
 import { openMachineSheet } from '../../preparation/machine/machine-sheet';
 import { SettingsEditor } from '../../settings/settings-editor';
+import { CAMERA_PLACE } from './camera-place';
 import type { LiveBrew } from './live-brew';
+import { hasLiveCamera, LiveCamera } from './live-camera';
 import {
   LiveViewControls,
   LiveViewSheetComponent,
@@ -110,8 +107,6 @@ export class BrewFlowComponent implements OnInit, OnDestroy {
   private readonly platform = inject(Platform);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
-  private readonly uiLog = inject(UILog);
-  private readonly uiToast = inject(UIToast);
   private readonly translate = inject(TranslateService);
   private readonly language = appLanguage();
 
@@ -126,14 +121,9 @@ export class BrewFlowComponent implements OnInit, OnDestroy {
   @ViewChild('informationContainer', { read: ElementRef })
   public informationContainer: ElementRef<HTMLElement>;
 
-  /** The camera is started a second after its column is shown. */
-  public readonly cameraVisible = signal(false);
-  private cameraResize: PluginListenerHandle | undefined;
-  /** The plugin's proxy cannot be replaced in a test, the field can. */
-  private readonly camera: Pick<
-    typeof CameraPreview,
-    'start' | 'stop' | 'addListener' | 'setPreviewSize'
-  > = CameraPreview;
+  /** Beside the graph, in a column of its own. */
+  public readonly camera = new LiveCamera();
+  protected readonly cameraPlace = CAMERA_PLACE;
   /** The brew it shows and works. */
   public readonly brew = input.required<LiveBrew>();
 
@@ -159,8 +149,6 @@ export class BrewFlowComponent implements OnInit, OnDestroy {
   private sheet: Promise<unknown> = Promise.resolve();
   /** Sizes the graph whenever the view, the values or the camera change. */
   private graphSizes: ResizeObserver | null = null;
-
-  public readonly isIOS = Capacitor.getPlatform() === 'ios';
 
   protected readonly LIVE_LABEL = LIVE_LABEL;
   protected readonly LIVE_UNIT = LIVE_UNIT;
@@ -357,10 +345,10 @@ export class BrewFlowComponent implements OnInit, OnDestroy {
     const controls: LiveViewControls = {
       curves: graph.curves,
       graphOnly: this.graphOnly,
-      camera: computed(() => (this.isIOS ? this.cameraVisible() : undefined)),
+      ...(hasLiveCamera() && { camera: this.camera.isOn }),
       toggleCurve: (key) => graph.toggleCurve(key),
       setGraphOnly: (on) => this.setGraphOnly(on),
-      toggleCamera: () => void this.toggleCamera(),
+      toggleCamera: () => void this.camera.toggle(),
       chooseReference: () => graph.chooseReference(),
     };
     this.sheet = openMachineSheet(
@@ -401,95 +389,8 @@ export class BrewFlowComponent implements OnInit, OnDestroy {
     }
   }
 
-  private async __resizeCamera() {
-    if (this.cameraVisible() && Capacitor.getPlatform() !== 'web') {
-      await sleep(500);
-      const rect = document
-        .getElementById('cameraPreview')
-        ?.getBoundingClientRect();
-      if (!rect) {
-        return;
-      }
-      await this.camera
-        .setPreviewSize({
-          width: Math.round(rect.width),
-          height: Math.round(rect.height),
-          y: Math.round(rect.y),
-          x: Math.round(rect.x),
-        })
-        .catch((error: unknown) => {
-          this.uiLog.error('Camera preview could not be resized', error);
-        });
-    }
-  }
-
-  /** Starts the camera beside the graph; a camera that fails is reported. */
-  private async startCamera(): Promise<void> {
-    if (!this.cameraVisible()) {
-      return;
-    }
-    try {
-      const rect = document
-        .getElementById('cameraPreview')
-        .getBoundingClientRect();
-      await this.camera.start({
-        disableAudio: true,
-        parent: 'cameraPreview',
-        position: 'front',
-        toBack: false,
-        ...(Capacitor.getPlatform() === 'web'
-          ? {}
-          : {
-              width: Math.round(rect.width),
-              height: Math.round(rect.height),
-              y: Math.round(rect.y),
-              x: Math.round(rect.x),
-            }),
-      });
-      this.cameraResize = await this.camera.addListener(
-        'screenResize',
-        () => void this.__resizeCamera(),
-      );
-    } catch (error) {
-      this.uiLog.error('Camera could not be started', error);
-      this.cameraVisible.set(false);
-      void this.uiToast.showInfoToast('CAMERA_COULD_NOT_BE_STARTED');
-      return;
-    }
-    setTimeout(() => {
-      void this.__resizeCamera();
-    }, 250);
-  }
-
-  /** Stops the camera; one that does not stop is logged. */
-  private async stopCamera(): Promise<void> {
-    if (!this.cameraVisible()) {
-      return;
-    }
-    const resize = this.cameraResize;
-    this.cameraResize = undefined;
-    try {
-      await resize?.remove();
-      await this.camera.stop();
-    } catch (error) {
-      this.uiLog.error('Camera could not be stopped', error);
-    }
-    this.cameraVisible.set(false);
-  }
-  public async toggleCamera() {
-    if (this.cameraVisible()) {
-      await this.stopCamera();
-    } else {
-      this.cameraVisible.set(true);
-      setTimeout(() => {
-        void this.startCamera();
-      }, 1000);
-    }
-  }
-
   public ngOnDestroy(): void {
     this.releaseGraph();
-    void this.stopCamera();
   }
 
   /** A tap on the pressure; space would scroll the page as well. */
@@ -510,7 +411,7 @@ export class BrewFlowComponent implements OnInit, OnDestroy {
     this.stops.unsubscribe();
     this.releaseGraph();
     this.releaseBack();
-    void this.stopCamera();
+    void this.camera.stop();
     return this.modalController.dismiss(
       {
         dismissed: true,
