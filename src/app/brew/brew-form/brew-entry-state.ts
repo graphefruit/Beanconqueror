@@ -148,6 +148,7 @@ export class BrewEntryState {
   }
 
   public open(way: BrewWay): void {
+    this.clocks.reset();
     this.change((_held, sources) => opened(way, crypto.randomUUID(), sources));
   }
 

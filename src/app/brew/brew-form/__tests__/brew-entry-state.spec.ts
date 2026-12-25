@@ -1061,6 +1061,16 @@ describe('the clocks of a form', () => {
     expect(brew.text('mill_timer')).toBe('');
     expect(brew.text('brew_temperature_time')).toBe('');
   });
+
+  it('stand for a brew that is opened in the place of another one', () => {
+    const brew = emptyEspresso();
+    brew.editor.pressClock('mill_timer', 'start');
+
+    brew.state.open({ by: 'method', method: 'espresso' });
+
+    expect(brew.state.clocks.running()).toEqual({});
+    expect(brew.state.isBegun()).toBeFalse();
+  });
 });
 
 describe('what is set beside the fields', () => {

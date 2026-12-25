@@ -39,6 +39,7 @@ import {
   withTarget,
   withWebhookGrams,
 } from '../../../stores/brews/brew-entry-held-value-rules';
+import { withClocks } from '../../../stores/brews/brew-entry-save-rules';
 import {
   timeIn,
   type TypedField,
@@ -195,11 +196,17 @@ export class BrewEntryEditor {
     this.state.change(withEmptied);
   }
 
-  /** Gives the brew up for a new one. */
-  public beginAnew(): void {
-    this.state.change((held, sources) =>
-      begunAnew(held, crypto.randomUUID(), sources),
-    );
+  /** Gives the brew up for a new one. Its clocks stand then, each at the time that it had. */
+  public beginAnew(): boolean {
+    const { clocks } = this.state;
+    const isGivenUp = this.state.change((held, sources) => {
+      const entry = withClocks(held.entry, clocks.running());
+      return begunAnew({ ...held, entry }, crypto.randomUUID(), sources);
+    });
+    if (isGivenUp) {
+      clocks.reset();
+    }
+    return isGivenUp;
   }
 
   /** "Undo" of anything but a choice. False also where there is nothing to take back. */
