@@ -5,10 +5,11 @@ import { BrewFlow, IBrewWeightFlow } from '../../../classes/brew/brewFlow';
 import { PreparationDeviceType } from '../../../enums/preparationDevice/preparationDeviceType';
 import type { IBrew } from '../../../interfaces/brew/iBrew';
 import { storedBrew } from '../../preparations/__tests__/preparation-fixtures';
-import { DRAFT_KEYS, DraftField, DraftValues } from '../brew-draft';
+import { BrewDraft, DRAFT_KEYS, DraftField, DraftValues } from '../brew-draft';
 import {
   changeBean,
   changeMill,
+  changePreparation,
   PreparationSources,
 } from '../brew-draft-change-rules';
 import type { BrewEntry } from '../brew-entry';
@@ -16,7 +17,12 @@ import { ImportSources, withImport } from '../brew-entry-import-rules';
 import { asOpened, storedLayers } from '../brew-entry-rules';
 import { undone, withChoice } from '../brew-entry-undo-rules';
 import { prefillIndex } from '../brew-prefill-index';
-import { machineChoice, machineOf } from '../machine-choice-rules';
+import {
+  machineChoice,
+  machineOf,
+  MachineSources,
+  withMachine,
+} from '../machine-choice-rules';
 import {
   gaggimateShotImport,
   gaggiuinoShotImport,
@@ -33,7 +39,8 @@ import {
   TAKEN,
 } from './played-brew';
 
-const { GAGGIMATE, GAGGIUINO, METICULOUS, SANREMO_YOU } = PreparationDeviceType;
+const { GAGGIMATE, GAGGIUINO, METICULOUS, NONE, SANREMO_YOU } =
+  PreparationDeviceType;
 
 const AT = 1_796_541_120;
 const DRIP_AT = 0.1;
@@ -170,6 +177,38 @@ function corrects(brew: PlayedBrew): PlayedBrew {
     .types('pressure_profile', { pressure_profile: 'put right since' });
 }
 
+const LAST = [
+  storedBrew('last', 5, {
+    bean: 'kenya',
+    method_of_preparation: 'espresso',
+    mill: 'df64',
+    grind_size: '9',
+  }),
+];
+/** Where another bean, method or grinder finds its values. */
+const FOUND: PreparationSources = {
+  index: () => prefillIndex(LAST),
+  openMill: (uuid) => ({ config: { uuid, unix_timestamp: 1 }, burrs: [] }),
+  shows: () => true,
+  fills: () => true,
+  milliseconds: true,
+};
+
+/** The method of a draft, with this machine. */
+const at = (
+  type: PreparationDeviceType,
+  { values }: BrewDraft,
+): MachineSources => ({
+  method: {
+    config: { uuid: values.method_of_preparation },
+    connectedPreparationDevice: { type, customParams: {} },
+  },
+  faces: MACHINE_FACES,
+  told: { connected: true },
+  index: FOUND.index,
+  brewsOf: () => LAST,
+});
+
 /** Of a brew without anything in its session. */
 const SOURCES: ImportSources = {
   faces: MACHINE_FACES,
@@ -236,6 +275,22 @@ describe('a brew that takes a shot of its machine over', () => {
       },
       flow: FLOW,
     });
+  });
+
+  it('tells its undo what lay there: a shot, or only a time, which is 0:00 for none', () => {
+    const shot = shotWith({ beverage: 35 });
+    const time = { seconds: 240, milliseconds: 0 };
+    const none = { seconds: 0, milliseconds: 0 };
+
+    for (const [inSession, lay] of [
+      [{ shot }, { shot }],
+      [{ time }, { time }],
+      [{}, { time: none }],
+    ]) {
+      const { step } = withImport(before(), SHOT, { ...SOURCES, inSession });
+
+      expect(pick(step, ['shot', 'time'])).toEqual(lay);
+    }
   });
 
   it('leaves what the machine does not tell as it is', () => {
@@ -374,22 +429,6 @@ describe('a brew that takes a shot of its machine over', () => {
   });
 
   describe('counts as brewed', () => {
-    const LAST = [
-      storedBrew('last', 5, {
-        bean: 'kenya',
-        method_of_preparation: 'espresso',
-        mill: 'df64',
-        grind_size: '9',
-      }),
-    ];
-    const FOUND: PreparationSources = {
-      index: () => prefillIndex(LAST),
-      openMill: (uuid) => ({ config: { uuid, unix_timestamp: 1 }, burrs: [] }),
-      shows: () => true,
-      fills: () => true,
-      milliseconds: true,
-    };
-
     it('so nothing follows a bean or a grinder that is put right after it', () => {
       const { entry } = new PlayedBrew(before()).imports(SHOT);
 
@@ -397,16 +436,7 @@ describe('a brew that takes a shot of its machine over', () => {
         changeBean(entry.draft, { bean: 'kenya' }, FOUND),
         changeMill(entry.draft, { mill: 'df64' }, FOUND),
       ]) {
-        const besides = machineChoice(entry, draft, {
-          method: {
-            config: { uuid: 'espresso' },
-            connectedPreparationDevice: { type: GAGGIMATE, customParams: {} },
-          },
-          faces: MACHINE_FACES,
-          told: { connected: true },
-          index: FOUND.index,
-          brewsOf: () => LAST,
-        });
+        const besides = machineChoice(entry, draft, at(GAGGIMATE, draft));
         const right = withChoice(entry, draft, besides);
 
         expect(right.draft.values.grind_size).toBe('14.5');
@@ -654,15 +684,18 @@ describe('a stored brew that takes a shot over', () => {
     },
   }) as unknown as IBrew;
 
-  function opened(
-    machine: Pick<BrewEntry, 'machine'> = { machine: machineOf(STORED) },
-  ): PlayedBrew {
-    const { values, corrected, measured } = storedLayers(STORED);
+  const WITHOUT = { type: NONE, params: undefined as object };
+  const AT_SANREMO = { type: SANREMO_YOU, params: { stopAtWeight: 38 } };
+
+  function opened(preparationDeviceBrew = STORED.preparationDeviceBrew) {
+    const stored = { ...STORED, preparationDeviceBrew };
+    const { values, corrected, measured } = storedLayers(stored);
+    const machine = machineOf(stored);
     const entry = entryWith({
       draft: { ...draftWith(values), entry: 'edit' },
       corrected,
-      ...machine,
-      stored: STORED,
+      ...(machine && { machine }),
+      stored,
     });
     return PlayedBrew.of(entry, measured);
   }
@@ -695,16 +728,49 @@ describe('a stored brew that takes a shot over', () => {
   });
 
   it('is as it was with "Undo" also where it was made at another machine, or without', () => {
-    const made = { type: SANREMO_YOU, params: { stopAtWeight: 38 } };
-
-    for (const machine of [{ machine: made }, {}]) {
-      const brew = opened(machine);
+    for (const made of [AT_SANREMO, WITHOUT]) {
+      const brew = opened(made);
       const { entry } = brew;
 
       brew.imports(SHOT);
       expect(brew.entry.machine.type).toBe(GAGGIMATE);
 
       expect(brew.undoesImport().entry).toEqual(entry);
+    }
+  });
+
+  it('keeps the machine of the shot with a bean that is put right after it', () => {
+    const { entry } = opened(AT_SANREMO).imports(SHOT);
+    const draft = changeBean(entry.draft, { bean: 'kenya' }, FOUND);
+
+    const { machine, aside } = machineChoice(
+      entry,
+      draft,
+      at(GAGGIMATE, draft),
+    );
+
+    expect(machine).toEqual(entry.machine);
+    expect(aside).toBeUndefined();
+  });
+
+  it('has what it was made with back with "Undo", though its method was put right since', () => {
+    for (const [type, back] of [
+      [SANREMO_YOU, { machine: AT_SANREMO }],
+      [METICULOUS, { aside: AT_SANREMO }],
+      [NONE, { aside: AT_SANREMO }],
+    ] as const) {
+      const brew = opened(AT_SANREMO).imports(SHOT);
+      const { entry } = brew;
+      const draft = changePreparation(entry.draft, 'v60', FOUND);
+      const other = at(type, draft);
+      brew.entry = withChoice(entry, draft, machineChoice(entry, draft, other));
+      expect(brew.entry.aside).toEqual(entry.machine);
+
+      brew.undoesImport();
+
+      expect(pick(withMachine(brew.entry, other), ['machine', 'aside']))
+        .withContext(type)
+        .toEqual(back);
     }
   });
 

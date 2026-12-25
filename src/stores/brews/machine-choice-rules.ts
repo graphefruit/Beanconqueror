@@ -21,6 +21,7 @@ import {
 import type { BrewDraft } from './brew-draft';
 import { takenMachine, valuesOfBrew } from './brew-draft-rules';
 import type { BrewEntry, UndoStep } from './brew-entry';
+import { hasStoredShot } from './brew-entry-rules';
 import type { BesideChoice } from './brew-entry-undo-rules';
 import type { PrefillIndex } from './brew-prefill-index';
 
@@ -80,28 +81,18 @@ function isChosen(machine: IPreparationDeviceBrew | null | undefined): boolean {
 }
 
 /**
- * Whether a stored brew still has its shot, or one that was imported in its place. What it
- * has at its machine then is what that was made with: nothing follows a choice that is put
- * right, nothing is taken out, and nobody makes up settings for a machine that was not there.
- */
-function isMade({ draft, recordedAnew }: BrewEntry): boolean {
-  return draft.entry === 'edit' && !recordedAnew;
-}
-
-/**
  * An entry with what it has at its machine: to be asked as it is opened, and again once the
  * machine has answered. Then the settings of a Xenia come in, whose scripts nobody knows
  * before, and what the machine does not have any more goes. Nobody has entered that, so the
- * entry as it was opened takes it as well. A stored brew has its machine asked once it is
- * recorded anew; until then it stays as it is, and so does an entry with another method.
+ * entry as it was opened takes it as well. An entry with another method stays as it is, and
+ * a stored brew has what it was made with until it is recorded anew.
  */
 export function withMachine(
   entry: BrewEntry,
   sources: MachineSources,
 ): BrewEntry {
   const { draft, changed } = entry;
-  const { uuid } = sources.method.config;
-  if (draft.values.method_of_preparation !== uuid || isMade(entry)) {
+  if (draft.values.method_of_preparation !== sources.method.config.uuid) {
     return entry;
   }
   return withoutMissing({
@@ -145,13 +136,17 @@ export function machineChoice(
   };
 }
 
+/**
+ * As long as a stored brew has its shot, nothing follows a choice that is put right, nothing
+ * is taken out, and nobody makes up settings for a machine that it was not made at.
+ */
 function settingsNow(
   own: Held | undefined,
   entry: BrewEntry,
   draft: BrewDraft,
   sources: MachineSources,
 ): Held | undefined {
-  if (isMade(entry)) {
+  if (hasStoredShot(entry)) {
     return own;
   }
   return own
@@ -167,7 +162,7 @@ function kindMadeAt(
   const { stored } = entry;
   const isItsOwn =
     stored &&
-    isMade(entry) &&
+    hasStoredShot(entry) &&
     valuesOfBrew(stored).method_of_preparation === values.method_of_preparation;
   return isItsOwn ? machineOf(stored)?.type : undefined;
 }
@@ -344,7 +339,7 @@ export function isChoiceGone(
   const { draft } = entry;
   const type = kindOf(sources);
   const face = faces[type];
-  if (!face || !told.connected || isMade(entry)) {
+  if (!face || !told.connected || hasStoredShot(entry)) {
     return false;
   }
   const own = heldBy(entry).find(({ machine }) => machine.type === type);

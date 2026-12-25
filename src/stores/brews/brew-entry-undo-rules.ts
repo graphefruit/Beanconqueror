@@ -21,7 +21,7 @@ import {
 import { groundKey, takenGrindFields } from './brew-draft-mill-rules';
 import { emptied, isOfParts, originOf } from './brew-draft-rules';
 import type { BrewEntry, Corrections, UndoStep } from './brew-entry';
-import { withoutShot } from './brew-entry-rules';
+import { hasStoredShot, withoutShot } from './brew-entry-rules';
 
 /**
  * What an undo gives back, as pure functions. Each value that still is as the action has
@@ -137,17 +137,20 @@ function undoneAround(
   };
 }
 
+/** Whether the shot that is there now goes, as another one comes back, or none. */
+function isShotUndone({ shot, time }: UndoStep): boolean {
+  return shot !== undefined || time !== undefined;
+}
+
 /**
- * What was corrected in the result of a shot goes with it, where the undo brings back another
- * one or none. The TDS alone stays: it is of the coffee, and no machine tells it.
+ * What was corrected in the result of a shot goes with it. The TDS alone stays: it is of the
+ * coffee, and no machine tells it.
  */
-function undoneCorrections(
-  now: Corrections,
-  { before, after, shot, time }: UndoStep,
-): Corrections {
+function undoneCorrections(now: Corrections, step: UndoStep): Corrections {
+  const { before, after } = step;
   const corrected = asBefore(now, before.corrected, after.corrected);
-  return shot || time
-    ? { ...omit(before.corrected, 'tds'), ...pick(corrected, 'tds') }
+  return isShotUndone(step)
+    ? { ...before.corrected, ...pick(corrected, 'tds') }
     : corrected;
 }
 
@@ -168,8 +171,12 @@ const AT_MACHINE = ['machine', 'aside', 'stopFrom', 'asideStopFrom'] as const;
  */
 function undoneAtMachine(
   now: BrewEntry,
-  { before, after }: UndoStep,
+  step: UndoStep,
 ): Pick<BrewEntry, (typeof AT_MACHINE)[number]> {
+  const { before, after } = step;
+  if (hasStoredShot(before) && isShotUndone(step)) {
+    return madeWith(before, now);
+  }
   const isBack = isSame('method_of_preparation', now.draft, after.draft);
   const settings = (place: 'machine' | 'aside') => {
     const kept = now[place];
@@ -192,6 +199,28 @@ function undoneAtMachine(
       stopFrom: (isWeightBack ? before : now).stopFrom,
       asideStopFrom: (isBack ? before : now).asideStopFrom,
     },
+    isUndefined,
+  );
+}
+
+/**
+ * What a stored brew was made with, as it has its shot back: whatever was there for another
+ * one goes. With a method that was chosen since it is set aside, but for one that is known to
+ * have the same kind of machine.
+ */
+function madeWith(
+  before: BrewEntry,
+  { draft, machine: now }: BrewEntry,
+): Pick<BrewEntry, (typeof AT_MACHINE)[number]> {
+  if (!differs('method_of_preparation', before.draft.values, draft.values)) {
+    return pick(before, AT_MACHINE);
+  }
+  const machine = before.machine ?? before.aside;
+  const stopFrom = before.machine ? before.stopFrom : before.asideStopFrom;
+  return omitBy(
+    machine?.type === now?.type
+      ? { machine, stopFrom }
+      : { aside: machine, asideStopFrom: stopFrom },
     isUndefined,
   );
 }

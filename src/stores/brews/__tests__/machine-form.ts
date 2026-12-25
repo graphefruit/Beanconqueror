@@ -107,8 +107,9 @@ export class MachineForm {
     return this.hears({ connected: true, ...(names && { names }) });
   }
 
-  public staysAway(): this {
-    return this.hears({ connected: false });
+  /** It can have told what it has before it went. */
+  public staysAway(names?: Names): this {
+    return this.hears({ connected: false, ...(names && { names }) });
   }
 
   private hears(told: MachineTold): this {

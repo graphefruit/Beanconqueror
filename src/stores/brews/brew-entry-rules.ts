@@ -370,6 +370,14 @@ function draftForNext(draft: BrewDraft): BrewDraft {
   };
 }
 
+/**
+ * Whether a stored brew still has its shot, or one that was imported in its place. Then what
+ * it has at its machine is what that was made with.
+ */
+export function hasStoredShot({ draft, recordedAnew }: BrewEntry): boolean {
+  return draft.entry === 'edit' && !recordedAnew;
+}
+
 export function withoutCurve(stored: IBrew): IBrew {
   return Object.assign(clone(stored), { flow_profile: '' });
 }

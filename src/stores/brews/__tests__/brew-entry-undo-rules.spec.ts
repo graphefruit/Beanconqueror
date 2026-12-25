@@ -779,6 +779,23 @@ describe('"Undo" at the machine', () => {
     });
   });
 
+  it('keeps what was chosen for the next shot after a reset', () => {
+    const entry = filled({
+      machine: machine(SANREMO_YOU, { selectedMode: 'P1', stopAtWeight: 36 }),
+      stopFrom: 'bean',
+    });
+    const chosen = {
+      machine: machine(SANREMO_YOU, { selectedMode: 'P2', stopAtWeight: 40 }),
+      stopFrom: 'own' as const,
+    };
+    const brew = new PlayedBrew(entry).starts().stops().resets();
+    brew.entry = { ...brew.entry, ...chosen };
+
+    brew.undoes();
+
+    expect(pick(brew.entry, ['machine', 'stopFrom'])).toEqual(chosen);
+  });
+
   it('brings the machine of the method back, with the weight that was chosen there', () => {
     const espresso = filled({
       machine: machine(XENIA, { scriptStartId: 3 }),

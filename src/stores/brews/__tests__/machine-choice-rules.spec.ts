@@ -328,6 +328,17 @@ describe('what the machine does not have any more', () => {
     expect(form.staysAway().isGone).toBeFalse();
   });
 
+  it('stays while the machine is away, though it has told before what it has', () => {
+    const last = brewAt(METICULOUS, { chosenProfileId: 'gone' });
+    const form = new MachineForm(kitchen(METICULOUS, [last])).opens('espresso');
+
+    form.staysAway(EVERYTHING);
+    expect(form.params).toEqual({ chosenProfileId: 'gone' });
+    expect(form.isGone).toBeFalse();
+
+    expect(form.answers(EVERYTHING).isGone).toBeTrue();
+  });
+
   it('is not said where a brew of an older version names no profile at all', () => {
     const last = brewAt(METICULOUS, { chosenProfileId: null });
     const form = new MachineForm(kitchen(METICULOUS, [last]));
@@ -377,6 +388,7 @@ describe('a stored brew', () => {
       methods: {
         espresso: connected(type),
         other: connected(other),
+        'same kind': connected(machineOf(edits)?.type as Kind),
         v60: undefined,
       },
       brews: [edits, ...KINDS.map(later)],
@@ -549,6 +561,44 @@ describe('a stored brew', () => {
             .toEqual(entry);
         }
       }
+    });
+
+    it('has what it was made with back with its shot, whatever method was chosen for the next one', () => {
+      const machine = machineOf(AT_P1);
+      for (const [method, made] of [
+        ['espresso', { machine, stopFrom: 'form' }],
+        ['same kind', { machine, stopFrom: 'form' }],
+        ['other', { aside: machine, asideStopFrom: 'form' }],
+        ['v60', { aside: machine, asideStopFrom: 'form' }],
+      ] as const) {
+        for (const by of [MOVE2, SANREMO_YOU] as const) {
+          for (const first of ['espresso', 'v60', 'other']) {
+            const context = `${method} after ${first}, at ${by} by now`;
+            const form = opens(AT_P1, by, MOVE2).choosesMethod(first);
+            form.recordsAnew().answers(EVERYTHING);
+            form.choosesMethod('other').answers(EVERYTHING);
+            form.choosesMethod(method).answers(EVERYTHING);
+
+            form.hasItsShotBack();
+
+            if (first === 'espresso') {
+              expect(atMachine(form)).withContext(context).toEqual(made);
+            }
+            // It was set aside then, and only its method says whether it stays so.
+            expect(atMachine(form.asks())).withContext(context).toEqual(made);
+          }
+        }
+      }
+    });
+
+    it('has the program and the weight of its shot back with that, not those for the next one', () => {
+      const form = opens(AT_P1, SANREMO_YOU).recordsAnew().answers(EVERYTHING);
+      form.choosesMode(P2).types(42);
+      expect(form.stop).toEqual([42, 'own']);
+
+      form.hasItsShotBack();
+
+      expect(form.entry).toEqual(opens(AT_P1, SANREMO_YOU).entry);
     });
 
     it('has the settings of its own method back with the undo of another one that was chosen before', () => {
@@ -1065,6 +1115,16 @@ describe('the weight that the app stops the machine at', () => {
         expect(form.takesOffered().entry).toBe(entry);
         expect(form.choosesBean('brazil').stop).toEqual([typed, 'own']);
       }
+    });
+
+    it('stays where the app stops nothing with it', () => {
+      const form = new MachineForm(kitchen(XENIA, at(XENIA)));
+      form.opens('espresso').answers(EVERYTHING).types(38);
+
+      form.sets(withStartScript(form.params as object as XeniaChoice, 0));
+
+      expect(form.entry.stopFrom).toBe('own');
+      expect(form.offered).toBeUndefined();
     });
 
     it('stays that of a stored brew', () => {
