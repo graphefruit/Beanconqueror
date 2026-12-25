@@ -106,6 +106,22 @@ describe('what the parts of the form are given', () => {
     expect(cards()).toContain('recipe');
   });
 
+  it('is the weight of the webhook as the target of an espresso, as set or for this brew alone', async () => {
+    const view = await opened('espresso', {
+      settings: settings(true, {
+        brew_by_weight_webhook: {
+          active: true,
+          url: 'http://plug.local',
+          defaultTargetWeight: 36,
+        },
+      } as object),
+    });
+    expect(view.recipe().target?.text).toBe('36');
+
+    form.get(BrewEntryEditor).setTarget('40');
+    expect(view.recipe().target?.text).toBe('40');
+  });
+
   it('is no grinder where the brew has no field for one', async () => {
     const { manage_parameters } = settings(true);
     const view = await opened('espresso', {

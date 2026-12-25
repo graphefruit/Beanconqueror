@@ -1,4 +1,5 @@
 import {
+  ElementRef,
   inject,
   Injectable,
   Injector,
@@ -7,6 +8,7 @@ import {
 
 import { ScreenLoader } from '../../../services/screenLoader/screen-loader.service';
 import type { SheetAsked, SheetModule } from '../sheets/sheet-opener';
+import { BREW_SESSION } from './brew-form-session';
 import type { BrewSheet } from './told';
 
 /** Each sheet loads with its first tap and none with the form. */
@@ -47,18 +49,34 @@ const SHEETS: Readonly<Record<BrewSheet, () => Promise<SheetModule>>> = {
 export class BrewFormSheets {
   private readonly loader = inject(ScreenLoader);
   private readonly injector = inject(Injector);
+  private readonly session = inject(BREW_SESSION);
+  private readonly page = inject<ElementRef<HTMLElement>>(ElementRef);
 
   /** It loads: a second tap opens no second one. */
   private isLoading = false;
 
-  public async open(sheet: BrewSheet, asked: SheetAsked = {}): Promise<void> {
+  public async open(
+    sheet: BrewSheet,
+    asked: Omit<SheetAsked, 'above'> = {},
+  ): Promise<void> {
     if (this.isLoading) {
       return;
     }
     this.isLoading = true;
     const loaded = await this.loader.load(SHEETS[sheet]);
     this.isLoading = false;
+    const above = this.barInUse();
     await (loaded &&
-      runInInjectionContext(this.injector, () => loaded.open(asked)));
+      runInInjectionContext(this.injector, () =>
+        loaded.open({ ...asked, ...(above && { above }) }),
+      ));
+  }
+
+  /** The bar that has to stay in reach: that of a brew which is under way. */
+  private barInUse(): HTMLElement | null {
+    const { phase } = this.session.state();
+    return phase === 'before' || phase === 'done'
+      ? null
+      : this.page.nativeElement.querySelector<HTMLElement>('app-form-foot');
   }
 }

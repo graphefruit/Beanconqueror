@@ -164,6 +164,26 @@ describe('the sheets of the form', () => {
     expect(new Set(loaded).size).toBe(names.length);
   });
 
+  it('are told what was tapped, and in a shot which bar has to stay in reach', async () => {
+    await form.drawn();
+    const asked: object[] = [];
+    const open = (how: object) => void asked.push(how);
+    spyOn(form.get(ScreenLoader), 'load').and.resolveTo({ open });
+    const sheets = form.get(BrewFormSheets);
+
+    await sheets.open('bean', { bean: 1 });
+    form.session.start();
+    await sheets.open('machine');
+    form.session.stop();
+    await sheets.open('machine');
+
+    expect(asked).toEqual([
+      { bean: 1 },
+      { above: form.find('app-form-foot') },
+      {},
+    ]);
+  });
+
   it('open once, also where somebody taps twice while they load', async () => {
     const load = spyOn(form.get(ScreenLoader), 'load').and.resolveTo(undefined);
     const sheets = form.get(BrewFormSheets);
