@@ -72,14 +72,7 @@ describe('BrewBrewingGraphComponent reset while editing', () => {
         }),
       },
     );
-    for (const method of [
-      'deattachToWeightChange',
-      'deattachToFlowChange',
-      'deattachToTextToSpeedChange',
-      'attachToFlowChange',
-    ] as const) {
-      spyOn(component, method).and.stub();
-    }
+    spyOn(component, 'deattachToTextToSpeedChange').and.stub();
     linkSensorsOf(component);
     linkMachineOf(component);
     redrawGraph = spyOn(component, 'redrawGraph').and.stub();
@@ -88,6 +81,8 @@ describe('BrewBrewingGraphComponent reset while editing', () => {
       'readReferenceFlowProfile',
     ).and.resolveTo();
   });
+
+  afterEach(() => component.scaleLink.dispose());
 
   it('keeps the stored file when a connected scale resets the graph', async () => {
     connectScale();

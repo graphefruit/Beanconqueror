@@ -35,10 +35,7 @@ describe('The scale of a brew', () => {
   afterEach(() => path.dispose());
 
   /** The scale is read as from the start of a brew on. */
-  const read = () => {
-    path.recordScale();
-    path.showScale();
-  };
+  const read = () => path.recordScale();
   const recorded = () =>
     brew.recorder.flow.weight.map(({ actual_weight }) => actual_weight);
   const followed = () => hand.heardOf('follow').map(([grams]) => grams);
@@ -77,7 +74,7 @@ describe('The scale of a brew', () => {
       expect(hand.told.length).toBe(2);
     });
 
-    it('to a view alone before the brew, and once the recording has let go of it', () => {
+    it('to a view alone before the brew, and once the brew has let go of it', () => {
       path.showScale();
       hand.weigh(0, 250);
       expect(hand.told).toEqual([
@@ -90,6 +87,32 @@ describe('The scale of a brew', () => {
       hand.weigh(1000, 251);
       expect(hand.told.at(-1).weight).toBe(251);
       expect(recorded()).toEqual([]);
+    });
+
+    it('to a brew that runs also where a view begins with it only then', () => {
+      read();
+      path.showScale();
+      hand.weigh(0, 1);
+      expect(recorded()).toEqual([1]);
+      expect(hand.heardOf('holdIfNone').length).toBe(1);
+    });
+
+    it('to a view also where the brew has ended with it and reads the scale no more', () => {
+      read();
+      hand.weigh(900, 0, 1);
+      hand.stops.follow = () => {
+        hand.is.records = false;
+        path.leaveScale();
+      };
+      hand.weigh(1100, 1.2);
+      expect(path.latest()).toEqual(
+        jasmine.objectContaining({ weight: 1.2, counted: 1.2 }),
+      );
+      expect(hand.told.at(-1)).toEqual(path.latest());
+      expect(listenersOf(hand.scale)).toEqual(NOBODY);
+
+      hand.weigh(1200, 1.3);
+      expect(hand.told.at(-1).weight).toBe(1.2);
     });
 
     it('to nobody once the brew is left, whoever asks for it then', () => {
@@ -105,8 +128,12 @@ describe('The scale of a brew', () => {
         machine: PreparationDeviceType.METICULOUS,
         scale: true,
       });
-      path.recordScale();
-      expect(listenersOf(hand.scale)).toEqual(NOBODY);
+      read();
+      hand.weigh(0, 18);
+      expect(hand.heard).toEqual([]);
+      expect(recorded()).toEqual([]);
+      expect(path.latest().onScale).toBe(18);
+      path.leaveScale();
 
       hand.connect({ scale: true });
       hand.link.connect(null);
@@ -322,8 +349,10 @@ describe('The scale of a brew', () => {
 
     it('records nothing of the second one for an espresso', () => {
       hand.connect({ scale: true, twoWeights: true });
-      path.recordScale();
-      expect(listenersOf(hand.scale).secondWeight).toBe(0);
+      read();
+      second(12);
+      expect(recordedSecond()).toEqual([]);
+      expect(amounts()).toEqual([]);
     });
   });
 
@@ -380,7 +409,7 @@ describe('The scale of a brew', () => {
       hand.weigh(0, 0);
       await advance(DEVICE_SILENCE_MS);
       path.showScale();
-      path.hideScale();
+      path.leaveScale();
       await advance(DEVICE_SILENCE_MS);
 
       expect(hints()).toEqual([]);
@@ -395,7 +424,7 @@ describe('The scale of a brew', () => {
       await advance(DEVICE_SILENCE_MS);
       expect(hints().length).toBe(1);
 
-      path.hideScale();
+      path.leaveScale();
       expect(path.silenceHint()).toBeNull();
     });
 

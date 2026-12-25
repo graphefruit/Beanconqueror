@@ -87,18 +87,13 @@ describe('BrewBrewingGraphComponent spoken scale weight', () => {
         },
       },
     );
-    for (const method of [
-      'attachToScaleWeightChange',
-      'attachToFlowChange',
-      'deattachToWeightChange',
-      'deattachToFlowChange',
-      'redrawGraph',
-      'updateChart',
-    ] as const) {
+    for (const method of ['redrawGraph', 'updateChart'] as const) {
       spyOn(component, method).and.stub();
     }
     linkSensorsOf(component);
     linkMachineOf(component);
+    // The brew takes its weights by hand, see brew().
+    spyOn(component['readingPath'], 'recordScale').and.stub();
   }
 
   const said = () => textToSpeech.speak.calls.allArgs().map(([text]) => text);

@@ -5,6 +5,7 @@ import {
   RecordedPressure,
   RecordedScale,
 } from '../../../../brew-session/__tests__/recorded-devices';
+import stopAtWeight from '../../../../brew-session/__tests__/recordings/stop-at-weight.json';
 import { useBrewSession } from '../../../../brew-session/__tests__/use-brew-session';
 
 const WEIGHT = 'BREW_FLOW_WEIGHT';
@@ -68,6 +69,18 @@ describe('BrewBrewingGraphComponent live tiles', () => {
     await driver.enter('dose', '12');
     await driver.wait(200);
     expect(tile(WEIGHT)).toEqual(['36 g', '(1 / 3.00)']);
+  });
+
+  it('show the weight that has ended the brew, as the brew is stored with it', async () => {
+    await startEspresso({
+      machine: new SanremoStub({ stopAtWeight: 36 }),
+      settings: IN_FORM,
+    });
+    await driver.play(stopAtWeight);
+
+    expect(driver.buttons().phase).toBe('done');
+    expect(driver.result().brew.brew_beverage_quantity).toBe(34.3);
+    expect(tile(WEIGHT)[0]).toBe('34.3 g');
   });
 
   it('keep the last weight where it is while the scale is away', async () => {

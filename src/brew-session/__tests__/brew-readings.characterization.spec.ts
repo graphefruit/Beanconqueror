@@ -3,6 +3,7 @@ import { pressed, weighed } from './brew-in-numbers';
 import { BrewSessionDriver, ENDS_WHEN_DRY } from './brew-session-driver';
 import { SanremoStub } from './machine-stubs';
 import { RecordedPressure, RecordedScale } from './recorded-devices';
+import stopAtWeight from './recordings/stop-at-weight.json';
 import { useBrewSession } from './use-brew-session';
 
 /** What a cup weighs that stands on the scale. */
@@ -168,6 +169,26 @@ describe('The readings of a brew', () => {
       await pour(6000, 8000);
       expect(weightNow()).toEqual({ weight: 15.8, counted: 15.8 });
     });
+
+    for (const { what, settings } of [
+      { what: 'its machine was stopped at it', settings: {} },
+      { what: 'its coffee is dry', settings: ENDS_WHEN_DRY },
+    ]) {
+      it(`have the very weight that ends the brew, as ${what}`, async () => {
+        const machine = new SanremoStub({ stopAtWeight: 36 });
+        await startEspresso({ machine, scale, settings });
+        await driver.play(stopAtWeight);
+
+        const { brew, flow } = driver.result();
+        expect(driver.buttons().phase).toBe('done');
+        const last = flow.weight.at(-1).actual_weight;
+        expect(brew.brew_beverage_quantity).toBe(last);
+        expect(weightNow()).toEqual({ weight: last, counted: last });
+        expect(driver.readings().at(-1))
+          .withContext('told last')
+          .toEqual(jasmine.objectContaining({ weight: last, counted: last }));
+      });
+    }
 
     it('keep it after "Done", and lose it with the reset', async () => {
       await startEspresso({ scale });

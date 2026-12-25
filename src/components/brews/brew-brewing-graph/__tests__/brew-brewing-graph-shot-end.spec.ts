@@ -66,6 +66,7 @@ describe('BrewBrewingGraphComponent shot end', () => {
 
   const scale = {
     flowChange: new Subject<ScaleSample>(),
+    flowSecondChange: new Subject<ScaleSample>(),
     supportsTwoWeights: false,
     getWeight: () => 0,
     getScaleType: () => ScaleType.DECENT,
@@ -172,7 +173,7 @@ describe('BrewBrewingGraphComponent shot end', () => {
   });
 
   afterEach(() => {
-    component.deattachToWeightChange();
+    internals().readingPath.leaveScale();
     internals().machineLink.dispose();
     component.scaleLink.dispose();
     jasmine.clock().uninstall();
@@ -222,7 +223,7 @@ describe('BrewBrewingGraphComponent shot end', () => {
       .some(([cause]) => ['flowEnded', 'pressureEnded'].includes(cause));
 
   describe('by weight', () => {
-    beforeEach(() => component.attachToScaleWeightChange());
+    beforeEach(() => internals().readingPath.recordScale());
 
     it('stops once the cup reached the dose and the flow has dried up', () => {
       weigh(...repeat(0, 60), ...rise(0, 36));
@@ -327,7 +328,7 @@ describe('BrewBrewingGraphComponent shot end', () => {
       };
       Object.assign(component, { baristamode: true });
       component.scaleLink.holdForRecording();
-      component.attachToScaleWeightChange();
+      internals().readingPath.recordScale();
       // From its next report on the shot has a program.
       internals().machineLink.listenBetweenShots();
       await Promise.resolve();

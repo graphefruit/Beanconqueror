@@ -1273,7 +1273,8 @@ connected or went, from the start of the form on.
   to `secondWeight()` of the recorder.
 - However many listen, there is one subscription at the scale. A reading goes from
   one listener to the next in the order in which they were added: the barista
-  page, the recording, then the view, which shows the flow of this very reading.
+  page, then the brew (`ReadingPath`), which records it and shows the flow of this
+  very reading, then who waits for the first weight.
 - Where two scales are set up, only that of the recording is read until the reset.
   Another one that connects meanwhile is neither read nor told anything, and is
   left as it is by the reset. For what a Sanremo YOU is told, for the end of a
@@ -2252,7 +2253,8 @@ rules, data classes, interfaces src/stores/**/*-rules.ts, src/brew-session/rules
   (`weight-filter.ts`), unless the user has the brew ignore it. The stops at a weight look
   ahead from what comes out, also after the stop, as the lag is learned from that. Then the
   reading is recorded. What follows from it is told to whoever runs the brew, in this order:
-  the amount, the first drip, and that the brew can be over. The view hears of it last. That
+  the amount, the first drip, and that the brew can be over. A view hears of it last, and also
+  of the one that has ended the brew: it shows the weight that the brew is stored with. That
   the scale sends nothing is noticed here as well (`silenceHint`).
 - All that is measured at one moment is one plain object, a `BrewReading`
   (`src/brew-session/brew-session.ts`). `LastReadings` (`last-readings.ts` beside it), which

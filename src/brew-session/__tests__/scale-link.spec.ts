@@ -156,7 +156,7 @@ describe('ScaleLink', () => {
       scale.weigh(5);
       expect(heard).toEqual(['view 0', 'view 5', 'starts']);
 
-      // The brew has begun: the view shows the flow the recording makes of a reading.
+      // Whoever ends and begins to listen anew comes last.
       heard.length = 0;
       listen('recording');
       endView();

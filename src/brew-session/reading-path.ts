@@ -96,9 +96,11 @@ export class ReadingPath {
   private readonly shownHint = signal<string | null>(null);
   /** The key of the hint while the scale is connected and has sent nothing. */
   public readonly silenceHint = this.shownHint.asReadonly();
-  /** Each ends what it is named after, as far as it listens to the scale. */
-  private endRecording: (() => void) | undefined;
-  private endShowing: (() => void) | undefined;
+  private endReading: (() => void) | undefined;
+  /** How the weights of the scale are recorded; undefined while they are only shown. */
+  private recording:
+    | { readonly as: PREPARATION_STYLE_TYPE; readonly secondCell: boolean }
+    | undefined;
 
   constructor(
     private readonly options: ReadingPathOptions,
@@ -154,57 +156,56 @@ export class ReadingPath {
   }
 
   /**
-   * What the scale shows is told from now on, whether the brew runs or not, as beans are
-   * weighed before it.
+   * The scale is read from now on, until leaveScale(): what it shows is told, also before the
+   * brew, as beans are weighed then. To call anew when a scale has come, and after a reset. A
+   * recording goes on.
    */
   public showScale(): void {
     const { scale } = this.options;
     if (!scale.connected()) {
       return;
     }
-    this.hideScale();
-    this.endShowing = scale.read({
-      weight: () => {
+    this.endShowing();
+    this.endReading = scale.read({
+      weight: (reading) => {
         this.shownHint.set(null);
+        this.takeWeight(reading);
+        // Also the one that has ended the brew, with which nobody reads the scale any more.
         this.showWeight();
       },
-      secondWeight: ({ actual }) =>
-        this.last.take('scale', { secondWeight: roundedNumber(actual, 1) }),
+      secondWeight: (reading) => {
+        this.takeSecondWeight(reading);
+        this.last.take('scale', {
+          secondWeight: roundedNumber(reading.actual, 1),
+        });
+      },
       silent: (silent) => this.scaleIsSilent(silent),
     });
   }
 
-  /** With it goes the hint that it sends nothing. */
-  public hideScale(): void {
-    this.endShowing?.();
-    this.shownHint.set(null);
-  }
-
   /**
-   * What the scale weighs is recorded from now on, where the brew has its weight from it. To
-   * call when the brew begins or goes on and when a scale has come into it; before showScale(),
-   * as a view shows the flow of this very reading.
+   * The same for a brew that begins or goes on, or runs as a scale comes: what that weighs is
+   * recorded as well, where the brew has its weight from it.
    */
   public recordScale(): void {
     const { scale, sources, stops, style } = this.options;
     const { weight, secondWeight } = sources();
-    if (!scale.connected() || weight !== 'scale') {
-      return;
+    if (scale.connected() && weight === 'scale') {
+      stops.holdIfNone();
+      this.recording = { as: style(), secondCell: secondWeight === 'scale' };
     }
-    this.stopRecording();
-    stops.holdIfNone();
-    const recordedAs = style();
-    this.endRecording = scale.read({
-      weight: (reading) => this.takeWeight(reading, recordedAs),
-      secondWeight:
-        secondWeight === 'scale'
-          ? (reading) => this.takeSecondWeight(reading)
-          : undefined,
-    });
+    this.showScale();
   }
 
+  /** What the scale weighs is no part of the brew any more. It is shown on. */
   public stopRecording(): void {
-    this.endRecording?.();
+    this.recording = undefined;
+  }
+
+  /** The scale is read no more, neither for the brew nor for a view. */
+  public leaveScale(): void {
+    this.stopRecording();
+    this.endShowing();
   }
 
   /**
@@ -247,18 +248,25 @@ export class ReadingPath {
 
   /** The brew is left: the scale is heard no more, and nobody is told anything. */
   public dispose(): void {
-    this.stopRecording();
-    this.hideScale();
+    this.leaveScale();
     this.last.dispose();
   }
 
-  private takeWeight(
-    reported: ScaleReading,
-    style: PREPARATION_STYLE_TYPE,
-  ): void {
+  /** With it goes the hint that the scale sends nothing. */
+  private endShowing(): void {
+    this.endReading?.();
+    this.shownHint.set(null);
+  }
+
+  private takeWeight(reported: ScaleReading): void {
+    if (!this.recording) {
+      return;
+    }
     const { ignored, recorder, stops } = this.options;
     const isIgnored = ignored();
-    const reading = isIgnored ? reported : this.filter(reported, style);
+    const reading = isIgnored
+      ? reported
+      : this.filter(reported, this.recording.as);
     stops.follow(reading.actual);
     const taken = isIgnored ? recorder.heldWeight(reported) : reading;
     if (taken) {
@@ -283,6 +291,9 @@ export class ReadingPath {
   }
 
   private takeSecondWeight(reported: ScaleReading): void {
+    if (!this.recording?.secondCell) {
+      return;
+    }
     const { ignored, recorder } = this.options;
     const taken = ignored() ? recorder.heldSecondWeight(reported) : reported;
     if (taken) {

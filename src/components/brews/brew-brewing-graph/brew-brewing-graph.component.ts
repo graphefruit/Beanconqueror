@@ -1261,9 +1261,9 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       );
       return;
     }
-    this.deattachToWeightChange();
+    this.readingPath.stopRecording();
     if (this.brewRuns()) {
-      this.attachToScaleWeightChange();
+      this.readingPath.recordScale();
     }
     this.showScale();
     this.showDevices(true);
@@ -1271,8 +1271,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
   private scaleWent(): void {
     this.scaleLink.followScale();
-    this.deattachToWeightChange();
-    this.deattachToFlowChange();
+    this.readingPath.leaveScale();
     // A machine that weighs the brew itself is still heard.
     this.attachToTextToSpeechChange();
     this.readingPath.takeLastAmount();
@@ -1280,7 +1279,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   private showScale(): void {
-    this.attachToFlowChange();
+    this.readingPath.showScale();
     this.attachToTextToSpeechChange();
     this.changeDetectorRef.markForCheck();
   }
@@ -1443,7 +1442,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.madeUpReadings?.stop();
     // From its release on, another scale can be heard, too. That one had no part
     // in the brew, so it is not set back.
-    this.deattachToWeightChange();
+    this.readingPath.stopRecording();
     this.scaleLink.doubleWeight(false);
     const setsScaleBack = this.scaleLink.readsConnected();
     const hasWeighed = this.sources().weight === 'scale';
@@ -1496,7 +1495,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   /** The scale is shown all the time; a sensor only where it can start the next brew. */
   private async showDevicesAnew(): Promise<void> {
     // 551 - Always attach to flow change, even when reset is triggerd
-    this.attachToFlowChange();
+    this.readingPath.showScale();
     this.attachToTextToSpeechChange();
 
     this.sensorLinks.reset();
@@ -1543,8 +1542,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.scaleLink.doubleWeight(false);
     if (this.bleManager.getScale()) {
       this.stopScaleTimer();
-      this.deattachToWeightChange();
-      this.deattachToFlowChange();
+      this.readingPath.leaveScale();
       // The spoken weight stays attached: it is silent while paused, and a resume
       // from the scale button does not call timerResumed.
     }
@@ -1573,8 +1571,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       if (cause !== 'scaleButton') {
         void this.scaleLink.timer(SCALE_TIMER_COMMAND.START);
       }
-      this.attachToScaleWeightChange();
-      this.attachToFlowChange();
+      this.readingPath.recordScale();
       this.attachToTextToSpeechChange();
     }
     this.sensorLinks.resume();
@@ -1917,7 +1914,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
    */
   private leaveToMachine(): void {
     void this.scaleLink.timer(SCALE_TIMER_COMMAND.STOP);
-    this.deattachToWeightChange();
+    this.readingPath.stopRecording();
     this.brewSources.machineReachable();
     this.clearRecording();
   }
@@ -1999,10 +1996,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
       this.updateChart();
 
-      if (scale) {
-        this.attachToScaleWeightChange();
-        this.attachToFlowChange();
-      }
+      this.readingPath.recordScale();
       this.attachToTextToSpeechChange();
     }
     this.sensorLinks.start(cause);
@@ -2091,14 +2085,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.brewSources.hold();
   }
 
-  public deattachToWeightChange() {
-    this.readingPath.stopRecording();
-  }
-
-  public deattachToFlowChange() {
-    this.readingPath.hideScale();
-  }
-
   public deattachToTextToSpeedChange() {
     if (this.textToSpeechWeightInterval) {
       clearInterval(this.textToSpeechWeightInterval);
@@ -2116,10 +2102,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     } else if (this.settings.text_to_speech_active) {
       this.textToSpeech.end();
     }
-  }
-
-  public attachToFlowChange() {
-    this.readingPath.showScale();
   }
 
   /** Said once; the first value removes the hint without a word. */
@@ -2340,10 +2322,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         this.translate.instant('TEXT_TO_SPEECH.BREW_STARTED'),
       );
     }
-  }
-
-  public attachToScaleWeightChange() {
-    this.readingPath.recordScale();
   }
 
   public destroy() {

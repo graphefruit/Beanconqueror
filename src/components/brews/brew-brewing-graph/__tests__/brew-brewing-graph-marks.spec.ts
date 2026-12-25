@@ -363,11 +363,7 @@ describe('BrewBrewingGraphComponent new timer run', () => {
       },
     );
     for (const method of [
-      'deattachToWeightChange',
-      'deattachToFlowChange',
       'deattachToTextToSpeedChange',
-      'attachToScaleWeightChange',
-      'attachToFlowChange',
       'attachToTextToSpeechChange',
       'updateChart',
       'redrawGraph',

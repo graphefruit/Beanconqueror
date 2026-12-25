@@ -28,7 +28,7 @@ describe('BrewBrewingGraphComponent hint on a silent scale', () => {
       },
     );
     linkMachineOf(component);
-    component.attachToFlowChange();
+    component['readingPath'].showScale();
     await advance(DEVICE_SILENCE_MS);
 
     expect(announce).toHaveBeenCalledOnceWith(
@@ -37,6 +37,6 @@ describe('BrewBrewingGraphComponent hint on a silent scale', () => {
       'device-silence-scale',
     );
     expect(warn.calls.mostRecent().args[0]).toContain('LUNAR-123');
-    component.deattachToFlowChange();
+    component['readingPath'].leaveScale();
   });
 });

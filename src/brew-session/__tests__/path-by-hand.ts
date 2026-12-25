@@ -45,6 +45,11 @@ export class PathByHand {
   public readonly told: BrewReading[] = [];
   /** What the brew and its stops were told, in turn: [the kind, its values]. */
   public readonly heard: (readonly unknown[])[] = [];
+  /** The stops at a weight, which only note down what they hear. */
+  public readonly stops = {
+    follow: this.note('follow'),
+    holdIfNone: this.note('holdIfNone'),
+  };
   public readonly path: ReadingPath;
   private readonly connected = signal(NO_DEVICES);
 
@@ -84,12 +89,12 @@ export class PathByHand {
       .map(([, ...values]) => values);
   }
 
+  private note(kind: string): (...values: unknown[]) => void {
+    return (...values) => void this.heard.push([kind, ...values]);
+  }
+
   private openPath(): ReadingPath {
-    const note =
-      (kind: string) =>
-      (...values: unknown[]) =>
-        void this.heard.push([kind, ...values]);
-    const { brew, is, link, settings } = this;
+    const { brew, is, link, settings, stops } = this;
     return new ReadingPath(
       {
         seconds: () => brew.seconds,
@@ -104,15 +109,15 @@ export class PathByHand {
         style: () => this.style,
         settings: () => settings,
         scale: link.link,
-        stops: { follow: note('follow'), holdIfNone: note('holdIfNone') },
+        stops,
         recorder: brew.recorder,
       },
       {
-        amount: note('amount'),
-        firstDrip: note('firstDrip'),
-        weighed: note('weighed'),
-        pressed: note('pressed'),
-        silent: note('silent'),
+        amount: this.note('amount'),
+        firstDrip: this.note('firstDrip'),
+        weighed: this.note('weighed'),
+        pressed: this.note('pressed'),
+        silent: this.note('silent'),
       },
     );
   }

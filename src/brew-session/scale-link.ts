@@ -280,10 +280,8 @@ export class ScaleLink {
    * relies on this order:
    * - The barista page is the first, so that all others hear the 0 g of its tare
    *   before the reading it answers with that tare.
-   * - Before a brew the view follows, and then who waits for a weight.
-   * - In a brew the recording follows, and then the view, which shows the flow
-   *   of this very reading: with every recording that begins, the view has to be
-   *   added anew behind it.
+   * - The brew follows, which records the reading and shows it with its flow.
+   * - Last is who waits for a weight to start it.
    */
   public read(listener: ScaleListener): () => void {
     this.followScale();
