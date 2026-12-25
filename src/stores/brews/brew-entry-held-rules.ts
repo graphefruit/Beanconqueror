@@ -245,15 +245,27 @@ export function withEmptied(held: HeldEntry): NextHeld {
   };
 }
 
-/** "Start anew": the brew is given up for a new one. */
+/** What lies there now, for an undo: a shot, or only the time that somebody has typed. */
+function inSession({
+  now,
+  shot,
+}: HeldSources): Pick<UndoStep, 'shot' | 'time'> {
+  return shot ? { shot } : { time: now.measured.time };
+}
+
+/** "Start anew": the brew is given up for a new one, with the shot that lies there. */
 export function begunAnew(
   held: HeldEntry,
   uuid: string,
   sources: HeldSources,
 ): NextHeld {
   const { held: next } = opened({ by: 'new' }, uuid, sources);
-  const { time } = sources.now.measured;
-  const anew = { before: held.entry, after: next.entry, time, held };
+  const anew = {
+    before: held.entry,
+    after: next.entry,
+    ...inSession(sources),
+    held,
+  };
   return {
     held: { ...next, undos: { anew } },
     session: { time: NO_TIME },
@@ -268,8 +280,9 @@ export function withShotTaken(
   held: HeldEntry,
   shot: ShotImport,
   bean: string | undefined,
-  { choice, faces, now, shot: before }: HeldSources,
+  sources: HeldSources,
 ): NextHeld {
+  const { choice, faces } = sources;
   const { entry, undos } = held;
   const shown = fieldsWith(entry.draft.values, choice);
   const { step, loaded } = withImport(entry, shot, {
@@ -277,7 +290,7 @@ export function withShotTaken(
     ...(bean && { bean }),
     milliseconds: choice.settings.brew_milliseconds,
     hasFirstDrip: shown.includes('coffee_first_drip_time'),
-    inSession: before ? { shot: before } : { time: now.measured.time },
+    inSession: inSession(sources),
     ...(undos.imported && { earlier: undos.imported }),
   });
   return {
@@ -349,14 +362,21 @@ function withValuesBack(held: HeldEntry, step: UndoStep): NextHeld {
   };
 }
 
+/** A shot that the new one has taken over since goes first, or it would lie in the other one. */
 function withBrewBack(
-  { entry }: HeldEntry,
-  { held, ...step }: Undos['anew'],
+  held: HeldEntry,
+  { held: givenUp, ...step }: Undos['anew'],
 ): NextHeld {
-  const after = undone(entry, step);
+  const { imported } = held.undos;
+  const { held: now, session } = imported
+    ? withoutShotTaken(held, imported)
+    : { held };
+  const after = undone(now.entry, step);
+  const { shot, time } = step;
   return {
-    held: { ...held, entry: after },
-    ...clockAfter(entry, after, step.time),
+    held: { ...givenUp, entry: after },
+    ...(session && { session }),
+    ...(shot ? { session: { shot } } : clockAfter(now.entry, after, time)),
   };
 }
 
