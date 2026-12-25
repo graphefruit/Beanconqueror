@@ -2051,11 +2051,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
           this.data.coffee_first_drip_time,
         ],
         clockChanged: () => this.takeTime(),
-        cover: async (work) => {
-          await this.uiAlert.showLoadingSpinner();
-          await work();
-          await this.uiAlert.hideLoadingSpinner();
-        },
+        cover: (work) => this.uiAlert.withLoadingSpinner(work),
       }),
     );
     session.readings.changes$.subscribe(() => this.takeMeasured());

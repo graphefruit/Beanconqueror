@@ -507,7 +507,15 @@ describe('The devices of a brew', () => {
     ) => {
       machine = aMeticulous({ chosen });
       const settings = TARES_AT_START;
-      await openEspresso({ machine, scale, settings, ...beside });
+      // The scale is set back in that time, and once alone.
+      const messageTakes = 20;
+      await openEspresso({
+        machine,
+        scale,
+        settings,
+        messageTakes,
+        ...beside,
+      });
       scale.put({ vessel: 80 });
       await driver.wait(300);
     };

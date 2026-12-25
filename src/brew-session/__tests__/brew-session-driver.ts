@@ -87,6 +87,8 @@ export interface BrewSetup {
   readonly unanswered?: boolean;
   /** Milliseconds in which the form still moves out of sight once it is left; without them it is gone at once. */
   readonly closingTakes?: number;
+  /** Milliseconds until a message to wait covers the app, which goes on meanwhile; without them it does so at once. */
+  readonly messageTakes?: number;
 }
 
 /** "Stop when the weight no longer changes" is on, so an espresso ends once it is dry. */
