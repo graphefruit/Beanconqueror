@@ -35,6 +35,7 @@ import { openSheet } from '../../../components/ui/sheet/open-sheet';
 import { StepperComponent } from '../../../components/ui/stepper/stepper.component';
 import { TooltipDirective } from '../../../directive/tooltip.directive';
 import { IFlavor } from '../../../interfaces/flavor/iFlavor';
+import { leaveField } from '../../../services/a11y/leave-field';
 import { injectDiscardGuard } from '../../../services/discardGuard/discard-guard';
 import { appLanguage } from '../../../services/i18n/app-language';
 import { TabletLayoutService } from '../../../services/tabletLayout/tablet-layout.service';
@@ -202,7 +203,7 @@ export class CuppingPageComponent {
     changed: () => {
       // A typed value counts once its field is left; Escape and back leave
       // it without a blur, so it is taken here before asking.
-      this.commitTyped();
+      leaveField(this.host.nativeElement);
       return this.changed();
     },
     close: () =>
@@ -310,7 +311,7 @@ export class CuppingPageComponent {
     if (this.saving) {
       return;
     }
-    this.commitTyped();
+    leaveField(this.host.nativeElement);
     this.saving = true;
     try {
       const merged = await this.mergedOrAsked();
@@ -392,15 +393,5 @@ export class CuppingPageComponent {
           flavor: entry.cupped_flavor ?? EMPTY_FLAVOR,
         }
       : undefined;
-  }
-
-  private commitTyped(): void {
-    const active = document.activeElement;
-    if (
-      active instanceof HTMLInputElement &&
-      this.host.nativeElement.contains(active)
-    ) {
-      active.blur();
-    }
   }
 }
