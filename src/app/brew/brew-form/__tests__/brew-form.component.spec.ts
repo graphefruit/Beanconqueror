@@ -111,6 +111,34 @@ describe('the form of a brew', () => {
     expect(form.brew.entry().corrected).toEqual({});
   });
 
+  it('keeps the focus on the main key of a foot that is so high that it scrolls with the paper', async () => {
+    const large = document.createElement('style');
+    large.textContent = 'app-form-foot { min-height: 60vh; }';
+    form.element.append(large);
+    await form.filled();
+    const isInPaper = () => form.all('.paper app-form-foot').length === 1;
+    const main = () => form.find('app-form-foot .main');
+    expect(isInPaper()).toBeTrue();
+    main().focus();
+
+    // From the tap on "Start" on it stands below the paper, and goes back with the end of the shot.
+    form.session.start();
+    await form.drawn();
+    expect(isInPaper()).toBeFalse();
+    expect(document.activeElement).toBe(main());
+
+    form.session.stop();
+    await form.drawn();
+    expect(isInPaper()).toBeTrue();
+    expect(document.activeElement).toBe(main());
+
+    const elsewhere = form.find('h1');
+    elsewhere.focus();
+    form.session.start();
+    await form.drawn();
+    expect(document.activeElement).toBe(elsewhere);
+  });
+
   it('opens the live view over itself and leads back', async () => {
     await form.filled();
 

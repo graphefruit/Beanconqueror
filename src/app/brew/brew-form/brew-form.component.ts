@@ -4,9 +4,12 @@ import {
   Component,
   computed,
   DestroyRef,
+  effect,
   ElementRef,
   inject,
+  Injector,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 
@@ -20,6 +23,7 @@ import {
   type NoteAction,
 } from '../../../components/brews/note-line/note-line.component';
 import { footFlowsOf } from '../../../components/ui/page-foot/page-foot';
+import { focusAfterRender } from '../../../services/a11y/focus-when-shown';
 import { appText } from '../../../services/i18n/app-language';
 import { injectFooterShown } from '../brew-footer';
 import { LiveViewComponent } from '../live/live-view.component';
@@ -89,6 +93,7 @@ export class BrewFormComponent {
   private readonly brew = inject(BrewEntryState);
   private readonly settings = inject(BrewFormSources).settings;
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
   private readonly text = appText();
   protected readonly session = inject(BREW_SESSION);
   protected readonly title = inject(BREW_FORM_MODE).title;
@@ -136,6 +141,16 @@ export class BrewFormComponent {
 
   public constructor() {
     this.placeNextCard();
+    // In its other place the foot is drawn anew. Runs before that, while its key has the focus.
+    effect(() => {
+      this.footFlows();
+      const foot = () => this.foot()?.nativeElement as HTMLElement | undefined;
+      if (untracked(foot)?.contains(document.activeElement)) {
+        focusAfterRender(this.injector, () =>
+          foot()?.querySelector<HTMLElement>('.main'),
+        );
+      }
+    });
   }
 
   protected run(told: Told): void {
