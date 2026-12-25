@@ -1919,8 +1919,9 @@ field by field (`src/stores/baristamode/__tests__/kept-shots.ts`).
 What a page shows of the stored shots comes from one walk through them
 (`machineShots()` in `src/stores/baristamode/barista-view-rules.ts`): the rows of
 today, how the last shot of each program hit its target, and what they tell about
-the lags. With that `programCells()` gives the programs as the machine page has
-them.
+the lags. For both of the last only shots count that their weight has stopped, as
+one that somebody ends by hand says nothing about how well a program hits. With
+that `programCells()` gives the programs as the machine page has them.
 
 What the machine screen does is pinned by whole shots in
 `src/brew-session/__tests__/barista-*.characterization.spec.ts`. They reach it
