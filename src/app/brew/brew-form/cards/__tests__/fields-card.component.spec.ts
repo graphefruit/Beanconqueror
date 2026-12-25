@@ -92,6 +92,11 @@ describe('FieldsCardComponent', () => {
     expect(first.to - first.from).toBeCloseTo(163, 0);
     expect(third.top).toBe(first.bottom + 8);
 
+    // Never three, however wide the card is.
+    await page.resize(552);
+    expect(boxes()[2].top).toBe(boxes()[0].bottom + 8);
+
+    await page.resize(358);
     page.host.views.set([SPEED]);
     await page.drawn();
     expect(boxes()[0].to).toBe(346);
@@ -146,13 +151,14 @@ describe('FieldsCardComponent', () => {
   });
 
   it('leaves a field that is typed in where it is as another one comes or goes', async () => {
-    const field = page.all('input')[1];
+    const field = page.all<HTMLInputElement>('input')[1];
     field.focus();
 
     page.host.views.set([SPEED, ...RESULT.slice(0, 2)]);
     await page.drawn();
 
     expect(document.activeElement).toBe(field);
+    expect(field.labels[0].textContent.trim()).toBe('Brühzeit');
     expect(names().slice(0, 3)).toEqual([
       'Mühlen\u00adgeschwindigkeit',
       'Bohnenmenge',

@@ -248,10 +248,16 @@ describe('FieldCellComponent', () => {
       expect(help()).toEqual([null, null, null]);
     });
 
-    it('leaves the field with Enter, unless that ends a word of another script', async () => {
+    it('leaves the field with Enter, unless that ends a word of another script or takes a suggestion', async () => {
       await type('850');
 
       press('Enter', true);
+      expect(document.activeElement).toBe(field());
+
+      field().addEventListener('keydown', (event) => event.preventDefault(), {
+        once: true,
+      });
+      press('Enter');
       expect(document.activeElement).toBe(field());
 
       press('Enter');
@@ -338,11 +344,16 @@ describe('FieldCellComponent', () => {
       expect(height()).toBeGreaterThan(empty + 35);
     });
 
-    it('are a text in one line', async () => {
+    it('are a text in one line, which shares its row where a note has one of its own', async () => {
+      const basis = () => getComputedStyle(page.find('app-cell')).flexBasis;
       await show(COFFEE_TYPE);
 
       expect(field().localName).toBe('input');
       expect(page.find('app-cell').classList).toContain('words');
+      expect(basis()).not.toBe('100%');
+
+      await show(NOTE);
+      expect(basis()).toBe('100%');
     });
 
     it('are a grind size that is a sentence, while any other leads in digits', async () => {
