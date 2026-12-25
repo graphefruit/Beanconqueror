@@ -617,6 +617,87 @@ describe('a stored brew', () => {
   });
 });
 
+describe('once the shot of a new brew is over', () => {
+  const METHODS = {
+    lever: { type: SANREMO_YOU },
+    other: { type: SANREMO_YOU },
+    move2: { type: MOVE2 },
+    xenia: { type: XENIA },
+    v60: undefined,
+  };
+  const BREWS = [
+    brewAt(SANREMO_YOU, CHOSEN[SANREMO_YOU](36), { method: 'lever' }),
+    brewAt(MOVE2, CHOSEN[MOVE2](5, 33), { method: 'move2', at: 20 }),
+    brewAt(XENIA, CHOSEN[XENIA](36, 30), { method: 'xenia', at: 30 }),
+  ];
+  const brewedWith = (method: string) =>
+    new MachineForm({ methods: METHODS, brews: BREWS })
+      .opens(method)
+      .answers(EVERYTHING)
+      .starts()
+      .stops();
+
+  it('what it was made with is laid aside with another method, and is back with its own', () => {
+    for (const method of ['v60', 'move2', 'xenia']) {
+      const form = brewedWith('lever');
+      const { machine, stopFrom } = form.entry;
+
+      form.choosesMethod(method).answers(EVERYTHING);
+
+      expect(form.entry.machine).withContext(method).toBeUndefined();
+      expect(form.entry.aside).withContext(method).toEqual(machine);
+      expect(form.isGone).withContext(method).toBeFalse();
+
+      form.choosesMethod('lever').answers(EVERYTHING);
+
+      expect(form.entry.machine).withContext(method).toEqual(machine);
+      expect(form.entry.stopFrom).withContext(method).toBe(stopFrom);
+    }
+  });
+
+  it('it stays with a method that has the same kind of machine', () => {
+    const form = brewedWith('lever');
+    const { machine } = form.entry;
+
+    expect(form.choosesMethod('other').answers().entry.machine).toEqual(
+      machine,
+    );
+  });
+
+  it('a machine that answers only then brings nothing, nor takes anything out', () => {
+    const late = new MachineForm({ methods: METHODS, brews: BREWS })
+      .opens('xenia')
+      .starts()
+      .stops();
+    expect(late.answers(EVERYTHING).entry.machine).toBeUndefined();
+
+    const form = brewedWith('xenia');
+    const { machine } = form.entry;
+
+    form.answers(new Map());
+
+    expect(form.entry.machine).toEqual(machine);
+    expect(form.isGone).toBeFalse();
+  });
+
+  it('the choice is made anew for the next shot, with "Reset" and with "Resume"', () => {
+    const form = brewedWith('lever').choosesMethod('move2').answers();
+
+    expect(form.throwsAway().params).toEqual(CHOSEN[MOVE2](5, 33));
+    // Whatever was set there meanwhile lies with the other method.
+    expect(form.entry.aside.type).toBe(SANREMO_YOU);
+
+    const late = new MachineForm({ methods: METHODS, brews: BREWS })
+      .opens('xenia')
+      .starts()
+      .stops();
+
+    expect(late.resumes().answers(EVERYTHING).params).toEqual(
+      CHOSEN[XENIA](36, 30),
+    );
+  });
+});
+
 describe('the machine that is set aside', () => {
   const methods = {
     espresso: { type: SANREMO_YOU },
