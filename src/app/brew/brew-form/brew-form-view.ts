@@ -1,8 +1,10 @@
 import { computed, inject, Injectable } from '@angular/core';
 
 import { keptView } from '../../../classes/angular/kept-view';
+import { storedOne } from '../../../stores/brews/brew-choice-rules';
 import type { BrewEntry } from '../../../stores/brews/brew-entry';
 import type { BrewFieldKey } from '../../../stores/brews/brew-fields';
+import { stopGrams } from '../../../stores/brews/brew-target-rules';
 import {
   cellsNamedBy,
   readingCells,
@@ -13,7 +15,6 @@ import {
   fieldView,
 } from '../../../stores/brews/field-view-rules';
 import { isGrindInWords } from '../../../stores/brews/grind-step-rules';
-import { machineStop } from '../../../stores/brews/machine-choice-rules';
 import type { MachineFacts } from '../machines/machine-face';
 import { MACHINE_FACES } from '../machines/machine-faces';
 import { BrewEntryState } from './brew-entry-state';
@@ -102,7 +103,7 @@ export class BrewFormView {
       phase: this.phase(),
       target: this.brew.target(),
       stop: this.stopOf(entry),
-      isStopFresh: isStopFresh(entry, (before) => this.stopOf(before)),
+      isStopFresh: isStopFresh(entry, (one) => this.stopOf(one)),
       isWeighed: sources.weight !== null,
       emptyScale: this.takes.emptyScale(),
       isFirstBrew: this.stored.choice().index().newest === undefined,
@@ -174,14 +175,15 @@ export class BrewFormView {
     });
   });
 
-  /** The grams that end the shot, of the machine or of the webhook; 0 for none. */
-  private stopOf({ machine, webhookGrams }: BrewEntry): number {
-    const { brew_by_weight_webhook } = this.stored.settings();
-    const grams =
-      this.brew.target() === 'machine'
-        ? machineStop(machine, MACHINE_FACES)?.now?.weight
-        : (webhookGrams ?? brew_by_weight_webhook?.defaultTargetWeight);
-    return grams ?? 0;
+  /** The grams that end the shot of this or of an earlier entry, each by its own method. */
+  private stopOf(entry: BrewEntry): number {
+    const { method_of_preparation } = entry.draft.values;
+    const { methods } = this.stored.choice();
+    return stopGrams(entry, {
+      style: storedOne(methods, method_of_preparation)?.style_type,
+      faces: MACHINE_FACES,
+      webhook: this.stored.settings().brew_by_weight_webhook,
+    });
   }
 
   private machineFacts(): MachineFacts {

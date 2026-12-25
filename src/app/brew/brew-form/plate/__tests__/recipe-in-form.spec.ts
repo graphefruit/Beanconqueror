@@ -7,6 +7,7 @@ import {
   brewAt,
   espresso,
   kitchen,
+  settings,
 } from '../../../../../stores/brews/__tests__/kitchen-to-brew-in';
 import { runFramesAtOnce } from '../../../../../test-utils/frames-at-once';
 import { StandInMachine } from '../../../../../test-utils/stand-in-machine';
@@ -17,6 +18,14 @@ import { MACHINE_OF_BREW } from '../../form-machine';
 const type = PreparationDeviceType.SANREMO_YOU;
 /** Each bean begins with the weight of its own last brew. */
 const MACHINE = { type, customParams: { stopWeightStart: 'bean' } };
+/** It ends the espresso that no machine ends. */
+const WEBHOOK = {
+  brew_by_weight_webhook: {
+    active: true,
+    url: 'http://plug.local',
+    defaultTargetWeight: 30,
+  },
+};
 
 /** An espresso that the machine has ended at this weight. */
 const madeWith = (at: number, bean: string, stopAtWeight: number) => ({
@@ -47,7 +56,11 @@ describe('the recipe on the plate of a form', () => {
       BrewNewPage,
       { bean_preset: { config: { uuid: 'kenya' } } },
       kitchen({
-        methods: [espresso({ connectedPreparationDevice: MACHINE } as never)],
+        settings: settings(true, WEBHOOK as object),
+        methods: [
+          espresso({ connectedPreparationDevice: MACHINE } as never),
+          espresso({ name: 'lever', config: { uuid: 'lever' } } as never),
+        ],
         brews: [madeWith(10, 'brazil', 40), madeWith(20, 'kenya', 36)],
       }),
     );
@@ -68,5 +81,16 @@ describe('the recipe on the plate of a form', () => {
     form.get(BrewEntryEditor).setTarget('41');
     await form.drawn();
     expect([stop().value, isNew()]).toEqual(['41', false]);
+  });
+
+  it('underlines the one of the webhook as well, and that of the machine on the way back', async () => {
+    for (const [method, grams] of [
+      ['lever', '30'],
+      ['espresso', '36'],
+    ] as const) {
+      form.get(BrewEntryEditor).chooseMethod(method);
+      await form.drawn();
+      expect([stop().value, isNew()]).toEqual([grams, true]);
+    }
   });
 });
