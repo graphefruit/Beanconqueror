@@ -1,6 +1,7 @@
 import { pick } from 'lodash';
 
 import { MACHINE_FACES } from '../../../app/brew/machines/machine-faces';
+import type { ClockTime } from '../../../brew-session/rules/timer-status';
 import { PreparationDeviceType } from '../../../enums/preparationDevice/preparationDeviceType';
 import type { IMillBurr } from '../../../interfaces/mill/iMill';
 import {
@@ -11,9 +12,9 @@ import {
 } from '../brew-choice-rules';
 import type { BrewDraft } from '../brew-draft';
 import { otherGrinder } from '../brew-draft-mill-rules';
-import type { BrewEntry } from '../brew-entry';
+import type { BrewEntry, UndoStep } from '../brew-entry';
 import { BrewWay, KeptEntry } from '../brew-entry-open-rules';
-import { isBegun, started } from '../brew-entry-rules';
+import { isBegun, shownValues, started } from '../brew-entry-rules';
 import {
   thrownAway,
   undone,
@@ -309,6 +310,70 @@ describe('a brew that was put aside', () => {
     expect([change, entry.changed]).toEqual([undefined, undefined]);
     expect([origins.bean_type, origins.mill]).toEqual([undefined, undefined]);
     expect(origins.grind_weight.kind).toBe('own');
+  });
+
+  describe('with a time that somebody has typed', () => {
+    const TYPED: ClockTime = { seconds: 240, milliseconds: 0 };
+    const NOTHING: ClockTime = { seconds: 0, milliseconds: 0 };
+    /** The V60 is archived, and the form of the espresso has a field for the time or none. */
+    function onEspresso(hasTime: boolean): Kitchen {
+      const { manage_parameters } = espresso();
+      const switches = { ...manage_parameters, brew_time: hasTime };
+      const own = { use_custom_parameters: true, manage_parameters: switches };
+      return kitchen({ methods: [espresso(own), v60({ finished: true })] });
+    }
+    function timed(): KeptEntry {
+      const { entry, ...rest } = putAside();
+      const played = new PlayedBrew(entry).types('brew_time', {
+        brew_time: TYPED.seconds,
+      });
+      return { ...rest, entry: played.entry, time: TYPED };
+    }
+    const shown = (entry: BrewEntry, time = NOTHING) =>
+      shownValues(entry, { time }).values.brew_time;
+
+    it('keeps it with another method, unless nobody would see it in the form of that', () => {
+      const seen = takeUp(timed(), onEspresso(true));
+      expect(shown(seen.entry, seen.time)).toBe(240);
+
+      const unseen = takeUp(timed(), onEspresso(false));
+      expect(unseen.entry.draft.values.method_of_preparation).toBe('espresso');
+      expect('time' in unseen).toBeFalse();
+      expect(shown(unseen.entry)).toBe(0);
+    });
+
+    it('does not bring it into a form that has no field for it any more', () => {
+      const { manage_parameters, ...rest } = settings(true);
+      const off = { ...manage_parameters, brew_time: false };
+      const stored = kitchen({
+        settings: { ...rest, manage_parameters: off },
+      });
+
+      expect('time' in takeUp(timed(), stored)).toBeFalse();
+    });
+
+    it('has it back by an undo only where the method that comes back shows it', () => {
+      const { entry: before } = timed();
+      const { entry: after, opened } = open(NEW, kitchen(), { uuid: 'anew' });
+      const kept = { entry: after, opened, at: 100 };
+      const undoIn = (stored: Kitchen, undo: UndoStep) =>
+        takeUp({ ...kept, undo }, stored).undo;
+      const step = { before, after, time: TYPED };
+
+      for (const [stored, seconds] of [
+        [kitchen(), 240],
+        [onEspresso(true), 240],
+        [onEspresso(false), 0],
+      ] as const) {
+        const undo = undoIn(stored, step);
+        expect(shown(undone(undo.after, undo), undo.time)).toBe(seconds);
+      }
+      // The clock is set all the same, or a time that was typed since would stay in it.
+      expect(undoIn(onEspresso(false), step).time).toEqual(NOTHING);
+      // What has left the clock alone does so on its way back, too.
+      const alone = undoIn(onEspresso(false), { before, after });
+      expect('time' in alone).toBeFalse();
+    });
   });
 
   describe('after another choice', () => {

@@ -203,7 +203,6 @@ function missingOf(
   );
 }
 
-/** The undo is looked through as well, or it would take what gave way for something entered. */
 function openKept(
   { entry: kept, opened, from, fromArchive, time, undo }: KeptEntry,
   given: OpenSources,
@@ -218,15 +217,33 @@ function openKept(
     opened,
     ...(from && hasMethod && { from }),
     ...(fromArchive && { fromArchive }),
-    ...(time && { time }),
-    ...(undo && {
-      undo: {
-        ...undo,
-        before: withoutGone(undo.before, sources),
-        after: withoutGone(undo.after, sources),
-      },
-    }),
+    ...(time && showsTime(entry, sources) && { time }),
+    ...(undo && { undo: undoWithoutGone(undo, sources) }),
   };
+}
+
+const NO_TIME: ClockTime = { seconds: 0, milliseconds: 0 };
+
+/** Or the undo would take what gave way for something entered, and bring what is gone. */
+function undoWithoutGone(
+  undo: UndoStep,
+  sources: OpenSources & KeptSources,
+): UndoStep {
+  const before = withoutGone(undo.before, sources);
+  return {
+    ...undo,
+    before,
+    after: withoutGone(undo.after, sources),
+    ...(undo.time && !showsTime(before, sources) && { time: NO_TIME }),
+  };
+}
+
+/**
+ * A typed time lies in the clock of the session, so it does not go with its field by itself:
+ * the brew would begin from a time that nobody sees.
+ */
+function showsTime({ draft }: BrewEntry, sources: ChoiceSources): boolean {
+  return fieldsWith(draft.values, sources).includes('brew_time');
 }
 
 /** Bean, method and grinder that are gone by now give way, but not in a brew that has started. */
