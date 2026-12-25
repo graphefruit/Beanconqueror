@@ -448,6 +448,30 @@ describe('UplotRenderer', () => {
     expect(plot().series[2].dash).toBeUndefined();
   });
 
+  it('draws a reference with the dash of its own that it has, in CSS pixels', async () => {
+    const [line] = defs('reference', 'weight');
+    await mount();
+    renderer.setSeries([
+      { ...line, dash: [12, 3, 2, 3] },
+      ...defs('live', 'weight'),
+    ]);
+    renderer.setReferences(new FlowSeriesBuffer());
+    feed(buffer, 0, 1);
+    await frames.run();
+    const { ctx, series, width } = plot();
+    const ratio = ctx.canvas.width / width;
+    expect(series[1].dash).toEqual(
+      [12, 3, 2, 3].map((length) => length * ratio),
+    );
+    expect(series[2].dash).toBeUndefined();
+
+    renderer.setSeries([{ ...line, dash: [3, 3] }, ...defs('live', 'weight')]);
+    await frames.run();
+    expect(plot().series[1].dash)
+      .withContext('built anew for another dash')
+      .toEqual([3 * ratio, 3 * ratio]);
+  });
+
   it('draws the axis lines solid where a dashed reference is all there is', async () => {
     const line = COLORS.weight.reference.light;
     const dashes = { reference: [] as number[], axes: [] as number[] };

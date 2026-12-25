@@ -26,7 +26,11 @@ import { NO_SUPPLIERS } from '../../../../../test-utils/no-suppliers';
 import { fileTranslator } from '../../../../../test-utils/translator';
 import type { ChartAnnotation, Viewport } from '../../../graph/brew-chart-port';
 import { FlowSeriesBuffer } from '../../../graph/flow-series-buffer';
-import type { FixedSeriesId, SeriesId } from '../../../graph/series-def';
+import type {
+  FixedSeriesId,
+  SeriesId,
+  SeriesKind,
+} from '../../../graph/series-def';
 import { loadUplot, UplotRenderer } from '../../../graph/uplot-renderer';
 import { liveMarks, type SwitchedLines } from '../live-chart-rules';
 import { LiveChartComponent } from '../live-chart.component';
@@ -52,9 +56,9 @@ const SANREMO = by({
 const BEFORE: Viewport = { mode: 'grow', startSec: 60 };
 const running = (nowSec: number): Viewport => ({ ...BEFORE, nowSec });
 
-/** A line in the light mode, as the canvas names its colour. */
-const line = (id: FixedSeriesId, kind: 'active' | 'reference' = 'active') => ({
-  colour: DEFAULT_GRAPH_COLORS[id][kind].light.toLowerCase(),
+/** A line in the light mode, as the canvas names its colour; that of the reference is dashed. */
+const line = (id: FixedSeriesId, kind: SeriesKind = 'live') => ({
+  colour: DEFAULT_GRAPH_COLORS[id].active.light.toLowerCase(),
   dashed: kind === 'reference',
 });
 
@@ -211,7 +215,7 @@ describe('LiveChartComponent', () => {
       expect(texts()).not.toContain('50 g');
     });
 
-    it('has the reference where nothing is measured, with its axes, dashed and in its colours', async () => {
+    it('has the reference where nothing is measured, with its axes, dashed and in the colours of the lines', async () => {
       const reference = new FlowSeriesBuffer();
       for (const [id, value] of [
         ['weight', 20],

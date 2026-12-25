@@ -329,7 +329,7 @@ export class UplotRenderer implements BrewChartPort {
     const signature = defs
       .map(
         (d) =>
-          `${d.kind}|${d.id}|${d.axisId}|${d.colour.light}|${d.colour.dark}|${d.label}`,
+          `${d.kind}|${d.id}|${d.axisId}|${d.colour.light}|${d.colour.dark}|${d.dash?.join(' ') ?? ''}|${d.label}`,
       )
       .join(';');
     if (signature !== this.signature) {
@@ -885,7 +885,9 @@ export class UplotRenderer implements BrewChartPort {
         label: def.label,
         stroke: seriesColour(def, look.dark),
         width: (def.kind === 'reference' ? 1.5 : 2) * k,
-        dash: def.kind === 'reference' ? [6 * k, 4 * k] : undefined,
+        dash:
+          def.dash?.map((length) => length * lib.pxRatio * k) ??
+          (def.kind === 'reference' ? [6 * k, 4 * k] : undefined),
         points: { show: false },
         paths: this.options.showsGaps
           ? inParts(

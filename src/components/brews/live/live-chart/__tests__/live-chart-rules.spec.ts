@@ -102,6 +102,21 @@ describe('chartSeries', () => {
     expect(compared).toEqual(DEFAULT_GRAPH_COLORS.weight.reference);
   });
 
+  it('matches the reference to its lines where the look of the chart asks for it', () => {
+    const [own, compared] = seriesOf({
+      reference: bufferWith('weight'),
+      matchesReference: true,
+    }).filter(({ id }) => id === 'weight');
+    expect(own.dash).toBeUndefined();
+    expect(compared).toEqual(
+      jasmine.objectContaining({
+        kind: 'reference',
+        colour: own.colour,
+        dash: [7, 4],
+      }),
+    );
+  });
+
   it('has the lines alone that a screen asks for', () => {
     expect(
       named({

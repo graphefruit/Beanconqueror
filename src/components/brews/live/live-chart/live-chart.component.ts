@@ -114,6 +114,7 @@ export class LiveChartComponent {
       colors: this.colors(),
       text: this.text,
       only: this.only(),
+      matchesReference: this.look.matchesReference,
     });
   });
   // Not asked again for a sample: whoever sends one is among the suppliers by then.

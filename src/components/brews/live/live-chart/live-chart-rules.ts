@@ -13,6 +13,7 @@ import {
 } from '../../brew-brewing-graph/live-series-state';
 import type { ChartAnnotation, Viewport } from '../../graph/brew-chart-port';
 import { brewMarks } from '../../graph/brew-marks';
+import { matchedToLines } from '../../graph/reference-look';
 import {
   FIXED_SERIES_IDS,
   fixedSeriesDef,
@@ -32,6 +33,8 @@ export interface ChartSource {
   readonly text: Translate;
   /** The lines of a screen that leaves no choice; all of them without it. */
   readonly only?: readonly SeriesId[];
+  /** The reference looks like the lines it belongs to, see matchedToLines(). */
+  readonly matchesReference?: boolean;
 }
 
 /**
@@ -46,6 +49,7 @@ export function chartSeries({
   colors,
   text,
   only,
+  matchesReference,
 }: ChartSource): SeriesDef[] {
   const own = [
     ...FIXED_SERIES_IDS.map((id) => fixedSeriesDef(id, 'live', colors, text)),
@@ -59,7 +63,10 @@ export function chartSeries({
         own,
       )
     : [];
-  const all = [...own, ...compared];
+  const all = [
+    ...own,
+    ...(matchesReference ? matchedToLines(compared, own, colors) : compared),
+  ];
   return only ? all.filter(({ id }) => only.includes(id)) : all;
 }
 
