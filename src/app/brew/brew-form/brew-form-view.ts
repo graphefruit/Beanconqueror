@@ -105,7 +105,7 @@ export class BrewFormView {
       stop: this.stopOf(entry),
       isStopFresh: isStopFresh(entry, (one) => this.stopOf(one)),
       isWeighed: sources.weight !== null,
-      emptyScale: this.takes.emptyScale(),
+      scaleAnswer: this.takes.scaleAnswer(),
       isFirstBrew: this.stored.choice().index().newest === undefined,
       words: this.facts.words(),
     });

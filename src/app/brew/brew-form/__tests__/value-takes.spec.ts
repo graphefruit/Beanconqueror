@@ -1,8 +1,11 @@
 import { TestBed } from '@angular/core/testing';
 
 import { Announcer } from '../../../../services/a11y/announcer.service';
+import { FakeScale } from '../../../../stores/devices/__tests__/fake-devices';
+import { DeviceState } from '../../../../stores/devices/device-state';
 import { advance, useFakeClock } from '../../../../test-utils/fake-clock';
 import { runFramesAtOnce } from '../../../../test-utils/frames-at-once';
+import { BrewEntryEditor } from '../brew-entry-editor';
 import { BrewFormActions } from '../brew-form-actions';
 import { BrewFormView } from '../brew-form-view';
 import { BrewNewPage } from '../brew-new.page';
@@ -48,13 +51,6 @@ describe('a weight taken from the scale', () => {
     ]);
   });
 
-  it('leaves what stands there as long as the scale tells nothing', async () => {
-    form.session.send({ weight: 12 });
-    await take({});
-    expect(form.number('Dose').value).toBe('16');
-    expect(said).not.toHaveBeenCalled();
-  });
-
   it('is neither for one bean of several nor for what came out, which know what else stood there', async () => {
     form.session.send({ onScale: 17.6 });
     await take({ bean: 1 });
@@ -63,8 +59,55 @@ describe('a weight taken from the scale', () => {
     expect(said).not.toHaveBeenCalled();
   });
 
+  it('lets its number flash each time that one has come, and only then', async () => {
+    TestBed.inject(DeviceState).setScale(new FakeScale('mine'));
+    await form.drawn();
+    const taps = async () => {
+      form.find('.dose .scale').click();
+      await form.drawn();
+      return form
+        .all('.taken')
+        .map((number) => number.closest('.dose') !== null);
+    };
+    expect(await taps()).toEqual([]);
+
+    form.session.send({ onScale: 0 });
+    expect(await taps()).toEqual([]);
+
+    form.session.send({ onScale: 17.6 });
+    expect(await taps()).toEqual([true]);
+    const times = () => form.get(BrewFormView).recipe().dose?.taken;
+    const before = times();
+    await taps();
+    expect(times()).toBeGreaterThan(before);
+  });
+
+  it('has no sign at what came out of an espresso, as nothing would come of that yet', async () => {
+    TestBed.inject(DeviceState).setScale(new FakeScale('mine'));
+    form.get(BrewEntryEditor).chooseMethod('espresso');
+    await form.brews({});
+    expect(form.get(BrewFormView).recipe().target?.field).toBe(
+      'brew_beverage_quantity',
+    );
+    expect(form.all('app-recipe-row .scale')).toEqual([]);
+  });
+
   describe('while nothing lies there', () => {
     useFakeClock();
+
+    it('changes nothing either as long as the scale sends no weight, and says so', async () => {
+      const shown = () => form.get(BrewFormView).recipe().dose?.scaleShows;
+      form.session.send({ weight: 12 });
+      await take({});
+      expect(form.number('Dose').value).toBe('16');
+      expect(shown()).toBe('–');
+      expect(said.calls.allArgs()).toEqual([
+        ['Scale sends no weight: nothing taken'],
+      ]);
+
+      await advance(5000);
+      expect(shown()).toBeUndefined();
+    });
 
     it('changes nothing, and shows for a moment what the scale does', async () => {
       const shown = () => form.get(BrewFormView).recipe().dose?.scaleShows;

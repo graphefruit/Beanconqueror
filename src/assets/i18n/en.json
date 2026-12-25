@@ -1653,6 +1653,7 @@
     "BREW_PLATE": {
         "FRESH": "new after the change",
         "NOTHING_TAKEN": "Scale shows {{reading}}: nothing taken",
+        "NO_WEIGHT": "Scale sends no weight: nothing taken",
         "STOP": "Stop",
         "WATER": "Water",
         "TEMPERATURE": "Temperature"

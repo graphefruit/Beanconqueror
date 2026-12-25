@@ -116,16 +116,18 @@ describe('the recipe on the plate', () => {
     expect(way).toBe('arrow');
   });
 
-  it('has what the scale shows beside the number that was wanted from it', () => {
-    const { dose, target } = recipeView(
-      facts({
-        views: new Map(FILTER),
-        target: 'water',
-        emptyScale: { field: 'brew_quantity', shows: '0 g' },
-      }),
-    );
+  it('has the answer of the scale beside the number that was wanted from it', () => {
+    const answered = (scaleAnswer: RecipeFacts['scaleAnswer']) => {
+      const views = new Map(FILTER);
+      const { dose, target } = recipeView(
+        facts({ views, target: 'water', scaleAnswer }),
+      );
+      return [dose, target].map(({ scaleShows, taken }) => scaleShows ?? taken);
+    };
+    const field = 'brew_quantity';
 
-    expect([dose?.scaleShows, target?.scaleShows]).toEqual([undefined, '0 g']);
+    expect(answered({ field, shows: '0 g' })).toEqual([undefined, '0 g']);
+    expect(answered({ field, taken: 3 })).toEqual([undefined, 3]);
   });
 
   it('has nothing to lead to where only a tap ends an espresso', () => {
@@ -159,7 +161,7 @@ describe('the recipe on the plate', () => {
       facts({
         views: new Map([
           ...FIELDS,
-          view('brew_beverage_quantity', '36,4'),
+          view('brew_beverage_quantity', '36,4', WEIGHED),
           view('brew_time', '0:28', { unit: undefined }),
         ]),
         phase: 'done',
@@ -173,6 +175,8 @@ describe('the recipe on the plate', () => {
     expect([beside?.field, beside?.text]).toEqual(['brew_time', '0:28']);
     expect(ratio?.shown).toBe('1\u00a0:\u00a02.02');
     expect(share).toBe(1);
+    // Nobody takes its vessel off yet, so no sign promises it.
+    expect(target?.fromScale).toBeUndefined();
   });
 
   it('leaves out what the brew has no field for', () => {

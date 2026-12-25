@@ -5,6 +5,7 @@ import { BrewBeanNames } from '../../../services/brewBeanNames/brew-bean-names';
 import { appText } from '../../../services/i18n/app-language';
 import type { DraftField } from '../../../stores/brews/brew-draft';
 import { fieldView } from '../../../stores/brews/field-view-rules';
+import { NO_VALUE } from '../../../stores/core/number-text';
 import { BrewEntryEditor } from './brew-entry-editor';
 import { BrewFormFacts } from './brew-form-facts';
 import { BREW_SESSION } from './brew-form-session';
@@ -15,17 +16,20 @@ const AS_WEIGHED = ['grind_weight', 'bean_weight_in', 'brew_quantity'] as const;
 
 type AsWeighed = (typeof AS_WEIGHED)[number];
 
-interface EmptyScale {
-  readonly field: AsWeighed;
-  /** "0 g" */
-  readonly shows: string;
+/** What has come of a tap on the sign of the scale at a field. */
+export interface ScaleAnswer {
+  readonly field: DraftField;
+  /** How many weights this form has taken by now, so that the same one is another answer. */
+  readonly taken?: number;
+  /** What the scale shows in the place of a weight, "0 g", or "–" while it sends none. */
+  readonly shows?: string;
 }
 
 function isAsWeighed(field: DraftField): field is AsWeighed {
   return (AS_WEIGHED as readonly DraftField[]).includes(field);
 }
 
-/** For so long a number says that there was nothing to take. */
+/** For so long a number says what the scale shows where there was nothing to take. */
 const SAYS_SO_MS = 4000;
 
 /** Values that come from somewhere else than the keyboard: a device, or what the app knows. */
@@ -37,11 +41,12 @@ export class ValueTakes {
   private readonly announcer = inject(Announcer);
   private readonly names = inject(BrewBeanNames);
   private readonly translated = appText();
-  private readonly nothingTaken = signal<EmptyScale | undefined>(undefined);
+  private readonly lastAnswer = signal<ScaleAnswer | undefined>(undefined);
+  private taken = 0;
   private pause: number | undefined;
 
-  /** What the scale shows instead of a weight, for a moment after somebody wanted one. */
-  public readonly emptyScale = this.nothingTaken.asReadonly();
+  /** The last one; that there was nothing to take stands there for a moment only. */
+  public readonly scaleAnswer = this.lastAnswer.asReadonly();
 
   constructor() {
     inject(DestroyRef).onDestroy(() => window.clearTimeout(this.pause));
@@ -70,28 +75,29 @@ export class ValueTakes {
   /** With nothing on the scale nothing changes: only somebody who types makes a 0. */
   private weigh(field: AsWeighed): void {
     const { onScale } = this.readings.latest();
-    if (onScale === undefined) {
-      return;
-    }
-    const isEmpty = onScale <= 0;
-    // Whole grams say enough, but no "-0 g".
-    const shows = this.names.grams(Math.round(onScale) || 0);
-    this.note(isEmpty ? { field, shows } : undefined);
-    if (!isEmpty) {
+    if (onScale > 0) {
       this.editor.put(field, { [field]: onScale }, 'measured');
+      this.answer({ field, taken: ++this.taken });
       this.say(field);
+    } else if (onScale === undefined) {
+      this.answer({ field, shows: NO_VALUE });
+      this.announcer.announce(this.translated('BREW_PLATE.NO_WEIGHT'));
+    } else {
+      // Whole grams say enough, but no "-0 g".
+      const shows = this.names.grams(Math.round(onScale) || 0);
+      this.answer({ field, shows });
+      this.announcer.announce(
+        this.translated('BREW_PLATE.NOTHING_TAKEN', { reading: shows }),
+      );
     }
   }
 
-  private note(empty: EmptyScale | undefined): void {
+  private answer(answer: ScaleAnswer): void {
     window.clearTimeout(this.pause);
-    this.nothingTaken.set(empty);
-    if (empty) {
-      this.announcer.announce(
-        this.translated('BREW_PLATE.NOTHING_TAKEN', { reading: empty.shows }),
-      );
+    this.lastAnswer.set(answer);
+    if (answer.shows) {
       this.pause = window.setTimeout(
-        () => this.nothingTaken.set(undefined),
+        () => this.lastAnswer.set(undefined),
         SAYS_SO_MS,
       );
     }

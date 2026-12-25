@@ -371,11 +371,26 @@ describe('PlateValueComponent', () => {
       expect(document.activeElement).not.toBe(field());
     });
 
-    it('flashes as it comes', async () => {
+    it('flashes as it comes, not with the tap that asks for it', async () => {
+      const number = page.find('.number');
+      const flashes = () => number.getAnimations();
       button().click();
       await page.drawn();
-      const [flash] = page.find('.number').getAnimations({ subtree: false });
-      expect(flash).toBeDefined();
+      expect(flashes().length).toBe(0);
+
+      const taken = { ...DOSE, text: '17,6', number: 17.6, taken: 1 };
+      await show(taken);
+      expect(flashes().length).toBe(1);
+
+      // The same weight once more.
+      const isOver = new Promise((resolve) =>
+        number.addEventListener('animationend', resolve, { once: true }),
+      );
+      flashes()[0].finish();
+      await isOver;
+      await page.drawn();
+      await show({ ...taken, taken: 2 });
+      expect(flashes().length).toBe(1);
     });
 
     it('shows beside its sign what the scale does while nothing lies there, and moves nothing', async () => {
@@ -402,10 +417,6 @@ describe('PlateValueComponent', () => {
         expect(styleOf('.name label').visibility).toBe(
           view === DOSE ? 'hidden' : 'visible',
         );
-        // Nothing has come, so nothing flashes, with a second tap neither.
-        expect(page.all('.taken')).toEqual([]);
-        button().click();
-        await page.drawn();
         expect(page.all('.taken')).toEqual([]);
       }
     });

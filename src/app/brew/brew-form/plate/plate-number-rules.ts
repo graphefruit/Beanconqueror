@@ -20,15 +20,15 @@ export function hasBox({ grind, dose, target, beside }: RecipeView): boolean {
 /** How a number stands on the plate; one that is typed at this moment is not settled. */
 export interface StandingNumber extends Pick<
   PlateNumber,
-  'label' | 'text' | 'number' | 'fresh'
+  'label' | 'text' | 'number' | 'fresh' | 'taken'
 > {
   readonly isTyped: boolean;
 }
 
 /**
  * The step from one number to the next, for its digits to roll, where another place has set it,
- * such as − and + in the sheet of the machine. What was typed stands there already, and what
- * follows from another choice is a new number and no step.
+ * such as − and + in the sheet of the machine. What was typed stands there already. What another
+ * choice brings, what its undo gives back and what the scale hands over are new numbers.
  */
 export function stepBetween(
   before: StandingNumber | undefined,
@@ -37,12 +37,13 @@ export function stepBetween(
   if (before?.number === undefined || now.number === undefined) {
     return null;
   }
+  const isNew = before.fresh || now.fresh || now.taken !== before.taken;
   const isStep =
     now.label === before.label &&
     now.number !== before.number &&
     !before.isTyped &&
     !now.isTyped &&
-    !now.fresh;
+    !isNew;
   return isStep
     ? {
         from: before.text,

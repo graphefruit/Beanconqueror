@@ -84,10 +84,10 @@ export class PlateValueComponent {
     computation: (now, previous) =>
       this.rolls() ? stepBetween(previous?.source, now) : null,
   });
-  /** It was asked for from the scale, so it flashes as it comes; nothing comes from an empty one. */
-  protected readonly isTaken = linkedSignal({
-    source: () => this.view().scaleShows,
-    computation: () => false,
+  /** The scale has just handed it over, so it flashes; one that stood there first has done so. */
+  protected readonly isTaken = linkedSignal<number | undefined, boolean>({
+    source: () => this.view().taken,
+    computation: (taken, before) => before !== undefined && taken !== undefined,
   });
   private readonly timesLeft = signal(0);
 
@@ -118,7 +118,6 @@ export class PlateValueComponent {
 
   protected take(): void {
     const { field } = this.view();
-    this.isTaken.set(true);
     this.told.emit({ do: 'take', field, from: 'scale' });
   }
 }

@@ -4,7 +4,7 @@
   @if (isOpen()) {
     <label
       class="number bq-figure"
-      [class.taken]="isTaken() && !view().scaleShows"
+      [class.taken]="isTaken()"
       [attr.for]="id()"
       (animationend)="isTaken.set(false)"
     >
@@ -56,12 +56,12 @@
         <span class="short">{{ short | translate }}</span>
       }
     </label>
-    @if (isOpen() && view().fromScale; as take) {
+    @if (isOpen() && view().fromScale; as sign) {
       <button
         type="button"
         class="scale"
-        [attr.aria-label]="take | translate"
-        (click)="this.take()"
+        [attr.aria-label]="sign | translate"
+        (click)="take()"
       >
         @if (view().scaleShows; as reading) {
           <span class="reading" aria-hidden="true"><bdi>{{ reading }}</bdi></span>

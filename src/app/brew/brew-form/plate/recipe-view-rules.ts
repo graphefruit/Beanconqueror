@@ -1,5 +1,4 @@
 import type { BrewState } from '../../../../brew-session/brew-session';
-import type { DraftField } from '../../../../stores/brews/brew-draft';
 import type { BrewEntry } from '../../../../stores/brews/brew-entry';
 import type { BrewFieldKey } from '../../../../stores/brews/brew-fields';
 import type { TypedField } from '../../../../stores/brews/field-text-rules';
@@ -10,6 +9,7 @@ import type {
 import type { BrewTarget } from '../../../../stores/brews/live-view-rules';
 import { typedNumberText } from '../../../../stores/core/number-text';
 import { ratioText } from '../../../../stores/core/value-text';
+import type { ScaleAnswer } from '../value-takes';
 import { isMissing } from './plate-number-rules';
 import type { PlateNumber, RecipeView } from './recipe-view';
 
@@ -26,8 +26,8 @@ export interface RecipeFacts {
   readonly isStopFresh?: boolean;
   /** Somebody weighs the brew, so the bar gets filled. */
   readonly isWeighed: boolean;
-  /** The number that was wanted from the scale, and what that shows instead of a weight. */
-  readonly emptyScale?: { readonly field: DraftField; readonly shows: string };
+  /** To the last tap on the sign of the scale at one of the numbers. */
+  readonly scaleAnswer?: ScaleAnswer;
   /** Nobody has brewed anything yet, so nothing says what to begin with. */
   readonly isFirstBrew: boolean;
   readonly words: Pick<FieldWords, 't' | 'language'>;
@@ -37,15 +37,17 @@ const SHORT: Readonly<Partial<Record<TypedField, string>>> = {
   brew_quantity: 'BREW_PLATE.WATER',
   brew_temperature: 'BREW_PLATE.TEMPERATURE',
 };
+/** Those that ValueTakes takes: a sign that does nothing is none. */
 const FROM_SCALE: Readonly<Partial<Record<TypedField, string>>> = {
   grind_weight: 'A11Y.SET_GRIND_DOSE_FROM_SCALE',
   brew_quantity: 'A11Y.SET_BREW_WATER_QUANTITY_FROM_SCALE',
-  brew_beverage_quantity: 'A11Y.SET_BEVERAGE_QUANTITY_FROM_SCALE',
 };
+
+const NO_ANSWER: Omit<ScaleAnswer, 'field'> = {};
 
 function plateNumber(
   field: TypedField,
-  { views, emptyScale }: RecipeFacts,
+  { views, scaleAnswer }: RecipeFacts,
 ): PlateNumber | undefined {
   const view = views.get(field);
   if (!view) {
@@ -54,6 +56,8 @@ function plateNumber(
   const { label, text, number, unit, unitSaid, state, fresh, tools } = view;
   const short = SHORT[field];
   const fromScale = tools.includes('scale') ? FROM_SCALE[field] : undefined;
+  const { shows, taken } =
+    scaleAnswer?.field === field ? scaleAnswer : NO_ANSWER;
   return {
     field,
     label,
@@ -65,7 +69,8 @@ function plateNumber(
     fresh,
     ...(short && { short }),
     ...(fromScale && { fromScale }),
-    ...(emptyScale?.field === field && { scaleShows: emptyScale.shows }),
+    ...(shows && { scaleShows: shows }),
+    ...(taken && { taken }),
   };
 }
 
