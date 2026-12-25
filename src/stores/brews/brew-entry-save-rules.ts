@@ -9,9 +9,14 @@ import type {
 import { MACHINE_CAPABILITIES } from '../../brew-session/rules/machine-capabilities';
 import type { ClockTime } from '../../brew-session/rules/timer-status';
 import type { BrewFlow } from '../../classes/brew/brewFlow';
+import { REFERENCE_GRAPH_TYPE } from '../../enums/brews/referenceGraphType';
 import type { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import type { IBrew } from '../../interfaces/brew/iBrew';
-import { optionKey, referenceOf } from '../graphs/reference-choice-rules';
+import {
+  optionKey,
+  referenceKey,
+  referenceOf,
+} from '../graphs/reference-choice-rules';
 import { writeBeansToSave } from './brew-bean-form-rules';
 import { DRAFT_KEYS, DraftField, DraftValues } from './brew-draft';
 import { enterValue } from './brew-draft-change-rules';
@@ -170,17 +175,28 @@ function wasMeasured(
   );
 }
 
-/** A curve that came with a link is only named once its file is written. */
+/**
+ * A stored brew keeps its reference as it is until another one is chosen or it is taken away.
+ * Nobody can take away what this version does not know. A curve that came with a link is only
+ * named once its file is written.
+ */
 function referenceToStore({
   reference,
   stored,
 }: BrewEntry): IBrew['reference_flow_profile'] | undefined {
+  const before = stored?.reference_flow_profile;
+  const keyBefore = referenceKey(before);
   if (!reference) {
-    return undefined;
+    const isTakenAway =
+      keyBefore !== undefined ||
+      before?.type === REFERENCE_GRAPH_TYPE.IMPORTED_GRAPH;
+    return isTakenAway ? undefined : before;
   }
-  return reference.kind === 'imported'
-    ? stored?.reference_flow_profile
-    : referenceOf(optionKey(reference.kind, reference.uuid));
+  if (reference.kind === 'imported') {
+    return before;
+  }
+  const key = optionKey(reference.kind, reference.uuid);
+  return key === keyBefore ? before : referenceOf(key);
 }
 
 /**

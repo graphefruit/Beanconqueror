@@ -615,6 +615,29 @@ describe('a brew that is stored again', () => {
     }
   });
 
+  it('has its reference as it was stored until another is chosen, also one that nobody can show', () => {
+    const unknown = { name: '', at: 0, seconds: 0, grams: 0 };
+    const other = { kind: 'graph', uuid: 'two', ...unknown } as const;
+    for (const reference_flow_profile of [
+      { type: REFERENCE_GRAPH_TYPE.BREW, uuid: 'one', later: 1 },
+      { type: REFERENCE_GRAPH_TYPE.GRAPH },
+      { type: REFERENCE_GRAPH_TYPE.NONE, uuid: '', later: 1 },
+      { type: 'LATER', uuid: 'one' },
+      {},
+    ]) {
+      const { entry, shot } = opened({ reference_flow_profile });
+      const chosen = { ...entry, reference: other };
+
+      expect(brewOf(entry, shot, ALL).reference_flow_profile)
+        .withContext(JSON.stringify(reference_flow_profile))
+        .toEqual(reference_flow_profile as IBrew['reference_flow_profile']);
+      expect(brewOf(chosen, shot, ALL).reference_flow_profile).toEqual({
+        type: REFERENCE_GRAPH_TYPE.GRAPH,
+        uuid: 'two',
+      });
+    }
+  });
+
   it('has nothing of a machine any more that its method does not have', () => {
     const { machine: aside } = opened().entry;
     const brew = opened({}, { machine: undefined, aside });
