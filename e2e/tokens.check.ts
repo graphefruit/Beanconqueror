@@ -225,6 +225,8 @@ describe('contrast of the token pairs (WCAG AA)', () => {
     ['--bq-control-border', GROUNDS, UI],
     ['--bq-control-track', GROUNDS, UI],
     ['--bq-focus-ring', GROUNDS, UI],
+    // Ring and dot of what is chosen in a sheet of a brew.
+    ['--bq-action-primary', ['--bq-surface-card'], UI],
     // A value that is only to read, and what is chosen.
     ['--bq-text-primary', ['--bq-surface-fill'], TEXT],
     ['--bq-text-secondary', ['--bq-surface-fill'], TEXT],

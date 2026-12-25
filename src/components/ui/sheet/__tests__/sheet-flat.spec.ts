@@ -2,14 +2,19 @@ import {
   ChangeDetectionStrategy,
   Component,
   input,
+  Type,
   ViewEncapsulation,
 } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import {
   IonApp,
+  IonCheckbox,
   IonItem,
   IonList,
+  IonRadio,
+  IonRadioGroup,
+  IonToggle,
   ModalController,
   provideIonicAngular,
 } from '@ionic/angular';
@@ -33,12 +38,47 @@ class SheetComponent {
   public readonly backName = input<string>();
 }
 
-/** A phone of 390 by 400, with the tokens and blocks of the app. */
+/** All that is chosen or switched in a sheet, the first of each kind on. */
+@Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    IonCheckbox,
+    IonItem,
+    IonList,
+    IonRadio,
+    IonRadioGroup,
+    IonToggle,
+    SheetHeadComponent,
+  ],
+  template: `<app-sheet-head title="Choose" />
+    <ion-radio-group value="v60">
+      <ion-list class="bq-rows bq-choice bq-choice-rows" inset>
+        @for (value of ['v60', 'jug']; track value) {
+          <ion-item lines="none">
+            <ion-radio [value]="value">
+              <span class="label">V60</span>
+              <span class="hint">Hand filter</span>
+            </ion-radio>
+          </ion-item>
+        }
+      </ion-list>
+    </ion-radio-group>
+    <ion-list class="bq-rows" inset>
+      @for (on of [true, false]; track on) {
+        <ion-item><ion-checkbox [checked]="on">Paper</ion-checkbox></ion-item>
+        <ion-item><ion-toggle [checked]="on">Graph</ion-toggle></ion-item>
+      }
+    </ion-list>`,
+})
+class MarksComponent {}
+
+/** A phone of 390 by 400, with the styles, tokens and blocks of the app. */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [IonApp],
   encapsulation: ViewEncapsulation.None,
   styleUrls: [
+    '../../../../app/app.scss',
     '../../../../theme/bq-tokens.scss',
     '../../../../theme/_bq-blocks.scss',
   ],
@@ -49,6 +89,11 @@ class SheetComponent {
 class PhoneComponent {}
 
 const WHITE = 'rgb(255, 255, 255)';
+const RED = 'rgb(199, 53, 69)';
+const INK = 'rgb(33, 25, 20)';
+const QUIET_INK = 'rgb(74, 56, 44)';
+/** The edge of a field. */
+const EDGE = 'rgb(138, 116, 100)';
 
 describe('a flat sheet', () => {
   let fixture: ComponentFixture<PhoneComponent>;
@@ -71,12 +116,30 @@ describe('a flat sheet', () => {
     };
   }
 
-  async function open(flat: boolean, props = {}): Promise<void> {
+  /** A part in the shadow root of an Ionic element. */
+  function inside(selector: string, part: string): Element {
+    return modal().querySelector(selector).shadowRoot.querySelector(part);
+  }
+
+  function drawn(selector: string, part: string): CSSStyleDeclaration {
+    return getComputedStyle(inside(selector, part));
+  }
+
+  function size(selector: string, part: string): number[] {
+    const { width, height } = inside(selector, part).getBoundingClientRect();
+    return [Math.round(width), Math.round(height)];
+  }
+
+  async function open(
+    flat: boolean,
+    props = {},
+    component: Type<unknown> = SheetComponent,
+  ): Promise<void> {
     const shown = new Promise((resolve) =>
       document.addEventListener('ionModalDidPresent', resolve, { once: true }),
     );
     void openSheet(TestBed.inject(ModalController), {
-      component: SheetComponent,
+      component,
       props,
       tablet: false,
       flat,
@@ -105,6 +168,7 @@ describe('a flat sheet', () => {
   });
 
   afterEach(async () => {
+    document.documentElement.style.fontSize = '';
     await modal()?.dismiss();
     (fixture.nativeElement as HTMLElement).remove();
   });
@@ -173,6 +237,53 @@ describe('a flat sheet', () => {
     expect(
       getComputedStyle(between.querySelector('.item-native')).borderRadius,
     ).toBe('0px');
+  });
+
+  it('shows what is chosen or switched on in red', async () => {
+    await open(true, {}, MarksComponent);
+
+    expect(drawn('ion-radio', '.radio-icon').borderColor).toBe(RED);
+    expect(drawn('ion-radio', '.radio-inner').backgroundColor).toBe(RED);
+    expect(drawn('ion-checkbox', '.checkbox-icon').backgroundColor).toBe(RED);
+    expect(drawn('ion-toggle', '.toggle-icon').backgroundColor).toBe(RED);
+    expect(drawn('ion-toggle', '.toggle-inner').backgroundColor).toBe(WHITE);
+  });
+
+  it('shows what is not as an outline, in a switch with a small knob', async () => {
+    await open(true, {}, MarksComponent);
+    const off = 'ion-toggle:not(.toggle-checked)';
+
+    expect(
+      drawn('ion-radio:not(.radio-checked)', '.radio-icon').borderColor,
+    ).toBe(EDGE);
+    expect(
+      drawn('ion-checkbox:not(.checkbox-checked)', '.checkbox-icon')
+        .borderColor,
+    ).toBe(EDGE);
+    expect(drawn(off, '.toggle-icon').backgroundColor).toBe(WHITE);
+    expect(drawn(off, '.toggle-icon').boxShadow).toContain(EDGE);
+    expect(drawn(off, '.toggle-inner').backgroundColor).toBe(QUIET_INK);
+    expect(size(off, '.toggle-inner')).toEqual([16, 16]);
+  });
+
+  it('draws circle, box and switch as large as the design does, at large text too', async () => {
+    document.documentElement.style.fontSize = '200%';
+    await open(true, {}, MarksComponent);
+
+    expect(drawn('ion-radio', '.radio-icon').borderWidth).toBe('2px');
+    expect(size('ion-radio', '.radio-icon')).toEqual([22, 22]);
+    expect(size('ion-checkbox', '.checkbox-icon')).toEqual([26, 26]);
+    expect(size('ion-toggle', '.toggle-icon')).toEqual([46, 28]);
+    expect(size('ion-toggle', '.toggle-inner')).toEqual([22, 22]);
+  });
+
+  it('leaves the marks of every other sheet in ink', async () => {
+    await open(false, {}, MarksComponent);
+
+    expect(drawn('ion-radio', '.radio-icon').borderColor).toBe(INK);
+    expect(drawn('ion-checkbox', '.checkbox-icon').backgroundColor).toBe(INK);
+    expect(drawn('ion-toggle', '.toggle-icon').backgroundColor).toBe(INK);
+    expect(size('ion-toggle', '.toggle-icon')).toEqual([52, 32]);
   });
 
   it('leaves every other sheet as it is', async () => {

@@ -1299,6 +1299,17 @@ $bq-page: ':where(.bq-page):is(html *)';
     --bq-surface-sheet: var(--bq-surface-card);
     --width: min(100%, var(--bq-sheet-max-width));
 
+    // What can be chosen or switched on has the edge of a field; off, a switch
+    // is empty but for a small knob of ink.
+    --bq-control-border: var(--bq-border-field);
+    --bq-control-toggle-off: var(--bq-surface-card);
+    --bq-control-toggle-off-border: var(--bq-border-field);
+    --bq-control-handle: var(--bq-text-secondary);
+    --bq-toggle-width: 46px;
+    --bq-toggle-height: 28px;
+    --bq-toggle-handle-size: 22px;
+    --bq-toggle-border-width: 2px;
+
     // With a search it is as high from the start as it gets, so the field stays
     // under the finger while the list below it gets shorter.
     &:has(ion-searchbar) {
@@ -1309,6 +1320,35 @@ $bq-page: ':where(.bq-page):is(html *)';
       --max-height: calc(
         100% - max(var(--bq-space-2), var(--ion-safe-area-top, 0px))
       );
+    }
+
+    // Chosen or switched on is red here, in every row. The marks keep their size
+    // at large text, so the names get the room.
+    ion-radio {
+      --border-width: var(--bq-control-border-width);
+      --color-checked: var(--bq-action-primary);
+
+      &::part(container) {
+        width: 22px;
+        height: 22px;
+      }
+    }
+
+    ion-checkbox {
+      --size: 26px;
+      --checkbox-background-checked: var(--bq-action-primary);
+      --border-color-checked: var(--bq-action-primary);
+      --checkmark-color: var(--bq-action-primary-contrast);
+    }
+
+    ion-toggle {
+      --track-background-checked: var(--bq-action-primary);
+      --handle-background-checked: var(--bq-action-primary-contrast);
+      --handle-box-shadow: none;
+
+      &:not(.toggle-checked)::part(handle) {
+        transform: scale(0.73);
+      }
     }
 
     ion-list.bq-rows {
