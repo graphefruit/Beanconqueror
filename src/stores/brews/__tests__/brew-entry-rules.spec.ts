@@ -951,7 +951,7 @@ describe('whether a brew was begun', () => {
     expect(
       isBegunWith({
         place: { latitude: 1, longitude: 2 } as BrewEntry['place'],
-        leftOut: [{ name: 'Kiambu AA', archived: true }],
+        leftOut: [{ of: 'bean_type', name: 'Kiambu AA' }],
       }),
     ).toBeFalse();
   });

@@ -313,7 +313,7 @@ export function started(entry: BrewEntry): BrewEntry {
 }
 
 /** The last choice stays made: nothing tells of it any more, and nothing takes it back. */
-function withoutChange(entry: BrewEntry): BrewEntry {
+export function withoutChange(entry: BrewEntry): BrewEntry {
   return { ...omit(entry, 'changed'), draft: omit(entry.draft, 'change') };
 }
 
