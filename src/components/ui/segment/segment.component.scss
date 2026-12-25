@@ -118,3 +118,64 @@ button {
   line-height: var(--bq-leading-caption);
   color: var(--bq-text-secondary);
 }
+
+:host(.filled) {
+  .track {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(min-content, 1fr);
+    gap: 0;
+    box-sizing: border-box;
+    width: 100%;
+    padding: calc(var(--bq-space-1) * 0.75);
+    border: 1px solid var(--bq-border-field);
+    border-radius: var(--bq-space-6);
+    background: var(--bq-segment-ground);
+  }
+
+  button,
+  [aria-checked='true'] {
+    display: block;
+    min-height: calc(var(--bq-space-8) + var(--bq-space-2));
+    padding: 0 var(--bq-space-1);
+    border-radius: calc(var(--bq-space-6) - 0.75 * var(--bq-space-1));
+    background: none;
+    box-shadow: none;
+    color: var(--bq-text-secondary);
+    font-weight: 600;
+    text-align: center;
+    white-space: nowrap;
+
+    &::after {
+      inset-block: calc(-0.75 * var(--bq-space-1));
+    }
+  }
+
+  [aria-checked='true'] {
+    background: var(--bq-text-primary);
+    color: var(--bq-surface-card);
+  }
+
+  // Five of them are tighter, so that each still has its word.
+  .track:has(> :nth-child(5)) button {
+    padding-inline: calc(1.5 * var(--bq-space-1));
+    font-size: var(--bq-type-group);
+  }
+
+  .stacked {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ring {
+    display: none;
+  }
+}
+
+// On a narrow phone.
+@media (max-width: 350px) {
+  :host(.filled) .track button:nth-child(n) {
+    padding-inline: calc(0.75 * var(--bq-space-1));
+    font-size: var(--bq-type-caption);
+  }
+}

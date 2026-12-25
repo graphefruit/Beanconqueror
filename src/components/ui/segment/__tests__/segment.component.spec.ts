@@ -133,4 +133,55 @@ describe('SegmentComponent', () => {
 
     expect(element.querySelector('.track')?.classList).toContain('stacked');
   });
+
+  describe('filled', () => {
+    const frames = async () => {
+      for (let frame = 0; frame < 3; frame++) {
+        await new Promise((done) => requestAnimationFrame(done));
+      }
+    };
+    const element = () => fixture.nativeElement as HTMLElement;
+    const box = (option: Element) => option.getBoundingClientRect();
+
+    beforeEach(async () => {
+      Object.assign(element().style, { display: 'block', width: '358px' });
+      // Of the colours of the app, which a test does not load.
+      element().style.setProperty('--bq-text-primary', 'rgb(33, 25, 20)');
+      fixture.componentRef.setInput('filled', true);
+      fixture.componentRef.setInput('value', 'espresso');
+      await render();
+      await frames();
+    });
+
+    it('has its options side by side as wide as its row, the chosen one filled', () => {
+      const [first, chosenOne, last] = options();
+
+      expect(box(element().querySelector('.track')).width).toBe(358);
+      expect(box(first).width).toBeCloseTo(box(last).width, 0);
+      expect(box(first).top).toBe(box(last).top);
+      expect(
+        [chosenOne, first].map(
+          (option) => getComputedStyle(option).backgroundColor,
+        ),
+      ).toEqual(['rgb(33, 25, 20)', 'rgba(0, 0, 0, 0)']);
+    });
+
+    it('goes to two columns in the same frame where the words do not fit, also at large text only then', async () => {
+      element().style.fontSize = '32px';
+      element().style.width = '900px';
+      await frames();
+      expect(box(options()[2]).top).toBe(box(options()[0]).top);
+
+      element().style.fontSize = '';
+      element().style.width = '120px';
+      await frames();
+      const [first, second, third] = options().map(box);
+      expect(second.top).toBe(first.top);
+      expect(third.top).toBeGreaterThan(first.top);
+      expect(third.left).toBe(first.left);
+      expect(getComputedStyle(element().querySelector('.ring')).display).toBe(
+        'none',
+      );
+    });
+  });
 });
