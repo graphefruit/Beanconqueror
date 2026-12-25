@@ -249,6 +249,24 @@ describe('A brew session', () => {
     expect(heard).toEqual(['2 g', 'stopped']);
   });
 
+  it('hands out where it stands without a change of what a view sees beside that', () => {
+    const { measuredValues } = hand.run.parts;
+    begin();
+    // A view gets one of these in a second.
+    measuredValues.take({ beverage: 10 });
+    measuredValues.take({ beverage: 10.4 });
+
+    hand.run.progress.stops();
+
+    expect(hand.run.measured()).toEqual({ beverage: 10 });
+    expect(hand.run.state()).toEqual({
+      phase: 'done',
+      shot: jasmine.objectContaining({
+        measured: jasmine.objectContaining({ beverage: 10 }),
+      }),
+    });
+  });
+
   it('is recorded also where nobody draws it', async () => {
     open({ isDrawn: false });
     const { recorder } = hand.run.parts;

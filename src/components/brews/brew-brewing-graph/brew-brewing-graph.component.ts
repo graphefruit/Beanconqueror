@@ -1274,6 +1274,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
    * there, for what has to be set back.
    */
   private throwAway() {
+    this.parts.measuredValues.tell();
     this.progress.resets();
     this.parts.weightStops.forget();
     this.parts.madeUpReadings?.stop();

@@ -3,7 +3,7 @@ import { SCALE_TIMER_COMMAND } from '../../classes/devices/bluetoothDevice';
 import { SanremoYOUMode } from '../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import type { BrewEvent, Shot } from '../brew-session';
 import { BrewSessionDriver, ENDS_WHEN_DRY } from './brew-session-driver';
-import { SanremoStub, START_P1 } from './machine-stubs';
+import { aMeticulous, SanremoStub, START_P1 } from './machine-stubs';
 import { RecordedPressure, RecordedScale } from './recorded-devices';
 import filter from './recordings/filter.json';
 import stopAtWeight from './recordings/stop-at-weight.json';
@@ -311,6 +311,27 @@ describe('What a brew tells', () => {
   });
 
   describe('may be answered at once', () => {
+    test('with a reset in the middle of it, whose shot has the weight of that very moment', async () => {
+      // A machine that weighs tells ten weights a second, of which a view gets one.
+      await openEspresso({
+        machine: aMeticulous(),
+        scale: undefined,
+        settings: { bluetooth_scale_first_drip_threshold: 1.5 },
+      });
+      driver.askAt('marked', 'reset');
+      await driver.press('start');
+      await driver.wait(12_000);
+
+      const reset = told().find(({ kind }) => kind === 'reset');
+      const { measured, flow, stoppedBy } = (reset as { shot: Shot }).shot;
+      expect(stoppedBy).toBe('button');
+      expect(measured.beverage).toBeGreaterThanOrEqual(1.5);
+      expect(measured.beverage).toBeCloseTo(
+        flow.weight.at(-1).actual_weight,
+        1,
+      );
+    });
+
     test('with a reset, which comes only once the machine has its start', async () => {
       const machine = new SanremoStub();
       await openEspresso({ machine, scale: undefined });

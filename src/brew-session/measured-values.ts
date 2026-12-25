@@ -75,7 +75,10 @@ export class MeasuredValues {
     }
   }
 
-  /** To call when nothing more follows, as at the stop: `measured` has all of it from now on. */
+  /**
+   * To call when nothing more follows, as at the stop and before the recording is thrown away:
+   * `measured` has all of it from now on, and with it the shot of the brew.
+   */
   public tell(): void {
     if (this.hasNews) {
       this.hasNews = false;

@@ -187,13 +187,15 @@ export class BrewRun implements FormerFormSession {
     this.parts.dispose();
   }
 
-  /** The times of bloom and first drip are not in it yet: the form takes them. */
+  /**
+   * Only reads, so whoever stops the brew or throws it away tells the measured values before,
+   * see MeasuredValues. The times of bloom and first drip are not in it yet: the form takes them.
+   */
   private shotBy(
     stoppedBy: StopCause | null = this.parts.brewEnd.stoppedBy(),
   ): Shot {
     const { clock, machineLink, measuredValues, recorder, weightStops } =
       this.parts;
-    measuredValues.tell();
     return {
       measured: { ...measuredValues.measured(), time: clock.now() },
       flow: recorder.flow,

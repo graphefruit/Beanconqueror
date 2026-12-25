@@ -93,6 +93,7 @@ export class BrewByHand implements FormerForm {
     const isRead = scaleLink.readsConnected();
     const hasWeighed = parts.sources().weight === 'scale';
     progress.pass(() => {
+      parts.measuredValues.tell();
       progress.resets();
       parts.weightStops.forget();
       readingPath.stopRecording();
@@ -288,6 +289,7 @@ export class BrewByHand implements FormerForm {
     parts.brewEnd.stopped(by);
     recorder.openPause(wholeSecondPauseStart(parts.clock.now().seconds, []));
     readingPath.takeLastAmount();
+    parts.measuredValues.tell();
     void parts.scaleLink.timer(SCALE_TIMER_COMMAND.STOP);
     readingPath.leaveScale();
     parts.sensorLinks.pause();
