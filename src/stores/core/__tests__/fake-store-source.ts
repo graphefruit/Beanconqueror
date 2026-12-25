@@ -22,6 +22,12 @@ export class FakeStoreSource implements StoreSource {
     return this.entries;
   }
 
+  public getByUUID(uuid: string): unknown {
+    return (this.entries as StoredEntry[]).find(
+      ({ config }) => config.uuid === uuid,
+    );
+  }
+
   public attachOnEvent() {
     return this.events.asObservable();
   }

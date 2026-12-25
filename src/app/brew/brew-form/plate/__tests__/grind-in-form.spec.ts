@@ -11,9 +11,12 @@ import { Announcer } from '../../../../../services/a11y/announcer.service';
 import {
   brewAt,
   kitchen,
+  list,
   mill,
+  settings,
   type Kitchen,
 } from '../../../../../stores/brews/__tests__/kitchen-to-brew-in';
+import { DRAFT_FIELDS } from '../../../../../stores/brews/brew-draft';
 import { runFramesAtOnce } from '../../../../../test-utils/frames-at-once';
 import { buttonName } from '../../../../../test-utils/tap';
 import { BrewEntryEditor } from '../../brew-entry-editor';
@@ -93,10 +96,10 @@ describe('the grind size in the form of a brew', () => {
     expect([field().value, stored()]).toEqual(['15', '15']);
     expect(earlier()).toEqual(['14,5', '16']);
 
-    await tap('Take grind size 16');
+    await tap('Use grind setting 16');
     expect([field().value, stored()]).toEqual(['16', '16']);
     expect(earlier()).toEqual(['14,5', '14']);
-    expect(spoken()).toEqual(['Grind size 15', 'Grind size 16']);
+    expect(spoken()).toEqual(['Grind setting 15', 'Grind setting 16']);
     // One that comes while the last one waits takes its place.
     expect(new Set(said.calls.allArgs().map(([, , id]) => id)).size).toBe(1);
     expect(said.calls.first().args[2]).toBeTruthy();
@@ -119,8 +122,11 @@ describe('the grind size in the form of a brew', () => {
     });
     expect(form.find('app-grind-row .name').innerText.trim()).toBe('clicks');
     await tap('Finer');
-    await tap('Take grind size 24 clicks');
-    expect(spoken()).toEqual(['Grind size 23 clicks', 'Grind size 24 clicks']);
+    await tap('Use grind setting 24 clicks');
+    expect(spoken()).toEqual([
+      'Grind setting 23 clicks',
+      'Grind setting 24 clicks',
+    ]);
   });
 
   it('comes from another bean as long as nobody has ground this one', async () => {
@@ -130,10 +136,22 @@ describe('the grind size in the form of a brew', () => {
 
     expect(field().value).toBe('14');
     expect(buttonName(key('from another bean'))).toContain(
-      'See the grind sizes with this bean',
+      'See the grind settings with this bean',
     );
     await tap('Coarser');
     expect(form.all('app-earlier-grinds')).toEqual([]);
+  });
+
+  it('says so as well where the last brew has brought it along without its bean', async () => {
+    const lists = list(DRAFT_FIELDS.filter((field) => field !== 'bean_type'));
+    await open({
+      settings: settings(true, { default_last_coffee_parameters: lists }),
+    });
+
+    // Brazil stands first in the list.
+    expect(form.brew.entry().draft.values.bean).toBe('brazil');
+    expect(field().value).toBe('14,5');
+    expect(key('from another bean')).toBeDefined();
   });
 
   it('that somebody has set for another grinder says so, and both keys lead to the last one on this', async () => {
@@ -156,6 +174,53 @@ describe('the grind size in the form of a brew', () => {
     await tap('Coarser');
     expect(field().value).toBe('24');
     expect(form.all('app-grind-row .hint')).toEqual([]);
+  });
+
+  describe('on a grinder with several burrs', () => {
+    const burr = (uuid: string, name: string) => ({
+      name,
+      archived: false,
+      config: { uuid, unix_timestamp: 1 },
+    });
+    const TWO = mill('niche', {
+      grind_scale: NICHE,
+      burrs: [burr('niche', 'Stock'), burr('ssp', 'SSP Red')],
+    });
+    const type = async (text: string) => {
+      tapField(field(), 0);
+      typeKeys(text);
+      field().blur();
+      await form.drawn();
+    };
+
+    it('says for which it was set once only these are others', async () => {
+      await open({ mills: [TWO] });
+      await type('13');
+      expect(form.all('app-grind-row .hint')).toEqual([]);
+
+      form.get(BrewEntryEditor).chooseMill('niche', 'ssp');
+      await form.drawn();
+      expect(form.find('app-grind-row .hint').innerText.trim()).toBe(
+        'yours · for niche – Stock',
+      );
+      expect(buttonName(key('Grinder'))).toContain('SSP Red');
+    });
+
+    it('is for the burrs that are in it where nobody has chosen any', async () => {
+      const added = [burr('niche', 'Stock'), burr('ssp', 'SSP Red')];
+      added[1].config.unix_timestamp = 2;
+      await open({ brews: [], mills: [{ ...TWO, burrs: added }] });
+      await type('13');
+      const dose = form.number('Dose');
+      tapField(dose, 0);
+      typeKeys('18');
+      dose.blur();
+      await form.drawn();
+
+      expect(field().value).toBe('13');
+      expect(form.all('app-grind-row .hint')).toEqual([]);
+      expect(buttonName(key('Grinder'))).toContain('SSP Red');
+    });
   });
 
   it('names no grinder that was deleted since it was set for that', async () => {
@@ -190,7 +255,7 @@ describe('the grind size in the form of a brew', () => {
       form.find<HTMLTextAreaElement>('app-grind-card textarea').value,
     ).toBe('between 3 and 4');
 
-    await tap('Take grind size a bit below 4');
+    await tap('Use grind setting a bit below 4');
     expect(stored()).toBe('a bit below 4');
     expect(earlier()).toEqual(['between 3 and 4']);
   });

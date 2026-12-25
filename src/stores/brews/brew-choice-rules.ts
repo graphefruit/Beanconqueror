@@ -19,6 +19,7 @@ import {
   EarlierBrewSources,
   PreparationSources,
 } from './brew-draft-change-rules';
+import { takenMill } from './brew-draft-mill-rules';
 import { filledFields } from './brew-draft-rules';
 import type { LeftOut } from './brew-entry';
 import { shownFields } from './brew-field-rules';
@@ -84,6 +85,17 @@ export function openOne<E extends Stored>(
 ): E | undefined {
   const entry = storedOne(entries, uuid);
   return entry?.finished ? undefined : entry;
+}
+
+type MillWithBurrs = Pick<DraftValues, 'mill' | 'mill_burr'>;
+
+/** A grinder with the burrs that are in it now, as a brew gets it where nobody names any. */
+export function millNow(
+  mill: string,
+  { mills, index }: Pick<ChoiceSources, 'mills' | 'index'>,
+): MillWithBurrs {
+  const openMill = (uuid: string) => openOne(mills, uuid);
+  return takenMill({ mill }, 'new', { index, openMill }) ?? { mill };
 }
 
 type Choice = Pick<DraftValues, 'bean' | 'method_of_preparation' | 'mill'>;
@@ -173,10 +185,15 @@ export function chooseBean(
 
 export function chooseMill(
   draft: BrewDraft,
-  mill: Pick<DraftValues, 'mill' | 'mill_burr'>,
+  mill: MillWithBurrs,
   sources: ChoiceSources,
 ): BrewDraft {
-  return withItsFields(draft, sources, (asks) => changeMill(draft, mill, asks));
+  // A stored brew that names none was ground with those that the grinder came with.
+  const isKept = draft.entry === 'edit' && draft.values.mill === mill.mill;
+  const chosen = mill.mill_burr || isKept ? mill : millNow(mill.mill, sources);
+  return withItsFields(draft, sources, (asks) =>
+    changeMill(draft, chosen, asks),
+  );
 }
 
 export function choosePreparation(

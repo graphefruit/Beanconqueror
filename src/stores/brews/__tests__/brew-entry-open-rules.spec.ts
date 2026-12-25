@@ -265,6 +265,21 @@ describe('what a brew begins with', () => {
       expect(first(() => [])).toBe('brazil');
     });
 
+    it('is a grinder with the burrs that are in it', () => {
+      const burrs = ['niche', 'ssp'].map((uuid, at) => ({
+        name: uuid,
+        archived: false,
+        config: { uuid, unix_timestamp: at + 1 },
+      }));
+      const burrOf = (changes: Partial<Kitchen>) =>
+        open(NEW, kitchen({ mills: [mill('niche', { burrs })], ...changes }))
+          .entry.draft.values.mill_burr;
+
+      expect(burrOf({ brews: [] })).toBe('ssp');
+      // The last brew with it was one on those that it came with.
+      expect(burrOf(nothing)).toBe('niche');
+    });
+
     it('is the method that was used last, unless its list is sorted in another way', () => {
       const used = (at: number) => ({
         brews: 1,

@@ -10,10 +10,15 @@ interface Asked {
 
 /**
  * The questions that a form asks in a sheet, in the place of Ionic's ModalController: each stands
- * until it is answered, closed, or over.
+ * until it is answered, closed, or over. Any other sheet closes at once with what is `chosen`.
  */
 export class AskedQuestions implements Pick<ModalController, 'create'> {
   private open: Asked | undefined;
+
+  /** The other sheets, as they were opened. */
+  public readonly sheets: ModalOptions[] = [];
+  /** Undefined where somebody closes them without choosing. */
+  public chosen: unknown;
 
   /** What is asked now. */
   public get title(): string | undefined {
@@ -48,9 +53,13 @@ export class AskedQuestions implements Pick<ModalController, 'create'> {
 
   public create(options: ModalOptions): Promise<HTMLIonModalElement> {
     const { question, end } = options.componentProps as {
-      question: Question;
+      question?: Question;
       end?: AbortSignal;
     };
+    if (!question) {
+      this.sheets.push(options);
+      return Promise.resolve(modalThat(Promise.resolve({ data: this.chosen })));
+    }
     const closed = new Promise<{ data?: string; role: string }>((resolve) => {
       this.open = {
         question,
@@ -62,18 +71,21 @@ export class AskedQuestions implements Pick<ModalController, 'create'> {
       };
     });
     end?.addEventListener('abort', () => this.open?.close());
-    const modal = document.createElement('div');
-    document.createElement('ion-app').append(modal);
-    return Promise.resolve(
-      Object.assign(modal, {
-        present: () => Promise.resolve(),
-        onWillDismiss: () => closed,
-      }) as unknown as HTMLIonModalElement,
-    );
+    return Promise.resolve(modalThat(closed));
   }
 
   /** Until whoever has asked has done what follows from the answer. */
   private heard(): Promise<void> {
     return new Promise((resolve) => setTimeout(resolve));
   }
+}
+
+/** A modal in the app that closes with this. */
+function modalThat(closes: Promise<object>): HTMLIonModalElement {
+  const modal = document.createElement('div');
+  document.createElement('ion-app').append(modal);
+  return Object.assign(modal, {
+    present: () => Promise.resolve(),
+    onWillDismiss: () => closes,
+  }) as unknown as HTMLIonModalElement;
 }

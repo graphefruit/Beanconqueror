@@ -2,7 +2,13 @@ import { omit } from 'lodash';
 import type moment from 'moment';
 
 import type { AppText } from '../../interfaces/i18n/appText';
+import {
+  sentenceOf,
+  sentenceText,
+  type Sentence,
+} from '../../interfaces/i18n/sentence';
 import { listText } from '../core/list-text';
+import { isStoredObject, textField } from '../core/stored-entry-fields';
 import { timeText } from '../core/value-text';
 import {
   DateFormats,
@@ -19,6 +25,7 @@ import { GRIND_FIELDS } from './brew-draft-mill-rules';
 import { ALWAYS_KEPT, emptied, isOfParts } from './brew-draft-rules';
 import type { BrewEntry, LeftOut } from './brew-entry';
 import { withoutChange } from './brew-entry-rules';
+import { beanAsGroup, brewRef } from './brew-prefill-index';
 
 /**
  * Which earlier brew the values of another one come from, as pure functions: what the line
@@ -45,6 +52,28 @@ function isOfBrew(
   origin: Origin | undefined,
 ): origin is Origin & { readonly kind: 'prefilled' } & BrewSource {
   return origin?.kind === 'prefilled' && 'brew' in origin;
+}
+
+/** A bean that something was brewed with before, and when that was, in unix seconds. */
+export interface EarlierBean {
+  readonly bean: string;
+  readonly at: number;
+}
+
+/**
+ * The bean that the grind size of a brew was filled in from, where the brew has another one. It
+ * goes by the brew it comes from and not by the rule that found that, as each of them can.
+ */
+export function beanOfGrind(
+  { values, origins }: Pick<BrewDraft, 'values' | 'origins'>,
+  brewOf: (uuid: string) => unknown,
+): EarlierBean | undefined {
+  const origin = origins.grind_size;
+  const brew = isOfBrew(origin) ? brewOf(origin.brew) : undefined;
+  return isStoredObject(brew) &&
+    beanAsGroup(brew) !== beanAsGroup({ bean: values.bean })
+    ? { bean: textField(brew, 'bean'), at: brewRef(brew).at }
+    : undefined;
 }
 
 export interface SourceWords {
@@ -108,15 +137,19 @@ export function keptWhen(at: number, words: SourceWords): string {
 
 /** "today, 07:42", "yesterday, 15:20", and before that the day alone. */
 export function whenText(at: number, words: SourceWords): string {
+  return sentenceText(whenSentence(at, words));
+}
+
+/** The same with its time in the digits of values. */
+export function whenSentence(at: number, words: SourceWords): Sentence {
   const { t, language, formats, now } = words;
   if (at <= 0) {
     return t('BREW_SOURCE.EARLIER_BREW');
   }
   const day = preparationLastUsed(at, t, formats, now);
   const isRecent = at >= now.clone().subtract(1, 'day').startOf('day').unix();
-  return isRecent
-    ? t('BREW_SOURCE.WHEN', { day, time: timeText(at, language) })
-    : day;
+  const time = { number: timeText(at, language), unit: '' };
+  return isRecent ? sentenceOf(t, 'BREW_SOURCE.WHEN', { day, time }) : day;
 }
 
 const DELETED: Readonly<Record<LeftOut['of'], string>> = {

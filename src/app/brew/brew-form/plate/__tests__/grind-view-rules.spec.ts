@@ -30,7 +30,7 @@ const MICRON: IGrindScale = { kind: 'micron', step: 10, min: 200, max: 900 };
 function facts(
   grind_size: string,
   grindScale: IGrindScale,
-  { given, words, ...changes }: Changes = {},
+  { given, words, origin = TAKEN, ...changes }: Changes = {},
 ): GrindFacts {
   const written: FieldWords = {
     t: fileTranslator(de),
@@ -40,7 +40,7 @@ function facts(
     grindAsNumber: false,
     ...words,
   };
-  const from = { grind_size: changes.origin ?? TAKEN };
+  const from = { grind_size: origin };
   return {
     size: fieldView(
       'grind_size',
@@ -48,6 +48,7 @@ function facts(
       written,
     ),
     steps: {},
+    isOfOtherBean: false,
     last: [],
     words: written,
     ...changes,
@@ -57,6 +58,7 @@ function facts(
 interface Changes extends Partial<Omit<GrindFacts, 'words'>> {
   readonly given?: Given;
   readonly words?: Partial<FieldWords>;
+  readonly origin?: Origin;
 }
 
 describe('the grind size on the plate', () => {
@@ -104,6 +106,23 @@ describe('the grind size on the plate', () => {
     expect(typedGrind('22', undefined)).toBe('22');
   });
 
+  it('leaves a unit behind that means nothing on its grinder, as a step does', () => {
+    const typedOver = (scale: IGrindScale, given?: Given) => {
+      const { size, ownUnit } = grindView(
+        facts('20 Klicks', scale, { origin: OWN, given }),
+      );
+      return [size.text, size.unit, typedGrind('15', ownUnit)];
+    };
+
+    // It has got a scale since then.
+    expect(typedOver(NUMBER)).toEqual(['20', 'Klicks', '15']);
+    // Written for another grinder, which had none.
+    const grindFor = { name: 'Alte Mühle', scale: TEXT_SCALE };
+    for (const scale of [NUMBER, TEXT_SCALE]) {
+      expect(typedOver(scale, { grindFor })).toEqual(['20', 'Klicks', '15']);
+    }
+  });
+
   it('is typed on the keyboard of words, unless the user wants that for numbers', () => {
     const inWords = (grindAsNumber: boolean) =>
       grindView(facts('24', CLICKS, { words: { grindAsNumber } })).size.inWords;
@@ -122,6 +141,24 @@ describe('the grind size on the plate', () => {
     // Nobody knows how turns go on that no scale explains.
     expect(number('2.4.7', TEXT_SCALE)).toBeUndefined();
     expect(number('', CLICKS)).toBeUndefined();
+  });
+
+  it('says how long it gets with a step, so that its place can be as wide all the time', () => {
+    const widest = (
+      grind: string,
+      scale: IGrindScale,
+      finer?: string,
+      coarser?: string,
+    ) => grindView(facts(grind, scale, { steps: { finer, coarser } })).widest;
+
+    expect(widest('14', NUMBER, '13.5', '14.5')).toBe('13,5');
+    expect(widest('14.5', NUMBER, '14', '15')).toBe('14,5');
+    expect(widest('9.5', NUMBER, '9', '10')).toBe('9,5');
+    expect(widest('0', NUMBER, undefined, '0.5')).toBe('0,5');
+    expect(widest('2.4.7', TURNS, '2.4.6', '2.4.8')).toBe('2.4.7');
+    // The unit follows its number closely, and a sentence has no steps.
+    expect(widest('9', CLICKS, '8', '10')).toBeUndefined();
+    expect(widest('', NUMBER)).toBeUndefined();
   });
 
   it('has its grinder, with the burrs as they are chosen, unless the brew has none', () => {
@@ -182,26 +219,13 @@ describe('the earlier grind sizes of a bean', () => {
     });
   });
 
-  it('are none where the one that is set comes from another bean, which is said', () => {
-    const source = { brew: 'at 3', at: 3 };
-    const isOfOther = (origin: Origin, grind = '14.5') =>
-      earlierGrinds(facts(grind, NUMBER, { origin })).isOfOtherBean;
+  it('say where there is none that the one that is set comes from another bean', () => {
+    const isSaid = (changes: Changes) =>
+      earlierGrinds(facts('14.5', NUMBER, changes)).isOfOtherBean;
 
-    expect(
-      isOfOther({ kind: 'prefilled', rule: 'mill-preparation', ...source }),
-    ).toBeTrue();
-    expect(
-      isOfOther({
-        kind: 'prefilled',
-        rule: 'group-mill-preparation',
-        ...source,
-      }),
-    ).toBeFalse();
-    expect(isOfOther(TAKEN)).toBeFalse();
-    expect(isOfOther(OWN)).toBeFalse();
-    expect(
-      isOfOther({ kind: 'prefilled', rule: 'mill-preparation', ...source }, ''),
-    ).toBeFalse();
+    expect(isSaid({ isOfOtherBean: true })).toBeTrue();
+    expect(isSaid({ isOfOtherBean: true, last: ['12'] })).toBeFalse();
+    expect(isSaid({})).toBeFalse();
   });
 
   it('give way to what there is to say of a size that is for another grinder', () => {

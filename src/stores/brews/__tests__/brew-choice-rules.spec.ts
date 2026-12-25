@@ -4,7 +4,7 @@ import {
   choosePreparation,
   chooseSource,
 } from '../brew-choice-rules';
-import type { BrewDraft, DraftValues } from '../brew-draft';
+import { EMPTY_VALUES, type BrewDraft, type DraftValues } from '../brew-draft';
 import {
   brewAt,
   espresso,
@@ -46,6 +46,12 @@ const V60 = brewAt(20, {
   brew_quantity: 250,
   note: 'clear',
 });
+
+/** What is stored and what the brew is like as a grinder is chosen. */
+interface Asked {
+  readonly brews?: Kitchen['brews'];
+  readonly as?: Partial<BrewDraft>;
+}
 
 /** What another choice does to a brew that was opened with "+". */
 describe('another choice', () => {
@@ -116,6 +122,34 @@ describe('another choice', () => {
     expect(ofGrinder(opened(of).values)).toEqual(['comandante', 30, 60]);
     expect(ofGrinder(values)).toEqual(['niche', 0, 0]);
     expect(values.grind_size).toBe('14');
+  });
+
+  it('of the grinder names the burrs that are in it, unless others were chosen', () => {
+    const burrs = ['niche', 'ssp'].map((uuid, at) => ({
+      name: uuid,
+      archived: false,
+      config: { uuid, unix_timestamp: at + 1 },
+    }));
+    const burrOf = (
+      chosen: Pick<DraftValues, 'mill' | 'mill_burr'>,
+      { brews = [ESPRESSO, V60], as = {} }: Asked = {},
+    ) => {
+      const mills = [mill('comandante'), mill('niche', { burrs })];
+      const of = stored({ mills, brews });
+      const draft: BrewDraft = { ...opened(of), ...as };
+      return chooseMill(draft, chosen, sourcesOf(of)).values.mill_burr;
+    };
+
+    // Those of the last brew are in it, before the first one those that were added last.
+    expect(burrOf({ mill: 'niche' })).toBe('niche');
+    expect(burrOf({ mill: 'niche' }, { brews: [V60] })).toBe('ssp');
+    expect(burrOf({ mill: 'niche', mill_burr: 'ssp' })).toBe('ssp');
+    expect(burrOf({ mill: 'comandante' })).toBeUndefined();
+
+    // A stored brew that names none was ground with those that the grinder came with.
+    const values = { ...EMPTY_VALUES, mill: 'niche' };
+    const edited = { brews: [V60], as: { entry: 'edit', values } } as const;
+    expect(burrOf({ mill: 'niche' }, edited)).toBeUndefined();
   });
 
   it('of the bean has its grind size, as far as the form shows one', () => {

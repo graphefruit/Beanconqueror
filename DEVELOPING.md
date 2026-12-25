@@ -1373,6 +1373,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | A number that flashes as a device hands it over, also the same again    | `flashWithCount()`, mixin `flash`                                      | `flash-with-count.ts`, `src/theme/_field-box.scss`            |
 | A card of the redesigned brew: what it lies on, and its heading         | mixins `surface`, `heading`                                            | `src/theme/_paper-card.scss`                                  |
 | An arrow behind a text that leads on, always beside its last word       | mixins `text`, `arrow`                                                 | `src/theme/_leads-on.scss`                                    |
+| A row that is one key, in a card or in a sheet                          | mixin `look`                                                           | `src/theme/_row-key.scss`                                     |
 | A field whose number is replaced by what is typed after a tap           | `[appSelectOnFocus]`                                                   | `src/components/ui/select-on-focus/`                          |
 | Symbol of the currency of the settings                                  | `currencySymbol()`                                                     | `src/stores/core/currency.ts`                                 |
 | A single value of a form as a row, label and value                      | `app-field-row`                                                        | `src/components/ui/field-row/`                                |

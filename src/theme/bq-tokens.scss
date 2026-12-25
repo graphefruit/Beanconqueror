@@ -103,6 +103,8 @@ $bq-on-action-primary: #ffffff;
   --bq-bar-low: var(--bq-action-primary);
   --bq-ice: #2f6078;
   --bq-rating-empty: #dccbb7;
+  // The trophy of the best brew, gold in light and dark.
+  --bq-best: #b07f1a;
 
   // What is chosen is filled, in the colour of the text, not in red.
   --bq-selected-fill: var(--bq-text-primary);

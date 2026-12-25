@@ -81,6 +81,7 @@ function groupsOf(sentence: Sentence): SentencePart[][] {
     :host .bq-figure {
       color: var(--bq-sentence-figure-color, inherit);
       font-size: var(--bq-sentence-figure, 1.0625em);
+      font-weight: var(--bq-sentence-figure-weight, 600);
       line-height: 1;
       unicode-bidi: embed;
     }
