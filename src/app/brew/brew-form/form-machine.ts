@@ -1,4 +1,4 @@
-import { linkedSignal, type Signal } from '@angular/core';
+import { InjectionToken, linkedSignal, type Signal } from '@angular/core';
 
 import type { MachineAtHand } from '../../../brew-session/brew-session';
 import type { PreparationDeviceType } from '../../../enums/preparationDevice/preparationDeviceType';
@@ -8,6 +8,11 @@ import type { MachineTold } from '../machines/machine-face';
 export interface MachineOfBrew extends MachineAtHand {
   readonly names?: Signal<MachineTold['names']>;
 }
+
+/** Undefined as long as nobody connects the machine of a method for the form. */
+export const MACHINE_OF_BREW = new InjectionToken<MachineOfBrew | undefined>(
+  'machine of the brew in a form',
+);
 
 /**
  * What the machine of a brew has told of itself, of the `type` that its method has. It stays

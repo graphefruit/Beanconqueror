@@ -1,0 +1,202 @@
+import { computed, inject, Injectable } from '@angular/core';
+
+import { keptView } from '../../../classes/angular/kept-view';
+import type { BrewFieldKey } from '../../../stores/brews/brew-fields';
+import {
+  cellsNamedBy,
+  readingCells,
+} from '../../../stores/brews/device-line-rules';
+import { deviceWarnings } from '../../../stores/brews/device-warning-rules';
+import {
+  beanWeightView,
+  fieldView,
+} from '../../../stores/brews/field-view-rules';
+import { isGrindInWords } from '../../../stores/brews/grind-step-rules';
+import { machineStop } from '../../../stores/brews/machine-choice-rules';
+import type { MachineFacts } from '../machines/machine-face';
+import { MACHINE_FACES } from '../machines/machine-faces';
+import { BrewEntryState } from './brew-entry-state';
+import { BrewFormDevices } from './brew-form-devices';
+import { BrewFormFacts } from './brew-form-facts';
+import { BrewFormSources } from './brew-form-sources';
+import type { BeanOfBlend } from './cards/bean-of-blend';
+import { cardViews } from './cards/card-views';
+import { changedView } from './cards/changed-view';
+import { webhookLine } from './cards/webhook-line';
+import { headLine } from './head-line';
+import { LiveLayer } from './live-layer';
+import { machineView } from './machine-view';
+import { methodView, millView } from './plate/chosen-view-rules';
+import { grindView } from './plate/grind-view-rules';
+import { recipeView } from './plate/recipe-view-rules';
+
+/**
+ * What each part of the form is given, by the rule of that part. A part gets something new only
+ * where it has changed, and below the live view none of them gets anything.
+ */
+@Injectable()
+export class BrewFormView {
+  private readonly brew = inject(BrewEntryState);
+  private readonly facts = inject(BrewFormFacts);
+  private readonly devices = inject(BrewFormDevices);
+  private readonly stored = inject(BrewFormSources);
+  private readonly live = inject(LiveLayer);
+
+  private readonly values = computed(() => this.brew.entry().draft.values);
+  private readonly change = computed(() => this.brew.entry().draft.change);
+  private readonly phase = computed(() => this.facts.now().state.phase);
+
+  /** Of all the fields that the brew has, in their order. */
+  private readonly fields = computed(
+    () =>
+      new Map(
+        this.brew
+          .fields()
+          .map((key) => [
+            key,
+            fieldView(key, this.facts.now(), this.facts.words()),
+          ]),
+      ),
+  );
+
+  public readonly isOver = computed(() => this.phase() === 'done');
+  /** Bean, method and grinder cannot be chosen from the tap on "Start" to the end of the shot. */
+  public readonly isLocked = computed(
+    () => this.phase() !== 'before' && !this.isOver(),
+  );
+
+  public readonly beans = this.shown((): BeanOfBlend[] => {
+    const now = this.facts.now();
+    const words = this.facts.words();
+    const fields = this.brew.fields();
+    const isBlend = now.beans.length > 1;
+    return this.facts.beans().map((line, at) => ({
+      ...line,
+      ...(isBlend &&
+        fields.includes('grind_weight') && {
+          dose: beanWeightView('grind_weight', at, now, words),
+        }),
+      ...(isBlend &&
+        fields.includes('bean_weight_in') && {
+          weight: beanWeightView('bean_weight_in', at, now, words),
+        }),
+    }));
+  });
+  public readonly method = this.shown(() =>
+    methodView(this.facts.method(), this.change()),
+  );
+  public readonly mill = this.shown(() =>
+    this.has('mill')
+      ? millView(this.facts.mill(), this.values().mill_burr, this.change())
+      : undefined,
+  );
+
+  public readonly recipe = this.shown(() => {
+    const { machine, webhookGrams } = this.brew.entry();
+    const target = this.brew.target();
+    const { sources } = this.facts.now();
+    return recipeView({
+      views: this.fields(),
+      phase: this.phase(),
+      target,
+      stop:
+        target === 'machine'
+          ? (machineStop(machine, MACHINE_FACES)?.now?.weight ?? 0)
+          : (webhookGrams ??
+            this.stored.settings().brew_by_weight_webhook
+              ?.defaultTargetWeight ??
+            0),
+      isWeighed: sources.weight !== null,
+      isFirstBrew: this.stored.choice().index().newest === undefined,
+      words: this.facts.words(),
+    });
+  });
+  public readonly grind = this.shown(() => {
+    const size = this.fields().get('grind_size');
+    const isElsewhere =
+      this.recipe().grind !== undefined || this.isGrindInWords();
+    return size && !isElsewhere
+      ? grindView({ size, mill: this.mill(), steps: this.brew.steps() })
+      : undefined;
+  });
+  public readonly time = this.shown(() => this.fields().get('brew_time'));
+  public readonly profile = this.shown(() =>
+    this.fields().get('pressure_profile'),
+  );
+
+  public readonly line = this.shown(() =>
+    headLine(
+      {
+        entry: this.brew.entry(),
+        phase: this.phase(),
+        isLiveOpen: this.live.isOpen(),
+        keptAt: this.brew.keptAt(),
+      },
+      this.facts.dayWords(),
+    ),
+  );
+
+  public readonly cells = this.shown(() =>
+    readingCells(this.devices.facts(), this.devices.words()),
+  );
+  public readonly names = computed(() => cellsNamedBy(this.cells()));
+  public readonly warnings = this.shown(() =>
+    deviceWarnings(this.devices.facts(), this.devices.words()),
+  );
+  public readonly machine = this.shown(() =>
+    machineView(this.brew.entry(), this.machineFacts(), this.devices.words()),
+  );
+  public readonly webhook = this.shown(webhookLine);
+  public readonly changed = this.shown(() =>
+    this.phase() === 'before'
+      ? changedView(this.change(), this.facts.words())
+      : undefined,
+  );
+
+  public readonly cards = this.shown(() => {
+    const { stored, recordedAnew, at } = this.brew.entry();
+    const recipe = this.recipe();
+    return cardViews(this.fields(), {
+      done: this.isOver(),
+      stored: stored !== undefined && !recordedAnew,
+      severalBeans: this.beans().length > 1,
+      grindInWords: this.isGrindInWords(),
+      firstRecipe: recipe.grind !== undefined,
+      leadsToAmount: recipe.target !== undefined,
+      timeSet: at !== undefined,
+      filled: new Set([
+        ...(this.changed() ? (['changed'] as const) : []),
+        ...(this.machine().line || this.webhook()
+          ? (['brewing'] as const)
+          : []),
+        ...(this.cells().length > 0 ? (['measuring'] as const) : []),
+        ...(this.facts.hasCurve() ? (['graph'] as const) : []),
+        'adjust' as const,
+      ]),
+    });
+  });
+
+  private machineFacts(): MachineFacts {
+    const { sources, fields } = this.facts.now();
+    const { stopFrom } = this.brew.entry();
+    return {
+      connected: this.devices.facts().machine?.connected,
+      isGone: this.brew.isChoiceGone(),
+      isWeighed: sources.weight !== null,
+      ...(stopFrom && { stopFrom }),
+      hasFirstDrip: fields.includes('coffee_first_drip_time'),
+    };
+  }
+
+  private isGrindInWords(): boolean {
+    return isGrindInWords(this.values().grind_size);
+  }
+
+  private has(field: BrewFieldKey): boolean {
+    return this.brew.fields().includes(field);
+  }
+
+  private shown<T>(build: () => T) {
+    return keptView(build, () => this.live.covers());
+  }
+}

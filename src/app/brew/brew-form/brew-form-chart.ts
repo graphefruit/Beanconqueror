@@ -1,0 +1,59 @@
+import { computed, inject, Injectable } from '@angular/core';
+
+import { keptView } from '../../../classes/angular/kept-view';
+import { storedNumber } from '../../../classes/storedFields';
+import { FlowSeriesBuffer } from '../../../components/brews/graph/flow-series-buffer';
+import { liveMarks } from '../../../components/brews/live/live-chart/live-chart-rules';
+import { appLanguage, appText } from '../../../services/i18n/app-language';
+import { brewTarget } from '../../../stores/brews/live-view-rules';
+import { BrewEntryState } from './brew-entry-state';
+import { BrewFormFacts } from './brew-form-facts';
+import { BREW_SESSION } from './brew-form-session';
+import { BrewFormView } from './brew-form-view';
+
+/** What the curves of the brew show, in the live view and in the card after the shot. */
+@Injectable()
+export class BrewFormChart {
+  private readonly session = inject(BREW_SESSION);
+  private readonly brew = inject(BrewEntryState);
+  private readonly facts = inject(BrewFormFacts);
+  private readonly view = inject(BrewFormView);
+  private readonly text = appText();
+  private readonly language = appLanguage();
+
+  /** What the session records into. */
+  public readonly buffer = inject(FlowSeriesBuffer);
+  /** The curve to brew against; its file is read once somebody has chosen it. */
+  public readonly reference = computed<FlowSeriesBuffer | null>(() => null);
+
+  public readonly marks = keptView(() => {
+    const { bloom, firstDrip } = this.session.measured();
+    return liveMarks(
+      this.session.sources(),
+      { bloom, firstDrip, stopsAt: this.session.stopsAt() },
+      this.brew.style(),
+      this.text,
+      this.language(),
+    );
+  });
+
+  public readonly target = keptView(() =>
+    brewTarget(this.session.sources(), {
+      stopsAt: this.session.stopsAt(),
+      // What is wanted, not what was poured by now.
+      water: storedNumber(this.brew.entry().draft.values.brew_quantity) || 0,
+    }),
+  );
+
+  /** Grams; undefined for a brew without a dose, which has no ratio. */
+  public readonly dose = computed(() =>
+    this.brew.fields().includes('grind_weight')
+      ? storedNumber(this.brew.entry().draft.values.grind_weight)
+      : undefined,
+  );
+
+  /** What stands over the live view: the program of the machine, else the method. */
+  public readonly title = computed(
+    () => this.view.machine().title ?? this.facts.method()?.name ?? '',
+  );
+}

@@ -1649,6 +1649,15 @@
         "ONLY_LEFT_IN_BAG": "only {{grams}} left in the bag",
         "BAG_EMPTY": "the bag is empty"
     },
+    "BREW_PLATE": {
+        "STOP": "Stop",
+        "WATER": "Water",
+        "TEMPERATURE": "Temperature"
+    },
+    "BREW_FORM": {
+        "EDIT": "Edit brew",
+        "ADJUST_FIELDS": "Adjust fields"
+    },
     "BREW_SOURCE": {
         "FILLED_LIKE": "Filled in like {{when}}",
         "FILLED_LIKE_SHORT": "like {{when}}",
