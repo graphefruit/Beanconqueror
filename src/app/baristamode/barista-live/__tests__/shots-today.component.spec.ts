@@ -176,6 +176,34 @@ describe('ShotsTodayComponent', () => {
     }
   });
 
+  it('stands from right to left as from left to right, mirrored', async () => {
+    const places = () =>
+      ['.time', '.program', '.grams', '.miss', '.duration', 'ion-icon'].map(
+        (selector) => {
+          const { from, to } = page.place(page.find(selector));
+          return `${selector} ${from} to ${to}`;
+        },
+      );
+    for (const [width, textSize] of [
+      [358, 100],
+      [976, 100],
+      [296, 130],
+      [366, 200],
+    ]) {
+      await page.resize(width, textSize);
+      const drawn: string[][] = [];
+      for (const dir of ['ltr', 'rtl'] as const) {
+        page.host.dir.set(dir);
+        await page.drawn();
+        drawn.push(places());
+      }
+      const [fromLeft, fromRight] = drawn;
+      expect(fromRight)
+        .withContext(`${width}, ${textSize} %`)
+        .toEqual(fromLeft);
+    }
+  });
+
   it('is turned round from right to left, its numbers are not', async () => {
     page.host.dir.set('rtl');
     await page.drawn();

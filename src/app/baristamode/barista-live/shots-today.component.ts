@@ -51,7 +51,9 @@ let nextId = 0;
                   <span class="grams">{{ none }}</span>
                 }
                 <span class="miss bq-figure">{{ row.miss }}</span>
-                <span class="duration bq-figure">{{ row.duration }}</span>
+                <span class="duration"
+                  ><span class="bq-figure">{{ row.duration }}</span></span
+                >
               </span>
               <ion-icon name="chevron-forward-outline" aria-hidden="true" />
             </button>

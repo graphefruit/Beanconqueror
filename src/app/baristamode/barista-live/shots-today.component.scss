@@ -107,7 +107,10 @@ ion-icon {
   font-weight: 600;
 }
 
+// Around its figure: that runs from left to right in every language, so its own margins
+// would not change sides with the page.
 .duration {
+  display: flex;
   margin-inline-start: auto;
 }
 
@@ -149,12 +152,9 @@ ion-icon {
 
   .values {
     grid-template-columns:
-      var(--program) calc(var(--key) - var(--program)) 25cqi 25cqi
-      minmax(0, 1fr);
-  }
-
-  .time {
-    margin-inline-start: var(--bq-card-pad);
+      calc(var(--program) - var(--bq-card-pad)) calc(var(--key) - var(--program))
+      25cqi 25cqi minmax(0, 1fr);
+    padding-inline-start: var(--bq-card-pad);
   }
 
   .duration {
