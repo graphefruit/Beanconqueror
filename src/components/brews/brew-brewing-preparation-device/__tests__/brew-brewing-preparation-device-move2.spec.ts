@@ -482,6 +482,25 @@ describe('BrewBrewingPreparationDeviceComponent - Move 2 out of reach', () => {
     });
   });
 
+  it('leaves the message of the next search on the form where that begins while the one of the first still opens', async () => {
+    let isUp!: () => void;
+    alert.showLoadingSpinner.and.returnValues(
+      new Promise<void>((resolve) => (isUp = resolve)),
+      Promise.resolve(),
+    );
+    ble.inReach = false;
+    void component.instancePreparationDevice();
+    await pass();
+    void component.instancePreparationDevice();
+    await pass();
+    isUp();
+    await pass();
+    expect(alert.hideLoadingSpinner).not.toHaveBeenCalled();
+
+    await pass(NO_ANSWER_MS);
+    expect(alert.hideLoadingSpinner).toHaveBeenCalledTimes(1);
+  });
+
   it('asks the machine for nothing where the form is left while the message about the search still opens', async () => {
     let isUp!: () => void;
     alert.showLoadingSpinner.and.returnValue(
@@ -494,5 +513,6 @@ describe('BrewBrewingPreparationDeviceComponent - Move 2 out of reach', () => {
     await advance(NO_ANSWER_MS);
 
     expect(ble.connects).toBe(0);
+    expect(alert.hideLoadingSpinner).toHaveBeenCalledTimes(1);
   });
 });

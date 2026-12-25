@@ -1,4 +1,3 @@
-import { itKnownWrong } from '../../test-utils/known-wrong';
 import { BrewSessionDriver } from './brew-session-driver';
 import { tapWire } from './fake-network';
 import {
@@ -229,14 +228,10 @@ describe('The machine of a brew', () => {
       expect(driver.machineIs()).toBe('looked for');
     });
 
-    itKnownWrong(
-      'is looked for below its message until then',
-      'the end of the search before takes that off the form',
-      async () => {
-        await driver.wait(1200);
-        expect(driver.isCovered()).toBeTrue();
-      },
-    );
+    it('is looked for below its message until then', async () => {
+      await driver.wait(1200);
+      expect(driver.isCovered()).toBeTrue();
+    });
 
     it('is there with the answer to the last search', async () => {
       await driver.wait(9000);

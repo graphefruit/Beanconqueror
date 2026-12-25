@@ -820,7 +820,7 @@ export class BrewBrewingPreparationDeviceComponent
       } catch (error) {
         this.uiLog.error('Preparation device could not be connected', error);
         search.drop();
-        await this.uiAlert.hideLoadingSpinner();
+        await this.uncover(search);
         this.reportNotConnected();
       }
       if (search.isGivenBack) {
@@ -873,17 +873,33 @@ export class BrewBrewingPreparationDeviceComponent
     }
   }
 
+  /** The search whose message covers the form. */
+  private covering: MachineSearch | undefined;
+
+  private cover(search: MachineSearch, message?: string): Promise<void> {
+    this.covering = search;
+    return this.uiAlert.showLoadingSpinner(message);
+  }
+
+  /** Another search can have begun meanwhile: its message stays until that is over, and takes the one of this along. */
+  private async uncover(search: MachineSearch): Promise<void> {
+    if (this.covering === undefined || this.covering === search) {
+      this.covering = undefined;
+      await this.uiAlert.hideLoadingSpinner();
+    }
+  }
+
   /** A message covers the form until the machine has answered. Resolves whether the brew has it then. */
   private async findBelowMessage(
     search: MachineSearch,
     message?: string,
   ): Promise<boolean> {
-    await this.uiAlert.showLoadingSpinner(message);
+    await this.cover(search, message);
     const isThere = await search.find();
     if (!isThere) {
       search.giveUp();
     }
-    await this.uiAlert.hideLoadingSpinner();
+    await this.uncover(search);
     if (search.isGivenBack) {
       // The form was left, or another method chosen, before the machine answered.
       return false;
@@ -904,7 +920,8 @@ export class BrewBrewingPreparationDeviceComponent
     // Where the check itself breaks off, the machine counts as there.
     let isThere = true;
     try {
-      await this.uiAlert.showLoadingSpinner(
+      await this.cover(
+        search,
         'PREPARATION_DEVICE.TYPE_XENIA.CHECKING_CONNECTION_TO_PORTAFILTER',
       );
       isThere = await search.find();
@@ -920,7 +937,7 @@ export class BrewBrewingPreparationDeviceComponent
       );
     }
     if (!isThere || search.isGivenBack) {
-      await this.uiAlert.hideLoadingSpinner();
+      await this.uncover(search);
       return;
     }
 
@@ -988,7 +1005,7 @@ export class BrewBrewingPreparationDeviceComponent
       this.uiLog.error('Xenia - settings of the brew could not be set', ex);
     }
 
-    await this.uiAlert.hideLoadingSpinner();
+    await this.uncover(search);
   }
 
   /** Resolves whether the machine has told which scripts it has. */
