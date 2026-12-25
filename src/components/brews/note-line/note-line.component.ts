@@ -1,18 +1,23 @@
 import { NgTemplateOutlet } from '@angular/common';
 import {
+  afterRenderEffect,
   booleanAttribute,
   ChangeDetectionStrategy,
   Component,
   computed,
+  ElementRef,
   input,
   output,
+  viewChild,
 } from '@angular/core';
 
 import { IonIcon } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { chevronForwardOutline, warningOutline } from 'ionicons/icons';
 
+import { refitOnResize } from '../../../classes/angular/refit-on-resize';
 import type { Sentence } from '../../../interfaces/i18n/sentence';
+import { fitLine } from '../../ui/brew-bar/fit-line';
 import { SentenceComponent } from '../../ui/sentence/sentence.component';
 
 /**
@@ -64,6 +69,7 @@ function lookOf({ icon, isMain }: NoteAction): string {
     '[class.warn]': 'warn()',
     '[class.signed]': 'sign() !== ""',
     '[class.inverted]': 'inverted()',
+    '[class.fitted]': 'shorter().length > 0',
   },
   templateUrl: './note-line.component.html',
   styleUrl: './note-line.component.scss',
@@ -71,6 +77,8 @@ function lookOf({ icon, isMain }: NoteAction): string {
 export class NoteLineComponent<P extends string = string> {
   /** What it says; without it the line is its keys alone. */
   public readonly text = input<Sentence>('');
+  /** The same in ever fewer words, up to twice: the first that has room is seen. */
+  public readonly shorter = input<readonly Sentence[]>([]);
   /** What it means, or what helps. */
   public readonly more = input<Sentence>('');
   /** 'plain' for an offer or a hint, 'quiet' for what goes on by itself, e.g. an upload. */
@@ -89,6 +97,9 @@ export class NoteLineComponent<P extends string = string> {
   /** The words were tapped. */
   public readonly opened = output();
 
+  protected readonly texts = computed(() => [this.text(), ...this.shorter()]);
+  private readonly room = viewChild<ElementRef<HTMLElement>>('room');
+
   protected readonly sign = computed(() =>
     this.warn() ? 'warning-outline' : this.icon(),
   );
@@ -99,6 +110,20 @@ export class NoteLineComponent<P extends string = string> {
 
   public constructor() {
     addIcons({ chevronForwardOutline, warningOutline });
+    afterRenderEffect(() => {
+      this.texts();
+      this.fit();
+    });
+    refitOnResize(this.room, () => this.fit());
+  }
+
+  /** In one line as long as any of its texts fits there. */
+  private fit(): void {
+    const line = this.room()?.nativeElement;
+    if (line && this.shorter().length > 0) {
+      const steps = this.shorter().map((_, at) => `shorter-${at + 1}`);
+      fitLine(line, line, [...steps, 'wraps']);
+    }
   }
 
   protected act({ press, isBlocked }: NoteAction<P>): void {

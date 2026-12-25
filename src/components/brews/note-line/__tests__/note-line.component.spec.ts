@@ -49,6 +49,7 @@ const DISCARD: NoteAction = {
   template: `<div class="bq-page" [dir]="dir()" [style.width.px]="width()">
     <app-note-line
       [text]="text()"
+      [shorter]="shorter()"
       [more]="more()"
       [tone]="tone()"
       [warn]="warn()"
@@ -65,6 +66,7 @@ class HostComponent {
   public readonly dir = signal<'ltr' | 'rtl'>('ltr');
   public readonly width = signal(334);
   public readonly text = signal<Sentence>('Drucksensor nicht verbunden');
+  public readonly shorter = signal<readonly Sentence[]>([]);
   public readonly more = signal<Sentence>('');
   public readonly tone = signal<'strong' | 'plain' | 'quiet'>('strong');
   public readonly warn = signal(false);
@@ -227,6 +229,77 @@ describe('NoteLineComponent', () => {
     expect(sentence.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
     sentence.click();
     expect([host.opened, host.pressed]).toEqual([1, []]);
+  });
+
+  describe('with shorter words for less room', () => {
+    const TEXTS = [
+      ['Bohne ', { sign: '→' }, ' Daterra Sweet Collection: 3 Werte neu'],
+      'Daterra Sweet Collection: 3 Werte neu',
+      'Bohne: 3 Werte neu',
+    ];
+    /** What is seen in a line of this width, once it has been measured. */
+    const seenAt = async (width: number) => {
+      host.width.set(width);
+      await render();
+      await new Promise((done) =>
+        requestAnimationFrame(() => requestAnimationFrame(done)),
+      );
+      await render();
+      const seen = [...element().querySelectorAll('.text')].filter(
+        (text) => text.getClientRects().length > 0,
+      );
+      expect(seen.length).withContext(`${width} wide`).toBe(1);
+      return seen[0].textContent.replace(/\s+/g, ' ').trim();
+    };
+
+    beforeEach(() => {
+      const [text, ...shorter] = TEXTS;
+      host.text.set(text);
+      host.shorter.set(shorter);
+      host.opens.set('sheet');
+      host.actions.set([UNDO]);
+    });
+
+    it('has the most words that fit beside its key', async () => {
+      const seen: string[] = [];
+      for (let width = 500; width > 240; width -= 20) {
+        seen.push(await seenAt(width));
+        const { scrollWidth, clientWidth } = find('button.words');
+        expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
+        expect(box('.words').height).toBe(44);
+      }
+
+      expect([...new Set(seen)]).toEqual([
+        'Bohne → Daterra Sweet Collection: 3 Werte neu',
+        'Daterra Sweet Collection: 3 Werte neu',
+        'Bohne: 3 Werte neu',
+      ]);
+      expect(await seenAt(500)).toBe(seen[0]);
+    });
+
+    it('breaks the last ones where even these are too long', async () => {
+      document.documentElement.style.fontSize = '200%';
+
+      expect(await seenAt(272)).toBe('Bohne: 3 Werte neu');
+      const { scrollWidth, clientWidth } = find('button.words');
+      expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
+    });
+  });
+
+  it('keeps the arrow at the last word of its text', async () => {
+    host.text.set('Zubereitung: 3 Werte neu');
+    host.opens.set('sheet');
+    host.width.set(200);
+    await render();
+
+    const widths = Array.from({ length: 90 }, (_, at) => 110 + at);
+    for (const width of widths) {
+      host.width.set(width);
+      await render();
+      const last = [...find('.text').getClientRects()].at(-1);
+      expect(box('.leads').left).toBeLessThanOrEqual(last.right);
+      expect(box('.leads').right).toBeLessThanOrEqual(box('.words').right + 1);
+    }
   });
 
   it('leads on with an arrow, and says so of a sheet, but not of a page', async () => {
