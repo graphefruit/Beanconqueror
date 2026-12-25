@@ -19,6 +19,7 @@ import {
   kitchen,
   type Kitchen,
 } from '../../../../stores/brews/__tests__/kitchen-to-brew-in';
+import { SettingsCommands } from '../../../../stores/settings/settings-commands';
 import { provideStandIn } from '../../../../test-utils/provide-stand-in';
 import { StandInSession } from '../../../../test-utils/stand-in-session';
 import { BrewEntryState } from '../brew-entry-state';
@@ -36,6 +37,8 @@ import { ShownMessages } from './shown-messages';
 export class OpenedForm<P> {
   public readonly session = new StandInSession();
   public readonly tracked: string[] = [];
+  /** What it has changed in the settings. */
+  public readonly changes: object[] = [];
   public readonly modal = new FormModal();
   public readonly questions = new AskedQuestions();
   public readonly messages = new ShownMessages();
@@ -61,6 +64,10 @@ export class OpenedForm<P> {
         {
           provide: UISettingsStorage,
           useValue: { getSettings: () => settings },
+        },
+        {
+          provide: SettingsCommands,
+          useValue: { change: (change: object) => this.changes.push(change) },
         },
         {
           provide: UIAnalytics,

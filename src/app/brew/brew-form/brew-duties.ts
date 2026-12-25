@@ -10,10 +10,11 @@ import { BrewFormSources } from './brew-form-sources';
 import { BrewLeaving } from './brew-leaving';
 import { BrewPlace } from './brew-place';
 import { KeptDraft } from './kept-draft';
+import { injectWebhookLesson } from './webhook-lesson';
 
 /**
  * What belongs to the page of a brew and not to its form: the draft that is kept, the questions
- * on leaving, the place and the screen that stays on.
+ * on leaving, the place, the screen that stays on and the lesson of the webhook.
  */
 @Injectable()
 export class BrewDuties {
@@ -28,6 +29,7 @@ export class BrewDuties {
   constructor() {
     const { settings } = inject(BrewFormSources);
     injectScreenOn(() => settings().wake_lock);
+    injectWebhookLesson();
   }
 
   /** The page is open and its brew is there. */

@@ -1,6 +1,7 @@
 import type { Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
+import type { Shot } from '../../../../brew-session/brew-session';
 import type { IBrew } from '../../../../interfaces/brew/iBrew';
 import { UIHelper } from '../../../../services/uiHelper';
 import { UILog } from '../../../../services/uiLog';
@@ -75,6 +76,34 @@ describe('what the page of a brew does besides its form', () => {
 
         expect(holders).toEqual([]);
       });
+
+      it('stores what the shot has taught of the lag of the webhook', async () => {
+        await open(page, inputs);
+        form.session.start();
+        expect(form.changes).toEqual([]);
+
+        form.session.stop({ lesson: { of: 'webhook', used: 0.8, lag: 0.95 } });
+
+        expect(form.changes).toEqual([
+          { brew_by_weight_webhook: { learnedLagTime: 0.95 } },
+        ]);
+      });
+    });
+  }
+
+  const LESSONS: readonly (readonly [string, Shot['lesson']])[] = [
+    ['that teaches nothing', undefined],
+    ['that has met its weight', { of: 'webhook', used: 0.8, lag: 0.8 }],
+    ['of a machine', { of: 'machine', used: 0.8, lag: 0.95 }],
+  ];
+  for (const [shot, lesson] of LESSONS) {
+    it(`leaves the lag of the webhook alone after a shot ${shot}`, async () => {
+      await open(BrewNewPage, {});
+
+      form.session.start();
+      form.session.stop({ lesson });
+
+      expect(form.changes).toEqual([]);
     });
   }
 });
