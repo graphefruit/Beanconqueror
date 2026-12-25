@@ -141,6 +141,15 @@ export class BrewParts {
   public readonly sources = this.brewSources.current;
   /** Without those that send nothing at the moment. */
   public readonly inReach = computed(() => suppliersInReach(this.sources()));
+  /**
+   * A weight can be taken from the scale into a field, as that of beans, whoever weighs the brew.
+   * Not from one that came back silent.
+   */
+  public readonly scaleAtHand = computed(
+    () =>
+      !this.options.app.hasBluetooth ||
+      (this.scaleLink.connected() && !this.scaleLink.unheard()),
+  );
   /** What starts the brew now besides a tap. */
   public readonly triggers = computed(() =>
     startTriggers({

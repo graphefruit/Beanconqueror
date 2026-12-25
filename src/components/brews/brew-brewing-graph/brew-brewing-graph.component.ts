@@ -523,7 +523,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     if (!(await this.session().open())) {
       return;
     }
-    if (this.allDevicesShown || this.scaleLink.connected()) {
+    if (this.parts.scaleAtHand()) {
       this.attachToTextToSpeechChange();
       this.changeDetectorRef.markForCheck();
     }
@@ -571,12 +571,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.brewComponent?.checkChanges();
   }
 
-  // Known from the first render: the form swaps its header buttons once a
-  // device counts as connected, and a swapped button loses the focus.
-  // Devices connect in Bluetooth callbacks, so the form and the tiles read
-  // signals.
-  // The web build has no Bluetooth and shows every device.
-  private readonly allDevicesShown = !this.platform.is('capacitor');
   /** Type of the machine, also while it is out of reach of a running brew; undefined without one. */
   private readonly connectedMachine = computed(() => {
     const { type, connected, driver } = this.machineConnection ?? {};

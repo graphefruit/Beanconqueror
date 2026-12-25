@@ -66,6 +66,22 @@ describe('The parts of a brew', () => {
     expect(inReach().weight).toBe('scale');
   });
 
+  it('have a scale at hand to weigh beans on, but none that came back silent', () => {
+    const { parts } = hand.run;
+    const scale = new RecordedScale();
+    expect(parts.scaleAtHand()).toBeFalse();
+    hand.connect(scale);
+    expect(parts.scaleAtHand()).toBeTrue();
+
+    parts.scaleLink.holdForRecording();
+    hand.connect(null);
+    const again = scale.connectedAgain();
+    hand.connect(again);
+    expect(parts.scaleAtHand()).toBeFalse();
+    again.report();
+    expect(parts.scaleAtHand()).toBeTrue();
+  });
+
   it('follow what comes, goes and is chosen meanwhile', () => {
     hand.set({
       pressure_threshold_active: true,
@@ -115,6 +131,7 @@ describe('The parts of a brew', () => {
       weight: 'scale',
       temperature: 'thermometer',
     });
+    expect(hand.run.parts.scaleAtHand()).toBeTrue();
     // Its pressure sensor as well, though this is no espresso.
     expect(hand.run.sources().unused).toEqual([
       { device: 'pressureSensor', why: 'espressoOnly' },

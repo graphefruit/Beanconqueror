@@ -459,13 +459,9 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   protected readonly deviceIsSilent = computed(
     () => Object.keys(this.session()?.silent() ?? {}).length > 0,
   );
-  /** Its weight can be taken into a field. In a browser one is always shown. */
+  /** Its weight can be taken into a field. */
   protected readonly scaleConnected = computed(
-    () =>
-      !!this.session() &&
-      (!this.platform.is('capacitor') ||
-        (this.deviceState.scaleConnected() &&
-          !this.session().parts.scaleLink.unheard())),
+    () => this.session()?.parts.scaleAtHand() === true,
   );
   protected readonly flowProfileDownloadable = computed(
     () => this.session()?.hasData() === true,
