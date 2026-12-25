@@ -5,93 +5,53 @@ import { Brew } from '../../../../classes/brew/brew';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
 import { useRunningClock } from '../../../../test-utils/fake-clock';
 import type { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
-import { formOf } from './form-of';
 import { graphOn } from './graph-on';
 
-describe('BrewBrewingGraphComponent reset while editing', () => {
+/** What is thrown away is in the specs of the session, and what the form does with its brew in its own. */
+describe('BrewBrewingGraphComponent once its brew was thrown away', () => {
   useRunningClock();
 
-  const STORED_PATH = 'brews/brew-1_flow_profile.json';
   let hand: SessionByHand;
-  let component: BrewBrewingGraphComponent;
-  let uiFileHelper: jasmine.SpyObj<any>;
   let readReference: jasmine.Spy;
   let redrawGraph: jasmine.Spy;
 
-  function recordedFlow(): BrewFlow {
-    const flow = new BrewFlow();
-    flow.weight.push({ actual_weight: 12 } as any);
-    return flow;
-  }
-
-  beforeEach(() => {
-    uiFileHelper = jasmine.createSpyObj('UIFileHelper', [
-      'deleteInternalFile',
-      'replaceInternalFileFromText',
-    ]);
-    uiFileHelper.deleteInternalFile.and.resolveTo();
-    open(STORED_PATH);
-  });
-
   afterEach(() => hand.run.dispose());
 
-  /** The graph of a brew with that file, or of a new one without any. */
-  function open(flow_profile: string): void {
-    hand?.run.dispose();
-    hand = new SessionByHand({ mode: flow_profile ? STORED_BREW : BREW_FORM });
-    hand.run.parts.recorder.load(recordedFlow());
-    const data = new Brew();
-    data.config.uuid = 'brew-1';
-    data.flow_profile = flow_profile;
-    component = graphOn(hand, {
-      isEdit: flow_profile !== '',
-      data,
-      uiFileHelper,
-      bleManager: { getScale: () => hand.devices.scale() },
-      brewComponent: formOf(data),
-      uiAlert: jasmine.createSpyObj('UIAlert', {
-        showLoadingSpinner: Promise.resolve(),
-        hideLoadingSpinner: Promise.resolve(),
-      }),
-    });
+  /** The graph of a stored brew, or of a new one. */
+  function open(isEdit: boolean): void {
+    hand = new SessionByHand({ mode: isEdit ? STORED_BREW : BREW_FORM });
+    const flow = new BrewFlow();
+    flow.weight.push({ actual_weight: 12 } as never);
+    hand.run.load({ measured: {}, flow });
+    const component = graphOn(hand, { isEdit, data: new Brew() });
     spyOn(component, 'attachToTextToSpeechChange').and.stub();
     redrawGraph = spyOn(component, 'redrawGraph').and.stub();
-    readReference = spyOn<any>(
-      component,
+    readReference = spyOn(
+      component as BrewBrewingGraphComponent & {
+        readReferenceFlowProfile(brew: Brew): Promise<void>;
+      },
       'readReferenceFlowProfile',
     ).and.resolveTo();
   }
 
-  it('keeps the stored file when a connected scale resets the graph', async () => {
+  it('is drawn anew once, for a stored brew with the graph to compare with', async () => {
+    open(true);
     hand.connect(new SayingScale());
 
-    await component.timerReset();
+    await hand.run.reset();
 
-    expect(uiFileHelper.deleteInternalFile).not.toHaveBeenCalled();
-    expect(uiFileHelper.replaceInternalFileFromText).not.toHaveBeenCalled();
-    // The form no longer refers to the graph, so saving removes it.
-    expect(component.data.flow_profile).toBe('');
-    expect(component.flow_profile_raw).toEqual(new BrewFlow());
+    expect(readReference).toHaveBeenCalledTimes(1);
     expect(redrawGraph).toHaveBeenCalledOnceWith();
-    expect(hand.run.hasData()).toBeFalse();
+    expect(readReference).toHaveBeenCalledBefore(redrawGraph);
   });
 
-  it('keeps file and reference when nothing is connected', async () => {
-    await component.timerReset();
-
-    expect(uiFileHelper.deleteInternalFile).not.toHaveBeenCalled();
-    expect(component.data.flow_profile).toBe(STORED_PATH);
-    expect(component.flow_profile_raw).toEqual(new BrewFlow());
-  });
-
-  it('leaves a new brew without a file untouched', async () => {
-    open('');
+  it('keeps the graph to compare with of a new brew, which is stored nowhere yet', async () => {
+    open(false);
     hand.connect(new SayingScale());
 
-    await component.timerReset();
+    await hand.run.reset();
 
-    expect(uiFileHelper.deleteInternalFile).not.toHaveBeenCalled();
-    expect(component.data.flow_profile).toBe('');
     expect(readReference).not.toHaveBeenCalled();
+    expect(redrawGraph).toHaveBeenCalledTimes(1);
   });
 });

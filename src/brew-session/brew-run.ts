@@ -1,9 +1,9 @@
 import { computed, signal, untracked } from '@angular/core';
 
-import type { Subscription } from 'rxjs';
+import { Subscription, timer } from 'rxjs';
 
 import { SCALE_TIMER_COMMAND } from '../classes/devices/bluetoothDevice';
-import { BrewDevices } from './brew-devices';
+import { BrewDevices, type ScaleOfBrew } from './brew-devices';
 import type { BrewMode } from './brew-modes';
 import {
   BrewParts,
@@ -30,10 +30,12 @@ import { MACHINE_CAPABILITIES } from './rules/machine-capabilities';
 import type { StopCause } from './rules/machine-stop-rules';
 import type { StartCause } from './rules/start-rules';
 
+/** So long after its stop a series looks for the next shot of its machine. */
+const NEXT_SHOT_MS = 1000;
+
 /**
- * Runs a brew without a view: it makes the parts and says in which order things happen. So far it
- * opens, stops, resumes and leaves a brew. What starts and resets one is still done by the graph
- * component, see FormerForm.
+ * Runs a brew without a view: it makes the parts and says in which order things happen. Only what
+ * starts a brew is still done by the graph component, see FormerForm.
  */
 export class BrewRun implements FormerFormSession {
   public readonly parts: BrewParts;
@@ -48,7 +50,8 @@ export class BrewRun implements FormerFormSession {
   /** The key of the message that the shot starts soon, while the user has to wait for that. */
   private readonly shotSoon = signal<string | undefined>(undefined);
   private form: Partial<FormerForm> = {};
-  private readonly moments: Subscription | undefined;
+  /** Closed once the brew was left. */
+  private readonly life = new Subscription();
 
   /** The machine of the method was not found yet, so nobody knows what it measures. */
   private readonly looksForMachine = computed(() => {
@@ -104,12 +107,17 @@ export class BrewRun implements FormerFormSession {
       withMilliseconds: () => app.settings().brew_milliseconds,
       marks: () => options.marks?.() ?? [],
     });
-    this.devices = new BrewDevices(this.parts, app);
+    this.devices = new BrewDevices(this.parts, {
+      app,
+      areFree: () => !this.life.closed && !this.progress.records(),
+    });
     // Before all else that hears a tick, as the brew can be over with it: what shows the time
     // finds the clock standing then.
     this.clock.ticks$.subscribe(() => this.timeChanged());
-    this.moments = options.machine?.moments$.subscribe((moment) =>
-      this.progress.pass(() => this.machineChangesHands(moment)),
+    this.life.add(
+      options.machine?.moments$.subscribe((moment) =>
+        this.progress.pass(() => this.machineChangesHands(moment)),
+      ),
     );
   }
 
@@ -200,6 +208,9 @@ export class BrewRun implements FormerFormSession {
       this.devices.stop(cause);
       this.clockChanged();
     });
+    if (this.mode.shots === 'series' && this.parts.machineLink.part()) {
+      this.life.add(timer(NEXT_SHOT_MS).subscribe(() => void this.reset()));
+    }
   }
 
   public resume(by: StartCause): void {
@@ -213,6 +224,22 @@ export class BrewRun implements FormerFormSession {
       this.form.goesOn?.();
       this.clock.resume();
       this.clockChanged();
+    });
+  }
+
+  public async reset(): Promise<void> {
+    const hadData = this.parts.recorder.hasData();
+    const scale = this.progress.pass(() => this.throwAway());
+    const setBack = () => this.devices.setBack(scale);
+    if (!hadData && !this.parts.hasDevice()) {
+      await setBack();
+      return;
+    }
+    const { cover = (work) => work() } = this.options;
+    await cover(async () => {
+      if (await setBack()) {
+        await this.form.isSetBack?.();
+      }
     });
   }
 
@@ -266,15 +293,27 @@ export class BrewRun implements FormerFormSession {
 
   /** For good: from then on nothing runs, is sent or told. */
   public dispose(): void {
-    this.moments?.unsubscribe();
+    this.life.unsubscribe();
     this.progress.end();
     this.parts.dispose();
   }
 
-  /** No tick says that it was started or stopped. */
+  /** No tick says that it was started, stopped or reset. */
   private clockChanged(): void {
     this.options.clockChanged?.();
     this.timeChanged();
+  }
+
+  /** At once, as the next brew can begin while the devices are still set back. */
+  private throwAway(): ScaleOfBrew {
+    // The shot that a view gets of it is made of them.
+    this.parts.measuredValues.tell();
+    this.progress.resets();
+    this.isIgnored.set(false);
+    const scale = this.devices.release();
+    this.shot.clear();
+    this.clockChanged();
+    return scale;
   }
 
   /** The reports of its machine would go on into the finished brew, so that is read no more first. */

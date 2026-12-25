@@ -17,7 +17,7 @@ describe('BrewBrewingComponent bar', () => {
     startListening: () => void;
     pauseTimer: (_type: string) => void;
     __resumeTimer: () => void;
-    reset: (_resetButtons: boolean) => void;
+    reset: () => void;
     __tareScale: () => void;
     ignoreScaleWeight: () => void;
     unignoreScaleWeight: () => void;
@@ -84,7 +84,7 @@ describe('BrewBrewingComponent bar', () => {
     component.barPressed('resume');
     expect(timer.__resumeTimer).toHaveBeenCalledTimes(1);
     component.barPressed('reset');
-    expect(timer.reset).toHaveBeenCalledWith(true);
+    expect(timer.reset).toHaveBeenCalledTimes(1);
     component.barPressed('tare');
     expect(timer.__tareScale).toHaveBeenCalledTimes(1);
   });
@@ -179,7 +179,7 @@ describe('BrewBrewingComponent bar', () => {
 
     announce.calls.reset();
     component.barPressed('stopWaiting');
-    expect(timer.reset).toHaveBeenCalledOnceWith(true);
+    expect(timer.reset).toHaveBeenCalledTimes(1);
     expect(announce).toHaveBeenCalledOnceWith('BREW_BAR.WAITING_STOPPED');
   });
 

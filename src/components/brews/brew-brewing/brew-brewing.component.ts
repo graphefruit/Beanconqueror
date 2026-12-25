@@ -312,7 +312,7 @@ const TIMER_BAR_ACTIONS: Partial<
   waitForScale: (_timer) => _timer.startListening(),
   finish: (_timer) => _timer.pauseTimer('button'),
   resume: (_timer) => _timer.__resumeTimer(),
-  reset: (_timer) => _timer.reset(true),
+  reset: (_timer) => _timer.reset(),
   tare: (_timer) => _timer.__tareScale(),
   bloom: (_timer) => _timer.bloomTime(),
   drip: (_timer) => _timer.dripTime(),
@@ -868,7 +868,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   private stopWaiting(_timer: BrewTimerComponent): void {
     const forMachine = this.brewBrewingGraphEl?.awaitsShot() === true;
     if (forMachine) {
-      _timer.reset(true);
+      _timer.reset();
     } else {
       this.endWaitForScale();
     }
@@ -1709,6 +1709,38 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
         void this.maximizeFlowGraph();
       }
     }
+    if (event.kind === 'reset') {
+      this.takeReset(event.shot !== undefined);
+    }
+  }
+
+  /** What was here is thrown away. `wasBrewed`: it was more than the wait for the machine. */
+  private takeReset(wasBrewed: boolean): void {
+    const { parts, progress } = this.session();
+    if (this.isEdit && parts.hasDevice()) {
+      this.dropStoredGraph();
+    }
+    if (progress.phase() === 'waiting') {
+      // The wait for the first weight begins with it. Times taken over from the last brew stay
+      // until this one takes its own; those of an edited brew belong to the run this one replaces.
+      if (this.isEdit) {
+        this.clearTakenTimes();
+      }
+      return;
+    }
+    this.endAutomaticSave();
+    const hasRun = this.measured.has('brew_time');
+    if (hasRun && !wasBrewed) {
+      // The timer ran, but no brew: the times stay.
+      this.measured.delete('brew_time');
+    } else {
+      this.clearTakenTimes();
+      if (hasRun) {
+        this.forgetMeasured();
+      }
+    }
+    this.scaleRecording.set(false);
+    this.liveViewReturns = false;
   }
 
   /**
@@ -1716,8 +1748,9 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
    * was before it: a brew that still runs is over then, and nobody waits for one any more.
    */
   public endForImport(): void {
-    if (this.session().progress.awaitsShot()) {
-      this.timer?.reset();
+    const session = this.session();
+    if (session.progress.awaitsShot()) {
+      void session.reset();
       return;
     }
     this.endWaitForScale();
@@ -1751,7 +1784,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
    * It is recorded anew. The file stays until the brew is saved, so that
    * leaving the form without saving keeps the graph.
    */
-  public dropStoredGraph(): void {
+  private dropStoredGraph(): void {
     this.data.flow_profile = '';
   }
 
@@ -1799,9 +1832,10 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   }
 
   /** Bloom time and first drip belong to the run that is thrown away, also when typed in. */
-  public clearTakenTimes(): void {
+  private clearTakenTimes(): void {
     this.clearBloomingTime();
     this.clearFirstDrip();
+    this.writeCalculatedCoffeeBrewTime();
   }
 
   // The field is set back, too: with setTime(0, 0) it would keep its milliseconds.
@@ -1976,6 +2010,11 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
           this.data.coffee_first_drip_time,
         ],
         clockChanged: () => this.takeTime(),
+        cover: async (work) => {
+          await this.uiAlert.showLoadingSpinner();
+          await work();
+          await this.uiAlert.hideLoadingSpinner();
+        },
       }),
     );
     session.readings.changes$.subscribe(() => this.takeMeasured());
@@ -2048,7 +2087,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     this.changeDetectorRef.markForCheck();
   }
 
-  /** The clock was started, reset or set here. */
+  /** The clock was started or set here. */
   protected clockChanged(): void {
     this.brewTimeTicked();
     this.session().timeChanged();
@@ -2495,24 +2534,6 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
         this.hapticService.vibrate();
       }
     }
-  }
-
-  public async timerReset(_event) {
-    this.endAutomaticSave();
-    if (this.brewBrewingGraphEl.awaitsShot()) {
-      // The timer ran, but no brew: the times stay.
-      this.measured.delete('brew_time');
-    } else {
-      this.clearTakenTimes();
-    }
-    const reset = this.brewBrewingGraphEl.timerReset();
-    // Not after it: the next brew can begin while the devices are still set back.
-    if (this.measured.has('brew_time')) {
-      this.forgetMeasured();
-    }
-    this.scaleRecording.set(false);
-    this.liveViewReturns = false;
-    await reset;
   }
 
   /** The brew is saved: what the clocks of the user count until now belongs to it. */

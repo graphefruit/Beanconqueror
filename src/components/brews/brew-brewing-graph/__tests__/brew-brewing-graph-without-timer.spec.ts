@@ -55,6 +55,8 @@ describe('BrewBrewingGraphComponent before the form has its timer', () => {
   });
 
   it('ignores the timer buttons of the scale', async () => {
+    const told: string[] = [];
+    hand.run.events$.subscribe(({ kind }) => told.push(kind));
     scale.pressButton(SCALE_TIMER_COMMAND.START);
     scale.pressButton(SCALE_TIMER_COMMAND.STOP);
     scale.pressButton(SCALE_TIMER_COMMAND.RESET);
@@ -63,6 +65,7 @@ describe('BrewBrewingGraphComponent before the form has its timer', () => {
     await new Promise((resolve) => setTimeout(resolve));
 
     expect(unhandledErrors).toEqual([]);
+    expect(told).toEqual(['resetAtScale']);
   });
 
   it('moves the maximized graph along without reading a timer', () => {

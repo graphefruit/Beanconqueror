@@ -213,7 +213,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       });
     }
 
-    it('writes the coffee brew time after the first drip while the brew time runs', () => {
+    it('writes the coffee brew time after the first drip while the brew time runs, and anew with a reset', () => {
       spyOn(UISettingsStorage, 'getInstance').and.returnValue({
         getSettings: () => settings,
       } as UISettingsStorage);
@@ -228,6 +228,12 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       component.brewTimeTicked();
 
       expect(shown.textContent).toBe('0:22');
+
+      // The first drip is gone as well by then.
+      component.timer = timerField(0, 0) as unknown as typeof component.timer;
+      component.brewTimeTicked();
+      void hand.run.reset();
+      expect(shown.textContent).toBe('0:00');
     });
 
     it('sets the first drip time to the running brew time', () => {
@@ -322,10 +328,9 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     });
 
     it('leaves what was weighed with a tap when only an entered time is reset, as no brew is thrown away', async () => {
-      Object.assign(graph, { timerReset: () => Promise.resolve() });
       component.bluetoothScaleSetBrewQuantityWeight();
 
-      await component.timerReset(undefined);
+      void hand.run.reset();
 
       expect(data.brew_quantity).toBe(356.4);
       // Saving keeps it, also where its field is not shown.
@@ -333,16 +338,12 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     });
   });
 
-  it('clears bloom time and first drip with the reset, also in the barista mode, but not in the wait for the machine', async () => {
+  it('clears bloom time and first drip with the reset, also in the barista mode, but neither in the wait for the machine nor for the first weight', () => {
     const fields = {
       brewCoffeeBloomingTime: { initTimer: jasmine.createSpy('bloom') },
       brewFirstDripTime: { initTimer: jasmine.createSpy('drip') },
     };
     Object.assign(component, { ...fields, baristamode: true });
-    Object.assign(graph, {
-      timerReset: () => Promise.resolve(),
-      awaitsShot: () => true,
-    });
     const taken = {
       coffee_blooming_time: 10,
       coffee_blooming_time_milliseconds: 300,
@@ -351,11 +352,19 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     };
     Object.assign(data, taken);
 
-    await component.timerReset(undefined);
+    // The timer runs in that.
+    hand.run.progress.waits('machine');
+    component.noteMeasured('brew_time');
+    void hand.run.reset();
     expect(data).toEqual(jasmine.objectContaining(taken));
 
-    Object.assign(graph, { awaitsShot: () => false });
-    await component.timerReset(undefined);
+    hand.run.progress.pass(() => {
+      void hand.run.reset();
+      hand.run.progress.waits('scale');
+    });
+    expect(data).toEqual(jasmine.objectContaining(taken));
+
+    void hand.run.reset();
     expect(data).toEqual(
       jasmine.objectContaining({
         coffee_blooming_time: 0,
@@ -367,6 +376,19 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     for (const { initTimer } of Object.values(fields)) {
       expect(initTimer).toHaveBeenCalledTimes(1);
     }
+  });
+
+  it('clears those of an edited brew also with the wait for the first weight, which records it anew', () => {
+    component.isEdit = true;
+    Object.assign(data, { coffee_blooming_time: 8, coffee_first_drip_time: 6 });
+
+    hand.run.progress.pass(() => {
+      void hand.run.reset();
+      hand.run.progress.waits('scale');
+    });
+
+    expect(data.coffee_blooming_time).toBe(0);
+    expect(data.coffee_first_drip_time).toBe(0);
   });
 
   /** The session has these by now, and the form hears of it. */
@@ -409,33 +431,50 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     ]);
   });
 
-  it('gives an amount back with the reset also where a machine has weighed next to nothing', async () => {
-    Object.assign(graph, { timerReset: () => Promise.resolve() });
+  it('gives an amount back with the reset also where a machine has weighed next to nothing', () => {
     data.brew_beverage_quantity = 31.3;
+    hand.run.progress.begins('button');
     component.noteMeasured('brew_time');
     measure({ beverage: 0 });
     expect(data.brew_beverage_quantity).toBe(0);
 
-    await component.timerReset('');
+    void hand.run.reset();
     expect(data.brew_beverage_quantity).toBe(31.3);
+    expect(component.measured.size).toBe(0);
   });
 
   it('forgets a brew at once, as the next one can weigh while the devices are still set back', async () => {
-    let devicesSetBack: () => void;
-    Object.assign(graph, {
-      timerReset: () =>
-        new Promise<void>((resolve) => (devicesSetBack = resolve)),
-    });
+    hand.connect(new SayingScale());
+    hand.run.progress.begins('button');
     component.noteMeasured('brew_time');
     component.takeWeighed('water', 250);
 
-    const reset = component.timerReset('');
+    const reset = hand.run.reset();
     expect(data.brew_quantity).toBe(0);
     component.takeWeighed('water', 3);
-    devicesSetBack();
     await reset;
 
     expect(data.brew_quantity).toBe(3);
+  });
+
+  describe('of a stored brew that is recorded anew', () => {
+    const FILE = 'brews/brew-1_flow_profile.json';
+
+    beforeEach(() => {
+      data.flow_profile = FILE;
+      component.isEdit = true;
+    });
+
+    it('drops its graph where a device is there, whose file stays until the brew is saved', () => {
+      hand.connect(new SayingScale());
+      void hand.run.reset();
+      expect(data.flow_profile).toBe('');
+    });
+
+    it('keeps its graph where nothing is connected that could record another one', () => {
+      void hand.run.reset();
+      expect(data.flow_profile).toBe(FILE);
+    });
   });
 
   describe('beverage quantity calculator', () => {
@@ -707,7 +746,6 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       settings.brew_save_automatic_active = true;
       settings.brew_save_automatic_active_delay = 4;
       Object.assign(graph, {
-        timerReset: () => Promise.resolve(),
         destroy: () => undefined,
       });
       Object.assign(component, {
@@ -862,7 +900,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
         name: 'the brew goes on',
         leave: () => hand.run.resume('button'),
       },
-      { name: 'the brew is reset', leave: () => component.timerReset('') },
+      { name: 'the brew is reset', leave: () => hand.run.reset() },
       {
         name: 'the brew is saved by hand or the form closes',
         leave: () => component.endAutomaticSave(),

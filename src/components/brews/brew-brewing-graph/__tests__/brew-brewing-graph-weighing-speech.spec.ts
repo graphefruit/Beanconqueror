@@ -196,8 +196,7 @@ describe('BrewBrewingGraphComponent spoken scale weight', () => {
     await advance(500);
     textToSpeech.speak.calls.reset();
 
-    void component.timerReset();
-    hand.run.clock.reset();
+    void hand.run.reset();
     await advance(200);
     scale.weigh(18.26);
     await advance(500);

@@ -73,7 +73,9 @@ export class SessionByHand {
     readonly settings?: Partial<ISettings>;
     readonly hasBluetooth?: boolean;
     readonly isDrawn?: boolean;
-  } & Partial<Pick<FormerFormOptions, 'clockChanged' | 'marks'>> = {}) {
+  } & Partial<
+    Pick<FormerFormOptions, 'clockChanged' | 'cover' | 'marks'>
+  > = {}) {
     this.set(settings);
     this.machine = {
       connection: this.connection.asReadonly(),

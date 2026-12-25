@@ -23,11 +23,12 @@ const nothing = () => undefined;
 export class BrewByHand implements FormerForm {
   /** That of this brew: the session does not keep it yet. */
   public drip: ClockTime | undefined;
-  private nextShot: ReturnType<typeof setTimeout> | undefined;
 
   // What a view does with it.
   public readonly busy = nothing;
   public readonly goesOn = nothing;
+  public readonly stops = nothing;
+  public readonly isSetBack = () => Promise.resolve();
   public readonly named = nothing;
   public readonly notice = nothing;
   public readonly silent = nothing;
@@ -46,6 +47,11 @@ export class BrewByHand implements FormerForm {
       button: (command) =>
         session.progress.pass(() => this.scaleButtonPressed(command)),
     });
+    session.events$.subscribe(({ kind }) => {
+      if (kind === 'reset') {
+        this.drip = undefined;
+      }
+    });
   }
 
   public async start(by: StartCause): Promise<void> {
@@ -57,35 +63,6 @@ export class BrewByHand implements FormerForm {
       parts.clock.start();
       this.session.timeChanged();
     });
-  }
-
-  public async reset(): Promise<void> {
-    const { parts, progress } = this.session;
-    const { brewEnd, brewSources, machineLink, readingPath, scaleLink } = parts;
-    const isRead = scaleLink.readsConnected();
-    const hasWeighed = parts.sources().weight === 'scale';
-    progress.pass(() => {
-      parts.measuredValues.tell();
-      progress.resets();
-      parts.weightStops.forget();
-      readingPath.stopRecording();
-      scaleLink.releaseRecording();
-      brewSources.release();
-      parts.replaceRecording();
-      brewEnd.forget();
-      machineLink.reset();
-      this.drip = undefined;
-      parts.clock.reset();
-      this.session.timeChanged();
-    });
-    if (isRead) {
-      await (hasWeighed ? scaleLink.setBackAfterBrew() : scaleLink.setBack());
-    }
-    machineLink.listenBetweenShots();
-    if (!progress.records()) {
-      readingPath.showScale();
-      parts.sensorLinks.reset();
-    }
   }
 
   public scaleCame(): void {
@@ -110,17 +87,6 @@ export class BrewByHand implements FormerForm {
       parts.readingPath.takeLastAmount();
       parts.measuredValues.tell();
     });
-  }
-
-  /** The brew is left, so its next shot is waited for no more. */
-  public dispose(): void {
-    clearTimeout(this.nextShot);
-  }
-
-  public stops(): void {
-    if (this.session.mode.shots === 'series') {
-      this.nextShot = setTimeout(() => void this.reset(), 1000);
-    }
   }
 
   public firstDrip(): void {

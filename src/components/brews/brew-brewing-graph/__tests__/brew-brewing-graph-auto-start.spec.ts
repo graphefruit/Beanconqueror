@@ -4,7 +4,6 @@ import {
 } from '../../../../brew-session/__tests__/linked-scale';
 import { SessionByHand } from '../../../../brew-session/__tests__/session-by-hand';
 import type { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
-import { formOf } from './form-of';
 import { graphOn } from './graph-on';
 
 /**
@@ -43,10 +42,7 @@ describe('BrewBrewingGraphComponent automatic start', () => {
     component = graphOn(hand, {
       data: {},
       bleManager: { getScale: () => scale },
-      brewComponent: {
-        timerStartPressed,
-        timer: { resetWithoutEmit: () => Promise.resolve() },
-      },
+      brewComponent: { timerStartPressed },
       uiAlert: jasmine.createSpyObj('UIAlert', {
         showLoadingSpinner: Promise.resolve(),
         hideLoadingSpinner: Promise.resolve(),
@@ -54,7 +50,7 @@ describe('BrewBrewingGraphComponent automatic start', () => {
       uiToast: jasmine.createSpyObj('UIToast', ['showInfoToast']),
       uiLog,
       changeDetectorRef: { markForCheck },
-      resetRecording: () => Promise.resolve(),
+      showAnew: () => Promise.resolve(),
     });
   });
 
@@ -74,28 +70,6 @@ describe('BrewBrewingGraphComponent automatic start', () => {
 
     expect(timerStartPressed).toHaveBeenCalledOnceWith('scaleWeight');
     expect(markForCheck).toHaveBeenCalled();
-  });
-
-  it('clears the bloom time and the first drip of an edited brew with the wait, which records it anew', async () => {
-    const times = { coffee_blooming_time: 8, coffee_first_drip_time: 6 };
-    for (const isEdit of [false, true]) {
-      Object.assign(component, {
-        isEdit,
-        brewComponent: formOf(component.data, component.brewComponent),
-      });
-      Object.assign(component.data, times);
-
-      await component.startListeningToScaleChange(undefined);
-
-      const { coffee_blooming_time, coffee_first_drip_time } = component.data;
-      expect({ coffee_blooming_time, coffee_first_drip_time })
-        .withContext(isEdit ? 'edited' : 'new')
-        .toEqual(
-          isEdit
-            ? { coffee_blooming_time: 0, coffee_first_drip_time: 0 }
-            : times,
-        );
-    }
   });
 
   it('marks the form only once the start is done', async () => {

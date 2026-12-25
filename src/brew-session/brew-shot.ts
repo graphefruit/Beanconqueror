@@ -90,7 +90,7 @@ export class BrewShot {
    * away. Only that, which something has stopped, can go on from where it was.
    */
   public show(shot: LoadedShot | undefined): Shot | undefined {
-    this.replace(shot?.flow);
+    this.clear(shot?.flow);
     if (!shot) {
       return undefined;
     }
@@ -118,8 +118,8 @@ export class BrewShot {
     };
   }
 
-  /** Nothing of the one before is left, but for that graph. */
-  private replace(flow?: BrewFlow): void {
+  /** Nothing of it is left, and only that graph lies there, if there is one. */
+  public clear(flow?: BrewFlow): void {
     const { brewEnd, brewSources, clock, machineLink, weightStops } =
       this.parts;
     brewSources.release();

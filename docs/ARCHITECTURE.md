@@ -1967,8 +1967,8 @@ The brew form and its parts reference each other directly, up and down the
 
 ```mermaid
 flowchart LR
-    Form[BrewBrewingComponent<br/>brew form, 2900 lines]
-    Graph[BrewBrewingGraphComponent<br/>graph, start of a brew, 1980 lines]
+    Form[BrewBrewingComponent<br/>brew form, 2950 lines]
+    Graph[BrewBrewingGraphComponent<br/>graph, start of a brew, 1900 lines]
     Dev[BrewBrewingPreparationDeviceComponent<br/>machine of the brew, 1900 lines]
     Timer[BrewTimerComponent<br/>timer of the brew]
     Flow[BrewFlowComponent<br/>live view, a modal]
@@ -1988,9 +1988,9 @@ flowchart LR
 
 - `brewComponent` is passed as `[brewComponent]='this'` from
   `src/components/brews/brew-brewing/brew-brewing.component.html`.
-- `brewComponent` stands in 21 lines of the graph component: a third of them go on
-  to the timer. The machine and the brew session come to it as inputs. The machine part has
-  it in 6 lines and reads the form in 28 more through a variable (2026-12-25,
+- `brewComponent` stands in 17 lines of the graph component, in five of them on the way
+  to a timer of the form. The machine and the brew session come to it as inputs. The machine part has
+  it in 6 lines and reads the form in 32 more through a variable (2026-12-25,
   `grep -c brewComponent <file>`). These numbers only fall: nothing new takes
   `brewComponent`.
 - The form opens the brew session (`openForFormerForm()`), as only it knows what page it
@@ -2240,13 +2240,19 @@ rules, data classes, interfaces src/stores/**/*-rules.ts, src/brew-session/rules
   was so far. `BrewParts` (`src/brew-session/brew-parts.ts`) makes them. What a part asks
   is answered there out of the others, and what one tells is done there with the others.
 - `BrewRun` (`src/brew-session/brew-run.ts`) is a session: it says in which order things
-  happen as the brew opens, stops, goes on and is left. What starts and resets it still
-  sits in the [components of the brew form](#coupling-in-the-brew-area) and moves over step
-  by step. What several parts have of its shot is one thing in `BrewShot` (`brew-shot.ts`
+  happen as the brew opens, stops, goes on, is reset and is left. What starts it still sits
+  in the [components of the brew form](#coupling-in-the-brew-area) and moves over step by
+  step. What several parts have of its shot is one thing in `BrewShot` (`brew-shot.ts`
   beside it), which makes the `Shot` that a view gets and shows another one in its place.
   What scale, sensors and machine are told with each step is in `BrewDevices`
   (`brew-devices.ts`). The brew form, the barista mode and the live view will then read the
   session. It hands measured values to whoever opened it and never writes into a `Brew`.
+- A reset throws the brew away at once: recording, measured values and clock are empty in
+  the same pass, so the next brew can begin while the devices are still set back.
+  The event has the shot that is gone, for whoever offers to bring it back. The form lays
+  its message over the app until the devices are ready (`cover`), and only where there is
+  one or something was recorded. A series does all of that by itself a second after each
+  shot of its machine, and looks for the next one then.
 - `load()` of a session shows a shot that was not brewed in it now: a stored one that is
   edited, an imported one, or one that was thrown away and comes back. No device hears of
   that. One that something has stopped can go on: its clock, its pause since then, its

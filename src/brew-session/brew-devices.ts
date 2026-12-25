@@ -3,15 +3,24 @@ import type { AppOfBrew, BrewParts } from './brew-parts';
 import type { BrewAtItsEnd, StopCause } from './rules/machine-stop-rules';
 import type { StartCause } from './rules/start-rules';
 
+export interface BrewDevicesOptions {
+  readonly app: Pick<AppOfBrew, 'hasBluetooth' | 'settings'>;
+  /** No brew has begun by now, and nobody has left. */
+  readonly areFree: () => boolean;
+}
+
+/** The scale beside a brew: 'weighed' has the coffee of that on it, 'idle' was only there. */
+export type ScaleOfBrew = 'weighed' | 'idle' | undefined;
+
 /**
- * What scale, sensors and machine are told as a brew opens, stops and goes on, and from when on
- * they are heard. In which moment of the brew that is, and what is recorded of it by then, is the
- * affair of whoever runs it.
+ * What scale, sensors and machine are told as a brew opens, stops, goes on and is thrown away, and
+ * from when on they are heard. In which moment of the brew that is, and what is recorded of it by
+ * then, is the affair of whoever runs it.
  */
 export class BrewDevices {
   constructor(
     private readonly parts: BrewParts,
-    private readonly app: Pick<AppOfBrew, 'hasBluetooth' | 'settings'>,
+    private readonly options: BrewDevicesOptions,
   ) {}
 
   /**
@@ -20,7 +29,7 @@ export class BrewDevices {
    */
   public async open(stored: boolean): Promise<boolean> {
     const { readingPath, scaleLink, sensorLinks } = this.parts;
-    if (!this.app.hasBluetooth || scaleLink.connected()) {
+    if (!this.options.app.hasBluetooth || scaleLink.connected()) {
       if (!stored && !(await this.setScaleBack())) {
         return false;
       }
@@ -61,8 +70,47 @@ export class BrewDevices {
     machineLink.resume();
   }
 
+  /**
+   * The brew that has held them is thrown away. Returns the scale that has to be set back after
+   * it: from now on another one can be heard, which had no part in that brew.
+   */
+  public release(): ScaleOfBrew {
+    const { madeUpReadings, readingPath, scaleLink, sources } = this.parts;
+    madeUpReadings?.stop();
+    readingPath.stopRecording();
+    scaleLink.doubleWeight(false);
+    const weighs = sources().weight === 'scale' ? 'weighed' : 'idle';
+    const scale = scaleLink.readsConnected() ? weighs : undefined;
+    scaleLink.releaseRecording();
+    return scale;
+  }
+
+  /**
+   * They get ready for the next brew, which can begin before that. Resolves to false if it has, or
+   * if nobody is there any more.
+   */
+  public async setBack(scale: ScaleOfBrew): Promise<boolean> {
+    const { machineLink, readingPath, scaleLink, sensorLinks } = this.parts;
+    if (scale) {
+      await (scale === 'weighed'
+        ? scaleLink.setBackAfterBrew()
+        : scaleLink.setBack());
+    }
+    // A series does so only once the scale is set back. That gives a shot the time to end which
+    // the app has not told to stop, or not with success: it would count as the next. Of any
+    // other the part of the machine knows that it is over.
+    machineLink.listenBetweenShots();
+    // A brew that began meanwhile has its devices from its start on.
+    if (!this.options.areFree()) {
+      return false;
+    }
+    readingPath.showScale();
+    sensorLinks.reset();
+    return true;
+  }
+
   private setScaleBack(): Promise<boolean> {
-    const settings = this.app.settings();
+    const settings = this.options.app.settings();
     return this.parts.scaleLink.setBack({
       tare: settings.bluetooth_scale_tare_on_brew === true,
       stopTimer: settings.bluetooth_scale_stop_timer_on_brew === true,
@@ -77,7 +125,7 @@ export class BrewDevices {
       weights: recorder.accepted,
       heardFor: scaleLink.heardFor(),
       minFlow:
-        this.app.settings()
+        this.options.app.settings()
           .bluetooth_scale_espresso_stop_on_no_weight_change_min_flow,
       hasTarget: weightStops.isStoppedAtWeight(),
       // The files of the first graphs lack the series.

@@ -138,7 +138,7 @@ class BareBrewDriver implements Bare {
         this.session.resume('button');
         break;
       case 'reset':
-        void this.form.reset();
+        void this.session.reset();
         // As long as the form takes, which shows a message until the devices are set back.
         await this.wait(900);
         break;
@@ -205,7 +205,7 @@ class BareBrewDriver implements Bare {
         asked.unsubscribe();
         this.session.progress.next(() =>
           action === 'reset'
-            ? void this.form.reset()
+            ? void this.session.reset()
             : this.session.stop('button'),
         );
       }
@@ -248,7 +248,6 @@ class BareBrewDriver implements Bare {
 
   public async leave(): Promise<void> {
     this.session.leave();
-    this.form.dispose();
     this.screen.destroy();
     this.method.giveBack();
     await advance();
@@ -293,6 +292,7 @@ class BareBrewDriver implements Bare {
         }),
         marks: () => [this.form.drip?.seconds ?? 0],
         clockChanged: () => undefined,
+        cover: (work) => work(),
       }),
     );
     this.form = new BrewByHand(this.session, settings);

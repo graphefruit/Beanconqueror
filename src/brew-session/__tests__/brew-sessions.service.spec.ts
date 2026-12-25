@@ -89,6 +89,7 @@ describe('A session that a screen has opened', () => {
         machine: { connection: signal(undefined), moments$ },
         marks: () => [],
         clockChanged: () => undefined,
+        cover: (work) => work(),
       }),
     );
     await session.open();

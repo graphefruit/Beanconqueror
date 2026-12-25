@@ -1,0 +1,279 @@
+import { SCALE_TIMER_COMMAND } from '../../classes/devices/bluetoothDevice';
+import { PreparationDeviceType } from '../../enums/preparationDevice/preparationDeviceType';
+import type { ISettings } from '../../interfaces/settings/iSettings';
+import { advance, useFakeClock } from '../../test-utils/fake-clock';
+import { BARISTA_SERIES, BREW_FORM, type BrewMode } from '../brew-modes';
+import type { BrewEvent, Shot } from '../brew-session';
+import type { FormerForm } from '../former-form';
+import type { MachineListener } from '../machines/brew-machine';
+import { SanremoBrewMachine } from '../machines/sanremo';
+import { DELAY } from './linked-scale';
+import { RecordedScale, SET_BACK } from './recorded-devices';
+import { SessionByHand } from './session-by-hand';
+
+/** A series waits so long after the stop of a shot. */
+const NEXT_SHOT_MS = 1000;
+
+/**
+ * What a reset throws away, and what happens until the next brew can begin. What the devices are
+ * told is in the specs of whole brews.
+ */
+describe('A brew session that throws its brew away', () => {
+  let hand: SessionByHand;
+  let scale: RecordedScale;
+  /** The machine reports with it, once the brew listens. */
+  let machine: MachineListener | undefined;
+  let told: BrewEvent[];
+  /** What happens, in turn. */
+  let happened: string[];
+
+  useFakeClock();
+
+  beforeEach(() => {
+    machine = undefined;
+    const part = SanremoBrewMachine.prototype;
+    spyOn(part, 'listen').and.callFake((listener) => {
+      machine = listener;
+      return () => (machine = undefined);
+    });
+    spyOn(part, 'stop').and.resolveTo('confirmed');
+    open();
+  });
+
+  afterEach(() => hand.run.dispose());
+
+  function open(
+    mode: BrewMode = BREW_FORM,
+    settings: Partial<ISettings> = {},
+  ): void {
+    hand?.run.dispose();
+    [told, happened] = [[], []];
+    hand = new SessionByHand({
+      mode,
+      settings: { bluetooth_command_delay: DELAY, ...settings },
+      clockChanged: () => happened.push('the form takes the time'),
+      cover: async (work) => {
+        happened.push('covered');
+        await work();
+        happened.push('uncovered');
+      },
+    });
+    scale = new RecordedScale();
+    hand.connect(scale);
+    hand.run.follow({
+      isSetBack: () => {
+        happened.push('the form is ready');
+        return Promise.resolve();
+      },
+    } as FormerForm);
+    hand.run.events$.subscribe((event) => {
+      told.push(event);
+      happened.push(event.kind);
+    });
+  }
+
+  /** It runs for that long with `grams` of coffee, and stops. */
+  async function brew(ms: number, grams = 20): Promise<void> {
+    hand.run.progress.begins('button');
+    hand.run.parts.brewSources.hold();
+    hand.run.parts.scaleLink.holdForRecording();
+    hand.run.parts.readingPath.recordScale();
+    hand.run.clock.start();
+    scale.put({ brew: grams });
+    await advance(ms - 100);
+    scale.report();
+    await advance(100);
+    hand.run.stop('button');
+  }
+
+  const setBack = async () => {
+    const isReady = hand.run.reset();
+    await advance(SET_BACK.length * DELAY);
+    await isReady;
+  };
+  /** The one that came with the last event of its kind. */
+  const shotOf = (kind: 'reset' | 'stopped'): Shot =>
+    told.filter((event) => event.kind === kind).at(-1)['shot' as never];
+
+  it('is before a brew at once, and a view gets the shot that is gone', async () => {
+    await brew(3000);
+    hand.run.resume('button');
+    hand.run.stop('button');
+    const shot = shotOf('stopped');
+    expect(hand.run.parts.recorder.flow.pauses.length).toBe(1);
+    let seconds: number;
+    hand.run.readings.changes$.subscribe(
+      (reading) => (seconds = reading.seconds),
+    );
+
+    void hand.run.reset();
+
+    expect(shotOf('reset')).toBe(shot);
+    expect(hand.run.state()).toEqual({ phase: 'before' });
+    expect(hand.run.clock.now()).toEqual({ seconds: 0, milliseconds: 0 });
+    expect(seconds).toBe(0);
+    expect(hand.run.measured()).toEqual({});
+    expect(hand.run.hasData()).toBeFalse();
+    expect(hand.run.parts.recorder.flow.pauses).toBeUndefined();
+    expect(hand.chart.pauses).toEqual([]);
+    expect(hand.run.parts.brewEnd.stoppedBy()).toBeNull();
+  });
+
+  it('has what a machine has weighed in its last second, which a view was not told yet', async () => {
+    const { measuredValues } = hand.run.parts;
+    hand.run.progress.begins('button');
+    hand.run.clock.start();
+    await advance(3000);
+    measuredValues.weighed('beverage', 1.6);
+    measuredValues.weighed('beverage', 2.4);
+    expect(hand.run.measured().beverage).toBe(1.6);
+
+    void hand.run.reset();
+
+    expect(shotOf('reset').measured.beverage).toBe(2.4);
+  });
+
+  it('covers the app until its devices and the form are ready for the next brew', async () => {
+    await brew(3000);
+    happened = [];
+    const { length } = scale.commands;
+
+    await setBack();
+
+    expect(happened).toEqual([
+      'the form takes the time',
+      'reset',
+      'covered',
+      'the form is ready',
+      'uncovered',
+    ]);
+    expect(scale.commands.slice(length)).toEqual(SET_BACK);
+    // It was tared with the coffee on it.
+    scale.put({ brew: 32 });
+    scale.report();
+    expect(hand.run.readings.latest().onScale).toBe(12);
+  });
+
+  it('has nothing to wait for where nothing is connected and nothing was recorded', async () => {
+    hand.connect(null);
+
+    await hand.run.reset();
+
+    expect(happened).toEqual(['the form takes the time', 'reset']);
+  });
+
+  it('leaves a brew that has begun meanwhile what it has', async () => {
+    await brew(3000);
+    happened = [];
+    const isReady = hand.run.reset();
+    hand.run.progress.begins('button');
+    hand.run.parts.scaleLink.holdForRecording();
+    hand.run.parts.readingPath.recordScale();
+
+    await advance(SET_BACK.length * DELAY);
+    await isReady;
+
+    expect(happened).not.toContain('the form is ready');
+    expect(scale.commands.slice(-1)).toEqual(['TARE']);
+    scale.put({ brew: 3 });
+    scale.report();
+    expect(hand.run.parts.recorder.flow.weight.length).toBe(1);
+  });
+
+  it('counts the weight of its scale again that was ignored', async () => {
+    hand.run.ignoreWeight(true);
+    await brew(3000);
+    void hand.run.reset();
+
+    hand.run.progress.begins('button');
+
+    expect(hand.run.state()).toEqual({
+      phase: 'running',
+      startedBy: 'button',
+      weightIgnored: false,
+    });
+  });
+
+  it('gives the shot back that was thrown away, to go on from it with its pause', async () => {
+    await brew(12_000);
+    void hand.run.reset();
+    await advance(5000);
+
+    hand.run.load(shotOf('reset'));
+    expect(hand.run.state()).toEqual({
+      phase: 'done',
+      shot: shotOf('stopped'),
+    });
+    hand.run.resume('button');
+    await advance(3000);
+    hand.run.stop('button');
+
+    expect(hand.run.clock.now().seconds).toBe(15);
+    expect(shotOf('stopped').flow.weight.length).toBe(1);
+    expect(shotOf('stopped').flow.pauses).toEqual([
+      { start: 11.999, duration: 5 },
+    ]);
+  });
+
+  describe('for the next shot of a series', () => {
+    beforeEach(() => {
+      open(BARISTA_SERIES);
+      hand.connectMachine({
+        type: PreparationDeviceType.SANREMO_YOU,
+        connected: true,
+        driver: {
+          hasStatus: () => true,
+          getShotReference: () => ({ kind: 'unknown' }),
+          getActualShotData: () => ({ statusPhase: 0 }),
+          sendYoumodFinalWeight: () => undefined,
+        },
+      });
+      hand.moments$.next({ kind: 'ready' });
+    });
+
+    it('does so a second after the stop, and listens once the scale is set back', async () => {
+      await brew(9000);
+      expect(machine).toBeUndefined();
+      await advance(NEXT_SHOT_MS - 1);
+      expect(hand.run.state().phase).toBe('done');
+
+      await advance(1);
+      expect(hand.run.state().phase).toBe('before');
+      expect(machine)
+        .withContext('while the scale is still set back')
+        .toBeUndefined();
+      await advance(SET_BACK.length * DELAY);
+      expect(machine).toBeDefined();
+    });
+
+    it('does nothing more once it was left', async () => {
+      await brew(9000);
+      hand.run.dispose();
+      const { length } = scale.commands;
+
+      await advance(NEXT_SHOT_MS + SET_BACK.length * DELAY);
+
+      expect(hand.run.clock.now().seconds).toBe(9);
+      expect(scale.commands.length).toBe(length);
+      expect(machine).toBeUndefined();
+    });
+  });
+
+  it('goes no further where it was left while the scale is still set back', async () => {
+    await brew(3000);
+    happened = [];
+    const isReady = hand.run.reset();
+    hand.run.dispose();
+    await advance(SET_BACK.length * DELAY);
+    await isReady;
+
+    expect(happened).toEqual([
+      'the form takes the time',
+      'reset',
+      'covered',
+      'uncovered',
+    ]);
+    expect(scale.commands.slice(-1)).toEqual(['TARE']);
+    expect(scale.commands).not.toContain(SCALE_TIMER_COMMAND.RESET);
+  });
+});

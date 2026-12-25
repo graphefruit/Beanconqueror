@@ -35,10 +35,12 @@ export interface FormerFormOptions extends BrewSessionOptions {
   /** The seconds of bloom and first drip as they stand in its fields: the form takes both by itself. */
   readonly marks: () => readonly number[];
   /**
-   * The session has started or stopped the clock, which no tick says. The form has the time
+   * The session has started, stopped or reset the clock, which no tick says. The form has the time
    * before the session goes by it, as with what the form does with the clock by itself.
    */
   readonly clockChanged: () => void;
+  /** Lays a message over the app, does the work once that is up, and takes it away after that. */
+  readonly cover: (work: () => Promise<void>) => Promise<void>;
 }
 
 /** What a session cannot do yet. The old form does it by itself, with the parts of the session. */
@@ -53,6 +55,11 @@ export interface FormerForm extends Omit<
   stops(): void;
   /** It goes on, and all of its devices know. */
   goesOn(): void;
+  /**
+   * It was thrown away, and its devices are ready for the next one. The app stays covered until
+   * the form is as well.
+   */
+  isSetBack(): Promise<void>;
 }
 
 /** The session as the old form has it: what it lends out goes into it step by step. */
@@ -73,6 +80,8 @@ export interface FormerFormSession extends Omit<BrewSession, StillInForm> {
   stop(cause: StopCause): void;
   /** Goes on after a stop with the same recording, and starts no machine. */
   resume(by: StartCause): void;
+  /** Resolves once the devices are ready for the next brew, which can begin before that. */
+  reset(): Promise<void>;
   /** Until its first start, wait or reset a stored brew is as it was stored, and no device has a part in it. */
   isAsStored(): boolean;
   /** Somebody has started, stopped or set the clock: its ticks the session hears by itself. */

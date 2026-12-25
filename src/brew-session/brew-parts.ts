@@ -191,6 +191,13 @@ export class BrewParts {
     this.measuredValues.clear();
   }
 
+  /** Any device of the app is connected, also one that the brew takes nothing from. */
+  public hasDevice(): boolean {
+    const { pressureConnected, scale, temperatureConnected } =
+      this.options.app.devices;
+    return !!scale() || pressureConnected() || temperatureConnected();
+  }
+
   /** Ends all of them for good: nothing is heard, told or sent any more, and nothing runs. */
   public dispose(): void {
     this.readingPath.dispose();

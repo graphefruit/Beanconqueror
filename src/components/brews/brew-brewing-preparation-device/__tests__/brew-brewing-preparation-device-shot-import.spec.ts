@@ -83,7 +83,6 @@ describe('BrewBrewingPreparationDeviceComponent - importing a shot', () => {
         loadShot,
         session: () => hand.run,
         awaitsShot: () => false,
-        timerReset: () => Promise.resolve(),
       },
     }) as BrewBrewingComponent;
     addAndConfirm = jasmine
@@ -318,28 +317,26 @@ describe('BrewBrewingPreparationDeviceComponent - importing a shot', () => {
   describe('into a brew whose quantity was entered', () => {
     beforeEach(() => (formBrew.brew_beverage_quantity = 40));
 
-    it('gives that back with a reset, also after a second import', async () => {
+    // What a reset gives back is in the specs of the form.
+    const forReset = () => form.measured.get('brew_beverage_quantity');
+
+    it('keeps that for a reset to give back, also after a second import', async () => {
       await component.importShot();
       choice = { shot: { ...SHOT, id: 8, beverageQuantity: 38 } };
       await component.importShot();
+
       expect(formBrew.brew_beverage_quantity).toBe(38);
-
-      await form.timerReset(undefined);
-
-      expect(formBrew.brew_beverage_quantity).toBe(40);
-      expect(form.measured.size).toBe(0);
+      expect(forReset()).toBe(40);
+      expect(form.measured.has('brew_time')).toBeTrue();
     });
 
-    it('gives it back with a reset also when the scale had weighed another one before the import', async () => {
+    it('keeps it for that also where the scale had weighed another one before an import that was taken back', async () => {
       form.takeWeighed('beverage', 35);
       await component.importShot();
       component.undoShotImport();
+
       expect(formBrew.brew_beverage_quantity).toBe(35);
-      form.noteMeasured('brew_time');
-
-      await form.timerReset(undefined);
-
-      expect(formBrew.brew_beverage_quantity).toBe(40);
+      expect(forReset()).toBe(40);
     });
 
     it('leaves it as entered when the shot has none', async () => {

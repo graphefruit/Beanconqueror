@@ -491,6 +491,13 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         this.showReading(reading),
       ),
     );
+    this.hears.add(
+      this.session().events$.subscribe(({ kind }) => {
+        if (kind === 'reset') {
+          this.importedSeries.set([]);
+        }
+      }),
+    );
   }
 
   public async instance() {
@@ -1041,8 +1048,9 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       'SCALE_RESET_TRIGGERED_TITLE',
       true,
     );
-    if (choice === 'YES') {
-      this.brewComponent.timer?.reset();
+    // A form that does not show the time brews nothing.
+    if (choice === 'YES' && this.brewComponent.timer) {
+      void this.session().reset();
       this.changeDetectorRef.markForCheck();
     }
   }
@@ -1225,82 +1233,13 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     return false;
   }
 
-  public timerReset(): Promise<void> {
-    return this.resetRecording();
-  }
-
-  private async resetRecording(): Promise<void> {
-    const { devices, hadData, setsScaleBack, hasWeighed } = this.progress.pass(
-      () => this.throwAway(),
-    );
-    if (!devices && !hadData) {
-      this.parts.sensorLinks.reset();
-      this.lookForNextShot();
-      return;
-    }
-    if (devices && this.isEdit) {
-      this.brewComponent.dropStoredGraph();
-    }
-    await this.uiAlert.showLoadingSpinner();
-    if (setsScaleBack) {
-      await (hasWeighed
-        ? this.scaleLink.setBackAfterBrew()
-        : this.scaleLink.setBack());
-    }
-    this.lookForNextShot();
-    // A brew that began meanwhile has its devices from its start on.
-    if (!this.left && !this.progress.records()) {
-      await this.showDevicesAnew();
-      // Give the buttons a bit of time, 100ms won't be an issue for user flow
-      await sleep(200);
-    }
-    await this.uiAlert.hideLoadingSpinner();
-  }
-
   /**
-   * At once, as the next brew can begin while the devices are still set back. Returns what was
-   * there, for what has to be set back.
+   * The scale is shown all the time, and its weight said. The app stays covered a moment longer
+   * than that takes, so that the buttons are ready as well.
    */
-  private throwAway() {
-    this.parts.measuredValues.tell();
-    this.progress.resets();
-    this.parts.weightStops.forget();
-    this.parts.madeUpReadings?.stop();
-    // From its release on, another scale can be heard, too. That one had no part
-    // in the brew, so it is not set back.
-    this.parts.readingPath.stopRecording();
-    this.scaleLink.doubleWeight(false);
-    const setsScaleBack = this.scaleLink.readsConnected();
-    const hasWeighed = this.sources().weight === 'scale';
-    this.scaleLink.releaseRecording();
-    this.parts.brewSources.release();
-    const hadData = this.parts.recorder.hasData();
-    this.clearRecording();
-    this.parts.brewEnd.forget();
-    this.parts.machineLink.reset();
-    const devices =
-      !!this.bleManager.getScale() ||
-      this.deviceState.pressureConnected() ||
-      this.deviceState.temperatureConnected();
-    return { devices, hadData, setsScaleBack, hasWeighed };
-  }
-
-  /**
-   * The barista mode looks for the next shot only once the scale is set back. That gives
-   * one the time to end which the app has not told to stop, or not with success: it would
-   * count as the next. Of any other the part of the machine knows that it is over.
-   */
-  private lookForNextShot(): void {
-    this.parts.machineLink.listenBetweenShots();
-  }
-
-  /** The scale is shown all the time; a sensor only where it can start the next brew. */
-  private async showDevicesAnew(): Promise<void> {
+  private async showAnew(): Promise<void> {
     // 551 - Always attach to flow change, even when reset is triggerd
-    this.parts.readingPath.showScale();
     this.attachToTextToSpeechChange();
-
-    this.parts.sensorLinks.reset();
 
     //Check if we have an reference flow, and when reset, preset it again
     if (this.isEdit && this.data.reference_flow_profile) {
@@ -1308,6 +1247,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     }
 
     this.redrawGraph();
+    // Give the buttons a bit of time, 100ms won't be an issue for user flow
+    await sleep(200);
   }
 
   /** What the session leaves to the form of what its parts tell. */
@@ -1337,7 +1278,14 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         }
       },
       startsLate: () => this.beginLate(),
-      stops: () => this.brewStops(),
+      isSetBack: () => this.showAnew(),
+      stops: () => {
+        // The spoken weight stays attached: it is silent until the brew goes on.
+        this.speakBrewEnd();
+        // A stopped brew is shown whole.
+        this.updateChart();
+        this.changeDetectorRef.markForCheck();
+      },
       goesOn: () => {
         if (this.scaleLink.readsConnected()) {
           this.attachToTextToSpeechChange();
@@ -1383,20 +1331,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       void this.scaleLink.tare();
     }
     this.changeDetectorRef.markForCheck();
-  }
-
-  /** The spoken weight stays attached: it is silent until the brew goes on. */
-  private brewStops(): void {
-    this.speakBrewEnd();
-    // A stopped brew is shown whole.
-    this.updateChart();
-    this.changeDetectorRef.markForCheck();
-    if (this.isSeries() && this.machineOfBrew()) {
-      //Let this timeout stand, we don't want to have an await
-      setTimeout(() => {
-        this.brewComponent.timer?.reset();
-      }, 1000);
-    }
   }
 
   /**
@@ -1618,15 +1552,9 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
       this.parts.sensorLinks.zeroPressure();
 
-      // Times taken over from the last brew stay until this one takes its own;
-      // those of an edited brew belong to the run this one replaces.
-      if (this.isEdit) {
-        this.brewComponent.clearTakenTimes();
-      }
       const reset = this.progress.pass(() => {
-        const isSetBack = this.resetRecording();
+        const isSetBack = this.session().reset();
         // Not after it: a sensor can start the brew before the scale is set back.
-        this.brewComponent.timer?.resetWithoutEmit(false);
         this.progress.waits('scale');
         return isSetBack;
       });
