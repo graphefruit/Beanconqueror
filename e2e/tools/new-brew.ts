@@ -150,6 +150,7 @@ export const WAITING_SPECS: readonly string[] = [
   'src/brew-session/__tests__/xenia-shot.characterization.spec.ts',
   'src/brew-session/__tests__/youmod-shot.characterization.spec.ts',
   'src/components/brews/brew-brewing/__tests__/brew-brewing-one-of-two-cups.spec.ts',
+  'src/stores/baristamode/__tests__/barista-shot-kept.characterization.spec.ts',
   'src/test-utils/__tests__/brew-form-harness.spec.ts',
 
   // These read the views of today by their markup and go with them.
