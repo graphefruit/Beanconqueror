@@ -92,6 +92,21 @@ describe('Brew session', () => {
       expect(messages).toEqual([]);
     });
 
+    for (const [when, brew_milliseconds, ms] of [
+      ['the next second', false, 3000],
+      ['the next tick where the clock counts milliseconds', true, 2600],
+    ] as const) {
+      it(`shows the temperature that the machine is set to in its field with ${when}`, async () => {
+        const machine = new XeniaStub({ celsius: 93.4 });
+        const settings = { brew_milliseconds };
+        await startEspresso({ machine, scale: undefined, settings });
+        await driver.wait(2400);
+        expect(await driver.shown('temperature')).toBe('0');
+        await driver.wait(ms - 2400);
+        expect(await driver.shown('temperature')).toBe('93.4');
+      });
+    }
+
     it('keeps the temperature of the brew when the machine is set to less than 70 degrees', async () => {
       await startEspresso({ machine: new XeniaStub({ celsius: 65 }) });
       await driver.wait(3000);

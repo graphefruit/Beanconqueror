@@ -79,7 +79,7 @@
 
   <ion-item style="display:none"  lines="inset">
     <brew-timer #timer [clock]="clock" (bloomTimer)="setCoffeeBloomingTime($event)" (dripTimer)="setCoffeeDripTime($event)" (listeningToScaleChange)='startListeningToScaleChange($event)'
-                (timerTicked)="brewTimeTicked($event)" (timerStartPressed)="timerStartPressed($event)"
+                (clockChanged)="clockChanged()" (timerStartPressed)="timerStartPressed($event)"
                 (timerResumedPressed)="timerResumedPressed($event)" (timerPaused)="timerPaused($event)" (timerReset)="timerReset($event)"
                 (ignoreWeight)="ignoreWeightClicked()"
                 (unignoreWeight)="unignoreWeightClicked()"
@@ -465,7 +465,7 @@
 <ng-template #brewTimer>
   <ion-item lines="inset">
     <brew-timer #timer [clock]="clock" (bloomTimer)="setCoffeeBloomingTime($event)" (dripTimer)="setCoffeeDripTime($event)" (listeningToScaleChange)='startListeningToScaleChange($event)'
-                (timerTicked)="brewTimeTicked($event)" (timerStartPressed)="timerStartPressed($event)"
+                (clockChanged)="clockChanged()" (timerStartPressed)="timerStartPressed($event)"
                 (timerResumedPressed)="timerResumedPressed($event)" (timerPaused)="timerPaused($event)" (timerReset)="timerReset($event)"
                 (ignoreWeight)="ignoreWeightClicked()"
                 (unignoreWeight)="unignoreWeightClicked()"

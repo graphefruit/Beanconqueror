@@ -44,15 +44,15 @@ describe('BrewBrewingComponent brew time speech', () => {
     const show = (seconds: number, milliseconds = 0) => {
       timer.seconds = seconds;
       timer.milliseconds = milliseconds;
-      component.brewTimeTicked(undefined);
+      component.brewTimeTicked();
     };
     const start = () => {
       timer.running = true;
-      component.brewTimeTicked(undefined);
+      component.brewTimeTicked();
     };
     const pause = () => {
       timer.running = false;
-      component.brewTimeTicked(undefined);
+      component.brewTimeTicked();
     };
     const said = () => speech.speakTime.calls.allArgs().map(([text]) => text);
     return { show, start, pause, said };

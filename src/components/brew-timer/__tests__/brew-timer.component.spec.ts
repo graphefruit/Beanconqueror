@@ -1,4 +1,5 @@
 import { provideZonelessChangeDetection } from '@angular/core';
+import { outputToObservable } from '@angular/core/rxjs-interop';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ModalController, Platform } from '@ionic/angular';
@@ -8,7 +9,7 @@ import { Device, type DeviceInfo } from '@capacitor/device';
 import { DeviceWeb } from '@capacitor/device/dist/esm/web';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import moment from 'moment';
-import { Subject } from 'rxjs';
+import { merge, Subject } from 'rxjs';
 
 import en from '../../../assets/i18n/en.json';
 import { SessionClock } from '../../../brew-session/session-clock';
@@ -215,6 +216,16 @@ describe('BrewTimerComponent', () => {
     await advance(1000);
   }
 
+  /** The form listens to its clock as well as to the timer that shows it. */
+  function heardByForm(): Parameters<typeof recordTicks>[0] {
+    const timer = fixture.componentInstance;
+    return {
+      timerTicked: merge(clock.ticks$, outputToObservable(timer.clockChanged)),
+      getSeconds: () => timer.getSeconds(),
+      getMilliseconds: () => timer.getMilliseconds(),
+    };
+  }
+
   /** Sets a time in the time dialog. */
   async function pick(seconds: number): Promise<void> {
     picked = moment().startOf('day').add(seconds, 'seconds').toISOString();
@@ -348,7 +359,7 @@ describe('BrewTimerComponent', () => {
 
   it('tells the form the time at the start, once a second from then on, and at a pause', async () => {
     await open(false);
-    const ticks = recordTicks(fixture.componentInstance);
+    const ticks = recordTicks(heardByForm());
 
     press('start');
     await settle(2.4);
@@ -372,7 +383,7 @@ describe('BrewTimerComponent', () => {
 
   it('counts on from a stored time, whose milliseconds stay where only seconds are shown', async () => {
     await open(false, { seconds: 95, milliseconds: 950 });
-    const ticks = recordTicks(fixture.componentInstance);
+    const ticks = recordTicks(heardByForm());
 
     press('start');
     await settle(2);
@@ -388,7 +399,7 @@ describe('BrewTimerComponent', () => {
   it('tells the form every 10 ms where milliseconds are shown, and the exact time of a pause', async () => {
     settings.brew_milliseconds = true;
     await open(false, { seconds: 95, milliseconds: 980 });
-    const ticks = recordTicks(fixture.componentInstance);
+    const ticks = recordTicks(heardByForm());
     let toldAtPause: RecordedTick;
     fixture.componentInstance.timerPaused.subscribe(
       () => (toldAtPause = ticks.at(-1)),
@@ -591,7 +602,7 @@ describe('BrewTimerComponent', () => {
 
   it('tells the form once a second after a quick pause and resume', async () => {
     await open(false);
-    const ticks = recordTicks(fixture.componentInstance);
+    const ticks = recordTicks(heardByForm());
 
     press('start');
     await settle(2.4);
@@ -609,7 +620,7 @@ describe('BrewTimerComponent', () => {
 
   it('tells the form once a second when a machine starts the brew anew', async () => {
     await open(false);
-    const ticks = recordTicks(fixture.componentInstance);
+    const ticks = recordTicks(heardByForm());
 
     press('start');
     await settle(2.4);
@@ -733,14 +744,14 @@ describe('BrewTimerComponent without zone.js', () => {
     await open();
     const resets = jasmine.createSpy('timerReset');
     component.timerReset.subscribe(resets);
-    const ticks = jasmine.createSpy('timerTicked');
-    component.timerTicked.subscribe(ticks);
+    const ticks = jasmine.createSpy('ticks$');
+    clock.ticks$.subscribe(ticks);
 
     await fromCallback(() => component.startTimer());
     expect(buttons()).toEqual(['finish']);
 
     await new Promise((resolve) => setTimeout(resolve, 1100));
-    // The millisecond ticks run every 10 ms and each tells the form.
+    // The millisecond ticks run every 10 ms.
     expect(ticks.calls.count()).toBeGreaterThan(10);
     await fromCallback(() => component.pauseTimer('scaleButton'));
     expect(buttons()).toEqual(['reset', 'resume', 'save']);

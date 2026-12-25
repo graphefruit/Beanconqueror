@@ -166,7 +166,9 @@ describe('BrewBrewingGraphComponent devices on the first render', () => {
     state.setScale(new FakeScale());
     const component = create();
     Object.assign(component, {
-      brewComponent: { getTime: () => 0 },
+      brewComponent: {
+        clock: { now: () => ({ seconds: 0, milliseconds: 0 }) },
+      },
       data: {
         getPreparation: () => ({ style_type: PREPARATION_STYLE_TYPE.ESPRESSO }),
       },

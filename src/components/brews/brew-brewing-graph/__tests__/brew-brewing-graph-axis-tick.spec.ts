@@ -1,9 +1,5 @@
-import { linkScale } from '../../../../brew-session/__tests__/linked-scale';
 import { FlowSeriesBuffer } from '../../graph/flow-series-buffer';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
-import { linkMachineOf } from './machine-of-form';
-import { recorderWith } from './recorder-with';
-import { sourcesWith } from './sources-with';
 
 describe('BrewBrewingGraphComponent time axis on timer ticks', () => {
   let component: BrewBrewingGraphComponent;
@@ -19,32 +15,25 @@ describe('BrewBrewingGraphComponent time axis on timer ticks', () => {
     component = Object.assign(
       Object.create(BrewBrewingGraphComponent.prototype),
       {
-        ...recorderWith(),
-        ...sourcesWith(),
-        scaleLink: linkScale(null).link,
         liveBuffer: buffer,
-        settings: {},
-        data: {},
         brewComponent: {
           timer: {
             isTimerRunning: () => running,
             getSeconds: () => seconds,
           },
-          getTime: () => seconds,
         },
       },
     );
-    linkMachineOf(component);
     updateChart = spyOn(component, 'updateChart').and.stub();
   });
 
   it('moves the axis once per timer second while no sample comes', () => {
     seconds = 21;
-    component.timerTicked();
+    component.moveTimeAxis();
     // Ticks of the milliseconds display fall within the same second.
-    component.timerTicked();
+    component.moveTimeAxis();
     seconds = 22;
-    component.timerTicked();
+    component.moveTimeAxis();
 
     expect(updateChart).toHaveBeenCalledTimes(2);
   });
@@ -52,7 +41,7 @@ describe('BrewBrewingGraphComponent time axis on timer ticks', () => {
   it('leaves the axis to the samples while they come', () => {
     buffer.append('pressure', 21.5, 9);
     seconds = 22;
-    component.timerTicked();
+    component.moveTimeAxis();
 
     expect(updateChart).not.toHaveBeenCalled();
   });
@@ -60,7 +49,7 @@ describe('BrewBrewingGraphComponent time axis on timer ticks', () => {
   it('does nothing while the timer stands', () => {
     running = false;
     seconds = 30;
-    component.timerTicked();
+    component.moveTimeAxis();
 
     expect(updateChart).not.toHaveBeenCalled();
   });

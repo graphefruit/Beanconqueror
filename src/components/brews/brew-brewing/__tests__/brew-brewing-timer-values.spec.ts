@@ -60,7 +60,8 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     timerStarted: jasmine.Spy;
     awaitsShot: () => boolean;
     timerPaused: jasmine.Spy;
-    timerTicked: jasmine.Spy;
+    clockTicked: jasmine.Spy;
+    moveTimeAxis: jasmine.Spy;
     setFirstDripFromMachine: jasmine.Spy;
     sources: WritableSignal<StandingTime['suppliers']>;
     getAvgFlow: () => number;
@@ -88,7 +89,8 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       timerStarted: jasmine.createSpy('timerStarted'),
       awaitsShot: () => false,
       timerPaused: jasmine.createSpy('timerPaused'),
-      timerTicked: jasmine.createSpy('timerTicked'),
+      clockTicked: jasmine.createSpy('clockTicked'),
+      moveTimeAxis: jasmine.createSpy('moveTimeAxis'),
       setFirstDripFromMachine: jasmine.createSpy('setFirstDripFromMachine'),
       sources: signal({ ...NO_SUPPLIERS, machine: null }),
       getAvgFlow: () => 0,
@@ -130,7 +132,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
         timer: 'timer',
         seconds: 'brew_time',
         milliseconds: 'brew_time_milliseconds',
-        changed: () => component.brewTimeTicked(undefined),
+        changed: () => component.brewTimeTicked(),
       },
       {
         name: 'first drip time',
@@ -214,7 +216,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       });
       data.coffee_first_drip_time = 8;
 
-      component.brewTimeTicked(undefined);
+      component.brewTimeTicked();
 
       expect(shown.textContent).toBe('0:22');
     });
@@ -247,11 +249,11 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
         isTimerRunning: () => true,
       } as unknown as BrewBrewingComponent['timer'];
 
-      component.brewTimeTicked(undefined);
+      component.brewTimeTicked();
 
       expect(component.measured.has('brew_time')).toBeTrue();
       // The graph's time axis runs with the timer.
-      expect(graph.timerTicked).toHaveBeenCalledTimes(1);
+      expect(graph.moveTimeAxis).toHaveBeenCalledTimes(1);
     });
 
     it('does not mark the brew time when the standing timer shows a time', () => {
@@ -260,7 +262,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
         0,
       ) as unknown as BrewBrewingComponent['timer'];
 
-      component.brewTimeTicked(undefined);
+      component.brewTimeTicked();
 
       expect(component.measured.has('brew_time')).toBeFalse();
     });
@@ -473,7 +475,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
         ...timerField(25, 0),
         isTimerRunning: () => true,
       } as unknown as BrewBrewingComponent['timer'];
-      component.brewTimeTicked(undefined);
+      component.brewTimeTicked();
       component.timer.isTimerRunning = () => false;
     });
 
@@ -574,7 +576,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
   describe('telling that the brew is recorded', () => {
     const tick = (running: boolean) => {
       Object.assign(component.timer, { isTimerRunning: () => running });
-      component.brewTimeTicked(undefined);
+      component.brewTimeTicked();
     };
 
     // The machine starts the timer without the form; its ticks tell.

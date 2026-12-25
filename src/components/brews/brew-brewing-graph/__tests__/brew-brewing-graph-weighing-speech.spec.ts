@@ -57,7 +57,7 @@ describe('BrewBrewingGraphComponent spoken scale weight', () => {
           },
           takeMeasured: () => undefined,
           rearmFirstDrip: () => undefined,
-          getTime: () => 0,
+          clock: { now: () => ({ seconds: 0, milliseconds: 0 }) },
           checkChanges: () => undefined,
         },
         uiHelper: Object.create(UIHelper.prototype),

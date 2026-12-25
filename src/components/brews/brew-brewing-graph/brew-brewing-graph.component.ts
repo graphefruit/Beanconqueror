@@ -88,6 +88,7 @@ import {
   type StartCause,
   type StartTriggers,
 } from '../../../brew-session/rules/start-rules';
+import type { ClockTime } from '../../../brew-session/rules/timer-status';
 import { scaleHasSettled } from '../../../brew-session/rules/weight-filter';
 import { ScaleLink } from '../../../brew-session/scale-link';
 import { SensorLinks, type Sensor } from '../../../brew-session/sensor-links';
@@ -1270,9 +1271,14 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     });
   }
 
+  /** Never the time in the brew: a brew can end with a tick before the form has written that down. */
+  private time(): ClockTime {
+    return this.brewComponent.clock.now();
+  }
+
   /** Whole ones, of the clock of the brew. */
   private seconds(): number {
-    return this.brewComponent.getTime();
+    return this.time().seconds;
   }
 
   /** A value that nobody sends now stays in its tile as it came last. */
@@ -1361,15 +1367,17 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     );
   }
 
-  /** Once per second; with milliseconds shown the timer ticks every 10 ms. */
-  public timerTicked(): void {
+  /** To call first of all with each tick of the clock, as the brew can be over with it. */
+  public clockTicked(): void {
     this.readingPath.ticked();
     this.measuredValues.ticked();
-    this.moveTimeAxis();
   }
 
-  /** Carries the time axis with the timer while no sample moves it, once per second. */
-  private moveTimeAxis(): void {
+  /**
+   * Carries the time axis with the timer while no sample moves it, once per second. With
+   * milliseconds shown the clock ticks every 10 ms.
+   */
+  public moveTimeAxis(): void {
     const timer = this.brewComponent?.timer;
     const sec = timer?.isTimerRunning() ? timer.getSeconds() : 0;
     if (sec === this.axisSec) {
@@ -1485,11 +1493,11 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
 
   /** The timer pauses at the brew's current time; the graph's clock runs on. */
   private openTimerPause(): void {
-    const second = this.data?.brew_time || 0;
+    const { seconds, milliseconds } = this.time();
     this.recorder.openPause(
       this.settings?.brew_milliseconds
-        ? second + (this.data?.brew_time_milliseconds || 0) / 1000
-        : wholeSecondPauseStart(second, [
+        ? seconds + milliseconds / 1000
+        : wholeSecondPauseStart(seconds, [
             this.data?.coffee_blooming_time,
             this.data?.coffee_first_drip_time,
           ]),
@@ -1691,10 +1699,10 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   private timeOfNote(): string {
-    const { brew_time, brew_time_milliseconds } = this.data;
+    const { seconds, milliseconds } = this.time();
     return this.settings.brew_milliseconds
-      ? `${brew_time}.${brew_time_milliseconds}`
-      : `${brew_time}`;
+      ? `${seconds}.${milliseconds}`
+      : `${seconds}`;
   }
 
   private machineOfBrew(): BrewMachine | undefined {

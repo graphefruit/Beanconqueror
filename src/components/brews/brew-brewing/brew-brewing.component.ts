@@ -962,6 +962,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       analyticsOutline,
       addCircleOutline,
     });
+    this.clock.ticks$.subscribe(() => this.clockTicked());
     effect(() => this.followScale());
     effect(() => {
       if (!this.offeredStart().waitsForScale) {
@@ -1913,7 +1914,23 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   /** The time of this brew was entered in the dialog of its timer. */
   protected brewTimeEntered = false;
 
-  public brewTimeTicked(_event): void {
+  /** All that a tick sets off, in this order. */
+  private clockTicked(): void {
+    // The brew can be over with it: what shows the time finds the clock standing then.
+    this.brewBrewingGraphEl?.clockTicked();
+    this.brewTimeTicked();
+    // What devices have written into the brew since the last one shows now, as that is a plain object.
+    this.changeDetectorRef.markForCheck();
+  }
+
+  /** The clock was started, stopped, reset or set. With none of that a brew ends by itself. */
+  protected clockChanged(): void {
+    this.brewTimeTicked();
+    this.brewBrewingGraphEl?.clockTicked();
+  }
+
+  /** The brew has another time. */
+  public brewTimeTicked(): void {
     const seconds = this.timer?.getSeconds() ?? 0;
     this.timerSeconds.set(seconds);
     this.brewStartedAt.update((before) =>
@@ -1938,7 +1955,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     }
     this.writeCalculatedCoffeeBrewTime();
     this.timeTicked.next();
-    this.brewBrewingGraphEl?.timerTicked();
+    this.brewBrewingGraphEl?.moveTimeAxis();
     this.speakBrewTime();
   }
 

@@ -215,6 +215,19 @@ describe('The end that a machine reports in the brew form', () => {
       expectEnded();
     });
 
+    it('ends the brew with a tick of its clock then, and that second begins the pause before "Resume"', async () => {
+      await brewToItsEnd({ settings: ENDS_WHEN_DRY });
+      scale.silent = true;
+      await driver.wait(6000);
+      expectEnded();
+      await driver.press('resume');
+
+      const { brew, flow } = driver.result();
+      expect(flow.pauses.map(({ start }) => Math.ceil(start))).toEqual([
+        brew.brew_time,
+      ]);
+    });
+
     it('ends the brew so also when the connection of the machine breaks right after its end', async () => {
       await brewToItsEnd({ settings: ENDS_WHEN_DRY });
       machine.dropSocket();

@@ -62,7 +62,6 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
   public readonly initialMilliseconds = input<number>();
 
   @Output() public timerReset = new EventEmitter();
-  @Output() public timerTicked = new EventEmitter();
   @Output() public bloomTimer = new EventEmitter();
   @Output() public dripTimer = new EventEmitter();
   @Output() public tareScale = new EventEmitter();
@@ -75,8 +74,10 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
   public readonly timerStartPressed = output<StartCause>();
   public readonly timerResumedPressed = output<StartCause>();
   public readonly timerPaused = output<StopCause>();
-  /** Someone entered the time in its dialog; the timer ticks for it as well. */
+  /** Someone entered the time in its dialog. */
   public readonly timeEntered = output<void>();
+  /** The clock was started, stopped, reset or set. Its ticks it tells by itself. */
+  public readonly clockChanged = output<void>();
 
   public displayingTime: string = moment().startOf('day').toISOString();
 
@@ -190,7 +191,6 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
       .subscribe(() => {
         this.takeClockTime();
         this.updateBrewTimerText();
-        this.changeEvent();
       });
     this.initTimer();
     // The input is not rendered yet; initTimer writes the time into it.
@@ -338,7 +338,7 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
   }
 
   public changeEvent() {
-    this.timerTicked.emit();
+    this.clockChanged.emit();
   }
   public setTime(seconds: number, milliseconds: number = 0): void {
     this.holdTime(seconds, milliseconds);

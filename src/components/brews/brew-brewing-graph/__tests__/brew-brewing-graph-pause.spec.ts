@@ -1,6 +1,7 @@
 import { signal } from '@angular/core';
 
 import { linkScale } from '../../../../brew-session/__tests__/linked-scale';
+import { SessionClock } from '../../../../brew-session/session-clock';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
 import { FlowSeriesBuffer } from '../../graph/flow-series-buffer';
@@ -13,9 +14,8 @@ import { sourcesWith } from './sources-with';
 /** A paused timer: the graph's clock runs on, so the pause is kept with the brew. */
 describe('BrewBrewingGraphComponent timer pause', () => {
   let component: BrewBrewingGraphComponent;
+  let clock: SessionClock;
   let brew: {
-    brew_time: number;
-    brew_time_milliseconds: number;
     coffee_blooming_time?: number;
     coffee_first_drip_time?: number;
     getPreparation: () => { style_type: PREPARATION_STYLE_TYPE };
@@ -23,9 +23,8 @@ describe('BrewBrewingGraphComponent timer pause', () => {
   let now: number;
 
   beforeEach(() => {
+    clock = new SessionClock(() => ({ tickMs: 10, withMilliseconds: true }));
     brew = {
-      brew_time: 0,
-      brew_time_milliseconds: 0,
       getPreparation: () => ({ style_type: PREPARATION_STYLE_TYPE.POUR_OVER }),
     };
     now = 1_000_000;
@@ -44,9 +43,8 @@ describe('BrewBrewingGraphComponent timer pause', () => {
         scaleLink: linkScale(null).link,
         settings: { brew_milliseconds: true },
         platform: { is: () => true },
-        // The brew's time, as the form writes it on every tick of the timer.
         data: brew,
-        brewComponent: {},
+        brewComponent: { clock },
       },
     );
     linkSensorsOf(component);
@@ -60,8 +58,7 @@ describe('BrewBrewingGraphComponent timer pause', () => {
   });
 
   it('keeps where the timer paused and for how long', async () => {
-    brew.brew_time = 12;
-    brew.brew_time_milliseconds = 300;
+    clock.set({ seconds: 12, milliseconds: 300 });
     await component.timerPaused('button');
     now += 4500;
     await component.timerResumed('button');
@@ -76,8 +73,7 @@ describe('BrewBrewingGraphComponent timer pause', () => {
 
   it('takes whole seconds when the brew records no milliseconds', async () => {
     Object.assign(component, { settings: { brew_milliseconds: false } });
-    brew.brew_time = 12;
-    brew.brew_time_milliseconds = 300;
+    clock.set({ seconds: 12, milliseconds: 300 });
     await component.timerPaused('button');
     now += 2000;
     await component.timerResumed('button');
@@ -89,7 +85,7 @@ describe('BrewBrewingGraphComponent timer pause', () => {
 
   it('keeps a whole-second mark set before the pause in its second before it', async () => {
     Object.assign(component, { settings: { brew_milliseconds: false } });
-    brew.brew_time = 12;
+    clock.set({ seconds: 12, milliseconds: 0 });
     brew.coffee_first_drip_time = 12;
     await component.timerPaused('button');
     now += 2000;
@@ -114,7 +110,7 @@ describe('BrewBrewingGraphComponent timer pause', () => {
     Object.assign(component, {
       ...recorderWith({ weight: [] } as BrewFlow),
       awaitsShot: signal(true),
-      brewComponent: { checkChanges: () => undefined },
+      brewComponent: { clock, checkChanges: () => undefined },
     });
     await expectAsync(component.timerPaused('button')).toBeResolved();
     expect(component.awaitsShot()).toBeFalse();

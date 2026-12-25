@@ -8,6 +8,7 @@ import { NEVER, Subject } from 'rxjs';
 
 import { SayingScale } from '../../../../brew-session/__tests__/linked-scale';
 import type { MachineMoment } from '../../../../brew-session/brew-session';
+import { SessionClock } from '../../../../brew-session/session-clock';
 import { Brew } from '../../../../classes/brew/brew';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
 import { Preparation } from '../../../../classes/preparation/preparation';
@@ -254,7 +255,10 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
         maximizeFlowGraphIsShown: false,
         timer: { isTimerRunning: () => timerRunning },
         rearmFirstDrip: () => undefined,
-        getTime: () => 0,
+        clock: new SessionClock(() => ({
+          tickMs: 1000,
+          withMilliseconds: false,
+        })),
         choosenPreparation: preparation,
       },
     });
