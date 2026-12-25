@@ -5,34 +5,33 @@ import {
   BrewDetailFacts,
   brewDetailGroups,
   BrewDetailKey,
-} from '../brewDetailGroups';
-import {
-  BREW_DETAIL_FIELDS,
-  BrewFieldLayout,
-  brewFieldLayout,
-} from '../brewFieldLayout';
+} from '../brew-detail-rules';
+import type { BrewOrderField } from '../brew-field-order-rules';
+import { shownFields } from '../brew-field-rules';
+import type { BrewFieldKey } from '../brew-fields';
 
 /** A brew with a value in every field, one bean, no machine and no graph. */
 function facts(values: Partial<BrewDetailFacts> = {}): BrewDetailFacts {
   return {
     machine: false,
     graph: false,
+    method: true,
     has: () => true,
     ...values,
   };
 }
 
-function ids(layout: BrewFieldLayout, brew = facts()): string[] {
-  return brewDetailGroups(layout, brew).map((group) => group.id);
+function ids(fields: readonly BrewFieldKey[], brew = facts()): string[] {
+  return brewDetailGroups(fields, brew).map((group) => group.id);
 }
 
 function keysOf(
-  layout: BrewFieldLayout,
+  fields: readonly BrewFieldKey[],
   id: string,
   brew = facts(),
 ): readonly BrewDetailKey[] {
   return (
-    brewDetailGroups(layout, brew).find((group) => group.id === id)?.keys ?? []
+    brewDetailGroups(fields, brew).find((group) => group.id === id)?.keys ?? []
   );
 }
 
@@ -44,15 +43,22 @@ function switchAll(parameters: object, on: boolean): void {
 }
 
 /**
- * Every field switched on, by a preparation with parameters of its own: only
- * so do the first drip and the brew time from it show outside espresso.
+ * Every field switched on but `off`, by a preparation with parameters of its
+ * own: only so do the first drip and the brew time from it show outside
+ * espresso.
  */
-function allOn(style = PREPARATION_STYLE_TYPE.POUR_OVER): BrewFieldLayout {
+function allOn(
+  off: readonly BrewOrderField[] = [],
+  style = PREPARATION_STYLE_TYPE.POUR_OVER,
+): BrewFieldKey[] {
   const preparation = new Preparation();
   preparation.style_type = style;
   preparation.use_custom_parameters = true;
   switchAll(preparation.manage_parameters, true);
-  return brewFieldLayout(BREW_DETAIL_FIELDS, new Settings(), preparation);
+  for (const key of off) {
+    preparation.manage_parameters[key] = false;
+  }
+  return shownFields(new Settings(), preparation);
 }
 
 describe('brewDetailGroups', () => {
@@ -128,15 +134,11 @@ describe('brewDetailGroups', () => {
       brew_temperature: 0,
       grind_weight: 9,
     });
-    const layout = brewFieldLayout(
-      BREW_DETAIL_FIELDS,
-      settings,
-      new Preparation(),
+    const fields = shownFields(settings, new Preparation());
+    expect(fields.indexOf('brew_temperature')).toBeLessThan(
+      fields.indexOf('grind_weight'),
     );
-    expect(layout.indexOf('brew_temperature')).toBeLessThan(
-      layout.indexOf('grind_weight'),
-    );
-    expect(keysOf(layout, 'recipe')).toEqual([
+    expect(keysOf(fields, 'recipe')).toEqual([
       'grind_weight',
       'brew_temperature',
     ]);
@@ -145,14 +147,10 @@ describe('brewDetailGroups', () => {
   it('never shows a field that is switched off', () => {
     const settings = new Settings();
     switchAll(settings.manage_parameters, false);
-    const layout = brewFieldLayout(
-      BREW_DETAIL_FIELDS,
-      settings,
-      new Preparation(),
-    );
-    const shown = brewDetailGroups(layout, facts({ graph: true })).flatMap(
-      (group) => group.keys,
-    );
+    const shown = brewDetailGroups(
+      shownFields(settings, new Preparation()),
+      facts({ graph: true, method: false }),
+    ).flatMap((group) => group.keys);
     // Shown without their switch: the bean, the graph, the aromas and the
     // cupping of the brew. The ratio needs dose and water.
     expect(shown).toEqual([
@@ -169,18 +167,14 @@ describe('brewDetailGroups', () => {
     preparation.use_custom_parameters = true;
     switchAll(preparation.manage_parameters, false);
     preparation.manage_parameters.tds = true;
-    const layout = brewFieldLayout(
-      BREW_DETAIL_FIELDS,
-      new Settings(),
-      preparation,
-    );
-    expect(keysOf(layout, 'result')).toEqual([
+    const fields = shownFields(new Settings(), preparation);
+    expect(keysOf(fields, 'result')).toEqual([
       'tds',
       'flavors',
       'cupping',
       'cupping_note',
     ]);
-    expect(ids(layout)).not.toContain('grind');
+    expect(ids(fields)).not.toContain('grind');
   });
 
   it('leaves out values the brew lacks and groups left empty', () => {
@@ -199,8 +193,17 @@ describe('brewDetailGroups', () => {
   });
 
   it('lists the bean even where its field is switched off: it names the brew', () => {
-    const layout = allOn().filter((key) => key !== 'bean_type');
-    expect(keysOf(layout, 'beans')).toEqual(['bean_type']);
+    expect(keysOf(allOn(['bean_type']), 'beans')).toEqual(['bean_type']);
+  });
+
+  it('leaves out the method that an older version has switched off, though a form has it', () => {
+    const fields = allOn(['method_of_preparation']);
+    expect(fields).toContain('method_of_preparation');
+    expect(keysOf(fields, 'equipment', facts({ method: false }))).toEqual([
+      'method_of_preparation_tool',
+      'water',
+      'vessel',
+    ]);
   });
 
   it('lists no beans of a brew without one', () => {
@@ -231,12 +234,12 @@ describe('brewDetailGroups', () => {
   });
 
   it('shows the ratio only with the dose and a quantity it is made of', () => {
-    const withoutWater = allOn().filter(
-      (key) => key !== 'brew_quantity' && key !== 'brew_beverage_quantity',
+    const without = (...off: BrewOrderField[]) => keysOf(allOn(off), 'recipe');
+    expect(without('brew_quantity', 'brew_beverage_quantity')).not.toContain(
+      'brew_ratio',
     );
-    expect(keysOf(withoutWater, 'recipe')).not.toContain('brew_ratio');
-    const withoutDose = allOn().filter((key) => key !== 'grind_weight');
-    expect(keysOf(withoutDose, 'recipe')).not.toContain('brew_ratio');
+    expect(without('grind_weight')).not.toContain('brew_ratio');
+    expect(without('brew_quantity')).toContain('brew_ratio');
   });
 
   it('shows the graph only for a brew that has one', () => {
@@ -244,8 +247,8 @@ describe('brewDetailGroups', () => {
   });
 
   it('shows neither water nor its ratio for an espresso', () => {
-    const layout = allOn(PREPARATION_STYLE_TYPE.ESPRESSO);
-    expect(keysOf(layout, 'recipe')).not.toContain('brew_quantity');
-    expect(keysOf(layout, 'recipe')).toContain('brew_beverage_quantity');
+    const fields = allOn([], PREPARATION_STYLE_TYPE.ESPRESSO);
+    expect(keysOf(fields, 'recipe')).not.toContain('brew_quantity');
+    expect(keysOf(fields, 'recipe')).toContain('brew_beverage_quantity');
   });
 });

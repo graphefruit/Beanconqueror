@@ -1,5 +1,5 @@
-import { DetailGroup, detailGroups } from '../../stores/core/detail-groups';
-import { BrewFieldKey, BrewFieldLayout } from './brewFieldLayout';
+import { DetailGroup, detailGroups } from '../core/detail-groups';
+import type { BrewFieldKey } from './brew-fields';
 
 /** The groups of the brew details, in the order they are shown. */
 export type BrewDetailGroupId =
@@ -14,12 +14,12 @@ export type BrewDetailGroupId =
   | 'photos';
 
 /**
- * A value of the brew details: a field of the layout, or a part shown with
- * one (the burrs with the grind size) or without a parameter of its own
- * (the machine, the aromas, the cupping).
+ * A value of the brew details: a field of the brew, or a part shown with one
+ * (the burrs with the grind size) or without a switch of its own (the machine,
+ * the aromas, the cupping).
  */
 export type BrewDetailKey =
-  | Exclude<BrewFieldKey, 'blocks'>
+  | BrewFieldKey
   | 'graph'
   | 'machine'
   | 'burr'
@@ -32,6 +32,8 @@ export interface BrewDetailFacts {
   /** A Sanremo YOU ran the brew: the block of the machine is shown. */
   readonly machine: boolean;
   readonly graph: boolean;
+  /** The switch of the method: no form is without it, but an older version could turn it off. */
+  readonly method: boolean;
   /** Whether the brew has a value for `key`. */
   readonly has: (key: BrewDetailKey) => boolean;
 }
@@ -95,41 +97,36 @@ const GROUPS: readonly (readonly [
  * The groups of the brew details: beans, recipe, the machine of a Sanremo
  * brew and the graph, grinding, result, equipment, note and photos, each
  * value at a fixed place; the order the user set applies to the form only.
- * A value is shown when the layout shows its field (`brewFieldLayout`, the
+ * A value is shown when its field is one of `fields` (`shownFields()`: the
  * switches of the settings or of the preparation) and the brew has it. The
- * ratio needs the dose and a quantity, the burrs the grind size. The bean,
- * aromas and cupping show whenever the brew has them; the machine shows
- * even without values, as the brew ran on it.
+ * burrs go by the grind size. Aromas and cupping show whenever the brew has
+ * them; the machine shows even without values, as the brew ran on it.
  */
 export function brewDetailGroups(
-  layout: BrewFieldLayout,
+  fields: readonly BrewFieldKey[],
   brew: BrewDetailFacts,
 ): DetailGroup<BrewDetailGroupId, BrewDetailKey>[] {
-  const fields = new Set<BrewFieldKey>(layout);
-  const quantity =
-    fields.has('brew_quantity') || fields.has('brew_beverage_quantity');
-  const switchedOn = (key: BrewDetailKey): boolean => {
+  const switchedOn = new Set<BrewDetailKey>(fields);
+  const isShown = (key: BrewDetailKey): boolean => {
     switch (key) {
       case 'machine':
         return brew.machine;
       case 'graph':
         return brew.graph;
-      case 'brew_ratio':
-        return fields.has('grind_weight') && quantity;
+      case 'method_of_preparation':
+        return brew.method;
       case 'burr':
-        return fields.has('grind_size');
-      // The bean names the brew, its field switched on or not.
-      case 'bean_type':
+        return switchedOn.has('grind_size');
       case 'flavors':
       case 'cupping':
       case 'cupping_note':
         return true;
       default:
-        return fields.has(key);
+        return switchedOn.has(key);
     }
   };
   return detailGroups(
     GROUPS,
-    (key) => switchedOn(key) && (key === 'graph' || brew.has(key)),
+    (key) => isShown(key) && (key === 'graph' || brew.has(key)),
   );
 }

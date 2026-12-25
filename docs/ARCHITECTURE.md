@@ -770,9 +770,10 @@ new code ◀─signal── CollectionStore      entries
   (`shownFields`), in which card each of them stands (`cardsOf`, `fieldsAt`)
   and under which heading it is switched on and off (`fieldGroups`). The cards
   stand fixed; inside them the order of the user counts, and that of the rows
-  as long as nobody has sorted the fields. The form of today and the brew
-  details still have tables of their own (`brewFieldLayout.ts`); a spec holds
-  that they have the same fields.
+  as long as nobody has sorted the fields. The brew details ask `shownFields`
+  as well and show the fields in groups of their own (`brew-detail-rules.ts`).
+  The form of today still has a table of its own (`brewFieldLayout.ts`); a spec
+  holds that it has the same fields.
 - What the new form shows of a field is one plain record, `FieldView`
   (`src/stores/brews/field-view.ts`): its text and unit, where the value comes
   from, whether it can be changed now, what there is to say of it and which of
@@ -2187,13 +2188,13 @@ flowchart LR
   `e2e/brew-quick-action.spec.ts`, `e2e/reading-order.spec.ts`,
   `e2e/baristamode.spec.ts`.
 - What runs a brew moves out of these components into the
-  [brew session](#layers), rules first. Which fields the brew form and the brew
-  details show is computed by `brewFieldLayout()`
-  (`src/brew-session/rules/brewFieldLayout.ts`) from the settings and the chosen
-  preparation. The form renders them in that order, the details in the groups of
-  `brewDetailGroups()`, both with `@for`, so the reading order of screen readers
-  and the Tab key matches the screen; the CSS `order` property is no longer used
-  for it.
+  [brew session](#layers), rules first. Which fields the brew form shows is
+  computed by `brewFieldLayout()` (`src/brew-session/rules/brewFieldLayout.ts`)
+  from the settings and the chosen preparation, and which the brew details show
+  by `shownFields()` (`src/stores/brews/brew-field-rules.ts`). The form renders
+  them in that order, the details in the groups of `brewDetailGroups()`, both
+  with `@for`, so the reading order of screen readers and the Tab key matches
+  the screen; the CSS `order` property is no longer used for it.
 
 ### Zoneless change detection
 
