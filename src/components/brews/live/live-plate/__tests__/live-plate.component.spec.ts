@@ -5,8 +5,10 @@ import {
   signal,
   viewChild,
   ViewEncapsulation,
+  type WritableSignal,
 } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
@@ -38,6 +40,7 @@ import {
   stepFrames,
   type SteppedFrames,
 } from '../../../../../test-utils/stepped-frames';
+import { ReadingComponent } from '../../readings/reading.component';
 import { LivePlateComponent } from '../live-plate.component';
 
 const SANREMO = {
@@ -155,7 +158,7 @@ describe('LivePlateComponent', () => {
   let fixture: ComponentFixture<HostComponent>;
   let host: HostComponent;
   let frames: SteppedFrames;
-  let settings: Partial<ISettings>;
+  let settings: WritableSignal<Partial<ISettings>>;
 
   const page = () => fixture.nativeElement as HTMLElement;
   const find = (selector: string) => {
@@ -183,12 +186,12 @@ describe('LivePlateComponent', () => {
   }
 
   async function create(changes: Partial<ISettings> = {}): Promise<void> {
-    settings = Object.assign(new Settings(), changes);
+    settings = signal(Object.assign(new Settings(), changes));
     TestBed.configureTestingModule({
       imports: [HostComponent],
       providers: [
         provideTranslateService({ lang: 'de' }),
-        { provide: SettingsStore, useValue: { settings: signal(settings) } },
+        { provide: SettingsStore, useValue: { settings } },
       ],
     });
     TestBed.inject(TranslateService).setTranslation('de', de);
@@ -335,6 +338,23 @@ describe('LivePlateComponent', () => {
       expect(texts()).toEqual(['0:25']);
       watch.disconnect();
     });
+  });
+
+  it('gives its parts nothing new for a setting that it does not ask for', async () => {
+    await create();
+    const placesOf = () =>
+      fixture.debugElement
+        .queryAll(By.directive(ReadingComponent))
+        .map(({ componentInstance }) =>
+          (componentInstance as ReadingComponent).place(),
+        );
+    const before = placesOf();
+    settings.update((now) => ({ ...now, brew_rating: 10 }));
+    await settle();
+    placesOf().forEach((place, at) => expect(place).toBe(before[at]));
+    settings.update((now) => ({ ...now, brew_milliseconds: true }));
+    await settle();
+    expect(placesOf()[0]).not.toBe(before[0]);
   });
 
   describe('once the shot is over', () => {

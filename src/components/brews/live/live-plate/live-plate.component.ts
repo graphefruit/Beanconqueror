@@ -98,9 +98,14 @@ export class LivePlateComponent {
   public readonly pressed = output<PlateAction>();
 
   private readonly msDigits = computed(() => msDigitsOf(this.settings()));
-  protected readonly view = computed(() => {
-    const settings = this.settings();
-    return plateView(
+  private readonly startsAt = computed(
+    () => this.settings().bluetooth_scale_listening_threshold_start,
+  );
+  private readonly canIgnore = computed(
+    () => this.settings().bluetooth_scale_ignore_weight_button_active,
+  );
+  protected readonly view = computed(() =>
+    plateView(
       {
         layout: this.layout(),
         sources: this.sources(),
@@ -111,13 +116,13 @@ export class LivePlateComponent {
         names: this.names(),
         curves: this.curves(),
         warnings: this.warnings(),
-        startsAt: settings.bluetooth_scale_listening_threshold_start,
-        canIgnore: settings.bluetooth_scale_ignore_weight_button_active,
+        startsAt: this.startsAt(),
+        canIgnore: this.canIgnore(),
         msDigits: this.msDigits(),
       },
       { t: this.text, language: this.language() },
-    );
-  });
+    ),
+  );
   protected readonly readingFacts = computed(() => ({
     dose: this.dose(),
     weightIgnored: isWeightIgnored(this.state()),
