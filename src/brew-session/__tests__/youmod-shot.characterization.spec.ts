@@ -51,6 +51,7 @@ const STOPPED_AT_36: readonly [ms: number, command: string][] = [
 describe('Brew session', () => {
   let driver: BrewSessionDriver;
   const {
+    test,
     expectUnseen,
     openBaristaMode,
     openEspresso,
@@ -72,7 +73,7 @@ describe('Brew session', () => {
       expect(driver.result().messages).toEqual([SHOT_STARTED, SHOT_ENDED]);
     });
 
-    it('is told the weight of the cup after a "Done" as well', async () => {
+    test('is told the weight of the cup after a "Done" as well', async () => {
       await startEspresso({ machine: new YoumodStub() });
       await driver.play(stopAtWeight, { to: 33_000 });
       await driver.press('finish');
@@ -85,7 +86,7 @@ describe('Brew session', () => {
       ]);
     });
 
-    it('is told no weight of a revision that does not know it', async () => {
+    test('is told no weight of a revision that does not know it', async () => {
       await startEspresso({
         machine: new YoumodStub({ stopAtWeight: 36, revision: 157 }),
       });
@@ -94,7 +95,7 @@ describe('Brew session', () => {
       expect(commands()).toEqual([START_P1, STOP_P1, HOLD, LET_GO]);
     });
 
-    it('is told no weight when its program ended by itself', async () => {
+    test('is told no weight when its program ended by itself', async () => {
       const machine = new YoumodStub();
       await startEspresso({ machine });
       await driver.play(stopAtWeight, { to: 33_000 });
@@ -240,7 +241,7 @@ describe('Brew session', () => {
           },
         });
 
-      it('is not told that the app holds a weight', async () => {
+      test('is not told that the app holds a weight', async () => {
         const machine = new YoumodStub({ stopAtWeight: 36 });
         await start(machine);
         await driver.wait(10_000);
@@ -250,7 +251,7 @@ describe('Brew session', () => {
         expect(commands()).toEqual([START_P1]);
       });
 
-      it('is told no weight of the cup', async () => {
+      test('is told no weight of the cup', async () => {
         await start(new YoumodStub({ stopAtWeight: 36 }));
         await driver.play(stopAtWeight, { to: 34_500 });
         await changeScale();
@@ -260,7 +261,7 @@ describe('Brew session', () => {
       });
     });
 
-    it('is told nothing at all when the app only records', async () => {
+    test('is told nothing at all when the app only records', async () => {
       const machine = new YoumodStub({ mode: LISTENING, stopAtWeight: 36 });
       await awaitShot({ machine });
       machine.pressProgram(1);
@@ -320,7 +321,7 @@ describe('Brew session', () => {
   });
 
   describe('a shot in the barista mode with a YOUmod', () => {
-    it('is told every eight seconds, and not during the shot, that the app holds a weight', async () => {
+    test('is told every eight seconds, and not during the shot, that the app holds a weight', async () => {
       const machine = new YoumodStub({ stored: { stopAtWeightP1: 36 } });
       await openBaristaMode({ machine });
       await driver.wait(20_000);
@@ -358,7 +359,7 @@ describe('Brew session', () => {
         expect(holds().length).toBe(length + 1);
       };
 
-      it('before the first shot', async () => {
+      test('before the first shot', async () => {
         const scale = new RecordedScale();
         scale.silent = true;
         await open(scale);
@@ -367,7 +368,7 @@ describe('Brew session', () => {
         await expectHeldOnce(scale);
       });
 
-      it('between two shots', async () => {
+      test('between two shots', async () => {
         const scale = new RecordedScale();
         const machine = await open(scale);
         machine.pressProgram(1);
@@ -386,7 +387,7 @@ describe('Brew session', () => {
         await expectHeldOnce(back);
       });
 
-      it('though its driver answers the tare of a page that opens with 0 g', async () => {
+      test('though its driver answers the tare of a page that opens with 0 g', async () => {
         const scale = new RecordedScale();
         scale.silent = true;
         await open(scale);
@@ -431,7 +432,7 @@ describe('Brew session', () => {
       );
     });
 
-    it('is told nothing without a weight for any of its programs', async () => {
+    test('is told nothing without a weight for any of its programs', async () => {
       const machine = new YoumodStub({ stored: { stopAtWeightP1: 0 } });
       await openBaristaMode({ machine });
       await driver.wait(20_000);

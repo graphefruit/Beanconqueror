@@ -72,6 +72,7 @@ const ORDERS = [
 describe('Brew session', () => {
   let driver: BrewSessionDriver;
   const {
+    test,
     expectUnseen,
     openEspresso,
     startEspresso,
@@ -381,7 +382,7 @@ describe('Brew session', () => {
     });
 
     describe('that answers with an error when it is read', () => {
-      it('gives no values meanwhile, and goes on with them after that', async () => {
+      test('gives no values meanwhile, and goes on with them after that', async () => {
         const machine = new XeniaStub();
         await startEspresso({ machine, scale: undefined });
         await driver.wait(3000);

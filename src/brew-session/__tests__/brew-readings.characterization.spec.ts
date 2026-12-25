@@ -13,7 +13,7 @@ const CUP = 84;
 describe('The readings of a brew', () => {
   let driver: BrewSessionDriver;
   let scale: RecordedScale;
-  const { openEspresso, startEspresso, awaitShot, openPourOver } =
+  const { test, openEspresso, startEspresso, awaitShot, openPourOver } =
     useBrewSession((own) => (driver = own));
 
   beforeEach(() => {
@@ -31,7 +31,7 @@ describe('The readings of a brew', () => {
     return { weight, counted };
   };
 
-  it('come once for each that a device sends, and once for each full second', async () => {
+  test('come once for each that a device sends, and once for each full second', async () => {
     await startEspresso({ scale, pressure: new RecordedPressure() });
     const before = driver.readings().length;
     await pour(
@@ -56,7 +56,7 @@ describe('The readings of a brew', () => {
     expect(driver.reading()).toEqual(readings.at(-1));
   });
 
-  it('have both cells of a scale', async () => {
+  test('have both cells of a scale', async () => {
     scale = new RecordedScale('scale', { twoCells: true });
     await openPourOver({ scale });
     await driver.press('start');
@@ -68,7 +68,7 @@ describe('The readings of a brew', () => {
     expect(secondFlow).toBeGreaterThanOrEqual(0);
   });
 
-  it('come with all values of a machine at once', async () => {
+  test('come with all values of a machine at once', async () => {
     const machine = new SanremoStub({ bar: () => 9 });
     await startEspresso({ machine, scale: undefined });
     await driver.wait(3000);
@@ -80,7 +80,7 @@ describe('The readings of a brew', () => {
     expect(measured.every(({ temperature }) => temperature > 0)).toBeTrue();
   });
 
-  it('lack what a machine measures as long as it is out of reach', async () => {
+  test('lack what a machine measures as long as it is out of reach', async () => {
     const machine = new SanremoStub({ bar: () => 9 });
     await startEspresso({ machine, scale });
     await pour(0, 3000);
@@ -96,7 +96,7 @@ describe('The readings of a brew', () => {
     expect(weight).toBe(17.8);
   });
 
-  it('have nothing of a brew that was reset, which sets its scale back', async () => {
+  test('have nothing of a brew that was reset, which sets its scale back', async () => {
     await startEspresso({ scale, pressure: new RecordedPressure() });
     await pour(
       0,
@@ -126,7 +126,7 @@ describe('The readings of a brew', () => {
   });
 
   describe('as the brew counts its weight', () => {
-    it('have none before the start, whatever stands on the scale', async () => {
+    test('have none before the start, whatever stands on the scale', async () => {
       await openEspresso({ scale });
       scale.put({ vessel: CUP });
       await driver.wait(300);
@@ -135,7 +135,7 @@ describe('The readings of a brew', () => {
       expect(driver.reading().onScale).toBe(CUP);
     });
 
-    it('have none in the wait for the machine, but from its shot on', async () => {
+    test('have none in the wait for the machine, but from its shot on', async () => {
       const machine = new SanremoStub({ mode: SanremoYOUMode.LISTENING });
       await awaitShot({ machine, scale });
       scale.put({ vessel: CUP });
@@ -165,7 +165,7 @@ describe('The readings of a brew', () => {
       expect(weightNow()).toEqual({ weight: 15.8, counted: before });
     });
 
-    it('keep the coffee when its cup is lifted', async () => {
+    test('keep the coffee when its cup is lifted', async () => {
       scale.put({ vessel: CUP });
       await startEspresso({ scale });
       await pour(0, 8000);
@@ -175,7 +175,7 @@ describe('The readings of a brew', () => {
       expect(weightNow()).toEqual({ weight: -CUP, counted: 15.8 });
     });
 
-    it('have none while the scale is away, and go on once it sends something', async () => {
+    test('have none while the scale is away, and go on once it sends something', async () => {
       await startEspresso({ scale });
       await pour(0, 5000);
       await driver.disconnectScale();
@@ -193,7 +193,7 @@ describe('The readings of a brew', () => {
       { what: 'its machine was stopped at it', settings: {} },
       { what: 'its coffee is dry', settings: ENDS_WHEN_DRY },
     ]) {
-      it(`have the very weight that ends the brew, as ${what}`, async () => {
+      test(`have the very weight that ends the brew, as ${what}`, async () => {
         const machine = new SanremoStub({ stopAtWeight: 36 });
         await startEspresso({ machine, scale, settings });
         await driver.play(stopAtWeight);
@@ -209,7 +209,7 @@ describe('The readings of a brew', () => {
       });
     }
 
-    it('keep it after "Done", and lose it with the reset', async () => {
+    test('keep it after "Done", and lose it with the reset', async () => {
       await startEspresso({ scale });
       await pour(0, 8000);
       await driver.press('finish');

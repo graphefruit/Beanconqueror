@@ -35,6 +35,7 @@ const ENDS_BY_PRESSURE = {
 describe('The devices of a brew', () => {
   let driver: BrewSessionDriver;
   const {
+    test,
     expectUnseen,
     openEspresso,
     startEspresso,
@@ -144,7 +145,7 @@ describe('The devices of a brew', () => {
       expect(driver.result().live.weight).toBe(36);
     });
 
-    it('have a flow in each second in which its coffee runs, and none while that stops in between', async () => {
+    test('have a flow in each second in which its coffee runs, and none while that stops in between', async () => {
       await startEspresso({ machine: aMeticulous() });
       await driver.wait(35_000);
       const flowIn = new Map(
@@ -162,7 +163,7 @@ describe('The devices of a brew', () => {
       ]);
     });
 
-    it('take nothing for coffee that stands on the second cell of a scale', async () => {
+    test('take nothing for coffee that stands on the second cell of a scale', async () => {
       const scale = new RecordedScale('scale', { twoCells: true });
       await openPourOver({ machine: aMeticulous(), scale });
       await driver.press('start');
@@ -182,7 +183,7 @@ describe('The devices of a brew', () => {
       ['a Xenia', () => new XeniaStub()],
       ['a Move 2', () => new Move2Stub()],
     ] as const) {
-      it(`go on with the shot of ${name}, though the fall of the pressure may end it`, async () => {
+      test(`go on with the shot of ${name}, though the fall of the pressure may end it`, async () => {
         sensor.put(0);
         await startEspresso({
           machine: make(),
@@ -198,7 +199,7 @@ describe('The devices of a brew', () => {
   });
 
   describe('that fail in the middle of it leave a gap', () => {
-    it('which no sensor fills for a Sanremo YOU', async () => {
+    test('which no sensor fills for a Sanremo YOU', async () => {
       const machine = new SanremoStub();
       await startEspresso({ machine, scale: undefined, pressure: sensor });
       await driver.wait(5000);
@@ -213,7 +214,7 @@ describe('The devices of a brew', () => {
       expect(new Set(await pressuresWithin(1000))).toEqual(new Set([9]));
     });
 
-    it('which no scale fills for a Meticulous', async () => {
+    test('which no scale fills for a Meticulous', async () => {
       const machine = aMeticulous();
       const scale = new RecordedScale();
       await startEspresso({ machine, scale });
@@ -229,7 +230,7 @@ describe('The devices of a brew', () => {
   });
 
   describe('that come in the middle of it', () => {
-    it('count for what nobody has measured so far', async () => {
+    test('count for what nobody has measured so far', async () => {
       await startEspresso({ scale: undefined });
       await driver.wait(3000);
       const scale = new RecordedScale();

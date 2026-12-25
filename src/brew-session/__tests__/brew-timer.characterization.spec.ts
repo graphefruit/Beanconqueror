@@ -11,7 +11,7 @@ import { useBrewSession } from './use-brew-session';
 /** What the time of a brew counts from, and what the phone does to it meanwhile. */
 describe('Brew session', () => {
   let driver: BrewSessionDriver;
-  const { openEspresso, openPourOver, phase, commands } = useBrewSession(
+  const { test, openEspresso, openPourOver, phase, commands } = useBrewSession(
     (own) => (driver = own),
   );
 
@@ -38,7 +38,7 @@ describe('Brew session', () => {
       expect(seconds()).toBe(65);
     });
 
-    it('stands still while it pauses, and goes on from there', async () => {
+    test('stands still while it pauses, and goes on from there', async () => {
       await driver.press('start');
       await driver.wait(5000);
       await driver.press('finish');

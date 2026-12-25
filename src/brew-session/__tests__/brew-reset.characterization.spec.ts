@@ -21,7 +21,7 @@ import { useBrewSession } from './use-brew-session';
 /** What a reset takes back of a brew, and what it leaves as it is. */
 describe('Brew session', () => {
   let driver: BrewSessionDriver;
-  const { openEspresso, openPourOver, phase } = useBrewSession(
+  const { test, openEspresso, openPourOver, phase } = useBrewSession(
     (own) => (driver = own),
   );
 
@@ -195,7 +195,7 @@ describe('Brew session', () => {
         await driver.press('reset');
       });
 
-      it('leaves the webhook its target, so that it is called for the next brew as well', async () => {
+      test('leaves the webhook its target, so that it is called for the next brew as well', async () => {
         await driver.press('start');
         await driver.play(weighed(8, (second) => 4 * second));
         expect(plug.calls).toBe(2);
@@ -261,7 +261,7 @@ describe('Brew session', () => {
       expect(await driver.shown('note')).toBe('Finer than yesterday');
     });
 
-    it('leaves the stop of the machine with its lag, so the next shot ends as the one before', async () => {
+    test('leaves the stop of the machine with its lag, so the next shot ends as the one before', async () => {
       const scale = new RecordedScale();
       await openEspresso({
         scale,
@@ -313,7 +313,7 @@ describe('Brew session', () => {
       expect(inNumbers(brews[0].flow).weight).toEqual([290, 902912.5]);
     });
 
-    it('takes back the graph also when the scale is gone by then', async () => {
+    test('takes back the graph also when the scale is gone by then', async () => {
       await openEspresso();
       await driver.press('start');
       await driver.play(fastShot);
@@ -328,7 +328,7 @@ describe('Brew session', () => {
       expect(driver.result().toScale).toEqual(toScale);
     });
 
-    it('takes back the graph of a machine without a scale, and tells the machine nothing', async () => {
+    test('takes back the graph of a machine without a scale, and tells the machine nothing', async () => {
       await openEspresso({ machine: new SanremoStub(), scale: undefined });
       await driver.press('start');
       await driver.wait(10_000);

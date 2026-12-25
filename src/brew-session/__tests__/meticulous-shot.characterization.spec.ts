@@ -19,7 +19,7 @@ const OUT_OF_REACH = 'PREPARATION_DEVICE.TYPE_SANREMO_YOU.WE_COULD_NOT_CONNECT';
  */
 describe('Brew session', () => {
   let driver: BrewSessionDriver;
-  const { expectUnseen, openEspresso, phase, commands } = useBrewSession(
+  const { test, expectUnseen, openEspresso, phase, commands } = useBrewSession(
     (own) => (driver = own),
   );
 
@@ -96,7 +96,7 @@ describe('Brew session', () => {
     });
 
     for (const flowTold of [0, null] as const) {
-      it(`has the flow of its weight where it tells ${flowTold} in place of its own`, async () => {
+      test(`has the flow of its weight where it tells ${flowTold} in place of its own`, async () => {
         await start({ flowTold });
         await driver.wait(15_000);
         const flows = driver
@@ -106,7 +106,7 @@ describe('Brew session', () => {
       });
     }
 
-    it('is asked for no stop when it has ended its shot itself', async () => {
+    test('is asked for no stop when it has ended its shot itself', async () => {
       const stop = spyOn(
         MeticulousBrewMachine.prototype,
         'stop',
@@ -214,7 +214,7 @@ describe('Brew session', () => {
       expect(phase()).toBe('done');
     });
 
-    it('is sent nothing by "Resume"', async () => {
+    test('is sent nothing by "Resume"', async () => {
       await start();
       await driver.wait(10_000);
       await driver.press('finish');
@@ -348,7 +348,7 @@ describe('Brew session', () => {
         await startAtTheMachine();
       });
 
-      it('is recorded once more in the same connection', async () => {
+      test('is recorded once more in the same connection', async () => {
         await driver.wait(35_000);
         const { brew, flow } = driver.result();
         expect(machine.connections).toBe(1);
@@ -357,7 +357,7 @@ describe('Brew session', () => {
         expect(inNumbers(flow).weight).toEqual([300, 903006]);
       });
 
-      it('gives the brew the name of that profile', () =>
+      test('gives the brew the name of that profile', () =>
         expect(driver.result().brew.pressure_profile).toBe('Evening'));
     });
 
@@ -398,7 +398,7 @@ describe('Brew session', () => {
         expect(machine.connections).toBe(1);
       });
 
-      it('adds half a second of its last report to the graph, and nothing after that', async () => {
+      test('adds half a second of its last report to the graph, and nothing after that', async () => {
         const { length } = weights();
         await driver.wait(500);
         expect(weights().length).toBe(length + 4);

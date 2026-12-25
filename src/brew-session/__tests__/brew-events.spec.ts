@@ -21,6 +21,7 @@ const STARTS_BY_WEIGHT = {
 describe('What a brew tells', () => {
   let driver: BrewSessionDriver;
   const {
+    test,
     awaitShot,
     commands,
     expectUnseen,
@@ -43,7 +44,7 @@ describe('What a brew tells', () => {
     return stopped?.shot;
   };
 
-  it('is its start, its first drip and its stop, with a shot that has all of it', async () => {
+  test('is its start, its first drip and its stop, with a shot that has all of it', async () => {
     const pressure = new RecordedPressure();
     await startEspresso({ pressure, settings: {} });
     const began = Date.now();
@@ -82,7 +83,7 @@ describe('What a brew tells', () => {
     expect(shot().averageFlow).toBeCloseTo(averageFlow, 2);
   });
 
-  it('is its start before a device hears of that', async () => {
+  test('is its start before a device hears of that', async () => {
     const scale = new RecordedScale();
     const heard: (readonly [string, string[]])[] = [];
     await openEspresso({ scale });
@@ -95,7 +96,7 @@ describe('What a brew tells', () => {
     expect(heard).toEqual([[SCALE_TIMER_COMMAND.START, ['started']]]);
   });
 
-  it('is that it goes on, and that it is thrown away with the shot that it was', async () => {
+  test('is that it goes on, and that it is thrown away with the shot that it was', async () => {
     await startEspresso({ settings: {} });
     await driver.play(stopAtWeight, { to: 10_000 });
     await driver.press('finish');
@@ -149,7 +150,7 @@ describe('What a brew tells', () => {
       expect(kinds()).toEqual(before);
     });
 
-    it('for the machine, is its report', async () => {
+    test('for the machine, is its report', async () => {
       const machine = new SanremoStub({ mode: SanremoYOUMode.LISTENING });
       await awaitShot({ machine });
       expect(driver.state()).toEqual({ phase: 'waiting', for: 'machine' });
@@ -194,14 +195,14 @@ describe('What a brew tells', () => {
     });
   });
 
-  it('is that it counts from 0 again once its machine shows the shot', async () => {
+  test('is that it counts from 0 again once its machine shows the shot', async () => {
     await startEspresso({ machine: new SanremoStub(), scale: undefined });
     await driver.wait(3000);
 
     expect(kinds()).toEqual(['started', 'countsAnew']);
   });
 
-  it('is each shot of the barista mode with its program, and where it was to stop', async () => {
+  test('is each shot of the barista mode with its program, and where it was to stop', async () => {
     const machine = new SanremoStub({ stored: { stopAtWeightP1: 36 } });
     await openBaristaMode({ machine });
     machine.pressProgram(1);
@@ -293,7 +294,7 @@ describe('What a brew tells', () => {
     );
   });
 
-  it('is that a device says nothing', async () => {
+  test('is that a device says nothing', async () => {
     const scale = new RecordedScale();
     scale.silent = true;
     await openPourOver({ scale });
@@ -310,7 +311,7 @@ describe('What a brew tells', () => {
   });
 
   describe('may be answered at once', () => {
-    it('with a reset, which comes only once the machine has its start', async () => {
+    test('with a reset, which comes only once the machine has its start', async () => {
       const machine = new SanremoStub();
       await openEspresso({ machine, scale: undefined });
       driver.askAt('started', 'reset');

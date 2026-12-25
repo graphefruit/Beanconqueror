@@ -11,7 +11,7 @@ import { useBrewSession } from './use-brew-session';
  */
 describe('The amount of a brew', () => {
   let driver: BrewSessionDriver;
-  const { openPourOver, startEspresso, phase } = useBrewSession(
+  const { test, openPourOver, startEspresso, phase } = useBrewSession(
     (own) => (driver = own),
   );
 
@@ -28,16 +28,16 @@ describe('The amount of a brew', () => {
     return amount();
   };
 
-  it('is the weight at "Done"', async () => {
+  test('is the weight at "Done"', async () => {
     expect(await doneAfter(10_650)).toBe(53);
   });
 
-  it('is the weight at "Done" also within the first second', async () => {
+  test('is the weight at "Done" also within the first second', async () => {
     expect(await doneAfter(650)).toBe(3);
   });
 
   for (const ms of [15_450, 15_950, 16_250]) {
-    it(`stays as it was when the server is lifted before a "Done" after ${ms} ms`, async () => {
+    test(`stays as it was when the server is lifted before a "Done" after ${ms} ms`, async () => {
       const lifted = weighed(20, (second) =>
         second < 15.4 ? 5 * second : second < 15.5 ? 40 : -300,
       );
@@ -46,7 +46,7 @@ describe('The amount of a brew', () => {
   }
 
   for (const grams of [30, 500]) {
-    it(`stays as it was when ${grams} g are put on the scale right before "Done"`, async () => {
+    test(`stays as it was when ${grams} g are put on the scale right before "Done"`, async () => {
       const loaded = weighed(20, (second) =>
         second < 15.4 ? 5 * second : 5 * second + grams,
       );
@@ -58,7 +58,7 @@ describe('The amount of a brew', () => {
     ['presses on', 15_450],
     ['lets go of', 15_550],
   ] as const) {
-    it(`stays as it was when a hand ${doing} the scale at "Done"`, async () => {
+    test(`stays as it was when a hand ${doing} the scale at "Done"`, async () => {
       const pressure = new Map([
         [15.4, 40],
         [15.5, 20],
@@ -71,7 +71,7 @@ describe('The amount of a brew', () => {
     });
   }
 
-  it('stays as it was when an espresso ends because its cup is lifted', async () => {
+  test('stays as it was when an espresso ends because its cup is lifted', async () => {
     await startEspresso();
     // The cup is pressed down first, and held 34.3 g.
     await driver.play(espresso);

@@ -2023,7 +2023,9 @@ flowchart LR
   unit tests in `src/brew-session/__tests__/`: recorded readings of the devices
   and taps go in, and the brew, its graph, the commands to scale and machine and
   the messages come out. The tests know only the contract in
-  `brew-session-driver.ts`, not what runs the brew behind it. Each field of the
+  `brew-session-driver.ts`, not what runs the brew behind it. More than 250 of
+  them need nothing of a form, and are played once more on a
+  [brew session](#layers) that nobody shows (`bare-brew-driver.ts`). Each field of the
   form, for new and stored brews, is pinned by
   `src/app/brew/__tests__/brew-form-*.spec.ts`, which reach it by its name
   (`src/test-utils/brew-form-harness.ts`), and how the form is operated in the

@@ -39,7 +39,7 @@ describe('A scale that comes back silent', () => {
   describe('into a brew in the form', () => {
     let driver: BrewSessionDriver;
     let scale: RecordedScale;
-    const { openEspresso, openPourOver, startEspresso, phase, commands } =
+    const { test, openEspresso, openPourOver, startEspresso, phase, commands } =
       useBrewSession((own) => (driver = own));
 
     beforeEach(() => {
@@ -215,7 +215,7 @@ describe('A scale that comes back silent', () => {
       expect(driver.result().spoken).toEqual(['Stopped at 0:05']);
     });
 
-    it('leaves it to the pressure to end the espresso, as while it was away', async () => {
+    test('leaves it to the pressure to end the espresso, as while it was away', async () => {
       await startEspresso({
         scale,
         pressure: new RecordedPressure(),
@@ -229,7 +229,7 @@ describe('A scale that comes back silent', () => {
       expect(phase()).toBe('done');
     });
 
-    it('tells a YOUmod neither that the app holds its target nor what is in the cup', async () => {
+    test('tells a YOUmod neither that the app holds its target nor what is in the cup', async () => {
       await startEspresso({
         scale,
         machine: new YoumodStub({ stopAtWeight: 36 }),

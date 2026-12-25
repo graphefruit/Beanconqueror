@@ -29,6 +29,7 @@ describe('Ending a brew by the pressure of its machine', () => {
   /** What the machine presses with. */
   let bar: number;
   const {
+    test,
     awaitShot,
     startEspresso,
     openBaristaMode,
@@ -131,7 +132,7 @@ describe('Ending a brew by the pressure of its machine', () => {
     });
   });
 
-  it('ends the recording as well', async () => {
+  test('ends the recording as well', async () => {
     await brew();
     bar = 0;
     await driver.wait(1000);
@@ -144,7 +145,7 @@ describe('Ending a brew by the pressure of its machine', () => {
     expect(driver.result().flow).toEqual(flow);
   });
 
-  it('comes as soon as that of a Xenia falls, although it is asked only twice a second', async () => {
+  test('comes as soon as that of a Xenia falls, although it is asked only twice a second', async () => {
     const xenia = new XeniaStub();
     await startEspresso({
       machine: xenia,
@@ -160,7 +161,7 @@ describe('Ending a brew by the pressure of its machine', () => {
     expect(driver.result().brew.brew_time).toBe(15);
   });
 
-  it('comes at a threshold of 4 bar only with the fall to it, not with the 3 bar before the pressure rises', async () => {
+  test('comes at a threshold of 4 bar only with the fall to it, not with the 3 bar before the pressure rises', async () => {
     await startEspresso({
       machine: new XeniaStub({
         // From second 40 on a bar less each second.
@@ -194,7 +195,7 @@ describe('Ending a brew by the pressure of its machine', () => {
       expect(phase()).toBe('done');
     };
 
-    it('stops a Xenia, whose script would brew on into the cup', async () => {
+    test('stops a Xenia, whose script would brew on into the cup', async () => {
       await brewDown(new XeniaStub({ bar: falls }));
       expect(received()).toEqual([
         [0, runScript(3)],
@@ -204,13 +205,13 @@ describe('Ending a brew by the pressure of its machine', () => {
       expect(driver.result().machineNotes.at(-1)).toContain('25: Stop script');
     });
 
-    it('tells a Move 2 nothing', async () => {
+    test('tells a Move 2 nothing', async () => {
       await brewDown(new Move2Stub({ bar: falls }));
       expect(commands().slice(1)).toEqual(MOVE2_STARTED);
     });
   });
 
-  it('comes at a threshold of 4 bar neither in the pause of a script nor with the rise after it', async () => {
+  test('comes at a threshold of 4 bar neither in the pause of a script nor with the rise after it', async () => {
     await startEspresso({
       machine: new XeniaStub({
         // After the pause a bar more with each value, and from second 40 on one less each second.
@@ -257,7 +258,7 @@ describe('Ending a brew by the pressure of its machine', () => {
       });
     });
 
-    it('does not come at all, but with the end of the script', async () => {
+    test('does not come at all, but with the end of the script', async () => {
       await driver.wait(30_000);
       expect([phase(), pressures().at(-1)]).toEqual(['running', 9]);
       expect(pressures().filter((bar) => bar === 0).length).toBe(24);
@@ -269,7 +270,7 @@ describe('Ending a brew by the pressure of its machine', () => {
       expect(commands()).toEqual([runScript(3)]);
     });
 
-    it('comes with the end of the script where that is stopped in it', async () => {
+    test('comes with the end of the script where that is stopped in it', async () => {
       await driver.wait(15_000);
       xenia.endShot();
       await driver.wait(1000);
@@ -278,7 +279,7 @@ describe('Ending a brew by the pressure of its machine', () => {
       expect(commands()).toEqual([runScript(3)]);
     });
 
-    it('stops no more than the recording where the machine does not tell that it brews on, and that can go on with the script', async () => {
+    test('stops no more than the recording where the machine does not tell that it brews on, and that can go on with the script', async () => {
       then = () => xenia.failing.add(OVERVIEW);
       await driver.wait(15_000);
       xenia.failing.clear();
@@ -315,19 +316,19 @@ describe('Ending a brew by the pressure of its machine', () => {
         await driver.wait(1000);
       };
 
-      it('asks for nothing more until then but its values', async () => {
+      test('asks for nothing more until then but its values', async () => {
         const { length } = xenia.asked;
         await driver.wait(8000);
         expect(xenia.asked.length).toBe(length + 16);
         await untilAnswer();
       });
 
-      it('does not come where the pressure is back by then', async () => {
+      test('does not come where the pressure is back by then', async () => {
         await untilAnswer();
         expect([phase(), pressures().at(-1)]).toEqual(['running', 9]);
       });
 
-      it('does not come where the next brew is in its pause by then', async () => {
+      test('does not come where the next brew is in its pause by then', async () => {
         await driver.press('finish');
         await driver.press('reset');
         await driver.press('start');
@@ -377,7 +378,7 @@ describe('Ending a brew by the pressure of its machine', () => {
     expect(pressures().slice(98, 101)).toEqual([9, 9, 0]);
   });
 
-  it('asks a Xenia for nothing more, also when the weight had stopped it before', async () => {
+  test('asks a Xenia for nothing more, also when the weight had stopped it before', async () => {
     const xenia = new XeniaStub({ grams: 34 });
     await startEspresso({
       machine: xenia,

@@ -68,7 +68,7 @@ const measured = ({
 /** What becomes of a brew that waits for its start, when that comes another way or not at all. */
 describe('Waiting for the start of a brew', () => {
   let driver: BrewSessionDriver;
-  const { openEspresso, openPourOver, phase, commands, pressures } =
+  const { test, openEspresso, openPourOver, phase, commands, pressures } =
     useBrewSession((own) => (driver = own));
 
   for (const [name, make, weighs] of STARTED_THERE) {
@@ -161,7 +161,7 @@ describe('Waiting for the start of a brew', () => {
       });
 
       if (weighs) {
-        it('goes on whatever button of the scale beside it is pressed', async () => {
+        test('goes on whatever button of the scale beside it is pressed', async () => {
           await waitFor3Seconds();
           scale.pressButton(SCALE_TIMER_COMMAND.STOP);
           scale.pressButton(SCALE_TIMER_COMMAND.START);
@@ -179,7 +179,7 @@ describe('Waiting for the start of a brew', () => {
         );
       });
 
-      it('leaves the times alone of a timer that was started at the scale when the shot begins later', async () => {
+      test('leaves the times alone of a timer that was started at the scale when the shot begins later', async () => {
         await open();
         scale.pressButton(SCALE_TIMER_COMMAND.START);
         await expectOneRun();
@@ -222,7 +222,7 @@ describe('Waiting for the start of a brew', () => {
         STOP_SCRIPT,
       ],
     ] as const) {
-      it(`stops at the weight what somebody may have started at a ${name}`, async () => {
+      test(`stops at the weight what somebody may have started at a ${name}`, async () => {
         await beginAtScale(make());
         const told = commands();
         await driver.play(stopAtWeight, { from: 3000 });
