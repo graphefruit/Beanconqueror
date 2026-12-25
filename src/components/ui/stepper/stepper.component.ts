@@ -21,12 +21,14 @@ import {
   rangeValueText,
   spokenValueText,
 } from '../../../directive/range-name.directive';
+import type { Sentence } from '../../../interfaces/i18n/sentence';
 import {
   DigitRollComponent,
   DigitStep,
 } from '../digit-roll/digit-roll.component';
 import { HoldRepeatDirective } from '../hold-repeat/hold-repeat.directive';
 import { SelectOnFocusDirective } from '../select-on-focus/select-on-focus.directive';
+import { SentenceComponent } from '../sentence/sentence.component';
 import {
   numberReader,
   parseStepperValue,
@@ -71,6 +73,7 @@ function documentLanguage(): string {
     HoldRepeatDirective,
     IonIcon,
     SelectOnFocusDirective,
+    SentenceComponent,
     TranslatePipe,
   ],
   templateUrl: './stepper.component.html',
@@ -85,7 +88,7 @@ export class StepperComponent {
   /** Large, with its name below, see above. */
   public readonly big = input(false, { transform: booleanAttribute });
   /** Where the value comes from, e.g. "Per bean · P1"; shown below the name of a big one. */
-  public readonly source = input('');
+  public readonly source = input<Sentence>('');
   /** For a value that is no plain number, e.g. a time; null for a number. */
   public readonly notation = input<StepperNotation | null>(null);
   /** The value is not set yet (with `start`): it shows "–". */

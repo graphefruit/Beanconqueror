@@ -55,7 +55,7 @@
       label()
     }}</label>
     @if (source()) {
-      <span class="source" [id]="sourceId">{{ source() }}</span>
+      <app-sentence class="source" [id]="sourceId" [text]="source()" />
     }
   }
 </span>
