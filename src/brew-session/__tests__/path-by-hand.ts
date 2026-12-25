@@ -3,7 +3,7 @@ import { signal } from '@angular/core';
 import type { BrewReading } from '../brew-session';
 import { ReadingPath } from '../reading-path';
 import { sourcesOf, type ConnectedForBrew } from '../rules/measure-sources';
-import { ESPRESSO, RecorderByHand, steady } from './recorder-by-hand';
+import { ESPRESSO, RecorderByHand } from './recorder-by-hand';
 
 /** An espresso without a device. */
 export const NO_DEVICES: ConnectedForBrew = {
@@ -58,12 +58,6 @@ export class PathByHand {
   /** These devices, and no others, are there now. */
   public connect(devices: Partial<ConnectedForBrew>): void {
     this.connected.set({ ...NO_DEVICES, ...devices });
-  }
-
-  /** The brew takes a weight, and the scale shows another one. */
-  public weigh(taken: number, shown = taken): void {
-    this.brew.recorder.weight(steady(taken), ESPRESSO, shown);
-    this.path.take('scale', { weight: shown });
   }
 
   public press(actual: number, old = actual): void {
