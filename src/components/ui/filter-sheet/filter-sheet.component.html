@@ -122,7 +122,7 @@
     }
     <fieldset class="apart">
       <legend class="legend">{{ 'LIST_FILTER_SORT' | translate }}</legend>
-      <ion-list class="bq-rows">
+      <ion-list class="bq-rows" plainList>
         <ion-radio-group [value]="sort()" (ionChange)="chooseSort($event.detail.value)">
           @for (option of model().sorts; track option.value) {
             <ion-item lines="full">
@@ -142,7 +142,7 @@
     } @else {
       <fieldset class="order">
         <legend class="legend">{{ 'LIST_FILTER_ORDER' | translate }}</legend>
-        <ion-list class="bq-rows">
+        <ion-list class="bq-rows" plainList>
           <ion-radio-group [value]="order()" (ionChange)="chooseOrder($event.detail.value)">
             @for (label of orders(); track $index) {
               <ion-item lines="full">

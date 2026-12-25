@@ -41,6 +41,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { focusControl } from '../../../app/settings/group/focus-setting';
 import { SEARCH_FROM } from '../../../data/search';
+import { PlainListDirective } from '../../../directive/plain-list.directive';
 import { RangeNameDirective } from '../../../directive/range-name.directive';
 import { SearchbarNameDirective } from '../../../directive/searchbar-name.directive';
 import {
@@ -229,6 +230,7 @@ export function facetOptions(
     IonSearchbar,
     NgComponentOutlet,
     NgTemplateOutlet,
+    PlainListDirective,
     RangeNameDirective,
     SearchbarNameDirective,
     SheetHeadComponent,
