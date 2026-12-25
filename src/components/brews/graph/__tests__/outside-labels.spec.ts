@@ -26,6 +26,12 @@ interface Text extends Box {
   readonly isSqueezed: boolean;
 }
 
+/**
+ * By how much the box of a letter can differ from one system font to the next, in CSS px: the
+ * graph writes in that of the device, and every machine that runs this has another one.
+ */
+const FONT_PX = 1;
+
 const DRIP: ChartAnnotation = {
   id: 'firstDrip',
   kind: 'vline',
@@ -401,7 +407,7 @@ describe('OutsideLabels', () => {
           ({ left, right, top }) =>
             left >= name.left - 1 &&
             right <= name.right + 1 &&
-            top - name.bottom < 4 * ratio(),
+            top - name.bottom < (4 + FONT_PX) * ratio(),
         );
       expect([first, second].map(reaches)).toEqual([true, true]);
     });
@@ -507,7 +513,14 @@ describe('OutsideLabels', () => {
           ),
       );
       await open({ width, height, text, gutter });
-      const canvas = { left: 0, top: 0, right: 0, bottom: 0 };
+      const { width: right, height: bottom } = plot().ctx.canvas;
+      const over = FONT_PX * ratio();
+      const canvas: Box = {
+        left: -over,
+        top: -over,
+        right: right + over,
+        bottom: bottom + over,
+      };
       const found: string[] = [];
       for (const marks of cases) {
         renderer.setAnnotations(marks);
@@ -515,8 +528,6 @@ describe('OutsideLabels', () => {
           await weigh(seconds, seconds / 5);
         }
         const state = marks.map(({ label, figure }) => `${label} ${figure}`);
-        canvas.right = plot().ctx.canvas.width;
-        canvas.bottom = plot().ctx.canvas.height;
         texts.forEach((one, i) => {
           if (touch(one, area())) {
             found.push(`${one.text} lies in the plot: ${state.join()}`);
