@@ -204,6 +204,15 @@ describe('BrewSources', () => {
       expect(machineIs()).toBe('there');
     });
 
+    it('that was lost before the brew say that it is there as that begins, unless its driver has not got it yet', () => {
+      sources.machineLost();
+      sources.hold(true);
+      expect(machineIs()).toBe('missing');
+
+      sources.hold(false);
+      expect(machineIs()).toBe('there');
+    });
+
     describe('that is let go, as it is looked for again or another method is chosen,', () => {
       it('say no more that it was lost', () => {
         sources.hold();
