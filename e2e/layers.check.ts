@@ -174,7 +174,7 @@ describe('the brew session', () => {
     );
   });
 
-  test('injects in its services alone, which know no screen and no plugin either', async () => {
+  test('injects where the machine of a brew is held, which knows no screen and no plugin either', async () => {
     const injects =
       "import { DestroyRef, effect, inject } from '@angular/core';";
     const lines = [
@@ -184,7 +184,7 @@ describe('the brew session', () => {
       importOf('../services/uiBrewStorage'),
     ];
     assert.deepEqual(
-      await allowedIn('src/brew-session/probe.service.ts', lines),
+      await allowedIn('src/brew-session/machine-connections.service.ts', lines),
       [injects],
     );
     assert.deepEqual(await allowedIn(SESSION, lines), []);

@@ -96,8 +96,8 @@ const REDESIGN_SYNTAX = [
   },
 ];
 
-/** Imports the brew session, a layer below the screens, does without (DEVELOPING.md, R4), its services as well. */
-const SESSION_SERVICE_IMPORTS = [
+/** Imports the brew session, a layer below the screens, does without (DEVELOPING.md, R4). */
+const SESSION_IMPORTS = [
   ...REDESIGN_IMPORTS,
   {
     group: [
@@ -120,11 +120,6 @@ const SESSION_SERVICE_IMPORTS = [
     message:
       'The brew session runs without Ionic, plugins and a DOM; its packages are rxjs and moment.',
   },
-];
-
-/** All but its services inject nothing: what they need comes in as a parameter. */
-const SESSION_IMPORTS = [
-  ...SESSION_SERVICE_IMPORTS,
   {
     regex: '^@angular/',
     allowImportNames: ['computed', 'signal', 'untracked'],
@@ -156,6 +151,11 @@ const SESSION_SYNTAX = [
       'What the brew session needs comes in as a parameter, not from a static instance (R4).',
   },
 ];
+
+/** The file that holds the machine of a brew takes it from the app and ends it with the screen, so it injects. */
+const SESSION_MACHINE_IMPORTS = SESSION_IMPORTS.filter(
+  ({ regex }) => regex !== '^@angular/',
+);
 
 /** UI files from before the redesign rules. Whoever rebuilds one takes it out here; no file is added. */
 const OLD_UI_FILES = [
@@ -497,14 +497,6 @@ export default defineConfig(
     },
   },
   {
-    // They give a screen its session and its machine and end both with it, so they alone inject.
-    files: ['src/brew-session/*.service.ts'],
-    ignores: ['**/*.spec.ts', '**/__tests__/**'],
-    rules: {
-      'no-restricted-imports': ['error', { patterns: SESSION_SERVICE_IMPORTS }],
-    },
-  },
-  {
     // Rules calculate with plain data (R4, R19).
     files: ['src/brew-session/rules/**/*.ts'],
     ignores: ['**/*.spec.ts', '**/__tests__/**'],
@@ -584,6 +576,12 @@ export default defineConfig(
           message: 'A rule only calculates: no storage, no timer, no DOM (R4).',
         })),
       ],
+    },
+  },
+  {
+    files: ['src/brew-session/machine-connections.service.ts'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: SESSION_MACHINE_IMPORTS }],
     },
   },
   {
