@@ -96,12 +96,13 @@ export class MachineSearch {
   }
 
   /**
-   * It was looked for in vain, and nobody goes on with that. The driver that the brew has
-   * already may do so, as after a loss: it tells once the machine is back.
+   * It was looked for in vain, and nobody goes on with that. Only a driver that tells once the
+   * machine is back may do so for a brew that has it already, as after a loss.
    */
   public giveUp(): void {
-    if (!this.isOver && !this.taken()) {
-      this.access.stopTrying?.();
+    const { stopTrying, tellsReach } = this.access;
+    if (!this.isOver && !(this.taken() && tellsReach)) {
+      stopTrying?.();
     }
   }
 

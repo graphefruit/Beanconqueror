@@ -268,6 +268,21 @@ describe('A held machine', () => {
     expect(log).toEqual([]);
   });
 
+  it('is looked for by nobody after "Connect again" in vain either where it would not tell that it is back', async () => {
+    const search = held.lookAgain({
+      type: METICULOUS,
+      driver: driverDouble(MeticulousDevice, {
+        connectToSocket: () => Promise.resolve(false),
+        disconnectSocket: leaves('its socket is closed'),
+      }),
+      method,
+    });
+    expect(await search.find()).toBeFalse();
+
+    search.giveUp();
+    expect(log).toEqual(['its socket is closed, held']);
+  });
+
   it('makes way for the next one, and an answer that comes after that is none of it', () => {
     const before = look(METICULOUS);
     const driver = DRIVERS[XENIA]();

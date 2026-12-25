@@ -53,6 +53,11 @@ export interface MachineAccess {
   readonly isOff?: () => boolean;
   /** Of one whose driver goes on by itself after a search in vain. */
   readonly stopTrying?: () => void;
+  /**
+   * That driver tells the ReachListener, so it may go on for a brew that has it already. Any
+   * other would find the machine late, and nobody would know that it is connected.
+   */
+  readonly tellsReach?: boolean;
   /** Lets go of it, whether it has answered or not. */
   readonly leave?: () => void;
 }
@@ -128,6 +133,7 @@ const accessToMove2 = (
   find: () => connect(driver, reach),
   longestSearch: MOVE2_SEARCH_MS,
   stopTrying: () => driver.destroy(),
+  tellsReach: true,
   leave: () => driver.destroy(),
 });
 

@@ -34,7 +34,7 @@ import {
 import { Move2Stub } from './move2-stub';
 import { ScreenWithMachine } from './screen-with-machine';
 import { importedMachineStub } from './silent-machine-stubs';
-import { asksBrew, notedInto } from './told-of-machine';
+import { asksBrew, notedInto, type ToldOfMachine } from './told-of-machine';
 import { SCRIPTS, XeniaStub } from './xenia-stub';
 import {
   HOLDS_NO_TARGET,
@@ -205,6 +205,38 @@ describe('The machine of the method of a screen', () => {
     expect(screen.stands()).toBe('MOVE2 there with driver');
   });
 
+  it('is found after all by a brew that has begun while it was looked for again in vain', async () => {
+    const machine = new MeticulousStub({
+      profiles: { a: 'Profile' },
+      connectsAfter: SEARCHED_MS,
+    });
+    await screen.open(machine);
+    await advance(SEARCHED_MS);
+    screen.machine.connectAgain();
+    await advance(5000);
+    screen.sent();
+
+    const told: ToldOfMachine = [];
+    const link = new MachineLink(
+      asksBrew({
+        connection: screen.machine.connection,
+        choice: () => ({
+          type: PreparationDeviceType.METICULOUS,
+          params: { chosenProfileId: 'a' },
+        }),
+      }),
+      notedInto(told),
+    );
+    link.prepareStart('button');
+    link.begin();
+    machine.connectsAfter = 20;
+    await advance(10_000);
+    // The end of the search closes its socket, and the brew opens the next one.
+    expect(screen.sent()).toEqual([CLOSES_SOCKET, OPENS_SOCKET]);
+    expect(told.map(([kind]) => kind)).toContain('shotStarted');
+    link.dispose();
+  });
+
   it('is not looked for again as long as it is looked for', async () => {
     await screen.open(new XeniaStub());
     screen.machine.connectAgain();
@@ -360,6 +392,25 @@ describe('The machine of the method of a screen', () => {
         expect(screen.stands()).toContain('away without driver');
         expect(screen.sent()).toEqual([]);
         expect(screen.told).toEqual([]);
+      });
+
+      it(`is away ${ends / 1000} s after "Connect again" as well: ${name}`, async () => {
+        await screen.open(machine());
+        await advance(ends);
+        await advance(LATE_MS);
+        screen.sent();
+
+        screen.machine.connectAgain();
+        await advance(ends - 100);
+        expect(screen.stands()).toContain('and looked for again with driver');
+        await advance(200);
+        expect(screen.stands()).toContain('away with driver');
+        // Nobody goes on with that but the driver of a Move 2, which tells once it is there.
+        expect(screen.sent()).toEqual(sent);
+        await advance(LATE_MS);
+        expect(screen.stands()).toContain(
+          `${name === 'Move 2' ? 'there' : 'away'} with driver`,
+        );
       });
     }
 

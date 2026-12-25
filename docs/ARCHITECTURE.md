@@ -1574,8 +1574,8 @@ answers, but does not tell its scripts or profiles within 10 s more, is there wi
 Their `names`, and those of the places of a Sanremo YOU with YOUmod, are for the screen, by
 what a brew stores of them. "Connect again" (`connectAgain()`) begins a new search, at the
 address that is stored by then. The brew has the driver from that moment on: a start goes to
-the machine and tells when it did not get through. The driver of a Move 2 goes on trying by
-itself after that.
+the machine and tells when it did not get through. Where it was looked for in vain, only the
+driver of a Move 2 goes on trying, as it tells once the machine is back.
 
 The machine part of the form of today covers the form with a message while it looks for a
 machine, so it takes a `HeldMachine` (`open()`) and goes by each step of the search itself. That
