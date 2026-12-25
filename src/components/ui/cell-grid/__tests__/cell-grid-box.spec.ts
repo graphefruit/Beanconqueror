@@ -134,6 +134,9 @@ describe('CellGridComponent with boxes', () => {
     host = fixture.componentInstance;
     document.body.append(element());
     await render();
+    // Boxes are as wide as their texts, so these have to stand in the fonts that the tokens bring.
+    await document.fonts.load('600 1rem "BQ Digits"');
+    await document.fonts.load('500 1rem Inter');
   });
 
   afterEach(() => {
