@@ -1,5 +1,6 @@
 import { DestroyRef, DOCUMENT, inject, Service, signal } from '@angular/core';
 
+import type { MessageHost } from '../../interfaces/overlay/message-host';
 import type { SheetHost } from '../../interfaces/overlay/sheet-host';
 import { focusEdge } from './focus-edge';
 
@@ -7,7 +8,7 @@ import { focusEdge } from './focus-edge';
  * Ionic overlays that are modal, with the prefix of their lifecycle events
  * (`ionModalWillPresent`, `ionAlertDidDismiss`, …). Selects, date pickers and
  * the app's loading message open one of these. Toasts are status messages that
- * never take focus and are left out.
+ * never take focus and are left out, but for those that stay in reach.
  */
 const MODAL_OVERLAY_EVENT_PREFIXES: Readonly<Record<string, string>> = {
   'ion-modal': 'ionModal',
@@ -19,8 +20,10 @@ const MODAL_OVERLAY_EVENT_PREFIXES: Readonly<Record<string, string>> = {
 
 const MODAL_OVERLAYS = Object.keys(MODAL_OVERLAY_EVENT_PREFIXES).join(',');
 
+const MESSAGE = 'ion-toast';
+
 /** All overlay hosts, toasts included, to tell the page apart from them. */
-const ALL_OVERLAYS = `${MODAL_OVERLAYS},ion-toast`;
+const ALL_OVERLAYS = `${MODAL_OVERLAYS},${MESSAGE}`;
 
 const LIFECYCLE_EVENTS = Object.values(MODAL_OVERLAY_EVENT_PREFIXES).flatMap(
   (prefix) =>
@@ -28,6 +31,9 @@ const LIFECYCLE_EVENTS = Object.values(MODAL_OVERLAY_EVENT_PREFIXES).flatMap(
       (phase) => prefix + phase,
     ),
 );
+
+const MESSAGE_COMES = 'ionToastWillPresent';
+const MESSAGE_GOES = 'ionToastWillDismiss';
 
 /** Children of the overlay root that are never rendered. */
 const UNRENDERED = new Set(['LINK', 'META', 'SCRIPT', 'STYLE', 'TEMPLATE']);
@@ -209,7 +215,8 @@ function exposeAlertText(alert: AlertHost): void {
  * focus in such a sheet, and here the dialog lets go of it, too. A third guard
  * lies between them, and from the end of the one Tab goes on to the other.
  * Neither calls itself modal then: a web view that hides all beside a modal
- * dialog would hide the other.
+ * dialog would hide the other. It is the same with a dialog and a message over
+ * it whose keys stay in reach (`MessageHost`), as long as that stands.
  *
  * An overlay that starts to close lets go of focus right away
  * (`releaseFocus`).
@@ -225,8 +232,10 @@ export class OverlayStackA11yService {
   private readonly leaving = new Set<OverlayHost>();
   /** Overlays whose focus trap is switched off here. */
   private readonly untrapped = new Set<OverlayHost>();
-  /** A sheet that ends above something, and the overlay with that. */
+  /** A sheet that ends above something, and the overlay with that; a dialog below a message. */
   private readonly sideBySide = new Set<OverlayHost>();
+  /** Messages whose keys stay in reach, the newest one last. */
+  private readonly messages = new Set<HTMLElement>();
   /** Elements made inert here, with the attribute values they had before. */
   private readonly concealed = new Map<Element, SavedAttributes>();
   private observer?: MutationObserver;
@@ -238,8 +247,13 @@ export class OverlayStackA11yService {
     this.createFocusGuard(),
     this.createFocusGuard(),
     this.createFocusGuard(),
+    this.createFocusGuard(),
   ];
-  /** The overlay on top whose focus guards are in place, after what it ends above. */
+  private top: OverlayHost | undefined;
+  /**
+   * What has focus guards around it, one after the other: the overlay on top, and what stays in
+   * use beside it.
+   */
   private guarded: readonly HTMLElement[] = [];
 
   private readonly pageCoveredSource = signal(false);
@@ -261,12 +275,18 @@ export class OverlayStackA11yService {
       // Capture: before listeners of the overlay itself move focus.
       this.document.addEventListener(type, this.onLifecycleEvent, true);
     }
+    for (const type of [MESSAGE_COMES, MESSAGE_GOES]) {
+      this.document.addEventListener(type, this.onMessage, true);
+    }
     this.destroyRef.onDestroy(() => this.stop());
   }
 
   private stop(): void {
     for (const type of LIFECYCLE_EVENTS) {
       this.document.removeEventListener(type, this.onLifecycleEvent, true);
+    }
+    for (const type of [MESSAGE_COMES, MESSAGE_GOES]) {
+      this.document.removeEventListener(type, this.onMessage, true);
     }
     this.observer?.disconnect();
     this.observer = undefined;
@@ -286,7 +306,21 @@ export class OverlayStackA11yService {
     }
     this.presented.clear();
     this.leaving.clear();
+    this.messages.clear();
   }
+
+  private readonly onMessage = ({ target, type }: Event): void => {
+    const message = target as HTMLElement & MessageHost;
+    if (!message.isInReach) {
+      return;
+    }
+    if (type === MESSAGE_COMES) {
+      this.messages.add(message);
+    } else {
+      this.messages.delete(message);
+    }
+    this.update();
+  };
 
   private readonly onLifecycleEvent = (event: Event): void => {
     const overlay = event.target;
@@ -372,6 +406,7 @@ export class OverlayStackA11yService {
         (overlay) => !this.leaving.has(overlay) && blocksWhatIsBehind(overlay),
       );
     const inUse = top?.endsAbove;
+    this.top = top;
     this.observeAround(inUse, root);
     const conceal = new Set(top ? this.whatIsBehind(top, stack, root) : []);
     // A closing overlay above the top one stays as it is until it is gone.
@@ -380,7 +415,9 @@ export class OverlayStackA11yService {
     );
     // Ionic keeps focus in overlays with a shadow root (modals, popovers) by
     // pulling it back once it has landed outside; see the class comment.
-    const guarded = top?.shadowRoot ? [inUse, top] : [];
+    const holdsFocus = Boolean(top?.shadowRoot);
+    const message = holdsFocus ? this.newestMessage() : undefined;
+    const guarded = holdsFocus ? [inUse, top, message] : [];
     this.pageCoveredSource.set(top !== undefined);
 
     this.write(() => {
@@ -397,9 +434,15 @@ export class OverlayStackA11yService {
       }
       this.placeFocusGuards(root, guarded);
       this.useSideBySide(
-        inUse ? [top, ...stack.filter((below) => below.contains(inUse))] : [],
+        inUse || message
+          ? [top, ...stack.filter((below) => below.contains(inUse ?? null))]
+          : [],
       );
     });
+  }
+
+  private newestMessage(): HTMLElement | undefined {
+    return [...this.messages].reverse().find((message) => message.isConnected);
   }
 
   /** The page and all below `top` in the stack, but for what a sheet ends above. */
@@ -446,19 +489,21 @@ export class OverlayStackA11yService {
   }
 
   /**
-   * Right before each of `elements`, which follow each other in the root, and
-   * after the last one. One that sits in another element of the root gets them
-   * around that element, never inside app content. Those without a place are
-   * removed.
+   * Right before each of `elements`, in the order of the root, and after the
+   * last one. One that sits in another element of the root gets them around
+   * that element, never inside app content. Those without a place are removed.
    */
   private placeFocusGuards(
     root: Element,
     elements: readonly (HTMLElement | undefined)[],
   ): void {
-    this.guarded = elements.filter((element) => root.contains(element ?? null));
-    const anchors = this.guarded.map((element) =>
-      childOfRootHolding(root, element),
-    );
+    const order = [...root.children];
+    const placeOf = (element: HTMLElement) =>
+      order.indexOf(childOfRootHolding(root, element));
+    this.guarded = elements
+      .filter((element) => root.contains(element ?? null))
+      .sort((one, other) => placeOf(one) - placeOf(other));
+    const anchors = this.guarded.map((element) => order[placeOf(element)]);
     for (const [index, guard] of this.focusGuards.entries()) {
       const next = anchors[index];
       const last = anchors[index - 1];
@@ -485,21 +530,24 @@ export class OverlayStackA11yService {
       return;
     }
     if (this.guarded.length < 2 || !this.goOn(guard, event.relatedTarget)) {
-      this.guarded.at(-1)?.focus();
+      this.top?.focus();
     }
   };
 
   /**
    * From the end of the sheet to what it ends above, and from there to the
-   * sheet. Who comes from outside begins at what stays in use.
+   * sheet; the same with a dialog and a message. Who comes from outside begins
+   * at the first of them.
    */
   private goOn(guard: HTMLElement, from: EventTarget | null): boolean {
+    const { length } = this.guarded;
     const left = this.guarded.findIndex((element) =>
       element.contains(from as Node | null),
     );
     const isForward = left < this.focusGuards.indexOf(guard);
+    const next = this.guarded[(left + (isForward ? 1 : -1) + length) % length];
     return focusEdge(
-      this.guarded[(left + 1) % this.guarded.length],
+      next.localName === MESSAGE ? next.shadowRoot : next,
       isForward ? 'first' : 'last',
     );
   }

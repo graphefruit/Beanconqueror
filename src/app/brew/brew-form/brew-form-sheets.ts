@@ -100,10 +100,10 @@ export class BrewFormSheets {
     }
   }
 
-  /** The bar that has to stay in reach: that of a brew which is under way. */
-  private barInUse(): HTMLElement | null {
+  /** What a sheet has to end above, see `openSheet()`: the bar of a brew that is under way. */
+  public barInUse(): HTMLElement | undefined {
     return isUnderWay(this.session.state())
-      ? this.page.querySelector<HTMLElement>('app-form-foot')
-      : null;
+      ? (this.page.querySelector<HTMLElement>('app-form-foot') ?? undefined)
+      : undefined;
   }
 }

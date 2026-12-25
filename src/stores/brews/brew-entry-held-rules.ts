@@ -28,6 +28,7 @@ import {
 import { resumed, started, withoutShot } from './brew-entry-rules';
 import { withoutPrefilled } from './brew-entry-source-rules';
 import { thrownAway, undone } from './brew-entry-undo-rules';
+import { isUnderWay } from './field-use-rules';
 import {
   isChoiceGone,
   machineChoice,
@@ -116,12 +117,22 @@ function heldFrom({
   };
 }
 
-/** A brew that is put aside; of its clock only a time that somebody typed goes along. */
+/**
+ * A brew that is put aside; of its clock only a time that somebody typed goes along. A shot cannot
+ * wait: it goes along as one that was reset, which an undo can have back.
+ */
 export function keptAt(
-  { entry, opened: first, from, fromArchive, undos: { reset } }: HeldEntry,
+  held: HeldEntry,
   at: number,
-  time: ClockTime,
+  { time, shot }: Pick<UndoStep, 'time' | 'shot'>,
 ): KeptEntry {
+  const {
+    entry,
+    opened: first,
+    from,
+    fromArchive,
+    undos: { reset },
+  } = shot ? afterReset(held, shot) : held;
   return {
     entry,
     opened: first,
@@ -320,10 +331,11 @@ export function withShotTaken(
   };
 }
 
-/** What "Undo" leaves of a brew; undefined where there is nothing to take back. */
+/** What "Undo" leaves of a brew; undefined where there is nothing to take back, or not now. */
 export function takenBack(
   held: HeldEntry,
   what: keyof Undos,
+  { now }: Pick<HeldSources, 'now'>,
 ): NextHeld | undefined {
   const { reset, imported, emptied, anew } = held.undos;
   switch (what) {
@@ -334,7 +346,8 @@ export function takenBack(
     case 'emptied':
       return emptied && withValuesBack(held, emptied);
     case 'anew':
-      return anew && withBrewBack(held, anew);
+      // It has a bean, a method and a machine of its own.
+      return isUnderWay(now) ? undefined : anew && withBrewBack(held, anew);
   }
 }
 

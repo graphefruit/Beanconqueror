@@ -831,6 +831,17 @@ new code ◀─signal── CollectionStore      entries
   as well and show the fields in groups of their own (`brew-detail-rules.ts`).
   The form of today still has a table of its own (`brewFieldLayout.ts`); a spec
   holds that it has the same fields.
+- What becomes of a brew whose form is left without saving it is one rule,
+  `leavingOf()` (`src/stores/brews/brew-leave-rules.ts`). An untouched brew
+  closes at once, one that was begun can wait as the draft for the next "+", and
+  what was recorded or changed is asked for before it is lost. A draft that was
+  taken up and emptied again goes with its form. `DiscardGuard`
+  leads "✕", back and Escape to one place, and `BrewLeaving`
+  (`src/app/brew/brew-form/`) asks there; `leaveFor()` is the same for a page
+  that would open below the form. There is one draft at most, and it lives in
+  memory alone (`KeptDraft`). `BrewDrafts` outlives the form, as the messages do
+  that can take its answer back: the files of the photos are deleted only once
+  nothing can bring their brew back.
 - The page of the fields previews the form that the app has:
   `src/components/parameter/form-preview.ts` names the preview, and the build
   with the new form takes `form-preview.new.ts` in its place. That preview
@@ -2117,6 +2128,11 @@ file maps them onto Ionic's variables at the end.
   `src/interfaces/overlay/sheet-host.ts`), such as the bar of a brew that
   runs, leaves that in reach, alone of all that lies behind it: Tab goes on
   from the sheet to the bar and round, and neither dialog calls itself modal.
+  It is the same with a dialog and a message over it whose keys stay in reach
+  (`MessageHost`, `src/interfaces/overlay/message-host.ts`), as "Undo" of what
+  was done in a form; `UIToast` says so of a message shown with `inReach`, and
+  gives the focus back from there. All other messages are out of reach of a
+  dialog, as Ionic throws the focus back into it.
   Covered by `e2e/overlay-stack-a11y.spec.ts`. The same service names the
   dialog of a modal after the `ion-title` in its header.
 - Status messages: toasts and loading messages are spoken through `Announcer`
@@ -2356,7 +2372,7 @@ stores, toggles a class on the document or talks to a device needs none of them.
 | `App` `pause` (`AppComponent`)                                                                | app state off, disconnects devices, clears the `BrewInstanceHelper` cache                    | none; the app state is read only by `CoffeeBluetoothDevicesService`            |
 | `App` `resume` (`AppComponent`)                                                               | app state on, reconnects devices, wakes IndexedDB on iOS                                     | none here; device events: see the brew form below                              |
 | `platform.backButton`, priority 0 (`AppComponent`)                                            | pops the outlet, goes one level up or minimizes the app                                      | none; navigates only                                                           |
-| `platform.backButton`, priority 101 (`DiscardGuard.ask`)                                      | answers "no" to the open discard question: dismisses the top alert                           | none; closes the alert only, the form keeps its values                         |
+| `platform.backButton`, priority 101 (`DiscardGuard.askToDiscard`)                             | answers "no" to the open discard question: dismisses the top alert                           | none; closes the alert only, the form keeps its values                         |
 | `platform.backButton`, priority 9999 (six popovers, below)                                    | empty; keeps back from closing the popover                                                   | none; released by the popover's own buttons, not when it is destroyed          |
 | `platform.backButton` in the brew form (`BrewFlowComponent`, `BrewMaximizeControlsComponent`) | dismisses the full-screen view                                                               | moved with the brew form                                                       |
 | `setTimeout` 3 s after the start (`AppComponent`)                                             | enables Bluetooth on iOS, connects the saved devices                                         | none here; as `resume`                                                         |

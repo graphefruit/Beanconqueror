@@ -404,22 +404,34 @@ export interface BesideEntry {
 
 /**
  * Whether something would be lost when the form closes: a value, a choice, a photo, a time
- * that somebody typed, or a shot, also one that was thrown away. A value counts by what is
- * shown, so one that was typed back is none. The place does not count, as nobody has
- * entered it. What the machine changes in a choice once it has answered goes into both
- * entries.
+ * that somebody typed, or a shot, also one that was thrown away. The place does not count, as
+ * nobody has entered it. What the machine changes in a choice once it has answered goes into
+ * both entries.
  */
 export function isBegun(
   entry: BrewEntry,
   opened: BrewEntry,
   { measured, undo }: BesideEntry,
 ): boolean {
-  const now = shownValues(entry, measured).values;
-  const first = shownValues(opened, measuredIn(opened.stored)).values;
+  const first = { entry: opened, measured: measuredIn(opened.stored) };
+  return isOther({ entry, measured }, first) || undo?.shot !== undefined;
+}
+
+/** A brew at some moment. */
+export interface BrewThen extends Pick<BesideEntry, 'measured'> {
+  readonly entry: BrewEntry;
+}
+
+/**
+ * Whether a brew has another value, choice, photo or shot than it had. A value counts by what
+ * is shown, so one that was typed back is none.
+ */
+export function isOther(now: BrewThen, before: BrewThen): boolean {
+  const shown = shownValues(now.entry, now.measured).values;
+  const former = shownValues(before.entry, before.measured).values;
   return (
-    DRAFT_FIELDS.some((field) => differs(field, now, first)) ||
-    !isEqual(aroundValues(entry), aroundValues(opened)) ||
-    undo?.shot !== undefined
+    DRAFT_FIELDS.some((field) => differs(field, shown, former)) ||
+    !isEqual(aroundValues(now.entry), aroundValues(before.entry))
   );
 }
 

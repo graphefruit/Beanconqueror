@@ -1692,6 +1692,26 @@
         "DELETED_METHOD": "eine gelöschte Zubereitung",
         "DELETED_GRINDER": "eine gelöschte Mühle"
     },
+    "BREW_LEAVE": {
+        "DRAFT_TITLE": "Als Entwurf behalten?",
+        "DRAFT_TEXT": "Deine nächste neue Brühung beginnt damit. Beendest du die App, geht er verloren.",
+        "DRAFT_REPLACES": "Deine nächste neue Brühung beginnt damit. Er ersetzt den Entwurf von {{when}}.",
+        "DRAFT_REPLACES_NAMED": "Deine nächste neue Brühung beginnt damit. Er ersetzt den Entwurf von {{when}} ({{beans}}).",
+        "KEEP": "Behalten",
+        "DISCARD": "Verwerfen",
+        "BACK": "Zurück zur Brühung",
+        "RECORDING_TITLE": "Aufnahme läuft",
+        "RECORDING_TEXT": "Die Brühung ist noch nicht gespeichert.",
+        "RECORDING_ANEW_TEXT": "Die neue Aufnahme geht sonst verloren. Die gespeicherte Brühung bleibt, wie sie war.",
+        "GO_ON": "Weiter aufnehmen",
+        "SHOT_TITLE": "Noch nicht gespeichert",
+        "SHOT_TEXT": "Die aufgezeichnete Brühung geht sonst verloren.",
+        "CHANGES_TITLE": "Änderungen nicht gespeichert",
+        "CHANGES_TEXT": "Was du an dieser Brühung geändert hast, geht sonst verloren.",
+        "DRAFT_KEPT": "Entwurf behalten",
+        "DRAFT_DISCARDED": "Entwurf verworfen",
+        "DRAFT_BACK": "Entwurf wieder da"
+    },
     "BREW_FIELD": {
         "MILL_SPEED": "Mühlen\u00adgeschwindigkeit",
         "COFFEE_BREW_TIME": "Kaffee\u00adbezugszeit",

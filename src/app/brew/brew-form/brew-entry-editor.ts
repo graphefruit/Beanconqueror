@@ -211,7 +211,7 @@ export class BrewEntryEditor {
 
   /** "Undo" of anything but a choice. False also where there is nothing to take back. */
   public takeBack(what: keyof Undos): boolean {
-    return this.state.change((held) => takenBack(held, what));
+    return this.state.change((held, sources) => takenBack(held, what, sources));
   }
 
   private edit(change: (entry: BrewEntry) => BrewEntry): void {

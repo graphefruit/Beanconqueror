@@ -1,0 +1,63 @@
+.text {
+  margin: 0;
+  padding: var(--bq-space-2) var(--bq-gutter);
+  color: var(--bq-text-secondary);
+  line-height: var(--bq-leading-caption);
+  // Only a long word is hyphenated, as in the title above it.
+  hyphenate-limit-chars: 16 6 6;
+  -webkit-hyphenate-limit-before: 6;
+  -webkit-hyphenate-limit-after: 6;
+}
+
+// Always in sight, also where the sentence has to scroll.
+.answers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--bq-space-2);
+  // 24 to the edge of the screen, or 6 to the home bar of the phone, which the page of the
+  // sheet keeps clear of already.
+  padding: var(--bq-space-3) var(--bq-gutter)
+    max(
+      calc(var(--bq-space-1) * 1.5),
+      calc(var(--bq-space-6) - var(--bq-sheet-inset))
+    );
+}
+
+button {
+  flex: 1 1 8em;
+  min-width: 0;
+  min-height: var(--bq-space-12);
+  padding: calc(var(--bq-space-1) * 1.5) calc(var(--bq-space-1) * 2.5);
+  border: 1px solid var(--bq-border-field);
+  border-radius: 24px;
+  background: transparent;
+  color: var(--bq-text-primary);
+  font: inherit;
+  font-size: var(--bq-type-bar-main);
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  hyphens: manual;
+  overflow-wrap: break-word;
+  cursor: pointer;
+
+  &:active {
+    background: var(--bq-surface-fill);
+  }
+
+  &:focus-visible {
+    outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+    outline-offset: var(--bq-focus-ring-offset);
+  }
+}
+
+.main {
+  flex-basis: 100%;
+  border-color: transparent;
+  background: var(--bq-action-primary);
+  color: var(--bq-action-primary-contrast);
+
+  &:active {
+    background: var(--bq-action-primary-shade);
+  }
+}
