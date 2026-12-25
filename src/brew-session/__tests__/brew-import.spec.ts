@@ -223,16 +223,24 @@ describe('A shot that is imported', () => {
       await driver.press('timer');
       await driver.play(coffee, { to: 5000 });
       await driver.press('finish');
-      const { weight } = driver.reading();
+      const shows = () => {
+        const { weight, flow, averageFlow } = driver.reading();
+        return { weight, flow, averageFlow, live: driver.result().live };
+      };
+      const before = shows();
+      expect(before.weight).toBeGreaterThan(9);
       await importShot(driver, SHOT);
-      await undo();
-      const { length } = driver.readings();
+      scale.put({ vessel: 250, brew: 0 });
+      await driver.wait(500);
+      expect(shows().weight).toBe(250);
 
+      await undo();
+      expect(shows()).toEqual(before);
+      const { length } = driver.readings();
       scale.put({ vessel: 0, brew: 0 });
       await driver.wait(2000);
-
       expect(driver.readings().length).toBe(length);
-      expect(driver.reading().weight).toBe(weight);
+      expect(shows()).toEqual(before);
     });
 
     it('for the time that somebody had entered over the one of the clock, from which it goes on', async () => {

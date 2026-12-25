@@ -194,6 +194,21 @@ export class ReadingPath {
   }
 
   /**
+   * A brew that has stopped is shown again after something else: what it has weighed last is told
+   * once more, in place of what has lain on the scale since.
+   */
+  public returnToBrew(): void {
+    const { recorder, sources } = this.options;
+    this.leaveScale();
+    this.last.lose('scale');
+    // The files of the first graphs lack the series.
+    const weighed = recorder.flow.weight?.at(-1);
+    if (weighed && sources().weight === 'scale') {
+      this.last.take('scale', { weight: weighed.actual_weight });
+    }
+  }
+
+  /**
    * To call when no more weights come, as the scale is gone or the brew has stopped: the
    * running second does not end any more, and what it has added belongs to the amount.
    */

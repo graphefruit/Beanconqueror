@@ -102,14 +102,25 @@ export class BrewDevices {
   }
 
   /**
-   * That shot is shown in place of what was here, or none, of which no device is told. Returns
-   * whether it can go on: then it is measured by what is there now, as in its pause. Beside any
-   * other they are as before a brew, so the scale is read again that the one before has left with
-   * its stop.
+   * Whether that shot can go on once it is shown: one that something has stopped can. Not where a
+   * scale has weighed it that was set back since, or in another session, as it would count from 0 g
+   * again.
    */
-  public show(shot: LoadedShot | undefined): boolean {
+  public canGoOnWith(shot: LoadedShot | undefined): boolean {
+    const { flow, stoppedBy = null, suppliers } = shot ?? {};
+    return (
+      stoppedBy !== null &&
+      (suppliers?.weight !== 'scale' || flow === this.lastStopped)
+    );
+  }
+
+  /**
+   * That shot is there by now in place of what was here, or none, of which no device is told. One
+   * that `canGoOn` is measured by what is there now, as in its pause. Beside any other they are as
+   * before a brew, so the scale is read again that the one before has left with its stop.
+   */
+  public show(shot: LoadedShot | undefined, canGoOn: boolean): void {
     const { brewSources, readingPath, scaleLink } = this.parts;
-    const canGoOn = this.canGoOn(shot);
     brewSources.release();
     if (!shot) {
       // Beside another one the scale of the brew before stays its own, as that can come back.
@@ -117,14 +128,15 @@ export class BrewDevices {
     }
     if (canGoOn) {
       brewSources.hold();
-      readingPath.leaveScale();
-    } else if (this.isPaused) {
+    }
+    if (canGoOn && !this.isPaused) {
+      readingPath.returnToBrew();
+    } else if (!canGoOn && this.isPaused) {
       // What it has told last was still of that brew.
       readingPath.lose('scale');
       readingPath.showScale();
     }
     this.isPaused = canGoOn;
-    return canGoOn;
   }
 
   /**
@@ -169,18 +181,6 @@ export class BrewDevices {
     readingPath.showScale();
     sensorLinks.reset();
     return true;
-  }
-
-  /**
-   * One that something has stopped can. Not where a scale has weighed it that was set back since, or
-   * in another session, as it would count from 0 g again.
-   */
-  private canGoOn(shot: LoadedShot | undefined): boolean {
-    const { flow, stoppedBy = null, suppliers } = shot ?? {};
-    return (
-      stoppedBy !== null &&
-      (suppliers?.weight !== 'scale' || flow === this.lastStopped)
-    );
   }
 
   private setScaleBack(): Promise<boolean> {
