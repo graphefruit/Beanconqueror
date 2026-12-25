@@ -1,11 +1,4 @@
-import {
-  CardFacts,
-  CardOfFields,
-  cardsOf,
-  FieldMethod,
-  fieldsAt,
-  shownFields,
-} from './brew-field-rules';
+import { CardFacts, CardOfFields, cardsOf, fieldsAt } from './brew-field-rules';
 import type { BrewCard, BrewFieldKey } from './brew-fields';
 
 /** Where the fields of a method stand in the form before a brew: what the preview of it draws. */
@@ -17,6 +10,12 @@ export interface FormPreview {
   readonly menu: readonly BrewFieldKey[];
 }
 
+/** What the preview shows in the form besides its fields. */
+export interface PreviewFacts extends Pick<CardFacts, 'hasValue'> {
+  /** The method has a machine, whose line stands in the form as well. */
+  readonly hasMachine: boolean;
+}
+
 /** On the head each field has its place, whatever order somebody has chosen. */
 const ROWS_OF_HEAD: readonly (readonly BrewFieldKey[])[] = [
   ['bean_type'],
@@ -25,12 +24,11 @@ const ROWS_OF_HEAD: readonly (readonly BrewFieldKey[])[] = [
   ['brew_ratio', 'brew_temperature'],
 ];
 
-/** @param hasMachine the method has a machine, whose line stands in the form as well */
+/** @param shown the fields that a brew has with the method, see `shownFields()` */
 export function formPreview(
-  method: FieldMethod,
-  hasMachine: boolean,
+  shown: readonly BrewFieldKey[],
+  { hasMachine, hasValue }: PreviewFacts,
 ): FormPreview {
-  const shown = shownFields(method, method);
   const facts: CardFacts = {
     done: false,
     stored: false,
@@ -43,7 +41,7 @@ export function formPreview(
     filled: new Set<BrewCard>(
       hasMachine ? ['brewing', 'measuring'] : ['measuring'],
     ),
-    hasValue: () => false,
+    hasValue,
   };
   const onHead = fieldsAt('plate', shown, facts);
   return {

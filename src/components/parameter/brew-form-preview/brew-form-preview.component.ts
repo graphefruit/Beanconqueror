@@ -17,7 +17,7 @@ import { PreparationDeviceType } from '../../../enums/preparationDevice/preparat
 import { PREPARATION_STYLE_TYPE } from '../../../enums/preparations/preparationStyleTypes';
 import { appLanguage, appText } from '../../../services/i18n/app-language';
 import { CARD_HEADS } from '../../../stores/brews/brew-card-heads';
-import { boxLabel } from '../../../stores/brews/brew-field-rules';
+import { boxLabel, shownFields } from '../../../stores/brews/brew-field-rules';
 import {
   BREW_FIELDS,
   BrewCard,
@@ -26,15 +26,10 @@ import {
 } from '../../../stores/brews/brew-fields';
 import { formPreview } from '../../../stores/brews/brew-form-preview-rules';
 import { hasPreparationDevice } from '../../../stores/brews/brew-visibility-rules';
-import { clockText } from '../../../stores/core/clock-text';
 import { NO_VALUE } from '../../../stores/core/number-text';
-import {
-  exampleSaid,
-  FieldExample,
-  fieldExample,
-  presetText,
-} from '../brew-field-examples';
+import { exampleSaid, FieldExample, presetText } from '../brew-field-examples';
 import type { CustomParameters } from '../custom-parameter-editor';
+import { formExamples } from './form-examples';
 
 /** A box of the form with an example in it. */
 interface PreviewBox {
@@ -70,17 +65,6 @@ const WIDE: ReadonlySet<FieldKind> = new Set<FieldKind>([
   'note',
   'photos',
 ]);
-
-/** An example as this form writes it: with its unit, and seconds as on a clock. */
-function asInForm(key: BrewFieldKey, example: string): string {
-  const { kind, unit } = BREW_FIELDS[key];
-  if (example && unit === '%') {
-    return `${example} %`;
-  }
-  return kind === 'clock' && example.endsWith(' s')
-    ? clockText(parseInt(example, 10))
-    : example;
-}
 
 /**
  * How the form that is built anew looks with the fields of a method: its dark
@@ -120,18 +104,27 @@ export class BrewFormPreviewComponent {
     const machine =
       (isMethod && data.connectedPreparationDevice?.type) ||
       PreparationDeviceType.NONE;
-    const { head, cards, menu } = formPreview(
-      {
-        ...data,
-        use_custom_parameters: true,
-        style_type: isMethod
-          ? data.style_type
-          : PREPARATION_STYLE_TYPE.POUR_OVER,
-      },
-      hasPreparationDevice(machine),
-    );
+    const method = {
+      ...data,
+      use_custom_parameters: true,
+      style_type: isMethod ? data.style_type : PREPARATION_STYLE_TYPE.POUR_OVER,
+    };
+    const shown = shownFields(method, method);
+    const exampleOf = formExamples({
+      data,
+      style: method.style_type,
+      fields: shown,
+      language: this.language(),
+      t: this.t,
+    });
+    const { head, cards, menu } = formPreview(shown, {
+      hasMachine: hasPreparationDevice(machine),
+      hasValue: (key) => exampleOf(key).value !== '',
+    });
     const boxes = (keys: readonly BrewFieldKey[]) =>
-      keys.map((key) => this.fieldBox(key, data));
+      keys.map((key) =>
+        this.box(key, boxLabel(key), exampleOf(key), BREW_FIELDS[key].kind),
+      );
     return {
       head: head.map(boxes),
       cards: cards.map(({ card, fields }) => ({
@@ -153,16 +146,6 @@ export class BrewFormPreviewComponent {
 
   public constructor() {
     addIcons({ documentTextOutline });
-  }
-
-  private fieldBox(key: BrewFieldKey, data: CustomParameters): PreviewBox {
-    const example = fieldExample(key, data, this.language(), this.t);
-    return this.box(
-      key,
-      boxLabel(key),
-      { ...example, value: asInForm(key, example.value) },
-      BREW_FIELDS[key].kind,
-    );
   }
 
   /** What stands in a card besides fields: the machine of the method, and what measures. */

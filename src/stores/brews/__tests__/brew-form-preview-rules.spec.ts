@@ -5,8 +5,9 @@ import {
   DEFAULT_BREW_FIELD_ORDER,
   writtenBrewOrder,
 } from '../brew-field-order-rules';
-import { BREW_FIELDS, BrewCard } from '../brew-fields';
-import { formPreview } from '../brew-form-preview-rules';
+import { shownFields } from '../brew-field-rules';
+import { BREW_FIELDS, BrewCard, BrewFieldKey } from '../brew-fields';
+import { formPreview, PreviewFacts } from '../brew-form-preview-rules';
 
 const { ESPRESSO, POUR_OVER } = PREPARATION_STYLE_TYPE;
 
@@ -22,12 +23,20 @@ const method = (
   brew_order: writtenBrewOrder(order),
 });
 
-const fieldsIn = (card: BrewCard, of = method()) =>
-  formPreview(of, false).cards.find((each) => each.card === card)?.fields;
+/** Without a machine and with nothing to work out, but for what a case says. */
+const preview = (of = method(), facts: Partial<PreviewFacts> = {}) =>
+  formPreview(shownFields(of, of), {
+    hasMachine: false,
+    hasValue: () => false,
+    ...facts,
+  });
+
+const fieldsIn = (card: BrewCard, of = method(), facts = {}) =>
+  preview(of, facts).cards.find((each) => each.card === card)?.fields;
 
 describe('The preview of a form', () => {
   it('has on its head what a brew begins with, in rows', () => {
-    expect(formPreview(method(), false).head).toEqual([
+    expect(preview().head).toEqual([
       ['bean_type'],
       ['method_of_preparation', 'mill'],
       ['grind_size', 'grind_weight', 'brew_quantity'],
@@ -36,7 +45,7 @@ describe('The preview of a form', () => {
   });
 
   it('has a row for every field that stands on the head', () => {
-    const { head } = formPreview(method(), false);
+    const { head } = preview();
     const onHead = Object.entries(BREW_FIELDS)
       .filter(([, { before }]) => before === 'plate')
       .map(([key]) => key);
@@ -45,14 +54,14 @@ describe('The preview of a form', () => {
   });
 
   it('has no row without a field', () => {
-    expect(formPreview(method(['brew_time']), false).head).toEqual([
+    expect(preview(method(['brew_time'])).head).toEqual([
       ['bean_type'],
       ['method_of_preparation'],
     ]);
   });
 
-  it('has the cards of the form, and nothing that is only worked out later', () => {
-    expect(formPreview(method(), false).cards).toEqual([
+  it('has the cards of the form, and nothing that is worked out before there is something to it', () => {
+    expect(preview().cards).toEqual([
       { card: 'brewing', fields: ['pressure_profile'] },
       { card: 'measuring', fields: [] },
       {
@@ -87,10 +96,28 @@ describe('The preview of a form', () => {
     ]);
   });
 
+  it('has a value that is worked out beside the others as soon as it is there', () => {
+    const worked: readonly BrewFieldKey[] = [
+      'calculated_coffee_brew_time',
+      'grams_per_liter',
+      'calculated_extraction_yield',
+    ];
+    const without = fieldsIn('result');
+
+    for (const key of worked) {
+      const hasValue = (field: BrewFieldKey) => field === key;
+      const fields = fieldsIn('result', method(), { hasValue });
+
+      expect(fields.filter((field) => !without.includes(field)))
+        .withContext(key)
+        .toEqual([key]);
+    }
+  });
+
   it('has the ratio of an espresso where its result stands, as nothing says before what it is to weigh', () => {
     const espresso = method(BREW_ORDER_FIELDS, ESPRESSO);
 
-    expect(formPreview(espresso, false).head.slice(2)).toEqual([
+    expect(preview(espresso).head.slice(2)).toEqual([
       ['grind_size', 'grind_weight'],
       ['brew_temperature'],
     ]);
@@ -110,21 +137,19 @@ describe('The preview of a form', () => {
       'water',
       'method_of_preparation_tool',
     ]);
-    expect(formPreview(turned, false).head).toEqual(
-      formPreview(method(), false).head,
-    );
+    expect(preview(turned).head).toEqual(preview().head);
   });
 
   it('has the card of what measures in every form, and that of the machine with one', () => {
     const cardsWith = (hasMachine: boolean) =>
-      formPreview(method([]), hasMachine).cards.map(({ card }) => card);
+      preview(method([]), { hasMachine }).cards.map(({ card }) => card);
 
     expect(cardsWith(false)).toEqual(['measuring']);
     expect(cardsWith(true)).toEqual(['brewing', 'measuring']);
   });
 
   it('knows what stands in the menu', () => {
-    expect(formPreview(method(), false).menu).toEqual(['set_custom_brew_time']);
-    expect(formPreview(method([]), false).menu).toEqual([]);
+    expect(preview().menu).toEqual(['set_custom_brew_time']);
+    expect(preview(method([])).menu).toEqual([]);
   });
 });

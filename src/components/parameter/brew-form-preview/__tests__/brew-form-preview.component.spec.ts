@@ -122,7 +122,7 @@ describe('The preview of the form that is built anew', () => {
       ['Bohnensorte: Kiambu AA'],
       ['Zubereitung: V60 02', 'Mühle: Comandante C40'],
       ['Mahlgrad: 24 Klicks', 'Dosis: 15 g', 'Wassermenge: 250 g'],
-      ['Brühverhältnis: 1:16,7', 'Brühtemperatur: 94 °C'],
+      ['Brühverhältnis: 1 : 16,7', 'Brühtemperatur: 94 °C'],
     ]);
   });
 
@@ -146,9 +146,12 @@ describe('The preview of the form that is built anew', () => {
       'Getränkemenge: 230 g',
       'Brühzeit: 2:30',
       'Erster Kaffeetropfen: 0:08',
+      'Kaffeebezugszeit: 2:22',
+      'Kaffee je Liter: 60 g/l',
       'Blooming-Zeit / Preinfusion: 0:30',
       'Temperatur Zeit: 0:45',
       'Gelöste Stoffe (TDS): 1,35 %',
+      'Extraktionsausbeute: 20,7 %',
     ]);
     expect(boxesIn(cardOf('Bewertung')).slice(0, 2)).toEqual([
       'Bewertung: 4',
@@ -185,17 +188,59 @@ describe('The preview of the form that is built anew', () => {
     expect(all('.src')).toEqual([]);
   });
 
-  it('has the ratio of an espresso with its result, which nobody types', async () => {
+  /** What is worked out, so nobody types it: in the result as well as on the head. */
+  const worked = () =>
+    all('.read').map((box) => all('.name, .value', box).map(textOf).join(': '));
+
+  it('goes by the beverage of an espresso, as it has no water', async () => {
     await show(method(BREW_ORDER_FIELDS, PREPARATION_STYLE_TYPE.ESPRESSO));
 
-    expect(boxesIn(root().querySelector('.head'))).not.toContain(
-      jasmine.stringContaining('Brühverhältnis'),
+    expect(all('.head .read')).toEqual([]);
+    expect(worked()).toEqual([
+      'Brühverhältnis: 1 : 15,3',
+      'Kaffeebezugszeit: 2:22',
+      'Kaffee je Liter: 65,2 g/l',
+      'Extraktionsausbeute: 20,7 %',
+    ]);
+  });
+
+  it('goes by all the water of an immersion for what is drawn from the coffee', async () => {
+    await show(
+      method(BREW_ORDER_FIELDS, PREPARATION_STYLE_TYPE.FULL_IMMERSION),
     );
-    const [ratio, ...others] = all('.read');
-    expect(others).toEqual([]);
-    expect(cardOf('Ergebnis').contains(ratio)).toBeTrue();
-    // Of the beverage, as it has no water to go by.
-    expect(boxesIn(cardOf('Ergebnis'))).toContain('Brühverhältnis: 1:15,3');
+
+    expect(worked()).toContain('Extraktionsausbeute: 22,5 %');
+  });
+
+  it('works out only what the last brew hands over everything for, and leaves the ratio its place', async () => {
+    const [ratio, time, coffee, yielded] = [
+      'Brühverhältnis: 1 : 16,7',
+      'Kaffeebezugszeit: 2:22',
+      'Kaffee je Liter: 60 g/l',
+      'Extraktionsausbeute: 20,7 %',
+    ];
+    for (const [missing, left] of [
+      ['brew_time', [ratio, coffee, yielded]],
+      ['coffee_first_drip_time', [ratio, coffee, yielded]],
+      ['tds', [ratio, time, coffee]],
+      ['brew_beverage_quantity', [ratio, time, coffee]],
+      ['brew_quantity', ['Brühverhältnis: –', time, yielded]],
+      ['grind_weight', ['Brühverhältnis: –', time]],
+    ] as const) {
+      const preparation = method();
+      preparation.default_last_coffee_parameters[missing] = false;
+      await show(preparation);
+
+      expect(worked())
+        .withContext(missing)
+        .toEqual([...left]);
+    }
+  });
+
+  it('works nothing out of a field that the form does not have', async () => {
+    await show(method(['coffee_first_drip_time']));
+
+    expect(boxesIn(cardOf('Ergebnis'))).toEqual(['Erster Kaffeetropfen: 0:08']);
   });
 
   it('has the machine of a method above its brew profile', async () => {
