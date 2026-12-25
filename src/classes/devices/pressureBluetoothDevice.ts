@@ -53,7 +53,7 @@ export abstract class PressureDevice {
    */
   public abstract connect(): void;
   public abstract disconnect(): void;
-  /** Only of a sensor that supportsZeroing: the others may never answer. */
+  /** Does nothing where the sensor cannot, see supportsZeroing. */
   public abstract updateZero(): Promise<void>;
 
   /**

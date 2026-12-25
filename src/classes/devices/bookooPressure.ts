@@ -29,10 +29,8 @@ export class BookooPressure extends PressureDevice {
     this.attachNotification();
   }
 
-  public updateZero(): Promise<void> {
-    return new Promise((resolve, reject) => {
-      // not available
-    });
+  public async updateZero(): Promise<void> {
+    // It has no command for that.
   }
 
   public enableValueTransmission(): Promise<void> {
