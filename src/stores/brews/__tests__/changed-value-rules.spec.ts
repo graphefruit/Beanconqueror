@@ -411,6 +411,13 @@ describe('what the last choice has changed in the form of a brew', () => {
     ).toEqual(['grind_size: 14 → emptied']);
   });
 
+  it('is told no more once the brew has started that was chosen for', () => {
+    expect(
+      after((brew) => brew.method('v60').brews({ beverage: 250 })),
+    ).toEqual([]);
+    expect(after((brew) => brew.method('v60').imports(250))).toEqual([]);
+  });
+
   it('is nothing as long as nothing was chosen, and after an undo', () => {
     expect(after((brew) => brew)).toEqual([]);
     expect(after((brew) => brew.method('v60').undoes())).toEqual([]);

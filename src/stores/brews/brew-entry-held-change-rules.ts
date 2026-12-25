@@ -42,7 +42,7 @@ function insteadOfStop(
     : undefined;
 }
 
-/** Undefined where nothing was chosen, or nothing can be told of it any more. */
+/** Undefined where nothing was chosen, or where a brew was made with that by now. */
 export function changeFacts(
   held: HeldEntry,
   measured: Measured,
@@ -51,7 +51,7 @@ export function changeFacts(
 ): ChangeFacts | undefined {
   const { entry } = held;
   const { changed } = entry;
-  if (!changed || !entry.draft.change) {
+  if (!changed) {
     return undefined;
   }
   const { before, after, time = measured.time } = changed;

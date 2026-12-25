@@ -3,6 +3,7 @@ import moment from 'moment';
 import { MACHINE_FACES } from '../../../app/brew/machines/machine-faces';
 import german from '../../../assets/i18n/de.json';
 import type { Measured } from '../../../brew-session/brew-session';
+import { BrewFlow } from '../../../classes/brew/brewFlow';
 import { fileTranslator } from '../../../test-utils/translator';
 import { DRAFT_FIELDS, DraftField, FieldContent } from '../brew-draft';
 import type { BrewEntry } from '../brew-entry';
@@ -22,7 +23,12 @@ import {
   removedBean,
   withoutChoice,
 } from '../brew-entry-held-choice-rules';
-import { afterEvent, opened, withAnswer } from '../brew-entry-held-rules';
+import {
+  afterEvent,
+  opened,
+  withAnswer,
+  withShotTaken,
+} from '../brew-entry-held-rules';
 import {
   entered,
   typed,
@@ -43,6 +49,7 @@ import {
 } from '../changed-value-rules';
 import type { TypedField } from '../field-text-rules';
 import { fieldView } from '../field-view-rules';
+import type { ShotImport } from '../shot-import-rules';
 import { DONE, factsOf } from './field-facts';
 import { kitchen, Kitchen, NEW, sourcesOf } from './kitchen-to-brew-in';
 import { shotWith } from './played-brew';
@@ -187,6 +194,22 @@ export class ChoosingBrew {
     );
     this.isDone = true;
     return this;
+  }
+
+  /** The shot of a machine that keeps them, instead of one that is measured. */
+  public imports(beverageQuantity: number): this {
+    const shot: ShotImport = {
+      source: 'GAGGIUINO',
+      id: 7,
+      timestamp: 0,
+      profile: '',
+      flow: new BrewFlow(),
+      ms: 28_000,
+      beverageQuantity,
+    };
+    return this.becomes(
+      withShotTaken(this.held, shot, undefined, this.asked()),
+    );
   }
 
   /** Undefined where nothing stops it by weight, and 0 where that is off. */
