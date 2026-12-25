@@ -55,6 +55,7 @@ const DISCARD: NoteAction = {
       [icon]="icon()"
       [opens]="opens()"
       [actions]="actions()"
+      [inverted]="inverted()"
       (acted)="pressed.push($event)"
       (opened)="opened = opened + 1"
     />
@@ -69,6 +70,7 @@ class HostComponent {
   public readonly warn = signal(false);
   public readonly icon = signal('');
   public readonly opens = signal<NoteDestination | undefined>(undefined);
+  public readonly inverted = signal(false);
   public readonly actions = signal<readonly NoteAction[]>([]);
   public readonly pressed: string[] = [];
   public opened = 0;
@@ -306,6 +308,25 @@ describe('NoteLineComponent', () => {
     const [first, second] = keys().map((key) => key.getBoundingClientRect());
     expect(first.left).toBe(second.left);
     expect(box('app-note-line').left - first.left).toBeCloseTo(8, 0);
+  });
+
+  it('stands on the inverted ground of a message, where a line tells its key from the words', async () => {
+    const ground = () =>
+      getComputedStyle(find('app-note-line')).backgroundColor;
+    expect(ground()).toBe('rgba(0, 0, 0, 0)');
+
+    host.text.set(['Saved in ', { number: '10', unit: 's' }]);
+    host.actions.set([{ press: 'wait', text: 'Not yet' }]);
+    host.inverted.set(true);
+    await render();
+
+    expect(ground()).toBe('rgb(33, 25, 20)');
+    for (const part of ['.text', '.text small', '.keys button']) {
+      expect(getComputedStyle(find(part)).color)
+        .withContext(part)
+        .toBe('rgb(255, 255, 255)');
+    }
+    expect(getComputedStyle(keys()[0]).textDecorationLine).toBe('underline');
   });
 
   it('keeps its sign beside the words at twice the text size, and nothing is wider than the line', async () => {

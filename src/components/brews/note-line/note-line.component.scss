@@ -40,6 +40,30 @@
   --sign-room: calc(var(--bq-space-6) + var(--bq-space-1) * 2.25);
 }
 
+// All of it in the one colour that can be read there, so a line tells its key from the
+// words.
+:host(.inverted) {
+  --bq-text-primary: var(--bq-selected-text);
+  --bq-text-secondary: var(--bq-selected-text);
+  --bq-text-link: var(--bq-selected-text);
+  --bq-warn: var(--bq-selected-text);
+  --bq-border-field: var(--bq-selected-text);
+  --bq-focus-ring: var(--bq-selected-text);
+  --bq-surface-fill: color-mix(
+    in srgb,
+    var(--bq-selected-text) 15%,
+    var(--bq-selected-fill)
+  );
+  background: var(--bq-selected-fill);
+
+  .keys .word {
+    font-size: inherit;
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.27em;
+  }
+}
+
 // As wide as eight letters at least, or the keys move below; never without the sign
 // that belongs to them.
 .words {

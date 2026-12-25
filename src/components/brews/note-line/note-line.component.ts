@@ -1,5 +1,6 @@
 import { NgTemplateOutlet } from '@angular/common';
 import {
+  booleanAttribute,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -62,6 +63,7 @@ function lookOf({ icon, isMain }: NoteAction): string {
     '[class.quiet]': 'tone() === "quiet"',
     '[class.warn]': 'warn()',
     '[class.signed]': 'sign() !== ""',
+    '[class.inverted]': 'inverted()',
   },
   templateUrl: './note-line.component.html',
   styleUrl: './note-line.component.scss',
@@ -79,6 +81,8 @@ export class NoteLineComponent<P extends string = string> {
   public readonly icon = input('');
   /** The words lead on, e.g. to what has changed: they are a key themselves, with ›. */
   public readonly opens = input<NoteDestination>();
+  /** A message over the page, e.g. above the bar of a form: it brings its ground along. */
+  public readonly inverted = input(false, { transform: booleanAttribute });
   public readonly actions = input<readonly NoteAction<P>[]>([]);
   /** A key at the end was pressed. */
   public readonly acted = output<P>();
