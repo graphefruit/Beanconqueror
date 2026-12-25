@@ -116,7 +116,7 @@ describe('A reading of a brew', () => {
       });
     }
 
-    it('is not waited for once the machine is done, neither with its report nor with a tick', () => {
+    it('is not needed once the machine is done, whose report ends the brew as well as a tick after it', () => {
       connect({ machine: SANREMO_YOU });
       path.ticked();
       expect(ends()).toEqual([]);

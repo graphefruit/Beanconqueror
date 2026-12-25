@@ -87,7 +87,7 @@ export class MeasuredEnd {
     );
     if (this.machineIsDone()) {
       this.withMachine();
-    } else if (this.options.sources().endBy.weight && this.hasRunDry()) {
+    } else if (this.options.sources().endBy.weight && this.isFlowGone()) {
       this.brew.ends('flowEnded');
     }
   }
@@ -100,9 +100,9 @@ export class MeasuredEnd {
   }
 
   /**
-   * Once the machine is done and nothing drips any more. To call with the end that it reports,
-   * and from then on with each tick: nobody may read it any more by then, and its scale may say
-   * nothing.
+   * The brew is over once its machine is done and nothing drips any more. To call with the end
+   * that the machine reports and with each tick after that: nobody may read it any more by then,
+   * and the scale may say nothing.
    */
   public withMachine(): void {
     const { barista, machineHasEnded, recorder, runs, seconds } = this.options;
@@ -172,7 +172,7 @@ export class MeasuredEnd {
   }
 
   /** Whether nothing flows onto the scale any more, so that an espresso is over. */
-  private hasRunDry(): boolean {
+  private isFlowGone(): boolean {
     const {
       awaitsShot,
       barista,
