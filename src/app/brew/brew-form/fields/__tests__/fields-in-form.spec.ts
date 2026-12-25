@@ -174,24 +174,24 @@ describe('the fields in the form of a brew', () => {
 
   it('stay where they are until nobody types any more, also where there is more to work out by then', async () => {
     await open(BrewNewPage);
-    const typed = (name: string) =>
+    const before = await fields.names();
+    const type = (name: string, text: string) => {
       form
         .all<HTMLLabelElement>('label')
         .find(({ textContent }) => textContent.trim() === name)
-        .control as HTMLInputElement;
-    const amount = typed('Beverage quantity');
-    const tds = typed('Total dissolved solids (TDS)');
-    const before = await fields.names();
+        .control.focus();
+      typeKeys(text);
+    };
 
-    amount.focus();
-    typeKeys('240');
-    tds.focus();
-    typeKeys('1,3');
+    type('Total dissolved solids (TDS)', '1,3');
+    type('Beverage quantity', '240');
+    // With that both are there which the yield is worked out of.
+    type('Notes', 'sweet');
     await advance();
     expect(form.brew.asBrew().brew_beverage_quantity).toBe(240);
     expect(await fields.names()).toEqual(before);
 
-    tds.blur();
+    (document.activeElement as HTMLElement).blur();
     await advance();
 
     expect(await fields.shown('Extraction Yield %')).toBe('19,5');
