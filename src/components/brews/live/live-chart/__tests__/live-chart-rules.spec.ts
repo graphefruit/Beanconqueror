@@ -29,6 +29,7 @@ import {
   liveMarks,
   sameMarks,
   windowBesideSamples,
+  withLineSwitched,
   type ChartSource,
   type MarkedMoments,
   type SwitchedLines,
@@ -270,6 +271,23 @@ describe('hiddenLines', () => {
         ]),
       ),
     ).toEqual(['weight', 'waterDispensedFlowSecond']);
+  });
+});
+
+describe('withLineSwitched', () => {
+  it('hides a line that is shown, and shows it again', () => {
+    const pressure = { key: 'pressure', visible: true };
+    const hidden = withLineSwitched(new Map([['weight', false]]), pressure);
+    expect([...hidden]).toEqual([
+      ['weight', false],
+      ['pressure', false],
+    ]);
+    expect([
+      ...withLineSwitched(hidden, { ...pressure, visible: false }),
+    ]).toEqual([
+      ['weight', false],
+      ['pressure', true],
+    ]);
   });
 });
 

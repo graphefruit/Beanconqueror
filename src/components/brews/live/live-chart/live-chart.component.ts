@@ -39,6 +39,7 @@ import {
   hiddenLines,
   sameMarks,
   windowBesideSamples,
+  withLineSwitched,
   type SwitchedLines,
 } from './live-chart-rules';
 
@@ -181,11 +182,8 @@ export class LiveChartComponent {
 
   /** Shows the line `key` of `curves` with that of the reference, or hides them. */
   public toggleCurve(key: string): void {
-    const id = key as SeriesId;
-    this.switched.update(
-      (before) =>
-        new Map<SeriesId, boolean>([...before, [id, this.hidden().has(id)]]),
-    );
+    const visible = !this.hidden().has(key as SeriesId);
+    this.switched.update((lines) => withLineSwitched(lines, { key, visible }));
   }
 
   /** The renderer collects what it is given and draws it in one frame. */
