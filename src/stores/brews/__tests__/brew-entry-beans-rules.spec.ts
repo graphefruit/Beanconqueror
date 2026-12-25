@@ -109,6 +109,17 @@ describe('the beans of a brew in its form', () => {
     expect(first.change.of).toBe('bean_type');
   });
 
+  it('are one with both weights where the same is chosen twice', () => {
+    const draft = draftWith(BLEND);
+
+    expect(beansOf(withBeanAt(draft, 1, 'kenya', never).values)).toEqual({
+      bean: 'kenya',
+      bean_parts: undefined,
+      grind_weight: 18,
+      bean_weight_in: 0,
+    });
+  });
+
   it('is another one alone where there was one', () => {
     const draft = draftWith({ bean: 'kenya', grind_weight: 18 });
 

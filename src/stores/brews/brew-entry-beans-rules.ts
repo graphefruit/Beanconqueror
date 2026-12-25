@@ -11,6 +11,7 @@ import {
   beanPartsOfBrew,
   hasBeanParts,
   type BrewBeanPart,
+  type BrewBeans,
 } from './brew-bean-rules';
 import type { DraftValues } from './brew-draft';
 import { BrewDraft } from './brew-draft';
@@ -84,13 +85,19 @@ export function withBeanWeight(
   );
 }
 
+/** A bean that is there twice is one with both weights, as everybody reads a brew so. */
+function eachOnce(parts: readonly BrewBeanPart[]): BrewBeans {
+  const beans = formBeansOfParts(parts);
+  const isTwice = new Set(parts.map(({ bean }) => bean)).size < parts.length;
+  return isTwice ? formBeansOfParts(beanPartsOfBrew(beans)) : beans;
+}
+
 function withParts(
   draft: BrewDraft,
   parts: readonly BrewBeanPart[],
   chooseFirst?: ChooseFirst,
 ): BrewDraft {
-  const { bean, bean_parts, grind_weight, bean_weight_in } =
-    formBeansOfParts(parts);
+  const { bean, bean_parts, grind_weight, bean_weight_in } = eachOnce(parts);
   const beans = { bean, bean_parts };
   const next =
     chooseFirst && bean !== draft.values.bean
