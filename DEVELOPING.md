@@ -1292,6 +1292,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Open a sheet (phone height, tablet dialog) and close it                 | `openSheet()`, `closeSheet()`                                          | `src/components/ui/sheet/open-sheet.ts`                       |
 | A sheet that leaves in use what it ends above, the bar of a brew        | `openSheet()` with `above`                                             | `src/components/ui/sheet/open-sheet.ts`                       |
 | A sheet in the form of a brew: light, no grip, its rows without a card  | `openSheet()` with `flat`                                              | `src/components/ui/sheet/open-sheet.ts`                       |
+| A question in the form of a brew: a sentence, its answers side by side  | `QuestionSheetComponent.ask()`                                         | `src/components/ui/question-sheet/`                           |
 | The symbol of "Share" in a head or a sheet of actions                   | `SHARE_ICON`, `addShareIcon()`                                         | `src/components/ui/share-icon.ts`                             |
 | Order of a sheet "More actions": head, main action and by use, end      | `sheetGroups()`, `SheetOrder`                                          | `src/stores/core/sheet-order.ts`                              |
 | A measured or set number and its unit, all digits of one width          | `.bq-figure`                                                           | `src/theme/_bq-blocks.scss`                                   |
