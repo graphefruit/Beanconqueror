@@ -28,6 +28,8 @@ function weightOf({ stopAtWeight }: ISanremoYOUParams): number {
 
 export const SANREMO_FACE: MachineFaces[PreparationDeviceType.SANREMO_YOU] = {
   first: (taken) => taken ?? newParams(SANREMO_YOU),
+  // Its module in the network stays on.
+  tellsPower: true,
   stop: (params) => ({
     now: startedByApp(params) ? { weight: weightOf(params) } : undefined,
     write: ({ weight }) => ({ ...params, stopAtWeight: weight }),

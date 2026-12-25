@@ -7,8 +7,8 @@ import type { MachineTold } from '../machines/machine-face';
 /** The machine of the method, with the names of what it has. */
 export interface MachineOfBrew extends MachineAtHand {
   readonly names?: Signal<MachineTold['names']>;
-  /** Whether it is switched off, where it tells that. */
-  readonly isOff?: Signal<boolean | undefined>;
+  /** It answers, but is switched off; false also of one that does not tell that. */
+  readonly isOff?: Signal<boolean>;
 }
 
 /** Undefined as long as nobody connects the machine of a method for the form. */

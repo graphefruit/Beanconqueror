@@ -132,6 +132,8 @@ export interface MachineFace<P> {
    * has nothing of the machine.
    */
   readonly first: (taken: P | undefined, told: MachineTold) => P | undefined;
+  /** It says of itself whether it is switched on; of any other nobody knows more than that it answers. */
+  readonly tellsPower?: boolean;
   /** Left out for a machine that ends its shots itself. */
   readonly stop?: (params: P) => MachineStop<P>;
   /** Of a machine that is there: machineView() has the words for one that is not. */

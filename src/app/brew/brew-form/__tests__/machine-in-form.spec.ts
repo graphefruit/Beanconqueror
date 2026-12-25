@@ -65,7 +65,6 @@ describe('the row of the machine in the form of a brew', () => {
     expect(row()).toContain('searching …');
 
     machine.answers(SANREMO_YOU);
-    machine.isOff.set(false);
     await form.drawn();
     expect(row()).toBe(`${RECORDED}, Sanremo YOU on`);
 
@@ -83,7 +82,7 @@ describe('the row of the machine in the form of a brew', () => {
     machine.answers(METICULOUS);
     await form.drawn();
 
-    expect(row()).toContain('connected');
+    expect(row()).toBe('Meticulous, connected');
   });
 
   it('is there also for a machine that nothing is known of before it has answered', async () => {
@@ -94,6 +93,14 @@ describe('the row of the machine in the form of a brew', () => {
     machine.goesOutOfReach();
     await form.drawn();
     expect(row()).toBe('Xenia, Start and stop by hand, unreachable');
+  });
+
+  it('says nothing of how another machine stands, as that of the method before for a moment', async () => {
+    await brewAt(SANREMO_YOU);
+    machine.answers(METICULOUS);
+    await form.drawn();
+
+    expect(row()).toBe(RECORDED);
   });
 
   it('goes with its machine, and the card with it', async () => {

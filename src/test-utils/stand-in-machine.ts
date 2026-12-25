@@ -17,7 +17,8 @@ const NO_DRIVER = {} as PreparationDevice;
 export class StandInMachine implements MachineOfBrew {
   public readonly connection = signal<MachineConnection | undefined>(undefined);
   public readonly names = signal<MachineTold['names']>(undefined);
-  public readonly isOff = signal<boolean | undefined>(undefined);
+  /** False also of one that does not tell it, as the brew session gives it. */
+  public readonly isOff = signal(false);
   public readonly moments$ = new Subject<MachineMoment>();
 
   /** The first search for it runs. */

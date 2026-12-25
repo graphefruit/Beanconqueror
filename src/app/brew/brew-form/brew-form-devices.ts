@@ -9,6 +9,7 @@ import type { DeviceWords } from '../../../stores/brews/device-text';
 import { devicesOfBrew } from '../../../stores/brews/devices-of-brew-rules';
 import { DeviceState } from '../../../stores/devices/device-state';
 import { MACHINE_TYPE_KEYS } from '../../profile/devices/devices';
+import { faceOf } from '../machines/machine-faces';
 import { BrewEntryState } from './brew-entry-state';
 import { BREW_SESSION } from './brew-form-session';
 import { BrewFormSources } from './brew-form-sources';
@@ -59,7 +60,9 @@ export class BrewFormDevices {
 
   private readonly machine = computed<KnownMachine | undefined>(() => {
     const connection = this.atHand?.connection();
-    const isOff = this.atHand?.isOff?.();
+    const isOff = faceOf(connection?.type)?.tellsPower
+      ? this.atHand?.isOff?.()
+      : undefined;
     return (
       connection && {
         type: connection.type,
