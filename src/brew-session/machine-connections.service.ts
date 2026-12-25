@@ -78,7 +78,7 @@ export class MachineConnections {
 
   /**
    * For the form of before, which covers itself with a message while a machine is looked for and
-   * so goes by each step of a search. Whoever asks for it gives the machine back in the end.
+   * so goes by each step of a search. Whoever asks for it disposes of it in the end.
    */
   public open(): HeldMachine {
     return new HeldMachine(this.shared);

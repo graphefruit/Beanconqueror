@@ -173,6 +173,7 @@ export class HeldMachine {
   private readonly search = signal<MachineSearch | undefined>(undefined);
   private readonly moments = new Subject<MachineMoment>();
   private readonly reach = new Subject<boolean>();
+  private isOver = false;
   /** See MachineAtHand. */
   public readonly moments$ = this.moments.asObservable();
   /** Whether a machine that was there can still be reached, each time that its driver notices a change. */
@@ -192,8 +193,14 @@ export class HeldMachine {
 
   constructor(private readonly shared: SharedMachines) {}
 
-  /** Holds the machine of another method in place of the one before. Nothing is asked of it yet. */
-  public look(wanted: WantedMachine): MachineSearch {
+  /**
+   * Holds the machine of another method in place of the one before. Nothing is asked of it yet.
+   * After dispose() it holds none, which nobody would give back any more.
+   */
+  public look(wanted: WantedMachine): MachineSearch | undefined {
+    if (this.isOver) {
+      return undefined;
+    }
     this.giveBack();
     const search = new MachineSearch(wanted, this.shared, {
       moment: (moment) => this.moments.next(moment),
@@ -207,9 +214,9 @@ export class HeldMachine {
    * "Connect again": the brew has the new driver at once, as one that starts meanwhile asks it
    * for the shot and tells when that did not get through.
    */
-  public lookAgain(wanted: WantedMachine): MachineSearch {
+  public lookAgain(wanted: WantedMachine): MachineSearch | undefined {
     const search = this.look(wanted);
-    search.takeUnanswered();
+    search?.takeUnanswered();
     return search;
   }
 
@@ -224,9 +231,10 @@ export class HeldMachine {
     this.search.set(undefined);
   }
 
-  /** Gives it back, and nobody is told of any other after that. */
+  /** Gives it back for good: whoever has held it has ended, whatever still goes on there. */
   public dispose(): void {
     this.giveBack();
+    this.isOver = true;
     this.moments.complete();
     this.reach.complete();
   }

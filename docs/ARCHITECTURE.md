@@ -1562,7 +1562,7 @@ One search, with the machine that it finds, is a `MachineSearch` (`held-machine.
 service). While it goes on another method can be chosen, or the screen left. The machine is
 given back then (`isGivenBack`), and whatever it answers after that is for nobody: no brew
 reads or starts it, and no message about it follows the user. A `HeldMachine` holds one at a
-time.
+time, and none once it is disposed of: a form that is left can still have its method to follow.
 
 A screen gets the machine of its method with `of()`, a `MachineOfMethod`. It follows the
 method also while its page is in the background, and says nothing to the user: how the machine

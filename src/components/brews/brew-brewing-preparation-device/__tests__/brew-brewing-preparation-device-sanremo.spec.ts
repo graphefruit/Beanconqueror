@@ -316,14 +316,14 @@ describe('BrewBrewingPreparationDeviceComponent - Sanremo group', () => {
     });
   });
 
-  it('shares the machine with the profile screens and gives it back instead of closing it', async () => {
+  it('shares the machine with the profile screens and gives it back instead of closing it', () => {
     expect(hold).toHaveBeenCalledTimes(1);
     expect(giveBack).not.toHaveBeenCalled();
     const told = jasmine.createSpy('moments');
     component.moments.subscribe(told);
 
-    await component.ngOnDestroy();
-    await component.ngOnDestroy();
+    component.ngOnDestroy();
+    component.ngOnDestroy();
 
     expect(told).toHaveBeenCalledOnceWith({ kind: 'goes' });
     expect(told).toHaveBeenCalledBefore(giveBack);
@@ -345,7 +345,7 @@ describe('BrewBrewingPreparationDeviceComponent - Sanremo group', () => {
     expect(giveBack).toHaveBeenCalledTimes(1);
     expect(component.preparationDevice).toBe(shared);
     expect(shared.getPreparation()).toBe(component.data.getPreparation());
-    await component.ngOnDestroy();
+    component.ngOnDestroy();
     expect(release).toHaveBeenCalledTimes(1);
   });
 });

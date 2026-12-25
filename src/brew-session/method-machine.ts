@@ -80,7 +80,6 @@ export class MethodMachine implements MachineOfMethod {
       (connection.connected === undefined || this.held.isLookedFor())
     );
   });
-  private isOver = false;
 
   constructor(private readonly options: MethodMachineOptions) {
     this.held = new HeldMachine(options.shared);
@@ -108,7 +107,7 @@ export class MethodMachine implements MachineOfMethod {
 
   public connectAgain(): void {
     untracked(() => {
-      if (!this.isOver && !this.isLookedFor()) {
+      if (!this.isLookedFor()) {
         void this.look(this.options.method(), 'lookAgain');
       }
     });
@@ -116,7 +115,6 @@ export class MethodMachine implements MachineOfMethod {
 
   /** The screen ends: nothing is asked or held any more. */
   public dispose(): void {
-    this.isOver = true;
     this.held.dispose();
   }
 
@@ -126,12 +124,17 @@ export class MethodMachine implements MachineOfMethod {
   ): Promise<void> {
     const method = stored && this.options.toLegacy(stored);
     const driver = method && this.options.driverOf(method);
-    if (!driver) {
+    const search =
+      driver &&
+      this.held[how]({
+        type: method.connectedPreparationDevice.type,
+        driver,
+        method,
+      });
+    if (!search) {
       this.held.giveBack();
       return;
     }
-    const { type } = method.connectedPreparationDevice;
-    const search = this.held[how]({ type, driver, method });
     try {
       await this.run(search);
     } catch (error) {

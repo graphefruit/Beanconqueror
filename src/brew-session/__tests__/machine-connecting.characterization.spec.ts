@@ -122,6 +122,18 @@ describe('The machine of a brew', () => {
         expect(driver.result().messages).toEqual([]);
       });
 
+      it('is not looked for any more where the form is left before it has followed its method', async () => {
+        await open(kind.there());
+        await driver.changeMethod();
+        sent();
+
+        await driver.changeMethod(FOLLOWS_AFTER_MS - 100);
+        await driver.leave();
+        await driver.wait(20_000);
+        expect(sent()).toEqual([]);
+        expect(driver.result().waits).toEqual(kind.covers);
+      });
+
       if (name !== 'Move 2') {
         it('is looked for again only with its method, as the form offers nothing else', async () => {
           expectUnseen(jasmine.anything());

@@ -805,13 +805,15 @@ export class BrewBrewingPreparationDeviceComponent
     this.setUIParams();
     const connectedDevice: PreparationDevice =
       this.uiPreparationHelper.getConnectedDevice(this.preparation);
-    let search: MachineSearch | undefined;
-    if (connectedDevice) {
-      search = this.machine.look({
+    // None either where the form was left meanwhile: it follows its method a moment later.
+    const search =
+      connectedDevice &&
+      this.machine.look({
         type: this.getDataPreparationDeviceType(),
         driver: connectedDevice,
         method: this.preparation,
       });
+    if (search) {
       try {
         await this.instanceConnectedDevice(search, connectedDevice, _brew);
       } catch (error) {
@@ -1141,8 +1143,8 @@ export class BrewBrewingPreparationDeviceComponent
     return Promise.resolve();
   }
 
-  public ngOnDestroy(): Promise<void> {
-    return this.disconnectCurrentDevice();
+  public ngOnDestroy(): void {
+    this.machine.dispose();
   }
 
   /**

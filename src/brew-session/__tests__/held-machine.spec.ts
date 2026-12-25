@@ -20,6 +20,8 @@ describe('A held machine', () => {
   let held: HeldMachine;
   /** The connection that another screen has open, where one does. */
   let shared: SanremoYOUDevice | undefined;
+  /** How often that was asked for. */
+  let shares: number;
   const method = new Preparation();
 
   const note = (what: string) =>
@@ -45,13 +47,17 @@ describe('A held machine', () => {
   beforeEach(() => {
     log = [];
     shared = undefined;
+    shares = 0;
     held = new HeldMachine({
       places: () => new Map(),
       sanremo: () => ({
-        hold: (device) => ({
-          device: shared ?? device,
-          release: leaves('it is given back to the other screens'),
-        }),
+        hold: (device) => {
+          shares++;
+          return {
+            device: shared ?? device,
+            release: leaves('it is given back to the other screens'),
+          };
+        },
       }),
     });
     held.moments$.subscribe((moment) =>
@@ -245,6 +251,21 @@ describe('A held machine', () => {
 
     expect(log.filter((line) => line.startsWith('goes'))).toHaveSize(1);
     expect(log).toHaveSize(3);
+  });
+
+  it('is held by nobody any more once that has ended, whatever is still asked for then', () => {
+    look(METICULOUS).take();
+    held.dispose();
+    expect(log.slice(1)).toEqual(['goes, held', 'its socket is closed, held']);
+
+    log = [];
+    expect(look(SANREMO_YOU)).toBeUndefined();
+    const driver = DRIVERS[MOVE2]();
+    expect(held.lookAgain({ type: MOVE2, driver, method })).toBeUndefined();
+    expect(held.driver()).toBeUndefined();
+    expect(shares).toBe(0);
+    held.dispose();
+    expect(log).toEqual([]);
   });
 
   it('makes way for the next one, and an answer that comes after that is none of it', () => {

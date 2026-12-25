@@ -194,7 +194,7 @@ describe('BrewBrewingPreparationDeviceComponent - connecting the machine', () =>
       expect(view[other]()).withContext(other).toBeUndefined();
     }
 
-    await component.ngOnDestroy();
+    component.ngOnDestroy();
 
     expect(component.preparationDevice).toBeUndefined();
     expect(view.sanremoYOU()).toBeUndefined();
@@ -272,7 +272,7 @@ describe('BrewBrewingPreparationDeviceComponent - connecting the machine', () =>
       ].includes(kind.type);
       expect(component.importOffered()).toBe(imported);
 
-      await component.ngOnDestroy();
+      component.ngOnDestroy();
 
       expect(component.importOffered()).toBeFalse();
     });
@@ -300,7 +300,7 @@ describe('BrewBrewingPreparationDeviceComponent - connecting the machine', () =>
         await connect(type, reachableOne());
         expect(told).toEqual([`comes ${type} not there`]);
 
-        await component.ngOnDestroy();
+        component.ngOnDestroy();
         expect(told.slice(1)).toEqual(['goes  there']);
       });
     }
@@ -327,7 +327,7 @@ describe('BrewBrewingPreparationDeviceComponent - connecting the machine', () =>
       );
       expect(told).toEqual([]);
 
-      await component.ngOnDestroy();
+      component.ngOnDestroy();
       expect(told).toEqual(['goes  not there']);
     });
   });
