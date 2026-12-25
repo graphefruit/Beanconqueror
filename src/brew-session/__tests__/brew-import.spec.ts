@@ -21,6 +21,13 @@ describe('A shot that is imported', () => {
     return [brew_time, brew_beverage_quantity];
   };
 
+  const firstDrip = () => {
+    const { brew } = driver.result();
+    return [
+      brew.coffee_first_drip_time,
+      brew.coffee_first_drip_time_milliseconds,
+    ];
+  };
   /** The time that the form works out from the one of the brew and its first drip. */
   const sinceFirstDrip = () =>
     [...document.querySelectorAll('ion-label')]
@@ -274,11 +281,13 @@ describe('A shot that is imported', () => {
       });
       const told = scale.commands.length;
 
-      await importShot(driver, { ...SHOT, ms: 31_340 });
+      await importShot(driver, { ...SHOT, ms: 31_340, firstDripMs: 6250 });
+      expect(firstDrip()).toEqual([6, 250]);
       await undo();
 
       expect(brewed()).toEqual([0, 0]);
       expect(driver.result().brew.brew_time_milliseconds).toBe(0);
+      expect(firstDrip()).toEqual([0, 0]);
       expect(driver.state()).toEqual({ phase: 'before' });
       expect(driver.measured()).toEqual({});
       expect(scale.commands.length).toBe(told);

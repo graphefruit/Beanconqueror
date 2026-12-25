@@ -45,8 +45,9 @@ export async function importShot(
     ms,
     beverageQuantity,
     flow = new BrewFlow(),
+    firstDripMs,
   }: Pick<ShotImport, 'ms' | 'beverageQuantity'> &
-    Partial<Pick<ShotImport, 'flow'>>,
+    Partial<Pick<ShotImport, 'flow' | 'firstDripMs'>>,
 ): Promise<void> {
   const shot: ShotImport = {
     source: 'GAGGIMATE',
@@ -56,6 +57,7 @@ export async function importShot(
     flow,
     ms,
     beverageQuantity,
+    firstDripMs,
   };
   if (driver.buttons().main === 'import') {
     // Whatever covers the app by then: the list can have been open before that.
