@@ -157,6 +157,42 @@ describe('what becomes of a brew whose form is left', () => {
         'keeps',
       ],
       ['over', again(takenUp, 'done'), { about: 'shot' }, { about: 'shot' }],
+      [
+        'emptied since',
+        again(typed('note', 'emptied', takenUp)),
+        'drops',
+        'drops',
+      ],
+      [
+        'emptied since, and waits',
+        again(typed('note', 'emptied', takenUp), 'waiting'),
+        'drops',
+        'stays',
+      ],
+    ]);
+
+    const other = (before: KeptEntry, brew: KeptEntry) =>
+      left({ brew, takenUp: before, draft: before });
+    const withoutPhoto = changed(WITH_PHOTO, { photos: brewBy().entry.photos });
+    table([
+      [
+        'its only photo taken off',
+        other(WITH_PHOTO, withoutPhoto),
+        'drops',
+        'drops',
+      ],
+      [
+        'its dose typed back to what the form had opened with',
+        other(DOSE, typed('grind_weight', { grind_weight: 16 }, DOSE)),
+        'drops',
+        'drops',
+      ],
+      [
+        'nothing left of it as it was taken up, as its bean is gone',
+        other(brewBy(), brewBy()),
+        'drops',
+        'drops',
+      ],
     ]);
 
     it('is the same one with what its machine has answered since', () => {

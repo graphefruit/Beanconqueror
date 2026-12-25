@@ -41,6 +41,8 @@ export type LeaveQuestion =
 export type Leaving =
   /** Nothing of it would be lost. */
   | 'closes'
+  /** The same, and it was the draft: nothing is left in it to wait for the next "+". */
+  | 'drops'
   /** It becomes the draft, and nobody is asked. */
   | 'keeps'
   /** Not as long as the brew is under way. */
@@ -67,7 +69,10 @@ function leavingBeforeStart(
   { brew, takenUp, draft }: LeftBrew,
 ): Leaving {
   const isDraft = draft?.entry.uuid === brew.entry.uuid;
-  if (!hasBegun(brew) || (isDraft && takenUp && !isOtherDraft(brew, takenUp))) {
+  if (!hasBegun(brew)) {
+    return isDraft ? 'drops' : 'closes';
+  }
+  if (isDraft && takenUp && !isOtherDraft(brew, takenUp)) {
     return 'closes';
   }
   const replaces = isDraft ? undefined : draft;

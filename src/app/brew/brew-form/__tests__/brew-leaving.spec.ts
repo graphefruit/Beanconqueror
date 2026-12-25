@@ -328,6 +328,37 @@ describe('leaving the form of a brew', () => {
       expect(waiting()?.entry.uuid).toBe('this morning');
     });
 
+    it('that is emptied waits no more, and nobody is asked', async () => {
+      await openNew(draftOf('this morning'));
+      enter('note', '');
+
+      await leave();
+
+      expect(form.questions.title).toBeUndefined();
+      expect(form.closed).toBe(1);
+      expect(form.messages.texts).toEqual([]);
+      await openAgain();
+      expect(form.brew.keptAt()).toBeUndefined();
+      expect(form.find('app-form-head').textContent).not.toContain('Draft');
+    });
+
+    it('whose only photo is taken off waits no more, for a page either', async () => {
+      await openNew();
+      addPhoto('photos/1.jpg');
+      await leave();
+      await form.questions.answer('Keep');
+      const draft = waiting();
+      form.close();
+      TestBed.resetTestingModule();
+      await openNew(draft);
+      form.brew.entry().photos.attachments = [];
+
+      expect(await form.get(BrewDuties).leaveFor(() => undefined)).toBeTrue();
+
+      expect(waiting()).toBeUndefined();
+      expect(form.messages.texts).toEqual([]);
+    });
+
     it('of another brew is named before it goes', async () => {
       const draft = draftOf('this morning');
       await openNew(draft, { bean_preset: { config: { uuid: 'brazil' } } });

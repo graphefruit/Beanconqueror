@@ -31,6 +31,9 @@ import { KeptDraft } from './kept-draft';
 import { questionOf } from './leave-words';
 import { LiveLayer } from './live-layer';
 
+/** Then nobody is asked anything. */
+const CLOSES: ReadonlySet<Leaving> = new Set<Leaving>(['closes', 'drops']);
+
 /**
  * The ways out of the form of a brew that is not saved: ✕, back, Escape, and on to a page that
  * would open below it. What becomes of the brew says `leavingOf()`; here it is asked, put aside or
@@ -55,7 +58,7 @@ export class BrewLeaving {
 
   private readonly guard = injectDiscardGuard({
     beforehand: () => this.settle(),
-    changed: () => this.isInLiveView() || this.leaving() !== 'closes',
+    changed: () => this.isInLiveView() || !CLOSES.has(this.leaving()),
     question: (end) => this.ask(end),
     kept: () => this.keep(),
     discarded: () => this.giveUp(),
@@ -203,13 +206,14 @@ export class BrewLeaving {
 
   private giveUp(): void {
     const leaving = this.leaving();
-    if (typeof leaving === 'string') {
+    if (leaving === 'closes') {
       return;
     }
-    if (leaving.about === 'draft') {
-      void this.drafts.discard(this.asKept());
+    const brew = this.asKept();
+    if (typeof leaving === 'object' && leaving.about === 'draft') {
+      void this.drafts.discard(brew);
     } else {
-      this.drafts.giveUp(this.asKept());
+      this.drafts.giveUp(brew);
     }
   }
 
