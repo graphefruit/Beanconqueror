@@ -21,6 +21,7 @@ import {
   measureTextScale,
 } from '../../../classes/angular/text-scale';
 import { readableLine } from '../../../services/graphHelper/line-contrast';
+import { numberText } from '../../../stores/core/number-text';
 import {
   extentOf,
   fittedRange,
@@ -51,7 +52,10 @@ import {
   liveAxesPlugin,
   liveMargin,
   liveTimeHeight,
+  type LiveAxes,
+  type LiveAxesSpec,
 } from './live-axes';
+import { OutsideLabels } from './outside-labels';
 import { BrewMarksPlugin, markTapBox } from './overlays/brew-marks-plugin';
 import type {
   UplotOverlayPlugin,
@@ -88,6 +92,13 @@ export interface UplotRendererOptions {
    * whole. By default a higher one is cut off above.
    */
   holdsReference?: boolean;
+  /**
+   * The labels of a live graph stand around its plot, see OutsideLabels. By default the
+   * names of the marks lie in it, on the lines where it is full.
+   */
+  labelsOutside?: boolean;
+  /** The language of the numbers at the axes; by default that of the browser. */
+  language?: () => string;
 }
 
 /** Those that go by the settings alone at first; initialLiveRange() fits the others to a reference. */
@@ -163,6 +174,23 @@ function injectCss(): void {
   style.id = CSS_ID;
   style.textContent = UPLOT_CSS;
   document.head.appendChild(style);
+}
+
+/** The picture on `canvas` as a PNG data URL, on `ground` where it is to have one. */
+function pngOf(canvas: HTMLCanvasElement, ground: string | null): string {
+  const out = document.createElement('canvas');
+  out.width = canvas.width;
+  out.height = canvas.height;
+  const ctx = out.getContext('2d');
+  if (!ctx) {
+    throw new Error('UplotRenderer: no 2d context');
+  }
+  if (ground) {
+    ctx.fillStyle = ground;
+    ctx.fillRect(0, 0, out.width, out.height);
+  }
+  ctx.drawImage(canvas, 0, 0);
+  return out.toDataURL('image/png');
 }
 
 /** m:ss as the brew graph labels its time axis. */
@@ -281,6 +309,8 @@ export class UplotRenderer implements BrewChartPort {
   private cursor: number | null = null;
   private cut: readonly [number, number] | null = null;
   private annotations: readonly ChartAnnotation[] = [];
+  /** What stands at the stop weight, as the room beside the plot was taken for it. */
+  private roomedStop: string | undefined;
   private size: { width: number; height: number } = { width: 0, height: 0 };
   private sizeDirty = false;
 
@@ -474,11 +504,15 @@ export class UplotRenderer implements BrewChartPort {
       throw new Error('UplotRenderer: nothing to export');
     }
     this.prepare();
+    const ground = options.transparent
+      ? null
+      : CHART_PALETTE[options.theme].background;
     // The overlays are drawn in the picture's theme, the app's graph stays in its own.
     const k = options.scale / (lib.pxRatio || window.devicePixelRatio || 1);
     this.applyOverlays({
       ...this.overlayState(),
       dark: options.theme === 'dark',
+      labelsOutside: false,
       k,
       textScale: 1,
     });
@@ -494,9 +528,7 @@ export class UplotRenderer implements BrewChartPort {
             dark: options.theme === 'dark',
             ink: options.ink,
             k,
-            ground: options.transparent
-              ? null
-              : CHART_PALETTE[options.theme].background,
+            ground,
           },
           Math.round(options.width * k),
           Math.round(options.height * k),
@@ -510,20 +542,7 @@ export class UplotRenderer implements BrewChartPort {
         this.applyVisibility(chart, options.ink !== undefined);
       });
       await drawn;
-      const source = chart.ctx.canvas;
-      const out = document.createElement('canvas');
-      out.width = source.width;
-      out.height = source.height;
-      const ctx = out.getContext('2d');
-      if (!ctx) {
-        throw new Error('UplotRenderer: no 2d context');
-      }
-      if (!options.transparent) {
-        ctx.fillStyle = CHART_PALETTE[options.theme].background;
-        ctx.fillRect(0, 0, out.width, out.height);
-      }
-      ctx.drawImage(source, 0, 0);
-      return out.toDataURL('image/png');
+      return pngOf(chart.ctx.canvas, ground);
     } finally {
       chart?.destroy();
       host.remove();
@@ -884,25 +903,10 @@ export class UplotRenderer implements BrewChartPort {
         ? readableLine(colour, look.ground, VALUE_CONTRAST)
         : colour;
     };
-    const margin = look.liveAxes;
     const live =
-      margin !== undefined
-        ? liveAxesPlugin({
-            axes: this.layout.axes.map((axisId, i) => ({
-              index: i + 1,
-              axisId,
-              unit: () => ownerOf(axisId)?.unit ?? '',
-            })),
-            ...LIVE_COLOURS[look.dark ? 'dark' : 'light'],
-            font: FONT,
-            fontPx,
-            margin,
-            format: (value) => lib.fmtNum(value),
-            formatTime: formatSeconds,
-            short: outside,
-            target: () => this.annotations.some((a) => a.id === 'target'),
-          })
-        : null;
+      look.liveAxes === undefined
+        ? null
+        : this.liveAxes(lib, look, (axisId) => ownerOf(axisId)?.unit ?? '');
     const axisPlugin =
       live ??
       insetAxesPlugin({
@@ -915,7 +919,7 @@ export class UplotRenderer implements BrewChartPort {
         baseline: look.ink ?? palette.axis,
         font: FONT,
         fontPx,
-        format: (value) => lib.fmtNum(value),
+        format: (value) => this.axisText(lib, value),
         k,
         outside,
         live: this.opts?.mode === 'live',
@@ -995,6 +999,62 @@ export class UplotRenderer implements BrewChartPort {
     };
   }
 
+  /** The axes of the running brew on screen, with the labels that it is to have. */
+  private liveAxes(
+    lib: UPlotCtor,
+    { dark, textScale, liveAxes: margin }: Look,
+    unitOf: (axisId: AxisId) => string,
+  ): LiveAxes {
+    const spec: LiveAxesSpec = {
+      axes: this.layout.axes.map((axisId, i) => ({
+        index: i + 1,
+        axisId,
+        unit: () => unitOf(axisId),
+      })),
+      ...LIVE_COLOURS[dark ? 'dark' : 'light'],
+      font: FONT,
+      fontPx: graphFontPx(textScale),
+      margin,
+      format: (value) => this.axisText(lib, value),
+      formatTime: formatSeconds,
+      short: graphShortLabels(textScale),
+      target: () => this.stopMark() !== undefined,
+    };
+    const { pxRatio: ratio } = lib;
+    return liveAxesPlugin(
+      spec,
+      this.options.labelsOutside
+        ? new OutsideLabels({ ...spec, ratio, marks: () => this.axisMarks() })
+        : undefined,
+    );
+  }
+
+  private axisText(lib: UPlotCtor, value: number): string {
+    return this.options.language
+      ? numberText(value, this.options.language(), { max: 3 })
+      : lib.fmtNum(value);
+  }
+
+  private stopMark(): ChartAnnotation | undefined {
+    return this.annotations.find(({ id }) => id === 'target');
+  }
+
+  private axisMarks(): readonly ChartAnnotation[] {
+    return marksOnAxis(this.annotations, this.live?.pauses ?? []);
+  }
+
+  /** Notes what the room beside the plot is for; true if that is another than in the frame before. */
+  private updateRoom(): boolean {
+    if (!this.options.labelsOutside) {
+      return false;
+    }
+    const { figure, label } = this.stopMark() ?? {};
+    const stop = [figure, label].join();
+    const isOther = stop !== this.roomedStop;
+    this.roomedStop = stop;
+    return isOther;
+  }
+
   /**
    * An axis shows when a shown series on it has data. The live graph shows
    * the axes of the series a device delivers before the first sample too,
@@ -1059,7 +1119,8 @@ export class UplotRenderer implements BrewChartPort {
         this.sizeDirty = false;
       }
       u.setData(data, false);
-      if (this.applyVisibility(u)) {
+      const hasOtherAxes = this.applyVisibility(u);
+      if (this.updateRoom() || hasOtherAxes) {
         u.redraw(false, true);
       }
     });
@@ -1077,7 +1138,8 @@ export class UplotRenderer implements BrewChartPort {
     return {
       cursor: this.cursor,
       cut: this.cut,
-      annotations: marksOnAxis(this.annotations, this.live?.pauses ?? []),
+      annotations: this.axisMarks(),
+      labelsOutside: this.options.labelsOutside && this.opts?.mode === 'live',
       dark: this.dark,
       mode: this.opts?.mode ?? 'static',
       textScale: this.textScale,

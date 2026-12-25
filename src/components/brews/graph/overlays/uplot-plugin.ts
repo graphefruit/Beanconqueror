@@ -10,6 +10,8 @@ export interface UplotOverlayState {
   /** Cut range [from, to] in seconds, or none. */
   cut: readonly [number, number] | null;
   annotations: readonly ChartAnnotation[];
+  /** The names of the annotations stand around the plot, see OutsideLabels; in it when left out. */
+  labelsOutside?: boolean;
   dark: boolean;
   mode: ChartMode;
   /** Size factor of fonts and lines, for a picture at another scale; 1 when left out. */

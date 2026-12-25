@@ -52,6 +52,8 @@ export interface ChartAnnotation {
   label: string;
   /** The label at a large text size, where the whole one leaves no room. */
   short?: string;
+  /** Its time or its value as text ("0:06", "36"), which a label outside of the plot has with it. */
+  figure?: string;
   /** At a large text size the label is this symbol, named by the label. */
   symbol?: 'drop';
   /** A tap on the label changes the value; the label is drawn in the accent colour. */
