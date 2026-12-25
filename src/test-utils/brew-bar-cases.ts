@@ -38,6 +38,8 @@ const SCALE_AWAY: BrewBarFacts = {
   ...WITH_SCALE,
   sources: sourcesWith({ scale: true }, { scale: false }),
 };
+/** It has gone before the brew began, or never came: nobody delivers the weight then. */
+const NO_SCALE_YET: BrewBarFacts = { ...NO_DEVICE, canTare: true };
 const POUR_OVER: BrewBarFacts = {
   ...WITH_SCALE,
   sources: sourcesWith({ scale: true, espresso: false }),
@@ -91,6 +93,20 @@ export const BREW_BAR_CASES: readonly BrewBarCase[] = [
     english: 'Tare | Start',
   },
   {
+    name: 'before the start, its scale away',
+    state: BEFORE,
+    offers: ['start', 'reset'],
+    facts: NO_SCALE_YET,
+    bar: {
+      phase: 'before',
+      side: ['tare'],
+      main: 'start',
+      blocked: ['tare'],
+    },
+    german: '(Tara) | Start',
+    english: '(Tare) | Start',
+  },
+  {
     name: 'before the start of a program of the machine',
     state: BEFORE,
     offers: ['start', 'tare', 'reset'],
@@ -111,6 +127,27 @@ export const BREW_BAR_CASES: readonly BrewBarCase[] = [
     facts: {
       ...NO_DEVICE,
       sources: sourcesWith({ machine: PreparationDeviceType.METICULOUS }),
+      machine: 'Meticulous',
+    },
+    bar: {
+      phase: 'before',
+      side: [],
+      main: 'waitForMachine',
+      mainLabel: { params: { machine: 'Meticulous' } },
+    },
+    german: '| Auf die Maschine warten',
+    english: '| Wait for the machine',
+  },
+  {
+    name: 'the same with a scale beside the machine, which weighs the shot itself',
+    state: BEFORE,
+    offers: ['waitForMachine', 'reset'],
+    facts: {
+      ...WITH_SCALE,
+      sources: sourcesWith({
+        machine: PreparationDeviceType.METICULOUS,
+        scale: true,
+      }),
       machine: 'Meticulous',
     },
     bar: {
@@ -227,6 +264,20 @@ export const BREW_BAR_CASES: readonly BrewBarCase[] = [
     bar: { phase: 'waiting', side: ['tare', 'stopWaiting'], main: 'startNow' },
     german: 'Tara · Abbrechen | Jetzt starten',
     english: 'Tare · Cancel | Start now',
+  },
+  {
+    name: 'waiting for the weight of a scale that has gone',
+    state: { phase: 'waiting', for: 'scale' },
+    offers: ['startNow', 'stopWaiting', 'reset'],
+    facts: NO_SCALE_YET,
+    bar: {
+      phase: 'waiting',
+      side: ['tare', 'stopWaiting'],
+      main: 'startNow',
+      blocked: ['tare'],
+    },
+    german: '(Tara) · Abbrechen | Jetzt starten',
+    english: '(Tare) · Cancel | Start now',
   },
   {
     name: 'waiting for the report of the machine',
@@ -353,6 +404,20 @@ export const BREW_BAR_CASES: readonly BrewBarCase[] = [
     },
     german: '(Tara) · 0:06 Erster Tropfen | Fertig · 0:24',
     english: '(Tare) · 0:06 First drip | Done · 0:24',
+  },
+  {
+    name: 'in a pour over that began without its scale',
+    state: RUNNING,
+    offers: ['finish', 'bloom', 'firstDrip', 'reset'],
+    facts: { ...POUR_OVER_BY_HAND, canTare: true },
+    bar: {
+      phase: 'running',
+      side: ['tare', 'bloom'],
+      main: 'finish',
+      blocked: ['tare'],
+    },
+    german: '(Tara) · Blooming | Fertig · 0:24',
+    english: '(Tare) · Bloom | Done · 0:24',
   },
   {
     name: 'in a brew whose scale is away and cannot be tared anyway',

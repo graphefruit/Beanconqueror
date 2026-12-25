@@ -202,9 +202,12 @@ export interface BrewBarFacts extends Pick<
   'importOffered' | 'startLabel'
 > {
   /** These two as the session tells them. */
-  readonly sources: Pick<MeasureSources, 'weight' | 'away' | 'kind'>;
+  readonly sources: Pick<MeasureSources, 'weight' | 'kind'>;
   readonly busy: BrewBusy | null;
-  /** Whether the scale of the brew can be tared, also asked while that is away. */
+  /**
+   * There is a scale for the brew that can be tared, connected or not: before the start
+   * the session does not know one that is away.
+   */
   readonly canTare: boolean;
   /**
    * The seconds of each mark that was set in this brew, as its field shows them. A time
@@ -316,7 +319,10 @@ function startOf(
   return { side: [], main: 'start', held: busy ?? { why: 'machine' } };
 }
 
-/** "Tare" first. While the scale is away it keeps its place, or the others would move. */
+/**
+ * "Tare" first. While the scale is away it keeps its place, or the others would move. A
+ * machine that weighs the brew itself leaves nothing to tare.
+ */
 function withTare(
   bar: BrewBarButtons,
   offers: ReadonlySet<BrewAction>,
@@ -326,8 +332,8 @@ function withTare(
   if (offers.has('tare')) {
     return { ...bar, side };
   }
-  const isAway = sources.weight === 'scale' && sources.away.includes('scale');
-  return canTare && isAway ? { ...bar, side, blocked: ['tare'] } : bar;
+  const keepsItsPlace = canTare && sources.weight !== 'machine';
+  return keepsItsPlace ? { ...bar, side, blocked: ['tare'] } : bar;
 }
 
 /**
