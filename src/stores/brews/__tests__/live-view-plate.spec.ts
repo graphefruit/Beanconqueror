@@ -27,6 +27,7 @@ import {
   liveValueName,
   liveValueSaid,
   liveValueText,
+  longestText,
   readingOfShot,
   type BrewTarget,
   type LivePlate,
@@ -916,6 +917,27 @@ describe('the number plate of a brew', () => {
       expect(seconds(3725, 5)).toBe('1:02:00');
       expect(seconds(4, 6)).withContext('a corrected one').toBe('0:00');
       expect(seconds(24, 0)).toBe('–');
+    });
+  });
+
+  describe('longestText', () => {
+    it('has as many digits as the value of such a brew gets, as a rule', () => {
+      const digits = (value: LivePlateValue, espresso: boolean) =>
+        longestText(value, { espresso }, 'de')
+          .replaceAll('\u00a0', ' ')
+          .replaceAll(/\d/g, '0');
+      const ofBoth = (value: LivePlateValue) =>
+        [true, false].map((espresso) => digits(value, espresso));
+
+      expect(ofBoth('weight')).toEqual(['00,0', '000,0']);
+      expect(ofBoth('flow'))
+        .withContext('water is poured')
+        .toEqual(['0,0', '00,0']);
+      expect(ofBoth('ratio')).toEqual(['0 : 0,0', '0 : 00,0']);
+      expect(ofBoth('pressure')).toEqual(['00,0', '00,0']);
+      expect(ofBoth('temperature')).toEqual(['00,0', '00,0']);
+      expect(digits('secondWeight', false)).toBe('000,0');
+      expect(digits('secondFlow', false)).toBe('0,0');
     });
   });
 

@@ -4,11 +4,15 @@
 //                  --name-color where the name is more than a label
 //   --inset-block, --inset-inline   the room that is part of its key
 //   --place        with `fit`, how wide the place of the number is
-//   --layout       `grid` puts the name beside the number, with --figure `auto`, --fills 0
-//                  and --between, which keeps them apart
+//   --layout       `grid` puts the name beside the number, with --between, which keeps them
+//                  apart
 :host {
   position: relative;
   display: block;
+}
+
+:host(:not(.fit)) {
+  --place: calc(var(--usual) * 1em);
 }
 
 .value {
@@ -42,22 +46,35 @@ button.value {
   }
 }
 
-// It adds nothing to the width of its column, so a digit more moves nothing beside it.
 .figure {
   display: block;
-  inline-size: var(--figure, 0);
-  min-inline-size: calc(100% * var(--fills, 1));
   font-size: var(--size);
-}
-
-// Its digits run from left to right in every language, it stands where the line begins.
-:host-context([dir='rtl']) .figure {
-  text-align: end;
 }
 
 .digits {
   display: inline-block;
-  min-inline-size: calc(var(--width, 0) * 1em);
+  inline-size: var(--place);
+  text-align: var(--digits-at, end);
+
+  // `--needs` is how wide a number is that finds no room there.
+  > span {
+    font-size: min(1em, var(--place) / var(--needs, 1));
+  }
+
+  > .rest {
+    font-size: calc(
+      var(--rest-size) * min(1em, var(--place) / var(--needs, 1))
+    );
+  }
+}
+
+// Nothing stands behind it, so it begins where its name does.
+.bare {
+  --digits-at: start;
+}
+
+:host-context([dir='rtl']) .bare {
+  --digits-at: end;
 }
 
 .underlined {
@@ -65,37 +82,13 @@ button.value {
   box-shadow: 0 1px 0 currentcolor;
 }
 
-.rest {
-  font-size: calc(var(--rest-size) * 1em);
-}
-
 :host(.quiet) .figure {
   color: var(--bq-text-secondary);
 }
 
-// The number ends where its unit begins, so neither that nor the decimal sign moves while it
-// grows. One that is too long for its place is drawn smaller.
 :host(.fit) {
   .figure {
-    inline-size: auto;
-    min-inline-size: 0;
     line-height: 0.86;
-  }
-
-  .digits {
-    inline-size: var(--place);
-    min-inline-size: 0;
-    text-align: var(--digits-at, end);
-
-    > span {
-      font-size: min(1em, var(--place) / var(--width, 1));
-    }
-
-    > .rest {
-      font-size: calc(
-        var(--rest-size) * min(1em, var(--place) / var(--width, 1))
-      );
-    }
   }
 
   small {

@@ -361,15 +361,19 @@ describe('MeasuringCardComponent', () => {
       temperature: 92.8,
     });
 
-    it('changes digits alone, and renders nothing', async () => {
-      await show({ devices: ALL }, pressed(0.2));
+    it('changes digits alone, however many there are, and renders nothing', async () => {
+      host.session().start();
+      const weighed = (weight: number) => ({ ...pressed(7), weight });
+      await show({ devices: ALL }, weighed(0));
       let passes = 0;
       TestBed.runInInjectionContext(() => afterEveryRender(() => passes++));
       await settle();
       passes = 0;
       const changed: string[] = [];
       const note = (records: MutationRecord[]) =>
-        changed.push(...records.map(({ type }) => type));
+        changed.push(
+          ...records.map(({ type, target }) => `${type} ${target.nodeValue}`),
+        );
       const watch = new MutationObserver(note);
       watch.observe(page(), {
         attributes: true,
@@ -377,15 +381,37 @@ describe('MeasuringCardComponent', () => {
         characterData: true,
         subtree: true,
       });
-      for (const pressure of [0.3, 0.4, 0.4]) {
-        measure(pressed(pressure));
+      for (const weight of [9.9, 10, 36.4, 36.4]) {
+        measure(weighed(weight));
         await Promise.resolve();
       }
       note(watch.takeRecords());
       watch.disconnect();
-      expect(changed).toEqual(['characterData', 'characterData']);
-      expect(card()[1]).toBe('0,4 bar Druck');
+      expect(changed).toEqual([
+        'characterData 9,9',
+        'characterData 10,0',
+        'characterData 36,4',
+      ]);
       expect(passes).toBe(0);
+    });
+
+    it('moves nothing beside it, whatever is put on the scale or lifted', async () => {
+      const edges = () =>
+        all('li small, li .named, li').map((part) => {
+          const { left, top, right, bottom } = part.getBoundingClientRect();
+          return [left, top, right, bottom].map((edge) => Math.round(edge));
+        });
+      for (const devices of [ALL, { ...FILTER, ...SCALE }]) {
+        for (const size of ['16px', '32px']) {
+          document.documentElement.style.fontSize = size;
+          await show({ devices }, { weight: 0 });
+          const before = edges();
+          for (const weight of [9.9, 10, 99.9, 100, 462, -118.6]) {
+            measure({ weight });
+            expect(edges()).withContext(`${size} ${weight} g`).toEqual(before);
+          }
+        }
+      }
     });
 
     it('stands there as the card opens, also what came before', async () => {

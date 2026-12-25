@@ -2290,8 +2290,10 @@ flowchart LR
   times in a brew. The numbers pass Angular by: `write()` and `writeTime()` keep the newest,
   and the next frame writes each number that is another text now into its place. So neither
   a reading nor a tick of the clock causes a render pass. No number moves what stands
-  beside it either: the large ones have places as wide as the longest number that this brew
-  will show, worked out with `figureWidth()` and not measured in the page.
+  beside it either: each place is as wide from the start as the longest number that comes
+  there in such a brew (`longestText()`), worked out with `figureWidth()` and not measured
+  in the page. The number ends in it at its unit, and one that is longer all the same is
+  drawn smaller.
 
 ### Zoneless change detection
 

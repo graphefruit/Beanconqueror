@@ -1,11 +1,11 @@
 @let plate = view();
 <div class="plate {{ plate.leads }}" [style.--first]="plate.large[0].width" [style.--second]="plate.large[1]?.width">
   <div class="numbers">
-    @for (large of plate.large; track large.place.value) {
+    @for (place of plate.large; track place.value) {
       <app-reading
         fit
-        [class]="large.place.value"
-        [place]="large.place"
+        [class]="place.value"
+        [place]="place"
         (tapped)="pressed.emit('zeroPressure')"
       />
     }
@@ -20,7 +20,6 @@
           large
           [places]="plate.small"
           [facts]="readingFacts()"
-          [running]="state().phase === 'running'"
           (tapped)="pressed.emit('zeroPressure')"
         />
       }

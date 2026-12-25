@@ -110,14 +110,11 @@ const spoken = ({ said, unit }: ReadingPlace) =>
     .map((text) => text.replaceAll('\u00a0', ' '))
     .join(' | ');
 const placeIn = (view: PlateView, value: ReadingPlace['value']) =>
-  [...view.large.map(({ place }) => place), ...view.small].find(
-    (place) => place.value === value,
-  );
+  [...view.large, ...view.small].find((place) => place.value === value);
 
 describe('plateView', () => {
   describe('the large numbers', () => {
-    const large = (view: PlateView) =>
-      view.large.map(({ place }) => place.value);
+    const large = (view: PlateView) => view.large.map(({ value }) => value);
 
     it('are weight and time, and without a scale the time first', () => {
       expect(large(plateOf({ devices: SANREMO }))).toEqual(['weight', 'time']);
@@ -238,6 +235,26 @@ describe('plateView', () => {
       expect(colors([])[0]).toBeUndefined();
     });
 
+    it('has a place as wide as the longest number of such a brew', () => {
+      const widths = (devices: Brew['devices']) =>
+        plateOf({ devices }).small.map(({ value, width }) => [
+          value,
+          Number(width.toFixed(2)),
+        ]);
+      expect(widths(SANREMO)).toEqual([
+        ['flow', 1.25],
+        ['pressure', 1.75],
+        ['temperature', 1.75],
+        ['ratio', 2.46],
+      ]);
+      expect(widths({ ...FILTER, twoWeights: true })).toEqual([
+        ['flow', 1.75],
+        ['secondWeight', 2.26],
+        ['secondFlow', 1.25],
+        ['ratio', 2.96],
+      ]);
+    });
+
     it('is a dash once its device is gone', () => {
       const view = plateOf({
         devices: { scale: true, pressureSensor: true },
@@ -257,7 +274,7 @@ describe('plateView', () => {
         state: { phase: 'done', shot: shotOf() },
         result: 36.4,
       });
-      const away = [...large.map(({ place }) => place), ...small]
+      const away = [...large, ...small]
         .filter(({ isAway }) => isAway)
         .map(({ value }) => value);
       expect(away).toEqual(['flow']);
@@ -266,7 +283,7 @@ describe('plateView', () => {
     it('is quiet as long as it says nothing of this moment', () => {
       const quiet = (brew: Partial<Brew>) => {
         const view = plateOf({ devices: SANREMO, ...brew });
-        return [...view.large.map(({ place }) => place), ...view.small]
+        return [...view.large, ...view.small]
           .filter(({ isQuiet }) => isQuiet)
           .map(({ value }) => value);
       };

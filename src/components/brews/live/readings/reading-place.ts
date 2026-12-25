@@ -13,6 +13,11 @@ export interface ReadingPlace {
   readonly value: LivePlateValue | 'time';
   /** '' for none. */
   readonly unit: string;
+  /**
+   * How wide the longest number is that comes there as a rule, in font sizes. The place is as
+   * wide from the start on.
+   */
+  readonly width: number;
   /** Below the number: what it is, which device sends it, or where it is to lead; '' for none. */
   readonly name: Sentence;
   /** How that device stands. Only a place that stands alone has room for it. */

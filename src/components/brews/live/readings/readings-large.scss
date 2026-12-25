@@ -29,14 +29,6 @@
       padding-inline-end: 0;
     }
   }
-
-  // Wider than any name below it: "122.4 g".
-  .secondWeight {
-    min-inline-size: calc(
-      2.26 * var(--size) + 1.2 * var(--bq-type-label) + var(--before) +
-        var(--bq-space-1)
-    );
-  }
 }
 
 // Closer together, in the widths that their usual names take.
@@ -46,8 +38,8 @@
   --before: calc(var(--bq-space-1) * 2.5);
   grid-template-columns: var(
     --bq-live-columns,
-    minmax(min-content, 0.84fr) minmax(min-content, 0.96fr)
-      minmax(min-content, 1.2fr) minmax(min-content, 1.06fr)
+    minmax(min-content, 0.82fr) minmax(min-content, 1fr)
+      minmax(min-content, 1.18fr) minmax(min-content, 1.04fr)
   );
 }
 

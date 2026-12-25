@@ -14,7 +14,7 @@
 <!-- The number, what stands behind it and what is said after it are written, see write(). -->
 <ng-template #content>
   <span class="visually-hidden">{{ place().said.before }}&ngsp;</span>
-  <span class="figure bq-figure">
+  <span class="figure bq-figure" [class.bare]="!place().unit && !fit()">
     <span class="digits">
       <span #number [class.underlined]="place().tap === 'zeroPressure'"></span>
       <span #rest class="rest" aria-hidden="true"></span>

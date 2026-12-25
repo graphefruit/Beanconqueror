@@ -46,8 +46,6 @@ export class ReadingsComponent {
   public readonly places = input.required<readonly ReadingPlace[]>();
   public readonly facts = input<ReadingFacts>({});
   public readonly large = input(false, { transform: booleanAttribute });
-  /** A brew runs, see ReadingComponent. */
-  public readonly running = input(false);
   /** A place with a `tap` was tapped. */
   public readonly tapped = output<ReadingPlace>();
 

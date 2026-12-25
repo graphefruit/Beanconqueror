@@ -16,7 +16,6 @@ import {
   largePlaces,
   lineColor,
   smallPlaces,
-  type LargePlace,
   type PlateFacts,
   type PlateWords,
 } from './plate-places';
@@ -24,7 +23,7 @@ import {
 /** What stands on the plate of a brew besides the numbers themselves. */
 export interface PlateView {
   /** The one or two large numbers, the leading one first. */
-  readonly large: readonly LargePlace[];
+  readonly large: readonly ReadingPlace[];
   /**
    * What leads: a weight of two or of three digits, the time, or that alone, as nothing
    * measures the brew.
@@ -90,10 +89,10 @@ export function plateView(facts: PlateFacts, words: PlateWords): PlateView {
 }
 
 function leadsOf(
-  [first, ...others]: readonly LargePlace[],
+  [first, ...others]: readonly ReadingPlace[],
   smaller: number,
 ): PlateView['leads'] {
-  if (first.place.value === 'weight') {
+  if (first.value === 'weight') {
     return first.width > 2 ? 'hundreds' : 'tens';
   }
   return others.length + smaller > 0 ? 'timed' : 'clock';

@@ -1,11 +1,7 @@
 <ul role="list" [style.--places]="places().length">
   @for (place of places(); track place.value) {
     <li [class]="place.value">
-      <app-reading
-        [place]="place"
-        [running]="running()"
-        (tapped)="tapped.emit(place)"
-      />
+      <app-reading [place]="place" (tapped)="tapped.emit(place)" />
       @if ($last && place.tap === 'devices') {
         <ion-icon name="chevron-forward-outline" aria-hidden="true" [flipRtl]="true" />
       }

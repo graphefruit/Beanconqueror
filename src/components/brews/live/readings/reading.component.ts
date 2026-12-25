@@ -33,9 +33,10 @@ import {
  * stands around the number is rendered. The number itself is written straight into the page,
  * so a reading causes no render pass, and one that stays the same costs nothing.
  *
- * Another digit moves nothing beside it: as long as the brew is `running`, the unit keeps
- * clear of the longest number that has stood there. With `fit` the place has a width of its
- * own, `--place`, and a number too long for it is drawn smaller.
+ * Its place has the same width from the start on, and the number ends in it where its unit
+ * begins: so nothing beside it moves as it grows, neither that unit nor its own decimal sign.
+ * One that is too long all the same is drawn smaller. With `fit` whoever shows it says how wide
+ * the place is, `--place`.
  */
 @Component({
   selector: 'app-reading',
@@ -45,6 +46,7 @@ import {
     '[class.fit]': 'fit()',
     '[class.quiet]': 'place().isQuiet',
     '[class.towards]': 'numberInName() !== undefined',
+    '[style.--usual]': 'place().width',
     '[style.--number]': 'numberInName()',
     '[style.--rest-size]': 'restSize',
   },
@@ -53,7 +55,6 @@ import {
 })
 export class ReadingComponent {
   public readonly place = input.required<ReadingPlace>();
-  public readonly running = input(false);
   public readonly fit = input(false, { transform: booleanAttribute });
   /** Told of a place with a `tap` alone. */
   public readonly tapped = output();
@@ -79,8 +80,8 @@ export class ReadingComponent {
     viewChild.required<ElementRef<HTMLElement>>('number');
   private readonly rest = viewChild.required<ElementRef<HTMLElement>>('rest');
   private readonly said = viewChild.required<ElementRef<HTMLElement>>('said');
-  /** Of the number, in font sizes. */
-  private width = 0;
+  /** How wide the number is that stands there, in font sizes, where it is too long. */
+  private tooLong: number | undefined;
 
   /** What a reading has of its value, a dash where nobody sends it. */
   public show(reading: BrewReading, readingFacts: ReadingFacts): void {
@@ -107,16 +108,15 @@ export class ReadingComponent {
       saidTogether(figure.said ?? said.unit, said.after),
     );
     writeHidden(number, figure.said !== undefined);
-    this.widen(figureWidth(figure));
+    this.shrink(figureWidth(figure));
   }
 
-  /** Only another number of digits comes as far as the page. */
-  private widen(needed: number): void {
-    const holds = this.running() && !this.fit();
-    const width = holds ? Math.max(this.width, needed) : needed;
-    if (width !== this.width) {
-      this.width = width;
-      this.host.style.setProperty('--width', String(width));
+  /** Only a number that does not find room changes more than its text. */
+  private shrink(needed: number): void {
+    const tooLong = needed > this.place().width ? needed : undefined;
+    if (tooLong !== this.tooLong) {
+      this.tooLong = tooLong;
+      this.host.style.setProperty('--needs', tooLong ? String(tooLong) : null);
     }
   }
 }

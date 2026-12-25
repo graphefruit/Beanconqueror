@@ -13,11 +13,11 @@ import {
   liveTargetRatio,
   liveTimeText,
   liveValueName,
+  longestText,
   type BrewTarget,
   type LivePlate,
   type LivePlateValue,
 } from '../../../../stores/brews/live-view-rules';
-import { numberText } from '../../../../stores/core/number-text';
 import { ratioNumber } from '../../../../stores/core/ratio-text';
 import type { GraphCurve } from '../../graph/graph-curves';
 import type { SeriesId } from '../../graph/series-def';
@@ -88,23 +88,15 @@ export function isWeightIgnored(state: BrewState): boolean {
   return state.phase === 'running' && state.weightIgnored;
 }
 
-/** A large number, and how wide it can come to be in this brew, in font sizes. */
-export interface LargePlace {
-  readonly place: ReadingPlace;
-  readonly width: number;
-}
-
 /** The one or two large numbers, the leading one first. */
 export function largePlaces(
   facts: PlateFacts,
   words: PlateWords,
-): LargePlace[] {
+): ReadingPlace[] {
   const { main, beside } = facts.layout;
-  return [main, ...(beside ? [beside] : [])].map((value) => ({
-    place:
-      value === 'time' ? timePlace(facts, words) : placeOf(value, facts, words),
-    width: widestOf(value, facts, words),
-  }));
+  return [main, ...(beside ? [beside] : [])].map((value) =>
+    value === 'time' ? timePlace(facts, words) : placeOf(value, facts, words),
+  );
 }
 
 /** The smaller values, each with its name or, as the ratio, with where it is to lead. */
@@ -128,8 +120,9 @@ export function smallPlaces(
 function placeOf(
   value: LivePlateValue,
   facts: PlateFacts,
-  { t }: PlateWords,
+  words: PlateWords,
 ): ReadingPlace {
+  const { t } = words;
   const { sources, state, offers, names } = facts;
   const measured = MEASURED[value];
   const { label, unit, unitSaid } = liveValueName(value, sources);
@@ -144,6 +137,7 @@ function placeOf(
   return {
     value,
     unit,
+    width: widthOf(value, facts, words),
     name: '',
     said: {
       before: t(label),
@@ -169,10 +163,15 @@ function isMissed(
   return !isResult && sources.away.includes(sources[MEASURED[value]]);
 }
 
-function timePlace({ state }: PlateFacts, { t }: PlateWords): ReadingPlace {
+function timePlace(
+  { state, msDigits }: PlateFacts,
+  { t, language }: PlateWords,
+): ReadingPlace {
+  const zero = { seconds: 0, milliseconds: 0 };
   return {
     value: 'time',
     unit: '',
+    width: figureWidth(liveTimeText(zero, msDigits, language)),
     name: '',
     said: { before: t('BREW_DATA_TIME'), unit: '', after: '' },
     isAway: false,
@@ -180,26 +179,17 @@ function timePlace({ state }: PlateFacts, { t }: PlateWords): ReadingPlace {
   };
 }
 
-/**
- * The longest number that a large place will hold in this brew, so that it is as wide from
- * the start on. That of the weight is its target, and without one what an espresso or a pour
- * over comes to.
- */
-function widestOf(
-  value: ReadingPlace['value'],
-  { target, sources, msDigits }: PlateFacts,
+/** A weight gets as long as its target, where it has one. */
+function widthOf(
+  value: LivePlateValue,
+  { target, sources }: PlateFacts,
   { language }: PlateWords,
 ): number {
-  if (value === 'time') {
-    const zero = { seconds: 0, milliseconds: 0 };
-    return figureWidth(liveTimeText(zero, msDigits, language));
-  }
-  if (value === 'pressure') {
-    return figureWidth({ text: numberText(10, language, { max: 1, min: 1 }) });
-  }
-  const usual = sources.kind.espresso ? 36 : 250;
-  const grams = Math.min(target?.grams ?? usual, 999.9);
-  return figureWidth({ text: gramsText(grams, language) });
+  const text =
+    value === 'weight' && target
+      ? gramsText(Math.min(target.grams, 999.9), language)
+      : longestText(value, sources.kind, language);
+  return figureWidth({ text });
 }
 
 /** "of 1 : 2" in the place of the name, undefined without a target. */

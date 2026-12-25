@@ -307,6 +307,23 @@ describe('the devices of a brew', () => {
       expect(cellsNamedBy(readingCells(facts, GERMAN))).toBe('value');
     });
 
+    it('with the longest number that comes there in such a brew', () => {
+      const longest = (brew: string, words = GERMAN) =>
+        readingCells(factsOf(brew), words).map(
+          ({ value, longest: text }) => `${value} ${text}`,
+        );
+
+      expect(longest('scale pressureSensor thermometer')).toEqual([
+        'weight 36,0',
+        'pressure 10,0',
+        'temperature 93,0',
+      ]);
+      expect(longest('filter cells', ENGLISH)).toEqual([
+        'weight 250.0',
+        'secondWeight 220.0',
+      ]);
+    });
+
     it('and tell for each who sends it, also a device that is gone', () => {
       const names = (brew: string) =>
         sourceNames(readingCells(factsOf(brew), GERMAN));

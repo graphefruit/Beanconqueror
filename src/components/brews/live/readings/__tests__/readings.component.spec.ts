@@ -20,41 +20,44 @@ import {
   type SteppedFrames,
 } from '../../../../../test-utils/stepped-frames';
 import { fileTranslator } from '../../../../../test-utils/translator';
+import { figureWidth } from '../figure-width';
 import type { ReadingFacts, ReadingPlace } from '../reading-place';
 import { ReadingsComponent } from '../readings.component';
 
 const GREEN = 'rgb(3, 134, 99)';
 
-/** As the plate of a brew has it. */
+/** As the plate of a brew has it, in a place as wide as `longest`. */
 function placeOf(
   value: ReadingPlace['value'],
+  longest: string,
   [name, unit = '', unitSaid = '', after = '']: readonly string[],
 ): ReadingPlace {
   return {
     value,
     unit,
+    width: figureWidth({ text: longest }),
     name,
     said: { before: name, unit: unitSaid, after },
     isAway: false,
     isQuiet: false,
   };
 }
-const FLOW = placeOf('flow', [
+const FLOW = placeOf('flow', '9,9', [
   'Fluss',
   'g/s',
   'Gramm pro Sekunde',
   'von Bookoo Themis',
 ]);
 const PRESSURE: ReadingPlace = {
-  ...placeOf('pressure', ['Druck', 'bar', 'Bar', 'von Popsicle']),
+  ...placeOf('pressure', '10,0', ['Druck', 'bar', 'Bar', 'von Popsicle']),
   color: GREEN,
 };
-const TEMPERATURE = placeOf('temperature', [
+const TEMPERATURE = placeOf('temperature', '93,0', [
   'Temperatur',
   '°C',
   'Grad Celsius',
 ]);
-const RATIO = placeOf('ratio', ['Verhältnis']);
+const RATIO = placeOf('ratio', '1\u00a0:\u00a016,7', ['Verhältnis']);
 const FOUR = [FLOW, PRESSURE, TEMPERATURE, RATIO];
 
 const SHOT: BrewReading = {
@@ -92,7 +95,6 @@ const SHOT: BrewReading = {
       [places]="places()"
       [facts]="facts()"
       [large]="large()"
-      [running]="running()"
       (tapped)="tapped.push($event.value)"
     />
   </div>`,
@@ -103,7 +105,6 @@ class HostComponent {
   public readonly places = signal<readonly ReadingPlace[]>(FOUR);
   public readonly facts = signal<ReadingFacts>({ dose: 18 });
   public readonly large = signal(true);
-  public readonly running = signal(true);
   public readonly tapped: string[] = [];
   public readonly readings = viewChild.required(ReadingsComponent);
 }
@@ -125,6 +126,14 @@ describe('ReadingsComponent', () => {
   };
   const left = (selector: string) =>
     page().querySelector(selector).getBoundingClientRect().left;
+  /** Of the number itself and not of its place, as plain numbers in tenths. */
+  const edgesOf = (...selectors: string[]) =>
+    selectors.map((selector) => {
+      const range = document.createRange();
+      range.selectNodeContents(page().querySelector(selector));
+      const { left: from, right: to } = range.getBoundingClientRect();
+      return [from, to].map((edge) => Math.round(edge * 10) / 10);
+    });
 
   async function settle(): Promise<void> {
     fixture.detectChanges();
@@ -286,31 +295,53 @@ describe('ReadingsComponent', () => {
   });
 
   describe('as they are seen', () => {
-    it('move nothing beside them with another digit, nor their unit once it was there', () => {
-      const places = () =>
-        items().map((item) => {
-          const { left, top, width, height } = item.getBoundingClientRect();
-          return [left, top, width, height];
-        });
-      measure({ flow: 9.9 });
-      const before = places();
-      const unit = left('li.flow small');
-      measure({ flow: 10.1 });
-      const wider = left('li.flow small');
-      expect(wider).toBeGreaterThan(unit + 5);
-      measure({ flow: 9.8 });
-      expect(left('li.flow small')).toBeCloseTo(wider, 1);
-      expect(places()).toEqual(before);
+    it('move nothing as they grow, not even the digits that stand there already', async () => {
+      host.places.set([PRESSURE, RATIO]);
+      await settle();
+      const around = () =>
+        edgesOf('li.pressure small', 'li.pressure .named', 'li.ratio');
+      const end = () => edgesOf('li.pressure .digits > span')[0][1];
+      measure({ pressure: 0 });
+      const [before, edge] = [around(), end()];
+      for (const pressure of [9.9, 10.1, 9.8, 123.4]) {
+        measure({ pressure });
+        expect(around()).withContext(`${pressure} bar`).toEqual(before);
+        expect(end()).withContext(`${pressure} bar`).toBeCloseTo(edge, 0);
+      }
     });
 
-    it('give the unit its place back once the brew is over', async () => {
+    it('are drawn smaller where they are too long for their place, and as before again', () => {
+      const size = () =>
+        parseFloat(
+          getComputedStyle(page().querySelector('li.flow .digits > span'))
+            .fontSize,
+        );
+      const [[from]] = edgesOf('li.flow .figure');
       measure({ flow: 9.9 });
-      const unit = left('li.flow small');
-      measure({ flow: 10.1 });
-      host.running.set(false);
+      const usual = size();
+      measure({ flow: 23.7 });
+      expect(size()).toBeLessThan(0.8 * usual);
+      expect(edgesOf('li.flow .digits > span')[0][0]).toBeCloseTo(from, 0);
+      measure({ flow: 1.7 });
+      expect(size()).toBe(usual);
+    });
+
+    it('begin where their name does if nothing stands behind them', async () => {
+      host.places.set([RATIO, PRESSURE]);
       await settle();
-      measure({ flow: 9.9 });
-      expect(left('li.flow small')).toBeCloseTo(unit, 1);
+      measure();
+      const [[number], [name]] = edgesOf(
+        'li.ratio .digits > span',
+        'li.ratio .named',
+      );
+      expect(number).toBeCloseTo(name, 0);
+      host.dir.set('rtl');
+      await settle();
+      const [[, mirrored], [, word]] = edgesOf(
+        'li.ratio .digits > span',
+        'li.ratio .named',
+      );
+      expect(mirrored).toBeCloseTo(word, 0);
     });
 
     it('have the colour of their line before the name, where they have one', async () => {
@@ -352,7 +383,6 @@ describe('ReadingsComponent', () => {
     });
 
     it('keep a long name whole, and so inside their column', async () => {
-      host.width.set(328);
       host.places.set([
         FLOW,
         PRESSURE,
@@ -366,7 +396,7 @@ describe('ReadingsComponent', () => {
       expect(name.getBoundingClientRect().right).toBeLessThan(
         next.getBoundingClientRect().left,
       );
-      expect(next.getBoundingClientRect().right).toBeLessThanOrEqual(328 + 8);
+      expect(next.getBoundingClientRect().right).toBeLessThanOrEqual(358 + 8);
     });
 
     it('draw the number of a name smaller before it takes another line', async () => {
@@ -426,7 +456,7 @@ describe('ReadingsComponent', () => {
 
   describe('on a card', () => {
     const [weight, pressure, temperature] = [
-      placeOf('weight', ['Gewicht', 'g', 'Gramm', 'Bookoo Themis']),
+      placeOf('weight', '250,0', ['Gewicht', 'g', 'Gramm', 'Bookoo Themis']),
       PRESSURE,
       TEMPERATURE,
     ].map((place): ReadingPlace => ({ ...place, tap: 'devices' }));
@@ -470,6 +500,24 @@ describe('ReadingsComponent', () => {
         left('small') + 14,
       );
       expect(page().querySelector('.state').textContent).toBe('verbunden');
+    });
+
+    it('move neither their unit nor the name beside them, whatever lies on the scale', async () => {
+      const name = 'Bookoo Themis';
+      const around = () => edgesOf('li.weight small', 'li.weight .named');
+      for (const [size, ...others] of [
+        ['16px'],
+        ['24px', pressure, temperature],
+      ] as const) {
+        document.documentElement.style.fontSize = size;
+        await show({ ...weight, name }, ...others);
+        measure({ weight: 0 });
+        const before = around();
+        for (const grams of [9.9, 10, 99.9, 100, 462, -118.6, 0]) {
+          measure({ weight: grams });
+          expect(around()).withContext(`${size}, ${grams} g`).toEqual(before);
+        }
+      }
     });
 
     it('stand two by two where four are too many for a row', async () => {

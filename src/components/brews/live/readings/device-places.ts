@@ -1,6 +1,7 @@
 import type { AppText } from '../../../../interfaces/i18n/appText';
 import type { ReadingCell } from '../../../../stores/brews/device-line-rules';
 import { liveValueName } from '../../../../stores/brews/live-view-rules';
+import { figureWidth } from './figure-width';
 import { saidTogether, type ReadingPlace } from './reading-place';
 
 /** How the places of a card stand there. */
@@ -23,12 +24,13 @@ export function devicePlaces(
   const weighsTwo = cells.some(({ value }) => value === 'secondWeight');
   const suppliers = { secondWeight: weighsTwo ? ('scale' as const) : null };
   const isAlone = cells.length === 1;
-  return cells.map(({ value, name: device, state, note, away }) => {
+  return cells.map(({ value, name: device, state, note, longest, away }) => {
     const { label, unit, unitSaid } = liveValueName(value, suppliers);
     const name = names === 'device' ? device : t(label);
     return {
       value,
       unit,
+      width: figureWidth({ text: longest }),
       name: note && !isAlone ? [`${name} `, { strong: note }] : name,
       ...(isAlone && !isWarned && { state }),
       said: {

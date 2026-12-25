@@ -460,6 +460,51 @@ export function liveValueText(
   }
 }
 
+/** A brew at its longest numbers, as a rule. */
+interface UsualBrew extends Pick<LiveValueFacts, 'dose' | 'firstDrip'> {
+  readonly reading: BrewReading;
+}
+
+const ESPRESSO: UsualBrew = {
+  dose: 18,
+  firstDrip: 5,
+  reading: {
+    seconds: 30,
+    weight: 36,
+    counted: 36,
+    flow: 3,
+    averageFlow: 1.5,
+    pressure: 10,
+    temperature: 93,
+  },
+};
+const POUR_OVER: UsualBrew = {
+  dose: 15,
+  firstDrip: 20,
+  reading: {
+    ...ESPRESSO.reading,
+    seconds: 180,
+    weight: 250,
+    counted: 250,
+    flow: 12,
+    secondWeight: 220,
+    secondFlow: 5,
+  },
+};
+
+/**
+ * The longest number that a value comes to in such a brew, as a rule. Its place can be as wide
+ * from the start on, so that nothing moves beside it.
+ */
+export function longestText(
+  value: LivePlateValue,
+  { espresso }: Pick<BrewKind, 'espresso'>,
+  language: string,
+): string {
+  const { reading, ...facts } = espresso ? ESPRESSO : POUR_OVER;
+  return liveValueText(value, reading, { ...facts, language });
+}
+
 /** "1 to 1.8" for "1 : 1.8"; undefined where a screen reader can say a value as it stands there. */
 export function liveValueSaid(
   value: LivePlateValue,

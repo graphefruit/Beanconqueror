@@ -7,7 +7,6 @@
   } @else {
     <app-readings
       [places]="places()"
-      [running]="phase() === 'running'"
       (tapped)="told.emit({ do: 'open', sheet: 'devices' })"
     />
     @for (line of lines(); track line.text) {

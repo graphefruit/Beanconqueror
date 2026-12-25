@@ -6,12 +6,14 @@ import {
 } from '../../../../../stores/brews/device-line-rules';
 import { fileTranslator } from '../../../../../test-utils/translator';
 import { devicePlaces } from '../device-places';
+import { figureWidth } from '../figure-width';
 
 const SCALE: ReadingCell = {
   value: 'weight',
   device: 'scale',
   name: 'Bookoo Themis',
   state: 'verbunden',
+  longest: '250,0',
   away: false,
 };
 const SENSOR: ReadingCell = {
@@ -19,6 +21,7 @@ const SENSOR: ReadingCell = {
   device: 'pressureSensor',
   name: 'Popsicle',
   state: 'verbunden',
+  longest: '10,0',
   away: false,
 };
 const SAME_SENSOR: ReadingCell = {
@@ -83,6 +86,12 @@ describe('devicePlaces', () => {
     ]);
     expect(gone.isAway).toBeTrue();
     expect(gone.said.after).toBe('Popsicle, nicht verbunden');
+  });
+
+  it('are as wide as the longest number that comes there', () => {
+    expect(placesOf([SCALE, SENSOR]).map(({ width }) => width)).toEqual(
+      ['250,0', '10,0'].map((text) => figureWidth({ text })),
+    );
   });
 
   it('tell how the device stands where there is but one, unless a warning does', () => {
