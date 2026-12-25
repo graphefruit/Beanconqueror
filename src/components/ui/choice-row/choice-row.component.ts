@@ -55,9 +55,10 @@ import { SentenceComponent } from '../sentence/sentence.component';
         <span class="words">
           <app-sentence class="label" [text]="label()" />
           @if (description()) {
-            <app-sentence class="description" [text]="description()" />
+            &ngsp;<app-sentence class="description" [text]="description()" />
           }
         </span>
+        &ngsp;
         <span class="end">
           @if (valueLabel()) {
             <span class="value">{{ valueLabel() }}</span>

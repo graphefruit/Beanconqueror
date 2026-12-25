@@ -188,6 +188,14 @@ describe('ChoiceRowComponent led by its name', () => {
     expect(button.getAttribute('aria-label')).toBe('Control, P1, machine on');
   });
 
+  it('shows the words that it is named with in one piece, so speech input finds it', () => {
+    const words = (text: string) =>
+      text.replace(/[·,]/g, ' ').replace(/\s+/g, ' ').trim();
+    const button = find('button');
+
+    expect(words(button.textContent)).toBe(words(button.ariaLabel));
+  });
+
   it('opens with a tap up to the edges of its card', () => {
     find('app-choice-row').scrollIntoView();
     const { left, right, top, bottom } = box('app-choice-row');
