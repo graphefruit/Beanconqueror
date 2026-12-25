@@ -1873,6 +1873,19 @@ the webhook learns is one field of the settings, written through
 `SettingsCommands`. It learns from no shot in which the app held a weight for
 the machine as well: the recording mixes what was worked out for both.
 
+Keeping a shot belongs to no page. `BaristaShotRecorder`
+(`src/stores/baristamode/barista-shot-recorder.service.ts`) gets each shot that
+a [brew session](#layers) tells as stopped, with what its page alone knows of
+the end (`ShotAtItsEnd`). It stores the entry with the file of its graph and the
+lag that the program learns, and sends the shot to Visualizer where the settings
+say so. The shot waits neither for its lag nor for an answer to a message, so it
+is kept whole also when the page is left as it ends. Where each field comes from
+stands in `shotFields()` (`barista-shot-rules.ts`): the water is what the
+machine has reported last, which can be after the last sample of the graph, and
+a shot whose scale was gone by the end keeps the last weight that came. The
+machine screen of today still stores its shots itself; the same cases hold both,
+field by field (`src/stores/baristamode/__tests__/kept-shots.ts`).
+
 What the machine screen does is pinned by whole shots in
 `src/brew-session/__tests__/barista-*.characterization.spec.ts`. They reach it
 only through a driver, so they stay when the screen is built anew

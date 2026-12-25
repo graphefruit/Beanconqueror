@@ -159,6 +159,7 @@ export const WAITING_SPECS: readonly string[] = [
   'src/components/brews/brew-brewing/__tests__/brew-brewing-shown-devices.spec.ts',
   'src/components/brews/brew-brewing/__tests__/brew-brewing-value-sources.spec.ts',
   'src/components/brews/live/live-chart/__tests__/live-chart-same-picture.spec.ts',
+  'src/stores/baristamode/__tests__/barista-shot-recorder-as-page.spec.ts',
 ];
 
 /** The same for the browser tests, by file: one test in it that needs the form is enough. */
