@@ -2,6 +2,7 @@
   [title]="title() || ((multiple() ? 'CHOOSE_BEANS' : 'BREW_BEAN_PART_CHOOSE') | translate)"
   [actionIcon]="beans.all().length > 1 ? 'options-outline' : undefined"
   [actionName]="filter.said()"
+  [actionCount]="filter.chips().length"
   (acted)="openFilter()"
   (closed)="close()"
 />

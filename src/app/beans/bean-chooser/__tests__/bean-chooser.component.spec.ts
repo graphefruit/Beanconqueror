@@ -361,6 +361,23 @@ describe('BeanChooserComponent', () => {
       expect(chooser.names()).toEqual(['Daterra', 'Kiambu']);
     });
 
+    it('shows how many are set as it opens, also far down at the chosen bean', async () => {
+      const count = () =>
+        chooser.element.querySelector('app-sheet-head .badge')?.textContent;
+      chooser = new OpenedBeanChooser(
+        ...many(300).map((bean) => ({ ...bean, roaster: 'Nord' })),
+      );
+      chooser.storeFilter({ bean_roaster: ['Nord', 'Süd'] });
+      await chooser.open({ selectedValues: ['Bean 200'] });
+
+      expect(isInSight('Bean 200')).toBeTrue();
+      expect(count()).toBe('2');
+
+      chooser.storeFilter({});
+      await chooser.drawn();
+      expect(count()).toBeUndefined();
+    });
+
     it('asks for rating, degree and days as well, and counts before it is applied', async () => {
       choosing({
         range: { lower: 3, upper: 5 },

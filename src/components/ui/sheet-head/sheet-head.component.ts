@@ -70,6 +70,9 @@ export function setSheetDismissible(
         (click)="acted.emit()"
       >
         <ion-icon [name]="icon" aria-hidden="true" />
+        @if (actionCount() > 0) {
+          <span class="badge" aria-hidden="true">{{ actionCount() }}</span>
+        }
       </button>
     }
     @if (closable()) {
@@ -95,6 +98,8 @@ export class SheetHeadComponent {
   /** A symbol before "✕", e.g. searching again; named by `actionName`. */
   public readonly actionIcon = input<string>();
   public readonly actionName = input('');
+  /** Shown on that symbol when above 0, e.g. the filters set; `actionName` says it as well. */
+  public readonly actionCount = input(0);
   public readonly acted = output<void>();
 
   public constructor() {
