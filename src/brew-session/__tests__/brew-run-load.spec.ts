@@ -214,6 +214,22 @@ describe('A shot that a brew session shows', () => {
     });
   });
 
+  it('that a scale has weighed in another session can only be saved or thrown away', () => {
+    hand.run.load({
+      ...anImport(),
+      beganAt: 7,
+      stoppedBy: 'button',
+      suppliers: { ...hand.run.sources(), weight: 'scale' },
+    });
+
+    expect(shown().stoppedBy).toBe('button');
+    expect(hand.run.clock.now()).toEqual({ seconds: 28, milliseconds: 340 });
+    expect(hand.run.clock.beganAt()).toBe(7);
+    expect(hand.run.clock.status().started).toBeFalse();
+    hand.run.resume('button');
+    expect(hand.run.state().phase).toBe('done');
+  });
+
   it('is none in place of a brew that waits, gets ready or runs', () => {
     const { progress } = hand.run;
     for (const goesOn of [

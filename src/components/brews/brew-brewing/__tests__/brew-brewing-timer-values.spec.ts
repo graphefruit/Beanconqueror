@@ -754,6 +754,9 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
         modalController: { dismiss: jasmine.createSpy('dismiss') },
       });
       Object.assign(component.timer, { isTimerRunning: () => running });
+      // Only a brew whose clock has run can go on.
+      hand.run.clock.start();
+      hand.run.clock.pause();
     });
 
     /** Lets the pending steps of the form run. */

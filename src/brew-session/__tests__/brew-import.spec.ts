@@ -2,7 +2,7 @@ import { SCALE_TIMER_COMMAND } from '../../classes/devices/bluetoothDevice';
 import { inNumbers, weighed } from './brew-in-numbers';
 import { BrewSessionDriver, SAVES_ITSELF } from './brew-session-driver';
 import { aMeticulous } from './machine-stubs';
-import { RecordedScale } from './recorded-devices';
+import { RecordedScale, SET_BACK } from './recorded-devices';
 import { importedMachineStub, importShot } from './silent-machine-stubs';
 import { useBrewSession } from './use-brew-session';
 
@@ -130,6 +130,54 @@ describe('A shot that is imported', () => {
         { start: 7.999, duration: jasmine.any(Number) as unknown as number },
       ]);
       expect(flow.pauses[0].duration).toBeGreaterThan(3);
+    });
+
+    describe('for a brew whose scale was tared since', () => {
+      let scale: RecordedScale;
+      let before: number[];
+
+      beforeEach(async () => {
+        scale = new RecordedScale();
+        await openEspresso({
+          machine: importedMachineStub('GAGGIMATE'),
+          scale,
+          settings: {},
+        });
+        await driver.press('timer');
+        await driver.play(coffee, { to: 8000 });
+        await driver.press('finish');
+        before = brewed();
+        await importShot(driver, SHOT);
+        scale.pressButton(SCALE_TIMER_COMMAND.RESET);
+        await driver.wait(2000);
+        expect(scale.commands.slice(-3)).toEqual(SET_BACK);
+      });
+
+      /** It is there as it was, but would count from 0 g again. */
+      const isBackButOver = async () => {
+        expect(brewed()).toEqual(before);
+        expect(driver.result().stoppedBy).toBe('button');
+        expect(driver.buttons().side).not.toContain('resume');
+
+        scale.pressButton(SCALE_TIMER_COMMAND.START);
+        await driver.play(coffee, { from: 8000 });
+        expect(driver.state().phase).toBe('done');
+        expect(brewed()).toEqual(before);
+      };
+
+      it('which can be saved or thrown away, but not go on', async () => {
+        await undo();
+        await isBackButOver();
+      });
+
+      it('also where the scale has begun another one by then', async () => {
+        scale.pressButton(SCALE_TIMER_COMMAND.START);
+        await driver.play(coffee, { to: 3000 });
+        expect(phase()).toBe('running');
+
+        await undo();
+        await isBackButOver();
+      });
     });
 
     it('for the time that somebody had entered over the one of the clock, from which it goes on', async () => {

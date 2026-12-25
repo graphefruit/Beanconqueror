@@ -445,7 +445,11 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
     });
 
     it('shows the whole brew once the timer is paused, without any device', async () => {
-      component.loadShot({ measured: {}, flow: flowWithMetric() });
+      component.loadShot({
+        measured: {},
+        stoppedBy: 'button',
+        flow: flowWithMetric(),
+      });
       await draw();
       hand.run.resume('button');
       expect(lastViewport().mode).toBe('grow');

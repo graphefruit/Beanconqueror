@@ -2256,8 +2256,10 @@ rules, data classes, interfaces src/stores/**/*-rules.ts, src/brew-session/rules
 - `load()` of a session shows a shot that was not brewed in it now: a stored one that is
   edited, an imported one, or one that was thrown away and comes back. No device hears of
   that. One that something has stopped can go on: its clock, its pause since then, its
-  program and its target are as they were. Any other can only begin anew, as its time
-  stands there like one that was typed. While a brew waits or runs none is taken.
+  program and its target are as they were. Not where a scale has weighed it that was set
+  back since: that would count from 0 g again, so such a shot can only be saved or thrown
+  away. Any other can only begin anew, as its time stands there like one that was typed.
+  While a brew waits or runs none is taken.
 - Where a brew stands is one fact, held by `BrewProgress`
   (`src/brew-session/brew-progress.ts`): before the start, waiting for the first weight or
   for its machine, getting ready, running, or over. The parts go by it at once. For a view

@@ -242,25 +242,47 @@ describe('A brew session that throws its brew away', () => {
     expect(hand.run.readings.latest().onScale).toBe(10);
   });
 
-  it('gives the shot back that was thrown away, to go on from it with its pause', async () => {
-    await brew(12_000);
-    void hand.run.reset();
-    await advance(5000);
+  describe('gives the shot back that was thrown away', () => {
+    /** Five seconds later. */
+    const bringBack = async () => {
+      void hand.run.reset();
+      await advance(5000);
+      hand.run.load(shotOf('reset'));
+      expect(hand.run.state()).toEqual({
+        phase: 'done',
+        shot: shotOf('stopped'),
+      });
+    };
 
-    hand.run.load(shotOf('reset'));
-    expect(hand.run.state()).toEqual({
-      phase: 'done',
-      shot: shotOf('stopped'),
+    it('to go on from it with its pause', async () => {
+      hand.connect(null);
+      await brew(12_000);
+      await bringBack();
+
+      hand.run.resume('button');
+      await advance(3000);
+      hand.run.stop('button');
+
+      expect(hand.run.clock.now().seconds).toBe(15);
+      expect(shotOf('stopped').flow.pauses).toEqual([
+        { start: 11.999, duration: 5 },
+      ]);
     });
-    hand.run.resume('button');
-    await advance(3000);
-    hand.run.stop('button');
 
-    expect(hand.run.clock.now().seconds).toBe(15);
-    expect(shotOf('stopped').flow.weight.length).toBe(1);
-    expect(shotOf('stopped').flow.pauses).toEqual([
-      { start: 11.999, duration: 5 },
-    ]);
+    it('but not to go on where its scale has weighed it, which was tared by the reset', async () => {
+      await brew(12_000);
+      const began = hand.run.clock.beganAt();
+      await bringBack();
+
+      expect(hand.run.clock.status()).toEqual(
+        jasmine.objectContaining({ started: false, hasTime: true }),
+      );
+      expect(hand.run.clock.beganAt()).toBe(began);
+      hand.run.resume('button');
+      await advance(3000);
+      expect(hand.run.clock.now().seconds).toBe(12);
+      expect(hand.run.state().phase).toBe('done');
+    });
   });
 
   it('leaves its machine, whose shot nobody waits for any more', () => {

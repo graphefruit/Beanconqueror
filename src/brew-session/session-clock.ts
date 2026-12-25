@@ -132,14 +132,22 @@ export class SessionClock {
   }
 
   /**
-   * Stands at the time of a brew that is brought back, as in its pause: resume() goes on from
-   * there, and beganAt() is that of then.
+   * Shows the time of a shot that was brewed before, and beganAt() is that of then. One that
+   * `canGoOn` stands as in its pause: resume() goes on from there. From any other only a new start
+   * counts on, see show().
    */
-  public hold(time: ClockTime, beganAt?: number): void {
-    this.stop();
+  public load(
+    time: ClockTime,
+    { beganAt, canGoOn }: { readonly beganAt?: number; canGoOn: boolean },
+  ): void {
+    this.reset();
     this.firstRunAt = beganAt;
-    this.started.set(true);
-    this.set(time);
+    if (canGoOn) {
+      this.started.set(true);
+      this.set(time);
+    } else {
+      this.show(time);
+    }
   }
 
   /**

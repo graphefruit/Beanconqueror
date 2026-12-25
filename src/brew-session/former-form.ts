@@ -78,7 +78,10 @@ export interface FormerFormSession extends Omit<BrewSession, StillInForm> {
   ignoreWeight(ignored: boolean): void;
   /** Nothing, where the brew does not run: a machine goes on to report its end, also after "Done". */
   stop(cause: StopCause): void;
-  /** Goes on after a stop with the same recording, and starts no machine. */
+  /**
+   * Goes on after a stop with the same recording, and starts no machine. Nothing beside a shot that
+   * was loaded and cannot go on: its clock has not started, as `clock.status()` says.
+   */
   resume(by: StartCause): void;
   /** Resolves once the devices are ready for the next brew, which can begin before that. */
   reset(): Promise<void>;

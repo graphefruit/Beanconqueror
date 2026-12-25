@@ -214,7 +214,8 @@ export class BrewRun implements FormerFormSession {
   }
 
   public resume(by: StartCause): void {
-    if (this.clock.status().running) {
+    const { running, started } = this.clock.status();
+    if (running || !started) {
       return;
     }
     this.progress.pass(() => {
@@ -274,8 +275,9 @@ export class BrewRun implements FormerFormSession {
       return false;
     }
     this.progress.pass(() => {
-      this.progress.shows(this.shot.show(shot));
-      this.devices.show(shot);
+      const canGoOn = this.devices.canGoOnWith(shot);
+      this.progress.shows(this.shot.show(shot, canGoOn));
+      this.devices.show(canGoOn);
       this.timeChanged();
     });
     return true;

@@ -220,7 +220,7 @@ describe('A brew session that stops its brew', () => {
         await pauseFor(0);
         expect(pauses()).toBeUndefined();
 
-        await advance(3000);
+        await brew(3000);
         hand.run.stop('button');
         await advance(2000);
         expect(pauses()).toBeUndefined();

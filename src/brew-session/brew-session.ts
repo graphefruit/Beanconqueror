@@ -66,8 +66,9 @@ export interface Shot {
   readonly averageFlow: number;
   /**
    * Null for a stored or an imported one, and as long as it runs. One that was thrown
-   * away keeps it, so it can go on once load() has brought it back; a reset of a
-   * running brew counts as 'button'.
+   * away keeps it, so it can go on once load() has brought it back, unless the scale that
+   * has weighed it was set back since: offers() says so. A reset of a running brew counts
+   * as 'button'.
    */
   readonly stoppedBy: StopCause | null;
   /** Milliseconds since 1970. */

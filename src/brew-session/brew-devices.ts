@@ -1,3 +1,4 @@
+import type { BrewFlow } from '../classes/brew/brewFlow';
 import { SCALE_TIMER_COMMAND } from '../classes/devices/bluetoothDevice';
 import type { AppOfBrew, BrewParts } from './brew-parts';
 import type { LoadedShot } from './brew-session';
@@ -37,6 +38,12 @@ export type ScaleOfBrew = 'weighed' | 'idle' | undefined;
  * then, is the affair of whoever runs it.
  */
 export class BrewDevices {
+  /**
+   * The recording that has stopped last: what lies on the scale is of that, until the scale is set
+   * back.
+   */
+  private lastStopped: BrewFlow | null = null;
+
   constructor(
     private readonly parts: PartsWithDevices,
     private readonly options: BrewDevicesOptions,
@@ -63,6 +70,7 @@ export class BrewDevices {
   public stop(cause: StopCause): void {
     const { machineLink, madeUpReadings, readingPath, scaleLink, sensorLinks } =
       this.parts;
+    this.lastStopped = this.parts.recorder.flow;
     scaleLink.doubleWeight(false);
     void scaleLink.timer(SCALE_TIMER_COMMAND.STOP);
     // In the very pass of the stop, or a cup that is lifted with it would stand in view.
@@ -90,13 +98,26 @@ export class BrewDevices {
   }
 
   /**
-   * That shot is shown in place of what was here, or none, of which no device is told. One that
-   * something has stopped can go on, so it is measured by what is there now, as in its pause.
+   * Whether that shot, which is shown again, can go on: one that something has stopped. Not one
+   * that a scale has weighed which was set back since, or by another session, as it would count
+   * from 0 g again.
    */
-  public show(shot: LoadedShot | undefined): void {
+  public canGoOnWith(shot: LoadedShot | undefined): boolean {
+    const { flow, stoppedBy = null, suppliers } = shot ?? {};
+    return (
+      stoppedBy !== null &&
+      (suppliers?.weight !== 'scale' || flow === this.lastStopped)
+    );
+  }
+
+  /**
+   * Another shot is shown in place of what was here, or none, of which no device is told. One that
+   * `canGoOn` is measured by what is there now, as in its pause.
+   */
+  public show(canGoOn: boolean): void {
     const { brewSources } = this.parts;
     brewSources.release();
-    if (shot?.stoppedBy) {
+    if (canGoOn) {
       brewSources.hold();
     }
   }
@@ -108,6 +129,7 @@ export class BrewDevices {
   public release(): ScaleOfBrew {
     const { brewSources, machineLink, madeUpReadings } = this.parts;
     const { readingPath, scaleLink, sources } = this.parts;
+    this.lastStopped = null;
     machineLink.leave();
     madeUpReadings?.stop();
     readingPath.stopRecording();

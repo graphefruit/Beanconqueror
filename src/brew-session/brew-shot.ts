@@ -107,9 +107,12 @@ export class BrewShot {
 
   /**
    * Another one takes its place, or none: a stored or an imported one, or one that was thrown
-   * away. Only that, which something has stopped, can go on from where it was.
+   * away. One that `canGoOn` does so from where it was.
    */
-  public show(shot: LoadedShot | undefined): Shot | undefined {
+  public show(
+    shot: LoadedShot | undefined,
+    canGoOn: boolean,
+  ): Shot | undefined {
     this.clear(shot?.flow);
     if (!shot) {
       return undefined;
@@ -120,12 +123,12 @@ export class BrewShot {
     const { time = NO_TIME } = measured;
     measuredValues.take(measured);
     machineLink.takeNotes(machineNotes);
-    if (stoppedBy === null) {
-      clock.show(time);
-    } else {
-      clock.hold(time, shot.beganAt);
+    clock.load(time, { beganAt: shot.beganAt, canGoOn });
+    if (stoppedBy !== null) {
       brewEnd.stopped(stoppedBy);
       weightStops.show(shot);
+    }
+    if (canGoOn) {
       recorder.openPause(this.pauseStart(), shot.endedAt);
     }
     return {
