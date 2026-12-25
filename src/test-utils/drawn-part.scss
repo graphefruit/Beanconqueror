@@ -1,0 +1,19 @@
+// Of the styles of the app that a test does not load: its body, its reset and what only a
+// screen reader reads.
+.page {
+  font-family: Inter;
+  line-height: 1.4;
+
+  * {
+    box-sizing: border-box;
+  }
+
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
