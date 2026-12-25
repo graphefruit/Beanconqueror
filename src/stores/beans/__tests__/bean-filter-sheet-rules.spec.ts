@@ -1,0 +1,208 @@
+import moment from 'moment';
+
+import de from '../../../assets/i18n/de.json';
+import { BEAN_ROASTING_TYPE_ENUM } from '../../../enums/beans/beanRoastingType';
+import { BEAN_SORT_AFTER } from '../../../enums/beans/beanSortAfter';
+import { BEAN_SORT_ORDER } from '../../../enums/beans/beanSortOrder';
+import type { IBeanPageFilter } from '../../../interfaces/bean/iBeanPageFilter';
+import { fileTranslator } from '../../../test-utils/translator';
+import {
+  beanFilterChips,
+  beanFilterCounts,
+  beanFilterGroups,
+  beanFilterOnly,
+  beanFilterSaid,
+  beanFilterState,
+  BeanListing,
+  chosenBeanListing,
+} from '../bean-filter-sheet-rules';
+import { beanFilterValues, START_STATES } from '../bean-list-rules';
+import { MAIN_BEAN_SORTS, noBeanFilter } from '../bean-sheet-rules';
+
+const WORDS = {
+  t: fileTranslator(de),
+  number: (value: number) => String(value).replace('.', ','),
+  day: (stored: string) => moment(stored).format('DD.MM.YYYY'),
+  maxRating: 5,
+};
+const NONE = noBeanFilter(5);
+const UNSORTED: BeanListing = {
+  filter: NONE,
+  sort: {
+    sort_after: BEAN_SORT_AFTER.UNKOWN,
+    sort_order: BEAN_SORT_ORDER.UNKOWN,
+  },
+};
+const FILTERED: BeanListing = {
+  filter: {
+    ...NONE,
+    favourite: true,
+    bean_roasting_type: ['ESPRESSO' as BEAN_ROASTING_TYPE_ENUM],
+    bean_roaster: ['Rösterei Nord'],
+    rating: { lower: 3, upper: 5 },
+    roastingDateStart: '2026-11-01T00:00:00.000Z',
+  },
+  sort: {
+    sort_after: BEAN_SORT_AFTER.ROASTING_DATE,
+    sort_order: BEAN_SORT_ORDER.DESCENDING,
+  },
+};
+
+describe('sort and filter of the beans in their sheet', () => {
+  it('begin by name, as the beans stand while nobody has sorted them', () => {
+    expect(beanFilterState(UNSORTED)).toEqual({
+      sort: BEAN_SORT_AFTER.NAME,
+      reversed: false,
+      only: [],
+      picked: [],
+    });
+  });
+
+  it('are those that are stored', () => {
+    expect(beanFilterState(FILTERED)).toEqual({
+      sort: BEAN_SORT_AFTER.ROASTING_DATE,
+      reversed: true,
+      only: ['favourite'],
+      picked: ['type:ESPRESSO', 'roaster:Rösterei Nord'],
+    });
+  });
+
+  it('come back as they were where nobody has changed them', () => {
+    expect(chosenBeanListing(beanFilterState(FILTERED), FILTERED)).toEqual({
+      ...FILTERED,
+      filter: { ...FILTERED.filter, self_roasted: false },
+    });
+    // Else the names would be sorted by their letters: "Ä" behind "Z".
+    expect(chosenBeanListing(beanFilterState(UNSORTED), UNSORTED).sort).toEqual(
+      UNSORTED.sort,
+    );
+  });
+
+  it('take over what is chosen, and leave what the sheet does not ask for', () => {
+    const chosen = chosenBeanListing(
+      {
+        sort: BEAN_SORT_AFTER.RATING,
+        reversed: false,
+        only: ['self_roasted'],
+        picked: ['type:FILTER', 'type:OMNI', 'roaster:Süd'],
+      },
+      FILTERED,
+    );
+
+    expect(chosen.sort).toEqual({
+      sort_after: BEAN_SORT_AFTER.RATING,
+      sort_order: BEAN_SORT_ORDER.ASCENDING,
+    });
+    expect(chosen.filter).toEqual({
+      ...FILTERED.filter,
+      favourite: false,
+      self_roasted: true,
+      bean_roasting_type: ['FILTER', 'OMNI'] as never,
+      bean_roaster: ['Süd'],
+    });
+  });
+
+  it('name no roaster rather than none, which no bean would pass', () => {
+    const { filter } = chosenBeanListing(
+      { ...beanFilterState(FILTERED), picked: [] },
+      FILTERED,
+    );
+
+    expect('bean_roaster' in filter).toBeFalse();
+  });
+
+  it('read a filter that an older app has stored with less in it', () => {
+    const old = { favourite: true } as IBeanPageFilter;
+
+    expect(beanFilterState({ ...UNSORTED, filter: old }).picked).toEqual([]);
+  });
+
+  it('offer the roasting types, and the roasters of the beans once each', () => {
+    const beans = [
+      { name: 'A', roaster: 'Süd' },
+      { name: 'B', roaster: 'Nord' },
+      { name: 'C', roaster: 'Nord' },
+      { name: 'D', roaster: '' },
+    ];
+    const titles = (from: typeof beans) =>
+      beanFilterGroups(from, WORDS.t).map(({ title, options }) => [
+        title,
+        options.map(({ value, label }) => `${value} ${label}`),
+      ]);
+
+    expect(titles(beans)).toEqual([
+      [
+        'Röstkategorie',
+        ['type:FILTER Filter', 'type:ESPRESSO Espresso', 'type:OMNI Omni'],
+      ],
+      ['Röster', ['roaster:Nord Nord', 'roaster:Süd Süd']],
+    ]);
+    expect(titles([]).length).withContext('without a roaster').toBe(1);
+  });
+
+  it('keep to the favourites, and to the own roasts where the app has them', () => {
+    const counts = { favourite: 2, selfRoasted: 1 };
+    const only = (withRoasting: boolean) =>
+      beanFilterOnly(counts, withRoasting, WORDS.t).map(
+        ({ value, count }) => `${value} ${count}`,
+      );
+
+    expect(only(true)).toEqual(['favourite 2', 'self_roasted 1']);
+    expect(only(false)).toEqual(['favourite 2']);
+  });
+
+  it('count what each switch and each roaster would leave', () => {
+    const counts = beanFilterCounts({
+      favourite: 2,
+      selfRoasted: 1,
+      roasters: new Map([['Nord', 3]]),
+    });
+
+    expect([...counts]).toEqual([
+      ['roaster:Nord', 3],
+      ['favourite', 2],
+      ['self_roasted', 1],
+    ]);
+  });
+
+  it('are named by the key that opens them', () => {
+    const said = (listing: BeanListing, filters: number) =>
+      beanFilterSaid(listing, filters, MAIN_BEAN_SORTS, {
+        t: WORDS.t,
+        language: 'de',
+      });
+
+    expect(said(UNSORTED, 0)).toBe(
+      'Sortieren und filtern, sortiert nach Name der Bohne, aufsteigend',
+    );
+    expect(said(FILTERED, 2)).toBe(
+      'Sortieren und filtern, sortiert nach Röstdatum, absteigend, 2 Filter aktiv',
+    );
+  });
+
+  it('have a chip for each value that narrows the list', () => {
+    const chips = (filter: IBeanPageFilter) =>
+      beanFilterChips(
+        beanFilterValues(filter, NONE, START_STATES),
+        filter,
+        WORDS,
+      ).map(({ label }) => label);
+
+    expect(chips(NONE)).toEqual([]);
+    expect(chips(FILTERED.filter)).toEqual([
+      'Favoriten',
+      'Espresso',
+      'Rösterei Nord',
+      'Bewertung ab 3',
+      'Geröstet ab 01.11.2026',
+    ]);
+    expect(
+      chips({
+        ...NONE,
+        self_roasted: true,
+        roast_range: { lower: 1.5, upper: 4 },
+        roastingDateEnd: '2026-12-01T00:00:00.000Z',
+      }),
+    ).toEqual(['Selbst geröstet', 'Röstgrad 1,5–4', 'Geröstet bis 01.12.2026']);
+  });
+});

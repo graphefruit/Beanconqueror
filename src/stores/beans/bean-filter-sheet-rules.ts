@@ -1,0 +1,244 @@
+import { omit } from 'lodash';
+
+import type { BEAN_ROASTING_TYPE_ENUM } from '../../enums/beans/beanRoastingType';
+import { BEAN_SORT_AFTER } from '../../enums/beans/beanSortAfter';
+import { BEAN_SORT_ORDER } from '../../enums/beans/beanSortOrder';
+import type { IBeanPageFilter } from '../../interfaces/bean/iBeanPageFilter';
+import type { IBeanPageSort } from '../../interfaces/bean/iBeanPageSort';
+import { countKey } from '../core/count-key';
+import { FilterValue, ratingRangeText } from '../core/filter-value';
+import { SELF_ROASTED_KEY } from './bean-card-rules';
+import {
+  BEAN_STATE_NAMES,
+  type BeanFilterKind,
+  type BeanSegment,
+  type BeanSheetCounts,
+} from './bean-list-rules';
+import { filterRoasters, type BeanSortChoice } from './bean-sheet-rules';
+
+/**
+ * What the sheet "Sort and filter" makes of the filter and the sort that are stored for a list of
+ * beans, and the words for both on its key and its chips.
+ */
+
+/** A filter and a sort of beans as they are stored. */
+export interface BeanListing {
+  readonly filter: IBeanPageFilter;
+  readonly sort: IBeanPageSort;
+}
+
+/** Both in the form of the sheet. */
+export interface BeanFilterState {
+  readonly sort: string;
+  readonly reversed: boolean;
+  /** The switches that are on, by `ONLY`. */
+  readonly only: readonly string[];
+  /** Roasting types and roasters, each led by its group. */
+  readonly picked: readonly string[];
+}
+
+export interface BeanFilterWords {
+  readonly t: (key: string, params?: Record<string, unknown>) => string;
+  readonly number: (value: number) => string;
+  /** A stored day as the lists of beans write it. */
+  readonly day: (stored: string) => string;
+  readonly maxRating: number;
+}
+
+/** A bean stores the key of its roasting type ("FILTER"), not its value. */
+const ROASTING_TYPES = [
+  'FILTER',
+  'ESPRESSO',
+  'OMNI',
+] as const satisfies readonly (keyof typeof BEAN_ROASTING_TYPE_ENUM)[];
+
+const TYPE = 'type:';
+const ROASTER = 'roaster:';
+
+const ONLY = [
+  { value: 'favourite', label: 'LIST_ONLY_FAVOURITES' },
+  { value: 'self_roasted', label: 'LIST_ONLY_SELF_ROASTED' },
+] as const;
+
+/** By name while nobody has sorted the beans, as they stand then. */
+const sortedAfter = (sort: IBeanPageSort): BEAN_SORT_AFTER =>
+  sort.sort_after === BEAN_SORT_AFTER.UNKOWN
+    ? BEAN_SORT_AFTER.NAME
+    : sort.sort_after;
+
+const isReversed = (sort: IBeanPageSort): boolean =>
+  sort.sort_order === BEAN_SORT_ORDER.DESCENDING;
+
+export function beanFilterState({
+  filter,
+  sort,
+}: BeanListing): BeanFilterState {
+  return {
+    sort: sortedAfter(sort),
+    reversed: isReversed(sort),
+    only: ONLY.map(({ value }) => value).filter((value) => filter[value]),
+    picked: [
+      ...(filter.bean_roasting_type ?? []).map((type) => TYPE + type),
+      ...(filter.bean_roaster ?? []).map((roaster) => ROASTER + roaster),
+    ],
+  };
+}
+
+/** What was chosen in the sheet; what it does not ask for stays as it was `before`. */
+export function chosenBeanListing(
+  chosen: BeanFilterState,
+  before: BeanListing,
+): BeanListing {
+  const picked = (group: string) =>
+    chosen.picked
+      .filter((value) => value.startsWith(group))
+      .map((value) => value.slice(group.length));
+  const roasters = picked(ROASTER);
+  const shown = beanFilterState(before);
+  const isSorted =
+    chosen.sort !== shown.sort || chosen.reversed !== shown.reversed;
+  return {
+    filter: {
+      ...omit(before.filter, 'bean_roaster'),
+      favourite: chosen.only.includes('favourite'),
+      self_roasted: chosen.only.includes('self_roasted'),
+      bean_roasting_type: picked(TYPE) as unknown as BEAN_ROASTING_TYPE_ENUM[],
+      // The beans keep to the roasters whenever they are set, also to none.
+      ...(roasters.length > 0 ? { bean_roaster: roasters } : {}),
+    } as IBeanPageFilter,
+    // Kept as it was, the names stay sorted as the language does ("Ä" after "A").
+    sort: isSorted
+      ? {
+          sort_after: chosen.sort as BEAN_SORT_AFTER,
+          sort_order: chosen.reversed
+            ? BEAN_SORT_ORDER.DESCENDING
+            : BEAN_SORT_ORDER.ASCENDING,
+        }
+      : before.sort,
+  };
+}
+
+/** The values to pick: roasting types, and the roasters of `beans`. */
+export function beanFilterGroups(
+  beans: Parameters<typeof filterRoasters>[0],
+  t: BeanFilterWords['t'],
+): { title: string; options: { value: string; label: string }[] }[] {
+  return [
+    {
+      title: t('BEAN_DATA_ROASTING_TYPE'),
+      options: ROASTING_TYPES.map((type) => ({
+        value: TYPE + type,
+        label: t(`BEAN_ROASTING_TYPE_${type}`),
+      })),
+    },
+    {
+      title: t('BEAN_DATA_ROASTER'),
+      options: filterRoasters(beans).map((roaster) => ({
+        value: ROASTER + roaster,
+        label: roaster,
+      })),
+    },
+  ].filter((group) => group.options.length > 0);
+}
+
+/** The switches; "Only self-roasted" only while roasting is switched on. */
+export function beanFilterOnly(
+  counts: Pick<BeanSheetCounts, 'favourite' | 'selfRoasted'>,
+  withRoasting: boolean,
+  t: BeanFilterWords['t'],
+): { value: string; label: string; count: number }[] {
+  const count = {
+    favourite: counts.favourite,
+    self_roasted: counts.selfRoasted,
+  };
+  return ONLY.filter(
+    ({ value }) => value !== 'self_roasted' || withRoasting,
+  ).map(({ value, label }) => ({
+    value,
+    label: t(label),
+    count: count[value],
+  }));
+}
+
+/** The counts of the switches and the roasters, by their values in the sheet. */
+export function beanFilterCounts({
+  favourite,
+  selfRoasted,
+  roasters,
+}: BeanSheetCounts): Map<string, number> {
+  return new Map<string, number>([
+    ...[...roasters].map(
+      ([roaster, count]) => [ROASTER + roaster, count] as const,
+    ),
+    ['favourite', favourite],
+    ['self_roasted', selfRoasted],
+  ]);
+}
+
+/** "Sort and filter, sorted by bean name, ascending, 2 filters set". */
+export function beanFilterSaid(
+  { sort }: Pick<BeanListing, 'sort'>,
+  filters: number,
+  sorts: readonly BeanSortChoice[],
+  {
+    t,
+    language,
+  }: { readonly t: BeanFilterWords['t']; readonly language: string },
+): string {
+  const after = sorts.find((one) => one.after === sortedAfter(sort));
+  const order = [
+    after ? t(after.label) : '',
+    t(isReversed(sort) ? 'DESCENDING' : 'ASCENDING'),
+  ].join(', ');
+  const said = t('LIST_FILTER_SAY', { order });
+  if (filters === 0) {
+    return said;
+  }
+  const set = countKey('LIST_FILTER_SAY_SET', filters, language);
+  return `${said}, ${t(set.key, set.params)}`;
+}
+
+/** A chip for each value that narrows the list, in the words of the sheet. */
+export function beanFilterChips(
+  values: readonly FilterValue<BeanFilterKind>[],
+  filter: IBeanPageFilter,
+  words: BeanFilterWords,
+): { key: string; label: string }[] {
+  return values.map(({ key, kind, value }) => ({
+    key,
+    label: chipText(kind, value, filter, words),
+  }));
+}
+
+function chipText(
+  kind: BeanFilterKind,
+  value: string,
+  { rating, roast_range: roast }: IBeanPageFilter,
+  { t, number, day, maxRating }: BeanFilterWords,
+): string {
+  switch (kind) {
+    case 'favourite':
+      return t('LIST_CHIP_FAVOURITES');
+    case 'self_roasted':
+      return t(SELF_ROASTED_KEY);
+    case 'state':
+      return t(BEAN_STATE_NAMES[value as BeanSegment]);
+    case 'type':
+      return t(`BEAN_ROASTING_TYPE_${value}`);
+    case 'roaster':
+      return value;
+    case 'rating': {
+      const text = ratingRangeText(rating, maxRating, number);
+      return t(text.key, text.params);
+    }
+    case 'roast':
+      return t('LIST_CHIP_ROAST_RANGE', {
+        lower: number(roast.lower),
+        upper: number(roast.upper),
+      });
+    case 'from':
+      return t('LIST_CHIP_ROASTED_FROM', { date: day(value) });
+    case 'to':
+      return t('LIST_CHIP_ROASTED_TO', { date: day(value) });
+  }
+}
