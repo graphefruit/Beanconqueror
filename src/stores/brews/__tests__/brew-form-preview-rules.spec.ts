@@ -79,8 +79,8 @@ describe('The preview of a form', () => {
           'brew_time',
           'coffee_first_drip_time',
           'coffee_blooming_time',
-          'brew_temperature_time',
           'tds',
+          'brew_temperature_time',
         ],
       },
       {
