@@ -1,0 +1,83 @@
+<app-sheet-head
+  [title]="'BEAN_ARCHIVE_SHEET_TITLE' | translate: { name: name() }"
+  [closable]="!saving()"
+  (closed)="close($event)"
+/>
+<ion-content>
+  <p class="bq-measure text" [id]="leadId">{{ lead() }}</p>
+  @if (asks().rating) {
+    <div class="rating">
+      <span class="label" aria-hidden="true">{{
+        'BREW_DATA_RATING' | translate
+      }}</span>
+      @if (rating().stars) {
+        <div class="stars">
+          <app-star-rating
+            [label]="'BREW_DATA_RATING' | translate"
+            [describedBy]="suggested() ? hintId : null"
+            [value]="value()"
+            (valueChange)="choose($event)"
+          />
+          <!-- The checked star says the number already. -->
+          <span class="number" aria-hidden="true">{{ ratingText() }}</span>
+        </div>
+      } @else {
+        <app-stepper
+          [label]="'BREW_DATA_RATING' | translate"
+          controlId="bean-archive-rating"
+          [value]="value()"
+          [min]="0"
+          [max]="rating().max"
+          [step]="rating().step"
+          [language]="language()"
+          (valueChange)="choose($event ?? 0)"
+          (announce)="announce($event)"
+        />
+      }
+      @if (suggested()) {
+        <p class="hint" [id]="hintId">{{ suggested() }}</p>
+      }
+    </div>
+  }
+  @if (asks().note) {
+    <app-cell-grid>
+      <app-cell
+        label="NOTES"
+        kind="text"
+        [multiline]="true"
+        [wide]="true"
+        [value]="noteText()"
+        (valueChange)="noteText.set($event)"
+      />
+    </app-cell-grid>
+  }
+  @if (flowing()) {
+    <ng-container *ngTemplateOutlet="answers" />
+  }
+</ion-content>
+@if (!flowing()) {
+  <ion-footer class="ion-no-border">
+    <ng-container *ngTemplateOutlet="answers" />
+  </ion-footer>
+}
+<ng-template #answers>
+  <div class="bq-answers">
+    <ion-button
+      class="bq-primary"
+      color="accent"
+      expand="block"
+      [disabled]="saving()"
+      (click)="archive($event.target)"
+    >
+      {{ 'ARCHIVE' | translate }}
+    </ion-button>
+    <ion-button
+      class="bq-text"
+      fill="clear"
+      [disabled]="saving()"
+      (click)="close($event.target)"
+    >
+      {{ 'CANCEL' | translate }}
+    </ion-button>
+  </div>
+</ng-template>

@@ -1,0 +1,55 @@
+ion-content {
+  --padding-top: 0;
+}
+
+/* A word of the sentence moves down whole; only one wider than the
+   line at a large text size is hyphenated. */
+.text {
+  margin-block-start: 0;
+  padding-inline: var(--bq-gutter);
+  overflow-wrap: break-word;
+  hyphenate-limit-chars: 16 6 6;
+  -webkit-hyphenate-limit-before: 6;
+  -webkit-hyphenate-limit-after: 6;
+}
+
+/* The label over the stars, as a heading of the field: the stars get
+   the full line and the chosen number stands after them. */
+.rating {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bq-space-1);
+  margin-block-end: var(--bq-space-3);
+  padding-inline: var(--bq-gutter);
+}
+
+.label {
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-subhead);
+  font-weight: 600;
+  color: var(--bq-text-secondary);
+}
+
+.stars {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.number {
+  margin-inline-start: var(--bq-space-2);
+  font-size: var(--bq-type-body);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.hint {
+  margin: 0;
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+.bq-answers {
+  padding: var(--bq-space-3) var(--bq-gutter);
+}
