@@ -878,9 +878,13 @@ export class BrewBrewingPreparationDeviceComponent
     return this.uiAlert.showLoadingSpinner(message);
   }
 
-  /** Another search can have begun meanwhile: its message stays until that is over, and takes the one of this along. */
+  /**
+   * Another search can have begun meanwhile: its message stays until that is over, and takes the
+   * one of this along. A driver that was let go may never answer, so nobody waits for that one.
+   */
   private async uncover(search: MachineSearch): Promise<void> {
-    if (this.covering === undefined || this.covering === search) {
+    const { covering } = this;
+    if (!covering || covering === search || covering.isGivenBack) {
       this.covering = undefined;
       await this.uiAlert.hideLoadingSpinner();
     }

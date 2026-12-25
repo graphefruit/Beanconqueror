@@ -204,6 +204,23 @@ describe('The machine of a brew', () => {
     });
   });
 
+  it('leaves no message on the app once it has answered, where the form was left while the next one was looked for', async () => {
+    const next = new Move2Stub();
+    next.install();
+    next.goAway();
+    await open(Object.assign(new XeniaStub(), { answersAfter: 5000 }), {
+      machine: next,
+    });
+    await driver.changeMethod();
+    expect(driver.machineIs()).toBe('looked for');
+    expect(driver.isCovered()).toBeTrue();
+
+    await driver.leave();
+    await driver.wait(5000);
+    expect(driver.isCovered()).toBeFalse();
+    next.uninstall();
+  });
+
   describe('that answers late, where another method was chosen and taken back meanwhile', () => {
     beforeEach(async () => {
       const machine = new XeniaStub();
