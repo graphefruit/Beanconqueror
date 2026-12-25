@@ -1,4 +1,5 @@
-import { PREPARATION_STYLE_TYPE } from 'src/enums/preparations/preparationStyleTypes';
+import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
+import { numberText } from '../core/number-text';
 
 /** A zone name of the chart, centred on a point in data units. */
 export interface ExtractionZone {
@@ -64,8 +65,67 @@ export function extractionScaleFor(
     : FILTER_EXTRACTION_SCALE;
 }
 
+/** What the chart is drawn of, both in percent. */
+export interface ExtractionValues {
+  readonly tds: number;
+  readonly yield: number;
+}
+
+function isWithin(value: number, [least, most]: readonly [number, number]) {
+  return value >= least && value <= most;
+}
+
+/** Whether the chart has a place for a brew, or that would lie beside its plot. */
+export function isInExtractionChart(
+  { yieldRange, tdsRange }: ExtractionChartScale,
+  { yield: extracted, tds }: ExtractionValues,
+): boolean {
+  return isWithin(extracted, yieldRange) && isWithin(tds, tdsRange);
+}
+
+export function isIdealExtraction(
+  { idealYield, idealTds }: ExtractionChartScale,
+  { yield: extracted, tds }: ExtractionValues,
+): boolean {
+  return isWithin(extracted, idealYield) && isWithin(tds, idealTds);
+}
+
+/** The same with the name of the ideal zone a little higher: a brew in its middle would hide it. */
+export function withIdealNameAbove(
+  scale: ExtractionChartScale,
+): ExtractionChartScale {
+  return {
+    ...scale,
+    zones: scale.zones.map((zone) =>
+      zone.key === 'EXTRACTION_CHART_LABEL_IDEAL'
+        ? { ...zone, tds: 1.475 }
+        : zone,
+    ),
+  };
+}
+
 /** Space around the plot for ticks and axis titles, in CSS pixels. */
 export const EXTRACTION_CHART_MARGIN = 45;
+
+interface ChartMargins {
+  readonly top: number;
+  readonly right: number;
+  readonly bottom: number;
+  readonly left: number;
+}
+
+const EVEN_MARGINS: ChartMargins = {
+  top: EXTRACTION_CHART_MARGIN,
+  right: EXTRACTION_CHART_MARGIN,
+  bottom: EXTRACTION_CHART_MARGIN,
+  left: EXTRACTION_CHART_MARGIN,
+};
+
+interface ChartOptions {
+  readonly margins?: ChartMargins;
+  /** The numbers have its decimal sign, else a point. */
+  readonly language?: string;
+}
 
 export interface ExtractionChartLayout {
   /** Moves the plot's top left corner to its place in the chart. */
@@ -84,15 +144,22 @@ export interface ExtractionChartLayout {
   point?: { x: number; y: number };
 }
 
+function tickText(value: number, decimals: number, language?: string): string {
+  return language
+    ? numberText(value, language, { min: decimals, max: decimals })
+    : value.toFixed(decimals);
+}
+
 /** Places the chart in a box of the given size; undefined while the box is too small for a plot. */
 export function layoutExtractionChart(
   _scale: ExtractionChartScale,
   _width: number,
   _height: number,
-  _brew: { yield: number; tds: number },
+  _brew: ExtractionValues,
+  { margins = EVEN_MARGINS, language }: ChartOptions = {},
 ): ExtractionChartLayout | undefined {
-  const width = _width - 2 * EXTRACTION_CHART_MARGIN;
-  const height = _height - 2 * EXTRACTION_CHART_MARGIN;
+  const width = _width - margins.left - margins.right;
+  const height = _height - margins.top - margins.bottom;
   if (!(width > 0 && height > 0)) {
     return undefined;
   }
@@ -105,7 +172,7 @@ export function layoutExtractionChart(
   const [idealTdsMin, idealTdsMax] = _scale.idealTds;
   const hasPoint = Number.isFinite(_brew.yield) && Number.isFinite(_brew.tds);
   return {
-    transform: `translate(${EXTRACTION_CHART_MARGIN},${EXTRACTION_CHART_MARGIN})`,
+    transform: `translate(${margins.left},${margins.top})`,
     width,
     height,
     yieldTitle: { x: width / 2, y: height + 40 },
@@ -117,7 +184,7 @@ export function layoutExtractionChart(
     })),
     tdsTicks: _scale.tdsTicks.map((value) => ({
       y: y(value),
-      label: value.toFixed(_scale.tdsDecimals),
+      label: tickText(value, _scale.tdsDecimals, language),
     })),
     ideal: {
       x: x(idealYieldMin),
