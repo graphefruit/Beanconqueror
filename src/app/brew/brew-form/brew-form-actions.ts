@@ -4,6 +4,7 @@ import { leaveField } from '../../../services/a11y/leave-field';
 import { AutomaticSave } from './automatic-save';
 import { BrewDuties } from './brew-duties';
 import { BrewEntryEditor } from './brew-entry-editor';
+import { BrewFormLive } from './brew-form-live';
 import { BrewFormSave } from './brew-form-save';
 import { BREW_SESSION } from './brew-form-session';
 import { BrewFormSheets } from './brew-form-sheets';
@@ -31,6 +32,7 @@ export class BrewFormActions {
   private readonly devices = inject(DeviceKeys);
   private readonly profile = inject(ProfileLink);
   private readonly live = inject(LiveLayer);
+  private readonly liveView = inject(BrewFormLive);
   private readonly saving = inject(BrewFormSave);
   private readonly countdown = inject(AutomaticSave);
   private readonly duties = inject(BrewDuties);
@@ -50,6 +52,7 @@ export class BrewFormActions {
     save: () => this.saving.save(),
     close: () => this.duties.leave(),
     live: () => this.live.open(),
+    graphOnly: () => this.liveView.toggleGraphOnly(),
     photos: () => this.editor.photosChanged(),
     link: () => this.profile.open(),
     notYet: () => this.countdown.stop(),

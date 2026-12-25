@@ -4986,6 +4986,8 @@
         "VIEW": "View",
         "CURVES": "Curves",
         "GRAPH_ONLY": "Graph only",
+        "NUMBERS_AWAY": "Graph only. Weight and time are in the title row.",
+        "NUMBERS_BACK": "The numbers are large again.",
         "CAMERA": "Camera",
         "FLOW": "Flow",
         "WATER": "Water",

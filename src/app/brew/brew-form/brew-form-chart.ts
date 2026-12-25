@@ -3,6 +3,7 @@ import { computed, inject, Injectable, signal } from '@angular/core';
 import { keptView } from '../../../classes/angular/kept-view';
 import { storedNumber } from '../../../classes/storedFields';
 import { FlowSeriesBuffer } from '../../../components/brews/graph/flow-series-buffer';
+import type { GraphCurve } from '../../../components/brews/graph/graph-curves';
 import {
   liveMarks,
   type SwitchedLines,
@@ -31,6 +32,8 @@ export class BrewFormChart {
 
   /** The lines that somebody has switched on or off: all graphs of the brew show the same. */
   public readonly switched = signal<SwitchedLines>(new Map());
+  /** The lines of the live view, as that tells them. */
+  public readonly curves = signal<readonly GraphCurve[]>([]);
 
   public readonly marks = keptView(() =>
     liveMarks(

@@ -1,5 +1,6 @@
 import {
   Component,
+  computed,
   signal,
   ViewEncapsulation,
   type WritableSignal,
@@ -15,7 +16,10 @@ import type { ISettings } from '../../../../interfaces/settings/iSettings';
 import { ThemeService } from '../../../../services/theme/theme.service';
 import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
 import type { DeviceWarning } from '../../../../stores/brews/device-warning-rules';
-import type { BrewTarget } from '../../../../stores/brews/live-view-rules';
+import {
+  livePlate,
+  type BrewTarget,
+} from '../../../../stores/brews/live-view-rules';
 import { SettingsStore } from '../../../../stores/settings/settings.store';
 import { runFramesAtOnce } from '../../../../test-utils/frames-at-once';
 import { useScreen } from '../../../../test-utils/screen-size';
@@ -69,6 +73,7 @@ const NO_SENSOR: DeviceWarning = {
       title="Sanremo YOU · P1"
       [session]="session"
       [parts]="parts()"
+      [layout]="layout()"
       [target]="target()"
       [dose]="18"
       [result]="result()"
@@ -77,6 +82,7 @@ const NO_SENSOR: DeviceWarning = {
       [reference]="reference()"
       [open]="open()"
       [rests]="rests()"
+      (room)="room.set($event)"
       (closed)="closed = closed + 1"
       (told)="told.push($event)"
     />
@@ -94,6 +100,17 @@ class HostComponent {
   public readonly reference = signal<FlowSeriesBuffer | null>(null);
   public readonly open = signal(true);
   public readonly rests = signal(false);
+  public readonly room = signal(4);
+  public readonly layout = computed(() =>
+    livePlate(this.session.sources(), {
+      phase: this.session.state().phase,
+      target: this.target(),
+      dose: 18,
+      firstDrip: undefined,
+      result: this.result(),
+      room: this.room(),
+    }),
+  );
   public readonly told: Told[] = [];
   public closed = 0;
 }

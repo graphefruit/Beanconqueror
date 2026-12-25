@@ -1,5 +1,21 @@
+<ng-template #numbers let-brief>
+  <app-live-plate
+    [brief]="brief"
+    [layout]="layout()"
+    [sources]="sources()"
+    [state]="state()"
+    [target]="target()"
+    [dose]="dose()"
+    [result]="result()"
+    [names]="names()"
+    [curves]="curves()"
+    [warnings]="warnings()"
+    [offers]="offers()"
+    (pressed)="told.emit({ do: 'press', action: $event })"
+  />
+</ng-template>
 <div class="ground" aria-hidden="true"></div>
-<app-header dark [title]="title()">
+<app-header dark [title]="title()" [quiet]="parts() === 'chart'">
   <app-header-button
     header-slot="start"
     icon="chevron-back-outline"
@@ -17,22 +33,22 @@
       (clicked)="told.emit({ do: 'open', sheet: 'view' })"
     />
   }
+  @if (parts() === 'chart') {
+    <ng-container
+      ngProjectAs="[header-line]"
+      [ngTemplateOutlet]="numbers"
+      [ngTemplateOutletContext]="{ $implicit: true }"
+    />
+  }
 </app-header>
-<div #panel class="panel bq-on-head">
-  <app-live-plate
-    [layout]="layout()"
-    [sources]="sources()"
-    [state]="state()"
-    [target]="target()"
-    [dose]="dose()"
-    [result]="result()"
-    [names]="names()"
-    [curves]="curves()"
-    [warnings]="warnings()"
-    [offers]="offers()"
-    (pressed)="told.emit({ do: 'press', action: $event })"
-  />
-</div>
+@if (parts() !== 'chart') {
+  <div #panel class="panel bq-on-head">
+    <ng-container
+      [ngTemplateOutlet]="numbers"
+      [ngTemplateOutletContext]="{ $implicit: false }"
+    />
+  </div>
+}
 @if (hasChart()) {
   <div class="graph">
     <app-live-chart
@@ -44,6 +60,7 @@
       [method]="method()"
       [(switched)]="switched"
       [paused]="rests()"
+      (click)="told.emit({ do: 'graphOnly' })"
     />
     @if (asksForReference()) {
       <button

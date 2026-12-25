@@ -12,8 +12,9 @@
 }
 
 // Ready below the form, laid out and drawn, so that the start has only to show it. Nothing in it
-// has a part in the layout of the page.
-:host([inert]) {
+// has a part in the layout of the page. A sheet above makes it inert as well, but leaves it in
+// sight.
+:host(:not(.open)) {
   visibility: hidden;
   contain: strict;
 }

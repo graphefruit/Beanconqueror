@@ -1,4 +1,9 @@
-import { signal, type Type } from '@angular/core';
+import {
+  signal,
+  type Provider,
+  type Type,
+  type WritableSignal,
+} from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 
 import {
@@ -45,6 +50,23 @@ function settingsIn(stored: Kitchen) {
   };
 }
 
+/** The stores of the settings; what the page changes in them is noted, and counts. */
+function settingsProviders(
+  inUse: WritableSignal<object>,
+  changes: object[],
+): Provider[] {
+  const change = (some: object) => {
+    changes.push(some);
+    inUse.update((before) => ({ ...before, ...some }));
+    return Promise.resolve(true);
+  };
+  return [
+    { provide: UISettingsStorage, useValue: { getSettings: () => inUse() } },
+    { provide: SettingsStore, useValue: { settings: inUse } },
+    { provide: SettingsCommands, useValue: { change } },
+  ];
+}
+
 /**
  * A page with the form of a brew on a stand-in for its session, as it is rendered. It comes in
  * over several frames, so a spec runs them at once (runFramesAtOnce).
@@ -73,15 +95,10 @@ export class OpenedForm<P> {
       providers: [
         provideTranslateService(),
         provideStandIn(this.session),
-        {
-          provide: UISettingsStorage,
-          useValue: { getSettings: () => settings },
-        },
-        { provide: SettingsStore, useValue: { settings: sources.settings } },
-        {
-          provide: SettingsCommands,
-          useValue: { change: (change: object) => this.changes.push(change) },
-        },
+        ...settingsProviders(
+          sources.settings as WritableSignal<object>,
+          this.changes,
+        ),
         {
           provide: UIAnalytics,
           useValue: {

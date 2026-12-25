@@ -4986,6 +4986,8 @@
         "VIEW": "Ansicht",
         "CURVES": "Kurven",
         "GRAPH_ONLY": "Nur Graph",
+        "NUMBERS_AWAY": "Nur der Graph. Gewicht und Zeit stehen in der Titelzeile.",
+        "NUMBERS_BACK": "Die Zahlen sind wieder groß.",
         "CAMERA": "Kamera",
         "FLOW": "Fluss",
         "WATER": "Wasser",

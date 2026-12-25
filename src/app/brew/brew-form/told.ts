@@ -92,6 +92,8 @@ export type Told =
         | 'close'
         /** Opens the live view. */
         | 'live'
+        /** The numbers of the live view give way to its chart, or come back. */
+        | 'graphOnly'
         /** Their list has changed. */
         | 'photos'
         /** Opens the page that a profile names. */

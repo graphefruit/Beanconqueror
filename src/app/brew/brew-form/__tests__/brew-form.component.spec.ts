@@ -270,6 +270,15 @@ describe('the form of a brew', () => {
       expect([foot.left, foot.right, foot.bottom]).toEqual([0, 360, 390]);
     });
 
+    it('gives the chart alone the whole width, and the bar as well', async () => {
+      form.get(BrewFormActions).run({ do: 'graphOnly' });
+      await form.drawn();
+      const [graph, foot] = ['.graph', 'app-form-foot'].map(box);
+      expect([graph.left, graph.right]).toEqual([0, 844]);
+      expect(graph.bottom).toBeCloseTo(foot.top, 0);
+      expect([foot.left, foot.right]).toEqual([0, 844]);
+    });
+
     it('has the bar as wide as the form again once that is back', async () => {
       tap(form.find('app-live-view'), 'Back to the brew');
       await form.drawn();

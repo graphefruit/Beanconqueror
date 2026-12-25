@@ -1,6 +1,8 @@
-import { computed, inject, Injectable } from '@angular/core';
+import { computed, inject, Injectable, signal } from '@angular/core';
 
 import { keptView } from '../../../classes/angular/kept-view';
+import { Announcer } from '../../../services/a11y/announcer.service';
+import { appText } from '../../../services/i18n/app-language';
 import {
   readingCells,
   sourceNames,
@@ -9,19 +11,21 @@ import { deviceWarnings } from '../../../stores/brews/device-warning-rules';
 import {
   chartSuppliers,
   gramsOfShot,
+  livePlate,
 } from '../../../stores/brews/live-view-rules';
+import { SettingsEditor } from '../../settings/settings-editor';
 import { livePartsOf } from '../live/live-parts';
 import { BrewEntryState } from './brew-entry-state';
 import { BrewFormChart } from './brew-form-chart';
 import { BrewFormDevices } from './brew-form-devices';
 import { BrewFormFacts } from './brew-form-facts';
 import { BREW_SESSION } from './brew-form-session';
-import { BrewFormSources } from './brew-form-sources';
 import { LiveLayer } from './live-layer';
 
 /**
- * What the live view of the form is given beside its chart. It follows the brew while the parts
- * of the form stand still below it, and stands still itself while it rests.
+ * What the live view of the form is given beside its chart, and what can be set in it. It follows
+ * the brew while the parts of the form stand still below it, and stands still itself while it
+ * rests.
  */
 @Injectable()
 export class BrewFormLive {
@@ -31,7 +35,9 @@ export class BrewFormLive {
   private readonly devices = inject(BrewFormDevices);
   private readonly chart = inject(BrewFormChart);
   private readonly layer = inject(LiveLayer);
-  private readonly settings = inject(BrewFormSources).settings;
+  private readonly announcer = inject(Announcer);
+  private readonly settings = new SettingsEditor();
+  private readonly text = appText();
 
   /** Says which lines the chart begins with, and where its axes do. */
   public readonly method = this.facts.method;
@@ -47,9 +53,24 @@ export class BrewFormLive {
       ? gramsOfShot(this.brew.shown(), this.session.sources().kind)
       : undefined,
   );
+
+  /** How many of the smaller values find room, as the live view finds out. */
+  public readonly room = signal<number | undefined>(undefined);
+  public readonly layout = this.shown(() =>
+    livePlate(this.session.sources(), {
+      phase: this.session.state().phase,
+      target: this.chart.target(),
+      dose: this.chart.dose(),
+      firstDrip: this.firstDrip(),
+      result: this.result(),
+      room: this.room(),
+    }),
+  );
   /** Somebody has put the numbers away, for this brew and those to come. */
   public readonly graphOnly = computed(
-    () => this.settings().maximize_hide_value_cards_on_maximize_screen === true,
+    () =>
+      this.settings.settings().maximize_hide_value_cards_on_maximize_screen ===
+      true,
   );
   public readonly parts = this.shown(() =>
     livePartsOf({
@@ -62,6 +83,25 @@ export class BrewFormLive {
       graphOnly: this.graphOnly(),
     }),
   );
+
+  public setGraphOnly(isOnly: boolean): void {
+    void this.settings.change({
+      maximize_hide_value_cards_on_maximize_screen: isOnly,
+    });
+  }
+
+  /** With a tap on the chart, which says nothing of it itself. */
+  public toggleGraphOnly(): void {
+    const isOnly = !this.graphOnly();
+    this.setGraphOnly(isOnly);
+    this.announcer.announce(
+      this.text(isOnly ? 'LIVE.NUMBERS_AWAY' : 'LIVE.NUMBERS_BACK'),
+    );
+  }
+
+  private firstDrip(): number | undefined {
+    return this.brew.moments().firstDrip?.seconds;
+  }
 
   private shown<T>(build: () => T) {
     return keptView(build, () => this.layer.rests());

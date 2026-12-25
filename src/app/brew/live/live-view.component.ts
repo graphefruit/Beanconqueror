@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   afterRenderEffect,
   ChangeDetectionStrategy,
@@ -31,6 +32,7 @@ import { keptView } from '../../../classes/angular/kept-view';
 import { liveViewport } from '../../../components/brews/brew-brewing-graph/live-series-state';
 import type { ChartAnnotation } from '../../../components/brews/graph/brew-chart-port';
 import type { FlowSeriesBuffer } from '../../../components/brews/graph/flow-series-buffer';
+import type { GraphCurve } from '../../../components/brews/graph/graph-curves';
 import type { ChartMethod } from '../../../components/brews/live/live-chart/live-axis-settings';
 import type { SwitchedLines } from '../../../components/brews/live/live-chart/live-chart-rules';
 import { LiveChartComponent } from '../../../components/brews/live/live-chart/live-chart.component';
@@ -42,8 +44,8 @@ import type { SenderNames } from '../../../stores/brews/device-line-rules';
 import type { DeviceWarning } from '../../../stores/brews/device-warning-rules';
 import {
   chartSuppliers,
-  livePlate,
   type BrewTarget,
+  type LivePlate,
 } from '../../../stores/brews/live-view-rules';
 import { SettingsStore } from '../../../stores/settings/settings.store';
 import type { Told } from '../brew-form/told';
@@ -70,6 +72,7 @@ const ON_ITS_SIDE = '(orientation: landscape) and (max-height: 500px)';
     IonIcon,
     LiveChartComponent,
     LivePlateComponent,
+    NgTemplateOutlet,
     TranslatePipe,
   ],
   templateUrl: './live-view.component.html',
@@ -77,6 +80,7 @@ const ON_ITS_SIDE = '(orientation: landscape) and (max-height: 500px)';
   host: {
     role: 'region',
     '[class]': 'parts()',
+    '[class.open]': 'open()',
     '[attr.aria-label]': 'name()',
     '[inert]': '!open()',
   },
@@ -89,6 +93,8 @@ export class LiveViewComponent {
   /** "Sanremo YOU · P1", else the name of the method. */
   public readonly title = input.required<string>();
   public readonly parts = input<LiveParts>('both');
+  /** Where each value stands; the plate finds out how many have room, see `room`. */
+  public readonly layout = input.required<LivePlate>();
   public readonly method = input<ChartMethod>();
   public readonly target = input<BrewTarget | null>(null);
   /** Grams, for the ratio; undefined for a brew without a dose. */
@@ -103,17 +109,19 @@ export class LiveViewComponent {
   public readonly marks = input<readonly ChartAnnotation[]>([]);
   /** The lines of the chart that somebody has switched on or off. */
   public readonly switched = model<SwitchedLines>(new Map());
+  /** All its lines, as the chart tells them: the names of the values have their colours. */
+  public readonly curves = model<readonly GraphCurve[]>([]);
   public readonly open = input(false);
   /** Nobody sees it, and there is no start to be ready for. */
   public readonly rests = input(false);
   public readonly closed = output<void>();
   public readonly told = output<Told>();
-
-  private readonly panel = viewChild.required<ElementRef<HTMLElement>>('panel');
-  private readonly plate = viewChild.required(LivePlateComponent);
-  private readonly chart = viewChild(LiveChartComponent);
   /** How many of the smaller values find room. */
-  private readonly room = signal(4);
+  public readonly room = output<number>();
+
+  private readonly panel = viewChild<ElementRef<HTMLElement>>('panel');
+  private readonly plate = viewChild(LivePlateComponent);
+  private readonly chart = viewChild(LiveChartComponent);
 
   private readonly isLaidOut = signal(false);
   /** It comes one task after the rest, so that neither holds the form up below which they lie. */
@@ -121,24 +129,12 @@ export class LiveViewComponent {
     () => this.parts() !== 'clock' && (this.isLaidOut() || this.open()),
   );
   protected readonly name = computed(() => this.text('LIVE.LIVE_VIEW'));
-  /** The colours of the lines stand before the names of the values. */
-  protected readonly curves = computed(() => this.chart()?.curves() ?? []);
 
   protected readonly state = this.shown(() => this.session().state());
   protected readonly sources = this.shown(() => this.session().sources());
   protected readonly offers = this.shown(() => this.session().offers());
   protected readonly suppliers = this.shown(() =>
     chartSuppliers(this.state().phase, this.sources()),
-  );
-  protected readonly layout = this.shown(() =>
-    livePlate(this.sources(), {
-      phase: this.state().phase,
-      target: this.target(),
-      dose: this.dose(),
-      firstDrip: this.session().measured().firstDrip?.seconds,
-      result: this.result(),
-      room: this.room(),
-    }),
   );
   protected readonly viewport = this.shown(() => {
     const { clock, hasData } = this.session();
@@ -161,6 +157,8 @@ export class LiveViewComponent {
     afterFrame(() => this.isLaidOut.set(true), inject(DestroyRef));
     this.followPlace();
     this.followBrew();
+    // Once it is rendered, as the chart has no lines before it has its inputs.
+    afterRenderEffect(() => this.curves.set(this.chart()?.curves() ?? []));
   }
 
   private shown<T>(build: () => T) {
@@ -171,7 +169,7 @@ export class LiveViewComponent {
     effect((onCleanup) => {
       const { readings, clock } = this.session();
       const plate = this.plate();
-      if (this.open()) {
+      if (plate && this.open()) {
         const following = readings.changes$.subscribe((reading) =>
           plate.write(reading),
         );
@@ -182,10 +180,11 @@ export class LiveViewComponent {
     // As it comes into sight, and where the time is another one without a tick.
     afterRenderEffect(() => {
       const { state, clock, readings } = this.session();
+      const plate = this.plate();
       state();
       clock.seconds();
       if (this.open()) {
-        untracked(() => this.plate().show(readings.latest(), clock.now()));
+        untracked(() => plate?.show(readings.latest(), clock.now()));
       }
     });
   }
@@ -193,9 +192,12 @@ export class LiveViewComponent {
   /** Width and text size both change the size of the plate, and turning the phone does. */
   private followPlace(): void {
     afterRenderEffect((onCleanup) => {
-      const panel = this.panel().nativeElement;
+      const panel = this.panel()?.nativeElement;
+      if (!panel) {
+        return;
+      }
       const sizes = new ResizeObserver(([{ contentRect }]) =>
-        this.room.set(
+        this.room.emit(
           roomForValues({
             isBesideChart: window.matchMedia(ON_ITS_SIDE).matches,
             width: contentRect.width,

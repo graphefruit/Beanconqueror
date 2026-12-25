@@ -25,6 +25,7 @@ import type { Told } from './told';
       [session]="session"
       [title]="chart.title()"
       [parts]="view.parts()"
+      [layout]="view.layout()"
       [method]="view.method()"
       [target]="chart.target()"
       [dose]="chart.dose()"
@@ -35,8 +36,10 @@ import type { Told } from './told';
       [reference]="chart.reference()"
       [marks]="chart.marks()"
       [(switched)]="chart.switched"
+      [(curves)]="chart.curves"
       [open]="layer.isOpen()"
       [rests]="layer.rests()"
+      (room)="view.room.set($event)"
       (closed)="layer.close()"
       (told)="told.emit($event)"
     />
