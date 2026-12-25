@@ -4929,6 +4929,8 @@
         "START_PLACE_NAMED_SPOKEN": "Start, Platz {{place}}, {{name}}"
     },
     "LIVE": {
+        "LIVE_VIEW": "Live-Ansicht",
+        "CURVE_WITH_IMPORT": "Die Kurve kommt mit dem Import",
         "BACK": "Zurück zur Brühung",
         "VIEW": "Ansicht",
         "CURVES": "Kurven",

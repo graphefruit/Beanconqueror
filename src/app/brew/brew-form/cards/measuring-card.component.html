@@ -1,0 +1,44 @@
+<section [attr.aria-label]="title | translate">
+  @if (waitsForImport()) {
+    <p class="import">
+      <ion-icon name="analytics-outline" aria-hidden="true" />
+      {{ 'LIVE.CURVE_WITH_IMPORT' | translate }}
+    </p>
+  } @else {
+    <app-readings
+      [places]="places()"
+      [running]="phase() === 'running'"
+      (tapped)="told.emit({ do: 'open', sheet: 'devices' })"
+    />
+    @for (line of lines(); track line.text) {
+      <app-note-line
+        [warn]="true"
+        [text]="line.text"
+        [more]="line.more"
+        [actions]="line.actions"
+        (acted)="help(line)"
+      />
+    }
+  }
+  @if (leadsOn()) {
+    <div class="lead-on">
+      <button
+        type="button"
+        class="reference"
+        aria-haspopup="dialog"
+        (click)="told.emit({ do: 'open', sheet: 'reference' })"
+      >
+        <span>{{ referenceText() }}</span>
+        <ion-icon name="chevron-forward-outline" aria-hidden="true" [flipRtl]="true" />
+      </button>
+      <button
+        type="button"
+        class="live bq-outline-pill bq-outline-pill-key"
+        (click)="told.emit({ do: 'live' })"
+      >
+        <ion-icon name="expand-outline" aria-hidden="true" />
+        {{ 'LIVE.LIVE_VIEW' | translate }}
+      </button>
+    </div>
+  }
+</section>

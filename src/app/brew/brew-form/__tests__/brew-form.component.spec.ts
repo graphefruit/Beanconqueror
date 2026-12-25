@@ -1,4 +1,8 @@
+import { TestBed } from '@angular/core/testing';
+
 import type { BrewReading } from '../../../../brew-session/brew-session';
+import { FakeScale } from '../../../../stores/devices/__tests__/fake-devices';
+import { DeviceState } from '../../../../stores/devices/device-state';
 import { runFramesAtOnce } from '../../../../test-utils/frames-at-once';
 import { sourcesWith } from '../../../../test-utils/sources-with';
 import { tap } from '../../../../test-utils/tap';
@@ -37,20 +41,21 @@ describe('the form of a brew', () => {
   it('has a card for the beans of a blend and one for what the devices send', async () => {
     await form.filled();
     form.get(BrewEntryEditor).addBean('brazil');
-    form.session.sources.set(
-      sourcesWith({ scale: true, pressureSensor: true }),
-    );
+    const devices = TestBed.inject(DeviceState);
+    devices.setScale(new FakeScale('mine'));
+    form.session.sources.set(sourcesWith({ scale: true }));
     await form.drawn();
 
     expect(cards()).toEqual(
       jasmine.arrayContaining(['beans-card', 'measuring-card']),
     );
     expect(form.find('app-beans-card').textContent).toContain('brazil');
-    expect(form.find('app-readings').textContent).toContain('Scale');
+    expect(form.find('app-readings').textContent).toContain('connected');
 
     tap(form.find('app-measuring-card'), 'Live');
     await form.drawn();
     expect(form.find('app-live-view').hidden).toBeFalse();
+    devices.setScale(null);
   });
 
   it('plays a shot with its bar: what stands above changes with it', async () => {

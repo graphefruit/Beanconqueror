@@ -4929,6 +4929,8 @@
         "START_PLACE_NAMED_SPOKEN": "Start, place {{place}}, {{name}}"
     },
     "LIVE": {
+        "LIVE_VIEW": "Live view",
+        "CURVE_WITH_IMPORT": "The curve comes with the import",
         "BACK": "Back to the brew",
         "VIEW": "View",
         "CURVES": "Curves",
