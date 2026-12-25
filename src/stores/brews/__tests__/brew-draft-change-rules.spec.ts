@@ -1539,9 +1539,13 @@ describe('undoChange', () => {
     );
   });
 
-  it('leaves a brew that has started alone', () => {
+  it('leaves a brew that has started alone, but for what was put right in it since', () => {
     const started = { ...after('grinder', 'new', TAKEN), brewed: true };
 
     expect(undoChange(started, everything)).toBe(started);
+
+    const putRight = after('preparation', 'started', TAKEN);
+    expect(putRight.values.method_of_preparation_tools).toEqual([]);
+    expect(undoChange(putRight, everything)).toBe(putRight.change.before);
   });
 });

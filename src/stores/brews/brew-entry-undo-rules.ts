@@ -83,14 +83,15 @@ export function undoneChange(
   shows: ChangeSources['shows'],
 ): BrewEntry {
   const { draft, changed: step } = entry;
-  if (!step || !draft.change || draft.brewed) {
+  const before = step && undoChange(draft, shows);
+  if (!before || before === draft) {
     return entry;
   }
   // The choice before this one is the last one then.
   const { changed } = step.before;
   return {
     ...undoneAround(entry, step),
-    draft: undoChange(draft, shows),
+    draft: before,
     ...(changed && { changed }),
   };
 }

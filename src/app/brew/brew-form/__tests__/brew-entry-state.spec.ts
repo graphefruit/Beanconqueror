@@ -518,6 +518,28 @@ describe('a choice in the form of a brew', () => {
     });
   });
 
+  it('put right after the shot can be taken back like any other', () => {
+    const stand = { name: 'stand', archived: false, config: { uuid: 'stand' } };
+    const methods = [espresso(), v60({ tools: [stand] } as never)];
+    const brew = new HeldBrew(
+      { by: 'method', method: 'v60' },
+      kitchen({ methods }),
+    );
+    brew.editor.put('method_of_preparation_tool', {
+      method_of_preparation_tools: ['stand'],
+    });
+    brew.brews({ water: 250 });
+
+    brew.editor.chooseMethod('espresso');
+    expect(changed(brew)).toBe('method: method_of_preparation_tool emptied');
+
+    expect(brew.editor.undoChoice()).toBeTrue();
+    const { values } = brew.state.entry().draft;
+    expect(values.method_of_preparation).toBe('v60');
+    expect(values.method_of_preparation_tools).toEqual(['stand']);
+    expect(brew.text('brew_quantity')).toBe('250');
+  });
+
   it('of several beans changes the first one, or only the one of its place', () => {
     const brew = new HeldBrew({ by: 'method', method: 'espresso' });
 

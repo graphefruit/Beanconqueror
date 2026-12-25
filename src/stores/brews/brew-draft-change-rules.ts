@@ -616,15 +616,15 @@ export function takeSuggestion(draft: BrewDraft, field: DraftField): BrewDraft {
  * The draft before its last change, with the change before that one. What was
  * entered since stays, unless it belongs to the choice that goes: the grind
  * size, the accessories of a preparation and what only its form `shows`; or to
- * the parts of several beans that come back. A brew that has started stays as
- * it is.
+ * the parts of several beans that come back. A choice from before the start
+ * stays, one that was put right since can be taken back.
  */
 export function undoChange(
   draft: BrewDraft,
   shows: ChangeSources['shows'],
 ): BrewDraft {
   const { change } = draft;
-  if (!change || draft.brewed) {
+  if (!change || (draft.brewed && !change.before.brewed)) {
     return draft;
   }
   const goes = hidden(draft, shows);
