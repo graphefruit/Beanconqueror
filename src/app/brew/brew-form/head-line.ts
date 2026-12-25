@@ -10,9 +10,6 @@ import {
 import type { BrewFieldKey } from '../../../stores/brews/brew-fields';
 import type { Told } from './told';
 
-/** By it the title of the form is found, where that has to take the focus. */
-export const TITLE_ID = 'brew-form-title';
-
 /** The line below the title of the form. */
 export interface HeadLine extends SourceLine {
   /** What a tap on it tells; without it the line leads nowhere. */

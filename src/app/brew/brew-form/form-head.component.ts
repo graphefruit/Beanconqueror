@@ -14,7 +14,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { HeaderButtonComponent } from '../../../components/header/header-button.component';
 import { HeaderComponent } from '../../../components/header/header.component';
 import { FormLineComponent } from './form-line.component';
-import { TITLE_ID, type HeadLine } from './head-line';
+import type { HeadLine } from './head-line';
 import type { Told } from './told';
 
 /** The title row of the form: ✕, title and the line below it, "Save" and "…". */
@@ -32,7 +32,7 @@ import type { Told } from './told';
     <app-header
       dark
       start
-      [titleId]="titleId"
+      titleId="brew-form-title"
       [title]="title()"
       [rolled]="rolled()"
     >
@@ -72,7 +72,6 @@ export class FormHeadComponent {
   /** "Save" stands here until the brew begins; then the bar has it. */
   public readonly saves = input(false);
   public readonly told = output<Told>();
-  protected readonly titleId = TITLE_ID;
 
   public constructor() {
     addIcons({ closeOutline, ellipsisHorizontal });

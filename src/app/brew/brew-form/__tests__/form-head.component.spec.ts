@@ -85,7 +85,12 @@ describe('the title row of the form', () => {
   });
 
   it('takes the focus with its title once the line leads nowhere any more', async () => {
-    document.body.append(element);
+    // Another form can lie below this one.
+    const below = document.createElement('h1');
+    below.id = 'brew-form-title';
+    below.tabIndex = -1;
+    document.body.append(below, element);
+    element.classList.add('bq-page');
     const recording: HeadLine = {
       text: 'Recording · Live',
       leadsTo: { do: 'live' },
@@ -103,6 +108,7 @@ describe('the title row of the form', () => {
     field.focus();
     await shows({ text: 'today, 10:46' });
     expect(document.activeElement).toBe(field);
+    below.remove();
     element.remove();
   });
 
