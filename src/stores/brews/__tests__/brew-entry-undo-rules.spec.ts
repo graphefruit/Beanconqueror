@@ -1055,6 +1055,38 @@ describe('"Undo" of another bean, method, grinder or source', () => {
     expect(undoneChange(brew.entry, () => true)).toEqual(stored);
   });
 
+  describe('in a stored brew that is recorded anew since', () => {
+    const { draft } = FIRST;
+    const STORED = filled({
+      draft: { ...draft, entry: 'edit' },
+      machine: machine(GAGGIMATE, { chosenProfileId: 2, shotId: 7 }),
+      stored: { flow_profile: 'brews/old.json' } as BrewEntry['stored'],
+    });
+    const recordedAnew = () =>
+      PlayedBrew.of(
+        withChoice(STORED, changePreparation(STORED.draft, 'v60', SOURCES), {
+          machine: undefined,
+          aside: STORED.machine,
+        }),
+        {},
+      ).resets();
+
+    it('brings nothing of its old shot back', () => {
+      const back = undoneChange(recordedAnew().entry, () => true);
+
+      expect(back.draft.values.method_of_preparation).toBe('espresso');
+      expect(back.machine).toEqual(machine(GAGGIMATE, { chosenProfileId: 2 }));
+      expect(back.stored.flow_profile).toBe('');
+      expect(back.recordedAnew).toBeTrue();
+    });
+
+    it('brings all of it back once that shot has come back itself', () => {
+      const { entry } = recordedAnew().undoes();
+
+      expect(undoneChange(entry, () => true)).toEqual(STORED);
+    });
+  });
+
   it('is not there without a change, nor once the brew has started', () => {
     const chosen = bean(FIRST, 'brazil', 40);
     const running = { ...chosen, draft: { ...chosen.draft, brewed: true } };

@@ -70,6 +70,11 @@ export interface BrewEntry {
   readonly leftOut: readonly LeftOut[];
   /** The brew that is edited; without the path of its curve once it is recorded anew. */
   readonly stored?: IBrew;
+  /**
+   * Its stored shot was thrown away. What it has at its machine is what it was made with
+   * until then, and for the next shot from then on.
+   */
+  readonly recordedAnew?: boolean;
 }
 
 /**

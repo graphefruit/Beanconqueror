@@ -36,8 +36,8 @@ import { withoutShot } from './brew-entry-rules';
  */
 export function undone(now: BrewEntry, step: UndoStep): BrewEntry {
   const { before, after } = step;
+  const { changed } = before;
   const draft = undoneDraft(now.draft, before.draft, after.draft);
-  const { changed } = draft.change === now.draft.change ? now : before;
   return {
     ...undoneAround(now, step),
     draft,
