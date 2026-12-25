@@ -682,7 +682,7 @@ export class BrewBrewingPreparationDeviceComponent
       }
       this.publishTargets();
     }
-    this.moments.emit({ kind: 'ready' });
+    this.machine.tellReady();
   }
 
   protected sanremoControlChanged(control: boolean): void {
@@ -1373,7 +1373,7 @@ export class BrewBrewingPreparationDeviceComponent
     if (this.baristamode === true) {
       this.data.preparationDeviceBrew.params.selectedMode =
         SanremoYOUMode.LISTENING_AND_CONTROLLING;
-      this.moments.emit({ kind: 'ready' });
+      this.machine.tellReady();
 
       this.baristaWeightsFromMachine();
     } else if (
@@ -1382,50 +1382,6 @@ export class BrewBrewingPreparationDeviceComponent
     ) {
       void this.loadSanremoNames();
     }
-
-    return;
-    /**
-        // Seccond call
-        await connectedDevice.deviceConnected().then(
-          () => {},
-          () => {},
-        );
-        //Third call call
-
-        const apiThirdCallDelayStart = moment(); // create a moment with the current time
-        let apiDelayEnd;
-        const delayCallTimeout = setTimeout(() => {
-          let apiTakesToLong: boolean = false;
-          let delta;
-          if (apiDelayEnd === undefined) {
-            //After 2 seconds we didn't even hit the return
-            delta = 1000;
-          } else {
-            delta = apiDelayEnd.diff(apiThirdCallDelayStart, 'milliseconds'); // get the millisecond difference
-          }
-          if (delta > 200) {
-            apiTakesToLong = true;
-          }
-
-          if (apiTakesToLong) {
-            this.uiAlert.showMessage(
-              this.translate.instant('SANREMO_API_RESPONSE_TAKE_TO_LONG', {
-                time: delta,
-              }),
-              this.translate.instant('CARE'),
-              this.translate.instant('OK'),
-              false,
-            );
-          }
-        }, 1000);
-        await connectedDevice.deviceConnected().then(
-          () => {
-            apiDelayEnd = moment(); // create a moment with the other time timestamp in seconds
-          },
-          () => {
-            clearTimeout(delayCallTimeout);
-          },
-        );**/
   }
 
   private async instanceGaggimatePreparationDevice(search: MachineSearch) {

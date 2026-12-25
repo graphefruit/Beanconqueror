@@ -142,6 +142,11 @@ export class HeldMachine {
     return search;
   }
 
+  /** A series of shots can listen to it, see MachineMoment. */
+  public tellReady(): void {
+    this.moments.next({ kind: 'ready' });
+  }
+
   /** Also one that has never answered. */
   public giveBack(): void {
     this.search()?.giveBack();
