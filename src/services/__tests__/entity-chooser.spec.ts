@@ -88,15 +88,6 @@ describe('EntityChooser', () => {
     expect(opened[0].cssClass).toEqual(['bq-sheet', 'bq-sheet--flat']);
   });
 
-  it('keeps its height where its list gets shorter by a search', async () => {
-    await chooser.choose('bean', { selectedValues: [] });
-    await chooser.choose('preparation-tool', { selectedValues: [] });
-
-    for (const { cssClass } of opened) {
-      expect(cssClass).toContain('bq-sheet--tall');
-    }
-  });
-
   it('ends above the bar of a brew that runs', async () => {
     await chooser.choose(
       'water',

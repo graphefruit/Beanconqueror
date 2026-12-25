@@ -39,7 +39,7 @@ export interface SheetOptions {
   readonly above?: HTMLElement;
   /**
    * The look of the sheets in the form of a brew: as light as a card and without a grip, its rows
-   * directly on it.
+   * directly on it. With a search it is `tall` by itself.
    */
   readonly flat?: boolean;
 }
