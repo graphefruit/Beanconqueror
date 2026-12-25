@@ -524,7 +524,8 @@ function withEntered(
 
 /**
  * What the user or a device puts into a field; it stays with every change to come. A unit
- * alone is no value, so an empty field is as empty as before with it.
+ * alone is no value: with it an empty field is as empty as before, and a weighed amount still
+ * is one.
  */
 export function enterValue(
   draft: BrewDraft,
@@ -545,7 +546,8 @@ export function enterValue(
   }
   const isUnit = !valueKeys(field).some((key) => key in content);
   const values = { ...(isUnit ? draft.values : cleared), ...content };
-  if (isUnit && isEmpty(field, values)) {
+  const isMeasured = originOf(draft, field).kind === 'measured';
+  if (isUnit && (isMeasured || isEmpty(field, values))) {
     return withEntered(draft, field, { values, origins: draft.origins });
   }
   const origin = kind === 'own' ? ownOrigin(field, values) : { kind };

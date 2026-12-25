@@ -1310,7 +1310,7 @@ describe('enterValue', () => {
     expect([values.brew_quantity, values.brew_quantity_type]).toEqual([0, ml]);
   });
 
-  it('chooses a unit without making a value of an empty field', () => {
+  it('chooses a unit without making a value of an empty field, or a typed one of a weighed', () => {
     const ml = {
       brew_quantity_type: 'ML' as DraftValues['brew_quantity_type'],
     };
@@ -1327,6 +1327,7 @@ describe('enterValue', () => {
 
     expect(amount(0, undefined)).toEqual([0, undefined]);
     expect(amount(250, TAKEN)).toEqual([250, OWN]);
+    expect(amount(221, MEASURED)).toEqual([221, MEASURED]);
     const cleared: Origin = { kind: 'own', emptied: true };
     expect(amount(0, cleared)).toEqual([0, cleared]);
   });

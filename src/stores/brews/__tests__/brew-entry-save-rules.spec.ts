@@ -416,9 +416,11 @@ describe('a new brew, by what nobody could see of it', () => {
         'brew_beverage_quantity',
       ] as const) {
         const weighed = () => brew().takes(field, { [field]: 221 });
+        const inMl = weighed().types(field, { [`${field}_type`]: ML });
         const typed = weighed().types(field, { [field]: 230 });
 
         expect(storedOf(weighed(), without(field))[field]).toBe(221);
+        expect(storedOf(inMl, without(field))[field]).toBe(221);
         expect(storedOf(typed, without(field))[field]).toBe(0);
       }
     });
