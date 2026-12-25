@@ -75,7 +75,9 @@ describe('The part for the machine of a brew', () => {
 
   it('tells what is measured without a shot only of a machine that reports all the time', () => {
     const kinds = Object.values(PreparationDeviceType);
-    const reporting = kinds.filter((type) => partFor(type)?.standing);
+    const reporting = kinds.filter(
+      (type) => partFor(type)?.standing !== undefined,
+    );
     expect(new Set(reporting)).toEqual(
       new Set([METICULOUS, SANREMO_YOU, MOVE2]),
     );
