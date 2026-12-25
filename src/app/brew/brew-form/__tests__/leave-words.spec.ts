@@ -64,15 +64,29 @@ describe('the words of a question on leaving a brew', () => {
     ]);
   });
 
+  it('are plain English, too, as most other languages show that until they are translated', () => {
+    const text = (about: 'recording' | 'newRecording' | 'shot' | 'changes') =>
+      said({ about }, ENGLISH)[1];
+
+    expect(text('recording')).toBe('The brew is not saved yet.');
+    expect(text('newRecording')).toBe(
+      'If you leave now, the new recording is lost. The saved brew stays as it was.',
+    );
+    expect(text('shot')).toBe('If you leave now, the recorded brew is lost.');
+    expect(text('changes')).toBe(
+      'If you leave now, your changes to this brew are lost.',
+    );
+  });
+
   it('ask whether to keep it, and say how long a draft waits', () => {
     expect(said({ about: 'draft' })).toEqual([
       'Als Entwurf behalten?',
-      'Mit „+“ machst du damit weiter. Beendest du die App, geht er verloren.',
+      'Deine nächste neue Brühung beginnt damit. Beendest du die App, geht er verloren.',
       'Behalten · Zurück zur Brühung · Verwerfen',
     ]);
     expect(said({ about: 'draft' }, ENGLISH)).toEqual([
       'Keep as draft?',
-      '“+” goes on with it. It is lost when you close the app.',
+      'You can continue it with your next new brew. It is lost if you close the app completely.',
       'Keep · Back to the brew · Discard',
     ]);
   });
@@ -82,10 +96,10 @@ describe('the words of a question on leaving a brew', () => {
       said({ about: 'draft', replaces }, words)[1];
 
     expect(text(keptAt('2026-12-24T09:41'))).toBe(
-      'Mit „+“ machst du damit weiter. Er ersetzt den Entwurf von 09:41 (Kiambu AA).',
+      'Deine nächste neue Brühung beginnt damit. Er ersetzt den Entwurf von 09:41 (Kiambu AA).',
     );
     expect(text(keptAt('2026-12-23T21:15'), ENGLISH)).toBe(
-      '“+” goes on with it. It replaces the draft from yesterday, 21:15 (Kiambu AA).',
+      'You can continue it with your next new brew. It replaces the draft from yesterday, 21:15 (Kiambu AA).',
     );
     const blend = brewAt(50, {
       bean: 'kenya',
@@ -97,7 +111,7 @@ describe('the words of a question on leaving a brew', () => {
       ],
     });
     expect(text(keptAt('2026-12-24T09:41', kitchen({ brews: [blend] })))).toBe(
-      'Mit „+“ machst du damit weiter. Er ersetzt den Entwurf von 09:41 (Kiambu AA und Daterra).',
+      'Deine nächste neue Brühung beginnt damit. Er ersetzt den Entwurf von 09:41 (Kiambu AA und Daterra).',
     );
   });
 
@@ -109,7 +123,7 @@ describe('the words of a question on leaving a brew', () => {
     );
 
     expect(text).toBe(
-      'Mit „+“ machst du damit weiter. Er ersetzt den Entwurf von 09:41.',
+      'Deine nächste neue Brühung beginnt damit. Er ersetzt den Entwurf von 09:41.',
     );
   });
 

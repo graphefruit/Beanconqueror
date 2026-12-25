@@ -1683,9 +1683,9 @@
     },
     "BREW_LEAVE": {
         "DRAFT_TITLE": "Als Entwurf behalten?",
-        "DRAFT_TEXT": "Mit „+“ machst du damit weiter. Beendest du die App, geht er verloren.",
-        "DRAFT_REPLACES": "Mit „+“ machst du damit weiter. Er ersetzt den Entwurf von {{when}}.",
-        "DRAFT_REPLACES_NAMED": "Mit „+“ machst du damit weiter. Er ersetzt den Entwurf von {{when}} ({{beans}}).",
+        "DRAFT_TEXT": "Deine nächste neue Brühung beginnt damit. Beendest du die App, geht er verloren.",
+        "DRAFT_REPLACES": "Deine nächste neue Brühung beginnt damit. Er ersetzt den Entwurf von {{when}}.",
+        "DRAFT_REPLACES_NAMED": "Deine nächste neue Brühung beginnt damit. Er ersetzt den Entwurf von {{when}} ({{beans}}).",
         "KEEP": "Behalten",
         "DISCARD": "Verwerfen",
         "BACK": "Zurück zur Brühung",
