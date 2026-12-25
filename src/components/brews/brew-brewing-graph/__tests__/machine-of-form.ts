@@ -50,18 +50,26 @@ export function machineOfForm(
   };
 }
 
+/** The parts that a graph makes, each of which it hands to the next ones. */
+interface LinkedGraph {
+  machineLink: MachineLink;
+  weightStops: WeightStops;
+  readingPath: ReadingPath;
+  measuredValues: MeasuredValues;
+  linkMachine(): MachineLink;
+  linkWeightStops(): WeightStops;
+  linkReadingPath(): ReadingPath;
+  linkMeasuredValues(): MeasuredValues;
+}
+
 /** The same for a graph that is made without Angular: it gets what it makes of that, too. */
 export function linkMachineOf(graph: object, now = NONE): void {
-  const linked = Object.assign(graph, machineOfForm(now)) as unknown as {
-    linkMachine(): MachineLink;
-    linkWeightStops(): WeightStops;
-    linkReadingPath(): ReadingPath;
-    linkMeasuredValues(): MeasuredValues;
-  };
-  Object.assign(linked, {
-    machineLink: linked.linkMachine(),
-    weightStops: linked.linkWeightStops(),
-    readingPath: linked.linkReadingPath(),
-    measuredValues: linked.linkMeasuredValues(),
-  });
+  const linked = Object.assign(
+    graph,
+    machineOfForm(now),
+  ) as unknown as LinkedGraph;
+  linked.machineLink = linked.linkMachine();
+  linked.weightStops = linked.linkWeightStops();
+  linked.readingPath = linked.linkReadingPath();
+  linked.measuredValues = linked.linkMeasuredValues();
 }

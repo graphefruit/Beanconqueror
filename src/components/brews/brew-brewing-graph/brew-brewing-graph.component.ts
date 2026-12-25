@@ -66,10 +66,8 @@ import { MeasuredValues } from '../../../brew-session/measured-values';
 import { ReadingPath } from '../../../brew-session/reading-path';
 import {
   DEVICE_SILENCE_MS,
-  deviceSilenceHint,
   SilentDevice,
 } from '../../../brew-session/rules/deviceSilenceHint';
-import { firstDripReached } from '../../../brew-session/rules/first-drip';
 import { MACHINE_CAPABILITIES } from '../../../brew-session/rules/machine-capabilities';
 import type { StopCause } from '../../../brew-session/rules/machine-stop-rules';
 import {
@@ -83,7 +81,6 @@ import {
   weighedAmount,
   type WeighedAmount,
 } from '../../../brew-session/rules/measured-weight';
-import type { ScaleReading } from '../../../brew-session/rules/scale-reading';
 import {
   isTap,
   scaleButtonStarts,
@@ -91,13 +88,8 @@ import {
   type StartCause,
   type StartTriggers,
 } from '../../../brew-session/rules/start-rules';
-import {
-  filterWeight,
-  MAX_RISE,
-  MAX_RISE_BARISTA,
-  scaleHasSettled,
-} from '../../../brew-session/rules/weight-filter';
-import { ScaleLink, type SilentScale } from '../../../brew-session/scale-link';
+import { scaleHasSettled } from '../../../brew-session/rules/weight-filter';
+import { ScaleLink } from '../../../brew-session/scale-link';
 import { SensorLinks, type Sensor } from '../../../brew-session/sensor-links';
 import { WeightStops } from '../../../brew-session/weight-stops';
 import { Brew } from '../../../classes/brew/brew';
@@ -106,7 +98,6 @@ import { ReferenceGraph } from '../../../classes/brew/referenceGraph';
 import {
   BluetoothScale,
   SCALE_TIMER_COMMAND,
-  ScaleType,
   sleep,
 } from '../../../classes/devices';
 import { Preparation } from '../../../classes/preparation/preparation';
@@ -154,7 +145,6 @@ import {
   type PressureCourse,
 } from '../../../stores/brews/shot-end-rules';
 import { wholeSecondPauseStart } from '../../../stores/brews/timer-pause-rules';
-import { roundedNumber } from '../../../stores/core/rounded-number';
 import { DeviceState } from '../../../stores/devices/device-state';
 import type { StopProgram } from '../../../stores/preparations/stop-weight-rules';
 import {
@@ -312,9 +302,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     commandDelay: (id) => setupValues(this.settings, id).commandDelay,
     isSource: () => this.sources().weight === 'scale',
   });
-  /** Each ends what it is named after, as far as it listens to the scale. */
-  private endScaleRecording: (() => void) | undefined;
-  private endScaleView: (() => void) | undefined;
+  /** Ends the wait for the first weight. */
   private endScaleWait: (() => void) | undefined;
   /** Reads the pressure sensor and the thermometer; nothing else in a brew does. */
   private readonly sensorLinks = this.linkSensors();
@@ -451,9 +439,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   @ViewChild('tileContainer', { read: ElementRef, static: false })
   public tileContainerEl: ElementRef;
 
-  private readonly scaleSilenceHint = signal<string | null>(null);
   public readonly deviceSilenceHints = computed(() =>
-    [this.scaleSilenceHint(), this.sensorLinks.silenceHint()].filter(
+    [this.readingPath.silenceHint(), this.sensorLinks.silenceHint()].filter(
       (_key) => _key !== null,
     ),
   );
@@ -1288,7 +1275,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.deattachToFlowChange();
     // A machine that weighs the brew itself is still heard.
     this.attachToTextToSpeechChange();
-    this.takeLastAmount();
+    this.readingPath.takeLastAmount();
     this.showDevices(false);
   }
 
@@ -1540,8 +1527,9 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     if (this.awaitsShot()) {
       this.awaitsShot.set(false);
       // No report came: what was weighed since the tap is the brew.
-      this.__setScaleWeight(this.recorder.amount);
-      this.__setScaleSecondWeight(
+      this.takeAmount(weighedAmount(this.sources().kind), this.recorder.amount);
+      this.measuredValues.weighed(
+        AMOUNT_ON_SECOND_CELL,
         this.flow_profile_raw.weightSecond?.at(-1)?.actual_weight,
       );
     }
@@ -1549,7 +1537,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       this.openTimerPause();
     }
     this.recording = false;
-    this.takeLastAmount();
+    this.readingPath.takeLastAmount();
     this.measuredValues.tell();
     this.speakBrewEnd();
     this.scaleLink.doubleWeight(false);
@@ -1657,7 +1645,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         records: () => this.recording,
         webhook: () => this.settings?.brew_by_weight_webhook,
         beverage: () => this.data?.brew_beverage_quantity ?? 0,
-        settled: () => this.scaleHasSettled(),
+        settled: () => scaleHasSettled(this.baristamode, this.seconds()),
         ignored: () => this.ignoreScaleWeight,
         hasScale: () => this.scaleLink.inRecording(),
         scaleType: () => this.scaleLink.type(),
@@ -1681,15 +1669,34 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     return new ReadingPath(
       {
         seconds: () => this.seconds(),
-        sources: () => this.sources(),
+        runs: () => this.brewRuns(),
+        records: () => this.recording,
+        awaitsShot: () => this.awaitsShot(),
         shotIsToCome: () => this.machineLink.shotIsToCome(),
+        barista: () => this.baristamode,
+        style: () => this.getPreparation().style_type,
+        sources: () => this.sources(),
+        ignored: () => this.ignoreScaleWeight,
+        wantsFirstDrip: () => this.wantsFirstDrip(),
+        settings: () => this.settings,
         scale: this.scaleLink,
+        stops: this.weightStops,
         recorder: this.recorder,
       },
       {
-        weighedByMachine: (weight, flow) =>
-          this.takeMachineWeight(weight, flow),
+        amount: (amount, grams) => this.takeAmount(amount, grams),
+        firstDrip: () => {
+          this.brewComponent.firstDripDetected();
+          this.changeDetectorRef.markForCheck();
+        },
+        weighed: () => this.endWithWeight(),
         pressed: (bar) => this.takePressure(bar),
+        silent: (hint, name, cameBack) => {
+          this.tellSilence('scale', name, hint);
+          if (cameBack) {
+            this.forgetShownWeight();
+          }
+        },
       },
     );
   }
@@ -1798,18 +1805,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     return (
       weight === 'scale' && !away.includes('scale') && !this.ignoreScaleWeight
     );
-  }
-
-  /** The machine weighs in place of a scale. */
-  private takeMachineWeight(
-    weight: ScaleReading,
-    flow: number | undefined,
-  ): void {
-    this.__setFlowProfile(weight);
-    if (flow !== undefined) {
-      this.recorder.overrideFlow(flow);
-    }
-    this.__setScaleWeight(weight.actual);
   }
 
   private pauseMachine(cause: StopCause): void {
@@ -2097,12 +2092,11 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   public deattachToWeightChange() {
-    this.endScaleRecording?.();
+    this.readingPath.stopRecording();
   }
 
   public deattachToFlowChange() {
-    this.endScaleView?.();
-    this.scaleSilenceHint.set(null);
+    this.readingPath.hideScale();
   }
 
   public deattachToTextToSpeedChange() {
@@ -2125,50 +2119,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   public attachToFlowChange() {
-    const scale: BluetoothScale = this.bleManager.getScale();
-    if (scale) {
-      this.deattachToFlowChange();
-
-      // Before the start another device can take over what it shows.
-      this.endScaleView = this.scaleLink.read({
-        weight: () => {
-          this.scaleSilenceHint.set(null);
-          this.takeShownWeight();
-        },
-        secondWeight: ({ actual }) =>
-          this.readingPath.take('scale', {
-            secondWeight: roundedNumber(actual, 1),
-          }),
-        silent: (silent) => this.scaleIsSilent(silent),
-      });
-    }
-  }
-
-  /** Not the reading itself: the 0 g of a tare that answers it has been told before it. */
-  private takeShownWeight(): void {
-    this.readingPath.take('scale', {
-      weight: roundedNumber(this.scaleLink.weight(), 1),
-    });
-  }
-
-  /** The first value, a disconnect, a new attach and leaving the page take the hint back. */
-  private scaleIsSilent(scale: SilentScale): void {
-    // Beside a machine that weighs the brew itself it leaves no gap in it.
-    const cameBack =
-      this.scaleLink.unheard() && this.sources().weight === 'scale';
-    const hint = deviceSilenceHint({
-      device: 'scale',
-      sendsOnlyOnChange: scale.getScaleType() === ScaleType.FUTULA,
-      timerRunning: this.brewRuns(),
-      cameBack,
-    });
-    if (hint !== null) {
-      this.scaleSilenceHint.set(hint);
-      this.tellSilence('scale', scale.device_name, hint);
-    }
-    if (cameBack) {
-      this.forgetShownWeight();
-    }
+    this.readingPath.showScale();
   }
 
   /** Said once; the first value removes the hint without a word. */
@@ -2275,9 +2226,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
           this.textToSpeech.speak(reading.actual.toString());
         }
         if (this.sources().weight === 'scale') {
-          this.__setFlowProfile(reading);
-          // That of the scale, which is not there, so the tile shows 0 g.
-          this.takeShownWeight();
+          this.readingPath.madeUpWeight(reading);
         }
       },
     });
@@ -2354,29 +2303,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     }
   }
 
-  /** What the brew takes over of a reading; an empty scale then smooths anew. */
-  private mutateWeightAndSeeAnomalys(
-    _scaleChange: ScaleReading,
-    _styleType: PREPARATION_STYLE_TYPE,
-  ): ScaleReading {
-    const { reading, effect } = filterWeight(
-      _scaleChange,
-      this.recorder.accepted,
-      {
-        style: _styleType,
-        scaleType: this.scaleLink.type(),
-        maxRise: this.baristamode ? MAX_RISE_BARISTA : MAX_RISE,
-        settled: this.scaleHasSettled(),
-      },
-    );
-    this.scaleLink.apply(effect);
-    return reading;
-  }
-
-  private scaleHasSettled(): boolean {
-    return scaleHasSettled(this.baristamode, this.seconds());
-  }
-
   /** On the page of the barista mode. */
   private showProgram(program: StopProgram): void {
     const { number } = sanremoProgramNamed(program);
@@ -2417,55 +2343,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   public attachToScaleWeightChange() {
-    const scale: BluetoothScale = this.bleManager.getScale();
-    const preparationStyleType = this.data.getPreparation().style_type;
-    const { weight, secondWeight } = this.sources();
-    if (scale && weight === 'scale') {
-      this.deattachToWeightChange();
-
-      this.weightStops.holdIfNone();
-
-      const takeWeight = (_valChange: ScaleReading) => {
-        let _val;
-        if (this.ignoreScaleWeight === false) {
-          _val = this.mutateWeightAndSeeAnomalys(
-            _valChange,
-            preparationStyleType,
-          );
-        } else {
-          _val = _valChange;
-        }
-        this.weightStops.follow(_val.actual);
-
-        if (this.ignoreScaleWeight === false) {
-          this.__setFlowProfile(_val, _valChange.actual);
-        } else {
-          const held = this.recorder.heldWeight(_val);
-          if (held) {
-            this.__setFlowProfile(held, _valChange.actual);
-          }
-        }
-      };
-
-      this.endScaleRecording = this.scaleLink.read({
-        weight: takeWeight,
-        secondWeight:
-          secondWeight === 'scale'
-            ? (reading) => this.takeSecondWeight(reading)
-            : undefined,
-      });
-    }
-  }
-
-  private takeSecondWeight(_reading: ScaleReading): void {
-    if (this.ignoreScaleWeight === false) {
-      this.__setFlowSecondProfile(_reading);
-    } else {
-      const held = this.recorder.heldSecondWeight(_reading);
-      if (held) {
-        this.__setFlowSecondProfile(held);
-      }
-    }
+    this.readingPath.recordScale();
   }
 
   public destroy() {
@@ -2473,13 +2351,11 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     this.bluetoothSubscription?.unsubscribe();
     this.machineSubscription?.unsubscribe();
 
-    this.deattachToWeightChange();
-    this.deattachToFlowChange();
+    this.readingPath.dispose();
     this.deattachToTextToSpeedChange();
     this.scaleLink.dispose();
     this.machineLink.dispose();
     this.madeUpReadings?.stop();
-    this.readingPath.dispose();
 
     if (this.settings?.text_to_speech_active) {
       this.textToSpeech.end();
@@ -2556,49 +2432,12 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     );
   }
 
-  /** @param reported what the scale said, where the brew takes over another weight */
-  private __setFlowProfile(
-    _scaleChange: Partial<ScaleReading>,
-    reported = _scaleChange.actual,
-  ) {
-    const prep = this.brewComponent.choosenPreparation;
-    const { weight: from, endBy } = this.sources();
-    const { weight, isAmount } = this.recorder.weight(
-      _scaleChange,
-      {
-        style: prep.style_type,
-        scaleType: from === 'scale' ? this.scaleLink.type() : undefined,
-      },
-      reported,
-    );
-    if (isAmount) {
-      this.__setScaleWeight(weight);
-    }
-
-    if (
-      !this.awaitsShot() &&
-      firstDripReached({
-        style: prep.style_type,
-        weight,
-        threshold: this.settings.bluetooth_scale_first_drip_threshold,
-        seconds: this.seconds(),
-        wanted: () => this.wantsFirstDrip(),
-        baristamode: this.baristamode,
-      })
-    ) {
-      this.brewComponent.firstDripDetected();
-      this.changeDetectorRef.markForCheck();
-    }
-
+  /** With a weight that is recorded by then. */
+  private endWithWeight(): void {
     if (this.machineIsDone()) {
       this.endWithMachine();
-    } else if (endBy.weight && this.hasShotEnded()) {
+    } else if (this.sources().endBy.weight && this.hasShotEnded()) {
       this.endShot('flowEnded');
-    }
-
-    if (!this.recording) {
-      // The brew stopped with this weight, before it was recorded.
-      this.takeLastAmount();
     }
   }
 
@@ -2615,25 +2454,12 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     );
   }
 
-  private __setFlowSecondProfile(_scaleChange: Partial<ScaleReading>) {
-    this.__setScaleSecondWeight(this.recorder.secondWeight(_scaleChange));
-  }
-
-  private __setScaleWeight(_weight: number) {
-    this.measuredValues.weighed(weighedAmount(this.sources().kind), _weight);
-    this.brewComponent.checkChanges();
-  }
-
-  /** The scale is gone or the brew stopped, so the running second will not end. */
-  private takeLastAmount(): void {
-    const amount = this.recorder.lastAmount();
-    if (amount !== undefined) {
-      this.__setScaleWeight(amount);
+  /** The form shows it at once; that of a second cell with the next one of the first cell. */
+  private takeAmount(amount: WeighedAmount, grams: number): void {
+    this.measuredValues.weighed(amount, grams);
+    if (amount === weighedAmount(this.sources().kind)) {
+      this.brewComponent.checkChanges();
     }
-  }
-
-  private __setScaleSecondWeight(_weight: number) {
-    this.measuredValues.weighed(AMOUNT_ON_SECOND_CELL, _weight);
   }
 
   /** Another style of method was chosen. The devices follow the sources by themselves. */

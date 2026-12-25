@@ -1,4 +1,10 @@
+import { signal } from '@angular/core';
+
+import { ScaleType } from '../classes/devices/types';
 import type { PreparationDeviceType } from '../enums/preparationDevice/preparationDeviceType';
+import type { PREPARATION_STYLE_TYPE } from '../enums/preparations/preparationStyleTypes';
+import type { ISettings } from '../interfaces/settings/iSettings';
+import { roundedNumber } from '../stores/core/rounded-number';
 import type { BrewSession } from './brew-session';
 import type { FlowRecorder } from './flow-recorder';
 import {
@@ -7,34 +13,92 @@ import {
   type LastReadingsOptions,
 } from './last-readings';
 import type { MachineFrame } from './machines/brew-machine';
+import { deviceSilenceHint } from './rules/deviceSilenceHint';
+import { firstDripReached } from './rules/first-drip';
 import type { SourceDevice } from './rules/measure-sources';
+import {
+  AMOUNT_ON_SECOND_CELL,
+  weighedAmount,
+  type WeighedAmount,
+} from './rules/measured-weight';
 import type { ScaleReading } from './rules/scale-reading';
 import type { SensorReading } from './rules/sensor-reading';
+import {
+  filterWeight,
+  MAX_RISE,
+  MAX_RISE_BARISTA,
+  scaleHasSettled,
+} from './rules/weight-filter';
+import type { ScaleLink, SilentScale } from './scale-link';
+import type { WeightStops } from './weight-stops';
 
 /** What the path asks the brew each time it needs it, so that none of it is kept twice. */
 export interface ReadingPathOptions extends LastReadingsOptions {
-  readonly recorder: Pick<
-    FlowRecorder,
-    'accepted' | 'averageFlow' | 'flow' | 'pressure' | 'temperature' | 'water'
+  /** Its clock runs. */
+  readonly runs: () => boolean;
+  /** From its start to its stop: the clock runs, or is about to. */
+  readonly records: () => boolean;
+  /** It waits for a shot that somebody starts at its machine; the clock runs already. */
+  readonly awaitsShot: () => boolean;
+  /** It records the shots of its machine, one after the other. */
+  readonly barista: () => boolean;
+  /** That of the method that is chosen at the moment. */
+  readonly style: () => PREPARATION_STYLE_TYPE;
+  /** The user has the brew ignore the scale, so its last weight counts on. */
+  readonly ignored: () => boolean;
+  /** See firstDripReached(). */
+  readonly wantsFirstDrip: () => boolean;
+  readonly settings: () => Pick<
+    ISettings,
+    'bluetooth_scale_first_drip_threshold'
   >;
+  readonly scale: Pick<
+    ScaleLink,
+    'apply' | 'connected' | 'read' | 'type' | 'unheard' | 'weighs' | 'weight'
+  >;
+  /** They look ahead from each weight, before that is recorded. */
+  readonly stops: Pick<WeightStops, 'follow' | 'holdIfNone'>;
+  readonly recorder: FlowRecorder;
 }
 
 /** Whoever runs the brew. */
 export interface ReadingPathListener {
-  /** The machine weighs in place of a scale, and may tell the flow as well. */
-  weighedByMachine(weight: ScaleReading, flow: number | undefined): void;
-  /** With this pressure, which is recorded by then, the brew can be over. */
+  /**
+   * That much the brew weighs: once a second from a scale, and with each weight of its second
+   * cell and of a machine.
+   */
+  amount(amount: WeighedAmount, grams: number): void;
+  /** An espresso has reached the weight that the settings call its first drip. */
+  firstDrip(): void;
+  /** With this weight, which is recorded by then, the brew can be over. */
+  weighed(): void;
+  /** The same with a pressure. */
   pressed(bar: number): void;
+  /**
+   * The scale is connected but sends nothing; `hint` is the key of what to say.
+   *
+   * @param cameBack it has done so since it came back into a brew, so what it weighed before
+   *   is none of now
+   */
+  silent(hint: string, scaleName: string, cameBack: boolean): void;
 }
 
 /**
- * What becomes of a reading of the brew: it is recorded, and then whoever shows the brew is told
- * all that is measured by that moment, see LastReadings.
+ * What becomes of a reading of the brew, in one pass: a weight is judged, and the stops at a
+ * weight look ahead from it. Then the reading is recorded, and what follows from it is told to
+ * the brew. At last whoever shows the brew gets all that is measured by that moment, see
+ * LastReadings.
  */
 export class ReadingPath {
   private readonly last: LastReadings;
   public readonly latest: BrewSession['readings']['latest'];
   public readonly changes$: BrewSession['readings']['changes$'];
+  private readonly shownHint = signal<string | null>(null);
+  /** The key of the hint while the scale is connected and has sent nothing. */
+  public readonly silenceHint = this.shownHint.asReadonly();
+  /** Each ends what it is named after, as far as it listens to the scale. */
+  private endRecording: (() => void) | undefined;
+  private endShowing: (() => void) | undefined;
 
   constructor(
     private readonly options: ReadingPathOptions,
@@ -46,12 +110,16 @@ export class ReadingPath {
 
   /** Of the pressure sensor, where that measures the brew. */
   public pressure(reading: SensorReading): void {
-    this.take('pressureSensor', { pressure: this.recordPressure(reading) });
+    this.last.take('pressureSensor', {
+      pressure: this.recordPressure(reading),
+    });
   }
 
   /** Of the thermometer, where that measures the brew. */
   public temperature(reading: SensorReading): void {
-    this.take('thermometer', { temperature: this.recordTemperature(reading) });
+    this.last.take('thermometer', {
+      temperature: this.recordTemperature(reading),
+    });
   }
 
   /**
@@ -79,17 +147,88 @@ export class ReadingPath {
       recorder.water(water.volume, water.flow);
     }
     if (weight && takes.weight === 'machine') {
-      this.brew.weighedByMachine(weight, flow);
+      this.recordMachineWeight(weight, flow);
       told.weight = weight.actual;
     }
-    this.take('machine', told);
+    this.last.take('machine', told);
   }
 
-  /** See LastReadings, as for all that follows. */
-  public take(from: SourceDevice, reading: Readonly<DeviceReading>): void {
-    this.last.take(from, reading);
+  /**
+   * What the scale shows is told from now on, whether the brew runs or not, as beans are
+   * weighed before it.
+   */
+  public showScale(): void {
+    const { scale } = this.options;
+    if (!scale.connected()) {
+      return;
+    }
+    this.hideScale();
+    this.endShowing = scale.read({
+      weight: () => {
+        this.shownHint.set(null);
+        this.showWeight();
+      },
+      secondWeight: ({ actual }) =>
+        this.last.take('scale', { secondWeight: roundedNumber(actual, 1) }),
+      silent: (silent) => this.scaleIsSilent(silent),
+    });
   }
 
+  /** With it goes the hint that it sends nothing. */
+  public hideScale(): void {
+    this.endShowing?.();
+    this.shownHint.set(null);
+  }
+
+  /**
+   * What the scale weighs is recorded from now on, where the brew has its weight from it. To
+   * call when the brew begins or goes on and when a scale has come into it; before showScale(),
+   * as a view shows the flow of this very reading.
+   */
+  public recordScale(): void {
+    const { scale, sources, stops, style } = this.options;
+    const { weight, secondWeight } = sources();
+    if (!scale.connected() || weight !== 'scale') {
+      return;
+    }
+    this.stopRecording();
+    stops.holdIfNone();
+    const recordedAs = style();
+    this.endRecording = scale.read({
+      weight: (reading) => this.takeWeight(reading, recordedAs),
+      secondWeight:
+        secondWeight === 'scale'
+          ? (reading) => this.takeSecondWeight(reading)
+          : undefined,
+    });
+  }
+
+  public stopRecording(): void {
+    this.endRecording?.();
+  }
+
+  /**
+   * To call when no more weights come, as the scale is gone or the brew has stopped: the
+   * running second does not end any more, and what it has added belongs to the amount.
+   */
+  public takeLastAmount(): void {
+    const grams = this.options.recorder.lastAmount();
+    if (grams !== undefined) {
+      this.tellAmount(grams);
+    }
+  }
+
+  /**
+   * In a browser, where no scale is, a weight is made up. The brew takes it as it is, and it
+   * stops no shot.
+   */
+  public madeUpWeight(reading: Partial<ScaleReading>): void {
+    this.recordWeight(reading);
+    // That of the scale, which is not there, so a view shows 0 g.
+    this.showWeight();
+  }
+
+  /** See LastReadings, as for the next three. */
   public ticked(): void {
     this.last.ticked();
   }
@@ -106,8 +245,107 @@ export class ReadingPath {
     this.last.forget();
   }
 
+  /** The brew is left: the scale is heard no more, and nobody is told anything. */
   public dispose(): void {
+    this.stopRecording();
+    this.hideScale();
     this.last.dispose();
+  }
+
+  private takeWeight(
+    reported: ScaleReading,
+    style: PREPARATION_STYLE_TYPE,
+  ): void {
+    const { ignored, recorder, stops } = this.options;
+    const isIgnored = ignored();
+    const reading = isIgnored ? reported : this.filter(reported, style);
+    stops.follow(reading.actual);
+    const taken = isIgnored ? recorder.heldWeight(reported) : reading;
+    if (taken) {
+      this.recordWeight(taken, reported.actual);
+    }
+  }
+
+  /** What the brew takes over of a reading; an empty scale then smooths anew. */
+  private filter(
+    reported: ScaleReading,
+    style: PREPARATION_STYLE_TYPE,
+  ): ScaleReading {
+    const { barista, recorder, scale, seconds } = this.options;
+    const { reading, effect } = filterWeight(reported, recorder.accepted, {
+      style,
+      scaleType: scale.type(),
+      maxRise: barista() ? MAX_RISE_BARISTA : MAX_RISE,
+      settled: scaleHasSettled(barista(), seconds()),
+    });
+    scale.apply(effect);
+    return reading;
+  }
+
+  private takeSecondWeight(reported: ScaleReading): void {
+    const { ignored, recorder } = this.options;
+    const taken = ignored() ? recorder.heldSecondWeight(reported) : reported;
+    if (taken) {
+      this.brew.amount(AMOUNT_ON_SECOND_CELL, recorder.secondWeight(taken));
+    }
+  }
+
+  /** The machine weighs in place of a scale. */
+  private recordMachineWeight(
+    weight: ScaleReading,
+    flow: number | undefined,
+  ): void {
+    this.recordWeight(weight);
+    if (flow !== undefined) {
+      this.options.recorder.overrideFlow(flow);
+    }
+    this.tellAmount(weight.actual);
+  }
+
+  /** @param reported what the scale said, where the brew takes over another weight */
+  private recordWeight(
+    taken: Partial<ScaleReading>,
+    reported = taken.actual,
+  ): void {
+    const { recorder, records, scale, sources, style } = this.options;
+    const scaleType = sources().weight === 'scale' ? scale.type() : undefined;
+    const { weight, isAmount } = recorder.weight(
+      taken,
+      { style: style(), scaleType },
+      reported,
+    );
+    if (isAmount) {
+      this.tellAmount(weight);
+    }
+    if (this.isFirstDrip(weight)) {
+      this.brew.firstDrip();
+    }
+    this.brew.weighed();
+    if (!records()) {
+      // The brew stopped with this weight, before it was recorded.
+      this.takeLastAmount();
+    }
+  }
+
+  private isFirstDrip(weight: number): boolean {
+    const { awaitsShot, barista, seconds, settings, style, wantsFirstDrip } =
+      this.options;
+    return (
+      !awaitsShot() &&
+      firstDripReached({
+        style: style(),
+        weight,
+        threshold: settings().bluetooth_scale_first_drip_threshold,
+        seconds: seconds(),
+        wanted: wantsFirstDrip,
+        baristamode: barista(),
+      })
+    );
+  }
+
+  private tellAmount(grams: number): void {
+    const { kind } = this.options.sources();
+    this.brew.amount(weighedAmount(kind), grams);
   }
 
   /** As it is stored. */
@@ -124,5 +362,28 @@ export class ReadingPath {
   /** A sensor does that itself while no weight comes. */
   private countsTheTime(): boolean {
     return this.options.sources().clock !== 'weight';
+  }
+
+  /** Not the reading itself: the 0 g of a tare that answers it has been told before it. */
+  private showWeight(): void {
+    this.last.take('scale', {
+      weight: roundedNumber(this.options.scale.weight(), 1),
+    });
+  }
+
+  private scaleIsSilent(silent: SilentScale): void {
+    const { runs, scale, sources } = this.options;
+    // Beside a machine that weighs the brew itself it leaves no gap in it.
+    const cameBack = scale.unheard() && sources().weight === 'scale';
+    const hint = deviceSilenceHint({
+      device: 'scale',
+      sendsOnlyOnChange: silent.getScaleType() === ScaleType.FUTULA,
+      timerRunning: runs(),
+      cameBack,
+    });
+    if (hint !== null) {
+      this.shownHint.set(hint);
+      this.brew.silent(hint, silent.device_name, cameBack);
+    }
   }
 }

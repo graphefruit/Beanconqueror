@@ -95,6 +95,36 @@ describe('A reading of a brew', () => {
     expect(hand.heard).toEqual([['pressed', 9]]);
   });
 
+  it('is an amount of the brew with each weight of a machine, whose own flow counts', () => {
+    connect({ machine: METICULOUS, scale: true });
+    brew.at(900);
+    path.frame(METICULOUS, { weight: steady(1.26), flow: 1.5 });
+    brew.at(1000);
+    path.frame(METICULOUS, { weight: steady(1.46), flow: 2 });
+    path.frame(METICULOUS, { weight: steady(1.66) });
+
+    const { flow } = brew.recorder;
+    expect(flow.weight.map(({ actual_weight }) => actual_weight)).toEqual([
+      1.3, 1.5, 1.7,
+    ]);
+    expect(flow.realtimeFlow.map(({ flow_value }) => flow_value)).toEqual([
+      1.5,
+      2,
+      jasmine.any(Number),
+    ]);
+    expect(hand.heardOf('amount')).toEqual([
+      ['beverage', 1.26],
+      ['beverage', 1.5],
+      ['beverage', 1.46],
+      ['beverage', 1.66],
+    ]);
+    expect(hand.heardOf('weighed').length).toBe(3);
+    expect(hand.heardOf('follow'))
+      .withContext('it stops by itself')
+      .toEqual([]);
+    expect(told.at(-1).weight).toBe(1.66);
+  });
+
   it('is nothing of a machine that a device beside it supplies', () => {
     connect({ machine: METICULOUS, thermometer: true });
     path.frame(METICULOUS, { pressure: 9, temperature: 93 });

@@ -2242,14 +2242,18 @@ rules, data classes, interfaces src/stores/**/*-rules.ts, src/brew-session/rules
   came together with the next one: the scale was held up with it, so it is older
   than its time. When no more weights come, `lastAmount()` says what the
   running second has added to the amount of the brew. A reset empties the recorder
-  (`clear()`), so nothing of a brew reaches the next one. The graph component hands
+  (`clear()`), so nothing of a brew reaches the next one. The `ReadingPath` hands
   it the readings, and whoever saves, exports or edits a brew reads the graph there
   as `flow_profile_raw`; nobody else writes into it.
-- `ReadingPath` (`src/brew-session/reading-path.ts`) has the readings of a brew recorded
-  and tells them to a view then: pressure and temperature of the sensors, and all that a
-  machine tells at one moment (`frame()`), of which the brew takes the values that
-  [it has from its machine](#one-supplier-per-value). The weights are still recorded by
-  the graph component.
+- `ReadingPath` (`src/brew-session/reading-path.ts`) is the one way of a reading through a
+  brew: of both cells of the scale, of the sensors, and of all that a machine tells at one
+  moment (`frame()`), from which the brew takes the values that
+  [it has from its machine](#one-supplier-per-value). A weight of the scale is judged first
+  (`weight-filter.ts`), unless the user has the brew ignore it. The stops at a weight look
+  ahead from what comes out, also after the stop, as the lag is learned from that. Then the
+  reading is recorded. What follows from it is told to whoever runs the brew, in this order:
+  the amount, the first drip, and that the brew can be over. The view hears of it last. That
+  the scale sends nothing is noticed here as well (`silenceHint`).
 - All that is measured at one moment is one plain object, a `BrewReading`
   (`src/brew-session/brew-session.ts`). `LastReadings` (`last-readings.ts` beside it), which
   the path fills, makes it with each reading of a device, once that is recorded, and with
