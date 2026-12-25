@@ -20,6 +20,7 @@ import { IonContent, IonIcon } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { warningOutline } from 'ionicons/icons';
 
+import { largeTextOf } from '../../../components/ui/cell-grid/large-text';
 import { SentenceComponent } from '../../../components/ui/sentence/sentence.component';
 import { SheetHeadComponent } from '../../../components/ui/sheet-head/sheet-head.component';
 import { closeSheet } from '../../../components/ui/sheet/open-sheet';
@@ -58,24 +59,33 @@ export interface MachineSheetHost {
     @let shown = view()();
     <app-sheet-head [title]="shown?.title ?? ''" (closed)="close($event)" />
     <ion-content>
-      @if (shown?.away; as away) {
-        <p class="away">
-          <ion-icon aria-hidden="true" name="warning-outline" />
-          <app-sentence [text]="away" />
-        </p>
-      }
-      @if (shown?.parts?.length) {
-        <dl>
-          @for (part of shown.parts; track part.name) {
-            <div>
-              <dt>{{ part.name }}</dt>
-              <dd><app-sentence [text]="part.value" /></dd>
-            </div>
-          }
-        </dl>
-      }
       @if (canChoose()) {
         <ng-container #place />
+      } @else if (shown) {
+        <!-- At large text the words may scroll: then the keys reach them, too. -->
+        <div
+          class="read"
+          [attr.tabindex]="isLarge() ? 0 : null"
+          [attr.role]="isLarge() ? 'region' : null"
+          [attr.aria-label]="isLarge() ? shown.title : null"
+        >
+          @if (shown.away; as away) {
+            <p class="away">
+              <ion-icon aria-hidden="true" name="warning-outline" />
+              <app-sentence [text]="away" />
+            </p>
+          }
+          @if (shown.parts.length > 0) {
+            <dl>
+              @for (part of shown.parts; track part.name) {
+                <div>
+                  <dt>{{ part.name }}</dt>
+                  <dd><app-sentence [text]="part.value" /></dd>
+                </div>
+              }
+            </dl>
+          }
+        </div>
       }
     </ion-content>
   `,
@@ -90,6 +100,7 @@ export class MachineSheetComponent {
   private readonly place = viewChild('place', { read: ViewContainerRef });
   private readonly choice = computed(() => this.view()()?.choice);
   protected readonly canChoose = computed(() => this.choice() !== undefined);
+  protected readonly isLarge = largeTextOf(() => this.host.nativeElement);
 
   constructor() {
     addIcons({ warningOutline });

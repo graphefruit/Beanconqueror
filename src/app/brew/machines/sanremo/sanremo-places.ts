@@ -37,7 +37,6 @@ export interface PlaceView {
   readonly shown: string;
   /** What the app knows of the profile there: "loaded from BeanConqueror". */
   readonly origin: string;
-  readonly said: string;
 }
 
 export function placeView(
@@ -47,16 +46,15 @@ export function placeView(
 ): PlaceView {
   const row = [...own, ...builtin].find(({ place }) => place === slot);
   if (!row) {
-    const shown = t('SANREMO_BREW.PLACE_CHOOSE');
-    return { shown, origin: t('SANREMO_BREW.PROGRAM_PLACE'), said: shown };
+    return {
+      shown: t('SANREMO_BREW.PLACE_CHOOSE'),
+      origin: t('SANREMO_BREW.PROGRAM_PLACE'),
+    };
   }
-  const number = t('SANREMO_BREW.PLACE', { place: slot });
   const name = row.name ?? t('SANREMO_BREW.PLACE_NAMELESS');
-  const origin = t(row.detailKey);
   return {
-    shown: `${number} · ${name}`,
-    origin,
-    said: [number, name, origin].join(', '),
+    shown: t('SANREMO_BREW.PLACE_NAMED', { place: slot, name }),
+    origin: t(row.detailKey),
   };
 }
 

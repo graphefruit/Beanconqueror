@@ -274,15 +274,13 @@ describe('SanremoSheetComponent', () => {
         'Platz 14, ohne Namen',
       ]);
       expect(box().ariaHasPopup).toBe('dialog');
-      expect(box().ariaLabel).toBe(
-        'Platz 14, ohne Namen, eigener Platz, startet nur aus der App',
-      );
+      // Named by what it shows.
+      expect(box().ariaLabel).toBeNull();
     });
 
     it('and asks for one in a brew that has none, as an older version could store it', async () => {
       await has({ selectedMode: PLACE, slot: undefined }, { names: YOUMOD });
       expect(text(page.find('.bq-pick-value'))).toBe('Platz wählen');
-      expect(box().ariaLabel).toBe('Platz wählen');
 
       page.host.takes = 14;
       box().click();

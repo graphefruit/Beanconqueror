@@ -76,7 +76,7 @@ describe('what the machine of a brew shows in the form', () => {
       below: ['Stops at ', { number: '36', unit: 'g' }],
       state: 'on',
       warn: false,
-      said: 'Control, P1, Stops at 36 g, BREW_DEVICE.NAME_AND_STATE Sanremo YOU on',
+      said: 'Sanremo YOU, Control, P1, Stops at 36 g, on',
     });
   });
 
@@ -143,7 +143,7 @@ describe('what the machine of a brew shows in the form', () => {
 
     expect(line?.state).toBe('');
     expect(line?.warn).toBeFalse();
-    expect(line?.said).toBe('Control, P1, Stops at 36 g');
+    expect(line?.said).toBe('Sanremo YOU, Control, P1, Stops at 36 g');
   });
 
   it('is its name for a machine whose choice has no words', () => {

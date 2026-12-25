@@ -43,17 +43,13 @@ function lineOf(at: ShownMachine, words: DeviceWords): MachineLine {
   const { name, stands } = at;
   const { title, below } = chosenLine(at, words);
   const state = stands?.state ?? '';
-  const isNamed = title === name;
-  const standing =
-    state && !isNamed
-      ? words.t('BREW_DEVICE.NAME_AND_STATE', { name, state })
-      : state;
   return {
     title,
     below,
     state,
     warn: isAway(at),
-    said: spoken([title, below, standing]),
+    // Whose row it is, and then the words of that in one piece.
+    said: spoken([title === name ? '' : name, title, below, state]),
   };
 }
 

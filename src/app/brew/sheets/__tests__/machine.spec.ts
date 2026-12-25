@@ -132,7 +132,7 @@ describe('the sheet of the machine in the form of a brew', () => {
   it('changes the brew at once, as is to be seen behind it', async () => {
     await brewAtSanremo();
     await open();
-    expect(row()).toBe('Control, P1, The app stops at 36 g, Sanremo YOU on');
+    expect(row()).toBe('Sanremo YOU, Control, P1, The app stops at 36 g, on');
 
     await tap('P3');
 

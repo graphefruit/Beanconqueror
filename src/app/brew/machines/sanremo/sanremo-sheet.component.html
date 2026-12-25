@@ -33,10 +33,9 @@
       type="button"
       class="bq-pick box"
       aria-haspopup="dialog"
-      [attr.aria-label]="place.said"
       (click)="choosePlace()"
     >
-      <span class="bq-pick-label">{{ place.origin }}</span>
+      <span class="bq-pick-label">{{ place.origin }}</span>&ngsp;
       <span class="bq-pick-line"><app-sentence class="bq-pick-value" [text]="place.shown" /></span>
       <ion-icon aria-hidden="true" name="chevron-down-outline" />
     </button>

@@ -197,6 +197,20 @@ describe('MachineSheetComponent', () => {
     expect(figure.color).not.toBe(words.color);
   });
 
+  it('lets the keys reach the words where they can scroll, at large text', async () => {
+    await open(AWAY);
+    const words = page.find('.read');
+    expect(words.tabIndex).toBe(-1);
+
+    // The body of the app has the text size of the phone, that of a test has not.
+    page.find('app-machine-sheet').style.fontSize = '32px';
+    await page.resize(320, 200);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    await page.drawn();
+    expect(words.tabIndex).toBe(0);
+    expect([words.role, words.ariaLabel]).toEqual(['region', 'Sanremo YOU']);
+  });
+
   it('breaks between a name and its value where both do not fit', async () => {
     await open(TO_READ);
     await page.resize(320, 200);
