@@ -12,7 +12,10 @@ interface Asked {
  * The questions that a form asks in a sheet, in the place of Ionic's ModalController: each stands
  * until it is answered, closed, or over.
  */
-export class AskedQuestions implements Pick<ModalController, 'create'> {
+export class AskedQuestions implements Pick<
+  ModalController,
+  'create' | 'getTop'
+> {
   private open: Asked | undefined;
 
   /** What is asked now. */
@@ -44,6 +47,11 @@ export class AskedQuestions implements Pick<ModalController, 'create'> {
   public close(): Promise<void> {
     this.open.close();
     return this.heard();
+  }
+
+  /** A question goes by itself, so none is told here. */
+  public getTop(): Promise<HTMLIonModalElement | undefined> {
+    return Promise.resolve(undefined);
   }
 
   public create(options: ModalOptions): Promise<HTMLIonModalElement> {

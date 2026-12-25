@@ -6,7 +6,12 @@ import {
   Injector,
   runInInjectionContext,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
+import { ModalController } from '@ionic/angular';
+
+import type { BrewEvent } from '../../../brew-session/brew-session';
+import { leaveField } from '../../../services/a11y/leave-field';
 import { ScreenLoader } from '../../../services/screenLoader/screen-loader.service';
 import { isUnderWay } from '../../../stores/brews/field-use-rules';
 import type { SheetAsked, SheetModule } from '../sheets/sheet-opener';
@@ -46,7 +51,8 @@ const SHEETS: Readonly<Record<BrewSheet, () => Promise<SheetModule>>> = {
 
 /**
  * The sheets and pages that open over the form of a brew, by their names. Each has a file of its
- * own that opens it and brings its answer into the brew, see SheetOpener.
+ * own that opens it and brings its answer into the brew, see SheetOpener. With the end of a brew
+ * they all close, and what is typed in one by then counts.
  */
 @Injectable()
 export class BrewFormSheets {
@@ -55,11 +61,19 @@ export class BrewFormSheets {
   private readonly destroyRef = inject(DestroyRef);
   private readonly session = inject(BREW_SESSION);
   private readonly focus = inject(FormFocus);
+  private readonly modals = inject(ModalController);
   private readonly page =
     inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
   /** It loads: a second tap opens no second one. */
   private isLoading = false;
+  private isOpen = false;
+
+  constructor() {
+    this.session.events$
+      .pipe(takeUntilDestroyed())
+      .subscribe((event) => void this.follow(event));
+  }
 
   public async open(
     sheet: BrewSheet,
@@ -77,12 +91,34 @@ export class BrewFormSheets {
       return;
     }
     const above = this.barInUse();
+    this.isOpen = true;
     const isLedElsewhere = await runInInjectionContext(this.injector, () =>
       loaded.open({ ...asked, ...(above && { above }) }),
     );
-    if (!isLedElsewhere) {
+    this.isOpen = false;
+    // With a key of the bar, which stays in reach below a sheet, somebody has gone there.
+    if (!isLedElsewhere && !this.focus.isIn('app-form-foot')) {
       this.focus.backTo(opener);
     }
+  }
+
+  private async follow(event: BrewEvent): Promise<void> {
+    const isOver =
+      event.kind === 'stopped' || (event.kind === 'reset' && event.shot);
+    if (!isOver || !this.isOpen) {
+      return;
+    }
+    if (!this.page.contains(document.activeElement)) {
+      leaveField(document.body);
+    }
+    let isClosed: boolean;
+    do {
+      const top = await this.modals.getTop();
+      isClosed =
+        top !== undefined &&
+        !top.contains(this.page) &&
+        (await top.dismiss(undefined, 'cancel'));
+    } while (isClosed);
   }
 
   /** What a sheet has to end above, see `openSheet()`: the bar of a brew that is under way. */

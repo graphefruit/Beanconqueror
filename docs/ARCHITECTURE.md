@@ -2346,6 +2346,9 @@ flowchart LR
   `BrewFormLive` gives it what does not come from the session, and finds from it how many
   values have room; what has none stands in the sheet "View". That is the sheet of the older
   live view (`LiveViewSheetComponent`), as is the camera (`LiveCamera`), so there is one of each.
+- A sheet over a brew that runs ends with it: `BrewFormSheets` leaves the field that somebody
+  still types in, so that counts, and closes whatever lies over the form, also what a sheet has
+  opened itself. Nobody who opens a sheet has to think of it.
 
 ### Zoneless change detection
 

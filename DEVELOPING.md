@@ -1399,6 +1399,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | The numbers of a brew before, in and after the shot, none rendered anew | `app-live-plate`, `app-readings`: `write()`, `writeTime()`             | `src/components/brews/live/`                                  |
 | Weight, target and time of it as one line, for a title row              | `app-live-plate` with `brief`; the title above it: `quiet`             | `src/components/brews/live/`, `src/components/header/`        |
 | The camera beside a live graph                                          | `LiveCamera`, with its place `CAMERA_PLACE`                            | `src/app/brew/brew-flow/`                                     |
+| A sheet of a brew that runs, which closes with it                       | `BrewFormSheets.open()`; to end it above the bar: `barInUse()`         | `src/app/brew/brew-form/brew-form-sheets.ts`                  |
 | A text that can change with every frame, past every signal              | `oncePerFrame()`, `writeText()`                                        | `src/components/brews/live/readings/frame-writer.ts`          |
 | A line that does without one thing after the other as long as it is cut | `fitLine()`                                                            | `src/components/ui/brew-bar/fit-line.ts`                      |
 | A graph with its labels around it or lines open where a device was away | `UplotRendererOptions`; `FlowSeriesBuffer.gap()`                       | `src/components/brews/graph/`                                 |
