@@ -15,6 +15,8 @@ export interface PlateNumber extends Pick<
   readonly short?: string;
   /** The key of the name of the button that takes it from the scale; none without one. */
   readonly fromScale?: string;
+  /** For a moment after a tap on that button, with nothing on the scale: "0 g". */
+  readonly scaleShows?: string;
   /** Typed on the keyboard of words, as a grind size can be "2.4.7". */
   readonly inWords?: boolean;
 }

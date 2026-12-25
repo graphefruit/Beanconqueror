@@ -1652,6 +1652,7 @@
     },
     "BREW_PLATE": {
         "FRESH": "neu nach dem Wechsel",
+        "NOTHING_TAKEN": "Waage zeigt {{reading}}: nichts übernommen",
         "STOP": "Stopp",
         "WATER": "Wasser",
         "TEMPERATURE": "Temperatur"

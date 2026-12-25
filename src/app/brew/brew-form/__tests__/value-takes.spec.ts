@@ -1,8 +1,10 @@
 import { TestBed } from '@angular/core/testing';
 
 import { Announcer } from '../../../../services/a11y/announcer.service';
+import { advance, useFakeClock } from '../../../../test-utils/fake-clock';
 import { runFramesAtOnce } from '../../../../test-utils/frames-at-once';
 import { BrewFormActions } from '../brew-form-actions';
+import { BrewFormView } from '../brew-form-view';
 import { BrewNewPage } from '../brew-new.page';
 import type { ToldAs } from '../told';
 import { OpenedForm } from './opened-form';
@@ -46,12 +48,6 @@ describe('a weight taken from the scale', () => {
     ]);
   });
 
-  it('is never below nothing, as after a cup was lifted off', async () => {
-    form.session.send({ onScale: -84.2 });
-    await take({});
-    expect(form.number('Dose').value).toBe('0');
-  });
-
   it('leaves what stands there as long as the scale tells nothing', async () => {
     form.session.send({ weight: 12 });
     await take({});
@@ -65,5 +61,39 @@ describe('a weight taken from the scale', () => {
     await take({ field: 'brew_beverage_quantity' });
     expect(form.number('Dose').value).toBe('16');
     expect(said).not.toHaveBeenCalled();
+  });
+
+  describe('while nothing lies there', () => {
+    useFakeClock();
+
+    it('changes nothing, and shows for a moment what the scale does', async () => {
+      const shown = () => form.get(BrewFormView).recipe().dose?.scaleShows;
+      for (const [onScale, reading] of [
+        [0, '0 g'],
+        [-0.3, '0 g'],
+        // A cup was lifted off.
+        [-84.2, '-84 g'],
+      ] as const) {
+        form.session.send({ onScale });
+        await take({});
+        expect(form.number('Dose').value).toBe('16');
+        expect(shown()).toBe(reading);
+        expect(said.calls.mostRecent().args[0]).toBe(
+          `Scale shows ${reading}: nothing taken`,
+        );
+      }
+      expect(
+        form.get(BrewFormView).recipe().target?.scaleShows,
+      ).toBeUndefined();
+
+      form.session.send({ onScale: 17.6 });
+      await take({});
+      expect(shown()).toBeUndefined();
+
+      form.session.send({ onScale: 0 });
+      await take({});
+      await advance(5000);
+      expect(shown()).toBeUndefined();
+    });
   });
 });

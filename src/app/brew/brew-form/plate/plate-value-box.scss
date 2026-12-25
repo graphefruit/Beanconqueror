@@ -39,6 +39,11 @@
     @include field-box.no-value;
   }
 
+  // Beside what the scale shows the dash would be a minus.
+  .value:has(.reading) input::placeholder {
+    color: transparent;
+  }
+
   .name {
     display: block;
     order: -1;
@@ -46,6 +51,7 @@
   }
 
   .name label {
+    visibility: visible;
     @include field-box.label-breaks;
   }
 

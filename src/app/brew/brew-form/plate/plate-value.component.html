@@ -4,7 +4,7 @@
   @if (isOpen()) {
     <label
       class="number bq-figure"
-      [class.taken]="isTaken()"
+      [class.taken]="isTaken() && !view().scaleShows"
       [attr.for]="id()"
       (animationend)="isTaken.set(false)"
     >
@@ -48,7 +48,7 @@
       }
     </span>
   }
-  <span class="name">
+  <span class="name" [class.noted]="view().scaleShows">
     <!-- The field says its whole name itself. -->
     <label aria-hidden="true" [attr.for]="id()" [attr.data-name]="name">
       <span class="whole">{{ name }}</span>
@@ -63,6 +63,9 @@
         [attr.aria-label]="take | translate"
         (click)="this.take()"
       >
+        @if (view().scaleShows; as reading) {
+          <span class="reading" aria-hidden="true"><bdi>{{ reading }}</bdi></span>
+        }
         <ion-icon name="beanconqueror-nodo-kitchen-scale" aria-hidden="true" />
       </button>
     }

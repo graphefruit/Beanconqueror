@@ -84,8 +84,11 @@ export class PlateValueComponent {
     computation: (now, previous) =>
       this.rolls() ? stepBetween(previous?.source, now) : null,
   });
-  /** It was asked for from the scale, so it flashes as it comes. */
-  protected readonly isTaken = signal(false);
+  /** It was asked for from the scale, so it flashes as it comes; nothing comes from an empty one. */
+  protected readonly isTaken = linkedSignal({
+    source: () => this.view().scaleShows,
+    computation: () => false,
+  });
   private readonly timesLeft = signal(0);
 
   public constructor() {

@@ -1,4 +1,5 @@
 import type { BrewState } from '../../../../brew-session/brew-session';
+import type { DraftField } from '../../../../stores/brews/brew-draft';
 import type { BrewEntry } from '../../../../stores/brews/brew-entry';
 import type { BrewFieldKey } from '../../../../stores/brews/brew-fields';
 import type { TypedField } from '../../../../stores/brews/field-text-rules';
@@ -25,6 +26,8 @@ export interface RecipeFacts {
   readonly isStopFresh?: boolean;
   /** Somebody weighs the brew, so the bar gets filled. */
   readonly isWeighed: boolean;
+  /** The number that was wanted from the scale, and what that shows instead of a weight. */
+  readonly emptyScale?: { readonly field: DraftField; readonly shows: string };
   /** Nobody has brewed anything yet, so nothing says what to begin with. */
   readonly isFirstBrew: boolean;
   readonly words: Pick<FieldWords, 't' | 'language'>;
@@ -42,7 +45,7 @@ const FROM_SCALE: Readonly<Partial<Record<TypedField, string>>> = {
 
 function plateNumber(
   field: TypedField,
-  views: RecipeFacts['views'],
+  { views, emptyScale }: RecipeFacts,
 ): PlateNumber | undefined {
   const view = views.get(field);
   if (!view) {
@@ -62,6 +65,7 @@ function plateNumber(
     fresh,
     ...(short && { short }),
     ...(fromScale && { fromScale }),
+    ...(emptyScale?.field === field && { scaleShows: emptyScale.shows }),
   };
 }
 
@@ -89,14 +93,14 @@ function targetNumber(facts: RecipeFacts): PlateNumber | undefined {
   if (phase === 'done') {
     return plateNumber(
       hasWater ? 'brew_quantity' : 'brew_beverage_quantity',
-      views,
+      facts,
     );
   }
   switch (target) {
     case undefined:
       return undefined;
     case 'water':
-      return plateNumber('brew_quantity', views);
+      return plateNumber('brew_quantity', facts);
     default:
       return stopNumber(facts);
   }
@@ -128,12 +132,12 @@ function ratioOf(
  * asked for grind size, dose and target side by side until it has them.
  */
 export function recipeView(facts: RecipeFacts): RecipeView {
-  const { views, phase, isWeighed, isFirstBrew } = facts;
+  const { phase, isWeighed, isFirstBrew } = facts;
   const isOver = phase === 'done';
-  const dose = plateNumber('grind_weight', views);
+  const dose = plateNumber('grind_weight', facts);
   const target = targetNumber(facts);
-  const beside = plateNumber(isOver ? 'brew_time' : 'brew_temperature', views);
-  const grind = plateNumber('grind_size', views);
+  const beside = plateNumber(isOver ? 'brew_time' : 'brew_temperature', facts);
+  const grind = plateNumber('grind_size', facts);
   const asksForAll =
     isFirstBrew &&
     phase === 'before' &&

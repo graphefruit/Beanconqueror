@@ -116,6 +116,18 @@ describe('the recipe on the plate', () => {
     expect(way).toBe('arrow');
   });
 
+  it('has what the scale shows beside the number that was wanted from it', () => {
+    const { dose, target } = recipeView(
+      facts({
+        views: new Map(FILTER),
+        target: 'water',
+        emptyScale: { field: 'brew_quantity', shows: '0 g' },
+      }),
+    );
+
+    expect([dose?.scaleShows, target?.scaleShows]).toEqual([undefined, '0 g']);
+  });
+
   it('has nothing to lead to where only a tap ends an espresso', () => {
     expect(recipeView(facts({ target: undefined })).target).toBeUndefined();
   });

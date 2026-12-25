@@ -160,6 +160,23 @@ app-digit-roll.rolling + input {
 }
 
 // Touched on 44 by 44 down and towards the end, so number and name keep their own.
+// What the scale shows while nothing lies on it, for a moment and in the place of the name, so
+// that nothing moves.
+.reading {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-end: calc(100% + var(--bq-space-1));
+  transform: translateY(-50%);
+  color: var(--bq-warn);
+  font-weight: 600;
+  white-space: nowrap;
+  @include field-box.label-size;
+}
+
+.noted label {
+  visibility: hidden;
+}
+
 .scale {
   position: relative;
   z-index: 2;

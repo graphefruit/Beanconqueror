@@ -30,6 +30,7 @@ import { machineView } from './machine-view';
 import { methodView, millView } from './plate/chosen-view-rules';
 import { grindView } from './plate/grind-view-rules';
 import { isStopFresh, recipeView } from './plate/recipe-view-rules';
+import { ValueTakes } from './value-takes';
 
 /**
  * What each part of the form is given, by the rule of that part. A part gets something new only
@@ -42,6 +43,7 @@ export class BrewFormView {
   private readonly devices = inject(BrewFormDevices);
   private readonly stored = inject(BrewFormSources);
   private readonly live = inject(LiveLayer);
+  private readonly takes = inject(ValueTakes);
 
   private readonly values = computed(() => this.brew.entry().draft.values);
   private readonly change = computed(() => this.brew.entry().draft.change);
@@ -102,6 +104,7 @@ export class BrewFormView {
       stop: this.stopOf(entry),
       isStopFresh: isStopFresh(entry, (before) => this.stopOf(before)),
       isWeighed: sources.weight !== null,
+      emptyScale: this.takes.emptyScale(),
       isFirstBrew: this.stored.choice().index().newest === undefined,
       words: this.facts.words(),
     });

@@ -378,6 +378,38 @@ describe('PlateValueComponent', () => {
       expect(flash).toBeDefined();
     });
 
+    it('shows beside its sign what the scale does while nothing lies there, and moves nothing', async () => {
+      for (const [view, dir] of [
+        [DOSE, 'ltr'],
+        [DOSE, 'rtl'],
+        [NO_DOSE, 'ltr'],
+      ] as const) {
+        page.host.dir.set(dir);
+        await show(view);
+        const [number, sign] = [field(), button()].map((part) =>
+          page.place(part),
+        );
+        button().click();
+        await show({ ...view, scaleShows: '0\u00a0g' });
+
+        const reading = page.place('.reading');
+        expect(page.find('.reading').textContent).toBe('0\u00a0g');
+        expect(page.find('.reading').ariaHidden).toBe('true');
+        expect(reading.to).toBeLessThan(sign.from);
+        expect(page.place(field())).toEqual(number);
+        expect(page.place(button())).toEqual(sign);
+        // The name steps back for it, but not on top of a box.
+        expect(styleOf('.name label').visibility).toBe(
+          view === DOSE ? 'hidden' : 'visible',
+        );
+        // Nothing has come, so nothing flashes, with a second tap neither.
+        expect(page.all('.taken')).toEqual([]);
+        button().click();
+        await page.drawn();
+        expect(page.all('.taken')).toEqual([]);
+      }
+    });
+
     it('has no sign where no scale hands it over', async () => {
       await show({ ...DOSE, fromScale: undefined });
       expect(page.all('button')).toEqual([]);
