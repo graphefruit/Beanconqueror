@@ -12,7 +12,7 @@ import {
   PreparationSources,
 } from '../brew-draft-change-rules';
 import type { BrewEntry } from '../brew-entry';
-import { withImport } from '../brew-entry-import-rules';
+import { ImportSources, withImport } from '../brew-entry-import-rules';
 import { asOpened, storedLayers } from '../brew-entry-rules';
 import { undone, withChoice } from '../brew-entry-undo-rules';
 import { prefillIndex } from '../brew-prefill-index';
@@ -170,6 +170,14 @@ function corrects(brew: PlayedBrew): PlayedBrew {
     .types('pressure_profile', { pressure_profile: 'put right since' });
 }
 
+/** Of a brew without anything in its session. */
+const SOURCES: ImportSources = {
+  faces: MACHINE_FACES,
+  milliseconds: true,
+  hasFirstDrip: true,
+  inSession: {},
+};
+
 const UNCHANGED = Object.fromEntries(
   BROUGHT.map((field) => {
     const [key] = DRAFT_KEYS[field];
@@ -216,11 +224,7 @@ describe('a brew that takes a shot of its machine over', () => {
   }
 
   it('gives the brew session the curve and what belongs to it', () => {
-    const { loaded } = withImport(before(), SHOT, {
-      milliseconds: true,
-      hasFirstDrip: true,
-      inSession: {},
-    });
+    const { loaded } = withImport(before(), SHOT, SOURCES);
 
     expect(loaded).toEqual({
       measured: {
@@ -342,21 +346,29 @@ describe('a brew that takes a shot of its machine over', () => {
       });
     });
 
-    it('nothing of another machine', () => {
+    it('nothing of another machine, but what a brew begins with at its own', () => {
       const other = { type: SANREMO_YOU, params: { stopAtWeight: 36 } };
 
-      for (const machine of [undefined, other]) {
-        const { entry } = new PlayedBrew(before({ machine })).imports(BARE);
+      for (const type of [METICULOUS, GAGGIUINO, GAGGIMATE] as const) {
+        const { id, profile, profileId } = SHOTS[type];
+        for (const machine of [undefined, other]) {
+          const { entry } = new PlayedBrew(before({ machine })).imports(
+            SHOTS[type],
+          );
 
-        expect(entry.machine).toEqual({
-          type: GAGGIMATE,
-          params: {
-            chosenProfileName: '',
-            chosenProfileId: undefined,
-            shotId: 8,
-            shotTimestamp: 0,
-          },
-        });
+          expect(entry.machine).toEqual({
+            type,
+            params: {
+              ...MACHINE_FACES[type].first(undefined, { connected: true }),
+              ...(type !== METICULOUS && {
+                chosenProfileName: profile,
+                chosenProfileId: profileId,
+              }),
+              shotId: id,
+              shotTimestamp: AT,
+            },
+          });
+        }
       }
     });
   });
@@ -370,7 +382,7 @@ describe('a brew that takes a shot of its machine over', () => {
         grind_size: '9',
       }),
     ];
-    const SOURCES: PreparationSources = {
+    const FOUND: PreparationSources = {
       index: () => prefillIndex(LAST),
       openMill: (uuid) => ({ config: { uuid, unix_timestamp: 1 }, burrs: [] }),
       shows: () => true,
@@ -382,8 +394,8 @@ describe('a brew that takes a shot of its machine over', () => {
       const { entry } = new PlayedBrew(before()).imports(SHOT);
 
       for (const draft of [
-        changeBean(entry.draft, { bean: 'kenya' }, SOURCES),
-        changeMill(entry.draft, { mill: 'df64' }, SOURCES),
+        changeBean(entry.draft, { bean: 'kenya' }, FOUND),
+        changeMill(entry.draft, { mill: 'df64' }, FOUND),
       ]) {
         const besides = machineChoice(entry, draft, {
           method: {
@@ -392,7 +404,7 @@ describe('a brew that takes a shot of its machine over', () => {
           },
           faces: MACHINE_FACES,
           told: { connected: true },
-          index: SOURCES.index,
+          index: FOUND.index,
           brewsOf: () => LAST,
         });
         const right = withChoice(entry, draft, besides);
@@ -408,7 +420,7 @@ describe('a brew that takes a shot of its machine over', () => {
       const entry = before();
       const chosen = withChoice(
         entry,
-        changeBean(entry.draft, { bean: 'java' }, SOURCES),
+        changeBean(entry.draft, { bean: 'java' }, FOUND),
       );
 
       const brew = new PlayedBrew(chosen).imports(SHOT);
@@ -582,11 +594,7 @@ describe('"Undo" of a shot that was taken over', () => {
   });
 
   it('does so where nothing lay in the brew session before, either', () => {
-    const { step } = withImport(before(), SHOT, {
-      milliseconds: true,
-      hasFirstDrip: true,
-      inSession: {},
-    });
+    const { step } = withImport(before(), SHOT, SOURCES);
     const corrected = {
       brew_beverage_quantity: { brew_beverage_quantity: 35 },
     };
@@ -646,12 +654,14 @@ describe('a stored brew that takes a shot over', () => {
     },
   }) as unknown as IBrew;
 
-  function opened(): PlayedBrew {
+  function opened(
+    machine: Pick<BrewEntry, 'machine'> = { machine: machineOf(STORED) },
+  ): PlayedBrew {
     const { values, corrected, measured } = storedLayers(STORED);
     const entry = entryWith({
       draft: { ...draftWith(values), entry: 'edit' },
       corrected,
-      machine: machineOf(STORED),
+      ...machine,
       stored: STORED,
     });
     return PlayedBrew.of(entry, measured);
@@ -684,6 +694,20 @@ describe('a stored brew that takes a shot over', () => {
     });
   });
 
+  it('is as it was with "Undo" also where it was made at another machine, or without', () => {
+    const made = { type: SANREMO_YOU, params: { stopAtWeight: 38 } };
+
+    for (const machine of [{ machine: made }, {}]) {
+      const brew = opened(machine);
+      const { entry } = brew;
+
+      brew.imports(SHOT);
+      expect(brew.entry.machine.type).toBe(GAGGIMATE);
+
+      expect(brew.undoesImport().entry).toEqual(entry);
+    }
+  });
+
   it('keeps the numbers that the shot does not have', () => {
     const brew = opened().imports(BARE);
 
@@ -711,12 +735,7 @@ describe('what an import is given', () => {
     const copy = structuredClone(entry);
     const shot = shotWith({ beverage: 35 });
 
-    withImport(entry, SHOT, {
-      milliseconds: true,
-      hasFirstDrip: true,
-      bean: 'kenya',
-      inSession: { shot },
-    });
+    withImport(entry, SHOT, { ...SOURCES, bean: 'kenya', inSession: { shot } });
 
     expect(entry).toEqual(copy);
     expect(shot).toEqual(shotWith({ beverage: 35 }));

@@ -11,6 +11,7 @@ import { DraftStart, valueKeys } from './brew-draft-rules';
 import type { BrewEntry, UndoStep } from './brew-entry';
 import { measuredFor, withoutChange, withoutCurve } from './brew-entry-rules';
 import { undone } from './brew-entry-undo-rules';
+import type { MachineSources } from './machine-choice-rules';
 import type { ShotImport } from './shot-import-rules';
 
 /**
@@ -20,7 +21,8 @@ import type { ShotImport } from './shot-import-rules';
  */
 
 /** What an import has to know beside the entry. */
-export interface ImportSources extends Pick<DraftStart, 'milliseconds'> {
+export interface ImportSources
+  extends Pick<DraftStart, 'milliseconds'>, Pick<MachineSources, 'faces'> {
   /** The bean that the machine names, once the app has it. */
   readonly bean?: string;
   /** Whether the form has a field for it; without one the session measures none either. */
@@ -59,7 +61,7 @@ export function withImport(
     draft: { ...withNotesOf(shot, draft, bean), brewed: true },
     // What was corrected was the result of the shot before.
     corrected: omit(corrected, DRAFT_FIELDS.filter(isMeasured)),
-    machine: machineWith(shot, machine),
+    machine: machineWith(shot, machine, sources),
     ...(shot.timestamp > 0 && { at: shot.timestamp }),
     ...(stored && { stored: withoutCurve(stored) }),
   });
@@ -119,16 +121,22 @@ function withNotesOf(
   );
 }
 
-/** A Meticulous keeps the profile that it is to start, as its shots name another. */
+/**
+ * A brew that was made at another machine, or without one, has what a new one begins with at
+ * this. A Meticulous keeps the profile that it is to start, as its shots name another.
+ */
 function machineWith(
   { source, id, timestamp, profile, profileId }: ShotImport,
   machine: IPreparationDeviceBrew | undefined,
+  { faces }: ImportSources,
 ): IPreparationDeviceBrew {
   const type = PreparationDeviceType[source];
   return {
     type,
     params: {
-      ...(machine?.type === type && machine.params),
+      ...(machine?.type === type
+        ? machine.params
+        : faces[type].first(undefined, { connected: true })),
       ...(type !== PreparationDeviceType.METICULOUS && {
         chosenProfileName: profile,
         chosenProfileId: profileId,

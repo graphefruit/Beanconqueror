@@ -1,3 +1,4 @@
+import { MACHINE_FACES } from '../../../app/brew/machines/machine-faces';
 import type { Measured, Shot } from '../../../brew-session/brew-session';
 import type { ClockTime } from '../../../brew-session/rules/timer-status';
 import { BrewFlow } from '../../../classes/brew/brewFlow';
@@ -150,6 +151,7 @@ export class PlayedBrew {
     const { measured, imported: earlier } = this;
     const isDone = this.phase === 'done';
     const { step, loaded } = withImport(this.entry, shot, {
+      faces: MACHINE_FACES,
       milliseconds: true,
       hasFirstDrip: true,
       inSession: isDone
