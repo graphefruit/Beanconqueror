@@ -720,7 +720,9 @@ new code ◀─signal── CollectionStore      entries
   `brew-draft-rules.ts` says what a brew takes over from an earlier one (a new
   brew, "Brew" at a method or a bean, "Repeat" and the repeat without the form
   in `UIBrewHelper`) and what saving empties because its form does not show
-  it. `brew-draft-change-rules.ts` says what follows another bean, method or
+  it. The repeat without the form takes over only what `shownFields` (below)
+  gives a brew of this method and this grinder, as nobody sees the rest.
+  `brew-draft-change-rules.ts` says what follows another bean, method or
   grinder: every field with its value before and after, a suggestion for a
   value of the user, and undo. The brew form uses it for the grinder; bean and
   method wait for a form that shows what changed.
@@ -781,6 +783,18 @@ new code ◀─signal── CollectionStore      entries
   what was noted there goes into the draft, what was measured into the brew
   session. What the machine does not know stays as it is, and another import
   takes the place of the one before.
+- What an entry hands on is worked out in `brew-entry-save-rules.ts`
+  (`src/stores/brews/`), from the entry, the shot of the session and the fields
+  that the brew has. `planOf` tells the session what is set for the shot.
+  `brewOf` lays the layers over each other for the store: a new brew stores
+  nothing that nobody could see, but for what clock and scale have measured, and
+  one that is stored again keeps all that it had, whatever is switched off since
+  then. `besideBrew` gives what `BrewSaveRunner` takes with it: the id, the time
+  (`savedTime`), the curve as it is now and who has measured it. None of them
+  changes the entry, so a save that failed can be tried again. A spec saves the
+  same brew in the form of today and by these rules and compares each field; what
+  they differ in on purpose stands at its end
+  (`brew-entry-save-as-today.spec.ts`).
 - Each field of a brew is one row of `BREW_FIELDS`
   (`src/stores/brews/brew-fields.ts`): where it stands before and after the
   shot, how it is entered, its unit and tools, the value of the brew session

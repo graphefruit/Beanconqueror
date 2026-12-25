@@ -540,7 +540,8 @@ function withEntered(
 
 /**
  * What the user or a device puts into a field; it stays with every change to come. A unit
- * alone is no value, so an empty field is as empty as before with it.
+ * alone is no value: with it an empty field is as empty as before, and a weighed amount still
+ * is one.
  */
 export function enterValue(
   draft: BrewDraft,
@@ -548,20 +549,21 @@ export function enterValue(
   content: FieldContent,
   kind: 'own' | 'measured',
 ): BrewDraft {
+  // No milliseconds, no second bean and no burrs stay of what stood there before.
+  const cleared = {
+    ...omit(draft.values, valueKeys(field)),
+    ...emptied(field),
+  } as DraftValues;
   if (content === 'emptied') {
     return withEntered(draft, field, {
-      values: { ...omit(draft.values, valueKeys(field)), ...emptied(field) },
+      values: cleared,
       origins: { [field]: { kind: 'own', emptied: true } },
     });
   }
   const isUnit = !valueKeys(field).some((key) => key in content);
-  const values = {
-    ...draft.values,
-    // A time does not keep the milliseconds of the one before.
-    ...(!isUnit && emptied(field)),
-    ...content,
-  };
-  if (isUnit && isEmpty(field, values)) {
+  const values = { ...(isUnit ? draft.values : cleared), ...content };
+  const isMeasured = originOf(draft, field).kind === 'measured';
+  if (isUnit && (isMeasured || isEmpty(field, values))) {
     return withEntered(draft, field, { values, origins: draft.origins });
   }
   const origin = kind === 'own' ? ownOrigin(field, values) : { kind };

@@ -588,13 +588,16 @@ describe('UIBrewHelper brew data', () => {
         favourite: fresh.favourite,
         best_brew: fresh.best_brew,
         coordinates: fresh.coordinates,
+        // The form of a filter does not ask for it.
+        coffee_first_drip_time: 0,
+        coffee_first_drip_time_milliseconds: 0,
       };
     }
 
-    it('takes over every brew value and starts photos, cupping, graph, location and identity anew', () => {
+    it('takes over every brew value and starts photos, cupping, graph, location and identity anew', async () => {
       const source = link(recordedBrew());
 
-      const repeat = helper.copyBrewToRepeat(source);
+      const repeat = await helper.copyBrewToRepeat(source);
 
       expect(repeat).toBeInstanceOf(Brew);
       expect(stored(repeat)).toEqual({
@@ -607,18 +610,20 @@ describe('UIBrewHelper brew data', () => {
       expect(repeat.coordinates).not.toBe(source.coordinates);
     });
 
-    it('leaves the source brew as it was', () => {
+    it('leaves the source brew as it was', async () => {
       const source = link(recordedBrew());
 
-      helper.copyBrewToRepeat(source);
+      await helper.copyBrewToRepeat(source);
 
       expect(stored(source)).toEqual(stored(recordedBrew()));
     });
 
-    it('does not copy a brew whose bean is archived: it would be one without a bean', () => {
+    it('does not copy a brew whose bean is archived: it would be one without a bean', async () => {
       bean.finished = true;
 
-      expect(helper.copyBrewToRepeat(link(recordedBrew()))).toBeUndefined();
+      expect(
+        await helper.copyBrewToRepeat(link(recordedBrew())),
+      ).toBeUndefined();
       expect(helper.repeatBeansState(link(recordedBrew()))).toBe('archived');
     });
 
@@ -642,10 +647,10 @@ describe('UIBrewHelper brew data', () => {
         beans.entries = [bean, other];
       });
 
-      it('takes over each bean with its share', () => {
+      it('takes over each bean with its share', async () => {
         const source = mixed();
 
-        const repeat = helper.copyBrewToRepeat(source);
+        const repeat = await helper.copyBrewToRepeat(source);
 
         expect(repeat.bean).toBe('bean-1');
         expect(repeat.grind_weight).toBe(18);
@@ -653,21 +658,21 @@ describe('UIBrewHelper brew data', () => {
         expect(repeat.bean_parts).not.toBe(source.bean_parts);
       });
 
-      it('does not copy the brew when the second or the first bean is archived', () => {
+      it('does not copy the brew when the second or the first bean is archived', async () => {
         other.finished = true;
-        expect(helper.copyBrewToRepeat(mixed())).toBeUndefined();
+        expect(await helper.copyBrewToRepeat(mixed())).toBeUndefined();
         expect(helper.repeatBeansState(mixed())).toBe('archived');
 
         other.finished = false;
         bean.finished = true;
-        expect(helper.copyBrewToRepeat(mixed())).toBeUndefined();
+        expect(await helper.copyBrewToRepeat(mixed())).toBeUndefined();
         expect(helper.repeatBeansState(mixed())).toBe('archived');
       });
 
-      it('does not copy a brew whose second bean was deleted', () => {
+      it('does not copy a brew whose second bean was deleted', async () => {
         beans.entries = [bean];
 
-        expect(helper.copyBrewToRepeat(mixed())).toBeUndefined();
+        expect(await helper.copyBrewToRepeat(mixed())).toBeUndefined();
         expect(helper.repeatBeansState(mixed())).toBe('gone');
       });
 
@@ -686,11 +691,11 @@ describe('UIBrewHelper brew data', () => {
         return list;
       }
 
-      it('leaves out rating and note while they are switched off', () => {
+      it('leaves out rating and note while they are switched off', async () => {
         settings.repeat_coffee_parameters.rating = false;
         settings.repeat_coffee_parameters.note = false;
 
-        const repeat = helper.copyBrewToRepeat(link(recordedBrew()));
+        const repeat = await helper.copyBrewToRepeat(link(recordedBrew()));
 
         expect(stored(repeat)).toEqual({
           ...stored(recordedBrew()),
@@ -700,24 +705,59 @@ describe('UIBrewHelper brew data', () => {
         });
       });
 
-      it('asks the preparation when it has switches of its own', () => {
+      it('asks the preparation when it has switches of its own', async () => {
         settings.repeat_coffee_parameters = repeating('note');
         preparation.use_custom_parameters = true;
         preparation.manage_parameters = allParameters(true);
         preparation.repeat_coffee_parameters = repeating('rating');
 
-        const repeat = helper.copyBrewToRepeat(link(recordedBrew()));
+        const repeat = await helper.copyBrewToRepeat(link(recordedBrew()));
 
         expect([repeat.rating, repeat.note]).toEqual([4, '']);
       });
 
-      it('leaves out what is not in the form', () => {
+      it('leaves out what is not in the form', async () => {
         settings.manage_parameters.tds = false;
 
-        expect(helper.copyBrewToRepeat(link(recordedBrew())).tds).toBe(0);
+        const repeat = await helper.copyBrewToRepeat(link(recordedBrew()));
+
+        expect(repeat.tds).toBe(0);
       });
 
-      it('takes over bean, mill and preparation in any case', () => {
+      it('leaves out what its form never asks for, although that is switched on', async () => {
+        const { ESPRESSO, POUR_OVER } = PREPARATION_STYLE_TYPE;
+        for (const [style_type, use_custom_parameters, water, drip] of [
+          [ESPRESSO, false, 0, 6],
+          [ESPRESSO, true, 0, 6],
+          [POUR_OVER, false, 250, 0],
+          // Then somebody has chosen the first drip for this method.
+          [POUR_OVER, true, 250, 6],
+        ] as const) {
+          Object.assign(preparation, { style_type, use_custom_parameters });
+          preparation.manage_parameters = allParameters(true);
+
+          const repeat = await helper.copyBrewToRepeat(link(recordedBrew()));
+
+          expect([repeat.brew_quantity, repeat.coffee_first_drip_time])
+            .withContext(JSON.stringify({ style_type, use_custom_parameters }))
+            .toEqual([water, drip]);
+        }
+      });
+
+      it('leaves out speed and grind time of a mill that has neither by now', async () => {
+        Object.assign(mill, { has_timer: false, has_adjustable_speed: false });
+
+        const repeat = await helper.copyBrewToRepeat(link(recordedBrew()));
+
+        expect([
+          repeat.mill_speed,
+          repeat.mill_timer,
+          repeat.mill_timer_milliseconds,
+        ]).toEqual([0, 0, 0]);
+        expect(repeat.grind_size).toBe('12');
+      });
+
+      it('takes over bean, mill and preparation in any case', async () => {
         settings.repeat_coffee_parameters = repeating();
         const chosen = {
           bean: 'bean-1',
@@ -725,7 +765,7 @@ describe('UIBrewHelper brew data', () => {
           method_of_preparation: 'preparation-1',
         };
 
-        const repeat = helper.copyBrewToRepeat(link(recordedBrew()));
+        const repeat = await helper.copyBrewToRepeat(link(recordedBrew()));
 
         expect(valuesOfBrew(repeat)).toEqual({ ...EMPTY_VALUES, ...chosen });
       });
@@ -736,7 +776,7 @@ describe('UIBrewHelper brew data', () => {
       function copyWith(
         mill_burr: string | undefined,
         archived?: string,
-      ): Brew {
+      ): Promise<Brew> {
         mill.burrs = ['mill-1', 'ssp'].map((uuid) => ({
           config: { uuid, unix_timestamp: 1 },
           name: uuid,
@@ -749,19 +789,19 @@ describe('UIBrewHelper brew data', () => {
         return helper.copyBrewToRepeat(brew);
       }
 
-      it('takes over the burrs and their grind size', () => {
-        const onSsp = copyWith('ssp');
+      it('takes over the burrs and their grind size', async () => {
+        const onSsp = await copyWith('ssp');
         expect([onSsp.mill_burr, onSsp.grind_size]).toEqual(['ssp', '12']);
 
-        const onOriginal = copyWith(undefined);
+        const onOriginal = await copyWith(undefined);
         expect(onOriginal.mill_burr).toBe('mill-1');
         expect(onOriginal.grind_size).toBe('12');
       });
 
-      it('leaves out archived burrs and their grind size', () => {
+      it('leaves out archived burrs and their grind size', async () => {
         for (const repeat of [
-          copyWith('ssp', 'ssp'),
-          copyWith(undefined, 'mill-1'),
+          await copyWith('ssp', 'ssp'),
+          await copyWith(undefined, 'mill-1'),
         ]) {
           expect('mill_burr' in repeat).toBeFalse();
           expect(repeat.grind_size).toBe('');
@@ -770,10 +810,10 @@ describe('UIBrewHelper brew data', () => {
       });
     });
 
-    it('leaves out an archived mill but keeps its grind time and speed', () => {
+    it('leaves out an archived mill but keeps its grind time and speed', async () => {
       mill.finished = true;
 
-      const repeat = helper.copyBrewToRepeat(link(recordedBrew()));
+      const repeat = await helper.copyBrewToRepeat(link(recordedBrew()));
 
       expect(repeat.mill).toBe('');
       expect(repeat.bean).toBe('bean-1');
@@ -781,20 +821,20 @@ describe('UIBrewHelper brew data', () => {
       expect(repeat.mill_speed).toBe(900);
     });
 
-    it('leaves out an archived preparation but keeps its active tools', () => {
+    it('leaves out an archived preparation but keeps its active tools', async () => {
       preparation.finished = true;
 
-      const repeat = helper.copyBrewToRepeat(link(recordedBrew()));
+      const repeat = await helper.copyBrewToRepeat(link(recordedBrew()));
 
       expect(repeat.method_of_preparation).toBe('');
       expect(repeat.method_of_preparation_tools).toEqual(['tool-active']);
     });
 
-    it('leaves out an archived tool and keeps the active one', () => {
+    it('leaves out an archived tool and keeps the active one', async () => {
       const source = link(recordedBrew());
       source.method_of_preparation_tools = ['tool-archived', 'tool-active'];
 
-      const repeat = helper.copyBrewToRepeat(source);
+      const repeat = await helper.copyBrewToRepeat(source);
 
       expect(repeat.method_of_preparation_tools).toEqual(['tool-active']);
       expect(source.method_of_preparation_tools).toEqual([
@@ -803,10 +843,10 @@ describe('UIBrewHelper brew data', () => {
       ]);
     });
 
-    it('copies the machine data of a connected machine without sharing it', () => {
+    it('copies the machine data of a connected machine without sharing it', async () => {
       const source = link(recordedBrew());
 
-      const repeat = helper.copyBrewToRepeat(source);
+      const repeat = await helper.copyBrewToRepeat(source);
       repeat.preparationDeviceBrew.params.nested.value = 99;
 
       expect(repeat.preparationDeviceBrew).not.toBe(
@@ -815,27 +855,27 @@ describe('UIBrewHelper brew data', () => {
       expect(source.preparationDeviceBrew.params.nested.value).toBe(1);
     });
 
-    it('leaves the shot of the machine with the brew it was imported into', () => {
+    it('leaves the shot of the machine with the brew it was imported into', async () => {
       const source = link(recordedBrew());
       source.preparationDeviceBrew = {
         type: PreparationDeviceType.GAGGIMATE,
         params: { shotId: 7, shotTimestamp: 1_790_000_000, profile: 'Lever' },
       };
 
-      const repeat = helper.copyBrewToRepeat(source);
+      const repeat = await helper.copyBrewToRepeat(source);
 
       expect(repeat.preparationDeviceBrew.params).toEqual({ profile: 'Lever' });
       expect(source.preparationDeviceBrew.params.shotId).toBe(7);
     });
 
-    it('does not copy machine data of a brew without a machine', () => {
+    it('does not copy machine data of a brew without a machine', async () => {
       const source = link(recordedBrew());
       source.preparationDeviceBrew = {
         type: PreparationDeviceType.NONE,
         params: { leftover: true },
       };
 
-      const repeat = helper.copyBrewToRepeat(source);
+      const repeat = await helper.copyBrewToRepeat(source);
 
       expect(repeat.preparationDeviceBrew.type).toBe(
         PreparationDeviceType.NONE,
@@ -843,48 +883,54 @@ describe('UIBrewHelper brew data', () => {
       expect(repeat.preparationDeviceBrew.params).toBeUndefined();
     });
 
-    it('copies a brew that was stored without machine data', () => {
+    it('copies a brew that was stored without machine data', async () => {
       const source = link(recordedBrew());
       source.preparationDeviceBrew = undefined;
 
-      const repeat = helper.copyBrewToRepeat(source);
+      const repeat = await helper.copyBrewToRepeat(source);
 
       expect(repeat.preparationDeviceBrew.type).toBe(
         PreparationDeviceType.NONE,
       );
     });
 
-    it('does not copy a brew whose bean was deleted', () => {
+    it('does not copy a brew whose bean was deleted', async () => {
       beans.entries = [];
 
-      expect(helper.copyBrewToRepeat(link(recordedBrew()))).toBeUndefined();
+      expect(
+        await helper.copyBrewToRepeat(link(recordedBrew())),
+      ).toBeUndefined();
     });
 
-    it('does not copy a brew whose preparation was deleted', () => {
+    it('does not copy a brew whose preparation was deleted', async () => {
       preparations.entries = [];
 
-      expect(helper.copyBrewToRepeat(link(recordedBrew()))).toBeUndefined();
+      expect(
+        await helper.copyBrewToRepeat(link(recordedBrew())),
+      ).toBeUndefined();
     });
 
-    it('does not copy a brew whose mill was deleted', () => {
+    it('does not copy a brew whose mill was deleted', async () => {
       mills.entries = [];
 
-      expect(helper.copyBrewToRepeat(link(recordedBrew()))).toBeUndefined();
+      expect(
+        await helper.copyBrewToRepeat(link(recordedBrew())),
+      ).toBeUndefined();
     });
 
-    it('leaves out a tool that was removed from the preparation', () => {
+    it('leaves out a tool that was removed from the preparation', async () => {
       const source = link(recordedBrew());
       source.method_of_preparation_tools = ['tool-removed', 'tool-active'];
 
-      const repeat = helper.copyBrewToRepeat(source);
+      const repeat = await helper.copyBrewToRepeat(source);
 
       expect(repeat.method_of_preparation_tools).toEqual(['tool-active']);
     });
 
-    it('takes over a tool that was stored without the archived flag', () => {
+    it('takes over a tool that was stored without the archived flag', async () => {
       delete preparation.tools[0].archived;
 
-      const repeat = helper.copyBrewToRepeat(link(recordedBrew()));
+      const repeat = await helper.copyBrewToRepeat(link(recordedBrew()));
 
       expect(repeat.method_of_preparation_tools).toEqual(['tool-active']);
     });

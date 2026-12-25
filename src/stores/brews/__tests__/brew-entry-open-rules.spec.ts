@@ -27,7 +27,7 @@ import {
   v60,
   written,
 } from './kitchen-to-brew-in';
-import { PlayedBrew } from './played-brew';
+import { correctedTo, PlayedBrew } from './played-brew';
 
 const ML = 'ML' as BREW_QUANTITY_TYPES_ENUM;
 
@@ -659,7 +659,7 @@ describe('a stored brew', () => {
       beverage: 36.4,
     });
     expect(entry.draft.values.brew_beverage_quantity).toBe(0);
-    expect(entry.corrected).toEqual({ tds: { tds: 9.1 } });
+    expect(entry.corrected).toEqual({ tds: correctedTo({ tds: 9.1 }) });
   });
 
   it('has its time, its photos and a copy of itself, and is as it was until something changes', () => {

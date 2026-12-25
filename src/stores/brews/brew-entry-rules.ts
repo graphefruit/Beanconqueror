@@ -124,7 +124,7 @@ function withCorrection(
 ): BrewEntry {
   const corrected = (correction: FieldContent) => ({
     ...entry.corrected,
-    [field]: correction,
+    [field]: { content: correction, by },
   });
   if (content === 'emptied') {
     return { ...entry, corrected: corrected('emptied') };
@@ -211,7 +211,7 @@ function shownValue(
   { draft, corrected }: BrewEntry,
   measured: Measured,
 ): { readonly values?: Partial<DraftValues>; readonly from: ShownFrom } {
-  const correction = corrected[field];
+  const correction = corrected[field]?.content;
   if (correction === 'emptied') {
     return { values: emptied(field), from: 'empty' };
   }
@@ -278,7 +278,7 @@ export function storedLayers(brew: object): StoredLayers {
       { ...values },
       ...[...results, 'tds' as const].map(emptied),
     ) as DraftValues,
-    corrected: tds > 0 ? { tds: { tds } } : {},
+    corrected: tds > 0 ? { tds: { content: { tds }, by: 'own' } } : {},
     measured: Object.fromEntries(
       results
         .map((field) => [
