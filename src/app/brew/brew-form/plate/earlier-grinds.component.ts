@@ -22,8 +22,8 @@ import type { Told } from '../told';
 import { fitTexts } from './fit-texts';
 import type { EarlierGrind, EarlierGrinds } from './grind-view';
 
-/** What the line does without as long as it does not fit: words, then one number after the other. */
-const STEPS = ['short', 'two', 'one', 'none'] as const;
+/** What the line does without as long as it does not fit: air, words, then one number after the other. */
+const STEPS = ['close', 'short', 'two', 'one', 'none'] as const;
 
 /**
  * What a bean was ground at before, beside the grind size that is set: "last › 14 · 16". A tap on

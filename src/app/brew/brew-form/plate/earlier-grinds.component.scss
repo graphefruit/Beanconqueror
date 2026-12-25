@@ -111,6 +111,12 @@ button {
   }
 }
 
+// Each still has its 44 by 44.
+:host(.close) {
+  --half: var(--bq-space-2);
+  --before: var(--bq-space-2);
+}
+
 :host(.two) .earlier:nth-of-type(n + 4),
 :host(.one) .earlier:nth-of-type(n + 3),
 :host(.none) .earlier {

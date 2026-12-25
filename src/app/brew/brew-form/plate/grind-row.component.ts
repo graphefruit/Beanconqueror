@@ -69,8 +69,11 @@ export class GrindRowComponent {
   protected readonly noteId = `${this.ownId}-note`;
 
   protected readonly isEmpty = computed(() => isMissing(this.grind().size));
-  /** Five signs and more need smaller ones. */
-  protected readonly isLong = computed(() => this.grind().size.text.length > 4);
+  /** Five signs and more need smaller ones, also where only a step makes them so many. */
+  protected readonly isLong = computed(() => {
+    const { size, widest = size.text } = this.grind();
+    return widest.length > 4;
+  });
   protected readonly hasEarlier = computed(() => hasEarlier(this.grind()));
   protected readonly millNames = computed(() => {
     const { name, detail } = this.grind().mill;

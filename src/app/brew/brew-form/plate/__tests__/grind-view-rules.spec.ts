@@ -143,6 +143,24 @@ describe('the grind size on the plate', () => {
     expect(number('', CLICKS)).toBeUndefined();
   });
 
+  it('says how long it gets with a step, so that its place can be as wide all the time', () => {
+    const widest = (
+      grind: string,
+      scale: IGrindScale,
+      finer?: string,
+      coarser?: string,
+    ) => grindView(facts(grind, scale, { steps: { finer, coarser } })).widest;
+
+    expect(widest('14', NUMBER, '13.5', '14.5')).toBe('13,5');
+    expect(widest('14.5', NUMBER, '14', '15')).toBe('14,5');
+    expect(widest('9.5', NUMBER, '9', '10')).toBe('9,5');
+    expect(widest('0', NUMBER, undefined, '0.5')).toBe('0,5');
+    expect(widest('2.4.7', TURNS, '2.4.6', '2.4.8')).toBe('2.4.7');
+    // The unit follows its number closely, and a sentence has no steps.
+    expect(widest('9', CLICKS, '8', '10')).toBeUndefined();
+    expect(widest('', NUMBER)).toBeUndefined();
+  });
+
   it('has its grinder, with the burrs as they are chosen, unless the brew has none', () => {
     expect(grindView(facts('24', CLICKS, { mill: COMANDANTE })).mill).toBe(
       COMANDANTE,

@@ -94,12 +94,33 @@ function numberOf({
   };
 }
 
+/** The longest of a number and of those that a step leads to: 14 takes as much room as 14.5. */
+function widestOf(
+  { size }: Pick<GrindView, 'size'>,
+  { steps: { finer, coarser }, words }: GrindFacts,
+): string | undefined {
+  // A unit stands right behind its number, so nothing is kept free there.
+  if (size.text === '' || size.isNamedByUnit) {
+    return undefined;
+  }
+  return [finer, coarser]
+    .filter((step) => step !== undefined)
+    .map((step) => earlierGrind(step, words).text)
+    .reduce(
+      (widest, text) => (text.length > widest.length ? text : widest),
+      size.text,
+    );
+}
+
 export function grindView(facts: GrindFacts): GrindView {
   const { mill, steps, words } = facts;
   const { hint } = facts.size;
+  const number = numberOf(facts);
+  const widest = widestOf(number, facts);
   return {
     ...earlierGrinds(facts),
-    ...numberOf(facts),
+    ...number,
+    ...(widest && { widest }),
     ...(mill && { mill }),
     ...(hint && { hint }),
     ...(steps.finer && { finer: saidGrind(steps.finer, words) }),

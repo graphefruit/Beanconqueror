@@ -5,7 +5,7 @@
   role="group"
   [class.long]="isLong()"
   [class.empty]="isEmpty()"
-  [class.nameless]="view.isOfOtherBean && !view.size.isNamedByUnit"
+  [class.counted]="view.size.isNamedByUnit"
   [attr.aria-label]="view.size.label | translate"
   (input)="fitWhatIsTyped()"
 >
@@ -13,6 +13,7 @@
     class="size"
     rolls
     [class.foreign]="view.hint"
+    [attr.data-widest]="view.widest"
     [view]="view.size"
     [size]="isEmpty() ? 'recipe' : 'large'"
     [describedBy]="view.hint ? hintId : ''"

@@ -35,6 +35,17 @@ const OWN_UNIT: GrindView = {
   ownUnit: ' Klicks',
 };
 
+/** On a grinder whose burrs only just find no room beside "14.5". */
+function onBurrs(text: string, ...last: string[]): GrindView {
+  return {
+    ...NUMBER,
+    size: { ...NUMBER.size, text, number: Number(text.replace(',', '.')) },
+    widest: '14,5',
+    mill: { ...NUMBER.mill, detail: 'SSP Red' },
+    last: last.map((one) => ({ text: one, said: one, stored: one })),
+  };
+}
+
 @Component({
   imports: [GrindRowComponent],
   encapsulation: ViewEncapsulation.None,
@@ -199,6 +210,26 @@ describe('GrindRowComponent', () => {
       const unit = page.place('.name label');
       expect(unit.from - number().to).toBeCloseTo(4 + SET_OUT * 48, 0);
       expect(unit.bottom).toBeLessThan(grinder().top + 2);
+    });
+
+    it('stays where it is with every step, as do the earlier ones beside the number', async () => {
+      for (const [language, width] of [
+        ['en', PHONE],
+        ['de', PHONE],
+        ['de', 328],
+      ] as const) {
+        await page.speak(language);
+        await resize(width);
+        const places: number[][] = [];
+        for (const text of ['14,5', '14', '13,5']) {
+          await show(onBurrs(text, '15', '16'));
+          const { from, top } = grinder();
+          places.push([from, top, page.place('.word .text').from]);
+        }
+        const context = `${language}, ${width}`;
+        expect(places[1]).withContext(context).toEqual(places[0]);
+        expect(places[2]).withContext(context).toEqual(places[0]);
+      }
     });
 
     it('comes back beside it with a shorter name or on a wider screen', async () => {
@@ -481,6 +512,64 @@ describe('GrindRowComponent', () => {
         await show(grind);
         const seen = page.all('.earlier').filter(isSeen).map(nameOf);
         expect(seen.length).withContext(grind.size.text).toBe(2);
+      }
+    });
+
+    it('has two of them also with burrs on a line below, where the name of the number gives way', async () => {
+      const seen = () => page.all('.earlier').filter(isSeen).map(nameOf);
+      for (const [language, width] of [
+        ['en', PHONE],
+        ['de', 328],
+        ['de', 296],
+      ] as const) {
+        await page.speak(language);
+        await resize(width);
+        for (const [text, ...last] of [
+          ['14,5', '14', '16'],
+          ['14', '14,5', '16'],
+        ]) {
+          await show(onBurrs(text, ...last));
+          const context = `${language}, ${width}: ${text}`;
+          expect(page.all('.below').length).withContext(context).toBe(1);
+          // Beside the keys of a phone of 320 a longer one takes the room of the second.
+          const count = width === 296 && text === '14' ? 1 : 2;
+          expect(seen().length).withContext(context).toBe(count);
+          expect(isSeen(page.find('.name')))
+            .withContext(context)
+            .toBeFalse();
+          expect(field().ariaLabel).toContain(
+            language === 'de' ? 'Mahl' : 'Gr',
+          );
+        }
+      }
+
+      // It stays where nothing else needs the room, and so does a unit.
+      await show({ ...onBurrs('14,5'), last: [] });
+      expect(isSeen(page.find('.name'))).toBeTrue();
+      await show(CLICKS);
+      expect(page.all('.below').length).toBe(1);
+      expect(isSeen(page.find('.name'))).toBeTrue();
+    });
+
+    it('is touched down to the lower edge of what was used before, not on the grinder there', async () => {
+      for (const [width, lacking] of [
+        [PHONE, 0],
+        [328, 0],
+        // The grinder needs 24 as well, and the row is no higher there.
+        [296, 7],
+      ]) {
+        await resize(width);
+        for (const grind of [NUMBER, CLICKS, onBurrs('14,5', '14', '16')]) {
+          await show(grind);
+          const before = keys().filter((one) => one.matches('.word, .earlier'));
+          for (const one of before) {
+            const { from, to, bottom } = page.place(one);
+            const edge = bottom - lacking - 1;
+            expect(one.contains(page.at((from + to) / 2, edge)))
+              .withContext(`${nameOf(one)}, ${width}`)
+              .toBeTrue();
+          }
+        }
       }
     });
 

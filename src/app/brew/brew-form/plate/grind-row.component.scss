@@ -40,6 +40,21 @@
   --name-at: 2 / 1 / auto / span 2;
   --name-line: center;
   display: contents;
+
+  // Its place is as wide as the longest number that a step makes, so nothing beside it moves.
+  &::before {
+    content: attr(data-widest);
+    grid-area: var(--number-at);
+    align-self: start;
+    visibility: hidden;
+    height: 0;
+    margin-inline-start: var(--number-start);
+    font-family: var(--bq-font-family-digits);
+    font-size: var(--bq-plate-figure);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
 }
 
 .foreign {
@@ -66,8 +81,11 @@ app-earlier-grinds,
   margin-inline-start: var(--apart);
 }
 
-// What can be tapped of the last one reaches over the gap before the keys.
+// What can be tapped of the last one reaches over the gap before the keys, and that of all of them
+// over the grinder below.
 app-earlier-grinds {
+  position: relative;
+  z-index: 1;
   margin-block-start: calc(var(--above) * -1);
   margin-inline-end: var(--over-the-gap, calc(var(--bq-space-1) * -1.5));
 }
@@ -158,7 +176,7 @@ app-step-buttons {
   margin-inline-start: var(--apart);
 }
 
-// The grinder on a line of its own from edge to edge, the name of the number behind it.
+// The grinder on a line of its own from edge to edge, the name of the number behind that.
 @container (width >= 15.5em) {
   .row:has(.below) {
     // As high as before: the line of the grinder is higher than that of the names.
@@ -178,9 +196,11 @@ app-step-buttons {
       margin-block-end: calc(var(--bq-space-1) * -0.55);
     }
 
-    // The grinder below it and the keys say what it is, so the words beside it stay whole.
-    &.nameless .size {
+    // The grinder below it and the keys say what it is, so its name gives way to what stands beside
+    // it. A unit does not: without it nobody knows what is counted.
+    &:not(.counted):has(app-earlier-grinds, .hint) .size {
       --name-shown: none;
+      column-gap: 0;
     }
 
     app-earlier-grinds {

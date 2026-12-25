@@ -31,7 +31,9 @@
     --bq-plate-box-pad: var(--bq-space-2);
   }
 
+  // So low a row has 63 for them and the grinder below, of which that needs its 24.
   app-earlier-grinds {
+    z-index: auto;
     margin-block-end: calc(var(--bq-space-1) * -1.5);
   }
 

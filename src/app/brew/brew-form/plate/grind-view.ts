@@ -23,6 +23,8 @@ export interface EarlierGrinds {
 
 export interface GrindView extends EarlierGrinds {
   readonly size: PlateNumber;
+  /** The longest that a step from here makes of it, for which its place is wide enough at any time. */
+  readonly widest?: string;
   /**
    * What the text has behind its number, " clicks", where no scale of the grinder says that: it
    * goes along with what is typed there.
