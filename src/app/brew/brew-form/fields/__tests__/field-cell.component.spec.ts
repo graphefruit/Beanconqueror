@@ -4,7 +4,9 @@ import {
   tapField,
   typeKeys,
 } from '../../../../../components/ui/select-on-focus/__tests__/tap-field';
+import type { Suggest } from '../../../../../interfaces/suggestion/iSuggestion';
 import type { FieldView } from '../../../../../stores/brews/field-view';
+import { suggestedTexts } from '../../../../../stores/core/text-suggestions';
 import { DrawnPart } from '../../../../../test-utils/drawn-part';
 import { useSilentMoves } from '../../../../../test-utils/silent-moves';
 import { typeText } from '../../../../../test-utils/type-into';
@@ -30,7 +32,11 @@ import {
     '../../../../../test-utils/drawn-part.scss',
   ],
   template: `<div class="page" [style.width.px]="width()">
-    <app-field-cell [view]="view()" (told)="told.push($event)">
+    <app-field-cell
+      [view]="view()"
+      [suggest]="suggest()"
+      (told)="told.push($event)"
+    >
       @if (hasKey()) {
         <button bqEnd type="button" class="key">Read</button>
       }
@@ -41,6 +47,7 @@ class HostComponent {
   public readonly width = signal(163);
   public readonly view = signal<FieldView>(SPEED);
   public readonly hasKey = signal(false);
+  public readonly suggest = signal<Suggest | undefined>(undefined);
   public readonly told: Told[] = [];
 }
 
@@ -202,6 +209,42 @@ describe('FieldCellComponent', () => {
         'neu nach dem Wechsel',
       ]);
       expect(page.find('app-cell').classList).toContain('fresh');
+    });
+  });
+
+  describe('a text', () => {
+    const options = () =>
+      page.all('[role="option"]').map((option) => option.textContent.trim());
+
+    it('is offered what its place suggests from the first touch on, and tells what is taken', async () => {
+      await show(COFFEE_TYPE);
+      field().focus();
+      await page.drawn();
+      expect(options()).toEqual([]);
+      field().blur();
+
+      page.host.suggest.set((typed, limit) =>
+        suggestedTexts(['Lungo', 'Ristretto', 'Allongé'], typed, limit),
+      );
+      await page.drawn();
+      field().focus();
+      await page.drawn();
+      expect(options()).toEqual(['Lungo', 'Allongé']);
+
+      page.find('[role="option"]').click();
+      await page.drawn();
+      field().blur();
+      expect(page.host.told).toEqual([
+        { do: 'enter', field: 'coffee_type', text: 'Lungo' },
+      ]);
+    });
+
+    it('asks for a profile in the words of one, and has its capitals', async () => {
+      await show({ ...COFFEE_TYPE, key: 'pressure_profile', text: '' });
+
+      expect(field().placeholder).toBe('Druck, Fluss, Gießmethode');
+      expect(field().autocapitalize).toBe('sentences');
+      expect(field().getAttribute('autocorrect')).toBe('off');
     });
   });
 

@@ -7,7 +7,8 @@
   [unitSaid]="field.unitSaid ?? ''"
   [kind]="kind()"
   [multiline]="isLong()"
-  [literal]="!isNote()"
+  [literal]="!isNote() && !isInTerms()"
+  [terms]="isInTerms()"
   [wide]="isNote()"
   [enterKeyHint]="isNote() ? null : 'done'"
   [placeholder]="asksFor() ? (asksFor() | translate) : none"
@@ -18,9 +19,12 @@
   [freshSaid]="'BREW_FIELD.FRESH' | translate"
   [scaleLabel]="fromScale()"
   [format]="format()"
+  [suggest]="suggest()"
+  [suggestOnFocus]="true"
   (valueChange)="type($event)"
   (left)="leave()"
   (scalePressed)="weigh()"
+  (suggestionCount)="announceCount($event)"
   (keydown.enter)="end($event)"
 >
   <ng-content select="[bqEnd]" ngProjectAs="[bqEnd]" />

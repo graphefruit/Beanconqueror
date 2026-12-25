@@ -16,7 +16,9 @@ import {
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { CellComponent } from '../../../../components/ui/cell/cell.component';
+import type { Suggest } from '../../../../interfaces/suggestion/iSuggestion';
 import { isField, leaveField } from '../../../../services/a11y/leave-field';
+import { suggestionCountAnnouncer } from '../../../../services/a11y/suggestion-count';
 import {
   BREW_FIELDS,
   type BrewFieldKey,
@@ -34,6 +36,7 @@ import type { Told } from '../told';
 const ASKS_FOR: Readonly<Partial<Record<BrewFieldKey, string>>> = {
   grind_size: 'BREW.PLACE_HOLDER.BREW_DATA_GRIND_SIZE',
   note: 'BREW.PLACE_HOLDER.BREW_DATA_NOTES',
+  pressure_profile: 'BREW_PROFILE.PLACEHOLDER',
 };
 
 /** The names of the keys that take a weight from the scale. */
@@ -71,9 +74,12 @@ export class FieldCellComponent {
   private readonly injector = inject(Injector);
 
   public readonly view = input.required<FieldView>();
+  /** For words: what was typed there in earlier brews. */
+  public readonly suggest = input<Suggest>();
   public readonly told = output<Told>();
 
   protected readonly none = NO_VALUE;
+  protected readonly announceCount = suggestionCountAnnouncer();
   /** What somebody types, until it was told and drawn; null at any other time. */
   private readonly typed = signal<string | null>(null);
   protected readonly text = computed(() => this.typed() ?? this.view().text);
@@ -90,6 +96,10 @@ export class FieldCellComponent {
   });
   protected readonly isNote = computed(
     () => BREW_FIELDS[this.view().key].kind === 'note',
+  );
+  /** A sentence of words that no phone knows. */
+  protected readonly isInTerms = computed(
+    () => this.view().key === 'pressure_profile',
   );
   /** It breaks into lines, as a grind size does that is a sentence. */
   protected readonly isLong = computed(
