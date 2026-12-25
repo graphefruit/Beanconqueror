@@ -1,6 +1,7 @@
 import { Component, signal, ViewEncapsulation } from '@angular/core';
 
 import type { FieldView } from '../../../../../stores/brews/field-view';
+import { accessibleName } from '../../../../../test-utils/accessible-name';
 import { DrawnPart } from '../../../../../test-utils/drawn-part';
 import type { Told } from '../../told';
 import { FieldChoiceComponent } from '../field-choice.component';
@@ -35,6 +36,11 @@ describe('FieldChoiceComponent', () => {
   afterEach(() => page.close());
 
   const key = () => page.find<HTMLButtonElement>('button');
+  /** By what stands in it, as whoever taps by voice says what is to be seen. */
+  const said = () => {
+    expect(key().ariaLabel).toBeNull();
+    return accessibleName(key());
+  };
   const described = () =>
     document
       .getElementById(key().getAttribute('aria-describedby') ?? '')
@@ -50,7 +56,7 @@ describe('FieldChoiceComponent', () => {
     expect(page.find('.bq-pick-value').textContent.trim()).toBe(
       'Pure Coffee Water',
     );
-    expect(key().ariaLabel).toBe('Wasser, Pure Coffee Water');
+    expect(said()).toBe('Wasser, Pure Coffee Water');
     expect(key().getAttribute('aria-haspopup')).toBe('dialog');
     expect(key().getBoundingClientRect().height).toBe(56);
     expect(page.all('ion-icon').length).toBe(1);
@@ -93,14 +99,12 @@ describe('FieldChoiceComponent', () => {
     await show(missing(TOOLS));
 
     expect(page.find('.bq-pick-value').textContent.trim()).toBe('–');
-    expect(key().ariaLabel).toBe('Zubehör, leer');
+    expect(said()).toBe('Zubehör, leer');
   });
 
   it('has a quiet text beside its value, below it where both have no room', async () => {
     await show(VESSEL);
-    expect(key().ariaLabel).toBe(
-      'Gefäß, Hario Kanne 600, 238\u00a0g abgezogen',
-    );
+    expect(said()).toBe('Gefäß, Hario Kanne 600, 238 g abgezogen');
     const lines = () =>
       page.place('.bq-pick-note').top - page.place('.bq-pick-value').bottom;
 
@@ -175,7 +179,7 @@ describe('FieldChoiceComponent', () => {
 
     expect(key().ariaDisabled).toBe('true');
     expect(key().getAttribute('aria-haspopup')).toBeNull();
-    expect(key().ariaLabel).toBe('Wasser, leer, noch keins angelegt');
+    expect(said()).toBe('Wasser, leer, noch keins angelegt');
     expect(page.find('.bq-pick-note').textContent.trim()).toBe(
       'noch keins angelegt',
     );

@@ -5,14 +5,14 @@
   [class.wide]="isWide()"
   [class.locked]="isLocked()"
   [class.fresh]="view().fresh"
-  [attr.aria-label]="said()"
   [attr.aria-haspopup]="isLocked() ? null : 'dialog'"
   [attr.aria-disabled]="isLocked() || null"
   [attr.aria-describedby]="freshSaid() ? freshId : null"
   (click)="open(key)"
 >
-  <span class="bq-pick-label" [attr.data-name]="name()">{{ name() }}</span>
-  <span class="bq-pick-line">
+  <span class="visually-hidden">{{ said() }}</span>
+  <span class="bq-pick-label" aria-hidden="true" [attr.data-name]="name()">{{ name() }}</span>
+  <span class="bq-pick-line" aria-hidden="true">
     <span class="bq-pick-value" [class.empty]="view().text === ''"
       ><bdi class="chosen">@for (word of view().text || none | words; track $index) {@if (!$first) {{{ ' ' }}}<span class="bq-word">{{ word }}</span>}</bdi></span
     >
