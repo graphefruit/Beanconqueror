@@ -154,8 +154,8 @@ const PLAIN_NUMBER = /^\d+(?:[.,]\d+)?$/;
 
 /**
  * A setting of the scale has the form of that, anything else stays as it was typed. The
- * keyboard for numbers has only the decimal sign of the phone, so what comes from it is
- * stored with a point.
+ * keyboard for numbers has only the decimal sign of the phone, whatever the language, so
+ * what comes from it never groups and is stored with a point.
  */
 const GRIND: Notation = {
   write: ([stored], { language, grindScale, grindAsNumber }) => {
@@ -166,14 +166,14 @@ const GRIND: Notation = {
       : shownGrind(grind, grindScale, language);
   },
   read: (text, writing) => {
-    const { language, grindScale, grindAsNumber } = writing;
+    const { grindScale, grindAsNumber } = writing;
     const grind = text.trim();
     const setting = parseGrind(grind, grindScale);
     if (setting !== undefined) {
       return [formatGrind(setting, grindScale)];
     }
     return grindAsNumber && PLAIN_NUMBER.test(grind)
-      ? [String(typedDecimal(grind, language))]
+      ? [String(storedNumber(grind))]
       : TEXT.read(grind, writing);
   },
 };

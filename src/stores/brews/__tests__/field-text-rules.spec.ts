@@ -252,6 +252,9 @@ describe('what is typed into a field of a brew', () => {
         [
           ['24,5', '24.5'],
           ['24.5', '24.5'],
+          // A sign that groups in one of the languages.
+          ['1.125', '1.125'],
+          ['1,125', '1.125'],
           ['24', '24'],
           ['2.4.7', '2.4.7'],
           ['fine', 'fine'],
