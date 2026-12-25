@@ -23,8 +23,7 @@ function target(
   });
 }
 
-const at = (type: PreparationDeviceType, params = {}) =>
-  ({ type, params }) as IPreparationDeviceBrew;
+const at = (type: PreparationDeviceType, params = {}) => ({ type, params });
 const program = (selectedMode: SanremoYOUMode) =>
   at(SANREMO_YOU, { selectedMode });
 
