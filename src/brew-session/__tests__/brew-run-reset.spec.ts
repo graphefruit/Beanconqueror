@@ -76,7 +76,7 @@ describe('A brew session that throws its brew away', () => {
   async function run(ms: number, grams = 20): Promise<void> {
     hand.run.progress.begins('button');
     hand.run.parts.brewSources.hold();
-    hand.run.parts.scaleLink.holdForRecording();
+    hand.run.parts.holdScale();
     hand.run.parts.readingPath.recordScale();
     hand.run.clock.start();
     scale.put({ brew: grams });
@@ -213,6 +213,19 @@ describe('A brew session that throws its brew away', () => {
       startedBy: 'button',
       weightIgnored: false,
     });
+  });
+
+  it('counts a cup once again that was one of two', async () => {
+    hand.choose({ oneOfTwoCups: true });
+    await run(3000);
+    expect(hand.run.readings.latest().onScale).toBe(40);
+
+    void hand.run.reset();
+
+    // It was tared with the coffee on it.
+    scale.put({ brew: 30 });
+    scale.report();
+    expect(hand.run.readings.latest().onScale).toBe(10);
   });
 
   it('gives the shot back that was thrown away, to go on from it with its pause', async () => {

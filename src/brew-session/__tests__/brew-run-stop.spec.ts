@@ -126,6 +126,24 @@ describe('A brew session that stops its brew', () => {
     expect(stops().length).toBe(1);
   });
 
+  it('counts one of two cups twice while it runs, also once it went on, but not in between', async () => {
+    const onScale = () => {
+      scale.report();
+      return hand.run.readings.latest().onScale;
+    };
+    hand.choose({ oneOfTwoCups: true });
+    hand.run.parts.holdScale();
+    await brew(2000);
+    scale.put({ brew: 10 });
+    expect(onScale()).toBe(20);
+
+    hand.run.stop('button');
+    expect(onScale()).toBe(10);
+
+    hand.run.resume('button');
+    expect(onScale()).toBe(20);
+  });
+
   describe('and lets it go on', () => {
     const pauses = () => hand.run.parts.recorder.flow.pauses;
     /** It stops now, and goes on after so many milliseconds. */
