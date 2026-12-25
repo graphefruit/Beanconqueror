@@ -5,6 +5,8 @@ import type { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/prep
 import type { IBrewGraphs } from '../../../../interfaces/brew/iBrewGraphs';
 import type { AppText } from '../../../../interfaces/i18n/appText';
 import type { IGraphColors } from '../../../../interfaces/settings/iGraphColors';
+import { clockText } from '../../../../stores/core/clock-text';
+import { numberText } from '../../../../stores/core/number-text';
 import {
   awaitedLiveSeries,
   LIVE_SERIES_IDS,
@@ -134,9 +136,10 @@ export interface MarkedMoments {
 }
 
 /**
- * The marks of a brew that a session runs. The line at a weight says where the app stops
- * it, not where its bar leads: that of a pour over goes to its water, past the weight at
- * which the webhook is called. Where nobody weighs the brew, nothing stops it at a weight.
+ * The marks of a brew that a session runs, named to stand around the plot. The line at a
+ * weight says where the app stops it, not where its bar leads: that of a pour over goes to
+ * its water, past the weight at which the webhook is called. Where nobody weighs the brew,
+ * nothing stops it at a weight.
  */
 export function liveMarks(
   { weight }: Pick<Suppliers, 'weight'>,
@@ -157,7 +160,32 @@ export function liveMarks(
     text,
     language,
     { programTarget: weight === null ? 0 : (stopsAt?.grams ?? 0) },
-  );
+  ).map((mark) => ({ ...mark, ...outsideNameOf(mark, text, language) }));
+}
+
+/** The words of the bar below the chart, and the time or the weight of the mark beside them. */
+function outsideNameOf(
+  { id, t, t2 = t, y, short }: ChartAnnotation,
+  text: AppText,
+  language: string,
+): Pick<ChartAnnotation, 'label' | 'short' | 'figure'> {
+  const time = clockText(t2, { hours: true });
+  switch (id) {
+    case 'bloom':
+      return { label: short, short: undefined, figure: time };
+    case 'firstDrip':
+      return {
+        label: text('BREW_DETAIL_FIRST_DRIP'),
+        short: text('BREW_BAR.FIRST_DRIP_SHORT'),
+        figure: time,
+      };
+    case 'target':
+      return {
+        label: text('GRAPH_MARK_STOP'),
+        short: undefined,
+        figure: numberText(y, language, { max: 1 }),
+      };
+  }
 }
 
 /** Whoever works out the marks does so each second of a brew, and nearly always gets the same. */

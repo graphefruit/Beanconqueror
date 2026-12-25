@@ -1,3 +1,4 @@
+import de from '../../../../../assets/i18n/de.json';
 import en from '../../../../../assets/i18n/en.json';
 import type {
   BrewState,
@@ -29,6 +30,7 @@ import {
   sameMarks,
   windowBesideSamples,
   type ChartSource,
+  type MarkedMoments,
   type SwitchedLines,
 } from '../live-chart-rules';
 
@@ -285,29 +287,14 @@ describe('liveMarks', () => {
         'en',
       ),
     ).toEqual([
-      {
-        id: 'bloom',
-        kind: 'range',
-        t: 0,
-        t2: 4.5,
-        label: 'Bloom Time / Pre-infusion',
-        short: 'Pre-infusion',
-      },
-      {
-        id: 'firstDrip',
-        kind: 'vline',
-        t: 7,
-        label: 'First drip time',
-        symbol: 'drop',
-      },
-      {
+      jasmine.objectContaining({ id: 'bloom', kind: 'range', t: 0, t2: 4.5 }),
+      jasmine.objectContaining({ id: 'firstDrip', kind: 'vline', t: 7 }),
+      jasmine.objectContaining({
         id: 'target',
         kind: 'hline',
         y: 36,
         axisId: 'weight',
-        label: 'Stop at weight 36.0 g',
-        short: 'Stop 36.0 g',
-      },
+      }),
     ]);
   });
 
@@ -320,6 +307,45 @@ describe('liveMarks', () => {
       'en',
     );
     expect(bloom).toEqual(jasmine.objectContaining({ kind: 'vline', t: 35 }));
+  });
+
+  it('names each mark in the words of the bar below, with its time or weight as text', () => {
+    const named = (
+      moments: MarkedMoments,
+      style: PREPARATION_STYLE_TYPE,
+      language: 'de' | 'en',
+    ) =>
+      liveMarks(
+        WEIGHED,
+        moments,
+        style,
+        fileTranslator({ de, en }[language]),
+        language,
+      ).map(({ label, short, figure, symbol }) => [
+        label,
+        short,
+        figure,
+        symbol,
+      ]);
+    const espresso: MarkedMoments = {
+      bloom: at(4, 900),
+      firstDrip: at(67, 800),
+      stopsAt: { grams: 36.5, by: 'webhook' },
+    };
+    expect(named(espresso, ESPRESSO, 'de')).toEqual([
+      ['Preinfusion', undefined, '0:04', undefined],
+      ['Erster Tropfen', 'Tropfen', '1:07', 'drop'],
+      ['Stopp', undefined, '36,5', undefined],
+    ]);
+    expect(named(espresso, ESPRESSO, 'en')).toEqual([
+      ['Pre-infusion', undefined, '0:04', undefined],
+      ['First drip', 'Drip', '1:07', 'drop'],
+      ['Stop', undefined, '36.5', undefined],
+    ]);
+    expect(named({ bloom: at(35), stopsAt: AT_36 }, POUR_OVER, 'de')).toEqual([
+      ['Blooming', undefined, '0:35', undefined],
+      ['Stopp', undefined, '36', undefined],
+    ]);
   });
 
   it('marks where the webhook is called in a pour over as well, as the graph of the brew form does', () => {
@@ -342,16 +368,18 @@ describe('liveMarks', () => {
       'en',
       { machineEnds: false, webhookTarget: grams },
     );
-    expect(known.map(({ id, y }) => [id, y])).toEqual([['target', 36]]);
-    expect(
-      liveMarks(
-        sourcesWith({ espresso: false, scale: true }),
-        { stopsAt: { grams, by: 'webhook' } },
-        POUR_OVER,
-        text,
-        'en',
-      ),
-    ).toEqual(known);
+    const marked = liveMarks(
+      sourcesWith({ espresso: false, scale: true }),
+      { stopsAt: { grams, by: 'webhook' } },
+      POUR_OVER,
+      text,
+      'en',
+    );
+    const places = [known, marked].map((marks) =>
+      marks.map(({ id, kind, y, axisId }) => [id, kind, y, axisId]),
+    );
+    expect(places[0]).toEqual([['target', 'hline', 36, 'weight']]);
+    expect(places[1]).toEqual(places[0]);
   });
 
   it('marks no weight where nothing stops the brew, nor where nobody weighs it', () => {

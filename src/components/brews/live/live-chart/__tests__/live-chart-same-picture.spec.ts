@@ -58,11 +58,9 @@ function differences(a: HTMLCanvasElement, b: HTMLCanvasElement): number {
     : Infinity;
 }
 
-/** The form alone lets the mark of the first drip be tapped, and draws it in the colour of that. */
-function untappable(mark: ChartAnnotation): ChartAnnotation {
-  const copy = { ...mark };
-  delete copy.tappable;
-  return copy;
+/** What a mark says of the brew; the chart names it in other words, around its plot. */
+function placeOf({ id, kind, t, t2, y, axisId }: ChartAnnotation) {
+  return { id, kind, t, t2, y, axisId };
 }
 
 /** A brew of half a minute whose values rise from nothing. */
@@ -234,9 +232,9 @@ describe('LiveChartComponent without its look beside the graph of the brew form'
   /** Ends the test at the first picture that differs, as each one after it would be waited for again. */
   async function expectSamePicture(moment: string): Promise<void> {
     const marks = knownMarks();
-    expect(marksOfBrew())
+    expect(marksOfBrew().map(placeOf))
       .withContext(`marks ${moment}`)
-      .toEqual(marks.map(untappable));
+      .toEqual(marks.map(placeOf));
     const differing = () => (own() ? differences(known(), own()) : Infinity);
     const asked = performance.now();
     do {

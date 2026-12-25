@@ -6,7 +6,7 @@ import type { ChartSource } from './live-chart-rules';
 /** What the chart draws in another way than the graph of the old brew form. */
 export type LiveChartLook = Pick<
   UplotRendererOptions,
-  'growsWithShown' | 'showsGaps' | 'holdsReference'
+  'growsWithShown' | 'showsGaps' | 'holdsReference' | 'labelsOutside'
 > &
   Pick<ChartSource, 'matchesReference'>;
 
@@ -22,6 +22,7 @@ export const LIVE_CHART_LOOK = new InjectionToken<LiveChartLook>(
       growsWithShown: true,
       showsGaps: true,
       holdsReference: true,
+      labelsOutside: true,
       matchesReference: true,
     }),
   },

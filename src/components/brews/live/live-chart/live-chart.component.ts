@@ -229,7 +229,11 @@ export class LiveChartComponent {
     place: HTMLElement,
     options: Pick<MountOptions, 'axisSettings' | 'style'>,
   ): () => void {
-    const chart = new UplotRenderer([], this.look);
+    const chart = new UplotRenderer([], {
+      ...this.look,
+      // The graph of the old form writes its numbers in the language of the browser.
+      language: this.look.labelsOutside ? this.language : undefined,
+    });
     const frame = { ...this.size(), dark: this.dark(), mode: 'live' } as const;
     let isOver = false;
     chart
