@@ -261,7 +261,7 @@ describe('The preview of the form that is built anew', () => {
   it('names what is not on the page but in its menu', async () => {
     await show(method(['set_custom_brew_time']));
     expect(all('.menu').map(textOf)).toEqual([
-      'Im Menü oben: Uhrzeit (des Bezuges)',
+      'Im Menü „…“ der Brühung: Uhrzeit (des Bezuges)',
     ]);
 
     fixture.componentInstance.data.set(method([]));

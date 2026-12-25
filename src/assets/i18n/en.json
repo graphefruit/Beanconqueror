@@ -4038,7 +4038,7 @@
     "PREPARATION_FIELDS_PREVIEW_SAMPLE_COFFEE_TYPE": "Filter",
     "PREPARATION_FIELDS_PREVIEW_SAMPLE_TDS": "1.35",
     "PREPARATION_FIELDS_PREVIEW_SAMPLE_NOTE": "Sweet, clean",
-    "PREPARATION_FIELDS_PREVIEW_MENU": "In the menu at the top: {{names}}",
+    "PREPARATION_FIELDS_PREVIEW_MENU": "In the “…” menu of the brew: {{names}}",
     "PREPARATION_FORM_FIELDS_SUMMARY": "{{count}} fields · {{prefilled}} preset",
     "PREPARATION_FORM_FIELDS_SUMMARY_NONE": "{{count}} fields · none preset",
     "PREPARATION_FORM_FIELDS_OPENS": "Opens {{name}}",
