@@ -204,6 +204,17 @@ export class ReadingPath {
     }
   }
 
+  /** No shot has shown in the wait for the machine, so what was weighed since the tap is the brew. */
+  public takeWaited(): void {
+    const { amount, flow } = this.options.recorder;
+    this.tellAmount(amount);
+    // The files of the first graphs lack the series.
+    const second = flow.weightSecond?.at(-1);
+    if (second) {
+      this.brew.amount(AMOUNT_ON_SECOND_CELL, second.actual_weight);
+    }
+  }
+
   /**
    * In a browser, where no scale is, a weight is made up. The brew takes it as it is, and it
    * stops no shot.

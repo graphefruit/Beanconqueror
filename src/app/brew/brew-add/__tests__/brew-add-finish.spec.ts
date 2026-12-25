@@ -173,6 +173,7 @@ describe('BrewAddComponent finish', () => {
     brewing = {
       endAutomaticSave: jasmine.createSpy('endAutomaticSave'),
       timer: { isTimerRunning: () => false },
+      endForSaving: () => false,
       takeRunningClocks: () => undefined,
       measured: new Map(),
       shotImport: () => undefined,
@@ -258,18 +259,17 @@ describe('BrewAddComponent finish', () => {
     expect(upload).not.toHaveBeenCalled();
   });
 
-  it('pauses a running timer before it stores the brew', async () => {
-    let running = true;
-    const pauseTimer = jasmine.createSpy('pauseTimer').and.callFake(() => {
-      running = false;
+  it('ends a brew that runs before it stores it', async () => {
+    const endForSaving = jasmine.createSpy('endForSaving').and.callFake(() => {
       expect(brewStorage.getAllEntries().length).toBe(0);
+      return true;
     });
-    brewing.timer = { isTimerRunning: () => running, pauseTimer };
+    Object.assign(brewing, { endForSaving });
     component = createComponent(false);
 
     await component.finish();
 
-    expect(pauseTimer).toHaveBeenCalledOnceWith('saving');
+    expect(endForSaving).toHaveBeenCalledTimes(1);
     expect(brewStorage.getAllEntries().length).toBe(1);
   });
 
@@ -839,20 +839,19 @@ describe('BrewAddComponent finish', () => {
     });
   });
 
-  it('pauses a running timer before it stores the brew', async () => {
-    let writesBeforePause = -1;
-    const pauseTimer = jasmine
-      .createSpy('pauseTimer')
-      .and.callFake(
-        () => (writesBeforePause = mockUIStorage.set.calls.count()),
-      );
-    brewing.timer = { isTimerRunning: () => true, pauseTimer };
+  it('ends a brew that runs before it writes anything', async () => {
+    let writesBeforeEnd = -1;
+    const endForSaving = jasmine.createSpy('endForSaving').and.callFake(() => {
+      writesBeforeEnd = mockUIStorage.set.calls.count();
+      return true;
+    });
+    Object.assign(brewing, { endForSaving });
     component = createComponent(false);
 
     await component.finish();
 
-    expect(pauseTimer).toHaveBeenCalledOnceWith('saving');
-    expect(writesBeforePause).toBe(0);
+    expect(endForSaving).toHaveBeenCalledTimes(1);
+    expect(writesBeforeEnd).toBe(0);
     expect(mockUIStorage.set.calls.count()).toBe(1);
   });
 

@@ -59,7 +59,6 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     timerStartPressed: jasmine.Spy;
     timerStarted: jasmine.Spy;
     awaitsShot: () => boolean;
-    timerPaused: jasmine.Spy;
     moveTimeAxis: jasmine.Spy;
     setFirstDripFromMachine: jasmine.Spy;
     sources: WritableSignal<StandingTime['suppliers']>;
@@ -90,7 +89,6 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
         .createSpy('timerStarted')
         .and.callFake(() => hand.run.progress.begins()),
       awaitsShot: () => false,
-      timerPaused: jasmine.createSpy('timerPaused'),
       moveTimeAxis: jasmine.createSpy('moveTimeAxis'),
       setFirstDripFromMachine: jasmine.createSpy('setFirstDripFromMachine'),
       sources: signal({ ...NO_SUPPLIERS, machine: null }),
@@ -912,13 +910,18 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       expect(saved).not.toHaveBeenCalled();
     });
 
-    it('counts down again after a stop that failed', async () => {
-      graph.timerPaused.and.rejectWith(new Error('scale gone'));
+    it('counts down again after a stop that could not be followed to its end', async () => {
+      settings.haptic_feedback_active = true;
+      settings.haptic_feedback_brew_stopped = true;
+      const vibrate = jasmine
+        .createSpy('vibrate')
+        .and.throwError('it cannot vibrate');
+      Object.assign(component, { hapticService: { vibrate } });
       await expectAsync(component.timerPaused('button')).toBeRejectedWithError(
-        'scale gone',
+        'it cannot vibrate',
       );
 
-      graph.timerPaused.and.resolveTo();
+      vibrate.and.stub();
       await stop('button');
       await countdownRunsOut();
 
@@ -931,13 +934,18 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       expect(showAutomaticSaveTimer).not.toHaveBeenCalled();
     });
 
-    it('counts nothing down when the brew runs again by the time the devices stopped', async () => {
-      graph.timerPaused.and.callFake(() => {
-        running = true;
-        return Promise.resolve();
+    it('counts nothing down when the brew runs again by the time the lag is stored', async () => {
+      useWebhook();
+      stoppedByWebhook({
+        change: () => {
+          running = true;
+          return Promise.resolve(true);
+        },
       });
 
       await stop('button');
+
+      expect(running).toBeTrue();
 
       expect(showAutomaticSaveTimer).not.toHaveBeenCalled();
     });

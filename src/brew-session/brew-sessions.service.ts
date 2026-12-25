@@ -12,7 +12,7 @@ import { SettingsStore } from '../stores/settings/settings.store';
 import type { AppOfBrew } from './brew-parts';
 import { BrewRun } from './brew-run';
 import type { BrewSession, BrewSessionOptions } from './brew-session';
-import type { FormerFormSession } from './former-form';
+import type { FormerFormOptions, FormerFormSession } from './former-form';
 
 /**
  * Opens a session for a screen: `inject(BrewSessions).open({ … })` as a field, so in an
@@ -24,7 +24,7 @@ export abstract class BrewSessions {
 
 /** The same for the old form, which still does a part of it by itself, see FormerFormSession. */
 export function openForFormerForm(
-  options: BrewSessionOptions,
+  options: FormerFormOptions,
 ): FormerFormSession {
   const run = new BrewRun(options, appOfBrew());
   effect(() => run.followSources());

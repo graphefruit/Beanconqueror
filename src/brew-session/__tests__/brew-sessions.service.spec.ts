@@ -87,6 +87,8 @@ describe('A session that a screen has opened', () => {
         mode: BREW_FORM,
         plan,
         machine: { connection: signal(undefined), moments$ },
+        marks: () => [],
+        clockChanged: () => undefined,
       }),
     );
     await session.open();

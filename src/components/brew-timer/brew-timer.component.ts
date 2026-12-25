@@ -21,7 +21,7 @@ import { IonInput, IonItem, ModalController, Platform } from '@ionic/angular';
 import { Device } from '@capacitor/device';
 import moment from 'moment';
 
-import type { BrewProgress } from '../../brew-session/brew-progress';
+import type { FormerFormSession } from '../../brew-session/former-form';
 import type { StopCause } from '../../brew-session/rules/machine-stop-rules';
 import type { StartCause } from '../../brew-session/rules/start-rules';
 import {
@@ -29,7 +29,6 @@ import {
   timerDisplayFormat,
   timerDisplayTime,
 } from '../../brew-session/rules/timer-status';
-import type { SessionClock } from '../../brew-session/session-clock';
 import { BluetoothScale } from '../../classes/devices';
 import { Settings } from '../../classes/settings/settings';
 import { PickerFieldDirective } from '../../directive/picker-field.directive';
@@ -37,13 +36,14 @@ import { DatetimePopoverComponent } from '../../popover/datetime-popover/datetim
 import { CoffeeBluetoothDevicesService } from '../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { UISettingsStorage } from '../../services/uiSettingsStorage';
 
-/** What the timer has of the brew session. */
-export interface TimedSession {
-  /** Counts the time of the brew, which is shown and set here. */
-  readonly clock: SessionClock;
-  /** All that starting, stopping or setting the clock brings with it is one pass. */
-  readonly progress: Pick<BrewProgress, 'pass'>;
-}
+/**
+ * What the timer has of the brew session: its clock, whose time is shown and set here, and all
+ * that starting, resetting or setting it brings with it is one pass.
+ */
+export type TimedSession = Pick<
+  FormerFormSession,
+  'clock' | 'progress' | 'stop'
+>;
 
 @Component({
   selector: 'brew-timer',
@@ -83,10 +83,9 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
   // machine is told something hangs on it. The form starts the timer itself.
   public readonly timerStartPressed = output<StartCause>();
   public readonly timerResumedPressed = output<StartCause>();
-  public readonly timerPaused = output<StopCause>();
   /** Someone entered the time in its dialog. */
   public readonly timeEntered = output<void>();
-  /** The clock was started, stopped, reset or set. Its ticks it tells by itself. */
+  /** The clock was started, reset or set here. Its ticks it tells by itself. */
   public readonly clockChanged = output<void>();
 
   public displayingTime: string = moment().startOf('day').toISOString();
@@ -274,21 +273,8 @@ export class BrewTimerComponent implements OnInit, OnDestroy {
     this.tareScale.emit();
   }
 
-  /**
-   * Stops the timer and tells the form why. One that stands is not stopped
-   * again: a machine goes on reporting its end, also after a tap on "Done",
-   * and each report would count as another end of the brew.
-   */
-  public pauseTimer(_cause: StopCause, _event = null): void {
-    this.__preventEventClickOnIos(_event);
-    if (!this.isTimerRunning()) {
-      return;
-    }
-    this.inPass(() => {
-      this.clock().pause();
-      this.timerPaused.emit(_cause);
-      this.changeEvent();
-    });
+  public pauseTimer(_cause: StopCause): void {
+    this.session().stop(_cause);
   }
 
   public ignoreScaleWeight(_event = null) {

@@ -86,6 +86,26 @@ describe('What a brew tells', () => {
     expect(shot().averageFlow).toBeCloseTo(averageFlow, 2);
   });
 
+  test('is its stop at a weight, with a shot that has that very weight', async () => {
+    await startEspresso({
+      machine: new SanremoStub({ stopAtWeight: 36 }),
+      settings: {},
+    });
+    await driver.play(stopAtWeight);
+
+    const { brew, flow } = driver.result();
+    const { actual_weight } = flow.weight.at(-1);
+    expect(shot()).toEqual(
+      jasmine.objectContaining({
+        stoppedBy: 'weightReached',
+        target: { grams: 36, by: 'machine' },
+        measured: jasmine.objectContaining({ beverage: actual_weight }),
+      }),
+    );
+    expect(shot().flow.weight.at(-1).actual_weight).toBe(actual_weight);
+    expect(brew.brew_beverage_quantity).toBe(actual_weight);
+  });
+
   test('is its start before a device hears of that', async () => {
     const scale = new RecordedScale();
     const heard: (readonly [string, string[]])[] = [];

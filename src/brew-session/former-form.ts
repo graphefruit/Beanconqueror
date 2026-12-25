@@ -6,7 +6,8 @@ import {
 } from './brew-modes';
 import type { BrewParts, BrewPartsListener } from './brew-parts';
 import type { BrewProgress } from './brew-progress';
-import type { BrewSession } from './brew-session';
+import type { BrewSession, BrewSessionOptions } from './brew-session';
+import type { StopCause } from './rules/machine-stop-rules';
 import type { SessionClock } from './session-clock';
 
 /** What only the old form needs of a brew session. The file goes with that form. */
@@ -28,12 +29,28 @@ export function modeOfFormerForm(page: {
   return page.edits ? EDITED_BREW : NEW_BREW;
 }
 
+/** What only the old form gives its session. */
+export interface FormerFormOptions extends BrewSessionOptions {
+  /** The seconds of bloom and first drip as they stand in its fields: the form takes both by itself. */
+  readonly marks: () => readonly number[];
+  /**
+   * The session has stopped the clock, which no tick says. The form has the time before the
+   * session goes by it, as with what the form does with the clock by itself.
+   */
+  readonly clockChanged: () => void;
+}
+
 /** What a session cannot do yet. The old form does it by itself, with the parts of the session. */
-type StillInForm =
-  'endForSaving' | 'enterTime' | 'load' | 'offers' | 'press' | 'shotSoFar';
+type StillInForm = 'enterTime' | 'load' | 'offers' | 'press' | 'shotSoFar';
 
 /** What the old form still does of running a brew: the session tells it when. */
-export type FormerForm = BrewPartsListener;
+export interface FormerForm extends Omit<
+  BrewPartsListener,
+  'ends' | 'stopIsDue'
+> {
+  /** The brew is over and recorded no more. Its devices hear of that only after this. */
+  stops(): void;
+}
 
 /** The session as the old form has it: what it lends out goes into it step by step. */
 export interface FormerFormSession extends Omit<BrewSession, StillInForm> {
@@ -49,6 +66,8 @@ export interface FormerFormSession extends Omit<BrewSession, StillInForm> {
    */
   follow(form: FormerForm): () => void;
   ignoreWeight(ignored: boolean): void;
+  /** Nothing, where the brew does not run: a machine goes on to report its end, also after "Done". */
+  stop(cause: StopCause): void;
   /** Until its first start, wait or reset a stored brew is as it was stored, and no device has a part in it. */
   isAsStored(): boolean;
   /** Somebody has started, stopped or set the clock: its ticks the session hears by itself. */

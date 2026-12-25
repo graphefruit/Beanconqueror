@@ -1,0 +1,80 @@
+import { wholeSecondPauseStart } from '../stores/brews/timer-pause-rules';
+import type { BrewParts } from './brew-parts';
+import type { Shot } from './brew-session';
+import type { StopCause } from './rules/machine-stop-rules';
+
+/** What the shot asks the brew each time it needs it. */
+export interface BrewShotOptions {
+  /** The clock of the brew counts them. */
+  readonly withMilliseconds: () => boolean;
+  /** The seconds of bloom and first drip, 0 for one that was not taken. */
+  readonly marks: () => readonly number[];
+}
+
+/**
+ * The shot of a brew as a whole. Several parts have a piece of what is recorded of it, and as it
+ * ends each of them has to do its share. What the devices are told of that is said by whoever
+ * runs the brew.
+ */
+export class BrewShot {
+  constructor(
+    private readonly parts: BrewParts,
+    private readonly options: BrewShotOptions,
+  ) {}
+
+  /**
+   * As it is by now. Only reads, so whoever throws the brew away tells the measured values before,
+   * see MeasuredValues. The times of bloom and first drip are not in it yet: the form takes them.
+   */
+  public soFar(
+    stoppedBy: StopCause | null = this.parts.brewEnd.stoppedBy(),
+  ): Shot {
+    const {
+      clock,
+      machineLink,
+      measuredValues,
+      recorder,
+      sources,
+      weightStops,
+    } = this.parts;
+    return {
+      measured: { ...measuredValues.measured(), time: clock.now() },
+      flow: recorder.flow,
+      averageFlow: recorder.averageFlow(),
+      stoppedBy,
+      beganAt: clock.beganAt(),
+      endedAt: Date.now(),
+      suppliers: sources(),
+      program: weightStops.program,
+      target: weightStops.stopNow() ?? undefined,
+      machineNotes: machineLink.notes,
+    };
+  }
+
+  /**
+   * Nothing more is measured of it, but for a weight that has ended it and is recorded only after
+   * this. Its clock stands by then.
+   *
+   * @param hasWaited no shot had shown in the wait for its machine
+   */
+  public ends(cause: StopCause, hasWaited: boolean): void {
+    const { brewEnd, measuredValues, readingPath, recorder, weightStops } =
+      this.parts;
+    brewEnd.stopped(cause);
+    weightStops.stop();
+    if (hasWaited) {
+      readingPath.takeWaited();
+    }
+    recorder.openPause(this.pauseStart());
+    readingPath.takeLastAmount();
+    measuredValues.tell();
+  }
+
+  private pauseStart(): number {
+    const { marks, withMilliseconds } = this.options;
+    const { seconds, milliseconds } = this.parts.clock.now();
+    return withMilliseconds()
+      ? seconds + milliseconds / 1000
+      : wholeSecondPauseStart(seconds, marks());
+  }
+}

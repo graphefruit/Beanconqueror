@@ -164,8 +164,7 @@ describe('BrewBrewingGraphComponent spoken scale weight', () => {
     brew(31.46);
     await advance(500);
 
-    hand.run.clock.pause();
-    void component.timerPaused('button');
+    hand.run.stop('button');
     await advance(1000);
     void component.timerResumed('button');
     hand.run.clock.resume();
@@ -181,8 +180,7 @@ describe('BrewBrewingGraphComponent spoken scale weight', () => {
     brew(31.46);
     await advance(500);
 
-    hand.run.clock.pause();
-    void component.timerPaused('button');
+    hand.run.stop('button');
     await advance(1000);
     // The scale button only restarts the timer; timerResumed is not called.
     hand.run.clock.resume();

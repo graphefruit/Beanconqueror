@@ -19,6 +19,7 @@ import type {
   MachineConnection,
   MachineMoment,
 } from '../brew-session';
+import type { FormerFormOptions } from '../former-form';
 
 /** An espresso of 18 g without a machine, whose form has a field for the first drip. */
 export const AN_ESPRESSO: BrewPlan = {
@@ -66,12 +67,13 @@ export class SessionByHand {
     settings = {},
     hasBluetooth = true,
     isDrawn = true,
+    ...form
   }: {
     readonly mode?: BrewMode;
     readonly settings?: Partial<ISettings>;
     readonly hasBluetooth?: boolean;
     readonly isDrawn?: boolean;
-  } = {}) {
+  } & Partial<Pick<FormerFormOptions, 'clockChanged' | 'marks'>> = {}) {
     this.set(settings);
     this.machine = {
       connection: this.connection.asReadonly(),
@@ -83,6 +85,7 @@ export class SessionByHand {
         plan: () => this.plan(),
         machine: this.machine,
         chart: isDrawn ? this.chart : undefined,
+        ...form,
       },
       {
         devices: this.devices,

@@ -1,5 +1,4 @@
 import { SessionByHand } from '../../../../brew-session/__tests__/session-by-hand';
-import type { StopCause } from '../../../../brew-session/rules/machine-stop-rules';
 import { BrewFlow } from '../../../../classes/brew/brewFlow';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
 import type { ISettings } from '../../../../interfaces/settings/iSettings';
@@ -17,7 +16,11 @@ describe('BrewBrewingGraphComponent timer pause', () => {
   let now: number;
 
   function create(settings: Partial<ISettings> = {}): void {
-    hand = new SessionByHand({ settings });
+    hand?.run.dispose();
+    hand = new SessionByHand({
+      settings,
+      marks: () => [brew.coffee_blooming_time, brew.coffee_first_drip_time],
+    });
     hand.choose({ style: PREPARATION_STYLE_TYPE.POUR_OVER });
     hand.run.progress.begins('button');
     component = graphOn(hand, {
@@ -44,16 +47,16 @@ describe('BrewBrewingGraphComponent timer pause', () => {
 
   afterEach(() => hand.run.dispose());
 
-  const showAt = (seconds: number, milliseconds = 0) =>
-    hand.run.clock.set({ seconds, milliseconds });
-  const pauseFor = async (ms: number, cause: StopCause = 'button') => {
-    await component.timerPaused(cause);
+  const runTo = (seconds: number, milliseconds = 0) =>
+    hand.run.clock.start({ seconds, milliseconds });
+  const pauseFor = async (ms: number) => {
+    hand.run.stop('button');
     now += ms;
     await component.timerResumed('button');
   };
 
   it('keeps where the timer paused and for how long', async () => {
-    showAt(12, 300);
+    runTo(12, 300);
     await pauseFor(4500);
 
     const pause = { start: 12.3, duration: 4.5 };
@@ -63,7 +66,7 @@ describe('BrewBrewingGraphComponent timer pause', () => {
 
   it('takes whole seconds when the brew records no milliseconds', async () => {
     create({ brew_milliseconds: false });
-    showAt(12, 300);
+    runTo(12, 300);
     await pauseFor(2000);
     // A drip tapped in second 12 after the resume lies after the pause.
     expect(component.flow_profile_raw.pauses).toEqual([
@@ -73,7 +76,7 @@ describe('BrewBrewingGraphComponent timer pause', () => {
 
   it('keeps a whole-second mark set before the pause in its second before it', async () => {
     create({ brew_milliseconds: false });
-    showAt(12);
+    runTo(12);
     brew.coffee_first_drip_time = 12;
     await pauseFor(2000);
     expect(component.flow_profile_raw.pauses).toEqual([
@@ -82,19 +85,20 @@ describe('BrewBrewingGraphComponent timer pause', () => {
   });
 
   it('keeps no pause for a timer that was not running or never resumes', async () => {
-    hand.run.progress.resets();
-    await pauseFor(0, 'flowEnded');
+    await pauseFor(0);
     expect(component.flow_profile_raw.pauses).toBeUndefined();
 
-    await component.timerPaused('button');
+    runTo(12);
+    hand.run.stop('button');
     expect(component.flow_profile_raw.pauses).toBeUndefined();
   });
 
-  it('ends the wait for a machine also in the graph of an older brew, whose file lacks the second weight', async () => {
+  it('ends the wait for a machine also in the graph of an older brew, whose file lacks the second weight', () => {
     hand.run.parts.recorder.load({ weight: [] } as BrewFlow);
     hand.run.progress.waits('machine');
+    runTo(3);
 
-    await expectAsync(component.timerPaused('button')).toBeResolved();
+    hand.run.stop('button');
     expect(component.awaitsShot()).toBeFalse();
   });
 
@@ -104,8 +108,8 @@ describe('BrewBrewingGraphComponent timer pause', () => {
   });
 
   it('drops the pauses of the run before on reset, also without samples', async () => {
-    await component.timerPaused('button');
-    await component.timerResumed('button');
+    runTo(3);
+    await pauseFor(1000);
     await component.timerReset();
     expect(component.flow_profile_raw.pauses).toBeUndefined();
     expect(hand.chart.pauses).toEqual([]);

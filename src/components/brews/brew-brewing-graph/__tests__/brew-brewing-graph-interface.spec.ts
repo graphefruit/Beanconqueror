@@ -178,7 +178,6 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
     preparation.style_type = PREPARATION_STYLE_TYPE.ESPRESSO;
 
     const stubs = [
-      ChangeDetectorRef,
       TextToSpeechService,
       UIGraphStorage,
       UIPreparationHelper,
@@ -187,6 +186,10 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
     TestBed.configureTestingModule({
       providers: [
         ...stubs,
+        {
+          provide: ChangeDetectorRef,
+          useValue: { markForCheck: () => undefined },
+        },
         { provide: UIToast, useValue: { showInfoToast } },
         {
           provide: UIAlert,
@@ -442,9 +445,10 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
       component.showShot(flowWithMetric());
       await draw();
       await component.timerResumed('button');
+      hand.run.clock.start();
       expect(lastViewport().mode).toBe('grow');
 
-      await component.timerPaused('button');
+      hand.run.stop('button');
 
       expect(lastViewport()).toEqual({ mode: 'fitAll' });
     });
@@ -807,7 +811,7 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
   });
 
   describe('once it is gone, while its brew goes on', () => {
-    const { SANREMO_YOU, XENIA } = PreparationDeviceType;
+    const { SANREMO_YOU } = PreparationDeviceType;
 
     it('hears nothing more of the scale, of readings, of devices and of the parts of the brew', async () => {
       const [scale, sensor] = [new SayingScale(), new FakePressure()];
@@ -817,22 +821,20 @@ describe('BrewBrewingGraphComponent interface for its hosts', () => {
       hand.devices.setPressureDevice(sensor);
       Object.assign(internals(), {
         pressureEl: { nativeElement: tile },
-        changeDetectorRef: { markForCheck: () => undefined },
         brewComponent: {
           rearmFirstDrip: () => undefined,
           checkChanges: () => reached.push('checked'),
-          timer: { pauseTimer: (cause: string) => reached.push(cause) },
         },
       });
+      spyOn(hand.run, 'stop').and.callFake((cause) => reached.push(cause));
       await start();
       const allHappens = (bar: number) => {
         scale.pressButton(SCALE_TIMER_COMMAND.STOP);
         sensor.pressureChange.emit({ actual: bar, old: 0, date: new Date() });
         bluetooth$.next(CoffeeBluetoothServiceEvent.DISCONNECTED_TEMPERATURE);
-        hand.moments$.next({ kind: 'comes', type: XENIA });
       };
       allHappens(8);
-      expect(reached).toEqual(['scaleButton', 'checked', 'machineCame']);
+      expect(reached).toEqual(['scaleButton', 'checked']);
       expect(tile.textContent).toBe('8 bar');
 
       component.ngOnDestroy();

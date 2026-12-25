@@ -510,6 +510,8 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   public readonly automaticSave = output<void>();
   /** From a stop until its countdown is over; ended, the brew is not saved. */
   private savingCountdown: AbortController | undefined;
+  /** A brew that is about to be saved by hand ends right now. */
+  private endsForSaving = false;
 
   public PREPARATION_STYLE_TYPE = PREPARATION_STYLE_TYPE;
   protected readonly quantityUnits = BREW_QUANTITY_UNITS;
@@ -1696,6 +1698,21 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
       const { kind } = this.session().sources();
       this.data[FIELD_OF_AMOUNT[weighedAmount(kind)]] = 0;
     }
+    if (event.kind === 'stopped') {
+      void this.timerPaused(
+        this.endsForSaving ? 'saving' : event.shot.stoppedBy,
+      );
+    }
+  }
+
+  /** To call before it is saved by hand: a brew that runs ends. Returns whether one did. */
+  public endForSaving(): boolean {
+    const session = this.session();
+    const runs = session?.clock.status().running === true;
+    this.endsForSaving = true;
+    session?.endForSaving();
+    this.endsForSaving = false;
+    return runs;
   }
 
   /**
@@ -1935,6 +1952,11 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
         plan: () => this.plan,
         machine: this.machine,
         chart: this.chart,
+        marks: () => [
+          this.data.coffee_blooming_time,
+          this.data.coffee_first_drip_time,
+        ],
+        clockChanged: () => this.takeTime(),
       }),
     );
     session.readings.changes$.subscribe(() => this.takeMeasured());
@@ -2007,10 +2029,15 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     this.changeDetectorRef.markForCheck();
   }
 
-  /** The clock was started, stopped, reset or set. */
+  /** The clock was started, reset or set here. */
   protected clockChanged(): void {
     this.brewTimeTicked();
     this.session().timeChanged();
+    this.takeMeasured();
+  }
+
+  private takeTime(): void {
+    this.brewTimeTicked();
     this.takeMeasured();
   }
 
@@ -2228,13 +2255,14 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     this.brewBrewingGraphEl.unignoreWeightClicked();
   }
 
+  /** The brew is over, and `_cause` has ended it. */
   public async timerPaused(_cause: StopCause) {
-    // Before the first wait: what ends the countdown can come while the
-    // devices still stop.
+    // Before the first wait: what ends the countdown can come while the lag is
+    // still stored.
     const countdown = this.claimCountdown(_cause);
     let ranOut: boolean;
     try {
-      await this.followStop(_cause);
+      await this.followStop();
       ranOut = !!countdown && (await this.countDown(countdown.signal));
     } finally {
       if (this.savingCountdown === countdown) {
@@ -2266,9 +2294,8 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     );
   }
 
-  /** The devices stop, the lag is learned and the barista mode gets its shot. */
-  private async followStop(_cause: StopCause): Promise<void> {
-    await this.brewBrewingGraphEl.timerPaused(_cause);
+  /** The lag is learned and the barista mode gets its shot. */
+  private async followStop(): Promise<void> {
     await this.learnWebhookLag();
     if (this.baristamode) {
       const prepSanremoDeviceCall = this.machine.connection()

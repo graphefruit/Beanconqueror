@@ -195,14 +195,16 @@ describe('A brew session', () => {
   });
 
   it('ends when a machine is found that cannot be read in a brew that runs', () => {
-    const ended: string[] = [];
-    followedBy({ ends: (cause) => ended.push(cause) });
+    begin();
 
     hand.moments$.next({ kind: 'comes', type: SANREMO_YOU });
-    expect(ended).toEqual([]);
+    expect(hand.run.state().phase).toBe('running');
 
     hand.moments$.next({ kind: 'comes', type: XENIA });
-    expect(ended).toEqual(['machineCame']);
+    expect(hand.run.state()).toEqual({
+      phase: 'done',
+      shot: jasmine.objectContaining({ stoppedBy: 'machineCame' }),
+    });
   });
 
   it('leaves a form alone that is gone, but for what the user has to know of the machine', () => {
@@ -211,12 +213,10 @@ describe('A brew session', () => {
     const [first, second]: string[][] = [[], []];
     const heardBy = (told: string[]) =>
       followedBy({
-        ends: (cause) => told.push(cause),
         busy: (key) => told.push(key),
         notice: (key) => told.push(key),
       });
     const happens = () => {
-      hand.moments$.next({ kind: 'comes', type: XENIA });
       machine.awaitsShot('soon');
       // As the answer to its stop, which can be late.
       machine.notice('it brews on');
@@ -234,12 +234,7 @@ describe('A brew session', () => {
     happens();
 
     expect(first).toEqual(['it brews on']);
-    expect(second).toEqual([
-      'machineCame',
-      'soon',
-      'it brews on',
-      'it brews on',
-    ]);
+    expect(second).toEqual(['soon', 'it brews on', 'it brews on']);
   });
 
   it('listens to the machine of a series between its shots, until that goes', () => {
@@ -391,13 +386,8 @@ describe('A brew session', () => {
     });
 
     it('hears nothing more of what becomes of its machine', () => {
-      const ended: string[] = [];
-      followedBy({ ends: (cause) => ended.push(cause) });
-
+      expect(hand.moments$.observed).toBeTrue();
       hand.run.dispose();
-      hand.moments$.next({ kind: 'comes', type: XENIA });
-
-      expect(ended).toEqual([]);
       expect(hand.moments$.observed).toBeFalse();
     });
 

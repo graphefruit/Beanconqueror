@@ -110,7 +110,7 @@ class BareBrewDriver implements Bare {
         await this.form.start('button');
         break;
       case 'finish':
-        this.form.stop('button');
+        this.session.stop('button');
         break;
       case 'resume':
         this.form.resume('button');
@@ -184,7 +184,7 @@ class BareBrewDriver implements Bare {
         this.session.progress.next(() =>
           action === 'reset'
             ? void this.form.reset()
-            : this.form.stop('button'),
+            : this.session.stop('button'),
         );
       }
     });
@@ -268,6 +268,8 @@ class BareBrewDriver implements Bare {
           wants: { bloom: false, firstDrip: this.form.drip === undefined },
           oneOfTwoCups: false,
         }),
+        marks: () => [this.form.drip?.seconds ?? 0],
+        clockChanged: () => undefined,
       }),
     );
     this.form = new BrewByHand(this.session, settings);
