@@ -892,31 +892,25 @@ export class BrewBrewingPreparationDeviceComponent
     xenia: XeniaDevice,
     _brew: Brew = null,
   ) {
-    let preparationDeviceNotConnected = false;
+    // Where the check itself breaks off, the machine counts as there.
+    let isThere = true;
     try {
       await this.uiAlert.showLoadingSpinner(
         'PREPARATION_DEVICE.TYPE_XENIA.CHECKING_CONNECTION_TO_PORTAFILTER',
       );
-      await xenia.deviceConnected().then(
-        () => {
-          // No popup needed
-        },
-        () => {
-          preparationDeviceNotConnected = true;
-          if (!search.isGivenBack) {
-            this.uiAlert.showMessage(
-              'PREPARATION_DEVICE.TYPE_XENIA.ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED',
-              'ERROR_OCCURED',
-              undefined,
-              true,
-            );
-          }
-        },
-      );
+      isThere = await search.find();
     } catch (ex) {
       this.uiLog.warn('Xenia - connection check failed', ex);
     }
-    if (preparationDeviceNotConnected || search.isGivenBack) {
+    if (!isThere && !search.isGivenBack) {
+      void this.uiAlert.showMessage(
+        'PREPARATION_DEVICE.TYPE_XENIA.ERROR_CONNECTION_COULD_NOT_BE_ESTABLISHED',
+        'ERROR_OCCURED',
+        undefined,
+        true,
+      );
+    }
+    if (!isThere || search.isGivenBack) {
       await this.uiAlert.hideLoadingSpinner();
       return;
     }
@@ -926,7 +920,7 @@ export class BrewBrewingPreparationDeviceComponent
       'PREPARATION_DEVICE.TYPE_XENIA.GRABING_SCRIPTS',
       true,
     );
-    const areScriptsKnown = await this.loadScripts(search, xenia);
+    const areScriptsKnown = await this.loadScripts(search);
     try {
       // We didn't set any data yet
       if (
@@ -989,12 +983,9 @@ export class BrewBrewingPreparationDeviceComponent
   }
 
   /** Resolves whether the machine has told which scripts it has. */
-  private async loadScripts(
-    search: MachineSearch,
-    xenia: XeniaDevice,
-  ): Promise<boolean> {
+  private async loadScripts(search: MachineSearch): Promise<boolean> {
     try {
-      xenia.mapScriptsAndSaveTemp(await xenia.getScripts());
+      await search.read();
       return true;
     } catch (ex) {
       this.uiLog.warn('Xenia - could not load scripts', ex);

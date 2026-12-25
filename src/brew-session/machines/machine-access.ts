@@ -3,6 +3,7 @@ import type { MeticulousDevice } from '../../classes/preparationDevice/meticulou
 import type { Move2Device } from '../../classes/preparationDevice/move2/move2Device';
 import type { PreparationDevice } from '../../classes/preparationDevice/preparationDevice';
 import type { SanremoYOUDevice } from '../../classes/preparationDevice/sanremo/sanremoYOUDevice';
+import type { XeniaDevice } from '../../classes/preparationDevice/xenia/xeniaDevice';
 import { PreparationDeviceType } from '../../enums/preparationDevice/preparationDeviceType';
 import type { SanremoMachines } from '../../stores/sanremo/sanremo-machines.service';
 
@@ -24,6 +25,8 @@ export interface MachineAccess {
   readonly driver: PreparationDevice;
   /** Resolves whether it answers. */
   readonly find?: () => Promise<boolean>;
+  /** Asks it for what is chosen there. Rejects where it does not tell that. */
+  readonly read?: () => Promise<void>;
   /** Lets go of it, whether it has answered or not. */
   readonly leave?: () => void;
 }
@@ -58,6 +61,14 @@ export function accessTo(
     case PreparationDeviceType.MOVE2: {
       const move2 = driver as Move2Device;
       return { driver, leave: () => move2.destroy() };
+    }
+    case PreparationDeviceType.XENIA: {
+      const xenia = driver as XeniaDevice;
+      return {
+        driver,
+        find: () => answers(xenia.deviceConnected()),
+        read: async () => xenia.mapScriptsAndSaveTemp(await xenia.getScripts()),
+      };
     }
     case PreparationDeviceType.GAGGIUINO:
     case PreparationDeviceType.GAGGIMATE:

@@ -40,6 +40,14 @@ export class MachineSearch {
     return this.access.find();
   }
 
+  /**
+   * Asks the machine for what can be chosen at it: its scripts or profiles, which a start depends
+   * on. Rejects where it does not tell them.
+   */
+  public read(): Promise<void> {
+    return this.access.read();
+  }
+
   /** It has answered, so the brew asks it from now on. */
   public take(): void {
     this.tell({ kind: 'comes', type: this.wanted.type });
