@@ -1,3 +1,4 @@
+import { itKnownWrong } from '../../test-utils/known-wrong';
 import { BrewSessionDriver } from './brew-session-driver';
 import { tapWire } from './fake-network';
 import {
@@ -11,10 +12,12 @@ import {
   aMeticulous,
   CLOSES_SOCKET,
   MachineStub,
+  MeticulousStub,
   OPENS_SOCKET,
   SanremoStub,
 } from './machine-stubs';
 import { MOVE2, Move2Stub } from './move2-stub';
+import { SET_BACK } from './recorded-devices';
 import { useBrewSession } from './use-brew-session';
 import { XeniaStub } from './xenia-stub';
 import { YoumodStub } from './youmod-stub';
@@ -219,6 +222,35 @@ describe('The machine of a brew', () => {
     await driver.wait(5000);
     expect(driver.isCovered()).toBeFalse();
     next.uninstall();
+  });
+
+  describe('that is a Meticulous and off, where another method is chosen before anybody knows that', () => {
+    beforeEach(async () => {
+      await openEspresso({
+        machine: new MeticulousStub({
+          profiles: { a: 'Profile' },
+          unreachable: true,
+          connectsAfter: 20_000,
+        }),
+        otherMethod: {},
+        dose: undefined,
+        unanswered: true,
+      });
+      // It is looked for without a message, so the form is free.
+      expect(driver.machineIs()).toBe('looked for');
+      expect(driver.isCovered()).toBeFalse();
+      await driver.changeMethod();
+      expect(driver.machineIs()).toBeUndefined();
+    });
+
+    itKnownWrong(
+      'does not keep the form from opening to its end, which sets the scale back',
+      'the form waits for the machine that was let go, whose driver never answers any more',
+      async () => {
+        await driver.wait(30_000);
+        expect(driver.result().toScale).toEqual(SET_BACK);
+      },
+    );
   });
 
   describe('that answers late, where another method was chosen and taken back meanwhile', () => {
