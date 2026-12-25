@@ -452,6 +452,20 @@ export const BREW_BAR_CASES: readonly BrewBarCase[] = [
     english: '(Tare) · Resume | Save',
   },
   {
+    name: 'after a brew that is about to save itself',
+    state: doneBy('weightReached'),
+    offers: ['resume', 'tare', 'reset'],
+    facts: { ...WITH_SCALE, savesItself: true },
+    bar: {
+      phase: 'done',
+      side: ['tare', 'resume'],
+      main: 'save',
+      mainLabel: { key: 'SAVE_NOW' },
+    },
+    german: 'Tara · Fortsetzen | Jetzt speichern',
+    english: 'Tare · Resume | Save now',
+  },
+  {
     name: 'a brew that is brought back and cannot go on',
     state: doneBy('button'),
     offers: ['tare', 'reset'],

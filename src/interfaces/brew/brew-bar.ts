@@ -50,6 +50,9 @@ export interface BrewBarButtons {
   readonly preinfusion?: boolean;
 }
 
+/** A brew that its form has been told to save: it is being stored, or it is stored. */
+export type SaveProgress = 'runs' | 'done';
+
 /** What a brew waits for before it can start, or before it does. */
 export interface BrewBarHold {
   /** 'start' where nobody says more than that the brew is starting. */

@@ -216,6 +216,8 @@ export interface BrewBarFacts extends Pick<
   readonly marks: Readonly<Partial<Record<BrewBarMark, number>>>;
   /** The name of the machine at which the shot is started. */
   readonly machine?: string;
+  /** It counts down to a brew that saves itself. */
+  readonly savesItself?: boolean;
 }
 
 /** In the order in which they come in a brew. */
@@ -283,7 +285,12 @@ export function barOf(
         return { phase, side: [], main: 'save' };
       }
       return withTare(
-        { phase, side: offered('resume'), main: 'save' },
+        {
+          phase,
+          side: offered('resume'),
+          main: 'save',
+          ...(facts.savesItself && { mainLabel: { key: 'SAVE_NOW' } }),
+        },
         offers,
         facts,
       );

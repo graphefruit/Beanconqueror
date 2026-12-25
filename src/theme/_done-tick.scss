@@ -1,0 +1,35 @@
+// The word on a key gives way to a tick once what it says is done: it goes up as the tick comes
+// from below, in the same place. With less motion the tick just stands there.
+@mixin word {
+  opacity: 0;
+  animation: word-goes var(--motion-base) var(--motion-ease);
+}
+
+// Its key, or what it stands in there, is the box that it is placed in.
+@mixin tick {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  animation: tick-comes var(--motion-base) var(--motion-ease);
+}
+
+// Once in each stylesheet that has such a key.
+@mixin movement {
+  @keyframes word-goes {
+    from {
+      opacity: 1;
+    }
+
+    to {
+      opacity: 0;
+      transform: translateY(-10px);
+    }
+  }
+
+  @keyframes tick-comes {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+  }
+}

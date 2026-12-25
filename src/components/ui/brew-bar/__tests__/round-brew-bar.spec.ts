@@ -5,7 +5,10 @@ import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 
 import de from '../../../../assets/i18n/de.json';
 import en from '../../../../assets/i18n/en.json';
-import type { BrewBarButtons } from '../../../../interfaces/brew/brew-bar';
+import type {
+  BrewBarButtons,
+  SaveProgress,
+} from '../../../../interfaces/brew/brew-bar';
 import {
   BREW_BAR_CASES,
   type BrewBarCase,
@@ -32,6 +35,7 @@ import { BrewBarComponent } from '../brew-bar.component';
       round
       [buttons]="buttons()"
       [clock]="clock()"
+      [progress]="progress()"
       (pressed)="told.push($event)"
       (corrected)="told.push('correct ' + $event)"
     />
@@ -46,6 +50,7 @@ class HostComponent {
     main: 'start',
   });
   public readonly clock = signal('0:24');
+  public readonly progress = signal<SaveProgress | undefined>(undefined);
   public readonly told: string[] = [];
 }
 
@@ -176,6 +181,63 @@ describe('BrewBarComponent, the round bar', () => {
         expect(shown()).toBe(english);
       });
     }
+  });
+
+  describe('once somebody has tapped "Save"', () => {
+    const AFTER: BrewBarButtons = {
+      phase: 'done',
+      side: ['tare', 'resume'],
+      main: 'save',
+    };
+    const tick = () => element().querySelector('.tick');
+    /** The key as it is drawn, once nothing in it moves any more. */
+    const progress = async (now: SaveProgress | undefined) => {
+      host.progress.set(now);
+      await render();
+      element()
+        .getAnimations({ subtree: true })
+        .forEach((animation) => animation.finish());
+      const main = button('save') ?? button('start');
+      const words = main.querySelector(':scope > span');
+      return {
+        ground: getComputedStyle(main).backgroundColor,
+        words: getComputedStyle(words).opacity,
+        ticks: main.querySelectorAll('.tick').length,
+      };
+    };
+
+    it('stays pressed as long as the brew is stored, then a tick takes the place of the word', async () => {
+      await show(AFTER);
+      const { width } = button('save').getBoundingClientRect();
+      const before = await progress(undefined);
+
+      const runs = await progress('runs');
+      expect([runs.words, runs.ticks]).toEqual(['1', 0]);
+      expect(runs.ground).not.toBe(before.ground);
+
+      expect(await progress('done')).toEqual({
+        ...before,
+        words: '0',
+        ticks: 1,
+      });
+      expect(button('save').getBoundingClientRect().width).toBe(width);
+      const [key, mark] = [button('save'), tick()].map((one) => {
+        const { left, width: wide } = one.getBoundingClientRect();
+        return left + wide / 2;
+      });
+      expect(mark).toBeCloseTo(key, 0);
+    });
+
+    it('shows nothing of it on another key, as "Save" stands in the head before a brew', async () => {
+      await show({ phase: 'before', side: ['tare'], main: 'start' });
+      const before = await progress(undefined);
+
+      for (const now of ['runs', 'done'] as const) {
+        expect(await progress(now))
+          .withContext(now)
+          .toEqual(before);
+      }
+    });
   });
 
   describe('is read out', () => {
