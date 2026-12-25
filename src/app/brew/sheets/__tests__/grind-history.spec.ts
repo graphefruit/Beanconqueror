@@ -143,7 +143,7 @@ describe('the grind sizes of a bean over the form of a brew', () => {
 
     expect(set()).toBe('14');
     expect(said.calls.allArgs().map(([text]) => text)).toEqual([
-      'Grind size 14',
+      'Grind setting 14',
     ]);
     expect(document.activeElement).toBe(word());
   });

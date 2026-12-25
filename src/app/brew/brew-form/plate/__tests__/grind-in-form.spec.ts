@@ -96,10 +96,10 @@ describe('the grind size in the form of a brew', () => {
     expect([field().value, stored()]).toEqual(['15', '15']);
     expect(earlier()).toEqual(['14,5', '16']);
 
-    await tap('Take grind size 16');
+    await tap('Use grind setting 16');
     expect([field().value, stored()]).toEqual(['16', '16']);
     expect(earlier()).toEqual(['14,5', '14']);
-    expect(spoken()).toEqual(['Grind size 15', 'Grind size 16']);
+    expect(spoken()).toEqual(['Grind setting 15', 'Grind setting 16']);
     // One that comes while the last one waits takes its place.
     expect(new Set(said.calls.allArgs().map(([, , id]) => id)).size).toBe(1);
     expect(said.calls.first().args[2]).toBeTruthy();
@@ -122,8 +122,11 @@ describe('the grind size in the form of a brew', () => {
     });
     expect(form.find('app-grind-row .name').innerText.trim()).toBe('clicks');
     await tap('Finer');
-    await tap('Take grind size 24 clicks');
-    expect(spoken()).toEqual(['Grind size 23 clicks', 'Grind size 24 clicks']);
+    await tap('Use grind setting 24 clicks');
+    expect(spoken()).toEqual([
+      'Grind setting 23 clicks',
+      'Grind setting 24 clicks',
+    ]);
   });
 
   it('comes from another bean as long as nobody has ground this one', async () => {
@@ -133,7 +136,7 @@ describe('the grind size in the form of a brew', () => {
 
     expect(field().value).toBe('14');
     expect(buttonName(key('from another bean'))).toContain(
-      'See the grind sizes with this bean',
+      'See the grind settings with this bean',
     );
     await tap('Coarser');
     expect(form.all('app-earlier-grinds')).toEqual([]);
@@ -252,7 +255,7 @@ describe('the grind size in the form of a brew', () => {
       form.find<HTMLTextAreaElement>('app-grind-card textarea').value,
     ).toBe('between 3 and 4');
 
-    await tap('Take grind size a bit below 4');
+    await tap('Use grind setting a bit below 4');
     expect(stored()).toBe('a bit below 4');
     expect(earlier()).toEqual(['between 3 and 4']);
   });

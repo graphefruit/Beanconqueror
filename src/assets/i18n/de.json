@@ -1677,7 +1677,8 @@
         "OF_OTHER_BEAN": "von anderer Bohne",
         "OF_OTHER_BEAN_SHORT": "andere Bohne",
         "SEE_ALL": "Mahlgrade mit dieser Bohne ansehen",
-        "TAKE": "Mahlgrad {{grind}} übernehmen"
+        "TAKE": "Mahlgrad {{grind}} übernehmen",
+        "SAY": "Mahlgrad {{grind}}"
     },
     "BREW_GRIND_HISTORY": {
         "TITLE": "Mahlgrade mit dieser Bohne",

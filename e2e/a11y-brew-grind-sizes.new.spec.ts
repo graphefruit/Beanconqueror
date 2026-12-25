@@ -6,7 +6,7 @@ import { setDarkTheme } from './support/axe';
 import { brewField, openAddBrew } from './support/brew-form';
 import { startWithFirstBrew } from './support/first-brew';
 
-const SHEET = 'Grind sizes with this bean';
+const SHEET = 'Grind settings with this bean';
 const DAY = 86_400;
 
 /** Opens a new brew on a grinder that counts in halves, filled like the first of these brews. */
@@ -44,7 +44,9 @@ test('the grind size is set by a step, a key that is held and a tap on the last 
 
   await page.getByRole('button', { name: 'Finer, to 14', exact: true }).click();
   await expect(grindSize(page)).toHaveValue('14');
-  await expect(page.getByText('Grind size 14', { exact: true })).toBeAttached();
+  await expect(
+    page.getByText('Grind setting 14', { exact: true }),
+  ).toBeAttached();
 
   const coarser = page.getByRole('button', { name: /^Coarser, to/ });
   await coarser.hover();
@@ -61,7 +63,7 @@ test('the grind size is set by a step, a key that is held and a tap on the last 
   await expect(grindSize(page)).toHaveValue(held);
 
   await page
-    .getByRole('button', { name: 'Take grind size 14.5', exact: true })
+    .getByRole('button', { name: 'Use grind setting 14.5', exact: true })
     .click();
   await expect(grindSize(page)).toHaveValue('14.5');
 });
@@ -83,7 +85,7 @@ test('"last" shows what each grind size of the bean has brought, and a tap takes
   }
 
   await page
-    .getByRole('button', { name: /^Take grind size 16, .*28 seconds/ })
+    .getByRole('button', { name: /^Use grind setting 16, .*28 seconds/ })
     .click();
 
   await expect(page.getByRole('heading', { name: SHEET })).toHaveCount(0);

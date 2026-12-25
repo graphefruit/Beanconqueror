@@ -1676,13 +1676,14 @@
         "LAST": "last",
         "OF_OTHER_BEAN": "from another bean",
         "OF_OTHER_BEAN_SHORT": "another bean",
-        "SEE_ALL": "See the grind sizes with this bean",
-        "TAKE": "Take grind size {{grind}}"
+        "SEE_ALL": "See the grind settings with this bean",
+        "TAKE": "Use grind setting {{grind}}",
+        "SAY": "Grind setting {{grind}}"
     },
     "BREW_GRIND_HISTORY": {
-        "TITLE": "Grind sizes with this bean",
+        "TITLE": "Grind settings with this bean",
         "RESULT": "{{amount}} in {{time}}",
-        "SET": "set",
+        "SET": "current",
         "BEST": "Best",
         "NONE": "No brew yet with this bean, grinder and method.",
         "FROM": "{{grind}} comes from {{bean}}, {{when}}.",

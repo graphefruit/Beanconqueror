@@ -78,7 +78,7 @@ describe('the grind sizes of a bean, one brew below the other', () => {
 
   it('are said in English as well', () => {
     expect(row({ best: false }, '', words(CLICKS, FIVE, 'en')).name).toBe(
-      'Take grind size 14.5, 36.4 grams in 28 seconds, Rating 4.5 of 5, today, 07:42',
+      'Use grind setting 14.5, 36.4 grams in 28 seconds, Rating 4.5 of 5, today, 07:42',
     );
   });
 

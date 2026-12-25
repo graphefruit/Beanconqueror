@@ -121,7 +121,7 @@ export class ValueTakes {
     const { grind_size } = this.facts.now().shown.values;
     const grind = saidGrind(grind_size, this.facts.words());
     this.announcer.announce(
-      this.translated('MILL_GRIND_SIZE_SAY', { grind }),
+      this.translated('BREW_GRIND.SAY', { grind }),
       'polite',
       STEPPER_VALUE_KEY,
     );
