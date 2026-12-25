@@ -62,6 +62,65 @@ describe('the form of a brew', () => {
     devices.setScale(null);
   });
 
+  describe('the card of the devices', () => {
+    const card = () => form.find('app-measuring-card');
+    /** What is measured goes into the page with the next frame. */
+    const framed = async () => {
+      await form.drawn();
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    };
+
+    beforeEach(async () => {
+      TestBed.inject(DeviceState).setScale(new FakeScale('mine'));
+      form.session.sources.set(sourcesWith({ scale: true }));
+      await form.filled();
+    });
+
+    afterEach(() => TestBed.inject(DeviceState).setScale(null));
+
+    it('leads into the live view before the shot, and has the values alone in it', async () => {
+      expect(card().querySelectorAll('.lead-on').length).toBe(1);
+      form.session.start();
+      await form.drawn();
+      expect(card().querySelectorAll('.lead-on').length).toBe(0);
+      expect(card().querySelectorAll('app-readings li').length).toBe(1);
+    });
+
+    it('shows the weight that the brew has taken while the scale is ignored', async () => {
+      form.session.start();
+      form.session.send({ weight: 24.4 });
+      form.session.ignoreWeight(true);
+      form.session.send({ weight: 462 });
+      await framed();
+      expect(card().textContent).toContain('24.4');
+      expect(card().textContent).not.toContain('462');
+    });
+
+    it('is left alone while the live view lies over it, and is up to date as that closes', async () => {
+      form.get(BrewFormActions).run({ do: 'live' });
+      await form.drawn();
+      let changes = 0;
+      const watch = new MutationObserver((some) => (changes += some.length));
+      watch.observe(card(), {
+        attributes: true,
+        childList: true,
+        characterData: true,
+        subtree: true,
+      });
+      form.session.start();
+      for (let grams = 0; grams < 100; grams++) {
+        form.session.send({ weight: grams });
+      }
+      await framed();
+      expect(changes).toBe(0);
+      watch.disconnect();
+
+      tap(form.find('app-live-view'), '‹');
+      await framed();
+      expect(card().textContent).toContain('99.0');
+    });
+  });
+
   it('plays a shot with its bar: what stands above changes with it', async () => {
     await form.filled();
     const before = cards();
