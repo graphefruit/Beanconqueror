@@ -43,6 +43,8 @@ export class OpenedBeanChooser {
   public addBean: () => void = () => undefined;
   /** What the sheet has closed with, undefined for nothing. */
   public readonly answers: unknown[] = [];
+  /** How high the sheet is, in px. */
+  public height = 600;
 
   private page?: ComponentFixture<BeanChooserComponent>;
   private readonly sheet: HTMLElement;
@@ -121,8 +123,7 @@ export class OpenedBeanChooser {
   public async open(inputs: Record<string, unknown> = {}): Promise<this> {
     this.page = TestBed.createComponent(BeanChooserComponent);
     this.tell(inputs);
-    this.element.style.cssText =
-      'position: fixed; inset: 0; display: flex; flex-direction: column; width: 390px; height: 600px';
+    this.element.style.cssText = `position: fixed; inset: 0; display: flex; flex-direction: column; width: 390px; height: ${this.height}px`;
     this.sheet.append(this.element);
     document.body.append(this.sheet);
     await this.page.whenStable();
@@ -213,9 +214,14 @@ export class OpenedBeanChooser {
     await this.drawn();
   }
 
+  /** What scrolls between the head and the keys. */
+  public scroller(): Promise<HTMLElement> {
+    return this.element.querySelector('ion-content').getScrollElement();
+  }
+
   /** Whether something comes about while the sheet scrolls. */
   public async until(isSo: () => boolean): Promise<boolean> {
-    for (let i = 0; i < 60 && !isSo(); i++) {
+    for (let i = 0; i < 40 && !isSo(); i++) {
       await this.drawn();
     }
     return isSo();

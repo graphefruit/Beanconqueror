@@ -125,7 +125,7 @@ export class BeanChooserComponent {
 
   protected search(text: string): void {
     this.beans.query.set(text);
-    this.lists()[0]?.showFirst();
+    this.showBeginning();
   }
 
   protected fold(state: FoldedState, isUnfolded: boolean): void {
@@ -138,7 +138,7 @@ export class BeanChooserComponent {
   protected async openFilter(): Promise<void> {
     const { all, countOf } = this.beans;
     if (await this.filter.open({ beans: all(), countOf })) {
-      this.lists()[0]?.showFirst();
+      this.showBeginning();
     }
     this.focusFilter();
   }
@@ -220,6 +220,21 @@ export class BeanChooserComponent {
       ?.addEventListener('ionModalWillPresent', () => twoFramesOn(show), {
         once: true,
       });
+  }
+
+  /** Once the rows are drawn anew: the list that was there can be gone by then. */
+  private showBeginning(): void {
+    afterNextRender(
+      () => {
+        const [list] = this.lists();
+        if (list) {
+          list.showFirst();
+        } else {
+          void this.content().scrollToTop(0);
+        }
+      },
+      { injector: this.injector },
+    );
   }
 
   /** What unfolds at the end of the sheet would lie below it. */

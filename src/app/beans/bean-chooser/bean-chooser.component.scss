@@ -2,6 +2,20 @@ ion-searchbar {
   flex: none;
 }
 
+// Closer together than in a list, which leaves room for its add button; a short word goes to the
+// next line whole.
+app-empty-state {
+  padding-block-end: var(--bq-space-6);
+  hyphenate-limit-chars: 11 4 4;
+  -webkit-hyphenate-limit-before: 4;
+  -webkit-hyphenate-limit-after: 4;
+}
+
+// So its key is in sight in landscape as well.
+app-active-chips + app-empty-state {
+  padding-block-start: var(--bq-space-2);
+}
+
 // A way onwards at the end of the list, as in the other sheets of a brew.
 .way {
   --way-edge: calc(var(--bq-gutter) - var(--bq-space-1) * 2.5);

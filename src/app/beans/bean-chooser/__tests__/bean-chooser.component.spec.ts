@@ -254,6 +254,18 @@ describe('BeanChooserComponent', () => {
       expect(await chooser.until(() => isInSight('Bean 000'))).toBeTrue();
     });
 
+    it('begins at its top again where a search leaves nothing', async () => {
+      chooser = new OpenedBeanChooser(...many(300));
+      chooser.height = 100;
+      await chooser.open({ selectedValues: ['Bean 200'] });
+      const scroller = await chooser.scroller();
+
+      await chooser.search('Mars');
+
+      expect(scroller.scrollHeight).toBeGreaterThan(scroller.clientHeight);
+      expect(await chooser.until(() => scroller.scrollTop === 0)).toBeTrue();
+    });
+
     it('says that nothing was found', async () => {
       chooser = await new OpenedBeanChooser(...many(9)).open();
 
@@ -359,6 +371,19 @@ describe('BeanChooserComponent', () => {
       await chooser.tap(chooser.button('Filter zurücksetzen'));
 
       expect(chooser.names()).toEqual(['Daterra', 'Kiambu']);
+    });
+
+    it('begins at its top again where a filter leaves nothing', async () => {
+      choosing({ only: ['favourite'] });
+      chooser = new OpenedBeanChooser(...many(300));
+      chooser.height = 100;
+      await chooser.open({ selectedValues: ['Bean 200'] });
+      const scroller = await chooser.scroller();
+
+      await openFilter();
+
+      expect(scroller.scrollHeight).toBeGreaterThan(scroller.clientHeight);
+      expect(await chooser.until(() => scroller.scrollTop === 0)).toBeTrue();
     });
 
     it('shows how many are set as it opens, also far down at the chosen bean', async () => {
