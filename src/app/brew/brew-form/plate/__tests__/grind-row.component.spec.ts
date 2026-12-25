@@ -426,6 +426,12 @@ describe('GrindRowComponent', () => {
       size: { ...CLICKS.size, text: '112,5', number: 112.5 },
       mill: { ...COMANDANTE, name: 'Mahlkönig EK43 S', detail: 'Turkish' },
     };
+    /** With burrs that find no room beside the number, whose name does then. */
+    const besideNumber: Record<string, GrindView> = {
+      ofOther: { ...OF_OTHER, mill: longest.mill },
+      ofNone: { ...NONE, mill: longest.mill },
+      foreign: { ...FOREIGN, mill: longest.mill },
+    };
     const SIZES = [
       [PHONE, 100],
       [PHONE, 106],
@@ -449,6 +455,7 @@ describe('GrindRowComponent', () => {
             ...KINDS,
             OF_OTHER,
             longest,
+            ...besideNumber,
           })) {
             await show(grind);
             const context = `${kind}, ${language}`;

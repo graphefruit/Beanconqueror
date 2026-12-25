@@ -5,6 +5,7 @@
   role="group"
   [class.long]="isLong()"
   [class.empty]="isEmpty()"
+  [class.nameless]="view.isOfOtherBean && !view.size.isNamedByUnit"
   [attr.aria-label]="view.size.label | translate"
   (input)="fitWhatIsTyped()"
 >

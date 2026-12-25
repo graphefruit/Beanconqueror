@@ -178,6 +178,11 @@ app-step-buttons {
       margin-block-end: calc(var(--bq-space-1) * -0.55);
     }
 
+    // The grinder below it and the keys say what it is, so the words beside it stay whole.
+    &.nameless .size {
+      --name-shown: none;
+    }
+
     app-earlier-grinds {
       --low: var(--low-beside-unit, calc(var(--bq-space-1) * 0.75));
     }
