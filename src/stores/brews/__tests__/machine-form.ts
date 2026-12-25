@@ -32,6 +32,7 @@ import {
   stepWithMachine,
   withMachine,
   withMachineParams,
+  withStartStop,
   withStop,
 } from '../machine-choice-rules';
 import { draftWith, entryWith, shotWith } from './played-brew';
@@ -58,6 +59,11 @@ export interface Opening {
 }
 
 type Names = MachineTold['names'];
+type Stop = [weight: number | undefined, from: BrewEntry['stopFrom']];
+
+function stopOf({ machine, stopFrom }: BrewEntry): Stop {
+  return [machineStop(machine, MACHINE_FACES)?.now?.weight, stopFrom];
+}
 
 /**
  * The form of a brew as far as its machine goes: it keeps the entry as the state of the form
@@ -175,9 +181,18 @@ export class MachineForm {
   }
 
   /** What the app would stop the machine at, and where that comes from. */
-  public get stop(): [number | undefined, BrewEntry['stopFrom']] {
-    const { machine, stopFrom } = this.entry;
-    return [machineStop(machine, MACHINE_FACES)?.now?.weight, stopFrom];
+  public get stop(): Stop {
+    return stopOf(this.entry);
+  }
+
+  /** The weight to be had in the place of one that was typed; undefined for none. */
+  public get offered(): Stop | undefined {
+    const offer = withStartStop(this.entry, this.sources());
+    return offer === this.entry ? undefined : stopOf(offer);
+  }
+
+  public takesOffered(): this {
+    return this.takes(withStartStop(this.entry, this.sources()));
   }
 
   public sources(): MachineSources {

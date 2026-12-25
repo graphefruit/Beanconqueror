@@ -16,6 +16,7 @@ import {
   ChosenStop,
   chosenStop,
   newBrewStop,
+  StartStop,
 } from '../preparations/stop-weight-rules';
 import type { BrewDraft } from './brew-draft';
 import { takenMachine, valuesOfBrew } from './brew-draft-rules';
@@ -212,18 +213,21 @@ function stillThere(
 
 /** The settings of a brew that has none of this kind of machine yet. */
 function begun(draft: BrewDraft, sources: MachineSources): Held | undefined {
-  const { faces, told, from } = sources;
+  const { faces, told } = sources;
   const type = kindOf(sources);
   const params = faces[type]?.first(taken(type, draft, sources), told);
   if (!params) {
     return undefined;
   }
   const machine: IPreparationDeviceBrew = { type, params };
-  const keepsStop =
-    draft.entry === 'edit' || (draft.entry === 'repeat' && from !== undefined);
-  return keepsStop
+  return draft.entry === 'edit' || repeats(draft, sources)
     ? { machine, stopFrom: isStopped(machine, faces) ? 'form' : undefined }
     : withStart(machine, draft, sources);
+}
+
+/** Whether a brew has its weight from the one that it repeats: no longer with another method. */
+function repeats({ entry }: BrewDraft, { from }: MachineSources): boolean {
+  return entry === 'repeat' && from !== undefined;
 }
 
 /**
@@ -266,9 +270,21 @@ function follows(
  */
 function withStart(
   machine: IPreparationDeviceBrew,
-  { values }: BrewDraft,
-  { method, faces, brewsOf }: MachineSources,
+  draft: BrewDraft,
+  sources: MachineSources,
 ): Held {
+  const { faces } = sources;
+  const start = startOnPage(machine, draft, sources);
+  return start
+    ? { machine: stoppedAt(machine, start, faces), stopFrom: start.from }
+    : { machine, stopFrom: isStopped(machine, faces) ? 'last' : undefined };
+}
+
+function startOnPage(
+  machine: IPreparationDeviceBrew,
+  { values }: BrewDraft,
+  { method, brewsOf }: MachineSources,
+): StartStop | undefined {
   const { customParams } = method.connectedPreparationDevice;
   const start = newBrewStop(
     {
@@ -279,9 +295,7 @@ function withStart(
     },
     brewsOf,
   );
-  return typeof start === 'object'
-    ? { machine: stoppedAt(machine, start, faces), stopFrom: start.from }
-    : { machine, stopFrom: isStopped(machine, faces) ? 'last' : undefined };
+  return typeof start === 'object' ? start : undefined;
 }
 
 /** The weight that the app stops a machine at, whichever that is. */
@@ -388,15 +402,57 @@ export function withStop(
     : entry;
 }
 
-/** The weight that the brew would have if nobody had typed one: to be offered, and taken. */
+/**
+ * The entry with the weight to be had in the place of one that was typed: to be offered, and
+ * taken. It is the same entry where nobody knows another weight; "off" is none.
+ */
 export function withStartStop(
   entry: BrewEntry,
   sources: MachineSources,
 ): BrewEntry {
-  const { machine, draft } = entry;
-  return machine
-    ? withoutMissing({ ...entry, ...withStart(machine, draft, sources) })
+  const { machine } = entry;
+  const { faces } = sources;
+  const { weight = 0, from } = startOf(entry, sources) ?? {};
+  return weight > 0 && weight !== machineStop(machine, faces).now.weight
+    ? {
+        ...entry,
+        machine: stoppedAt(machine, { weight }, faces),
+        stopFrom: from,
+      }
     : entry;
+}
+
+/**
+ * That of the brew that is repeated, else the one on the page of the machine. Where that has
+ * none it is the one of the brew that the settings are from, for its own program or place. A
+ * stored brew begins with none.
+ */
+function startOf(
+  { machine, stopFrom, draft }: BrewEntry,
+  sources: MachineSources,
+): { readonly weight: number; readonly from: StopFrom } | undefined {
+  const { faces } = sources;
+  const isTyped = stopFrom === 'own' && machineStop(machine, faces)?.now;
+  if (!isTyped || draft.entry === 'edit') {
+    return undefined;
+  }
+  const params = taken(machine.type as Kind, draft, sources);
+  const earlier = params && { ...machine, params };
+  const weight = machineStop(earlier, faces)?.now?.weight;
+  if (weight !== undefined && repeats(draft, sources)) {
+    return { weight, from: 'form' };
+  }
+  const isSame =
+    weight !== undefined && programOrPlace(earlier) === programOrPlace(machine);
+  return (
+    startOnPage(machine, draft, sources) ??
+    (isSame ? { weight, from: 'last' } : undefined)
+  );
+}
+
+/** A place of a Sanremo YOU is no program; the app knows it by its number alone. */
+function programOrPlace(machine: IPreparationDeviceBrew): unknown {
+  return programOf(machine) ?? (machine.params as { slot?: unknown }).slot;
 }
 
 function withoutMissing(entry: BrewEntry): BrewEntry {
