@@ -4,7 +4,7 @@ import { PreparationDeviceType } from '../../enums/preparationDevice/preparation
 import { BrewSources } from '../brew-sources';
 import type { ConnectedForBrew } from '../rules/measure-sources';
 
-const { SANREMO_YOU, MOVE2 } = PreparationDeviceType;
+const { METICULOUS, MOVE2, SANREMO_YOU } = PreparationDeviceType;
 
 /** Who delivers which value follows from the rules; this is about when they are asked. */
 describe('BrewSources', () => {
@@ -163,13 +163,63 @@ describe('BrewSources', () => {
       expect(machineIs()).toBe('gone');
     });
 
-    it('that could not be reached say that it is missing, until it answers', () => {
+    it('that could not be reached say that it is missing, also once that is told as a loss', () => {
       sources.hold();
       sources.machineUnreachable();
+      sources.machineLost();
       expect(machineIs()).toBe('missing');
 
       sources.machineAnswered();
+      sources.machineLost();
+      expect(machineIs()).toBe('gone');
+    });
+
+    it('that answers no more say so until it sends something again, or the recording is thrown away', () => {
+      sources.hold();
+      sources.machineLost();
+      expect(machineIs()).toBe('gone');
+      expect(sources.current().clock)
+        .withContext('nobody measures then')
+        .toBeNull();
+
+      sources.machineAnswered();
       expect(machineIs()).toBe('there');
+
+      sources.machineLost();
+      sources.release();
+      expect(machineIs()).toBe('there');
+    });
+
+    describe('that was looked for in vain before the brew', () => {
+      beforeEach(() => connect({ machineAway: true, thermometer: true }));
+
+      it('take what it sends all the same, from its first reading on', () => {
+        sources.hold();
+        sources.machineAnswered();
+        expect(machineIs()).toBe('there');
+        expect(pressure()).toBe('machine');
+
+        sources.machineLost();
+        expect(machineIs()).toBe('gone');
+      });
+
+      it('begin with all of it where it answers before its shot', () => {
+        connect({ machine: METICULOUS, scale: true });
+        sources.machineUnreachable();
+        sources.hold();
+        expect(sources.current().weight).toBe('scale');
+
+        sources.machineReachable();
+        expect(sources.current().weight).toBe('machine');
+        expect(machineIs()).toBe('there');
+      });
+
+      it('take nothing of that into the next brew, which it has to answer as well', () => {
+        sources.hold();
+        sources.machineAnswered();
+        sources.hold();
+        expect(machineIs()).toBe('missing');
+      });
     });
   });
 

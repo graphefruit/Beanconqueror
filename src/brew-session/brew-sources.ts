@@ -8,6 +8,18 @@ import {
 } from './rules/measure-sources';
 
 /**
+ * What a brew knows of its machine beyond the connection to it, which only says how the last
+ * search for it went.
+ */
+type MachineNews =
+  /** It could not be reached as the brew began, and has sent nothing since. */
+  | 'unreachable'
+  /** It answers no more. */
+  | 'lost'
+  /** It sends something, though the last search for it was in vain. */
+  | 'sends';
+
+/**
  * Which device each value of an open brew comes from. Before a recording that
  * follows whatever is connected and chosen; from hold() until release() whoever
  * measures a value goes on with it.
@@ -15,16 +27,16 @@ import {
 export class BrewSources {
   /** The last answer of a recording, undefined without one. */
   private readonly held = signal<MeasureSources | undefined>(undefined);
-  /** The brew began without its machine, which has sent nothing since. */
-  private readonly machineMissing = signal(false);
+  /** Undefined where its connection says all. */
+  private readonly machineNews = signal<MachineNews | undefined>(undefined);
   public readonly current: Signal<MeasureSources> = computed(() => {
     const held = this.held();
     const connected = this.connected();
-    const machineMissing = this.machineMissing();
+    const news = this.machineNews();
     const now = {
       ...connected,
-      machineAway: connected.machineAway || machineMissing,
-      machineMissing,
+      machineAway: news ? news !== 'sends' : connected.machineAway,
+      machineMissing: news === 'unreachable',
     };
     return held ? recordingSources(held, now) : sourcesOf(now);
   });
@@ -34,8 +46,11 @@ export class BrewSources {
 
   /** A recording begins with what is connected now, whatever the one before held. */
   public hold(): void {
-    this.held.set(undefined);
-    this.held.set(untracked(this.current));
+    if (untracked(this.machineNews) === 'sends') {
+      // That was in the recording before.
+      this.machineNews.set(undefined);
+    }
+    this.holdAnew();
   }
 
   /**
@@ -54,13 +69,25 @@ export class BrewSources {
    * its place, as far as it can, also once the machine answers.
    */
   public machineUnreachable(): void {
-    this.machineMissing.set(true);
+    this.machineNews.set('unreachable');
     this.follow();
+  }
+
+  /**
+   * It answers no more, though it may count as connected: its values have a gap until it sends
+   * something again.
+   */
+  public machineLost(): void {
+    // Of one that could not be reached this is no news.
+    if (untracked(this.machineNews) !== 'unreachable') {
+      this.machineNews.set('lost');
+    }
   }
 
   /** It sends something: the brew takes from it what nobody else measures. */
   public machineAnswered(): void {
-    this.machineMissing.set(false);
+    const { machineAway } = untracked(this.connected);
+    this.machineNews.set(machineAway ? 'sends' : undefined);
     if (untracked(this.held)?.machineMissing) {
       this.follow();
     }
@@ -68,12 +95,17 @@ export class BrewSources {
 
   /** It answers a moment after the start, so the recording begins with it after all. */
   public machineReachable(): void {
-    this.machineAnswered();
-    this.hold();
+    this.machineNews.set('sends');
+    this.holdAnew();
   }
 
   public release(): void {
-    this.machineMissing.set(false);
+    this.machineNews.set(undefined);
     this.held.set(undefined);
+  }
+
+  private holdAnew(): void {
+    this.held.set(undefined);
+    this.held.set(untracked(this.current));
   }
 }

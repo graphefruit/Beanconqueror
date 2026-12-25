@@ -1764,6 +1764,12 @@ something: a view leaves its values out, as nobody waits for them. The second is
 (`away`), and its values keep their places, as they go on once it is back. The form of
 today shows both alike.
 
+The connection of a machine only says how the last search for it went. A brew hears more:
+that it answers no more (`machineLost()`), which counts as away until it sends something
+again, and that it sends something although it was looked for in vain (`machineAnswered()`).
+Nobody calls the first of them for the form of today: what that offers, says and shows
+would change with a loss.
+
 An attempt to connect can take seconds to fail, and the coffee is in the cup by
 then. So a Meticulous whose connection has broken since the form opened, as its
 driver knows, counts as out of reach from the tap on (`isAway()` of its part): the
