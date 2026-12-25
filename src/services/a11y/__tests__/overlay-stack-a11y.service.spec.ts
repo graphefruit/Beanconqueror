@@ -10,6 +10,7 @@ interface FakeOverlay extends HTMLElement {
   backdropBreakpoint?: number;
   focusTrap?: boolean;
   endsAbove?: HTMLElement;
+  isInReach?: boolean;
 }
 
 type Phase = 'WillPresent' | 'DidPresent' | 'WillDismiss' | 'DidDismiss';
@@ -63,7 +64,7 @@ describe('OverlayStackA11yService', () => {
 
   /**
    * Like Ionic's controllers: appended to ion-app, hidden, next stack index.
-   * As in Ionic, modals and popovers render into a shadow root.
+   * As in Ionic, modals, popovers and toasts render into a shadow root.
    */
   function create(
     tag = 'ion-modal',
@@ -71,7 +72,7 @@ describe('OverlayStackA11yService', () => {
     parent: Element = app,
   ): FakeOverlay {
     const overlay = doc.createElement(tag) as FakeOverlay;
-    if (tag === 'ion-modal' || tag === 'ion-popover') {
+    if (['ion-modal', 'ion-popover', 'ion-toast'].includes(tag)) {
       overlay.attachShadow({ mode: 'open' });
     }
     overlay.classList.add('overlay-hidden');
@@ -885,6 +886,132 @@ describe('OverlayStackA11yService', () => {
     });
   });
 
+  /** As Ionic renders each modal: a wrapper that calls itself a modal dialog. */
+  async function presentDialog(
+    properties: Partial<FakeOverlay> = {},
+  ): Promise<FakeOverlay> {
+    const overlay = create('ion-modal', properties);
+    const dialog = doc.createElement('div');
+    dialog.setAttribute('role', 'dialog');
+    dialog.setAttribute('aria-modal', 'true');
+    overlay.shadowRoot.append(dialog);
+    startPresenting(overlay);
+    finishPresenting(overlay);
+    await mutationsDelivered();
+    return overlay;
+  }
+
+  function isModal(overlay: FakeOverlay): boolean {
+    return (
+      overlay.shadowRoot
+        .querySelector('[role="dialog"]')
+        .getAttribute('aria-modal') === 'true'
+    );
+  }
+
+  describe('with a message whose keys stay in reach', () => {
+    const NO_TRAP = 'ion-disable-focus-trap';
+    const presentMessage = () => present('ion-toast', { isInReach: true });
+
+    it('lets the focus out of the dialog below it as long as it stands', async () => {
+      const form = await presentDialog();
+      expect([isModal(form), form.classList.contains(NO_TRAP)]).toEqual([
+        true,
+        false,
+      ]);
+
+      const message = await presentMessage();
+      expect([isModal(form), form.classList.contains(NO_TRAP)]).toEqual([
+        false,
+        true,
+      ]);
+      expect([form, message, page].map(state)).toEqual([
+        UNTOUCHED,
+        UNTOUCHED,
+        CONCEALED,
+      ]);
+
+      fire(message, 'WillDismiss');
+      expect([isModal(form), form.classList.contains(NO_TRAP)]).toEqual([
+        true,
+        false,
+      ]);
+    });
+
+    it('has a focus guard before the dialog, between both and after the message', async () => {
+      const form = await presentDialog();
+      const message = await presentMessage();
+      const [before, between, after] = focusGuards();
+
+      expect(focusGuards().length).toBe(3);
+      expect(form.previousElementSibling).toBe(before);
+      expect(form.nextElementSibling).toBe(between);
+      expect(message.previousElementSibling).toBe(between);
+      expect(message.nextElementSibling).toBe(after);
+
+      await dismiss(message);
+      expect(guarded(form)).toBeTrue();
+    });
+
+    it('stays beside the sheet that opens over the dialog, and beside the bar in use', async () => {
+      const form = await presentDialog();
+      form.innerHTML = '<footer></footer>';
+      const message = await presentMessage();
+      const sheet = await presentDialog({
+        endsAbove: form.querySelector('footer'),
+        focusTrap: false,
+      });
+
+      expect([form, sheet].map(isModal)).toEqual([false, false]);
+      expect(
+        [...app.children].map((child) =>
+          child.localName === 'div' ? 'guard or page' : child.localName,
+        ),
+      ).toEqual([
+        'guard or page',
+        'guard or page',
+        'ion-modal',
+        'guard or page',
+        'ion-toast',
+        'guard or page',
+        'ion-modal',
+        'guard or page',
+      ]);
+
+      await dismiss(sheet);
+      expect(message.previousElementSibling).toBe(form.nextElementSibling);
+      expect(focusGuards().length).toBe(3);
+    });
+
+    it('is of no account over a page, over an alert or without that word', async () => {
+      const message = await presentMessage();
+      expect(state(page)).toEqual(UNTOUCHED);
+      expect(focusGuards()).toEqual([]);
+
+      const question = await present('ion-alert');
+      expect(focusGuards()).toEqual([]);
+      expect(question.classList).not.toContain(NO_TRAP);
+      await dismiss(question);
+      await dismiss(message);
+
+      const form = await presentDialog();
+      await present('ion-toast');
+      expect(isModal(form)).toBeTrue();
+      expect(guarded(form)).toBeTrue();
+    });
+
+    it('is forgotten where it leaves the DOM without closing', async () => {
+      const form = await presentDialog();
+      const message = await presentMessage();
+
+      message.remove();
+      await mutationsDelivered();
+
+      expect(isModal(form)).toBeTrue();
+      expect(guarded(form)).toBeTrue();
+    });
+  });
+
   describe('with a sheet that ends above what stays in use', () => {
     const NO_TRAP = 'ion-disable-focus-trap';
     let form: FakeOverlay;
@@ -892,32 +1019,9 @@ describe('OverlayStackA11yService', () => {
     let paper: HTMLElement;
     let bar: HTMLElement;
 
-    /** As Ionic renders each modal: a wrapper that calls itself a modal dialog. */
-    async function presentDialog(
-      properties: Partial<FakeOverlay> = {},
-    ): Promise<FakeOverlay> {
-      const overlay = create('ion-modal', properties);
-      const dialog = doc.createElement('div');
-      dialog.setAttribute('role', 'dialog');
-      dialog.setAttribute('aria-modal', 'true');
-      overlay.shadowRoot.append(dialog);
-      startPresenting(overlay);
-      finishPresenting(overlay);
-      await mutationsDelivered();
-      return overlay;
-    }
-
     /** `openSheet` with `above`: Ionic does not hold the focus in it. */
     function presentAbove(endsAbove: HTMLElement): Promise<FakeOverlay> {
       return presentDialog({ endsAbove, focusTrap: false });
-    }
-
-    function isModal(overlay: FakeOverlay): boolean {
-      return (
-        overlay.shadowRoot
-          .querySelector('[role="dialog"]')
-          .getAttribute('aria-modal') === 'true'
-      );
     }
 
     beforeEach(async () => {
