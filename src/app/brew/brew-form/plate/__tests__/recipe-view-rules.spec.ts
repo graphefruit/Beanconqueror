@@ -191,7 +191,7 @@ describe('the recipe on the plate', () => {
     const EMPTY = new Map([
       ...FILTER,
       view('grind_weight', ''),
-      view('grind_size', ''),
+      view('grind_size', '', { keyboard: 'text' }),
       view('brew_quantity', ''),
     ]);
     const FULL = new Map(FILTER);
@@ -210,9 +210,15 @@ describe('the recipe on the plate', () => {
           inWords: true,
         }),
       );
-      expect(dose?.text).toBe('');
+      expect([dose?.text, dose?.inWords]).toEqual(['', undefined]);
       // It has a place of its own in the card of the recipe then.
       expect(beside).toBeUndefined();
+    });
+
+    it('has the keyboard for numbers for a grind size where the user wants that', () => {
+      const views = new Map(EMPTY);
+      views.set(...view('grind_size', '', { keyboard: 'decimal' }));
+      expect(row({ views }).grind?.inWords).toBeUndefined();
     });
 
     it('does so until it has all of them, and longer where somebody goes on typing', () => {

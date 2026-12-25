@@ -84,7 +84,7 @@ function numberOf({
       isNamedByUnit: !!unit && text !== '',
       state,
       fresh,
-      inWords: !words.grindAsNumber,
+      inWords: size.keyboard === 'text',
     },
   };
 }
