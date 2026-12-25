@@ -6,6 +6,7 @@ import {
 } from '../../../../../components/ui/select-on-focus/__tests__/tap-field';
 import type { FieldView } from '../../../../../stores/brews/field-view';
 import { DrawnPart } from '../../../../../test-utils/drawn-part';
+import { useSilentMoves } from '../../../../../test-utils/silent-moves';
 import { typeText } from '../../../../../test-utils/type-into';
 import type { Told } from '../../told';
 import { FieldCellComponent } from '../field-cell.component';
@@ -45,6 +46,8 @@ class HostComponent {
 
 describe('FieldCellComponent', () => {
   let page: DrawnPart<HostComponent>;
+
+  useSilentMoves();
 
   beforeEach(async () => {
     page = new DrawnPart();
@@ -393,6 +396,23 @@ describe('FieldCellComponent', () => {
     expect(group()).toBe(
       'Mühlen\u00adgeschwindigkeit: 900 Umdrehungen pro Minute',
     );
+  });
+
+  it('tells what was typed before nobody can type there any more, as where a scale comes into the shot', async () => {
+    await type('850');
+
+    await show({
+      ...SPEED,
+      text: 'läuft',
+      unit: undefined,
+      unitSaid: undefined,
+      state: 'runs',
+    });
+
+    expect(page.host.told).toEqual([
+      { do: 'enter', field: 'mill_speed', text: '850' },
+    ]);
+    expect(group()).toBe('Mühlen\u00adgeschwindigkeit: läuft');
   });
 
   it('has a place for a key at its end, also while it is only to read', async () => {

@@ -3,16 +3,20 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
+  ElementRef,
   inject,
   Injector,
   input,
   output,
   signal,
+  untracked,
 } from '@angular/core';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { CellComponent } from '../../../../components/ui/cell/cell.component';
+import { isField, leaveField } from '../../../../services/a11y/leave-field';
 import {
   BREW_FIELDS,
   type BrewFieldKey,
@@ -109,6 +113,16 @@ export class FieldCellComponent {
     return text;
   };
 
+  public constructor() {
+    const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+    // Runs before the field gives way to a text: WebKit would tell nothing of it any more.
+    effect(() => {
+      if (this.view().state !== 'open') {
+        untracked(() => leaveField(host));
+      }
+    });
+  }
+
   protected type(text: string): void {
     this.typed.set(text);
   }
@@ -138,10 +152,7 @@ export class FieldCellComponent {
   protected end(event: Event): void {
     const { target, defaultPrevented } = event;
     const isWriting = (event as KeyboardEvent).isComposing;
-    const isField =
-      target instanceof HTMLInputElement ||
-      target instanceof HTMLTextAreaElement;
-    if (isField && !this.isNote() && !defaultPrevented && !isWriting) {
+    if (isField(target) && !this.isNote() && !defaultPrevented && !isWriting) {
       target.blur();
     }
   }
