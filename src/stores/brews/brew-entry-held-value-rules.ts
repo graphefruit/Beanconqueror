@@ -16,11 +16,16 @@ import type {
   NextHeld,
 } from './brew-entry-held';
 import { askedFor } from './brew-entry-held-rules';
-import { enter, FieldInput } from './brew-entry-rules';
+import { enter, type FieldInput, type ShownValues } from './brew-entry-rules';
 import { withClocks } from './brew-entry-save-rules';
 import type { FieldOfKind } from './brew-fields';
 import { targetOf } from './brew-target-rules';
-import { FieldWriting, readField, TypedField } from './field-text-rules';
+import {
+  readField,
+  timeIn,
+  type FieldWriting,
+  type TypedField,
+} from './field-text-rules';
 import {
   steppedInBrew,
   type CountedGrind,
@@ -237,4 +242,21 @@ export function withParams(
       isChoiceGone: false,
     },
   };
+}
+
+/** The times that are marked in the bar and in the curve of a brew. */
+export interface TakenMoments {
+  readonly bloom?: ClockTime;
+  readonly firstDrip?: ClockTime;
+}
+
+/** Those that were taken in this brew, typed or put right; one from an earlier brew is none. */
+export function takenMoments({ values, from }: ShownValues): TakenMoments {
+  const taken = (field: FieldOfKind<'time'>): ClockTime | undefined =>
+    from[field] === 'prefilled' || from[field] === 'empty'
+      ? undefined
+      : timeIn(field, values);
+  const bloom = taken('coffee_blooming_time');
+  const firstDrip = taken('coffee_first_drip_time');
+  return { ...(bloom && { bloom }), ...(firstDrip && { firstDrip }) };
 }

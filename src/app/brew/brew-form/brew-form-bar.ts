@@ -5,7 +5,6 @@ import { keptView } from '../../../classes/angular/kept-view';
 import type { BrewBarMark } from '../../../interfaces/brew/brew-bar';
 import { barOf, brewBarClock } from '../../../stores/brews/brew-bar-rules';
 import type { FieldOfKind } from '../../../stores/brews/brew-fields';
-import { timeIn } from '../../../stores/brews/field-text-rules';
 import { BrewEntryState } from './brew-entry-state';
 import { BrewFormDevices } from './brew-form-devices';
 import { BREW_SESSION } from './brew-form-session';
@@ -28,6 +27,7 @@ export class BrewFormBar {
   public readonly buttons = keptView(() => {
     const { machine } = this.devices.facts();
     const { startLabel } = this.view.machine();
+    const { bloom, firstDrip } = this.brew.moments();
     const isImported =
       machine?.connected === true &&
       MACHINE_CAPABILITIES[machine.type]?.importOnly === true;
@@ -35,7 +35,10 @@ export class BrewFormBar {
       sources: this.session.sources(),
       busy: this.session.busy(),
       canTare: this.devices.canTare(),
-      marks: this.marks(),
+      marks: {
+        ...(bloom && { bloom: bloom.seconds }),
+        ...(firstDrip && { drip: firstDrip.seconds }),
+      },
       importOffered: isImported,
       ...(startLabel && { startLabel }),
       ...(machine && { machine: machine.name }),
@@ -46,15 +49,4 @@ export class BrewFormBar {
   public readonly clock = computed(() =>
     brewBarClock(this.session.clock.seconds()),
   );
-
-  /** What was taken in this brew, or put right; a time taken over from an earlier one is none. */
-  private marks(): Partial<Record<BrewBarMark, number>> {
-    const { values, from } = this.brew.shown();
-    const taken = Object.entries(MARK_FIELDS).filter(([, field]) =>
-      ['measured', 'own'].includes(from[field]),
-    );
-    return Object.fromEntries(
-      taken.map(([mark, field]) => [mark, timeIn(field, values).seconds]),
-    );
-  }
 }

@@ -179,6 +179,16 @@ describe('what the parts of the form are given', () => {
 
     expect(form.get(BrewFormBar).buttons().times).toEqual({ bloom: '0:35' });
     expect(form.get(BrewFormBar).clock()).toBe('0:35');
+
+    // Put right, it is another one there and in the curve.
+    form.get(BrewEntryEditor).type('coffee_blooming_time', '40');
+    expect(form.get(BrewFormBar).buttons().times).toEqual({ bloom: '0:40' });
+    expect(
+      form
+        .get(BrewFormChart)
+        .marks()
+        .map(({ figure }) => figure),
+    ).toEqual(['0:40']);
   });
 });
 

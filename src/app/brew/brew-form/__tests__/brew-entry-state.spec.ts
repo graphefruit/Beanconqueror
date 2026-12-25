@@ -241,6 +241,31 @@ describe('what a field shows from the opening of a brew to its end', () => {
   });
 });
 
+describe('the moments that are marked in a brew', () => {
+  it('are those that were taken in it, typed or put right, but none of an earlier one', () => {
+    const brew = pourOver({
+      brews: [
+        brewAt(10, {
+          bean: 'kenya',
+          method_of_preparation: 'v60',
+          mill: 'comandante',
+          coffee_blooming_time: 40,
+          coffee_first_drip_time: 6,
+        }),
+      ],
+      settings: settings(true),
+    });
+    expect(brew.text('coffee_blooming_time')).toBe('0:40,0');
+    expect(brew.state.moments()).toEqual({});
+
+    brew.session.start();
+    brew.measures({ bloom: at(35), firstDrip: at(4) });
+    brew.editor.type('coffee_first_drip_time', '7');
+
+    expect(brew.state.moments()).toEqual({ bloom: at(35), firstDrip: at(7) });
+  });
+});
+
 describe('a choice in the form of a brew', () => {
   const NAMED: Record<DraftChange['of'], string> = {
     bean_type: 'bean',

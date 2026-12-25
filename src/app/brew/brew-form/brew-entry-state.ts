@@ -30,6 +30,7 @@ import {
 } from '../../../stores/brews/brew-entry-held-rules';
 import {
   stepOf,
+  takenMoments,
   targetOfHeld,
   writingOf,
 } from '../../../stores/brews/brew-entry-held-value-rules';
@@ -120,6 +121,8 @@ export class BrewEntryState {
   public readonly shown = computed(() =>
     shownValues(this.whole(), this.measured()),
   );
+  /** Bloom and first drip as they are marked. */
+  public readonly moments = computed(() => takenMoments(this.shown()));
   /** How what is typed is read, and what is shown is written. */
   public readonly writing = computed(() =>
     writingOf(this.held(), this.asked()),
