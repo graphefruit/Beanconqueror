@@ -339,7 +339,7 @@ describe('Ending a brew by the pressure of its machine', () => {
     });
   });
 
-  it('waits for ten seconds of pressure, also in an edited brew that goes on from its time', async () => {
+  test('waits for ten seconds of pressure, also in an edited brew that goes on from its time', async () => {
     const move2 = new Move2Stub();
     await driver.open({
       mode: 'edit',
@@ -358,7 +358,7 @@ describe('Ending a brew by the pressure of its machine', () => {
     expect(phase()).toBe('done');
   });
 
-  it('counts the pressure in the graph of an edited brew that goes on', async () => {
+  test('counts the pressure in the graph of an edited brew that goes on', async () => {
     const before = new RecorderByHand();
     for (let ms = 0; ms < 10_000; ms += 100) {
       before.at(ms);
