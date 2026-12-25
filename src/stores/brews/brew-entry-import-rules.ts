@@ -27,9 +27,11 @@ export interface ImportSources extends Pick<DraftStart, 'milliseconds'> {
   readonly hasFirstDrip: boolean;
   /** What lies in the brew session: a shot, or only a time typed before the start. */
   readonly inSession: Pick<UndoStep, 'shot' | 'time'>;
-  /** The import that this one takes the place of; nothing of it stays. */
+  /** The import that this one takes the place of; nothing of it stays, corrected or not. */
   readonly earlier?: UndoStep;
 }
+
+const NO_TIME: ClockTime = { seconds: 0, milliseconds: 0 };
 
 export interface TakenShot {
   /** `after` is the entry from now on. Its undo takes back all imports up to this one. */
@@ -46,7 +48,8 @@ export function withImport(
 ): TakenShot {
   const { bean, inSession, earlier } = sources;
   const before = earlier ? undone(entry, earlier) : entry;
-  const had = pick(earlier ?? inSession, ['shot', 'time']);
+  const { shot: recorded, time = NO_TIME } = earlier ?? inSession;
+  const had = recorded ? { shot: recorded } : { time };
   const measured = toldBy(shot, sources);
   const isMeasured = (field: DraftField) =>
     measuredFor(field, measured) !== undefined;
@@ -63,7 +66,7 @@ export function withImport(
   return {
     step: { before, after, ...had },
     loaded: {
-      measured: { ...had.shot?.measured, ...measured },
+      measured: { ...recorded?.measured, ...measured },
       flow: shot.flow,
     },
   };

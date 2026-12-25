@@ -14,7 +14,7 @@ import {
 import type { BrewEntry } from '../brew-entry';
 import { withImport } from '../brew-entry-import-rules';
 import { asOpened, storedLayers } from '../brew-entry-rules';
-import { withChoice } from '../brew-entry-undo-rules';
+import { undone, withChoice } from '../brew-entry-undo-rules';
 import { prefillIndex } from '../brew-prefill-index';
 import { machineChoice, machineOf } from '../machine-choice-rules';
 import {
@@ -158,6 +158,16 @@ function shown(brew: PlayedBrew) {
   return Object.fromEntries(
     BROUGHT.map((field) => [field, brew.shows(field)[0]]),
   );
+}
+
+/** Puts right all that a shot can have measured. */
+function corrects(brew: PlayedBrew): PlayedBrew {
+  return brew
+    .types('brew_beverage_quantity', { brew_beverage_quantity: 35 })
+    .types('coffee_first_drip_time', { coffee_first_drip_time: 7 })
+    .types('coffee_blooming_time', { coffee_blooming_time: 3 })
+    .types('brew_temperature', { brew_temperature: 93 })
+    .types('pressure_profile', { pressure_profile: 'put right since' });
 }
 
 const UNCHANGED = Object.fromEntries(
@@ -468,12 +478,12 @@ describe('a brew that takes a shot of its machine over', () => {
       expect(brew.shows('coffee_first_drip_time')).toEqual([0, 'measured']);
     });
 
-    it('has it back with "Undo", as it was', () => {
+    it('has it back with "Undo", as it was, whatever was corrected in the other', () => {
       const brew = recorded();
       const { entry } = brew;
       const had = shown(brew);
 
-      brew.imports(SHOT, { bean: 'kenya' }).undoesImport();
+      corrects(brew.imports(SHOT, { bean: 'kenya' })).undoesImport();
 
       expect(brew.entry).toEqual(entry);
       expect(shown(brew)).toEqual(had);
@@ -491,6 +501,15 @@ describe('a second shot that is taken over', () => {
 
     expect(twice.entry).toEqual(once.entry);
     expect(shown(twice)).toEqual(shown(once));
+  });
+
+  it('has nothing of what was corrected in the first', () => {
+    const brew = corrects(new PlayedBrew(before()).imports(SHOT));
+
+    brew.imports(BARE);
+
+    expect(brew.entry.corrected).toEqual({});
+    expect(shown(brew)).toEqual({ ...UNCHANGED, brew_time: 25 });
   });
 
   it('leaves what was entered since the first, unless it brings that itself', () => {
@@ -537,14 +556,42 @@ describe('"Undo" of a shot that was taken over', () => {
     expect(shown(brew)).toEqual({ ...UNCHANGED, brew_time: 240 });
   });
 
-  it('keeps what was entered since', () => {
+  it('keeps what was entered since, also the TDS, which is of the coffee and not of the shot', () => {
     const brew = new PlayedBrew(before())
       .imports(SHOT)
-      .types('note', { note: 'typed since' });
+      .types('note', { note: 'typed since' })
+      .types('tds', { tds: 9.1 });
 
     brew.undoesImport();
 
     expect(shown(brew)).toEqual({ ...UNCHANGED, note: 'typed since' });
+    expect(brew.shows('tds')).toEqual([9.1, 'corrected']);
+  });
+
+  it('takes along what was corrected in it, so what is typed then is for the next shot', () => {
+    const brew = corrects(new PlayedBrew(before()).imports(SHOT));
+
+    brew.undoesImport();
+    expect(shown(brew)).toEqual(UNCHANGED);
+    expect(brew.shows('brew_beverage_quantity')).toEqual([40, 'own']);
+
+    brew
+      .types('brew_beverage_quantity', { brew_beverage_quantity: 38 })
+      .starts();
+    expect(brew.shows('brew_beverage_quantity')).toEqual([38, 'own']);
+  });
+
+  it('does so where nothing lay in the brew session before, either', () => {
+    const { step } = withImport(before(), SHOT, {
+      milliseconds: true,
+      hasFirstDrip: true,
+      inSession: {},
+    });
+    const corrected = {
+      brew_beverage_quantity: { brew_beverage_quantity: 35 },
+    };
+
+    expect(undone({ ...step.after, corrected }, step)).toEqual(before());
   });
 });
 

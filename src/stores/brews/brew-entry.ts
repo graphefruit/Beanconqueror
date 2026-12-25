@@ -79,7 +79,10 @@ export interface BrewEntry {
 export interface UndoStep {
   readonly before: BrewEntry;
   readonly after: BrewEntry;
-  /** What lay in the brew session: a shot, or only a time typed before the start. */
+  /**
+   * What lay in the brew session: a shot, or only a time typed before the start. An action
+   * that has left the session alone has neither.
+   */
   readonly shot?: Shot;
   readonly time?: ClockTime;
 }

@@ -1,4 +1,4 @@
-import { isEqual, isUndefined, omit, omitBy, union } from 'lodash';
+import { isEqual, isUndefined, omit, omitBy, pick, union } from 'lodash';
 
 import type { Shot } from '../../brew-session/brew-session';
 import type { IPreparationDeviceBrew } from '../../interfaces/brew/iPreparationDeviceBrew';
@@ -20,13 +20,13 @@ import {
 } from './brew-draft-change-rules';
 import { groundKey, takenGrindFields } from './brew-draft-mill-rules';
 import { emptied, isOfParts, originOf } from './brew-draft-rules';
-import type { BrewEntry, UndoStep } from './brew-entry';
+import type { BrewEntry, Corrections, UndoStep } from './brew-entry';
 import { withoutShot } from './brew-entry-rules';
 
 /**
  * What an undo gives back, as pure functions. Each value that still is as the action has
  * left it becomes the one from before; what was entered since stays, also a place or a
- * photo that came late.
+ * photo that came late. Only what was corrected in the result of a shot goes with that.
  */
 
 /**
@@ -132,9 +132,23 @@ function undoneAround(
   return {
     ...asBefore(restOf(now), restOf(before), restOf(after)),
     ...undoneAtMachine(now, step),
-    corrected: asBefore(now.corrected, before.corrected, after.corrected),
+    corrected: undoneCorrections(now.corrected, step),
     photos: ownerAfter(now, step),
   };
+}
+
+/**
+ * What was corrected in the result of a shot goes with it, where the undo brings back another
+ * one or none. The TDS alone stays: it is of the coffee, and no machine tells it.
+ */
+function undoneCorrections(
+  now: Corrections,
+  { before, after, shot, time }: UndoStep,
+): Corrections {
+  const corrected = asBefore(now, before.corrected, after.corrected);
+  return shot || time
+    ? { ...omit(before.corrected, 'tds'), ...pick(corrected, 'tds') }
+    : corrected;
 }
 
 /** Photos belong to their brew, so with one that was given up its owner comes back. */

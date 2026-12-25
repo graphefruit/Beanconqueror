@@ -250,6 +250,18 @@ describe('"Undo" of an action', () => {
     expect(brew.resets().shows('brew_beverage_quantity')).toEqual([40, 'own']);
   });
 
+  it('keeps what was corrected since in a shot that it has left alone', () => {
+    const step = emptyAll(filled({ corrected: { tds: { tds: 9 } } }));
+    const corrected = {
+      brew_beverage_quantity: { brew_beverage_quantity: 35 },
+      tds: { tds: 9 },
+    };
+
+    expect(undone({ ...step.after, corrected }, step).corrected).toEqual(
+      corrected,
+    );
+  });
+
   it('keeps a place and a photo that came late', () => {
     const { before, after } = emptyAll(filled());
     const { photos } = after;
