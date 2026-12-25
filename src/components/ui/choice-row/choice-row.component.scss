@@ -207,15 +207,31 @@ svg {
   font-weight: 600;
 }
 
-// The card of a narrow phone.
-@container (max-width: 22em) {
-  :host(.strong) .choice {
+@mixin on-narrow-phone {
+  .choice {
     column-gap: calc(var(--bq-space-1) * 1.5);
-    padding-inline-start: var(--bq-space-2);
   }
 
-  :host(.strong) .words {
+  .words {
     font-size: var(--bq-type-caption);
+  }
+}
+
+// The card of a narrow phone.
+@container (max-width: 22em) {
+  :host(.strong:not(.flush)) {
+    @include on-narrow-phone;
+
+    .choice {
+      padding-inline-start: var(--bq-space-2);
+    }
+  }
+}
+
+// The same card with a title: the row is narrower than that by its two margins.
+@container (max-width: calc(22em - 24px)) {
+  :host(.strong.flush) {
+    @include on-narrow-phone;
   }
 }
 
