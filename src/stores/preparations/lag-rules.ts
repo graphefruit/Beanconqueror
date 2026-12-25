@@ -1,4 +1,6 @@
-import { field, isStoredObject } from '../core/stored-entry-fields';
+import type { IBaristamodeBrew } from '../../interfaces/brew/iBaristamodeBrew';
+import type { DeepReadonly } from '../core/read-only';
+import { isStoredObject } from '../core/stored-entry-fields';
 
 /**
  * How the lag of a machine is doing, for showing it: read from the shots
@@ -63,45 +65,86 @@ export function lagState(
   };
 }
 
-function numberField(brew: Record<string, unknown>, key: string): number {
-  const value = field(brew, key, 0);
+/**
+ * How far a shot of `weight` grams missed its target, in grams, below it with
+ * a minus. Undefined where it had none, and where nobody has weighed the shot.
+ */
+export function targetMiss(target: number, weight: number): number | undefined {
+  return target > 0 && weight > 0
+    ? Math.round((weight - target) * 100) / 100
+    : undefined;
+}
+
+/** What a shot tells about the lag of its program. */
+export interface LagShot {
+  /** "P1", "P2", "P3" or "M". */
+  readonly program: string;
+  /** Unix seconds. */
+  readonly at: number;
+  /** See targetMiss(). */
+  readonly miss: number;
+}
+
+/** A number of a shot; one that is stored as text tells nothing about a lag. */
+function numberOf(value: unknown): number {
   return typeof value === 'number' ? value : 0;
 }
 
 /**
- * How far each shot of program `program` ("P1", "P2", "P3", "M") of method
- * `preparationUuid` missed its target weight, in grams, oldest first: only
- * shots the weight stopped, made at `since` (unix seconds) or later. A shot
- * stopped by hand or ended by its program says nothing about the lag; older
- * shots do not say how they ended.
+ * What a stored shot of the barista mode tells about the lag: only one that
+ * the weight stopped does. A shot stopped by hand or ended by its program says
+ * nothing about it; older shots do not say how they ended.
  */
-export function lagShots(
+export function lagShotOf(
+  shot: DeepReadonly<Partial<IBaristamodeBrew>>,
+): LagShot | undefined {
+  if (shot.stopped_by_weight !== true) {
+    return undefined;
+  }
+  const miss = targetMiss(
+    numberOf(shot.desired_beverage_quantity),
+    numberOf(shot.brew_beverage_quantity),
+  );
+  if (miss === undefined) {
+    return undefined;
+  }
+  const at = shot.config?.unix_timestamp ?? 0;
+  return { program: shot.pressure_profile ?? '', at, miss };
+}
+
+/** The same of all shots of method `preparationUuid`, in stored order. */
+export function lagShotsOf(
   shots: readonly unknown[],
   preparationUuid: string,
+): LagShot[] {
+  const told: LagShot[] = [];
+  for (const entry of shots) {
+    if (!isStoredObject(entry)) {
+      continue;
+    }
+    const shot = entry as Partial<IBaristamodeBrew>;
+    const lagShot =
+      shot.method_of_preparation === preparationUuid && lagShotOf(shot);
+    if (lagShot) {
+      told.push(lagShot);
+    }
+  }
+  return told;
+}
+
+/**
+ * How far the shots of a program missed their target, oldest first: those made
+ * at `since` (unix seconds) or later.
+ */
+export function missesOf(
+  told: readonly LagShot[],
   program: string,
   since = 0,
 ): number[] {
-  const read: { at: number; miss: number }[] = [];
-  for (const shot of shots) {
-    if (
-      !isStoredObject(shot) ||
-      field(shot, 'method_of_preparation', '') !== preparationUuid ||
-      field(shot, 'pressure_profile', '') !== program ||
-      field(shot, 'stopped_by_weight', false) !== true
-    ) {
-      continue;
-    }
-    const target = numberField(shot, 'desired_beverage_quantity');
-    const weight = numberField(shot, 'brew_beverage_quantity');
-    const at =
-      (field(shot, 'config', null) as { unix_timestamp?: number } | null)
-        ?.unix_timestamp ?? 0;
-    if (target <= 0 || weight <= 0 || at < since) {
-      continue;
-    }
-    read.push({ at, miss: Math.round((weight - target) * 100) / 100 });
-  }
-  return read.sort((a, b) => a.at - b.at).map((each) => each.miss);
+  return told
+    .filter((shot) => shot.program === program && shot.at >= since)
+    .sort((a, b) => a.at - b.at)
+    .map(({ miss }) => miss);
 }
 
 /**
