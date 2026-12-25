@@ -2582,13 +2582,7 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         weight,
         threshold: this.settings.bluetooth_scale_first_drip_threshold,
         seconds: this.seconds(),
-        firstDripSec: this.data.coffee_first_drip_time,
-        fieldShown: () =>
-          this.uiBrewHelper.fieldVisible(
-            this.settings.manage_parameters.coffee_first_drip_time,
-            prep.manage_parameters.coffee_first_drip_time,
-            prep.use_custom_parameters,
-          ),
+        wanted: () => this.wantsFirstDrip(),
         baristamode: this.baristamode,
       })
     ) {
@@ -2606,6 +2600,19 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       // The brew stopped with this weight, before it was recorded.
       this.takeLastAmount();
     }
+  }
+
+  /** Its field is shown, and no time stands in it yet. */
+  private wantsFirstDrip(): boolean {
+    const { manage_parameters, use_custom_parameters } = this.getPreparation();
+    return (
+      this.data.coffee_first_drip_time <= 0 &&
+      this.uiBrewHelper.fieldVisible(
+        this.settings.manage_parameters.coffee_first_drip_time,
+        manage_parameters.coffee_first_drip_time,
+        use_custom_parameters,
+      )
+    );
   }
 
   private __setFlowSecondProfile(_scaleChange: Partial<ScaleReading>) {
