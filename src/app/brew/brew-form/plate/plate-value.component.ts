@@ -61,6 +61,8 @@ export class PlateValueComponent {
   public readonly rolls = input(false, { transform: booleanAttribute });
   /** Id of the field, for a label elsewhere. */
   public readonly controlId = input('');
+  /** Id of a text elsewhere that says more of it. */
+  public readonly describedBy = input('');
   public readonly told = output<Told>();
 
   protected readonly none = NO_VALUE;
@@ -76,8 +78,17 @@ export class PlateValueComponent {
   protected readonly isBox = computed(
     () => (this.boxed() && this.isOpen()) || isMissing(this.view()),
   );
+  /** Behind the number, but not where it stands below it. */
   protected readonly unit = computed(() =>
-    this.shown() === '' ? undefined : this.view().unit,
+    this.shown() === '' || this.view().isNamedByUnit
+      ? undefined
+      : this.view().unit,
+  );
+  protected readonly describedFrom = computed(
+    () =>
+      [this.describedBy(), this.view().fresh ? this.noteId : '']
+        .filter(Boolean)
+        .join(' ') || null,
   );
   protected readonly step = linkedSignal<StandingNumber, DigitStep | null>({
     source: () => ({ ...this.view(), isTyped: this.typed() !== null }),

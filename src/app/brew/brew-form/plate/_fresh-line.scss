@@ -4,6 +4,7 @@
   position: absolute;
   inset-inline: 0;
   height: 2px;
+  border-radius: 1px;
   background: var(--bq-brass);
   transform-origin: var(--draws-from, 0) 50%;
   animation: draws var(--motion-base) var(--motion-ease);

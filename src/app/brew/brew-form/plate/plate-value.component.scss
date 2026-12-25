@@ -215,16 +215,20 @@ app-digit-roll.rolling + input {
 }
 
 // As high as its digits, its line clear of a comma. A field is never lower than its type, so it
-// reaches beyond.
+// reaches beyond. Its row says how much of the room around it is its own, and `--line-of-text`
+// where there is none for a line of its own: that one breaks at a comma.
 :host(.large) .number {
-  margin-block-end: calc(var(--bq-space-1) * 1.25);
+  margin-block: var(--number-lift, 0)
+    var(--number-gap, calc(var(--bq-space-1) * 1.25));
+  margin-inline-start: var(--number-start, 0);
   font-size: var(--bq-plate-figure, 3rem);
   line-height: 0.86;
 
   .typed {
     height: 0.86em;
 
-    &::before {
+    &:not(:focus-within)::before {
+      display: var(--line-below, block);
       inset-block-end: calc(var(--bq-space-1) * -1.25);
     }
 
@@ -233,9 +237,23 @@ app-digit-roll.rolling + input {
     }
   }
 
-  input {
+  input,
+  app-digit-roll {
     height: 1.2em;
     margin-block-start: -0.175em;
     line-height: 1.2;
   }
+
+  input:not(:focus) {
+    text-decoration: var(--line-of-text, none) var(--bq-border-field) 1px;
+    text-underline-offset: 3px;
+  }
+}
+
+:host(.large) .fresh .number::before {
+  inset-block-end: calc(var(--bq-space-1) * -0.75);
+}
+
+:host(.large) .fresh input:not(:focus) {
+  text-decoration: none;
 }

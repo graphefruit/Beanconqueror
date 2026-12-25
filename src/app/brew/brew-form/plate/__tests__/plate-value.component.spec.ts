@@ -9,6 +9,7 @@ import { buttonName } from '../../../../../test-utils/tap';
 import type { Told } from '../../told';
 import { PlateValueComponent } from '../plate-value.component';
 import type { PlateNumber } from '../recipe-view';
+import { CLICKS } from './example-grinds';
 
 const DOSE: PlateNumber = {
   field: 'grind_weight',
@@ -50,6 +51,7 @@ const STOP: PlateNumber = {
       [view]="view()"
       [size]="size()"
       [boxed]="boxed()"
+      [describedBy]="describedBy()"
       rolls
       (told)="told.push($event)"
     />
@@ -61,6 +63,7 @@ class HostComponent {
   public readonly view = signal(DOSE);
   public readonly size = signal<'recipe' | 'large'>('recipe');
   public readonly boxed = signal(false);
+  public readonly describedBy = signal('');
   public readonly told: Told[] = [];
 }
 
@@ -200,6 +203,37 @@ describe('PlateValueComponent', () => {
         'neu nach dem Wechsel',
       );
     });
+  });
+
+  describe('named by its unit', () => {
+    beforeEach(() => show(CLICKS.size));
+
+    it('has that below it alone, and says its name all the same', () => {
+      expect(page.find('.name').innerText.trim()).toBe('Klicks');
+      expect(page.all('small')).toEqual([]);
+      expect(field().ariaLabel).toBe('Mahlgrad, Klicks');
+    });
+
+    it('has its own name on the box that asks for it, and the unit behind what is typed', async () => {
+      await show({ ...CLICKS.size, text: '', isNamedByUnit: false });
+      expect(page.find('.name').innerText.trim()).toBe('Mahlgrad');
+
+      await type('24');
+      expect(page.find('small').textContent.trim()).toBe('Klicks');
+    });
+  });
+
+  it('is described by a text that stands elsewhere, besides that it is new', async () => {
+    const describedBy = () => field().getAttribute('aria-describedby');
+    expect(describedBy()).toBeNull();
+
+    page.host.describedBy.set('for-whom');
+    await page.drawn();
+    expect(describedBy()).toBe('for-whom');
+
+    await show({ ...DOSE, fresh: true });
+    expect(describedBy().split(' ').length).toBe(2);
+    expect(describedBy()).toContain('for-whom');
   });
 
   describe('typed', () => {
@@ -468,6 +502,17 @@ describe('PlateValueComponent', () => {
       expect(styleOf('input').fontSize).toBe('48px');
       const { top, bottom } = page.place('.typed');
       expect(bottom - top).toBeCloseTo(0.86 * 48, 0);
+    });
+
+    it('rolls its digits right where they stand', async () => {
+      page.host.size.set('large');
+      await show(STOP);
+      await show({ ...STOP, text: '37', number: 37 });
+
+      const [number, digit] = ['input', 'app-digit-roll .now'].map((part) =>
+        page.place(part),
+      );
+      expect([digit.top, digit.bottom]).toEqual([number.top, number.bottom]);
     });
   });
 
