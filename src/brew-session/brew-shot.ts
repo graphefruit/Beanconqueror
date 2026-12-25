@@ -2,6 +2,8 @@ import type { BrewFlow } from '../classes/brew/brewFlow';
 import { wholeSecondPauseStart } from '../stores/brews/timer-pause-rules';
 import type { BrewParts } from './brew-parts';
 import type { LoadedShot, Shot } from './brew-session';
+import type { MachineLink } from './machine-link';
+import type { ReadingPath } from './reading-path';
 import type { StopCause } from './rules/machine-stop-rules';
 import type { ClockTime } from './rules/timer-status';
 
@@ -13,6 +15,24 @@ export interface BrewShotOptions {
   readonly marks: () => readonly number[];
 }
 
+/** Those that have a piece of the shot. With none of them a device can be told anything. */
+type PartsOfShot = Pick<
+  BrewParts,
+  | 'brewEnd'
+  | 'clock'
+  | 'measuredValues'
+  | 'recorder'
+  | 'replaceRecording'
+  | 'sources'
+  | 'weightStops'
+> & {
+  readonly machineLink: Pick<MachineLink, 'forget' | 'notes' | 'takeNotes'>;
+  readonly readingPath: Pick<
+    ReadingPath,
+    'resumed' | 'takeLastAmount' | 'takeWaited'
+  >;
+};
+
 const NO_TIME: ClockTime = { seconds: 0, milliseconds: 0 };
 
 /**
@@ -22,7 +42,7 @@ const NO_TIME: ClockTime = { seconds: 0, milliseconds: 0 };
  */
 export class BrewShot {
   constructor(
-    private readonly parts: BrewParts,
+    private readonly parts: PartsOfShot,
     private readonly options: BrewShotOptions,
   ) {}
 

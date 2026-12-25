@@ -1,14 +1,32 @@
 import { SCALE_TIMER_COMMAND } from '../classes/devices/bluetoothDevice';
 import type { AppOfBrew, BrewParts } from './brew-parts';
 import type { LoadedShot } from './brew-session';
+import type { FlowRecorder } from './flow-recorder';
 import type { BrewAtItsEnd, StopCause } from './rules/machine-stop-rules';
 import type { StartCause } from './rules/start-rules';
+import type { WeightStops } from './weight-stops';
 
 export interface BrewDevicesOptions {
   readonly app: Pick<AppOfBrew, 'hasBluetooth' | 'settings'>;
   /** No brew has begun by now, and nobody has left. */
   readonly areFree: () => boolean;
 }
+
+/** Those that hear a device or tell it something. What is held of the shot is only read here. */
+type PartsWithDevices = Pick<
+  BrewParts,
+  | 'brewSources'
+  | 'holdScale'
+  | 'machineLink'
+  | 'madeUpReadings'
+  | 'readingPath'
+  | 'scaleLink'
+  | 'sensorLinks'
+  | 'sources'
+> & {
+  readonly recorder: Pick<FlowRecorder, 'accepted' | 'flow'>;
+  readonly weightStops: Pick<WeightStops, 'isStoppedAtWeight'>;
+};
 
 /** The scale beside a brew: 'weighed' has the coffee of that on it, 'idle' was only there. */
 export type ScaleOfBrew = 'weighed' | 'idle' | undefined;
@@ -20,7 +38,7 @@ export type ScaleOfBrew = 'weighed' | 'idle' | undefined;
  */
 export class BrewDevices {
   constructor(
-    private readonly parts: BrewParts,
+    private readonly parts: PartsWithDevices,
     private readonly options: BrewDevicesOptions,
   ) {}
 
