@@ -54,6 +54,7 @@ import {
 import type {
   MachineConnection,
   MachineMoment,
+  Measured,
   Shot,
 } from '../../../brew-session/brew-session';
 import { LAST_GENERAL_SCRIPT } from '../../../brew-session/machines/xenia';
@@ -218,6 +219,14 @@ function pickImported(_brew: Brew): ImportedBrewValues {
     IMPORTED_BREW_VALUES.map((key) => [key, _brew[key]]),
   );
 }
+
+/** Where the form shows what a machine has measured of an imported shot. */
+const FIELD_OF_MEASURED: Partial<Record<keyof Measured, string>> = {
+  time: 'brew_time',
+  beverage: 'brew_beverage_quantity',
+  temperature: 'brew_temperature',
+  profile: 'pressure_profile',
+};
 
 /** What the machine params of a brew keep of an imported shot. */
 type ImportedShotParams = Record<string, unknown> & {
@@ -1681,36 +1690,19 @@ export class BrewBrewingPreparationDeviceComponent
         shot: form.shotSoFar(),
       };
     }
-    form.showShot({
-      measured: {
-        time: {
-          seconds: Math.floor(_shot.ms / 1000),
-          milliseconds: _shot.ms % 1000,
-        },
-        ...(_shot.beverageQuantity > 0 && { beverage: _shot.beverageQuantity }),
-      },
-      flow: _shot.flow,
-    });
-    const taken = new Set<string>([
-      'brew_time',
-      ...(_shot.beverageQuantity > 0 ? ['brew_beverage_quantity'] : []),
-    ]);
+    const measured = this.measuredOf(_shot);
+    form.showShot({ measured, flow: _shot.flow });
+    const taken = new Set(
+      (Object.keys(measured) as (keyof Measured)[]).map(
+        (name) => FIELD_OF_MEASURED[name],
+      ),
+    );
     const take = (field: string, apply: () => void, given: boolean) => {
       if (given) {
         apply();
         taken.add(field);
       }
     };
-    take(
-      'pressure_profile',
-      () => (data.pressure_profile = _shot.profile),
-      _shot.profile !== '' && this.isProfileParameterActive(),
-    );
-    take(
-      'brew_temperature',
-      () => (data.brew_temperature = _shot.temperature),
-      _shot.temperature !== undefined,
-    );
     take(
       'grind_size',
       () => (data.grind_size = _shot.grindSize),
@@ -1773,6 +1765,21 @@ export class BrewBrewingPreparationDeviceComponent
         ...(taken.has('bean_type') ? [this.importedBeanRow(_bean)] : []),
       ],
     });
+  }
+
+  /** What the machine does not tell, or the form does not show, is none of the brew. */
+  private measuredOf({
+    beverageQuantity,
+    ms,
+    profile,
+    temperature,
+  }: ShotImport): Measured {
+    return {
+      time: { seconds: Math.floor(ms / 1000), milliseconds: ms % 1000 },
+      ...(beverageQuantity > 0 && { beverage: beverageQuantity }),
+      ...(temperature !== undefined && { temperature }),
+      ...(profile !== '' && this.isProfileParameterActive() && { profile }),
+    };
   }
 
   /** The bean the import set, named at its field like the other values. */

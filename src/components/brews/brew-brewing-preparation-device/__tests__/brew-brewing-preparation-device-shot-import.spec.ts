@@ -205,6 +205,8 @@ describe('BrewBrewingPreparationDeviceComponent - importing a shot', () => {
         measured: {
           time: { seconds: 31, milliseconds: 250 },
           beverage: 36.2,
+          temperature: 92.6,
+          profile: 'Classic 9 bar',
         },
         flow: SHOT.flow,
       }),
@@ -232,6 +234,27 @@ describe('BrewBrewingPreparationDeviceComponent - importing a shot', () => {
       jasmine.objectContaining({ value: 'Kenya', before: 'Daterra' }),
     );
     expect(checkChanges).toHaveBeenCalled();
+  });
+
+  it('leaves out what the machine does not tell, and a profile that the form does not show', async () => {
+    component.settings.manage_parameters.pressure_profile = false;
+    formBrew.brew_temperature = 91;
+    formBrew.pressure_profile = 'Mine';
+    choice = { shot: { ...SHOT, temperature: undefined } };
+
+    await component.importShot();
+
+    expect(hand.run.shotSoFar().measured).toEqual({
+      time: { seconds: 31, milliseconds: 250 },
+      beverage: 36.2,
+    });
+    expect([formBrew.brew_temperature, formBrew.pressure_profile]).toEqual([
+      91,
+      'Mine',
+    ]);
+    const fields = form.shotImport().rows.map((row) => row.field);
+    expect(fields).not.toContain('brew_temperature');
+    expect(fields).not.toContain('pressure_profile');
   });
 
   it('adds a missing bean when "Add" was chosen', async () => {
