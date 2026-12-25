@@ -8,6 +8,8 @@ export interface SheetOptions {
   readonly component: Type<unknown>;
   readonly props: Record<string, unknown>;
   readonly tablet: boolean;
+  /** For a sheet that closes itself by its id, not with `closeSheet`. */
+  readonly id?: string;
   /** Dialog name, for sheets whose title alone does not name them. */
   readonly label?: string;
   /** Says why something stopped and asks what next: an alert dialog. */
@@ -67,6 +69,7 @@ export async function openSheet<T>(
       ? {}
       : { breakpoints: [0, 1], initialBreakpoint: 1, handleBehavior: 'none' }),
     componentProps: options.props,
+    ...(options.id ? { id: options.id } : {}),
     ...dialogAttributes(options),
     ...(options.canDismiss ? { canDismiss: options.canDismiss } : {}),
     ...(options.above ? { focusTrap: false } : {}),

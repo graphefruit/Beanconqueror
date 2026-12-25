@@ -811,6 +811,10 @@ new code ◀─signal── CollectionStore      entries
   (`src/directive/entity-picker.directive.ts`, `appEntityPicker="<kind>"` on an
   `ngModel` or `formControl`): it opens the chooser of that kind and shows the
   names of the chosen uuids in the field; a new kind is one entry in its table.
+  It opens a page through `EntityChooser` (`src/services/entity-chooser.ts`).
+  A form without such controls asks `choose(kind, …)` of the same service: the
+  chooser comes as a sheet, its code with the tap, and answers the chosen
+  uuids and the burrs of a grinder.
 - `MillStore` (`src/stores/mills/mill.store.ts`) holds the grinders; the
   grinder page (`src/app/mill/mill.page.ts`), its cards and the grinder
   details read it. The page sorts a copy by name in the order of the language

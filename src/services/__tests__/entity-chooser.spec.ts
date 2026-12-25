@@ -1,0 +1,178 @@
+import { signal, Type } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+
+import { ModalController, ModalOptions } from '@ionic/angular';
+
+import { BeanModalSelectComponent } from '../../app/beans/bean-modal-select/bean-modal-select.component';
+import { MillModalSelectComponent } from '../../app/mill/mill-modal-select/mill-modal-select.component';
+import { PreparationModalSelectComponent } from '../../app/preparation/preparation-modal-select/preparation-modal-select.component';
+import { PreparationToolModalSelectComponent } from '../../app/preparation/preparation-tool-modal-select/preparation-tool-modal-select.component';
+import { VesselChooserComponent } from '../../app/vessel/vessel-chooser/vessel-chooser.component';
+import { WaterModalSelectComponent } from '../../app/water-section/water/water-modal-select/water-modal-select.component';
+import { ChooserKind, EntityChooser } from '../entity-chooser';
+import { ScreenLoader } from '../screenLoader/screen-loader.service';
+import { TabletLayoutService } from '../tabletLayout/tablet-layout.service';
+
+describe('EntityChooser', () => {
+  let opened: ModalOptions[];
+  let answer: unknown;
+  let loads: jasmine.Spy<ScreenLoader['load']>;
+  let chooser: EntityChooser;
+  const tablet = signal(false);
+
+  beforeEach(() => {
+    opened = [];
+    answer = { selected_values: ['b'], selected_text: 'Niche' };
+    loads = jasmine
+      .createSpy<ScreenLoader['load']>('load')
+      .and.callFake((load) => load());
+    tablet.set(false);
+    TestBed.configureTestingModule({
+      providers: [
+        {
+          provide: ModalController,
+          useValue: {
+            create: (options: ModalOptions) => {
+              opened.push(options);
+              const modal = document.createElement('div');
+              document.createElement('div').append(modal);
+              return Promise.resolve(
+                Object.assign(modal, {
+                  present: () => Promise.resolve(),
+                  onWillDismiss: () => Promise.resolve({ data: answer }),
+                }),
+              );
+            },
+          },
+        },
+        { provide: ScreenLoader, useValue: { load: loads } },
+        { provide: TabletLayoutService, useValue: { tablet } },
+      ],
+    });
+    chooser = TestBed.inject(EntityChooser);
+  });
+
+  const KINDS: [ChooserKind, Type<unknown>][] = [
+    ['bean', BeanModalSelectComponent],
+    ['mill', MillModalSelectComponent],
+    ['water', WaterModalSelectComponent],
+    ['preparation', PreparationModalSelectComponent],
+    ['preparation-tool', PreparationToolModalSelectComponent],
+    ['vessel', VesselChooserComponent],
+  ];
+  for (const [kind, component] of KINDS) {
+    it(`opens the chooser of a ${kind}`, async () => {
+      await chooser.choose(kind, { selectedValues: ['a'], chosen: 'a' });
+
+      expect(opened.map((options) => options.component)).toEqual([component]);
+    });
+  }
+
+  it('opens a sheet, which can close itself by its id', async () => {
+    const inputs = { selectedValues: ['a'], preparationId: 'v60' };
+
+    await chooser.choose('mill', inputs);
+
+    const [sheet] = opened;
+    expect(sheet.componentProps).toEqual(inputs);
+    expect(sheet.id).toBe(MillModalSelectComponent.COMPONENT_ID);
+    expect(sheet.cssClass).toContain('bq-sheet');
+    expect(sheet.initialBreakpoint).toBe(1);
+  });
+
+  it('ends above the bar of a brew that runs', async () => {
+    await chooser.choose(
+      'water',
+      { selectedValues: [] },
+      document.createElement('footer'),
+    );
+
+    expect(opened[0].cssClass).toContain('bq-sheet--above');
+  });
+
+  it('opens a dialog on a tablet', async () => {
+    tablet.set(true);
+
+    await chooser.choose('vessel', { chosen: '' });
+
+    expect(opened[0].cssClass).toContain('bq-sheet');
+    expect(opened[0].breakpoints).toBeUndefined();
+    // The chooser of vessels has no id of its own, so Ionic gives it one.
+    expect('id' in opened[0]).toBeFalse();
+  });
+
+  it('gives back the chosen ones, and the burrs of a grinder', async () => {
+    answer = { selected_values: ['a', 'b'], selected_text: '' };
+    expect(await chooser.choose('water', { selectedValues: [] })).toEqual({
+      uuids: ['a', 'b'],
+      burr: undefined,
+    });
+
+    answer = { selected_values: ['df64'], selected_burr: 'ssp' };
+    expect(await chooser.choose('mill', { selectedValues: [] })).toEqual({
+      uuids: ['df64'],
+      burr: 'ssp',
+    });
+  });
+
+  it('tells "No vessel" from a chooser that was closed', async () => {
+    answer = 'jug';
+    expect(await chooser.choose('vessel', { chosen: '' })).toEqual({
+      uuids: ['jug'],
+    });
+    answer = '';
+    expect(await chooser.choose('vessel', { chosen: 'jug' })).toEqual({
+      uuids: [],
+    });
+
+    answer = undefined;
+    expect(await chooser.choose('vessel', { chosen: 'jug' })).toBeUndefined();
+    expect(
+      await chooser.choose('bean', { selectedValues: [] }),
+    ).toBeUndefined();
+  });
+
+  it('opens one chooser for two taps while it is still loading', async () => {
+    let arrive: () => void;
+    loads.and.callFake(async (load) => {
+      await new Promise<void>((resolve) => (arrive = resolve));
+      return load();
+    });
+
+    const first = chooser.choose('bean', { selectedValues: [] });
+    const second = chooser.choose('bean', { selectedValues: [] });
+    arrive();
+
+    expect(await second).toBeUndefined();
+    expect(await first).toBeDefined();
+    expect(opened.length).toBe(1);
+  });
+
+  it('can be asked again after one that could not be loaded', async () => {
+    loads.and.resolveTo(undefined);
+    expect(
+      await chooser.choose('bean', { selectedValues: [] }),
+    ).toBeUndefined();
+    expect(opened).toEqual([]);
+
+    loads.and.callFake((load) => load());
+    expect(await chooser.choose('bean', { selectedValues: [] })).toBeDefined();
+  });
+
+  it('opens a page of its own with a chooser that is there already', async () => {
+    const inputs = { selectedValues: ['a'], multiple: true, excluded: ['c'] };
+
+    const choice = await chooser.chooseOnPage(BeanModalSelectComponent, inputs);
+
+    expect(opened).toEqual([
+      {
+        component: BeanModalSelectComponent,
+        componentProps: inputs,
+        id: BeanModalSelectComponent.COMPONENT_ID,
+        showBackdrop: true,
+      },
+    ]);
+    expect(choice.uuids).toEqual(['b']);
+    expect(loads).not.toHaveBeenCalled();
+  });
+});
