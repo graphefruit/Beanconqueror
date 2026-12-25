@@ -31,7 +31,10 @@ describe('the live view over the form', () => {
 
   beforeEach(() => runFramesAtOnce());
 
-  afterEach(() => form.close());
+  afterEach(() => {
+    TestBed.inject(DeviceState).setScale(null);
+    form.close();
+  });
 
   /** @param opensItself with the start, as the settings of a new installation have it */
   async function open(opensItself = true): Promise<void> {
@@ -48,6 +51,11 @@ describe('the live view over the form', () => {
     await form.filled();
   }
 
+  const connectScale = async () => {
+    TestBed.inject(DeviceState).setScale(new FakeScale('mine'));
+    form.session.sources.set(sourcesWith({ scale: true }));
+    await form.drawn();
+  };
   const layer = () => form.get(LiveLayer);
   const isOpen = () => layer().isOpen();
   const ask = async () => {
@@ -169,9 +177,7 @@ describe('the live view over the form', () => {
 
     beforeEach(async () => {
       await open();
-      TestBed.inject(DeviceState).setScale(new FakeScale('mine'));
-      form.session.sources.set(sourcesWith({ scale: true }));
-      await form.drawn();
+      await connectScale();
       written = [];
       watch = new MutationObserver(note);
       for (const part of ['app-form-head', '.paper']) {
@@ -184,10 +190,7 @@ describe('the live view over the form', () => {
       }
     });
 
-    afterEach(() => {
-      watch.disconnect();
-      TestBed.inject(DeviceState).setScale(null);
-    });
+    afterEach(() => watch.disconnect());
 
     it('gets nothing from the tap on "Start" to the end of the brew, and all of it then', async () => {
       form.session.state.set({ phase: 'starting' });
@@ -266,32 +269,34 @@ describe('the live view over the form', () => {
   });
 
   describe('and the focus', () => {
-    /** The first key of the card or the head that leads there. */
-    const key = (selector: string) => form.find(`${selector} button`);
     const main = () => form.find('app-form-foot .main');
     const wayBack = () =>
       form.find('app-live-view app-header-button ion-button');
+    /** "Live" on the card of the devices, there until the brew begins. */
+    const opener = () => form.find('app-measuring-card .live');
+    /** As WebKit does it, which gives a key that is tapped no focus. */
+    const tapOpener = async () => {
+      opener().click();
+      await form.drawn();
+    };
+
+    beforeEach(async () => {
+      await open();
+      await connectScale();
+    });
 
     it('goes to the way back, and from there to the key that has led there', async () => {
-      await open();
-      const opener = key('app-brew-strip');
-      // As WebKit does it, which gives a key no focus.
-      opener.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-      await ask();
+      await tapOpener();
       expect(document.activeElement).toBe(wayBack());
 
       await leave();
-      expect(document.activeElement).toBe(opener);
+      expect(document.activeElement).toBe(opener());
     });
 
     it('goes to the line that leads there again, where that key is gone', async () => {
-      await open();
-      const opener = key('app-brew-strip');
-      opener.click();
-      await ask();
+      await tapOpener();
       form.session.start();
       await form.drawn();
-      opener.remove();
 
       await leave();
       expect(document.activeElement?.textContent).toContain('Recording · Live');
@@ -299,7 +304,6 @@ describe('the live view over the form', () => {
     });
 
     it('stays on the main key, whether that starts the brew or ends it', async () => {
-      await open();
       main().focus();
       form.session.start();
       await form.drawn();
@@ -311,16 +315,14 @@ describe('the live view over the form', () => {
     });
 
     it('goes to the main key from what a brew covers that a device begins', async () => {
-      await open();
-      key('app-brew-strip').focus();
+      opener().focus();
       form.session.start('scaleWeight');
       await form.drawn();
       expect(document.activeElement).toBe(main());
     });
 
     it('goes to the title of the form from a live view that a device closes', async () => {
-      await open();
-      await ask();
+      await tapOpener();
       form.session.start();
       await form.drawn();
       expect(document.activeElement).toBe(wayBack());
@@ -331,7 +333,6 @@ describe('the live view over the form', () => {
     });
 
     it('stays in a sheet that is open as the brew begins', async () => {
-      await open();
       const sheet = document.createElement('ion-content');
       sheet.innerHTML = '<button>Choose</button>';
       document.body.append(sheet);
