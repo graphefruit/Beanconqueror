@@ -5,11 +5,12 @@ import type { ChosenAtMachine } from '../brew-session';
 import { MachineLink } from '../machine-link';
 import type { MachineFrame } from '../machines/brew-machine';
 import type { ConnectedForBrew } from '../rules/measure-sources';
+import type { StartCause } from '../rules/start-rules';
 import { SensorLinks, type Sensor } from '../sensor-links';
 import { StandingReadings } from '../standing-readings';
 import { howMachineStands } from './how-machine-stands';
 import { MACHINE_KINDS } from './machine-kinds';
-import type { MachineStub } from './machine-stubs';
+import { aMeticulous, SanremoStub, type MachineStub } from './machine-stubs';
 import { PathByHand } from './path-by-hand';
 import { RecordedPressure } from './recorded-devices';
 import { steady } from './recorder-by-hand';
@@ -282,33 +283,46 @@ describe('What is measured before a brew', () => {
 
   describe('of the machine of a method, through its driver', () => {
     let screen: ScreenWithMachine;
+    let hand: PathByHand;
+    let link: MachineLink;
+    let runs: boolean;
     let standing: StandingReadings | undefined;
 
-    beforeEach(() => (screen = new ScreenWithMachine()));
+    beforeEach(() => {
+      screen = new ScreenWithMachine();
+      hand = new PathByHand();
+      runs = false;
+    });
 
     afterEach(async () => {
+      link?.dispose();
       standing?.dispose();
       expect(await screen.close())
         .withContext('still going on')
         .toEqual([]);
     });
 
-    /** Shows five seconds of it, and returns what a view has by then. */
-    const showsOf = async (stub: MachineStub) => {
+    /** Shows it from the opening of a brew on, as whoever runs that joins the parts. */
+    const open = async (stub: MachineStub) => {
       await screen.open(stub);
       await advance(1000);
       const { type } = stub.connection;
-      const link = new MachineLink(
+      link = new MachineLink(
         asksBrew({
           connection: screen.machine.connection,
           choice: () => ({ type, params: stub.brewParams }) as ChosenAtMachine,
         }),
-        notedInto([]),
+        {
+          ...notedInto([]),
+          frame: (machine, frame) => hand.path.frame(machine.type, frame),
+        },
       );
-      const hand = new PathByHand();
       hand.connect({ machine: type });
       standing = new StandingReadings(
-        { machine: () => link.part(), isToBegin: () => true },
+        {
+          machine: () => link.part(),
+          isToBegin: () => !runs || link.awaitsReadings(),
+        },
         {
           show: (from, reading) => hand.path.show(from, reading),
           machineAnswered: () => hand.sources.machineAnswered(),
@@ -317,8 +331,12 @@ describe('What is measured before a brew', () => {
       );
       screen.sent();
       standing.open();
-      await advance(5000);
-      return hand.path.latest();
+      await advance();
+    };
+    const start = (cause: StartCause) => {
+      runs = true;
+      link.prepareStart(cause);
+      link.begin();
     };
 
     const KNOWN: Readonly<Record<string, object>> = {
@@ -329,9 +347,65 @@ describe('What is measured before a brew', () => {
     for (const [name, kind] of Object.entries(MACHINE_KINDS)) {
       const known = KNOWN[name];
       it(`is ${known ? 'there' : 'not known'} without a word to a ${name}`, async () => {
-        expect(await showsOf(kind.there())).toEqual({ seconds: 0, ...known });
+        await open(kind.there());
+        await advance(5000);
+        expect(hand.path.latest()).toEqual({ seconds: 0, ...known });
         expect(screen.sent()).toEqual([]);
       });
     }
+
+    describe('goes on in a brew that runs, until the machine shows its shot', () => {
+      /** A brew before this one has opened the connection of a Sanremo YOU. */
+      const openAgain = async (machine: SanremoStub) => {
+        await open(machine);
+        start('scaleButton');
+        await advance(1000);
+        runs = false;
+        link.reset();
+        await advance(1000);
+        expect(hand.path.latest().temperature).toBe(93);
+        machine.celsius = 94.5;
+      };
+
+      it('where somebody has begun it with the button of the scale', async () => {
+        const machine = new SanremoStub();
+        await openAgain(machine);
+        start('scaleButton');
+        await advance(2000);
+        expect(hand.path.latest().temperature).toBe(94.5);
+
+        machine.pressProgram(1);
+        await advance(500);
+        const { length } = hand.told;
+        await advance(1000);
+        expect(hand.path.latest().pressure).toBeGreaterThan(2);
+        expect(hand.told.length - length).toBe(10);
+      });
+
+      it('where a Sanremo YOU has not taken the start', async () => {
+        const machine = new SanremoStub();
+        await openAgain(machine);
+        machine.unreachable = true;
+        start('button');
+        await advance(2000);
+        expect(hand.path.latest().temperature).toBe(94.5);
+      });
+
+      it('where a Meticulous could not load the profile', async () => {
+        const machine = aMeticulous();
+        machine.failing.add('load');
+        await open(machine);
+        start('button');
+        machine.put(84);
+        await advance(2000);
+        expect(hand.path.latest().weight).toBe(84);
+
+        machine.brew();
+        await advance(3000);
+        expect(hand.path.latest()).toEqual(
+          jasmine.objectContaining({ weight: 0, pressure: 3 }),
+        );
+      });
+    });
   });
 });

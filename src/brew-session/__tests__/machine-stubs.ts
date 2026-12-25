@@ -96,6 +96,8 @@ export class SanremoStub implements MachineStub {
   public isOff = false;
   /** Takes a socket, but reports nothing over it. */
   public silent = false;
+  /** The temperature of its boiler. */
+  public celsius = 93;
   /** How often a socket was opened. */
   public connections = 0;
   /** How well it hears the network, in dBm; older versions do not tell. */
@@ -336,7 +338,7 @@ export class SanremoStub implements MachineStub {
       counterVol: Math.round(this.volume),
       realtimeFlow: flow,
       pumpPress: shot ? Math.round(this.bar(seconds) * 10) : 0,
-      tempBoilerCoffe: 93,
+      tempBoilerCoffe: this.celsius,
       doses: this.doses(),
     });
     if (this.heldBack) {
@@ -556,6 +558,11 @@ export class MeticulousStub implements MachineStub {
   /** Someone chooses a profile at the machine. */
   public choose(id: string): void {
     this.loaded = this.profiles.find((profile) => profile.id === id);
+  }
+
+  /** Something stands on its scale. */
+  public put(grams: number): void {
+    this.grams = grams;
   }
 
   /** The shot starts, by the app or at the machine. */

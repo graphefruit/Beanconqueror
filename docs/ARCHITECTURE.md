@@ -2345,16 +2345,17 @@ rules, data classes, interfaces src/stores/**/*-rules.ts, src/brew-session/rules
   weight. `counted` is the last weight that the brew has taken, which stays while
   the user ignores the scale or a lifted cup is refused, and `onScale` what lies on
   the scale, also beside a machine that weighs.
-- Before the brew a `BrewReading` has what lies on the scale and, for a view that asks for
-  it, what sensors and machine measure by then. `StandingReadings`
-  (`src/brew-session/standing-readings.ts`) hands both to the path (`show()`), which
-  records nothing of it: each reading of a sensor, and once a second what the driver of the
-  [machine](#preparation-devices-machines) holds, until the brew or its shot begins. Each look
-  at the machine also says how it stands, as nothing else does before a shot: one that was
-  lost between two shots answers again, and one that has shown something but does not any more
-  is away, so what stands beside it is shown in its place. The timer for that ends with the
-  brew. `counted` stays empty until the brew has taken a weight. The form of today does
-  without it.
+- Before the brew a `BrewReading` has what lies on the scale and, for a view that asks for it,
+  what sensors and machine measure by then. `StandingReadings`
+  (`src/brew-session/standing-readings.ts`) hands both to the path (`show()`), which records
+  nothing of it: each reading of a sensor, and once a second what the driver of the
+  [machine](#preparation-devices-machines) holds, until its shot shows. That can be long after
+  the start of the brew, or never, where somebody has begun it at the scale or the machine did
+  not take the start (`awaitsReadings()` of `MachineLink`). Each look at the machine also says
+  how it stands, as nothing else does before a shot: one that was lost between two shots
+  answers again, and one that has shown something but does not any more is away, so what stands
+  beside it is shown in its place. The timer for that ends with the brew. `counted` stays empty
+  until the brew has taken a weight. The form of today does without it.
 - What devices have measured of the whole brew is a `Measured`: the amounts of water
   and beverage, the temperature that the machine is set to and the name of its
   profile. `MeasuredValues` (`src/brew-session/measured-values.ts`) is the only place

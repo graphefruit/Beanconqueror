@@ -14,8 +14,9 @@ export interface StandingReadingsOptions {
   /** What uses the machine of the brew, undefined without one, see MachineLink. */
   readonly machine: () => Pick<BrewMachine, 'standing'> | undefined;
   /**
-   * The brew has yet to begin, or its machine the shot: from then on the brew hears of that by
-   * itself. Not of a stored brew, which leaves its devices alone until it is recorded anew.
+   * The brew has yet to begin, or runs while its machine has yet to show the shot, see
+   * awaitsReadings() of MachineLink: from then on the brew hears by itself what that measures.
+   * Not of a stored brew, which leaves its devices alone until it is recorded anew.
    */
   readonly isToBegin: () => boolean;
 }
@@ -55,8 +56,8 @@ function readingOf({
 /**
  * What sensors and machine measure before a brew begins, for whoever shows it: nothing of it is
  * recorded, and nothing follows from it. The sensors tell each reading, see SensorLinks. A machine
- * tells a brew nothing before its shot, so what its driver holds is looked at once a second, which
- * sends nothing to it. What lies on the scale is told in any case, see ReadingPath.
+ * tells a brew nothing before its shot, so until that shows what its driver holds is looked at once
+ * a second, which sends nothing to it. What lies on the scale is told in any case, see ReadingPath.
  */
 export class StandingReadings implements StandingListener {
   /** The last one that has shown something. Of any other nobody may have opened the connection yet. */
