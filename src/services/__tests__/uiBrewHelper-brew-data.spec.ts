@@ -588,6 +588,9 @@ describe('UIBrewHelper brew data', () => {
         favourite: fresh.favourite,
         best_brew: fresh.best_brew,
         coordinates: fresh.coordinates,
+        // The form of a filter does not ask for it.
+        coffee_first_drip_time: 0,
+        coffee_first_drip_time_milliseconds: 0,
       };
     }
 
@@ -715,6 +718,39 @@ describe('UIBrewHelper brew data', () => {
         settings.manage_parameters.tds = false;
 
         expect(helper.copyBrewToRepeat(link(recordedBrew())).tds).toBe(0);
+      });
+
+      it('leaves out what its form never asks for, although that is switched on', () => {
+        const { ESPRESSO, POUR_OVER } = PREPARATION_STYLE_TYPE;
+        for (const [style_type, use_custom_parameters, water, drip] of [
+          [ESPRESSO, false, 0, 6],
+          [ESPRESSO, true, 0, 6],
+          [POUR_OVER, false, 250, 0],
+          // Then somebody has chosen the first drip for this method.
+          [POUR_OVER, true, 250, 6],
+        ] as const) {
+          Object.assign(preparation, { style_type, use_custom_parameters });
+          preparation.manage_parameters = allParameters(true);
+
+          const repeat = helper.copyBrewToRepeat(link(recordedBrew()));
+
+          expect([repeat.brew_quantity, repeat.coffee_first_drip_time])
+            .withContext(JSON.stringify({ style_type, use_custom_parameters }))
+            .toEqual([water, drip]);
+        }
+      });
+
+      it('leaves out speed and grind time of a mill that has neither by now', () => {
+        Object.assign(mill, { has_timer: false, has_adjustable_speed: false });
+
+        const repeat = helper.copyBrewToRepeat(link(recordedBrew()));
+
+        expect([
+          repeat.mill_speed,
+          repeat.mill_timer,
+          repeat.mill_timer_milliseconds,
+        ]).toEqual([0, 0, 0]);
+        expect(repeat.grind_size).toBe('12');
       });
 
       it('takes over bean, mill and preparation in any case', () => {
