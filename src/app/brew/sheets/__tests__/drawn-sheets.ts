@@ -93,8 +93,13 @@ export class DrawnSheet {
 /** The ModalController of a spec for whatever opens a sheet; the last one lies on top. */
 export class DrawnSheets {
   private readonly all: DrawnSheet[] = [];
+  private isOver = false;
 
   public create(options: ModalOptions): Promise<HTMLIonModalElement> {
+    if (this.isOver) {
+      // Nothing answers it any more, and it would lie over the elements of later cases.
+      return new Promise(() => undefined);
+    }
     const sheet = new DrawnSheet(options);
     this.all.push(sheet);
     return Promise.resolve(sheet.element);
@@ -112,7 +117,9 @@ export class DrawnSheets {
     return top;
   }
 
+  /** The case is over: also what is still to come of it is not drawn. */
   public clear(): void {
+    this.isOver = true;
     this.all.forEach((sheet) => sheet.remove());
   }
 }

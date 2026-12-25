@@ -17,6 +17,7 @@ import { SanremoLibraryStore } from '../../../../stores/sanremo/sanremo-library.
 import { SanremoMachines } from '../../../../stores/sanremo/sanremo-machines.service';
 import { SanremoProfileStore } from '../../../../stores/sanremo/sanremo-profile.store';
 import { runFramesAtOnce } from '../../../../test-utils/frames-at-once';
+import { until } from '../../../../test-utils/settings-section-harness';
 import { sourcesWith } from '../../../../test-utils/sources-with';
 import { StandInMachine } from '../../../../test-utils/stand-in-machine';
 import { OpenedForm } from '../../brew-form/__tests__/opened-form';
@@ -99,18 +100,25 @@ describe('the sheet of the machine in the form of a brew', () => {
     machine.answers(SANREMO_YOU, names);
     await form.drawn();
   }
-  /** Until what is loaded with a tap stands. */
+  /** Until what has changed is drawn. */
   async function settled(): Promise<void> {
     for (let i = 0; i < 5; i++) {
       await new Promise((resolve) => setTimeout(resolve));
       await form.drawn();
     }
   }
+  /** Until so many sheets lie over the form: what one is loaded from takes real time. */
+  async function areOpen(count: number): Promise<void> {
+    await until(() => sheets.open.length === count);
+    await settled();
+  }
   async function open(asked: SheetAsked = {}): Promise<void> {
-    runInInjectionContext(
-      form.get(Injector as never),
-      () => void openMachine(asked),
-    );
+    let isOver = false;
+    runInInjectionContext(form.get(Injector as never), async () => {
+      await openMachine(asked);
+      isOver = true;
+    });
+    await until(() => isOver || sheets.open.length === 1);
     await settled();
   }
   async function tap(words: string): Promise<void> {
@@ -124,7 +132,7 @@ describe('the sheet of the machine in the form of a brew', () => {
   it('opens with a tap on its row, titled with the machine', async () => {
     await brewAtSanremo();
     form.find('#brew-machine').click();
-    await settled();
+    await areOpen(1);
 
     expect(sheets.top.find('h1').textContent).toBe('Sanremo YOU');
   });
@@ -274,8 +282,8 @@ describe('the sheet of the machine in the form of a brew', () => {
     await brewAtSanremo();
     await open();
     await tap('Temperatures and steam');
+    await areOpen(2);
 
-    expect(sheets.open.length).toBe(2);
     expect(sheets.top.options.componentProps).toEqual({ method: 'espresso' });
     expect(form.closed).toBe(0);
   });
