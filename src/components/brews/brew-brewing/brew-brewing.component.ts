@@ -1711,6 +1711,19 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
     }
   }
 
+  /**
+   * To call before an imported shot takes the place of what is here: a brew that still runs is over
+   * then, and nobody waits for one any more.
+   */
+  public endForImport(): void {
+    if (this.session().progress.awaitsShot()) {
+      this.timer?.reset();
+      return;
+    }
+    this.endWaitForScale();
+    this.endForSaving();
+  }
+
   /** To call before it is saved by hand: a brew that runs ends. Returns whether one did. */
   public endForSaving(): boolean {
     const session = this.session();

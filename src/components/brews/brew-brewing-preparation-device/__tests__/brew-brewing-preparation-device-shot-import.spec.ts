@@ -60,6 +60,8 @@ describe('BrewBrewingPreparationDeviceComponent - importing a shot', () => {
       uiLog: { log: () => undefined },
       checkChanges,
       changedRating: jasmine.createSpy('changedRating'),
+      // Nothing runs or waits here, see brew-import.spec of the session.
+      endForImport: () => undefined,
       timer,
       brewFirstDripTime: jasmine.createSpyObj('drip', [
         'setTime',

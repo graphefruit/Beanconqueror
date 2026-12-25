@@ -1663,6 +1663,7 @@ export class BrewBrewingPreparationDeviceComponent
     _machine: string,
   ): void {
     const form = this.brewComponent;
+    form.endForImport();
     const data = form.data;
     const params = this.data.preparationDeviceBrew.params as ImportedShotParams;
     if (this.beforeImport) {
