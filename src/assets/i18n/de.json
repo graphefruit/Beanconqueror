@@ -1647,6 +1647,7 @@
         "ROASTED": "geröstet {{date}}",
         "ALL_IN_BREW": "Alle deine Bohnen sind schon in dieser Brühung.",
         "NONE_IN_STOCK": "Keine weitere Bohne vorrätig.",
+        "NEW": "Neue Bohne anlegen",
         "ANOTHER": "Weitere Bohne",
         "REMOVE": "Entfernen",
         "CHOOSE_NTH": "Bohne {{number}} wählen"

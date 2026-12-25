@@ -1647,6 +1647,7 @@
         "ROASTED": "roasted {{date}}",
         "ALL_IN_BREW": "All your beans are in this brew already.",
         "NONE_IN_STOCK": "No other bean in stock.",
+        "NEW": "Create a new bean",
         "ANOTHER": "Another bean",
         "REMOVE": "Remove",
         "CHOOSE_NTH": "Choose bean {{number}}"

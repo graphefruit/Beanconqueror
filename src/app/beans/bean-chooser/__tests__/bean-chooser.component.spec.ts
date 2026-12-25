@@ -370,7 +370,7 @@ describe('BeanChooserComponent', () => {
       chooser.addBean = () =>
         chooser.stored.update((beans) => [...beans, storedBean('Gesha')]);
 
-      await chooser.tap(chooser.button('Bohne hinzufügen'));
+      await chooser.tap(chooser.button('Neue Bohne anlegen'));
 
       expect(chooser.answers).toEqual([{ uuids: ['Gesha'] }]);
     });
@@ -378,10 +378,10 @@ describe('BeanChooserComponent', () => {
     it('stays as it was where none was saved, with the focus on its key', async () => {
       chooser = await new OpenedBeanChooser(...SOME).open();
 
-      await chooser.tap(chooser.button('Bohne hinzufügen'));
+      await chooser.tap(chooser.button('Neue Bohne anlegen'));
 
       expect(chooser.answers).toEqual([]);
-      expect(document.activeElement).toBe(chooser.button('Bohne hinzufügen'));
+      expect(document.activeElement).toBe(chooser.button('Neue Bohne anlegen'));
     });
   });
 

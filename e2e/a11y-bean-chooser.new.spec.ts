@@ -179,7 +179,10 @@ test('a bean that is added in the sheet is that of the brew at once', async ({
 }) => {
   await startWithBeans(page);
   await openBeanChooser(page);
-  const add = page.getByRole('button', { name: 'Add bean', exact: true });
+  const add = page.getByRole('button', {
+    name: 'Create a new bean',
+    exact: true,
+  });
 
   await add.click();
   await closeBeanPage(page);
