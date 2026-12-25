@@ -43,8 +43,8 @@ type PlacingFacts = Omit<CardFacts, 'hasValue'> & {
   readonly offersUnits: boolean;
 };
 
-/** Where the results stand, the first one that is there. */
-const RESULTS: readonly BrewCard[] = ['graph', 'result'];
+/** Where the results stand: with the curve, else in a card of their own. */
+const WITH_RESULTS: ReadonlySet<BrewCard> = new Set(['graph', 'result']);
 
 /** The cards of the form in their order. `views` are those of all fields that the brew has. */
 export function cardViews(
@@ -55,13 +55,12 @@ export function cardViews(
     ...facts,
     hasValue: (key) => workedOut.includes(key),
   });
-  // The amounts can stand on the plate alone, so it goes with the results and not with them.
-  const last = RESULTS.find((one) => cards.some(({ card }) => card === one));
   return cards.map(({ card, fields }) => ({
     card,
     title: cardHead(card, fields)?.title ?? '',
     icon: cardHead(card, fields)?.icon ?? '',
     views: fields.map((field) => views.get(field)),
-    endsWithUnits: offersUnits && card === last,
+    // Not where the amounts are, as these can stand on the plate alone.
+    endsWithUnits: offersUnits && WITH_RESULTS.has(card),
   }));
 }
