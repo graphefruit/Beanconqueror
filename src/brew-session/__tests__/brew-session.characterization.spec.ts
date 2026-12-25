@@ -1673,7 +1673,8 @@ describe('Brew session', () => {
 
       const { brew, flow } = driver.result();
       expect(brew.brew_quantity).toBe(200);
-      expect(brew.brew_beverage_quantity).toBe(160);
+      // Of the second cell the first weight of each second, and all of it at the end.
+      expect(brew.brew_beverage_quantity).toBe(159.2);
       expect(inNumbers(flow)).toEqual({
         readAt: [200, 266660000],
         weightTime: [200, 258571.45],
@@ -1686,6 +1687,9 @@ describe('Brew session', () => {
         secondWeight: [200, 2149360],
         secondFlow: [200, 160647.536],
       });
+
+      await driver.press('finish');
+      expect(driver.result().brew.brew_beverage_quantity).toBe(160);
     });
 
     it('has both stored also where the form shows neither', async () => {

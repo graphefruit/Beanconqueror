@@ -235,7 +235,6 @@ export class BrewRun implements FormerFormSession {
   /** All that still belongs to the form goes on to it. */
   private hearParts(): BrewPartsListener {
     return {
-      amount: (amount, grams) => this.form?.amount(amount, grams),
       busy: (key) => {
         this.shotSoon.set(key);
         this.form?.busy(key);
@@ -260,7 +259,6 @@ export class BrewRun implements FormerFormSession {
       },
       startsLate: () => this.form?.startsLate() ?? Promise.resolve(),
       stopIsDue: (grams, weight) => this.form?.stopIsDue(grams, weight),
-      taken: (values) => this.form?.taken(values),
       unreachable: (type) => this.form?.unreachable(type),
       weightMadeUp: (grams) => this.form?.weightMadeUp(grams),
     };

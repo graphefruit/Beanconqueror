@@ -2307,9 +2307,11 @@ rules, data classes, interfaces src/stores/**/*-rules.ts, src/brew-session/rules
   or an imported shot takes its place, and where a machine that was away at the start
   measures the brew after all. For a view it is the signal `measured`, which changes
   once a second at most while the clock runs and is whole once the brew has stopped.
-  Whoever owns the brew is told each value at once (`taken()`) and lays it over what
-  somebody has typed. An amount counts from 0 g again once the scale is tared with its
-  own button (`tared()`). The times of a brew are measured by its clock, and the form
+  Whoever owns the brew lays it over what somebody has typed. The form does so with each
+  reading, tick and event (`takeMeasured()`), and only where a value is another one than
+  before: what somebody types into a brew that runs stays until the devices have measured
+  something else. An amount counts from 0 g again once the scale is tared with its own
+  button (`tared()`). The times of a brew are measured by its clock, and the form
   still takes them itself.
 - What differs between the pages that brew is data: a `BrewMode`
   (`src/brew-session/brew-modes.ts`), one for a new brew, one for a stored brew and one for

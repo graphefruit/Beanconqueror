@@ -20,7 +20,7 @@ import {
 } from './machine-link';
 import type { BrewMachine, MachineFrame } from './machines/brew-machine';
 import { MadeUpReadings } from './made-up-readings';
-import { MeasuredValues, type MeasuredValuesListener } from './measured-values';
+import { MeasuredValues } from './measured-values';
 import type { Passes } from './passes';
 import { ReadingPath, type ReadingPathListener } from './reading-path';
 import type { SilentDevice } from './rules/deviceSilenceHint';
@@ -78,9 +78,8 @@ export interface BrewPartsListener
       MachineLinkListener,
       'frame' | 'lost' | 'profile' | 'shotEnded' | 'stopTookNothing'
     >,
-    Pick<ReadingPathListener, 'amount' | 'ends' | 'firstDrip'>,
-    Pick<WeightStopsListener, 'named'>,
-    MeasuredValuesListener {
+    Pick<ReadingPathListener, 'ends' | 'firstDrip'>,
+    Pick<WeightStopsListener, 'named'> {
   /** The shot has reached the weight that is held for its machine, with `weight` in the cup. */
   stopIsDue(grams: number, weight: number): void;
   /** A sensor has reached the value from which on it starts a brew. */
@@ -399,10 +398,7 @@ export class BrewParts {
         recorder: this.recorder,
       },
       {
-        amount: (amount, grams) => {
-          this.measuredValues.weighed(amount, grams);
-          brew.amount(amount, grams);
-        },
+        amount: (amount, grams) => this.measuredValues.weighed(amount, grams),
         firstDrip: () => brew.firstDrip(),
         ends: (cause) => brew.ends(cause),
         notice: (key) => brew.notice(key, 'toast'),
@@ -413,14 +409,11 @@ export class BrewParts {
   }
 
   private linkMeasuredValues(): MeasuredValues {
-    return new MeasuredValues(
-      {
-        seconds: () => this.seconds(),
-        runs: () => this.runs(),
-        awaitsShot: this.options.awaitsShot,
-      },
-      this.brew,
-    );
+    return new MeasuredValues({
+      seconds: () => this.seconds(),
+      runs: () => this.runs(),
+      awaitsShot: this.options.awaitsShot,
+    });
   }
 
   /** What becomes of the readings of a browser: the same as of those of real devices. */

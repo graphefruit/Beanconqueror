@@ -75,7 +75,6 @@ import {
 import {
   AMOUNT_ON_SECOND_CELL,
   weighedAmount,
-  type WeighedAmount,
 } from '../../../brew-session/rules/measured-weight';
 import {
   isTap,
@@ -302,8 +301,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   public readonly shotBegan = output<void>();
   /** Grams at which the webhook is to stop a brew whose weight nobody has entered. */
   public readonly webhookTarget = output<number>();
-  /** Somebody has tared the scale with its own button, so this amount counts from 0 g. */
-  public readonly taredAtScale = output<WeighedAmount>();
 
   @Input() public isEdit = false;
 
@@ -1079,10 +1076,8 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     ) {
       return;
     }
-    const amount = weighedAmount(this.sources().kind);
-    this.parts.measuredValues.tared(amount);
+    this.parts.measuredValues.tared(weighedAmount(this.sources().kind));
     this.progress.tell({ kind: 'tared', by: 'scale' });
-    this.taredAtScale.emit(amount);
     this.changeDetectorRef.markForCheck();
   }
 
@@ -1112,6 +1107,9 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
     // A machine that weighs the brew itself is still heard.
     this.attachToTextToSpeechChange();
     this.parts.readingPath.takeLastAmount();
+    // No reading follows with which the form would hear of it.
+    this.parts.measuredValues.tell();
+    this.brewComponent.takeMeasured();
     this.showDevices(false);
   }
 
@@ -1360,7 +1358,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
         weighedAmount(this.sources().kind),
         recorder.amount,
       );
-      this.brewComponent.checkChanges();
       measuredValues.weighed(
         AMOUNT_ON_SECOND_CELL,
         this.flow_profile_raw.weightSecond?.at(-1)?.actual_weight,
@@ -1419,12 +1416,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
   /** What the session leaves to the form of what its parts tell. */
   private transitions(): FormerForm {
     return {
-      amount: (amount) => {
-        // The form shows it at once; that of a second cell with the next one of the first cell.
-        if (amount === weighedAmount(this.sources().kind)) {
-          this.brewComponent.checkChanges();
-        }
-      },
       busy: (key) => this.coverWith(key),
       ends: (cause) => this.endShot(cause),
       firstDrip: () => {
@@ -1451,8 +1442,6 @@ export class BrewBrewingGraphComponent implements OnInit, OnDestroy, DoCheck {
       },
       startsLate: () => this.beginLate(),
       stopIsDue: (grams, weight) => this.stopAtWeight(grams, weight),
-      // What devices measure is written into the brew by the form, to which that belongs.
-      taken: (values) => this.brewComponent.takeMeasured(values),
       unreachable: (type) => this.goOnWithoutMachine(type),
       weightMadeUp: (grams) => {
         if (spokenBrewValues(this.settings).weight) {

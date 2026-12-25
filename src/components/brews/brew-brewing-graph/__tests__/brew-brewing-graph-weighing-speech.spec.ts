@@ -44,7 +44,6 @@ describe('BrewBrewingGraphComponent spoken scale weight', () => {
       bleManager: { getScale: () => hand.devices.scale() },
       brewComponent: {
         maximizeFlowGraph: () => undefined,
-        takeMeasured: () => undefined,
         rearmFirstDrip: () => undefined,
         checkChanges: () => undefined,
       },

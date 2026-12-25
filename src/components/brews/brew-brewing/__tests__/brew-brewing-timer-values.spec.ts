@@ -6,6 +6,7 @@ import { EMPTY } from 'rxjs';
 import { BrewBeverageQuantityCalculatorComponent } from '../../../../app/brew/brew-beverage-quantity-calculator/brew-beverage-quantity-calculator.component';
 import { SayingScale } from '../../../../brew-session/__tests__/linked-scale';
 import { SessionByHand } from '../../../../brew-session/__tests__/session-by-hand';
+import type { Measured } from '../../../../brew-session/brew-session';
 import type { LagLesson } from '../../../../brew-session/rules/lag-lesson';
 import type { StopCause } from '../../../../brew-session/rules/machine-stop-rules';
 import type { StandingTime } from '../../../../brew-session/rules/start-rules';
@@ -103,6 +104,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       data,
       session: () => hand.run,
       measured: new Map(),
+      takenOver: {},
       recordings,
       timerSeconds: signal(0),
       brewStartedAt: signal<number | undefined>(undefined),
@@ -363,10 +365,16 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     }
   });
 
+  /** The session has these by now, and the form hears of it. */
+  const measure = (values: Measured) => {
+    hand.run.parts.measuredValues.take(values);
+    component.takeMeasured();
+  };
+
   it('writes what devices have measured into the brew, and only that', () => {
     Object.assign(data, { brew_quantity: 240, brew_temperature: 91 });
 
-    component.takeMeasured({ beverage: 36.4, profile: 'Bloom' });
+    measure({ beverage: 36.4, profile: 'Bloom' });
     expect(data).toEqual(
       jasmine.objectContaining({
         brew_quantity: 240,
@@ -377,16 +385,31 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     );
     expect([...component.measured.keys()]).toEqual(['brew_beverage_quantity']);
 
-    component.takeMeasured({ water: 250, temperature: 93 });
+    measure({ water: 250, temperature: 93 });
     expect(data.brew_quantity).toBe(250);
     expect(data.brew_temperature).toBe(93);
+  });
+
+  it('leaves what somebody has typed since until the measured value is another one', () => {
+    measure({ beverage: 36.4, temperature: 93 });
+    Object.assign(data, { brew_beverage_quantity: 40, brew_temperature: 91 });
+
+    measure({ beverage: 36.4, water: 250 });
+    expect([data.brew_beverage_quantity, data.brew_temperature]).toEqual([
+      40, 91,
+    ]);
+
+    measure({ beverage: 36.6 });
+    expect([data.brew_beverage_quantity, data.brew_temperature]).toEqual([
+      36.6, 91,
+    ]);
   });
 
   it('gives an amount back with the reset also where a machine has weighed next to nothing', async () => {
     Object.assign(graph, { timerReset: () => Promise.resolve() });
     data.brew_beverage_quantity = 31.3;
     component.noteMeasured('brew_time');
-    component.takeMeasured({ beverage: 0 });
+    measure({ beverage: 0 });
     expect(data.brew_beverage_quantity).toBe(0);
 
     await component.timerReset('');

@@ -14,12 +14,6 @@ export interface MeasuredValuesOptions {
   readonly awaitsShot: () => boolean;
 }
 
-/** Whoever owns the brew. */
-export interface MeasuredValuesListener {
-  /** These have been measured just now, also where they are the same as before. */
-  taken(values: Measured): void;
-}
-
 const NOTHING: Measured = {};
 
 /**
@@ -38,10 +32,7 @@ export class MeasuredValues {
   /** The second in which it changed last; undefined before that. */
   private toldIn: number | undefined;
 
-  constructor(
-    private readonly options: MeasuredValuesOptions,
-    private readonly brew: MeasuredValuesListener,
-  ) {}
+  constructor(private readonly options: MeasuredValuesOptions) {}
 
   /**
    * An empty scale leaves the amount as it was, and so does the cup in the wait for the
@@ -54,7 +45,6 @@ export class MeasuredValues {
   }
 
   public take(values: Measured): void {
-    this.brew.taken(values);
     this.note(values);
     if (!this.options.runs() || this.options.seconds() !== this.toldIn) {
       this.tell();
@@ -85,7 +75,7 @@ export class MeasuredValues {
     }
   }
 
-  /** To call when the brew stops: `measured` has all of it from now on. */
+  /** To call when nothing more follows, as at the stop: `measured` has all of it from now on. */
   public tell(): void {
     if (this.hasNews) {
       this.hasNews = false;

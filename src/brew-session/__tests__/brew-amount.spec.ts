@@ -1,5 +1,6 @@
 import { STEADY_POUR, weighed } from './brew-in-numbers';
 import { BrewSessionDriver, Recording } from './brew-session-driver';
+import { RecordedScale } from './recorded-devices';
 import espresso from './recordings/espresso.json';
 import { useBrewSession } from './use-brew-session';
 
@@ -87,6 +88,23 @@ describe('The amount of a brew', () => {
     await driver.enter('waterQuantity', '250');
     await driver.press('finish');
     expect(await driver.shown('waterQuantity')).toBe('250');
+  });
+
+  it('stays as somebody types it into the brew that runs, until the scale shows another weight', async () => {
+    const scale = new RecordedScale();
+    await openPourOver({ scale });
+    await driver.press('start');
+    scale.put({ brew: 50 });
+    await driver.wait(3000);
+    expect(amount()).toBe(50);
+
+    await driver.enter('waterQuantity', '55');
+    await driver.wait(3000);
+    expect(await driver.shown('waterQuantity')).toBe('55');
+
+    scale.put({ brew: 60 });
+    await driver.wait(2000);
+    expect(amount()).toBe(60);
   });
 
   it('stays as it was corrected when the brew goes on by mistake', async () => {

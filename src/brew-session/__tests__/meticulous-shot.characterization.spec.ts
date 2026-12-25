@@ -66,15 +66,19 @@ describe('Brew session', () => {
       expect(inNumbers(flow).pressure).toEqual([300, 330770]);
     });
 
-    it('shows the weight of each report at once, and takes it as the amount', async () => {
+    it('shows the weight of each report at once, and takes it as the amount once a second and at the end', async () => {
       await start();
       // In the middle of a second.
       await driver.wait(12_500);
       const { brew, live } = driver.result();
-      const grams = weights().at(-1);
-      expect(grams).toBeGreaterThan(0);
+      const [ofSecond, grams] = [weights().at(-6), weights().at(-1)];
+      expect(grams).toBeGreaterThan(ofSecond);
       expect(live.weight).toBe(grams);
-      expect(brew.brew_beverage_quantity).toBeCloseTo(grams, 1);
+      expect(brew.brew_beverage_quantity).toBeCloseTo(ofSecond, 1);
+
+      await driver.press('finish');
+      const amount = driver.result().brew.brew_beverage_quantity;
+      expect(amount).toBeCloseTo(weights().at(-1), 1);
     });
 
     it('is recorded from the tap on when somebody has started its shot before', async () => {

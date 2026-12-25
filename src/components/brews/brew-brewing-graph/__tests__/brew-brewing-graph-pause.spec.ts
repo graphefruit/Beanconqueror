@@ -25,7 +25,6 @@ describe('BrewBrewingGraphComponent timer pause', () => {
       data: brew,
       brewComponent: {
         checkChanges: () => undefined,
-        takeMeasured: () => undefined,
       },
     });
     const stubs = component as unknown as Record<

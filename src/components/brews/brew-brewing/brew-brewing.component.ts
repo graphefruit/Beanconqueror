@@ -83,6 +83,7 @@ import { MACHINE_TYPE_KEYS } from '../../../app/profile/devices/devices';
 import { VesselFieldComponent } from '../../../app/vessel/vessel-field/vessel-field.component';
 import { VesselWording } from '../../../app/vessel/vessel-wording';
 import type {
+  BrewEvent,
   ChosenAtMachine,
   MachineAtHand,
   MachineMoment,
@@ -119,6 +120,7 @@ import {
 import type { StopCause } from '../../../brew-session/rules/machine-stop-rules';
 import {
   WEIGHED_AMOUNTS,
+  weighedAmount,
   type WeighedAmount,
 } from '../../../brew-session/rules/measured-weight';
 import {
@@ -635,6 +637,8 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
    * also when its field is switched off.
    */
   public readonly measured = new Map<MeasuredBrewField, number>();
+  /** What the session had measured as that went into the brew last. */
+  private takenOver: Measured = {};
 
   /** The shown fields, in the configured order, with the place of the blocks. */
   protected readonly brewFields = computed(() => {
@@ -1657,31 +1661,45 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
 
   /** What stood in the field of the beverage before a device has written there. */
   private typedBeverage(): number {
-    const isWeighed = this.session()?.measured().beverage !== undefined;
-    const grams = isWeighed
-      ? this.measured.get('brew_beverage_quantity')
-      : this.data.brew_beverage_quantity;
-    return grams ?? 0;
+    const field = 'brew_beverage_quantity';
+    const isWeighed =
+      this.takenOver.beverage !== undefined && this.measured.has(field);
+    return (isWeighed ? this.measured.get(field) : this.data[field]) ?? 0;
   }
 
-  /** What devices have measured goes into the brew. Nobody but the form writes there. */
-  public takeMeasured(values: Measured): void {
-    for (const amount of WEIGHED_AMOUNTS) {
-      const grams = values[amount];
-      if (grams !== undefined) {
-        this.takeWeighed(amount, grams);
-      }
+  /**
+   * What devices have measured since it was called last goes into the brew. Nobody but the form
+   * writes there. A value that is the same as before leaves alone what somebody has typed since.
+   */
+  public takeMeasured(): void {
+    const measured = this.session().measured();
+    const before = this.takenOver;
+    if (measured === before) {
+      return;
     }
-    if (values.temperature !== undefined) {
-      this.data.brew_temperature = values.temperature;
+    this.takenOver = measured;
+    const isNew = (name: keyof Measured) =>
+      measured[name] !== undefined && measured[name] !== before[name];
+    if (isNew('temperature')) {
+      this.data.brew_temperature = measured.temperature;
     }
-    if (values.profile !== undefined) {
-      this.data.pressure_profile = values.profile;
+    if (isNew('profile')) {
+      this.data.pressure_profile = measured.profile;
+    }
+    const amounts = WEIGHED_AMOUNTS.filter(isNew);
+    amounts.forEach((amount) => this.takeWeighed(amount, measured[amount]));
+    if (amounts.length > 0) {
+      this.checkChanges();
     }
   }
 
-  protected scaleTared(amount: WeighedAmount): void {
-    this.data[FIELD_OF_AMOUNT[amount]] = 0;
+  private brewTells(event: BrewEvent): void {
+    this.takeMeasured();
+    if (event.kind === 'tared' && event.by === 'scale') {
+      // Also where nothing was weighed yet: what was typed counts from 0 g then, too.
+      const { kind } = this.session().sources();
+      this.data[FIELD_OF_AMOUNT[weighedAmount(kind)]] = 0;
+    }
   }
 
   /**
@@ -1923,6 +1941,8 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
         chart: this.chart,
       }),
     );
+    session.readings.changes$.subscribe(() => this.takeMeasured());
+    session.events$.subscribe((event) => this.brewTells(event));
     session.clock.ticks$.subscribe(() => this.clockTicked());
     this.session.set(session);
   }
@@ -1980,6 +2000,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
 
   /** The session has heard the tick by then, with which the brew can be over. */
   private clockTicked(): void {
+    this.takeMeasured();
     this.brewTimeTicked();
     // What devices have written into the brew since the last one shows now, as that is a plain object.
     this.changeDetectorRef.markForCheck();
@@ -1989,6 +2010,7 @@ export class BrewBrewingComponent implements OnInit, AfterViewInit {
   protected clockChanged(): void {
     this.brewTimeTicked();
     this.session().timeChanged();
+    this.takeMeasured();
   }
 
   /** The brew has another time. */

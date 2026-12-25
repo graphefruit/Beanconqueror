@@ -232,11 +232,7 @@ describe('A brew session', () => {
     const heard: string[] = [];
     weighed.changes$.subscribe(({ counted }) => heard.push(`${counted} g`));
     events$.subscribe(({ kind }) => heard.push(kind));
-    followedBy({
-      amount: () => undefined,
-      taken: () => undefined,
-      firstDrip: () => progress.stops(),
-    });
+    followedBy({ firstDrip: () => progress.stops() });
     begin();
     // In the first second there is no drip yet.
     await advance(1000);
