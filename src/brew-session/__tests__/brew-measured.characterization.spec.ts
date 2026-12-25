@@ -15,7 +15,7 @@ import { XeniaStub } from './xenia-stub';
 /** What a brew hands out of the values that devices have measured; what the form makes of it, is in its brew. */
 describe('What devices have measured of a brew', () => {
   let driver: BrewSessionDriver;
-  const { openEspresso, startEspresso, openPourOver, phase, commands } =
+  const { test, openEspresso, startEspresso, openPourOver, phase, commands } =
     useBrewSession((own) => (driver = own));
 
   const aMeticulous = () =>
@@ -24,7 +24,7 @@ describe('What devices have measured of a brew', () => {
       chosen: 'morning',
     });
 
-  it('is the beverage of an espresso and the temperature that its machine is set to', async () => {
+  test('is the beverage of an espresso and the temperature that its machine is set to', async () => {
     await startEspresso({ machine: new XeniaStub({ celsius: 93.4 }) });
     await driver.play(weighed(8, (second) => 2 * second));
     await driver.press('finish');
@@ -38,7 +38,7 @@ describe('What devices have measured of a brew', () => {
     expect(brew.brew_temperature).toBe(93.4);
   });
 
-  it('has the amount as soon as the brew has it, also once its machine has told something in between', async () => {
+  test('has the amount as soon as the brew has it, also once its machine has told something in between', async () => {
     await startEspresso({ machine: new XeniaStub({ celsius: 93.4 }) });
     await driver.play(
       weighed(8, (second) => 2 * second),
@@ -50,7 +50,7 @@ describe('What devices have measured of a brew', () => {
     expect(driver.measured()).toEqual({ beverage, temperature: 93.4 });
   });
 
-  it('is the water of a pour over, and the coffee on the second cell', async () => {
+  test('is the water of a pour over, and the coffee on the second cell', async () => {
     const scale = new RecordedScale('scale', { twoCells: true });
     await openPourOver({ scale });
     await driver.press('start');
@@ -64,7 +64,7 @@ describe('What devices have measured of a brew', () => {
     expect(brew.brew_beverage_quantity).toBe(12);
   });
 
-  it('changes once a second at most, however often a machine that weighs tells a weight', async () => {
+  test('changes once a second at most, however often a machine that weighs tells a weight', async () => {
     await startEspresso({ machine: aMeticulous(), scale: undefined });
     const seen: Measured[] = [];
     for (let i = 0; i < 200 && phase() === 'running'; i++) {
@@ -79,7 +79,7 @@ describe('What devices have measured of a brew', () => {
     expect(changes.length).toBeLessThanOrEqual(seen.length / 10 + 1);
   });
 
-  it('has the last weight on the second cell of a scale that says no more, also while the brew runs on', async () => {
+  test('has the last weight on the second cell of a scale that says no more, also while the brew runs on', async () => {
     const scale = new RecordedScale('scale', {
       twoCells: true,
       onlyChanges: true,
@@ -134,7 +134,7 @@ describe('What devices have measured of a brew', () => {
     });
   });
 
-  it('is nothing of what was weighed before a start that had to wait for the stop of the shot before', async () => {
+  test('is nothing of what was weighed before a start that had to wait for the stop of the shot before', async () => {
     const machine = new SanremoStub();
     const scale = new RecordedScale();
     await startEspresso({ machine, scale });
@@ -187,7 +187,7 @@ describe('What devices have measured of a brew', () => {
     expect(driver.measured()).toEqual({});
   });
 
-  it('is whole once the brew is over, and nothing after its reset', async () => {
+  test('is whole once the brew is over, and nothing after its reset', async () => {
     await startEspresso({ machine: aMeticulous(), scale: undefined });
     await driver.wait(35_000);
 

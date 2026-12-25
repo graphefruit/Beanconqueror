@@ -1,22 +1,26 @@
-import { signal, type WritableSignal } from '@angular/core';
+import { signal } from '@angular/core';
 
+import { SayingScale } from '../../../../brew-session/__tests__/linked-scale';
 import {
-  linkScale,
-  SayingScale,
-} from '../../../../brew-session/__tests__/linked-scale';
+  SessionByHand,
+  type HandMachine,
+} from '../../../../brew-session/__tests__/session-by-hand';
+import {
+  BARISTA_SERIES,
+  BREW_FORM,
+  STORED_BREW,
+  type BrewMode,
+} from '../../../../brew-session/brew-modes';
 import type { BrewMachine } from '../../../../brew-session/machines/brew-machine';
-import type { WeightStops } from '../../../../brew-session/weight-stops';
 import { Brew } from '../../../../classes/brew/brew';
 import { Preparation } from '../../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
+import type { ISettings } from '../../../../interfaces/settings/iSettings';
 import type { Box, ChartAnnotation } from '../../graph/brew-chart-port';
-import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
+import type { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
 import { formOf } from './form-of';
-import { linkSensorsOf } from './link-sensors-of';
-import { linkMachineOf } from './machine-of-form';
-import { recorderWith } from './recorder-with';
-import { sourcesWith } from './sources-with';
+import { graphOn } from './graph-on';
 
 const TEXTS: Record<string, string> = {
   BREW_DATA_COFFEE_FIRST_DRIP_TIME: 'First drip time',
@@ -29,11 +33,11 @@ const TEXTS: Record<string, string> = {
   'A11Y.GRAPH_MARK_CHANGE': '{{name}} {{time}}, change',
 };
 
-const sanremo = () => ({
+const SANREMO: HandMachine = {
   type: PreparationDeviceType.SANREMO_YOU,
   connected: true,
   driver: {},
-});
+};
 
 class FakeRenderer {
   public readonly marks: (readonly ChartAnnotation[])[] = [];
@@ -48,6 +52,7 @@ class FakeRenderer {
 
 /** The marks of the brew form's graph: blooming, first drip, stop weight. */
 describe('BrewBrewingGraphComponent marks', () => {
+  let hand: SessionByHand;
   let component: BrewBrewingGraphComponent;
   let data: Brew;
   let form: FakeRenderer;
@@ -62,50 +67,51 @@ describe('BrewBrewingGraphComponent marks', () => {
     form = new FakeRenderer();
     maximized = new FakeRenderer();
     showTimeOverlay = jasmine.createSpy('showTimeOverlay').and.resolveTo();
-    const { link } = linkScale(new SayingScale());
-    link.holdForRecording();
-    component = Object.assign(
-      Object.create(BrewBrewingGraphComponent.prototype),
-      {
-        awaitsShot: signal(false),
-        data,
-        renderer: form,
-        maximizedRenderer: maximized,
-        marks: [],
-        marksKey: '',
-        graphLabel: signal(''),
-        firstDripButton: signal<string | null>(null),
-        scaleLink: link,
-        // A configured webhook, so every test shows where it does not count.
-        settings: {
-          brew_by_weight_webhook: { active: true, url: 'https://example.org' },
-        },
-        translate: {
-          instant: (key: string, params: Record<string, string> = {}) =>
-            (TEXTS[key] ?? key).replace(/{{(\w+)}}/g, (_, n) => params[n]),
-          getCurrentLang: () => 'en',
-        },
-        brewComponent: {
-          brewFirstDripTime: { showTimeOverlay },
-        },
-      },
-    );
-    linkMachineOf(component);
+    open();
   });
 
-  const stopsOf = (graph: BrewBrewingGraphComponent) =>
-    (graph as unknown as { weightStops: WeightStops }).weightStops;
+  afterEach(() => hand.run.dispose());
+
+  /** The graph of such a brew, on a scale. */
+  function open(mode: BrewMode = BREW_FORM): void {
+    hand?.run.dispose();
+    hand = new SessionByHand({
+      mode,
+      // A configured webhook, so every test shows where it does not count.
+      settings: {
+        brew_by_weight_webhook: { active: true, url: 'https://example.org' },
+      } as Partial<ISettings>,
+    });
+    hand.connect(new SayingScale());
+    hand.run.parts.scaleLink.holdForRecording();
+    component = graphOn(hand, {
+      data,
+      renderer: form,
+      maximizedRenderer: maximized,
+      marks: [],
+      marksKey: '',
+      graphLabel: signal(''),
+      firstDripButton: signal<string | null>(null),
+      baristamode: mode === BARISTA_SERIES,
+      isEdit: mode === STORED_BREW,
+      translate: {
+        instant: (key: string, params: Record<string, string> = {}) =>
+          (TEXTS[key] ?? key).replace(/{{(\w+)}}/g, (_, n) => params[n]),
+        getCurrentLang: () => 'en',
+      },
+      brewComponent: { brewFirstDripTime: { showTimeOverlay } },
+    });
+  }
 
   /** The brew has begun without a machine to end it, so the webhook does at so many grams. */
   function holdWebhook(grams: number): void {
-    data.brew_beverage_quantity = grams;
-    stopsOf(component).start();
+    hand.choose({ beverage: grams });
+    hand.run.parts.weightStops.start();
   }
 
   /** The machine names the program of a barista shot, which is stopped at so many grams; null for none. */
   function nameShot(grams: number | null): void {
-    const weightStops = stopsOf(component);
-    component.baristamode = true;
+    const { weightStops } = hand.run.parts;
     weightStops.forget();
     weightStops.nameShot({
       runningShot: () => ({ program: 'P1' }),
@@ -156,8 +162,9 @@ describe('BrewBrewingGraphComponent marks', () => {
   });
 
   it('marks the barista program weight while the machine is connected', () => {
-    linkMachineOf(component, sanremo);
+    open(BARISTA_SERIES);
     holdWebhook(30);
+    hand.connectMachine(SANREMO);
     nameShot(38);
     component.ngDoCheck();
     expect(form.marks[0]).toEqual([
@@ -170,36 +177,43 @@ describe('BrewBrewingGraphComponent marks', () => {
   });
 
   it('marks no barista program weight for a shot without a scale, as nothing stops', () => {
-    linkMachineOf(component, sanremo);
-    Object.assign(component, { scaleLink: linkScale(null).link });
+    open(BARISTA_SERIES);
+    hand.connectMachine(SANREMO);
+    hand.connect(null);
+    hand.run.parts.scaleLink.releaseRecording();
     nameShot(38);
     component.ngDoCheck();
     expect(form.marks[0]).toEqual([]);
   });
 
   it('marks no barista program weight while the machine is not connected, as nothing stops', () => {
+    open(BARISTA_SERIES);
     nameShot(38);
     component.ngDoCheck();
     expect(form.marks[0]).toEqual([]);
   });
 
   describe('stop weight of the machine', () => {
-    let connected: WritableSignal<boolean>;
+    const { MOVE2, XENIA } = PreparationDeviceType;
 
     beforeEach(() => {
-      connected = signal(true);
-      data.preparationDeviceBrew = {
-        type: PreparationDeviceType.MOVE2,
-        params: { stopAtWeight: 36 },
-      };
-      data.getPreparation().connectedPreparationDevice.type =
-        PreparationDeviceType.MOVE2;
-      linkMachineOf(component, () => ({
-        ...data.preparationDeviceBrew,
-        connected: connected(),
-        driver: connected() ? {} : undefined,
-      }));
+      choose(MOVE2, { stopAtWeight: 36 });
+      connect();
     });
+
+    /** At the machine of the method, as it is stored with the brew. */
+    function choose(type: PreparationDeviceType, params: object): void {
+      data.preparationDeviceBrew = { type, params };
+      data.getPreparation().connectedPreparationDevice.type = type;
+    }
+
+    function connect(connected = true): void {
+      hand.connectMachine({
+        ...data.preparationDeviceBrew,
+        connected,
+        driver: connected ? {} : undefined,
+      });
+    }
 
     it('is marked while the machine is connected and can stop the brew', () => {
       component.ngDoCheck();
@@ -209,14 +223,14 @@ describe('BrewBrewingGraphComponent marks', () => {
     });
 
     it('is not marked while the machine is not connected, as nothing stops', () => {
-      connected.set(false);
+      connect(false);
       component.ngDoCheck();
       expect(form.marks[0]).toEqual([]);
     });
 
     it('is marked for a saved brew being edited, connected or not, like in its details', () => {
-      connected.set(false);
-      Object.assign(component, { isEdit: true });
+      open(STORED_BREW);
+      connect(false);
       component.ngDoCheck();
       expect(form.marks[0]).toEqual([
         jasmine.objectContaining({ id: 'target', y: 36 }),
@@ -224,9 +238,9 @@ describe('BrewBrewingGraphComponent marks', () => {
     });
 
     it('ignores a webhook that would fire earlier, as the machine stops the brew', () => {
-      connected.set(false);
+      connect(false);
       holdWebhook(30);
-      connected.set(true);
+      connect();
       component.ngDoCheck();
       expect(form.marks[0]).toEqual([
         jasmine.objectContaining({ id: 'target', y: 36 }),
@@ -235,7 +249,6 @@ describe('BrewBrewingGraphComponent marks', () => {
 
     it('is the stop weight chosen for a new brew, not a barista program weight', () => {
       nameShot(38);
-      component.baristamode = false;
       component.ngDoCheck();
       expect(form.marks[0]).toEqual([
         jasmine.objectContaining({ id: 'target', y: 36 }),
@@ -243,22 +256,18 @@ describe('BrewBrewingGraphComponent marks', () => {
     });
 
     it('is none for a Xenia that runs a script of its own at weight, beside which the webhook stops the brew', () => {
-      data.preparationDeviceBrew = {
-        type: PreparationDeviceType.XENIA,
-        params: {
-          scriptStartId: 2,
-          scriptAtWeightReachedId: 5,
-          scriptAtWeightReachedNumber: 40,
-        },
-      };
-      data.getPreparation().connectedPreparationDevice.type =
-        PreparationDeviceType.XENIA;
+      choose(XENIA, {
+        scriptStartId: 2,
+        scriptAtWeightReachedId: 5,
+        scriptAtWeightReachedNumber: 40,
+      });
+      connect();
       component.ngDoCheck();
       expect(form.marks[0]).toEqual([]);
 
-      connected.set(false);
+      connect(false);
       holdWebhook(30);
-      connected.set(true);
+      connect();
       component.ngDoCheck();
       expect(form.marks[1]).toEqual([
         jasmine.objectContaining({ id: 'target', y: 30 }),
@@ -302,6 +311,7 @@ describe('BrewBrewingGraphComponent marks', () => {
  * also arms the webhook, whose weight the graph marks.
  */
 describe('BrewBrewingGraphComponent new timer run', () => {
+  let hand: SessionByHand;
   let component: BrewBrewingGraphComponent;
   let data: Brew;
   let form: FakeRenderer;
@@ -316,52 +326,55 @@ describe('BrewBrewingGraphComponent new timer run', () => {
     spyOn(data, 'getPreparation').and.callFake(() =>
       Object.assign(new Preparation(), { style_type: style }),
     );
-    const scale = new SayingScale();
     form = new FakeRenderer();
     initTimer = jasmine.createSpy('initTimer');
-    component = Object.assign(
-      Object.create(BrewBrewingGraphComponent.prototype),
-      {
-        awaitsShot: signal(false),
-        data,
-        renderer: form,
-        maximizedRenderer: null,
-        marks: [],
-        marksKey: '',
-        graphLabel: signal(''),
-        firstDripButton: signal<string | null>(null),
-        translate: {
-          instant: (key: string) => key,
-          getCurrentLang: () => 'en',
-        },
-        isEdit: false,
-        baristamode: false,
-        ...recorderWith(),
-        ...sourcesWith(() => ({ scale: true })),
-        platform: { is: () => true },
-        settings: { bluetooth_command_delay: 0 },
-        textToSpeech: jasmine.createSpyObj('TextToSpeechService', [
-          'speakInFull',
-        ]),
-        uiAlert: jasmine.createSpyObj('UIAlert', {
-          showLoadingSpinner: Promise.resolve(),
-          hideLoadingSpinner: Promise.resolve(),
-        }),
-        scaleLink: linkScale(scale).link,
-        bleManager: jasmine.createSpyObj('CoffeeBluetoothDevicesService', {
-          getScale: scale,
-        }),
-        weightDelivered: signal(true),
-        brewComponent: formOf(data, {
-          brewFirstDripTime: { initTimer },
-          maximizeFlowGraphIsShown: true,
-          timer: { isTimerRunning: () => false, getSeconds: () => 0 },
-          brewBrewingGraphEl: {
-            weightDelivered: () => component.weightDelivered(),
-          },
-        }),
+    open();
+  });
+
+  afterEach(() => hand.run.dispose());
+
+  /** The graph of such a brew, which stands on a scale. */
+  function open(
+    mode: BrewMode = BREW_FORM,
+    settings: Partial<ISettings> = {},
+  ): void {
+    hand?.run.dispose();
+    hand = new SessionByHand({
+      mode,
+      settings: { bluetooth_command_delay: 0, ...settings },
+    });
+    hand.choose({ style });
+    hand.connect(new SayingScale());
+    component = graphOn(hand, {
+      data,
+      renderer: form,
+      maximizedRenderer: null,
+      marks: [],
+      marksKey: '',
+      graphLabel: signal(''),
+      firstDripButton: signal<string | null>(null),
+      translate: {
+        instant: (key: string) => key,
+        getCurrentLang: () => 'en',
       },
-    );
+      isEdit: mode === STORED_BREW,
+      baristamode: mode === BARISTA_SERIES,
+      platform: { is: () => true },
+      textToSpeech: jasmine.createSpyObj('TextToSpeechService', [
+        'speakInFull',
+      ]),
+      uiAlert: jasmine.createSpyObj('UIAlert', {
+        showLoadingSpinner: Promise.resolve(),
+        hideLoadingSpinner: Promise.resolve(),
+      }),
+      bleManager: { getScale: () => hand.devices.scale() },
+      brewComponent: formOf(data, {
+        session: () => hand.run,
+        baristamode: mode === BARISTA_SERIES,
+        brewFirstDripTime: { initTimer },
+        maximizeFlowGraphIsShown: true,
+      }),
+    });
     for (const method of [
       'deattachToTextToSpeedChange',
       'attachToTextToSpeechChange',
@@ -370,11 +383,7 @@ describe('BrewBrewingGraphComponent new timer run', () => {
     ] as const) {
       spyOn(component, method).and.stub();
     }
-    linkSensorsOf(component);
-    linkMachineOf(component);
-  });
-
-  afterEach(() => component.scaleLink.dispose());
+  }
 
   function drip(): [number, number] {
     return [
@@ -392,23 +401,22 @@ describe('BrewBrewingGraphComponent new timer run', () => {
 
   it('keeps the first drip where the app does not find it itself', async () => {
     style = PREPARATION_STYLE_TYPE.POUR_OVER;
+    open();
     await component.timerStarted('button');
     expect(drip()).withContext('filter').toEqual([8, 300]);
 
     style = PREPARATION_STYLE_TYPE.ESPRESSO;
-    Object.assign(component, { weightDelivered: signal(false) });
+    open();
+    hand.connect(null);
     await component.timerStarted('button');
     expect(drip()).withContext('no weight').toEqual([8, 300]);
 
-    Object.assign(component, { weightDelivered: signal(true) });
-    Object.assign(component.brewComponent, { baristamode: true });
+    open(BARISTA_SERIES);
     await component.timerStarted('button');
     expect(drip()).withContext('barista page').toEqual([8, 300]);
 
-    Object.assign(component.brewComponent, {
-      baristamode: false,
-      brewFirstDripTime: undefined,
-    });
+    open();
+    Object.assign(component.brewComponent, { brewFirstDripTime: undefined });
     await component.timerStarted('button');
     expect(drip()).withContext('no field').toEqual([8, 300]);
     expect(initTimer).not.toHaveBeenCalled();
@@ -424,7 +432,7 @@ describe('BrewBrewingGraphComponent new timer run', () => {
     (data.getPreparation as jasmine.Spy).and.returnValue(preparation);
     const target = (marks: readonly ChartAnnotation[]) =>
       marks.filter((mark) => mark.id === 'target');
-    Object.assign(component, { isEdit: true });
+    open(STORED_BREW);
     component.ngDoCheck();
     expect(target(form.marks[0]))
       .withContext('saved run')
@@ -441,60 +449,33 @@ describe('BrewBrewingGraphComponent new timer run', () => {
     const webhook = { active: true, url: 'https://example.org/stop' };
 
     async function markedAfterStart(
-      values: Record<string, unknown>,
+      changed: Partial<typeof webhook> = {},
+      mode?: BrewMode,
     ): Promise<readonly ChartAnnotation[]> {
-      data.brew_beverage_quantity = 40;
-      Object.assign(component, values);
+      open(mode, {
+        brew_by_weight_webhook: { ...webhook, ...changed },
+      } as Partial<ISettings>);
+      hand.choose({ style, beverage: 40 });
       await component.timerStarted('button');
       component.ngDoCheck();
       return form.marks[0].filter((mark) => mark.id === 'target');
     }
 
     it('is the weight a new brew without a machine starts it with', async () => {
-      expect(
-        await markedAfterStart({
-          settings: {
-            bluetooth_command_delay: 0,
-            brew_by_weight_webhook: webhook,
-          },
-        }),
-      ).toEqual([jasmine.objectContaining({ y: 40 })]);
+      expect(await markedAfterStart()).toEqual([
+        jasmine.objectContaining({ y: 40 }),
+      ]);
     });
 
     it('is none where the webhook takes no part', async () => {
-      for (const [name, values] of [
-        [
-          'switched off',
-          {
-            settings: {
-              bluetooth_command_delay: 0,
-              brew_by_weight_webhook: { ...webhook, active: false },
-            },
-          },
-        ],
-        [
-          'without address',
-          {
-            settings: {
-              bluetooth_command_delay: 0,
-              brew_by_weight_webhook: { ...webhook, url: ' ' },
-            },
-          },
-        ],
-        [
-          'barista mode',
-          {
-            baristamode: true,
-            settings: {
-              bluetooth_command_delay: 0,
-              brew_by_weight_webhook: webhook,
-            },
-          },
-        ],
-      ] as const) {
+      const without: Record<string, Parameters<typeof markedAfterStart>> = {
+        'switched off': [{ active: false }],
+        'without address': [{ url: ' ' }],
+        'barista mode': [{}, BARISTA_SERIES],
+      };
+      for (const [name, how] of Object.entries(without)) {
         form.marks.length = 0;
-        Object.assign(component, { marksKey: 'none' });
-        expect(await markedAfterStart(values))
+        expect(await markedAfterStart(...how))
           .withContext(name)
           .toEqual([]);
       }

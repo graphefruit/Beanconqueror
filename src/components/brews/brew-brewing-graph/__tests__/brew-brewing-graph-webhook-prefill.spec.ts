@@ -1,19 +1,18 @@
-import { signal } from '@angular/core';
-
 import { NEVER } from 'rxjs';
 
-import { linkScale } from '../../../../brew-session/__tests__/linked-scale';
+import { SessionByHand } from '../../../../brew-session/__tests__/session-by-hand';
+import { modeOfFormerForm } from '../../../../brew-session/former-form';
 import { Brew } from '../../../../classes/brew/brew';
 import { Preparation } from '../../../../classes/preparation/preparation';
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
 import { Settings } from '../../../../classes/settings/settings';
-import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
+import type { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
 import { formOf } from './form-of';
-import { linkMachineOf } from './machine-of-form';
-import { recorderWith } from './recorder-with';
+import { graphOn } from './graph-on';
 
 /** The default target weight of the webhook fills the weight of a new brew. */
 describe('BrewBrewingGraphComponent prefill of the webhook', () => {
+  let hand: SessionByHand;
   let component: BrewBrewingGraphComponent;
   let settings: Settings;
   let data: Brew;
@@ -29,31 +28,36 @@ describe('BrewBrewingGraphComponent prefill of the webhook', () => {
     data = new Brew();
     preparation = new Preparation();
     spyOn(data, 'getPreparation').and.returnValue(preparation);
-    component = Object.assign(
-      Object.create(BrewBrewingGraphComponent.prototype),
-      {
-        data,
-        baristamode: false,
-        isEdit: false,
-        uiSettingsStorage: { getSettings: () => settings },
-        canvaContainer: { nativeElement: document.createElement('div') },
-        preparationStyle: signal(undefined),
-        ...recorderWith(),
-        scaleLink: linkScale(null).link,
-        bleManager: { attachOnEvent: () => NEVER },
-        // As the template of the form binds it.
-        webhookTarget: {
-          emit: (grams: number) =>
-            formOf(data, { isEdit: component.isEdit })['prefillWebhookTarget'](
-              grams,
-            ),
-        },
-      },
-    );
-    linkMachineOf(component);
+    open();
   });
 
-  afterEach(() => component['graphSizes']?.disconnect());
+  afterEach(() => {
+    component['graphSizes']?.disconnect();
+    hand.run.dispose();
+  });
+
+  /** The graph on such a page. */
+  function open(page: { barista?: boolean; edits?: boolean } = {}): void {
+    const { barista = false, edits = false } = page;
+    hand?.run.dispose();
+    hand = new SessionByHand({
+      mode: modeOfFormerForm({ barista, edits }),
+      settings,
+    });
+    component = graphOn(hand, {
+      data,
+      baristamode: barista,
+      isEdit: edits,
+      uiSettingsStorage: { getSettings: () => settings },
+      canvaContainer: { nativeElement: document.createElement('div') },
+      bleManager: { attachOnEvent: () => NEVER },
+      // As the template of the form binds it.
+      webhookTarget: {
+        emit: (grams: number) =>
+          formOf(data, { isEdit: edits })['prefillWebhookTarget'](grams),
+      },
+    });
+  }
 
   it('fills the weight of a new brew', () => {
     component.ngOnInit();
@@ -62,7 +66,7 @@ describe('BrewBrewingGraphComponent prefill of the webhook', () => {
   });
 
   it('leaves the barista mode alone', () => {
-    component.baristamode = true;
+    open({ barista: true });
 
     component.ngOnInit();
 
@@ -71,14 +75,24 @@ describe('BrewBrewingGraphComponent prefill of the webhook', () => {
 
   it('keeps the weight a repeated brew already brought along', () => {
     data.brew_beverage_quantity = 38.5;
+    hand.choose({ beverage: 38.5 });
 
     component.ngOnInit();
 
     expect(data.brew_beverage_quantity).toBe(38.5);
   });
 
+  it('keeps what was weighed before the form was done with its machine', () => {
+    component.ngOnInit();
+    data.brew_beverage_quantity = 12.4;
+
+    component.webhookTarget.emit(hand.run.parts.weightStops.webhookAsSet());
+
+    expect(data.brew_beverage_quantity).toBe(12.4);
+  });
+
   it('leaves the weight of an edited brew as it was, also none', () => {
-    component.isEdit = true;
+    open({ edits: true });
 
     component.ngOnInit();
 

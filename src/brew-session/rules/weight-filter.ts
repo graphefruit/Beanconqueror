@@ -3,20 +3,8 @@ import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyl
 import type { TimedWeight } from './flow-rules';
 import { inTenths, type ScaleReading } from './scale-reading';
 
-/**
- * Grams an espresso may gain from one reading to the next. A turbo shot gains
- * 7 to 8 g a second, 2.3 g at once on a scale with three readings a second. It
- * is 10 and no longer 5, as a shot that went from 0 to 5.5 g was recorded no
- * further.
- */
-export const MAX_RISE = 10;
-/** The Sanremo YOU of the barista mode brews no turbo shots. */
-export const MAX_RISE_BARISTA = 5;
-
 /** A Lunar reports more now and then, which is never right. */
 const LUNAR_MAX = 5000;
-
-const LAST_UNSETTLED_SECOND = 6;
 
 /** A weight the brew has taken over. */
 export interface AcceptedWeight {
@@ -33,6 +21,7 @@ export type SeenWeight = CupWeight & { readonly reported: number };
 export interface WeightFilter {
   readonly style: PREPARATION_STYLE_TYPE;
   readonly scaleType: ScaleType | undefined;
+  /** Grams an espresso may gain from one reading to the next, see BrewMode. */
   readonly maxRise: number;
   /** See scaleHasSettled(). */
   readonly settled: boolean;
@@ -47,16 +36,17 @@ export interface ScaleEffect {
 const NO_EFFECT: ScaleEffect = { resetSmoothing: false };
 
 /**
- * Whether the weight is that of the coffee yet. In the barista mode the cup may
- * go on the scale when the shot already runs, and the weight then jumps up from
- * far below zero: up to and including second 6 of the clock it is not filtered
- * and stops no shot.
+ * Whether the weight is that of the coffee yet. Where the cup may go on the scale when
+ * the shot already runs, the weight jumps up from far below zero then: up to and including
+ * second `settleSeconds` of the clock it is not filtered and stops no shot.
+ *
+ * @param settleSeconds null where it is the coffee from the start on, see BrewMode
  */
 export function scaleHasSettled(
-  baristaMode: boolean,
+  settleSeconds: number | null,
   seconds: number,
 ): boolean {
-  return !(baristaMode && seconds <= LAST_UNSETTLED_SECOND);
+  return settleSeconds === null || seconds > settleSeconds;
 }
 
 /**

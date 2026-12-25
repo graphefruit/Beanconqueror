@@ -1,9 +1,10 @@
 import { BrewFlow } from '../../classes/brew/brewFlow';
 import { ScaleType } from '../../classes/devices/types';
 import { averageScaleFlow } from '../../stores/brews/flow-stats-rules';
+import { BREW_FORM } from '../brew-modes';
 import { FlowRecorder, type WeightSource } from '../flow-recorder';
 import type { ScaleReading } from '../rules/scale-reading';
-import { filterWeight, MAX_RISE } from '../rules/weight-filter';
+import { filterWeight } from '../rules/weight-filter';
 import { predictStop } from '../rules/weight-stop';
 import { inNumbers, rounded } from './brew-in-numbers';
 import type { Recording } from './brew-session-driver';
@@ -48,7 +49,7 @@ describe('FlowRecorder with weights', () => {
       scale.flowChange.subscribe((reported) => {
         const { reading, effect } = filterWeight(reported, recorder.accepted, {
           ...source,
-          maxRise: MAX_RISE,
+          maxRise: BREW_FORM.cup.maxRise,
           settled: true,
         });
         if (effect.resetSmoothing) {

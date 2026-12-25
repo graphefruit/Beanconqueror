@@ -55,7 +55,7 @@ const { ESPRESSO, POUR_OVER } = PREPARATION_STYLE_TYPE;
  */
 describe('Brew session', () => {
   let driver: BrewSessionDriver;
-  const { expectUnseen, startEspresso, phase, commands, pressures } =
+  const { test, expectUnseen, startEspresso, phase, commands, pressures } =
     useBrewSession((own) => (driver = own));
 
   /** Opens the form on a scale and taps "Start"; `setup` says what is different. */
@@ -78,7 +78,7 @@ describe('Brew session', () => {
   describe('a pour-over on a scale', () => {
     beforeEach(() => start(POUR_OVER, { settings: ENDS_WHEN_DRY }));
 
-    it('records what the scale reports, and only a tap ends it', async () => {
+    test('records what the scale reports, and only a tap ends it', async () => {
       await driver.play(filter);
 
       const { brew, flow } = driver.result();
@@ -102,7 +102,7 @@ describe('Brew session', () => {
       expect(phase()).toBe('running');
     });
 
-    it('has a flow per second only while water is poured', async () => {
+    test('has a flow per second only while water is poured', async () => {
       await driver.play(filter);
 
       const flows = new Map(
@@ -147,7 +147,7 @@ describe('Brew session', () => {
       expect(driver.buttons().side).toEqual(['tare']);
     });
 
-    it('takes no amount from a second in which the weight cannot be right', async () => {
+    test('takes no amount from a second in which the weight cannot be right', async () => {
       // 3 g a second, until 150 g are put on the scale.
       const loaded = weighed(8, (second) =>
         second < 5.5 ? 3 * second : 150 + 3 * second,
@@ -159,13 +159,13 @@ describe('Brew session', () => {
       expect(driver.result().brew.brew_quantity).toBe(171);
     });
 
-    it('keeps the amount once everything is taken off the scale', async () => {
+    test('keeps the amount once everything is taken off the scale', async () => {
       await driver.play(weighed(8, (second) => (second < 5 ? 3 * second : 0)));
       expect(driver.result().flow.weight.at(-1).actual_weight).toBe(0);
       expect(driver.result().brew.brew_quantity).toBe(12);
     });
 
-    it('has no endless flow when the weight changes between the first two readings', async () => {
+    test('has no endless flow when the weight changes between the first two readings', async () => {
       await driver.play(filter, { to: 1000 });
       expect(flows().every(Number.isFinite)).toBeTrue();
     });
@@ -199,7 +199,7 @@ describe('Brew session', () => {
       expect(toScale).toEqual([...SET_BACK, 'START', 'STOP']);
     });
 
-    it('ends as well with a scale that sends only twice a second', async () => {
+    test('ends as well with a scale that sends only twice a second', async () => {
       await startEspresso();
       // 1.5 g/s for 25 seconds, and then nothing more.
       const readings = Array.from({ length: 80 }, (_, i) => [
@@ -211,21 +211,21 @@ describe('Brew session', () => {
       expect(driver.result().brew.brew_time).toBeLessThan(31);
     });
 
-    it('runs on with the setting off', async () => {
+    test('runs on with the setting off', async () => {
       await startEspresso({ settings: {} });
       await driver.play(gap);
       await driver.wait(5000);
       expect(phase()).toBe('running');
     });
 
-    it('runs on until the dose is in the cup', async () => {
+    test('runs on until the dose is in the cup', async () => {
       await startEspresso({ dose: 40 });
       await driver.play(gap);
       await driver.wait(5000);
       expect(phase()).toBe('running');
     });
 
-    it('does not end within the first five seconds', async () => {
+    test('does not end within the first five seconds', async () => {
       await startEspresso();
       await driver.play(weighed(12, (second) => Math.min(20, second * 10)));
       expect(phase()).toBe('done');
@@ -233,7 +233,7 @@ describe('Brew session', () => {
       expect(driver.result().flow.weight.length).toBe(61);
     });
 
-    it('goes on with its flow when a scale that was held up sends the readings of a second at once', async () => {
+    test('goes on with its flow when a scale that was held up sends the readings of a second at once', async () => {
       await startEspresso();
       // Four a second and 1.5 g/s, more than the dose by then.
       const readings = Array.from({ length: 100 }, (_, i) => {
@@ -248,7 +248,7 @@ describe('Brew session', () => {
       expect(Math.max(...dripping)).toBeLessThan(2);
     });
 
-    it('smooths what comes after an empty scale from 0 g, not from what lay on it', async () => {
+    test('smooths what comes after an empty scale from 0 g, not from what lay on it', async () => {
       await startEspresso({ settings: {} });
       const emptied = [20, 20, 20, 20, 20, 0, 3];
       await driver.play({
@@ -501,7 +501,7 @@ describe('Brew session', () => {
       expect(Number(second)).toBe(brew.brew_time);
     });
 
-    it('neither starts nor records a pour-over', async () => {
+    test('neither starts nor records a pour-over', async () => {
       await open(POUR_OVER);
       await driver.play({ pressure: espresso.pressure }, { to: 12_000 });
       expect(phase()).toBe('before');
@@ -591,7 +591,7 @@ describe('Brew session', () => {
         cup: 36.2,
       },
     ]) {
-      it(`stops ${name} once as well`, async () => {
+      test(`stops ${name} once as well`, async () => {
         await startEspresso({
           machine: new SanremoStub({ stopAtWeight: target }),
         });
@@ -608,7 +608,7 @@ describe('Brew session', () => {
       });
     }
 
-    it('stops earlier with a longer lag of the program', async () => {
+    test('stops earlier with a longer lag of the program', async () => {
       const stored = { brewResidualLagTimeP1: 1.5 };
       await startEspresso({
         machine: new SanremoStub({ stopAtWeight: 36, stored }),
@@ -619,7 +619,7 @@ describe('Brew session', () => {
       expect(prediction()).toEqual({ grams: 33, flow: 2, lag: 1.5 });
     });
 
-    it('is stopped as soon as its scale sends again after it was held up, not a second later', async () => {
+    test('is stopped as soon as its scale sends again after it was held up, not a second later', async () => {
       await startEspresso({ machine: new SanremoStub({ stopAtWeight: 36 }) });
       // Of second 32, in which it would have been stopped, only the first weight comes in time.
       const readings = stopAtWeight.readings.map(([ms, grams]) => [
@@ -633,7 +633,7 @@ describe('Brew session', () => {
       ]);
     });
 
-    it('stops at no weight without a target', async () => {
+    test('stops at no weight without a target', async () => {
       await startEspresso({ machine: new SanremoStub({ stopAtWeight: 0 }) });
       await driver.play(stopAtWeight, { to: 36_000 });
 
@@ -686,7 +686,7 @@ describe('Brew session', () => {
       ]);
     });
 
-    it('ends the recording with its stop when the setting is off', async () => {
+    test('ends the recording with its stop when the setting is off', async () => {
       await startEspresso({
         machine: new SanremoStub({ stopAtWeight: 36 }),
         settings: {},
@@ -703,13 +703,13 @@ describe('Brew session', () => {
       expect(brew.brew_beverage_quantity).toBe(34.3);
     });
 
-    it('has no peak in the flow when its report comes between two weights', async () => {
+    test('has no peak in the flow when its report comes between two weights', async () => {
       await startEspresso({ machine: new SanremoStub() });
       await driver.play(weighed(3, (second) => 2 * second));
       expect(Math.max(...flows())).toBeLessThan(2.5);
     });
 
-    it('is no longer read after "Done" while the coffee still drips', async () => {
+    test('is no longer read after "Done" while the coffee still drips', async () => {
       await startEspresso({ machine: new SanremoStub({ stopAtWeight: 36 }) });
       await driver.play(stopAtWeight, { to: 34_500 });
       await driver.press('finish');
@@ -718,7 +718,7 @@ describe('Brew session', () => {
       expect(driver.result().flow.pressureFlow.length).toBe(length);
     });
 
-    it('leaves a graph in the stored format', async () => {
+    test('leaves a graph in the stored format', async () => {
       await startEspresso({ machine: new SanremoStub({ stopAtWeight: 36 }) });
       await driver.play(stopAtWeight);
 
@@ -803,7 +803,7 @@ describe('Brew session', () => {
       [() => new RecordedScale(), 'on a scale'],
       [() => undefined, 'without a scale'],
     ] as const) {
-      it(`dates its water as its pressure of the same moment, ${where}`, async () => {
+      test(`dates its water as its pressure of the same moment, ${where}`, async () => {
         await startEspresso({
           machine: new SanremoStub({ stopAtWeight: 36 }),
           scale: scale(),
@@ -849,18 +849,18 @@ describe('Brew session', () => {
       ]);
     });
 
-    it('names the profile it brewed with', () => {
+    test('names the profile it brewed with', () => {
       expect(driver.result().brew.pressure_profile).toBe('Evening');
     });
 
-    it('keeps what it weighed as the raw reading too', () => {
+    test('keeps what it weighed as the raw reading too', () => {
       const { weight } = driver.result().flow;
       expect(weight.map((sample) => sample.not_mutated_weight)).toEqual(
         weight.map((sample) => sample.actual_weight),
       );
     });
 
-    it('has no flow while the coffee stops in between', () => {
+    test('has no flow while the coffee stops in between', () => {
       // The last second of the pause, which goes from 18 to 22 seconds.
       expect(new Set(flows().slice(210, 220))).toEqual(new Set([0]));
     });
@@ -1092,7 +1092,7 @@ describe('Brew session', () => {
       await driver.play(espresso);
     });
 
-    it('takes no weight below zero into the brew', () => {
+    test('takes no weight below zero into the brew', () => {
       const { flow } = driver.result();
       expect(least(flow.weight.map((sample) => sample.not_mutated_weight)))
         .withContext('reported')
@@ -1165,7 +1165,7 @@ describe('Brew session', () => {
     /** What the machine got after its start. */
     const stops = () => driver.result().toMachine.slice(1);
 
-    it('goes on with the recording untared, and the machine is stopped once', async () => {
+    test('goes on with the recording untared, and the machine is stopped once', async () => {
       await startShot();
       await driver.play(stopAtWeight, { to: 20_000 });
       await driver.disconnectScale();
@@ -1202,12 +1202,12 @@ describe('Brew session', () => {
       });
     });
 
-    it('has no flow below zero when the scale comes back', async () => {
+    test('has no flow below zero when the scale comes back', async () => {
       await interrupted(28, 29);
       expect(least(flows())).toBe(0);
     });
 
-    it('has each flow of the last second or of the gap, also where nothing else measures, and none since the start', async () => {
+    test('has each flow of the last second or of the gap, also where nothing else measures, and none since the start', async () => {
       scale = new RecordedScale();
       await start(POUR_OVER, { scale });
       await driver.play(STEADY_POUR, { to: 8350 });
@@ -1222,7 +1222,7 @@ describe('Brew session', () => {
       expect(Math.max(...spans)).toBeLessThan(6500);
     });
 
-    it('still stops the machine with more than the dose in the cup', async () => {
+    test('still stops the machine with more than the dose in the cup', async () => {
       await interrupted(28, 29);
       expect(stops()).toEqual([[33060, STOP_P1]]);
     });
@@ -1232,7 +1232,7 @@ describe('Brew session', () => {
       [28, 31],
       [31, 32],
     ]) {
-      it(`stops the machine as without a gap also when it was away from second ${from} to ${to}`, async () => {
+      test(`stops the machine as without a gap also when it was away from second ${from} to ${to}`, async () => {
         await interrupted(from, to);
         expect(stops().map(([, command]) => command)).toEqual([STOP_P1]);
         // It is the same reading, or the one before.
@@ -1242,14 +1242,14 @@ describe('Brew session', () => {
       });
     }
 
-    it('stops the machine no earlier than without the gap', async () => {
+    test('stops the machine no earlier than without the gap', async () => {
       await interrupted(28, 31, {
         bluetooth_scale_espresso_stop_on_no_weight_change: false,
       });
       expect(stops()).toEqual([[33060, STOP_P1]]);
     });
 
-    it('calls a webhook at the same weight as without the gap, although nothing else measures', async () => {
+    test('calls a webhook at the same weight as without the gap, although nothing else measures', async () => {
       const plug = new PlugStub(34, { predictiveMode: true });
       plug.install();
       scale = new RecordedScale();
@@ -1283,7 +1283,7 @@ describe('Brew session', () => {
       ['Xenia', () => new XeniaStub({ grams: 34 }), STOP_SCRIPT],
     ];
     for (const [name, machine, stop] of stoppedAtWeight) {
-      it(`stops a ${name} no second time when it comes back after the stop`, async () => {
+      test(`stops a ${name} no second time when it comes back after the stop`, async () => {
         await startShot(ENDS_WHEN_DRY, machine());
         await driver.play(stopAtWeight, { to: 34_000 });
         const stopped = commands();
@@ -1315,7 +1315,7 @@ describe('Brew session', () => {
       expect(driver.result().flow.weight.length).toBeGreaterThan(0);
     });
 
-    it('is not replaced by another one where two are set up', async () => {
+    test('is not replaced by another one where two are set up', async () => {
       await startShot(TWO_SCALES);
       await driver.play(stopAtWeight, { to: 20_000 });
       await driver.disconnectScale();
@@ -1345,7 +1345,7 @@ describe('Brew session', () => {
       expect(other.commands).toEqual([SCALE_TIMER_COMMAND.START]);
     });
 
-    it('makes way for another one with the reset, whose buttons work from then on', async () => {
+    test('makes way for another one with the reset, whose buttons work from then on', async () => {
       await start(ESPRESSO, {
         scale: new RecordedScale('scale'),
         settings: TWO_SCALES,
@@ -1406,7 +1406,7 @@ describe('Brew session', () => {
     expect(toScale).toEqual(['START', 'STOP']);
   });
 
-  it('has a flow also when the scale connects only after the start', async () => {
+  test('has a flow also when the scale connects only after the start', async () => {
     await start(POUR_OVER, { scale: undefined });
     await driver.wait(2000);
     await driver.connectScale(new RecordedScale());
@@ -1425,7 +1425,7 @@ describe('Brew session', () => {
         .map(({ actual_weight }) => actual_weight);
     };
 
-    it('is no coffee for an espresso, which takes no jump of more than ten grams', async () => {
+    test('is no coffee for an espresso, which takes no jump of more than ten grams', async () => {
       expect(new Set(await play(ESPRESSO))).toEqual(new Set([11.3]));
       expect(driver.result().brew.brew_beverage_quantity).toBe(51.7);
       const withTheLoad = wrongToday('is no flow for an espresso either');
@@ -1451,7 +1451,7 @@ describe('Brew session', () => {
       },
     );
 
-    it('is water for a pour-over', async () => {
+    test('is water for a pour-over', async () => {
       expect(Math.max(...(await play(POUR_OVER)))).toBe(44.6);
       expect(driver.result().brew.brew_quantity).toBe(51.7);
       expect(inNumbers(driver.result().flow)).toEqual({
@@ -1467,7 +1467,7 @@ describe('Brew session', () => {
     });
   });
 
-  it('leaves out what a Lunar reports wrongly now and then', async () => {
+  test('leaves out what a Lunar reports wrongly now and then', async () => {
     const lunar = new RecordedScale('scale', { type: ScaleType.LUNAR });
     await start(POUR_OVER, { scale: lunar });
     // 3 g a second, once a moment too little and once far too much.
@@ -1589,7 +1589,7 @@ describe('Brew session', () => {
     });
   });
 
-  it('keeps a pause with the graph and records on with the same scale', async () => {
+  test('keeps a pause with the graph and records on with the same scale', async () => {
     await start(POUR_OVER);
     await driver.play(filter, { to: 40_000 });
     await driver.press('finish');
@@ -1667,13 +1667,14 @@ describe('Brew session', () => {
       }
     };
 
-    it('weighs the water and the coffee', async () => {
+    test('weighs the water and the coffee', async () => {
       await start(POUR_OVER, { scale });
       await pour(20);
 
       const { brew, flow } = driver.result();
       expect(brew.brew_quantity).toBe(200);
-      expect(brew.brew_beverage_quantity).toBe(160);
+      // Of the second cell the first weight of each second, and all of it at the end.
+      expect(brew.brew_beverage_quantity).toBe(159.2);
       expect(inNumbers(flow)).toEqual({
         readAt: [200, 266660000],
         weightTime: [200, 258571.45],
@@ -1686,6 +1687,9 @@ describe('Brew session', () => {
         secondWeight: [200, 2149360],
         secondFlow: [200, 160647.536],
       });
+
+      await driver.press('finish');
+      expect(driver.result().brew.brew_beverage_quantity).toBe(160);
     });
 
     it('has both stored also where the form shows neither', async () => {
@@ -1703,7 +1707,7 @@ describe('Brew session', () => {
       expect(brew.brew_beverage_quantity).toBe(24);
     });
 
-    it('has both taken back with a reset', async () => {
+    test('has both taken back with a reset', async () => {
       await start(POUR_OVER, { scale });
       await pour(3);
       await driver.press('finish');
@@ -1712,7 +1716,7 @@ describe('Brew session', () => {
       expect([brew.brew_quantity, brew.brew_beverage_quantity]).toEqual([0, 0]);
     });
 
-    it('takes nothing for coffee that stands on the second one before the start', async () => {
+    test('takes nothing for coffee that stands on the second one before the start', async () => {
       await driver.open({
         mode: 'form',
         style: POUR_OVER,
@@ -1732,7 +1736,7 @@ describe('Brew session', () => {
       ).toEqual(new Set([0]));
     });
 
-    it('smooths nothing of a brew into the next one, which it reports for a moment after the reset', async () => {
+    test('smooths nothing of a brew into the next one, which it reports for a moment after the reset', async () => {
       await start(POUR_OVER, { scale });
       await pour(5);
       const first = inNumbers(driver.result().flow);
@@ -1745,7 +1749,7 @@ describe('Brew session', () => {
   });
 
   describe('a reset', () => {
-    it('sets the scale back and empties the times and the graph for the next brew', async () => {
+    test('sets the scale back and empties the times and the graph for the next brew', async () => {
       const scale = new RecordedScale();
       await startEspresso({ scale });
       await driver.play(fastShot);

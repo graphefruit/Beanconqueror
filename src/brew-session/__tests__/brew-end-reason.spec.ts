@@ -26,7 +26,7 @@ const ENDS_WITH_THE_PRESSURE: Partial<ISettings> = {
 /** What a brew keeps of its end beside the recording, for the form to say later. */
 describe('The reason for the end of a brew', () => {
   let driver: BrewSessionDriver;
-  const { expectUnseen, startEspresso, openEspresso, phase, commands } =
+  const { test, expectUnseen, startEspresso, openEspresso, phase, commands } =
     useBrewSession((own) => (driver = own));
 
   const reason = () => driver.result().stoppedBy;
@@ -129,7 +129,7 @@ describe('The reason for the end of a brew', () => {
       ['Xenia', () => new XeniaStub({ grams: 34, atWeight: 5 })],
     ];
     for (const [name, make] of machines) {
-      it(`the weight at which a ${name} is stopped, and not that its coffee is dry seconds later`, async () => {
+      test(`the weight at which a ${name} is stopped, and not that its coffee is dry seconds later`, async () => {
         await begin({ machine: make() });
         await driver.play(stopAtWeight, { to: 34_000 });
         expect([phase(), reason()]).toEqual(['running', null]);
@@ -141,7 +141,7 @@ describe('The reason for the end of a brew', () => {
       });
     }
 
-    it('the weight, and not the tap on "Done" while it still drips', async () => {
+    test('the weight, and not the tap on "Done" while it still drips', async () => {
       await begin({ machine: new SanremoStub({ stopAtWeight: 36 }) });
       await driver.play(stopAtWeight, { to: 33_500 });
       const told = commands();
@@ -166,7 +166,7 @@ describe('The reason for the end of a brew', () => {
     });
   });
 
-  it('is no weight whose stop the machine has not taken', async () => {
+  test('is no weight whose stop the machine has not taken', async () => {
     expectUnseen([jasmine.stringContaining('Stop not confirmed')]);
     const machine = new SanremoStub({ stopAtWeight: 30 });
     machine.ignoresStops = true;
@@ -179,7 +179,7 @@ describe('The reason for the end of a brew', () => {
     await driver.wait(3000);
   });
 
-  it('is forgotten with "Resume", and what ends the brew next counts', async () => {
+  test('is forgotten with "Resume", and what ends the brew next counts', async () => {
     await begin({ settings: ENDS_WHEN_DRY });
     await driver.play(stopAtWeight, { to: 20_000 });
     await driver.press('finish');
@@ -190,7 +190,7 @@ describe('The reason for the end of a brew', () => {
     expect([phase(), reason()]).toEqual(['done', 'flowEnded']);
   });
 
-  it('is gone with the recording, at the reset', async () => {
+  test('is gone with the recording, at the reset', async () => {
     await begin({});
     await driver.play(stopAtWeight, { to: 20_000 });
     await driver.press('finish');

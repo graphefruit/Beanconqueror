@@ -1,22 +1,18 @@
 import { config, NEVER } from 'rxjs';
 
-import {
-  linkScale,
-  SayingScale,
-} from '../../../../brew-session/__tests__/linked-scale';
+import { SayingScale } from '../../../../brew-session/__tests__/linked-scale';
+import { SessionByHand } from '../../../../brew-session/__tests__/session-by-hand';
 import { Brew } from '../../../../classes/brew/brew';
 import { SCALE_TIMER_COMMAND } from '../../../../classes/devices';
 import { Preparation } from '../../../../classes/preparation/preparation';
 import { Settings } from '../../../../classes/settings/settings';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
 import { BrewBrewingComponent } from '../../brew-brewing/brew-brewing.component';
-import { FlowSeriesBuffer } from '../../graph/flow-series-buffer';
-import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
-import { linkMachineOf } from './machine-of-form';
-import { recorderWith } from './recorder-with';
-import { sourcesWith } from './sources-with';
+import type { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
+import { graphOn } from './graph-on';
 
 describe('BrewBrewingGraphComponent before the form has its timer', () => {
+  let hand: SessionByHand;
   let component: BrewBrewingGraphComponent;
   let scale: SayingScale;
   let unhandledErrors: unknown[];
@@ -29,37 +25,32 @@ describe('BrewBrewingGraphComponent before the form has its timer', () => {
     config.onUnhandledError = (error) => unhandledErrors.push(error);
 
     scale = new SayingScale();
-    component = Object.assign(
-      Object.create(BrewBrewingGraphComponent.prototype),
-      {
-        data: new Brew(),
-        // The timer is there only once the view of the form is built.
-        brewComponent: Object.assign(
-          Object.create(BrewBrewingComponent.prototype),
-          { timer: undefined },
-        ),
-        bleManager: { attachOnEvent: () => NEVER },
-        scaleLink: linkScale(scale).link,
-        platform: { is: () => false },
-        uiSettingsStorage: { getSettings: () => new Settings() },
-        canvaContainer: { nativeElement: document.createElement('div') },
-        ...recorderWith(),
-        ...sourcesWith(() => ({ scale: true })),
-        uiAlert: { showConfirm: () => Promise.resolve('YES') },
-        changeDetectorRef: { markForCheck: () => undefined },
-      },
-    );
+    hand = new SessionByHand();
+    hand.connect(scale);
+    component = graphOn(hand, {
+      data: new Brew(),
+      // The timer is there only once the view of the form is built.
+      brewComponent: Object.assign(
+        Object.create(BrewBrewingComponent.prototype),
+        { timer: undefined },
+      ),
+      bleManager: { attachOnEvent: () => NEVER },
+      platform: { is: () => false },
+      uiSettingsStorage: { getSettings: () => new Settings() },
+      canvaContainer: { nativeElement: document.createElement('div') },
+      uiAlert: { showConfirm: () => Promise.resolve('YES') },
+      changeDetectorRef: { markForCheck: () => undefined },
+    });
     spyOn(component.data, 'getPreparation').and.returnValue(
       Object.assign(new Preparation(), {
         style_type: PREPARATION_STYLE_TYPE.ESPRESSO,
       }),
     );
-    linkMachineOf(component);
     component.ngOnInit();
   });
 
   afterEach(() => {
-    component.scaleLink.dispose();
+    hand.run.dispose();
     config.onUnhandledError = previousErrorHandler;
   });
 
@@ -83,8 +74,6 @@ describe('BrewBrewingGraphComponent before the form has its timer', () => {
     Object.assign(component, {
       renderer: null,
       maximizedRenderer: renderer,
-      liveBuffer: new FlowSeriesBuffer(),
-      recording: false,
       brewUsage: { storedBrewsOf: () => [] },
       settings: {
         graph_time: {

@@ -36,6 +36,7 @@ describe('A Sanremo YOU and the scale of its brew', () => {
   let scale: RecordedScale;
   const {
     expectUnseen,
+    test,
     openBaristaMode,
     openEspresso,
     startEspresso,
@@ -279,7 +280,7 @@ describe('A Sanremo YOU and the scale of its brew', () => {
       // It takes the first two weights of an espresso whatever they are.
       [250, 0],
     ] as const) {
-      it(`begin the brew with that start, on a scale without the ${grams} g that were put on it ${ms} ms after the tap`, async () => {
+      test(`begin the brew with that start, on a scale without the ${grams} g that were put on it ${ms} ms after the tap`, async () => {
         await driver.wait(ms);
         scale.put({ vessel: grams });
         await untilStarted();
@@ -303,7 +304,7 @@ describe('A Sanremo YOU and the scale of its brew', () => {
       });
     }
 
-    it('begin it without a pause where the scale shows 0 g, which is told nothing then', async () => {
+    test('begin it without a pause where the scale shows 0 g, which is told nothing then', async () => {
       await untilStarted();
       const [stop, start] = machine.received.slice(-2);
       expect(start.at - stop.at).toBe(2000);
@@ -317,7 +318,7 @@ describe('A Sanremo YOU and the scale of its brew', () => {
       expectWholeShot();
     });
 
-    it('lose no coffee where the connection breaks by then, and is back only in the middle of the shot', async () => {
+    test('lose no coffee where the connection breaks by then, and is back only in the middle of the shot', async () => {
       expectUnseen([jasmine.stringContaining('Connection lost before')]);
       await driver.wait(300);
       machine.dropSocket();

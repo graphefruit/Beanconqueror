@@ -35,6 +35,7 @@ describe('The end that a machine reports in the brew form', () => {
   let machine: SanremoStub;
   let scale: RecordedScale;
   const {
+    test,
     expectUnseen,
     openEspresso,
     startEspresso,
@@ -96,7 +97,7 @@ describe('The end that a machine reports in the brew form', () => {
       expect(driver.result().brews.length).toBe(1);
     });
 
-    it('ends the brew at once as well when the app only records', async () => {
+    test('ends the brew at once as well when the app only records', async () => {
       machine = new SanremoStub({ mode: SanremoYOUMode.LISTENING });
       await awaitShot({ machine, scale: undefined });
       machine.pressProgram(2);
@@ -107,7 +108,7 @@ describe('The end that a machine reports in the brew form', () => {
       expect(commands()).toEqual([]);
     });
 
-    it('ends no brew with a rinse, nor in the wait for the shot', async () => {
+    test('ends no brew with a rinse, nor in the wait for the shot', async () => {
       machine = new SanremoStub({ mode: SanremoYOUMode.LISTENING });
       await awaitShot({ machine, scale: undefined });
       machine.pressProgram(5);
@@ -120,7 +121,7 @@ describe('The end that a machine reports in the brew form', () => {
       expectRunning();
     });
 
-    it('ends the brew as soon as its connection is back, when that was away by then', async () => {
+    test('ends the brew as soon as its connection is back, when that was away by then', async () => {
       await startEspresso({ machine, scale: undefined });
       await driver.wait(10_000);
       machine.dropSocket();
@@ -144,7 +145,7 @@ describe('The end that a machine reports in the brew form', () => {
     };
 
     for (const [name, settings] of SETTINGS) {
-      it(`lets the brew go on until the coffee is dry, with the end of a dry coffee ${name}`, async () => {
+      test(`lets the brew go on until the coffee is dry, with the end of a dry coffee ${name}`, async () => {
         await startEspresso({ machine, scale, settings });
         await driver.play(stopAtWeight, { to: 33_000 });
         machine.endShot();
@@ -159,7 +160,7 @@ describe('The end that a machine reports in the brew form', () => {
       });
     }
 
-    it('ends the brew also below the dose, which a dry coffee alone does not', async () => {
+    test('ends the brew also below the dose, which a dry coffee alone does not', async () => {
       await startEspresso({ machine, scale, settings: ENDS_WHEN_DRY });
       const ristretto = weighed(30, (second) =>
         Math.min(14, Math.max(0, second - 6)),
@@ -172,7 +173,7 @@ describe('The end that a machine reports in the brew form', () => {
       expect(driver.result().brew.brew_beverage_quantity).toBe(14);
     });
 
-    it('ends the brew at once when no cup stands on it', async () => {
+    test('ends the brew at once when no cup stands on it', async () => {
       await startEspresso({ machine, scale, settings: SETTING_OFF });
       await driver.wait(20_000);
       expectRunning();
@@ -180,7 +181,7 @@ describe('The end that a machine reports in the brew form', () => {
       expectEnded();
     });
 
-    it('ends the brew at once when the cup is taken away before the coffee is dry', async () => {
+    test('ends the brew at once when the cup is taken away before the coffee is dry', async () => {
       await brewToItsEnd({ settings: SETTING_OFF });
       expectRunning();
       scale.put({ vessel: -200 });
@@ -204,7 +205,7 @@ describe('The end that a machine reports in the brew form', () => {
       expect(brew.brew_beverage_quantity).toBe(weight);
     });
 
-    it('ends the brew also where the scale reports only what changes, once that has said nothing for five seconds', async () => {
+    test('ends the brew also where the scale reports only what changes, once that has said nothing for five seconds', async () => {
       await brewToItsEnd({ settings: ENDS_WHEN_DRY });
       await driver.play(stopAtWeight, { from: 33_400, to: 35_000 });
       scale.silent = true;
@@ -215,7 +216,20 @@ describe('The end that a machine reports in the brew form', () => {
       expectEnded();
     });
 
-    it('ends the brew so also when the connection of the machine breaks right after its end', async () => {
+    test('ends the brew with a tick of its clock then, and that second begins the pause before "Resume"', async () => {
+      await brewToItsEnd({ settings: ENDS_WHEN_DRY });
+      scale.silent = true;
+      await driver.wait(6000);
+      expectEnded();
+      await driver.press('resume');
+
+      const { brew, flow } = driver.result();
+      expect(flow.pauses.map(({ start }) => Math.ceil(start))).toEqual([
+        brew.brew_time,
+      ]);
+    });
+
+    test('ends the brew so also when the connection of the machine breaks right after its end', async () => {
       await brewToItsEnd({ settings: ENDS_WHEN_DRY });
       machine.dropSocket();
       scale.silent = true;
@@ -225,7 +239,7 @@ describe('The end that a machine reports in the brew form', () => {
       expectEnded();
     });
 
-    it('lets a brew go on as long, too, that has stood still before', async () => {
+    test('lets a brew go on as long, too, that has stood still before', async () => {
       machine = new SanremoStub({ mode: SanremoYOUMode.LISTENING });
       await awaitShot({ machine, scale });
       machine.pressProgram(1);
@@ -242,7 +256,7 @@ describe('The end that a machine reports in the brew form', () => {
       expectEnded();
     });
 
-    it('ends the brew at once when the scale is away', async () => {
+    test('ends the brew at once when the scale is away', async () => {
       await startEspresso({ machine, scale });
       await driver.play(stopAtWeight, { to: 30_000 });
       await driver.disconnectScale();
@@ -269,7 +283,7 @@ describe('The end that a machine reports in the brew form', () => {
       expectEnded();
     });
 
-    it('is no reason beside the weight at which the app has stopped it before', async () => {
+    test('is no reason beside the weight at which the app has stopped it before', async () => {
       machine = new SanremoStub({ stopAtWeight: 36 });
       await startEspresso({ machine, scale });
       await driver.play(stopAtWeight);
@@ -330,7 +344,7 @@ describe('The end that a machine reports in the brew form', () => {
       });
     });
 
-    it('is not waited for once the app has told it to stop and its connection breaks', async () => {
+    test('is not waited for once the app has told it to stop and its connection breaks', async () => {
       expectUnseen([jasmine.stringContaining('before the stop was confirmed')]);
       machine = new SanremoStub({ stopAtWeight: 13 });
       await startEspresso({ machine, scale, settings: ENDS_WHEN_DRY });
@@ -350,7 +364,7 @@ describe('The end that a machine reports in the brew form', () => {
       expect(commands()).toEqual([START_P1, STOP_P1]);
     });
 
-    it('lets a brew with another kind of method go on as long, too', async () => {
+    test('lets a brew with another kind of method go on as long, too', async () => {
       await openPourOver({ machine, scale, dose: 18 });
       await driver.press('start');
       await driver.play(stopAtWeight, { to: 33_000 });
@@ -365,7 +379,7 @@ describe('The end that a machine reports in the brew form', () => {
   });
 
   describe('counts for that shot alone:', () => {
-    it('another one that begins while the coffee still drips is recorded to its own end', async () => {
+    test('another one that begins while the coffee still drips is recorded to its own end', async () => {
       const twoShots = weighed(40, (second) =>
         second < 12
           ? Math.max(0, 2 * (second - 2))
@@ -383,7 +397,7 @@ describe('The end that a machine reports in the brew form', () => {
       expectEnded();
     });
 
-    it('a brew that goes on after it is ended only by the next one', async () => {
+    test('a brew that goes on after it is ended only by the next one', async () => {
       await startEspresso({ machine, scale: undefined });
       await driver.wait(15_000);
       await programEnds();
@@ -399,7 +413,7 @@ describe('The end that a machine reports in the brew form', () => {
       expectEnded();
     });
 
-    it('the one that "Done" brings about does not end a brew that goes on at once', async () => {
+    test('the one that "Done" brings about does not end a brew that goes on at once', async () => {
       await startEspresso({ machine, scale: undefined });
       await driver.wait(15_000);
       await driver.press('finish');
@@ -409,7 +423,7 @@ describe('The end that a machine reports in the brew form', () => {
       expectRunning();
     });
 
-    it('one after a "Done" whose stop was not taken ends the brew that goes on', async () => {
+    test('one after a "Done" whose stop was not taken ends the brew that goes on', async () => {
       expectUnseen([jasmine.stringContaining('Stop not confirmed')]);
       machine.ignoresStops = true;
       await startEspresso({ machine, scale: undefined });
@@ -422,7 +436,7 @@ describe('The end that a machine reports in the brew form', () => {
       expectEnded();
     });
 
-    it('one after a "Done" that has sent no stop ends the brew that goes on', async () => {
+    test('one after a "Done" that has sent no stop ends the brew that goes on', async () => {
       machine = new SanremoStub({ mode: SanremoYOUMode.LISTENING });
       await awaitShot({ machine, scale: undefined });
       machine.pressProgram(1);

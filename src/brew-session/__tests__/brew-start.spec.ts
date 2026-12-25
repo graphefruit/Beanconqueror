@@ -78,7 +78,7 @@ const sanremoPlace = () => {
  */
 describe('Starting a brew', () => {
   let driver: BrewSessionDriver;
-  const { expectUnseen, openEspresso, openPourOver, phase, commands } =
+  const { test, expectUnseen, openEspresso, openPourOver, phase, commands } =
     useBrewSession((own) => (driver = own));
 
   /** Opens the form with nothing beside it, as a scale can start a brew too. */
@@ -337,7 +337,7 @@ describe('Starting a brew', () => {
         expect(driver.result().waits.length).toBe(waits);
       });
 
-      it('is read once for a brew that was started again meanwhile', async () => {
+      test('is read once for a brew that was started again meanwhile', async () => {
         await driver.press('finish');
         await driver.press('reset');
         await driver.press('start');
@@ -695,7 +695,7 @@ describe('Starting a brew', () => {
     expect(said).toEqual([]);
   });
 
-  it('leaves the cup on the scale to the user where the settings do not tare at the start', async () => {
+  test('leaves the cup on the scale to the user where the settings do not tare at the start', async () => {
     const machine = sanremo(LISTENING);
     const scale = new RecordedScale();
     await open({

@@ -17,11 +17,11 @@ import { runScript, STOP_SCRIPT, XeniaStub } from './xenia-stub';
 /** What a brew keeps when it goes on after "Done" or after it ended by itself. */
 describe('Brew session', () => {
   let driver: BrewSessionDriver;
-  const { expectUnseen, openEspresso, openPourOver, phase, commands } =
+  const { test, expectUnseen, openEspresso, openPourOver, phase, commands } =
     useBrewSession((own) => (driver = own));
 
   describe('"Resume"', () => {
-    it('goes on with graph, times and amount after a shot has ended, and neither starts nor stops the machine again', async () => {
+    test('goes on with graph, times and amount after a shot has ended, and neither starts nor stops the machine again', async () => {
       await openEspresso({ machine: new SanremoStub({ stopAtWeight: 36 }) });
       await driver.press('start');
       await driver.play(stopAtWeight);
@@ -100,7 +100,7 @@ describe('Brew session', () => {
         });
       }
 
-      it('a Sanremo YOU that stands since "Done" does not end the brew at the weight', async () => {
+      test('a Sanremo YOU that stands since "Done" does not end the brew at the weight', async () => {
         await brew(new SanremoStub({ stopAtWeight: 36 }), 32_500);
         await driver.press('finish');
         await goOn(32_500);
@@ -109,14 +109,14 @@ describe('Brew session', () => {
         expect(commands()).toEqual([START_P1, STOP_P1]);
       });
 
-      it('a Xenia, which may stand since "Done", runs no script at the weight', async () => {
+      test('a Xenia, which may stand since "Done", runs no script at the weight', async () => {
         await brew(new XeniaStub({ grams: 34, atWeight: 5 }), 32_500);
         await driver.press('finish');
         await goOn(32_500);
         expect(commands()).toEqual([runScript(3), STOP_SCRIPT, STOP_SCRIPT]);
       });
 
-      it('that is over with the reset, and the next brew is stopped as ever', async () => {
+      test('that is over with the reset, and the next brew is stopped as ever', async () => {
         const scale = new RecordedScale();
         await brew(new XeniaStub({ grams: 34, atWeight: 5 }), 33_500, scale);
         await goOn(33_500);
@@ -159,7 +159,7 @@ describe('Brew session', () => {
         leaveScreen();
       });
 
-      it('when a Sanremo YOU has not taken the stop of a "Done"', async () => {
+      test('when a Sanremo YOU has not taken the stop of a "Done"', async () => {
         expectUnseen([jasmine.stringContaining('Stop not confirmed')]);
         const machine = new SanremoStub({ stopAtWeight: 36 });
         machine.ignoresStops = true;
@@ -177,7 +177,7 @@ describe('Brew session', () => {
         expect(machine.brews).toBeFalse();
       });
 
-      it('as a Move 2, which somebody can have started again after a "Done"', async () => {
+      test('as a Move 2, which somebody can have started again after a "Done"', async () => {
         await openEspresso({ machine: new Move2Stub({ stopAtWeight: 36 }) });
         await driver.press('start');
         await driver.play(stopAtWeight, { to: 20_000 });
@@ -223,7 +223,7 @@ describe('Brew session', () => {
           sent: runScript(5),
         },
       ]) {
-        it(`as a Xenia that has not got the ${order} for it`, async () => {
+        test(`as a Xenia that has not got the ${order} for it`, async () => {
           expectUnseen([
             `XeniaDevice: Error in ${call}(): TypeError: Failed to fetch`,
           ]);
@@ -240,7 +240,7 @@ describe('Brew session', () => {
         });
       }
 
-      it('as a Move 2 that was out of reach for the stop', async () => {
+      test('as a Move 2 that was out of reach for the stop', async () => {
         const machine = new Move2Stub({ stopAtWeight: 36 });
         await openEspresso({ machine, settings: {} });
         await driver.press('start');
@@ -256,7 +256,7 @@ describe('Brew session', () => {
       });
     });
 
-    it('keeps every pause with the graph', async () => {
+    test('keeps every pause with the graph', async () => {
       await openPourOver();
       await driver.press('start');
       await driver.play(filter, { to: 10_000 });
@@ -325,7 +325,7 @@ describe('Brew session', () => {
       );
     });
 
-    it('does not end an espresso that was paused in the middle of a second', async () => {
+    test('does not end an espresso that was paused in the middle of a second', async () => {
       // On a scale with five weights a second, whose flow is worked out over
       // four fifths of one. More than the dose is in the cup by then.
       const coffee: Recording = {
@@ -349,7 +349,7 @@ describe('Brew session', () => {
       expect(least(flows)).toBeGreaterThan(0.5);
     });
 
-    it('goes on after the pressure has ended an espresso, until that rises and falls once more', async () => {
+    test('goes on after the pressure has ended an espresso, until that rises and falls once more', async () => {
       const pressure = new RecordedPressure();
       await openEspresso({
         scale: undefined,

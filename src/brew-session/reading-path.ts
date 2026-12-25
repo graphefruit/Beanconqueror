@@ -5,6 +5,7 @@ import type { PreparationDeviceType } from '../enums/preparationDevice/preparati
 import type { PREPARATION_STYLE_TYPE } from '../enums/preparations/preparationStyleTypes';
 import type { ISettings } from '../interfaces/settings/iSettings';
 import { roundedNumber } from '../stores/core/rounded-number';
+import type { BrewMode } from './brew-modes';
 import type { BrewSession } from './brew-session';
 import type { FlowRecorder } from './flow-recorder';
 import {
@@ -19,6 +20,7 @@ import {
   type MeasuredEndListener,
   type MeasuredEndOptions,
 } from './measured-end';
+import type { Passes } from './passes';
 import { deviceSilenceHint } from './rules/deviceSilenceHint';
 import { firstDripReached } from './rules/first-drip';
 import type { SourceDevice } from './rules/measure-sources';
@@ -29,18 +31,16 @@ import {
 } from './rules/measured-weight';
 import type { ScaleReading } from './rules/scale-reading';
 import type { SensorReading } from './rules/sensor-reading';
-import {
-  filterWeight,
-  MAX_RISE,
-  MAX_RISE_BARISTA,
-  scaleHasSettled,
-} from './rules/weight-filter';
+import { filterWeight, scaleHasSettled } from './rules/weight-filter';
 import type { ScaleLink, SilentScale } from './scale-link';
 import type { WeightStops } from './weight-stops';
 
 /** What the path asks the brew each time it needs it, so that none of it is kept twice. */
 export interface ReadingPathOptions
   extends LastReadingsOptions, MeasuredEndOptions {
+  /** The path hears the scale by itself: all that it says is one pass each, see Passes. */
+  readonly pass: Passes['run'];
+  readonly mode: Pick<BrewMode, 'shots' | 'endsAbove' | 'cup'>;
   /** From its start to its stop: the clock runs, or is about to. */
   readonly records: () => boolean;
   /** That of the method that is chosen at the moment. */
@@ -156,28 +156,15 @@ export class ReadingPath {
    * recording goes on.
    */
   public showScale(): void {
-    const { scale } = this.options;
+    const { pass, scale } = this.options;
     if (!scale.connected()) {
       return;
     }
     this.endShowing();
     this.endReading = scale.read({
-      weight: (reading) => {
-        this.shownHint.set(null);
-        const wasRecording = this.recording !== undefined;
-        this.takeWeight(reading);
-        const hasEnded = wasRecording && this.recording === undefined;
-        if (!hasEnded || this.showsAmount()) {
-          this.showWeight();
-        }
-      },
-      secondWeight: (reading) => {
-        this.takeSecondWeight(reading);
-        this.last.take('scale', {
-          secondWeight: roundedNumber(reading.actual, 1),
-        });
-      },
-      silent: (silent) => this.scaleIsSilent(silent),
+      weight: (reading) => pass(() => this.weighs(reading)),
+      secondWeight: (reading) => pass(() => this.weighsSecond(reading)),
+      silent: (silent) => pass(() => this.scaleIsSilent(silent)),
     });
   }
 
@@ -273,6 +260,21 @@ export class ReadingPath {
     this.shownHint.set(null);
   }
 
+  private weighs(reading: ScaleReading): void {
+    this.shownHint.set(null);
+    const wasRecording = this.recording !== undefined;
+    this.takeWeight(reading);
+    const hasEnded = wasRecording && this.recording === undefined;
+    if (!hasEnded || this.showsAmount()) {
+      this.showWeight();
+    }
+  }
+
+  private weighsSecond(reading: ScaleReading): void {
+    this.takeSecondWeight(reading);
+    this.last.take('scale', { secondWeight: roundedNumber(reading.actual, 1) });
+  }
+
   private takeWeight(reported: ScaleReading): void {
     if (!this.recording) {
       return;
@@ -294,12 +296,13 @@ export class ReadingPath {
     reported: ScaleReading,
     style: PREPARATION_STYLE_TYPE,
   ): ScaleReading {
-    const { barista, recorder, scale, seconds } = this.options;
+    const { mode, recorder, scale, seconds } = this.options;
+    const { maxRise, settleSeconds } = mode.cup;
     const { reading, effect } = filterWeight(reported, recorder.accepted, {
       style,
       scaleType: scale.type(),
-      maxRise: barista() ? MAX_RISE_BARISTA : MAX_RISE,
-      settled: scaleHasSettled(barista(), seconds()),
+      maxRise,
+      settled: scaleHasSettled(settleSeconds, seconds()),
     });
     scale.apply(effect);
     return reading;
@@ -354,7 +357,7 @@ export class ReadingPath {
   }
 
   private isFirstDrip(weight: number): boolean {
-    const { awaitsShot, barista, seconds, settings, style, wantsFirstDrip } =
+    const { awaitsShot, mode, seconds, settings, style, wantsFirstDrip } =
       this.options;
     return (
       !awaitsShot() &&
@@ -364,7 +367,7 @@ export class ReadingPath {
         threshold: settings().bluetooth_scale_first_drip_threshold,
         seconds: seconds(),
         wanted: wantsFirstDrip,
-        baristamode: barista(),
+        baristamode: mode.shots === 'series',
       })
     );
   }

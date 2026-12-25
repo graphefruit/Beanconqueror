@@ -25,7 +25,7 @@ describe('A Meticulous and the devices of its brew', () => {
   let driver: BrewSessionDriver;
   let machine: MeticulousStub;
   let scale: RecordedScale;
-  const { openEspresso, startEspresso, phase, commands } = useBrewSession(
+  const { test, openEspresso, startEspresso, phase, commands } = useBrewSession(
     (own) => (driver = own),
   );
 
@@ -173,7 +173,7 @@ describe('A Meticulous and the devices of its brew', () => {
     });
   }
 
-  it('tell neither the scale nor a pressure sensor anything, from the opening to the reset', async () => {
+  test('tell neither the scale nor a pressure sensor anything, from the opening to the reset', async () => {
     const pressure = new RecordedPressure();
     await startEspresso({ machine, scale, pressure });
     await driver.wait(12_000);

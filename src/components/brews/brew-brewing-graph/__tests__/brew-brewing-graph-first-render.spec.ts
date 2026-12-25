@@ -5,16 +5,13 @@ import { ModalController, Platform } from '@ionic/angular';
 
 import { TranslateService } from '@ngx-translate/core';
 
-import type { ReadingPath } from '../../../../brew-session/reading-path';
+import { SessionByHand } from '../../../../brew-session/__tests__/session-by-hand';
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
-import { Settings } from '../../../../classes/settings/settings';
-import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
 import { Announcer } from '../../../../services/a11y/announcer.service';
 import { CoffeeBluetoothDevicesService } from '../../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
 import { TextToSpeechService } from '../../../../services/textToSpeech/text-to-speech.service';
 import { ThemeService } from '../../../../services/theme/theme.service';
 import { UIAlert } from '../../../../services/uiAlert';
-import { UIBrewHelper } from '../../../../services/uiBrewHelper';
 import { UIBrewStorage } from '../../../../services/uiBrewStorage';
 import { UIFileHelper } from '../../../../services/uiFileHelper';
 import { UIGraphStorage } from '../../../../services/uiGraphStorage.service';
@@ -25,39 +22,27 @@ import { UIPreparationStorage } from '../../../../services/uiPreparationStorage'
 import { UISettingsStorage } from '../../../../services/uiSettingsStorage';
 import { UIToast } from '../../../../services/uiToast';
 import { BrewUsageStore } from '../../../../stores/brews/brew-usage.store';
-import {
-  FakeScale,
-  FakeThermometer,
-} from '../../../../stores/devices/__tests__/fake-devices';
+import { FakeScale } from '../../../../stores/devices/__tests__/fake-devices';
 import { DeviceState } from '../../../../stores/devices/device-state';
-import { SettingsStore } from '../../../../stores/settings/settings.store';
 import { NO_SUPPLIERS } from '../../../../test-utils/no-suppliers';
-import { BrewBrewingComponent } from '../../brew-brewing/brew-brewing.component';
 import { BrewBrewingGraphComponent } from '../brew-brewing-graph.component';
-import { machineOfForm, type FormMachine } from './machine-of-form';
 
-/**
- * The header of the brew form shows "Maximize controls" while the graph is
- * hidden and the graph buttons once it shows. A connected device must show the
- * graph from the first render: a button swapped later takes the focus of a
- * keyboard or screen reader user with it.
- */
+/** What the graph draws and shows of the devices of its brew, from the first render on. */
 describe('BrewBrewingGraphComponent devices on the first render', () => {
-  const NOTHING_STARTS = {
-    machine: false,
-    scaleWeight: false,
-    pressure: false,
-    temperature: false,
-  };
-  let state: DeviceState;
-  let capacitor: boolean;
+  let hand: SessionByHand;
 
   function create(): BrewBrewingGraphComponent {
-    return TestBed.runInInjectionContext(() => new BrewBrewingGraphComponent());
+    const component = TestBed.runInInjectionContext(
+      () => new BrewBrewingGraphComponent(),
+    );
+    return Object.assign(component, {
+      session: () => hand.run,
+      chart: () => hand.chart,
+      machine: () => hand.machine,
+    });
   }
 
   beforeEach(() => {
-    capacitor = true;
     const stubs = [
       Announcer,
       ChangeDetectorRef,
@@ -65,7 +50,6 @@ describe('BrewBrewingGraphComponent devices on the first render', () => {
       TranslateService,
       TextToSpeechService,
       UIAlert,
-      UIBrewHelper,
       UIBrewStorage,
       UIFileHelper,
       UIGraphStorage,
@@ -79,117 +63,23 @@ describe('BrewBrewingGraphComponent devices on the first render', () => {
     TestBed.configureTestingModule({
       providers: [
         ...stubs,
-        { provide: Platform, useValue: { is: () => capacitor } },
+        { provide: Platform, useValue: { is: () => true } },
         { provide: ThemeService, useValue: { dark: signal(false) } },
         { provide: BrewUsageStore, useValue: { storedBrewsOf: () => [] } },
-        {
-          provide: SettingsStore,
-          useValue: {
-            settings: signal({
-              bluetooth_scale_listening_threshold_active: true,
-              pressure_threshold_active: true,
-              temperature_threshold_active: true,
-            }),
-          },
-        },
-        {
-          provide: CoffeeBluetoothDevicesService,
-          useValue: {
-            getScale: () => state.scale(),
-          },
-        },
+        { provide: DeviceState, useFactory: () => hand.devices },
+        { provide: CoffeeBluetoothDevicesService, useValue: {} },
       ],
     });
-    state = TestBed.inject(DeviceState);
+    hand = new SessionByHand();
   });
 
-  it('shows the graph from the start when a scale is connected', () => {
-    state.setScale(new FakeScale());
-
-    const component = create();
-
-    expect(component.uiSmartScaleConnected).toBeTrue();
-    expect(component.shallFlowProfileBeHidden()).toBeFalse();
-  });
-
-  it('keeps the graph hidden when nothing is connected', () => {
-    const component = create();
-
-    expect(component.uiSmartScaleConnected).toBeFalse();
-    expect(component.shallFlowProfileBeHidden()).toBeTrue();
-    expect(component.startTriggers()).toEqual(NOTHING_STARTS);
-  });
-
-  it('lets the form follow devices that connect and go later without a zone check', () => {
-    const component = create();
-    // A template reads the flags the same way: through the signals behind them.
-    const shown = computed(() => [
-      component.uiSmartScaleConnected,
-      component.uiSmartScaleSupportsTaring,
-      component.startTriggers().temperature,
-    ]);
-    expect(shown()).toEqual([false, false, false]);
-
-    state.setScale(new FakeScale());
-    state.setTemperatureDevice(new FakeThermometer());
-
-    expect(shown()).toEqual([true, true, true]);
-
-    state.setScale(null);
-
-    expect(shown()).toEqual([false, false, true]);
-  });
-
-  it('shows every device in the web build, which has no Bluetooth', () => {
-    capacitor = false;
-
-    const component = create();
-
-    expect(component.uiSmartScaleConnected).toBeTrue();
-    expect(component.startTriggers()).toEqual({
-      ...NOTHING_STARTS,
-      scaleWeight: true,
-      temperature: true,
-    });
-    // Its pressure sensor, too, though there is no espresso yet.
-    expect(component.sources().unused).toEqual([
-      { device: 'pressureSensor', why: 'espressoOnly' },
-    ]);
-    expect(component.shownSources()).toEqual({
-      ...NO_SUPPLIERS,
-      weight: 'scale',
-      temperature: 'thermometer',
-    });
-  });
-
-  it('records a pressure reading of a timer started before the graph is mounted', () => {
-    state.setScale(new FakeScale());
-    const component = create();
-    Object.assign(component, {
-      brewComponent: { getTime: () => 0 },
-      data: {
-        getPreparation: () => ({ style_type: PREPARATION_STYLE_TYPE.ESPRESSO }),
-      },
-      settings: new Settings(),
-    });
-    const { readingPath } = component as unknown as {
-      readingPath: ReadingPath;
-    };
-
-    expect(() => readingPath.pressure({ actual: 2, old: 2 })).not.toThrow();
-    expect(component.flow_profile_raw.pressureFlow.length).toBe(1);
-  });
+  afterEach(() => hand.run.dispose());
 
   it('hands the series of the connected scale to the graph before the start', async () => {
-    state.setScale(new FakeScale());
+    hand.connect(new FakeScale());
     const component = create();
     const renderer = jasmine.createSpyObj('UplotRenderer', ['setAwaited']);
-    Object.assign(component, {
-      renderer,
-      data: {
-        getPreparation: () => ({ style_type: PREPARATION_STYLE_TYPE.ESPRESSO }),
-      },
-    });
+    Object.assign(component, { renderer });
 
     (component as unknown as { setUIParams(): void }).setUIParams();
 
@@ -197,20 +87,13 @@ describe('BrewBrewingGraphComponent devices on the first render', () => {
       new Set(['weight', 'flowPerSecond', 'realtimeFlow']),
     );
   });
+
   describe('a machine that connects after the graph was drawn', () => {
-    const machine = signal<FormMachine | undefined>(undefined);
-    let running: boolean;
     let component: BrewBrewingGraphComponent;
     let redraw: jasmine.Spy;
 
     beforeEach(() => {
-      running = false;
-      machine.set(undefined);
       component = create();
-      component.brewComponent = {
-        timer: { isTimerRunning: () => running },
-      } as unknown as BrewBrewingComponent;
-      Object.assign(component, machineOfForm(machine));
       redraw = spyOn(component, 'redrawGraph');
       TestBed.tick();
     });
@@ -218,7 +101,7 @@ describe('BrewBrewingGraphComponent devices on the first render', () => {
     async function connectSanremo(): Promise<void> {
       // The Sanremo YOU answers its connection check after the graph is drawn.
       await Promise.resolve(true);
-      machine.set({
+      hand.connectMachine({
         type: PreparationDeviceType.SANREMO_YOU,
         connected: true,
         driver: {},
@@ -247,7 +130,7 @@ describe('BrewBrewingGraphComponent devices on the first render', () => {
       await connectSanremo();
       expect(redraw).toHaveBeenCalledTimes(1);
 
-      machine.set({
+      hand.connectMachine({
         type: PreparationDeviceType.SANREMO_YOU,
         connected: false,
       });
@@ -258,7 +141,7 @@ describe('BrewBrewingGraphComponent devices on the first render', () => {
     });
 
     it('keeps the graph of a running brew', async () => {
-      running = true;
+      hand.run.clock.start();
 
       await connectSanremo();
 
@@ -269,14 +152,7 @@ describe('BrewBrewingGraphComponent devices on the first render', () => {
     it('hands the machine series to the graph before the start', async () => {
       await connectSanremo();
       const renderer = jasmine.createSpyObj('UplotRenderer', ['setAwaited']);
-      Object.assign(component, {
-        renderer,
-        data: {
-          getPreparation: () => ({
-            style_type: PREPARATION_STYLE_TYPE.ESPRESSO,
-          }),
-        },
-      });
+      Object.assign(component, { renderer });
 
       (component as unknown as { setUIParams(): void }).setUIParams();
 

@@ -4,6 +4,7 @@ import { Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 
 import { TranslateService } from '@ngx-translate/core';
+import { first } from 'rxjs';
 
 import { BaristaPage } from '../../app/baristamode/barista/barista.page';
 import { BrewAddComponent } from '../../app/brew/brew-add/brew-add.component';
@@ -38,7 +39,13 @@ import {
 } from '../../test-utils/fake-clock';
 import { STORED_BREW } from '../../test-utils/stored-entries';
 import { typeText } from '../../test-utils/type-into';
-import type { BrewReading, Measured } from '../brew-session';
+import type {
+  BrewEvent,
+  BrewReading,
+  BrewState,
+  Measured,
+  WeightStop,
+} from '../brew-session';
 import type { BaristaScreen } from './barista-screen';
 import type {
   BrewField,
@@ -61,12 +68,11 @@ import {
 } from './brew-surroundings';
 import { findElement } from './find-element';
 import { MachineStub } from './machine-stubs';
-import { NearbyDevices, PhoneBluetooth } from './phone-bluetooth';
-import { RecordedPressure, RecordedScale } from './recorded-devices';
+import { PhoneBluetooth } from './phone-bluetooth';
+import { PlayedDevices, REPORT_EVERY_MS } from './played-devices';
+import type { RecordedScale } from './recorded-devices';
 import { RenderedBaristaScreen } from './rendered-barista-screen';
 
-/** Scales and sensors report about ten times a second. */
-const REPORT_EVERY_MS = 100;
 /** More frames than the app needs to build the form. */
 const FRAMES_TO_BUILD = 60;
 /** Taring, connecting and the first look at a machine take less. */
@@ -79,12 +85,6 @@ const LONGEST_WAIT_MS = 10_000;
 const LONGEST_LOAD_MS = 3000;
 /** What the app does only once after a brew was left is over by then. */
 const AFTERWARDS_MS = 6000;
-
-/** What a device tells, `ms` after the beginning of a recording. */
-interface Report {
-  readonly ms: number;
-  readonly report: () => void;
-}
 
 type BrewForm = BrewAddComponent | BrewEditComponent;
 
@@ -123,13 +123,10 @@ export class RenderedBrewDriver implements BrewSessionDriver {
   private graph: BrewBrewingGraphComponent | undefined;
   private live: LiveReading = {};
   private readonly told: BrewReading[] = [];
+  private readonly toldEvents: BrewEvent[] = [];
   private machine: MachineStub | undefined;
-  private scale: RecordedScale | undefined;
-  private pressure: RecordedPressure | undefined;
   private radio: PhoneBluetooth | undefined;
-  private devices: NearbyDevices = {};
-  private scaleConnected = false;
-  private playedFrom = 0;
+  private readonly devices = new PlayedDevices();
 
   /** Without a `screen` no dialog is shown and no graph painted. */
   public constructor(private readonly screen?: DialogScreen) {}
@@ -157,10 +154,13 @@ export class RenderedBrewDriver implements BrewSessionDriver {
     this.graph.readings.changes$.subscribe((reading) =>
       this.told.push(reading),
     );
+    this.graph
+      .session()
+      .events$.subscribe((event) => this.toldEvents.push(event));
     if (setup.dose !== undefined) {
       await this.enter('dose', String(setup.dose));
     }
-    this.playedFrom = Date.now();
+    this.devices.playedFrom = Date.now();
   }
 
   public buttons(): BrewBarButtons {
@@ -228,37 +228,15 @@ export class RenderedBrewDriver implements BrewSessionDriver {
     return this.element.textContent.includes(this.text(key));
   }
 
-  public async play(
+  public play(
     recording: Recording,
-    { from = 0, to = Infinity }: { from?: number; to?: number } = {},
+    part?: { readonly from?: number; readonly to?: number },
   ): Promise<void> {
-    const begin = Date.now() - from;
-    this.playedFrom = begin;
-    const played = this.reportsOf(recording).filter(
-      ({ ms }) => ms >= from && ms < to,
-    );
-    const last = Math.max(from, ...played.map(({ ms }) => ms));
-    const reports = [
-      ...played,
-      ...this.reportsBeside(recording, from, to === Infinity ? last : to),
-    ].sort((a, b) => a.ms - b.ms);
-    for (const { ms, report } of reports) {
-      await advance(Math.max(0, begin + ms - Date.now()));
-      report();
-    }
-    await advance(to === Infinity ? 0 : begin + to - Date.now());
+    return this.devices.play(recording, part);
   }
 
-  public async wait(ms: number): Promise<void> {
-    const until = Date.now() + ms;
-    while (Date.now() < until) {
-      await advance(Math.min(REPORT_EVERY_MS, until - Date.now()));
-      this.reportWeight();
-      this.pressure?.report();
-      this.devices.pressure?.report();
-      this.devices.thermometer?.report();
-    }
-    await advance();
+  public wait(ms: number): Promise<void> {
+    return this.devices.wait(ms);
   }
 
   public async sleep(ms: number): Promise<void> {
@@ -278,15 +256,15 @@ export class RenderedBrewDriver implements BrewSessionDriver {
   }
 
   public async connectScale(scale: RecordedScale): Promise<void> {
-    this.scale = scale;
-    this.scaleConnected = true;
+    this.devices.scale = scale;
+    this.devices.scaleConnected = true;
     this.around.setScale(scale);
     this.around.closeDialog(BluetoothDeviceChooserPopoverComponent.POPOVER_ID);
     await advance();
   }
 
   public async disconnectScale(): Promise<void> {
-    this.scaleConnected = false;
+    this.devices.scaleConnected = false;
     this.around.setScale(null);
     await advance();
   }
@@ -334,7 +312,7 @@ export class RenderedBrewDriver implements BrewSessionDriver {
     await advance();
   }
 
-  public async changeMethod(): Promise<void> {
+  public async changeMethod(connectsFor = 1000): Promise<void> {
     const other =
       this.page.data.method_of_preparation === METHOD ? OTHER_METHOD : METHOD;
     // It opens the list of methods instead of the native choice.
@@ -346,7 +324,7 @@ export class RenderedBrewDriver implements BrewSessionDriver {
       data: { selected_values: [other] },
     });
     // The devices follow a moment later.
-    await this.wait(1000);
+    await this.wait(connectsFor);
   }
 
   public async connectMachineAgain(): Promise<void> {
@@ -458,6 +436,32 @@ export class RenderedBrewDriver implements BrewSessionDriver {
     return this.graph.measured();
   }
 
+  public state(): BrewState {
+    return this.graph.session().state();
+  }
+
+  public stopsAt(): WeightStop | null {
+    return this.graph.session().stopsAt();
+  }
+
+  public events(): readonly BrewEvent[] {
+    return [...this.toldEvents];
+  }
+
+  public askAt(kind: BrewEvent['kind'], action: 'finish' | 'reset'): void {
+    const { events$, progress } = this.graph.session();
+    const { timer } = this.page.brewBrewing;
+    events$.pipe(first((event) => event.kind === kind)).subscribe(() =>
+      progress.next(() => {
+        if (action === 'reset') {
+          timer.reset();
+        } else {
+          timer.pauseTimer('button');
+        }
+      }),
+    );
+  }
+
   public writtenPastForm(): readonly string[] {
     const written: string[] = [];
     // The graph runs the brew. From now on it has one of its own hand, which is the same but for this.
@@ -471,7 +475,7 @@ export class RenderedBrewDriver implements BrewSessionDriver {
   }
 
   public result(): BrewResult {
-    const { around, page } = this;
+    const { around, devices, page } = this;
     // A copy: what comes later belongs to the next result.
     return structuredClone<BrewResult>({
       brew: page.data,
@@ -489,11 +493,11 @@ export class RenderedBrewDriver implements BrewSessionDriver {
       machine: around.db.entry<IPreparation>('PREPARATION', METHOD)
         .connectedPreparationDevice.customParams as Record<string, unknown>,
       settings: around.db.entry<ISettings>('SETTINGS'),
-      toScale: this.scale?.commands ?? [],
+      toScale: devices.scale?.commands ?? [],
       scalesLookedFor: around.scalesLookedFor,
-      toSensor: this.pressure?.commands ?? [],
+      toSensor: devices.pressure?.commands ?? [],
       toMachine: (this.machine?.received ?? []).map(
-        ({ at, command }) => [at - this.playedFrom, command] as const,
+        ({ at, command }) => [at - devices.playedFrom, command] as const,
       ),
       messages: around.messages,
       waits: around.waits,
@@ -524,7 +528,7 @@ export class RenderedBrewDriver implements BrewSessionDriver {
   }
 
   private async surround(setup: BrewSetup): Promise<void> {
-    this.devices = setup.devices ?? {};
+    this.devices.nearby = setup.devices ?? {};
     this.radio = setup.devices && new PhoneBluetooth(setup.devices);
     this.around = new BrewSurroundings({
       inBrowser: setup.inBrowser,
@@ -548,7 +552,7 @@ export class RenderedBrewDriver implements BrewSessionDriver {
   }
 
   private async connectDevices({ scale, pressure }: BrewSetup): Promise<void> {
-    this.pressure = pressure;
+    this.devices.pressure = pressure;
     if (pressure) {
       this.around.setPressure(pressure);
     }
@@ -616,47 +620,6 @@ export class RenderedBrewDriver implements BrewSessionDriver {
     this.element = harness.routeNativeElement;
   }
 
-  private reportsOf({ readings = [], pressure = [] }: Recording): Report[] {
-    const scale = this.scale ?? this.devices.scale;
-    const sensor = this.pressure ?? this.devices.pressure;
-    return [
-      ...readings.map(([ms, brew]) => ({
-        ms,
-        report: () => {
-          scale?.put({ brew });
-          this.reportWeight();
-        },
-      })),
-      ...pressure.map(([ms, bar]) => ({
-        ms,
-        report: () => {
-          sensor?.put(bar);
-          sensor?.report();
-        },
-      })),
-    ];
-  }
-
-  /** What the devices tell meanwhile, as in wait(), of which the recording has no readings. */
-  private reportsBeside(
-    { readings, pressure }: Recording,
-    from: number,
-    to: number,
-  ): Report[] {
-    const { scale, pressure: sensor, thermometer } = this.devices;
-    const beside = [
-      readings ? undefined : scale,
-      pressure ? undefined : sensor,
-      thermometer,
-    ].filter((device) => device !== undefined);
-    return beside.flatMap((device) =>
-      Array.from({ length: (to - from) / REPORT_EVERY_MS }, (_, i) => ({
-        ms: from + (i + 1) * REPORT_EVERY_MS,
-        report: () => device.report(),
-      })),
-    );
-  }
-
   /** The message to wait covers the app, so there is no next tap before it goes. */
   private async untilFree(after: string): Promise<void> {
     for (let waited = 0; this.around.busy; waited += REPORT_EVERY_MS) {
@@ -690,13 +653,6 @@ export class RenderedBrewDriver implements BrewSessionDriver {
 
   private text(key: string): string {
     return TestBed.inject(TranslateService).instant(key) as string;
-  }
-
-  private reportWeight(): void {
-    if (this.scaleConnected) {
-      this.scale.report();
-    }
-    this.devices.scale?.report();
   }
 
   /** "Save" stands at the top before a brew and in the bar after it, the others always in the bar. */

@@ -1,0 +1,303 @@
+import {
+  createEnvironmentInjector,
+  EnvironmentInjector,
+  runInInjectionContext,
+} from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+
+import { Brew } from '../../classes/brew/brew';
+import type {
+  BrewBarAction,
+  BrewBarButtons,
+} from '../../interfaces/brew/brew-bar';
+import { PreparationStore } from '../../stores/preparations/preparation.store';
+import { SettingsStore } from '../../stores/settings/settings.store';
+import { advance } from '../../test-utils/fake-clock';
+import type {
+  BrewEvent,
+  BrewReading,
+  BrewState,
+  Measured,
+  WeightStop,
+} from '../brew-session';
+import { openForFormerForm } from '../brew-sessions.service';
+import { modeOfFormerForm, type FormerFormSession } from '../former-form';
+import { chosenMachine } from '../rules/machine-capabilities';
+import { shotStart } from '../rules/start-rules';
+import { BrewByHand } from './brew-by-hand';
+import type {
+  BrewResult,
+  BrewSessionDriver,
+  BrewSetup,
+  Recording,
+} from './brew-session-driver';
+import { BrewSurroundings, storedData } from './brew-surroundings';
+import { MachineAtMethod } from './machine-at-method';
+import type { MachineStub } from './machine-stubs';
+import { PlayedDevices } from './played-devices';
+import type { RecordedScale } from './recorded-devices';
+
+/** As long as the form takes until its brew is ready, so that both begin at the same moment. */
+const OPENING_MS = 2000;
+/** What the app does only once after a brew was left is over by then. */
+const AFTERWARDS_MS = 6000;
+
+type Bare = Pick<
+  BrewSessionDriver,
+  | 'askAt'
+  | 'buttons'
+  | 'close'
+  | 'connectScale'
+  | 'disconnectScale'
+  | 'events'
+  | 'leave'
+  | 'measured'
+  | 'open'
+  | 'play'
+  | 'press'
+  | 'reading'
+  | 'readings'
+  | 'result'
+  | 'running'
+  | 'state'
+  | 'stopsAt'
+  | 'wait'
+>;
+
+/**
+ * Plays whole brews on a session that nobody shows: with the app around it, its drivers and the
+ * stubs of the machines, but without form, timer and graph. What it hands out is what a new screen
+ * would have to go by.
+ */
+class BareBrewDriver implements Bare {
+  private readonly around = new BrewSurroundings();
+  private readonly devices = new PlayedDevices();
+  private readonly told: BrewReading[] = [];
+  private readonly toldEvents: BrewEvent[] = [];
+  private machine: MachineStub | undefined;
+  private method: MachineAtMethod | undefined;
+  /** Everything of the brew ends with it, as with a page. */
+  private screen: EnvironmentInjector | undefined;
+  private session: FormerFormSession | undefined;
+  private form: BrewByHand | undefined;
+  private dose = 0;
+
+  public async open(setup: BrewSetup): Promise<void> {
+    if (setup.mode === 'edit' || setup.devices || setup.inBrowser) {
+      throw new Error(
+        'A stored brew, or one without recorded devices, takes the form',
+      );
+    }
+    await this.around.setUp(storedData(setup));
+    this.machine = setup.machine;
+    this.machine?.install();
+    this.dose = setup.dose ?? 0;
+    this.devices.pressure = setup.pressure;
+    if (setup.pressure) {
+      this.around.setPressure(setup.pressure);
+    }
+    if (setup.scale) {
+      await this.connectScale(setup.scale);
+    }
+    await this.openSession(setup);
+    this.devices.playedFrom = Date.now();
+  }
+
+  public async press(action: BrewBarAction): Promise<void> {
+    switch (action) {
+      case 'start':
+      case 'waitForMachine':
+        await this.form.start('button');
+        break;
+      case 'finish':
+        this.form.stop('button');
+        break;
+      case 'resume':
+        this.form.resume('button');
+        break;
+      case 'reset':
+        void this.form.reset();
+        // As long as the form takes, which shows a message until the devices are set back.
+        await this.wait(900);
+        break;
+      case 'tare':
+        void this.session.parts.scaleLink.tare();
+        break;
+      default:
+        throw new Error(`A brew without a form has no "${action}" yet`);
+    }
+    await advance();
+  }
+
+  /** What the bar would offer, as far as the session says so. */
+  public buttons(): BrewBarButtons {
+    const machine = chosenMachine(this.method.connection(), this.method.choice);
+    return {
+      phase: this.state().phase as BrewBarButtons['phase'],
+      side: [],
+      main: shotStart(machine) === 'machine' ? 'waitForMachine' : 'start',
+    };
+  }
+
+  public play(
+    recording: Recording,
+    part?: { readonly from?: number; readonly to?: number },
+  ): Promise<void> {
+    return this.devices.play(recording, part);
+  }
+
+  public wait(ms: number): Promise<void> {
+    return this.devices.wait(ms);
+  }
+
+  public async connectScale(scale: RecordedScale): Promise<void> {
+    this.devices.scale = scale;
+    this.devices.scaleConnected = true;
+    this.around.setScale(scale);
+    this.form?.scaleCame();
+    await advance();
+  }
+
+  public async disconnectScale(): Promise<void> {
+    this.devices.scaleConnected = false;
+    this.around.setScale(null);
+    this.form.scaleWent();
+    await advance();
+  }
+
+  public state(): BrewState {
+    return this.session.state();
+  }
+
+  public stopsAt(): WeightStop | null {
+    return this.session.stopsAt();
+  }
+
+  public events(): readonly BrewEvent[] {
+    return [...this.toldEvents];
+  }
+
+  public askAt(kind: BrewEvent['kind'], action: 'finish' | 'reset'): void {
+    const asked = this.session.events$.subscribe((event) => {
+      if (event.kind === kind) {
+        asked.unsubscribe();
+        this.session.progress.next(() =>
+          action === 'reset'
+            ? void this.form.reset()
+            : this.form.stop('button'),
+        );
+      }
+    });
+  }
+
+  public reading(): BrewReading {
+    return this.session.readings.latest();
+  }
+
+  public readings(): readonly BrewReading[] {
+    return [...this.told];
+  }
+
+  public measured(): Measured {
+    return this.session.measured();
+  }
+
+  /** Only what comes from the session: a brew has it laid over what was typed. */
+  public result(): BrewResult {
+    const { parts } = this.session;
+    const { devices } = this;
+    const known: Partial<BrewResult> = {
+      brew: this.brew(),
+      flow: parts.recorder.flow,
+      machineNotes: parts.machineLink.notes,
+      stoppedBy: parts.brewEnd.stoppedBy(),
+      toScale: devices.scale?.commands ?? [],
+      toSensor: devices.pressure?.commands ?? [],
+      toMachine: (this.machine?.received ?? []).map(
+        ({ at, command }) => [at - devices.playedFrom, command] as const,
+      ),
+    };
+    return structuredClone(known) as BrewResult;
+  }
+
+  public running(): readonly string[] {
+    return this.around.running();
+  }
+
+  public async leave(): Promise<void> {
+    this.session.leave();
+    this.form.dispose();
+    this.screen.destroy();
+    this.method.giveBack();
+    await advance();
+  }
+
+  public async close(): Promise<readonly string[]> {
+    try {
+      await this.leave();
+      await advance(AFTERWARDS_MS);
+      return [...this.around.errors, ...this.running()];
+    } finally {
+      this.machine?.uninstall?.();
+      this.around.tearDown();
+    }
+  }
+
+  private async openSession({ mode, style }: BrewSetup): Promise<void> {
+    const isSeries = mode === 'barista';
+    const [method] = TestBed.inject(PreparationStore).entries();
+    const { settings } = TestBed.inject(SettingsStore);
+    this.method = new MachineAtMethod(
+      method as ConstructorParameters<typeof MachineAtMethod>[0],
+      this.machine?.brewParams,
+      isSeries,
+    );
+    this.screen = createEnvironmentInjector(
+      [],
+      TestBed.inject(EnvironmentInjector),
+    );
+    this.session = runInInjectionContext(this.screen, () =>
+      openForFormerForm({
+        mode: modeOfFormerForm({ barista: isSeries, edits: false }),
+        machine: this.method,
+        plan: () => ({
+          style,
+          choice: this.method.choice,
+          dose: this.dose,
+          beverage: 0,
+          wants: { bloom: false, firstDrip: this.form.drip === undefined },
+          oneOfTwoCups: false,
+        }),
+      }),
+    );
+    this.form = new BrewByHand(this.session, settings);
+    this.session.readings.changes$.subscribe((reading) =>
+      this.told.push(reading),
+    );
+    this.session.events$.subscribe((event) => this.toldEvents.push(event));
+    await advance();
+    // The devices are set back once the machine has answered or not.
+    void this.method.connect().then(() => this.session.open());
+    await this.wait(OPENING_MS);
+  }
+
+  private brew(): Brew {
+    const { seconds, milliseconds } = this.session.clock.now();
+    const { beverage, profile, temperature, water } = this.measured();
+    return Object.assign(new Brew(), {
+      grind_weight: this.dose,
+      brew_time: seconds,
+      brew_time_milliseconds: milliseconds,
+      brew_beverage_quantity: beverage ?? 0,
+      brew_quantity: water ?? 0,
+      brew_temperature: temperature ?? 0,
+      pressure_profile: profile ?? '',
+      coffee_first_drip_time: this.form.drip?.seconds ?? 0,
+    });
+  }
+}
+
+/** For the cases that ask for nothing that takes a form, see test() of useBrewSession(). */
+export function bareBrewDriver(): BrewSessionDriver {
+  return new BareBrewDriver() as Bare as BrewSessionDriver;
+}

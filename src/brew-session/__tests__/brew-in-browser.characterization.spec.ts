@@ -30,9 +30,11 @@ describe('Brew session in a browser', () => {
     await brewFor(5000);
 
     expect(samples()).toEqual([50, 50, 50]);
-    expect(weights().every((grams, i, all) => i === 0 || grams > all[i - 1]))
-      .withContext('it only rises')
+    // The smallest step is a tenth, which two of them in a row can lose as they are rounded.
+    expect(weights().every((grams, i, all) => i === 0 || grams >= all[i - 1]))
+      .withContext('it never falls')
       .toBeTrue();
+    expect(new Set(weights()).size).toBeGreaterThan(40);
     expect(driver.result().brew.brew_beverage_quantity).toBe(weights().at(-1));
   });
 

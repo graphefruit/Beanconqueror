@@ -2,6 +2,7 @@ import { signal } from '@angular/core';
 
 import { Subscription } from 'rxjs';
 
+import { SessionByHand } from '../../../../brew-session/__tests__/session-by-hand';
 import { BrewBrewingComponent } from '../brew-brewing.component';
 
 /** The form hands the timer's events on to the graph and the device. */
@@ -45,7 +46,10 @@ describe('BrewBrewingComponent timer events', () => {
     vibrate = jasmine.createSpy('vibrate');
     openExternalWebpage = jasmine.createSpy('openExternalWebpage');
     scaleRecording = signal(false);
+    const { run } = new SessionByHand();
+    graph.timerStarted.and.callFake(() => run.progress.begins());
     component = Object.assign(Object.create(BrewBrewingComponent.prototype), {
+      session: () => run,
       timer,
       brewBrewingGraphEl: graph,
       settings: {

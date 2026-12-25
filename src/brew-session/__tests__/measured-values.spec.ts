@@ -1,44 +1,28 @@
-import type { Measured } from '../brew-session';
 import { MeasuredValues } from '../measured-values';
 
 /** What of it is stored with a brew, and when it goes, is in the specs of whole brews. */
 describe('What devices have measured of a brew', () => {
   let brew: { seconds: number; runs: boolean; awaitsShot: boolean };
-  let taken: Measured[];
   let values: MeasuredValues;
 
   beforeEach(() => {
     brew = { seconds: 0, runs: true, awaitsShot: false };
-    taken = [];
-    values = new MeasuredValues(
-      {
-        seconds: () => brew.seconds,
-        runs: () => brew.runs,
-        awaitsShot: () => brew.awaitsShot,
-      },
-      { taken: (measured) => taken.push(measured) },
-    );
+    values = new MeasuredValues({
+      seconds: () => brew.seconds,
+      runs: () => brew.runs,
+      awaitsShot: () => brew.awaitsShot,
+    });
   });
 
   const weigh = (...grams: number[]) =>
     grams.forEach((each) => values.weighed('beverage', each));
 
   it('are the amounts to a tenth of a gram, water in and beverage out', () => {
+    brew.runs = false;
     values.weighed('water', 250.04);
     weigh(36.16);
 
-    expect(taken).toEqual([{ water: 250 }, { beverage: 36.2 }]);
-  });
-
-  it('are told to the brew each time, also where they are the same as before', () => {
-    values.take({ temperature: 93 });
-    weigh(36, 36);
-
-    expect(taken).toEqual([
-      { temperature: 93 },
-      { beverage: 36 },
-      { beverage: 36 },
-    ]);
+    expect(values.measured()).toEqual({ water: 250, beverage: 36.2 });
   });
 
   it('leave an amount as it was while the scale is empty, and in the wait for the machine', () => {
@@ -46,7 +30,6 @@ describe('What devices have measured of a brew', () => {
     brew.awaitsShot = true;
     weigh(84);
 
-    expect(taken).toEqual([]);
     expect(values.measured()).toEqual({});
   });
 
@@ -59,9 +42,6 @@ describe('What devices have measured of a brew', () => {
       brew.seconds = 1;
       weigh(0.4);
       expect(values.measured()).toEqual({ beverage: 0.4 });
-      expect(taken)
-        .withContext('what the brew is told: weights')
-        .toEqual([{ beverage: 14 }, { beverage: 14.2 }, { beverage: 0.4 }]);
     });
 
     it('have no amount that was not weighed before', () => {

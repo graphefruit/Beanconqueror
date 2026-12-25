@@ -3,7 +3,9 @@ import { PreparationDeviceType } from '../../classes/preparationDevice';
 import { GaggimateDevice } from '../../classes/preparationDevice/gaggimate/gaggimateDevice';
 import { GaggiuinoDevice } from '../../classes/preparationDevice/gaggiuino/gaggiuinoDevice';
 import { SanremoYOUMode } from '../../enums/preparationDevice/sanremo/sanremoYOUMode';
+import { PREPARATION_STYLE_TYPE } from '../../enums/preparations/preparationStyleTypes';
 import { jsonCopy } from '../../stores/core/read-only';
+import { STEADY_POUR } from './brew-in-numbers';
 import { BrewSessionDriver } from './brew-session-driver';
 import {
   aMeticulous,
@@ -12,7 +14,7 @@ import {
   SanremoStub,
 } from './machine-stubs';
 import { MOVE2, Move2Stub } from './move2-stub';
-import { RecordedScale } from './recorded-devices';
+import { RecordedPressure, RecordedScale } from './recorded-devices';
 import stopAtWeight from './recordings/stop-at-weight.json';
 import { importedMachineStub } from './silent-machine-stubs';
 import { useBrewSession } from './use-brew-session';
@@ -23,6 +25,8 @@ import {
   STOP_SCRIPT,
   XeniaStub,
 } from './xenia-stub';
+
+const { ESPRESSO, POUR_OVER } = PREPARATION_STYLE_TYPE;
 
 /** One whose shots are only imported, and which the app knows to be there or away after three seconds. */
 const importedLate = (type: 'GAGGIMATE' | 'GAGGIUINO', isThere = true) => {
@@ -227,6 +231,56 @@ describe('Brew session', () => {
 
     await driver.play(stopAtWeight, { from: 20_000 });
     expect(commands().at(-1)).toBe(MOVE2.STOP);
+  });
+
+  describe('with another method that is chosen while a Meticulous is still looked for', () => {
+    let sensor: RecordedPressure;
+
+    /** No message covers the form by then. The user goes on before the machine of that method is let go. */
+    const change = async (
+      from: PREPARATION_STYLE_TYPE,
+      to: PREPARATION_STYLE_TYPE,
+    ) => {
+      sensor = new RecordedPressure();
+      await driver.open({
+        mode: 'form',
+        style: from,
+        otherMethod: { style: to },
+        machine: Object.assign(aMeticulous(), { connectsAfter: 60_000 }),
+        scale: new RecordedScale(),
+        pressure: sensor,
+        unanswered: true,
+      });
+      await driver.changeMethod(50);
+    };
+
+    for (const [from, to, amounts] of [
+      [ESPRESSO, POUR_OVER, { water: 49.5, beverage: 0 }],
+      [POUR_OVER, ESPRESSO, { water: 0, beverage: 49.5 }],
+    ] as const) {
+      it(`brews what is chosen then and not ${from}: ${to}`, async () => {
+        await change(from, to);
+        await driver.press('start');
+        await driver.play(STEADY_POUR, { to: 10_000 });
+        await driver.press('finish');
+
+        const { brew } = driver.result();
+        expect({
+          water: brew.brew_quantity,
+          beverage: brew.brew_beverage_quantity,
+        }).toEqual(amounts);
+      });
+    }
+
+    it('takes no pressure for a filter method, and tells its sensor nothing', async () => {
+      await change(ESPRESSO, POUR_OVER);
+      sensor.put(9);
+      await driver.press('start');
+      await driver.wait(1000);
+
+      expect(driver.result().flow.pressureFlow).toEqual([]);
+      expect(driver.result().toSensor).toEqual([]);
+    });
   });
 
   describe('a Xenia that answers only once the timer runs', () => {

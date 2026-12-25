@@ -1,4 +1,5 @@
 import { PreparationDeviceType } from '../../enums/preparationDevice/preparationDeviceType';
+import { BARISTA_SERIES, BREW_FORM, type BrewMode } from '../brew-modes';
 import { MeasuredEnd, type EndingMachine } from '../measured-end';
 import type { StopCause } from '../rules/machine-stop-rules';
 import { sourcesOf, type ConnectedForBrew } from '../rules/measure-sources';
@@ -31,6 +32,8 @@ describe('The end of a brew by what is measured', () => {
     pressure_threshold_stop_shot_active: boolean;
     pressure_threshold_stop_shot_bar: number;
   };
+  /** That of the form, until a test makes it that of the barista mode. */
+  let mode: BrewMode;
   let programWeight: number | undefined;
   /** The one listening to the machine; another one after "Resume", undefined once it is left. */
   let listening: object | undefined;
@@ -54,6 +57,7 @@ describe('The end of a brew by what is measured', () => {
       pressure_threshold_stop_shot_active: true,
       pressure_threshold_stop_shot_bar: 2,
     };
+    mode = { ...BREW_FORM };
     programWeight = undefined;
     listening = {};
     ends = [];
@@ -64,7 +68,7 @@ describe('The end of a brew by what is measured', () => {
         seconds: () => brew.seconds,
         runs: () => is.runs,
         awaitsShot: () => is.awaitsShot,
-        barista: () => connected.barista,
+        mode,
         sources: () => sourcesOf(connected),
         ignored: () => is.ignored,
         dose: () => 18,
@@ -203,6 +207,7 @@ describe('The end of a brew by what is measured', () => {
     let running: object | undefined;
 
     beforeEach(() => {
+      Object.assign(mode, BARISTA_SERIES);
       connected = { ...connected, barista: true, machine: SANREMO_YOU };
       programWeight = 36;
       running = {};
@@ -248,6 +253,7 @@ describe('The end of a brew by what is measured', () => {
     let running: object | undefined;
 
     beforeEach(() => {
+      Object.assign(mode, BARISTA_SERIES);
       connected = { ...connected, barista: true, machine: SANREMO_YOU };
       running = {};
       machine = { runningShot: () => running };
@@ -311,6 +317,7 @@ describe('The end of a brew by what is measured', () => {
     });
 
     it('comes at once where the weight is ignored, without a word in the form', () => {
+      Object.assign(mode, BREW_FORM);
       connected = { ...connected, barista: false };
       weigh(...repeat(0, 60), ...rise(0, 20));
       is.ignored = true;

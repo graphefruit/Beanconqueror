@@ -5,6 +5,7 @@ import { PreparationDeviceType } from '../../enums/preparationDevice/preparation
 import { SanremoYOUMode } from '../../enums/preparationDevice/sanremo/sanremoYOUMode';
 import type { ISanremoYOUParams } from '../../interfaces/preparationDevices/sanremoYOU/iSanremoYOUParams';
 import { drainMicrotasks } from '../../test-utils/fake-clock';
+import { BARISTA_SERIES, BREW_FORM, type BrewMode } from '../brew-modes';
 import { MachineLink } from '../machine-link';
 import type {
   MachineListener,
@@ -34,7 +35,8 @@ describe('What a machine reports', () => {
   /** The part tells it. */
   let machine: MachineListener;
   let selectedMode: WritableSignal<SanremoYOUMode>;
-  let barista: boolean;
+  /** That of the form, until a test makes it that of the barista mode. */
+  let mode: BrewMode;
   let awaitsShot: boolean;
   let records: boolean;
   let answerStop: (result: MachineStopResult) => void;
@@ -45,7 +47,7 @@ describe('What a machine reports', () => {
   beforeEach(() => {
     told = [];
     selectedMode = signal(PROFILE_P1_CONTROLLING);
-    barista = false;
+    mode = { ...BREW_FORM };
     awaitsShot = false;
     records = false;
     seconds = 0;
@@ -71,7 +73,7 @@ describe('What a machine reports', () => {
           type: SANREMO_YOU,
           params: { selectedMode: selectedMode() } as ISanremoYOUParams,
         }),
-        barista: () => barista,
+        mode,
         awaitsShot: () => awaitsShot,
         records: () => records,
         time: () => `${seconds}`,
@@ -86,7 +88,7 @@ describe('What a machine reports', () => {
     records = true;
     awaitsShot = link.prepareStart(cause) === 'awaited';
     link.begin();
-    if (barista) {
+    if (mode.shots === 'series') {
       link.listenBetweenShots();
     }
   }
@@ -114,7 +116,7 @@ describe('What a machine reports', () => {
       [
         'of the barista mode',
         () => {
-          barista = true;
+          Object.assign(mode, BARISTA_SERIES);
           begin('machine');
         },
       ],
@@ -279,7 +281,7 @@ describe('What a machine reports', () => {
     });
 
     it('says nothing of that between two shots, where the page shows it', () => {
-      barista = true;
+      Object.assign(mode, BARISTA_SERIES);
       begin('machine');
       records = false;
 
@@ -330,7 +332,7 @@ describe('What a machine reports', () => {
           'begins each brew of the barista mode',
           true,
           () => {
-            barista = true;
+            Object.assign(mode, BARISTA_SERIES);
             begin('machine');
           },
         ],

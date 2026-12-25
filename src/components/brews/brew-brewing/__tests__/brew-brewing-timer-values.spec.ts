@@ -4,10 +4,9 @@ import { TestBed } from '@angular/core/testing';
 import { EMPTY } from 'rxjs';
 
 import { BrewBeverageQuantityCalculatorComponent } from '../../../../app/brew/brew-beverage-quantity-calculator/brew-beverage-quantity-calculator.component';
-import {
-  linkScale,
-  SayingScale,
-} from '../../../../brew-session/__tests__/linked-scale';
+import { SayingScale } from '../../../../brew-session/__tests__/linked-scale';
+import { SessionByHand } from '../../../../brew-session/__tests__/session-by-hand';
+import type { Measured } from '../../../../brew-session/brew-session';
 import type { LagLesson } from '../../../../brew-session/rules/lag-lesson';
 import type { StopCause } from '../../../../brew-session/rules/machine-stop-rules';
 import type { StandingTime } from '../../../../brew-session/rules/start-rules';
@@ -52,6 +51,7 @@ function timerField(seconds: number, milliseconds: number) {
  * into the brew, and what happens when the brew timer starts and stops.
  */
 describe('BrewBrewingComponent brew values from timers and scale', () => {
+  let hand: SessionByHand;
   let component: BrewBrewingComponent;
   let settings: Settings;
   let data: Brew;
@@ -60,7 +60,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     timerStarted: jasmine.Spy;
     awaitsShot: () => boolean;
     timerPaused: jasmine.Spy;
-    timerTicked: jasmine.Spy;
+    moveTimeAxis: jasmine.Spy;
     setFirstDripFromMachine: jasmine.Spy;
     sources: WritableSignal<StandingTime['suppliers']>;
     getAvgFlow: () => number;
@@ -81,14 +81,17 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     showMessage = jasmine.createSpy('showMessage');
     recordings = new BrewRecordings();
     stopped = jasmine.createSpy('stopped');
+    hand = new SessionByHand();
     graph = {
       timerStartPressed: jasmine
         .createSpy('timerStartPressed')
         .and.resolveTo(true),
-      timerStarted: jasmine.createSpy('timerStarted'),
+      timerStarted: jasmine
+        .createSpy('timerStarted')
+        .and.callFake(() => hand.run.progress.begins()),
       awaitsShot: () => false,
       timerPaused: jasmine.createSpy('timerPaused'),
-      timerTicked: jasmine.createSpy('timerTicked'),
+      moveTimeAxis: jasmine.createSpy('moveTimeAxis'),
       setFirstDripFromMachine: jasmine.createSpy('setFirstDripFromMachine'),
       sources: signal({ ...NO_SUPPLIERS, machine: null }),
       getAvgFlow: () => 0,
@@ -99,7 +102,9 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     };
     component = Object.assign(Object.create(BrewBrewingComponent.prototype), {
       data,
+      session: () => hand.run,
       measured: new Map(),
+      takenOver: {},
       recordings,
       timerSeconds: signal(0),
       brewStartedAt: signal<number | undefined>(undefined),
@@ -123,6 +128,8 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     spyOn(component, 'checkChanges').and.stub();
   });
 
+  afterEach(() => hand.run.dispose());
+
   describe('times from the timers', () => {
     const fields = [
       {
@@ -130,7 +137,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
         timer: 'timer',
         seconds: 'brew_time',
         milliseconds: 'brew_time_milliseconds',
-        changed: () => component.brewTimeTicked(undefined),
+        changed: () => component.brewTimeTicked(),
       },
       {
         name: 'first drip time',
@@ -214,7 +221,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
       });
       data.coffee_first_drip_time = 8;
 
-      component.brewTimeTicked(undefined);
+      component.brewTimeTicked();
 
       expect(shown.textContent).toBe('0:22');
     });
@@ -247,11 +254,11 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
         isTimerRunning: () => true,
       } as unknown as BrewBrewingComponent['timer'];
 
-      component.brewTimeTicked(undefined);
+      component.brewTimeTicked();
 
       expect(component.measured.has('brew_time')).toBeTrue();
       // The graph's time axis runs with the timer.
-      expect(graph.timerTicked).toHaveBeenCalledTimes(1);
+      expect(graph.moveTimeAxis).toHaveBeenCalledTimes(1);
     });
 
     it('does not mark the brew time when the standing timer shows a time', () => {
@@ -260,7 +267,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
         0,
       ) as unknown as BrewBrewingComponent['timer'];
 
-      component.brewTimeTicked(undefined);
+      component.brewTimeTicked();
 
       expect(component.measured.has('brew_time')).toBeFalse();
     });
@@ -279,8 +286,8 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     beforeEach(() => {
       settings.text_to_speech_active = false;
       const scale = new SayingScale();
+      hand.connect(scale);
       scale.weigh(356.437);
-      Object.assign(graph, { scaleLink: linkScale(scale).link });
       Object.assign(component, {
         translate: { instant: (key: string) => key },
       });
@@ -358,10 +365,16 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     }
   });
 
+  /** The session has these by now, and the form hears of it. */
+  const measure = (values: Measured) => {
+    hand.run.parts.measuredValues.take(values);
+    component.takeMeasured();
+  };
+
   it('writes what devices have measured into the brew, and only that', () => {
     Object.assign(data, { brew_quantity: 240, brew_temperature: 91 });
 
-    component.takeMeasured({ beverage: 36.4, profile: 'Bloom' });
+    measure({ beverage: 36.4, profile: 'Bloom' });
     expect(data).toEqual(
       jasmine.objectContaining({
         brew_quantity: 240,
@@ -372,16 +385,31 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
     );
     expect([...component.measured.keys()]).toEqual(['brew_beverage_quantity']);
 
-    component.takeMeasured({ water: 250, temperature: 93 });
+    measure({ water: 250, temperature: 93 });
     expect(data.brew_quantity).toBe(250);
     expect(data.brew_temperature).toBe(93);
+  });
+
+  it('leaves what somebody has typed since until the measured value is another one', () => {
+    measure({ beverage: 36.4, temperature: 93 });
+    Object.assign(data, { brew_beverage_quantity: 40, brew_temperature: 91 });
+
+    measure({ beverage: 36.4, water: 250 });
+    expect([data.brew_beverage_quantity, data.brew_temperature]).toEqual([
+      40, 91,
+    ]);
+
+    measure({ beverage: 36.6 });
+    expect([data.brew_beverage_quantity, data.brew_temperature]).toEqual([
+      36.6, 91,
+    ]);
   });
 
   it('gives an amount back with the reset also where a machine has weighed next to nothing', async () => {
     Object.assign(graph, { timerReset: () => Promise.resolve() });
     data.brew_beverage_quantity = 31.3;
     component.noteMeasured('brew_time');
-    component.takeMeasured({ beverage: 0 });
+    measure({ beverage: 0 });
     expect(data.brew_beverage_quantity).toBe(0);
 
     await component.timerReset('');
@@ -473,7 +501,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
         ...timerField(25, 0),
         isTimerRunning: () => true,
       } as unknown as BrewBrewingComponent['timer'];
-      component.brewTimeTicked(undefined);
+      component.brewTimeTicked();
       component.timer.isTimerRunning = () => false;
     });
 
@@ -574,7 +602,7 @@ describe('BrewBrewingComponent brew values from timers and scale', () => {
   describe('telling that the brew is recorded', () => {
     const tick = (running: boolean) => {
       Object.assign(component.timer, { isTimerRunning: () => running });
-      component.brewTimeTicked(undefined);
+      component.brewTimeTicked();
     };
 
     // The machine starts the timer without the form; its ticks tell.
