@@ -14,7 +14,7 @@
   }
   @if (calculates()) {
     <h2>{{ 'A11Y.CALCULATE_BEVERAGE_QUANTITY' | translate }}</h2>
-    <app-cell-grid box [maxColumns]="2">
+    <app-cell-grid box [maxColumns]="2" (keydown.enter)="endTyping()">
       <app-cell
         box
         label="TOTAL_WEIGHT"

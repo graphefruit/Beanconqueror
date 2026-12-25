@@ -17,6 +17,7 @@ import { SheetEdgeComponent } from '../../../components/ui/sheet-edge/sheet-edge
 import { SheetHeadComponent } from '../../../components/ui/sheet-head/sheet-head.component';
 import { SheetKeysComponent } from '../../../components/ui/sheet-keys/sheet-keys.component';
 import { closeSheet } from '../../../components/ui/sheet/open-sheet';
+import { leaveField } from '../../../services/a11y/leave-field';
 import { appLanguage, appText } from '../../../services/i18n/app-language';
 import { tdsOfBrix } from '../../../stores/brews/brew-extraction-rules';
 import {
@@ -48,7 +49,7 @@ import { calculatorKeys, TAKEN_OVER } from './calculator-keys';
     />
     <ion-content>
       <app-sheet-edge />
-      <app-cell-grid box [maxColumns]="2">
+      <app-cell-grid box [maxColumns]="2" (keydown.enter)="endTyping()">
         <app-cell
           box
           label="BREW_BRIX_CALCULATION"
@@ -89,6 +90,10 @@ export class BrixSheetComponent {
   protected readonly keys = computed(() =>
     calculatorKeys(this.text, 'BREW_AMOUNT.TAKE_TDS', this.tds() > 0),
   );
+
+  protected endTyping(): void {
+    leaveField(this.host);
+  }
 
   protected press(key: 'close' | 'take'): void {
     if (key === 'take') {

@@ -23,6 +23,7 @@ import { SheetHeadComponent } from '../../../components/ui/sheet-head/sheet-head
 import { SheetKeysComponent } from '../../../components/ui/sheet-keys/sheet-keys.component';
 import { closeSheet } from '../../../components/ui/sheet/open-sheet';
 import type { BREW_QUANTITY_TYPES_ENUM } from '../../../enums/brews/brewQuantityTypes';
+import { leaveField } from '../../../services/a11y/leave-field';
 import { appLanguage, appText } from '../../../services/i18n/app-language';
 import type { FieldOfKind } from '../../../stores/brews/brew-fields';
 import {
@@ -100,6 +101,10 @@ export class AmountsSheetComponent {
   protected readonly keys = computed(() =>
     calculatorKeys(this.text, 'BREW_AMOUNT.TAKE_WEIGHT', this.grams() > 0),
   );
+
+  protected endTyping(): void {
+    leaveField(this.host);
+  }
 
   protected press(key: 'close' | 'take'): void {
     if (key === 'take') {

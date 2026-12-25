@@ -180,6 +180,26 @@ describe('what works something out for a brew', () => {
     });
   });
 
+  for (const [name, opener] of [
+    ['Total weight', openAmounts],
+    ['Degrees Brix', openBrix],
+  ] as const) {
+    it(`leaves the field with Enter, so that the keyboard goes: ${name}`, async () => {
+      await open(opener);
+      field(name).focus();
+      await type(name, '8');
+      expect(document.activeElement).toBe(field(name));
+
+      field(name).dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
+      );
+
+      expect(document.activeElement).not.toBe(field(name));
+      expect(field(name).value).toBe('8');
+      expect(sheets.open.length).toBe(1);
+    });
+  }
+
   describe('the extraction chart', () => {
     const chart = () => sheets.top.find('svg[role="img"]').ariaLabel;
 
