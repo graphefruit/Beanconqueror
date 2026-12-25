@@ -510,7 +510,7 @@ export class BrewBrewingPreparationDeviceComponent
       this.shownMachine().type === PreparationDeviceType.MOVE2 &&
       !this.brewRunning(),
   );
-  protected readonly connectingAgain = signal(false);
+  protected readonly connectingAgain = this.machine.isLookedFor;
   private readonly awayGroup = viewChild<ElementRef<HTMLElement>>('awayGroup');
   private readonly move2Title =
     viewChild<ElementRef<HTMLElement>>('move2Title');
@@ -795,8 +795,6 @@ export class BrewBrewingPreparationDeviceComponent
      * If we change the preparation device, we may have the previous device still connected, so disconnect it.
      */
     await this.disconnectCurrentDevice();
-    // Given up while it connected, that machine answers nobody any more.
-    this.connectingAgain.set(false);
     this.startsStop = !this.isEdit && !this.baristamode && !repeat;
     // New settings have none yet; they take theirs while the machine connects.
     const weightBefore = this.formWeight();
@@ -1219,7 +1217,6 @@ export class BrewBrewingPreparationDeviceComponent
     if (!(machine instanceof Move2Device)) {
       return;
     }
-    this.connectingAgain.set(true);
     this.sayAway('PREPARATION_MACHINE_STATE_CHECKING');
     const search = this.machine.lookAgain({
       type: PreparationDeviceType.MOVE2,
@@ -1231,12 +1228,11 @@ export class BrewBrewingPreparationDeviceComponent
       // Another method was chosen meanwhile, or the form was left.
       return;
     }
-    this.connectingAgain.set(false);
+    search.settle(isThere);
     if (!isThere) {
       this.sayAway('SANREMO_MACHINE_AWAY_TITLE');
       return;
     }
-    search.settle();
     this.showMove2Back();
     const focused = document.activeElement;
     if (

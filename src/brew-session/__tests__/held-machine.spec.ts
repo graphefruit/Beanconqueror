@@ -112,6 +112,24 @@ describe('A held machine', () => {
     });
   });
 
+  it('is looked for until that is over, also where the brew has it meanwhile', () => {
+    expect(held.isLookedFor()).toBeFalse();
+    const first = look(XENIA);
+    first.take();
+    expect(held.isLookedFor()).toBeTrue();
+    first.settle();
+    expect(held.isLookedFor()).toBeFalse();
+
+    const driver = DRIVERS[XENIA]();
+    const again = held.lookAgain({ type: XENIA, driver, method });
+    expect(held.isLookedFor()).toBeTrue();
+    again.settle(false);
+    expect(held.isLookedFor()).toBeFalse();
+    expect(held.connected()).toBeFalse();
+    // A brew that starts now asks it, and tells when that did not get through.
+    expect(held.driver()).toBe(driver);
+  });
+
   describe('that is a Move 2, whose driver tells of each connection and each loss', () => {
     let connects: () => void;
     let fails: () => void;

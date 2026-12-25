@@ -25,10 +25,13 @@ interface Holder {
 export class MachineSearch {
   private readonly taken = signal<PreparationDevice | undefined>(undefined);
   private readonly reached = signal<boolean | undefined>(undefined);
+  private readonly goesOn = signal(true);
   /** Undefined until the brew has the machine. */
   public readonly driver = this.taken.asReadonly();
   /** Undefined until settle(), see MachineConnection. */
   public readonly connected = this.reached.asReadonly();
+  /** Until settle(), also where the brew has the machine already. */
+  public readonly isLookedFor = this.goesOn.asReadonly();
   /** What it has told by settle(), and a Sanremo YOU after that; undefined while its driver does not know it. */
   public readonly names = computed(() =>
     this.reached() === undefined ? undefined : this.access.names?.(),
@@ -83,9 +86,13 @@ export class MachineSearch {
     this.reached.set(false);
   }
 
-  /** The search is over, with all that the form does around it: from now on `connected` says how it went. */
-  public settle(): void {
-    this.reached.set(this.taken() !== undefined);
+  /**
+   * The search is over, with all that the form does around it: from now on `connected` says how
+   * it went. The brew has the machine then if it `isThere`; after "Connect again" in any case.
+   */
+  public settle(isThere = this.taken() !== undefined): void {
+    this.reached.set(isThere);
+    this.goesOn.set(false);
   }
 
   /** The brew does not ask it any more, as it has failed in the middle of the search. */
@@ -129,6 +136,9 @@ export class HeldMachine {
     const search = this.search();
     return search ? search.connected() : false;
   });
+  public readonly isLookedFor = computed(
+    () => this.search()?.isLookedFor() ?? false,
+  );
   /** What can be chosen at it, as far as its driver knows that now. */
   public readonly names = computed(() => this.search()?.names());
 
