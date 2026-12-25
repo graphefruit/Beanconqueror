@@ -1278,6 +1278,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Equipment form in a modal or beside the list                            | `injectEquipmentForm()`, `openFormModal()`                             | `src/app/equipment/equipment-form.ts`                         |
 | Sheet title and hiding the drag handle from screen readers              | `app-sheet-head`, `hideSheetHandle()`                                  | `src/components/ui/sheet-head/`                               |
 | Open a sheet (phone height, tablet dialog) and close it                 | `openSheet()`, `closeSheet()`                                          | `src/components/ui/sheet/open-sheet.ts`                       |
+| A sheet that leaves in use what it ends above, the bar of a brew        | `openSheet()` with `above`                                             | `src/components/ui/sheet/open-sheet.ts`                       |
 | The symbol of "Share" in a head or a sheet of actions                   | `SHARE_ICON`, `addShareIcon()`                                         | `src/components/ui/share-icon.ts`                             |
 | Order of a sheet "More actions": head, main action and by use, end      | `sheetGroups()`, `SheetOrder`                                          | `src/stores/core/sheet-order.ts`                              |
 | A measured or set number and its unit, all digits of one width          | `.bq-figure`                                                           | `src/theme/_bq-blocks.scss`                                   |

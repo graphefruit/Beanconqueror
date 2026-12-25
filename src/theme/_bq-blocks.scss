@@ -1270,6 +1270,27 @@ $bq-page: ':where(.bq-page):is(html *)';
     --height: 100%;
   }
 
+  // A sheet that ends above what stays in use below it, the bar of a brew that
+  // runs (`above` of openSheet). Its host has the rest of the screen, so the
+  // dimming ends there, too, and nothing in it keeps clear of the home bar.
+  ion-modal.bq-sheet.bq-sheet--above {
+    --bq-sheet-inset: 0px;
+    bottom: var(--bq-sheet-above);
+
+    // Takes the taps beside the sheet, which its backdrop lets through.
+    &::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      pointer-events: auto;
+    }
+
+    .ion-page {
+      --ion-safe-area-bottom: 0px;
+      padding-bottom: 0;
+    }
+  }
+
   // The sheet "More actions" (ActionSheetComponent): at most 90 % high; its
   // entries scroll within.
   ion-modal.bq-action-sheet {

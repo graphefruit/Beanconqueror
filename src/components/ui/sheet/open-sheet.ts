@@ -2,6 +2,8 @@ import { Type } from '@angular/core';
 
 import { ModalController } from '@ionic/angular';
 
+import { endAbove } from './end-above';
+
 export interface SheetOptions {
   readonly component: Type<unknown>;
   readonly props: Record<string, unknown>;
@@ -28,6 +30,11 @@ export interface SheetOptions {
    * change is to be seen at once.
    */
   readonly seeThrough?: boolean;
+  /**
+   * What stays in use while the sheet is open, the bar of a brew that runs: the sheet ends at its
+   * upper edge, and tap, Tab and screen reader reach it, but nothing else that lies behind.
+   */
+  readonly above?: HTMLElement;
 }
 
 export interface SheetResult<T> {
@@ -47,7 +54,9 @@ export async function openSheet<T>(
     'bq-sheet',
     ...(options.tall ? ['bq-sheet--tall'] : []),
     ...(options.wide ? ['bq-sheet--wide'] : []),
-    ...(options.seeThrough ? ['bq-sheet--see-through'] : []),
+    // A blur over a brew that runs would be drawn anew with every reading.
+    ...(options.seeThrough || options.above ? ['bq-sheet--see-through'] : []),
+    ...(options.above ? ['bq-sheet--above'] : []),
   ];
   const modal = await modalController.create({
     component: options.component,
@@ -60,7 +69,11 @@ export async function openSheet<T>(
     componentProps: options.props,
     ...dialogAttributes(options),
     ...(options.canDismiss ? { canDismiss: options.canDismiss } : {}),
+    ...(options.above ? { focusTrap: false } : {}),
   });
+  if (options.above) {
+    endAbove(modal, options.above);
+  }
   await modal.present();
   if (options.focus === 'title') {
     modal.querySelector<HTMLElement>('h1')?.focus();
