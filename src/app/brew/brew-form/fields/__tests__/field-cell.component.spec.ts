@@ -228,6 +228,26 @@ describe('FieldCellComponent', () => {
       ]);
     });
 
+    it('corrects nothing but a note', async () => {
+      const help = () =>
+        ['autocapitalize', 'autocorrect', 'spellcheck'].map((name) =>
+          field().getAttribute(name),
+        );
+      for (const view of [
+        GRIND,
+        { ...GRIND, text: 'etwas unter 4' },
+        COFFEE_TYPE,
+      ]) {
+        await show(view);
+        expect(help())
+          .withContext(`${view.key} ${view.text}`)
+          .toEqual(['none', 'off', 'false']);
+      }
+
+      await show(NOTE);
+      expect(help()).toEqual([null, null, null]);
+    });
+
     it('leaves the field with Enter, unless that ends a word of another script', async () => {
       await type('850');
 

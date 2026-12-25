@@ -7,6 +7,7 @@
   [unitSaid]="field.unitSaid ?? ''"
   [kind]="kind()"
   [multiline]="isLong()"
+  [literal]="!isNote()"
   [wide]="isNote()"
   [enterKeyHint]="isNote() ? null : 'done'"
   [placeholder]="asksFor() ? (asksFor() | translate) : none"
