@@ -275,7 +275,7 @@ describe('What a machine reports', () => {
       link.resume();
       expect(heard(lost)).toEqual([['lost']]);
 
-      link.reset();
+      link.forget();
       begin('button');
       expect(heard(lost)).toEqual(first);
     });
@@ -366,7 +366,6 @@ describe('What a machine reports', () => {
     const ends: Readonly<Record<string, () => void>> = {
       'the connection is lost': () => machine.lost(),
       'the brew leaves the machine': () => link.leave(),
-      'the brew is reset': () => link.reset(),
       'the brew is left': () => link.dispose(),
     };
     for (const [name, does] of Object.entries(ends)) {
@@ -408,7 +407,7 @@ describe('What a machine reports', () => {
         'Stop script',
         new Promise((_, reject) => (refuse = reject)),
       );
-      link.reset();
+      link.forget();
       begin('button');
       expect(link.notes).toEqual([]);
 

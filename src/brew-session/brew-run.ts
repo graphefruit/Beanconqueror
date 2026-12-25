@@ -275,6 +275,7 @@ export class BrewRun implements FormerFormSession {
     }
     this.progress.pass(() => {
       this.progress.shows(this.shot.show(shot));
+      this.devices.show(shot);
       this.timeChanged();
     });
     return true;

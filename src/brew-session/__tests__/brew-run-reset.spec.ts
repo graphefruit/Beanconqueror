@@ -72,6 +72,20 @@ describe('A brew session that throws its brew away', () => {
     });
   }
 
+  /** One that is there and shows no shot. */
+  function connectSanremo(): void {
+    hand.connectMachine({
+      type: PreparationDeviceType.SANREMO_YOU,
+      connected: true,
+      driver: {
+        hasStatus: () => true,
+        getShotReference: () => ({ kind: 'unknown' }),
+        getActualShotData: () => ({ statusPhase: 0 }),
+        sendYoumodFinalWeight: () => undefined,
+      },
+    });
+  }
+
   /** For that long, with `grams` of coffee just before its end. */
   async function run(ms: number, grams = 20): Promise<void> {
     hand.run.progress.begins('button');
@@ -249,19 +263,23 @@ describe('A brew session that throws its brew away', () => {
     ]);
   });
 
+  it('leaves its machine, whose shot nobody waits for any more', () => {
+    connectSanremo();
+    hand.run.progress.begins('button');
+    hand.run.parts.machineLink.begin();
+    machine.awaitsShot('the text of a shot that starts soon');
+    expect(hand.run.busy()?.key).toBe('the text of a shot that starts soon');
+
+    void hand.run.reset();
+
+    expect(machine).toBeUndefined();
+    expect(hand.run.busy()).toBeNull();
+  });
+
   describe('for the next shot of a series', () => {
     beforeEach(() => {
       open(BARISTA_SERIES);
-      hand.connectMachine({
-        type: PreparationDeviceType.SANREMO_YOU,
-        connected: true,
-        driver: {
-          hasStatus: () => true,
-          getShotReference: () => ({ kind: 'unknown' }),
-          getActualShotData: () => ({ statusPhase: 0 }),
-          sendYoumodFinalWeight: () => undefined,
-        },
-      });
+      connectSanremo();
       hand.moments$.next({ kind: 'ready' });
     });
 

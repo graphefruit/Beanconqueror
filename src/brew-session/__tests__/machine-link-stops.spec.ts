@@ -134,7 +134,7 @@ describe('The stops that a machine was sent', () => {
       expect(link.mayStopAt(30)).toBeTrue();
 
       link.stopAt(36);
-      link.reset();
+      link.forget();
       expect(link.mayStopAt(30)).toBeTrue();
     });
 
@@ -264,7 +264,7 @@ describe('The stops that a machine was sent', () => {
 
     const later: Readonly<Record<string, () => void>> = {
       'to the next brew, which was stopped as well by then': () => {
-        link.reset();
+        link.forget();
         begin();
         link.stopAt(36);
       },
@@ -285,7 +285,7 @@ describe('The stops that a machine was sent', () => {
     it('to the brew they were for alone, so the next one goes by the answer to its own', async () => {
       begin();
       link.stopAt(36);
-      link.reset();
+      link.forget();
       begin();
       link.stopAt(36);
       goOn();

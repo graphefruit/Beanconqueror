@@ -219,9 +219,11 @@ export class MachineLink {
     this.endBusy();
   }
 
-  /** The recording is thrown away, and with it what the machine was told in it. */
-  public reset(): void {
-    this.leave();
+  /**
+   * The recording is thrown away, or another shot takes its place, and with it goes what the machine
+   * was told in it. The brew listens on until leave().
+   */
+  public forget(): void {
     this.forgetStops();
     this.lines = [];
     this.isAwayTold = false;

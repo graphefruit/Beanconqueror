@@ -94,7 +94,7 @@ export class BrewShot {
     if (!shot) {
       return undefined;
     }
-    const { brewEnd, brewSources, clock, machineLink } = this.parts;
+    const { brewEnd, clock, machineLink } = this.parts;
     const { measuredValues, recorder, weightStops } = this.parts;
     const { measured, stoppedBy = null, machineNotes = [] } = shot;
     const { time = NO_TIME } = measured;
@@ -106,7 +106,6 @@ export class BrewShot {
       clock.hold(time, shot.beganAt);
       brewEnd.stopped(stoppedBy);
       weightStops.show(shot);
-      brewSources.hold();
       recorder.openPause(this.pauseStart(), shot.endedAt);
     }
     return {
@@ -120,13 +119,11 @@ export class BrewShot {
 
   /** Nothing of it is left, and only that graph lies there, if there is one. */
   public clear(flow?: BrewFlow): void {
-    const { brewEnd, brewSources, clock, machineLink, weightStops } =
-      this.parts;
-    brewSources.release();
+    const { brewEnd, clock, machineLink, weightStops } = this.parts;
     weightStops.forget();
     this.parts.replaceRecording(flow);
     brewEnd.forget();
-    machineLink.reset();
+    machineLink.forget();
     clock.reset();
   }
 

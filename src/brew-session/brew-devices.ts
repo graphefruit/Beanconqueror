@@ -1,5 +1,6 @@
 import { SCALE_TIMER_COMMAND } from '../classes/devices/bluetoothDevice';
 import type { AppOfBrew, BrewParts } from './brew-parts';
+import type { LoadedShot } from './brew-session';
 import type { BrewAtItsEnd, StopCause } from './rules/machine-stop-rules';
 import type { StartCause } from './rules/start-rules';
 
@@ -71,17 +72,32 @@ export class BrewDevices {
   }
 
   /**
+   * That shot is shown in place of what was here, or none, of which no device is told. One that
+   * something has stopped can go on, so it is measured by what is there now, as in its pause.
+   */
+  public show(shot: LoadedShot | undefined): void {
+    const { brewSources } = this.parts;
+    brewSources.release();
+    if (shot?.stoppedBy) {
+      brewSources.hold();
+    }
+  }
+
+  /**
    * The brew that has held them is thrown away. Returns the scale that has to be set back after
    * it: from now on another one can be heard, which had no part in that brew.
    */
   public release(): ScaleOfBrew {
-    const { madeUpReadings, readingPath, scaleLink, sources } = this.parts;
+    const { brewSources, machineLink, madeUpReadings } = this.parts;
+    const { readingPath, scaleLink, sources } = this.parts;
+    machineLink.leave();
     madeUpReadings?.stop();
     readingPath.stopRecording();
     scaleLink.doubleWeight(false);
     const weighs = sources().weight === 'scale' ? 'weighed' : 'idle';
     const scale = scaleLink.readsConnected() ? weighs : undefined;
     scaleLink.releaseRecording();
+    brewSources.release();
     return scale;
   }
 
