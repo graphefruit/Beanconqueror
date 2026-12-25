@@ -517,18 +517,22 @@ describe('GrindRowComponent', () => {
           longest,
         })) {
           await show(grind);
-          const keysBefore = page
-            .all('app-step-buttons')
-            .map((keys) => page.place(keys));
+          const steps = () =>
+            page.all('app-step-buttons').map((keys) => page.place(keys));
+          const isBelow = () => page.all('.below').length > 0;
+          const stepsBefore = steps();
+          const wasBelow = isBelow();
           tapField(field(), 0);
           typeKeys('zwischen 3 und 4, eher Richtung 3');
           await page.drawn();
 
           const context = `${kind}, ${width}, ${textSize} %`;
           expect(overlaps()).withContext(context).toEqual([]);
-          expect(page.all('app-step-buttons').map((keys) => page.place(keys)))
+          expect(steps()).withContext(context).toEqual(stepsBefore);
+          // The grinder does not go down for it.
+          expect(isBelow() && !wasBelow)
             .withContext(context)
-            .toEqual(keysBefore);
+            .toBeFalse();
           field().blur();
         }
       }
