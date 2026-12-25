@@ -35,7 +35,11 @@ const GONE_AFTER_MS = 200;
     '[style.--by]': 'step()?.by',
   },
   template: `@for (digit of digits(); track $index + digit.was + digit.now) {
-    <span class="digit" [class.still]="digit.was === digit.now">
+    <span
+      class="digit"
+      [class.still]="digit.was === digit.now"
+      [class.gone]="digit.now === ''"
+    >
       <span class="was" [textContent]="digit.was"></span>
       <span class="now" [textContent]="digit.now"></span>
     </span>
@@ -47,8 +51,8 @@ const GONE_AFTER_MS = 200;
       pointer-events: none;
     }
 
-    /* As wide as the new number; a digit that went rolls out before it. It cuts
-       off what is far above or below, and moves nothing around it. */
+    /* As wide as the new number. It cuts off what is far above or below, and
+       moves nothing around it. */
     :host(.rolling) {
       display: flex;
       justify-content: flex-end;
@@ -76,6 +80,20 @@ const GONE_AFTER_MS = 200;
 
     .now {
       animation: in var(--motion-roll) var(--motion-roll-ease);
+    }
+
+    /* What went takes no room: it rolls out before or behind the number, where
+       it has stood. */
+    .gone {
+      width: 0;
+    }
+
+    .gone:first-child .was {
+      inset-inline: auto 0;
+    }
+
+    .gone:last-child .was {
+      inset-inline: 0 auto;
     }
 
     .still .was {
