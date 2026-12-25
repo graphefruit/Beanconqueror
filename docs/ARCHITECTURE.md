@@ -755,6 +755,18 @@ new code ◀─signal── CollectionStore      entries
   as long as nobody has sorted the fields. The form of today and the brew
   details still have tables of their own (`brewFieldLayout.ts`); a spec holds
   that they have the same fields.
+- What the new form shows of a field is one plain record, `FieldView`
+  (`src/stores/brews/field-view.ts`): its text and unit, where the value comes
+  from, whether it can be changed now, what there is to say of it and which of
+  its tools help. The parts of the form get nothing else of it. `fieldView()`
+  (`field-view-rules.ts`) works it out from the brew, the state of the session
+  and the names of what is chosen; `field-use-rules.ts` says what can be done
+  with a field, in one table for all tools.
+  `field-text-rules.ts` has a pair of functions for each kind of field, one
+  that writes what is stored and one that reads what is typed, in the language
+  of the app and also where an older version has stored it in another way. An
+  empty field is not a 0: that only stands there where somebody has entered it
+  or a device has measured it.
 - The statistics (`src/stores/statistics/statistic.store.ts`) have one
   `computed` per number and per chart, keyed by the fixed card ids of
   `statistic-card-rules.ts`; a page reads only the cards it shows, so a card
