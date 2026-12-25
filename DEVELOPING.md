@@ -245,8 +245,9 @@ The form of a brew, its live view and the page of the barista mode are being bui
 of today, in `src/app/brew/brew-form/` and the folders that `BREW_PARTS` in `eslint.config.mjs`
 names. An app holds one of the two forms and never both, and its build decides which: only
 `src/app/brew/brew-screens.ts` says which screens the app opens, and the configurations `new-brew`
-of `angular.json` take `brew-screens.new.ts` in its place. The app has no switch, and nothing of the
-swap is left once the form of today goes (R6).
+of `angular.json` take `brew-screens.new.ts` in its place. In the same way
+`src/components/parameter/form-preview.ts` says which form the page of the fields previews. The app
+has no switch, and nothing of the swap is left once the form of today goes (R6).
 
 | To                                                      | Command                                                         |
 | ------------------------------------------------------- | --------------------------------------------------------------- |
@@ -1266,6 +1267,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | What is special to a machine in the new brew form                       | `MACHINE_FACES`                                                        | `src/app/brew/machines/`                                      |
 | A shot that a brew takes over from its machine, with its undo           | `withImport()`                                                         | `src/stores/brews/brew-entry-import-rules.ts`                 |
 | Each field of a brew: its place, kind, unit, tools; which a brew has    | `BREW_FIELDS`, `shownFields()`, `cardsOf()`, `fieldLabel()`            | `brew-fields.ts`, `brew-field-rules.ts`                       |
+| The heading of a card of the brew form: its text and its sign           | `CARD_HEADS`                                                           | `src/stores/brews/brew-card-heads.ts`                         |
 | What a form shows of a field of a brew, and what can be done with it    | `fieldView()`, `FieldView`, `boxLabel()`                               | `field-view-rules.ts`, `field-view.ts`                        |
 | What is typed into a field of a brew as it is stored, and back as text  | `readField()`, `fieldText()`, `typedTime()`                            | `src/stores/brews/field-text-rules.ts`                        |
 | Equipment list page (grinders, water, vessels)                          | `EquipmentListPage`                                                    | `src/app/equipment/equipment-list-page.ts`                    |

@@ -1,0 +1,313 @@
+import { Component, signal, ViewEncapsulation } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
+
+import de from '../../../../assets/i18n/de.json';
+import en from '../../../../assets/i18n/en.json';
+import { Preparation } from '../../../../classes/preparation/preparation';
+import { PreparationDeviceType } from '../../../../classes/preparationDevice';
+import { Settings } from '../../../../classes/settings/settings';
+import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
+import {
+  BREW_ORDER_FIELDS,
+  BrewOrderField,
+} from '../../../../stores/brews/brew-field-order-rules';
+import { BrewFieldPreviewComponent } from '../../brew-field-preview/brew-field-preview.component';
+import { CustomParameters } from '../../custom-parameter-editor';
+import { BrewFormPreviewComponent } from '../brew-form-preview.component';
+
+@Component({
+  imports: [BrewFormPreviewComponent],
+  encapsulation: ViewEncapsulation.None,
+  styleUrls: [
+    '../../../../theme/bq-tokens.scss',
+    '../../../../theme/_bq-blocks.scss',
+  ],
+  styles: `
+    /* As the body of the app. */
+    .page {
+      font-family: Inter;
+      line-height: 1.4;
+    }
+  `,
+  template: `<div class="page" [style.width.px]="width()" [dir]="dir()">
+    <app-brew-field-preview [data]="data()" [version]="version()" />
+  </div>`,
+})
+class HostComponent {
+  public readonly width = signal(390);
+  public readonly dir = signal<'ltr' | 'rtl'>('ltr');
+  public readonly data = signal<CustomParameters>(new Settings());
+  public readonly version = signal(0);
+}
+
+/** Has these fields and no others, all taken over from the last brew. */
+function withFields<T extends Preparation | Settings>(
+  data: T,
+  fields: readonly BrewOrderField[],
+): T {
+  for (const key of BREW_ORDER_FIELDS) {
+    data.manage_parameters[key] = fields.includes(key);
+    Object.assign(data.default_last_coffee_parameters, { [key]: true });
+  }
+  data.manage_parameters.set_last_coffee_brew = true;
+  return data;
+}
+
+function method(
+  fields: readonly BrewOrderField[] = BREW_ORDER_FIELDS,
+  style = PREPARATION_STYLE_TYPE.POUR_OVER,
+): Preparation {
+  const preparation = withFields(new Preparation(), fields);
+  preparation.name = 'V60 02';
+  preparation.style_type = style;
+  return preparation;
+}
+
+describe('The preview of the form that is built anew', () => {
+  let fixture: ComponentFixture<HostComponent>;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [HostComponent, BrewFieldPreviewComponent],
+      providers: [provideTranslateService()],
+    });
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('de', de);
+    translate.setTranslation('en', en);
+    translate.use('de');
+  });
+  afterEach(() => {
+    (fixture.nativeElement as HTMLElement).remove();
+    document.documentElement.style.fontSize = '';
+  });
+
+  async function show(data: CustomParameters): Promise<void> {
+    fixture = TestBed.createComponent(HostComponent);
+    document.body.append(fixture.nativeElement as HTMLElement);
+    fixture.componentInstance.data.set(data);
+    await fixture.whenStable();
+  }
+
+  const all = (selector: string, within: ParentNode = root()) => [
+    ...within.querySelectorAll<HTMLElement>(selector),
+  ];
+  const root = () => fixture.nativeElement as HTMLElement;
+  const textOf = (part: Element) =>
+    part.textContent.replace(/\s+/g, ' ').replaceAll('\u00ad', '').trim();
+  /** "Mahlgrad: 24 Klicks" of each box, as somebody sees it. */
+  const boxesIn = (part: ParentNode) =>
+    all('.box', part).map((box) =>
+      all('.name, .value', box).map(textOf).join(': '),
+    );
+  const cards = () =>
+    all('.card').map((card) => textOf(card.querySelector('h3')));
+  const cardOf = (heading: string) =>
+    all('.card').find((card) => textOf(card.querySelector('h3')) === heading);
+
+  it('shows on the dark head what a brew begins with, in the rows of the form', async () => {
+    await show(method());
+
+    expect(all('.head.bq-on-head').length).toBe(1);
+    expect(all('.head .boxes').map(boxesIn)).toEqual([
+      ['Bohnensorte: Kiambu AA'],
+      ['Zubereitung: V60 02', 'Mühle: Comandante C40'],
+      ['Mahlgrad: 24 Klicks', 'Dosis: 15 g', 'Wassermenge: 250 g'],
+      ['Brühverhältnis: 1:16,7', 'Brühtemperatur: 94 °C'],
+    ]);
+  });
+
+  it('shows below it the cards of the form with their fields', async () => {
+    await show(method());
+
+    expect(cards()).toEqual([
+      'Brühen',
+      'Messen',
+      'Mahlen',
+      'Ausrüstung',
+      'Ergebnis',
+      'Bewertung',
+    ]);
+    expect(boxesIn(cardOf('Mahlen'))).toEqual([
+      'Bohnenmenge: 15 g',
+      'Mühlengeschwindigkeit: 800 U/min',
+      'Mühlen Timer: 0:12',
+    ]);
+    expect(boxesIn(cardOf('Ergebnis'))).toEqual([
+      'Getränkemenge: 230 g',
+      'Brühzeit: 2:30',
+      'Erster Kaffeetropfen: 0:08',
+      'Blooming-Zeit / Preinfusion: 0:30',
+      'Temperatur Zeit: 0:45',
+      'Gelöste Stoffe (TDS): 1,35 %',
+    ]);
+    expect(boxesIn(cardOf('Bewertung')).slice(0, 2)).toEqual([
+      'Bewertung: 4',
+      'Notizen: Süß, klar',
+    ]);
+  });
+
+  it('shows a number in digits with its unit beside it, and words as such', async () => {
+    await show(method());
+
+    const [bean, , , grind, dose] = all('.head .value');
+    expect(bean.classList).toContain('words');
+    for (const [value, unit] of [
+      [grind, 'Klicks'],
+      [dose, 'g'],
+    ] as const) {
+      expect(value.classList).toContain('bq-figure');
+      expect(textOf(value.querySelector('small'))).toBe(unit);
+    }
+  });
+
+  it('shows a dash where nothing is taken over', async () => {
+    const empty = method(['brew_time', 'grind_size']);
+    empty.manage_parameters.set_last_coffee_brew = false;
+    await show(empty);
+
+    expect(boxesIn(root())).toEqual([
+      'Bohnensorte: –',
+      'Zubereitung: V60 02',
+      'Mahlgrad: –',
+      'Geräte: –',
+      'Brühzeit: –',
+    ]);
+    expect(all('.src')).toEqual([]);
+  });
+
+  it('has the ratio of an espresso with its result, which nobody types', async () => {
+    await show(method(BREW_ORDER_FIELDS, PREPARATION_STYLE_TYPE.ESPRESSO));
+
+    expect(boxesIn(root().querySelector('.head'))).not.toContain(
+      jasmine.stringContaining('Brühverhältnis'),
+    );
+    const [ratio, ...others] = all('.read');
+    expect(others).toEqual([]);
+    expect(cardOf('Ergebnis').contains(ratio)).toBeTrue();
+    // Of the beverage, as it has no water to go by.
+    expect(boxesIn(cardOf('Ergebnis'))).toContain('Brühverhältnis: 1:15,3');
+  });
+
+  it('has the machine of a method above its brew profile', async () => {
+    const espresso = method(['pressure_profile']);
+    await show(espresso);
+    expect(boxesIn(cardOf('Brühen'))).toEqual(['Brühprofil: 4 Aufgüsse']);
+
+    espresso.connectedPreparationDevice.type =
+      PreparationDeviceType.SANREMO_YOU;
+    fixture.componentInstance.version.set(1);
+    await fixture.whenStable();
+    expect(boxesIn(cardOf('Brühen'))).toEqual([
+      'Maschine: Sanremo YOU',
+      'Brühprofil: 4 Aufgüsse',
+    ]);
+  });
+
+  it('names what is not on the page but in its menu', async () => {
+    await show(method(['set_custom_brew_time']));
+    expect(all('.menu').map(textOf)).toEqual([
+      'Im Menü oben: Uhrzeit (des Bezuges)',
+    ]);
+
+    fixture.componentInstance.data.set(method([]));
+    await fixture.whenStable();
+    expect(all('.menu')).toEqual([]);
+  });
+
+  it('is the form of the template, which has no method and no machine', async () => {
+    await show(withFields(new Settings(), ['mill']));
+
+    expect(all('h2').map(textOf)).toEqual(['Vorschau · Vorlage']);
+    expect(boxesIn(root())).toEqual([
+      'Bohnensorte: Kiambu AA',
+      'Zubereitung: –',
+      'Mühle: Comandante C40',
+      'Geräte: –',
+    ]);
+  });
+
+  it('counts as many preset fields as the preview of the form of today', async () => {
+    for (const fields of [
+      BREW_ORDER_FIELDS,
+      ['bean_type', 'method_of_preparation', 'mill'] as const,
+    ]) {
+      await show(method(fields));
+      const today = TestBed.createComponent(BrewFieldPreviewComponent);
+      today.componentRef.setInput('data', method(fields));
+      await today.whenStable();
+
+      expect(all('.src').map(textOf)).toEqual([
+        textOf((today.nativeElement as HTMLElement).querySelector('.src')),
+      ]);
+    }
+  });
+
+  it('is a list for the head and one for each card, whose entries say what is in a field', async () => {
+    await show(method(['mill', 'water', 'rating']));
+
+    const lists = all('[role=list]');
+    expect(
+      lists.map((list) =>
+        textOf(document.getElementById(list.getAttribute('aria-labelledby'))),
+      ),
+    ).toEqual(['Vorschau · V60 02', 'Messen', 'Ausrüstung', 'Bewertung']);
+    expect(
+      all('[role=listitem] .visually-hidden').map((said) => textOf(said)),
+    ).toEqual([
+      'Bohnensorte: Kiambu AA, vorbelegt',
+      'Zubereitung: V60 02',
+      'Mühle: Comandante C40, vorbelegt',
+      'Geräte: leer',
+      'Wasser: Volvic, vorbelegt',
+      'Bewertung: 4, vorbelegt',
+    ]);
+    for (const part of all('.name, .value, ion-icon')) {
+      expect(part.getAttribute('aria-hidden')).toBe('true');
+    }
+  });
+
+  it('follows a change of the method it is told of, and the language of the app', async () => {
+    const preparation = method([]);
+    await show(preparation);
+    expect(cards()).toEqual(['Messen']);
+
+    preparation.manage_parameters.water = true;
+    fixture.componentInstance.version.set(1);
+    TestBed.inject(TranslateService).use('en');
+    await fixture.whenStable();
+    expect(cards()).toEqual(['Measuring', 'Equipment']);
+    expect(boxesIn(cardOf('Equipment'))).toEqual(['Water: Volvic']);
+  });
+
+  it('stands within its page, on a small phone and at large text as well', async () => {
+    await show(method());
+    for (const [width, textSize, columns] of [
+      [390, 100, 2],
+      [320, 100, 2],
+      [320, 200, 1],
+      [820, 100, 2],
+    ]) {
+      document.documentElement.style.fontSize = `${textSize}%`;
+      fixture.componentInstance.width.set(width);
+      await fixture.whenStable();
+      const name = `${width}, ${textSize} %`;
+      const page = root().querySelector('.page').getBoundingClientRect();
+      const out = all('.page *').filter((part) => {
+        const { left, right } = part.getBoundingClientRect();
+        return left < page.left - 0.5 || right > page.right + 0.5;
+      });
+      expect(out).withContext(name).toEqual([]);
+      const [weight, speed, timer] = all('.box', cardOf('Mahlen')).map((box) =>
+        box.getBoundingClientRect(),
+      );
+      expect(weight.top === speed.top ? 2 : 1)
+        .withContext(name)
+        .toBe(columns);
+      // A clock has a row of its own, as its keys need room in the form.
+      expect(timer.top).toBeGreaterThan(speed.top);
+      expect(timer.width).toBeGreaterThanOrEqual(columns * weight.width);
+    }
+  });
+});

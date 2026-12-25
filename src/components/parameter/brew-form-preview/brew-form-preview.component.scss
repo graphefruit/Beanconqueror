@@ -1,0 +1,103 @@
+@use '../../../theme/field-box';
+@use '../../../theme/paper-card';
+
+:host {
+  display: block;
+  padding-bottom: var(--bq-space-6);
+}
+
+.title {
+  margin: var(--bq-space-3) var(--bq-gutter) 0;
+  font-size: var(--bq-type-body);
+  font-weight: 600;
+  line-height: var(--bq-leading-heading);
+}
+
+.cap {
+  margin: var(--bq-space-1) var(--bq-gutter) 0;
+  font-size: var(--bq-type-caption);
+  line-height: var(--bq-leading-caption);
+  color: var(--bq-text-secondary);
+}
+
+.menu {
+  margin-block-start: var(--bq-space-3);
+}
+
+// Head and cards as far from each other as in the form.
+.head {
+  display: grid;
+  gap: var(--bq-space-2);
+  margin: var(--bq-space-3) var(--bq-gutter) 0;
+  padding: var(--bq-card-pad);
+  border-block-end: 2px solid var(--bq-head-line);
+  border-start-start-radius: var(--bq-radius-tile);
+  border-start-end-radius: var(--bq-radius-tile);
+}
+
+.card {
+  margin: var(--bq-space-2) var(--bq-gutter) 0;
+  @include paper-card.surface;
+
+  .boxes {
+    padding: calc(var(--bq-space-1) * 1.5) var(--bq-card-pad)
+      calc(var(--bq-space-1) * 3.25);
+  }
+}
+
+.head + .card {
+  margin-block-start: var(--bq-space-3);
+}
+
+h3 {
+  @include paper-card.heading;
+}
+
+.boxes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--bq-space-2);
+}
+
+// Two beside each other as long as each has room for a number; those of the head
+// share their row by what is in them.
+.box {
+  flex: 1 1 max(7em, 50% - var(--bq-space-2));
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  @include field-box.box;
+
+  &.wide {
+    flex-basis: 100%;
+  }
+
+  &.read {
+    border-color: transparent;
+    background: var(--bq-surface-fill);
+  }
+
+  .head & {
+    flex-basis: auto;
+  }
+}
+
+.name {
+  color: var(--bq-text-secondary);
+  @include field-box.label-size;
+  @include field-box.label-breaks;
+}
+
+.value {
+  font-size: var(--bq-type-subhead);
+  line-height: 1.2;
+
+  &.words {
+    overflow-wrap: break-word;
+    @include field-box.words;
+  }
+
+  &.empty {
+    @include field-box.no-value;
+  }
+}
