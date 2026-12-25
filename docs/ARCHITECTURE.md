@@ -795,6 +795,23 @@ new code ◀─signal── CollectionStore      entries
   same brew in the form of today and by these rules and compares each field; what
   they differ in on purpose stands at its end
   (`brew-entry-save-as-today.spec.ts`).
+- The form holds its brew in one place that alone writes into it, `BrewEntryState`
+  (`src/app/brew/brew-form/`). Every change is one rule of `brew-entry-held-*.ts`
+  (`src/stores/brews/`): it gets the entry with all that can be taken back and
+  gives the next one, and beside it what has to go into the brew session, where
+  the time and the shot lie. `follow()` takes in what the session tells, and
+  `BrewEntryEditor` has a method for each thing that somebody can do with a brew.
+  What the machine of the method has told is laid over the entry as that is read,
+  so a profile that is gone is gone in the same turn in which the machine answers.
+  The page of a new brew and that of a stored one provide the same classes
+  (`provideBrewForm`) and differ in one record, `BrewFormMode`.
+- A part of the form gets data and tells what was done with it. `BrewFormView`
+  makes that data by the rule that lies beside the part, all of it in
+  `keptView()`: only what has changed is new, and below the live view nothing is.
+  What a part tells is one `Told`, and `BrewFormActions` runs it, once it has left
+  a field that is still typed in. A sheet is a file in `src/app/brew/sheets/` that
+  opens it and brings its answer into the brew; `BrewFormSheets` names them all
+  and loads each with its first tap.
 - Each field of a brew is one row of `BREW_FIELDS`
   (`src/stores/brews/brew-fields.ts`): where it stands before and after the
   shot, how it is entered, its unit and tools, the value of the brew session
