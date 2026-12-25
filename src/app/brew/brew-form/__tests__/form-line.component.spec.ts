@@ -130,6 +130,14 @@ describe('the line below the title of the form', () => {
     }
   });
 
+  it('is a target of 24 by itself on the plate, as names stand close below it', async () => {
+    await resize(320, 17);
+
+    const [key] = all('button');
+    expect(key.closest('.below')).not.toBeNull();
+    expect(key.getBoundingClientRect().height).toBeGreaterThanOrEqual(24);
+  });
+
   it('is a key where it leads somewhere, and else only a text', async () => {
     const [key] = all('button');
     expect(key.getAttribute('aria-haspopup')).toBe('dialog');

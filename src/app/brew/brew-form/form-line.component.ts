@@ -73,7 +73,8 @@ function joined(...parts: readonly (string | undefined)[]): string {
       margin-inline-end: 0;
       padding: calc(1.5 * var(--bq-space-1)) var(--bq-space-3) 0;
       font-size: var(--bq-type-label);
-      line-height: var(--bq-leading-subhead);
+      /* Close below it are the names on the plate, so it is a target by itself. */
+      line-height: max(var(--bq-space-6), 1em * var(--bq-leading-subhead));
       color: var(--bq-text-secondary);
     }
 
