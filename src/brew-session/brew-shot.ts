@@ -58,8 +58,8 @@ export class BrewShot {
    * @param hasWaited no shot had shown in the wait for its machine
    */
   public ends(cause: StopCause, hasWaited: boolean): void {
-    const { brewEnd, measuredValues, readingPath, recorder, weightStops } =
-      this.parts;
+    const { brewEnd, clock, measuredValues } = this.parts;
+    const { readingPath, recorder, weightStops } = this.parts;
     brewEnd.stopped(cause);
     weightStops.stop();
     if (hasWaited) {
@@ -67,15 +67,16 @@ export class BrewShot {
     }
     recorder.openPause(this.pauseStart());
     readingPath.takeLastAmount();
-    measuredValues.tell();
+    measuredValues.stopped(clock.now());
   }
 
   /** It is recorded further, and what ends it next counts. */
   public goesOn(): void {
-    const { brewEnd, readingPath, recorder } = this.parts;
+    const { brewEnd, measuredValues, readingPath, recorder } = this.parts;
     brewEnd.forget();
     recorder.closePause();
     readingPath.resumed();
+    measuredValues.resumed();
   }
 
   private pauseStart(): number {

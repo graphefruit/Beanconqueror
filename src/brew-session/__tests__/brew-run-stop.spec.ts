@@ -97,6 +97,19 @@ describe('A brew session that stops its brew', () => {
     ]);
   });
 
+  it('has its time among what was measured, until it goes on', async () => {
+    await brew(3000);
+    expect(hand.run.measured()).toEqual({});
+
+    hand.run.stop('button');
+    expect(hand.run.measured()).toEqual({
+      time: { seconds: 3, milliseconds: 0 },
+    });
+
+    hand.run.resume('button');
+    expect(hand.run.measured()).toEqual({});
+  });
+
   it('ends a brew that is to be saved and gives its shot, as that of one that is over', async () => {
     await brew(3000);
 

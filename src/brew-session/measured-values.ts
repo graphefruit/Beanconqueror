@@ -3,6 +3,7 @@ import { signal } from '@angular/core';
 import { roundedNumber } from '../stores/core/rounded-number';
 import type { Measured } from './brew-session';
 import type { WeighedAmount } from './rules/measured-weight';
+import type { ClockTime } from './rules/timer-status';
 
 /** What the values ask the brew each time they need it. */
 export interface MeasuredValuesOptions {
@@ -17,8 +18,9 @@ export interface MeasuredValuesOptions {
 const NOTHING: Measured = {};
 
 /**
- * What devices have measured of a brew. Nobody else writes that down, and it goes into no brew
- * by itself: whoever owns the brew lays it over what stands there, and takes it off again.
+ * What devices have measured of a brew, and once that has stopped its time. Nobody else writes that
+ * down, and it goes into no brew by itself: whoever owns the brew lays it over what stands there,
+ * and takes it off again.
  */
 export class MeasuredValues {
   private readonly told = signal(NOTHING);
@@ -76,8 +78,8 @@ export class MeasuredValues {
   }
 
   /**
-   * To call when nothing more follows, as at the stop and before the recording is thrown away:
-   * `measured` has all of it from now on, and with it the shot of the brew.
+   * To call when nothing more follows, as before the recording is thrown away: `measured` has all
+   * of it from now on, and with it the shot of the brew.
    */
   public tell(): void {
     if (this.hasNews) {
@@ -85,6 +87,20 @@ export class MeasuredValues {
       this.toldIn = this.options.seconds();
       this.told.set(this.values);
     }
+  }
+
+  /** All of it is there, and the clock of the brew stands at that time. */
+  public stopped(time: ClockTime): void {
+    this.tell();
+    this.values = { ...this.values, time };
+    this.told.set(this.values);
+  }
+
+  /** The brew goes on, and its clock says how long it has run. */
+  public resumed(): void {
+    const { time, ...others } = this.values;
+    this.values = others;
+    this.told.set(others);
   }
 
   /** The recording is thrown away, or another one takes its place. */

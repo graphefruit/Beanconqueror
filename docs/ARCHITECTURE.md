@@ -2322,8 +2322,8 @@ rules, data classes, interfaces src/stores/**/*-rules.ts, src/brew-session/rules
   reading, tick and event (`takeMeasured()`), and only where a value is another one than
   before: what somebody types into a brew that runs stays until the devices have measured
   something else. An amount counts from 0 g again once the scale is tared with its own
-  button (`tared()`). The times of a brew are measured by its clock, and the form
-  still takes them itself.
+  button (`tared()`). The time of the brew is among them once that has stopped, as its
+  clock says it while it runs. Bloom and first drip the form still takes itself.
 - What differs between the pages that brew is data: a `BrewMode`
   (`src/brew-session/brew-modes.ts`), one for a new brew, one for a stored brew and one for
   the barista mode. It says who begins a shot, whose weight ends it, whether the last drips
