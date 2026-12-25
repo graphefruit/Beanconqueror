@@ -1,14 +1,17 @@
 import { DestroyRef, inject, Injectable, signal } from '@angular/core';
 
+import { STEPPER_VALUE_KEY } from '../../../components/ui/stepper/stepper.component';
 import { Announcer } from '../../../services/a11y/announcer.service';
 import { BrewBeanNames } from '../../../services/brewBeanNames/brew-bean-names';
 import { appText } from '../../../services/i18n/app-language';
 import type { DraftField } from '../../../stores/brews/brew-draft';
 import { fieldView } from '../../../stores/brews/field-view-rules';
+import type { GrindStep } from '../../../stores/brews/grind-step-rules';
 import { NO_VALUE } from '../../../stores/core/number-text';
 import { BrewEntryEditor } from './brew-entry-editor';
 import { BrewFormFacts } from './brew-form-facts';
 import { BREW_SESSION } from './brew-form-session';
+import { saidGrind } from './plate/grind-view-rules';
 import type { ToldAs } from './told';
 
 /** The weights that go in as they lie on the scale, with nothing to take off. */
@@ -32,7 +35,10 @@ function isAsWeighed(field: DraftField): field is AsWeighed {
 /** For so long a number says what the scale shows where there was nothing to take. */
 const SAYS_SO_MS = 4000;
 
-/** Values that come from somewhere else than the keyboard: a device, or what the app knows. */
+/**
+ * Values that come from somewhere else than the keyboard: a device, what the app knows, or a step
+ * from the one that is there. Each is said, as the focus stays on the key that was tapped.
+ */
 @Injectable()
 export class ValueTakes {
   private readonly editor = inject(BrewEntryEditor);
@@ -59,6 +65,7 @@ export class ValueTakes {
         return;
       case 'last':
         this.editor.put(field, { [field]: text });
+        this.sayGrind();
         return;
       case 'scale':
         // What several beans have left on the scale is not taken off yet, nor a vessel.
@@ -70,6 +77,12 @@ export class ValueTakes {
         // It hands over nothing yet.
         return;
     }
+  }
+
+  /** A grind size finer or coarser. */
+  public step(by: GrindStep): void {
+    this.editor.step(by);
+    this.sayGrind();
   }
 
   /** With nothing on the scale nothing changes: only somebody who types makes a 0. */
@@ -101,6 +114,17 @@ export class ValueTakes {
         SAYS_SO_MS,
       );
     }
+  }
+
+  /** While a key is held down the next one comes before the last one was said. */
+  private sayGrind(): void {
+    const { grind_size } = this.facts.now().shown.values;
+    const grind = saidGrind(grind_size, this.facts.words());
+    this.announcer.announce(
+      this.translated('MILL_GRIND_SIZE_SAY', { grind }),
+      'polite',
+      STEPPER_VALUE_KEY,
+    );
   }
 
   private say(field: AsWeighed): void {

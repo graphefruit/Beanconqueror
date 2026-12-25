@@ -21,6 +21,7 @@ import {
   type DigitStep,
 } from '../../../../components/ui/digit-roll/digit-roll.component';
 import { SelectOnFocusDirective } from '../../../../components/ui/select-on-focus/select-on-focus.directive';
+import { isGrindInWords } from '../../../../stores/brews/grind-step-rules';
 import { NO_VALUE } from '../../../../stores/core/number-text';
 import type { Told } from '../told';
 import {
@@ -49,6 +50,7 @@ let nextId = 0;
   host: {
     '[class.box]': 'isBox()',
     '[class.large]': 'size() === "large"',
+    '[class.sentence]': 'isSentence()',
   },
 })
 export class PlateValueComponent {
@@ -61,6 +63,8 @@ export class PlateValueComponent {
   public readonly rolls = input(false, { transform: booleanAttribute });
   /** Id of the field, for a label elsewhere. */
   public readonly controlId = input('');
+  /** Id of a text elsewhere that says more of it. */
+  public readonly describedBy = input('');
   public readonly told = output<Told>();
 
   protected readonly none = NO_VALUE;
@@ -76,8 +80,21 @@ export class PlateValueComponent {
   protected readonly isBox = computed(
     () => (this.boxed() && this.isOpen()) || isMissing(this.view()),
   );
+  /** Somebody writes a sentence where a number has stood. */
+  protected readonly isSentence = computed(
+    () => !!this.view().inWords && isGrindInWords(this.shown()),
+  );
+  /** Behind the number, but not where it stands below it. */
   protected readonly unit = computed(() =>
-    this.shown() === '' ? undefined : this.view().unit,
+    this.shown() === '' || this.isSentence() || this.view().isNamedByUnit
+      ? undefined
+      : this.view().unit,
+  );
+  protected readonly describedFrom = computed(
+    () =>
+      [this.describedBy(), this.view().fresh ? this.noteId : '']
+        .filter(Boolean)
+        .join(' ') || null,
   );
   protected readonly step = linkedSignal<StandingNumber, DigitStep | null>({
     source: () => ({ ...this.view(), isTyped: this.typed() !== null }),

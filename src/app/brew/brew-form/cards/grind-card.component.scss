@@ -1,0 +1,12 @@
+@use '../../../../theme/paper-card';
+
+:host {
+  display: block;
+  padding: var(--bq-card-pad);
+  @include paper-card.surface;
+}
+
+// What can be tapped below the box is high enough to be the end of the card.
+:host(.with-earlier) {
+  padding-block-end: 0;
+}

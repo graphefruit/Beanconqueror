@@ -371,6 +371,16 @@ describe('bean list view', () => {
       ).toEqual(['state:open', 'state:frozen']);
     });
 
+    it('has none for a range that leaves nothing out, however it was stored', () => {
+      const whole = {
+        ...none,
+        rating: { lower: 0, upper: 5 },
+        roast_range: { lower: 0, upper: 5 },
+      };
+
+      expect(beanFilterValues(whole, none, ['open'])).toEqual([]);
+    });
+
     it('names states, each type and roaster, ranges and dates', () => {
       expect(
         beanFilterValues(set, none, ['frozen']).map((one) => one.key),

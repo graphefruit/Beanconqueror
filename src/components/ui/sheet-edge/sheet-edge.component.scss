@@ -1,0 +1,23 @@
+// Its element lies in the content itself, so it can stay at the edge of that.
+:host {
+  display: contents;
+}
+
+// It takes no room and stays 1 beyond the edge, so it is out of sight as soon as the content has
+// scrolled, and the line below it lies on the edge. What is sticky keeps off the padding.
+span {
+  position: sticky;
+  top: calc(-1 * var(--padding-top) - 1px);
+  z-index: 2;
+  display: block;
+  height: 0;
+}
+
+.more::before {
+  content: '';
+  position: absolute;
+  top: 1px;
+  inset-inline: calc(-1 * var(--padding-start));
+  height: 1px;
+  background: var(--bq-card-line);
+}

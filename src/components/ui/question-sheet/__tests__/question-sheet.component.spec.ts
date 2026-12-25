@@ -86,7 +86,7 @@ describe('QuestionSheetComponent', () => {
     await show(UNSAVED);
 
     const [stay, discard] = [
-      ...element().querySelectorAll<HTMLElement>('.answers button'),
+      ...element().querySelectorAll<HTMLElement>('app-sheet-keys button'),
     ];
     const text = element().querySelector('p');
     expect(stay.hasAttribute('data-sr-focus')).toBeTrue();
@@ -202,7 +202,7 @@ describe('the answers of a question', () => {
   const places = () => {
     const root = fixture.nativeElement as HTMLElement;
     const page = root.querySelector('.phone').getBoundingClientRect();
-    return [...root.querySelectorAll('.answers button')].map((button) => {
+    return [...root.querySelectorAll('app-sheet-keys button')].map((button) => {
       const { left, right, top, width, height } =
         button.getBoundingClientRect();
       const from =
@@ -261,7 +261,7 @@ describe('the answers of a question', () => {
     const root = fixture.nativeElement as HTMLElement;
     const roomBelow = (inset: string) => {
       root.style.setProperty('--bq-sheet-inset', inset);
-      const answers = root.querySelector('.answers');
+      const answers = root.querySelector('app-sheet-keys');
       return getComputedStyle(answers).paddingBottom;
     };
 

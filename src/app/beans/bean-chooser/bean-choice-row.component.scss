@@ -1,0 +1,130 @@
+// As the rows of the other sheets of a brew: the words at the edge of the title, the line, the
+// pressed ground and the ring 10 beyond them.
+:host {
+  --row-reach: calc(var(--bq-space-1) * 2.5);
+  --row-height: calc(var(--bq-space-12) + 2 * var(--bq-space-2));
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--bq-space-3);
+  min-height: var(--row-height);
+  margin-inline: calc(var(--bq-gutter) - var(--row-reach));
+  padding: var(--bq-space-2) var(--row-reach);
+  container-type: inline-size;
+  border-radius: var(--bq-radius-tile);
+  color: var(--bq-text-primary);
+  text-align: start;
+  cursor: pointer;
+}
+
+// The line above it is straight, however round the ground gets.
+:host(:not(.first)) {
+  min-height: calc(var(--row-height) + 1px);
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline: 0;
+    height: 1px;
+    background: var(--bq-card-line);
+  }
+}
+
+:host(:active) {
+  background: var(--bq-surface-fill);
+}
+
+:host(:focus-visible) {
+  outline: var(--bq-focus-ring-width) solid var(--bq-focus-ring);
+  outline-offset: calc(-1 * var(--bq-focus-ring-width));
+}
+
+// The marks keep their size at large text, so the names get the room.
+.mark {
+  --mark-size: 22px;
+
+  box-sizing: border-box;
+  flex: none;
+  width: var(--mark-size);
+  height: var(--mark-size);
+  border: var(--bq-control-border-width) solid var(--bq-border-field);
+  border-radius: 50%;
+}
+
+:host([aria-checked='true']) .mark {
+  border-color: var(--bq-action-primary);
+  background: radial-gradient(
+    circle closest-side,
+    var(--bq-action-primary) 0 64%,
+    transparent 70%
+  );
+}
+
+.mark.box {
+  --mark-size: 26px;
+
+  display: grid;
+  place-items: center;
+  border-radius: calc(var(--bq-space-1) * 1.5);
+  color: var(--bq-action-primary-contrast);
+
+  ion-icon {
+    width: 20px;
+    height: 20px;
+    color: inherit;
+  }
+}
+
+:host([aria-checked='true']) .mark.box {
+  background: var(--bq-action-primary);
+}
+
+// High contrast takes the red away: the mark keeps a fill that the system knows.
+@media (forced-colors: active) {
+  :host([aria-checked='true']) .mark {
+    background: CanvasText;
+  }
+
+  .mark.box {
+    color: Canvas;
+  }
+}
+
+.words {
+  flex: 1;
+  min-width: 0;
+}
+
+.name {
+  display: block;
+  font-size: var(--bq-type-body);
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: break-word;
+  // A short word of a name goes to the next line whole.
+  hyphenate-limit-chars: 11 4 4;
+  -webkit-hyphenate-limit-before: 4;
+  -webkit-hyphenate-limit-after: 4;
+}
+
+.facts {
+  font-size: var(--bq-type-caption);
+  line-height: 1.4;
+  color: var(--bq-text-secondary);
+}
+
+// With very large text the words need the room of the picture, and the row can be higher than the
+// sheet: the mark stands beside the first line of the name, not in the middle out of sight.
+@container (width <= 12em) {
+  app-thumb {
+    display: none;
+  }
+
+  .mark {
+    align-self: flex-start;
+    margin-block-start: calc(
+      (1.3 * var(--bq-type-body) - var(--mark-size)) / 2
+    );
+  }
+}

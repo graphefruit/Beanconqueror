@@ -21,6 +21,17 @@ interface BrewFormNames {
   readonly live: string;
   /** Fields whose name in the form of today has the unit in it. */
   readonly fields: Readonly<Record<string, string>>;
+  /** The bean of the brew and its chooser. */
+  readonly bean: {
+    /** The part of the form that holds its key, the first one with this name. */
+    readonly place: string;
+    readonly key: RegExp;
+    /** By its markup, as is the name of a bean in it. */
+    readonly chooser: string;
+    readonly name: string;
+    /** What is tapped after a row; none where the row itself chooses. */
+    readonly then?: string;
+  };
 }
 
 const TODAY: BrewFormNames = {
@@ -33,6 +44,13 @@ const TODAY: BrewFormNames = {
   leave: 'Back',
   live: 'Maximize flow graph',
   fields: {},
+  bean: {
+    place: 'brew-add',
+    key: /^Bean Type, /,
+    chooser: 'bean-modal-select',
+    name: '.choice-label',
+    then: 'Choose',
+  },
 };
 
 const ANEW: BrewFormNames = {
@@ -50,6 +68,12 @@ const ANEW: BrewFormNames = {
     'Grind Speed (rpm)': 'Grind speed',
     'Total dissolved solids %': 'Total dissolved solids (TDS)',
     'Extraction Yield %': 'Extraction yield',
+  },
+  bean: {
+    place: 'app-brew-strip',
+    key: /./,
+    chooser: 'app-bean-chooser',
+    name: '.name',
   },
 };
 

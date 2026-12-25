@@ -78,6 +78,26 @@ describe('DigitRollComponent', () => {
     expect([digit.top, digit.bottom]).toEqual([number.top, number.bottom]);
   });
 
+  it('lets a digit that stays stand still, whatever comes or goes behind it', async () => {
+    const place = (part: Element) => part.getBoundingClientRect();
+    const number = () =>
+      place((fixture.nativeElement as HTMLElement).querySelector('.number'));
+    await step('14,5', '15', 1);
+    const [one, five, gone] = digits();
+    expect(moving().filter(Boolean).sort()).toEqual([',5', '4', '5'].sort());
+    expect(place(one).left).toBeCloseTo(number().left, 0);
+    expect(place(five).right).toBeCloseTo(number().right, 0);
+    // It leaves behind the number, where it has stood.
+    expect(place(gone.firstElementChild).left).toBeCloseTo(number().right, 0);
+
+    await step('100', '99', -1);
+    expect(place(digits()[1]).left).toBeCloseTo(number().left, 0);
+    expect(place(digits()[0].firstElementChild).right).toBeCloseTo(
+      number().left,
+      0,
+    );
+  });
+
   it('goes up with + and down with −', async () => {
     const start = () => {
       const [animation] = roll()
