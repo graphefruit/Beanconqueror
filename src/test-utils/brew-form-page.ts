@@ -1,3 +1,6 @@
+import type { ComponentRef, Provider, Type } from '@angular/core';
+
+import type { BrewSurroundings } from '../brew-session/__tests__/brew-surroundings';
 import type { BrewFlow } from '../classes/brew/brewFlow';
 import type { BrewBarAction } from '../interfaces/brew/brew-bar';
 import type { IBrew } from '../interfaces/brew/iBrew';
@@ -36,4 +39,18 @@ export interface BrewFormPage {
   runs(): boolean;
   /** Taps "Save"; resolves once the form is done with the brew, or could not store it. */
   save(): Promise<void>;
+}
+
+/** The class of a form, with what a harness has to know before one is open. */
+export interface BrewFormClass {
+  new (page: ComponentRef<never>): BrewFormPage;
+  /** The pages of a new and of a stored brew. */
+  readonly ofNew: Type<unknown> & { readonly COMPONENT_ID: string };
+  readonly ofStored: Type<unknown> & { readonly COMPONENT_ID: string };
+  /** What it opens in a dialog of its own that a harness works, too. */
+  readonly dialogs: readonly Type<unknown>[];
+  /** The name of the button that leaves it. */
+  readonly leaves: string;
+  /** What it asks of the app besides what `BrewSurroundings` has. */
+  providers(around: BrewSurroundings): Provider[];
 }

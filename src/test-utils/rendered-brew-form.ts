@@ -1,9 +1,16 @@
-import { ComponentRef, DebugElement, getDebugNode, Type } from '@angular/core';
+import {
+  ComponentRef,
+  DebugElement,
+  getDebugNode,
+  Provider,
+  Type,
+} from '@angular/core';
 import { By } from '@angular/platform-browser';
 
 import { BrewAddComponent } from '../app/brew/brew-add/brew-add.component';
 import { BrewEditComponent } from '../app/brew/brew-edit/brew-edit.component';
 import { BrewFlowComponent } from '../app/brew/brew-flow/brew-flow.component';
+import type { BrewSurroundings } from '../brew-session/__tests__/brew-surroundings';
 import { findElement } from '../brew-session/__tests__/find-element';
 import type { BrewFlow } from '../classes/brew/brewFlow';
 import { TransformDateDirective } from '../directive/transform-date';
@@ -23,6 +30,7 @@ export class RenderedBrewForm implements BrewFormPage {
     BrewFlowComponent,
     DatetimePopoverComponent,
   ];
+  public static readonly leaves = 'Back';
 
   public readonly element: HTMLElement;
   private readonly form: Form;
@@ -32,6 +40,10 @@ export class RenderedBrewForm implements BrewFormPage {
     this.form = view.instance;
     this.element = view.location.nativeElement as HTMLElement;
     this.loaded = spyOn(this.form, 'brewLoaded').and.callThrough();
+  }
+
+  public static providers(_around: BrewSurroundings): Provider[] {
+    return [];
   }
 
   public filled(): boolean {
