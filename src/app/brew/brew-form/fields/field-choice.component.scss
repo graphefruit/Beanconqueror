@@ -1,0 +1,22 @@
+:host {
+  display: contents;
+}
+
+// Nothing opens, so it looks like any other value that is only to read.
+.bq-pick.box.locked {
+  border-color: transparent;
+  background: var(--bq-surface-fill);
+  cursor: default;
+
+  .bq-pick-line {
+    padding-inline-end: 0;
+  }
+}
+
+// New since another choice: a line under each line of its text, which moves nothing.
+.fresh .chosen {
+  padding-block-end: calc(var(--bq-space-1) / 4);
+  background: linear-gradient(var(--bq-brass), var(--bq-brass)) no-repeat 0
+    100% / 100% calc(var(--bq-space-1) / 2);
+  box-decoration-break: clone;
+}

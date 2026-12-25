@@ -1,0 +1,29 @@
+<button
+  #key
+  type="button"
+  class="bq-pick box"
+  [class.wide]="isWide()"
+  [class.locked]="isLocked()"
+  [class.fresh]="view().fresh"
+  [attr.aria-label]="said()"
+  [attr.aria-haspopup]="isLocked() ? null : 'dialog'"
+  [attr.aria-disabled]="isLocked() || null"
+  [attr.aria-describedby]="freshSaid() ? freshId : null"
+  (click)="open(key)"
+>
+  <span class="bq-pick-label" [attr.data-name]="name()">{{ name() }}</span>
+  <span class="bq-pick-line">
+    <span class="bq-pick-value" [class.empty]="view().text === ''"
+      ><bdi class="chosen">@for (word of view().text || none | words; track $index) {@if (!$first) {{{ ' ' }}}<span class="bq-word">{{ word }}</span>}</bdi></span
+    >
+    @if (view().note; as note) {
+      <span class="bq-pick-note"><bdi>{{ note }}</bdi></span>
+    }
+  </span>
+  @if (!isLocked()) {
+    <ion-icon name="chevron-forward-outline" aria-hidden="true" [flipRtl]="true" />
+  }
+</button>
+@if (freshSaid(); as said) {
+  <span class="visually-hidden" [id]="freshId">{{ said }}</span>
+}
