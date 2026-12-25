@@ -226,23 +226,31 @@ describe('BrewStripComponent', () => {
       }
     });
 
-    it('have an arrow that stays at the last word, however they break', async () => {
-      page.host.method.set(SWITCH);
-      for (let width = 296; width <= PHONE; width += 4) {
-        await page.resize(width);
-        const arrows = page.all('.choice .last + ion-icon');
-        expect(arrows.length).toBe(2);
-        for (const arrow of arrows) {
-          const name = document.createRange();
-          name.selectNodeContents(arrow.previousElementSibling);
-          const word = [...name.getClientRects()].at(-1);
-          const { left, top } = arrow.getBoundingClientRect();
-          expect(left - word.right)
-            .withContext(`${width}`)
-            .toBeCloseTo(2, 0);
-          expect(top)
-            .withContext(`${width}`)
-            .toBeGreaterThan(word.top - 3);
+    it('have an arrow that stays at the last word, however they break or end', async () => {
+      // A phone sets a blank behind each word that it suggests.
+      for (const name of [SWITCH.name, `${SWITCH.name} `]) {
+        page.host.method.set({ ...SWITCH, name });
+        for (let width = 296; width <= PHONE; width += 4) {
+          await page.resize(width);
+          const arrows = page.all('.choice .last + ion-icon');
+          expect(arrows.length).toBe(2);
+          for (const arrow of arrows) {
+            const text =
+              arrow.previousElementSibling.querySelector('bdi').firstChild;
+            const end = text.nodeValue.trimEnd().length;
+            const last = document.createRange();
+            last.setStart(text, end - 1);
+            last.setEnd(text, end);
+            const letter = last.getBoundingClientRect();
+            const { left, top } = arrow.getBoundingClientRect();
+            const context = `"${name}" at ${width}`;
+            expect(left - letter.right)
+              .withContext(context)
+              .toBeCloseTo(2, 0);
+            expect(Math.abs(top - letter.top))
+              .withContext(context)
+              .toBeLessThan(4);
+          }
         }
       }
     });
