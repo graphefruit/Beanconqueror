@@ -23,6 +23,7 @@ import { warningOutline } from 'ionicons/icons';
 
 import { largeTextOf } from '../../../components/ui/cell-grid/large-text';
 import { SentenceComponent } from '../../../components/ui/sentence/sentence.component';
+import { SheetEdgeComponent } from '../../../components/ui/sheet-edge/sheet-edge.component';
 import { SheetHeadComponent } from '../../../components/ui/sheet-head/sheet-head.component';
 import { closeSheet } from '../../../components/ui/sheet/open-sheet';
 import { sentenceText } from '../../../interfaces/i18n/sentence';
@@ -55,12 +56,19 @@ export interface MachineSheetHost {
   selector: 'app-machine-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'bq-page' },
-  imports: [IonContent, IonIcon, SentenceComponent, SheetHeadComponent],
+  imports: [
+    IonContent,
+    IonIcon,
+    SentenceComponent,
+    SheetEdgeComponent,
+    SheetHeadComponent,
+  ],
   styleUrl: './machine-sheet.component.scss',
   template: `
     @let shown = this.shown();
     <app-sheet-head [title]="shown?.title ?? ''" (closed)="close($event)" />
     <ion-content>
+      <app-sheet-edge />
       @if (canChoose()) {
         <ng-container #place />
       } @else if (shown) {

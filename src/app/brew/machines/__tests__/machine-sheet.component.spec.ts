@@ -141,6 +141,18 @@ describe('MachineSheetComponent', () => {
     expect(read()).toEqual([]);
   });
 
+  it('has the line of any sheet of a brew where its head cuts it off', async () => {
+    for (const view of [TO_CHOOSE, AWAY]) {
+      await open(view);
+      expect(page.find('ion-content').firstElementChild?.localName).toBe(
+        'app-sheet-edge',
+      );
+      page.close();
+      TestBed.resetTestingModule();
+    }
+    await open(TO_READ);
+  });
+
   it('hands on what is chosen and where somebody wants to go', async () => {
     await open(TO_CHOOSE);
     key().click();
