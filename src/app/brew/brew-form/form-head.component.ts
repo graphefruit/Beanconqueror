@@ -1,13 +1,14 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   input,
   output,
 } from '@angular/core';
 
 import { IonButton } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { closeOutline } from 'ionicons/icons';
+import { closeOutline, ellipsisHorizontal } from 'ionicons/icons';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
@@ -34,6 +35,7 @@ import type { Told } from './told';
       start
       titleId="brew-form-title"
       [title]="title()"
+      [subtitle]="line().leadsTo ? '' : words()"
       [rolled]="rolled()"
     >
       <app-header-button
@@ -48,7 +50,9 @@ import type { Told } from './told';
           header-line
           [opens]="leadsTo.do === 'open'"
           (pressed)="told.emit(leadsTo)"
-          >{{ line().text }} {{ line().without }}</app-head-line
+          ><span [class.recording]="line().isRecording">{{
+            words()
+          }}</span></app-head-line
         >
       }
       @if (saves()) {
@@ -62,13 +66,29 @@ import type { Told } from './told';
       }
       <app-header-button
         header-slot="end"
-        icon="beanconqueror-dots"
+        icon="ellipsis-horizontal"
         buttonClass=""
         hasPopup="dialog"
         [ariaLabel]="'A11Y.BREW_OPTIONS' | translate"
         (clicked)="told.emit({ do: 'open', sheet: 'menu' })"
       />
     </app-header>
+  `,
+  styles: `
+    .recording {
+      font-weight: 600;
+      color: var(--bq-text-primary);
+    }
+
+    .recording::before {
+      content: '';
+      display: inline-block;
+      width: var(--bq-space-2);
+      height: var(--bq-space-2);
+      margin-inline-end: calc(var(--bq-space-1) * 1.75);
+      border-radius: 50%;
+      background: var(--bq-text-accent);
+    }
   `,
 })
 export class FormHeadComponent {
@@ -80,7 +100,12 @@ export class FormHeadComponent {
   public readonly saves = input(false);
   public readonly told = output<Told>();
 
+  protected readonly words = computed(() => {
+    const { text, without } = this.line();
+    return [text, without].filter((part) => !!part).join(', ');
+  });
+
   public constructor() {
-    addIcons({ closeOutline });
+    addIcons({ closeOutline, ellipsisHorizontal });
   }
 }

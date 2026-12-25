@@ -128,7 +128,8 @@ export class BrewFormView {
     headLine(
       {
         entry: this.brew.entry(),
-        phase: this.phase(),
+        state: this.facts.now().state,
+        fields: this.brew.fields(),
         isLiveOpen: this.live.isOpen(),
         keptAt: this.brew.keptAt(),
       },
