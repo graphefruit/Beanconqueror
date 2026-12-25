@@ -1,0 +1,14 @@
+@use '../sheets/sheet-parts';
+
+// Room at the end of the sheet, above the home bar.
+ion-content {
+  --padding-bottom: calc(var(--bq-space-6) + var(--bq-sheet-inset));
+}
+
+.away {
+  @include sheet-parts.note;
+}
+
+dl {
+  @include sheet-parts.pairs;
+}

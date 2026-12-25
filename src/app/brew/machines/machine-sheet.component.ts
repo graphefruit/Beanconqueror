@@ -1,0 +1,148 @@
+import {
+  afterRenderEffect,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  ElementRef,
+  inject,
+  input,
+  inputBinding,
+  outputBinding,
+  untracked,
+  viewChild,
+  ViewContainerRef,
+  type Signal,
+  type Type,
+} from '@angular/core';
+
+import { IonContent, IonIcon } from '@ionic/angular';
+import { addIcons } from 'ionicons';
+import { warningOutline } from 'ionicons/icons';
+
+import { SentenceComponent } from '../../../components/ui/sentence/sentence.component';
+import { SheetHeadComponent } from '../../../components/ui/sheet-head/sheet-head.component';
+import { closeSheet } from '../../../components/ui/sheet/open-sheet';
+import { sentenceText } from '../../../interfaces/i18n/sentence';
+import { Announcer } from '../../../services/a11y/announcer.service';
+import { focusWhenShown } from '../../../services/a11y/focus-when-shown';
+import { leaveField } from '../../../services/a11y/leave-field';
+import type { MachineSheetView } from '../brew-form/machine-sheet-view';
+import type {
+  ChooseAtMachine,
+  MachineErrand,
+  MachineSheet,
+} from './machine-face';
+
+/** What whoever opens the sheet of a machine does for the part in which something is chosen. */
+export interface MachineSheetHost {
+  /** That of the machine's own folder; left out where there is nothing to choose. */
+  readonly part?: Type<MachineSheet<unknown>>;
+  readonly choose: ChooseAtMachine;
+  readonly change: (params: unknown) => void;
+  /** With the sheet, for what closes it. */
+  readonly ask: (errand: MachineErrand, sheet: HTMLElement) => void;
+}
+
+/**
+ * The sheet of any machine: what is chosen there, to read, or the part in which that kind of
+ * machine is set. It stays open while the brew changes behind it and the machine comes or goes.
+ */
+@Component({
+  selector: 'app-machine-sheet',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'bq-page' },
+  imports: [IonContent, IonIcon, SentenceComponent, SheetHeadComponent],
+  styleUrl: './machine-sheet.component.scss',
+  template: `
+    @let shown = view()();
+    <app-sheet-head [title]="shown?.title ?? ''" (closed)="close($event)" />
+    <ion-content>
+      @if (shown?.away; as away) {
+        <p class="away">
+          <ion-icon aria-hidden="true" name="warning-outline" />
+          <app-sentence [text]="away" />
+        </p>
+      }
+      @if (shown?.parts?.length) {
+        <dl>
+          @for (part of shown.parts; track part.name) {
+            <div>
+              <dt>{{ part.name }}</dt>
+              <dd><app-sentence [text]="part.value" /></dd>
+            </div>
+          }
+        </dl>
+      }
+      @if (canChoose()) {
+        <ng-container #place />
+      }
+    </ion-content>
+  `,
+})
+export class MachineSheetComponent {
+  /** As it stands at any moment, so it comes as a signal of its own. */
+  public readonly view = input.required<Signal<MachineSheetView | undefined>>();
+  public readonly by = input.required<MachineSheetHost>();
+
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly announcer = inject(Announcer);
+  private readonly place = viewChild('place', { read: ViewContainerRef });
+  private readonly choice = computed(() => this.view()()?.choice);
+  protected readonly canChoose = computed(() => this.choice() !== undefined);
+
+  constructor() {
+    addIcons({ warningOutline });
+    effect(() => {
+      const place = this.place();
+      const { part } = this.by();
+      if (place && part) {
+        untracked(() => this.fill(place, part));
+      }
+    });
+    let could = false;
+    afterRenderEffect(() => {
+      const can = this.canChoose();
+      if (could && !can) {
+        untracked(() => this.sayWhyNot());
+      }
+      could = can;
+    });
+  }
+
+  private fill(
+    place: ViewContainerRef,
+    part: Type<MachineSheet<unknown>>,
+  ): void {
+    const { choose, change, ask } = this.by();
+    place.createComponent(part, {
+      bindings: [
+        inputBinding('params', () => this.choice().params),
+        inputBinding('at', () => this.choice().at),
+        inputBinding('choose', () => choose),
+        outputBinding('changed', change),
+        outputBinding<MachineErrand>('asked', (errand) =>
+          ask(errand, this.host.nativeElement),
+        ),
+      ],
+    });
+  }
+
+  /** What had the focus is gone, and nobody has asked for that. */
+  private sayWhyNot(): void {
+    focusWhenShown(this.host.nativeElement.querySelector('h1'));
+    const away = this.view()()?.away;
+    if (away) {
+      this.announcer.announce(sentenceText(away));
+    }
+  }
+
+  /** Told by Ionic, however the sheet is closed: what is still being typed counts. */
+  public ionViewWillLeave(): void {
+    leaveField(this.host.nativeElement);
+  }
+
+  protected close(from: EventTarget | null): void {
+    void closeSheet(from);
+  }
+}
