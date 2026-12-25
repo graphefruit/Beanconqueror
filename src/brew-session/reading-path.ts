@@ -13,6 +13,12 @@ import {
   type LastReadingsOptions,
 } from './last-readings';
 import type { MachineFrame } from './machines/brew-machine';
+import {
+  MeasuredEnd,
+  type EndSettings,
+  type MeasuredEndListener,
+  type MeasuredEndOptions,
+} from './measured-end';
 import { deviceSilenceHint } from './rules/deviceSilenceHint';
 import { firstDripReached } from './rules/first-drip';
 import type { SourceDevice } from './rules/measure-sources';
@@ -33,25 +39,16 @@ import type { ScaleLink, SilentScale } from './scale-link';
 import type { WeightStops } from './weight-stops';
 
 /** What the path asks the brew each time it needs it, so that none of it is kept twice. */
-export interface ReadingPathOptions extends LastReadingsOptions {
-  /** Its clock runs. */
-  readonly runs: () => boolean;
+export interface ReadingPathOptions
+  extends LastReadingsOptions, MeasuredEndOptions {
   /** From its start to its stop: the clock runs, or is about to. */
   readonly records: () => boolean;
-  /** It waits for a shot that somebody starts at its machine; the clock runs already. */
-  readonly awaitsShot: () => boolean;
-  /** It records the shots of its machine, one after the other. */
-  readonly barista: () => boolean;
   /** That of the method that is chosen at the moment. */
   readonly style: () => PREPARATION_STYLE_TYPE;
-  /** The user has the brew ignore the scale, so its last weight counts on. */
-  readonly ignored: () => boolean;
   /** See firstDripReached(). */
   readonly wantsFirstDrip: () => boolean;
-  readonly settings: () => Pick<
-    ISettings,
-    'bluetooth_scale_first_drip_threshold'
-  >;
+  readonly settings: () => EndSettings &
+    Pick<ISettings, 'bluetooth_scale_first_drip_threshold'>;
   readonly scale: Pick<
     ScaleLink,
     'apply' | 'connected' | 'read' | 'type' | 'unheard' | 'weighs' | 'weight'
@@ -62,7 +59,7 @@ export interface ReadingPathOptions extends LastReadingsOptions {
 }
 
 /** Whoever runs the brew. */
-export interface ReadingPathListener {
+export interface ReadingPathListener extends MeasuredEndListener {
   /**
    * That much the brew weighs: once a second from a scale, and with each weight of its second
    * cell and of a machine.
@@ -70,10 +67,6 @@ export interface ReadingPathListener {
   amount(amount: WeighedAmount, grams: number): void;
   /** An espresso has reached the weight that the settings call its first drip. */
   firstDrip(): void;
-  /** With this weight, which is recorded by then, the brew can be over. */
-  weighed(): void;
-  /** The same with a pressure. */
-  pressed(bar: number): void;
   /**
    * The scale is connected but sends nothing; `hint` is the key of what to say.
    *
@@ -86,11 +79,12 @@ export interface ReadingPathListener {
 /**
  * What becomes of a reading of the brew, in one pass: a weight is judged, and the stops at a
  * weight look ahead from it. Then the reading is recorded, and what follows from it is told to
- * the brew. At last whoever shows the brew gets all that is measured by that moment, see
- * LastReadings.
+ * the brew, at last that it is over, see MeasuredEnd. Whoever shows the brew gets all that is
+ * measured by that moment, see LastReadings.
  */
 export class ReadingPath {
   private readonly last: LastReadings;
+  private readonly end: MeasuredEnd;
   public readonly latest: BrewSession['readings']['latest'];
   public readonly changes$: BrewSession['readings']['changes$'];
   private readonly shownHint = signal<string | null>(null);
@@ -107,6 +101,7 @@ export class ReadingPath {
     private readonly brew: ReadingPathListener,
   ) {
     this.last = new LastReadings(options);
+    this.end = new MeasuredEnd(options, brew);
     ({ latest: this.latest, changes$: this.changes$ } = this.last);
   }
 
@@ -229,21 +224,38 @@ export class ReadingPath {
     this.showWeight();
   }
 
-  /** See LastReadings, as for the next three. */
+  /** To call with the end of the shot that the machine reports, see BrewEnd. */
+  public machineEnded(): void {
+    this.end.withMachine();
+  }
+
+  /**
+   * To call with each tick of the clock. The brew can be over with it: nobody reads a machine
+   * any more that is done, and a scale that reports only what changes says nothing then.
+   */
   public ticked(): void {
+    this.end.withMachine();
     this.last.ticked();
   }
 
+  /** The brew goes on after a pause. */
+  public resumed(): void {
+    this.end.resumed();
+  }
+
+  /** The recording is thrown away, or another one has taken its place. */
+  public forget(): void {
+    this.last.forget();
+    this.end.recordingChanged();
+  }
+
+  /** To call whenever a device came or went, see LastReadings, as for the next one. */
   public followDevices(): void {
     this.last.followDevices();
   }
 
   public lose(device: SourceDevice): void {
     this.last.lose(device);
-  }
-
-  public forget(): void {
-    this.last.forget();
   }
 
   /** The brew is left: the scale is heard no more, and nobody is told anything. */
@@ -331,7 +343,7 @@ export class ReadingPath {
     if (this.isFirstDrip(weight)) {
       this.brew.firstDrip();
     }
-    this.brew.weighed();
+    this.end.weighed();
     if (!records()) {
       // The brew stopped with this weight, before it was recorded.
       this.takeLastAmount();
@@ -362,7 +374,7 @@ export class ReadingPath {
   /** As it is stored. */
   private recordPressure(reading: SensorReading): number {
     const bar = this.options.recorder.pressure(reading, this.countsTheTime());
-    this.brew.pressed(bar);
+    this.end.pressed(bar);
     return bar;
   }
 

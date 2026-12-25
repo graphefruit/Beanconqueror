@@ -34,13 +34,21 @@ export class PathByHand {
     awaitsShot: false,
     barista: false,
     ignored: false,
+    machineHasEnded: false,
     records: true,
     runs: true,
     shotToCome: false,
     wantsFirstDrip: true,
   };
   public style = PREPARATION_STYLE_TYPE.ESPRESSO;
-  public readonly settings = { bluetooth_scale_first_drip_threshold: 0.5 };
+  /** Nothing ends a brew by itself but its machine. */
+  public readonly settings = {
+    bluetooth_scale_first_drip_threshold: 0.5,
+    bluetooth_scale_espresso_stop_on_no_weight_change: false,
+    bluetooth_scale_espresso_stop_on_no_weight_change_min_flow: 0.1,
+    pressure_threshold_stop_shot_active: false,
+    pressure_threshold_stop_shot_bar: 0.1,
+  };
   /** Each reading that a view was told. */
   public readonly told: BrewReading[] = [];
   /** What the brew and its stops were told, in turn: [the kind, its values]. */
@@ -107,6 +115,11 @@ export class PathByHand {
         ignored: () => is.ignored,
         wantsFirstDrip: () => is.wantsFirstDrip,
         style: () => this.style,
+        dose: () => 18,
+        programWeight: () => undefined,
+        machine: () => undefined,
+        listening: () => undefined,
+        machineHasEnded: () => is.machineHasEnded,
         settings: () => settings,
         scale: link.link,
         stops,
@@ -115,8 +128,8 @@ export class PathByHand {
       {
         amount: this.note('amount'),
         firstDrip: this.note('firstDrip'),
-        weighed: this.note('weighed'),
-        pressed: this.note('pressed'),
+        ends: this.note('ends'),
+        notice: this.note('notice'),
         silent: this.note('silent'),
       },
     );

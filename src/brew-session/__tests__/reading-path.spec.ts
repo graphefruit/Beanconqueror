@@ -67,14 +67,69 @@ describe('A reading of a brew', () => {
     });
   }
 
-  it('can end the brew with a pressure, of which that hears before a view is told', () => {
-    connect({ pressureSensor: true });
-    let toldBefore: number;
-    spyOn(hand.heard, 'push').and.callFake(() => (toldBefore = told.length));
-    hand.press(0.3);
+  describe('that can end the brew', () => {
+    /** Eleven seconds of a shot, with 9 bar. */
+    const brewOn = () => {
+      for (let second = 0; second <= 11; second++) {
+        brew.at(second * 1000);
+        hand.press(9);
+      }
+    };
+    const ends = () => hand.heardOf('ends').map(([cause]) => cause);
 
-    expect(toldBefore).toBe(0);
-    expect(told.length).toBe(1);
+    beforeEach(() => {
+      hand.settings.pressure_threshold_stop_shot_active = true;
+      connect({ pressureSensor: true });
+    });
+
+    it('does so before a view is told of it', () => {
+      brewOn();
+      const { length } = told;
+      let toldBefore: number;
+      spyOn(hand.heard, 'push').and.callFake(() => (toldBefore = told.length));
+      hand.press(0);
+
+      expect(toldBefore).toBe(length);
+      expect(told.length).toBe(length + 1);
+    });
+
+    for (const { when, begins } of [
+      { when: 'the brew goes on', begins: () => path.resumed() },
+      {
+        when: 'its recording is thrown away',
+        begins: () => {
+          brew.at(0);
+          brew.recorder.clear();
+          path.forget();
+        },
+      },
+    ]) {
+      it(`does so only once it has begun anew after ${when}`, () => {
+        brewOn();
+        begins();
+        hand.press(0);
+        expect(ends()).toEqual([]);
+
+        brewOn();
+        hand.press(0);
+        expect(ends()).toEqual(['pressureEnded']);
+      });
+    }
+
+    it('is not waited for once the machine is done, neither with its report nor with a tick', () => {
+      connect({ machine: SANREMO_YOU });
+      path.ticked();
+      expect(ends()).toEqual([]);
+
+      hand.is.machineHasEnded = true;
+      path.machineEnded();
+      expect(ends()).toEqual(['machineEnded']);
+
+      brew.at(1000);
+      path.changes$.subscribe(({ seconds }) => hand.heard.push([seconds]));
+      path.ticked();
+      expect(hand.heard.slice(-2)).toEqual([['ends', 'machineEnded'], [1]]);
+    });
   });
 
   it('is all of a machine that the brew takes from it, and lacks what that does not send', () => {
@@ -92,7 +147,22 @@ describe('A reading of a brew', () => {
     expect(flow.waterDispensedFlowSecond.length).toBe(1);
     expect(flow.temperatureFlow).toEqual([]);
     expect(told).toEqual([{ seconds: 3, pressure: 9 }]);
-    expect(hand.heard).toEqual([['pressed', 9]]);
+    expect(hand.heard).toEqual([]);
+  });
+
+  it('is told with all others of its machine at once, until that goes or answers no more', () => {
+    connect({ machine: SANREMO_YOU });
+    path.frame(SANREMO_YOU, { pressure: 9, temperature: 93 });
+    expect(told).toEqual([{ seconds: 0, pressure: 9, temperature: 93 }]);
+
+    path.lose('machine');
+    expect(path.latest()).toEqual({ seconds: 0 });
+
+    path.frame(SANREMO_YOU, { pressure: 8, temperature: 92 });
+    connect({});
+    path.followDevices();
+    connect({ machine: SANREMO_YOU });
+    expect(path.latest()).toEqual({ seconds: 0 });
   });
 
   it('is an amount of the brew with each weight of a machine, whose own flow counts', () => {
@@ -118,7 +188,6 @@ describe('A reading of a brew', () => {
       ['beverage', 1.46],
       ['beverage', 1.66],
     ]);
-    expect(hand.heardOf('weighed').length).toBe(3);
     expect(hand.heardOf('follow'))
       .withContext('it stops by itself')
       .toEqual([]);

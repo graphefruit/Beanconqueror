@@ -1667,8 +1667,10 @@ Where one weighs it, the last drips belong to the brew: it goes on until they ar
 also below the dose and where the settings do not end an espresso by its flow, or until
 the cup or the scale is gone. A scale that reports only what changes says nothing any
 more by then, so five seconds without a weight count as well (`isOverWithMachine()`).
-The brew asks for that itself, with each weight and each tick of its clock, as a
-Meticulous is not read any more once its shot is over. A machine that is done is told
+`MeasuredEnd` (`src/brew-session/measured-end.ts`) asks for that itself, with each weight
+and each tick of the clock, as a Meticulous is not read any more once its shot is over.
+The fall of the pressure and a coffee that is dry end a brew there as well, each with the
+reading that shows it, once that is recorded. A machine that is done is told
 nothing any more. The end counts for its shot alone: another one that a Sanremo YOU
 begins while the coffee drips is recorded as well, and a brew that goes on after "Resume"
 ends with the next one. The end that comes from "Done" may show only after a quick
@@ -1979,9 +1981,9 @@ flowchart LR
 
 - `brewComponent` is passed as `[brewComponent]='this'` from
   `src/components/brews/brew-brewing/brew-brewing.component.html`.
-- `brewComponent` stands in 33 lines of the graph component: nearly half of them go on
+- `brewComponent` stands in 32 lines of the graph component: nearly half of them go on
   to the timer. The machine comes to it as an input. The machine part has it in 6 lines and
-  reads the form in 28 more through a variable (2026-12-24,
+  reads the form in 28 more through a variable (2026-12-25,
   `grep -c brewComponent <file>`). These numbers only fall: nothing new takes
   `brewComponent`.
 - All of them have the same `Brew`, a plain object: no part is told when another one
@@ -2217,8 +2219,9 @@ rules, data classes, interfaces src/stores/**/*-rules.ts, src/brew-session/rules
   [scale](#scale-of-a-brew), to
   [pressure sensor and thermometer](#pressure-sensor-and-thermometer-of-a-brew)
   and to the [machine](#preparation-devices-machines), the weights at which a shot
-  ends, from which device [each value](#one-supplier-per-value) comes, what is
-  measured at this moment and what was so far, and rules.
+  ends, from which device [each value](#one-supplier-per-value) comes, what becomes of
+  a reading and when a brew is over with it, what is measured at this moment and what
+  was so far, and rules.
   Those of a recording say which weight a brew takes over (`weight-filter.ts`), when
   it has to stop ahead of its target weight (`weight-stop.ts`), what flows
   (`flow-rules.ts`), which amount a weight is (`measured-weight.ts`) and when the
@@ -2253,9 +2256,9 @@ rules, data classes, interfaces src/stores/**/*-rules.ts, src/brew-session/rules
   (`weight-filter.ts`), unless the user has the brew ignore it. The stops at a weight look
   ahead from what comes out, also after the stop, as the lag is learned from that. Then the
   reading is recorded. What follows from it is told to whoever runs the brew, in this order:
-  the amount, the first drip, and that the brew can be over. A view hears of it last, and also
-  of the one that has ended the brew: it shows the weight that the brew is stored with. That
-  the scale sends nothing is noticed here as well (`silenceHint`).
+  the amount, the first drip, and that the brew is over with it (`MeasuredEnd`). A view hears
+  of it last, and also of the one that has ended the brew: it shows the weight that the brew
+  is stored with. That the scale sends nothing is noticed here as well (`silenceHint`).
 - All that is measured at one moment is one plain object, a `BrewReading`
   (`src/brew-session/brew-session.ts`). `LastReadings` (`last-readings.ts` beside it), which
   the path fills, makes it with each reading of a device, once that is recorded, and with

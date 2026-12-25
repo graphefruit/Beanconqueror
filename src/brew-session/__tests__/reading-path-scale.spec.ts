@@ -56,13 +56,30 @@ describe('The scale of a brew', () => {
       expect(turn).toEqual([
         'holdIfNone with 0',
         'follow with 0',
-        'weighed with 1',
         '0 shown with 1',
         'follow with 1',
         'amount with 2',
         'firstDrip with 2',
-        'weighed with 2',
         '1 shown with 2',
+      ]);
+    });
+
+    it('to the end of the brew after its first drip, but before a view', () => {
+      read();
+      // Its machine is done, and nothing more than a drip has come into the cup.
+      hand.is.machineHasEnded = true;
+      hand.weigh(0, ...Array.from({ length: 40 }, () => 0));
+      expect(hand.heardOf('ends')).toEqual([]);
+
+      hand.heard.length = 0;
+      path.changes$.subscribe(({ weight }) => hand.heard.push([weight]));
+      hand.weigh(4000, 0.5);
+      expect(hand.heard).toEqual([
+        ['follow', 0.5],
+        ['amount', 'beverage', 0.5],
+        ['firstDrip'],
+        ['ends', 'machineEnded'],
+        [0.5],
       ]);
     });
 
@@ -234,7 +251,7 @@ describe('The scale of a brew', () => {
     it('has none recorded before there was one', () => {
       hand.weigh(0, 50);
       expect(recorded()).toEqual([]);
-      expect(hand.heardOf('weighed')).toEqual([]);
+      expect(path.latest().weight).toBe(50);
     });
   });
 

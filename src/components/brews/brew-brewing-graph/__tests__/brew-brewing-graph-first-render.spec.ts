@@ -7,6 +7,7 @@ import { TranslateService } from '@ngx-translate/core';
 
 import type { ReadingPath } from '../../../../brew-session/reading-path';
 import { PreparationDeviceType } from '../../../../classes/preparationDevice';
+import { Settings } from '../../../../classes/settings/settings';
 import { PREPARATION_STYLE_TYPE } from '../../../../enums/preparations/preparationStyleTypes';
 import { Announcer } from '../../../../services/a11y/announcer.service';
 import { CoffeeBluetoothDevicesService } from '../../../../services/coffeeBluetoothDevices/coffee-bluetooth-devices.service';
@@ -169,6 +170,7 @@ describe('BrewBrewingGraphComponent devices on the first render', () => {
       data: {
         getPreparation: () => ({ style_type: PREPARATION_STYLE_TYPE.ESPRESSO }),
       },
+      settings: new Settings(),
     });
     const { readingPath } = component as unknown as {
       readingPath: ReadingPath;
