@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { OpenedForm } from '../../__tests__/opened-form';
 import type { ClockPace } from '../../../../../brew-session/session-clock';
+import { typeKeys } from '../../../../../components/ui/select-on-focus/__tests__/tap-field';
 import type { IBrew } from '../../../../../interfaces/brew/iBrew';
 import {
   brewAt,
@@ -169,6 +170,32 @@ describe('the fields in the form of a brew', () => {
     }
 
     expect(form.brew.asBrew().mill_timer).toBe(9);
+  });
+
+  it('stay where they are until nobody types any more, also where there is more to work out by then', async () => {
+    await open(BrewNewPage);
+    const typed = (name: string) =>
+      form
+        .all<HTMLLabelElement>('label')
+        .find(({ textContent }) => textContent.trim() === name)
+        .control as HTMLInputElement;
+    const amount = typed('Beverage quantity');
+    const tds = typed('Total dissolved solids (TDS)');
+    const before = await fields.names();
+
+    amount.focus();
+    typeKeys('240');
+    tds.focus();
+    typeKeys('1,3');
+    await advance();
+    expect(form.brew.asBrew().brew_beverage_quantity).toBe(240);
+    expect(await fields.names()).toEqual(before);
+
+    tds.blur();
+    await advance();
+
+    expect(await fields.shown('Extraction Yield %')).toBe('19,5');
+    expect((await fields.names()).length).toBe(before.length + 1);
   });
 
   it('give the time of the brew to its clock, which goes on from there', async () => {

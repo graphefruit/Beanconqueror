@@ -100,6 +100,11 @@ drawn. `DrawnPart` (`src/test-utils/drawn-part.ts`) puts it on a page of any wid
 the fonts of the app, in German or English and in any size of text. The component of the case has
 `drawn-part.scss` and the files of the tokens and blocks among its `styleUrls`.
 
+The specs run in Chromium, which leaves a field before it is moved or taken away, so that what is
+typed there still counts. WebKit does not, and so no iPhone. `useSilentMoves()`
+(`src/test-utils/silent-moves.ts`) makes Chromium as silent, for a case in which something moves while
+somebody types.
+
 Whether a rule walks through a long list once is asked with `countedReads()`
 (`src/test-utils/counted-reads.ts`): it counts each entry that is taken out of the list, in whatever
 way the rule does that.
@@ -1354,6 +1359,7 @@ switching a sibling screen to it is part of the change, not a separate one.
 | Focus an element after the render that shows it                         | `focusAfterRender()`                                                   | `src/services/a11y/focus-when-shown.ts`                       |
 | Whether the page around a component can be seen by the user             | `pageInFront()`                                                        | `src/services/a11y/page-in-front.ts`                          |
 | Take what is still typed in a field before a key does something         | `leaveField()`                                                         | `src/services/a11y/leave-field.ts`                            |
+| Whether somebody types in the form of a brew, for what would move there | `FormTyping.isTyping()`                                                | `src/app/brew/brew-form/form-typing.ts`                       |
 | The name of a Bluetooth device that has connected, not its address      | `connectedTitle()`, `scaleTitle()`                                     | `known-device-rules.ts`, `scale-role-rules.ts`                |
 | A sentence under or above a button, said with the button                | `app-button-hint`                                                      | `src/components/ui/button-hint/`                              |
 | A fixed foot that ends the content at large text or when it is too tall | `footFlowsOf()`, `footFlows()`, `.foot.flow` (`_start-page.scss`)      | `src/components/ui/page-foot/`                                |

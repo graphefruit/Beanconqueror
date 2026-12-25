@@ -71,13 +71,22 @@ export class BrewFormView {
       ),
   );
 
+  /**
+   * The phase that plate and cards stand for. They wait until nobody types any more: with a field
+   * that goes to another place would go the focus and, as WebKit tells nothing of that, the text.
+   */
+  private readonly placedFor = keptView(
+    () => this.phase(),
+    () => this.typing.isTyping(),
+  );
   /** Those of the values worked out that have a box. A brew that is under way changes nothing in it. */
   private readonly workedOut = keptView(
     () => workedOutIn(this.fields()),
-    () => isUnderWay({ phase: this.phase() }),
+    () => this.typing.isTyping() || isUnderWay({ phase: this.placedFor() }),
   );
 
-  public readonly isOver = computed(() => this.phase() === 'done');
+  /** The form shows the result. */
+  public readonly isOver = computed(() => this.placedFor() === 'done');
   /** Bean, method and grinder cannot be chosen from the tap on "Start" to the end of the shot. */
   public readonly isLocked = computed(() =>
     isUnderWay({ phase: this.phase() }),
@@ -114,7 +123,7 @@ export class BrewFormView {
     const { sources } = this.facts.now();
     return {
       views: this.fields(),
-      phase: this.phase(),
+      phase: this.placedFor(),
       target: this.brew.target(),
       stop: this.stopOf(entry),
       isStopFresh: isStopFresh(entry, (one) => this.stopOf(one)),

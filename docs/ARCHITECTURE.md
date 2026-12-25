@@ -811,6 +811,10 @@ new code ◀─signal── CollectionStore      entries
 - A part of the form gets data and tells what was done with it. `BrewFormView`
   makes that data by the rule that lies beside the part, all of it in
   `keptView()`: only what has changed is new, and below the live view nothing is.
+  Nothing changes its place while somebody types in the form (`FormTyping`). An
+  iPhone tells nothing of a field that is moved or taken away with the focus in it,
+  so what is typed there would be gone. A shot that ends by itself meanwhile
+  therefore shows its result once the field is left.
   What a part tells is one `Told`, and `BrewFormActions` runs it, once it has left
   a field that is still typed in. A sheet is a file in `src/app/brew/sheets/` that
   opens it and brings its answer into the brew; `BrewFormSheets` names them all
